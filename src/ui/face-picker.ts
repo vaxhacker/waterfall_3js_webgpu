@@ -182,6 +182,8 @@ export class FacePicker<T extends string = string> extends LitElement {
   }
 
   protected override render() {
+    // Options can scroll under a stationary pointer during keyboard
+    // browsing. Only actual pointer movement may supersede that choice.
     const selected = this.options.find((opt) => opt.id === this.value)
     const active = this.options.findIndex((opt) => opt.id === this.active)
     return html`
@@ -207,10 +209,10 @@ export class FacePicker<T extends string = string> extends LitElement {
                   (opt) => opt.id,
                   (opt, i) => html`
             ${opt.group && opt.group !== this.options[i - 1]?.group ? html`<div class="group" role="presentation">${opt.group}</div>` : nothing}
-            <div id=${`choice-${i}`} role="option" aria-selected=${opt.id === this.value}
+            <div id=${`choice-${i}`} role="option" aria-label=${opt.label} aria-selected=${opt.id === this.value}
               ?data-active=${opt.id === this.active} data-id=${opt.id}
-              @pointerenter=${(evt: PointerEvent) => {
-                if (evt.pointerType !== 'touch') this.browse(i, false)
+              @pointermove=${(evt: PointerEvent) => {
+                if (evt.pointerType !== 'touch' && this.active !== opt.id) this.browse(i, false)
               }}
               @click=${() => this.pick(opt.id)}>
               ${opt.diagram ?? nothing}<span>${opt.label}</span>${opt.sample ?? nothing}

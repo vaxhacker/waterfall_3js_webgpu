@@ -34,7 +34,8 @@ import { stabilityBank } from './stability'
 import { nappeBank } from './nappe'
 import { sprayBank } from './whitewater'
 import { veilBank } from './veil'
-import { stationBank } from './station'
+import { stationControlsFor } from './station'
+import { stationRoof } from '../sim/station'
 import { waterfrontBank } from './waterfront'
 import { framingKeys } from '../sim/framing'
 import inspectorStyles from './styles/inspector.css'
@@ -152,7 +153,8 @@ export class FlowInspector extends SettingsPanel {
     const scene = this.base ?? this.settings
     // The floating rack can rename a slider while this panel is searching.
     if (this.query && (changed.has('query') || changed.has('scene') ||
-      (previous && (previous.macroMap !== scene.macroMap || !scene.macroMap.length))))
+      (previous && (previous.macroMap !== scene.macroMap || !scene.macroMap.length ||
+        stationRoof(previous) !== stationRoof(scene)))))
       this.results = searchSettings(this.query, scene)
   }
   private clearSearch() {
@@ -345,7 +347,7 @@ export class FlowInspector extends SettingsPanel {
           <parameter-bank .bank=${growthBank} .settings=${this.settings} .pins=${this.pins}>
             <branch-score slot="branch-score" .settings=${this.base ?? this.settings}></branch-score>
           </parameter-bank>`)}
-        ${this.group('Power station', () => html`<parameter-bank .bank=${stationBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
+        ${this.group('Power station', () => html`<parameter-bank .bank=${stationControlsFor(this.settings)} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Rock formations', () => this.sliders('terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint'))}
         ${this.group('Evergreen trees', () => html`<parameter-bank .bank=${pineBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Palm trees', () => this.sliders('palms', 'palmHeight', 'palmLean', 'palmGirth', 'palmTaper', 'palmCurve', 'palmBark', 'palmFronds', 'palmReach', 'palmWidth', 'palmDroop', 'palmSplits', 'palmRibs', 'palmSway', 'palmTempo', 'palmTint', 'palmDry', 'palmLight', 'palmTwist'))}

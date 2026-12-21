@@ -2,17 +2,18 @@ import { html, svg } from 'lit'
 import emblem from '../../public/icon.svg' with { type: 'text' }
 
 const symbols = {
+  clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 6v6l4 2',
   layers: 'M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
   star: 'M12 2 15 8.4 22 9.3 16.9 14.2 18.2 21 12 17.7 5.8 21 7.1 14.2 2 9.3 9 8.4Z',
   similar: 'M14.5 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM21.5 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
   link: 'M11 6 13 4a5 5 0 0 1 7 7l-3 3a5 5 0 0 1-7 0M13 18l-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 7 0',
   swap: 'M3 8h18l-4-4M21 16H3l4 4',
-  showcase: 'M9 3 7 9 1 11l6 2 2 6 2-6 6-2-6-2-2-6ZM18 2v5m-2.5-2.5h5M19 14v7m-3.5-3.5h7',
   replay: 'M3 11a9 9 0 1 1 3 7M3 5v6h6M10 8l6 4-6 4z',
   meter: 'M3 17a9.5 9.5 0 1 1 18 0M5 14H3M7 9 5 7M12 7V4M19 14h2M12 16l6-8M14 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   video: 'M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2M16 10l6-4v12l-6-4M6 9h3',
   probe: 'M4 15l10-10 5 5L9 20H4zM12 4l8 8M15 6l3-3a2 2 0 0 1 3 3l-3 3M3 21l2-2',
   gallery: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  loupe: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5M7 10.5h7M10.5 7v7',
   search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
   pin: 'M14 3l7 7M15 4l-7 5-3 1 9 9 1-3 5-7M9.5 14.5 3 21',
   slideshow: 'M3 4h18v14H3zM9 8l6 3-6 3zM12 19v3M8 22h8',

@@ -4,7 +4,7 @@
 
 **To remove the flying toasters**, open **Apps → Screensavers** and move the power switch to **Off**. The flying objects disappear. Turn it back on and your edits return.
 
-**To clear video damage**, open **Apps → Glitch & Bash**. Switch **Distortion** off. If you still see scan lines, blocks or a restricted palette, set **Format** to **Off · None** too.
+**To clear video damage**, open **Apps → Glitch & Bash** and switch **Distortion** off. For scan lines, blocks or a restricted palette, switch **Filter** off in [PHiLTER](PHILTER.md). Each device remembers its settings.
 
 Opening, folding or closing a window leaves the picture alone. Each device shares its controls with the current scene. A program changes its own part of the scene immediately. Save a [scene file or link](GUIDE.md#save-and-remix) to keep the combination.
 
@@ -28,11 +28,13 @@ Open **Apps → Darkroom** for stills and film. The center monitor follows the s
 2. Move the joystick up to separate red and blue, then push right to tear horizontal lines. Use the arrow keys for small changes, Shift with an arrow for a larger one and Home to reset the two axes.
 3. Pull the T-bar down to compare with the clean feed. At zero, moving the joystick prepares the next gesture. There is no visible distortion until you bring the bar back up.
 4. Try **Loose tracking**, then **Bash image**. This picks a new seed and raises corruption to at least 70%. The seed also drives VHS jitter. Set glitch speed to zero to hold a pattern.
-5. Choose **CRT** under **Video filter**. Now switch distortion off. The filter stays on. A distortion preset keeps the filter and its settings, modulation routes, material weights and power state.
+5. In **Apps → PHiLTER** choose **CRT**. Switch **Distortion** off in Glitch & Bash. The display format stays active until you bypass Filter or choose **None** in PHiLTER.
 
 The T-bar and the joystick map directly to three continuous controls. The letters under each axis assign modulation. **Data corruption by material** limits the distortion to selected materials. If you set all the levels to zero, the monitor tells you why the stage is clean.
 
-### Video formats
+## PHiLTER
+
+Use **Apps → PHiLTER → Display format** to see all ten examples with the same framing. Hovering inspects a picture. Selecting changes the stage. The [device guide](PHILTER.md) describes which controls also affect the texture or distortion pass.
 
 **Format** chooses one look. **Filter strength** blends it into the picture. Try high strength first and zoom in on the fine ripples. **Pixel block** sets the size of cells, scan patterns or artifacts. The video filter and camera treatment can run together.
 

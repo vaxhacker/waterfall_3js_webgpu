@@ -4,14 +4,13 @@ import assert from 'node:assert/strict'
 // playback controls that moved when a preview had fewer than four cues.
 export async function checkTourAppearance(page) {
   const old = page.viewportSize()
-  const slide = page.locator('slide-settings#tour-appearance')
+  const slide = page.locator('tour-library#tour-appearance')
   await page.evaluate(() => {
     const { presets, preset, updateWindowStyle } = window.model
     const index = presets.findIndex((p) => p.name === 'Acid Test No. 5')
     if (index < 0) throw Error('Missing Acid Test No. 5')
-    const el = document.createElement('slide-settings')
+    const el = document.createElement('tour-library')
     el.id = 'tour-appearance'
-    el.editor = true
     el.settings = preset(index)
     updateWindowStyle(el.style, el.settings)
     document.body.append(el)

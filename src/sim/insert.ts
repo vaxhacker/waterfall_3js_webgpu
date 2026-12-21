@@ -85,6 +85,7 @@ export function createInsert(
       active = pending.path
       active.level.cancelScheduledValues(pending.start)
       active.reverb?.feed.cancelScheduledValues(pending.start)
+      active.hole?.feed.cancelScheduledValues(pending.start)
       finish(pending, true)
       if (sameOrder(active.order, order)) {
         active.eq?.scope.monitor(solo)
@@ -92,13 +93,20 @@ export function createInsert(
         return active
       }
     }
-    const next = insertPath(id, order, source, destination, key, parallelInput, library, active?.reverb)
+    // Sharing both wet processors across reversed routes would close a
+    // cycle during the crossfade. Keep the long tank, restart the short room.
+    const reversed = active?.hole && active.reverb && order.includes('BLKH0LE') && order.includes('Reverb') &&
+      (order.indexOf('BLKH0LE') < order.indexOf('Reverb')) !==
+      (active.order.indexOf('BLKH0LE') < active.order.indexOf('Reverb'))
+    const next = insertPath(id, order, source, destination, key, parallelInput, library,
+      reversed ? undefined : active?.reverb, active?.hole)
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
       active?.close()
       next.level.value = 1
       if (next.reverb) next.reverb.feed.value = 1
+      if (next.hole) next.hole.feed.value = 1
     } else {
       const start = now + warmup + (stagger ? transfer : 0)
       const end = start + transfer
@@ -109,7 +117,8 @@ export function createInsert(
         to.linearRampToValueAtTime(1, end)
       }
       crossfade(active.level, next.level)
-      if (active.reverb && next.reverb) crossfade(active.reverb.feed, next.reverb.feed)
+      if (active.reverb && next.reverb && !reversed) crossfade(active.reverb.feed, next.reverb.feed)
+      if (active.hole && next.hole) crossfade(active.hole.feed, next.hole.feed)
       const fade: Fade = { path: active, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
       pending = fade
       fading.add(fade)
@@ -157,15 +166,20 @@ export function createInsert(
     get glue() { return active?.compressor?.meter },
     get tape() { return active?.deck?.meter },
     get tapeStage() { return active?.deck },
+    get hole() { return active?.hole },
     get converter() { return active?.sampler?.meter },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },
     get ready() {
-      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready])
+      return Promise.all([active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready])
     },
     pause() {
       active?.sampler?.unwatch()
       active?.reverb?.silence()
-      for (const fade of fading) fade.path.reverb?.silence()
+      active?.hole?.silence()
+      for (const fade of fading) {
+        fade.path.reverb?.silence()
+        fade.path.hole?.silence()
+      }
     },
     close() {
       closed = true

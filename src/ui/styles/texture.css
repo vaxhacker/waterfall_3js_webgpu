@@ -65,8 +65,14 @@ h2 {
   border-bottom: 1px solid #141719;
   box-shadow: 0 1px #fff2;
 }
-flow-select, preset-picker {
-  display: block;
+.mode-picker {
+  display: grid;
+  gap: 4px;
+  align-items: center;
+  grid-template-columns: minmax(0,1fr) auto;
+}
+.mode-picker face-picker { grid-column: 1/-1; }
+.mode-picker, preset-picker {
   min-width: 0;
   --silver-ink: #c6cdd0;
 }

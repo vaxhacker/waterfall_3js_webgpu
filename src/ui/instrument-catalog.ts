@@ -1,3 +1,4 @@
+import { fieldDials } from '../sim/field-design'
 import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
@@ -17,6 +18,7 @@ import { hallKeys } from '../sim/hall-programs'
 import { resortKeys } from '../sim/resort'
 import { activeProfile, lensKeys, zoomProfile } from '../sim/lens'
 import { darkroomKeys } from '../sim/darkroom-programs'
+import { philterKeys } from '../sim/philter'
 import { bashKeys } from '../sim/bash-programs'
 import { mushikagoKeys } from '../sim/mushikago'
 import { grainKeys } from '../sim/grain-studies'
@@ -26,7 +28,9 @@ import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
 import { sankyoku } from '../sim/sankyoku-design'
+import { apollo } from '../sim/apollo-design'
 import { brin } from '../sim/brin-design'
+import { city } from '../sim/city-design'
 import { rainmaker } from '../sim/rainmaker-design'
 import { tekher } from '../sim/tekher-design'
 import { spirit } from '../sim/spirit-design'
@@ -65,11 +69,13 @@ export const instruments = {
   lens: { title: 'LENS', group: 'Video', keys: lensKeys },
   darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },
   textures: { title: 'Textures', group: 'Video', keys: textureKeys },
+  philter: { title: 'PHiLTER', group: 'Video', keys: philterKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
   fire: { title: 'Fire', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
-  drone: { title: 'Strata', group: 'Sound', bus: 'Drone', keys: ['audioPad','audioDrift','audioDetune'] },
+  drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
   brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Drone', voice: 'Brin', keys: Object.keys(brin.controls) },
+  city: { title: '2815', group: 'Sound', bus: 'Drone', voice: 'City', keys: Object.keys(city.controls) },
   choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
   bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
@@ -77,7 +83,8 @@ export const instruments = {
   grains: { title: 'Grains', group: 'Sound', bus: 'Grains', keys: grainKeys },
   chant: { title: 'Chant', group: 'Sound', bus: 'Chant', monitor: 'Chant', keys: Object.keys(chantControls) },
   synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
-  field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField'] },
+  field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls)] },
+  apollo: { title: 'APOLLO', group: 'Sound', bus: 'Field', voice: 'Apollo', keys: Object.keys(apollo.controls) },
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
   resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
@@ -121,7 +128,8 @@ for (const id of instrumentIds) {
   for (const key of spec.keys) owners.set(key as Field, id)
   if (spec.bus) sources.set(spec.bus, [...(sources.get(spec.bus) ?? []), id])
 }
-export const instrumentFor = (key: Field) => owners.get(key)
+export const instrumentFor = (key: Field, s?: Settings) =>
+  key === 'rasterLines' && s?.filter === 'CRT' && s.look !== 'PlayStation' ? 'philter' : owners.get(key)
 export const instrumentsOn = (bus: Bus): readonly InstrumentId[] => sources.get(bus) ?? []
 export const instrumentOn = (bus: Bus) => instrumentsOn(bus)[0]
 
@@ -145,11 +153,11 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     return { focus: 'opticalFilter', hint: 'Graduated ND and the circular polarizer can rotate.' }
   if (key === 'filterStrength' && s.opticalFilter === 'None')
     return { focus: 'opticalFilter', hint: 'Choose an optical filter to adjust its strength.' }
-  if (instrumentFor(key) === 'textures' && key !== 'look') return textureEntry(key as Parameter, s)
+  if (instrumentFor(key, s) === 'textures' && key !== 'look') return textureEntry(key as Parameter, s)
   const sky = skyboxEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {
-    return { focus: 'filter', hint: 'Choose a video format to edit strength and pixel size.' }
+    return { focus: 'filter', hint: 'Choose a display format in PHiLTER to edit strength and pixel size.' }
   }
   if(key.startsWith('desktop') && (!desktopFor(s.theme) || key==='desktopStripe'&&!desktopFor(s.theme)?.stripes)) {
     return {focus:'theme',hint:key==='desktopStripe'?'Stripes are available in Amiga Workbench and striped desktops.':'Select a classic desktop theme to edit its window effects.'}

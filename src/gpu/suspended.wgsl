@@ -195,8 +195,15 @@ fn orbTap(uv:vec2f,halfTexel:vec2f)->vec3f{
 // The back buffer has no mip chain. Integrate a locally minified image
 // with four bilinear samples aligned to the projected refraction footprint.
 fn orbView(p:vec3f,dir:vec3f,rough:f32)->vec3f{
-  let skyColor=orbSky(dir,rough,orbCone(dir));
-  if(g.detail.z>0.){return skyColor;}
+  let cone=orbCone(dir);
+  let skyColor=orbSky(dir,rough,cone);
+  if(g.detail.z>0.){
+    // A below-water view through glass cannot read the main camera's
+    // unfinished image. Its exit ray sees the same world, even off screen.
+    if(groupLens.probe.w<=0.){return skyColor;}
+    let light=reflectedScene(localWorld,p-groupLens.probe.xyz,dir,rough,cone);
+    return mix(skyColor,light,groupLens.probe.w);
+  }
   let pr=g.vp*vec4f(p+dir*groupLens.finish.w,1.);
   let uv=pr.xy/max(.07,pr.w)*vec2f(.5,-.5)+.5;
   let size=vec2f(textureDimensions(imageBehind));
@@ -266,12 +273,170 @@ fn orbTransmit(p:vec3f,dir:vec3f,n:vec3f,eta:f32,a:Globule,coat:vec3f,ribbon:boo
   return hit.gain*mix(.088*coat,background,clarity);
 }
 
-fn localMirror(p:vec3f,rayDirection:vec3f,rough:f32,cone:f32)->vec3f{
-  let fallback=orbSky(rayDirection,rough,cone);
+// Follow one more ray analytically. The terminating material only reads
+// the existing, form-free surroundings cube. Neither the live color target
+// nor a previous frame can leak into a reflection.
+struct ReturnHit { t:f32, index:u32, n:vec3f, coverage:f32 }
+
+fn ribbonLocal(v:vec3f)->vec3f{
+  let a=groupLens.rotation;
+  let d=v.x*a.w+v.z*a.z;
+  return vec3f(v.x*a.z-v.z*a.w,v.y*a.x+d*a.y,d*a.x-v.y*a.y);
+}
+
+// Same elliptical cross section and twist as ribbonVertex and RibbonProfile.
+// The outer ellipsoid only bounds the search. A ray through the hole misses.
+fn ribbonReturn(p:vec3f,dir:vec3f,index:u32,start:f32,stop:f32)->ReturnHit{
+  let a=groupLens.drops[index];
+  let axes=orbScale(a);
+  let o=ribbonLocal((p-a.ball.xyz)/axes);
+  let v=ribbonLocal(dir/axes);
+  let scale=inverseSqrt(dot(v,v));
+  let widths=groupLens.profile.xy;
+  let twist=groupLens.counts.w;
+  var t=start;
+  for(var step=0u;step<18u;step++){
+    if(t>=stop){break;}
+    let q=o+t*v;
+    let r=max(.00001,length(q.xz));
+    let offset=vec2f(r-groupLens.profile.w,q.y);
+    let tube=length(offset)-widths.x;
+    if(tube>.02){
+      t+=tube*scale;
+      continue;
+    }
+    let u=atan2(q.z,q.x);
+    let angle=groupLens.profile.z+twist*u;
+    let c=cos(angle);
+    let s=sin(angle);
+    let uv=vec2f(dot(offset,vec2f(c,s)),dot(offset,vec2f(-s,c)));
+    let grad=uv/(widths*widths);
+    let norm=sqrt(max(0.,dot(uv,grad)));
+    let tangent=twist*(grad.x*uv.y-grad.y*uv.x)/r;
+    let radial=grad.x*c-grad.y*s;
+    let slope=vec3f((q.x*radial-q.z*tangent)/r,grad.x*s+grad.y*c,(q.z*radial+q.x*tangent)/r);
+    let gap=max(tube,(norm-1.)*norm/max(.00001,length(slope)));
+    if(gap<min(.0016,.12*widths.y)){
+      if(dot(slope,slope)<1e-12){break;}
+      let n=normalize(ribbonRotate(slope)/axes);
+      if(dot(n,dir)<0.){return ReturnHit(t,index,n,smoothstep(0.,.12,-dot(n,dir)));}
+      break;
+    }
+    t+=gap*scale;
+  }
+  return ReturnHit(1e6,index,vec3f(0.),0.);
+}
+
+// Bound the lookup even in a scene with hundreds of drops. Primary forms
+// come before satellites and beads. Include the source body in the pool.
+fn nearbyForms(p:vec3f,dir:vec3f,owner:u32,water:bool,limit:f32,cone:f32)->ReturnHit{
+  var hit=ReturnHit(limit,0u,vec3f(0.),0.);
+  let quality=groupLens.film.w;
+  let count=min(u32(groupLens.counts.x),select(5u,select(12u,20u,quality>=3.),quality>=2.));
+  let partnerIndex=groupLens.drops[owner].link.x;
+  let ribbons=u32(groupLens.counts.z);
+  // Keep one possible second strip in addition to the body itself.
+  // Even dozens of bands then cost at most two narrow-phase traces.
+  var bandStart=limit;
+  var bandEnd=0.;
+  var bandIndex=0u;
+  for(var i=0u;i<=count;i++){
+    let index=select(i,owner,i==count);
+    if(index==owner && i!=count){continue;}
+    let band=index<ribbons;
+    if(!water && ((!band && index==owner) || f32(index)+1.==partnerIndex)){continue;}
+    let a=groupLens.drops[index];
+    let interval=sphereChord(p,dir,a.ball.xyz,orbScale(a));
+    if(interval.y<.0001 || interval.x>=hit.t){continue;}
+    if(band && index!=owner){
+      if(interval.x<bandStart){
+        bandStart=interval.x;
+        bandEnd=interval.y;
+        bandIndex=index;
+      }
+    }else if(band){
+      let start=max(interval.x,select(.035*a.form.w,.0001,water));
+      let other=ribbonReturn(p,dir,index,start,min(interval.y,hit.t));
+      if(other.t<hit.t){hit=other;}
+    }else if(interval.x>.0001){
+      let n=ellipsoidNormal(p+interval.x*dir,a);
+      let area=smoothstep(0.,1.,a.form.w/max(.00001,cone*interval.x));
+      hit=ReturnHit(interval.x,index,n,area*smoothstep(0.,.21,-dot(dir,n)));
+    }
+  }
+  if(bandStart<hit.t){
+    let other=ribbonReturn(p,dir,bandIndex,max(.0001,bandStart),min(bandEnd,hit.t));
+    if(other.t<hit.t){hit=other;}
+  }
+  return hit;
+}
+
+fn returnedLight(p:vec3f,dir:vec3f,hit:ReturnHit,rough:f32,cone:f32)->vec3f{
+  let a=groupLens.drops[hit.index];
+  let location=p+dir*hit.t;
+  let rayDirection=reflect(dir,hit.n);
+  let spread=clamp(cone*(1.+hit.t/max(.04,a.form.w))+.48*rough*rough,.008,.36);
+  let level=clamp(log2(max(1.,f32(textureDimensions(localWorld).x)*spread*.51)),0.,5.);
+  let local=textureSampleLevel(localWorld,linear,rayDirection,level).rgb;
+  let lamps=fixtureReflection(location,rayDirection,max(rough,spread));
+  let metal=groupLens.liquid.y;
+  let eta=groupLens.liquid.x;
+  let f0=(eta-1.)/(eta+1.);
+  let mu=sat(-dot(dir,hit.n));
+  let spec=mix(schlick(f0*f0,mu),metalPower(mu),metal);
+  let hue=groupLens.hue.x+groupLens.hue.y*a.form.y;
+  let pigment=.5+.5*cos(2.*PI*hue+vec3f(0.,-2.0944,2.0944));
+  let dye=mix(vec3f(1.),pigment,groupLens.hue.z);
+  let coating=mix(vec3f(1.),sqrt(dye),.81*metal);
+  var result=(local+lamps)*coating*spec*groupLens.finish.z;
+  if(metal<1.){
+    let inside=refract(dir,hit.n,1./eta);
+    let background=textureSampleLevel(localWorld,linear,inside,level).rgb;
+    let transmission=exp(-2.*groupLens.liquid.z*a.form.w*(1.04-dye));
+    result+=background*transmission*(1.-metal)*(1.-spec);
+  }
+  return result+groupLens.hue.w*pigment*(.34+.88*(1.-mu)*(1.-mu));
+}
+
+fn localMirror(p:vec3f,dir:vec3f,rough:f32,cone:f32,owner:u32)->vec3f{
+  let fallback=orbSky(dir,rough,cone);
   if(groupLens.probe.w<=0.){return fallback;}
-  let offset=p-groupLens.probe.xyz;
-  let light=reflectedScene(localWorld,offset,rayDirection,rough,cone);
-  return mix(fallback,light,groupLens.probe.w);
+  let center=groupLens.probe.xyz;
+  let scene=localHit(localWorld,p-center,dir,rough,cone);
+  // Very rough surfaces integrate a whole hemisphere, so individual
+  // nearby silhouettes lose definition in favor of the filtered capture.
+  let resolved=1.-smoothstep(.29,.74,rough);
+  if(resolved<=0.){return mix(fallback,scene.color,groupLens.probe.w);}
+  let stop=max(.001,dot(center+scene.offset-p,dir));
+  var light=scene.color;
+  let footprint=max(cone,.36*rough*rough);
+  let peer=nearbyForms(p,dir,owner,false,stop,footprint);
+  if(peer.coverage>0.){
+    light=mix(light,returnedLight(p,dir,peer,rough,footprint),peer.coverage);
+  }else if(dir.y<-.025 && g.waves.w*g.surface.w>0.){
+    // Use the captured surface's depth to reject banks behind or in front
+    // of the water. The pool then sees the real forms, including this one.
+    let height=center.y+scene.offset.y;
+    let water=1.-smoothstep(.10,.36,abs(height-g.orrery.w));
+    if(water>0. && p.y>height){
+      let at=p+dir*((height-p.y)/dir.y);
+      let wave=poolSwell(at.xz);
+      let normal=normalize(vec3f(-wave.y,1.,-wave.z));
+      let bounce=reflect(dir,normal);
+      let spread=max(.016,footprint);
+      let back=localHit(localWorld,at-center,bounce,max(rough,.10),spread);
+      let reflected=nearbyForms(at,bounce,owner,true,max(.001,dot(center+back.offset-at,bounce)),spread);
+      var incident=back.color;
+      if(reflected.coverage>0.){
+        incident=mix(incident,returnedLight(at,bounce,reflected,rough,spread),reflected.coverage);
+      }
+      let mu=sat(-dot(dir,normal));
+      let reflectance=mix(.075+schlick(.021,mu),metalPower(mu),ingredientShare(2.));
+      let strength=sat(reflectance*g.waves.w*g.surface.w)*water;
+      light=mix(light,incident,strength);
+    }
+  }
+  return mix(fallback,mix(scene.color,light,resolved),groupLens.probe.w);
 }
 
 @fragment fn sphereFS(v:OrbWindow)->OrbPixel{
@@ -359,7 +524,7 @@ fn localMirror(p:vec3f,rayDirection:vec3f,rough:f32,cone:f32)->vec3f{
   let gloss=max(rough,sqrt(.22*cone));
   let lampWidth=sqrt(rough*rough+.25*cone*cone);
   let light=ggx(n,view,max(.052,gloss),mix(f0*f0,.62,metal))*visibility;
-  let local=localMirror(p,specDirection,rough,cone);
+  let local=localMirror(p,specDirection,rough,cone,v.index);
   let environmentLight=local+fixtureReflection(p,specDirection,lampWidth);
   let reflected=intensity*(r*environmentLight*spec+min(vec3f(17.),lightColor()*light));
   var color=reflected*mix(vec3f(1.),sqrt(dye),.81*metal);
@@ -379,5 +544,9 @@ fn localMirror(p:vec3f,rayDirection:vec3f,rough:f32,cone:f32)->vec3f{
   color+=intensity*groupLens.film.y*r*skyTint()*(.021+.16*grazing);
   let surface=atmospheric(p,gradeTarget(max(color,vec3f(0.)),g.waterGrade));
   let sample=gradeSample(vec4f(surface,select(103.,110.,ribbon)),Z_PROPS,p.y,1.,0.,v.clip.xy);
-  return OrbPixel(sample.color,point.z/point.w,sample.dry,sample.wet,sample.matte);
+  var output=sample.color;
+  // The compact mirror stores only forms over transparent black. Preserve
+  // the distance in alpha to let a nearer bank hide their reflection.
+  if(g.detail.z>0. && g.sampling.w< -1.){output.a=distanceTo;}
+  return OrbPixel(output,point.z/point.w,sample.dry,sample.wet,sample.matte);
 }

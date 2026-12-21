@@ -194,6 +194,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
 export function validateSettings(input: unknown): Settings {
   const values = migrateRoom(record(input))
   const o: Record<string, unknown> = {
+    philterBypass: defaults.philterBypass,
     bashBypass: defaults.bashBypass,
     saverBypass: defaults.saverBypass,
     hallBypass: defaults.hallBypass,

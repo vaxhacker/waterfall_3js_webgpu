@@ -1,0 +1,28 @@
+# BLKH0LE
+
+A stereo delay network can keep a note in the air for several minutes. Open **Mixer**, select a source, return or Master, then choose **Add effect → BLKH0LE**. Playback and sound are separate switches. Browsing sounds and effects leaves both switches alone.
+
+[![BLKH0LE with the Photon ring settings, note pads and tail controls](../studio/blkhole-890.webp)](../studio/blkhole-890.webp)
+
+## Make a cloud from one sound
+
+1. Use a short, clear source such as Steel pan. Set **Mix** near 25% on that source. Try **Glass pulsar** and listen to the pitched sound that follows each strike.
+2. Choose **Photon ring** and let one note ring out. Raise **Duck** to hear the dry strike ahead of the cloud. **Recovery** sets how quickly the cloud rises after a strike.
+3. Try the five pads with the source turned down and the strip still audible. They inject notes directly into the network, bypassing **Predelay**. **Root** transposes the set. **Resonance** emphasizes open fifths and octaves.
+4. Press **Hold** to close the input and sustain the tail. Release it to let new sounds in and resume decay. **Mix** at zero returns the unprocessed signal and retires the tail.
+
+| Sound | Starting point | What to listen for |
+| --- | --- | --- |
+| Distant passing traffic | 2815 on Drone, Deep lens, Mix 15% | The street widens as the tires pass. Keep Sirens low. |
+| A voice after the transmission | APOLLO on Recording, Event horizon, Duck 75% | Speech stays up front. The hiss and gaps take on a pitch. |
+| A wake behind the waterfall | Falls, Last transmission, Mix 10% | Wait 12 seconds for the first reflections. The 240 s decay is much longer than a normal room. |
+
+**Decay** estimates how long low frequencies need to fall 60 dB. **Brilliance** adjusts high-frequency damping. **Orbit** rotates the stereo field through the feedback loop. **Width** controls the difference between left and right.
+
+Power, Hold and Mix keep their positions when you select a program. A scene saves the settings, including the effect order. It does not save the sound already circulating in memory.
+
+## Engineering notes
+
+The eight lines of the [processor](../../src/sim/blkhole-processor.ts) run in an AudioWorklet. The [insert](../../src/sim/blkhole.ts) loads when needed and keeps a dry route if a worklet is unavailable. Reordering across the short digital reverb preserves the long tail. The short reverb must restart in that case to prevent a feedback path while the rack changes.
+
+The [unit checks](../../tests/blkhole.test.mjs) cover control ownership, older files, settings and decay. The [browser measurements](../../tests/blkhole-browser.mjs) measured a 15.01 dB drop over 60 seconds at the 240 s setting. That measurement checks the decay slope over the first minute.

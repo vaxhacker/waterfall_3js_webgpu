@@ -6,14 +6,18 @@ import { checkTestSelection } from '../build/test-selection.mjs'
 
 test('npm test statically imports every Node test file, including nested suites', async (t) => {
   const { scripts } = JSON.parse(await readFile('package.json', 'utf8'))
-  const entry = scripts.test.match(/\btests\/[^\s]+\.mjs\b/)?.[0]
-  assert.ok(entry, 'Identify the npm test entry point')
+  const entries = scripts.test.split(' && ').map((command) => {
+    const entry = command.match(/^node (tests\/[-a-z.]+\.mjs)$/)?.[1]
+    assert.ok(entry, 'Identify the npm test entry point for ' + command)
+    return entry
+  })
+  assert.equal(new Set(entries).size, entries.length, 'A test group is listed twice')
   const { metafile } = await build({
-    entryPoints: [entry], bundle: true, platform: 'node', format: 'esm',
-    packages: 'external', write: false, metafile: true,
+    entryPoints: entries, bundle: true, platform: 'node', format: 'esm',
+    packages: 'external', write: false, metafile: true, outdir: 'out',
   })
   // Dynamic imports might be gated behind --audio or another flag.
-  const visited = new Set([entry])
+  const visited = new Set(entries)
   for (const file of visited) {
     for (const edge of metafile.inputs[file].imports)
       if (!edge.external && edge.kind === 'import-statement') visited.add(edge.path)
@@ -27,7 +31,7 @@ test('npm test statically imports every Node test file, including nested suites'
 
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
   for (const options of [
-    '', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --photo --sessions',
+    '', '--smoke-only --first-visit', '--tour-performance --prewarm', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --photo --sessions',
     '--background --audio --environmental', '--background --two-cores --switch --opening',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',
     '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study',

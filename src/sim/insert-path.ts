@@ -1,6 +1,8 @@
 import { analogStage } from './analog'
 import type { AnalogState } from './analog-design'
 import { audioNodes } from './audio-nodes'
+import { blkholeInsert } from './blkhole'
+import { blkhole, holeFields, type HoleKey } from './blkhole-design'
 import { atAudioTime, delayBank } from './audio-timing'
 import { glueInsert, type KeyReader } from './bus-glue'
 import { masterConverter } from './converter'
@@ -17,7 +19,7 @@ import { reverbInsert, type SpaceLibrary } from './reverb-insert'
 import { headKeys, tape, tapeKey, type TapeDesign } from './tape-design'
 import { tapeStage } from './tape-stage'
 
-type Port = Binding | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
+type Port = Binding | HoleKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
 export type InsertFrame = Partial<Record<Port, number> & AnalogState> & { effectChains?: EffectChains }
 
@@ -41,7 +43,7 @@ function reader<K extends Port, T extends Record<K, number>>(
 export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
-  room?: ReturnType<typeof reverbInsert>,
+  room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>,
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -72,6 +74,7 @@ export function insertPath(
   let bypass: GainNode | undefined
   let compressor: ReturnType<typeof glueInsert> | undefined
   let sampler: ReturnType<typeof masterConverter> | undefined
+  let hole: ReturnType<typeof blkholeInsert> | undefined
   let reverb: ReturnType<typeof reverbInsert> | undefined
   for (let i = 0; i < order.length; i++) {
     const name = order[i]
@@ -91,6 +94,9 @@ export function insertPath(
         connect(end, bypass)
         bypass.connect(next)
       } else connect(end, next)
+    } else if (name === 'BLKH0LE') {
+      hole = cloud?.attach(next) ?? blkholeInsert(next)
+      connect(end, hole.input)
     } else if (name === 'Reverb') {
       reverb = room?.attach(next) ?? reverbInsert(next, library)
       connect(end, reverb.input)
@@ -109,6 +115,7 @@ export function insertPath(
     ? reader(headKeys.map(name => tapeKey(id, name)), tape.defaults)
     : reader(deckFields, tape.defaults, keys))
   const readConverter = sampler && reader(converterKeys, converter.defaults)
+  const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96 }, keys)
   const tapeBypass = aux ? (id === 'TapeA' ? 'audioTapeAHeadBypass' : 'audioTapeBHeadBypass') : keys.audioTapeBypass
   let first = true
@@ -127,13 +134,14 @@ export function insertPath(
   }
 
   function processing() {
-    return reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
+    return !!hole?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
     if (closed) return
     // Do not introduce a dry copy as the final parallel effect bypasses.
     // Its input and wet branch both take a moment to fade out.
     reverb?.route(!parallel || processing())
+    hole?.route(!parallel || processing())
     if (direct) {
       const value = +(parallel && processing())
       // Preserve the original short fade on a parallel Glue-only return.
@@ -157,6 +165,14 @@ export function insertPath(
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
     tone?.update(s)
     if (eq && readEQ) eq.update(readEQ(s))
+    if (hole && readHole) {
+      const before = hole.ready
+      // Master comes after the deck fader. Its note pads must still obey
+      // low listening levels. Channel pads already pass through the fader.
+      const level = s.audioLevel ?? 55
+      hole.update(readHole(s), open && level > 0, id === 'Master' ? Math.min(1, level / 55) : 1)
+      if (direct && !before && hole.ready) void hole.ready.then(route)
+    }
     if (reverb && readReverb) {
       const frame = readReverb(s)
       frame.audioTempo = s.audioTempo ?? 96
@@ -206,6 +222,7 @@ export function insertPath(
     sampler?.close()
     deck?.close()
     reverb?.close()
+    hole?.close()
     alignment?.close()
     eq?.disconnect()
     tone?.close()
@@ -213,7 +230,7 @@ export function insertPath(
     output.disconnect()
   }
   return {
-    order, update, align, close, processing, eq, deck, compressor, sampler, reverb,
+    order, update, align, close, processing, eq, deck, compressor, sampler, reverb, hole,
     level: output.gain,
   }
 }

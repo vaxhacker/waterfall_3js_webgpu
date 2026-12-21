@@ -68,6 +68,7 @@ async function renderWater(page, host) {
       assert.deepEqual(take.meters, [0, 0])
     }
     console.log('Field level 0 / 50 / 100% RMS', off.rms, half.rms, full.rms)
+    await (await import('./field-loop-render.mjs')).checkFieldLoops(page, host, source)
     return half.meters
   } finally { await page.unroute(water, file) }
 }
@@ -120,6 +121,7 @@ export async function checkFieldRecorder(page) {
       const db = (20 * Math.log10(peak)).toFixed(1)
       await rail.and(host.locator(`[aria-valuenow="${db}"]`)).waitFor()
     }
+    await host.screenshot({ path: '.cache/field-900.png' })
     await knob.press('ArrowRight')
     assert.equal(await value(), 51)
     const box = await knob.boundingBox()
@@ -137,6 +139,43 @@ export async function checkFieldRecorder(page) {
     assert.deepEqual(await host.evaluate(el => el.signals), [
       ['pin-setting', 'audioField'], ['map-lfo', { key: 'audioField', bit: 1 }], ['map-lfo', { key: 'audioField', bit: 16 }],
     ])
+    const take = host.getByRole('combobox', { name: 'Recording', exact: true })
+    assert.equal(await take.inputValue(), '0')
+    const before = await value()
+    await take.selectOption({ label: 'Shore wash' })
+    assert.equal(await value(), before)
+    assert.equal(await host.evaluate(el => el.settings.audioFieldTake), 3)
+    await host.evaluate(el => { el.reading = el.shore })
+    await host.locator('.source').getByText('Shore wash').waitFor()
+    const wave = host.locator('.wave')
+    const area = await wave.boundingBox()
+    const touch = (x, y) => page.mouse.click(area.x + area.width * x, area.y + area.height * y)
+    const params = () => host.evaluate(({ settings: s }) => [
+      s.audioFieldIn, s.audioFieldOut, s.audioFieldAttack, s.audioFieldRelease,
+    ])
+    await touch(.1,.8)
+    await touch(.9,.8)
+    await touch(.3,.2)
+    await touch(.78,.2)
+    assert.deepEqual(await params(), [10,90,25,15])
+    const open = host.locator('details > summary')
+    await open.click()
+    await host.getByRole('slider', {name:'Loop in',exact:true}).press('ArrowRight')
+    await host.getByRole('slider', {name:'Fade out',exact:true}).press('ArrowUp')
+    assert.deepEqual(await params(), [11,90,25,16])
+    await host.evaluate(el => { el.reading = { ...el.shore, duration: el.shore.duration * .79 } })
+    await host.locator('.position').getByText(/18\.7 s/).waitFor()
+    await host.screenshot({ path: '.cache/field-open.png' })
+    await host.evaluate(el => { el.style.width = '360px' })
+    await host.screenshot({ path: '.cache/field-360.png' })
+    await host.evaluate(el => { el.style.width = '900px'; el.running = false })
+    await take.selectOption({ label: 'Canopy rain' })
+    assert.equal(await host.locator('.preview').count(), 1)
+    assert.equal(await host.locator('.wave i').count(), 0)
+    await host.locator('.source').getByText('Canopy rain').waitFor()
+    assert.match(await status(), /off or paused/)
+    assert.equal(await host.evaluate(el => el.signals.length), 3, 'no transport or capture command')
+    await host.evaluate(el => { el.running = true })
     await knob.press('Home')
     assert.match(await status(), /Raise Field level/)
     await patch({ audioField: 50, audioLevel: 0 })
@@ -173,7 +212,7 @@ export async function checkFieldRecorder(page) {
             el.settings = { ...el.settings, audioField: level, audioMixFieldDry: 0, audioMixFieldMute: level ? 1 : 0 }
             await el.updateComplete
             await field.updateComplete
-            for (const target of [el, field, screen, ...el.shadowRoot.querySelectorAll('.case,header,footer,.gain')]) {
+            for (const target of [el, field, screen, ...el.shadowRoot.querySelectorAll('.case,header,footer,.gain,.trim,.device-choice,.trim flow-slider'), ...screen.shadowRoot.querySelectorAll('.wave,.source,section')]) {
               if (target.scrollWidth > target.clientWidth + 1) bad.push([theme, width, target.localName, 'overflow'])
             }
             const { x, y } = dial.getBoundingClientRect()

@@ -1192,6 +1192,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     orreryEnabled: boolean
     orrerySolar: boolean
     orreryPhaseLock: boolean
+    philterBypass: boolean
     bashBypass: boolean
     saverBypass: boolean
     hallBypass: boolean
@@ -1258,6 +1259,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
   }
 
 export const defaults: Settings = {
+  philterBypass: false,
   bashBypass: false,
   saverBypass: false,
   hallBypass: false,

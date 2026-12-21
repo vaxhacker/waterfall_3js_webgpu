@@ -1,0 +1,86 @@
+[
+  {
+    "file": "monitor", "day": 2, "title": "Television link", "from": 303, "to": 660,
+    "calls": [
+      [303, 325, "Camera close-up"], [353, 391, "Camera scan"], [456, 481, "Earth in frame"],
+      [553, 586, "Circuit breakers"], [590, 626, "DSKY display"], [635, 659, "Guidance demo"]
+    ]
+  },
+  {
+    "file": "flyby", "day": 2, "title": "Flyby data", "from": 1118, "to": 1553,
+    "calls": [
+      [1118, 1131, "Flight bulletin"], [1131, 1157, "Roll restart"], [1160, 1185, "Stop angle"],
+      [1257, 1275, "Ready to copy"], [1449, 1470.3, "Flyby readback"], [1532, 1553, "Readback check"]
+    ]
+  },
+  {
+    "file": "optics", "day": 2, "title": "Laser tracking", "from": 1556, "to": 1940,
+    "calls": [
+      [1556, 1610, "Guidance uplink"], [1614, 1637, "Computer response"], [1649, 1680, "Telescope check"],
+      [1682, 1717, "Antenna angles"], [1782, 1797, "Cryogenic pressure"], [1878, 1906, "End of test"]
+    ]
+  },
+  {
+    "file": "tunnel", "day": 3, "title": "Tunnel transfer", "from": 1, "to": 326,
+    "calls": [
+      [1, 22, "Open hatch"], [22, 56, "Camera handoff"], [58, 85, "Thermal roll"],
+      [159, 183, "Hatch secure"], [284, 298, "Update notes"], [311, 326, "Trajectory margin"]
+    ]
+  },
+  {
+    "file": "glycol", "day": 3, "title": "Coolant loop", "from": 351, "to": 788,
+    "calls": [
+      [351, 395, "Switch positions"], [400, 415, "Plan updates"], [474, 512, "Copy changes"],
+      [523, 548, "Leak check"], [637, 662, "Pump settings"], [725, 740, "System status"]
+    ]
+  },
+  {
+    "file": "check", "day": 3, "title": "Radio checks", "from": 1938, "to": 2120,
+    "calls": [
+      [1938, 1961, "Signal check"], [1962, 1978, "Drift readings"], [1978, 1992, "Five by"],
+      [2009, 2024, "Clarification"], [2071, 2106, "Thruster update"], [2111, 2120, "Copy"]
+    ]
+  },
+  {
+    "file": "descent", "day": 5, "title": "Eagle telemetry", "from": 1, "to": 236,
+    "calls": [
+      [1, 18, "Undocking"], [20, 44, "Acquisition"], [70, 85, "Burn residuals"],
+      [135, 153, "Altitude report"], [153, 170, "Delta height"], [180, 198, "Tracking"]
+    ]
+  },
+  {
+    "file": "suits", "day": 7, "title": "Suit systems", "from": 248, "to": 572,
+    "calls": [
+      [248, 274, "Suit loop"], [314, 336, "Crew report"], [336, 354, "Oxygen pressure"],
+      [355, 382, "Water supply"], [494, 522, "Confirm readings"], [522, 572, "Control report"]
+    ]
+  },
+  {
+    "file": "rates", "day": 7, "title": "Spacecraft rates", "from": 1257, "to": 1492,
+    "calls": [
+      [1257, 1265, "Call from Houston"], [1275, 1303, "Rotation rates"], [1318, 1356, "Flight report"],
+      [1366, 1377, "Clearance"], [1383, 1444, "Crew response"], [1470, 1492, "Follow-up"]
+    ]
+  },
+  {
+    "file": "samples", "day": 7, "title": "Lunar survey", "from": 1507, "to": 2008,
+    "calls": [
+      [1507, 1526, "Crew questions"], [1533, 1563, "Landing position"], [1613, 1630, "Map search"],
+      [1671, 1695, "Light beam"], [1743, 1764, "Sunlit side"], [1795, 1808, "Photographs"]
+    ]
+  },
+  {
+    "file": "cabin", "day": 7, "title": "Cabin routine", "from": 2082, "to": 2392,
+    "calls": [
+      [2082, 2096, "Soup rating"], [2110, 2148, "Computer entries"], [2171, 2179, "Houston calling"],
+      [2251, 2277, "Flight plan"], [2296, 2326, "Sleep period"], [2357, 2392, "Antenna call"]
+    ]
+  },
+  {
+    "file": "coast", "day": 7, "title": "Homeward coast", "from": 2494, "to": 2762,
+    "calls": [
+      [2494, 2525, "How do you read"], [2525, 2568, "Quiet watch"], [2588, 2629, "Apollo Control"],
+      [2630, 2648, "Velocity update"], [2667, 2707, "Control bulletin"], [2707, 2762, "Radio check"]
+    ]
+  }
+]

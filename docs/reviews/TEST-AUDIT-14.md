@@ -4,7 +4,7 @@ This independent pass used an isolated development snapshot on December 20, 2026
 
 ## What runs
 
-- `npm test` runs [simulation.test.mjs](../../tests/simulation.test.mjs). The original entry point reached all 85 Node test files, including three indirect imports. The [runner guard](../../tests/runner.test.mjs) brings the count to 86. It compares recursively discovered test files with static imports from the package entry point. Adding an unwired test made it fail with the omitted filename. No explicit skip, only or todo markers surfaced in the baseline.
+- `npm test` runs three independent processes for [studio](../../tests/studio-suites.mjs), [world](../../tests/world-suites.mjs) and [simulation](../../tests/simulation.test.mjs) checks. This releases cached modules and test data between groups. The [runner guard](../../tests/runner.test.mjs) traces static imports from all three entry points, including nested suites, and reports any missing files.
 - A plain run reported zero skips. Seventeen conditional blocks in 15 test files register only with `CASCADE_DAWN`. Browser audio uses a separate selection. The runner now prints the two states. Ten other scripts outside the Node and browser entry graphs were manual studies, performance probes or review tools.
 - Browser suites return early. Asking for both `--audio` and `--toolbar` used to select only audio. The [selector](../../build/test-selection.mjs) now rejects conflicts and unknown options before building. The conflicting command exited 1. Tests cover intentional combinations such as `--audio --background`, `--interface --write-paths` and `--smoke-only --color`.
 

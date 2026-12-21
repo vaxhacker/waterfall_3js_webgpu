@@ -1,4 +1,4 @@
-# Frame timing and Showcase performance
+# Frame timing and tour performance
 
 Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for an integrated GPU. [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) cut more work before the first frame. [Device limits](GUIDE.md#device-limits) lists every profile.
 
@@ -206,9 +206,9 @@ These are paired medians from the development builds before and after the CPU ch
 - **River.** Load Niagara's terrain and pin a pour at x = −0.72, z = −4. Each sample advances the [simulation](../src/sim/dynamics.ts) by two 1/120-second ticks. Each version ran three rounds of 45 warm-up frames and 60 measured frames, giving 180 samples per profile. The median body count was 340 and the paired runs finished in identical states.
 - **Live controls.** Reuse the [settings](../src/sim/modulation.ts) that remain unchanged during a frame. Compare animated and blended settings at three positions for each of the 376 scenes in the test build, then time 1,497 samples per version for each example.
 
-## Showcase study
+## Historical Showcase study
 
-Two saved [Chrome Showcase profiles](../tests/showcase.mjs) used SwiftShader, a reduced canvas, shortened holds and two laps each. Each file contains 106 draws including 12 morph starts. The table adds the measured tour-advance and stage-draw sections. The partner constructor is nested in those sections. Adding it again would double count. These elapsed CPU times exclude much of the rest of the frame, asynchronous GPU work and presentation.
+Two saved [Chrome Showcase profiles](../tests/tour-performance.mjs) used SwiftShader, a reduced canvas, shortened holds and two laps each. Each file contains 106 draws including 12 morph starts. The table adds the measured tour-advance and stage-draw sections. The partner constructor is nested in those sections. Adding it again would double count. These elapsed CPU times exclude much of the rest of the frame, asynchronous GPU work and presentation.
 
 | CPU measurement | Before staging | With staging |
 | --- | ---: | ---: |
@@ -297,8 +297,8 @@ The [preview pacer](../src/ui/preview-pacer.ts) remembers outstanding work acros
 | `node tests/pictures.test.mjs` | Cache versions, aborted jobs, request priority and shared live openings |
 | `npm run play -- --test --quality --small --scenes=355,357,362,389` | Render the river, impact, maple and power station in Chrome at High and 768 × 432. Scene numbers here start at zero. |
 | `npm run play -- --test --benchmark` | Unscored course, score download, scene restoration and trace download |
-| `npm run play -- --test --showcase` | Two compressed laps with direct entry |
-| `npm run play -- --test --showcase --prewarm` | First lap after waiting for Tours preparation, second lap with direct entry |
-| `node tests/performance-study.mjs .cache/showcase-profile.json .cache/showcase-prewarm.json` | Summarize the two generated files and measure opening geometry. Omit both paths to run the geometry check alone. |
+| `npm run play -- --test --tour-performance` | Two compressed laps with direct entry |
+| `npm run play -- --test --tour-performance --prewarm` | First lap after waiting for Tours preparation, second lap with direct entry |
+| `node tests/performance-study.mjs .cache/tour-profile.json .cache/tour-prewarm.json` | Summarize the two generated files and measure opening geometry. Omit both paths to run the geometry check alone. |
 
 The WebGPU browser tests explicitly request SwiftShader. For sustained hardware results, use the in-app monitor and scored courses in the actual browsers and report the adapter, browser version and display refresh rate.

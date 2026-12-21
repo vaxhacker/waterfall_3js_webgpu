@@ -159,6 +159,7 @@ export async function checkRack(page) {
       ['EQ', 'eq-studio'],
       ['Tape', 'tape-studio'],
       ['Reverb', 'reverb-device'],
+      ['BLKH0LE', 'blkhole-device'],
     ]) {
       await picker.locator(`[role="option"][data-id="${id}"]`).hover()
       await picker.locator('app-preview .screen[inert] ' + face).waitFor()
@@ -177,7 +178,10 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape'])
     await add('Reverb')
     assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb'])
+    await add('BLKH0LE')
+    assert.deepEqual(await order(), ['Source', 'Glue', 'EQ', 'Tape', 'Reverb', 'BLKH0LE'])
     assert.equal(await mixer.locator('rack-add face-picker').count(), 0)
+    await mixer.getByRole('button', { name: 'Remove BLKH0LE', exact: true }).click()
     await mixer.getByRole('button', { name: 'Remove Reverb' }).click()
     await mixer.getByLabel('Position of Tape').press('Home')
     assert.deepEqual(await order(), ['Source', 'Tape', 'Glue', 'EQ'])
@@ -206,6 +210,17 @@ export async function checkRack(page) {
     })
     assert.deepEqual(await order(), ['Source', 'Reverb'])
     await strip('Master').locator('.owner').click()
+    assert.ok(await mixer.evaluate((el) => el.reveal('audioFxMasterHolePre')))
+    await picker.locator('app-preview blkhole-device').waitFor()
+    assert.deepEqual(await order(), ['Sound','Limiter'])
+    await picker.getByRole('combobox').press('Escape')
+    await add('BLKH0LE')
+    await mixer.locator('blkhole-device').getByRole('slider', { name: 'Predelay', exact: true }).press('End')
+    assert.equal(await read('audioFxMasterHolePre'), 16000)
+    await mixer.getByRole('button', { name: 'Fold BLKH0LE', exact: true }).click()
+    assert.ok(await mixer.evaluate((el) => el.reveal('audioFxMasterHolePre')))
+    assert.ok(await mixer.locator('blkhole-device').getByRole('slider', { name: 'Predelay', exact: true }).isVisible())
+    await mixer.getByRole('button', { name: 'Remove BLKH0LE', exact: true }).click()
     await add('EQ')
     await add('Converter')
     assert.deepEqual(await order(), ['Sound', 'EQ', 'Converter', 'Limiter'])

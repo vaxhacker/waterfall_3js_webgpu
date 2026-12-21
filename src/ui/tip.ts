@@ -24,7 +24,6 @@ const guidance: Record<string, string> = {
   'Skip settings': 'Choose a rock, curve its path with English or start an automatic pattern.',
   'Object settings': 'Choose a floating object and tune how it lands.',
   'Pour settings': 'Choose a nozzle and set the stream direction, pressure and rhythm.',
-  'Slideshow settings': 'Preview transitions and choose how long each scene plays.',
   'Take a tour': 'Play a sequence of scenes with custom timing and transitions.',
   'Time scale': 'Change playback speed without changing the physics settings.',
   'Time per scene': 'Set the time between transitions. Continuous starts the next transition immediately.',

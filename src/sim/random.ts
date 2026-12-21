@@ -564,6 +564,7 @@ export const lockGroups = {
     'bashJitter',
     ...keys(neon.defaults),
     'filter',
+    'philterBypass',
     'filterMix',
     'pixel',
     'space',

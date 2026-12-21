@@ -2,7 +2,7 @@
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch a one-minute tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) &nbsp;·&nbsp; [Browse 459 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) &nbsp;·&nbsp; [Browse 459 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>
@@ -21,7 +21,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 ## A minute at the falls
 
-1. **Press F** for a seven-shot show. Move with **← →** and return with **Esc**. The **Tours** menu also has [65 timed sequences](docs/CATALOG.md#tours), manual presentation and a shuffled slideshow.
+1. Press **F** or open **Tours** to browse [64 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Open the arrow beside Skip to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -65,7 +65,7 @@ Start [After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1iw4ddd).
 
 ## Play a song through the falls
 
-Play music in another tab. Choose **Quick → Open audio input & sidechain → Tab audio**, select the playing tab and enable **Share tab audio**. Press **Whole track**. Listen for an accent and watch the spray, flow, bloom and colour respond together. **Bass hits** sends the kick into the pool. **Cymbals** catches bright percussion. **Long swells** turns chords into mist and colour.
+Play music in another tab. Open **Input → Source**, choose **Tab audio → Share tab audio** and select the tab playing the music. Enable **Share tab audio** in the browser picker. Under **Response**, choose **Whole track**. Leave the simulator’s own sound off if you only want the picture to react.
 
 Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](docs/GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i)
 
@@ -74,6 +74,8 @@ Use **Depth** for more or less motion. Auto sensitivity follows changes in volum
 [![A sheet at the brink, air trapped in maple syrup, a silver pour and two bows in spray](renders/Inside-the-drop.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b)
 
 [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) follows the curve over the lip at arm’s length. It moves into [honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4077ro) and [mercury](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uqy4qo), then pulls back to catch sunlight in the spray. For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](docs/GUIDE.md#photograph-a-drop)
+
+Use **Loupe** or **7** to magnify a detail without moving the camera. Click to pin, scroll to zoom and use **Split** to compare a held image with moving water. In **Apps → [PHiLTER](docs/PHILTER.md)**, compare ten display treatments against the original.
 
 ## Play eight controls at once
 
@@ -96,7 +98,16 @@ Press **L** for **Mixer** and switch on **Audio** on Master. Select a channel na
 
 **Signal path** &nbsp; Instrument → linked channel strip → optional effects. Adjusting the strip in an App also moves the fader in Mixer. Use **Tone** for broad adjustments and **Add effect → Equalizer** for the full spectrum editor. An insert reverb changes just that channel. Send B shares one reverb across several channels.
 
-Rhythmic parts join the scene’s running clock. Natural sounds and sustained notes have room to drift. Try the draggable flower in **Divine Moment of Truth** or follow the interacting rhythms in **BAD MATH**. [Explore the mixer](docs/STUDIO-MAP.md) · [Edit the EQ graph](docs/audio/EQ.md)
+Rhythmic parts join the scene’s running clock. Natural sounds and sustained notes have room to drift. In Strata and Brïn Éo, choose **Enter → Next bar** before raising the level to bring a layer in on the next downbeat. Try the draggable flower in **Divine Moment of Truth** or follow the interacting rhythms in **BAD MATH**. [Explore the mixer](docs/STUDIO-MAP.md) · [Edit the EQ graph](docs/audio/EQ.md)
+
+## Radio traffic after midnight
+
+| [2815](docs/audio/2815.md) | [APOLLO](docs/audio/APOLLO.md) |
+| --- | --- |
+| [![A wet street in 2815 with a taxi crossing between luminous buildings](docs/studio/city-playing.webp)](docs/audio/2815.md) | [![APOLLO 11 receiver, radio level, waveform and tape position](docs/studio/apollo-live.webp)](docs/audio/APOLLO.md) |
+| Drag along the street for more cars. Drag upward to move them away. The chords drift for up to a minute at a time. | Tune in to 66 minutes of Apollo 11 radio. Run through a full reel in **Flight** or jump between 72 conversations in **Scan**. |
+
+Turn on sound and open either instrument in **Apps**. **2815** feeds Drone. **APOLLO** feeds Recording. For a long, pitched echo, use **Add effect → [BLKH0LE](docs/audio/BLKH0LE.md)** on one of those strips. Raise **Duck** to let voices cut through.
 
 ## Color the river
 

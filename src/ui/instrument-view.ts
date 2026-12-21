@@ -24,10 +24,12 @@ import './resort-studio'
 import './lens-controls'
 import './darkroom-studio'
 import './texture'
+import './philter'
 import './bash'
 import './metal-studio'
 import './drone-studio'
 import './brin-studio'
+import './city-studio'
 import './choir-studio'
 import './bells-studio'
 import './falls-studio'
@@ -35,6 +37,7 @@ import './fire-studio'
 import './aviary'
 import './mushikago'
 import './field-recorder'
+import './apollo-studio'
 import './chant-studio'
 import './synth-studio'
 import './designer'
@@ -67,11 +70,13 @@ const elements = {
   lens: literal`lens-controls`,
   darkroom: literal`darkroom-studio`,
   textures: literal`texture-studio`,
+  philter: literal`philter-studio`,
   bash: literal`bash-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
   drone: literal`drone-studio`,
   brin: literal`brin-studio`,
+  city: literal`city-studio`,
   choir: literal`choir-studio`,
   bells: literal`bells-studio`,
   falls: literal`falls-studio`,
@@ -80,6 +85,7 @@ const elements = {
   synth: literal`synth-studio`,
   chant: literal`chant-studio`,
   field: literal`field-recorder`,
+  apollo: literal`apollo-studio`,
   crickets: literal`mushikago-studio`,
   droplets: literal`droplet-studio`,
   drums: literal`break-editor`,
@@ -182,7 +188,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}
       .readTargetDistance=${this.readTargetDistance} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'textures' || this.app === 'saver' || this.app === 'hall' || this.app === 'resort' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`

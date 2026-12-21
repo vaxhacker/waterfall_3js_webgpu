@@ -1,3 +1,4 @@
+import { displayActive } from './philter'
 import { industrialBeds } from './industrial'
 import { branching } from './branches'
 import { chantStyles } from './chant-score'
@@ -198,7 +199,7 @@ export function settingTags(s: Settings) {
   if (s.lensMm) add('lens', 'camera', `${s.lensMm}mm`, `${s.lensMm} mm`)
   if (angleOfView(s) >= 54) add('wide angle')
   if (angleOfView(s) <= 30) add('telephoto', 'long lens', 'close-up')
-  if (s.filter !== 'None') add(s.filter, 'filter')
+  if (displayActive(s)) add(s.filter, 'filter', 'philter')
   const terminal = s.backdrop === 'ASCII sky' || s.backdrop === 'Matrix rain'
   if (terminal)
     add(
@@ -302,7 +303,7 @@ export function settingTags(s: Settings) {
     s.sky === 'Nebula'
   if (surreal) add('surreal', 'mind bending', 'abstract')
   else if (s.look === 'Ultra photorealistic' || s.look === 'Photorealistic') {
-    if (s.liquid === 'Water' && !s.liquidMix && !s.planet && (!s.glitch || s.bashBypass) && s.filter === 'None')
+    if (s.liquid === 'Water' && !s.liquidMix && !s.planet && (!s.glitch || s.bashBypass) && !displayActive(s))
       add('realism', 'realistic', 'hyperrealistic', 'hyper realistic')
   }
   return tags

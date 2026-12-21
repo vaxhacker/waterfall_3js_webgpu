@@ -1,0 +1,160 @@
+// Use the same image-free voice rack as both scene decks. Run genuine
+// decoded archives in OfflineAudioContext without turning on Master audio.
+import assert from 'node:assert/strict'
+
+export async function renderApollo(page,host,loaded) {
+  const water = route => route.fulfill({path:'public/audio/water.wav',contentType:'audio/wav'})
+  await page.route('**/audio/water.wav',water)
+  try {
+    const chain = await host.evaluate(async el => {
+      const {createStudio,defaults} = window.model
+      const rate = 32000
+      async function render(level,mute=0) {
+        const ctx = new OfflineAudioContext(2,rate*4,rate)
+        const studio = createStudio(ctx)
+        try {
+          studio.update(16,0,{...defaults,audioField:0,audioMixFieldSolo:1,audioMixFieldMute:mute,
+            audioApollo:level,audioResponse:0,audioDrops:0,audioMixFieldTapeA:-60,audioMixFieldTapeB:-60},0)
+          const initial = studio.readVoice('Apollo')?.status
+          await studio.ready
+          studio.meterLevels('Field')
+          const output = await ctx.startRendering()
+          const reading = studio.readVoice('Apollo')
+          if (level && !mute) el.frame = reading
+          const meters = [...studio.meterLevels('Field')]
+          const samples = output.getChannelData(0)
+          let peak = 0,energy = 0
+          for (const x of samples) {
+            peak = Math.max(peak, Math.abs(x))
+            energy += x*x
+          }
+          studio.silence()
+          return {initial,status:reading?.status,position:reading?.position,peak,rms:Math.sqrt(energy/samples.length),
+            silent:!studio.readVoice('Apollo'),meters}
+        } finally { studio.close() }
+      }
+      return [await render(0),await render(100),await render(100,1)]
+    })
+    console.log('APOLLO through Recording · off, full, mute',chain)
+    const [off,full,muted] = chain
+    assert.equal(off.peak,0)
+    assert.equal(muted.peak,0)
+    assert.equal(full.initial,'loading')
+    assert.equal(full.status,'receiving')
+    assert.ok(full.rms>.004 && full.peak<.7 && full.silent)
+    assert.ok(full.meters.every(ear=>ear>.001))
+    assert.deepEqual(loaded,['monitor.mp3','monitor.mp3'])
+    const results = await page.evaluate(async () => {
+      const {voiceBuilders,audioNodes,defaults} = window.model
+      const rate = 32000
+      const patches = [
+        {}, {audioApollo:50}, {audioApolloBass:780}, {audioApolloTreble:1200}, {audioApolloTones:-18},
+        {audioApolloFade:100}, {audioApolloNoise:100}, {audioApolloTones:3,audioApolloNoise:100,audioApolloFade:100},
+      ]
+      const ctx = new OfflineAudioContext(patches.length,rate * 7,rate)
+      const start = performance.now()
+      const nodes = audioNodes(ctx)
+      const factory = voiceBuilders().Apollo
+      const merge = ctx.createChannelMerger(patches.length)
+      merge.connect(ctx.destination)
+      const voices = patches.map((settings,i)=>{
+        const bus = ctx.createGain()
+        bus.connect(merge,0,i)
+        const voice = factory(nodes,bus)
+        voice.update({...defaults,audioApollo:100,audioApolloNoise:0,audioApolloFade:0,...settings},0)
+        return voice
+      })
+      await Promise.all(voices.map(voice=>voice.ready))
+      const read = performance.now()
+      const output = await ctx.startRendering()
+      const elapsed = performance.now()
+      const reference = output.getChannelData(0)
+      const channels = patches.map((_,index)=>{
+        const samples = output.getChannelData(index)
+        let peak = 0, energy = 0, difference = 0
+        for (let i=0;i<samples.length;i++) {
+          peak=Math.max(peak,Math.abs(samples[i]))
+          energy+=samples[i]**2
+          difference+=(samples[i]-reference[i])**2
+        }
+        return [peak,Math.sqrt(energy/samples.length),Math.sqrt(difference/samples.length)]
+      })
+      for (const voice of voices) voice.close()
+      nodes.stop()
+      return {channels,decode:read-start,render:elapsed-read}
+    })
+    console.log('APOLLO per-control peak, RMS and change from reference',results)
+    assert.equal(loaded.filter(name=>name==='monitor.mp3').length,3,'one decode shared across parallel voices')
+    const [reference,half,...others] = results.channels
+    assert.ok(Math.abs(reference[1]-2*half[1])<1e-5)
+    for (const [peak,rms,difference] of others) assert.ok(peak<.8 && rms>.001 && difference>.0005)
+    const navigation = await page.evaluate(async () => {
+      const {voiceBuilders,audioNodes,defaults} = window.model
+      const rate=24000
+      const ctx=new OfflineAudioContext(2,rate*14,rate)
+      const nodes=audioNodes(ctx)
+      const factory=voiceBuilders().Apollo
+      const merger=ctx.createChannelMerger(2)
+      merger.connect(ctx.destination)
+      const bus=i=>{const input=ctx.createGain(); input.connect(merger,0,i); return input}
+      const scene={...defaults,audioApollo:80,audioApolloReel:5,audioApolloCall:5,audioApolloScan:1,
+        audioApolloGap:1,audioApolloNoise:0,audioApolloFade:0}
+      const voice=factory(nodes,bus(0))
+      voice.update(scene,0)
+      await voice.ready
+      const frames=[]
+      function take(source) {
+        const {reel,call,position,status}=source.read()
+        frames.push({reel,call,position,status,time:ctx.currentTime})
+      }
+      const times = [1,2.6,3.2,4.7,6,9.3,9.92,11.4,12,12.5,13]
+      const waits=times.map(time=>ctx.suspend(time))
+      const rendering=ctx.startRendering()
+      let b
+      for (const [i,time] of times.entries()) {
+        await waits[i]
+        if (time===1) {
+          b=factory(nodes,bus(1))
+          b.update({...scene,audioApollo:80},time)
+          await b.ready
+        }
+        if (time===2.6) { take(voice); take(b); b.silence() }
+        if (time===3.2) { b.update(scene,time); await b.ready }
+        if (time===4.7) { take(b); b.close() }
+        if (time===6 || time===9.92) {
+          voice.schedule(scene,ctx.currentTime+.008,ctx.currentTime+.148)
+          await voice.ready
+        }
+        if (time===9.3 || time===11.4) take(voice)
+        if (time===12) {
+          voice.update({...scene,audioApolloReel:6,audioApolloCall:1},time)
+          await voice.ready
+        }
+        if (time===12.5) take(voice)
+        if (time===13) voice.close()
+        await ctx.resume()
+      }
+      const output=await rendering
+      const a=output.getChannelData(0)
+      const second=output.getChannelData(1)
+      const peak=(samples,from,to)=>samples.slice(rate*from,rate*to).reduce((m,x)=>Math.max(m,Math.abs(x)),0)
+      return {frames,delta:peak(second.map((x,i)=>x-a[i]),1.8,2.5),
+        paused:peak(second,2.8,3.15),gap:peak(a,9.2,9.99),next:peak(a,11,11.8),retired:peak(a,13.1,14)}
+    })
+    console.log('APOLLO deck join, pause, resume, scan rollover and seek',navigation)
+    const [a,b,resumed,gap,after,seek]=navigation.frames
+    assert.ok(Math.abs(a.position-b.position)<1/24000)
+    assert.ok(navigation.delta<.0001)
+    assert.ok(Math.abs(resumed.position-b.position-1.5)<.02)
+    assert.equal(navigation.paused,0)
+    assert.equal(gap.status,'gap')
+    assert.ok(navigation.gap<1e-6)
+    assert.equal(after.reel,6)
+    assert.equal(after.call,0)
+    assert.ok(navigation.next>.005)
+    assert.equal(seek.call,1)
+    assert.ok(Math.abs(seek.position-19.5)<.03)
+    assert.equal(navigation.retired,0)
+    assert.deepEqual(loaded.slice(-2),['check.mp3','descent.mp3'])
+  } finally { await page.unroute('**/audio/water.wav',water) }
+}

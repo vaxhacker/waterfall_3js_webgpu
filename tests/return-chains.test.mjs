@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import './multitap.test.mjs'
+import './blkhole.test.mjs'
 
 const { outputFiles } = await build({
   stdin: {

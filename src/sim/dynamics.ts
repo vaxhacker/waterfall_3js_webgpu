@@ -1,4 +1,5 @@
 import { dropletRadius } from './drop-profile'
+import { stationRoof } from './station'
 import { insideResort } from './resort'
 export { dropletRadius } from './drop-profile'
 import { FLOOR_RIM, HardFloor } from './hard-floor'
@@ -322,6 +323,8 @@ export class Simulation {
     return this.floor
   }
   time = 0
+  roofAge = 0
+  roofShift = 0
   paused = false
   signalTime = 0
   readonly spheres = new SphereContacts()
@@ -375,6 +378,8 @@ export class Simulation {
     out.budget = this.fractionalTime
     out.seed = this.seed
     out.time = this.time
+    out.roofAge = this.roofAge
+    out.roofShift = this.roofShift
     out.signalTime = this.signalTime
     out.riverTravel = this.riverTravel
     out.skips = this.skips
@@ -412,6 +417,7 @@ export class Simulation {
     this.bodies.length = this.impacts.length = 0
     this.floor = undefined
     this.checker = undefined
+    this.roofShift = this.roofAge = 0
     this.skips = this.budget = this.pourBudget = this.time = this.signalTime = this.riverTravel = 0
     this.outlet = 0
     this.pourAt = null
@@ -744,6 +750,15 @@ export class Simulation {
     this.riverTravel += STEP * riverVelocity(s)
     this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time)
     this.time += STEP
+    if (s.roofWorkers > 0 && stationRoof(s)) {
+      // Count only time on this job. Changing the interval never slides
+      // a walking foot or puts someone halfway through the next crossing.
+      this.roofAge += STEP
+      if (this.roofAge >= s.roofInterval) {
+        this.roofAge = 0
+        this.roofShift++
+      }
+    } else if (this.roofAge || this.roofShift) this.roofShift = this.roofAge = 0
     floor?.tick(s, this.transit, STEP)
     if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
     const stone = this.skipSchedule.tick(STEP, s, this.terrain)

@@ -21,7 +21,7 @@ Crest and dip in the data use 500 ms of signal at a time, sliding in 100 ms incr
 | [Opening night](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=qniljl) | 6 | −12.77 | 3.00 | 5.09 | The Dreaming Reef → The Emerald Window |
 | [Signal orbit](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=62f0px) | 6 | −13.33 | 1.44 | 2.28 | Memory Card Sea → Tunnel Vision |
 | [Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) | 9 | −14.22 | 1.59 | 2.73 | The Sunken Sun → Solar Disc |
-| [Showcase](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) | 7 | −12.14 | 2.46 | 5.49 | The Field Without Us → Grand Canyon · The Lost Spillway |
+| Showcase (retired) | 7 | −12.14 | 2.46 | 5.49 | The Field Without Us → Grand Canyon · The Lost Spillway |
 | [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=z3asz8) | 9 | −10.95 | 1.53 | 3.48 | Dial-Up Paradise → Turbine House |
 | [The Bell of Briarfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=xtcg17) | 11 | −11.27 | 1.84 | 5.48 | Mooncap Grotto → The Frost Seal |
 | [Fractal Fever](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=bfygow) | 6 | −12.79 | — | — | — |

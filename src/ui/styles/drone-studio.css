@@ -97,6 +97,14 @@ header span {
   grid-template-columns: max(112px, 41%) minmax(0, 1fr);
   padding: 8px;
 }
+.device-choice {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) 44%;
+  align-items: center;
+  gap: 9px;
+}
+.device-choice label { color: var(--silver-ink); font-weight: 550; }
+.device-choice select { min-height: 30px; }
 flow-slider {
   row-gap: 4px;
   --ring: var(--aqua);
@@ -391,6 +399,7 @@ p {
       'display display display'
       'preset preset preset'
       'level detune drift'
+      'enter enter enter'
       'scope scope scope'
       'swells swells swells';
     gap: 8px 0;
@@ -401,6 +410,7 @@ p {
   .status { min-height: 36px; min-width: 13.5em; }
   .display { grid-template-rows: auto clamp(199px, 54cqw, 257px) auto; }
   .output flow-slider { grid-area: level; }
+  .device-choice { grid-area: enter; }
   .controls flow-slider:first-child { grid-area: detune; border-left: 1px solid var(--rim); }
   .controls flow-slider:last-child { grid-area: drift; }
   preset-picker { grid-area: preset; }
@@ -411,6 +421,9 @@ p {
   .gesture b { flex-basis: 100%; }
   .gesture { padding-block: 6px; }
   .monitor { padding: 8px; }
+}
+@container (width < 290px) {
+  .device-choice { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
 @container (width < 335px) {
   .chassis {

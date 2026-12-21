@@ -6,7 +6,7 @@ import { resolve } from 'node:path'
 // Exercise a fresh browser profile. This never connects to an existing tab.
 export async function smokeTest(url) {
   const tour = process.argv.includes('--tour')
-  const welcome = process.argv.includes('--welcome')
+  const firstVisit = process.argv.includes('--first-visit')
   const phone = process.argv.includes('--phone')
   const paste = process.argv.includes('--paste')
   if (paste && process.platform !== 'linux') throw Error('Cross-tab paste requires isolated headless Linux')
@@ -40,8 +40,8 @@ export async function smokeTest(url) {
       hasTouch: phone || process.argv.includes('--probe'),
       isMobile: phone,
       deviceScaleFactor: phone ? 2 : 1,
-      reducedMotion: tour || welcome ? 'no-preference' : 'reduce',
-      viewport: phone ? {width:390,height:844} : tour || welcome ? { width: 820, height: 556 } : { width: 1440, height: 900 },
+      reducedMotion: tour || firstVisit ? 'no-preference' : 'reduce',
+      viewport: phone ? {width:390,height:844} : tour || firstVisit ? { width: 820, height: 556 } : { width: 1440, height: 900 },
     })
     // SwiftShader may spend tens of seconds finishing a single frame on CI.
     page.setDefaultTimeout(120000)
@@ -60,14 +60,13 @@ export async function smokeTest(url) {
     page.on('requestfailed', (r) => console.log(r.url(), r.failure()))
     // Exercise the new-visitor path separately in the cold startup test.
     // Most interaction tests start from the returning visitor’s quiet scene.
-    if (!welcome) await page.addInitScript(() => localStorage.setItem('cascade.welcome.v1', 'seen'))
     if (phone) {
       await (await import('./phone-browser.mjs')).checkPhone(page)
       assert.deepEqual(errors, [])
       return
     }
-    if (welcome) {
-      await (await import('./welcome-browser.mjs')).checkWelcome(page, url)
+    if (firstVisit) {
+      await (await import('./tour-entry.mjs')).checkTourEntry(page, url)
       assert.deepEqual(errors, [])
       return
     }
@@ -256,16 +255,14 @@ export async function smokeTest(url) {
       await button('Live tiles').click()
       await button('Close scene library').click()
       await button('Choose a tour').click()
-      await button('Showcase').click()
-      await button('Take a tour').waitFor({ state: 'detached' })
-      await page.mouse.click(570, 345)
-      await button('Take a tour').waitFor()
+      await button('Close tours').click()
       await page.locator('.scene span').filter({ hasText: 'Grand Canyon' }).waitFor()
       await page.keyboard.press('f')
-      await button('Take a tour').waitFor({ state: 'detached' })
+      await button('Close tours').waitFor()
       await page.keyboard.press('Escape')
-      await button('Take a tour').waitFor()
-      console.log('Showcase, click return and keyboard return passed')
+      await button('Close tours').waitFor({ state: 'detached' })
+      await page.locator('.scene span').filter({ hasText: 'Grand Canyon' }).waitFor()
+      console.log('Keyboard tour browsing preserves the current scene')
       await button('Choose a tour').click()
       await page.getByRole('option', { name: 'Midnight desktop', exact: true }).click()
       await button('Present').click()
@@ -503,7 +500,8 @@ export async function smokeTest(url) {
       await button('Light & time').click()
       const apps = (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab'))
       await apps.choose('textures')
-      await page.getByLabel('Texture mode', { exact: true }).selectOption('Comic ink')
+      await page.getByRole('combobox', { name: 'Texture mode' }).click()
+      await page.getByRole('option', { name: 'Comic ink', exact: true }).click()
       await page.getByLabel('Texture preset', { exact: true }).selectOption('Risograph')
       await button('Close Textures').click()
       await button('Object settings').click()
@@ -525,7 +523,8 @@ export async function smokeTest(url) {
       return
     }
     if (tour) {
-      await button('Take a tour').click()
+      await button('Choose a tour').click()
+      await button('Play tour').click()
       await page.locator('.scene').getByText('The Emerald Window', { exact: true }).waitFor()
       await button('Stop tour').click()
       await button('Choose a tour').click()
@@ -539,15 +538,21 @@ export async function smokeTest(url) {
       await page.getByLabel('Search presets').press('Enter')
       await page.locator('.scene').getByText('Hidden Sanctuary', { exact: true }).waitFor()
       await button('Choose a tour').click()
-      await button('Slideshow').click()
-      await page.getByLabel('Time per scene', { exact: true }).press('Home')
-      await button('Cascade morph').click()
-      await button('Start slideshow').click()
-      await button('Stop slideshow').waitFor()
-      await page.locator('.scene span').filter({ hasText: 'Golden Hour' }).waitFor()
-      await button('Stop slideshow').click()
+      await page.getByRole('option', {name: 'In One Breath', exact: true}).click()
+      await button('Play tour').click()
+      await button('Stop tour').waitFor()
+      await button('Hold tour').waitFor()
+      // A six-second hold followed by two blended views can be much longer
+      // on software WebGPU. Wait for the real clock to move before skipping it.
+      await page.waitForFunction(() => document.querySelector('cascade-lab').tour?.elapsedHold > 0.05)
+      await button('Next cue').click()
+      // Second press lands immediately on the destination, even if a full
+      // software-rendered transition would take minutes.
+      if (await page.locator('cascade-lab').evaluate((el) => el.tour?.departing)) await button('Next cue').click()
+      await page.locator('.scene span').filter({ hasText: 'Blue Until Morning' }).waitFor()
+      await button('Stop tour').click()
       assert.deepEqual(errors, [])
-      console.log('Slideshow advanced and stopped through the shared tour player')
+      console.log('Selected tour advances and stops')
       await button('Choose a tour').click()
       const query = page.getByLabel('Search tours')
       for (const [term, title] of [
@@ -567,7 +572,7 @@ export async function smokeTest(url) {
       await button('Play tour').click()
       await page.locator('.scene').getByText('The Emerald Window', { exact: true }).waitFor()
       await button('Stop tour').click()
-      await button('Take a tour').waitFor()
+      await button('Choose a tour').waitFor()
       console.log('Playable tour started and stopped')
       await button('Pause').click()
       const apps = (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab'))
@@ -582,7 +587,7 @@ export async function smokeTest(url) {
         await page.locator('preset-browser').waitFor({ state: 'detached', timeout: 5000 })
         await page.locator('.scene').getByText(title, { exact: true }).waitFor()
         await apps.choose('textures')
-        assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), look)
+        assert.equal(await page.getByRole('combobox', { name: 'Texture mode' }).innerText(), look)
         await button('Close Textures').click()
       }
       await button('Close Simulation').click()
@@ -644,18 +649,18 @@ export async function smokeTest(url) {
       await page.getByText('Base vent rate').waitFor()
       await page.getByRole('tab', { name: 'Waves', exact: true }).click()
       await page.locator('live-math summary').click()
-      await button('Map LFO · Flow rate').click()
-      await button('LFO A · Flow rate').click()
-      await button('LFO B · Flow rate').click()
-      await button('LFO C · Flow rate').click()
-      await button('LFO D · Flow rate').click()
+      await page.locator('flow-inspector').getByRole('button', { name: 'Fluid', exact: true }).click()
+      const inspector = page.locator('flow-inspector')
+      await inspector.getByRole('button', { name: 'Map LFO · Fluidity', exact: true }).click()
+      for (const letter of 'ABCD') {
+        await inspector.getByRole('button', { name: 'LFO ' + letter + ' · Fluidity', exact: true }).click()
+      }
       const { launcher } = await import('./app-launcher.mjs')
       await launcher(page.locator('cascade-lab')).choose('lfo')
       assert.equal(await page.locator('lfo-rack .maplist .route').count(), 4)
       await button('Clear all mappings').click()
       await button('Close LFO Studio').click()
-      await button('Fluid').click()
-      assert.equal(await button('Stop slideshow').count(), 0)
+      assert.equal(await button('Stop tour').count(), 0)
       await page.locator('.scene').click()
       await page.getByLabel('Preset category').selectOption('Space')
       const preview = page.locator('preset-browser canvas')
@@ -669,17 +674,18 @@ export async function smokeTest(url) {
       })
       console.log('Background landscape preparation passed')
       await page.screenshot({ path: '.cache/gallery-live.png' })
+      await page.emulateMedia({reducedMotion:'no-preference'})
       await page.keyboard.press('Escape')
       await button('Choose a tour').click()
-      await button('Slideshow').click()
-      const settings = page.locator('slide-settings')
-      await settings.getByText('Cascade morph', { exact: true }).hover()
-      await settings.locator('canvas[data-time]').waitFor()
-      const startPreview = await settings.locator('canvas').getAttribute('data-time')
+      const settings = page.locator('tour-picker')
+      await settings.getByRole('option', {name:'After dark',exact:true}).hover()
+      const canvas = settings.locator('tour-preview canvas[data-time]')
+      await canvas.waitFor()
+      const startPreview = await canvas.getAttribute('data-time')
       await settings.locator(`canvas[data-time="${startPreview}"]`).waitFor({ state: 'detached' })
-      await page.screenshot({ path: '.cache/slide-live.png' })
+      await page.screenshot({ path: '.cache/tour-live.png' })
       assert.equal(await time.textContent(), frozen)
-      await button('Close playback settings').click()
+      await button('Close tours').click()
       console.log('Math, four LFOs and animated hover preview passed')
       await button('Advance one step (.)').click()
       await page.getByText(frozen, { exact: true }).waitFor({ state: 'hidden' })
@@ -729,14 +735,18 @@ export async function smokeTest(url) {
     assert.equal(await page.locator('flow-select select').first().inputValue(), 'Water')
     await button('Render').click()
     await button('Anti-aliasing · FXAA').click()
-    await page.getByLabel('Filter', { exact: true }).selectOption('BBS ANSI')
-    await page.getByLabel('Filter', { exact: true }).selectOption('None')
     const {launcher} = await import('./app-launcher.mjs')
+    await launcher(page.locator('cascade-lab')).choose('philter')
+    for (const name of ['BBS ANSI', 'None']) {
+      await page.getByRole('combobox', { name: 'Video filter format' }).click()
+      await page.getByRole('option', { name, exact: true }).click()
+    }
+    await button('Close PHiLTER').click()
     await launcher(page.locator('cascade-lab')).choose('interface')
     await page.getByLabel('Window theme', { exact: true }).selectOption('Aero glass')
     await button('Close UI Settings').click()
     await launcher(page.locator('cascade-lab')).choose('textures')
-    assert.equal(await page.getByLabel('Texture mode', { exact: true }).inputValue(), 'Ultra photorealistic')
+    assert.equal(await page.getByRole('combobox', { name: 'Texture mode' }).innerText(), 'Ultra photorealistic')
     await button('Close Textures').click()
     console.log('Display filters and UI theme passed')
     await button('Motion').click()

@@ -8,11 +8,10 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/tours'
       export * from './src/sim/shot'
-      export * from './src/sim/welcome'
+      export { inOneBreath } from './src/sim/in-one-breath'
       export { CameraRig } from './src/sim/camera'
       export { sessionPresets } from './src/sim/audio-design'
       export { dubNotes } from './src/sim/dub-sessions'
-      export { highlights } from './src/sim/show'
       export * from './src/sim/transition'
       export { present } from './src/ui/present'
       export { transitions, SlideTrack } from './src/sim/slides'
@@ -30,11 +29,9 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  highlights, shots, ShotPath, waterMark, CameraRig, introduction, takeFirstVisit, welcomeKey,
+  shots, ShotPath, waterMark, CameraRig, inOneBreath,
   sessionPresets,
   dubNotes,
-  galleryTour,
-  galleryCue,
   cue,
   cueSettings,
   parseTour,
@@ -154,9 +151,8 @@ test('cue jumps reset the clock, rearm waits and honor the last non-looping scen
   assert.equal(player.held, true)
 })
 
-test('all factory tours, both showcases and the gallery keep the listening level, including zero', () => {
-  const gallery = galleryTour(0, cue('Hidden Sanctuary'))
-  for (const tour of [...tours, highlights(false), highlights(true), gallery]) {
+test('all factory tours keep the listening level, including zero', () => {
+  for (const tour of tours) {
     const master = { ...preset(0), audioLevel: 0 }
     for (const c of tour.cues) {
       assert.equal(c.keepVolume, true, `${tour.name} / ${c.scene}`)
@@ -250,7 +246,7 @@ test('tour meters compare the holds across a loop and skip passages without a ho
   assert.deepEqual(measureHandoffs({ edges, levels }), [])
 })
 
-test('showcase tours include directed cameras, and Midnight desktop visits every saver once', () => {
+test('named tours include directed cameras, and Midnight desktop visits every saver once', () => {
   for (const name of ['The Orrery', 'From ice to ocean']) {
     const tour = tours.find((t) => t.name === name)
     assert.deepEqual(parseTour(JSON.stringify(tour)), tour)
@@ -359,55 +355,17 @@ test('fade curves meet at one colored frame independent of the two durations', (
   assert.equal(old.visibility, 0.5)
 })
 
-test('generated slideshows use the tour player, starting here and visiting each scene once', () => {
-  const base = { ...cue('Victoria Falls', 1, 'Soft morph', 0.2, 0.3), swirl: 37 }
-  for (const shuffle of [true, false]) {
-    const raw = galleryTour(6, { ...base, shuffle }, () => 0.25)
-    const edited = raw.cues.map(({scene})=>galleryCue(scene, { ...base, shuffle, hold: 6.5 }))
-    const muted = { ...preset(1), audioLevel: 0 }
-    for(const [i, item] of edited.entries()){
-      assert.equal(item.scene, raw.cues[i].scene)
-      assert.equal(item.hold, 6.5)
-      assert.ok(!('shuffle' in item))
-      assert.equal(cueSettings(item, muted).audioLevel, 0)
-    }
-    const tour = parseTour(JSON.stringify(raw))
-    assert.equal(new Set(tour.cues.map((c) => c.scene)).size, tour.cues.length)
-    const p = new TourPlayer(tour)
-    assert.equal(p.position, 0)
-    assert.equal(p.current.swirl, 37)
-    assert.equal(p.tick(0.71), undefined)
-    assert.ok(Math.abs(p.tick(0.4) - 0.11) < 1e-5)
-    const one = p.current.scene
-    p.advance()
-    assert.notEqual(p.current.scene, one)
-    p.seek(tour.cues.length - 1)
-    assert.equal(p.next.scene, one)
-  }
-})
-
-test('Showcase ends at the declared minute within one frame at every refresh rate', () => {
-  for (const fps of [10, 24, 30, 60, 90, 144]) {
-    const player = new TourPlayer(highlights(true))
-    const track = new SlideTrack()
-    let frame = 0
-    for (; frame <= 61 * fps;) {
-      frame++
-      const dt = player.tick(1 / fps)
-      if (dt === undefined) continue
-      if (!player.next) break
-      const result = track.advance(
-        dt,
-        sceneIndex(player.current.scene),
-        player.current.settings,
-        { ...player.current, hold: 0 },
-        sceneIndex(player.next.scene),
-        player.next.settings,
-      )
-      if (result.complete) player.advance()
-    }
-    assert.ok(Math.abs(frame / fps - 60) < 1 / fps + 1e-8, `${frame} frames at ${fps} Hz`)
-  }
+test('selecting a held tour keeps its first scene until Play, even with loud input', () => {
+  const tour = tours.find(t=>t.name==='Chasing daylight')
+  assert.ok(tour)
+  const player = new TourPlayer(tour, true)
+  for (let i=0;i<360;i++) player.tick(1, 1)
+  assert.equal(player.position, 0)
+  assert.equal(player.elapsedHold, 0)
+  player.toggleHold()
+  player.tick(1)
+  assert.equal(player.elapsedHold, 1)
+  assert.ok(!tours.some(t => ['Showcase','Gallery slideshow','Shuffled gallery'].includes(t.name)))
 })
 
 test('malformed settings are preserved on the shelf even when the payload is falsy', () => {
@@ -541,29 +499,11 @@ test('water landmarks track the same physical landing as the pool and are safe f
         assert.ok(waterMark({...s,waterfallShape,freeze:100,flow:0,riverEnabled:true},kind,u).toArray().every(Number.isFinite))
 })
 
-test('first arrival is an ordinary editable tour, starts at preset zero and only claims one fresh visit', () => {
-  const opening = tours.find(t=>t.name===introduction.name)
+test('In One Breath remains an editable named tour at preset zero', () => {
+  const opening = tours.find(t=>t.name===inOneBreath.name)
   assert.equal(sceneIndex(opening.cues[0].scene),0)
   assert.ok(opening.loop && opening.cues.every(c=>c.keepVolume && c.shot))
   assert.ok(opening.cues.some(c=>c.mode==='Match'))
   assert.deepEqual(parseTour(JSON.stringify(opening)),opening)
-  const url = new URL('https://example.local/falls/')
-  const profile = new Map()
-  const write=()=>({getItem:k=>profile.get(k)??null,setItem:(k,v)=>profile.set(k,v)})
-  assert.equal(takeFirstVisit(url,false,write),true)
-  assert.equal(profile.get(welcomeKey),'seen')
-  assert.equal(takeFirstVisit(url,false,write),false)
-  for (const link of ['#p=2','#scene=abc','#tour=abc','#t=abcd','?lite=1','?cascade-update=1']) {
-    profile.clear()
-    assert.equal(takeFirstVisit(new URL(link,url),false,write),false,link)
-  }
-  for (const key of ['cascade.tours.v1','cascade.pins.v1','cascade.device.v1','cascade.scene-stars.v1']) {
-    profile.clear()
-    profile.set(key,'saved')
-    assert.equal(takeFirstVisit(url,false,write),false,key)
-  }
-  profile.clear()
-  assert.equal(takeFirstVisit(url,true,write),false,'reduced motion, resumed or already interacting')
-  assert.equal(takeFirstVisit(url,false,()=>{throw Error('private window')}),false)
-  assert.equal(takeFirstVisit(url,false,()=>({getItem:()=>null,setItem(){throw Error('quota')}})),false)
+
 })

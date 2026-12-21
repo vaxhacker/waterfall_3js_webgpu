@@ -19,7 +19,8 @@ type Reading = ReturnType<typeof peakReader> & { tap: AudioNode; el: HTMLElement
 export class MenuMeters {
   private readonly clock: VisibleMeter
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly readings = new Map<MeterId, Reading>()
+  // Multiple app rows may monitor one strip. Keep each tap stable across refreshes.
+  private readonly readings = new Map<HTMLElement, Reading>()
   private next = 0
 
   constructor(
@@ -43,7 +44,7 @@ export class MenuMeters {
     this.next = requestAnimationFrame(() => this.clock.hostUpdated())
   }
 
-  private remove(id: MeterId, reading: Reading) {
+  private remove(id: HTMLElement, reading: Reading) {
     reading.disconnect()
     reading.el.style.removeProperty('--l')
     reading.el.style.removeProperty('--r')
@@ -58,21 +59,21 @@ export class MenuMeters {
     if (audio?.state !== 'running' || this.reduced.matches) return
     const s = this.host.settings
     const solo = s && anySolo(s)
-    const seen = new Set<MeterId>()
+    const seen = new Set<HTMLElement>()
     for (const el of this.host.renderRoot.querySelectorAll<HTMLElement>('[data-meter]')) {
       const id = el.dataset.meter as MeterId
       if (sourceStatus(s, id, solo)) continue
       const tap = audio.scopeTap(id)
       if (!tap) continue
-      seen.add(id)
-      let reading = this.readings.get(id)
-      if (reading && (reading.tap !== tap || reading.el !== el)) {
-        this.remove(id, reading)
+      seen.add(el)
+      let reading = this.readings.get(el)
+      if (reading && reading.tap !== tap) {
+        this.remove(el, reading)
         reading = undefined
       }
       if (!reading) {
         reading = { ...peakReader(tap.context, tap), tap, el, left: 0, right: 0 }
-        this.readings.set(id, reading)
+        this.readings.set(el, reading)
       }
       const [l, r] = reading.peaks()
       const left = Math.max(extent(l), reading.left - 12)

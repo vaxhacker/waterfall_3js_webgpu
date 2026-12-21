@@ -247,6 +247,10 @@ test('Only local mirror scenes capture reflections, update one face per frame an
     const active = draw({}, 6)
     assert.ok(active > baseline)
     assert.equal(draw({}, 1), active)
+    // Crossing all the way to clear glass must keep the reflected exit
+    // rays supplied, with no second cube, rebuild or recursive sphere draw.
+    assert.equal(draw({ orbMirror: 0 }, 1), active)
+    assert.equal(draw({ orbMirror: 1 }, 1), active)
     assert.equal(draw({ terrainSeed: s.terrainSeed + 1 }, 6), active)
     assert.ok(draw({ orbLocal: 0 }, 0) < active)
     assert.equal(draw({}, 6), active)

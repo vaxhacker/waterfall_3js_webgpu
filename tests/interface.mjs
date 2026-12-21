@@ -23,6 +23,7 @@ const { outputFiles } = await build({
    import './src/ui/inspector'
    import './src/ui/mixer'
    import {mixerPath,editors} from './src/ui/mixer-address'
+   import {createInsert} from './src/sim/insert'
    import {channelIds,deviceKeys} from './src/sim/insert-design'
    import {instrumentIds,instruments} from './src/ui/instrument-catalog'
    import './src/ui/color-console'
@@ -63,7 +64,7 @@ const { outputFiles } = await build({
    import probeLayout from './src/ui/styles/layout.css'
    window.probeLayout = probeLayout.cssText
    import './src/ui/math'
-   import './src/ui/slides'
+   import './src/ui/tour-library'
    import './src/ui/route-list'
    import {equations, topics} from './src/sim/equations'
    import {applyPatch} from './src/sim/recipe'
@@ -71,7 +72,7 @@ const { outputFiles } = await build({
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
-   window.model={legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
    Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
@@ -127,19 +128,19 @@ try {
   const find = inspector.getByLabel('Search settings', { exact: true })
   assert.equal(await button('Quick').getAttribute('aria-pressed'), 'true')
   await inspector.getByText(/All settings are at their defaults/).waitFor()
-  await inspector.evaluate(el => el.settings = { ...el.settings, flow: 6.11, spray: .345 })
+  await inspector.evaluate((el) => (el.settings = { ...el.settings, flow: 6.11, spray: 0.345 }))
   const quickList = inspector.locator('scene-recipe')
   assert.equal(await quickList.locator('flow-slider').count(), 2)
-  assert.equal(await inspector.getByRole('button', {name:'Scene recipe'}).count(),0)
-  const quickFlow=quickList.getByRole('slider',{name:'Flow rate',exact:true})
+  assert.equal(await inspector.getByRole('button', { name: 'Scene recipe' }).count(), 0)
+  const quickFlow = quickList.getByRole('slider', { name: 'Flow rate', exact: true })
   await quickFlow.focus()
-  await quickFlow.evaluate(input=>{
-    input.value=String(window.model.defaults.flow)
+  await quickFlow.evaluate((input) => {
+    input.value = String(window.model.defaults.flow)
     input.dispatchEvent(new Event('input'))
   })
   await quickFlow.press('ArrowUp')
-  assert.ok(await inspector.evaluate(el=>el.settings.flow>window.model.defaults.flow))
-  await inspector.evaluate(el => el.settings = { ...window.model.defaults, flow:6.11, spray:.345 })
+  assert.ok(await inspector.evaluate((el) => el.settings.flow > window.model.defaults.flow))
+  await inspector.evaluate((el) => (el.settings = { ...window.model.defaults, flow: 6.11, spray: 0.345 }))
   // The slider shares compiled CSS across instances, while each shadow root
   // still inherits its scene color and provides a keyboard focus ring.
   const sliders = inspector.locator('flow-slider')
@@ -242,31 +243,35 @@ try {
   assert.equal(await find.inputValue(), '')
   // An app update can change a title or card order. Restore old stars by
   // title, then exercise the real tile independently of the setting pins.
-  await page.evaluate(()=>localStorage.setItem('cascade.scene-stars.v1',JSON.stringify(['100% Electronica'])))
-  const star=async active=>{
-    await inspector.evaluate(el=>{el.style.visibility='hidden'})
-    await page.evaluate(()=>document.body.append(document.createElement('preset-browser')))
-    const panel=page.locator('preset-browser')
-    const favorites=panel.locator('.saved')
+  await page.evaluate(() =>
+    localStorage.setItem('cascade.scene-stars.v1', JSON.stringify(['100% Electronica'])),
+  )
+  const star = async (active) => {
+    await inspector.evaluate((el) => {
+      el.style.visibility = 'hidden'
+    })
+    await page.evaluate(() => document.body.append(document.createElement('preset-browser')))
+    const panel = page.locator('preset-browser')
+    const favorites = panel.locator('.saved')
     await favorites.click()
-    const title=panel.locator('.card').getByText('300% Electronica',{exact:true})
+    const title = panel.locator('.card').getByText('300% Electronica', { exact: true })
     await title.waitFor()
-    assert.equal(await panel.locator('.card').count(),active?2:1)
+    assert.equal(await panel.locator('.card').count(), active ? 2 : 1)
     await favorites.click()
-    const first=panel.locator('.tile[data-scene="0"] .favorite')
-    assert.equal(await first.getAttribute('aria-pressed'),String(active))
-    if(!active) {
+    const first = panel.locator('.tile[data-scene="0"] .favorite')
+    assert.equal(await first.getAttribute('aria-pressed'), String(active))
+    if (!active) {
       await panel.locator('.tile[data-scene="0"]').hover()
       await first.click()
     }
-    await panel.evaluate(el=>el.remove())
-    await inspector.evaluate(el=>el.style.removeProperty('visibility'))
+    await panel.evaluate((el) => el.remove())
+    await inspector.evaluate((el) => el.style.removeProperty('visibility'))
   }
   await star(false)
   await page.reload()
   await page.addScriptTag({ content: outputFiles[0].text })
   await star(true)
-  await page.evaluate(()=>localStorage.removeItem('cascade.scene-stars.v1'))
+  await page.evaluate(() => localStorage.removeItem('cascade.scene-stars.v1'))
   console.log('Scene stars and renamed presets survived a full reload')
   await button('Favorites').click()
   await button('Unpin Flow rate').click()
@@ -294,6 +299,7 @@ try {
   await (await import('./light-panel.mjs')).checkLightPanel(page)
   await (await import('./infinity-device.mjs')).checkInfinity(page)
   await (await import('./infinity-device.mjs')).checkInfinityAudio(page)
+  await (await import('./blkhole-browser.mjs')).checkHole(page)
   await (await import('./rack-ui.mjs')).checkRack(page)
   await (await import('./analog-ui.mjs')).checkAnalogUI(page)
   await (await import('./reverb-device.mjs')).checkReverbDevice(page)
@@ -306,6 +312,8 @@ try {
   await (await import('./rainmaker-device.mjs')).checkRainmaker(page)
   await (await import('./sankyoku-device.mjs')).checkSankyoku(page)
   await (await import('./brin-device.mjs')).checkBrin(page)
+  await (await import('./apollo-device.mjs')).checkApollo(page)
+  await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
@@ -334,6 +342,7 @@ try {
   await (await import('./darkroom-device.mjs')).checkDarkroom(page)
   await (await import('./lens-device.mjs')).checkLens(page)
   await (await import('./bash-device.mjs')).checkBashDevice(page)
+  await (await import('./philter-device.mjs')).checkPhilter(page)
   await (await import('./texture-device.mjs')).checkTextureDevice(page)
   await (await import('./agate-device.mjs')).checkAgate(page)
   await (await import('./break-device.mjs')).checkBreakDevice(page)
@@ -369,8 +378,8 @@ try {
       captured.set(control, key)
       if (control.getRootNode().host.localName === 'scene-macros') return record(key, 'Macros')
       const color = window.model.colorLocation(key)
-        if (color) return record(key, color)
-        const path = []
+      if (color) return record(key, color)
+      const path = []
       let top = control
       for (let node = control; node && node !== root; node = node.parentNode ?? node.host) {
         if (node.parentNode === root.querySelector('article')) top = node
@@ -380,9 +389,11 @@ try {
           const page = node.view === 'Scene' ? 'Scene › ' + node.editor.processing.sensor : node.view
           return record(key, 'Input › ' + page)
         }
-        if(node.localName==='sound-mixer') return record(key,window.model.mixerPath(key))
-        if(node.localName==='instrument-view') return record(key,'Apps › '+window.model.instruments[node.app].title)
-        if(node.localName==='zone-sends'&&node.effect==='reveal')return record(key,'A/B › Second scene')
+        if (node.localName === 'sound-mixer') return record(key, window.model.mixerPath(key))
+        if (node.localName === 'instrument-view')
+          return record(key, 'Apps › ' + window.model.instruments[node.app].title)
+        if (node.localName === 'zone-sends' && node.effect === 'reveal')
+          return record(key, 'A/B › Second scene')
         if (
           node.parentNode?.localName === 'section' ||
           node.parentNode?.host?.localName === 'rhythm-studio'
@@ -422,31 +433,38 @@ try {
       for (const eq of fields('eq-studio')) {
         if (inspectedEQ.has(eq)) continue
         inspectedEQ.add(eq)
-        const previous=eq.settings
+        const previous = eq.settings
         // Inspect every address under a mode that exposes both curves.
-        const at=eq.book.at
-        eq.settings={...previous,[at('Mode')]:1,
-          [at('AType')]:0,[at('FType')]:0,[at('SideAType')]:0,[at('SideFType')]:0}
+        const at = eq.book.at
+        eq.settings = {
+          ...previous,
+          [at('Mode')]: 1,
+          [at('AType')]: 0,
+          [at('FType')]: 0,
+          [at('SideAType')]: 0,
+          [at('SideFType')]: 0,
+        }
         await eq.updateComplete
-        const picker=eq.shadowRoot.querySelector('select[aria-label="EQ band"]')
+        const picker = eq.shadowRoot.querySelector('select[aria-label="EQ band"]')
         for (const lane of [0, 1]) {
-          eq.lane=lane
+          eq.lane = lane
           for (const band of picker.options) {
-            picker.value=band.value
+            picker.value = band.value
             picker.dispatchEvent(new Event('change'))
             await eq.updateComplete
             await collect(eq.shadowRoot)
           }
         }
-        eq.settings=previous
+        eq.settings = previous
         eq.selected = 0
         eq.lane = 0
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
-      for(const routes of fields('parameter-routes')){
-        const keys=routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
-        if(keys.length===5 && new Set([...keys].map(b=>b.dataset.bit)).size===5) mapped.add(routes.param)
+      for (const routes of fields('parameter-routes')) {
+        const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
+        if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
+          mapped.add(routes.param)
       }
       // Rivet has one row of mapping controls that follows the selected beat.
       for (const bank of fields('break-velocity')) {
@@ -455,13 +473,16 @@ try {
           await bank.updateComplete
           const routes = bank.shadowRoot.querySelector('parameter-routes')
           await routes.updateComplete
-          if (routes.param === input.dataset.setting &&
-            routes.shadowRoot.querySelectorAll('.channels button[data-bit]').length === 5) mapped.add(routes.param)
+          if (
+            routes.param === input.dataset.setting &&
+            routes.shadowRoot.querySelectorAll('.channels button[data-bit]').length === 5
+          )
+            mapped.add(routes.param)
         }
       }
       for (const picker of fields('[data-setting]')) {
         capture(picker, picker.dataset.setting)
-        if(window.schema.includes(picker.dataset.setting))seen.add(picker.dataset.setting)
+        if (window.schema.includes(picker.dataset.setting)) seen.add(picker.dataset.setting)
         if (!picker.ariaLabel || (picker.matches('button') && !picker.getAttribute('aria-description')))
           issues.push(picker.dataset.setting)
       }
@@ -512,8 +533,20 @@ try {
     await bank.updateComplete
     await collect(bank.shadowRoot)
     bank.remove()
-    inspector.settings={...inspector.settings,riverEnabled:true,demo:'Tunnel',demoMix:.5,julia:.5,orbitLight:.4,orbitLens:.3,
-      halation:.5,bloom:.4,glitch:.3,gradeFloor:0,gradeCeiling:8}
+    inspector.settings = {
+      ...inspector.settings,
+      riverEnabled: true,
+      demo: 'Tunnel',
+      demoMix: 0.5,
+      julia: 0.5,
+      orbitLight: 0.4,
+      orbitLens: 0.3,
+      halation: 0.5,
+      bloom: 0.4,
+      glitch: 0.3,
+      gradeFloor: 0,
+      gradeCeiling: 8,
+    }
     for (const nav of root.querySelectorAll('nav button')) {
       nav.click()
       await collect()
@@ -526,6 +559,14 @@ try {
             button.click()
             await collect()
           }
+        }
+        if (inspector.expanded === 'Power station') {
+          const prior = inspector.settings
+          inspector.settings = {
+            ...prior, region: 'Power station', citySluice: 0, cityBasin: 0, hallBays: 0, machineCut: 0,
+          }
+          await collect()
+          inspector.settings = prior
         }
         if (inspector.expanded === 'Pressure & flight') {
           const prior = inspector.settings
@@ -548,21 +589,37 @@ try {
     }
     const input = document.createElement('side-chain')
     input.settings = inspector.settings
-    const detector = new window.model.Sidechain(() => undefined, () => input.settings)
-    input.addEventListener('get-chain', e => e.detail(detector))
+    const detector = new window.model.Sidechain(
+      () => undefined,
+      () => input.settings,
+    )
+    input.addEventListener('get-chain', (e) => e.detail(detector))
     document.body.append(input)
     await input.updateComplete
     await collect(input.shadowRoot)
-    for (const field of ['chainDepth','chainCompAttack','chainEqDGain','sceneDepth','senseDrops','senseFalls']) {
+    for (const field of [
+      'chainDepth',
+      'chainCompAttack',
+      'chainEqDGain',
+      'sceneDepth',
+      'senseDrops',
+      'senseFalls',
+    ]) {
       await input.reveal(field)
       await collect(input.shadowRoot)
     }
     input.remove()
-    const mixer=document.createElement('sound-mixer')
-    mixer.settings={...inspector.settings,audioWander:10,audioArea:30}
+    const mixer = document.createElement('sound-mixer')
+    mixer.settings = { ...inspector.settings, audioWander: 10, audioArea: 30 }
     // This pass enumerates every effect, including those absent from the first preset.
-    const allEffects = Object.fromEntries(['Master', ...window.model.channelIds].map(track=>[track, window.model.editors(track).filter(d =>
-        ['EQ','Tape','Glue','Converter','Reverb'].includes(d))]))
+    const allEffects = Object.fromEntries(
+      ['Master', ...window.model.channelIds].map((track) => [
+        track,
+        window.model
+          .editors(track)
+          .filter((d) => ['EQ', 'Tape', 'Glue', 'Converter', 'Reverb', 'BLKH0LE'].includes(d)),
+      ]),
+    )
     for (const track of Object.keys(allEffects)) {
       const keys = window.model.deviceKeys(track)
       mixer.settings[keys.audioArea] = 35
@@ -571,53 +628,88 @@ try {
     mixer.settings.effectChains = allEffects
     document.body.append(mixer)
     await mixer.updateComplete
-    const consoleRoot=mixer.shadowRoot
+    const consoleRoot = mixer.shadowRoot
     await collect(consoleRoot)
     for (const strip of consoleRoot.querySelectorAll('mix-strip')) {
-      const track=strip.track
+      const track = strip.track
       strip.shadowRoot.querySelector('.owner').click()
       await mixer.updateComplete
-      for(const device of window.model.editors(track)){
-        const row=consoleRoot.querySelector('rack-device[data-device="'+device+'"]')
-        if(!row||mixer.track!==track)issues.push('Wrong device '+track+' '+device)
+      for (const device of window.model.editors(track)) {
+        const row = consoleRoot.querySelector('rack-device[data-device="' + device + '"]')
+        if (!row || mixer.track !== track) issues.push('Wrong device ' + track + ' ' + device)
         else await collect(row)
-        if(device==='Echo'&&row){
+        if (device === 'Echo' && row) {
           // The second bank shares one set of dials between 16 taps.
-          const echo=row.querySelector('echo-device')
-          const original=echo.settings
-          echo.settings={...original,audioReturnEchoMode:1}
+          const echo = row.querySelector('echo-device')
+          const original = echo.settings
+          echo.settings = { ...original, audioReturnEchoMode: 1 }
           await echo.updateComplete
-          const ruler=echo.shadowRoot.querySelector('tap-ruler')
+          const ruler = echo.shadowRoot.querySelector('tap-ruler')
           await ruler.updateComplete
-          for(const stem of ruler.shadowRoot.querySelectorAll('[data-tap]')){
+          for (const stem of ruler.shadowRoot.querySelectorAll('[data-tap]')) {
             stem.click()
             await echo.updateComplete
             await collect(echo.shadowRoot)
           }
-          echo.settings=original
+          echo.settings = original
           await echo.updateComplete
         }
       }
-      const controls=[...strip.shadowRoot.querySelectorAll('audio-fader')].map(el=>el.shadowRoot.querySelector('input'))
-      const tone=strip.shadowRoot.querySelector('strip-tone').shadowRoot
-      controls.push(...strip.shadowRoot.querySelectorAll('[data-setting]'),
-        ...tone.querySelectorAll('[data-setting]'),tone.querySelector('face-picker').shadowRoot.querySelector('[data-setting]'))
-      for(const control of controls){
+      const controls = [...strip.shadowRoot.querySelectorAll('audio-fader')].map((el) =>
+        el.shadowRoot.querySelector('input'),
+      )
+      const tone = strip.shadowRoot.querySelector('strip-tone').shadowRoot
+      controls.push(
+        ...strip.shadowRoot.querySelectorAll('[data-setting]'),
+        ...tone.querySelectorAll('[data-setting]'),
+        tone.querySelector('face-picker').shadowRoot.querySelector('[data-setting]'),
+      )
+      for (const control of controls) {
         control.focus()
         await mixer.updateComplete
-        const route=consoleRoot.querySelector('parameter-routes')
+        const route = consoleRoot.querySelector('parameter-routes')
         await route.updateComplete
-        if(route.param===control.dataset.setting && route.shadowRoot.querySelectorAll('.channels button[data-bit]').length===5)
+        if (
+          route.param === control.dataset.setting &&
+          route.shadowRoot.querySelectorAll('.channels button[data-bit]').length === 5
+        )
           mapped.add(route.param)
       }
     }
-    for(const key of ['audioToneBirdsModel','audioToneTapeAHz','audioToneMasterBypass','audioTapeHiss','audioTapeATubePre','audioTapeBBias','audioTapeAMidQ','audioTapeBAirHz','audioMixRingsTapeA','audioLevel','audioEqEGain','audioEqSideHQ','audioEqBypass','audioMixFallsSolo','audioMixBellsAirHz','audioResponse','audioLimiterCeiling','audioReturnEchoFeedback','audioTapeBHeadBypass','audioReturnReverbBypass','audioRoom','audioFxBirdsReverbMix','audioFxBirdsWanderRate','audioFxMasterEchoLeft','audioFxTapeBRoom','audioFxTapeBReverbBypass']){
-      if(!await mixer.reveal(key))issues.push('Jump to '+key)
+    for (const key of [
+      'audioToneBirdsModel',
+      'audioToneTapeAHz',
+      'audioToneMasterBypass',
+      'audioTapeHiss',
+      'audioTapeATubePre',
+      'audioTapeBBias',
+      'audioTapeAMidQ',
+      'audioTapeBAirHz',
+      'audioMixRingsTapeA',
+      'audioLevel',
+      'audioEqEGain',
+      'audioEqSideHQ',
+      'audioEqBypass',
+      'audioMixFallsSolo',
+      'audioMixBellsAirHz',
+      'audioResponse',
+      'audioLimiterCeiling',
+      'audioReturnEchoFeedback',
+      'audioTapeBHeadBypass',
+      'audioReturnReverbBypass',
+      'audioRoom',
+      'audioFxBirdsReverbMix',
+      'audioFxBirdsWanderRate',
+      'audioFxMasterEchoLeft',
+      'audioFxTapeBRoom',
+      'audioFxTapeBReverbBypass',
+    ]) {
+      if (!(await mixer.reveal(key))) issues.push('Jump to ' + key)
     }
     mixer.remove()
-    for(const app of window.model.instrumentIds){
-      const view=document.createElement('instrument-view')
-      Object.assign(view,{app,settings:inspector.settings,playing:false,audible:false})
+    for (const app of window.model.instrumentIds) {
+      const view = document.createElement('instrument-view')
+      Object.assign(view, { app, settings: inspector.settings, playing: false, audible: false })
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
@@ -633,8 +725,15 @@ try {
       if (app === 'lfo') {
         const rack = view.shadowRoot.querySelector('lfo-rack')
         view.settings = {
-          ...inspector.settings, envelopeA: true, envelopeB: true, envelopeC: true, envelopeD: true,
-          syncA: true, syncB: true, syncC: true, syncD: true,
+          ...inspector.settings,
+          envelopeA: true,
+          envelopeB: true,
+          envelopeC: true,
+          envelopeD: true,
+          syncA: true,
+          syncB: true,
+          syncC: true,
+          syncD: true,
         }
         await view.updateComplete
         for (const button of rack.shadowRoot.querySelectorAll('.bank button')) {
@@ -653,34 +752,48 @@ try {
           for (const dial of device.shadowRoot.querySelectorAll('designer-dial')) {
             await dial.updateComplete
             const control = dial.shadowRoot.querySelector('input')
-            control.focus({preventScroll:true})
+            control.focus({ preventScroll: true })
             await device.updateComplete
             const routes = device.shadowRoot.querySelector('parameter-routes')
             await routes.updateComplete
-            if (routes.param === control.dataset.setting && routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5) {
+            if (
+              routes.param === control.dataset.setting &&
+              routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5
+            ) {
               mapped.add(routes.param)
             }
           }
         }
       }
       if (app === 'orrery') {
-        for (const orreryEnabled of [false,true]) {
-          view.settings = {...inspector.settings,orreryEnabled,orreryPhaseLock:true}
+        for (const orreryEnabled of [false, true]) {
+          view.settings = { ...inspector.settings, orreryEnabled, orreryPhaseLock: true }
           await view.updateComplete
           await collect(view.shadowRoot)
         }
       }
       if (app === 'skybox') {
-        const saved=inspector.settings
-        for (const backdrop of ['Matrix rain','Red eclipse','Sunset clouds']) {
-          view.settings={...inspector.settings, backdrop, orreryEnabled:false, sunlight:1, aerialHaze:1, hazeClouds:1,codeGlow:1, codeDensity:1, sundogs:1,galaxyGain:1}
-          inspector.settings=view.settings
+        const saved = inspector.settings
+        for (const backdrop of ['Matrix rain', 'Red eclipse', 'Sunset clouds']) {
+          view.settings = {
+            ...inspector.settings,
+            backdrop,
+            orreryEnabled: false,
+            sunlight: 1,
+            aerialHaze: 1,
+            hazeClouds: 1,
+            codeGlow: 1,
+            codeDensity: 1,
+            sundogs: 1,
+            galaxyGain: 1,
+          }
+          inspector.settings = view.settings
           await view.updateComplete
           await collect(view.shadowRoot)
         }
-        inspector.settings=saved
+        inspector.settings = saved
       }
-      if (app === 'bash') {
+      if (app === 'philter') {
         // Format controls appear once a video format is selected.
         view.settings = { ...inspector.settings, look: 'Photorealistic', filter: 'CRT' }
         await view.updateComplete
@@ -690,7 +803,7 @@ try {
         // Capture mode-specific controls in their owning window.
         const saved = inspector.settings
         const editor = view.shadowRoot.querySelector('texture-studio')
-        const modes = editor.shadowRoot.querySelector('flow-select').options
+        const modes = editor.shadowRoot.querySelector('face-picker').options.map(mode => mode.id)
         for (const look of modes) {
           view.settings = inspector.settings = { ...saved, look }
           await view.updateComplete
@@ -700,9 +813,9 @@ try {
       }
       view.remove()
     }
-    for(const mode of ['through','zones']){
-      const sends=document.createElement('zone-sends')
-      Object.assign(sends,{mode,settings:inspector.settings})
+    for (const mode of ['through', 'zones']) {
+      const sends = document.createElement('zone-sends')
+      Object.assign(sends, { mode, settings: inspector.settings })
       document.body.append(sends)
       await sends.updateComplete
       await collect(sends.shadowRoot)
@@ -712,35 +825,41 @@ try {
     const grade = document.createElement('color-console')
     // Exercise conditional editors with their own sources present, then
     // test inactive-state guidance separately in color-browser.
-    grade.settings = grade.base = {...inspector.settings,
-      gradeMix:95, neutralTint:12, eqMix:60, toneMix:45,paletteAmount:60,paletteIndexed:47,
-      ...Object.fromEntries(window.model.bands.map(n=>['eq'+n+'Shift',8]))
+    grade.settings = grade.base = {
+      ...inspector.settings,
+      gradeMix: 95,
+      neutralTint: 12,
+      eqMix: 60,
+      toneMix: 45,
+      paletteAmount: 60,
+      paletteIndexed: 47,
+      ...Object.fromEntries(window.model.bands.map((n) => ['eq' + n + 'Shift', 8])),
     }
     document.body.append(grade)
     const { bands, zones, stops, gradeKeys } = window.model
     async function collectColor(changes) {
-      Object.assign(grade,changes)
+      Object.assign(grade, changes)
       await grade.updateComplete
       await collect(grade.shadowRoot)
     }
-    for (const tint of window.model.colorTargets) await collectColor({page:'Tints',tint})
-    for (const band of bands) await collectColor({ page:'Color EQ', band })
+    for (const tint of window.model.colorTargets) await collectColor({ page: 'Tints', tint })
+    for (const band of bands) await collectColor({ page: 'Color EQ', band })
     await collectColor({ neutral: true })
     for (const stop of stops) await collectColor({ page: 'Palette', stop })
     for (const zone of zones) await collectColor({ page: 'Materials', zone })
     await collectColor({ page: 'Tone' })
     for (const key of window.model.effectKeys) {
       if (window.model.legacyColorKey(key)) continue
-      if (!locations[key]) issues.push('Missing local effect path for '+key)
-      if (await grade.reveal(key)) issues.push('Global color claimed effect '+key)
+      if (!locations[key]) issues.push('Missing local effect path for ' + key)
+      if (await grade.reveal(key)) issues.push('Global color claimed effect ' + key)
     }
     for (const key of gradeKeys) {
       if (window.model.legacyColorKey(key)) {
-        if (locations[key] || await grade.reveal(key)) issues.push('Obsolete Color control ' + key)
+        if (locations[key] || (await grade.reveal(key))) issues.push('Obsolete Color control ' + key)
         continue
       }
       if (!locations[key]) issues.push('Missing Color path for ' + key)
-      if (!await grade.reveal(key)) issues.push('Jump to ' + key)
+      if (!(await grade.reveal(key))) issues.push('Jump to ' + key)
     }
     grade.remove()
     for (const patch of [
@@ -799,19 +918,21 @@ try {
   assert.equal(await help.innerText(), await chooser('Shading view').getAttribute('aria-description'))
   await chooser('Shading view').press('Escape')
   await help.waitFor({ state: 'hidden', timeout: 1000 })
-  // The display formats live in Apps → Glitch & Bash. That device's
+  // The display formats live in Apps → PHiLTER. That device's
   // tests cover JPEG and the other format selections and their hints.
   assert.equal(await chooser('Filter').count(), 0)
-  await page.evaluate(()=>{
-    const view=document.createElement('instrument-view')
-    const source=document.querySelector('flow-inspector')
-    Object.assign(view,{app:'interface',settings:source.settings,playing:false,audible:false})
-    view.addEventListener('tune',e=>{ source.settings = view.settings = window.model.applyPatch(view.settings,e.detail) })
+  await page.evaluate(() => {
+    const view = document.createElement('instrument-view')
+    const source = document.querySelector('flow-inspector')
+    Object.assign(view, { app: 'interface', settings: source.settings, playing: false, audible: false })
+    view.addEventListener('tune', (e) => {
+      source.settings = view.settings = window.model.applyPatch(view.settings, e.detail)
+    })
     document.body.append(view)
   })
   await chooser('Text mode').selectOption('PlayStation')
   await chooser('Window theme').selectOption('Aero glass')
-  await page.evaluate(()=>document.querySelector('instrument-view')?.remove())
+  await page.evaluate(() => document.querySelector('instrument-view')?.remove())
   await button('Motion').click()
   await chooser('Camera path').selectOption('Drift')
   await button('Render').click()
@@ -993,53 +1114,54 @@ try {
   assert.ok(rect.y >= list.y && rect.y + rect.height <= list.y + list.height)
   const search = chooser('Search presets')
   const tags = library.getByRole('group', { name: 'Quick tags' })
-  const extra=tags.locator('.more')
-  const facets=library.locator('tag-filters')
-  assert.equal(await facets.count(),0)
-  await library.evaluate(el=>{
-    window.browseActions=[]
-    for(const action of ['choose','mix-with','morph'])el.addEventListener(action,()=>window.browseActions.push(action))
+  const extra = tags.locator('.more')
+  const facets = library.locator('tag-filters')
+  assert.equal(await facets.count(), 0)
+  await library.evaluate((el) => {
+    window.browseActions = []
+    for (const action of ['choose', 'mix-with', 'morph'])
+      el.addEventListener(action, () => window.browseActions.push(action))
   })
-  const selected=library.locator('.tile[data-scene="122"]')
+  const selected = library.locator('.tile[data-scene="122"]')
   await selected.hover()
-  const position=await library.locator('article').evaluate(a=>a.scrollTop)
+  const position = await library.locator('article').evaluate((a) => a.scrollTop)
   await selected.locator('.favorite').click()
-  assert.equal(await selected.locator('.favorite').getAttribute('aria-pressed'),'true')
+  assert.equal(await selected.locator('.favorite').getAttribute('aria-pressed'), 'true')
   await selected.locator('.similar').click()
   assert.ok((await library.locator('h3').textContent()).includes('Similar to'))
-  assert.equal(await cards.count(),24)
-  assert.equal(await selected.count(),0)
+  assert.equal(await cards.count(), 24)
+  assert.equal(await selected.count(), 0)
   await library.locator('.back').click()
-  assert.ok(Math.abs(await library.locator('article').evaluate(a=>a.scrollTop)-position)<2)
-  assert.equal(await selected.locator('.favorite').getAttribute('aria-pressed'),'true')
+  assert.ok(Math.abs((await library.locator('article').evaluate((a) => a.scrollTop)) - position) < 2)
+  assert.equal(await selected.locator('.favorite').getAttribute('aria-pressed'), 'true')
   await tags.locator('.saved').click()
-  assert.equal(await cards.count(),1)
+  assert.equal(await cards.count(), 1)
   await selected.hover()
   await selected.locator('.favorite').click()
-  assert.equal(await cards.count(),0)
+  assert.equal(await cards.count(), 0)
   await library.getByText('Show all scenes').click()
-  assert.equal(await tags.locator('.saved').getAttribute('aria-pressed'),'false')
+  assert.equal(await tags.locator('.saved').getAttribute('aria-pressed'), 'false')
   await extra.click()
-  await facets.getByRole('tab',{name:'Character'}).press('ArrowRight')
-  assert.equal(await facets.getByRole('tab',{name:'Material'}).getAttribute('aria-selected'),'true')
+  await facets.getByRole('tab', { name: 'Character' }).press('ArrowRight')
+  assert.equal(await facets.getByRole('tab', { name: 'Material' }).getAttribute('aria-selected'), 'true')
   await facets.locator('[data-key="#spheres"]').click()
-  const spheres=await cards.count()
-  assert.ok(spheres>=8)
+  const spheres = await cards.count()
+  assert.ok(spheres >= 8)
   await facets.locator('[data-key="#mercury"]').click()
-  assert.ok(await cards.count()>spheres)
+  assert.ok((await cards.count()) > spheres)
   await cards.first().locator('scene-thumb img').waitFor()
   await cards.first().hover()
-  await page.screenshot({path:'.cache/library-facets.png'})
-  const narrowed=await cards.locator('strong').allTextContents()
+  await page.screenshot({ path: '.cache/library-facets.png' })
+  const narrowed = await cards.locator('strong').allTextContents()
   await extra.click()
-  assert.equal(await facets.count(),0)
-  assert.deepEqual(await cards.locator('strong').allTextContents(),narrowed)
-  await tags.getByRole('button',{name:'Remove Mercury filter'}).click()
-  assert.equal(await cards.count(),spheres)
+  assert.equal(await facets.count(), 0)
+  assert.deepEqual(await cards.locator('strong').allTextContents(), narrowed)
+  await tags.getByRole('button', { name: 'Remove Mercury filter' }).click()
+  assert.equal(await cards.count(), spheres)
   await extra.click()
   await facets.locator('.clear').click()
   await extra.click()
-  assert.deepEqual(await page.evaluate(()=>window.browseActions),[])
+  assert.deepEqual(await page.evaluate(() => window.browseActions), [])
   const night = tags.getByRole('button', { name: 'Filter by night' })
   await search.fill('rain')
   const rainCount = await cards.count()
@@ -1116,17 +1238,17 @@ try {
   await page.mouse.up()
   assert.equal(await quick.isVisible(), true)
   assert.equal(await page.evaluate(() => window.morphClicks), 1)
-  const morphBank = quick.getByLabel('Quick morph preset', {exact:true})
-  await morphBank.selectOption({label:'Liquid light'})
-  assert.equal(await quick.getByLabel('Water reveal', {exact:true}).inputValue(), '85')
-  assert.equal(await quick.getByLabel('Edge light', {exact:true}).inputValue(), '56')
-  assert.equal(await quick.getByLabel('Morph shape preset', {exact:true}).count(), 0)
-  await morphBank.selectOption({label:'Prism rush'})
-  assert.equal(await quick.getByLabel('Prism spread', {exact:true}).inputValue(), '80')
-  await morphBank.selectOption({label:'Whirlpool'})
-  assert.equal(await quick.getByLabel('Prism spread', {exact:true}).inputValue(), '0')
-  assert.equal(await quick.getByLabel('Water reveal', {exact:true}).inputValue(), '0')
-  assert.equal(await quick.getByLabel('Edge light', {exact:true}).inputValue(), '0')
+  const morphBank = quick.getByLabel('Quick morph preset', { exact: true })
+  await morphBank.selectOption({ label: 'Liquid light' })
+  assert.equal(await quick.getByLabel('Water reveal', { exact: true }).inputValue(), '85')
+  assert.equal(await quick.getByLabel('Edge light', { exact: true }).inputValue(), '56')
+  assert.equal(await quick.getByLabel('Morph shape preset', { exact: true }).count(), 0)
+  await morphBank.selectOption({ label: 'Prism rush' })
+  assert.equal(await quick.getByLabel('Prism spread', { exact: true }).inputValue(), '80')
+  await morphBank.selectOption({ label: 'Whirlpool' })
+  assert.equal(await quick.getByLabel('Prism spread', { exact: true }).inputValue(), '0')
+  assert.equal(await quick.getByLabel('Water reveal', { exact: true }).inputValue(), '0')
+  assert.equal(await quick.getByLabel('Edge light', { exact: true }).inputValue(), '0')
   await quick.getByLabel('Warp').press('End')
   await quick.getByRole('button', { name: /Start morph/ }).click()
   const quickResult = await page.evaluate(() => window.quickResult)
@@ -1177,10 +1299,16 @@ try {
     assert.ok((await search.boundingBox()).width >= 90, 'Search input width at ' + width)
     if (width === 390) await page.screenshot({ path: '.cache/library-mobile.png' })
     await extra.click()
-    await facets.getByRole('tab',{name:'Sound'}).click()
-    assert.ok((await library.locator('article').boundingBox()).height>96,`grid at ${width}×${height}`)
-    assert.ok(await library.evaluate(el=>el.shadowRoot.querySelector('section').scrollWidth<=el.shadowRoot.querySelector('section').clientWidth+1))
-    if(width===390)await page.screenshot({ path: '.cache/library-mobile-facets.png' })
+    await facets.getByRole('tab', { name: 'Sound' }).click()
+    assert.ok((await library.locator('article').boundingBox()).height > 96, `grid at ${width}×${height}`)
+    assert.ok(
+      await library.evaluate(
+        (el) =>
+          el.shadowRoot.querySelector('section').scrollWidth <=
+          el.shadowRoot.querySelector('section').clientWidth + 1,
+      ),
+    )
+    if (width === 390) await page.screenshot({ path: '.cache/library-mobile-facets.png' })
     await extra.click()
   }
   await page.setViewportSize({ width: 1200, height: 800 })
@@ -1209,50 +1337,12 @@ try {
   assert.equal(previews.current, 0)
   assert.ok(previews.starts >= 3)
   await page.evaluate(() => {
-    const slides = document.createElement('slide-settings')
-    window.starts = window.stops = 0
-    slides.settings = window.model.defaults
-    slides.preview = (canvas, _index, read) => {
-      window.starts++
-      window.currentPreview = read
-      canvas.dataset.ready = 'yes'
-      return () => window.stops++
-    }
-    slides.addEventListener('configure', (e) => (slides.options = e.detail))
-    document.body.replaceChildren(slides)
+    const library = document.createElement('tour-library')
+    library.settings = window.model.defaults
+    document.body.replaceChildren(library)
   })
-  const slides = page.locator('slide-settings')
-  await slides.locator('canvas[data-ready]').waitFor()
-  await slides.getByText('Cut', { exact: true }).click()
-  assert.equal(await chooser('Fade in').count(), 0)
-  await slides.getByText('Cascade morph', { exact: true }).click()
-  await chooser('Time per scene').press('Home')
-  await chooser('First half').press('End')
-  await chooser('Second half').press('Home')
-  assert.deepEqual(await slides.evaluate((el) => el.options), {
-    mode: 'Cascade morph',
-    shuffle: false,
-    in: 0,
-    out: 10,
-    hold: 0,
-  })
-  await slides.getByText('Morph shape', {exact: true}).click()
-  await chooser('Swirl').press('End')
-  assert.equal(await slides.evaluate((el) => el.options.swirl), 100)
-  await slides.getByText('Iris', { exact: true }).hover()
-  assert.match(await slides.getByRole('tooltip').innerText(), /Iris/)
-  assert.equal(await page.evaluate(() => window.currentPreview().mode), 'Iris')
-  await slides.getByText('Reset', { exact: true }).click()
-  assert.equal(await chooser('Time per scene').inputValue(), '14')
-  await page.screenshot({ path: '.cache/slides.png' })
-  await slides.getByText('Random', { exact: true }).click()
-  assert.equal(await slides.evaluate((el) => el.options.shuffle), true)
-  const beat = slides.getByRole('checkbox',{name:'Hold the drop'})
-  assert.equal(await beat.isChecked(),false)
-  await beat.click()
-  await slides.getByLabel('Attack window').press('End')
-  assert.equal(await slides.evaluate(el=>el.options.accentWindow),5)
-  await slides.getByRole('button', { name: 'Tours', exact: true }).click()
+  const slides = page.locator('tour-library')
+  assert.equal(await slides.getByText(/^(?:Showcase|Slideshow)$/).count(), 0)
   const picker = slides.locator('tour-picker')
   const afterDark = picker.getByRole('option', { name: 'After dark', exact: true })
   const edit = slides.getByRole('button', { name: 'Edit tour', exact: true })
@@ -1282,7 +1372,7 @@ try {
       'Picker overflow at ' + width,
     )
     const play = await slides.getByRole('button', { name: 'Play tour' }).boundingBox()
-    assert.ok(play.y + play.height <= 640, 'Cannot play without scrolling at ' + width)
+    assert.ok(play.y >= 0 && play.y + play.height <= page.viewportSize().height, 'Cannot play without scrolling at ' + width)
     if (width === 390) await page.screenshot({ path: '.cache/tours-mobile.png' })
   }
   await page.setViewportSize({ width: 1200, height: 800 })
@@ -1309,24 +1399,26 @@ try {
   await slides.getByRole('button', { name: 'Apply Camera moves preset', exact: true }).click()
   await chooser('Move · Ease').press('Home')
   await chooser('Move target').selectOption('Lip')
-  await beat.click()
+  await slides.getByRole('checkbox', { name: 'Hold the drop' }).click()
   await chooser('Transition 2').selectOption('Match')
-  await slides.getByText('Match controls',{exact:true}).click()
+  await slides.getByText('Match controls', { exact: true }).click()
   await chooser('Match cuts preset').selectOption('Horizon')
   await slides.getByRole('button', { name: 'Apply Match cuts preset', exact: true }).click()
-  const matched=slides.locator('match-controls')
-  await matched.getByRole('button',{name:'Use probe · Arriving'}).click()
-  assert.match(await matched.locator('p[role=status]').textContent(),/Pin a point/)
-  await slides.evaluate(el=>el.addEventListener('read-mark',e=>e.detail([1.17,2.22,-3.013]),{once:true}))
-  await matched.getByRole('button',{name:'Use probe · Arriving'}).click()
+  const matched = slides.locator('match-controls')
+  await matched.getByRole('button', { name: 'Use probe · Arriving' }).click()
+  assert.match(await matched.locator('p[role=status]').textContent(), /Pin a point/)
+  await slides.evaluate((el) =>
+    el.addEventListener('read-mark', (e) => e.detail([1.17, 2.22, -3.013]), { once: true }),
+  )
+  await matched.getByRole('button', { name: 'Use probe · Arriving' }).click()
   await chooser('Dissolve').press('Home')
-  await page.setViewportSize({width:320,height:610})
-  for(const id of ['match-controls','shot-controls','cue-rhythm']){
-    const extra=await slides.locator(id).evaluate(el=>el.scrollWidth-el.clientWidth)
-    assert.ok(extra<=1,id+' overflows by '+extra)
+  await page.setViewportSize({ width: 320, height: 610 })
+  for (const id of ['match-controls', 'shot-controls', 'cue-rhythm']) {
+    const extra = await slides.locator(id).evaluate((el) => el.scrollWidth - el.clientWidth)
+    assert.ok(extra <= 1, id + ' overflows by ' + extra)
   }
-  await matched.screenshot({path:'.cache/match-controls.png'})
-  await page.setViewportSize({width:920,height:850})
+  await matched.screenshot({ path: '.cache/match-controls.png' })
+  await page.setViewportSize({ width: 920, height: 850 })
   await chooser('Move up cue 2').click()
   await slides.getByRole('button', { name: '+ Current settings', exact: true }).click()
   await slides.evaluate((el) => el.addEventListener('play-tour', (e) => (window.played = e.detail)))
@@ -1335,8 +1427,11 @@ try {
   assert.equal(tour.cues[0].scene, 'Black Mass')
   assert.equal(tour.cues[0].hold, 2.5)
   const first = tour.cues[0]
-  assert.deepEqual([first.mode,first.matchTo,first.matchBX,first.matchBZ,first.matchBlend],['Match',4,1.17,-3.01,0])
-  assert.deepEqual([first.shot.target,first.shot.ease,first.accentWindow],['Lip',0,.7])
+  assert.deepEqual(
+    [first.mode, first.matchTo, first.matchBX, first.matchBZ, first.matchBlend],
+    ['Match', 4, 1.17, -3.01, 0],
+  )
+  assert.deepEqual([first.shot.target, first.shot.ease, first.accentWindow], ['Lip', 0, 0.7])
   assert.equal(tour.cues[2].settings.liquid, 'Water')
   await edit.click()
   await edit.press('Enter')
@@ -1345,25 +1440,27 @@ try {
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
   const fileEvent = page.waitForEvent('download')
-  await slides.getByRole('button', {name:'Download JSON'}).click()
+  await slides.getByRole('button', { name: 'Download JSON' }).click()
   const tourFile = await fileEvent
   assert.match(tourFile.suggestedFilename(), /WaterfallSim-tour-[0-9]+\.json$/)
   const rawTour = await readFile(await tourFile.path())
   assert.deepEqual(JSON.parse(rawTour.toString()), tour)
   const fileSelector = page.waitForEvent('filechooser')
-  await slides.getByRole('button', {name:'Open JSON'}).click()
+  await slides.getByRole('button', { name: 'Open JSON' }).click()
   const fileInput = await fileSelector
-  const packedTour = (buffer) => ({name:'live.json',mimeType:'application/json',buffer})
+  const packedTour = (buffer) => ({ name: 'live.json', mimeType: 'application/json', buffer })
   await fileInput.setFiles(packedTour(Buffer.from('invalid')))
   await slides.getByText(/Could not open tour/).waitFor()
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
   await chooser('Tour name').fill('A temporary edit')
   await slides.locator('tour-editor input[type=file]').setInputFiles(packedTour(rawTour))
   await slides.getByText(/Opened “My tour”/).waitFor()
-  assert.equal(await chooser('Tour name').inputValue(),'My tour')
-  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()),tour)
-  await page.setViewportSize({width:320,height:568})
-  assert.ok(await slides.locator('tour-editor .transfer').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+  assert.equal(await chooser('Tour name').inputValue(), 'My tour')
+  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
+  await page.setViewportSize({ width: 320, height: 568 })
+  assert.ok(
+    await slides.locator('tour-editor .transfer').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  )
   await chooser('Tour JSON').fill(JSON.stringify({ ...tour, loop: false, name: 'No loop' }))
   await slides.getByRole('button', { name: 'Import tour' }).click()
   assert.equal(await chooser('Tour name').inputValue(), 'No loop')
@@ -1386,7 +1483,6 @@ try {
   )
   assert.deepEqual(overflow, [])
   await slides.evaluate((el) => el.remove())
-  assert.deepEqual(await page.evaluate(() => [window.starts, window.stops]), [1, 1])
   console.log('Stable equation layouts, responsive library and transition controls passed')
   assert.deepEqual(errors, [])
   console.log('Lit controls passed', result)

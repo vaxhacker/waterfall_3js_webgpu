@@ -1,5 +1,6 @@
 import { analogStage } from './analog'
 import type { MixTiming } from './audio-timing'
+import { BarEntry } from './bar-entry'
 import { scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
 import { createVoiceRack, voiceBuilders } from './voice-rack'
@@ -9,7 +10,8 @@ import { forgeBell, type HammerBlow } from './forge-bell'
 import { audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
-import { createFieldMonitor } from './field-monitor'
+import { fieldLibrary } from './field-library'
+import { createFieldPlayer } from './field-player'
 import { createGrains } from './grain-player'
 export { grainPitch, grainShape } from './grain-player'
 import { createChant } from './chant'
@@ -81,6 +83,7 @@ export function soundLibrary(ctx: BaseAudioContext) {
   const recording = read('audio/water.wav')
     .then((buffer) => ({ buffer, start: joinLoop(buffer) }))
     .catch(() => undefined)
+  const fields = fieldLibrary(ctx, recording, joinLoop)
   const reversed = new WeakMap<AudioBuffer, AudioBuffer>()
   function backwards(source: AudioBuffer) {
     let result = reversed.get(source)
@@ -91,7 +94,8 @@ export function soundLibrary(ctx: BaseAudioContext) {
     return result
   }
   const rooms = new Map<number, Promise<AudioBuffer>>()
-  return { read, gorge, noise, start, recording, rooms, backwards, voices: voiceBuilders(), close: () => pending.abort() }
+  return { read, gorge, noise, start, recording, fields, rooms, backwards, voices: voiceBuilders(),
+    close() { fields.close(); pending.abort() } }
 }
 
 export function createStudio(
@@ -141,7 +145,8 @@ export function createStudio(
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, dryBus.input, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
-  const instruments = createVoiceRack(nodes, inputs, library.voices)
+  const timeline = new PulseClock()
+  const instruments = createVoiceRack(nodes, inputs, library.voices, timeline)
   dryBus.output.connect(sum)
   const ping = echoPlayer(nodes, sum, dryBus.input, tape.b.input, id =>
     id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
@@ -178,7 +183,6 @@ export function createStudio(
   const water = falls.inlet
   const noise = library.noise
   const percussion = createPercussion(nodes, noise, inputs.Rings)
-  const timeline = new PulseClock()
   const infinity = createInfinity(nodes, inputs.Drums, timeline)
   const sequencer = createSequencer(nodes, inputs.Synth, edge)
   let chant: ReturnType<typeof createChant> | undefined
@@ -198,22 +202,12 @@ export function createStudio(
   wind.start(0, 1.1)
   const cascade = whitewater(nodes, deep, wind, water)
   const field = gain(0)
-  const fieldMonitor = createFieldMonitor(ctx)
   const { substitute } = cascade
   substitute.connect(field).connect(recording.inlet)
+  const waterPlayer = createFieldPlayer(nodes, library.fields, field, substitute)
   let sample = noise
   const ready = library.recording.then((clip) => {
-    if (pending.signal.aborted) return
-    fieldMonitor.loaded(clip)
-    if (!clip) return
-    const source = loop(clip.buffer, 1)
-    source.loopStart = clip.start
-    const fade = gain(0)
-    source.connect(fade).connect(field)
-    source.start(0, source.loopStart)
-    sample = clip.buffer
-    set(fade.gain, 1, 0.12)
-    set(substitute.gain, 0, 0.12)
+    if (clip && !pending.signal.aborted) sample = clip.buffer
   })
 
   const metal = gain(0)
@@ -231,6 +225,7 @@ export function createStudio(
   // Slowly overlapping voices breathe at incommensurate rates. Two adjacent
   // fundamentals beat against one another as the detune control opens.
   const pad = gain(0)
+  const padEntry = new BarEntry(pad.gain, timeline)
   pad.connect(inputs.Drone)
   const voices = [1, 1, 1.5, 2, 2.25, 3.75].map((ratio, i) => {
     const o = oscillator(110 * ratio, i === 2 ? 'triangle' : 'sine')
@@ -297,6 +292,7 @@ export function createStudio(
   function pulse(step: number, time: number, tick: number, swing: number) {
     const s = pulseDesign(swing)
     const j = step % 16
+    if (!j) padEntry.downbeat(time)
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) percussion.pulse(s, step, time)
     if (s.audioSynth) sequencer.pulse(s, step, time, tick)
@@ -326,16 +322,19 @@ export function createStudio(
     const horizon = now + scheduleAhead
     const s = design
     const tick = 15 / s.audioTempo
+    waterPlayer.update(s)
     soundscape?.schedule(s, now, horizon)
     wildlife?.schedule(s, now, horizon)
     fire?.schedule(s, now, horizon)
     chant?.schedule(s, now, horizon)
     instruments.schedule(s, now, horizon)
     if (timer === undefined) {
-      // The voice rack cancels queued strikes on pause. Other strips keep
-      // their scheduled nodes, so only restore the rack's future attacks.
-      for (const p of timeline.resume(clock, now))
+      // Restore only the voice rack's queued strikes and pending Strata
+      // entrance. Other strips keep their scheduled nodes across a pause.
+      for (const p of timeline.resume(clock, now)) {
+        if (p.step % 16 === 0) padEntry.downbeat(p.time)
         instruments.pulse(pulseDesign(p.swing), p.step, p.swung, p.seconds)
+      }
     }
     timeline.schedule(clock, horizon, tick, s.audioSwing, ({ step, time, seconds, swing, swung }) => {
       // The straight pulse can be past while a swung attack is still due.
@@ -362,6 +361,7 @@ export function createStudio(
 
   function silence() {
     infinity.stop()
+    padEntry.pause(ctx.currentTime)
     instruments.silence()
     ping.stop()
     master.scope.monitor()
@@ -432,9 +432,10 @@ export function createStudio(
     }
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
     cascade.update(s, intensity)
+    waterPlayer.update(s)
     set(field.gain, s.audioField * 0.01)
     grains.update(s)
-    set(pad.gain, s.audioPad * 0.0016)
+    padEntry.update(s.audioPad * 0.0016, s.audioPadEnter, ctx.currentTime)
     voices.forEach(({ o, motion, ratio }, i) => {
       set(o.frequency, ratio * s.audioRoot, 0.12)
       set(o.detune, (i % 2 ? -1 : 1) * s.audioDetune * (1 - i * 0.12))
@@ -458,6 +459,7 @@ export function createStudio(
     pending.abort()
     chant?.stop()
     carrierPair?.stop()
+    waterPlayer.close()
     instruments.close()
     nodes.stop()
     grains.close()
@@ -470,10 +472,14 @@ export function createStudio(
   }
   const meterLevels: MeterReader = (id) => (timer === undefined ? noSignal : mixer.meterLevels(id))
   return {
-    get ready() { return Promise.all([ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
+      if (id === 'Strata') {
+        const time = ctx.currentTime
+        return timer !== undefined && padEntry.waiting(time) ? { time, waiting: true } : undefined
+      }
       if (id === 'Chant') return timer === undefined ? undefined : chant?.read()
       if (id === 'Synth') return timer === undefined ? undefined : sequencer.read()
       return instruments.read(id)
@@ -484,7 +490,7 @@ export function createStudio(
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
     tapMeter: tape.a.effect.readTaps,
     grainMeter: grains.meter,
-    readField: () => timer === undefined ? undefined : fieldMonitor.read(),
+    readField: () => timer === undefined ? undefined : waterPlayer.read(),
     holdGrain: (pitch: number) => timer === undefined ? undefined : grains.hold(design, pitch),
     inputs,
     schedule,

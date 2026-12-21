@@ -2,10 +2,10 @@
 // returns. Fail before building if an earlier return would hide a selection.
 const dedicated = [
   '--balance', '--audio', '--environmental', '--artwork', '--window-performance', '--toolbar', '--switch',
-  '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--showcase',
+  '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--tour-performance',
 ]
 const smoke = [
-  '--welcome', '--tour', '--paste', '--controls', '--studio', '--library', '--capture',
+  '--first-visit', '--tour', '--paste', '--controls', '--studio', '--library', '--capture',
   '--optics', '--benchmark', '--pictures', '--desktop', '--crossfader', '--skins', '--links',
   '--orrery', '--skybox', '--bash', '--textures',
   '--phone', '--limits', '--windows', '--probe', '--photo', '--sessions', '--music-live', '--source-windows', '--actions', '--color',
@@ -43,7 +43,7 @@ export function checkTestSelection(args) {
   }
   if (!runSmoke && !isBalance && journey) throw Error(`Cannot run ${journey} with ${suite}`)
   if (suite === '--quality') allow('--baseline', '--gallery', '--pan', '--timed', '--small')
-  if (suite === '--showcase') allow('--prewarm')
+  if (suite === '--tour-performance') allow('--prewarm')
   if (suite === '--startup') allow('--first-frame')
   if (suite === '--switch') allow('--opening')
   if (isBalance && !journey) allow('--dry')

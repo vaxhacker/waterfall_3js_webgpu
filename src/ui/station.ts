@@ -1,4 +1,5 @@
-import { stationDefaults, stationRecipes } from '../sim/station'
+import type { Settings } from '../sim/settings'
+import { stationDefaults, stationRecipes, stationRoof } from '../sim/station'
 import type { ParameterBankSpec } from './parameter-bank'
 
 export const stationBank = {
@@ -8,6 +9,7 @@ export const stationBank = {
   recipes: stationRecipes,
   fields: ['windows', 'windowCoverage', 'windowKelvin', 'windowVariation', 'windowSpill'],
   groups: [
+    { title: 'Roof crew', fields: ['roofWorkers', 'roofInterval'], open: true },
     { title: 'Glass & interiors', fields: ['hallDepth', 'windowHaze', 'windowReflection', 'sashWidth'] },
     {
       title: 'Gates & chimneys',
@@ -15,3 +17,6 @@ export const stationBank = {
     },
   ],
 } as const satisfies ParameterBankSpec
+
+const withoutCrew = { ...stationBank, groups: stationBank.groups.slice(1) }
+export const stationControlsFor = (s: Settings) => stationRoof(s) ? stationBank : withoutCrew

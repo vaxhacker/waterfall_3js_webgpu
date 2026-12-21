@@ -183,7 +183,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   bed: 'Change how stone and the submerged bed scatter and reflect light.',
   space: 'Bend the scene or connect opposite pool edges with a twist.',
   path: 'Move the camera automatically. Upstream frames the optional river.',
-  filter: 'Process the image after film and lens effects.',
+  filter: 'Choose a display format after film and lens effects. PHiLTER changes the finished image.',
+  philterBypass: 'Compare the original output without losing the selected format, strength or pixel size.',
   stock: 'Choose a film-inspired response curve. Set its contribution with stock strength.',
   theme:
     'Choose the color, glass and shape of the windows. Classic desktops also change the controls, lettering and title bars.',
@@ -412,7 +413,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   filmMix: 'Blend the chosen stock response into the image.',
   glitch: 'Blend in digital damage across the enabled materials. Zero passes the picture through with all other settings intact.',
   bashHeight: 'Group adjacent scanlines into taller displaced strips. Raise Horizontal tear to see the slices.',
-  bashWidth: 'Scale the damaged tiles independently of the display filter. Block loss controls how many break up.',
+  bashWidth: 'Scale damaged tiles relative to Pixel block in PHiLTER. Block loss controls how many break up.',
   bashBits: 'Quantize the video channels. Eight bits preserves the image, one bit reduces each channel to two values.',
   bashFlip: 'Flip individual bits in each display channel. At full strength the entire signal becomes a negative.',
   bashTrail: 'Echo the signal at two offsets along each scanline. Distant copies lose strength.',
@@ -450,7 +451,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   foreground: 'Bring more leaves into the near foreground. Focus past them for soft framing.',
   bokeh: 'Give bright details more weight in the lens blur.',
   filterMix: 'Blend the selected display format into the image.',
-  pixel: 'Set the sampling cell size for display filters.',
+  pixel: 'Set the sampling cell size for PHiLTER and the base tile size for Block loss in Glitch & Bash.',
   highlights:
     'Limit highlights relative to reference white in linear light. At 1× the image matches SDR. The display may impose a lower ceiling.',
   basin: 'Extend the simulated pool toward the viewer.',

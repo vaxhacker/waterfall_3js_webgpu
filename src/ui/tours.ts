@@ -1,3 +1,4 @@
+import type { Preview } from './browser'
 import { jsonFiles, readJSON } from './json-files'
 import { beginCopy } from './clipboard'
 import './link-button'
@@ -58,7 +59,7 @@ export function tourHold(player: TourPlayer, toggle: () => void) {
     title=${player.held ? 'Resume automatic timing (T)' : 'Hold on a live scene (T)'}
     @click=${toggle}
   >
-    ${icon(player.held ? 'play' : 'pause', 14)}<span>${player.held ? 'Auto' : 'Hold'}</span>
+    ${icon(player.held ? 'play' : 'pause', 14)}<span>${player.held ? 'Play' : 'Hold'}</span>
   </button>`
 }
 
@@ -92,6 +93,7 @@ export class TourEditor extends LitElement {
     json: { state: true },
     index: { type: Number },
     settings: { attribute: false },
+    renderer: { attribute: false },
     activeTour: { attribute: false },
   }
   declare draft: Tour
@@ -102,6 +104,7 @@ export class TourEditor extends LitElement {
   declare json: string | null
   declare index: number
   declare settings?: Settings
+  declare renderer?: Preview
   declare activeTour?: Tour
   private fileRevision = 0
   private source: Tour | null = tours[0]!
@@ -262,6 +265,12 @@ export class TourEditor extends LitElement {
     this.updateDraft({ loop }, this.source)
     if (live) emit(this, 'tour-loop', loop)
   }
+  private select = (event: CustomEvent<Tour>) => {
+    const tour = event.detail
+    if (tour !== this.source) this.replace(tour, tour)
+    emit(this, 'cue-tour', this.draft)
+  }
+
   private actions() {
     return html`<div class="row actions">
         <button
@@ -280,7 +289,6 @@ export class TourEditor extends LitElement {
         ${tourLoop(this.draft.loop, this.toggleLoop)}
         <library-link class="icon" .item=${this.draft}></library-link>
       </div>
-      <p class="note">Play follows the timing. Present waits for you to advance.</p>
       <button
         class="disclosure"
         aria-label="Edit tour"
@@ -308,11 +316,11 @@ export class TourEditor extends LitElement {
                 >
               </div>
               ${this.actions()}`
-          : html` <tour-picker
+          : html` <tour-picker .renderer=${this.renderer}
               .source=${this.source}
               .saved=${this.saved}
               .draft=${this.draft}
-              @select-tour=${(e: CustomEvent<Tour>) => this.replace(e.detail, e.detail)}
+              @select-tour=${this.select}
             >
               ${this.actions()}
             </tour-picker>`

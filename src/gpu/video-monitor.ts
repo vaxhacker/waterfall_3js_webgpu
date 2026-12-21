@@ -1,6 +1,7 @@
+import type { LoupeFeed } from './loupe'
 import { InstrumentDisplay } from './instrument-display'
 
-export type VideoFeed = (canvas: HTMLCanvasElement) => () => void
+export type VideoFeed = (canvas: HTMLCanvasElement, loupe?: LoupeFeed) => () => void
 
 // The input has already gone through the camera, grade, sensor and film.
 // Fit it inside the scope without cropping ultra-wide or portrait frames.

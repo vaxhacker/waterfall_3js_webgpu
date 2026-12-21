@@ -53,7 +53,7 @@ section {
 .position small { font-size: .65em; }
 .wave {
   position: relative;
-  min-height: 78px;
+  min-height: 97px;
   overflow: hidden;
   background:
     linear-gradient(#d4ffff15, #d4ffff15) 0 50% / 100% 1px no-repeat,
@@ -99,16 +99,35 @@ section {
 @container (width < 330px) {
   section { padding: 11px; gap: 8px; }
   .source { font-size: 11px; }
-  .wave { min-height: 67px; }
+  .wave { min-height: 88px; }
   .peaks { --stereo-height: 12px; --stereo-gap: 4px; }
 }
 @container (width < 251px) {
   section { padding: 9px; }
   .source strong { font-size: 14px; }
   .source { font-size: 10px; }
-  .wave { min-height: 58px; }
+  .wave { min-height: 80px; }
   .peaks { grid-template-columns: 12px minmax(0,1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   .wave i { display: none; }
 }
+
+.wave { touch-action: none; user-select: none; cursor: ew-resize; }
+.wave .trace, .wave .preview { height: 74%; inset-block: 13%; }
+.wave .preview { opacity: .67; }
+.wave .window { color: #ffbc78; }
+.wave:hover .window { color: #ffe1a9; }
+.handle {
+  position: absolute;
+  width: 12px;
+  height: 13px;
+  border-radius: 2px;
+  box-shadow: 0 0 1px 1px #00101677;
+  background: var(--aqua);
+}
+.attack, .release { top: 0; background: #ffbc78; }
+.start, .end { bottom: 0; }
+.start, .attack { border-right: 3px double #113134; }
+.end, .release { border-left: 3px double #113134; }
+.wave i { pointer-events: none; }

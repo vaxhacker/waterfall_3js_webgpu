@@ -4,6 +4,15 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Preview 16 · integration
+
+- [x] Check [tour layouts and reflection comparisons](../reviews/PREVIEW-16.md), including 320 px, the high-contrast Acid Test theme, fresh entry, held openings, saved tours and recovery from retired modes.
+- [x] Verify the on-demand radio, wet-street soundscape, long reverb and bar entry in Chrome. Measure all four new field loops in stereo.
+- [x] Check PHiLTER power and monitor against native and browser readbacks. Make the two display devices show examples of the same scene.
+- [x] Run the Node tests in smaller processes to release cached application modules between groups. Check all static imports, timing bounds and scene reconstructions.
+- [ ] Recheck the final combined source and deploy. Confirm public release, recordings and license notices.
+- [ ] Finish the [three open scene review groups](../reviews/CATALOG-14.md) and apply only tested revisions in a follow-up.
+
 ## Preview 15 · published
 
 - [x] Verified [source 0097cb7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0097cb7) on [Pages 1d0d6e0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/1d0d6e0). The public index, app, terrain worker and both license files matched the release build.
@@ -26,9 +35,9 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ### Tours and presentation
 
-- [ ] Remove Showcase, first-visit autoplay, gallery slideshows and their controls. Start on the user's scene. Keep named tours, direct links, playback, loop, presentation, cue editing, save, JSON and scene morphs.
-- [ ] Give Tours one visual picker. Browse without making changes. Show the scenes, time and stop count. Select a tour to cue the opening and make Edit available in context. Check keyboard, mouse and touch, including narrow views.
-- [ ] Check existing bookmarks and interrupted sessions. Never restart retired automatic playback on an update.
+- [x] Remove Showcase, first-visit autoplay, gallery slideshows and their controls. Start on the user's scene. Keep named tours, direct links, playback, loop, presentation, cue editing, save, JSON and scene morphs.
+- [x] Give Tours one visual picker. Browse without making changes. Show the scenes, time and stop count. Select a tour to cue the opening and make Edit available in context. Check keyboard, mouse and touch, including narrow views.
+- [x] Check existing bookmarks and interrupted sessions. Never restart retired automatic playback on an update.
 
 ### Sound and instruments
 
@@ -38,28 +47,29 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [x] Put a linked analog channel strip after each instrument, followed by the same optional effects rack available in the mixer. Check synchronization, level, model, tone, mute, solo, sends, drag order and bypass. Leave EQ optional.
 - [x] Put the '80s digital reverb anywhere in the rack, including Aviary. Verify independent tails across channels and returns and seamless edits. Keep the single draggable EQ accessible after every strip change.
-- [ ] **BLKH0LE** gets a separate insert with extreme predelay, brilliant long decay, a controllable sustain and release, signal ducking and a live singularity. Check stability, bypass, latency, tail level, stereo width and many active instances.
-- [ ] **2815** generates a late-night city. Hear cars pass on wet asphalt, tires and engines at different distances, distant sirens and a soft bed of city sound. Let it breathe without a strict beat. Keep weather independent. Check sparse intervals, distance, stereo motion and the mix with sustained synths.
+- [x] **BLKH0LE** gets a separate insert with extreme predelay, brilliant long decay, a controllable sustain and release, signal ducking and a live singularity. Check stability, bypass, latency, tail level, stereo width and many active instances.
+- [x] **2815** generates a late-night city. Hear cars pass on wet asphalt, tires and engines at different distances, distant sirens and a soft bed of city sound. Let it breathe without a strict beat. Keep weather independent. Check sparse intervals, distance, stereo motion and the mix with sustained synths.
 - [ ] Check long playback in Into K-Space across scene changes, hide, suspend, resume, disabled audio and a throttled event loop. Track hidden voices and memory over an extended run.
 
 ### Image and performance
 
-- [ ] Match the floating liquid reflections in the pool for spheres, beads and Möbius strips. Test mirrored highlights and transmission, scene reflections, angles and flicker in the Warp-style scenes.
+- [x] Match the floating liquid reflections in the pool for spheres, beads and Möbius strips. Test mirrored highlights and transmission, scene reflections, angles and flicker in the Warp-style scenes.
 - [ ] Measure window responsiveness with several overlapping Apps and Mixer. Compare opaque, translucent, front, back, moved and collapsed windows. Keep live controls and shortcuts responsive.
-- [ ] Add optional small, occasional workers on the factory roof. Verify scale, occlusion and contact with the roof before enabling them in any scene.
+- [x] Add optional small, occasional workers on the factory roof. Verify scale, occlusion and contact with the roof before enabling them in any scene.
 
 ### Other requested studio work
 
-- [ ] APOLLO radio uses measured flight audio, including long ordinary conversations, tones, static and telemetry calls. Preserve transmission timing. Any optional beat nudge is small and off by default.
+- [x] APOLLO radio uses measured flight audio, including long ordinary conversations, tones, static and telemetry calls. Preserve transmission timing. Any optional beat nudge is small and off by default.
 
-- [ ] Keep the existing automatic shared rhythm. Drone and Brïn Éo get an optional Enter on next bar, default Now. No transport buttons on every device. No automatic global sound.
+- [x] Keep the existing automatic shared rhythm. Drone and Brïn Éo get an optional Enter on next bar, default Now. No transport buttons on every device. No automatic global sound.
 - [x] Add ∞, two original atmospheric drum breaks with a shared clock, linked Drums strip, scenes and tour.
-- [ ] Add the magnifying glass to the bottom tools with adjustable power, size, shape, comparisons and pixel inspection. Keep the scene camera untouched.
+- [x] Add the magnifying glass to the bottom tools with adjustable power, size, shape, comparisons and pixel inspection. Keep the scene camera untouched.
 - [x] Add LENS interchangeable optical profiles and filters with bypass.
-- [ ] Separate PHiLTER from Glitch & Bash. Illustrate choices in Textures and across devices where it helps compare results.
+- [x] Separate PHiLTER from Glitch & Bash. Illustrate choices in Textures and across devices where it helps compare results.
 - [ ] Measure menu placement, control reach, contrast, scrolling and live preview cost. Include Atari ST, narrow and high DPI layouts.
 - [ ] Check Riveria and Liminal Spaces in combination. Protect scenery outside the footprint and preserve shared water. Add optional factory roof workers.
-- [ ] Refine Droplets, Field Recorder samples, Steel pan and the forecast app. Keep the documented follow-up release boundaries.
+- [x] Add four stereo water clips to Field recorder with independent loop markers and fades. Preserve the original Flowing water and the sample in Grains.
+- [ ] Refine Droplets, Steel pan and the forecast app. Keep the documented follow-up release boundaries.
 
 ## Preview 13 · playtest
 

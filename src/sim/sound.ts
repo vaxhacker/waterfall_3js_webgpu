@@ -1,6 +1,6 @@
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EchoTest } from './echo'
-import type {ChannelId} from './insert-design'
+import type {ChannelId, TrackId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
@@ -47,6 +47,10 @@ export class FallsAudio {
   readonly ping = (test:EchoTest) => this.state === 'running' && !!this.studio?.ping(test)
   readonly monitor = (id: Bus) =>
     this.state === 'running' && this.studio ? this.studio.monitor(id) : undefined
+  hole(id: TrackId) {
+    if (this.state !== 'running') return
+    return id === 'Master' ? this.studio?.hole : this.studio?.insert(id)?.hole
+  }
   insert(id:ChannelId){return this.state==='running'?this.studio?.insert(id):undefined}
   get eqScope() {
     return this.state === 'running' ? this.studio?.eqScope : undefined

@@ -27,10 +27,11 @@ export class BrinStudio extends InstrumentPanel {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private lights: Lights[] = []
   private lit = false
+  private waiting = false
   private readonly meter = new VisibleMeter(
     this,
     100,
-    () => this.motion,
+    () => this.motion || this.waiting,
     () => this.paint(),
   )
 
@@ -143,12 +144,21 @@ export class BrinStudio extends InstrumentPanel {
     // Live refresh belongs to VisibleMeter, never the render loop.
     if (this.drag) this.indicate(this.renderRoot.querySelector<HTMLElement>('.cover')!, this.drag.part)
     if (this.lit && !this.motion) this.paint()
+    else if (this.reduced.matches && this.settings.audioBrinEnter >= .5 && !this.status)
+      this.indicateEntry(!!this.readVoice?.()?.waiting)
+  }
+  private indicateEntry(waiting: boolean) {
+    if (waiting === this.waiting) return
+    this.waiting = waiting
+    this.requestUpdate()
   }
 
   // The graphics report scheduled notes, not a level meter. Leave the
   // engraved dots still when the transport or reduced motion calls for it.
   private paint() {
-    const frame: BrinFrame | undefined = this.meter.shown && this.motion ? this.readVoice?.() : undefined
+    const live = this.meter.shown && !this.status ? this.readVoice?.() : undefined
+    this.indicateEntry(!!live?.waiting)
+    const frame: BrinFrame | undefined = this.motion ? live : undefined
     this.lit = !!frame
     for (const { part, dots, head, name } of this.lights) {
       const live = this.settings[`audioBrin${part}`]
@@ -205,7 +215,8 @@ export class BrinStudio extends InstrumentPanel {
           </div>
           <preset-picker instant compact subject="Brïn Éo" .recipes=${brinPresets} .settings=${s}></preset-picker>
           ${this.indexed('audioBrinScale', 'Scale', scales)}
-          <div class="status">${this.status || 'Drone · Strata and Brïn Éo'}</div>
+          ${this.indexed('audioBrinEnter', 'Enter', ['Now', 'Next bar'])}
+          <div class="status" role="status">${this.status || (this.waiting ? 'Waiting for bar' : 'Drone · Strata and Brïn Éo')}</div>
         </div>
         <div class="cover" role="img" aria-label="Glass, Felt and Bows" aria-description=${noteHint}
           data-tip=${noteHint} @pointerdown=${this.point} @pointermove=${this.point}

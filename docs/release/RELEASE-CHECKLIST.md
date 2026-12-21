@@ -65,7 +65,7 @@ The [control study](../PARAMETERS.md) covers 20,547 tooltip cases, 2,014 numeric
 - [x] Verify eight named variations per scene, including six or more values on each fader, assigned ranges, pinning and saved custom banks.
 - [x] Hold to audition without committing. Check pointer cancellation, keyboard release, lost focus, cue changes and a second audition. A tap applies the variation.
 - [x] Capture, name and recall personal variations. Add locks, randomization controls, mapping ranges, scale and response curves. Verify multi-target editing and stored banks.
-- [x] Play, stop, navigate, edit and restart Macro Sessions. Check ← and → in the regular scene view, tours, slideshow, Showcase, text, sliders, window handles and A/B.
+- [x] Play, stop, navigate, edit and restart Macro Sessions. Check ← and → in the regular scene view, tours, presentations, text, sliders, window handles and A/B.
 - [x] Browse collections, types and attributes together. Check live counts, resets and Find similar against the current scene, including keyboard and phone use.
 
 ### Mix and listen
@@ -86,7 +86,7 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 - [x] Exercise seven editable camera moves, five Match recipes, fader reversals, keyboard controls and pause behavior. Check fixed deadlines during silence and lost audio.
 - [x] Render both sides of an optical cut. Compare the two projected landmarks, check the inverse used for picking and return both lenses to their original projection.
 - [x] Correct the introductory tour’s 5.04 dB dip. Measure four full-length stereo tours, including the loop, from a secure browser origin with required audio processors active. See [tour measurements](../PERFORMANCE.md#tour-levels-in-13).
-- [x] Repeat the welcome tour on a clean browser profile. Check input, updates and a returning visit in the production build.
+- [x] Confirm that startup stays on the current scene with playback off. Select In One Breath in Tours. Check input, updates and a returning visit in the production build.
 
 ### Water and camera in 1.3
 

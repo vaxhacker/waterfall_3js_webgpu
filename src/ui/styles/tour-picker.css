@@ -1,9 +1,9 @@
 :host {
   display: grid;
-  grid-template-columns: minmax(232px, 0.86fr) minmax(0, 1.14fr);
+  grid-template-columns: minmax(255px, .79fr) minmax(0, 1.21fr);
   align-items: stretch;
   gap: 18px;
-  --clip: clamp(235px, calc(100dvh - 222px), 459px);
+  --clip: clamp(230px, calc(100dvh - 174px), 502px);
 }
 .browse {
   position: relative;
@@ -63,6 +63,7 @@ input::placeholder {
   align-items: center;
   justify-content: start;
   padding: 7px 8px;
+  gap: 11px;
   border: 1px solid transparent;
   width: 100%;
   text-align: left;
@@ -102,7 +103,7 @@ small {
   margin-top: 1px;
 }
 scene-thumb {
-  width: 60px;
+  width: clamp(62px, 6.4vw, 88px);
   flex: none;
   border-radius: var(--desk-round, 5px);
 }
@@ -129,7 +130,7 @@ scene-thumb {
     gap: 11px;
   }
   .browse {
-    height: clamp(139px, calc(100dvh - 412px), 290px);
+    height: clamp(134px, calc(100dvh - 415px), 303px);
   }
   .selected {
     gap: 7px;

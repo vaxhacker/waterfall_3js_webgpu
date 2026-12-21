@@ -1,0 +1,238 @@
+// Run with node tests/loupe-browser.mjs. A real presentation texture keeps
+// these checks independent of the terrain and material compilation path.
+import { strict as assert } from 'node:assert'
+import { mkdir } from 'node:fs/promises'
+import { build } from 'esbuild'
+import { chromium } from 'playwright-core'
+import { litStyles } from '../build/styles.mjs'
+
+const fixture = await build({
+  plugins: [litStyles],
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `
+      import { CascadeLab } from './src/main'
+      class LoupeFixture extends CascadeLab {
+        firstUpdated() {
+          this.canvas = this.renderRoot.querySelector('canvas')
+          this.panel = false
+          this.lab.ready = true
+          this.requestUpdate()
+          addEventListener('keydown',this.key)
+        }
+      }
+      customElements.define('loupe-fixture',LoupeFixture)
+    `,
+  },
+  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
+  bundle: true, write: false, target: 'es2022',
+})
+await mkdir('.cache', { recursive: true })
+const browser = await chromium.launch({
+  channel:'chrome', headless:true,
+  args:['--enable-unsafe-webgpu', '--use-angle=swiftshader', '--use-vulkan=swiftshader', '--enable-features=Vulkan'],
+})
+try {
+  const errors = []
+  const origin = 'https://cascade.test/'
+  async function setup(width, height, touch = false) {
+    const page = await browser.newPage({ viewport: {width,height}, hasTouch: touch, deviceScaleFactor:touch ? 2 : 1 })
+    page.setDefaultTimeout(7000)
+    page.on('pageerror', e => { console.log(e.message); errors.push(e.message) })
+    page.on('console', m => {
+      if (m.type() === 'error') console.log(m.text().slice(0,190))
+    })
+    await page.route(origin, route => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><body style="margin:0;background:#061a21"><loupe-fixture style="height:100dvh"></loupe-fixture></body>',
+    }))
+    await page.route(`${origin}frame`, route => route.fulfill({ path: process.env.LOUPE_FRAME ?? 'public/preview.webp' }))
+    await page.goto(origin)
+    await page.addScriptTag({ content:fixture.outputFiles[0].text })
+    const app = page.locator('loupe-fixture')
+    const info = await app.evaluate(async el => {
+      const {canvas,lab} = el
+      const frame = new Image()
+      frame.src = '/frame'
+      await frame.decode()
+      const adapter = await navigator.gpu.requestAdapter()
+      const device = await adapter.requestDevice()
+      device.addEventListener('uncapturederror', e => { throw Error(e.error.message) })
+      const format = 'rgba8unorm'
+      const screen = canvas.getContext('webgpu')
+      screen.configure({device,format,alphaMode:'opaque',usage:GPUTextureUsage.RENDER_ATTACHMENT |
+        GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_SRC})
+      canvas.width = innerWidth*devicePixelRatio
+      canvas.height = innerHeight*devicePixelRatio
+      const {width,height} = canvas
+      const supply = new OffscreenCanvas(width,height).getContext('2d')
+      const zoom = Math.max(width/frame.width,height/frame.height)
+      const w = frame.width*zoom, h = frame.height*zoom
+      supply.drawImage(frame,(width-w)/2,(height-h)/2,w,h)
+      const source = device.createTexture({size:[width,height],format,
+        usage:GPUTextureUsage.COPY_SRC|GPUTextureUsage.COPY_DST})
+      device.queue.writeTexture({texture:source},supply.getImageData(0,0,width,height).data,
+        {bytesPerRow:width*4},[width,height])
+      const tick = () => {
+        if (!el.isConnected) return
+        if (lab.dirty || (!lab.sim.paused && lab.videoMonitors.size)) {
+          const texture = screen.getCurrentTexture()
+          const cmd = device.createCommandEncoder()
+          cmd.copyTextureToTexture({texture:source},{texture},[width,height])
+          device.queue.submit([cmd.finish()])
+          for (const monitor of lab.videoMonitors) monitor.paint(device,texture,lab.dirty,lab.sim.paused)
+          lab.dirty = false
+        }
+        requestAnimationFrame(tick)
+      }
+      lab.dirty = true
+      tick()
+      return [adapter.info.architecture,width,height]
+    })
+    console.log('Chrome presentation',info)
+    return {page,app,info}
+  }
+  async function checkPlacement(app) {
+    const collisions = await app.evaluate(async el=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+      const glass = el.shadowRoot.querySelector('scene-loupe').shadowRoot.querySelector('.glass-body').getBoundingClientRect()
+      const panel = el.shadowRoot.querySelector('loupe-controls')
+      const box = panel.getBoundingClientRect()
+      const overlap = glass.right>box.left && glass.left<box.right && glass.bottom>box.top && glass.top<box.bottom
+      const inspector = el.shadowRoot.querySelector('flow-inspector')?.getBoundingClientRect()
+      const covered = !!inspector && inspector.left < box.right && box.top < inspector.bottom
+      const labels = [...panel.shadowRoot.querySelectorAll('.adjust span')]
+      const cramped = labels.some(label=>label.scrollWidth>label.clientWidth+1 || label.clientHeight>22)
+      return { overlap, covered, cramped, clipped:box.left<0 || box.right>innerWidth || box.top<0 || box.bottom>innerHeight }
+    })
+    assert.deepEqual(collisions,{overlap:false,covered:false,cramped:false,clipped:false})
+  }
+  const {page,app,info} = await setup(1152,648)
+  const button = app.getByRole('button',{ name:'Loupe · Magnifying glass' })
+  const menu = app.getByRole('button',{ name:'Loupe settings' })
+  const glass = app.locator('scene-loupe')
+  const panel = app.locator('loupe-controls')
+  const read = () => glass.evaluate(el=>({...el.source.view(),...el.options}))
+  const camera = () => app.evaluate(el=>[el.lab.index,el.lab.tool,el.lab.settings.fov,el.lab.camera.yaw,el.lab.camera.distance])
+  const before = await camera()
+  const active = () => app.evaluate(el=>el.lab.videoMonitors.size)
+  assert.equal(await active(),0)
+  await button.click()
+  await glass.locator('canvas[width="248"]').waitFor()
+  assert.equal(await glass.evaluate(el=>el.shadowRoot.activeElement?.className),'aim')
+  assert.equal(await active(),1)
+  await page.mouse.move(483,268)
+  assert.equal((await read()).x,483/1152)
+  await page.mouse.click(453,248)
+  await page.mouse.move(620,351)
+  assert.equal((await read()).x,453/1152)
+  assert.equal((await read()).pinned,true)
+  await page.screenshot({path:'.cache/loupe-live.png'})
+  await page.mouse.move(452,251)
+  await page.mouse.down()
+  await page.mouse.move(528,293)
+  await page.mouse.up()
+  assert.equal((await read()).x,529/1152)
+  await page.mouse.wheel(0,-100)
+  await page.waitForFunction(()=>document.querySelector('loupe-fixture').loupeSettings.zoom>3)
+  const zoom = await read()
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Shift+ArrowDown')
+  const p = await read()
+  assert.equal(Math.floor(p.x*info[1]),Math.floor(zoom.x*info[1])+1)
+  assert.equal(Math.floor(p.y*info[2]),Math.floor(zoom.y*info[2])+10)
+  await page.keyboard.press('-')
+  assert.ok((await read()).zoom < zoom.zoom)
+  await menu.click()
+  await panel.getByRole('button',{name:'Freeze'}).click()
+  await panel.getByRole('button',{name:'Split'}).click()
+  for (const name of ['Pixels','Square','Crosshair']) await panel.getByRole('switch',{name}).click()
+  const size = panel.getByRole('slider',{name:'Size'})
+  await size.press('ArrowRight')
+  const current = await read()
+  assert.deepEqual([current.mode,current.size,current.square,current.crosshair,current.pixels],['Split',256,true,false,true])
+  await checkPlacement(app)
+  await page.screenshot({path:'.cache/loupe-controls.png'})
+  await page.keyboard.press('Escape')
+  assert.equal(await panel.count(),0)
+  assert.equal(await glass.evaluate(el=>el.shadowRoot.activeElement?.className),'aim')
+  await page.keyboard.press('Space')
+  await page.waitForFunction(()=>document.querySelector('loupe-fixture').lab.sim.paused)
+  await page.mouse.click(61,168)
+  await page.screenshot({path:'.cache/loupe-edge.png'})
+  assert.deepEqual(await camera(),before)
+  await page.keyboard.press('p')
+  assert.equal(await active(),0)
+  assert.equal(await glass.count(),0)
+  assert.equal(await app.locator('scene-probe').count(),1)
+  await page.keyboard.press('7')
+  assert.equal(await app.locator('scene-probe').count(),0)
+  assert.equal((await read()).mode,'Live')
+  await page.keyboard.press('Escape')
+  assert.equal(await glass.count(),0)
+  await menu.click()
+  await page.mouse.click(70,220)
+  assert.equal(await panel.count(),0)
+  await app.locator('.dock .tool').first().click()
+  assert.equal(await active(),0)
+  await app.evaluate(async el => {
+    el.panel = true
+    el.requestUpdate()
+    await el.updateComplete
+  })
+  await menu.click()
+  await checkPlacement(app)
+  await page.screenshot({path:'.cache/loupe-inspector.png'})
+  await page.keyboard.press('7')
+  await app.evaluate(async el => {
+    el.panel = false
+    el.requestUpdate()
+    await el.updateComplete
+  })
+  const failures = []
+  for(const width of [320,345,360,375,376,390,420,475,511,620,660,661,690,756,810,811,944,978,979,1024,1090,1091,1160,1161,1279,1310,1311,1360,1440,1490,1491,1920]) {
+    await page.setViewportSize({width,height:724})
+    const result=await app.evaluate(el=>{
+      const dock = el.shadowRoot.querySelector('.dock')
+      const rect = dock.getBoundingClientRect()
+      const issues = []
+      if(rect.left<-.5 || rect.right>innerWidth+.5 || dock.scrollWidth>dock.clientWidth+1) issues.push(['dock',rect.left,rect.width,dock.scrollWidth])
+      for(const selector of ['.info','.corner']){
+        const box = el.shadowRoot.querySelector(selector).getBoundingClientRect()
+        if(box.width && box.right>rect.left && box.left<rect.right && box.top<rect.bottom && box.bottom>rect.top) issues.push([selector,rect.left,rect.right,box.left,box.right])
+      }
+      for(const control of dock.querySelectorAll('button')) {
+        const box = control.getBoundingClientRect()
+        if(box.left<-.5 || box.right>innerWidth+.5 || control.scrollWidth>control.clientWidth+1) issues.push([control.textContent.trim(),box.left,box.width,control.scrollWidth])
+      }
+      return issues
+    })
+    if(result.length) failures.push([width,...result])
+  }
+  console.log('Dock measurements',JSON.stringify(failures))
+  await page.close()
+  const narrow = await setup(390,844,true)
+  await narrow.app.getByRole('button',{name:'Loupe settings'}).tap()
+  const overlay = narrow.app.locator('scene-loupe')
+  await overlay.locator('canvas[width="496"]').waitFor()
+  await checkPlacement(narrow.app)
+  await narrow.page.screenshot({path:'.cache/loupe-touch.png',scale:'css'})
+  await narrow.page.touchscreen.tap(174,240)
+  assert.ok(await overlay.evaluate(el=>el.options.pinned))
+  assert.equal(await narrow.app.locator('loupe-controls').count(),0)
+  await narrow.page.setViewportSize({width:320,height:568})
+  await narrow.app.getByRole('button',{name:'Loupe settings'}).tap()
+  await checkPlacement(narrow.app)
+  await narrow.page.screenshot({path:'.cache/loupe-small.png',scale:'css'})
+  await narrow.page.close()
+  const landscape = await setup(740,320,true)
+  await landscape.app.getByRole('button',{name:'Loupe settings'}).tap()
+  await checkPlacement(landscape.app)
+  await landscape.page.screenshot({path:'.cache/loupe-wide.png',scale:'css'})
+  await landscape.page.close()
+  assert.deepEqual(errors,[])
+  assert.deepEqual(failures,[])
+  console.log('Loupe interactions, high-DPI rendering, tool handoff and paused dock layouts passed.')
+} finally {
+  await browser.close()
+}

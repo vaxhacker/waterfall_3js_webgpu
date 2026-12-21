@@ -6,14 +6,14 @@ import type { Tour } from './tours'
 
 function shot(scene: string, exit: SlideOptions, options: Partial<Settings>) {
   const index = presets.findIndex((p) => p.name === scene)
-  if (index < 0) throw Error(`Unknown showcase scene: ${scene}`)
+  if (index < 0) throw Error(`Unknown tour scene: ${scene}`)
   return { scene, ...exit, keepVolume: true, settings: { ...preset(index), ...options } }
 }
 
 const prism = skipRecipes.find((recipe) => recipe.name === 'Prism storm')!.options
 
 // One minute, including the return to the headwaters. Each shot owns its exit.
-export const showcase: Tour = {
+export const chasingDaylight: Tour = {
   name: 'Chasing daylight',
   loop: true,
   cues: [
@@ -108,41 +108,4 @@ export const showcase: Tour = {
       },
     ),
   ],
-}
-
-// One unbroken minute. The final hold ends on a live, interactive scene.
-export function highlights(reducedMotion: boolean): Tour {
-  const scenes = [
-    'Grand Canyon · The Lost Spillway',
-    'The Kingfisher Road',
-    'Ice Cathedral',
-    'A Vote by Firelight',
-    'The Manta Garden',
-    'The Vacant Chair',
-    'The Field Without Us',
-  ]
-  return {
-    name: 'Showcase',
-    loop: false,
-    cues: scenes.map((scene, i) => {
-      const last = i === scenes.length - 1
-      const exit: SlideOptions =
-        reducedMotion || last
-          ? { hold: last ? 6 : 9, mode: 'Cut', out: 0, in: 0 }
-          : {
-              hold: 7,
-              mode: i === 1 || i === 4 ? 'Cascade morph' : 'Soft morph',
-              out: 0.9,
-              in: 1.1,
-              warp: 14,
-              feather: 88,
-              swirl: i === 4 ? 18 : -6,
-            }
-      return shot(scene, exit, {
-        intro: 0,
-        lightning: 0,
-        ...(reducedMotion ? { path: 'Manual', breath: 0 } : {}),
-      })
-    }),
-  }
 }

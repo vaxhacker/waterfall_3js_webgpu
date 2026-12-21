@@ -43,6 +43,11 @@ export async function checkMenuActivity(page) {
     assert.equal(await menu.locator('[data-app="resort"][data-on]:not([data-shown])').count(), 1)
     assert.equal(await menu.locator('[data-app="steel"][data-shown]:not([data-on])').count(), 1)
     assert.equal(await menu.locator('[data-app="chant"][data-on]').count(), 0)
+    assert.equal(await menu.locator('[data-app="field"][data-on]').count(), 1)
+    assert.equal(await menu.locator('[data-app="apollo"][data-on]').count(), 0)
+    await menu.evaluate(el => { el.settings = { ...el.settings, audioApollo: 18, audioField: 0 } })
+    assert.equal(await menu.locator('[data-app="field"][data-on]').count(), 0)
+    assert.equal(await menu.locator('[data-app="apollo"][data-on]').count(), 1)
     await page.waitForFunction(() => document.querySelector('#meter-menu').shadowRoot
       .querySelector('[data-meter="Falls"]').style.getPropertyValue('--r'))
     const levels = await menu.locator('[data-meter="Falls"]').evaluate(el =>

@@ -40,7 +40,9 @@ export class SpherePass {
     const { device, field } = this
     field.update(s, time, preview, impacts, travel)
     this.flying = field.appendBeads(s, phase, bodies, dt)
-    const enabled = !preview && s.orbLocal > 0 && field.data[1]! > 0.005
+    // A reflected glass lens often looks far outside the mirrored frame.
+    // All materials share one local capture, including a clear dielectric.
+    const enabled = !preview && s.orbLocal > 0
     const resolution = enabled ? (s.quality === 'Ultra' ? 256 : s.quality === 'High' ? 128 : 64) : 0
     if (resolution !== (this.capture?.side ?? 0)) {
       this.capture?.destroy()

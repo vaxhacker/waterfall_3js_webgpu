@@ -13,6 +13,7 @@ import './master-compressor'
 import './converter-device'
 import './tape'
 import './reverb-device'
+import './blkhole-device'
 
 interface RackHost extends SettingsPanel {
   base?: Settings
@@ -58,6 +59,9 @@ export class EffectRack {
         return html`<master-compressor .track=${track} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
       case 'Tape':
         return html`<tape-studio .settings=${s} .track=${track} .pins=${pins} .running=${running}></tape-studio>`
+      case 'BLKH0LE':
+        return html`<blkhole-device .track=${track} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></blkhole-device>`
       case 'Reverb':
         return html`<reverb-device .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`

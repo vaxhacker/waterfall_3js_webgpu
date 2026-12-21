@@ -48,7 +48,11 @@ const entries = {
     'camera film grain print photo',
     'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 4l5 8m6-6-6 10m7-1H9m6 5L9 10M4 17l6-10M4 9h10',
   ],
-  bash: ['glitch filters jpeg video vhs distortion', 'M2 5h17v4h-7l-4 5h9v5H2zM20 11h2m-2 5h2M4 9h3'],
+  philter: [
+    'filter filters video display format jpeg gif interlaced bbs ansi crt game boy vhs halftone dos vga pixels',
+    'M3 4h18v16H3zM6 7v5m4-5v5m4-5v5m4-5v5M6 16h4m4 0h4',
+  ],
+  bash: ['glitch video interference distortion corruption', 'M2 5h17v4h-7l-4 5h9v5H2zM20 11h2m-2 5h2M4 9h3'],
   steel: ['pans drum mallet', 'M3 7q9 6 18 0v6q-9 9-18 0zM2 2l6 5m14-5-6 5M8 18l-2 4m10-4 2 4'],
   didgeridoo: ['drone wind mouth tube', 'M19 2 8 10l-6 2 6 9 4-7 10-9zM8 10l4 4m3-8 3 3'],
   carrier: ['carrier tone frequencies divine moment', 'M2 13c5-21 4 21 10 0s6 21 10 0M3 6h3m12 12h3'],
@@ -63,6 +67,10 @@ const entries = {
   synth: ['synthesizer bass acid step sequence', 'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5'],
   bells: ['chime hammer campanology', 'M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1'],
   drone: ['pads ambient chord sustained', 'M2 9q5-7 10 0t10 0M2 13q5-7 10 0t10 0M2 17q5-7 10 0t10 0'],
+  city: [
+    'midnight neon city ambient synthwave wet streets asphalt cars traffic tires spray sirens chords skyline',
+    'M2 17V9h5v8m0-9V5h5v12m0-6h5v6m0-11h4v11M3 20h7m3 0h8M9 5V2m10 4V4',
+  ],
   brin: [
     'ambient generative overlapping sustained drone scales harmonic drift glass bows piano felt',
     'M3 17a9 9 0 0 1 18 0M7 17a5 5 0 0 1 10 0M3 20h18M13 5a2 2 0 1 1-4 0a2 2 0 1 1 4 0',
@@ -82,6 +90,10 @@ const entries = {
   spirit: [
     'radio static noise scanner spirit box',
     'M2 8h20v12H2zM5 8l12-6M7 11a3 3 0 1 0 0 6 3 3 0 1 0 0-6m6 1h6m-6 4h3',
+  ],
+  apollo: [
+    'apollo 11 radio nasa flight communications archive houston moon lunar quindar mission chatter telemetry',
+    'M4 6a10 10 0 0 0 14 14L4 6Zm7 7 5-5m-1-1a1 1 0 1 1 2 2 1 1 0 1 1-2-2M15 4a5 5 0 0 1 5 5m-6-8a9 9 0 0 1 9 9M8 19l-2 3h10',
   ],
   field: [
     'field recorder recording sample ambience',
@@ -104,15 +116,15 @@ const entries = {
 const columns = [
   [
     ['Scene', ['designer', 'droplets', 'resort', 'orrery', 'skybox', 'hall']],
-    ['Image', ['color', 'lens', 'textures', 'darkroom', 'bash', 'saver']],
+    ['Image', ['color', 'lens', 'textures', 'darkroom', 'philter', 'bash', 'saver']],
     ['Rhythm', ['lfo', 'drums', 'infinity', 'agate', 'tekher']],
   ],
   [
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
-    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'carrier']],
+    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier']],
   ],
   [
-    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field']],
+    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo']],
     ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
     ['System',['orbita','widget','ditto','interface']],
   ],

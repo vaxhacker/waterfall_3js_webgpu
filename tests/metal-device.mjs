@@ -21,6 +21,7 @@ async function renderMetal(page) {
       gorge.getChannelData(0)[0] = 1
       const studio = createStudio(ctx, ctx.destination, {
         noise: wind, start: 0, gorge, rooms: new Map(), recording: Promise.resolve(),
+        fields: { request: () => ({ ready: Promise.resolve(), release() {} }) },
       })
       const s = { ...defaults, audioResponse: 0, audioTapeBLevel: -60, audioMixMetalSolo: 1,
         audioNoise: 25, audioDrops: 0, audioRoar: 0, audioField: 0, audioSpray: 0 }

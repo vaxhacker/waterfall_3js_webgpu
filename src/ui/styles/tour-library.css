@@ -1,0 +1,59 @@
+:host {
+  position: fixed;
+  inset: 70px 0 0;
+  z-index: 7;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(1 8 15 / .24);
+}
+section.glass {
+  position: relative;
+  width: min(908px, 96vw);
+  max-height: calc(100% - 12px);
+  padding: 0 18px 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background-color: var(--desk-paper, hsl(var(--tint) 14% / .93));
+}
+header {
+  display: flex;
+  align-items: center;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  min-height: 52px;
+  gap: 10px;
+  padding: 4px 13px 4px 18px;
+  margin: 0 -18px 14px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  color: var(--desk-text, inherit);
+  background: var(--desk-heading, hsl(var(--tint) 10% / .97));
+}
+header svg { color: var(--aqua); }
+h2 {
+  font: 670 19px/1.2 var(--desk-font, system-ui);
+  letter-spacing: -.03em;
+  margin: 0 auto 0 0;
+}
+tour-editor[editing] {
+  display: block;
+  max-width: 654px;
+  margin-inline: auto;
+}
+@media (height <= 620px), (width <= 810px) {
+  :host { inset-block-start: 57px; }
+  header { min-height: 40px; margin-bottom: 9px; }
+}
+@media (width < 560px) {
+  section.glass { padding: 0 10px 10px; }
+  header { margin-inline: -10px; padding: 2px 6px 2px 10px; }
+}
+@media (height < 460px) {
+  :host { inset-block-start: 6px; }
+}

@@ -1,4 +1,4 @@
-// node tests/performance-study.mjs [--cpu] [.cache/showcase-profile.json ...]
+// node tests/performance-study.mjs [--cpu] [.cache/tour-profile.json ...]
 // CPU only. The two instrumented sections omit most of the browser frame.
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
@@ -44,12 +44,12 @@ for (const path of files) {
 }
 
 // Separately measure a cold main-thread landscape build and a cache hit for
-// the exact first Showcase cue. No GPU uploads or browser scheduling here.
+// the exact opening of Chasing daylight. No GPU uploads or browser scheduling here.
 const bundle = await build({
   stdin: {
     contents: `
       export { LandscapeCache } from './src/gpu/cache'
-      export { highlights } from './src/sim/show'
+      export { chasingDaylight } from './src/sim/chasing-daylight'
       export { cueSettings, sceneIndex } from './src/sim/tours'
       export { preset } from './src/sim/settings'
       export { prepare } from './src/gpu/preparation'
@@ -68,7 +68,7 @@ const bundle = await build({
 })
 const {
   LandscapeCache,
-  highlights,
+  chasingDaylight,
   cueSettings,
   preset,
   prepare,
@@ -79,9 +79,9 @@ const {
 } = await import(
   `data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`
 )
-const opening = highlights(false).cues[0]
+const opening = chasingDaylight.cues[0]
 const settings = cueSettings(opening, preset(0))
-const reduced = cueSettings(highlights(true).cues[0], preset(0))
+const reduced = { ...settings, drift:0, intro:0 }
 const cold = [],
   warm = []
 for (let i = -1; i < 5; i++) {

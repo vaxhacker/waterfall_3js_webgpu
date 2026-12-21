@@ -13,9 +13,9 @@ export interface MixerAddress {
   device?:Editor
 }
 export function editors(id:TrackId):readonly Editor[] {
-  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','Limiter']
-  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Reverb']
-  return ['Source','Tape','EQ','Glue','Reverb']
+  if(id==='Master') return ['Sound','Tape','EQ','Glue','Converter','Reverb','BLKH0LE','Limiter']
+  if(isReturn(id))return [id==='TapeA'?'Echo':'ReturnReverb','Tape','EQ','Glue','Reverb','BLKH0LE']
+  return ['Source','Tape','EQ','Glue','Reverb','BLKH0LE']
 }
 
 const otherSources:readonly [RegExp,Bus][]=[

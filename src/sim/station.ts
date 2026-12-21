@@ -1,3 +1,5 @@
+import { excavated } from './liminal'
+import { machineExcavated } from './machines'
 import type { Settings } from './settings'
 
 export const stationDefaults = {
@@ -13,6 +15,8 @@ export const stationDefaults = {
   gateKelvin: 3080,
   stackBeacons: 0.43,
   stationWear: 0.62,
+  roofWorkers: 0,
+  roofInterval: 72,
 }
 
 type StationKey = keyof typeof stationDefaults
@@ -28,6 +32,8 @@ export const stationControls = {
   gateLights: ['Sluice lamps', 0, 4, 0.01, '×'],
   gateKelvin: ['Gate lamp color', 1500, 8500, 10, 'K'],
   stackBeacons: ['Chimney beacons', 0, 3, 0.01, '×'],
+  roofWorkers: ['Roof workers', 0, 2, 1, ''],
+  roofInterval: ['Shift interval', 30, 180, 1, 's'],
   stationWear: ['Station weathering', 0, 1, 0.01, ''],
 } as const satisfies Record<StationKey, readonly [string, number, number, number, string]>
 
@@ -47,6 +53,8 @@ export const stationAdvice: Record<StationKey, string> = {
   gateLights: 'Light the concrete piers and spilling water from the hooded lamps at the sluice gates.',
   gateKelvin: 'Set the color temperature of the outdoor lamps independently of the windows.',
   stackBeacons: 'Light the red warning lamps below the chimney rims. Set zero for a dark skyline.',
+  roofWorkers: 'Send one or two workers across the power station roof between the chimneys. Zero clears the walkway.',
+  roofInterval: 'Set the time between crossings. Each crew walks at its own pace and the next shift returns from the opposite end.',
   stationWear: 'Build up rust on the steelwork, soot near the flues and runoff stains on the concrete.',
 }
 
@@ -136,7 +144,14 @@ const sitePlan = (river: boolean) => [
 ]
 const riverPlan = sitePlan(true)
 const intakePlan = sitePlan(false)
-export function stationUniforms(s: Settings) {
+// The same cut that removes the station in landscape.ts must also remove
+// the roof fittings and people. An outdoor resort keeps the original intake.
+export function stationRoof(s: Settings) {
+  if (s.region !== 'Power station' || s.citySluice > 0 || s.cityBasin > 0) return false
+  return s.resortEnabled ? s.hallBypass || !s.hallBays : !excavated(s) && !machineExcavated(s)
+}
+
+export function stationUniforms(s: Settings, elapsed = 0, shift = 0) {
   return [
     s.windowCoverage / 100,
     s.windowKelvin,
@@ -154,5 +169,9 @@ export function stationUniforms(s: Settings) {
     wingOffset,
     stackBase + stackRise(s),
     ...(s.riverEnabled ? riverPlan : intakePlan),
+    s.roofWorkers,
+    s.roofInterval,
+    elapsed + (shift === 0 ? 2.6 : 0),
+    shift,
   ]
 }

@@ -53,7 +53,11 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Darkroom](VIDEO.md#darkroom) | Load a film stock or print preset, expose the camera and shape grain and halation against the live image. |
 | Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
-| Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Drag the joystick and T-bar on the live picture. The distortion switch and video filter work independently. |
+| Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
+| Apps → [PHiLTER](PHILTER.md) | Compare display formats on the same view. Turn Filter off to keep the current selection for later. |
+| Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. The radio shares the Recording strip with Field recorder. |
+| Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. The output follows Drone. |
+| Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
 | Simulation → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Simulation → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
 | Apps → Orrery | Set celestial time, star direction, companion motion, eclipse and tide. Surface gravity is independent. |
@@ -72,7 +76,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Source | What to adjust first |
 | --- | --- |
 | Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
-| Recording | Apps → Field recorder. The dial sets loop level. The waveform follows playback and the two meters show dry peaks. |
+| Recording | Field recorder offers five stereo recordings, loop markers and edge fades. APOLLO has its own level on this strip. |
 | Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |
 | Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
 | Grains | [Set the grain window](audio/GRAINS.md), freeze the source or change its size, pitch and playhead. |

@@ -5,8 +5,8 @@ export type EffectChains = Readonly<Partial<Record<TrackId, readonly RackEffect[
 export const emptyChains: EffectChains = Object.freeze({})
 export const masterEffects = ['Tape', 'EQ', 'Glue', 'Converter'] as const
 export const channelEffects = ['Tape', 'EQ', 'Glue'] as const
-const masterChoices = [...masterEffects, 'Reverb'] as const
-const channelChoices = [...channelEffects, 'Reverb'] as const
+const masterChoices = [...masterEffects, 'Reverb', 'BLKH0LE'] as const
+const channelChoices = [...channelEffects, 'Reverb', 'BLKH0LE'] as const
 
 // Fixed instruments, the two return generators and the safety limiter
 // are outside the reorderable part of a chain. An absent entry preserves

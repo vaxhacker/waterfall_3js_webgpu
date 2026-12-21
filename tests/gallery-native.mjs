@@ -46,7 +46,7 @@ async function bundle() {
       export { DeviceBudget, deviceProfiles, frameSize } from './src/sim/device-budget'
       export { materialSide } from './src/sim/texture-budget'
       export { compactLayers, compactGalaxy } from './src/gpu/material-files'
-      export { preset, presets, controls, filters } from './src/sim/settings'
+      export { preset, presets, controls, filters, looks } from './src/sim/settings'
       export { pngChunk, pngSignature } from './src/sim/png'
       export { liveSettings, advanceLive } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
@@ -297,6 +297,18 @@ async function review(m, device, indices, variations) {
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   })
   try {
+    if (process.argv.includes('--mode-samples')) {
+      const base = { ...m.preset(0), quality }
+      for (const [key, modes] of [['filter', m.filters], ['look', m.looks]]) {
+        for (const [i, mode] of modes.entries()) {
+          const label = key + '-' + i
+          const style = key === 'filter' ? { filterMix: 1, pixel: 8, rasterLines: 120 } : {}
+          await expose(m, device, renderer, output, readback, { ...base, ...style, [key]: mode }, label, {})
+          console.log(label, mode)
+        }
+      }
+      return
+    }
     if (process.argv.includes('--compare-station')) {
       const { compareStation } = await import('./station-motion.mjs')
       const results = await compareStation(m, async (settings, label) => {

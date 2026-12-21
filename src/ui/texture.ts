@@ -5,6 +5,7 @@ import { controls, type Parameter, type Settings } from '../sim/settings'
 import { textureDials, texturePrograms } from '../sim/texture-programs'
 import { InstrumentPanel } from './instrument-panel'
 import { displayValue } from './parameter-help'
+import { surfaces } from './mode-samples'
 import { materialStrip } from './texture-sample'
 import styles from './styles/texture.css'
 
@@ -111,7 +112,15 @@ export class TextureStudio extends InstrumentPanel {
       <div class="displays">
         <header>
           <h2>${mark}Textures</h2>
-          ${this.control('look')}
+          <div class="mode-picker">
+            <span>Texture mode</span>${this.pin('look', 'Texture mode')}
+            <face-picker frames label="Texture mode" setting="look"
+              hint="Browse examples of Hidden Sanctuary. Choose a shading style immediately and keep the current surface settings."
+              .value=${s.look} .options=${surfaces.options} .preview=${surfaces.preview}
+              @choose=${(e: CustomEvent<Settings['look']>) => {
+                if (e.detail !== s.look) this.tune({ look: e.detail })
+              }}></face-picker>
+          </div>
           <preset-picker instant compact subject="Texture" .settings=${s} .recipes=${texturePrograms}></preset-picker>
           ${materialStrip(live)}
         </header>

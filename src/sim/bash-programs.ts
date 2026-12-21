@@ -8,7 +8,7 @@ const dials = [
 ] as const satisfies readonly Parameter[]
 
 export const bashKeys = [
-  ...dials, 'bashBypass', 'filter', 'filterMix', 'pixel',
+  ...dials, 'bashBypass',
   ...zones.map(zone => sendKey('glitch', zone)), followKey('glitch'),
 ] as const satisfies readonly (keyof Settings)[]
 

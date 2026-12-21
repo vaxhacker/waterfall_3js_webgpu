@@ -22,7 +22,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Add automatic sensitivity, loudness memory and music integration time. Test 10, 24, 60 and 120 Hz, three input levels, a dense sustained bed, stereo cancellation, low-level noise and recovery after silence.
 - [x] Keep sidechain capture local. Test cancellation, disconnection, switching inputs, no audio, saves and microphone exclusivity.
 - [x] Move Stick into **Drop**. Keep keyboard 6, picking, lifting, heating, tossing and quenching. Selecting the stick leaves the fire alone.
-- [x] Navigate Showcase, Slideshow and Tours with ← and →. Preserve focused controls and Escape.
+- [x] Navigate Tours and Presentations with ← and →. Preserve focused controls and Escape.
 - [x] Check the toolbar in Chrome at 15 widths from 320 to 1440 pixels, including every breakpoint. Pass all 309 automated tests, TypeScript and lint at error level.
 - [x] [Pages deployment](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50571328358) passed. Verified the root URL, lightweight URL and 44 hosted files against build `2a241c7fd21b1c8b`.
 
@@ -114,7 +114,7 @@ Check **Help → Version** to identify the running build. A checked feature has 
 - [x] Use the existing tour editor for reusable camera moves, including close pool, spray and pullback shots. Keep editing folded until requested.
 - [x] Add **Match** to tours and A/B. Align lip, impact or chosen points. Check framing, occlusion, camera limits, reversibility and fallback to ordinary transitions.
 - [x] **Hold the drop** stays optional. Look for a fresh accent in the final interval before the cue deadline. Never extend a cue for missing, silent, late or disconnected audio.
-- [x] Open the normal, editable introductory tour once on a first visit. Respect explicit links, saved sessions, reduced motion, input and mute. Leave the current shot on exit. Check replay and update behavior.
+- [x] Leave the editable introductory tour available by choice in Tours. New visits stay on the selected scene. Respect explicit links, saved sessions, reduced motion, input and mute. Leave the current shot on exit. Check replay and update behavior.
 - [ ] Validate controls, sharing, GPU cost and tour loops in a production build. Verify Pages.
 
 ## 1.4 • Studio and living environments

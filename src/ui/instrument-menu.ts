@@ -74,7 +74,7 @@ export class InstrumentMenu extends LitElement {
     const nextSolo = anySolo(this.settings)
     return this.results.ids.some(id => {
       const bus = appBus(id)
-      return bus ? sourceStatus(before, bus, previousSolo) !== sourceStatus(this.settings, bus, nextSolo)
+      return bus ? sourceStatus(before, bus, previousSolo, id) !== sourceStatus(this.settings, bus, nextSolo, id)
         : sceneActivity(id, before) !== sceneActivity(id, this.settings)
     })
   }
@@ -194,7 +194,7 @@ export class InstrumentMenu extends LitElement {
     const active = this.results.ids[this.current] === id
     const shown = id === 'color' ? this.colorOpen : this.open?.has(id)
     const bus = appBus(id)
-    const reason = bus ? sourceStatus(this.settings, bus) : ''
+    const reason = bus ? sourceStatus(this.settings, bus, undefined, id) : ''
     const effect = sceneActivity(id, this.settings)
     const enabled = bus ? !!this.settings && !reason : !!effect
     const action = shown ? 'Bring ' + appDirectory[id].title + ' forward.' : 'Open ' + appDirectory[id].title + '.'
@@ -209,7 +209,7 @@ export class InstrumentMenu extends LitElement {
       @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
       ${appIcon(id)}
       ${id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>` : html`<span class="name">${appDirectory[id].title}</span>`}
-      ${bus ? menuMeter(bus) : nothing}
+      ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
     </div>`
   }

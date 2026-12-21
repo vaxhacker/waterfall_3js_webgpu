@@ -4,11 +4,20 @@ Checked features are implemented. The notes identify the model used and the rema
 
 [Follow the release checklist](release/RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
 
+## Release 1.4 previews
+
+- [x] Browse [named tours](CATALOG.md#tours) and hold an opening before playing or editing it. Visits without a tour link start on a single scene.
+- [x] Adjust an instrument and its linked mixer strip in one window. Add and reorder optional EQ, Glue, Tape, digital reverb and [BLKH0LE](audio/BLKH0LE.md). [Check the signal path](STUDIO-MAP.md).
+- [x] Play a street at night in [2815](audio/2815.md), hear [Apollo 11 radio](audio/APOLLO.md), or loop five water recordings. Brïn Éo and Strata can enter on the next bar.
+- [x] Press **7** to inspect live and frozen pixels. [PHiLTER](PHILTER.md) previews and applies a display format independently of video distortion.
+- [x] Reflect floating forms in the pool, including their surroundings and nearby forms. Add an occasional crossing in **World → Power station → Roof crew**. [See the comparisons and limits](reviews/PREVIEW-16.md).
+- Follow the [studio checklist](release/STUDIO-CHECKLIST.md) for release verification and device-specific gaps.
+
 ## Release 1.3
 
 - [x] [Foam and water contact](WHITEWATER.md) carries both bubble coverage and liquid fraction through the current. Drainage, replenishment, film thickness, fine bubbles, impact ripples and raft sorting are independently adjustable. The submerged stream loses its air boundary progressively. A local depth estimate restores the water path behind the thinning jet.
 - [x] **Motion → Camera travel** can lift an orbit above the bank, keep the subject distance fixed and anticipate turns. Hidden Sanctuary enables it. The [height field](../src/sim/terrain.ts) covers solid banks and rocks. It cannot model overhangs or the gap between leaves.
-- [x] [Match cuts and camera moves](MATCH-CUTS.md) align two moving landmarks in Tours, the slideshow and manual A/B. Beat cues have a deadline. A first visit plays **In One Breath** once, with sound off and immediate camera takeover.
+- [x] [Match cuts and camera moves](MATCH-CUTS.md) align two moving landmarks in Tours and manual A/B. Beat cues have a deadline.
 - [x] [Color](COLOR.md) adds hue bands, a palette, scope, mask view and zone sends. A/B can send light from the second world through the first world's liquid or show the second scene on selected materials.
 - [x] [The Rain Camera](rain-camera.md) introduces eight slow scenes and five synthesized figures.
 - [x] [Mixer](audio/TAPE.md) adds two tape returns, independent sends, a master tape machine and tube stages. The [EQ](audio/EQ.md) offers eight editable bands, mid and side processing, solo and a live analyzer. [Bus glue and signal routing](audio/MULTIBAND.md) connect internal, external and environmental sources.
@@ -35,7 +44,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] A live eight-fader **Macros** button beside **Tours** opens the independent bank. It retains shortcut K and restores keyboard focus on close.
 - [x] Four [music responses](GUIDE.md#tune-the-music-response) with automatic sensitivity, selectable integration time, live destination values and undo. Tab audio, Mix and local files share the controls. Music analysis uses separate left and right power and 6 ms steps.
 - [x] The Drop menu includes the persistent fire stick. Key **6** selects it. The fire switch stays unchanged.
-- [x] The same arrow keys move through a slideshow, a tour, a presentation and Showcase. Focused sliders keep their arrow keys.
+- [x] Use the arrow keys to step through tour stops or presentations. Focused controls retain their normal arrow keys.
 
 ## Release 1.1.3
 
@@ -64,7 +73,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## First things to try
 
-- [x] **[Showcase](../src/sim/show.ts)** runs a one-minute, seven-cue tour. Press F or open **Tours → Showcase**. Input restores the controls. The normal editor supports manual presentation, individual waits, cue jumps and timed playback. Reduced-motion Showcase uses cuts and fixed camera paths.
+- [x] Press **F** to open the [named tour browser](../src/ui/tour-picker.ts). The preview shows the bookend shots and duration. Selection cues a held shot, with explicit playback, presentation and editing.
 - [x] **[Three original tours](GUIDE.md#three-original-tours)** add 24 scenes. [Committees of Manitoba](../renders/Manitoba.webp) uses weathered film and detuned drones. [The Orchard Above the Storm](../renders/Orchard.webp) uses painted ink. [Hotline Broward County](../renders/Broward.webp) moves from neon sunset to sunrise. All have original sound patches.
 - [x] **[World falls](GUIDE.md#world-falls)** now covers 20 actual locations at simulator scale. [Impossible atlas](../renders/Impossible-atlas.webp) brings eight fictional falls to real places under What if? The Redwall canyon brings the landscape count to 14.
 - [x] **[Live tiles](../renders/Live-tiles.webp)** rotate through eligible visible cards on one renderer. An active hover preview takes priority. All eight transition styles share a 32-parameter editor. Hold Morph to for quick settings.
@@ -100,13 +109,12 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] **Load and Morph to** on scene cards, search by effect or skybox, and a full set of stills rendered with the engine. Animated previews have their own camera, simulation, wave field and render targets.
 - [x] **Programmable tours** with 51 [built-in sequences](../src/sim/tours.ts). Choose preset or captured settings per cue, reorder, edit hold and transition times, loop or end on the last shot. Save by name on the device and exchange validated JSON. The [tour guide](GUIDE.md#build-a-tour) includes a working script.
-- [x] **Random slideshow** uses a shuffled list of the other scenes. Automatic playback and random ordering both start off.
 - [x] **Live two-scene morphs** keep both views in motion. Soft morph crossfades them. Cascade morph warps the two images and staggers the controls. The arriving wave grid, camera and simulation keep running at the handoff.
 - [x] **Parameter help** covers every setting, with hover and focus tips and accessible descriptions for the controls.
 - [x] **Time scale modulation** uses a separate LFO clock to avoid slowing the oscillator with its own output. Pause and step act on both clocks.
 
 - [x] **430 scenes across 61 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 333 scenes start in the highest material mode.
-- [x] **Slideshow** under Tours, off by default. The dropdown controls scene hold time, fade-out and fade-in independently. Cut, Fade, Bitshift, Ring mod, Iris, Wipe, Soft morph and Cascade morph share the live transition preview. Reduced motion defaults to Cut.
+- [x] Set hold, fade-out and fade-in on each stop of a named tour. Stops can contain the full scene, including edits, or refer to a preset.
 - [x] **Parameter morphs** animate sliders and lighting with simultaneous or staggered easing. Viscosity, density and ISO use logarithmic interpolation. Landscape dimensions and categorical settings switch at the handoff.
 - [x] **Four LFOs** have independently routable targets, six waveforms including Hold and Smooth random, phase, depth, tempo sync, self-routing and cross-routing with a one-control-step delay. Each channel includes attack, decay, sustain level and duration, release, retrigger and looping. The LFO clock is saved in scene snapshots.
 - [x] **Live equations** share a [typed catalog](../src/sim/equations.ts) with 13 topics and 202 readings at the default settings, a compact overview, keyboard-accessible tabs, fixed-width readings sampled at 8 Hz, a plot of the four analytical swells, experimental π and editable wave parameters. Diagnostic samples are labeled by angle, distance or location.
@@ -201,7 +209,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] All 446 Node tests, including gravity by material, contact momentum, steam release, scene validation, randomization, camera inversion and PNG metadata integrity
 - [x] Chrome recorded and exported a replay with seek, restart and playback-speed changes. A synthetic six-second file independently decoded to 180 VP8 frames.
 - [x] Lit component checks for 2,701 settings, 2,566 modulation targets, conditional controls and filter and theme changes
-- [x] Chrome using SwiftShader, including the automatic slideshow, tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
+- [x] Chrome using SwiftShader, including tour saving and playback, animated hover previews, Lit controls, pausing, stepping, desktop and mobile layouts, preset changes, randomization, stick actions and a PNG download and reimport. ExifTool independently validated the PNG metadata
 - [x] [430 scene openings](../renders/Gallery.webp) from the offscreen WebGPU renderer. The [original 400-scene review](reviews/JURY.md) used Dawn on software Vulkan.
 - [x] Earlier Ultra stills at 3840 × 2160, 7680 × 4320 and 15360 × 8640 using an offscreen output texture. See the [4K](../renders/Hidden-Sanctuary-4K.webp) and [16K](../renders/Hidden-Sanctuary-16K.webp) frames.
 
@@ -211,7 +219,6 @@ Checked features are implemented. The notes identify the model used and the rema
 - [Liquid lenses](../src/sim/suspended.ts) use ellipsoids, a smooth bridge to a neighbour, a capillary vibration model and bounded internal reflection. Their bright floor marks approximate a [ball lens](https://www.edmundoptics.com/knowledge-center/tech-tools/ball-lens/). The lenses hover along programmed paths. Physical objects and splashes run in the particle simulation.
 - Close focus uses thin-lens geometry and a screen-space depth filter. Hidden surfaces and a real optical stack would contribute detail outside the current view. The post filter has no access to those samples.
 - The [display shader](../src/gpu/reconstruction.wgsl) uses twelve neighbouring texels in one frame. Subpixel details can disappear when using low render scales. There is no temporal training data or vendor-specific accelerator.
-
 
 The checklist above tracks delivered controls and tested behavior. The gallery includes original reviews and replacement shots through 1.3. The guide also includes labeled comparisons and high-resolution examples from earlier builds. These boundaries still apply to the simulation and measurements.
 

@@ -56,7 +56,7 @@ export async function checkTextureBrowser(page) {
   const reset = await capture('restored')
   await device.getByLabel('Texture preset', {exact:true}).selectOption('Risograph')
   const comic = await capture('print')
-  assert.equal(await device.getByLabel('Texture mode', {exact:true}).inputValue(), 'Comic ink')
+  assert.equal(await device.getByRole('combobox', {name: 'Texture mode', exact:true}).innerText(), 'Comic ink')
   assert.equal(await app.evaluate(el => el.lab.settings.misprint), 3)
   for (const part of ['output','scene']) {
     const delta = sample => neutral[part].reduce((sum, v, i) => sum + Math.abs(v - sample[part][i]), 0) / neutral[part].length

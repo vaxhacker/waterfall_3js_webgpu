@@ -14,9 +14,8 @@ export async function checkActions(page) {
   const player = () =>
     app.evaluate((root) => ({
       index: root.tour?.position,
-      showcase: root.showcasing,
+      name: root.tour?.tour.name,
       length: root.tour?.tour.cues.length,
-      gallery: root.slideshow,
     }))
   const press = (key) => page.keyboard.press(key)
   const pause = () =>
@@ -87,10 +86,10 @@ export async function checkActions(page) {
   await page.locator('flow-inspector').getByRole('button', { name: 'Fluid', exact: true }).click()
   await button('Orbit').click()
   await button('Choose a tour').click()
-  await button('Slideshow').click()
-  await button('Start slideshow').click()
+  await page.getByRole('option', { name: 'In One Breath', exact: true }).click()
+  await button('Play tour').click()
   await pause()
-  assert.equal((await player()).gallery, true)
+  assert.equal((await player()).name, 'In One Breath')
   await press('ArrowRight')
   assert.equal((await player()).index, 1)
   await press('ArrowLeft')
@@ -103,8 +102,11 @@ export async function checkActions(page) {
   assert.notEqual((await player()).index, 1)
   await button('Orbit').click()
   await press('f')
+  await page.getByRole('option', { name: 'After dark', exact: true }).click()
+  await button('Close tours').click()
+  await page.locator('canvas[aria-label^="Interactive waterfall"]').focus()
   await pause()
-  assert.equal((await player()).showcase, true)
+  assert.equal((await player()).name, 'After dark')
   await press('ArrowRight')
   assert.equal((await player()).index, 1)
   await press('ArrowLeft')
@@ -114,11 +116,10 @@ export async function checkActions(page) {
   assert.equal(last.index, last.length - 1)
   await press('Home')
   assert.equal((await player()).index, 0)
-  assert.equal((await player()).showcase, true)
-  await press('Escape')
-  assert.equal((await player()).showcase, false)
+  assert.equal((await player()).name, 'After dark')
+  await button('Stop tour').click()
+  assert.equal((await player()).name, undefined)
   await button('Choose a tour').click()
-  await button('Tours').click()
   await button('Present').click()
   await pause()
   await press('ArrowRight')
@@ -134,7 +135,7 @@ export async function checkMusicWindow(page) {
   const app = page.locator('cascade-lab')
   const button = (name) => page.getByRole('button', { name, exact: true })
   page.setDefaultTimeout(120000)
-  await button('Open audio input & sidechain').click()
+  await app.locator('studio-launch[kind=input] button:visible').click()
   // Supply a synthetic shared tab. No device or screen is accessed.
   await page.evaluate(() => {
     const devices = new EventTarget()

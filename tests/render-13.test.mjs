@@ -258,7 +258,7 @@ test('preparing a masked scene queues the selected effects once and leaves no sy
     await new Promise((done) => setImmediate(done))
     assert.deepEqual(sync, [])
     assert.equal(device.log.draws.length, 0)
-    for (const fn of ['sphereFS', 'weatherFS', 'shardFS', 'iceFS', 'shutterFS', 'rockFS · zones and mask',
+    for (const fn of ['sphereFS', 'recordFace', 'filterFace', 'probePoolFS', 'weatherFS', 'shardFS', 'iceFS', 'shutterFS', 'rockFS · zones and mask',
       'poolFS · zones and mask', 'sphereFS · zones and mask', 'weatherFS · zones and mask'])
       assert.equal(async.filter((v) => v === fn).length, 1, fn)
     assert.ok(!async.includes('forgeSparkFS'))
@@ -477,6 +477,12 @@ test('small Low views trace pool reflections on screen and skip only the redunda
       assert.equal(low.work, off.work)
       assert.equal(low.cameras, 1)
       assert.equal(accurate.cameras, 2)
+      const forms = draw(width, { orbCount: 2, orbRibbons: 1, orbLocal: 0 })
+      assert.equal(forms.mode, -2)
+      assert.equal(forms.cameras, 2)
+      assert.equal(forms.work, low.work)
+      assert.ok(forms.mirror > 1)
+      assert.equal(device.log.draws.filter(([vs]) => vs === 'sphereVS').length, 4)
       assert.ok(low.work > 0 && low.work < accurate.work)
     }
     for (const patch of [

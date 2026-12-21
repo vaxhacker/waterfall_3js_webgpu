@@ -30,7 +30,6 @@ export function minHold(options: Pick<SlideOptions, 'mode' | 'in' | 'out'>) {
   return isBlend(options.mode) && options.in + options.out > 0 ? 0 : 1
 }
 export interface SlideOptions extends Partial<TransitionShape> {
-  shuffle?: boolean
   /** Listen for the first new attack during the last part of the hold. */
   accentWindow?: number
   mode: Transition
@@ -38,7 +37,7 @@ export interface SlideOptions extends Partial<TransitionShape> {
   out: number
   in: number
 }
-export const defaultSlides: SlideOptions = { shuffle: false, mode: 'Fade', hold: 14, out: 0.6, in: 0.9 }
+export const defaultSlides: SlideOptions = { mode: 'Fade', hold: 14, out: 0.6, in: 0.9 }
 // A wet field belongs to its deck. Morphing the seed would erase its
 // history on every frame. A direct seed edit or explicit route still works.
 const keys = (Object.keys(controls) as Parameter[]).filter(key => key !== 'patternSeed')
@@ -224,36 +223,13 @@ interface Passage {
   next: number
   swapped: boolean
 }
-// Fisher-Yates bag. Every other scene appears once before refilling.
-export class SceneOrder {
-  private remaining: number[] = []
-  constructor(private readonly random: () => number = Math.random) {}
-  clear() {
-    this.remaining = []
-  }
-  next(current: number, size: number) {
-    if (size <= 1) return 0
-    if (!this.remaining.length) {
-      this.remaining = Array.from({ length: size }, (_, i) => i).filter((i) => i !== current)
-      for (let j = this.remaining.length - 1; j > 0; j--) {
-        const i = Math.floor(this.random() * (j + 1))
-        const tmp = this.remaining[j]!
-        this.remaining[j] = this.remaining[i]!
-        this.remaining[i] = tmp
-      }
-    }
-    return this.remaining.pop()!
-  }
-}
 export class SlideTrack {
-  private readonly order = new SceneOrder()
   private elapsed = 0
   private passage: Passage | null = null
   get active() {
     return this.passage !== null
   }
   reset() {
-    this.order.clear()
     this.finish()
   }
   editVisible(edit: (settings: Settings) => Settings | undefined) {
@@ -278,10 +254,7 @@ export class SlideTrack {
     this.elapsed += dt
     if (this.elapsed < options.hold) return
     const { mode } = options
-    const next =
-      (this.passage?.next ??
-        destination ??
-        (options.shuffle ? this.order.next(index, presets.length) : index + 1)) % presets.length
+    const next = (this.passage?.next ?? destination ?? index + 1) % presets.length
     this.passage ??= {
       shape: { ...transitionDefaults, ...readShape(options) },
       from: settings,

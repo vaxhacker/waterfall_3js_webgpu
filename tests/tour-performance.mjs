@@ -5,7 +5,7 @@ import { chromium } from 'playwright-core'
 // Measure CPU submission separately from SwiftShader's software raster time.
 // Use the production renderer, player, scenes, clock and worker. Compress each
 // hold and transition in the test so even a software adapter can cover two laps.
-export async function showcaseTest() {
+export async function tourPerformanceTest() {
   const prewarm = process.argv.includes('--prewarm')
   await mkdir('.cache', { recursive: true })
   const browser = await chromium.launch({
@@ -39,14 +39,11 @@ export async function showcaseTest() {
       () => document.querySelector('cascade-lab')?.lab.ready || document.querySelector('cascade-lab')?.error,
     )
     assert.deepEqual(errors, [])
+    const option = page.getByRole('option', {name:'In One Breath',exact:true})
     if (prewarm) {
-      // Finish the startup prefetch first. While Tours covers the main
-      // canvas, its Showcase opening is the only new landscape request.
-      await page.waitForFunction(() => performance.getEntriesByName('landscape-ready').length)
-      await page.evaluate(() => performance.clearMarks('landscape-ready'))
       await play.click()
-      await page.getByRole('button', { name: 'Showcase', exact: true }).waitFor()
-      await page.waitForFunction(() => performance.getEntriesByName('landscape-ready').length)
+      await option.hover()
+      await page.locator('tour-preview canvas[data-time]').waitFor()
     }
     await app.evaluate((root) => {
       const stage = root.lab.stage
@@ -64,7 +61,7 @@ export async function showcaseTest() {
         return result
       }
       root.lab.beforeRender = (dt) => {
-        if (!root.showcasing) return original(dt)
+        if (!root.tour || !window.lap) return original(dt)
         const t = performance.now()
         const tour = root.tour
         const position = tour.position
@@ -86,31 +83,41 @@ export async function showcaseTest() {
         if (sample) {
           sample.draw = round(performance.now() - start)
           window.samples.push(sample)
+          if (sample.phase === 'end') {
+            console.log('Transition completed', sample.lap, sample.position)
+            if (sample.position === 5) window.lap = 0
+          }
           if (sample.phase === 'start') console.log('Transition ' + JSON.stringify(sample))
           sample = null
         }
       }
     })
     for (let lap = 1; lap <= 2; lap++) {
-      await app.evaluate((root, lap) => {
+      if (lap !== 1 || !prewarm) await play.click()
+      await option.click()
+      await app.evaluate((root,lap) => {
         window.lap = lap
-        root.startShowcase()
-        for (const cue of root.tour.tour.cues) {
-          cue.hold = 1
+        for(const cue of root.tour.tour.cues) {
+          cue.hold = 0.6
           cue.out = cue.in = 0.3
         }
-      }, lap)
-      await play.waitFor({ state: 'detached' })
-      await play.waitFor()
+        root.tour.seek(0)
+        root.startFromLibrary({detail:root.tour.tour})
+      },lap)
+      // End on the first wrapped frame, even if the controller advances again
+      // before the runner has a chance to read the results.
+      await page.waitForFunction(lap => window.samples.some(frame =>
+        frame.lap === lap && frame.position === 5 && frame.phase === 'end'), lap, {timeout: 540000})
+      await app.evaluate(root=>{window.lap=0;root.stopTour()})
       const results = await page.evaluate(() => window.samples)
       await writeFile(
-        prewarm ? '.cache/showcase-prewarm.json' : '.cache/showcase-profile.json',
+        prewarm ? '.cache/tour-prewarm.json' : '.cache/tour-profile.json',
         JSON.stringify(results),
       )
       const frames = results.filter((s) => s.lap === lap)
       const first = frames.filter((s) => s.phase === 'start')
       const maximum = Math.max(...frames.map((s) => s.advance + s.draw))
-      console.log('Showcase lap', lap, 'draws', frames.length, 'peak CPU ms', maximum.toFixed(2))
+      console.log('Tour lap', lap, 'draws', frames.length, 'peak CPU ms', maximum.toFixed(2))
       console.log(
         prewarm && lap === 1 ? 'Prepared opening' : 'Direct opening',
         'CPU ms',

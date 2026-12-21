@@ -1,3 +1,4 @@
+import { fieldDials } from './field-design'
 import { infinity } from './infinity-design'
 import { analog } from './analog-design'
 import { outputEQDefaults, outputEQControls, outputEQAdvice } from './equalizer'
@@ -11,8 +12,10 @@ import { chantDefaults, chantControls, chantAdvice } from './chant-score'
 import { synthDefaults, synthControls, synthAdvice } from './sequencer'
 import { wildlife } from './wildlife'
 import { steelPan } from './steel-pan-design'
+import { city } from './city-design'
 import { rainmaker } from './rainmaker-design'
 import { sankyoku } from './sankyoku-design'
+import { apollo } from './apollo-design'
 import { brin } from './brin-design'
 import { tekher } from './tekher-design'
 import { spirit } from './spirit-design'
@@ -47,9 +50,12 @@ export const audioDefaults = {
   ...spirit.defaults,
   ...infinity.defaults,
   ...tekher.defaults,
+  ...city.defaults,
   ...rainmaker.defaults,
   ...sankyoku.defaults,
   ...brin.defaults,
+  ...fieldDials.defaults,
+  ...apollo.defaults,
   ...carrierDefaults,
   ...chantDefaults,
   ...synthDefaults,
@@ -81,6 +87,7 @@ export const audioDefaults = {
   audioPulse: 0,
   audioOrbit: 0,
   audioPad: 0,
+  audioPadEnter: 0,
   audioDrift: 28,
   audioRoot: 110,
   audioDetune: 6,
@@ -117,9 +124,12 @@ export const audioControls = {
   ...spirit.controls,
   ...infinity.controls,
   ...tekher.controls,
+  ...city.controls,
   ...rainmaker.controls,
   ...sankyoku.controls,
   ...brin.controls,
+  ...fieldDials.controls,
+  ...apollo.controls,
   ...carrierControls,
   ...chantControls,
   ...synthControls,
@@ -151,6 +161,7 @@ export const audioControls = {
   audioPulse: ['Wood pulses', 0, 100, 1, '%'],
   audioOrbit: ['Stereo trails', 0, 100, 1, '%'],
   audioDrift: ['Drift period', 2, 90, 1, 's'],
+  audioPadEnter: ['Strata entry', 0, 1, 1, ''],
   audioPad: ['Harmonic drone', 0, 100, 1, '%'],
   audioRoot: ['Root pitch', 55, 330, 1, 'Hz'],
   audioDetune: ['Detune', 0, 40, 1, 'ct'],
@@ -186,9 +197,12 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...spirit.advice,
   ...infinity.advice,
   ...tekher.advice,
+  ...city.advice,
   ...rainmaker.advice,
   ...sankyoku.advice,
   ...brin.advice,
+  ...fieldDials.advice,
+  ...apollo.advice,
   ...carrierAdvice,
   ...chantAdvice,
   ...synthAdvice,
@@ -223,6 +237,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   audioPulse: 'Add hollow, pitched strikes. The pattern repeats every 17 sixteenth notes.',
   audioOrbit: 'Cross the echoes between left and right, softening each return.',
   audioDrift: 'Stretch or compress the swells of the six drone voices and the choir’s phrasing.',
+  audioPadEnter: 'Fade in Strata as soon as you raise Drone level from zero or on the next downbeat. Return to zero to cancel. Once playing, level changes are immediate.',
   audioPad: 'Fade in overlapping stereo voices that move at different rates.',
   audioRoot: 'Tune the chord, voices, calls, percussion and resonances together. 110 Hz is A2.',
   audioDetune: 'Spread the chord pitches by a few cents to hear slow beating.',

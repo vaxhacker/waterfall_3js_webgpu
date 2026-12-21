@@ -33,6 +33,10 @@ export async function checkTextureDevice(page) {
   const choose = name => editor.getByRole('combobox', {name, exact:true})
   const mode = choose('Texture mode')
   const preset = choose('Texture preset')
+  const pick = async id => {
+    await mode.click()
+    await editor.getByRole('option', { name: id, exact: true }).click()
+  }
   const read = key => host.evaluate((el, key) => el.base[key], key)
   const draws = () => editor.locator('texture-sample canvas').evaluateAll(nodes => nodes.map(canvas => canvas.toDataURL()))
   const state = () => host.evaluate(el => el.events.length)
@@ -45,7 +49,7 @@ export async function checkTextureDevice(page) {
       const focus = await host.evaluate(async (el, key) => {
         if (!await window.model.revealSetting(el, key)) return
         const field = el.shadowRoot.querySelector('texture-studio').shadowRoot.activeElement
-        return field.param ?? field.field
+        return field.param ?? field.setting
       }, key)
       assert.equal(focus, key)
     }
@@ -124,9 +128,16 @@ export async function checkTextureDevice(page) {
     await host.evaluate(el => { el.settings = el.base })
 
     const all = new Set()
-    const options = await mode.evaluate(el => Array.from(el.options, option => option.value))
+    const options = await editor.locator('face-picker').evaluate(el => el.options.map(item => item.id))
+    await mode.click()
+    await mode.press('End')
+    assert.equal(await editor.locator('[role=option] .still').count(), 18)
+    assert.equal(await editor.locator('app-preview .still').getAttribute('data-mode'), 'Film')
+    await page.screenshot({ path: '.cache/texture-examples.png' })
+    await mode.press('Escape')
+    assert.equal(await read('look'), 'Ultra photorealistic')
     for (const look of options) {
-      await mode.selectOption(look)
+      await pick(look)
       const fields = await editor.locator('flow-slider').evaluateAll(sliders => sliders.map(el => el.param))
       assert.equal(new Set(fields).size, fields.length)
       for (const key of fields) all.add(key)
@@ -137,7 +148,7 @@ export async function checkTextureDevice(page) {
     const catalog = await page.evaluate(() => window.model.instruments.textures.keys)
     assert.deepEqual([...all, 'look'].sort(), [...catalog].sort())
     await preset.selectOption('Risograph')
-    assert.equal(await mode.inputValue(), 'Comic ink')
+    assert.equal(await mode.innerText(), 'Comic ink')
     assert.equal(await read('misprint'), 3)
     const count = await state()
     await preset.selectOption('Risograph')
@@ -149,9 +160,9 @@ export async function checkTextureDevice(page) {
     await slider('Halftone').press('End')
     assert.equal(await slider('Dot spacing').count(), 1)
     await preset.selectOption('Midnight cel')
-    assert.equal(await mode.inputValue(), 'Anime')
+    assert.equal(await mode.innerText(), 'Anime')
     assert.equal(await read('celEra'), 100)
-    await mode.selectOption('Comic ink')
+    await pick('Comic ink')
     assert.equal(await read('misprint'), 3.1)
     assert.equal(await read('brushKnife'), .23)
     assert.equal(await read('gravity'), 6.7)
@@ -195,7 +206,7 @@ export async function checkTextureDevice(page) {
       }
     })
     await editor.getByRole('img', {name:'Rendered scene'}).waitFor()
-    await mode.selectOption('N64')
+    await pick('N64')
     await slider('Texture grid').press('End')
     assert.equal(await read('n64Size'), 128)
     assert.deepEqual(await host.evaluate(el => el.counts), {start:1, stop:0})

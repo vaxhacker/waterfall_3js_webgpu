@@ -16,7 +16,7 @@ import { emit } from './fields'
 export const morphBase = Object.fromEntries(modeFields['Soft morph'].map((key) => [key, transitionDefaults[key]]))
 const fadeBase = Object.fromEntries(modeFields.Fade.map((key) => [key, transitionDefaults[key]]))
 
-// The same controls edit a single cue, the looping slideshow or the quick preview.
+// The same controls edit individual tour cues and the quick morph preview.
 export class MorphControls extends LitElement {
   static override properties = {
     options: { attribute: false },

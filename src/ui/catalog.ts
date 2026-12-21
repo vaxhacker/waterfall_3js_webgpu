@@ -47,7 +47,7 @@ import { macros } from '../sim/macros'
 import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
 import { searchPaths } from './paths'
-import { stationControls } from '../sim/station'
+import { stationControls, stationRoof } from '../sim/station'
 import { orrerySwitches } from '../sim/orrery'
 import { wetPatterns } from '../sim/wet-patterns'
 import { waterfrontControls } from '../sim/waterfront'
@@ -103,6 +103,7 @@ export const choices = {
 export const switches = {
   ...gradeSwitches,
   ...orrerySwitches,
+  philterBypass: 'Bypass PHiLTER',
   bashBypass: 'Bypass Glitch & Bash',
   saverBypass: 'Bypass Screensavers',
   hallBypass: 'Bypass Liminal Spaces',
@@ -248,8 +249,11 @@ const synonyms: Partial<Record<Field, string>> = {
       'power station substation',
     ]),
   ),
+  roofWorkers: 'power station substation factory mill rooftop workers people walking crew',
+  roofInterval: 'power station substation factory mill rooftop workers walking crew cadence',
   theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop',
   ...textureTerms,
+  filter: 'PHiLTER video format JPEG GIF Interlaced BBS ANSI CRT Game Boy VHS Halftone DOS VGA',
   look: 'Guild classic Briarfall drawing style animation oils VRML shading',
   gasPressure: 'vacuum gravity air drag Moon lunar spray freezing boiling decompression atmosphere',
   jetTemp: 'pressure freeze evaporation ice water temperature cooling',
@@ -337,7 +341,8 @@ export function searchSettings(query: string, scene?: Settings) {
     return label.includes(value) ? 5 : 6
   }
   const matches = (text: string) => words.every((word) => text.includes(word))
-  const results = index.filter(({ text }) => matches(text))
+  const results = index.filter(({ text, key }) =>
+    matches(text) && (!scene || (key !== 'roofWorkers' && key !== 'roofInterval') || stationRoof(scene)))
   // Keep both the fixed slot number and its scene-specific name searchable.
   if (scene)
     macros(scene).forEach(({ label }, i) => {

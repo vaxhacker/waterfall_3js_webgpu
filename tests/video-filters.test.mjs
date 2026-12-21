@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { createRequire } from 'node:module'
-import { m } from './gpu-commands.mjs'
+import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 test('the ten display formats survive a scene file and share one variable strength', () => {
   assert.deepEqual(m.filters, [
@@ -27,6 +27,67 @@ test('the ten display formats survive a scene file and share one variable streng
     const { settings } = m.restoreScene(raw, camera, sim)
     assert.deepEqual([settings.filter, settings.filterMix, settings.pixel], [filter, 0.35, 17])
   }
+})
+
+test('PHiLTER remembers its format with power on or off and keeps old scenes active', () => {
+  const camera = new m.CameraRig()
+  const sim = new m.Simulation()
+  const saved = {
+    filter: 'CRT', filterMix: 0.64, pixel: 11, rasterLines: 360, bashBypass: true,
+    filterBypass: true, filmBypass: true, routes: { pixel: 1, filterMix: 16 },
+  }
+  for (const philterBypass of [true, false]) {
+    const raw = m.sceneJSON({ ...m.defaults, ...saved, philterBypass }, camera, sim, 0)
+    const { settings } = m.restoreScene(raw, camera, sim)
+    assert.equal(settings.philterBypass, philterBypass)
+    for (const [key, value] of Object.entries(saved)) assert.deepEqual(settings[key], value, key)
+    const legacy = JSON.parse(raw)
+    delete legacy.settings.philterBypass
+    const restored = m.restoreScene(JSON.stringify(legacy), camera, sim).settings
+    assert.equal(restored.philterBypass, false)
+    assert.equal(restored.filter, 'CRT')
+  }
+})
+
+test('PHiLTER owns display controls and defers the shared raster to PlayStation', () => {
+  for (const key of ['filter','filterMix','pixel','philterBypass']) assert.equal(m.instrumentFor(key), 'philter')
+  const crt = { ...m.defaults, filter: 'CRT', philterBypass: true }
+  assert.equal(m.instrumentFor('rasterLines', crt), 'philter')
+  assert.equal(m.instrumentEntry('rasterLines', crt).focus, 'rasterLines')
+  assert.equal(m.instrumentFor('rasterLines', { ...crt, look: 'PlayStation' }), 'textures')
+  assert.equal(m.instrumentFor('filterBypass'), 'lens')
+  assert.equal(m.instrumentFor('filmBypass'), 'darkroom')
+  assert.equal(m.instrumentFor('bashBypass'), 'bash')
+})
+
+test('PHiLTER bypass and zero strength skip the final display pass', () => {
+  const { renderer, rig, sim, s, device, maps, output } = setup({
+    ...m.defaults, filter: 'VHS', pixel: 11, filterMix: 0.55, glitch: 0.38, bashBypass: false,
+  })
+  function frame(settings) {
+    device.log.draws.length = device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, settings, 0)
+    const uniforms = device.log.uniforms.find(u => u.length === globalsLength)
+    const [format, amount, pixel] = readGlobal(uniforms, 'filterFx')
+    assert.equal(pixel, 11)
+    assert.equal(readGlobal(uniforms, 'damage')[0], Math.fround(s.glitch))
+    const passes = device.log.draws.filter(([, fs]) => fs === 'display').length
+    return { requested: format !== 0 && amount > 0, passes }
+  }
+  try {
+    const active = { requested: true, passes: 1 }
+    const dry = { requested: false, passes: 0 }
+    assert.deepEqual(frame(s), active)
+    assert.deepEqual(frame({ ...s, philterBypass: true }), dry)
+    assert.deepEqual(frame({ ...s, filter: 'None' }), dry)
+    assert.deepEqual(frame({ ...s, filterMix: 0 }), dry)
+    assert.deepEqual(frame(s), active)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+  assert.equal(device.log.live, 0)
 })
 
 // Use the actual fragment functions on a deterministic colour chart. Feed

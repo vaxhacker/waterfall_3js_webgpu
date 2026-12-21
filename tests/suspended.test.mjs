@@ -164,11 +164,12 @@ test('Nickel Orchard releases a bridge before the central drop changes partners'
   assert.deepEqual(bridge(0), left)
 })
 
-test('active groups reuse one buffer, reflect once, render over the pool and release their bindings', () => {
+test('Sky-only groups reuse one buffer, reflect once, render over the pool and release their bindings', () => {
   const { device, renderer, sim, output, rig, s, maps } = setup({
     reflection: 80,
     quality: 'High',
     orbCount: 0,
+    orbLocal: 0,
     orbSatellites: 64,
   })
   try {
@@ -204,7 +205,7 @@ test('active groups reuse one buffer, reflect once, render over the pool and rel
 })
 
 if (process.env.CASCADE_DAWN)
-  test('GPU intersections match spherical and eccentric chords, including a merged neck', async () => {
+  test('GPU intersections resolve merged necks, neighboring spheres, pool images and both sides of a Möbius strip', async () => {
     const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
     const { GPUBufferUsage: B, GPUMapMode: Mode } = globals
     const gpu = create([])
@@ -213,7 +214,15 @@ if (process.env.CASCADE_DAWN)
     const field = new m.SuspendedField()
     field.update({ ...m.defaults, quality: 'Ultra', orbCount: 2 }, 0)
     const count = 4096
-    const size = count * 16
+    const size = (count + 3) * 16
+    // Three simple shapes with known chords. The band is flat on the right
+    // and quarter-turned on the left. The spheres sit outside its opening.
+    field.data.set([3, 0, 1, .5, .3, .06, 0, .7, 1, 0, 1, 0], 16)
+    for (const [index, x] of [0, 3, 6].entries()) {
+      const i = offset(index)
+      field.data.fill(0, i, i + m.sphereStride)
+      field.data.set([x, 3, 0, 1, 1, 0, 0, 1], i)
+    }
     const settings = device.createBuffer({ size: field.data.byteLength, usage: B.UNIFORM | B.COPY_DST })
     const pixels = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
     const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
@@ -237,6 +246,22 @@ if (process.env.CASCADE_DAWN)
        let b=Globule(vec4f(1.,0.,0.,1.),vec4f(1.,0.,0.,1.),vec4f(-1.,0.,0.,0.),vec4f(0.));
        let neck=pairFirst(vec3f(0.,.54*x,3.),v,a,b,.07);
        sampleChord[id.x]=vec4f(span.y-span.x,e.y-e.x,rear.y,neck);
+       if(id.x==0u){
+         let up=vec3f(0.,1.,0.);
+         let side=vec3f(1.,0.,0.);
+         let pool=vec3f(3.,0.,0.);
+         let below=nearbyForms(pool,up,1u,true,20.,.01);
+         let ownRay=nearbyForms(pool,up,1u,false,20.,.01);
+         let neighbor=nearbyForms(vec3f(4.,3.,0.),side,1u,false,20.,.01);
+         let hidden=nearbyForms(vec3f(4.,3.,0.),side,1u,false,.5,.01);
+         sampleChord[4096u]=vec4f(below.t,below.n.y,ownRay.coverage,hidden.coverage);
+         sampleChord[4097u]=vec4f(neighbor.t,f32(neighbor.index),neighbor.n.x,neighbor.coverage);
+         let hole=nearbyForms(vec3f(0.),up,0u,true,20.,.01);
+         let faceHit=nearbyForms(.7*side,up,0u,true,20.,.01);
+         let edge=nearbyForms(-.7*side,up,0u,true,20.,.01);
+         let opposite=nearbyForms(vec3f(.4,3.,0.),-side,0u,false,20.,.01);
+         sampleChord[4098u]=vec4f(hole.coverage,faceHit.t,edge.t,opposite.t);
+       }
      }`,
       })
       const compute = await device.createComputePipelineAsync({
@@ -277,6 +302,8 @@ if (process.env.CASCADE_DAWN)
       console.log('Max errors for sphere, ellipsoid, refraction, pair (m)', worst)
       for (const error of worst.slice(0, 3)) assert.ok(error < 2e-5)
       assert.ok(worst[3] < 0.0011)
+      const expected = [2, -1, 0, 0, 1, 2, -1, 1, 0, 2.94, 2.7, 1.04]
+      for (const [i, v] of expected.entries()) approx(data[count * 4 + i], v, .003)
       read.unmap()
     } finally {
       for (const resource of [renderer, output, maps, read, pixels, settings, device]) resource.destroy()

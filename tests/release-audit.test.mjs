@@ -128,7 +128,7 @@ function controller() {
   const lab = shell.lab
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
   lab.ready = true
-  lab.beforeRender = shell.advanceSlides
+  lab.beforeRender = shell.advanceTour
   lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, matches: () => true, syncTerrain() {} }
   lab.device = { limits: { maxTextureDimension2D: 16384 }, queue: { onSubmittedWorkDone: async () => {} } }
   lab.context = { getCurrentTexture: () => ({ width: 1280, height: 720, format: 'bgra8unorm' }) }
@@ -156,7 +156,7 @@ test('a camera move includes the fraction of its hold already elapsed on arrival
       { scene: m.presets[1].name, mode: 'Cut', hold: 1, out: 0, in: 0, shot },
     ]
     shell.tour = new m.TourPlayer({ name: 'Early entrance', loop: false, cues })
-    for (let i = 0; i < (mode === 'Cut' ? 6 : 7); i++) shell.advanceSlides(0.2)
+    for (let i = 0; i < (mode === 'Cut' ? 6 : 7); i++) shell.advanceTour(0.2)
     const baseline = new m.CameraRig()
     baseline.frame(m.preset(1))
     assert.equal(shell.tour.position, 1)
@@ -295,6 +295,51 @@ test('release recovery preserves a kept mix and the original scene behind Cancel
   assert.ok(copy.lab.sim.paused)
 })
 
+test('updates never re-arm the retired gallery or first-visit player', () => {
+  const named = m.tours.find(t => t.name === 'In One Breath')
+  assert.ok(named)
+  for (const state of [{gallery:true},{welcoming:true},{tour:{...named, name:'Showcase'}},{}]) {
+    const {shell, lab} = controller()
+    const scene = m.sceneJSON({...m.preset(0), flow:7.23},lab.camera,lab.sim,0)
+    shell.restoreSession(JSON.stringify({scene,tour:named,position:0,manual:true,elapsed:1.8,...state}))
+    assert.equal(lab.settings.flow,7.23)
+    if (Object.keys(state).length) assert.equal(shell.tour,null)
+    else {
+      assert.equal(shell.tour.tour.name,named.name)
+      assert.equal(shell.tour.held,true)
+      assert.equal(shell.tour.elapsedHold,1.8)
+    }
+  }
+})
+
+test('cue, edit and play use the same opening and respect the sound switch', () => {
+  const {shell,lab} = controller()
+  const first=m.tours.find(t=>t.name==='In One Breath')
+  const detail=structuredClone(first)
+  shell.canvas.focus=()=>{}
+  shell.cueTour({detail})
+  const held=shell.tour
+  const original=lab.settings
+  assert.ok(held.held)
+  assert.equal(lab.index,0)
+  assert.equal(lab.audio.enabled,false)
+  assert.notEqual(held.tour,detail)
+  lab.camera.yaw=0.49
+  shell.startFromLibrary({detail:structuredClone(detail)})
+  assert.equal(shell.tour,held)
+  assert.equal(lab.settings,original)
+  assert.equal(lab.camera.yaw,0.49)
+  assert.equal(lab.audio.enabled,false)
+  assert.equal(held.held,false)
+  assert.equal(lab.sim.paused,false)
+  const changed=structuredClone(first)
+  changed.cues[0].hold=1.125
+  shell.startFromLibrary({detail:changed})
+  assert.notEqual(shell.tour,held)
+  assert.equal(shell.tour.current.hold,1.125)
+  assert.equal(first.cues[0].hold,6)
+})
+
 test('an unavailable tour after an update still recovers the edited scene', () => {
   const { shell, lab } = controller()
   const scene = m.sceneJSON({ ...m.preset(1), flow: 8.125 }, lab.camera, lab.sim, 1)
@@ -302,7 +347,7 @@ test('an unavailable tour after an update still recovers the edited scene', () =
   assert.equal(lab.index, 1)
   assert.equal(lab.settings.flow, 8.125)
   assert.equal(shell.tour, null)
-  assert.equal(shell.slideshow, false)
+  assert.equal(shell.slideshow, undefined)
 })
 
 test('a release reload waits for a paused fade to finish and saves the arriving cue', () => {
@@ -322,15 +367,15 @@ test('a release reload waits for a paused fade to finish and saves the arriving 
   shell.tour.depart()
   assert.equal(busy(), true, 'a presenter can request a transition before the first draw')
   shell.tour.seek(0)
-  for (let i = 0; i < 17; i++) shell.advanceSlides(0.1)
+  for (let i = 0; i < 17; i++) shell.advanceTour(0.1)
   assert.equal(lab.index, 1)
   assert.equal(shell.tour.position, 0)
   assert.equal(busy(), true)
   lab.sim.paused = true
-  shell.advanceSlides(0.1)
+  shell.advanceTour(0.1)
   assert.equal(busy(), true)
   lab.sim.paused = false
-  for (let i = 0; i < 9; i++) shell.advanceSlides(0.1)
+  for (let i = 0; i < 9; i++) shell.advanceTour(0.1)
   assert.equal(busy(), false)
   const data = JSON.parse(snapshot())
   assert.equal(data.position, 1)

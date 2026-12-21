@@ -1,15 +1,18 @@
+import type { PulseClock } from './pulse-clock'
 import type { audioNodes } from './audio-nodes'
 import type { AudioDesign } from './audio-design'
 
 /** A generative voice belongs to a scene deck, never to a window. The
  * deck owns transport, tempo, gain staging and the final channel graph. */
-export type VoiceId = 'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit' | 'Sankyoku' | 'Brin'
+export type VoiceId =
+  'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit' | 'Sankyoku' | 'Brin' | 'City' | 'Apollo'
 /** A monitor can observe a generative source without accepting note input. */
-export type MonitoredVoice = VoiceId | 'Chant' | 'Synth'
+export type MonitoredVoice = VoiceId | 'Chant' | 'Synth' | 'Strata'
 export type VoiceNodes = ReturnType<typeof audioNodes>
 export interface VoiceReading {
   /** AudioContext time in seconds. Drawing code may sample this without starting playback. */
   time: number
+  waiting?: boolean
   phase?: number
   /** Index of the most recent note or impact. */
   note?: number
@@ -29,4 +32,4 @@ export interface InstrumentVoice {
   close(): void
   readonly ready?: Promise<unknown> | undefined
 }
-export type VoiceBuilder = (nodes: VoiceNodes, destination: AudioNode) => InstrumentVoice
+export type VoiceBuilder = (nodes: VoiceNodes, destination: AudioNode, clock?: PulseClock) => InstrumentVoice

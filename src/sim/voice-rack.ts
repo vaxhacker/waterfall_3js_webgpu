@@ -1,6 +1,9 @@
+import type { PulseClock } from './pulse-clock'
 import type { AudioDesign } from './audio-design'
 import { createSankyoku } from './sankyoku'
+import { apolloRadio } from './apollo'
 import { brinEnsemble } from './brin'
+import { createCity } from './city'
 import { createRainmaker } from './rainmaker'
 import { createTekher } from './tekher'
 import { createSpirit } from './spirit'
@@ -17,9 +20,11 @@ export function voiceBuilders() {
     Rainmaker: createRainmaker,
     Sankyoku: createSankyoku,
     Brin: brinEnsemble(),
+    City: createCity,
+    Apollo: apolloRadio(),
   } satisfies Record<VoiceId, VoiceBuilder>
 }
-type Inputs = Readonly<Record<Exclude<VoiceId, 'Brin'> | 'Drone', AudioNode>>
+type Inputs = Readonly<Record<Exclude<VoiceId, 'Brin' | 'City' | 'Apollo'> | 'Drone' | 'Field', AudioNode>>
 
 /** One collection per deck. All time comes from the same audio clock as
  * drums and grain pulses. Closing, folding or moving a view has no effect. */
@@ -27,6 +32,7 @@ export function createVoiceRack(
   nodes: VoiceNodes,
   inputs: Inputs,
   factories: Readonly<Record<VoiceId, VoiceBuilder>> = voiceBuilders(),
+  clock?: PulseClock,
 ) {
   const live = new Map<VoiceId, InstrumentVoice>()
   const slots = (Object.keys(factories) as VoiceId[]).map((id) => ({
@@ -47,7 +53,11 @@ export function createVoiceRack(
       if (s[level] > 0) {
         slot.quietSince = Infinity
         if (!voice) {
-          voice = factories[id](nodes, inputs[id === 'Brin' ? 'Drone' : id])
+          voice = factories[id](
+            nodes,
+            inputs[id === 'Brin' || id === 'City' ? 'Drone' : id === 'Apollo' ? 'Field' : id],
+            clock,
+          )
           live.set(id, voice)
         }
       } else if (voice) {

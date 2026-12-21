@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict'
+
+export async function checkHole(page) {
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 1200, height: 1800 })
+  const bench = page.locator('#hole-test')
+  await page.evaluate(() => {
+    const { defaults } = window.model
+    const host = document.createElement('div')
+    host.id = 'hole-test'
+    host.style.cssText = 'position:fixed;inset:0;overflow:auto;z-index:1000;padding:8px;background:#131521;color:white'
+    const panel = document.createElement('blkhole-device')
+    panel.track = 'Master'
+    panel.pins = []
+    panel.style.width = '890px'
+    const tune = patch => { panel.settings = panel.base = { ...panel.base, ...patch } }
+    panel.addEventListener('tune', e => tune(e.detail))
+    tune({ ...defaults, audioFxMasterHoleMix: 44, effectChains: { Master: ['BLKH0LE'] } })
+    host.append(panel)
+    document.body.append(host)
+  })
+  const face = bench.locator('blkhole-device')
+  try {
+    const read = key => face.evaluate((el, key) => el.settings[key], key)
+    await face.locator('canvas').waitFor()
+    assert.equal(await face.locator('flow-slider').count(), 10)
+    assert.equal(await face.locator('button[data-bit]').count(), 60)
+    assert.equal(await face.getByRole('button', { name: /^Excite / }).count(), 5)
+    assert.ok(await face.getByRole('button', { name: /^Excite / }).first().isDisabled())
+    await face.getByRole('combobox', { name: 'BLKH0LE preset' }).selectOption({ label: 'Last transmission' })
+    assert.equal(await read('audioFxMasterHoleDecay'), 240)
+    assert.equal(await read('audioFxMasterHolePre'), 12000)
+    assert.equal(await read('audioFxMasterHoleMix'), 44)
+    assert.equal(await read('audioFxFallsHoleDecay'), 46)
+    const button = face.getByRole('button', { name: 'Hold tail', exact: true })
+    await button.click()
+    assert.equal(await read('audioFxMasterHoleHold'), 1)
+    await button.click()
+    assert.equal(await read('audioFxMasterHoleHold'), 0)
+    await face.getByRole('switch', { name: 'BLKH0LE' }).click()
+    assert.equal(await read('audioFxMasterHoleBypass'), 1)
+    await face.getByRole('switch', { name: 'BLKH0LE' }).click()
+    await face.getByRole('combobox').selectOption({ label: 'Photon ring' })
+    await page.mouse.move(1, 1)
+    const widths = []
+    for (const width of [890, 650, 480, 360, 295, 245]) {
+      const report = await face.evaluate(async (el, width) => {
+        el.style.width = width + 'px'
+        await new Promise(requestAnimationFrame)
+        const r = el.getBoundingClientRect()
+        const clipped = [...el.shadowRoot.querySelectorAll('button, flow-slider, canvas, device-strip')].filter(node => {
+          const b = node.getBoundingClientRect()
+          return b.left < r.left - 1 || b.right > r.right + 1
+        })
+        return { width, height: Math.ceil(r.height), overflow: el.scrollWidth - el.clientWidth, clipped: clipped.length }
+      }, width)
+      widths.push(report)
+      assert.ok(report.overflow <= 1 && !report.clipped, JSON.stringify(report))
+      if (width === 890 || width === 360) await face.screenshot({ path: '.cache/blkhole-' + width + '.png' })
+    }
+    console.log('BLKH0LE layouts', widths)
+    await checkLive(face, page)
+  } finally {
+    await bench.evaluate(el => el.remove())
+    await page.setViewportSize(size)
+  }
+  const reports = await page.evaluate(async () => {
+    const { defaults, createInsert } = window.model
+    const reports = []
+    for (const [id, rate, mode] of [
+      ['Master', 48000, 'tail'], ['Birds', 44100, 'tail'], ['TapeA', 32000, 'tail'], ['TapeB', 96000, 'tail'],
+      ['Master', 48000, 'bypass'], ['Master', 48000, 'muted'], ['Master', 48000, 'strike'],
+      ['Master', 48000, 'quiet'], ['Master', 48000, 'absent'], ['Master', 48000, 'move'],
+      ['Master', 48000, 'reverse'], ['Master', 48000, 'noWorklet'],
+    ]) {
+      const length = mode === 'tail' ? 6 : 1
+      const ctx = new OfflineAudioContext(2, length * rate, rate)
+      const source = ctx.createBufferSource()
+      const input = ctx.createBuffer(2, rate, rate)
+      source.buffer = input
+      if (!['strike', 'muted', 'quiet'].includes(mode)) input.getChannelData(0)[0] = .3
+      if (mode === 'noWorklet') Object.defineProperty(ctx, 'audioWorklet', { value: undefined })
+      const chain = createInsert(id, source, ctx.destination)
+      const prefix = 'audioFx' + id + 'Hole'
+      const order = mode === 'absent' ? [] : mode === 'reverse' ? ['Reverb', 'BLKH0LE'] : ['BLKH0LE']
+      const s = { ...defaults, effectChains: { [id]: order }, audioFxMasterReverbMix: 18,
+        [prefix + 'Mix']: 100, [prefix + 'Light']: 100, [prefix + 'Decay']: 96,
+        [prefix + 'Pre']: mode === 'tail' ? 530 : 0, [prefix + 'Bypass']: +(mode === 'bypass'),
+        audioLevel: mode === 'muted' ? 0 : mode === 'quiet' ? 5.5 : 55 }
+      chain.update(s)
+      await chain.ready
+      const state = chain.hole?.read().state ?? 'absent'
+      const playable = ['strike', 'muted', 'quiet'].includes(mode) && chain.hole?.excite(7)
+      const t = performance.now()
+      if (mode === 'move' || mode === 'reverse') ctx.suspend(.27).then(async () => {
+        const next = mode === 'reverse' ? ['BLKH0LE', 'Reverb'] : ['EQ', 'BLKH0LE']
+        chain.update({ ...s, effectChains: { [id]: next } })
+        await chain.ready
+        await ctx.resume()
+      })
+      source.start()
+      const out = await ctx.startRendering()
+      const elapsed = performance.now() - t
+      const left = out.getChannelData(0), right = out.getChannelData(1)
+      let first = -1, peak = 0, tail = 0, stereo = 0
+      for (let i = 0; i < left.length; i++) {
+        const value = Math.max(Math.abs(left[i]), Math.abs(right[i]))
+        peak = Math.max(peak, value)
+        if (first < 0 && value > 1e-8) first = i
+        if (i > left.length - rate * .4) tail += value * value
+        stereo += (left[i] - right[i]) ** 2
+      }
+      reports.push({ id, rate, mode, state, playable, peak, first, stereo, tail, msPerSecond: elapsed / length })
+      chain.close()
+    }
+    return reports
+  })
+  console.log('BLKH0LE browser renders', reports)
+  for (const r of reports) {
+    const label = JSON.stringify(r)
+    if (['bypass', 'absent', 'noWorklet'].includes(r.mode)) {
+      assert.ok(Math.abs(r.peak - .3) < 1e-5 && r.first === 0 && r.tail === 0, label)
+      assert.equal(r.state, r.mode === 'absent' ? 'absent' : r.mode === 'noWorklet' ? 'unavailable' : 'idle')
+    } else if (r.mode === 'muted') {
+      assert.equal(r.playable, false)
+      assert.equal(r.peak, 0)
+    } else {
+      assert.equal(r.state, 'active', label)
+      assert.ok(r.peak > 0 && r.peak < 1 && r.tail > 1e-11 && r.stereo > 1e-8, label)
+      if (r.mode === 'tail') assert.ok(Math.abs(r.first - r.rate * .53) <= 1, label)
+      if (r.mode === 'strike') assert.equal(r.playable, true)
+      if (r.mode === 'quiet') assert.ok(r.peak < .2 * reports.find(t => t.mode === 'strike').peak)
+    }
+  }
+}
+
+// A real running worklet with a silent final sink. The component reads
+// only its own insert. Neither browsing nor a disabled pad starts audio.
+async function checkLive(face, page) {
+  await face.evaluate(async el => {
+    const { createInsert } = window.model
+    const ctx = new AudioContext()
+    const sink = ctx.createGain()
+    sink.gain.value = 0
+    sink.connect(ctx.destination)
+    const input = ctx.createGain()
+    const rack = createInsert('Master', input, sink)
+    const controller = { hole: id => id === 'Master' ? rack.hole : undefined }
+    el.audio = controller
+    el.style.width = '890px'
+    el.liveTest = { ctx, rack }
+    await ctx.resume()
+    rack.update(el.settings)
+    await rack.ready
+    el.running = true
+    el.addEventListener('tune', () => rack.update(el.settings))
+  })
+  try {
+    const pad = face.getByRole('button', { name: /^Excite / }).first()
+    await pad.click({ timeout: 5000 })
+    await page.waitForFunction(() => {
+      const panel = document.querySelector('#hole-test blkhole-device')
+      return panel.liveTest.rack.hole.read().values[0] > .00001
+    }, null, { timeout: 5000 })
+    const check = await face.evaluate(async el => {
+      const canvas = el.shadowRoot.querySelector('canvas')
+      const first = canvas.toDataURL()
+      await new Promise(resolve => setTimeout(resolve, 160))
+      return { changed: first !== canvas.toDataURL(), same: canvas === el.shadowRoot.querySelector('canvas') }
+    })
+    assert.deepEqual(check, { changed: true, same: true })
+    const hold = face.getByRole('button', { name: 'Hold tail', exact: true })
+    await hold.click()
+    assert.ok(await pad.isDisabled())
+    assert.equal(await face.evaluate(el => el.liveTest.rack.hole.excite(0)), false)
+    await hold.click()
+    await pad.press('Enter')
+    const released = await face.evaluate(async el => {
+      const { rack } = el.liveTest
+      rack.update({ ...el.settings, audioLevel: 0 })
+      const muted = !rack.hole.excite(0)
+      await new Promise(resolve => setTimeout(resolve, 350))
+      return { muted, state: rack.hole.read().state }
+    })
+    assert.deepEqual(released, { muted: true, state: 'idle' })
+  } finally {
+    await face.evaluate(async el => {
+      el.running = false
+      el.liveTest.rack.close()
+      await el.liveTest.ctx.close()
+    })
+  }
+}

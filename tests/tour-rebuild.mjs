@@ -5,12 +5,11 @@ import assert from 'node:assert/strict'
 export async function checkTourRebuild(page) {
   const old = page.viewportSize()
   await page.setViewportSize({width:1240,height:820})
-  const slide=page.locator('slide-settings#rebuild')
+  const slide=page.locator('tour-library#rebuild')
   await page.evaluate(()=>{
-    const desk=document.createElement('slide-settings')
+    const desk=document.createElement('tour-library')
     desk.id='rebuild'
     window.model.updateWindowStyle(desk.style,window.model.defaults)
-    desk.editor=true
     desk.settings=window.model.defaults
     desk.addEventListener('play-tour',e=>desk.played=e.detail)
     document.body.append(desk)

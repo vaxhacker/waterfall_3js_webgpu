@@ -1,0 +1,96 @@
+import { draw } from './note'
+import type { City } from './city-design'
+
+export interface Car {
+  start: number
+  duration: number
+  lane: number
+  speed: number
+  distance: number
+  motor: number
+  pull: number
+  puddle: number
+  water: number
+  offset: number
+  level: number
+}
+
+export function car(s: City, index: number, start: number): Car {
+  const pick = (channel: number) => draw(2815, index, channel)
+  const lane = pick(0) < 0.5 ? 1 : -1
+  const speed = s.audioCitySpeed * (0.84 + pick(1) * 0.32) / 3.6
+  const distance = s.audioCityDistance + (lane === 1 ? 0 : 3.7) + pick(2) * 1.7
+  return {
+    start, speed, distance, lane,
+    duration: Math.min(22, 4 + (90 + distance * 2) / speed),
+    motor: 41 + pick(3) * 42 + speed * 0.88,
+    pull: pick(4) * 0.11 - 0.04,
+    puddle: 0.395 + pick(5) * 0.21,
+    water: 0.12 + 0.78 * pick(18) ** 1.5,
+    offset: pick(6),
+    level: (0.72 + 0.28 * pick(7)) * (lane === 1 ? 1 : 0.85),
+  }
+}
+
+// The same trajectory drives the street display, sound pressure, panning
+// and Doppler shift. Positive radial velocity means moving away.
+export function crossing(c: Car, t: number) {
+  const x = (t - 0.5) * c.duration * c.speed
+  const range = Math.hypot(c.distance, x)
+  const pan = x / range
+  const fade = Math.sin(Math.PI * t)
+  const weight = c.level * fade * c.distance / range
+  const frequency = c.motor * (1 + (t - 0.5) * c.pull) * 343 / (343 + pan * c.speed)
+  const splash = 1 + 0.5 * Math.exp(-(((t - c.puddle) * c.duration / 0.21) ** 2))
+  return { pan: pan * c.lane, weight, frequency, splash }
+}
+
+// Advance absolute audio deadlines. Retain the elapsed part of the gap
+// when modulating Traffic, and skip expired events after backgrounding.
+export function streetClock(now: number) {
+  let pass = now
+  let traffic = 0
+  let earliest = now
+  let call = now + 13 + 10 * draw(2815, 0, 9)
+  let chord = now
+  let cars = 0
+  let calls = 0
+  let chords = 0
+  return {
+    schedule(s: City, now: number, until: number,
+      vehicle: (c: Car) => void,
+      siren: (time: number, index: number) => void,
+      pad: (time: number, duration: number, index: number) => void) {
+      if (s.audioCityTraffic > 0) {
+        if (!traffic || pass < now - 0.08) pass = now
+        else if (traffic !== s.audioCityTraffic) pass = now + Math.max(0, pass - now) * traffic / s.audioCityTraffic
+        // A fast LFO grazing zero must never spawn a fleet at once.
+        pass = Math.max(pass, earliest)
+        while (pass < until) {
+          vehicle(car(s, cars, pass))
+          earliest = pass + 0.96
+          pass += (0.48 + 1.04 * draw(2815, cars++, 8)) * 60 / s.audioCityTraffic
+        }
+      }
+      traffic = s.audioCityTraffic
+      if (call < now - 0.08) call = now + 14
+      while (call < until) {
+        siren(call, calls)
+        call += 72 + 58 * draw(2815, calls++, 10)
+      }
+      if (chord < now - 0.08) chord = now
+      while (chord < until) {
+        const duration = 30 + 30 * draw(2815, chords, 11)
+        pad(chord, duration, chords++)
+        chord += duration
+      }
+    },
+  }
+}
+
+// Voice leading from a minor pentatonic set, with occasional ninths.
+// Chords share two tones and rotate their inner voices independently.
+export function voicing(index: number) {
+  const choose = (lane: number, options: number[]) => options[Math.floor(draw(2815, index, lane) * options.length)]!
+  return [0, choose(12, [5, 7]), choose(13, [10, 12]), 15, choose(14, [19, 22, 26])]
+}

@@ -28,7 +28,7 @@ test('Glitch & Bash programs set twelve distortion parameters and preserve power
     'bashHeight', 'bashWidth', 'bashBits', 'bashFlip', 'bashTrail', 'bashJitter',
   ]
   const sends = zones.map(zone => sendKey('glitch', zone))
-  assert.deepEqual([...bashKeys].sort(), [...dials, ...sends, 'maskGlitch', 'bashBypass', 'filter', 'filterMix', 'pixel'].sort())
+  assert.deepEqual([...bashKeys].sort(), [...dials, ...sends, 'maskGlitch', 'bashBypass'].sort())
   const base = {
     ...defaults, ...bashPrograms['Signal collapse'], bashBypass: true, sendGlitchPool: 24.3,
     filter: 'CRT', filterMix: .38, pixel: 9, rasterLines: 360,

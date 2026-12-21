@@ -2,7 +2,7 @@ import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { bashPrograms } from '../sim/bash-programs'
-import { controls, filters, type Parameter, type Settings } from '../sim/settings'
+import { controls, type Parameter, type Settings } from '../sim/settings'
 import { sendKey } from '../sim/zone-effects'
 import { zones } from '../sim/zones'
 import { wordmark } from './bash-art'
@@ -12,7 +12,6 @@ import { materialSends } from './zone-sends'
 import './bash-controls'
 import './device-power'
 import './settings-details'
-import './video-test-card'
 import styles from './styles/bash.css'
 
 const banks = [
@@ -21,24 +20,9 @@ const banks = [
   ['Blocks', 'blockLoss', 'bashWidth'],
   ['Converter', 'bashBits', 'bashFlip'],
 ] as const
-const powerHint = 'Switch distortion on or off. The video filter stays independent. Bash seed still sets VHS jitter.'
+const powerHint = 'Switch distortion on or off. PHiLTER stays independent. Bash seed still sets VHS jitter.'
 const hitHint = 'Choose another Bash seed and raise data corruption to at least 0.70. Power stays as set. Bash seed also sets VHS jitter.'
 const presetHint = 'Set the joystick, T-bar and nine distortion dials immediately. Keep power, filter, material levels and mappings. Bash seed also sets VHS jitter.'
-
-const filterHint = 'Process the output immediately, even with distortion off. Choose Off to keep the settings and remove only the filter. PNG capture keeps the look.'
-const formatAdvice: Record<Settings['filter'], string> = {
-  None: 'Switch off the video filter. Keep its settings and all distortion effects.',
-  JPEG: 'Blocks share color. Fine edges show rings in brightness.',
-  GIF: 'Ordered dithering with eight red and green levels and four blue levels.',
-  Interlaced: 'Alternate odd and even scan lines at 59.94 fields per second.',
-  'BBS ANSI': 'Ten 5×7 glyphs use two colors per cell from a 16-color palette. Try 10 px.',
-  CRT: 'Staggered RGB phosphors and scan lines. Pixel block sets stripe width.',
-  'Game Boy': 'Four green shades with dithering on the pixel grid.',
-  VHS: 'Tape jitter, head switching noise and color bleed along each line.',
-  DOS: 'Sixteen EGA colors. Set Pixel block to 4 for a 320×200 raster.',
-  VGA: '216 colors plus 40 grays. Set Pixel block to 4 for a 320×200 raster.',
-  Halftone: 'Ink dots on a rotated grid darken warm paper.',
-}
 
 export class BashStudio extends InstrumentPanel {
   static override properties = { watchVideo: { attribute: false }, live: { attribute: false } }
@@ -109,43 +93,6 @@ export class BashStudio extends InstrumentPanel {
     </div>`
   }
 
-  private filterBank(live: Settings) {
-    const { filter, look } = this.settings
-    const enabled = filter !== 'None'
-    const raster = filter === 'CRT' && look !== 'PlayStation'
-    const status = !enabled ? 'Filter off' : live.filterMix > 0
-      ? `${filter} · ${Math.round(live.filterMix * 100)}%`
-      : 'Raise filter strength'
-    return html`<section class="format" aria-label="Video filter" ?data-filtered=${enabled}>
-      <h3>Video filter</h3>
-      <div class="format-field">
-        <label for="format">Format</label>
-        <select id="format" aria-label="Video filter format" data-setting="filter"
-          aria-description=${filterHint} data-tip=${filterHint}
-          @change=${(e: Event) => {
-            const next = filters[(e.currentTarget as HTMLSelectElement).selectedIndex]
-            if (next && next !== filter) this.tune({ filter: next })
-          }}>
-          ${filters.map(name => html`<option value=${name} .selected=${name === filter}
-            title=${formatAdvice[name]}>${name === 'None' ? 'Off · None' : name}</option>`)}
-        </select>
-        ${this.pin('filter', 'Filter')}
-      </div>
-      <div class="format-info">
-        <video-test-card .format=${filter} .strength=${enabled ? live.filterMix : 0}
-          .block=${enabled ? Math.round(live.pixel) : 0}
-          data-tip="This test pattern illustrates the selected format. Video out shows the processed scene."></video-test-card>
-        <div>
-          <b>${status}</b>
-          <span>${enabled ? formatAdvice[filter] : 'Choose a format to process the picture. The filter works even with distortion off.'}</span>
-        </div>
-      </div>
-      ${enabled ? html`<div class="filter-dials">
-        ${this.knob('filterMix')}${this.knob('pixel')}${raster ? this.knob('rasterLines') : nothing}
-      </div>` : nothing}
-    </section>`
-  }
-
   protected override render() {
     const s = this.settings
     const live = this.live ?? s
@@ -198,7 +145,6 @@ export class BashStudio extends InstrumentPanel {
             aria-description=${hitHint}>Bash image</button>
         </section>
       </div>
-      ${this.filterBank(live)}
       <div class="banks">
         ${repeat(banks, ([name]) => name, ([name, a, b]) => html`
           <section aria-label=${name}>

@@ -3,6 +3,7 @@ import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
 import { channelIds, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
+import { blkhole } from './blkhole-design'
 import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
 import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
@@ -80,6 +81,8 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
   for (const name of order) {
     if (name === 'Glue') common ||= worklets && s.audioGlueBypass < 0.5 && s.audioGlueMix > 0
     else if (name === 'Converter') common ||= worklets && s.audioConverterBypass < 0.5 && s.audioConverterMix > 0
+    else if (name === 'BLKH0LE') common ||= worklets && (s.audioFxMasterHoleBypass ?? 0) < .5 &&
+      (s.audioFxMasterHoleMix ?? blkhole.defaults.audioHoleMix) > 0
     else if (name === 'Reverb') common ||= (s.audioFxMasterReverbBypass ?? 0) < 0.5 &&
       (s.audioFxMasterReverbMix ?? insertReverbDefaults.audioReverbMix) > 0
     else if (common) return true
@@ -197,6 +200,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   get eqScope(): EQScope {
     return this.view
   }
+  get hole() { return this.quiet ? undefined : this.fade.master.hole }
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
   get timing(){
     const timing = this.lead?.timing ?? immediate

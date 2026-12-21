@@ -12,6 +12,8 @@ export const brinScales = [
 export const brin = defineDials({
   audioBrin: [0, 'Brïn Éo level', 0, 100, 1, '%',
     'Blend all three phrases into the Drone strip with Strata. Presets keep this level.'],
+  audioBrinEnter: [0, 'Brïn Éo entry', 0, 1, 1, '',
+    'Fade in as soon as you raise Level from zero or on the next downbeat. Return to zero to cancel. The phrases keep their own timing after entry.'],
   audioBrinBows: [72, 'Bows level', 0, 100, 1, '%',
     'Balance the low, sustained notes. The phrase keeps its place even at zero.'],
   audioBrinBowsCycle: [59, 'Bows cycle', 16, 180, 1, 's',
@@ -44,7 +46,7 @@ export const brin = defineDials({
     'Move Felt left and Glass right around the centered bass. Zero brings the phrases together.'],
 })
 export type Brin = typeof brin.defaults
-const { audioBrin: _level, ...score } = brin.defaults
+const { audioBrin: _level, audioBrinEnter: _enter, ...score } = brin.defaults
 
 function program(name: string, description: string, patch: Partial<typeof score>) {
   return { name, description, patch: { ...score, ...patch } }

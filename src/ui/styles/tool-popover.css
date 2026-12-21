@@ -5,13 +5,13 @@
 section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
+  gap: var(--popup-gap, 14px);
 }
 .glass {
-  max-height: min(65dvh, 640px);
+  max-height: var(--popup-height, min(65dvh, 640px));
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 16px;
+  padding: var(--popup-pad, 16px);
   scrollbar-width: thin;
 }
 header {

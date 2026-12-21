@@ -1,3 +1,4 @@
+import { blkhole } from './blkhole-design'
 import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
 import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
 import { outputEQDefaults } from './equalizer'
@@ -50,6 +51,10 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
       case 'Glue':
         patch[keys.audioGlueBypass] = 0
         if (!s[keys.audioGlueMix]) patch[keys.audioGlueMix] = 100
+        break
+      case 'BLKH0LE':
+        patch[keys.audioHoleBypass] = 0
+        if (!s[keys.audioHoleMix]) patch[keys.audioHoleMix] = blkhole.defaults.audioHoleMix
         break
       case 'Reverb':
         patch[keys.audioReverbBypass] = 0

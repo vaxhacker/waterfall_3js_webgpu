@@ -16,7 +16,6 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [Music in Three Colours](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=ylgday) | 2 min 24 s | 8 | 300% Electronica | Prism Tide |
 | [Signal orbit](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=62f0px) | 48 s | 6 | Periapsis | Two Oceans |
 | [Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) | 1 min | 9 | Upland Switchback | Firefly Garden |
-| [Showcase](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1j1a3hs) | 1 min | 7 | Grand Canyon · The Lost Spillway | The Field Without Us |
 | [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=z3asz8) | 1 min 20 s | 9 | 300% Electronica | The Last Chord |
 | [The Bell of Briarfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=xtcg17) | 1 min 20 s | 11 | The Silent Bell | The First Peal |
 | [Fractal Fever](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=bfygow) | 42 s | 6 | Glass Harmonica | Solar Disc |

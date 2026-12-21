@@ -1,3 +1,6 @@
+import type { Simulation } from '../sim/dynamics'
+import { stationRoof } from '../sim/station'
+import { roofAccess, roofWorker } from './roof-shift'
 import {monitor} from './monitor'
 import { fixtures } from '../sim/lighting'
 import { vectorCount } from '../sim/idle'
@@ -24,7 +27,7 @@ export type SceneProp = {
   fragment: string
   transparent?: boolean
   submerged?: boolean
-  instances: (s: Settings) => number
+  instances: (s: Settings, sim?: Simulation) => number
   geometry: Geometry
 }
 
@@ -60,6 +63,23 @@ const propCatalog: readonly SceneProp[] = [
     fragment:'practicalFS',
     instances: (s) => fixtures.some(id=>s[`${id}Bar`]>0&&s[`${id}Housing`]>0) ? 3:0,
     geometry:{vertices:7*12*6},
+  },
+  {
+    id: 'roof-access',
+    module: 'landscape',
+    vertex: 'shiftVS',
+    fragment: 'shiftFS',
+    instances: s => s.roofWorkers && stationRoof(s) ? 1 : 0,
+    geometry: { generate: roofAccess },
+  },
+  {
+    id: 'roof-workers',
+    module: 'landscape',
+    vertex: 'shiftVS',
+    fragment: 'shiftFS',
+    instances: (s, sim) => s.roofWorkers && stationRoof(s) && (!sim || sim.roofAge < 13)
+      ? Math.round(s.roofWorkers) : 0,
+    geometry: { generate: roofWorker },
   },
   {
     id: 'macaw',
@@ -254,10 +274,10 @@ export class PropPass {
       this.mesh(item, item.meshLevel?.(settings, level) ?? 0)
     }
   }
-  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant) {
+  draw(pass: GPURenderPassEncoder, settings: Settings, level: number, mirror = false, variant?: import('./coverage').Variant, sim?: Simulation) {
     for (const item of this.catalog) {
       if (mirror && item.submerged) continue
-      const count = item.instances(settings)
+      const count = item.instances(settings, sim)
       if (count <= 0) continue
       const pipeline = this.pipeline(item)
       pass.setPipeline(variant ? variant(pipeline) : pipeline)

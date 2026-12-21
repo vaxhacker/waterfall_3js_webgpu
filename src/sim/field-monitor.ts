@@ -1,14 +1,14 @@
-type Clip = { buffer: AudioBuffer; start: number }
-type FieldReading =
+export type FieldClip = { buffer: AudioBuffer; start: number; take?: number }
+export type FieldReading =
   | { state: 'loading' | 'fallback' }
-  | { state: 'loop'; duration: number; position: number; peaks: Float32Array }
+  | { state: 'loop'; duration: number; position: number; peaks: Float32Array; take?: number; unavailable?: boolean }
 export type FieldReader = () => FieldReading | undefined
 
 // Build a single overview on first inspection. Overlapping cues share
 // the decoded clip but have independent start times. Keep both polarities
 // and both ears, excluding the head already folded into the end of the loop.
-const overviews = new WeakMap<Clip, Float32Array>()
-function overview(clip: Clip) {
+const overviews = new WeakMap<FieldClip, Float32Array>()
+function overview(clip: FieldClip) {
   const cached = overviews.get(clip)
   if (cached) return cached
   const { buffer, start } = clip
@@ -37,16 +37,17 @@ function overview(clip: Clip) {
 /** The existing water loop runs at unity rate, even when its level is
  * zero. Track its audio clock independently of the scene and mixer. */
 export function createFieldMonitor(ctx: BaseAudioContext) {
-  let source: Clip | undefined
+  let source: FieldClip | undefined
   let started: number | undefined
-  function loaded(clip: Clip | undefined) {
+  let duration = 0
+  function loaded(clip: FieldClip | undefined, start = ctx.currentTime, span?: number) {
     source = clip
-    started = ctx.currentTime
+    started = start
+    duration = span ?? (clip ? clip.buffer.duration - clip.start : 0)
   }
   function read(): FieldReading {
     if (started === undefined) return { state: 'loading' }
     if (!source) return { state: 'fallback' }
-    const duration = source.buffer.duration - source.start
     const position = (ctx.currentTime - started) % duration
     return { state: 'loop', duration, position, peaks: overview(source) }
   }

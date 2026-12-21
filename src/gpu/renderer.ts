@@ -1,3 +1,4 @@
+import { displayActive } from '../sim/philter'
 import { emptyCube, LocalReflection } from './local-reflection'
 import localRay from './local-ray.wgsl'
 import { SpherePass } from './suspended'
@@ -175,6 +176,7 @@ import weather from './weather.wgsl'
 import elements from './elements.wgsl'
 import pool from './pool.wgsl'
 import { fireUniforms } from '../sim/fire'
+import shiftShader from './roof-shift.wgsl'
 import { stationUniforms } from '../sim/station'
 import forgeShader from './forge.wgsl'
 import { forgeUniforms } from '../sim/forge'
@@ -316,7 +318,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     })
   const env = shader(
       'Landscape',
-      channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + scene,
+      channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + scene + shiftShader,
     ),
     drops = shader(
       'Cascade',
@@ -1040,11 +1042,11 @@ export class Renderer {
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
     }
-    if (s.orbCount >= 0.5) {
-      p.warm('sphere', shaped)
-      if(s.orbLocal&&(s.orbMirror||s.orbMaterial))p.warm('probePool')
+    if (s.orbCount >= 0.5) p.warm('sphere', shaped)
+    if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
+      p.warm('probePool')
+      LocalReflection.warm(this.device)
     }
-    if (localSheet(s, this.miniature, falling)) p.warm('probePool')
     if (s.freeze > 0) p.warm('ice', shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)
     if (s.outfallCount > 0) p.warm('outfalls', shaped)
@@ -1079,7 +1081,7 @@ export class Renderer {
       p.warm('rayLight')
     }
     if (s.shutter) p.warm('shutter')
-    const filtered = s.filter !== 'None' && s.filterMix > 0
+    const filtered = displayActive(s)
     if (filtered) p.warm(morph ? 'displayHDR' : 'display')
     if (drawingLooks.some((mode) => mode === s.look)) p.warmDrawing(morph || filtered ? FLOAT : p.format)
     else if (morph || filtered) p.warm('extended')
@@ -1525,7 +1527,10 @@ export class Renderer {
     const compactReflection =
       needsReflection && q === 0 && Math.max(w, h) <= 960 && !film && !s.trace &&
       s.space === 'Gorge' && s.model === 'Physical' && !shareOf(s, 'Liquid metal')
-    const reflect = needsReflection && !compactReflection
+    // The screen depth contains the background but not the suspended forms
+    // drawn later. Render just their undersides into the small mirror.
+    const formsOnly = compactReflection && !this.miniature && s.orbCount >= .5
+    const reflect = needsReflection && (!compactReflection || formsOnly)
     this.setup(w, h, q, reflect, !!film)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     // Reuse the existing fractional spray and sheet attachments. No
@@ -1883,7 +1888,7 @@ export class Renderer {
         s.frequency,
         s.mistDrift,
         s.eddies,
-        filters.indexOf(s.filter),
+        s.philterBypass ? 0 : filters.indexOf(s.filter),
         s.filterMix,
         s.pixel,
         s.bokeh,
@@ -2150,7 +2155,7 @@ export class Renderer {
         ...fireUniforms(s),
         ...waterfrontUniforms(s),
         ...forgeData,
-        ...stationUniforms(s),
+        ...stationUniforms(s, sim.roofAge + exposureStep, sim.roofShift),
         ...foundryUniforms(s, sim.drumFires.heat),
         ...sim.drumFires.uniforms(),
         ...effluentUniforms(s),
@@ -2222,7 +2227,7 @@ export class Renderer {
         1 / stride,
         film?.plan.samples ?? 1,
         +leafEdges,
-        batch ? 1 : compactReflection ? -1 : 0,
+        batch ? 1 : formsOnly ? -2 : compactReflection ? -1 : 0,
         s.sprayFilter,
         s.foliageFilter,
         s.glintFilter,
@@ -2527,7 +2532,7 @@ export class Renderer {
         this.field.draw(pass, p.scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
         pass.setPipeline(p.sky)
         pass.draw(3)
-        this.assets.props.draw(pass,s,birdLevel,true,ordinary)
+        this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim)
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
@@ -2561,10 +2566,17 @@ export class Renderer {
       let pass = cmd.beginRenderPass({
         // A cached sky leaves this as the first measured render pass.
         ...(timer && !captureSky && i === Number(mirrorPass) ? timer.start() : {}),
-        colorAttachments: i ? [color(rt.mirror)] : sceneColors(rt.opaque,'clear'),
+        colorAttachments: i
+          ? [formsOnly ? { ...color(rt.mirror), clearValue: [0, 0, 0, 0] } : color(rt.mirror)]
+          : sceneColors(rt.opaque,'clear'),
         depthStencilAttachment: z(i ? rt.mirrorZ : rt.depth),
       })
       pass.setBindGroup(0, globals[i]!)
+      if (i && formsOnly) {
+        spheres!.draw(pass, p.sphere)
+        pass.end()
+        continue
+      }
       pass.setVertexBuffer(0, this.stone)
       const vp = i && batch && film ? film.reference.vp : camera.vp
       // The bed and ridge go down before the foreground. Prime their
@@ -2586,7 +2598,7 @@ export class Renderer {
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
-      this.assets.props.draw(pass, s, birdLevel, !!i, variant)
+      this.assets.props.draw(pass, s, birdLevel, !!i, variant, sim)
       if (s.shardCount > 0) {
         pass.setPipeline(variant(p.shards))
         pass.draw(72, Math.round(s.shardCount))
@@ -2762,7 +2774,7 @@ export class Renderer {
     // Glass has finished reading the opaque target. Reuse it as the
     // graded input to the optional pixel format pass, even at 16K.
     const maskPreview = inspecting && inspecting.kind !== 'original'
-    const filtered = !maskPreview && s.filter !== 'None' && s.filterMix > 0
+    const filtered = !maskPreview && displayActive(s)
     const postPass = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
       const pass = cmd.beginRenderPass({
         ...(timer && !display && target === output ? timer.end() : {}),

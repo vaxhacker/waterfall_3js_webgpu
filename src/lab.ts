@@ -8,6 +8,7 @@ import { landscapes } from './gpu/cache'
 import { Sidechain } from './sim/sidechain'
 import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
+import { LoupeMonitor } from './gpu/loupe'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
 import type { Reading } from './gpu/probe'
@@ -16,7 +17,7 @@ import { riverFlow } from './sim/environment'
 import { STEP } from './sim/dynamics'
 import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
-import { present } from './ui/slides'
+import { present } from './ui/present'
 import { PreviewPacer } from './ui/preview-pacer'
 import { advanceLive, carryFeedback, liveSettings, renderSettings } from './sim/modulation'
 import { sceneJSON, restoreScene } from './sim/config'
@@ -304,11 +305,11 @@ export class Lab {
     this.invalidate()
   }
   readonly readInk = () => this.renderer?.inkTurns
-  private readonly videoMonitors = new Set<VideoMonitor>()
-  readonly watchVideo: VideoFeed = canvas => {
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor>()
+  readonly watchVideo: VideoFeed = (canvas, loupe) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
-    const monitor = new VideoMonitor(canvas)
+    const monitor = loupe ? new LoupeMonitor(canvas, loupe) : new VideoMonitor(canvas)
     let visible = false
     let attached = true
     const sync = () => {
@@ -316,7 +317,8 @@ export class Lab {
         this.videoMonitors.add(monitor)
         this.dirty = true
       } else {
-        monitor.close()
+        if (attached && !this.disposed && monitor instanceof LoupeMonitor) monitor.suspend()
+        else monitor.close()
         this.videoMonitors.delete(monitor)
       }
     }
@@ -509,6 +511,7 @@ export class Lab {
     index: number,
     slides?: () => SlideOptions,
     targetIndex?: number,
+    opening?: Settings,
   ) => {
     const device = this.device,
       context = canvas.getContext('webgpu')
@@ -516,10 +519,10 @@ export class Lab {
     const track = new SlideTrack()
     let options = slides?.()
     let current = index
-    const source = targetIndex === undefined ? preset(index) : this.settings
+    const source = opening ?? (targetIndex === undefined ? preset(index) : this.settings)
     let base: Settings = { ...source, quality: 'Low' }
     // Only a plain preset has public pixels. A morph can contain edits.
-    const publicOpening = !slides && targetIndex === undefined
+    const publicOpening = !opening && !slides && targetIndex === undefined
     context.configure({
       device,
       format: this.format,
@@ -543,7 +546,7 @@ export class Lab {
     stage.camera.arrival = 6
     stage.sim.time = stage.sim.signalTime = base.lightning ? 0.032 : index === 98 ? 0.05 : 3.17
     const thumbnail = canvas.hasAttribute('data-tile')
-    if (!thumbnail) landscapes.prefetch(preset(targetIndex ?? index))
+    if (!thumbnail) landscapes.prefetch(opening ?? preset(targetIndex ?? index))
     const pace = this.previewPacer
     pace.software = this.pacer.software
     let warmup = 1
@@ -938,7 +941,7 @@ export class Lab {
         renderer.gradePreview = undefined
         renderer.gpuSample = undefined
         if (this.videoMonitors.size && !this.obscured()) {
-          for (const monitor of this.videoMonitors) monitor.paint(this.device!, output, refreshSky)
+          for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshSky, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshSky)
         if (logging) {

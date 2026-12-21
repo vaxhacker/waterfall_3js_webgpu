@@ -6,9 +6,9 @@ Start in **Hidden Sanctuary**. Click its name to find 455 scenes in 65 collectio
 
 [Scene contact sheet](../renders/Gallery.webp) · [Full opening view](../renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](release/RELEASE-CHECKLIST.md)
 
-On your first visit [In One Breath](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=u843s) plays once. Drag the scene to take over. Use [camera moves, match cuts and beat timing](MATCH-CUTS.md) in **Tours → Edit tour**.
+New visits open on the waterfall with sound off. Open **Tours** or press **F**. Try [In One Breath](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=u843s) for six stops from Hidden Sanctuary to Milkweed at Noon. A direct tour link starts that tour. Music requires your own sound switch.
 
-**Press F** or open **Tours → Showcase** for a minute of continuous playback. Use **← →** to navigate and **T** to hold. Click, scroll or press **Esc** to return. Switch sound on before starting if you want to hear the instruments. Other tours can include flashing images.
+To make a version of your own, select the tour and open **Edit tour**. You can change [camera moves, match cuts and beat timing](MATCH-CUTS.md) at each stop.
 
 [![From upstream to the pool](../renders/River-to-pool.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1aa6fur)
 
@@ -86,17 +86,17 @@ npm run play
 
 Open [WaterfallSim on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. The hosted build starts with a small material atlas. Full maps and their mip levels arrive progressively. A short rendered loop covers GPU startup unless the browser requests reduced motion. A diagnostic appears if WebGPU fails.
 
-The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. A countdown saves the scene and slideshow in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
+The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. A countdown saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
 
 ## Give someone a tour
 
-Click the play triangle to start [Opening night](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=qniljl). Choose **Tours** to compare the other shows. Select **Play tour** for automatic timing or **Present** to advance manually. Move with ← and → or Page Up and Page Down. Home and End jump to the first and last cue. **T** holds or resumes a tour. Esc leaves presentation.
+Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the opening and closing shots. Select [Opening night](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=qniljl) in the list to cue its first scene. The shot stays put while the water flows. Choose **Play tour** to run the sequence, **Present** to advance manually or **Edit tour** to change the shots. Use **← →** to step between scenes. **Esc** leaves presentation view. **Stop tour** keeps the current scene.
 
-**Loop** is on by default for built-in tours. Use it beside **Play tour** or click the repeat icon next to **Hold** while watching. Turning it off keeps the current cue and stops on the last scene. A return transition already underway will finish. The separate **F** showcase still runs once for a minute.
+**Loop** is on by default for built-in tours. Change it beside **Play tour** or use the repeat icon on the transport. With looping off, playback rests on the last shot. Turning Loop off during a return transition lets that transition finish.
 
-[![Choose a tour and preview its first and last shots](../renders/Player.webp)](CATALOG.md#tours)
+[![Choose a tour and preview its first and last shots](studio/tours-1440.webp)](CATALOG.md#tours)
 
-[Phone layout](../renders/Mobile-player.webp) · [Live tile example](../renders/Live-tiles.webp)
+[Phone layout](studio/tours-390.webp) · [Live tile example](../renders/Live-tiles.webp)
 
 Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with stills rendered from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
 
@@ -104,13 +104,9 @@ Turn on **Live tiles** for moving previews on the cards themselves. Visible, non
 
 [![The searchable scene library and selected shot](../renders/Library.webp)](CATALOG.md#scenes)
 
-Open **Tours → Slideshow** and choose **In order** or **Random**. The slideshow starts off. Choose a hold time of 1–180 seconds per scene (14 by default). Morph modes with a nonzero duration also allow fractional holds below one second or zero for uninterrupted movement. Fade-out and fade-in each add 0–10 seconds. The timer waits while paused or browsing. **Random** shuffles the remaining scenes and exhausts that list before drawing again. Settings apply to the current session.
+In **Edit tour**, select a stop to set how long it lasts. **Hold** controls time on the shot. **Out** and **In** control the two halves of its transition. Add a scene by name or use **+ Current settings** to save the changes you made to a scene.
 
-Hover or focus a transition to watch the current and next presets in a separate WebGPU preview. It shortens the hold and compresses long transitions to three seconds. Click to select **Cut**, **Fade**, **Bitshift**, **Ring mod**, **Iris**, **Wipe**, **Soft morph** or **Cascade morph**. Soft morph eases the numeric controls together. Cascade morph changes water first, then light and finally the lens. Watch the sliders during a morph. Viscosity, density and ISO interpolate logarithmically. Both morphs render the two worlds in motion. The incoming simulation, camera and wave grid take over at the end. Feather, warp and swirl shape the blend. Bitshift breaks the frame into moving strips and reduces the number of color levels. Ring mod sweeps ripples through the color channels. Use Fade for a transition through black. Reduced motion starts with Cut.
-
-[![A running Cascade morph preview in Slideshow with the Waves panel open on the left](../renders/Slides.webp)](../renders/Slides.webp)
-
-Hold **Morph to** or focus it and press ↓ for the quick picker. The picker, slideshow settings and tour editor share the same transition controls. Try a diagonal Wipe with narrow slats, an off-center Iris, or a Ring mod with slow travel and a strong bend. Bitshift controls displacement, strip count, reshuffling and color loss. Morphs expose blend bias, stagger, ripple scale and speed alongside the lens warp.
+Hold **Morph to** or focus it and press ↓ for the quick picker. The picker and tour editor share the same transition controls. Try a diagonal Wipe with narrow slats, an off-center Iris, or a Ring mod with slow travel and a strong bend. Bitshift controls displacement, strip count, reshuffling and color loss. Morphs expose blend bias, stagger, ripple scale and speed alongside the lens warp.
 
 ### Finding a scene by feel
 
@@ -352,6 +348,23 @@ The [Sound into Light tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=
 3. Tap the pink dot on a slider such as Flow rate or Spray. Pick a sidechain preset for a starting response. Adjust the input gate and attack and release. Raise the threshold ADSR mix to trigger shaped pulses, or set it to zero for a continuous envelope follower.
 4. **Audio file** reads a local track. **Mix** follows the generated mix. The mic, tab and local file pass through input EQ, the optional external compressor, detector filters and envelope. Mix and Water bypass the external compressor. Opening a scene link never grants microphone access.
 
+### Hear a long sound
+
+Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up.
+
+| Starting point | Gesture | Shared strip |
+| --- | --- | --- |
+| [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | Drone |
+| Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone |
+| [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | Recording |
+| Field recorder | Choose a recording. Drag the bottom markers to bound the loop, then the upper handles to fade the edges. | Recording |
+
+[![Shore wash loop with a shaped fade at each end](studio/field-open.webp)](studio/field-open.webp)
+
+The original Flowing water loop stays available. River falls, Mühlgraben, Shore wash and Canopy rain download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
+
+To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
+
 ### Mix the channels
 
 Press **L** or choose **Mixer** beside the other tools. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
@@ -503,7 +516,7 @@ Open **Render → Lens & bokeh** to change the sensor width, field of view, f-nu
 Use [Apps](VIDEO.md) to stack photographic and video effects. Use **Render** for the lens, HDR and window appearance. Color and display effects stay out of the physics solver.
 
 1. **Apps → Darkroom** combines exposure gain `2^EV × ISO/100` with bloom, halation, a stock-inspired color curve, contrast and moving grain. Choose Kodak Portra 400 or Gold 200, Fujifilm Velvia 50, CineStill 800T or Ilford HP5 Plus. These are artistic approximations. ISO is independent of the stock name. Double ISO and subtract one EV to keep the same exposure with stronger grain.
-2. **Apps → Glitch & Bash → Video filter** starts at None. JPEG quantizes brightness and shares color within blocks. GIF reduces RGB to 3, 3 and 2 bits with ordered dithering. BBS ANSI picks a glyph by brightness and a terminal color per cell. Interlaced alternates scanlines. CRT adds a phosphor mask, Game Boy uses four greens, VHS adds noise and channel bleed, and Halftone varies ink dot size. DOS uses a sixteen-color palette. VGA approximates a 320 × 200 raster with a color cube and a gray ramp. These simulate appearances. Captures stay PNG.
+2. **Apps → [PHiLTER](PHILTER.md) → Display format** starts at None. JPEG quantizes brightness and shares color within blocks. GIF reduces RGB to 3, 3 and 2 bits with ordered dithering. BBS ANSI picks a glyph by brightness and a terminal color per cell. Interlaced alternates scanlines. CRT adds a phosphor mask, Game Boy uses four greens, VHS adds noise and channel bleed, and Halftone varies ink dot size. DOS uses a sixteen-color palette. VGA approximates a 320 × 200 raster with a color cube and a gray ramp. These simulate appearances. Captures stay PNG.
 3. **Apps → Glitch & Bash** distorts the sampled image with horizontal tears, channel separation and block substitution before the final format treatment. Move the joystick to tear and separate colors. Raise the T-bar to mix in distortion. Bash image picks a new seed and raises corruption. Set speed to zero to hold a pattern.
 4. **HDR** requests a half-float canvas with extended tone mapping when a high-dynamic-range display and compatible WebGPU browser are available. Headroom sets the highlight ceiling. Incompatible setups stay SDR and show a message. PNG capture always uses the SDR transform.
 5. **Interface glass** adjusts the windows independently of the image. Try Aero glass or choose the tint, accent, saturation, opacity, blur, sheen, rim light and corners. The JSON and embedded scene include the interface theme, custom values and LFO routes. Captures omit the interface.
@@ -676,6 +689,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | --- | --- |
 | 1–5 | Orbit, Pour, Splash, Skip, Drop |
 | 6 | Select Drop with Stick |
+| 7 | Loupe. Click to pin a point, wheel to zoom, Enter to pin or release, Escape to close. |
 | Click or drag | Use the selected tool. Hold Pour for a continuous stream |
 | Alt + drag or middle drag | Orbit with any tool selected |
 | Shift + drag or right drag | Pan |
@@ -692,7 +706,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | / | Open the A/B scene crossfader |
 | Shift + P | Freeze and render a high-resolution photo |
 | Shift + C or Ctrl/⌘ + C | Copy the current picture for chat |
-| F / U / V | Showcase / instant replay / video recorder |
+| F / U / V | Tours / instant replay / video recorder |
 | T / Page Up / Page Down | Hold or resume a tour / previous cue / next cue |
 | M / H / C | Live math / toggle controls / save a PNG |
 | ? / Escape | Open / close shortcuts |
@@ -755,7 +769,6 @@ The earliest preview and canvas submission were slightly slower in this run. Det
 Separate Chrome tests measured Lit updates and forced layout at 1200 × 800, with two warmups and 25 samples. Median library opening fell from 56.6 to 10.1 ms, filtering and clearing from 40.0 to 10.8 ms, and hover from 0.73 to 0.24 ms. These timings exclude GPU work, decoding and paint. On the 228-scene build, median open, filter and hover cost 13.3, 12.1 and 0.25 ms respectively. Use `npm run play -- --test --interface --ui-performance` for a local comparison.
 
 Shutter history requires one additional 8-byte-per-pixel texture, around 63 MiB at 4K and 1 GiB at 16K. The caustic map is twice the wave grid size along each axis. Activating the time lens draws the primary spray twice. All three effects start off. The **Off** recipe releases the extra targets on the next rendered frame.
-
 
 | Detail | Wave grid | Ribbon divisions per side | Procedural spray instances | Planar reflection |
 | --- | ---: | ---: | ---: | --- |

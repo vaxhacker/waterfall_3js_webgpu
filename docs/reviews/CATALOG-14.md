@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/)
 
-455 scenes across 65 collections. Each scene belongs to one review group. A checked scene has an Astra 6.3 Max review of its rendered opening and generative mix, plus follow-up checks for any changes. Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+459 scenes across 66 collections. Each scene belongs to one review group. A checked scene has an Astra 6.3 Max review of its rendered opening and generative mix, plus follow-up checks for any changes. Audio measurements use browser renders. They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -12,7 +12,7 @@
 | [04 · Space and planetary light](#group-04) | 34 | 34 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
 | [06 · Games and old machines](#group-06) | 39 | 39 |
-| [07 · Electronic performance](#group-07) | 38 | 38 |
+| [07 · Electronic performance](#group-07) | 42 | 38 |
 | [08 · Showpieces and suspension](#group-08) | 34 | 34 |
 | [09 · Nocturnes and story worlds](#group-09) | 38 | 38 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
@@ -358,6 +358,8 @@
 <a id="group-07"></a>
 
 ## 07 · Electronic performance
+
+### ∞
 
 - [ ] 456 · [The Offshore Hours](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15nn91t)
 - [ ] 457 · [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z)

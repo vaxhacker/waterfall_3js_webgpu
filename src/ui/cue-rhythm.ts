@@ -6,7 +6,7 @@ import { emit } from './fields'
 import { rangeField } from './range-field'
 import styles from './styles/cue-rhythm.css'
 
-/** Both the gallery clock and individual cues use the same bounded window. */
+/** Each cue uses the same bounded listening window. */
 export class CueRhythm extends LitElement {
   static override properties = { options: { attribute: false } }
   static override styles = [foundation, styles]

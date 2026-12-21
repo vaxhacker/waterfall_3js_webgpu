@@ -1,3 +1,4 @@
+import type { Preview } from './browser'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
@@ -14,9 +15,51 @@ import previewStyles from './styles/tour-preview.css'
 // of long tours. Repeated bookends never consume two slots on a short tour.
 export class TourPreview extends LitElement {
   static override styles = [...foundation, previewStyles]
-  static override properties = { tour: { attribute: false }, preview: { type: Boolean } }
+  static override properties = { renderer: { attribute: false }, tour: { attribute: false }, preview: { type: Boolean } }
   declare preview: boolean
   declare tour: Tour
+  declare renderer?: Preview
+  private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
+  private delay = 0
+  private stop: (() => void) | undefined
+  private readonly cancel = () => {
+    clearTimeout(this.delay)
+    this.stop?.()
+    this.stop = undefined
+  }
+
+  private readonly refresh = () => {
+    this.cancel()
+    const opener = this.tour.cues[0]
+    const canvas = this.renderRoot.querySelector('canvas')
+    if (!canvas || !opener || !this.renderer) return
+    delete canvas.dataset.time
+    const index = sceneIndex(opener.scene)
+    const edited = opener.settings
+    if (index < 0 || document.hidden || this.motion.matches ||
+        (edited ?? presets[index]?.options)?.lightning) return
+    // Only one active preview. Fast pointer movement, muted flashes and
+    // reduced motion stay on the existing thumbnail without a GPU start.
+    this.delay = window.setTimeout(() => {
+      if (!this.isConnected) return
+      this.stop = this.renderer?.(canvas,index,undefined,undefined,edited)
+    }, 200)
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.motion.addEventListener('change', this.refresh)
+    document.addEventListener('visibilitychange', this.refresh)
+    if (this.hasUpdated) this.refresh()
+  }
+  override disconnectedCallback() {
+    this.motion.removeEventListener('change', this.refresh)
+    document.removeEventListener('visibilitychange', this.refresh)
+    this.cancel()
+    super.disconnectedCallback()
+  }
+  protected override updated(changes: PropertyValues<this>) {
+    if (changes.has('renderer') || changes.has('tour')) this.refresh()
+  }
   protected override render() {
     const { cues, name } = this.tour
     const frames = cues.flatMap(({ scene, settings }, i) =>
@@ -24,19 +67,23 @@ export class TourPreview extends LitElement {
     )
     return html`<header>
         <strong title=${name || 'Untitled tour'}>${name || 'Untitled tour'}</strong>
-        <span>${this.preview ? 'Preview · ' : ''}${tourDuration(this.tour)}</span>
+        <span>${this.preview ? html`<b>Preview</b>` : icon('clock', 14)}${tourDuration(this.tour)}</span>
       </header>
       <div class="frames" data-count=${frames.length}>
         ${frames.map(
           ({ scene, i }) =>
             html`<figure>
               <scene-thumb priority .index=${sceneIndex(scene)}></scene-thumb>
-              <figcaption><span>${String(i + 1).padStart(2, '0')}</span>${scene}</figcaption>
+              ${i === 0 && this.renderer ? html`<canvas data-tile width="448" height="252" aria-label="Opening scene"></canvas>` : nothing}
+              <figcaption><span>${String(i + 1).padStart(2, '0')}</span><b title=${scene}>${scene}</b></figcaption>
             </figure>`,
         )}
       </div>
       <footer>
-        ${cues.length} ${cues.length === 1 ? 'scene' : 'scenes'}${this.tour.loop ? ' · Loops' : ''}
+        <span>${cues.length} ${cues.length === 1 ? 'stop' : 'stops'}${this.tour.loop ? ' · Loops' : ''}</span>
+        <span class="timing" aria-hidden="true">
+          ${cues.slice(0, 36).map(cue => html`<i style=${'flex:' + Math.max(0.5,cue.hold+cue.out+cue.in)}></i>`)}
+        </span>
         ${cues.some((c) => (c.settings ?? presets[sceneIndex(c.scene)]?.options)?.lightning) ? html`<span class="warning">Flashes</span>` : nothing}
       </footer>`
   }
@@ -49,12 +96,14 @@ customElements.define('tour-preview', TourPreview)
 export class TourPicker extends LitElement {
   static override styles = [...foundation, tourPicker]
   static override properties = {
+    renderer: { attribute: false },
     draft: { attribute: false },
     source: { attribute: false },
     saved: { attribute: false },
     hovered: { state: true },
     query: { state: true },
   }
+  declare renderer?: Preview
   declare draft: Tour
   declare source: Tour | null
   declare saved: Tour[]
@@ -180,7 +229,7 @@ export class TourPicker extends LitElement {
       </div>
       <div class="selected">
         <tour-preview
-          id="tour-preview"
+          id="tour-preview" .renderer=${this.renderer}
           .preview=${!!this.hovered}
           role=${this.hovered ? 'tooltip' : 'group'}
           .tour=${this.hovered ?? this.draft}

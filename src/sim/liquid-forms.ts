@@ -117,7 +117,7 @@ export const formDials = {
     1,
     0.01,
     '',
-    'Mix the local banks, sky, falls and pool into the metal reflection. At zero the surface sees only the distant sky and lights.',
+    'Reflect the banks, falling water, nearby forms and their images in the pool. Clear forms also refract the scene seen from the water. Zero leaves the sky and lights.',
   ],
   orbDrip: [
     0,

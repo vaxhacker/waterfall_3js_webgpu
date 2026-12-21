@@ -1,3 +1,4 @@
+import { displayActive } from '../sim/philter'
 import { html, nothing } from 'lit'
 import { activeFilter, activeProfile } from '../sim/lens-profiles'
 import { colorTargets } from '../sim/color'
@@ -44,13 +45,13 @@ const strips = new Map(mixerBuses.map(item => [item.id, item]))
 
 /** Enabled is a property of the saved strip. A dry peak is a separate,
  * observed quantity. For example, lowering Dry leaves the sends audible. */
-export function sourceStatus(s: Settings | undefined, id: MeterId, solo = s && anySolo(s)) {
+export function sourceStatus(s: Settings | undefined, id: MeterId, solo = s && anySolo(s), owner?: AppId) {
   if (!s || id === 'Master') return ''
   if (id === 'TapeA' || id === 'TapeB') return returnStatus(s, id)
   if (s[mixKey(id, 'Mute')] >= .5) return 'Muted'
   if (!busAudible(s, id, solo)) return 'Solo excluded'
   if (s[mixKey(id, 'Dry')] <= -60) return 'Dry off'
-  if (strips.get(id)?.sources.every(key => !s[key])) return 'Source off'
+  if (strips.get(id)?.sources.every(key => !s[key] || (owner && instrumentFor(key) !== owner))) return 'Source off'
   return ''
 }
 
@@ -83,8 +84,8 @@ export function sceneActivity(id: AppId, s?: Settings) {
       if (s.filmBypass) return ''
       if (s.grain || s.contrast !== 1 || (s.stock !== 'Neutral' && s.filmMix)) return 'Film'
       return s.halation && zones.some(z => s[sendKey('halation', z)]) ? 'Halation' : ''
+    case 'philter': return displayActive(s) ? s.filter : ''
     case 'bash':
-      if (s.filter !== 'None' && s.filterMix) return s.filter
       return !s.bashBypass && s.glitch && zones.some(z => s[sendKey('glitch', z)]) ? 'Distortion' : ''
     case 'color': return grading(s)
     case 'lfo': return Object.values(s.routes).some(mask => (mask ?? 0) & 15) ? 'LFO routing' : ''

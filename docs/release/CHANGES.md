@@ -2,6 +2,19 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.16 · Night traffic and radio silence
+
+- Choose a named tour to hold its opening shot. Play it, edit the route or use the arrows to step through the stops. New visits open on a still camera without automatic playback.
+- Hear 12 reels of Apollo 11 air-to-ground radio in APOLLO. A small timing nudge is available and starts off.
+- Build a city after closing time in 2815. Passing tires, distant sirens, rooftop hum and slow chords share the Drone channel.
+- Add BLKH0LE to an effects chain for a long pre-delay, a bright tail of up to four minutes and ducking under the dry signal.
+- Floating glass and metal pick up their surroundings and each other in the pool reflection.
+- Press 7 for Loupe. Freeze a sample or split the view to compare a held frame with the live scene.
+- PHiLTER has ten illustrated display formats with a live monitor. Texture modes have matching pictures of the same waterfall.
+- Strata and Brïn Éo can join the next bar. They still enter immediately by default.
+- Field recorder adds four stereo recordings. Move the loop boundaries and draw the fades on the waveform.
+- Power station scenes have optional roof workers with timed crossings. The walkway starts empty.
+
 ## 1.4.0-preview.15 · An instrument, a strip and a chain
 
 - Instruments in Apps now have the same channel strip as Mixer. Choose a tone model and adjust the bass or treble. Full EQ remains an optional insert.

@@ -1,6 +1,6 @@
 {
   "name": "waterfallsim",
-  "version": "1.4.0-preview.15",
+  "version": "1.4.0-preview.16",
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
@@ -8,7 +8,7 @@
     "dev": "node build.mjs --serve",
     "check": "tsc --noEmit",
     "build": "npm run check && node build.mjs",
-    "test": "node tests/simulation.test.mjs",
+    "test": "node tests/studio-suites.mjs && node tests/world-suites.mjs && node tests/simulation.test.mjs",
     "test:gpu": "node build/test-gpu.mjs",
     "test:browser": "node build.mjs --serve --test",
     "play": "node build.mjs --serve",

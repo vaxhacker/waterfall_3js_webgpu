@@ -1,4 +1,4 @@
-import { introduction } from './welcome'
+import { inOneBreath } from './in-one-breath'
 import { readShot, type ShotMove } from './shot'
 import { readShape, transitionDuration } from './transition'
 import { electronica } from './electronica'
@@ -9,10 +9,10 @@ import { dubTour } from './dub-tour'
 import { reels } from './reels'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
-import { showcase, highlights } from './show'
+import { chasingDaylight } from './chasing-daylight'
 import { presetIndex, validateSettings } from './config'
 import { initialClock, presets, preset, type Settings } from './settings'
-import { SceneOrder, minHold, transitions, type SlideOptions, type Transition } from './slides'
+import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -42,28 +42,6 @@ export function tourDuration({ cues, loop }: Tour) {
 }
 
 export const sceneIndex = presetIndex
-
-/** Both initial assembly and live timing edits keep the listening level
- * intact, including while the audio context is stopped. */
-export function galleryCue(scene: string, options: SlideOptions): Cue {
-  const { shuffle: _, ...exit } = options
-  return { ...exit, scene, keepVolume: true }
-}
-
-// A slideshow is an ordinary tour over the library. Hold, jump, prepare
-// and playback then share one clock and one transition implementation.
-export function galleryTour(first: number, options: SlideOptions, random = Math.random): Tour {
-  const order = new SceneOrder(random)
-  const { shuffle } = options
-  const indices = presets.map((_, i) =>
-    !i || !shuffle ? (first + i) % presets.length : order.next(first, presets.length),
-  )
-  return {
-    name: shuffle ? 'Shuffled gallery' : 'Gallery slideshow',
-    loop: true,
-    cues: indices.map((index) => galleryCue(presets[index]!.name, options)),
-  }
-}
 
 export function cue(
   scene: string,
@@ -149,7 +127,7 @@ const programs: Tour[] = [
       cue('The Dreaming Reef', 12),
     ],
   },
-  introduction,
+  inOneBreath,
   macroTour,
   musicTour,
   {
@@ -164,8 +142,7 @@ const programs: Tour[] = [
       cue('Two Oceans', 8, 'Soft morph', 1, 1),
     ],
   },
-  showcase,
-  { ...highlights(false), loop: true },
+  chasingDaylight,
   {
     name: '300% Electronica',
     loop: true,

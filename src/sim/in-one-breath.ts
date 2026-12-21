@@ -2,9 +2,7 @@ import { shots } from './shot'
 import { preset, presets } from './settings'
 import type { Tour } from './tours'
 
-/** A normal library tour. Its first cue is the opening scene, so taking
- * over the clock after the first frame needs no restart or extra render. */
-export const introduction: Tour = {
+export const inOneBreath: Tour = {
   name: 'In One Breath',
   loop: true,
   cues: [
@@ -80,29 +78,4 @@ export const introduction: Tour = {
       shot: { ...shots['Slow push'], push: 13, yaw: -7 },
     },
   ],
-}
-export const welcomeKey = 'cascade.welcome.v1'
-const savedKeys = ['cascade.device.v1', 'cascade.tours.v1', 'cascade.pins.v1', 'cascade.scene-stars.v1']
-
-/** Call once on first successful paint. Never keep trying to play an
- * introduction when persistence is denied. No tracking beyond a local bit. */
-export function takeFirstVisit(
-  url: URL,
-  skip: boolean,
-  storage: () => Pick<Storage, 'getItem' | 'setItem'> = () => localStorage,
-) {
-  try {
-    const profile = storage()
-    if (profile.getItem(welcomeKey) !== null) return false
-    profile.setItem(welcomeKey, 'seen')
-    return (
-      !skip &&
-      !url.hash &&
-      !url.searchParams.has('lite') &&
-      !url.searchParams.has('cascade-update') &&
-      !savedKeys.some((k) => profile.getItem(k) !== null)
-    )
-  } catch {
-    return false
-  }
 }

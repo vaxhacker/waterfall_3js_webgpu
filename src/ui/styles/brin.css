@@ -71,6 +71,15 @@ h3 {
 }
 .device-choice label { justify-content: space-between; font-weight: 550; }
 .device-choice select { min-height: 30px; flex: 0 1 calc(100% - 92px); }
+.device-choice + .device-choice {
+  grid-template-columns: minmax(0, 1fr) 44%;
+  align-items: center;
+  gap: 7px;
+}
+.device-choice + .device-choice select { flex: 1 1 78px; }
+@container (width < 290px) {
+  .device-choice + .device-choice { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}
 @container (width < 274px) {
   .device-choice select { flex: 1; }
 }

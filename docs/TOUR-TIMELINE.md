@@ -77,7 +77,7 @@ The cursor previews programmed values. Water and live signals depend on earlier 
 
 ### 1 · Test timing with ordinary tours
 
-Start with timing alone. Keep [TourEditor](../src/ui/tours.ts) responsible for one draft, selection and undo history. While expanded, place [TourSequence](../src/ui/tour-sequence.ts) outside the [scrolling panel](../src/ui/slides.ts). Reuse fields and thumbnails. Keep draft edits local because tuning the live scene can stop a tour.
+Start with timing alone. Keep [TourEditor](../src/ui/tours.ts) responsible for one draft, selection and undo history. While expanded, place [TourSequence](../src/ui/tour-sequence.ts) outside the [scrolling panel](../src/ui/tour-library.ts). Reuse fields and thumbnails. Keep draft edits local because tuning the live scene can stop a tour.
 
 Derive each start from the previous Hold plus [transitionDuration](../src/sim/transition.ts). Count the final exit only for a loop. Preserve fractional seconds. Cut is a line unless punch or flash adds Release. Hold spans 1–180 s, or 0–180 s for a nonzero morph. At zero, show an entrance marker, use the first value and retain later points for a future stretch. Test all six zero holds in *Fractal Fever*.
 

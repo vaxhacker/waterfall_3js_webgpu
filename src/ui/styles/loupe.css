@@ -1,0 +1,95 @@
+:host {
+  position:fixed;
+  inset:0;
+  display:block;
+  overflow:hidden;
+  touch-action:none;
+}
+.aim {
+  position:absolute;
+  inset:0;
+  cursor:none;
+  outline:none;
+}
+.aim:has([data-pin]),
+:host([offset]) .aim {cursor:crosshair}
+.glass-body {
+  position:absolute;
+  width:var(--loupe-size);
+  height:var(--loupe-size);
+  transform:translate3d(calc(var(--loupe-x) - 50%),calc(var(--loupe-y) - 50%),0);
+  pointer-events:none;
+  border-radius:50%;
+  background:#0c1418;
+  box-shadow:0 1px 1px 7px #0b141ce0,0 8px 28px 8px #0007;
+  isolation:isolate;
+  container-type:inline-size;
+}
+.glass-body::before,
+.glass-body::after {
+  content:"";
+  position:absolute;
+  border-radius:inherit;
+}
+.glass-body::before {
+  inset:-7px;
+  background:linear-gradient(143deg,#d6e1e3 0%,#475962 22%,#12232c 43%,#4e676c 61%,#172129 81%,#a2afb2);
+  box-shadow:inset 0 0 0 1px #eef9ff52,inset 0 0 0 2px #132129bb;
+  z-index:-1;
+}
+.glass-body::after {
+  inset:0;
+  box-shadow:0 0 0 2px #03090d,inset 0 0 0 1px #ffffff60,inset 0 0 8px #0407089c;
+}
+.aim:focus-visible .glass-body::before {outline:2px solid var(--aqua);outline-offset:1px}
+.glass-body[data-square] {border-radius:12px}
+canvas {
+  display:block;
+  width:100%;
+  height:100%;
+  border-radius:inherit;
+}
+canvas[data-pixels] {image-rendering:pixelated}
+.split, .mark, .meter {position:absolute;left:50%;transform:translateX(-50%)}
+.split {
+  inset-block:0;
+  width:1px;
+  background:white;
+  box-shadow:0 0 0 1px #0b0e10b8;
+}
+.mark {
+  top:50%;
+  width:42px;
+  transform:translate(-50%,-50%);
+  overflow:visible;
+}
+.meter {
+  bottom:7%;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  background:#071218eb;
+  color:#e5f5ff;
+  border:1px solid #ffffff4d;
+  padding:3px 8px;
+  border-radius:15px;
+  white-space:nowrap;
+  font:600 11px/1.2 ui-monospace,monospace;
+  font-variant-numeric:tabular-nums;
+  box-shadow:0 1px 4px #0006;
+}
+.glass-body:not([data-square]) .meter:has(span + span) {bottom:15%}
+.meter b {color:#90ffe2}
+.meter span {padding-left:5px;border-left:1px solid #ffffff55}
+@container (max-width:224px) {
+  .meter {bottom:10%;font-size:10px;gap:4px;padding:3px 6px}
+  .meter span + span {display:none}
+}
+@container (max-width:164px) {
+  .meter {bottom:12%}
+  .meter span {display:none}
+}
+@container (max-width:92px) {
+  .meter {display:none}
+}

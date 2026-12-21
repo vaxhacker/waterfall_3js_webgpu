@@ -125,6 +125,7 @@ struct Globals {
   stationSite:vec4f, // centre, wing offset, stack rim, bridge height
   stationHalls:array<vec4f,3>, // pitch, sill, crown, facade plane
   gateLamps:array<vec4f,3>, // mirrored x offset, height, depth, size
+  roofShift:vec4f, // workers, interval, crossing time, shift index
   cityPlan:vec4f,cityBuild:vec4f,cityGlow:vec4f,cityLight:vec4f,cityAir:vec4f,cityCloud:vec4f,
   cityDrain:vec4f,cityHeat:vec4f,cityFuel:vec4f,citySteel:vec4f,barrels:array<vec4f,6>,
   steamJets:array<vec4f,16>,
@@ -247,7 +248,7 @@ struct Globals {
   filterGlass:vec4f, // linear RGB transmission and polarizer strength
   filterAxis:vec4f, // world-space polarizer axis or graduated plate equation
   photoUV:vec4f, // film UV to pass UV, scale then bias
-  sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1)
+  sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1, screen + forms -2)
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
 }
 @group(0) @binding(0) var<uniform> g: Globals;

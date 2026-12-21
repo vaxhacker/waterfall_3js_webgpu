@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -7,10 +10,13 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/station'
       export { station } from './src/gpu/station'
-      export { defaults } from './src/sim/settings'
+      export { defaults, preset, presets } from './src/sim/settings'
+      export { Simulation, STEP } from './src/sim/dynamics'
+      export { roofWorker, roofAccess } from './src/gpu/roof-shift'
+      export { sceneProps, PropPass } from './src/gpu/props'
       export { validateSettings } from './src/sim/config'
       export { assignable } from './src/sim/modulation'
-      export { stationBank } from './src/ui/station'
+      export { stationBank, stationControlsFor } from './src/ui/station'
       export { searchSettings } from './src/ui/catalog'
       export { settingTags } from './src/sim/scene-search'
     `,
@@ -23,7 +29,8 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  defaults,
+  defaults, preset, presets, roofWorker, roofAccess, stationRoof, stationControlsFor,
+  Simulation, STEP, sceneProps, PropPass,
   validateSettings,
   assignable,
   station,
@@ -58,7 +65,7 @@ test('station dials are exposed, independently mappable and optional in older sc
     slots.add(changes[0])
     assert.ok([...low, ...high].every(Number.isFinite), key)
   }
-  assert.equal(slots.size, 12)
+  assert.equal(slots.size, 14)
   assert.deepEqual(validateSettings(legacy), defaults)
 })
 
@@ -125,8 +132,8 @@ test('the gallery and outdoor light sources coincide with the glazing and lamp m
   for (const riverEnabled of [false, true]) {
     const s = { ...defaults, region: 'Power station', riverEnabled, stackHeight: riverEnabled ? 0.55 : 1.55 }
     const u = stationUniforms(s)
-    assert.equal(u.length, 40)
-    assert.deepEqual(u.slice(28), gateLamps(riverEnabled).flat())
+    assert.equal(u.length, 44)
+    assert.deepEqual(u.slice(28,40), gateLamps(riverEnabled).flat())
     const lamps = [],
       glass = [],
       beacons = []
@@ -161,3 +168,164 @@ test('the gallery and outdoor light sources coincide with the glazing and lamp m
     }
   }
 })
+
+test('roof crew is opt-in at the station and absent on excavated sites', () => {
+  assert.equal(defaults.roofWorkers, 0)
+  for (const [i, { name }] of presets.entries())
+    assert.equal(preset(i, { ...defaults, roofWorkers: 2 }).roofWorkers, 0, name)
+  assert.ok(searchSettings('factory workers').includes('roofWorkers'))
+  const s = { ...defaults, region: 'Power station', roofWorkers: 2 }
+  const fields = state => stationControlsFor(state).groups.flatMap(group => group.fields)
+  assert.ok(fields(s).includes('roofInterval'))
+  assert.ok(searchSettings('factory workers', s).includes('roofWorkers'))
+  assert.ok(stationRoof({ ...s, riverEnabled: true, resortEnabled: true }))
+  for (const patch of [
+    {region:'Open highlands'}, {citySluice:1}, {cityBasin:2}, {hallBays:1,hallCut:1,hallBypass:false},
+    {resortEnabled:true,hallBays:1,hallBypass:false}, {machineCut:1,machineCrew:1},
+  ]) {
+    const scene = { ...s, ...patch }
+    assert.equal(stationRoof(scene),false)
+    assert.ok(!fields(scene).includes('roofWorkers'))
+    assert.ok(!searchSettings('factory workers', scene).includes('roofWorkers'))
+    assert.ok(sceneProps.filter(item=>item.id.startsWith('roof-')).every(item=>!item.instances(scene)))
+  }
+})
+
+test('the roof landing and every indexed articulated joint have physical dimensions', () => {
+  const [floor, upper] = stationHalls(false)
+  const xEdge = .5*floor.pitch*floor.bays+.167
+  const back = upper.z+.257
+  const front = floor.z+.257
+  for (const make of [roofAccess, roofWorker]) {
+    const {vertices,indices} = make()
+    assert.ok(vertices.length > 0 && vertices.length % 8 === 0 && vertices.every(Number.isFinite))
+    const joints = new Set()
+    for (let i = 0; i < vertices.length; i+=8) {
+      const [x,y,z,nx,ny,nz,material,joint] = vertices.subarray(i,i+8)
+      assert.ok(Math.abs(Math.hypot(nx,ny,nz)-1)<1e-5)
+      assert.ok(material>=0 && material<=12)
+      joints.add(joint)
+      if (make===roofAccess) {
+        assert.ok(Math.abs(x)<xEdge && y>=-1e-5)
+        assert.ok(floor.z-.8+z>back && floor.z-.8+z<front)
+      }
+    }
+    if (make===roofWorker) for (const joint of [1,2,3,-3,4,-4,5,-5,6,-6,7,-7]) assert.ok(joints.has(joint))
+    for (let i=0;i<indices.length;i+=3) {
+      const [a,b,c]=indices.subarray(i,i+3).map(index=>index*8)
+      assert.equal(vertices[a+7],vertices[b+7])
+      assert.equal(vertices[a+7],vertices[c+7])
+      const edge = j=>[0,1,2].map(k=>vertices[j+k]-vertices[a+k])
+      const [x,y,z]=edge(b), [u,v,w]=edge(c)
+      assert.ok(Math.hypot(y*w-z*v,z*u-x*w,x*v-y*u)>1e-8)
+    }
+  }
+})
+
+test('the shift follows simulation time, leaves long gaps and reuses both meshes in reflections', () => {
+  const s = { ...defaults, region:'Power station', roofWorkers:2, roofInterval:48 }
+  const sim = new Simulation()
+  sim.time=213
+  sim.tick(s)
+  assert.equal(sim.roofAge,STEP)
+  const issued=[]
+  let uploads=0, released=0
+  const props = new PropPass(item=>item.id, data=>{
+    uploads++
+    return {size:data.byteLength, destroy(){released++}}
+  }, sceneProps.filter(item=>item.id.startsWith('roof-')))
+  const pass = {
+    setPipeline(id){issued.push(id)}, setVertexBuffer(){}, setIndexBuffer(){},
+    drawIndexed(n,count){issued.push(count);assert.ok(n>0)},
+  }
+  const draw = (scene,mirror=false) => props.draw(pass,scene,0,mirror,undefined,sim)
+  draw(defaults)
+  assert.equal(uploads,0)
+  draw(s)
+  draw(s,true)
+  assert.equal(uploads,4)
+  assert.deepEqual(issued.splice(0),['roof-access',1,'roof-workers',2,'roof-access',1,'roof-workers',2])
+  sim.roofAge=35
+  draw(s)
+  assert.deepEqual(issued.splice(0),['roof-access',1])
+  sim.tick({...s,roofInterval:30})
+  assert.equal(sim.roofAge,0)
+  assert.equal(sim.roofShift,1)
+  sim.tick(s)
+  const photo=sim.forkForPhoto()
+  assert.deepEqual([photo.roofAge,photo.roofShift],[sim.roofAge,sim.roofShift])
+  sim.tick({...s,roofWorkers:0})
+  assert.equal(sim.roofAge+sim.roofShift,0)
+  sim.tick(s)
+  sim.clear()
+  assert.equal(sim.roofAge+sim.roofShift,0)
+  props.destroy()
+  assert.equal(released,uploads)
+})
+
+if (process.env.CASCADE_DAWN)
+  test('both sizes keep a boot planted through heel strike, flat support and toe-off', async () => {
+    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const gpu = create([])
+    const device = await (await gpu.requestAdapter()).requestDevice()
+    const B = globals.GPUBufferUsage
+    const size = 2 * 1001 * 16
+    const output = device.createBuffer({ size, usage: B.STORAGE | B.COPY_SRC })
+    const read = device.createBuffer({ size, usage: B.COPY_DST | B.MAP_READ })
+    try {
+      const wgsl = await readFile('src/gpu/roof-shift.wgsl', 'utf8')
+      // Move the boot by the same distance as the hips, and measure the two
+      // extreme sole vertices in metres along the roof and above the roof.
+      const module = device.createShaderModule({ code: `
+        const PI=3.14159265;
+        fn sat(x:f32)->f32 { return clamp(x,0.,1.); }
+        ${wgsl.slice(wgsl.indexOf('fn shiftTurn('), wgsl.indexOf('struct ShiftPoint'))}
+        @group(0) @binding(0) var<storage,read_write> contact:array<vec4f>;
+        @compute @workgroup_size(64) fn measure(@builtin(global_invocation_id) gid:vec3u){
+          let i=gid.x;
+          if(i>=2002u){return;}
+          let u=f32(i%1001u)*.001;
+          let id=f32(i/1001u);
+          let stride=1.282-.062*id;
+          let k=1.-.04*id;
+          let boot=bootStep(u,stride);
+          let ankle=boot.ankle+vec2f(stride*u,0.);
+          let r=shiftTurn(boot.pitch);
+          contact[i]=k*vec4f(ankle+r*vec2f(-.093,-.105),ankle+r*vec2f(.195,-.105));
+        }` })
+      const pipe = await device.createComputePipelineAsync({
+        layout: 'auto', compute: { module, entryPoint: 'measure' },
+      })
+      const cmd = device.createCommandEncoder()
+      const pass = cmd.beginComputePass()
+      pass.setPipeline(pipe)
+      pass.setBindGroup(0, device.createBindGroup({
+        layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: output } }],
+      }))
+      pass.dispatchWorkgroups(32)
+      pass.end()
+      cmd.copyBufferToBuffer(output, 0, read, 0, size)
+      device.queue.submit([cmd.finish()])
+      await read.mapAsync(globals.GPUMapMode.READ)
+      const contact = new Float32Array(read.getMappedRange())
+      for (const id of [0, 1]) {
+        const start = id * 1001 * 4
+        for (let i = 0; i <= 1000; i++) {
+          const [heel, rear, toe, front] = contact.subarray(start + i * 4, start + i * 4 + 4)
+          const floor = Math.min(front, rear)
+          assert.ok(floor >= -1e-5, 'sole below roof')
+          if (i <= 594) {
+            assert.ok(floor < 1e-5, 'loss of support')
+            if (i <= 452) assert.ok(Math.abs(heel - contact[start]) < 1e-5, 'heel slid')
+            if (i >= 96) assert.ok(Math.abs(toe - contact[start + 594 * 4 + 2]) < 1e-5, 'toe slid')
+          }
+          if (i >= 680 && i <= 860) assert.ok(floor > .015, 'swing caught the roof')
+        }
+      }
+    } finally {
+      if (read.mapState === 'mapped') read.unmap()
+      read.destroy()
+      output.destroy()
+      device.destroy()
+    }
+  })

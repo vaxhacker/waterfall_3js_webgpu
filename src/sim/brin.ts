@@ -1,3 +1,4 @@
+import { BarEntry } from './bar-entry'
 import { atAudioTime } from './audio-timing'
 import { brinParts, type BrinPart } from './brin-design'
 import { brinCursor, sameBrinScore, scheduleBrin, type BrinNote, type BrinScore } from './brin-score'
@@ -21,6 +22,7 @@ interface Part {
 }
 interface Section {
   ctx: BaseAudioContext
+  start: number
   score: BrinScore
   parts: Record<BrinPart, Part>
   level: GainNode
@@ -29,12 +31,11 @@ interface Section {
 
 function controls({ set }: VoiceNodes, section: Section, s: BrinScore) {
   section.score = s
-  const { parts, filter, level } = section
+  const { parts, filter } = section
   for (const part of brinParts) set(parts[part].volume.gain, s[`audioBrin${part}`] / 100)
   set(parts.Felt.position.pan, -0.006 * s.audioBrinWidth)
   set(parts.Glass.position.pan, 0.007 * s.audioBrinWidth)
   set(filter.frequency, Math.min(section.ctx.sampleRate * 0.46, 420 * 2 ** (s.audioBrinLight / 23)))
-  set(level.gain, s.audioBrin / 100, 0.018)
 }
 
 function openSection(nodes: VoiceNodes, destination: AudioNode, s: BrinScore, now: number, peer?: Section): Section {
@@ -52,7 +53,7 @@ function openSection(nodes: VoiceNodes, destination: AudioNode, s: BrinScore, no
     return { volume, position, cursor }
   }
   const parts = { Bows: lane('Bows'), Felt: lane('Felt'), Glass: lane('Glass') }
-  const section = { ctx, score: s, parts, level, filter: tone }
+  const section = { ctx, start: now, score: s, parts, level, filter: tone }
   controls(nodes, section, s)
   return section
 }
@@ -132,31 +133,35 @@ export function brinEnsemble(): VoiceBuilder {
     }
   }
 
-  return (nodes, destination) => {
+  return (nodes, destination, clock) => {
     const { ctx, set } = nodes
+    const entry = new BarEntry(undefined, clock, .018)
     let section: Section | undefined
     let closed = false
     function enter(s: BrinScore, now: number) {
       let peer: Section | undefined
       for (const other of sections) {
-        if (other.score.audioBrin && sameBrinScore(other.score, s)) {
+        if (other.start <= now && other.score.audioBrin && sameBrinScore(other.score, s)) {
           peer = other
           break
         }
       }
       const next = openSection(nodes, destination, s, now, peer)
+      entry.attach(next.level.gain, ctx.currentTime)
       if (peer) for (const tone of tones) if (tone.owners.has(peer)) join(tone, next)
       sections.add(next)
       return next
     }
 
-    function release() {
+    function release(cancel = false) {
       if (!section) return
       sections.delete(section)
+      entry.attach(undefined, ctx.currentTime)
       const { level } = section
       const end = ctx.currentTime + 0.055
       set(level.gain, 0, 0.005)
-      atAudioTime(ctx, end, () => level.disconnect())
+      if (cancel) level.disconnect()
+      else atAudioTime(ctx, end, () => level.disconnect())
       for (const tone of tones) {
         if (tone.owners.delete(section) && !tone.owners.size) {
           tone.source.stop(end)
@@ -166,22 +171,39 @@ export function brinEnsemble(): VoiceBuilder {
       section = undefined
     }
 
+    function schedule(s: BrinScore, now: number, horizon: number) {
+      if (closed || !s.audioBrin || (!section && entry.waiting(now))) return
+      section ??= enter(s, now)
+      const current = section
+      for (const part of brinParts) {
+        const { cursor } = current.parts[part]
+        if (cursor.next < horizon) scheduleBrin(cursor, s, now, horizon, note => sound(current, note))
+      }
+    }
+    function start(s: BrinScore, when?: number) {
+      // Book the first bow now, including when a fader catches a downbeat
+      // inside the last scheduler interval. Later spacing stays in seconds.
+      if (when !== undefined) schedule(s, when, when + 1 / ctx.sampleRate)
+    }
+
     return {
       update(s) {
+        const now = ctx.currentTime
+        if (section && entry.idle && s.audioBrin && s.audioBrinEnter >= .5) release()
+        const pending = entry.waiting(now)
+        const when = entry.update(s.audioBrin / 100, s.audioBrinEnter, now)
+        if (pending && !entry.waiting(now)) release(true)
         if (section) controls(nodes, section, s)
+        start(s, when)
       },
-      schedule(s, now, horizon) {
-        if (closed || !s.audioBrin) return
-        section ??= enter(s, now)
-        const current = section
-        for (const part of brinParts) {
-          const { cursor } = current.parts[part]
-          if (cursor.next < horizon) scheduleBrin(cursor, s, now, horizon, note => sound(current, note))
-        }
+      pulse(s, step, when) {
+        if (step % 16 === 0) start(s, entry.downbeat(when))
       },
+      schedule,
       read(): BrinFrame | undefined {
-        if (!section?.score.audioBrin) return
         const time = ctx.currentTime
+        if (entry.waiting(time)) return { time, waiting: true }
+        if (!section?.score.audioBrin) return
         const notes: BrinNote[] = []
         for (const tone of tones) {
           const { note } = tone
@@ -190,7 +212,10 @@ export function brinEnsemble(): VoiceBuilder {
         }
         return { time, notes }
       },
-      silence: release,
+      silence() {
+        entry.pause(ctx.currentTime)
+        release()
+      },
       close() {
         closed = true
         release()

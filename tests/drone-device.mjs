@@ -194,12 +194,27 @@ export async function checkDrone(page) {
       audioMixDroneTapeB: -10, audioMixChoirTapeB: -12, routes: { audioDrift: 4 } }))
       assert.deepEqual(await get(key), value)
 
-    await host.evaluate(el => { el.running = true })
+    const enter = host.getByRole('combobox', { name: 'Enter', exact: true })
+    assert.equal(await enter.inputValue(), '0')
+    await enter.selectOption({ label: 'Next bar' })
+    assert.equal(await get('audioPadEnter'), 1)
+    assert.equal(await get('audioBrinEnter'), 0)
+    assert.equal(await get('audioPad'), 0)
+    assert.match(await status(), /off or paused/)
+    await host.evaluate(el => {
+      el.running = true
+      el.readVoice = () => ({ time: 1, waiting: true })
+    })
     assert.match(await status(), /Raise Drone level/)
     await dial('Drone level').press('ArrowUp')
     assert.equal(await get('audioPad'), 1)
     await preset.selectOption('Blue hour')
     assert.equal(await get('audioPad'), 1)
+    assert.equal(await enter.inputValue(), '1')
+    await host.getByText('Waiting for bar').waitFor()
+    await host.screenshot({ path: '.cache/strata-entry.png' })
+    await host.evaluate(el => { el.readVoice = () => undefined })
+    await host.getByText('Audio running').waitFor()
     for (const [i, value] of levels.entries()) {
       const name = `Drone dry ${i ? 'right' : 'left'} peak`
       const db = (20 * Math.log10(value)).toFixed(1)
@@ -263,7 +278,7 @@ async function layout(host) {
     el.style.maxHeight = 'none'
     const root = el.shadowRoot
     const bad = []
-    const nodes = [el, ...root.querySelectorAll('.chassis,header,.display,.pitch,.output,.monitor,.meter,.shared,.swells,flow-slider,preset-picker')]
+    const nodes = [el, ...root.querySelectorAll('.chassis,header,.display,.pitch,.output,.monitor,.meter,.shared,.swells,.device-choice,flow-slider,preset-picker')]
     const dials = Array.from(root.querySelectorAll('flow-slider'))
     for (const theme of ['Lagoon', 'Windows 3.11', 'Amiga Workbench']) {
       el.theme(theme)

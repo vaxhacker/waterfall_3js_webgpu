@@ -109,6 +109,7 @@ async function renderBrin(page) {
 
 export async function checkBrin(page) {
   const frame = await renderBrin(page)
+  await checkSharedEntry(page)
   await checkCues(page)
   await checkVoices(page)
   const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -122,7 +123,7 @@ export async function checkBrin(page) {
     el.style.cssText = 'position:fixed;z-index:990;inset:0 auto auto 0;width:900px;max-height:100dvh;overflow:auto'
     Object.assign(el, { track: 'Drone', settings: { ...defaults, audioRoot: 147, audioPad: 22 }, reads: 0,
       enabled: false, paused: true, pins: [], events: [], changes: [],
-      audio: { readVoice(id) { if (id === 'Brin') { el.reads++; return frame } } },
+      audio: { readVoice(id) { if (id === 'Brin') { el.reads++; return el.waiting ? { time: 1, waiting: true } : frame } } },
     })
     el.addEventListener('tune', ({ detail }) => {
       el.changes.push(detail)
@@ -150,6 +151,13 @@ export async function checkBrin(page) {
     await button('Brïn Éo').click()
     assert.ok(await device.isVisible())
     assert.equal(await host.evaluate(el => el.changes.length), 0)
+    assert.equal(await device.locator('.status').innerText(), 'Audio off or paused')
+    const enter = device.getByRole('combobox', { name: 'Enter', exact: true })
+    assert.equal(await enter.inputValue(), '0')
+    await enter.selectOption({ label: 'Next bar' })
+    assert.equal(await value('audioBrinEnter'), 1)
+    assert.equal(await value('audioPadEnter'), 0)
+    assert.equal(await value('audioBrin'), 0)
     assert.equal(await device.locator('.status').innerText(), 'Audio off or paused')
     for (const width of [900, 812, 650, 390, 280, 245]) {
       const fit = await host.evaluate(async (el, width) => {
@@ -211,7 +219,11 @@ export async function checkBrin(page) {
     assert.equal(await reads(), 0)
     assert.ok(await host.evaluate(el => el.changes.every(s => Object.keys(s).every(k => k.startsWith('audioBrin')))))
     await preset.selectOption('Blue threads')
-    await host.evaluate(el => { el.enabled = true; el.paused = false })
+    assert.equal(await enter.inputValue(), '1')
+    await host.evaluate(el => { el.waiting = true; el.enabled = true; el.paused = false })
+    await device.getByText('Waiting for bar').waitFor()
+    assert.equal(await device.locator('.beat.held').count(), 0)
+    await host.evaluate(el => { el.waiting = false })
     await device.locator('.beat.held').first().waitFor({ state: 'visible' })
     await device.screenshot({ path: ".cache/brin-playing.png" })
     assert.equal(await device.locator('.playhead:visible').count(), 3)
@@ -319,4 +331,71 @@ async function checkVoices(page) {
   assert.equal(checks[3].stereo, 0)
   assert.ok(checks[4].stereo > 0.02)
   console.log('Brïn Éo · isolated Felt, Bows, Glass, mono and dense peaks', checks.map(c => c.peak))
+}
+
+// The second deck must stay quiet even when the first already has matching
+// notes in flight. Cancelling and re-arming reuses those same oscillators.
+async function checkSharedEntry(page) {
+  const result = await page.evaluate(async () => {
+    const { audioNodes, defaults, voiceBuilders, createVoiceRack } = window.model
+    const rate = 32000
+    const ctx = new OfflineAudioContext(4, 3 * rate, rate)
+    const merge = ctx.createChannelMerger(4)
+    merge.connect(ctx.destination)
+    const library = voiceBuilders()
+    let attacks = 0
+    const oscillator = ctx.createOscillator.bind(ctx)
+    ctx.createOscillator = () => { attacks++; return oscillator() }
+    const decks = [0, 2].map(offset => {
+      const gate = ctx.createGain()
+      const split = ctx.createChannelSplitter(2)
+      gate.connect(split)
+      for (const i of [0, 1]) split.connect(merge, i, offset + i)
+      return createVoiceRack(audioNodes(ctx), { Drone: gate }, library)
+    })
+    const [base, next] = decks
+    const live = { ...defaults, audioBrin: 75, audioBrinBowsAttack: .1 }
+    const sync = { ...live, audioBrinEnter: 1 }
+    base.update(live, 0)
+    base.schedule(live, 0, 3)
+    const original = attacks
+    const start = ctx.suspend(.8)
+    const rendering = ctx.startRendering()
+    await start
+    next.update(sync, 0)
+    next.pulse(sync, 16, 1, .125)
+    const pending = next.read('Brin')?.waiting
+    next.update({ ...sync, audioBrin: 0 }, 0)
+    const again = ctx.suspend(1.84)
+    await ctx.resume()
+    await again
+    next.update(sync, 0)
+    next.pulse(sync, 32, 2, .125)
+    const measure = ctx.suspend(2.6)
+    await ctx.resume()
+    await measure
+    const notes = decks.map(deck => deck.read('Brin')?.notes.map(n => n.time))
+    await ctx.resume()
+    const audio = await rendering
+    for (const deck of decks) deck.close()
+    let early = 0, delta = 0, peak = 0
+    for (const i of [0, 1]) {
+      const a = audio.getChannelData(i), b = audio.getChannelData(i + 2)
+      for (let j = 0; j < audio.length; j++) {
+        if (j < 2 * rate) early = Math.max(early, Math.abs(b[j]))
+        if (j >= 2.4 * rate) {
+          delta = Math.max(delta, Math.abs(a[j] - b[j]))
+          peak = Math.max(peak, Math.abs(b[j]))
+        }
+      }
+    }
+    return { pending, original, attacks, early, peak, delta, notes }
+  })
+  assert.ok(result.pending)
+  assert.equal(result.early, 0)
+  assert.ok(result.peak > .005)
+  assert.equal(result.attacks, result.original)
+  assert.deepEqual(result.notes, [[0, .6], [0, .6]])
+  assert.ok(result.delta < 1e-5, JSON.stringify(result))
+  console.log('Brïn Éo shared entrance', result)
 }

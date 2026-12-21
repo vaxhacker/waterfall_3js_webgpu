@@ -20,7 +20,6 @@ const result = await build({
      help(){this.menu('help')}
      async setTour(mode){
        this.presenting=mode==='manual'
-       this.welcoming=mode==='welcome'
        this.tour=mode==='idle'?undefined:new TourPlayer(tours[0],this.presenting)
        this.requestUpdate()
        await this.updateComplete
@@ -71,7 +70,7 @@ try {
     870, 871, 957, 958, 965, 966, 976, 977, 1010, 1011, 1024, 1090, 1091, 1160, 1161, 1190, 1191, 1210, 1211, 1250, 1251, 1280,
     1290, 1291, 1350, 1351, 1360, 1361, 1439, 1440, 1441, 1480, 1481, 1580, 1581, 1600, 1601, 1920,
   ]
-  for (const mode of ['tour', 'idle', 'manual', 'welcome']) {
+  for (const mode of ['tour', 'idle', 'manual']) {
     await fixture.evaluate((element, m) => element.setTour(m), mode)
     for (const width of widths) {
       await page.setViewportSize({ width, height: width < 800 ? 730 : 556 })

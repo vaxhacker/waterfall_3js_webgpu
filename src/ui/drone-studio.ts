@@ -86,6 +86,7 @@ export class DroneStudio extends InstrumentPanel {
   declare base?: Settings
   declare meterLevels?: MeterReader
   private drag?: Drag
+  private waiting = false
   private glow: HTMLElement | null = null
 
   private get written() { return this.base ?? this.settings }
@@ -108,6 +109,11 @@ export class DroneStudio extends InstrumentPanel {
   // Share the stereo meter's visibility-gated poll. Never run an animation
   // clock or construct an audio graph in the instrument window.
   private readonly dry: MeterReader = bus => {
+    const waiting = this.settings.audioPadEnter >= .5 && !!this.readVoice?.()?.waiting
+    if (this.waiting !== waiting) {
+      this.waiting = waiting
+      this.requestUpdate()
+    }
     const values = this.meterLevels?.(bus) ?? noSignal
     if (this.glow) this.glow.style.opacity = Math.min(1, Math.sqrt(Math.max(...values) * 4)).toFixed(2)
     return values
@@ -127,7 +133,7 @@ export class DroneStudio extends InstrumentPanel {
       }
       return 'Dry off · check sends'
     }
-    return ''
+    return s.audioPadEnter >= .5 && this.waiting ? 'Waiting for bar' : ''
   }
 
   private edit(cents: number, seconds: number) {
@@ -262,6 +268,7 @@ export class DroneStudio extends InstrumentPanel {
             <stereo-meter bus="Drone" label="Drone dry" .reader=${this.running && s.audioPad && this.meterLevels ? this.dry : undefined}></stereo-meter>
           </div>
         </div>
+        ${this.indexed('audioPadEnter', 'Enter', ['Now', 'Next bar'])}
       </section>
       ${this.sky()}
       <section class="shared" aria-label="Shared with Choir">

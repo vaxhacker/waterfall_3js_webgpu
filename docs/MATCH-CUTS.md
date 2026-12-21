@@ -25,7 +25,7 @@ The controls can guide the aim along the width of the curtain, approach or pull 
 
 ## Cut on a beat without waiting
 
-Play music in a tab, connect that tab through **Sidechain** and include its audio in the browser picker. Try [Music in Three Colours](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=ylgday). Its cues listen over the final 0.85 seconds. To use this in another tour or a gallery slideshow, enable **Hold the drop** and adjust **Listen**.
+Play music in a tab, connect that tab through **Sidechain** and include its audio in the browser picker. Try [Music in Three Colours](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=ylgday). Its cues listen over the final 0.85 seconds. To use this in another tour, enable **Hold the drop** and adjust **Listen**.
 
 A fresh attack can start the exit a little early. A held note, a silent or disconnected input and a missed beat leave the original deadline in place. The feature never requests access. **Wait for presenter** and **T** remain explicit manual holds. They do wait until you advance or resume.
 

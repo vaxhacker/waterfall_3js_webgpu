@@ -5,9 +5,15 @@
     --desk-reserve: calc(292px + var(--edge));
   }
 }
+/* The loupe and its settings remain visible beside a docked inspector. */
+@media (min-width: 811px) and (min-height: 551px) {
+  flow-inspector:not([floating]) ~ .dock loupe-controls {
+    right: max(0px, calc(50% - 50vw + 300px + var(--edge)));
+  }
+}
 /* Lift the readouts clear of the centered tool dock when there is no
    longer room for both on one row. Compact layouts use the top row. */
-@media (min-width: 811px) and (max-width: 1310px) and (min-height: 551px) {
+@media (min-width: 811px) and (max-width: 1490px) and (min-height: 551px) {
   .info {
     bottom: calc(var(--edge) + 86px);
   }
@@ -76,9 +82,6 @@
   .tour-actions button {
     font-size: var(--ui-detail);
     gap: 4px;
-  }
-  .take-tour {
-    padding-inline: 7px;
   }
   .stats span:last-child {
     display: none;
@@ -264,14 +267,8 @@
 }
 @media (max-width: 375px) {
   :host { --edge: 8px; }
-  .take-tour {
-    width: 30px;
-  }
   .tour-options {
     padding-inline: 5px;
-  }
-  .take-tour svg {
-    width: 12px;
   }
   .wood {
     font-size: 11px;

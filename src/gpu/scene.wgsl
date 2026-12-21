@@ -946,6 +946,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       lit+=stationSpill(stationBay(select(v.local,p,blade||bark||(kind>=8&&kind<=11))),n,color);
     }
   }
+  if(atStation && finish==11 && g.roofShift.x>0.){lit*=roofContact(v.local);}
   if(g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4){
     let face=p.xy-vec2f(-.52,.88);
     var d=abs(length(face)-.432);

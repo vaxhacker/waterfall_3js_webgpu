@@ -99,6 +99,7 @@ export type Preview = (
   index: number,
   slides?: () => SlideOptions,
   targetIndex?: number,
+  opening?: import('../sim/settings').Settings,
 ) => () => void
 
 export class PresetBrowser extends LitElement {

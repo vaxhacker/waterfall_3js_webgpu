@@ -1,122 +1,3 @@
-import './weather-regions.test.mjs'
-import './designer.test.mjs'
-import './spectra.test.mjs'
-import './carrier.test.mjs'
-import './chant.test.mjs'
-import './synth.test.mjs'
-import './voice-rack.test.mjs'
-import './paused-audio.test.mjs'
-import './steel-pan.test.mjs'
-import './didgeridoo.test.mjs'
-import './spirit.test.mjs'
-import './tekher.test.mjs'
-import './rainmaker.test.mjs'
-import './sankyoku.test.mjs'
-import './brin.test.mjs'
-import './infinity.test.mjs'
-import './rain-camera.test.mjs'
-import './manchester.test.mjs'
-import './light-edit.test.mjs'
-import './rock-impact.test.mjs'
-import './living-score.test.mjs'
-import './documentation.test.mjs'
-import './runner.test.mjs'
-import './parameters.test.mjs'
-import './release-audit.test.mjs'
-import './sharing.test.mjs'
-import './pictures.test.mjs'
-import './photo.test.mjs'
-import './stability.test.mjs'
-import './webgpu-audit.test.mjs'
-import './scan-culling.test.mjs'
-import './low-gpu.test.mjs'
-import './texture-budget.test.mjs'
-import './textures.test.mjs'
-import './video-filters.test.mjs'
-import './lens.test.mjs'
-import './darkroom.test.mjs'
-import './saver.test.mjs'
-import './hall-programs.test.mjs'
-import './resort.test.mjs'
-import './collections.test.mjs'
-import './neon.test.mjs'
-import './render-13.test.mjs'
-import './hemp.test.mjs'
-import './color.test.mjs'
-import './color-evidence.test.mjs'
-import './print-curve.test.mjs'
-import './paint-cycle.test.mjs'
-import './break-score.test.mjs'
-import './probe.test.mjs'
-import './zone-effects.test.mjs'
-import './macro-sessions.test.mjs'
-import './decompression.test.mjs'
-import './cataract.test.mjs'
-import './rubber-duck.test.mjs'
-import './hard-floor.test.mjs'
-import './branches.test.mjs'
-import './web-worlds.test.mjs'
-import './syrup.test.mjs'
-import './machines.test.mjs'
-import './foundry.test.mjs'
-import './basin.test.mjs'
-import './planetarium.test.mjs'
-import './orrery.test.mjs'
-import './alien-optics.test.mjs'
-import './alien-optics-gpu.test.mjs'
-import './skybox.test.mjs'
-import './aviary.test.mjs'
-import './mushikago.test.mjs'
-import './field-monitor.test.mjs'
-import './bash.test.mjs'
-import './terraces.test.mjs'
-import './reliefs.test.mjs'
-import './forge.test.mjs'
-import './places.test.mjs'
-import './scene-search.test.mjs'
-import './waterfront.test.mjs'
-import './pacing.test.mjs'
-import './device-budget.test.mjs'
-import './reconstruction.test.mjs'
-import './suspended.test.mjs'
-import './liquid-forms.test.mjs'
-import './lens-contacts.test.mjs'
-import './water-light.test.mjs'
-import './foam.test.mjs'
-import './pond.test.mjs'
-import './impact-level.test.mjs'
-import './mercury-impact.test.mjs'
-import './ribbon-edges.test.mjs'
-import './wet-patterns.test.mjs'
-import './monitor.test.mjs'
-import './bank-camera.test.mjs'
-import './ballast.test.mjs'
-import './close-focus.test.mjs'
-import './replay.test.mjs'
-import './animated.test.mjs'
-import './tours.test.mjs'
-import './crossfader.test.mjs'
-import './motes.test.mjs'
-import './steam.test.mjs'
-import './fire.test.mjs'
-import './sidechain.test.mjs'
-import './multiband.test.mjs'
-import './scene-sensors.test.mjs'
-import './glue.test.mjs'
-import './audio.test.mjs'
-import './environmental.test.mjs'
-import './random.test.mjs'
-import './skipping.test.mjs'
-import './landmarks.test.mjs'
-import './station.test.mjs'
-import './river.test.mjs'
-import './dye.test.mjs'
-import './crest.test.mjs'
-import './rendering.test.mjs'
-import './scene-preparation.test.mjs'
-import './scene-switch.test.mjs'
-import './scene-handoff.test.mjs'
-import './macros.test.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -154,7 +35,6 @@ const { outputFiles } = await build({
     export * from './src/sim/designer'
     export * from './src/sim/pour'
     export * from './src/sim/performance'
-    export * from './src/sim/show'
     export * from './src/sim/tours'
     export * from './src/sim/lighting'
     export * from './src/ui/advice'
@@ -227,9 +107,7 @@ const {
   colorUniforms,
   colorPalette,
   advice,
-  SceneOrder,
   ResolutionGovernor,
-  highlights,
   incomingDimensions,
   dropletRadius,
   iceThickness,
@@ -1037,23 +915,9 @@ test('both live morphs keep the full image visible until the arriving stage take
   }
 })
 
-test('random order exhausts the other scenes and never immediately repeats', () => {
-  const bag = new SceneOrder(() => 0.38)
-  assert.equal(defaultSlides.shuffle, false)
-  let current = 2
-  for (let i = 0; i < 3; i++) {
-    const seen = new Set([current])
-    while (seen.size < 8) {
-      current = bag.next(current, 8)
-      assert.ok(!seen.has(current))
-      seen.add(current)
-    }
-  }
-  assert.equal(bag.next(0, 1), 0)
-})
-
 test('each shipped tour resolves every scene and respects its loop setting', () => {
-  assert.equal(tours.length, 25 + reels.length)
+  assert.equal(tours.length, 24 + reels.length)
+  assert.ok(tours.every((tour) => tour.name !== 'Showcase'))
   for (const tour of tours) {
     const player = new TourPlayer(parseTour(JSON.stringify(tour)))
     for (const cue of tour.cues) {
@@ -1664,24 +1528,11 @@ test('documentary and imagined waterfalls stay separate in the library and on to
   }
 })
 
-test('Showcase runs once for exactly a minute with optional reduced motion', () => {
-  for (const reduced of [false, true]) {
-    const show = highlights(reduced)
-    assert.equal(show.loop, false)
-    assert.equal(show.cues.length, 7)
-    assert.equal(
-      show.cues.reduce((n, c) => n + c.hold + c.out + c.in, 0),
-      60,
-    )
-    for (const c of show.cues) {
-      assert.ok(sceneIndex(c.scene) >= 0)
-      assert.equal(validateSettings(c.settings).lightning, 0)
-      if (reduced) {
-        assert.equal(c.mode, 'Cut')
-        assert.equal(c.settings.path, 'Manual')
-      }
-    }
-  }
+test('scene morphing only uses its specified endpoint and ignores retired shuffle options', () => {
+  const track = new SlideTrack()
+  const first = track.advance(2, 0, preset(0), { ...defaultSlides, shuffle:true, hold:0 }, 7)
+  assert.equal(first.index,7)
+  assert.equal('shuffle' in defaultSlides, false)
 })
 
 test('quality lock reserves morph capacity, protects fixed output and recovers with hysteresis', () => {
@@ -1704,10 +1555,14 @@ test('quality lock reserves morph capacity, protects fixed output and recovers w
 })
 
 test('all scene recipes reproduce every preset and tour stop using only available controls', () => {
-  const catalogue = [
-    ...presets.map((p, i) => [p.name, preset(i)]),
-    ...tours.flatMap((t) => t.cues.map((c) => [t.name + ' / ' + c.scene, cueSettings(c, defaults)])),
-  ]
+  // Do not retain a full settings object for all stops at once, especially
+  // when the same scene occurs in several tours.
+  function* catalogue() {
+    for (const [index, scene] of presets.entries()) yield [scene.name, preset(index)]
+    for (const tour of tours) {
+      for (const cue of tour.cues) yield [tour.name + ' / ' + cue.scene, cueSettings(cue, defaults)]
+    }
+  }
   for (const screen of saverScenes)
     assert.ok(
       presets.some((p) => p.name === screen.name),
@@ -1715,7 +1570,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
     )
   for (const [k, v] of Object.entries(defaults))
     if (typeof v !== 'object') assert.equal(searchSettings(k).includes(k), !legacyColorKey(k), 'Search visibility ' + k)
-  for (const [name, target] of catalogue) {
+  for (const [name, target] of catalogue()) {
     let state = defaults
     // Set fader positions with the slots empty before assigning children.
     // Otherwise an automatic macro could move a newly entered control.

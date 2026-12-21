@@ -307,7 +307,7 @@ fn point(uv:vec2f,z:f32)->vec3f {
 // Intersect the mirrored camera ray with the depth of this frame. Retain
 // the displaced UV from the water normal, including camera roll. The
 // radiance map covers the sky and geometry outside the visible buffer.
-fn compactReflection(coords:vec2f, surface:vec3f)->vec3f {
+fn compactReflection(coords:vec2f, surface:vec3f)->vec4f {
   let direction=ray(coords)*vec3f(1.,-1.,1.);
   let range=length(surface-g.eye.xyz);
   // Near the horizon bound the intersection to the fragment's footprint.
@@ -342,12 +342,12 @@ fn compactReflection(coords:vec2f, surface:vec3f)->vec3f {
         textureSampleLevel(opaque,linear,site-pair,0.).rgb+
         textureSampleLevel(opaque,linear,site+pair,0.).rgb
       )*.25;
-      return col;
+      return vec4f(col,travel+hi);
     }
     lo=d;
     d=d*1.61+.1;
   }
-  return environment(direction,.2);
+  return vec4f(environment(direction,.2),1e5);
 }
 fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
   var prev=0.;
@@ -626,7 +626,19 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   sampleUV=clamp(sampleUV,vec2f(0.002),vec2f(0.998));
   var reflected:vec3f;
   if(g.sampling.w<0.){
-    reflected=compactReflection(sampleUV,p);
+    let screen=compactReflection(sampleUV,p);
+    reflected=screen.rgb;
+    if(g.sampling.w< -1.){
+      let forms=textureSampleLevel(mirror,linear,sampleUV,0.);
+      if(forms.a>0.){
+        // Bilinear coverage at the edge of a small reflected drop. All
+        // four taps use the same texel footprint as the premultiplied RGB.
+        let a=sign(textureGather(3,mirror,linear,sampleUV));
+        let f=fract(sampleUV*vec2f(textureDimensions(mirror))-.5);
+        let covered=mix(mix(a.w,a.z,f.x),mix(a.x,a.y,f.x),f.y);
+        if(forms.a<screen.a*covered){reflected=forms.rgb+screen.rgb*(1.-covered);}
+      }
+    }
   }else{
     reflected=textureSampleLevel(mirror,linear,sampleUV,0.).rgb;
   }

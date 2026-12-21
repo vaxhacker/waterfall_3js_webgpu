@@ -33,7 +33,7 @@ import mixerSkin from './styles/mixer.css'
 
 const titles:Record<Editor,string>={
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
-  Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
+  BLKH0LE:'BLKH0LE', Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
 /** Only the selected rack is mounted. Changing the view must not
  * change signal routing, source power or any device setting. */
@@ -134,7 +134,7 @@ export class SoundMixer extends AudioPanel {
     this.track=track
     this.short=false
     if(device) {
-      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Reverb' || device==='Converter') this.effects.open(track,device)
+      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Reverb' || device==='BLKH0LE' || device==='Converter') this.effects.open(track,device)
       else this.fold(device,false)
     }
     const request=++this.selectionId
@@ -168,6 +168,11 @@ export class SoundMixer extends AudioPanel {
     }
     const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
     if(eq){await eq.updateComplete;eq.selectBand(field)}
+    if (hit.device === 'BLKH0LE' && !this.renderRoot.querySelector('blkhole-device')) {
+      const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
+        ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
+      return picker?.previewChoice('BLKH0LE') ?? false
+    }
     if (hit.device === 'Reverb' || hit.device === 'ReturnReverb') {
       const room = this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>(
         `rack-device[data-device="${hit.device}"] reverb-device`,

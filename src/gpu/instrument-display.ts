@@ -14,10 +14,15 @@ struct Point {
 }
 `
 
-function connect(device: GPUDevice, canvas: HTMLCanvasElement, label: string, fragment: string) {
+interface Comparison {
+  reference: GPUTexture
+  params: Float32Array<ArrayBuffer>
+}
+
+function connect(device: GPUDevice, canvas: HTMLCanvasElement, label: string, fragment: string, hdr: boolean, compare: boolean) {
   const context = canvas.getContext('webgpu')
   if (!context) throw Error(`${label} needs a WebGPU canvas`)
-  const format = navigator.gpu.getPreferredCanvasFormat()
+  const format = hdr ? 'rgba16float' : navigator.gpu.getPreferredCanvasFormat()
   const module = device.createShaderModule({ label, code: pass + fragment })
   const pipeline = device.createRenderPipeline({
     label, layout: 'auto',
@@ -25,8 +30,11 @@ function connect(device: GPUDevice, canvas: HTMLCanvasElement, label: string, fr
     fragment: {module, entryPoint:'fragment',targets:[{format}]},
   })
   const sampler = device.createSampler({magFilter:'linear', minFilter:'linear'})
-  context.configure({ device, format, alphaMode:'opaque' })
-  return {device, context, pipeline, sampler}
+  context.configure({ device, format, alphaMode:'opaque', ...(hdr ? {toneMapping: {mode:'extended' as const}} : {}) })
+  const crop = compare ? device.createBuffer({
+    size: 32, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+  }) : undefined
+  return {device, context, pipeline, sampler, crop, hdr}
 }
 
 export class InstrumentDisplay {
@@ -39,15 +47,17 @@ export class InstrumentDisplay {
     private readonly fragment: string,
   ) {}
 
-  draw(device: GPUDevice, texture: GPUTexture, width: number, height: number, reusable: boolean) {
+  draw(device: GPUDevice, texture: GPUTexture, width: number, height: number, reusable: boolean, view?: Comparison) {
     const {canvas, label} = this
     if (width !== canvas.width) canvas.width = width
     if (height !== canvas.height) canvas.height = height
-    if (this.connection?.device !== device) {
+    const hdr = !!view && texture.format === 'rgba16float'
+    if (this.connection?.device !== device || this.connection.hdr !== hdr || !!this.connection.crop !== !!view) {
       this.close()
-      this.connection = connect(device, canvas, label, this.fragment)
+      this.connection = connect(device, canvas, label, this.fragment, hdr, !!view)
     }
-    const {context, pipeline, sampler} = this.connection
+    const {context, pipeline, sampler, crop} = this.connection
+    if (view && crop) device.queue.writeBuffer(crop, 0, view.params)
     let group = this.group
     if (this.source !== texture || !group) {
       group = device.createBindGroup({
@@ -55,6 +65,10 @@ export class InstrumentDisplay {
         entries:[
           {binding:0, resource:texture.createView()},
           {binding:1, resource:sampler},
+          ...(view && crop ? [
+            {binding:2, resource:{buffer:crop}},
+            {binding:3, resource:view.reference.createView()},
+          ] : []),
         ]
       })
       // The panorama stays resident. A browser presentation texture expires
@@ -77,6 +91,7 @@ export class InstrumentDisplay {
   }
 
   close() {
+    this.connection?.crop?.destroy()
     this.connection?.context.unconfigure()
     delete this.connection
     delete this.group

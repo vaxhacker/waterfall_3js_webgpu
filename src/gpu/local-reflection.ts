@@ -49,11 +49,13 @@ export function faceProjection(face: number, center: Vector3, result = new Matri
 
 type SceneBinding = (camera: GPUBuffer) => GPUBindGroup
 type DrawFace = (pass: GPURenderPassEncoder, vp: Matrix4, face: number) => void
-const pipelineCache = new WeakMap<GPUDevice, ReturnType<typeof filters>>()
-function filters(device: GPUDevice) {
+type Filters = { record: GPURenderPipeline; filter: GPURenderPipeline }
+const pipelineCache = new WeakMap<GPUDevice, Filters>()
+const preparing = new WeakSet<GPUDevice>()
+function filters<T>(device: GPUDevice, create: (spec: GPURenderPipelineDescriptor) => T) {
   const module = device.createShaderModule({ label: 'Local reflection distance and radiance', code: shader })
   const make = (entryPoint: string) =>
-    device.createRenderPipeline({
+    create({
       label: entryPoint,
       layout: 'auto',
       vertex: { module, entryPoint: 'radianceVS' },
@@ -84,12 +86,22 @@ export function emptyCube(device: GPUDevice) {
  * and depth attachment. Do not draw the reflective forms into their own
  * capture. Reuse every view and camera across simulation frames. */
 export class LocalReflection {
+  /** Precompile both filters once. An immediate cut can still install the
+   * synchronous pair first, and a rejected hint never blocks drawing. */
+  static warm(device: GPUDevice) {
+    if (pipelineCache.has(device) || preparing.has(device) || !device.createRenderPipelineAsync) return
+    preparing.add(device)
+    const passes = filters(device, (spec) => device.createRenderPipelineAsync(spec))
+    void Promise.all([passes.record, passes.filter]).then(([record, filter]) => {
+      if (!pipelineCache.has(device)) pipelineCache.set(device, { record, filter })
+    }, () => {}).finally(() => preparing.delete(device))
+  }
   private readonly color: GPUTexture
   private readonly depth: GPUTexture
   private readonly cube: GPUTexture
   readonly view: GPUTextureView
   private readonly cameras: GPUBuffer[]
-  private readonly filters: ReturnType<typeof filters>
+  private readonly filters: Filters
   private readonly targets: GPURenderPassDescriptor[] = []
   private readonly mipGroups: GPUBindGroup[] = []
   private readonly scene: GPURenderPassDescriptor
@@ -110,7 +122,7 @@ export class LocalReflection {
   ) {
     let passes = pipelineCache.get(device)
     if (!passes) {
-      passes = filters(device)
+      passes = filters(device, (spec) => device.createRenderPipeline(spec))
       pipelineCache.set(device, passes)
     }
     this.filters = passes

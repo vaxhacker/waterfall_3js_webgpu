@@ -32,7 +32,7 @@ If adopted, capture the poster and muted loop again from the chosen opening came
 
 ### 2. Let the water move first, then change the world around it
 
-**High impact, already available.** Keep the [six-second opening cue](../../src/sim/welcome.ts). Its **Slow push** uses Approach 10%, Arc +4° and Finish 92%. The push ends at 5.52 seconds. For the next 0.48 seconds the water and gentle scene motion continue. Let the small stream and floating foam carry that pause.
+**High impact, already available.** Keep the [six-second opening cue](../../src/sim/in-one-breath.ts). Its **Slow push** uses Approach 10%, Arc +4° and Finish 92%. The push ends at 5.52 seconds. For the next 0.48 seconds the water and gentle scene motion continue. Let the small stream and floating foam carry that pause.
 
 ![The edited view at the beginning, middle and end of the current six-second move. The narrow stream stays separate as the foreground rock moves out of the way.](first-impression/push.webp)
 

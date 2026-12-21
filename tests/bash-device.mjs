@@ -68,19 +68,20 @@ export async function checkBashDevice(page) {
           return n.querySelector('.pin').getBoundingClientRect().left < dial.right
         })
         const rect = el.screen.getBoundingClientRect()
-        const filterKnob = panel.querySelector('.filter-dials flow-slider')
-        const top = filterKnob.getBoundingClientRect().top
-        el.live = {...el.settings, filterMix: 0}
+        const first = panel.querySelector('.banks flow-slider')
+        const top = first.getBoundingClientRect().top
+        el.live = {...el.settings, glitch: 0.23}
         await el.updateComplete
-        const drift = filterKnob.getBoundingClientRect().top - top
+        const drift = first.getBoundingClientRect().top - top
         el.live = undefined
         return {
           height: el.scrollHeight, ratio: rect.width / rect.height, drift,
           issues: [...clips, ...overlaps].map(n => n.param || n.localName),
         }
       }, width)
+      if (width === 900 || width === 650) await host.screenshot({ path: '.cache/bash-' + width + '.png' })
       assert.deepEqual(stats.issues, [], `${width} px`)
-      assert.equal(stats.drift, 0, `Filter strength moved at ${width} px`)
+      assert.equal(stats.drift, 0, `Timing moved at ${width} px`)
       assert.ok(Math.abs(stats.ratio - 16/9) < 0.001)
       if (width === 900) assert.ok(stats.height <= 620)
     }
@@ -235,63 +236,14 @@ export async function checkBashDevice(page) {
       ['pin-setting', 'split'],
       ['map-lfo', { key: 'glitch', bit: 16 }],
     ])
-    // The format picker stays live with distortion off. Choosing the same
-    // format twice does not reapply it or reset its controls.
-    const filter = host.getByRole('combobox', { name: 'Video filter' })
-    const card = host.getByRole('img', { name: 'Illustrated video test card' })
-    await card.waitFor()
-    assert.equal(await filter.inputValue(), 'None')
+    assert.equal(await host.getByRole('combobox', { name: /Video filter/ }).count(), 0)
+    await host.evaluate(el => { el.settings = { ...el.settings, filter:'Halftone', philterBypass: false } })
     await power.click()
-    const countBeforeFilter = await writes()
-    await filter.selectOption('CRT')
-    await filter.selectOption('CRT')
-    assert.equal(await writes(), countBeforeFilter + 1)
-    assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { filter: 'CRT' })
-    const filterMix = slider('Filter strength')
-    await filterMix.press('Home')
-    await host.getByText(/Raise filter strength/).waitFor()
-    await filterMix.press('PageUp')
-    await slider('Pixel block').press('ArrowUp')
-    const raster = slider('Raster height')
-    await raster.press('ArrowUp')
-    assert.equal(await read('rasterLines'), 241)
-    assert.equal(await read('bashBypass'), true)
-    assert.equal(await read('glitch'), .7)
-    assert.equal(await host.locator('.filter-dials button[data-bit]').count(), 15)
-    await button('Pin Filter').click()
-    await button('Pin Pixel block').click()
-    await button('LFO A · Filter strength').click()
-    await button('Sidechain · Pixel block').click()
-    assert.deepEqual(await host.evaluate(el => el.signals.slice(6)), [
-      ['pin-setting', 'filter'],
-      ['pin-setting', 'pixel'],
-      ['map-lfo', { key: 'filterMix', bit: 1 }],
-      ['map-lfo', { key: 'pixel', bit: 16 }],
-    ])
-    await host.evaluate(el => { el.settings = {...el.settings, look: 'PlayStation'} })
-    assert.equal(await raster.count(), 0)
-    await host.evaluate(el => { el.settings = {...el.settings, look: window.model.defaults.look} })
-    assert.equal(await raster.count(), 1)
-    const position = await tbar.boundingBox()
-    const modes = ['VHS','Game Boy','BBS ANSI','Interlaced','GIF','JPEG','DOS','VGA','Halftone']
-    for (const name of modes) {
-      await filter.selectOption(name)
-      assert.equal(await read('filter'), name)
-      assert.equal(await filter.inputValue(), name)
-      assert.ok(await card.isVisible())
-      assert.equal(await raster.count(), 0)
-      assert.deepEqual(await tbar.boundingBox(), position)
-    }
     await picker.selectOption('Ghost print')
     assert.equal(await read('filter'), 'Halftone')
+    assert.equal(await read('philterBypass'), false)
     assert.equal(await read('bashBypass'), true)
     assert.equal(await tbar.inputValue(), '0.79')
-    await filter.selectOption('None')
-    assert.equal(await read('filter'), 'None')
-    assert.equal(await picker.inputValue(), 'Ghost print')
-    assert.equal(await read('filterMix'), .1)
-    assert.equal(await read('pixel'), 5)
-    assert.equal(await filterMix.count(), 0)
     await power.click()
     await edit('Block scale', 2.37)
     await host.evaluate(el => {
@@ -322,7 +274,7 @@ export async function checkBashDevice(page) {
       return el.subscriptions
     })
     assert.deepEqual(lifecycle, ['start', 'stop', 'start', 'stop', 'start', 'stop'])
-    console.log('Glitch & Bash joystick, T-bar, filters, monitor, recall, power, layout and routing passed')
+    console.log('Glitch & Bash joystick, T-bar, monitor, recall, power, layout and routing passed')
   } finally {
     await host.evaluate(el => el.remove())
   }
