@@ -323,21 +323,32 @@ export const scenes = [
       frameRadius: 13,
       fov: 56,
 
-      // Channel D is the train: light and water rise together for eight
-      // bars, then the tunnel goes dark. The tubes follow the snare lane.
+      // Channel D is the train. Light, water, bass and the hum in the
+      // rails rise together for eight bars, the break drops out in the
+      // last one and the tunnel goes dark. The tubes follow the snare.
       shapeD: 'Saw',
       syncD: true,
       divisionD: 32,
       phaseD: 0,
       depthD: 100,
-      routes: { rimPower: 8, sheetBeam: 8, audioMixFallsDry: 8, audioSynthTone: 8, tubePower: 16 },
-      routeAmounts: { rimPower: { 8: 1 }, sheetBeam: { 8: 1 }, audioMixFallsDry: { 8: 1 }, audioSynthTone: { 8: 1 }, tubePower: { 16: 1 } },
+      routes: {
+        rimPower: 8, sheetBeam: 8, tubePower: 16, audioMixFallsDry: 8, audioSynthTone: 8, audioMixSynthDry: 8,
+        audioMixDrumsDry: 8, audioMixCarrierDry: 8, audioCarrierHz: 8,
+      },
+      routeAmounts: {
+        rimPower: { 8: 1 }, sheetBeam: { 8: 1 }, tubePower: { 16: 1 }, audioMixFallsDry: { 8: 1 }, audioSynthTone: { 8: 1 },
+        audioMixSynthDry: { 8: 1 }, audioMixDrumsDry: { 8: -1 }, audioMixCarrierDry: { 8: 1 }, audioCarrierHz: { 8: 1 },
+      },
       routeRanges: {
         rimPower: { 8: { min: 20, max: 112, scale: 1, curve: 1.7 } },
         sheetBeam: { 8: { min: 0.9, max: 2.6, scale: 1, curve: 1.5 } },
-        audioMixFallsDry: { 8: { min: -10, max: 6, scale: 1, curve: 2 } },
-        audioSynthTone: { 8: { min: 1500, max: 5200, scale: 1, curve: 1.3 } },
-        tubePower: { 16: { min: 1.3, max: 3.4, scale: 1, curve: 1 } },
+        tubePower: { 16: { min: 1.3, max: 3.6, scale: 1, curve: 2.2 } },
+        audioMixFallsDry: { 8: { min: -14, max: 6, scale: 1, curve: 1.6 } },
+        audioSynthTone: { 8: { min: 1300, max: 6400, scale: 1, curve: 1.5 } },
+        audioMixSynthDry: { 8: { min: -2, max: 3, scale: 1, curve: 1.2 } },
+        audioMixDrumsDry: { 8: { min: -60, max: 0, scale: 1, curve: 0.1 } },
+        audioMixCarrierDry: { 8: { min: -10, max: 6, scale: 1, curve: 2 } },
+        audioCarrierHz: { 8: { min: 82.4, max: 164.8, scale: 1, curve: 3 } },
       },
       chainLanes: { tubePower: 31 },
 
@@ -386,7 +397,8 @@ export const scenes = [
       audioRhythmDecay: 1.4,
       audioMixRingsTapeA: -10,
       audioMixRingsTapeB: -8,
-      audioCarrier: 14,
+      audioCarrier: 60,
+      audioMixCarrierDry: -10,
       audioCarrierHz: 82.4,
       audioCarrierOffset: 2.1,
       audioCarrierBlend: 80,
@@ -400,7 +412,8 @@ export const scenes = [
       audioMixSynthAirHz: 1100,
       audioMixSynthDry: 2,
       audioField: 8,
-      audioSpray: 7,
+      audioSpray: 16,
+      audioRoar: 30,
       audioMixDrumsAir: 3,
       audioSynthWidth: 100,
       audioWidth: 160,
@@ -1394,7 +1407,8 @@ export const cues: ReelCue[] = [
       audioMixSynthAir: 0,
       audioMixSynthTapeB: -8,
       audioMixRingsDry: 3,
-      audioMixFallsDry: 0,
+      audioMixFallsDry: -6,
+      audioMixCarrierDry: -13,
       routes: {},
       chainLanes: {},
     },
