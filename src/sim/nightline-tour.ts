@@ -561,8 +561,9 @@ export const scenes = [
 
       // Channel B moves the sub from A to D and back. Channel C ducks it
       // under each kick with the acid and the choir. Channel D opens the
-      // filter over eight bars. The curtain light follows the snare lane
-      // and the ball glints with the hats.
+      // filter over eight bars. The curtain flares on the backbeat, with a
+      // curve steep enough to skip the ghost notes. The ball answers
+      // every kick. Both stay below three flashes a second.
       shapeB: 'Square',
       syncB: true,
       divisionB: 32,
@@ -577,10 +578,10 @@ export const scenes = [
       divisionD: 32,
       phaseD: 0,
       depthD: 100,
-      routes: { audioCarrierHz: 2, audioMixCarrierDry: 4, audioMixSynthDry: 4, audioMixChoirDry: 4, audioSynthTone: 8, audioSynthPeak: 8, rimPower: 16, sheetBeam: 16, orbLight: 16 },
+      routes: { audioCarrierHz: 2, audioMixCarrierDry: 4, audioMixSynthDry: 4, audioMixChoirDry: 4, audioSynthTone: 8, audioSynthPeak: 8, rimPower: 16, sheetBeam: 16, orbLight: 4 },
       routeAmounts: {
         audioCarrierHz: { 2: -1 }, audioMixCarrierDry: { 4: 1 }, audioMixSynthDry: { 4: 1 }, audioMixChoirDry: { 4: 1 }, audioSynthTone: { 8: 1 }, audioSynthPeak: { 8: 1 },
-        rimPower: { 16: 1 }, sheetBeam: { 16: 1 }, orbLight: { 16: 1 },
+        rimPower: { 16: 1 }, sheetBeam: { 16: 1 }, orbLight: { 4: -1 },
       },
       routeRanges: {
         audioCarrierHz: { 2: { min: 55, max: 73.4, scale: 1, curve: 1 } },
@@ -589,13 +590,14 @@ export const scenes = [
         audioMixChoirDry: { 4: { min: -16, max: 2, scale: 1, curve: 0.8 } },
         audioSynthTone: { 8: { min: 1300, max: 8800, scale: 1, curve: 1.4 } },
         audioSynthPeak: { 8: { min: 8, max: 14, scale: 1, curve: 1 } },
-        rimPower: { 16: { min: 28, max: 100, scale: 1, curve: 1 } },
-        sheetBeam: { 16: { min: 1, max: 2.2, scale: 1, curve: 1 } },
-        orbLight: { 16: { min: 1.8, max: 4, scale: 1, curve: 1 } },
+        rimPower: { 16: { min: 24, max: 104, scale: 2, curve: 2.4 } },
+        sheetBeam: { 16: { min: 0.9, max: 2.5, scale: 2, curve: 2.4 } },
+        orbLight: { 4: { min: 1.8, max: 4, scale: 1, curve: 2 } },
       },
-      chainLanes: { rimPower: 31, sheetBeam: 31, orbLight: 32 },
+      chainLanes: { rimPower: 31, sheetBeam: 31 },
 
       ...floor,
+      audioBreakFall: 420,
       audioRoot: 110,
       audioEuclid: 92,
       audioRing1Level: 94,
@@ -607,7 +609,6 @@ export const scenes = [
       audioBreakKick: 0,
       audioBreakSnare: 50,
       audioBreakHats: 110,
-      audioBreakFall: 210,
       audioBreaks: 22,
       audioSwing: 12,
       audioSynth: 74,
@@ -1080,7 +1081,7 @@ export const scenes = [
 const [sodium, station, basement, pier, train] = scenes.map((scene) => scene.name) as [string, string, string, string, string]
 // The basement keeps its pump and its lights when the acid stays open.
 const openAcid = {
-  audioCarrierHz: 2, audioMixCarrierDry: 4, audioMixSynthDry: 4, audioMixChoirDry: 4, rimPower: 16, sheetBeam: 16, orbLight: 16,
+  audioCarrierHz: 2, audioMixCarrierDry: 4, audioMixSynthDry: 4, audioMixChoirDry: 4, rimPower: 16, sheetBeam: 16, orbLight: 4,
 }
 const move = { target: 'View', strength: 0, across: 0, push: 0, yaw: 0, tilt: 0, ease: 80, start: 0, finish: 100 } as const
 
