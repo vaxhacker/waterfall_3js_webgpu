@@ -766,9 +766,9 @@ const move = (
   finish = 100,
 ): ShotMove => ({ target, strength, across: 0, push, yaw, tilt, ease: 70, start: 0, finish })
 
-// Each cue starts its own note clock. Every hold and exit is a whole number
-// of bars, so the next scene always enters on a downbeat, and the bars a
-// scene spends arriving plus its hold make a four or eight bar phrase.
+// A cue's note clock starts as it begins to arrive. The time it spends
+// arriving plus its hold is therefore always a whole number of bars, and the
+// next cue comes in on a downbeat. Most make a four or eight bar phrase.
 export const cues: ReelCue[] = [
   {
     // White cloth, one thread, one flute. The camera backs away until the
@@ -794,7 +794,7 @@ export const cues: ReelCue[] = [
     // The falling water changes first, so the cloth takes the dye before
     // the rock turns green.
     scene: 'One Red Stitch',
-    ...dissolve(bars(5), bars(2)),
+    ...dissolve(bars(3), bars(2)),
     waterReveal: 100,
     feather: 30,
     warp: 10,
@@ -806,7 +806,7 @@ export const cues: ReelCue[] = [
   {
     scene: 'Endpapers for a Flood',
     mode: 'Wipe',
-    hold: bars(5.5),
+    hold: bars(6),
     out: bars(0.25),
     in: bars(0.25),
     // The comb.
@@ -819,7 +819,7 @@ export const cues: ReelCue[] = [
   {
     scene: 'Endpapers for a Flood',
     mode: 'Fade',
-    hold: bars(5),
+    hold: bars(5.5),
     out: bars(1),
     in: bars(1),
     // Down into the blue bath.
@@ -833,7 +833,7 @@ export const cues: ReelCue[] = [
   {
     scene: 'Rinse Until Blue',
     mode: 'Match',
-    hold: bars(5),
+    hold: bars(6),
     out: bars(0.5),
     in: bars(0.5),
     matchFrom: 2,
