@@ -13,8 +13,6 @@ for (const [path, keys] of Object.entries(settingLocations)) {
 const primary: Partial<Record<Field, string>> = {
   sun: 'World › Sky & sunlight',
   elevation: 'World › Sky & sunlight',
-  magmaHeat: 'Fluid › Magma',
-  crust: 'Fluid › Magma',
   sugar: 'Fluid › Kool-Aid',
   warp: 'World › Vortex',
 }
@@ -44,7 +42,7 @@ export function inspectorPath(key: Field, linked: boolean) {
 }
 
 // Only the four tabs with expandable groups use the second path segment
-// as a section button. A prerequisite such as “Fluid › Magma” is just a hint.
+// as a section button. A prerequisite such as “Fluid › Kool-Aid” is just a hint.
 export function inspectorGroup(path: string) {
   const [tab, group] = path.split(' › ')
   if (!group || !Object.hasOwn(settingLocations, path)) return

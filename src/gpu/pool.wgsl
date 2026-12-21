@@ -868,7 +868,17 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       color=mix(cream,reflected,sat(fresnel+.08)*g.waves.w)+lightColor()*spec*.54+foam*.12;
     }
     if(materialID==5.){
-      color=magma((p.xz-vec2f(.02,.14)*g.eye.w*g.cascade.x)*2.47+micro*.41)+reflected*.056;
+      // Fresh lava breaks the cooling crust at the actual second plunge.
+      // Use the delayed rock impulse, independently of water-only foam.
+      var renewal=exp(-.48*dot(delta,delta))*lane.y;
+      if(g.rockLand[0].w+g.rockLand[1].w+g.rockLand[2].w>0.){
+        let jets=vec4f(g.entrain.w,g.fallShape.xy,g.fallPath.w);
+        let pressure=rockPressure(p.xz,g.impactAxis,jets,g.eye.w,g.rockLand).x;
+        renewal=max(renewal,sat(4.*pressure));
+      }
+      let age=1.-.78*renewal;
+      let rock=(p.xz-vec2f(.032,.16)*g.eye.w*g.cascade.x)*1.45+micro*.31;
+      color=lavaSkin(rock,age,pixel*1.45)+reflected*.056;
     }
     if(materialID==7.){color*=vec3f(1.1,.56,.67);}
     if(materialID==8.){

@@ -1,7 +1,6 @@
-import { withLiquid } from '../sim/liquids'
 import { liquidState, shareOf } from '../sim/liquid-mix'
 import type { Settings } from '../sim/settings'
-import { sprayAngle, waterLight } from '../sim/water-light'
+import { sprayAngle } from '../sim/water-light'
 import type { ParameterBankSpec } from './parameter-bank'
 
 export function bowReading(settings: Settings) {
@@ -88,63 +87,5 @@ export const lightBank: ParameterBankSpec = {
         'bowAxis',
       ],
     },
-  ],
-}
-
-const {
-  metalNeck,
-  metalRough,
-  metalWobble,
-  metalReflect,
-  metalCords,
-  metalK,
-  metalMouth,
-  metalRise,
-  metalSpread,
-  metalWake,
-} = waterLight.defaults
-export const mercuryBank: ParameterBankSpec = {
-  title: 'liquid metal',
-  help: 'Choose a finish to switch to mercury. The two parts of its optical index set the reflectance of every drop.',
-  base: {
-    ...withLiquid('Liquid metal'),
-    liquidMix: 0,
-    metalNeck,
-    metalRough,
-    metalWobble,
-    metalReflect,
-    metalCords,
-    metalK,
-    metalMouth,
-    metalRise,
-    metalSpread,
-    metalWake,
-  },
-  recipes: {
-    Mercury: {},
-    'Spun silver': {
-      metalCords: 21,
-      metalRough: 0.082,
-      metalNeck: 1.15,
-      metalReflect: 1.28,
-      metalWobble: 0.79,
-    },
-    'Bell mouths': {
-      metalCords: 4,
-      metalRough: 0.069,
-      metalNeck: 0.89,
-      metalMouth: 1.62,
-      metalRise: 0.19,
-      metalSpread: 1.14,
-      metalWake: 1.34,
-      metalWobble: 0.18,
-    },
-    'Liquid mirror': { metalCords: 4, metalRough: 0.058, metalNeck: 0.22, metalWobble: 0.18 },
-    Satin: { metalCords: 7, metalRough: 0.29, metalNeck: 0.48, metalWobble: 0.7 },
-  },
-  fields: ['metalReflect', 'metalRough', 'metalCords', 'metalNeck', 'metalWobble'],
-  groups: [
-    { title: 'Contact with the pool', fields: ['metalMouth', 'metalRise', 'metalSpread', 'metalWake'] },
-    { title: 'Optical index', fields: ['ior', 'metalK'] },
   ],
 }

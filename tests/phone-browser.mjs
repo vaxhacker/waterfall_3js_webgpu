@@ -1,5 +1,6 @@
 import { context } from 'esbuild'
 import assert from 'node:assert/strict'
+import { launcher } from './app-launcher.mjs'
 
 // This checks WebGPU, compact materials and real pointer input through a
 // touch viewport. Host timing cannot predict phone thermals or frame rate.
@@ -28,6 +29,7 @@ async function phoneScenario(page, url) {
     lab.sim.paused = true
     return {
       handheld: lab.handheld,
+      software: lab.fit.software,
       side: lab.maps.width,
       orbit: lab.camera.radius,
       mips: lab.maps.mipLevelCount,
@@ -37,8 +39,10 @@ async function phoneScenario(page, url) {
   })
   console.log('Phone viewport', start)
   assert.equal(start.handheld, true)
-  assert.equal(start.side, 1024)
-  assert.equal(start.mips, 11)
+  // A software adapter gets the 960px office cap even in a phone viewport.
+  // A hardware touch device retains the full mobile atlas.
+  assert.equal(start.side, start.software ? 512 : 1024)
+  assert.equal(start.mips, start.software ? 10 : 11)
   await page.waitForFunction(() => performance.getEntriesByName('cascade:materials').length > 0, undefined, {
     timeout: 120000,
   })
@@ -77,6 +81,7 @@ async function phoneScenario(page, url) {
   const portrait = await viewport()
   assert.equal(portrait.overflow, 0)
   assert.deepEqual(portrait.canvas, [390, 844])
+  await checkMaterialApps(page, app)
   await page.setViewportSize({ width: 844, height: 390 })
   await page.waitForFunction(() => innerWidth === 844 && innerHeight === 390)
   const landscape = await viewport()
@@ -84,4 +89,32 @@ async function phoneScenario(page, url) {
   assert.deepEqual(landscape.canvas, [844, 390])
   await page.screenshot({ path: '.cache/phone-landscape.png' })
   console.log('Phone touch zoom, texture residency, rotation and layout passed')
+}
+
+// A visible orb is only useful if a real tap opens the menu without
+// leaking through to the orbit tool or changing the running recipe.
+async function checkMaterialApps(page, root) {
+  const menu = launcher(root)
+  const state = () => root.evaluate(({ lab }) => ({
+    orbit: lab.camera.radius, pointers: lab.pointers.size, paused: lab.sim.paused, sound: lab.audio.enabled,
+    liquid: lab.settings.liquid, front: lab.settings.magmaFront, neck: lab.settings.metalNeck,
+  }))
+  for (const [id, name, preset, patch] of [
+    ['caldera', 'Caldera', 'Black raft', { liquid: 'Magma', front: 11 }],
+    ['gallium', 'Gallium', 'Split atom', { liquid: 'Liquid metal', neck: 1.5 }],
+  ]) {
+    const before = await state()
+    await menu.trigger.tap()
+    await menu.search.fill(name)
+    await menu.dialog.locator('[data-app="' + id + '"]').tap()
+    const shell = root.locator('studio-window#' + id)
+    await shell.locator(id + '-studio').waitFor()
+    assert.deepEqual(await state(), before)
+    await shell.getByRole('combobox', { name: name + ' preset' }).selectOption(preset)
+    assert.deepEqual(await state(), { ...before, ...patch })
+    await page.screenshot({ path: '.cache/phone-' + id + '.png' })
+    await shell.getByRole('button', { name: /^Close / }).first().tap()
+    await shell.waitFor({ state: 'detached' })
+    assert.deepEqual(await state(), { ...before, ...patch })
+  }
 }

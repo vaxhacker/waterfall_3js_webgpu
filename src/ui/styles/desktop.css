@@ -316,3 +316,11 @@
     to { clip-path: inset(0); }
   }
 }
+/* A clip path also clips the hit area. On a touch screen the first
+   two-finger edit must reach the new window throughout its reveal. */
+@media (prefers-reduced-motion: no-preference) and (any-pointer: coarse) {
+  @keyframes window-reveal {
+    from { opacity: .68; }
+    to { opacity: 1; }
+  }
+}

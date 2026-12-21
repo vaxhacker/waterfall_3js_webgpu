@@ -59,6 +59,10 @@ export function checkTestSelection(args) {
   if (isBalance && journey === '--sound-patches') allow('--voices', '--listen', '--long-listen', '--rate=44100')
   if (isBalance && journey === '--sound-tours') allow('--listen', '--full', '--sensors')
   if (suite === '--audio-soak') {
+    const steady = args.filter(flag => flag.startsWith('--steady='))
+    if (steady.length > 1 || (steady.length && !steady[0].slice('--steady='.length).trim()))
+      throw Error('Choose one scene for --steady')
+    if (steady.length) allow(steady[0])
     const reports = args.filter(flag => /^--reported-cpus=(2|8)$/.test(flag))
     if (reports.length > 1) throw Error('Choose one --reported-cpus count')
     if (reports.length) allow(reports[0])

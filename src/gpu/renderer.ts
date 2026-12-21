@@ -2285,6 +2285,7 @@ export class Renderer {
         s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
         ...altarUniforms(s),
         ...glassUniforms(s, camera.camera, camera.inspectingMask),
+        s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
         scaleX,
         scaleY,
         dx,

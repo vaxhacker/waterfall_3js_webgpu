@@ -1,3 +1,4 @@
+import { noteOutputs } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import type { InsertState } from './insert-design'
@@ -208,19 +209,19 @@ export function createSoundscape(
     o.stop(time + length)
   }
 
+  const bird = noteOutputs(nodes)
   function call(time: number, pitch: number) {
     for (const note of callPhrase(pitch)) {
       const start = time + note.offset
       const o = ctx.createOscillator()
-      const envelope = gain(0)
+      const envelope = bird(o, birds, start + note.length, note.pan, note.level)
       const contour = Float32Array.from({ length: 65 }, (_, i) => {
         const u = i / 64
         const bend = (1 - u) ** 2 * note.start + 2 * (1 - u) * u * note.peak + u ** 2 * note.end
         return bend * (1 + 0.016 * u * Math.sin(2 * Math.PI * u * note.length * 36))
       })
       o.frequency.setValueCurveAtTime(contour, start, note.length)
-      envelope.gain.setValueCurveAtTime(arc, start, note.length)
-      o.connect(envelope).connect(gain(note.level)).connect(pan(note.pan)).connect(birds)
+      envelope.setValueCurveAtTime(arc, start, note.length)
       o.start(start)
       o.stop(start + note.length)
     }
@@ -228,6 +229,7 @@ export function createSoundscape(
 
   // A brief burst of inharmonic FM gives the attack of a hollow log.
   // Let the modulation die well before the pitched body of the strike.
+  const pulseOutput = noteOutputs(nodes)
   function pulse(step: number, time: number, pitch: number) {
     const hit = woodPulse(step)
     if (!hit) return
@@ -243,14 +245,10 @@ export function createSoundscape(
     partial.connect(depth).connect(body.frequency)
     body.frequency.setValueAtTime(f * 1.095, time)
     body.frequency.exponentialRampToValueAtTime(f, time + 0.052)
-    const envelope = gain(0)
-    envelope.gain.setValueAtTime(0, time)
-    envelope.gain.linearRampToValueAtTime(velocity, time + 0.005)
-    envelope.gain.exponentialRampToValueAtTime(0.0001, time + length)
-    body
-      .connect(envelope)
-      .connect(pan(Math.sin(step * 1.73) * 0.52))
-      .connect(percussion)
+    const envelope = pulseOutput(body, percussion, time + length, Math.sin(step * 1.73) * 0.52)
+    envelope.setValueAtTime(0, time)
+    envelope.linearRampToValueAtTime(velocity, time + 0.005)
+    envelope.exponentialRampToValueAtTime(0.0001, time + length)
     partial.start(time)
     body.start(time)
     partial.stop(time + 0.18)

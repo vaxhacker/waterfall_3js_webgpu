@@ -2,6 +2,15 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.29 · Silver and fire
+
+- The waterfall icon opens Apps from the top bar, including on a phone. Look for a glass orb or a pixel tile to match your desktop. Press Enter or ↓ to search.
+- Stretch the silver bead in Gallium until it splits. Drag the halves together and change the reflections, droplet shape and landing ripples.
+- Drag the cooling front down Caldera’s lava channel. Shape the crust, change the plate size and open glowing seams from the river to the pool.
+- Gallium and Caldera share Liquid Love’s four inlets. Adjust a secondary metal or magma dose without changing the base liquid’s tension or viscosity.
+- Lava bends around the side ledges in Black Transit and cracks open the cooling crust where it lands.
+- Untouched audio strips start with a lighter signal path. Grains, calls and short notes reuse stereo controls after their sound ends.
+
 ## 1.4.0-preview.28 · Play from here
 
 - Click the Tour Editor ruler to play from anywhere, including a transition. Pause and resume in place. Choose a scene from the full library. Camera move stays within the same window.

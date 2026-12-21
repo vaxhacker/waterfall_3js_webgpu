@@ -258,6 +258,7 @@ struct Globals {
   lensCurve:vec4f, // inverse bend, border fit, corner falloff (EV), graduated ND (EV)
   filterGlass:vec4f, // linear RGB transmission and polarizer strength
   filterAxis:vec4f, // world-space polarizer axis or graduated plate equation
+  caldera:vec4f, // cooling distance, fissure width, inverse plate scale and heat pulse
   photoUV:vec4f, // film UV to pass UV, scale then bias
   sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1, screen + forms -2)
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
@@ -722,6 +723,75 @@ fn ridges(pos:vec2f)->f32{
   }
   return sum;
 }
+// Lava travels in material coordinates. Keep the thermal gradient in
+// channel space so the plates darken as they pass the cooling front.
+fn meltPulse(run:f32)->f32{
+  return g.caldera.w*sin(1.93*g.eye.w-6.1*run);
+}
+fn meltRadiance(heat:f32)->vec3f{
+  let h=sat(heat);
+  return g.river.z*vec3f(4.8*pow(h,3.1),1.2*pow(h,6.7),.105*pow(h,13.));
+}
+fn lavaBead(seed:f32, rim:f32, run:f32)->vec3f{
+  let cool=smoothstep(-.38,.27,run-g.caldera.x);
+  let core=.86+.18*fract(59.4*seed)-.25*cool*g.river.w+.15*meltPulse(run);
+  return meltRadiance(core-.39*rim*g.river.w)+vec3f(.046,.017,.012);
+}
+fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
+  let scale=g.caldera.z;
+  let p=material*scale;
+  // Large folds travel with the lava. Shearing the plate coordinates
+  // breaks up the repeated pentagons without another Voronoi pass.
+  let curl=vec2f(fbm(p*1.11),fbm(p*.89+5.33))-.5;
+  let flow=vec2f(noise(p*.53+7.4),noise(p*.41-32.1))-.5;
+  let q=p+1.41*curl+.87*flow;
+  let cell=floor(q);
+  let at=fract(q);
+  // The nearest two cells define a moving raft and the incandescent
+  // edge it shares with its neighbour. Integer seeds keep plates stable.
+  var nearPair=vec2f(9.);
+  var raft=0.;
+  for(var j=-1;j<=1;j++){
+    for(var i=-1;i<=1;i++){
+      let offset=vec2f(f32(i),f32(j));
+      let id=dot(cell+offset,vec2f(1.,211.));
+      let site=offset+.15+.7*vec2f(hash(id),hash(id+85.75));
+      let d=dot(site-at,site-at);
+      if(d<nearPair.x){
+        nearPair=vec2f(d,nearPair.x);
+        raft=hash(id+19.3);
+      }else{
+        nearPair.y=min(nearPair.y,d);
+      }
+    }
+  }
+  let dist=sqrt(nearPair.y)-sqrt(nearPair.x);
+  let aa=clamp(pixel*scale,.008,.25);
+  let fine=mix(fbm(p*12.+curl*2.),.5,smoothstep(.008,.14,aa));
+  let grain=noise(q*4.14+curl*1.24);
+  let pulse=meltPulse(run);
+  // Older plates turn into basalt while younger skins still transmit
+  // light. Cooling proceeds unevenly across the surface of each raft.
+  let cooled=smoothstep(-.23,.14,run-g.caldera.x+.31*curl.y+.27*flow.x-.115*pulse);
+  let thickness=g.river.w*(.16+1.03*cooled)*(.86+.74*(raft-.5)+1.18*curl.x+.89*flow.x);
+  let skin=smoothstep(.018,.61,thickness-.087*pulse);
+  // A stretched seam glows unevenly. A closed one welds back together.
+  let opening=.57+.77*flow.y+.98*curl.y+.46*(grain-.5)+.21*pulse;
+  let width=.004+.195*g.caldera.y*g.caldera.y*max(.08,opening*1.72);
+  let seam=1.-smoothstep(width-aa,width+aa,dist);
+  let glow=exp(-dist*(9.2+6.*grain));
+  let liquid=sat(.806+.27*curl.y+.43*(fine-.5)+.24*flow.y+.2*pulse);
+  let scaleGlow=smoothstep(.06,.84,opening);
+  let blister=smoothstep(.55,.8,grain+.13*flow.y+.4*(fine-.5))*smoothstep(.58,.91,raft);
+  let fissure=sat(.035+.16*grain+.07*pulse+.26*blister+(.73*seam+.36*glow)*(.34+.72*scaleGlow));
+  let heat=mix(liquid,fissure,skin);
+  let stone=vec3f(.043,.035,.038)*(.14+fine*1.26)*(.48+.95*raft)*skin;
+  let resolved=stone+meltRadiance(heat);
+  // Integrate tiny joints into their local glow in a distant shot.
+  let average=mix(meltRadiance(liquid),vec3f(.031,.024,.022)+meltRadiance(.52)*(.16+.78*g.caldera.y),skin);
+  return mix(resolved,average,smoothstep(.125,.4,pixel*scale));
+}
+// The sky planet's molten ground has its own coordinate system.
 fn magma(p:vec2f)->vec3f{
   let drift=p+1.35*vec2f(fbm(p*2.41),fbm(p*1.61+5.7));
   let coarse=fbm(drift*1.54);

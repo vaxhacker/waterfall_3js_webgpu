@@ -54,6 +54,8 @@ export const apps = {
   resort: 'resort-studio',
   liquid: 'liquid-mixer',
   headworks: 'headworks-studio',
+  gallium: 'gallium-studio',
+  caldera: 'caldera-studio',
   walker: 'walker-house',
   chroma: 'chroma-flow',
   grip: 'grip-hand',
@@ -108,8 +110,11 @@ export async function checkAppWindows(fixture, page) {
   }
   assert.deepEqual(await state(), initial)
   await page.setViewportSize({ width: 375, height: 680 })
-  await fixture.getByRole('button', { name: 'Open controls', exact: true }).click()
-  await launcher(fixture, true).choose('steel')
+  const mobile = launcher(fixture)
+  await mobile.trigger.locator('waterfall-orb svg').waitFor()
+  const touch = await mobile.trigger.boundingBox()
+  assert.ok(touch.width >= 40 && touch.height >= 40 && touch.y < 60 && touch.x + touch.width <= 375)
+  await mobile.choose('steel')
   await fixture.locator('#steel steel-pan').waitFor()
   assert.deepEqual(await state(), initial)
   const box = await fixture.locator('#steel').boundingBox()

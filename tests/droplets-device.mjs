@@ -90,6 +90,19 @@ export async function checkDroplets(page, browser, bundle) {
     assert.ok(await pixels() !== original)
     await loupe.getByRole('button', { name: /Inspect Median/ }).click()
     assert.ok(await pixels() === original)
+    // Only the secondary tension changes between these two frames.
+    // An unmodulated, paused loupe must still update the measured length.
+    await host.evaluate(el => {
+      el.live = { ...el.settings, liquidMix: 0, liquidC: 'Liquid metal', mixDoseC: 100, metalTension: 485 }
+    })
+    await idle()
+    const metal = parseFloat(await loupe.locator('.length').innerText())
+    await host.evaluate(el => { el.live = { ...el.live, metalTension: 1 } })
+    await idle()
+    assert.ok(parseFloat(await loupe.locator('.length').innerText()) > metal)
+    await host.evaluate(el => { el.live = undefined })
+    await idle()
+    assert.ok(await pixels() === original)
     assert.equal(await writes(), 0)
 
     assert.equal(await dial('Rate').count(), 0)

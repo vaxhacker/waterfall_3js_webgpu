@@ -1,0 +1,91 @@
+:host {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 49% 65%, #455a6b, #111923 64%, #060b12);
+  box-shadow:
+    0 -1px 1px 1px #11161b, 0 1px 1px 1px #b7c6d282,
+    inset 0 2px 6px 3px #000b, 0 0 0 4px #27303b, 0 0 1px 5px #0e14195e;
+  border-radius: 9px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+:host::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-radial-gradient(circle at 50% 46%, #bacede26 0 .1px, transparent 1.2px 19%),
+    linear-gradient(to right,transparent calc(50% - .5px),#c0defb1d 50%,transparent calc(50% + .5px));
+  mask-image: linear-gradient(to top,transparent 18%, #000 55%, #000 80%, transparent 99%);
+}
+canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 9px;
+}
+canvas:active { cursor: grabbing; }
+canvas:focus-visible { outline: 2px solid var(--copper); outline-offset: -2px; }
+.vertical, .horizontal {
+  position: absolute;
+  pointer-events: none;
+  color: #b9d7eb;
+  opacity: .79;
+}
+canvas:is(:focus-visible, :hover) ~ :is(.vertical, .horizontal) { opacity: 1; }
+.axes {
+  position: absolute;
+  inset: 9px 11px auto;
+  display: none;
+  justify-content: space-between;
+  pointer-events: none;
+  font: 600 12px/1.3 ui-monospace, monospace;
+  color: var(--ice);
+  text-shadow: 0 1px 2px #000, 1px 0 2px #000;
+}
+canvas:is(:active, :focus-visible) ~ .axes { display: flex; }
+.horizontal {
+  height: 5px;
+  bottom: 8px;
+  width: 76%;
+  left: 12%;
+  background:
+    repeating-linear-gradient(to right,#96a9c674 0 1px, transparent 1px 10%) center bottom / 100% 5px,
+    repeating-linear-gradient(to right,#96a9c64a 0 1px, transparent 1px 2%) center bottom / 100% 3px no-repeat;
+  border-right: 1px solid #96a9c674;
+}
+.vertical {
+  height: 60%;
+  width: 5px;
+  top: 12%;
+  right: 8px;
+  background:
+    repeating-linear-gradient(to top,#96a9c674 0 1px, transparent 1px 20%) right center / 100% 100%,
+    repeating-linear-gradient(to top,#96a9c64a 0 1px, transparent 1px 4%) right center / 3px 100% no-repeat;
+  border-top: 1px solid #96a9c674;
+}
+i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border: solid currentColor;
+  border-width: 1.5px 1.5px 0 0;
+  filter: drop-shadow(0 0 2px #090d12);
+}
+.vertical i { bottom: var(--position); transform: rotate(-45deg); }
+.horizontal i:first-child { transform: rotate(-135deg); right: calc(51% + var(--position)); }
+.horizontal i:last-child { transform: rotate(45deg); left: calc(51% + var(--position)); }
+.vertical i::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px -1.5px 0 0;
+  border: inherit;
+  transform: rotate(180deg) translate(5px,-5px);
+}

@@ -1,3 +1,4 @@
+import { noteOutputs } from './note-output'
 import type { AudioDesign } from './audio-design'
 import type { audioNodes } from './audio-nodes'
 import { grainTrim } from './audio-water'
@@ -40,7 +41,8 @@ export function createGrains(
   read: () => AudioBuffer,
   library: { noise: AudioBuffer; backwards: (sample: AudioBuffer) => AudioBuffer },
 ) {
-  const { ctx, set, gain, filter, pan } = nodes
+  const { ctx, set, gain, filter } = nodes
+  const grain = noteOutputs(nodes)
   const level = gain(0)
   const field = gain(1)
   field.connect(level).connect(output)
@@ -95,17 +97,13 @@ export function createGrains(
     const src = ctx.createBufferSource()
     src.buffer = reverse ? library.backwards(sample) : sample
     src.playbackRate.value = g.rate
-    const window = gain(0)
-    window.gain.setValueCurveAtTime(curve, time, g.length)
+    let resonator: BiquadFilterNode | undefined
     if (hz) {
-      const resonator = filter('bandpass', hz)
+      resonator = filter('bandpass', hz)
       resonator.Q.value = s.audioGrainQ
-      src.connect(resonator).connect(window)
-    } else src.connect(window)
-    window
-      .connect(gain(amplitude * (sample === library.noise ? 0.2 : 1)))
-      .connect(pan(g.pan))
-      .connect(pad?.gate ?? field)
+    }
+    const trimLevel = amplitude * (sample === library.noise ? 0.2 : 1)
+    grain(src, pad?.gate ?? field, time + g.length, g.pan, trimLevel, resonator).setValueCurveAtTime(curve, time, g.length)
     src.start(time, g.offset)
     src.stop(time + g.length)
   }

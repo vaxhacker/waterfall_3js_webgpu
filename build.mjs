@@ -182,7 +182,8 @@ if (balanceTest) {
     const seconds = process.argv.find(flag => flag.startsWith('--seconds='))?.split('=')[1]
     const reported = process.argv.find(flag => flag.startsWith('--reported-cpus='))?.split('=')[1]
     const { testPlaybackLife } = await import('./tests/audio-lifecycle.mjs')
-    testPlaybackLife(Object.keys(audio), Number(seconds ?? 900), Number(reported ?? 0))
+    const steady = process.argv.find(flag => flag.startsWith('--steady='))?.slice('--steady='.length).trim()
+    testPlaybackLife(Object.keys(audio), Number(seconds ?? 900), Number(reported ?? 0), steady)
   } else if (test && (process.argv.includes('--audio') || process.argv.includes('--environmental'))) {
     process.env.CASCADE_AUDIO_BROWSER = '1'
     if (process.argv.includes('--audio')) await import('./tests/audio.test.mjs')

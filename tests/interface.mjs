@@ -359,6 +359,8 @@ try {
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
+  await (await import('./gallium-device.mjs')).checkGallium(page)
+  await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./liquid-device.mjs')).checkLiquids(page, browser, outputFiles[0].text)
   await (await import('./altar-device.mjs')).checkAltar(page)
   await (await import('./post-device.mjs')).checkPost(page)
@@ -750,6 +752,11 @@ try {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      if (app === 'gallium' || app === 'caldera') {
+        view.settings = { ...inspector.settings, liquid: 'Water', liquidMix: 100, liquidB: app === 'gallium' ? 'Liquid metal' : 'Magma' }
+        await view.updateComplete
+        await collect(view.shadowRoot)
+      }
       if (app === 'beamz') {
         const beam = view.shadowRoot.querySelector('beamz-studio')
         for (const field of ['fillPower', 'rimPower', 'lampMist', 'tubeMotion']) {

@@ -7,8 +7,10 @@ import { trackGraph } from './playback-soak.mjs'
 // Exercise the shipped patch and Web Audio graph in a fresh browser profile.
 // Headless Chrome disables timer throttling. Hold interval callbacks back for
 // one second while hidden, leaving actual audio processing and events alone.
-export function testPlaybackLife(files, duration = 0, reported = 0) {
-  test('Chrome keeps Into K-Space sounding through timer throttling and repeated device interruptions', async () => {
+export function testPlaybackLife(files, duration = 0, reported = 0, steady = '') {
+  const check = steady ? 'Chrome holds continuous audio in ' + steady :
+    'Chrome keeps Into K-Space sounding through timer throttling and repeated device interruptions'
+  test(check, async () => {
     assert.ok(duration === 0 || Number.isInteger(duration) && duration >= 12 && duration <= 7200)
     const { chromium } = await import('playwright-core')
     const { outputFiles } = await build({
@@ -21,7 +23,11 @@ export function testPlaybackLife(files, duration = 0, reported = 0) {
           import { liveSettings } from './src/sim/modulation'
           import { preset, presets } from './src/sim/settings'
           import { riverFlow } from './src/sim/discharge'
-          const named = name => preset(presets.findIndex(scene => scene.name === name))
+          const named = name => {
+            const index = presets.findIndex(scene => scene.name === name)
+            if (index < 0) throw Error('Unknown scene for playback check · ' + name)
+            return preset(index)
+          }
           window.fixture = { soakPlayback, FallsAudio, PulseClock, liveSettings, named, riverFlow }
         `,
       },
@@ -45,17 +51,22 @@ export function testPlaybackLife(files, duration = 0, reported = 0) {
       await page.goto('https://cascade.test/')
       if (reported) assert.equal(await page.evaluate(() => navigator.hardwareConcurrency), reported)
       await page.addScriptTag({ content: outputFiles[0].text })
-      if (duration) await trackGraph(page)
-      const result = await page.evaluate(async seconds => {
+      if (duration && !steady) await trackGraph(page)
+      const result = await page.evaluate(async ({ seconds, steady }) => {
         const { FallsAudio, PulseClock, named, liveSettings, riverFlow } = window.fixture
         const patch = named('Into K-Space')
         const next = named('Broken Orbit Club')
         const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
         const step = PulseClock.prototype.schedule
-        const attacks = []
+        // Never retain every note or a retired scene during a long run.
+        const tracker = () => ({ steps: new WeakMap(), count: 0, missed: 0 })
+        let attacks = tracker()
         PulseClock.prototype.schedule = function (time, horizon, tick, swing, play) {
           step.call(this, time, horizon, tick, swing, pulse => {
-            attacks.push(pulse.step)
+            const previous = attacks.steps.get(this)
+            if (previous !== undefined && pulse.step > previous + 1) attacks.missed += pulse.step - previous - 1
+            attacks.steps.set(this, pulse.step)
+            attacks.count++
             play(pulse)
           })
         }
@@ -116,8 +127,7 @@ export function testPlaybackLife(files, duration = 0, reported = 0) {
         const background = peak()
         wake()
         await wait(150)
-        const missed = attacks.slice(1).filter((step, i) => step !== attacks[i] + 1).length
-        const count = attacks.length
+        const { missed, count } = attacks
         const interruptions = []
         for (let i = 0; i < 4; i++) {
           if (i === 1) {
@@ -141,8 +151,18 @@ export function testPlaybackLife(files, duration = 0, reported = 0) {
           if (ctx.state === 'suspended') await ctx.resume()
         }
         const stable = output === audio.output && capture.track.readyState === 'live'
+        // Isolate the long listening interval from the interruption test.
+        // Do not force collections or tear down the deck once it starts.
+        const listen = steady && steady !== 'Into K-Space' ? named(steady) : patch
+        if (listen !== patch) {
+          audio.jump(patch, listen)
+          play(listen)
+          await wait(1500)
+        }
+        attacks = tracker()
+        const pulses = () => ({ scheduled: attacks.count, skipped: attacks.missed })
         const soak = seconds ? await window.fixture.soakPlayback(
-          seconds, { audio, play, patch, next, hide, wake, wait },
+          seconds, { audio, play, patch: listen, next, hide, wake, wait, steady, pulses },
         ) : undefined
         const quiet = []
         for (const stop of [() => audio.holdFrame(), () => audio.update(0, 0, true), () => audio.mute()]) {
@@ -166,14 +186,19 @@ export function testPlaybackLife(files, duration = 0, reported = 0) {
         await input.close()
         return { soak, initial, background, count, missed, interruptions, stable, quiet,
           dormant, contexts, permissions, untouched, state: audio.state, tempo: patch.audioTempo }
-      }, duration)
+      }, { seconds: duration, steady })
       const { soak, ...summary } = result
       console.log('Into K-Space playback', JSON.stringify(summary))
+      const last = soak?.at(-1)
       if (duration) {
-        const last = soak.at(-1)
         assert.ok(last.seconds >= 0.95 * duration, 'audio must advance throughout the run')
         assert.ok(last.peak > 0.001 && last.peak < 1.001, 'finite audible output with headroom')
         assert.ok(last.longestSilenceMs < 100, 'unexpected signal drop in the master')
+      }
+      if (steady) {
+        console.log('Steady playback', steady, JSON.stringify(soak))
+        assert.equal(last.skipped, 0, 'missed pulses during continuous playback')
+      } else if (duration) {
         const baseline = soak.slice(0, 2)
         assert.ok(last.heapMiB < 32 + Math.max(...baseline.map(row => row.heapMiB)))
         assert.ok(last.nodes < 200 + Math.max(...baseline.map(row => row.nodes)))

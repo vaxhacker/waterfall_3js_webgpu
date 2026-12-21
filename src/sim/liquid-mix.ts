@@ -234,9 +234,24 @@ export function contactFactor(s: Settings, weights = blendFractions(s)) {
 // Multi-ingredient blends use ideal volume additivity. Log viscosity,
 // interface drag and surface interaction are visual approximations. The
 // interaction factor equals the two-material 4ab law for every binary pair.
+export function ingredient(s: Settings, id: Liquid) {
+  const reference = liquids[id]
+  // A material has one dial even when several open ports carry it.
+  // At 100% B the hidden base retains its own settings for later.
+  if (s.liquid === id && s.liquidMix < 100) {
+    if (id === 'Magma') return { ...reference, viscosity: s.viscosity }
+    if (id === 'Liquid metal') return { ...reference, tension: s.tension }
+  }
+  if (id === 'Magma' && s.magmaViscosity !== undefined && s.magmaViscosity !== reference.viscosity)
+    return { ...reference, viscosity: s.magmaViscosity }
+  if (id === 'Liquid metal' && s.metalTension !== undefined && s.metalTension !== reference.tension)
+    return { ...reference, tension: s.metalTension }
+  return reference
+}
+
 function dosedProperties(s: Settings) {
   const weights = blendFractions(s)
-  const inputs = [s, liquids[s.liquidB], liquids[s.liquidC], liquids[s.liquidD]] as const
+  const inputs = [s, ingredient(s, s.liquidB), ingredient(s, s.liquidC), ingredient(s, s.liquidD)] as const
   let density = 0, tension = 0, absorption = 0, index = 0, logViscosity = 0
   for (const [i, p] of inputs.entries()) {
     const w = weights[i]
@@ -258,7 +273,7 @@ function dosedProperties(s: Settings) {
 export function mixtureProperties(s: Settings) {
   if (s.mixDoseC || s.mixDoseD) return dosedProperties(s)
   const w = fraction(s),
-    b = liquids[s.liquidB]
+    b = ingredient(s, s.liquidB)
   if (w === 1) {
     const { viscosity, density, tension, ior, absorption } = b
     return { liquid: s.liquidB, viscosity, density, tension, ior, absorption }

@@ -6,6 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: [
       'audio-design', 'pulse-clock', 'grain-kernel', 'grain-player', 'grain-score', 'grain-studies', 'sound', 'settings',
+      'note-output',
       'scene-signals', 'sidechain-presets', 'modulation', 'equations', 'crossfader', 'config', 'share', 'camera', 'dynamics',
     ].map((name) => `export * from './src/sim/${name}'`).join('\n'),
     resolveDir: process.cwd(),
@@ -17,6 +18,62 @@ const near = (x, y, delta = 1e-5) => assert.ok(Math.abs(x - y) <= delta, `${x} v
 const peak = (x) => x.reduce((p, v) => Math.max(p, Math.abs(v)), 0)
 const rms = (x) => Math.sqrt(x.reduce((sum, y) => sum + y * y, 0) / x.length)
 const dials = Object.keys(m.grainDials.defaults)
+
+test('five minutes of grains reuse only finished stereo paths and keep a fresh source and filter per note', () => {
+  let sources = 0, curves = 0, bands = 0, detached = 0, gains = 0, pans = 0
+  const connect = target => target
+  const ctx = {
+    currentTime: 0, sampleRate: 48000,
+    createBufferSource() {
+      sources++
+      return { playbackRate: {}, connect, start() {}, stop() {} }
+    },
+  }
+  const nodes = {
+    ctx, set() {},
+    filter() {
+      bands++
+      return { Q: {}, connect, disconnect() { detached++ } }
+    },
+    gain() {
+      gains++
+      let until = -1
+      return { connect, gain: { setValueCurveAtTime(_, start, length) {
+        assert.ok(until < ctx.currentTime, 'reused a playing or queued envelope')
+        until = start + length
+        curves++
+      } } }
+    },
+    pan() { pans++; return { connect, pan: {} } },
+  }
+  const player = m.createGrains(nodes, {}, {}, () => ({ duration: 5 }), {})
+  const s = { ...m.audioDefaults, audioDensity: 36, audioGrains: 40, audioGrainSize: 60,
+    audioResonance: 100, audioReverse: 0, audioGrainBurst: 0 }
+  player.update(s)
+  for (let step = 0; step < 7500; step++) {
+    ctx.currentTime = step * 0.04
+    player.schedule(s, ctx.currentTime + 0.008, ctx.currentTime + 0.228)
+  }
+  assert.ok(sources >= 9000 && sources <= 13520)
+  assert.equal(curves, sources)
+  assert.equal(bands, sources)
+  assert.equal(detached, bands - pans)
+  assert.ok(pans > 1 && pans <= 16)
+  assert.equal(gains, 2 + pans * 2)
+  player.close()
+
+  // Dense rolls may pass the reserve. No overlapping note is stolen,
+  // even across separate held pads, and overflow is never kept idle.
+  const hit = m.noteOutputs(nodes)
+  const a = {}, b = {}
+  const burst = target => Array.from({ length: 24 }, () => hit({ connect }, target, ctx.currentTime + 1, 0))
+  const first = new Set([...burst(a), ...burst(b)])
+  assert.equal(first.size, 48)
+  ctx.currentTime += 2
+  const second = burst(a)
+  assert.equal(new Set(second).size, 24)
+  assert.equal(second.filter(item => first.has(item)).length, 16)
+})
 
 test('live grains default off, preserve old recordings and accept regular automation on every new dial', () => {
   const legacy = { ...m.defaults }

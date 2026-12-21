@@ -12,7 +12,7 @@ type Dial = readonly [
 /** Keep the slider, automatic macro span, modulation and scene
  * transitions in the same coordinate system for wide positive ranges. */
 export function logarithmicDial(key: string) {
-  return key === 'gasPressure' || key === 'skinDepth' || key === 'viscosity' || key === 'orreryYear' ||
+  return key === 'gasPressure' || key === 'skinDepth' || key === 'viscosity' || key === 'magmaViscosity' || key === 'orreryYear' ||
     key === 'orreryMoonPeriod' || key === 'orreryPlanetPeriod'
 }
 

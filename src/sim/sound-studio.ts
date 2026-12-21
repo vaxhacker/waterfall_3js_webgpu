@@ -1,3 +1,4 @@
+import { noteOutputs } from './note-output'
 import { analogStage } from './analog'
 import type { MixTiming } from './audio-timing'
 import { BarEntry } from './bar-entry'
@@ -153,7 +154,7 @@ export function createStudio(
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
   const nodes = audioNodes(ctx)
-  const { set, gain, filter, oscillator, pan } = nodes
+  const { set, gain, filter, oscillator } = nodes
   function saturate() {
     const limiter = ctx.createWaveShaper()
     limiter.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.tanh((i / 2048 - 1) * 2) * 0.5)
@@ -316,6 +317,7 @@ export function createStudio(
   const grains = createGrains(nodes, falls.foam, inputs.Grains, () => sample, library)
   drums.connect(inputs.Drums)
   bells.connect(inputs.Bells)
+  const strikeOutput = noteOutputs(nodes)
   function strike(
     bus: AudioNode,
     time: number,
@@ -326,13 +328,12 @@ export function createStudio(
     x = 0,
   ) {
     const o = ctx.createOscillator()
-    const amp = gain(0)
+    const amp = strikeOutput(o, bus, time + duration, x)
     o.frequency.setValueAtTime(start, time)
     o.frequency.exponentialRampToValueAtTime(end, time + duration * 0.55)
-    amp.gain.setValueAtTime(0, time)
-    amp.gain.linearRampToValueAtTime(level, time + 0.003)
-    amp.gain.exponentialRampToValueAtTime(0.0001, time + duration)
-    o.connect(amp).connect(pan(x)).connect(bus)
+    amp.setValueAtTime(0, time)
+    amp.linearRampToValueAtTime(level, time + 0.003)
+    amp.exponentialRampToValueAtTime(0.0001, time + duration)
     o.start(time)
     o.stop(time + duration)
   }

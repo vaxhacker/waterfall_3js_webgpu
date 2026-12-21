@@ -2,6 +2,7 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { type AppPreviewRenderer } from './app-preview'
 import './app-preview'
+import { launcherFinish } from './waterfall-orb'
 import { appDirectory, findApps, type AppId } from './app-directory'
 import type { ScopeReader } from '../gpu/color-scope'
 import './kolors-mark'
@@ -86,8 +87,9 @@ export class InstrumentMenu extends LitElement {
   }
   protected override shouldUpdate(changes: PropertyValues) {
     if (changes.size !== 1 || !changes.has('settings')) return true
-    if (!this.expanded) return false
     const before = changes.get('settings') as Settings | undefined
+    if (before?.theme !== this.settings?.theme) return true
+    if (!this.expanded) return false
     if (!before || !this.settings) return true
     // A changing level belongs to the small meter. Keep the search cursor
     // and the faceplate untouched when the set of enabled apps is stable.
@@ -272,8 +274,9 @@ export class InstrumentMenu extends LitElement {
     `
   }
   protected override render() {
-    return html`<button class="trigger" type="button" aria-haspopup="dialog" aria-expanded=${this.expanded}
-        aria-controls="launcher" title="Open an app or bring its window forward" popovertarget="launcher"
+    const finish = launcherFinish(this.settings?.theme ?? '')
+    return html`<button class="trigger" data-finish=${finish} type="button" aria-haspopup="dialog" aria-expanded=${this.expanded}
+        aria-controls="launcher" aria-label="Apps" title="Apps · Open an app or bring its window forward" popovertarget="launcher"
         @click=${(e: MouseEvent) => {
           e.preventDefault()
           void this.show()
@@ -284,7 +287,7 @@ export class InstrumentMenu extends LitElement {
             void this.show()
           }
         }}>
-        Apps ${icon(this.expanded ? 'up' : 'down', 13)}
+        <waterfall-orb finish=${finish} aria-hidden="true" ?flow=${this.expanded}></waterfall-orb>
       </button>
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps"
           @toggle=${this.toggle} @keydown=${this.key}>

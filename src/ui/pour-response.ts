@@ -16,7 +16,8 @@ const metric = (key: string, value: string, hint: string) =>
   html`<div data-tip=${hint}><dt>${key}</dt><dd>${value}</dd></div>`
 const whole = (v: number) => v >= 1e5 || (v > 0 && v < .1)
   ? v.toExponential(2).replace('+', '') : String(+v.toPrecision(4))
-const curveKeys = ['liquid', 'viscosity', 'liquidB', 'liquidC', 'liquidD', 'mixDoseC', 'mixDoseD', 'mixDrag', 'mixBias'] as const
+const curveKeys = ['liquid', 'viscosity', 'magmaViscosity', 'liquidB', 'liquidC', 'liquidD',
+  'mixDoseC', 'mixDoseD', 'mixDrag', 'mixBias'] as const
 const chartHint = 'Drag across to set the B control before bias. C and D stay fixed. The dashed line removes ratio bias and extra drag.'
 const probeHint = 'Drag down from the lip to read the falling sheet. Distance and drop use separate scales. Core and air widths are enlarged.'
 const division = (label: string, at: number) => html`<span style=${`top:${at}%`}>${label}</span>`

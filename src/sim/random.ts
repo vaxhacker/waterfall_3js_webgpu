@@ -26,6 +26,7 @@ import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
+import { ingredientDials, lava } from './lava'
 import { mixtureDefaults } from './liquid-mix'
 import { nozzle } from './nozzle'
 import { cascadeDefaults } from './cascade'
@@ -203,6 +204,8 @@ export const lockGroups = {
     ...keys(effluent.defaults),
     ...keys(sandDefaults),
     ...keys(mixtureDefaults),
+    ...keys(ingredientDials.defaults),
+    ...keys(lava.defaults),
     ...keys(withLiquid('Water')),
     'gravity',
     'fluidity',

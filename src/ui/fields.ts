@@ -261,6 +261,9 @@ export abstract class SettingsPanel extends LitElement {
 
   protected get directEdits(): boolean { return false }
 
+  /** Off-state devices may audition defaults before the first committed edit. */
+  protected get dialValues(): Settings { return this.settings }
+
   protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string) {
     return html`<flow-slider
       .param=${key}
@@ -273,7 +276,7 @@ export abstract class SettingsPanel extends LitElement {
       .amounts=${this.settings.routeAmounts?.[key]}
       .ranges=${this.settings.routeRanges?.[key]}
       .sources=${this.settings}
-      .value=${this.settings[key]}
+      .value=${this.dialValues[key]}
       >${action}${this.pin(key, label)}</flow-slider
     >`
   }

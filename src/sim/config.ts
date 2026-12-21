@@ -1,5 +1,6 @@
 import { altarForms, altarMarks, altarStones } from './altar'
 import { lensProfiles, opticalFilters } from './lens-profiles'
+import { ingredientDials, lava } from './lava'
 import { infinity } from './infinity-design'
 import { analog } from './analog-design'
 import { readEffectChains } from './effect-chains'
@@ -232,6 +233,7 @@ export function validateSettings(input: unknown): Settings {
     hallBypass: defaults.hallBypass,
     filmBypass: defaults.filmBypass,
     ...palace.defaults,
+    ...lava.defaults, ...ingredientDials.defaults,
     ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...returnPower(values), ...values,
   }
   inheritGate(o, values)

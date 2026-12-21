@@ -8,6 +8,7 @@ const { outputFiles } = await build({
       export { liquidKeys, walkerKeys, blends, syrups, filmKeys } from './src/ui/liquid-programs'
       export { pourModel, pourProfile, shareSetting, mapleGrade } from './src/ui/pour-model'
       export { fallProfile, probeAt, resistanceCurve } from './src/ui/pour-analysis'
+      export { DropOptics } from './src/ui/drop-optics'
       export { instrumentFor, instrumentEntry } from './src/ui/instrument-catalog'
       export { oilRecipes } from './src/sim/oil'
       export { spectrum, opticalIndex, opticalPath } from './src/ui/oil-film'
@@ -37,12 +38,35 @@ const {
   filmKeys, oilRecipes, pourProfile, spectrum, opticalIndex, opticalPath,
   defaults, preset, draftFrame, liquids, withLiquid, fraction, contactFactor, blendFractions, mixtureDefaults, liquidState, syrupDrag, syrupDraw,
   syrupShare, fallTime, jetSection, LIP, fallProfile, probeAt, resistanceCurve, applyPatch, sceneRecipe, validateSettings, presetPatch, restorePatch,
-  modulate, liveSettings, assignable,
+  modulate, liveSettings, assignable, DropOptics,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const properties = ['viscosity', 'density', 'tension', 'ior', 'absorption']
 const sample = (patch) => Object.assign(draftFrame(defaults), patch)
 const close = (a, b, tolerance = 1e-9) => assert.ok(Math.abs(a - b) <= tolerance, `${a} ≠ ${b}`)
+
+test('the droplet lens follows the composition regardless of which inlets supplied it', () => {
+  const optics = new DropOptics()
+  const paint = patch => {
+    const s = sample({ ...withLiquid('Water'), ...mixtureDefaults, ...patch })
+    const image = { width: 64, height: 64, data: new Uint8ClampedArray(64 * 64 * 4) }
+    const pixels = new Uint32Array(image.data.buffer)
+    optics.prepare(s)
+    optics.paint({ image, pixels, ratio: 1 }, s, 32, 32, 28, 28)
+    return pixels
+  }
+  const water = paint({})
+  const lava = paint({ liquidC: 'Magma', mixDoseC: 100 })
+  assert.notDeepEqual(lava, water)
+  assert.deepEqual(lava, paint({ liquidB: 'Magma', liquidMix: 50 }))
+  assert.deepEqual(lava, paint({ liquidD: 'Magma', mixDoseD: 100 }))
+  assert.notDeepEqual(lava, paint({ liquidD: 'Liquid metal', mixDoseD: 100 }))
+  const equal = { liquidMix: 50, mixDoseC: 50, mixDoseD: 50 }
+  const four = paint({ ...equal, liquidB: 'Oil', liquidC: 'Magma', liquidD: 'Liquid metal' })
+  assert.deepEqual(four, paint({ ...equal, liquidB: 'Liquid metal', liquidC: 'Oil', liquidD: 'Magma' }))
+  assert.notDeepEqual(four, paint({ ...equal, liquidB: 'Liquid metal', liquidC: 'Oil', liquidD: 'Honey' }))
+  assert.deepEqual(water, paint({ ...withLiquid('Magma'), liquidMix: 100, liquidB: 'Water' }))
+})
 
 test('Liquid Love and Walker House have separate owners, quick routes and searchable historic names', () => {
   assert.equal(new Set([...liquidKeys, ...walkerKeys]).size, liquidKeys.length + walkerKeys.length)

@@ -1,5 +1,5 @@
 import { shapeAt, type DropProfile } from '../sim/drop-profile'
-import { fraction, mixtureProperties, shareOf } from '../sim/liquid-mix'
+import { blendFractions, hasMixture, mixtureProperties, shareOf } from '../sim/liquid-mix'
 import { liquids, type Settings } from '../sim/settings'
 
 const side = 192
@@ -19,15 +19,18 @@ export class DropOptics {
   private recipe = ''
 
   prepare(s: Settings) {
-    const w = fraction(s)
-    const { ior, absorption } = w ? mixtureProperties(s) : s
-    const recipe = [s.liquid, s.liquidB, w, ior, absorption].join('/')
+    const [a, b, c, d] = blendFractions(s)
+    // Cache only the ingredients actually in the drop. A closed B does
+    // not prevent C or D from changing its tint and refraction.
+    const recipe = [a, a && s.liquid, a && s.ior, a && s.absorption,
+      b, b && s.liquidB, c, c && s.liquidC, d, d && s.liquidD].join('/')
     if (recipe === this.recipe) return
     this.recipe = recipe
-    const mix = (i: 0 | 1 | 2) => {
-      const a = liquids[s.liquid].tint[i]
-      return Math.sqrt(a + w * (liquids[s.liquidB].tint[i] - a))
-    }
+    const { ior, absorption } = hasMixture(s) ? mixtureProperties(s) : s
+    const mix = (i: 0 | 1 | 2) => Math.sqrt(
+      a * liquids[s.liquid].tint[i] + b * liquids[s.liquidB].tint[i]
+      + c * liquids[s.liquidC].tint[i] + d * liquids[s.liquidD].tint[i],
+    )
     const red = mix(0), green = mix(1), blue = mix(2)
     const metal = shareOf(s, 'Liquid metal')
     const f0 = square((ior - 1) / (ior + 1))

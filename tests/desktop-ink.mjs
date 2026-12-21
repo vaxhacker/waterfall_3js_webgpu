@@ -19,7 +19,7 @@ async function contrast(page, targets) {
       style.className = 'contrast-probe'
       style.textContent =
         '[data-measure-ink], [data-measure-ink] * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; }' +
-        '[data-measure-ink] svg { visibility: hidden !important }'
+        '[data-measure-ink] :is(svg, waterfall-orb) { visibility: hidden !important }'
       node.getRootNode().append(style)
       node.setAttribute('data-measure-ink', '')
     })
@@ -160,7 +160,7 @@ export async function inspectDesktopInk(fixture, page) {
     await page.setViewportSize({ width, height: 848 })
     await page.mouse.move(1, 1)
     const visible = []
-    for (const [name, element] of [...studios, ...dock]) {
+    for (const [name, element] of [...studios, ...dock, ['apps', menu.trigger]]) {
       if (await element.isVisible()) visible.push([name, element])
     }
     assert.ok(visible.length >= 7, width + ' icon launchers and tools')

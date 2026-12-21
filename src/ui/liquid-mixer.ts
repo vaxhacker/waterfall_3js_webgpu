@@ -1,6 +1,6 @@
 import { html, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { blendFractions, blendVolume, mixtureDefaults } from '../sim/liquid-mix'
+import { blendFractions, blendVolume, ingredient, mixtureDefaults } from '../sim/liquid-mix'
 import { liquids } from '../sim/liquids'
 import { oilRecipes } from '../sim/oil'
 import type { Settings } from '../sim/settings'
@@ -53,7 +53,7 @@ export class LiquidMixer extends PourPanel {
     const tint = color(pigment(name, live.syrupTransmission), 1.5)
     const ml = share * volume
     const portion = share > 0 && share < .001 ? '<0.1' : share > .999 && share < 1 ? '>99.9' : (share * 100).toFixed(1)
-    const viscosity = key === 'liquid' ? live.viscosity : liquids[name].viscosity
+    const viscosity = key === 'liquid' ? live.viscosity : ingredient(live, name).viscosity
     const description = share ? 'Volume and fraction after ratio bias and both added doses.'
       : 'No volume in this sample. Viscosity is shown for the inlet alone.'
     const hint = liquidGate(field, this.settings)?.hint

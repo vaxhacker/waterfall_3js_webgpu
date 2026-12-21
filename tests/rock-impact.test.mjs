@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { Triangle, Vector3 } from 'three'
+import { ledgeDistances } from './ledge-distances.mjs'
 import { globalsLength, globalSpan, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const trickle = { flow: 1.4, reach: 1.1, pulse: 0, quality: 'Ultra', reflection: 100 }
@@ -49,7 +50,11 @@ test('free outlets share one delayed rock landing with the waves, both cameras a
       }
       // A change in throw must reuse both the bank and its projection.
       const terrain = renderer.terrain
-      assert.ok(draw(ctx, { ...s, basin, flow: 24, reach: 1.33 }).land.every(v => !v))
+      // The outermost lane still strikes the shoulder at 1.33. At
+      // 1.78 the whole jet clears the same rock, on every basin grid.
+      const graze = draw(ctx, { ...s, basin, flow: 24, reach: 1.33 })
+      assert.ok(graze.land[2] > 0 && graze.land[2] <= .125 && graze.trace[7] > 0)
+      assert.ok(draw(ctx, { ...s, basin, flow: 24, reach: 1.78 }).land.every(v => !v))
       assert.strictEqual(renderer.terrain, terrain)
     }
     assert.ok(!m.landscapes.read(s, true).terrain.face, 'thumbnails omit the projection')
@@ -58,7 +63,7 @@ test('free outlets share one delayed rock landing with the waves, both cameras a
   }
 })
 
-test('rock diversion obeys the water share, direction, type of fall and ground', () => {
+test('rock diversion obeys the water and magma share, direction, type of fall and ground', () => {
   const ctx = setup(trickle)
   const { s } = ctx
   try {
@@ -80,6 +85,42 @@ test('rock diversion obeys the water share, direction, type of fall and ground',
     assert.ok(gravity.land[2] + gravity.land[6] > 0)
     const off = draw(ctx, { ...s, mist: 0, spray: 0, reflection: 0 }).land
     assert.deepEqual(off, full)
+  } finally {
+    cleanup(ctx)
+  }
+})
+
+const blackTransit = m.presets.findIndex(scene => scene.name === 'Black Transit')
+
+test('Black Transit routes both molten curtains down the bank into the pool, including blended lava', () => {
+  assert.notEqual(blackTransit, -1)
+  const ctx = setup(m.preset(blackTransit))
+  const { s, renderer } = ctx
+  try {
+    assert.equal(s.liquid, 'Magma')
+    const { land, trace } = draw(ctx, s)
+    for (const bank of [0, 1]) {
+      const [x, z, captured, pressure] = land.slice(bank * 4)
+      assert.equal(captured, 1)
+      assert.ok(pressure > 0)
+      assert.ok(renderer.terrain.at(x, z) <= 0, 'a diverted jet must land in the basin')
+      for (let lane = 0; lane < 5; lane++) {
+        const i = 24 * (5 * bank + lane)
+        assert.equal(trace[i + 7], 1, 'do not discard a blocked lane')
+        assert.ok(trace[i + 3] > .35 && trace[i + 3] < 1)
+        assert.ok(trace[i + 11] > 0 && trace[i + 22] > trace[i + 2])
+        assert.ok(renderer.terrain.at(trace[i + 20], trace[i + 22]) <= 0)
+      }
+    }
+    for (const patch of [
+      { liquid: 'Oil', liquidB: 'Magma', liquidMix: 100 },
+      { liquid: 'Water', liquidB: 'Magma', liquidMix: 35 },
+      { liquid: 'Water', liquidC: 'Magma', mixDoseC: 50, liquidD: 'Magma', mixDoseD: 50 },
+    ]) assert.deepEqual(draw(ctx, { ...s, ...patch }).land, land)
+    for (const patch of [{ sideJets: 0 }, { liquid: 'Oil' }, { freeze: 100 }]) {
+      const closed = draw(ctx, { ...s, ...patch })
+      assert.ok(closed.land.every(n => !n) && closed.trace.every(n => !n))
+    }
   } finally {
     cleanup(ctx)
   }
@@ -182,16 +223,12 @@ test('Last Light follows the projecting ridge between two wet lanes without exte
   try {
     const { trace } = draw(ctx, ctx.s)
     const face = ctx.renderer.terrain.face
-    let rise = 0, dry = 0
+    let rise = 0
     for (let lane = 0; lane < 4; lane++) {
       const left = 24 * lane, right = left + 24
       for (let k = 1; k <= 3; k++) {
         const height = trace[left + 11 + 4 * k]
-        if (!trace[left + 7] || !trace[right + 7]) {
-          assert.equal(height, 0)
-          dry++
-          continue
-        }
+        assert.ok(trace[left + 7] && trace[right + 7])
         const point = new Vector3().fromArray(trace, left).lerp(new Vector3().fromArray(trace, right), k / 4)
         const { x, y, z } = point
         const ridge = m.faceHeight(face, x, z - y)
@@ -200,7 +237,11 @@ test('Last Light follows the projecting ridge between two wet lanes without exte
         rise = Math.max(rise, height)
       }
     }
-    assert.ok(dry > 0 && rise > .15)
+    assert.ok(rise > .15)
+    const partial = draw(ctx, { ...ctx.s, reach: 1.31 }).trace
+    const edge = 3 * 24
+    assert.ok(partial[edge + 7] > 0 && partial[edge + 31] === 0)
+    for (let k = 1; k <= 3; k++) assert.equal(partial[edge + 11 + k * 4], 0)
     // The spare channels must reset when a lane runs dry.
     assert.ok(draw(ctx, { ...ctx.s, sideJets: 0 }).trace.every(v => v === 0))
   } finally {
@@ -211,7 +252,7 @@ test('Last Light follows the projecting ridge between two wet lanes without exte
 // Follow the real tessellation at the point of contact. The stored path alone
 // cannot detect a sheet that cuts into the stone between two wet paths.
 async function checkContactMotion(measure) {
-  for (const index of [12, 27, 11]) {
+  for (const [index, side] of [[12, 0], [27, 0], [11, 0], [blackTransit, 0], [blackTransit, 1]]) {
     const ctx = setup({ ...m.preset(index), quality: 'High' })
     const { s, renderer, sim, rig } = ctx
     const detector = new m.Sidechain(() => undefined)
@@ -229,10 +270,10 @@ async function checkContactMotion(measure) {
         if (step % 15) continue
         rig.update(16 / 9, live.fov, 0, live, renderer.terrain)
         const { frames, trace } = draw(ctx, live, ticks)
-        const water = await measure(frames[0])
+        const water = (await measure(frames[0])).subarray(side * 4 * span ** 2)
         for (let k = 0; k < span; k++) {
           const lane = 4 * k / (span - 1)
-          const j = Math.min(3, Math.floor(lane)), start = 24 * j, u = lane - j
+          const j = Math.min(3, Math.floor(lane)), start = 24 * (side * 5 + j), u = lane - j
           const lo = (1 - u) * trace[start + 7], hi = u * trace[start + 31]
           if (lo + hi < .5) continue
           const t = (lo * trace[start + 3] + hi * trace[start + 27]) / (lo + hi)
@@ -254,9 +295,15 @@ async function checkContactMotion(measure) {
         const values = c.map(p => p[key])
         return Math.max(...values) - Math.min(...values)
       }))
-      const name = m.presets[index].name
-      assert.ok(active.length > span * .55 && active.every(c => c.length === 14), name)
-      assert.ok(buried < .09 * samples, `${name} buried ${buried} of ${samples} contacts`)
+      const name = m.presets[index].name + (side ? ' right' : ' left')
+      // Check actual stone triangles as well as the collision field.
+      // Pulling the ribbon away from the stone also fails this test.
+      const exact = ledgeDistances(m, s, contacts)
+      assert.equal(exact.uncovered, 0, name)
+      assert.equal(exact.buried, 0, name)
+      assert.ok(exact.nearestMax < .10, `${name} separated by ${exact.nearestMax} m`)
+      assert.equal(samples, span * 14, name)
+      assert.equal(buried, 0, `${name} buried ${buried} of ${samples} contacts`)
       assert.ok(drift('x') < .04 && drift('y') < .014 && drift('z') < .07, `${name} slips on the rock`)
     } finally {
       detector.disconnect()

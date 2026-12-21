@@ -29,7 +29,7 @@ import { growthBank } from './growth'
 import { pondControls } from './pond'
 import { floodBank, type FloodMonitor } from './flood'
 import { sphereBank } from './suspended'
-import { bowReading, lightBank, mercuryBank } from './water-light'
+import { bowReading, lightBank } from './water-light'
 import { stabilityBank } from './stability'
 import { nappeBank } from './nappe'
 import { sprayBank } from './whitewater'
@@ -257,7 +257,7 @@ export class FlowInspector extends SettingsPanel {
     if (this.tab === 'Fluid')
       return html`
         ${this.control('liquid')}
-        ${this.settings.liquid === 'Magma' ? this.sliders('magmaHeat', 'crust') : this.settings.liquid === 'Kool-Aid' ? this.sliders('sugar') : ''}
+        ${this.settings.liquid === 'Kool-Aid' ? this.sliders('sugar') : ''}
         ${this.group('Whirlpool', () => html`<preset-picker .recipes=${whirlRecipes} .settings=${this.settings} subject="whirlpool"></preset-picker>${this.sliders('whirlSpeed', 'whirlRadius', 'whirlX', 'whirlZ', 'whirlDraw', 'whirlDepth', 'whirlFoam', 'whirlArms')}`)}
         ${this.group('Upstream river', () => html`<river-controls .settings=${this.settings} .pins=${this.pins}></river-controls>`)}
         ${this.group('Pour nozzle', () => html`<pour-controls inline .settings=${this.settings} .pins=${this.pins}></pour-controls>`)}
@@ -276,7 +276,6 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Effluent', () => html`<parameter-bank .bank=${effluentBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Sand grains', () => html`${this.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => this.tune(withLiquid('Sand'))}>Switch to sand</button>` : ''}${this.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}`)}
         ${this.group('Suspended spheres', () => html`<parameter-bank .bank=${sphereBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
-        ${this.group('Mercury', () => html`<parameter-bank .bank=${mercuryBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Oil & glue', () => this.sliders('necking', 'resinBubbles'))}
         ${this.group('Pool & shoreline', () => html`
           ${this.control('hardFloor')}

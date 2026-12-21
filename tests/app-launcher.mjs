@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
-export function launcher(root, mobile = false) {
-  const host = root.locator(`${mobile ? '.mobile-options' : '.utilities'} instrument-menu`)
+export function launcher(root) {
+  const host = root.locator('.utilities instrument-menu')
   const trigger = host.getByRole('button', { name: 'Apps', exact: true })
   const search = host.getByRole('combobox', { name: 'Find an app' })
   const dialog = host.getByRole('dialog', { name: 'Apps' })
@@ -19,14 +19,51 @@ export function launcher(root, mobile = false) {
   }
 }
 
+// The same focusable key survives a desktop change, even with the menu
+// closed (where active-level changes intentionally skip Lit updates).
+async function checkLauncherFinishes(host) {
+  const results = await host.evaluate(async (menu) => {
+    const initial = menu.settings
+    const key = menu.shadowRoot.querySelector('.trigger')
+    const mark = key.querySelector('waterfall-orb')
+    const rows = []
+    try {
+      for (const theme of ['Windows 3.11', 'Atari ST', 'Amiga Workbench', 'DOS ASCII', 'Windows 7', 'Lagoon']) {
+        menu.settings = { ...initial, theme }
+        await menu.updateComplete
+        await mark.updateComplete
+        const { width, height } = key.getBoundingClientRect()
+        const svg = mark.shadowRoot.querySelector('svg')
+        rows.push([key.dataset.finish, svg?.getAttribute('viewBox'), width, height,
+          key === menu.shadowRoot.querySelector('.trigger') && key.contains(mark),
+          getComputedStyle(mark).getPropertyValue('--sky').trim()])
+      }
+    } finally {
+      menu.settings = initial
+      await menu.updateComplete
+    }
+    return rows
+  })
+  assert.deepEqual(results.map(row => row[0]), ['pixel', 'mono', 'workbench', 'dos', 'glass', 'glass'])
+  // Catch a shared tile style overriding the real desktop palettes.
+  assert.equal(new Set(results.slice(0, 4).map(row => row[5])).size, 4)
+  for (const [finish, viewport, width, height, same] of results) {
+    assert.equal(viewport, finish === 'glass' ? '0 0 96 96' : '0 0 20 20')
+    assert.ok(same && width === results[0][2] && height === results[0][3])
+  }
+}
+
 export async function checkLauncher(root, page, apps) {
-  const { trigger, search, dialog } = launcher(root)
+  const { host, trigger, search, dialog } = launcher(root)
+  await checkLauncherFinishes(host)
   const options = dialog.getByRole('option')
   const state = () =>
     root.evaluate((el) =>
       JSON.stringify([el.lab.settings, el.lab.audio.enabled, el.lab.sim.paused, el.lab.index]),
     )
   const before = await state()
+  assert.equal(await trigger.locator('waterfall-orb svg').count(), 1)
+  assert.equal(await trigger.getAttribute('aria-haspopup'), 'dialog')
   await trigger.click()
   assert.equal(await trigger.getAttribute('aria-expanded'), 'true')
   assert.equal(await search.evaluate((el) => el.matches(':focus')), true)

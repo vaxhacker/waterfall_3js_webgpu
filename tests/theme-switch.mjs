@@ -105,6 +105,33 @@ export async function themeTest() {
     assert.deepEqual(errors, [])
     assert.equal(result.restarts, 0, 'Changing theme restarted the open window animation')
     assert.equal(result.revealed, true)
+
+    // A touch that starts before the old desktop wipe reached the edge
+    // used to hit the shell, losing both contacts on the first pinch.
+    const touch = await browser.newPage({
+      hasTouch: true, reducedMotion: 'no-preference', viewport: { width: 390, height: 844 },
+    })
+    await touch.setContent('<main><flow-inspector></flow-inspector></main>')
+    await touch.addScriptTag({ content: outputFiles[0].text })
+    const frames = await touch.evaluate(async () => {
+      const host = document.createElement('studio-window')
+      host.heading = 'Gallium'
+      host.style.setProperty('--desk-open', 'window-reveal 160ms steps(4,end)')
+      document.body.append(host)
+      await host.updateComplete
+      const area = host.shadowRoot.querySelector('section')
+      const reveal = area.getAnimations().find(a => a.animationName === 'window-reveal')
+      if (!reveal) throw Error('The touch reveal did not start')
+      reveal.pause()
+      return [1, 60, 150].map(time => {
+        reveal.currentTime = time
+        const css = getComputedStyle(area)
+        return { clip: css.clipPath, opacity: Number(css.opacity) }
+      })
+    })
+    assert.ok(frames.every(frame => frame.clip === 'none'))
+    assert.ok(frames[0].opacity > 0 && frames[0].opacity < frames.at(-1).opacity)
+    await touch.close()
   } finally {
     await browser.close()
   }

@@ -16,6 +16,14 @@ const entries = {
     'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger',
     'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',
   ],
+  gallium: [
+    'metal mercury molten liquid chrome silver specular gloss reflection mirror roughness surface tension beads necks drops',
+    'M12 2C10 6 4 10 4 15a8 7 0 0 0 16 0C20 10 14 6 12 2ZM8 15q0-2 2-4M10 19q5 2 7-2',
+  ],
+  caldera: [
+    'magma lava molten rock eruption hot basalt heat cooling front crust plates fissures fracture volcanic fire',
+    'M2 21l7-13h6l7 13H2zm5 0 4-9 2 6 1-4 3 7M12 5V2M6 4l2 2m8 0 2-2',
+  ],
   headworks: [
     'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
     'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
@@ -172,7 +180,7 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'liquid', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Water', ['designer', 'headworks', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Scene', ['growroom', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
   ],

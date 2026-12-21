@@ -93,6 +93,7 @@ const { outputFiles } = await build({
       'sim/inflow',
       'sim/transit-tube',
       'sim/liquid-mix',
+      'sim/material-studio',
       'sim/cascade',
       'gpu/static-sky',
       'ui/instrument-catalog',

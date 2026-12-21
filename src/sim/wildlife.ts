@@ -1,3 +1,4 @@
+import { noteOutputs } from './note-output'
 import { defineDials } from './dials'
 import type { audioNodes } from './audio-nodes'
 
@@ -318,7 +319,8 @@ const contour = (n: number, sample: (x: number) => number) =>
   Float32Array.from({ length: n }, (_, i) => sample(i / (n - 1)))
 const taper = contour(65, (x) => Math.sin(Math.PI * x) ** 1.24)
 export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Crickets: AudioNode }) {
-  const { ctx, filter, gain, pan, set } = nodes
+  const { ctx, filter, gain, set } = nodes
+  const voice = noteOutputs(nodes)
   function group(bus: AudioNode) {
     const volume = gain(0),
       tone = filter('lowpass', 6000)
@@ -357,11 +359,10 @@ export function wildlifeVoices(nodes: Nodes, inputs: { Birds: AudioNode; Cricket
   }
   function tone(bus: AudioNode, start: number, duration: number, position: number, level: number) {
     const oscillator = ctx.createOscillator()
-    const envelope = gain(0)
-    oscillator.connect(envelope).connect(gain(level)).connect(pan(position)).connect(bus)
+    const envelope = voice(oscillator, bus, start + duration, position, level)
     oscillator.start(start)
     oscillator.stop(start + duration)
-    return { frequency: oscillator.frequency, level: envelope.gain }
+    return { frequency: oscillator.frequency, level: envelope }
   }
   function schedule(s: Nature, now: number, horizon: number) {
     // Let the waterfall rise first. Give each habitat a different pickup

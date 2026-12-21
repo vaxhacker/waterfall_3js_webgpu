@@ -1,4 +1,4 @@
-import { blendNames } from '../sim/liquid-mix'
+import { blendNames, shareOf } from '../sim/liquid-mix'
 import { sceneMask } from '../sim/scene-signals'
 import { syrupShare } from '../sim/syrup'
 import { displayActive } from '../sim/philter'
@@ -86,6 +86,8 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
     case 'liquid': return blendNames(s).join(' + ')
+    case 'gallium': return shareOf(s, 'Liquid metal') > 0 ? 'Liquid metal' : ''
+    case 'caldera': return shareOf(s, 'Magma') > 0 ? 'Magma' : ''
     case 'walker': return syrupShare(s) > 0 ? 'Syrup' : ''
     case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''

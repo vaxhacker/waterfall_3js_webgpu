@@ -54,7 +54,10 @@ export class RockImpact {
         (!transit.flowing(s, riverFlow(s)) && !transit.runoff.some(q => q * transportWeight(s) > .001))) return
     const shape = designerUniforms(s)
     const blend = shape[0]
-    const liquid = shareOf(s, 'Water') * (1 - smooth(.04, .94, s.freeze / 100))
+    // Follow the bank with both mobile water and lava. The quantity that
+    // adheres to the ledge is independent of foam and aeration downstream.
+    const mobile = shareOf(s, 'Water') + shareOf(s, 'Magma')
+    const liquid = Math.min(1, mobile) * (1 - smooth(.04, .94, s.freeze / 100))
     const fraction = liquid * (1 - smooth(.06, .55, blend * shape[11]))
     if (!fraction) return
     const flight = fallTime(s)
@@ -138,8 +141,14 @@ export class RockImpact {
         const cover = hit ? fraction * smooth(.005, .077, this.depths[lane]!)
           * smooth(.46, .85, y) * (1 - smooth(3.65, 4, y)) : 0
         if (!cover) continue
-        const delay = this.drain(face, this.hits[m]!, y, this.hits[m + 2]!, hit,
-          lane / (lanes - 1) - .5, Math.sqrt(discharge(hit) * mean / 10.5), i)
+        const hx = this.hits[m]!, hz = this.hits[m + 2]!
+        const lateral = lane / (lanes - 1) - .5
+        const speed = Math.sqrt(discharge(hit) * mean / 10.5)
+        // A wide shoulder can arrest a slow streamline before it reaches
+        // the pool. Try shedding momentum across the downstream edge
+        // before abandoning a solid contact. Keep both searches bounded.
+        const delay = this.drain(face, hx, y, hz, hit, lateral, speed, i, false)
+          || this.drain(face, hx, y, hz, hit, lateral, speed, i, true)
         if (!delay) continue
         this.trace[i + 7] = cover
         // Adjacent paths can land on opposite sides of a projecting facet.
@@ -197,7 +206,7 @@ export class RockImpact {
   }
 
   private drain(face: Float32Array, x: number, y: number, z: number, hit: number,
-    lane: number, speed: number, i: number) {
+    lane: number, speed: number, i: number, forward: boolean) {
     // For F = y - face(x,z-y), grad F = (-fx,1+fd,-fd).
     const d = z - y
     const nx = (faceHeight(face, x - .05, d) - faceHeight(face, x + .05, d)) * 10
@@ -207,8 +216,8 @@ export class RockImpact {
     // Lose the normal component on impact. Spread some of its momentum
     // across the crown and keep the downhill component on steep faces.
     let vy = clamp(impulse * ny - 2 * LIP * hit, -5, 0)
-    const vx = .49 * lane + clamp(impulse * nx * .1, -.145, .145)
-    const vz = clamp(1.55 + .47 * speed + .31 * impulse * nz, 1.35, 3.5)
+    const vx = (.49 * lane + clamp(impulse * nx * .1, -.145, .145)) * (forward ? .5 : 1)
+    const vz = clamp(1.55 + .47 * speed + .31 * impulse * nz, forward ? 3 : 1.35, 3.5)
     const trail = this.trail
     let n = 0
     const top = y

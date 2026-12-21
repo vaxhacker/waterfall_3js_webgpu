@@ -128,6 +128,39 @@ export async function checkBeaker({
   assert.equal(await get('audioPad'), 31)
   assert.deepEqual(await get('routes'), { wind: 2 })
   await checkGate(page, host, panel, caption, probe, graph)
+
+  // Hold the authored recipe fixed as only secondary material controls
+  // move. The probe, curve, and closed-inlet label follow the live frame.
+  const material = async patch => {
+    await host.evaluate((el, patch) => { el.settings = { ...el.settings, ...patch } }, patch)
+    await frame()
+    const readings = await face.locator('pour-scope dd').allTextContents()
+    const probe = await metrics()
+    return {
+      viscosity: readings[0], tension: readings[2], closed: (await amount())[2],
+      curve: await panel.locator('.response .line').getAttribute('d'), re: probe[4], we: probe[5],
+    }
+  }
+  const edits = await writes()
+  try {
+    const hot = await material({
+      liquidB: 'Magma', liquidMix: 100, liquidC: 'Magma', mixDoseC: 0, liquidD: 'Liquid metal', mixDoseD: 100,
+      mixDrag: 0, mixSurface: 0, mixBias: 0, magmaViscosity: 18000, metalTension: 485,
+    })
+    const thin = await material({ magmaViscosity: 600 })
+    assert.equal(thin.viscosity, '30.00 mPa·s')
+    assert.equal(thin.closed, 'Closed600 mPa·s')
+    assert.notEqual(thin.curve, hot.curve)
+    assert.notEqual(thin.re, hot.re)
+    const soft = await material({ metalTension: 150 })
+    assert.equal(soft.tension, '250.0 mN/m')
+    assert.notEqual(soft.we, thin.we)
+    assert.equal(soft.curve, thin.curve)
+    assert.equal(await writes(), edits)
+  } finally {
+    await host.evaluate(el => { el.settings = el.base })
+    await frame()
+  }
 }
 
 // The gate travels between authored edits. Hold the editor settings,

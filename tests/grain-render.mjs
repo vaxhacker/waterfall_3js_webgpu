@@ -9,11 +9,12 @@ export async function checkGrainRender(page) {
       contents: `
         import { audioDefaults as defaults } from './src/sim/audio-design'
         import { audioNodes } from './src/sim/audio-nodes'
+        import { noteOutputs } from './src/sim/note-output'
         import { createGrains } from './src/sim/grain-player'
         import { grainStudies } from './src/sim/grain-studies'
         import { createStudio } from './src/sim/sound-studio'
         import { SoundMixer } from './src/sim/sound-morph'
-        window.grainTools = { defaults, audioNodes, createGrains, grainStudies, createStudio, SoundMixer }
+        window.grainTools = { defaults, audioNodes, noteOutputs, createGrains, grainStudies, createStudio, SoundMixer }
       `,
       resolveDir: process.cwd(),
     },
@@ -21,9 +22,72 @@ export async function checkGrainRender(page) {
   })
   await page.addScriptTag({ content: outputFiles[0].text })
   const result = await page.evaluate(async () => {
-    const { defaults, audioNodes, createGrains, grainStudies, createStudio, SoundMixer } = window.grainTools
+    const { defaults, audioNodes, noteOutputs, createGrains, grainStudies, createStudio, SoundMixer } = window.grainTools
     const peak = (x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), 0)
     const rms = (x) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
+    // Feed identical attacks through fresh and recycled outputs, side by
+    // side in the same render. Suspend to advance the native audio clock.
+    async function compareNotes(rate) {
+      const ctx = new OfflineAudioContext(4, rate, rate)
+      const nodes = audioNodes(ctx)
+      const merge = ctx.createChannelMerger(4)
+      merge.connect(ctx.destination)
+      const outputs = [0, 2].map(offset => {
+        const bus = nodes.gain(1)
+        const ears = ctx.createChannelSplitter(2)
+        bus.connect(ears)
+        for (let ear = 0; ear < 2; ear++) ears.connect(merge, ear, offset + ear)
+        return bus
+      })
+      let panners = 0
+      const reuse = noteOutputs({ ...nodes, pan(x) { panners++; return nodes.pan(x) } })
+      const curve = Float32Array.of(0, 1, 0.7, 0.2, 0)
+      const schedule = batch => {
+        for (let i = 0; i < 3; i++) {
+          const source = ctx.createOscillator()
+          source.frequency.value = 250 + 30 * i
+          const at = ctx.currentTime + 0.005 + 0.01 * i
+          const side = Math.sin(batch + 3 * i)
+          const level = 0.08 + 0.01 * batch + 0.03 * i
+          const end = at + 0.06
+          const expected = nodes.gain(0)
+          const filtered = batch % 2 && i !== 1
+          const band = () => {
+            const filter = nodes.filter('bandpass', 290)
+            filter.Q.value = 70
+            return filter
+          }
+          const input = filtered ? source.connect(band()) : source
+          input.connect(expected).connect(nodes.gain(level)).connect(nodes.pan(side)).connect(outputs[0])
+          const actual = reuse(source, outputs[1], end, side, level, filtered ? band() : undefined)
+          for (const param of [expected.gain, actual]) {
+            if (batch % 2) param.setValueCurveAtTime(curve, at, 0.06)
+            else param.setValueAtTime(0, at).linearRampToValueAtTime(1, at + 0.01).exponentialRampToValueAtTime(0.0001, end)
+          }
+          source.start(at)
+          source.stop(end)
+        }
+      }
+      schedule(0)
+      const stops = Array.from({ length: 7 }, (_, i) => ctx.suspend((i + 1) / 8))
+      const rendered = ctx.startRendering()
+      for (const [i, stop] of stops.entries()) {
+        await stop
+        schedule(i + 1)
+        await ctx.resume()
+      }
+      const pcm = await rendered
+      let error = 0, power = 0
+      for (let ear = 0; ear < 2; ear++) {
+        const reference = pcm.getChannelData(ear)
+        const actual = pcm.getChannelData(ear + 2)
+        power += rms(reference)
+        error = Math.max(error, peak(actual.map((v, i) => v - reference[i])))
+      }
+      return { rate, error, panners, power }
+    }
+    const notes = []
+    for (const rate of [44100, 48000]) notes.push(await compareNotes(rate))
     const power = (x, freq, rate) => {
       let a = 0, b = 0
       for (let i = 0; i < x.length; i++) {
@@ -310,8 +374,12 @@ export async function checkGrainRender(page) {
       states, peak: peak(track), quiet: peak(track.subarray(2.28 * rate, 2.35 * rate)),
       levels: [0.28, 0.68, 1.05, 1.43, 1.8, 2.57].map((t) => rms(track.subarray(t * rate, (t + 0.15) * rate))),
     }
-    return { tones, released, studies, silent, muted, field, passage, pads, steps, tunes }
+    return { tones, released, studies, silent, muted, field, passage, pads, steps, tunes, notes }
   })
+  for (const { rate, error, panners, power } of result.notes) {
+    assert.equal(panners, 3, `expected reuse of three concurrent notes at ${rate} Hz`)
+    assert.ok(power > 0.01 && error < 1e-6, JSON.stringify({ rate, error, power }))
+  }
   console.log('Water grain renders', {
     tonePairs: result.tones.length,
     minMelodyRatio: Math.round(Math.min(...result.tunes.flatMap((tune) => tune.map((note) => note.ratio ?? Infinity)))),

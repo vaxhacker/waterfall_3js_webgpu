@@ -3,20 +3,30 @@
   flex: none;
 }
 .trigger {
-  width: 70px;
-  height: 34px;
-  gap: 5px;
-  font-size: var(--ui-label);
-  font-weight: 650;
-  color: var(--desk-field-ink, var(--desk-text, var(--aqua)));
-  background: var(--desk-field-bg, color-mix(in srgb, var(--aqua) 12%, transparent));
-  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
-  border-radius: var(--desk-corner, 8px);
-  box-shadow: var(--desk-button, none);
+  width: 46px;
+  height: 44px;
+  margin-block: -5px;
+  border-radius: 50%;
+  background: transparent;
 }
-.trigger:is(:hover, [aria-expanded='true']) {
-  color: var(--desk-inverse, #092426);
-  background: var(--desk-text, var(--aqua));
+.trigger:not([data-finish='glass']) {
+  border-radius: 0;
+}
+.trigger:where(:enabled):hover { background: transparent; }
+.trigger:is(:hover, :focus-visible, [aria-expanded='true']) waterfall-orb {
+  box-shadow: 0 0 0 2px #defefe, 0 0 12px #00e0ff8c;
+}
+.trigger:not([data-finish='glass']):is(:hover, :focus-visible, [aria-expanded='true']) waterfall-orb {
+  box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff;
+}
+@media (prefers-reduced-motion: no-preference) {
+  waterfall-orb { transition: transform .16s ease-out; }
+  .trigger[data-finish='glass']:is(:hover, :focus-visible) waterfall-orb { transform: translateY(-1px) scale(1.04); }
+  .trigger[data-finish='glass']:active waterfall-orb { transform: scale(.94); }
+}
+@media (forced-colors: active) {
+  waterfall-orb { forced-color-adjust: none; }
+  .trigger:focus-visible { outline: 2px solid Highlight; }
 }
 #launcher {
   position: fixed;
@@ -234,11 +244,11 @@ p { margin: 22px auto; }
   .groups { grid-template-columns: minmax(0, 1fr); gap: 0; }
   [role='option'] { min-height: 43px; font-size: 14px; }
 }
-@media (max-width: 1300px) {
-  .trigger { width: 59px; gap: 3px; font-size: var(--ui-detail); }
+@media (max-width: 810px), (max-height: 550px) {
+  .trigger { width: 40px; --orb-size: 36px; }
 }
-@media (max-width: 680px) {
-  .trigger { width: 52px; gap: 1px; font-size: 11px; }
+@media (max-width: 359px) {
+  .trigger { width: 34px; --orb-size: 32px; }
 }
 .browser {
   display: grid;

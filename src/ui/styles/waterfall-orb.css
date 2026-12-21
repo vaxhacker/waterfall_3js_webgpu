@@ -1,0 +1,79 @@
+:host {
+  display: block;
+  width: var(--orb-size, 40px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 2px 4px #001622a1, 0 0 7px #17ebea3d;
+  pointer-events: none;
+}
+:host(:where([finish]:not([finish='glass']))) {
+  --relief: #fff;
+  --edge: #10101e;
+  --sky: #50dbed;
+  --sun: #ffef52;
+  --ridge: #087477;
+  --cliff: #080b42;
+  --lake: #1741a7;
+  --stream: #59efff;
+  --spray: #fff;
+  width: calc(var(--orb-size, 40px) - 4px);
+  border-radius: 0;
+  box-shadow: 0 0 0 1px #111;
+}
+:host([finish='workbench']) {
+  --sky: #0055aa;
+  --sun: #ff8800;
+  --ridge: #0055aa;
+  --cliff: #000;
+  --stream: #0055aa;
+  --lake: #ff8800;
+}
+:host([finish='dos']) {
+  --sky: #00a;
+  --sun: #ff5;
+  --ridge: #0aa;
+  --cliff: #000;
+  --stream: #5ff;
+  --lake: #05a;
+}
+:host([finish='mono']) {
+  --sky: #fff;
+  --sun: #000;
+  --ridge: #fff;
+  --cliff: #000;
+  --stream: #000;
+  --lake: #fff;
+  --edge: #000;
+}
+:host([finish='flat']) {
+  --sky: #20acda;
+  --ridge: #117dba;
+  --edge: var(--sky);
+  --relief: var(--sky);
+}
+:host([finish]:not([finish='glass'])[flow]) {
+  --relief: #10101e;
+  --edge: #fff;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.ribbons {
+  stroke-dasharray: 7 18;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host([flow]) .streak {
+    animation: rush .5s steps(3) 3;
+  }
+  :host([flow]) .ribbons {
+    animation: plunge .75s linear 2;
+  }
+}
+@keyframes rush {
+  to { transform: translateY(3px); }
+}
+@keyframes plunge {
+  to { stroke-dashoffset: -50; }
+}

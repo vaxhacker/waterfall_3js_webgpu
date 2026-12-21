@@ -1140,7 +1140,7 @@ export class CascadeLab extends LitElement {
     void this.updateComplete.then(() => {
       const active = this.renderRoot.querySelector<StudioWindow>('#'+this.foreground)
       if (active) return active.focusHandle()
-      if (isInstrument(id) || id==='color' || id === 'timeline') return this.renderRoot.querySelector<HTMLElement>(small() ? '.mobile-help' : 'instrument-menu')?.focus({ preventScroll: true })
+      if (isInstrument(id) || id==='color' || id === 'timeline') return this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus({ preventScroll: true })
       const panel = this.renderRoot.querySelector('studio-launch[kind='+id+']')
       const key = { input: 'O', macros: 'K', mixer: 'L', color: 'G' }[id]
       const target = panel?.shadowRoot?.querySelector<HTMLElement>(`[aria-keyshortcuts="${key}"]`)
@@ -1917,7 +1917,7 @@ export class CascadeLab extends LitElement {
       page.querySelector<HTMLButtonElement>(`[data-help="${back}"]`)?.focus({ preventScroll: true })
     })
   }
-  private shortcuts(live = this.lab.live) {
+  private shortcuts() {
     return html`<div class="scrim" @click=${() => this.menu(null)}>
       <section
         class="glass help"
@@ -1980,7 +1980,6 @@ export class CascadeLab extends LitElement {
         <div class="mobile-options">
           ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
           @toggle-window=${this.toggleInput}></studio-launch>`}
-        ${this.presenting ? nothing : this.appMenu(live)}
           ${this.sceneButtons()}
           ${action('camera', 'Photo (Shift+P)', this.takePhoto)}
           ${action(this.lab.audio.enabled ? 'sound' : 'mute', 'Toggle audio', this.sound)}
@@ -2406,7 +2405,7 @@ export class CascadeLab extends LitElement {
                   ${action('keys', 'Keyboard shortcuts (?)', () => this.menu('help'))}
                   ${action('hide', 'Hide interface (H)', () => this.hide())}
                 </div>
-                ${this.popup === 'help' ? this.shortcuts(live) : nothing}
+                ${this.popup === 'help' ? this.shortcuts() : nothing}
               `
       }
     `

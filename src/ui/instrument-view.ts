@@ -56,6 +56,8 @@ import './chant-studio'
 import './synth-studio'
 import './designer'
 import './headworks'
+import './caldera'
+import './gallium'
 import './clock-studio'
 import './lfo'
 import './spectra-scope'
@@ -75,6 +77,8 @@ const elements = {
   ditto: literal`ditto-editor`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
+  gallium: literal`gallium-studio`,
+  caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
@@ -221,6 +225,9 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
+    if (this.app === 'gallium' || this.app === 'caldera') return html`<${tag}
+      .settings=${this.base ?? this.settings} .live=${this.settings} .running=${this.playing}
+      .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}

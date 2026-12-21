@@ -12,6 +12,14 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 [![From upstream to the pool](../renders/River-to-pool.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1aa6fur)
 
+## Open an app
+
+[![The waterfall orb beside Input on the toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
+
+Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Escape closes the menu. Opening an app brings its window forward without changing your scene.
+
+Try [**Gallium** or **Caldera**](reviews/MATERIAL-29.md). An edit or a preset starts the selected material if it is absent. The percentage by the preset shows how much of your blend it occupies. Switching it off replaces its active inlets with water. Closing the window keeps your liquid.
+
 ## Start at the brink
 
 [Before the Plunge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p0cm88) is a good place to see how the water connects. Orbit past the lip, then open **Fluid → Upstream river**. Try **Quiet bend**, **Alpine run** and **Flood tide**. Each button frames the headwaters. In linked mode, discharge passes through the same lip and upstream speed follows `v = Q / (width × depth)`. Unlink to change velocity, chop, turbulence and foam upstream without changing the fall. Keep the switch off for a spring-fed scene.

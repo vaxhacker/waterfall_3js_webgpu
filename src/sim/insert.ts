@@ -1,10 +1,11 @@
+import { analogKeys } from './analog-design'
 import { atAudioTime } from './audio-timing'
 import type { KeyReader } from './bus-glue'
-import { effectOrder, type RackEffect } from './effect-chains'
+import { channelEffects, effectOrder, type RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
 import type { EQScope, EQSolo } from './equalizer'
-import type { TrackId } from './insert-design'
-import { insertPath, type InsertFrame, type InsertStage } from './insert-path'
+import { deviceKeys, isReturn, type TrackId } from './insert-design'
+import { eqProbe, insertPath, type InsertFrame, type InsertStage } from './insert-path'
 import type { SpaceLibrary } from './reverb-insert'
 
 type Order = readonly RackEffect[]
@@ -52,6 +53,28 @@ export function followEQ(
 type Path = ReturnType<typeof insertPath>
 type Fade = { path: Path; start: number; end: number; cancel(): void }
 
+// The mixer already supplies explicit stereo. Only untouched source
+// strips can start on a single unity wire. Keep the real rack once used
+// so live automation, detector state and filter tails never reopen it.
+function flatSource(id: TrackId) {
+  const tone = analogKeys(id)
+  const keys = deviceKeys(id)
+  const needsEQ = eqProbe(keys)
+  return (s: InsertFrame, open: boolean) => {
+    if (open && ((s[keys.audioGlueMix] ?? 0) > 0 && (s[keys.audioGlueBypass] ?? 0) < 0.5 ||
+        (s[keys.audioTapeBypass] ?? 1) < 0.5 && (s[keys.audioTapeMix] ?? 100) > 0)) return false
+    if ((s[tone.Bypass] ?? 0) < 0.5 && (s[tone.Model] || s[tone.Low] || s[tone.Mid] || s[tone.High])) return false
+    return !needsEQ(s)
+  }
+}
+
+function crossfade(from: AudioParam, to: AudioParam, start: number, end: number) {
+  from.setValueAtTime(1, start)
+  from.linearRampToValueAtTime(0, end)
+  to.setValueAtTime(0, start)
+  to.linearRampToValueAtTime(1, end)
+}
+
 // Allow a 10 ms Glue tap, ~9 ms Converter filter and the moving tape
 // head to fill. Warmup exceeds the fade duration, so a previous ramp can
 // finish before the next transfer starts. The two gains always sum to one.
@@ -67,9 +90,43 @@ export function createInsert(
   let pending: Fade | undefined
   let solo: EQSolo | undefined
   let closed = false
-  const scope = followEQ(ctx.sampleRate, () => active?.eq?.scope, (next) => {
+  const isFlat = id !== 'Master' && !isReturn(id) && !parallelInput ? flatSource(id) : undefined
+  let wire: GainNode | undefined
+  let latestFlat: InsertFrame | undefined
+  let cancelUnplug: (() => void) | undefined
+  function unplug() {
+    if (!wire) return
+    cancelUnplug?.()
+    cancelUnplug = undefined
+    source.disconnect(wire)
+    wire.disconnect()
+    wire = undefined
+  }
+  function expand(inspect = false) {
+    if (latestFlat && wire) {
+      const next = insertPath(id, channelEffects, source, destination, key, undefined, library)
+      // Start flat so the first live edit gets its usual gain smoothing
+      // and sibling lookahead still waits for its delay line to fill.
+      next.update({}, 0, true, false)
+      if (inspect) next.update(latestFlat, 0, false, false)
+      latestFlat = undefined
+      active = next
+      const now = ctx.currentTime
+      if (!now) {
+        unplug()
+        next.level.value = 1
+      } else {
+        // Both paths carry unity. Finish before the 12 ms delay change.
+        crossfade(wire.gain, next.level, now, now + 0.004)
+        cancelUnplug = atAudioTime(ctx, now + 0.004, unplug)
+      }
+    }
+    return active
+  }
+  const scope = followEQ(ctx.sampleRate, () => expand(true)?.eq?.scope, (next) => {
+    if (next === solo) return
     solo = next
-    active?.eq?.scope.monitor(next)
+    expand(true)?.eq?.scope.monitor(next)
   })
   function finish(fade: Fade, keep = false) {
     if (pending === fade) pending = undefined
@@ -110,15 +167,9 @@ export function createInsert(
     } else {
       const start = now + warmup + (stagger ? transfer : 0)
       const end = start + transfer
-      const crossfade = (from: AudioParam, to: AudioParam) => {
-        from.setValueAtTime(1, start)
-        from.linearRampToValueAtTime(0, end)
-        to.setValueAtTime(0, start)
-        to.linearRampToValueAtTime(1, end)
-      }
-      crossfade(active.level, next.level)
-      if (active.reverb && next.reverb && !reversed) crossfade(active.reverb.feed, next.reverb.feed)
-      if (active.hole && next.hole) crossfade(active.hole.feed, next.hole.feed)
+      crossfade(active.level, next.level, start, end)
+      if (active.reverb && next.reverb && !reversed) crossfade(active.reverb.feed, next.reverb.feed, start, end)
+      if (active.hole && next.hole) crossfade(active.hole.feed, next.hole.feed, start, end)
       const fade: Fade = { path: active, start, end, cancel: atAudioTime(ctx, end, () => finish(fade)) }
       pending = fade
       fading.add(fade)
@@ -132,6 +183,18 @@ export function createInsert(
     area?: AreaResponse,
   ) {
     if (closed) return
+    if (!active && isFlat && !wait && !solo && !parallel && sameOrder(order, channelEffects) && isFlat(s, open)) {
+      latestFlat = s
+      if (!wire) {
+        wire = ctx.createGain()
+        wire.channelCountMode = 'explicit'
+        wire.channelCount = 2
+        source.connect(wire).connect(destination)
+        scope.refresh()
+      }
+      return
+    }
+    if (latestFlat) expand()
     const path = active && sameOrder(active.order, order) ? active : change(order, stagger)
     if (fading.size) {
       for (const fade of fading) {
@@ -143,6 +206,8 @@ export function createInsert(
   }
   function silence() {
     solo = undefined
+    latestFlat = undefined
+    unplug()
     for (const fade of fading) finish(fade)
     active?.close()
     active = undefined
@@ -152,9 +217,11 @@ export function createInsert(
     scope, silence,
     // Resolve on every read so an edit follows the replacement graph.
     tap(stage: InsertStage, release: (node: AudioNode) => void) {
-      return active?.tap(stage, release)
+      if (latestFlat && stage === 'Source') return source
+      return expand(true)?.tap(stage, release)
     },
     align(wait: number) {
+      if (wait && latestFlat) expand(true)
       active?.align(wait)
       for (const fade of fading) fade.path.align(wait)
     },
@@ -164,12 +231,12 @@ export function createInsert(
     updateMaster(s: InsertFrame, order: Order, stagger = false, area?: AreaResponse) {
       render(s, order, undefined, true, false, stagger, area)
     },
-    get hasEQ() { return !!active?.eq },
+    get hasEQ() { return !!latestFlat || !!active?.eq },
     get pendingGlue() { return active?.compressor?.ready },
     get processing() { return active?.processing() ?? false },
     get glue() { return active?.compressor?.meter },
     get tape() { return active?.deck?.meter },
-    get tapeStage() { return active?.deck },
+    get tapeStage() { return expand(true)?.deck },
     get hole() { return active?.hole },
     get converter() { return active?.sampler?.meter },
     get seconds() { return (active?.compressor?.seconds ?? 0) + (active?.sampler?.seconds ?? 0) },

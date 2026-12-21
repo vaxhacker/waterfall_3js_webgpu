@@ -108,7 +108,6 @@ studio-window#mixer:has(> sound-mixer[short]) {
     --edge: 12px;
   }
   .studio-actions,
-  .utilities instrument-menu,
   .copy-image,
   .brand {
     display: none;
@@ -389,6 +388,10 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-in
   .mobile-help img { width: 24px; }
   .tour-options { padding-inline: 3px; }
   .top { gap: 2px; }
+}
+@media (max-width: 329px) {
+  :host { --edge: 4px; }
+  .scene { padding-inline: 2px; }
 }
 @media (min-width: 661px) and (max-width: 720px) {
   .utilities { gap: 0; padding-inline: 1px; }

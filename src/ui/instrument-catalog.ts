@@ -3,6 +3,7 @@ import { fieldDials } from '../sim/field-design'
 import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
+import { calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
 import { headworksKeys } from '../sim/headworks-design'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
@@ -64,6 +65,8 @@ export const instruments = {
   ditto: {title:'DITT0', group:'Interface', keys:[]},
   orbita:{title:'Орбита',group:'Interface',keys:['audioTempo','audioSwing','audioRoot']},
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
+  gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
+  caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
@@ -177,6 +180,10 @@ export function scriptureDelayIdle(s: Settings) {
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  if (key === 'metalTension' && !materialInDose('gallium', s))
+    return { focus: 'tension', hint: 'Gallium uses the base liquid’s tension. Use Liquid metal in a secondary inlet to edit its tension separately.' }
+  if (key === 'magmaViscosity' && !materialInDose('caldera', s))
+    return { focus: 'viscosity', hint: 'Caldera uses the base liquid’s viscosity. Use Magma in a secondary inlet to edit its viscosity separately.' }
   if (key === 'worksCrest' && !s.worksSpill && !s.routes.worksSpill)
     return { focus: 'worksSpill', hint: 'Raise Spillway width to set the crest.' }
   const reason = scriptureTimingIdle(key, s)

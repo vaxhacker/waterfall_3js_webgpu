@@ -34,7 +34,7 @@ const tap = `
 
 // Bundled into the page by audio-lifecycle.mjs. The host reads node counts
 // after the outgoing deck has closed, always at the same point in the cycle.
-export async function soakPlayback(seconds, { audio, play, patch, next, hide, wake, wait }) {
+export async function soakPlayback(seconds, { audio, play, patch, next, hide, wake, wait, steady, pulses }) {
   const output = audio.output
   const ctx = output.context
   const url = URL.createObjectURL(new Blob([tap], { type: 'text/javascript' }))
@@ -48,10 +48,17 @@ export async function soakPlayback(seconds, { audio, play, patch, next, hide, wa
   monitor.port.onmessage = (e) => {
     levels = e.data
   }
+  // Count device loss during this interval separately from warmup and
+  // the four deliberate interruptions before the probe was attached.
+  const baseline = audio.timing
+  const change = (initial, current) =>
+    initial === undefined || current === undefined || current < initial ? null : current - initial
+  const origin = ctx.currentTime
   output.connect(monitor).connect(ctx.destination)
   const check = () => {
     if (output !== audio.output || audio.state !== 'running') throw Error('Lost the playback context')
     if (!levels || !Number.isFinite(levels.peak)) throw Error('Missing or non-finite PCM')
+    if (ctx.currentTime - origin > levels.seconds + 1) throw Error('Stalled audio probe')
   }
   let cycle = 0
   const start = performance.now()
@@ -61,44 +68,49 @@ export async function soakPlayback(seconds, { audio, play, patch, next, hide, wa
       // Prioritise ordinary continuous listening, including a long steady
       // section without any camera or user input. Alternate hidden intervals.
       const duration = Math.min(50, seconds / 4)
-      const end = performance.now() + duration * 1000
+      const end = steady ? Math.min(start + seconds * 1000, performance.now() + 30000) :
+        performance.now() + duration * 1000
       while (performance.now() < end) {
+        play(patch)
+        await wait(steady ? 1000 / 30 : 80)
+      }
+      check()
+      if (!steady) {
+        hide(true)
+        await wait(Math.min(6000, duration * 500))
+        check()
+        wake()
+        const previous = ctx.currentTime
+        await ctx.suspend()
+        await wait(700)
+        check()
+        if (ctx.currentTime <= previous) throw Error('The recovered audio clock stalled')
+        for (let n = 0; n <= 20; n++) {
+          const progress = n / 20
+          const incoming = progress >= 0.5
+          audio.transition(patch, { target: next, mode: 'Bitshift', progress, incoming, complete: n === 20 })
+          play(incoming ? next : patch)
+          await wait(50)
+        }
+        await wait(500)
+        audio.jump(next, patch)
         play()
-        await wait(80)
+        await wait(1200)
+        check()
       }
-      check()
-      hide(true)
-      await wait(Math.min(6000, duration * 500))
-      check()
-      wake()
-      const previous = ctx.currentTime
-      await ctx.suspend()
-      await wait(700)
-      check()
-      if (ctx.currentTime <= previous) throw Error('The recovered audio clock stalled')
-      for (let n = 0; n <= 20; n++) {
-        const progress = n / 20
-        const incoming = progress >= 0.5
-        audio.transition(patch, { target: next, mode: 'Bitshift', progress, incoming, complete: n === 20 })
-        play(incoming ? next : patch)
-        await wait(50)
-      }
-      await wait(500)
-      audio.jump(next, patch)
-      play()
-      await wait(1200)
-      check()
       const timing = audio.timing
+      const lost = change(baseline?.underrunDuration, timing?.underrunDuration)
       const detail = {
         ...levels,
+        ...pulses(),
         cycle: ++cycle,
-        underruns: timing?.underruns ?? null,
-        lossMs: timing?.underrunDuration === undefined ? null : 1000 * timing.underrunDuration,
+        underruns: change(baseline?.underruns, timing?.underruns),
+        lossMs: lost === null ? null : 1000 * lost,
         cpus: navigator.hardwareConcurrency,
         baseMs: ctx.baseLatency * 1000,
         sampleRate: ctx.sampleRate,
       }
-      readings.push({ ...detail, ...(await window.samplePlayback(detail)) })
+      readings.push(steady ? detail : { ...detail, ...(await window.samplePlayback(detail)) })
     }
   } finally {
     output.disconnect(monitor)

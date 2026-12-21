@@ -437,7 +437,11 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
       let n=route.base;
       let ridge=vec3f(g.rockTrace[n+3u].w,g.rockTrace[n+4u].w,g.rockTrace[n+5u].w);
       let weights=max(vec3f(0.),1.-abs(4.*route.f-vec3f(1.,2.,3.)));
-      let lift=dot(weights,ridge)*(1.-smoothstep(0.,.4,time));
+      // Chords can cut through a rounded crown. Fit a parabola through
+      // the three interior samples, ignoring relief below one face cell.
+      // The correction vanishes at every sample and on the outer quarters.
+      let crown=max(0.,ridge.y-max(.05,.5*(ridge.x+ridge.z)));
+      let lift=(dot(weights,ridge)+crown*weights.y*(1.-weights.y))*(1.-smoothstep(0.,.4,time));
       path+=vec3f(0.,lift,lift);
       // Carry a thin skin around the bend before the filaments separate.
       let before=min(0.,elapsed);
@@ -591,6 +595,12 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   }
   let metal=phaseShare(2.,phases.weights);
   if(metal>0.){liquid=mix(liquid,silverBead(n,v,s),metal);}
+  let lava=phaseShare(5.,phases.weights);
+  if(lava>0.){
+    let age=.24+.37*(1.-exp(-d*.16));
+    let pixel=length(g.eye.xyz-r.world)*g.sampling.x/max(1.,g.screen.y);
+    liquid=mix(liquid,lavaSkin(track*1.48,age,pixel*1.48)+.038*reflection,lava);
+  }
   if(phases.seam>0.){liquid+=mixtureFoam(phases,noise(track*13.));}
   if(g.ice.x<=0.){return liquid;}
   // Frost stays anchored to the banks even while open water is moving.
@@ -1041,7 +1051,11 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         }
       }
     }
-    if(materialID==5.){color=magma(uv*vec2f(.71,2.4));}
+    if(materialID==5.){
+      let travel=sat(t);
+      let body=lavaSkin(warpUV*vec2f(.9,2.48),travel,waterPixel*1.71);
+      color=body*(.82+.24*strands+.13*fine)+light*(.015+.043*clump);
+    }
     if(materialID==7.){color=mix(color,vec3f(.67,.005,.021)*(.64+.83*fine),.86);}
     if(materialID==12.){
       let grit=noise(warpUV*vec2f(37.,81.)/g.sand.x);
@@ -1786,6 +1800,10 @@ fn materialSpray(id:u32,i:u32)->Particle {
     c=mix(c,bead,ingredientShare(2.));
     cover=mix(cover,smoothstep(0.,clamp(footprint,.046,.95),1.-r2),resolved*ingredientShare(2.));
   }
+  let molten=ingredientShare(5.);
+  if(molten>0.){
+    c=mix(c,lavaBead(v.attrs.z,r2,sat(v.grain.z/max(.01,g.physics.z))),molten);
+  }
   c+=fireLight(v.world,n,view,c,.38);
   return gradeSample(vec4f(gradeTarget(c,g.waterGrade),v.attrs.y*cover),
     Z_SPRAY,v.world.y,1.,v.speed,v.pos.xy);
@@ -1873,7 +1891,11 @@ fn particleColor(v:Particle)->vec4f {
   }
   c+=fireLight(v.world,n,normalize(g.eye.xyz-v.world),c,0.38);
   if(kind>0.){c*=0.75+0.46*noise(v.uv*22.+v.attrs.z);}
-  if(kind==0.){c+=pouredTint()*1.9*(finishShare(4.)+finishShare(5.));}
+  if(kind==0.){
+    c+=pouredTint()*1.9*finishShare(4.);
+    let molten=finishShare(5.);
+    if(molten>0.){c=mix(c,lavaBead(v.attrs.z,r2,sat(1.-v.world.y*.14)),molten);}
+  }
   return vec4f(select(c,gradeTarget(c,g.waterGrade),kind==0.),v.attrs.y*select(1.,0.61+0.38*r2,kind==0.));
 }
 

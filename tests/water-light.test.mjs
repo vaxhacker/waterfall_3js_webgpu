@@ -50,20 +50,15 @@ test('mercury is a conductor at the measured green wavelength, including the gra
 })
 
 test('the public water and metal controls support user modulation and reset a two-fluid mix', () => {
-  const fields = [m.mercuryBank, m.lightBank].flatMap((b) => [
-    ...b.fields,
-    ...b.groups.flatMap((g) => g.fields),
-  ])
+  const fields = [...m.galliumKeys, ...m.lightBank.fields, ...m.lightBank.groups.flatMap((g) => g.fields)]
   for (const key of Object.keys(m.waterLight.controls)) {
     assert.ok(m.assignable(key), key)
     assert.ok(m.waterLight.advice[key].length > 22)
     assert.ok(fields.includes(key), key)
   }
-  for (const patch of Object.values(m.mercuryBank.recipes)) {
-    const merged = m.applyPatch(
-      { ...m.defaults, liquidB: 'Honey', liquidMix: 100 },
-      { ...m.mercuryBank.base, ...patch },
-    )
+  for (const item of m.galliumPrograms) {
+    const initial = item.name === 'Pure mercury' ? { ...m.defaults, liquidB: 'Honey', liquidMix: 100, mixDoseC: 10 } : m.defaults
+    const merged = m.applyPatch(initial, m.materialEdit('gallium', initial, item.patch))
     m.validateSettings(merged)
     assert.equal(merged.liquidMix, 0)
     assert.equal(merged.liquid, 'Liquid metal')

@@ -16,11 +16,18 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-## Preview 29 · in progress
+## Preview 29 · in review
 
-- [ ] **Gallium.** Give liquid metal its own App with a deformable, reflective bead. Stretch the neck, split and rejoin the drop. Tie reflectivity, roughness, tension, drop shape, wetting and impact to the scene.
-- [ ] **Caldera.** Shape a lava channel and drag the cooling front. Test hot flow, crust, plate size, fracture and pulses on the waterfall and pool.
-- [ ] **Integration.** Use Liquid Love's recipe for both. Verify presets, doses, switches, modulation, menus, keyboard, touch, scene files, links, real rendered frames and ordinary water.
+- [x] **Apps launcher.** Match the desktop with a glass waterfall orb or a square pixel tile. Give it a stable click target and direct access from the phone toolbar. Preserve keyboard search, return focus, desktop themes and reduced motion. Check 328 layouts, including the narrowest tour toolbar.
+- [x] **[Black Transit](../reviews/MATERIAL-29.md#lava-on-the-ledges).** Divert magma around both side ledges. Let the second impact renew the molten surface. Check the moving GPU mesh, three camera views, mixed liquids and dry controls. Fit the curved ledge in Last Light and rerun all 6,230 sampled contacts across four scenes.
+- [x] **Mixer cost.** Share finished grain and short note paths. Start untouched stereo strips with a single gain and crossfade in the full processing graph when needed. Keep live edits, taps, delay alignment and insert ordering.
+- [x] **Playback diagnosis.** Add a steady-scene option to the long playback check, separate from simulated device interruptions. Track real Safari verification above.
+
+- [x] **[Gallium](../reviews/MATERIAL-29.md#shape-the-metal).** Give liquid metal its own App with a deformable, reflective bead. Stretch the neck, split and rejoin the drop. Tie reflectivity, roughness, tension, drop shape, contact spread and impact to the scene.
+- [x] **[Caldera](../reviews/MATERIAL-29.md#move-the-cooling-front).** Shape a lava channel and drag the cooling front. Test hot flow, crust, plate size, fracture and pulses on the waterfall and pool.
+- [x] **Integration.** Use Liquid Love's recipe for both. Verify presets, doses, switches, modulation, menus, keyboard, touch, scene files, links, real rendered frames and ordinary water.
+
+- [ ] Confirm the hosted files and version.
 
 ## Preview 28 · published
 

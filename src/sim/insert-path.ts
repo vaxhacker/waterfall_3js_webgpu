@@ -38,6 +38,26 @@ function reader<K extends Port, T extends Record<K, number>>(
   }
 }
 
+export function eqProbe(keys: ReturnType<typeof deviceKeys>) {
+  // A legacy strip can contain a flat EQ without an explicit rack entry.
+  // Frequency, Q and on/off have no effect with unity gain. Probe only
+  // fields that can wake a flat stereo path, even on a reused live frame.
+  const shapes = bands.map(({ id }) => ({
+    gain: keys[eqKey('audio', `${id}Gain`)],
+    type: keys[eqKey('audio', `${id}Type`)],
+  }))
+  return (s: InsertFrame) => {
+    if ((s[keys.audioEqBypass] ?? 0) >= 0.5 || s[keys.audioEqMix] === 0) return false
+    if (s[keys.audioEqMode] || s[keys.audioEqTrim] || s[keys.audioEqLowCut] ||
+        (s[keys.audioEqHighCut] ?? 20000) < 20000) return true
+    for (const band of shapes) {
+      const shape = filterChoices[Math.round(s[band.type] ?? 0)]
+      if (!shape || s[band.gain] || !hasGain(shape[1])) return true
+    }
+    return false
+  }
+}
+
 /** One physical route. Each correction worklet sums with its own dry wire
  * before the next device. A return tape head produces the wet signal alone.
  * Parallel injection belongs to this route, so an empty replacement can't
@@ -117,24 +137,7 @@ export function insertPath(
   if (end !== output) connect(alignment?.output ?? end, output)
   output.connect(destination)
 
-  // A legacy strip can contain a flat EQ without an explicit rack entry.
-  // Frequency, Q and on/off have no effect with unity gain. Probe only
-  // fields that can wake a flat stereo path, even on a reused live frame.
-  const shapes = eq ? bands.map(({ id }) => ({
-    gain: keys[eqKey('audio', `${id}Gain`)],
-    type: keys[eqKey('audio', `${id}Type`)],
-  })) : []
-  function needsEQ(s: InsertFrame) {
-    if (first || eq?.processing || eq?.observed) return true
-    if ((s[keys.audioEqBypass] ?? 0) >= 0.5 || s[keys.audioEqMix] === 0) return false
-    if (s[keys.audioEqMode] || s[keys.audioEqTrim] || s[keys.audioEqLowCut] ||
-        (s[keys.audioEqHighCut] ?? 20000) < 20000) return true
-    for (const band of shapes) {
-      const shape = filterChoices[Math.round(s[band.type] ?? 0)]
-      if (!shape || s[band.gain] || !hasGain(shape[1])) return true
-    }
-    return false
-  }
+  const needsEQ = eq && eqProbe(keys)
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
   const readTape = deck && (aux
     ? reader(headKeys.map(name => tapeKey(id, name)), tape.defaults)
@@ -189,8 +192,8 @@ export function insertPath(
     parallel = feed
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
     tone?.update(s)
-    if (eq && readEQ) {
-      deferred = needsEQ(s) ? undefined : s
+    if (eq && readEQ && needsEQ) {
+      deferred = first || eq.processing || eq.observed || needsEQ(s) ? undefined : s
       if (!deferred) eq.update(readEQ(s))
     }
     if (hole && readHole) {

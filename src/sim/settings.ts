@@ -55,6 +55,7 @@ import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, t
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
+import { ingredientDials, lava } from './lava'
 import { beadShape } from './drop-profile'
 import { saverDefaults, saverControls, saverScenes } from './saver'
 import { moteDefaults, moteControls } from './motes'
@@ -314,6 +315,8 @@ export const motionDefaults = {
   ...moteDefaults,
   ...night.defaults,
   ...altarDefaults,
+  ...lava.defaults,
+  ...ingredientDials.defaults,
   ...beadShape.defaults,
   ...terminal.defaults,
   ...saverDefaults,
@@ -759,6 +762,8 @@ export const controls = {
   ...moteControls,
   ...night.controls,
   ...altarDials.controls,
+  ...lava.controls,
+  ...ingredientDials.controls,
   ...beadShape.controls,
   ...terminal.controls,
   ...saverControls,

@@ -17,7 +17,8 @@ import { liquidKeys, walkerKeys } from './liquid-programs'
 import styles from './styles/pour-scope.css'
 
 const pourFields = [
-  ...liquidKeys, ...walkerKeys, 'flow', 'temperature', 'gravity', 'freeze', 'iceGrowth', 'iceHours',
+  ...liquidKeys, ...walkerKeys, 'magmaViscosity', 'metalTension',
+  'flow', 'temperature', 'gravity', 'freeze', 'iceGrowth', 'iceHours',
   'fallDirection', 'riverEnabled', 'riverLinked', 'riverWidth', 'riverDepth', 'riverSpeed',
   'reach', 'lip', 'fallStrength', 'waterfallShape', 'jetLaunch', 'jetAir', 'gasPressure', 'airTemp',
   'fallThickness', 'crestRefract', 'crestClarity', 'worksEnabled',

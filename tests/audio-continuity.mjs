@@ -2,7 +2,10 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
-export function playbackTests({ playbackLatency, playbackStats, PulseClock, scheduleAhead, processorSource, tapeSource, watchMeter }) {
+export function playbackTests({
+  audioDefaults, audioNodes, createMixer, mixerBuses, playbackLatency, playbackStats,
+  PulseClock, scheduleAhead, processorSource, tapeSource, watchMeter,
+}) {
   test('only a small reported CPU budget requests extra playback headroom', () => {
     for (const count of [1, 2, 3, 4]) assert.equal(playbackLatency(count), 0.048)
     for (const count of [undefined, 0, NaN, -1, 2.5, 5, 8, 24, Infinity]) assert.equal(playbackLatency(count), 0.024)
@@ -17,6 +20,93 @@ export function playbackTests({ playbackLatency, playbackStats, PulseClock, sche
     ]) assert.equal(read(patch), undefined)
     assert.deepEqual(read({}), { underrunEvents: 4, underrunDuration: 0.029 })
     assert.deepEqual(read({ underrunEvents: 0, underrunDuration: 0 }), { underrunEvents: 0, underrunDuration: 0 })
+  })
+
+  test('untouched strips stay flat until a live edit, inspection or shared delay needs the rack', async () => {
+    const filters = [], markers = new Set()
+    let gains = 0
+    const param = () => ({
+      value: 1, ramps: [], cancelScheduledValues() {}, setTargetAtTime() {}, setValueAtTime() {},
+      linearRampToValueAtTime(value, time) { this.ramps.push([value, time]) },
+    })
+    const node = () => ({
+      context: ctx, targets: new Set(),
+      connect(target) { this.targets.add(target); return target },
+      disconnect(target) {
+        if (!target) this.targets.clear()
+        else assert.ok(this.targets.delete(target), 'only disconnect an existing wire')
+      },
+    })
+    const ctx = {
+      state: 'running', currentTime: 0, sampleRate: 48000,
+      audioWorklet: { async addModule() { throw Error('unavailable') } },
+      createGain() { gains++; return { ...node(), gain: param() } },
+      createStereoPanner: () => ({ ...node(), pan: param() }),
+      createDelay: () => ({ ...node(), delayTime: param() }),
+      createBiquadFilter() {
+        const filter = { ...node(), frequency: param(), Q: param(), gain: param() }
+        filters.push(filter)
+        return filter
+      },
+      createConstantSource: () => ({
+        ...node(), offset: param(), start() { markers.add(this) }, stop(time) { this.end = time ?? ctx.currentTime },
+      }),
+    }
+    ctx.destination = node()
+    const advance = time => {
+      ctx.currentTime = time
+      for (const marker of markers) if (marker.end <= time) {
+        markers.delete(marker)
+        marker.onended?.()
+      }
+    }
+    const desk = createMixer(audioNodes(ctx), ctx.destination, node(), ctx.destination)
+    const s = { ...audioDefaults, audioMixBirdsMute: 1, audioFxBirdsTapeBypass: 0, audioFxBirdsTapeMix: 100,
+      audioFxBirdsGlueMix: 80, audioFxBirdsGlueBypass: 0 }
+    desk.update(s)
+    const cold = gains
+    assert.ok(cold <= 4 * mixerBuses.length + 2)
+    const falls = desk.insert('Falls')
+    assert.ok(falls.hasEQ && !falls.processing)
+    const birds = desk.insert('Birds')
+    assert.equal(birds.tape, undefined)
+    assert.equal(birds.glue, undefined)
+    const [wire] = desk.inputs.Falls.targets
+    advance(1)
+    s.audioMixFallsMidHz = 5100
+    desk.update(s)
+    assert.equal(gains, cold)
+    falls.scope.monitor({ lane: 0, band: 2 })
+    assert.equal(filters.at(-1).frequency.value, 5100, 'solo uses the latest skipped frequency')
+    const tap = stage => falls.tap(stage, () => {})
+    assert.equal(tap('Source'), desk.inputs.Falls)
+    assert.equal(new Set(['Source', 'Channel', 'Tape', 'EQ', 'Glue'].map(tap)).size, 5)
+    assert.deepEqual(wire.gain.ramps, [[0, 1.004]])
+    assert.deepEqual(tap('Glue').gain.ramps, [[1, 1.004]])
+    advance(1.01)
+    assert.equal(desk.inputs.Falls.targets.size, 1)
+    assert.equal(wire.targets.size, 0)
+    falls.scope.monitor()
+    s.audioMixBirdsMute = 0
+    s.audioToneBellsLow = 3
+    s.audioMixFieldBass = 3
+    desk.update(s)
+    assert.ok(desk.insert('Bells').processing && desk.insert('Field').processing)
+    await desk.ready
+    assert.equal(birds.tape.state, 'unavailable')
+    assert.equal(birds.glue.state, 'unavailable')
+    s.audioMixBirdsMute = 1
+    desk.update(s)
+    assert.equal(birds.tape, undefined)
+    assert.equal(birds.glue, undefined)
+    desk.align({ sources: 0.01, returns: 0 })
+    for (const { id } of mixerBuses) assert.equal(desk.insert(id).seconds, 0.01)
+    desk.silence()
+    advance(2)
+    desk.update(audioDefaults)
+    desk.close()
+    for (const input of Object.values(desk.inputs)) assert.equal(input.targets.size, 0)
+    assert.equal(markers.size, 0)
   })
 
   test('hidden Tape and Glue meters stop sending messages while their audio continues', () => {
@@ -194,7 +284,7 @@ export async function renderPlayback(page, source) {
   const info = JSON.stringify(result)
   assert.ok(result.level > 0.001 && result.difference < 1e-6, info)
   assert.ok(result.lag >= 0 && result.lag < 0.009 && result.release > 1e-5 && result.after < 1e-6, info)
-  assert.ok(result.coldGains <= 10 * result.strips && result.extraGains === 0, info)
+  assert.ok(result.coldGains <= 4 * result.strips + 2 && result.extraGains === 0, info)
   assert.ok(result.residual < 1e-5, info)
   assert.ok(result.carrier > 0.02 && result.jump < 0.01, info)
   console.log('Audio continuity', result)
