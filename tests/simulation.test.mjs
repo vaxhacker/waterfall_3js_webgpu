@@ -1,3 +1,4 @@
+import './weather-regions.test.mjs'
 import './carrier.test.mjs'
 import './chant.test.mjs'
 import './synth.test.mjs'

@@ -52,6 +52,18 @@ export async function checkLauncher(root, page, apps) {
   await dialog.locator('[data-app="agate"]').hover()
   await preview.locator('rhythm-studio').waitFor({ state: 'visible' })
   assert.equal(await previewGlass.evaluate(e => e.inert), true)
+  await previewGlass.evaluate(el=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  const fit = await previewGlass.evaluate(el=>{
+    const box=el.getBoundingClientRect()
+    const face=el.firstElementChild.getBoundingClientRect()
+    const {boxShadow,backgroundColor}=getComputedStyle(el)
+    return {
+      fits:face.left>=box.left-1 && face.top>=box.top-1 && face.right<=box.right+1 && face.bottom<=box.bottom+1,
+      fills:Math.max(face.width/box.width,face.height/box.height)>.985,
+      bare:boxShadow==='none'&&backgroundColor==='rgba(0, 0, 0, 0)'
+    }
+  })
+  assert.deepEqual(fit,{fits:true,fills:true,bare:true})
   assert.equal(await search.evaluate(e => e.matches(':focus')), true)
   assert.equal(await preview.locator('instrument-view').count(), 1)
   await page.screenshot({ path: '.cache/apps-directory.png' })

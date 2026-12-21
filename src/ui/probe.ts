@@ -13,6 +13,7 @@ import { LitElement, html, nothing } from 'lit'
 import type { Reading } from '../gpu/probe'
 import type { Settings } from '../sim/settings'
 import { emit } from './fields'
+import { WindowMotion } from './window-motion'
 import { icon } from './icons'
 
 const sourceHelp = {
@@ -28,6 +29,7 @@ export class SceneProbe extends LitElement {
     base: { attribute: false },
     endpoint: {},
     pinned: { type: Boolean },
+    folded: { type:Boolean,reflect:true },
     sampling: { type: Boolean },
     dosing: { type: Boolean },
     focusing: {type:Boolean},
@@ -44,6 +46,8 @@ export class SceneProbe extends LitElement {
   }
   declare reading: Reading | undefined
   declare pinned: boolean
+  declare folded: boolean
+  private readonly motion = new WindowMotion(this,'.pinned')
   declare base?: Settings
   declare endpoint?: string
   private original?: Settings
@@ -60,7 +64,7 @@ export class SceneProbe extends LitElement {
   declare listen: (bus: Bus) => (() => void) | undefined
   declare playing: boolean
   declare paused: boolean
-  static override styles = [...foundation, probeStyles]
+  static override styles = [...foundation,WindowMotion.styles,probeStyles]
   private readonly aim = new ProbeAim()
   private above = false
   private returning = false
@@ -69,6 +73,7 @@ export class SceneProbe extends LitElement {
     super()
     this.source = 'Display'
     this.area = 1
+    this.folded=false
     this.mark = -1
     this.copied = ''
   }
@@ -87,6 +92,7 @@ export class SceneProbe extends LitElement {
     return this.pinned || ['pinned', 'reading', 'area', 'source', 'sampling', 'dosing', 'focusing', 'compact', 'destination'].some(k => changed.has(k))
   }
   protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if(changed.has('pinned')) this.folded=false
     if ((changed.has('pinned') || changed.has('reading') || changed.has('endpoint')) && this.pinned && this.reading) {
       this.original=this.base??this.settings
       this.mark = -1
@@ -319,13 +325,14 @@ export class SceneProbe extends LitElement {
           style="--room:${100 * Math.max(p.y, 1 - p.y)}dvh"
           aria-label="Pinned scene probe" @keydown=${this.pinKey}
         >
-          <header>
-            <h2>${icon('probe', 17)}<span>${ramp ? 'Sampled ramp' : p.label}</span><i class="compact-swatch" style="background:${hex}"></i></h2>
+          <header @dblclick=${this.motion.toggle}>
+            <h2>${this.motion.handle('Probe',html`<span class="subject">${ramp ? 'Sampled ramp' : p.label}</span><i class="compact-swatch" style="background:${hex}"></i>`)}</h2>
             <button type="button" aria-keyshortcuts="Escape"
               @click=${() => emit(this, 'unpin', null)}>Unpin</button>
+            ${this.motion.foldControl('Probe','probe-detail')}
             ${this.closeButton(true)}
           </header>
-          <article>
+          <article id="probe-detail" ?hidden=${this.folded}>
             <div class="sample" role="status">${loupe}
               <div>${color}
                 <small>Original · ${pixel}${hdr}</small>

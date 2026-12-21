@@ -1,6 +1,6 @@
 import { html, LitElement, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { instruments, type InstrumentId } from './instrument-catalog'
+import type { InstrumentId } from './instrument-catalog'
 import { VisibleMeter } from './visible-meter'
 import previewStyles from './styles/app-preview.css'
 
@@ -38,15 +38,16 @@ export class AppPreview extends LitElement {
   private resize() {
     const screen = this.renderRoot.querySelector<HTMLElement>('.screen')
     const device = this.renderRoot.querySelector<HTMLElement>('.device')
-    if (!screen || !device?.offsetHeight) return
-    const k = Math.min(screen.clientWidth / device.offsetWidth, screen.clientHeight / device.offsetHeight)
-    device.style.transform = `translate(-50%, -50%) scale(${k})`
+    if (!screen || !device?.offsetHeight || !screen.clientWidth || !screen.clientHeight) return
+    // No letterbox. Use the same layout as an open instrument. Child
+    // controls can change its height when the patch or font is ready.
+    const scale = Math.min(screen.clientWidth / device.offsetWidth, screen.clientHeight / device.offsetHeight)
+    device.style.setProperty('--fit', String(scale))
   }
   protected override render() {
     return html`<div class="screen" inert>
       <div class="device">${keyed(this.app, this.preview(this.app))}</div>
-    </div>
-    <strong>${instruments[this.app].title}</strong>`
+    </div>`
   }
 }
 customElements.define('app-preview', AppPreview)

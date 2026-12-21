@@ -3,7 +3,7 @@ import { html, nothing, type ReactiveController, type ReactiveControllerHost } f
 import { emit } from './events'
 import styles from './styles/window-motion.css'
 
-type WindowHost=HTMLElement & ReactiveControllerHost & {folded: boolean}
+type WindowHost = HTMLElement & ReactiveControllerHost & { folded: boolean }
 
 interface Grab {
   readonly pointer: number
@@ -18,34 +18,52 @@ export class WindowMotion implements ReactiveController {
   private readonly observer = new ResizeObserver(() => this.fit())
   private readonly host: WindowHost
 
-  constructor(host: WindowHost) {
+  private panel: HTMLElement | undefined
+
+  constructor(
+    host: WindowHost,
+    private readonly panelSelector?: string,
+  ) {
     this.host = host
     host.addController(this)
   }
 
   hostConnected() {
     window.addEventListener('resize', this.fit)
-    this.observer.observe(this.host)
+    if (!this.panelSelector) this.bind(this.host)
+    else this.hostUpdated()
+  }
+  private bind(panel?: HTMLElement) {
+    if (panel === this.panel) return
+    this.observer.disconnect()
+    this.grab = undefined
+    this.panel = panel
+    if (panel) this.observer.observe(panel)
+  }
+  hostUpdated() {
+    if (this.panelSelector)
+      this.bind(this.host.shadowRoot?.querySelector<HTMLElement>(this.panelSelector) ?? undefined)
   }
   hostDisconnected() {
     window.removeEventListener('resize', this.fit)
-    this.observer.disconnect()
-    this.grab = undefined
+    this.bind()
   }
   focus() {
     this.host.shadowRoot?.querySelector<HTMLElement>('.handle')?.focus({ preventScroll: true })
   }
   private place(x: number, y: number) {
-    const host = this.host
+    const host = this.panel
+    if (!host) return
     const space = 8
     host.style.left = Math.max(space, Math.min(x, innerWidth - host.offsetWidth - space)) + 'px'
     host.style.top = Math.max(space, Math.min(y, innerHeight - host.offsetHeight - space)) + 'px'
   }
   private readonly fit = () => {
-    const host = this.host
+    const host = this.panel
+    if (!host) return
     if (!host.offsetWidth || !host.offsetHeight) return
     if (host.hasAttribute('floating')) this.place(host.offsetLeft, host.offsetTop)
-    else {
+    else if (!this.panelSelector) {
       // An automatic dock follows the viewport and CSS breakpoints. Never
       // pin the left edge just because a child changed its content height.
       const ceiling = innerHeight - host.offsetHeight - 8
@@ -54,7 +72,8 @@ export class WindowMotion implements ReactiveController {
     }
   }
   private readonly dock = () => {
-    const host = this.host
+    const host = this.panel
+    if (!host) return
     this.grab = undefined
     host.style.removeProperty('left')
     host.style.removeProperty('top')
@@ -65,20 +84,22 @@ export class WindowMotion implements ReactiveController {
     this.fit()
   }
   private float(x: number, y: number) {
-    const host = this.host
+    const host = this.panel
+    if (!host) return
     const first = !host.hasAttribute('floating')
     host.setAttribute('floating', '')
     this.place(x, y)
     if (first) emit(host, 'dock-change', false)
   }
   private readonly begin = (event: PointerEvent) => {
-    if (!event.isPrimary || event.button !== 0) return
+    if (!this.panel || !event.isPrimary || event.button !== 0) return
+    const { left, top } = this.panel.getBoundingClientRect()
     const element = event.currentTarget as HTMLElement
     element.setPointerCapture(event.pointerId)
     this.grab = {
       pointer: event.pointerId,
-      x: event.clientX - this.host.offsetLeft,
-      y: event.clientY - this.host.offsetTop,
+      x: event.clientX - left,
+      y: event.clientY - top,
     }
   }
   private readonly move = (event: PointerEvent) => {
@@ -99,20 +120,27 @@ export class WindowMotion implements ReactiveController {
     event.stopPropagation()
     if (!step) return this.dock()
     const px = event.shiftKey ? 48 : 8
-    const host = this.host
-    this.float(host.offsetLeft + step[0] * px, host.offsetTop + step[1] * px)
+    const host = this.panel
+    if (!host) return
+    const { left, top } = host.getBoundingClientRect()
+    this.float(left + step[0] * px, top + step[1] * px)
   }
   readonly toggle = (event?: MouseEvent) => {
-    if (event?.composedPath().some((node) => node instanceof HTMLButtonElement || node instanceof HTMLInputElement)) return
+    if (
+      event
+        ?.composedPath()
+        .some((node) => node instanceof HTMLButtonElement || node instanceof HTMLInputElement)
+    )
+      return
     this.grab = undefined
     this.host.folded = !this.host.folded
   }
-  foldControl(label:string, content?: string) {
+  foldControl(label: string, content?: string) {
     const folded = this.host.folded
     return html`<button type="button" class="square" aria-label=${(folded ? 'Expand ' : 'Fold ') + label}
        aria-expanded=${!folded} aria-controls=${content ?? nothing}
        aria-description=${folded ? 'Show the controls again.' : 'Hide the controls and keep the title bar in place.'}
-       @click=${() => this.toggle()}>${icon(folded ? 'down' : 'minus',17)}</button>`
+       @click=${() => this.toggle()}>${icon(folded ? 'down' : 'minus', 17)}</button>`
   }
   handle(label: string, content: unknown) {
     const hint =

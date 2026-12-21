@@ -10,18 +10,33 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ### Playtest follow-up
 
+- [ ] Check Orrery on all 455 scenes, including the Earth in Lunar Falls, The Dreaming Reef, both suns in Two Dawns at Longdendale, and the methane bow in Amber Downpour.
+- [ ] Compare moving frames at the left rock contact in Last Light and Wind Through Reeds. Check Amber Thread focus at rest and on arrival.
+- [ ] Improve hemp silhouettes, translucency, veins and flowers with a source scan. Compare the six scenes up close and at distance.
+- [ ] Dedicated frog review. Check anatomy, eyes, skin, landing pose and contact with pads and water.
+
+- [ ] Measure the new windows, Apps launcher and device editors at desktop, laptop, short and narrow sizes. Publish visual comparisons, bounds, control spacing, movement and focus checks.
+- [ ] Keep the live Apps preview unframed. Scale the device to the available space without changing aspect ratio, moving the directory, duplicating audio or stealing focus.
+- [ ] Style UI Settings as a desktop Display panel. Compare every theme to the actual title bars, menus, fields and controls.
+- [ ] Check musical phrasing over time. Preserve swing, offbeats, polymeter and free ambient textures. Adjust competing attacks and unintended drift without snapping everything to a grid.
+- [x] [Regional weather](../REGIONAL-WEATHER.md). Fourteen editable presets in eight fictional places. Checked that camera, sound and other non-weather settings survive on all 455 scenes.
+- [ ] Sens0R for scene signals and environmental modulation. Keep Input focused on external source, level, processing and testing.
+- [ ] Add a magnifier beside the bottom tools. Follow or pin a location and adjust size, zoom, sampling and guides without moving the camera.
+- [x] Make Probe movable and keep it within reach when the viewport changes. Reuse window motion and verify dragging in Chrome.
+
 - [ ] Waterfall Designer leads Apps. Live shape, lip, flight, direction, flow envelope, laminar jet, sputter and atomizer share the scene settings. Keep Droplets independent.
 - [ ] App nicknames only. Preserve search by plain language and source names. GR1PH4ND for fluid motion. Walker House for syrups. Chroma Flow for dropping color or liquid into the current and tracing it.
 - [ ] Growroom for vegetation. Cannabis greenhouse styling, visible leaf response, foliage, growth and canopy placement.
 - [ ] Spectrascope. Waterfall and forest styling, selectable real audio views and sources. Avoid synthetic activity when stopped or silent.
 - [ ] Stronger visual identity for SKYYB0X1000.
-- [ ] Live toolbar indicators for Input, Mixer and Color. Use the existing signals only. Respect reduced motion and inactive windows.
+- [x] Live toolbar indicators for Input, Mixer and Color. Use the existing signals only. Respect reduced motion and inactive windows.
 - [ ] Remove inline tutorials, transient messages and duplicate navigation from devices. Keep values, actionable failures, keyboard labels and hover help.
 - [ ] Distinguish a played strike from accent amount. Map sidechain and LFO attacks on Didgeridoo, Steel Pan and Sankyoku. Audit similar performance controls.
 - [ ] The Dreaming Reef. Manual sky controls work before picking an orbit. Engaging orbital motion keeps the visible disc in frame.
 
 - [ ] Darkroom. Whole-chain Film Wet/Dry, ILFORD DELTA 400 and 3200, extended-red and experimental color stocks. Preserve older stock indices.
 - [ ] SCENE.EXE for demoscene compositing and JUL1A FRACTER for the separate Julia field. Keep material targeting and modulation.
+- [ ] A single editor for each setting. Pare down Simulation as Apps gain their own editors. Preserve Quick, pins, routes and search.
 - [ ] App directory. Hover or keyboard preview shows one current instrument in a fixed space. Never launch or change sound from a preview.
 
 - [ ] Beamz. Key light, celestial shafts and fixture haze with live source angles. Orrery owns orbital positions.
@@ -401,6 +416,8 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 - [ ] Model wet banks, moss retention, puddle drainage and tide markings after a flood.
 ## [1.5 · Branching history, tour timeline and living weather](ROADMAP.md#15)
 
+- [ ] Extend each regional climate with seeded local storm paths and seasonal variants. Make weather reproducible without locations, API keys or a live weather connection.
+- [ ] Research envelope followers for effect and scene parameters alongside existing sidechain routes.
 - [ ] Add autonomous, reproducible weather fronts with adjustable buildup, storm crossings, clearings, runoff, changing light, wind and responsive sound.
 
 - [ ] Give users a global branching history, multi-step undo and redo. Keep both branches after editing an earlier state.

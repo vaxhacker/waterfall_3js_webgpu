@@ -140,7 +140,7 @@ See the [studio checklist](STUDIO-CHECKLIST.md) for current evidence. The steps 
 
 - [ ] **Branching history.** Undo a scene edit, make a different edit and recover either version. A continuous drag is one edit. The global history identifies the scene, device or tour cue affected. Restoring sound settings must never open a microphone, unmute audio or resume a broadcast.
 - [ ] **Tour timeline editor.** Expand a wide timing strip from [Edit tour](../TOUR-TIMELINE.md). Arrange scenes, trim holds, shape transitions, scrub and loop without changing the quick playback view. The cue list and timeline edit the same data. Check JSON round trips and existing tours. The scope of optional automation lanes is still open.
-- [ ] **Living weather.** Seed weather fronts with controllable buildup, peak, crossing, clearing, runoff, wind, light and sound. Test long loops, replay and transitions.
+- [ ] **Living weather.** Seed weather fronts with controllable buildup, peak, crossing, clearing, runoff, wind, light and sound. Test long loops, replay and transitions. Carry the weather presets with fictional place names into regional storm patterns.
 
 ## 1.6
 

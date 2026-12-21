@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import { launcher } from './app-launcher.mjs'
+
+/** Capture the actual UI at device-pixel scale without mounting a second
+ * editor or altering the scene. Measurements use the transformed CSS box. */
+export async function auditPreviews(fixture, page, { samples, validate = true } = {}) {
+  const { trigger, dialog, search } = launcher(fixture)
+  const reports = []
+  const original = await fixture.evaluate((el) => JSON.stringify(el.lab.settings))
+  for (const [width, height, only] of samples ?? [
+    [1600, 900],
+    [1280, 720],
+    [1024, 660],
+    [820, 560],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await trigger.click()
+    await search.waitFor()
+    const ids = await dialog.getByRole('option').evaluateAll((rows) => rows.map((el) => el.dataset.app))
+    const preview = dialog.locator('app-preview')
+    const layout = await dialog.boundingBox()
+    for (const id of only ?? ids) {
+      await dialog.locator(`[data-app="${id}"]`).hover()
+      await preview.evaluate(async (el, wanted) => {
+        const end = performance.now() + 2500
+        while (el.app !== wanted && performance.now() < end)
+          await new Promise((resolve) => requestAnimationFrame(resolve))
+        await el.updateComplete
+        await document.fonts.ready
+        for (let i = 0; i < 4; i++) await new Promise((resolve) => requestAnimationFrame(resolve))
+      }, id)
+      const data = await preview.evaluate((el) => {
+        const fit = el.shadowRoot.querySelector('.screen')
+        const outer = el.shadowRoot.querySelector('.device')
+        const device = outer.querySelector('instrument-view')?.shadowRoot?.firstElementChild
+        const face = device?.getBoundingClientRect()
+        const bounds = outer.getBoundingClientRect()
+        const room = fit.getBoundingClientRect()
+        const css = getComputedStyle(fit)
+        const pair = (r) => (r ? [Math.round(r.width), Math.round(r.height)] : [0, 0])
+        return {
+          app: el.app,
+          layout: [outer.offsetWidth, outer.offsetHeight],
+          area: pair(room),
+          ui: pair(bounds),
+          face: pair(face),
+          tag: device?.localName,
+          stretch: device
+            ? [device.scrollWidth - device.clientWidth, device.scrollHeight - device.clientHeight]
+            : [],
+          centre: [
+            bounds.x + bounds.width / 2 - room.x - room.width / 2,
+            bounds.y + bounds.height / 2 - room.y - room.height / 2,
+          ],
+          edge: Math.min(
+            bounds.left - room.left,
+            room.right - bounds.right,
+            bounds.top - room.top,
+            room.bottom - bounds.bottom,
+          ),
+          coverage: Math.max(bounds.width / room.width, bounds.height / room.height),
+          frame: css.boxShadow !== 'none' || css.backgroundColor !== 'rgba(0, 0, 0, 0)',
+          inert: fit.inert,
+        }
+      })
+      const newBox = await dialog.boundingBox()
+      const drift = Math.max(...Object.keys(newBox).map((k) => Math.abs(newBox[k] - layout[k])))
+      reports.push({ width, height, drift, ...data })
+      if (
+        [
+          'agate',
+          'designer',
+          'skybox',
+          'darkroom',
+          'interface',
+          'grains',
+          'orrery',
+          'sensor',
+          'spectra',
+          'resort',
+        ].includes(id)
+      )
+        await page.screenshot({ path: `.cache/preview-${width}-${id}.png` })
+      if (validate) {
+        assert.equal(data.app, id)
+        assert.ok(
+          data.edge >= -1 &&
+            data.coverage >= 0.985 &&
+            data.centre.every((k) => Math.abs(k) < 1) &&
+            data.ui.every((n) => n > 40),
+          JSON.stringify(data),
+        )
+        assert.ok(data.inert && !data.frame && drift <= 1, JSON.stringify(data))
+      }
+    }
+    console.log(width, height, reports.length, 'previews')
+    await search.press('Escape')
+  }
+  await writeFile('.cache/preview-report.json', JSON.stringify(reports, null, 2))
+  assert.equal(await fixture.evaluate((el) => JSON.stringify(el.lab.settings)), original)
+  return reports
+}

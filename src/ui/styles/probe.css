@@ -182,11 +182,19 @@ header {
   padding: 10px 13px;
   border-bottom: var(--ui-stroke);
 }
+header .handle { gap:6px; }
+.pinned header { gap:5px; padding:4px 6px 4px 10px; }
+.pinned header h2 {flex:1;}
+.pinned[floating] {
+  transform:none;
+  bottom:auto;
+  max-height:calc(100dvh - 16px);
+}
 header button { color: var(--desk-head-ink, var(--aqua)); }
 header h2 {
   min-width: 0;
 }
-header h2 span {
+header h2 .subject {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

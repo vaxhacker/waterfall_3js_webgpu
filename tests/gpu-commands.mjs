@@ -103,6 +103,8 @@ const { outputFiles } = await build({
       'sim/share',
       'sim/equations',
       'sim/recipe',
+      'sim/regional-weather',
+      'sim/weather-input',
       'sim/modulation',
       'ui/water-light',
     ]

@@ -130,6 +130,9 @@ try {
     el.shadowRoot.append(sheet)
   })
   await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
+  if (process.env.WATERFALL_APP_LAYOUTS === '1') {
+    await (await import('./preview-layout.mjs')).auditPreviews(fixture, page)
+  }
   await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
   console.log(JSON.stringify(failures))
   assert.deepEqual(issues, [])

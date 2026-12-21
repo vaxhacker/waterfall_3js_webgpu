@@ -1,3 +1,4 @@
+import { regionalWeather } from '../sim/regional-weather'
 import { materialSends } from './zone-sends'
 import { WindowMotion } from './window-motion'
 import './control-path'
@@ -403,7 +404,12 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Macaw flock', () => html`${this.control('birdDetail')}${this.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}`)}
         ${this.group('Planets & moons', () => html`${this.orreryLink()}${this.settings.orreryEnabled ? '' : html`<small>Set an angular radius above zero to show each body.</small>`}${this.control('planetType')}${this.sliders('planet', 'longitude', 'latitude', 'rotation', 'earthLongitude', 'earthTilt', 'earthClouds', 'planetPhase', 'rings', 'ringTilt', 'orbitSpeed')}${this.control('moonType')}${this.sliders('moon', 'moonX', 'moonY', 'moonPhase', 'moonSpeed', 'craters', 'haze')}`)}
         ${this.group('Lightning', () => html`<small>Includes bright flashes. Set intensity to zero to disable.</small>${this.control('boltType')}${this.sliders('lightning', 'boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}`)}
-        ${this.group('Weather & storms', () => html`${this.control('weather')}${this.sliders('rain', 'slant', 'fallSpeed', 'flakes', 'fluff', 'mist', 'wetness')}`)}
+        ${this.group('Weather & storms', () => html`
+          <preset-picker subject="Weather" instant .settings=${this.settings} .recipes=${regionalWeather}
+            hint="Change precipitation, wind, mist and wetness. Lightning starts off."></preset-picker>
+          ${this.control('weather')}
+          ${this.sliders('rain', 'slant', 'fallSpeed', 'flakes', 'fluff', 'mist', 'wetness')}
+        `)}
         ${this.group('Ice waterfall', () => this.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency'))}
         ${this.group('Steam & cooling', () => html`${this.sliders('steam', ...steamKeys)}`)}
         ${this.group('Campfire & steam', () => html`<fire-controls .settings=${this.settings} .pins=${this.pins}></fire-controls>`)}

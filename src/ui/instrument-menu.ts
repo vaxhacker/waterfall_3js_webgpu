@@ -27,11 +27,12 @@ export class InstrumentMenu extends LitElement {
   declare preview?: AppPreviewRenderer
   declare private shown: InstrumentId | undefined
   private previewDelay = 0
+  private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
   private results = findApps()
 
   private peek(id?: InstrumentId) {
     clearTimeout(this.previewDelay)
-    if (!id || !this.preview || !this.expanded) {
+    if (!id || !this.preview || !this.expanded || !this.canPreview.matches) {
       this.shown = undefined
       return
     }
@@ -83,7 +84,9 @@ export class InstrumentMenu extends LitElement {
     // The mobile launcher may be low in the controls sheet. Fill the
     // visual viewport when a keyboard or landscape orientation leaves no room.
     const y = height - (button.bottom - top) > 300 ? Math.max(top + 8, button.bottom + 8) : top + 8
-    const w = Math.min(width >= 915 && this.preview ? 1112 : 760, width - 16)
+    const w = Math.min(this.preview && this.canPreview.matches ? 1400 : 760, width - 16)
+    if (!this.canPreview.matches) this.peek()
+    else if (!this.shown) this.peek(this.results.ids[Math.max(0, this.current)])
     style.width = `${w}px`
     style.left = `${Math.max(left + 8, Math.min(left + width - w - 8, button.right - w))}px`
     style.top = `${y}px`
@@ -183,7 +186,7 @@ export class InstrumentMenu extends LitElement {
         <small aria-live="polite">${ids.length} ${ids.length === 1 ? 'app' : 'apps'}</small>
       </label>
       <div class="browser">
-      <div id="choices" role="listbox" class="directory" aria-label="Available apps">
+      <div id="choices" role="listbox" class="directory" aria-label="Available apps"><div class="groups">
         ${groups.map(
           (column) => html`<div class="column">
           ${column.map(
@@ -193,7 +196,7 @@ export class InstrumentMenu extends LitElement {
           )}
         </div>`,
         )}
-      </div>
+      </div></div>
       ${
         ids.length && this.preview
           ? html`<div class="preview" aria-hidden="true">
