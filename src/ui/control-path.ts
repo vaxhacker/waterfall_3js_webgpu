@@ -6,6 +6,13 @@ import { inspectorGroup, pathFor } from './paths'
 import focus from './styles/focus.css'
 import styles from './styles/control-path.css'
 
+const windows = ['Input', 'Mixer', 'Color', 'Macros', 'Apps']
+/** The window a path leads to, as the end of its open event: open-mixer. */
+export function pathWindow(path: string) {
+  const [panel = ''] = path.split(' › ')
+  return windows.includes(panel) ? panel.toLowerCase() : undefined
+}
+
 /** A lightweight location hint for any control shown away from its panel. */
 export class ControlPath extends LitElement {
   static override properties = { field: {}, path: {}, link: { type: Boolean } }
@@ -17,9 +24,7 @@ export class ControlPath extends LitElement {
     const source = this.path ?? (this.field ? pathFor(this.field) : '')
     const path = source.replace(/^Color\b/, 'Apps › K0LORS')
     const [panel] = source.split(' › ')
-    const destination = panel === 'Input' || panel === 'Mixer' || panel === 'Color' || panel === 'Macros' || panel === 'Apps'
-      ? panel.toLowerCase()
-      : this.link || inspectorGroup(path) ? 'section' : undefined
+    const destination = pathWindow(source) ?? (this.link || inspectorGroup(path) ? 'section' : undefined)
     const label = this.field ? settingLabel(this.field) : 'this control'
     return html`${
       destination
