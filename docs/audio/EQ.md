@@ -1,17 +1,18 @@
 # Find a sound with the equalizer
 
-Press **L** for Mixer and click the small EQ curve on a strip. **Master** controls the entire output. Enable audio and choose **Wide banks**. Set **Edit** to **Side**, then choose **Solo Side** under **Listen** to hear the reflections. The orange curve drops sharply on the left where the preset removes bass from the sides. Press **Esc** to return to the full mix. Switch **EQ** off and back on to compare it with the original.
+Open **Mixer** with **L**. Choose the channel by name. Select **Add effect → Equalizer** if its rack has no EQ. An existing EQ keeps its position and settings. In the compact Mixer, expand the rack first. The same strip and insert follow the instrument in Apps.
 
-![Master EQ with Wide banks and Side selected. The orange Side curve and dashed Mid curve sit above the live spectrum and waveform. The fourth fader and its point are outlined.](EQ.png)
+**Try it on Master.** Enable audio. In the Equalizer preset menu, choose **Wide banks**. Set **Edit** to **Side** and check **Solo Side**. Listen for the stereo reflections as the orange curve rolls off the bass. Press **Escape** to hear the whole mix. Toggle **EQ** to compare the result with the original.
+
+![The Master EQ on Wide banks. Side is solid orange, Mid is dashed and the fourth point is selected over the signal traces.](EQ.png)
 
 ### Tune a band
 
-- Select a numbered cap, graph point or entry in **Band**. Selecting a band leaves its settings intact. Its controls and modulation assignments follow the selection.
-- Drag a cap for gain, or drag the matching point both vertically for gain and horizontally for frequency. A gray cap marked **Off** becomes active when moved. Use **Active** to switch the band off without losing its settings.
-- A notch, band-pass or cut uses **Q** on the fader and the graph’s vertical axis. Higher Q narrows the passband or adds resonance at a cut. Bells have a separate Q dial. Shelves have a fixed slope.
-- Hold **Shift** while dragging for fine edits. **Alt** with vertical motion adjusts a bell’s Q on the graph. Focus a point and use the **arrow keys** to adjust it or **Home** to reset the vertical control. Click the selected **Gain** or **Q** value to type a number.
-- Choose **Solo band** under **Listen** to hear the source frequencies around the selected band, even those removed by a notch. Selecting another point or cap moves the audition. **Esc** ends it. Output solo affects recordings.
-- In the Mixer, **Undo** or **Ctrl/⌘ Z** reverses one drag or preset. Add **Shift** for Redo. Choose the **Flat** preset to restore both curves. LFO and sidechain assignments stay in place.
+- Select a numbered point in the graph or choose a frequency from **Band**. The filter type, controls and modulation assignments follow your selection.
+- Drag sideways to adjust frequency. Drag up or down for gain. Notches, band-pass filters and cuts use the vertical axis for **Q**. Higher Q narrows the band or adds resonance at a cut.
+- Hold **Shift** to drag precisely. **Alt** with vertical motion changes the Q of a bell. With a point focused, use the arrow keys to adjust it or **Home** to reset its vertical control. Click **Gain** or **Q** to type a value.
+- Check **Mute** to bypass just that band. **Solo** isolates the frequencies around it, including those removed by a notch. Select another point to move the audition. Press **Escape** to end it. A solo on the output affects recordings.
+- **Undo** and **Redo** in the editor change EQ edits. **Ctrl/⌘ Z** undoes a drag or preset. Add **Shift** to redo.
 
 ### Read the display
 
@@ -27,6 +28,6 @@ Open **Input → Input EQ**. Choose **Kick focus** to follow the beat, **Middle 
 
 ### Design and checks
 
-The fader bank takes inspiration from the [GE-7 pedal](https://www.boss.info/us/products/GE-7/). The graph and channel editing draw on [EQ Eight](https://www.ableton.com/en/manual/live-audio-effect-reference/#eq-eight). The preview combines complex filter responses with the dry path using [Web Audio’s filter definitions](https://www.w3.org/TR/webaudio-1.1/#filters-characteristics) and the [Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/).
+The graph and channel editing draw on [EQ Eight](https://www.ableton.com/en/manual/live-audio-effect-reference/#eq-eight). The preview combines complex filter responses with the dry path using [Web Audio’s filter definitions](https://www.w3.org/TR/webaudio-1.1/#filters-characteristics) and the [Audio EQ Cookbook](https://www.w3.org/TR/audio-eq-cookbook/).
 
 Chrome offline renders at 32, 44.1 and 48 kHz covered all nine shapes, stereo isolation, solo, bypass and signal loss. Across 870 comparisons, the largest measured error above −60 dB was under 0.008 dB. Detector output to speakers stayed at zero. These are signal checks, independent of listening preference.

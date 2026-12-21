@@ -17,7 +17,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 **Running on a smaller GPU?** Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a lighter scene or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
-[Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
+[Before and after · Preview 17](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
 ## A minute at the falls
 
@@ -45,7 +45,7 @@ Keep a note about the shot in **Apps → DITT0**. Each preset has one editable d
 
 **Play with the picture.** Try **Apps → Darkroom → Silver falls** for a grainy black and white print. Use **Apps → Screensavers** to switch a program on or off. In **Apps → Glitch & Bash**, try **Prism edges** and drag the joystick. [See the video devices](docs/VIDEO.md).
 
-**Try a change while the scene runs.** Open **Apps → Droplets** and drag the outline. Open **Apps → SKYYB0X1000** and drag the sun. To play the falling water, switch on **Mixer → Master → Audio** and open **Apps → Grains**. [Explore the instruments](docs/STUDIO-MAP.md) or [follow the light through the waterfall](docs/reviews/FALLING-LIGHT.md).
+**Try a change while the scene runs.** Open [**Apps → Droplets**](docs/GUIDE.md#two-hands-on-the-water) and drag **Waist** to pinch the bead. Open **Apps → SKYYB0X1000** and drag the sun. To play the falling water, switch on **Mixer → Master → Audio** and open **Apps → Grains**. [Explore the instruments](docs/STUDIO-MAP.md) or [follow the light through the waterfall](docs/reviews/FALLING-LIGHT.md).
 
 **Try [Lunar Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1408fv5).** In **Fluid → Pressure & flight**, change the depth of the exposed water film and watch the spray whiten. [See the frame and the math](docs/reviews/LUNAR-FLIGHT.md).
 

@@ -2,6 +2,10 @@
 
 Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for an integrated GPU. [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) cut more work before the first frame. [Device limits](GUIDE.md#device-limits) lists every profile.
 
+## Audio under load
+
+The [Into K-Space playback study](reviews/PLAYBACK-17.md) compares 24 and 48 ms output buffers, measures missed playback on two CPUs and checks how the same windows handle blur, movement and folding under contention.
+
 ## Smaller GPUs in 1.4
 
 The browser test changed all six profiles, switched back to Auto fit and measured the positions of the dialog and its controls. Each stayed in place. A 16K scene request remained capped at a 640-pixel long edge. Reloading retained the manual choice and temporary links respected the lower limits. See [the test](../tests/device-limits.mjs).

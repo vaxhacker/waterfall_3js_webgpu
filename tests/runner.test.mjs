@@ -32,13 +32,15 @@ test('npm test statically imports every Node test file, including nested suites'
 test('browser selectors keep intentional combinations and reject shadowed or mistyped suites', () => {
   for (const options of [
     '', '--smoke-only --first-visit', '--tour-performance --prewarm', '--background --window-performance', '--interface --write-paths', '--smoke-only --source-windows', '--smoke-only --color', '--smoke-only --photo --sessions',
-    '--background --audio --environmental', '--background --two-cores --switch --opening',
+    '--background --audio --environmental', '--audio-soak', '--audio-soak --reported-cpus=8 --seconds=25', '--audio-soak --reported-cpus=2', '--background --audio-soak --seconds=15', '--background --two-cores --switch --opening',
     '--quality --gallery --scenes=0,97', '--balance --library --listen --scenes=351',
     '--balance --sound-tours --full --sensors --tour=Afterglow', '--smoke-only --pictures --preview-study',
   ]) checkTestSelection(['--serve', '--test', ...options.split(' ').filter(Boolean)])
 
   for (const options of [
-    '--interface --smoke-only', '--audio --toolbar', '--balance --audio', '--interface --capture',
+    '--audio-soak --reported-cpus=0', '--audio-soak --reported-cpus=2 --reported-cpus=8', '--audio --reported-cpus=2',
+    '--audio-soak --seconds=7201', '--audio-soak --seconds=11', '--audio-soak --seconds=120 --seconds=150',
+    '--audio-soak --audio', '--audio-soak --seconds=no', '--audio --seconds=120', '--interface --smoke-only', '--audio --toolbar', '--balance --audio', '--interface --capture',
     '--smoke-only --write-paths', '--smoke-only --links --capture', '--quality --probe',
     '--balance --sound-tours --library', '--quality --scenes=', '--audoi',
   ]) assert.throws(() => checkTestSelection(options.split(' ')), /--/, options)

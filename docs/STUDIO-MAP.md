@@ -31,14 +31,14 @@
 
 **Find and compare an effect.** Choose a strip. If it has no Equalizer, open **Add effect → Equalizer**. Drag a point for frequency and gain. In Mid/Side mode, listen to the Side signal and adjust the edges of a stereo field. Compare with bypass.
 
-## Fixed signal chains
+## Signal flow
 
 | Rack | Processing from top to bottom | Destination |
 | --- | --- | --- |
-| Source | Instrument → ordered inserts | Pan, dry level and independent sends to A and B |
-| Return A | [Echo or Multitap](audio/MULTITAP.md) → ordered inserts | Level and pan into the mix |
-| Return B | Reverb → ordered inserts | Level and pan into the mix |
-| Master | Mix → ordered inserts → Limiter | Playback and recording |
+| Source | Instrument → linked strip tone → ordered inserts | Pan, dry level and independent sends to A and B |
+| Return A | [Echo or Multitap](audio/MULTITAP.md) → strip tone → ordered inserts | Level and pan into the mix |
+| Return B | Reverb → strip tone → ordered inserts | Level and pan into the mix |
+| Master | Mix → strip tone → ordered inserts → Limiter | Playback and recording |
 
 On wide mixers A, B and Master stay in view as you move between sources. On a narrow screen scroll the strip bank sideways. Master stays pinned. Glue can use a channel’s own signal or a separate detector. Its lookahead selector trades response time for advance warning of peaks. The output guard stays in place when the editable limiter is bypassed.
 

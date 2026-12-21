@@ -137,6 +137,7 @@ try {
     sheet.textContent = '.loading{display:none}'
     el.shadowRoot.append(sheet)
   })
+  await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
   await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
   await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
   await (await import('./input-window.mjs')).checkInputWindow(fixture,page)

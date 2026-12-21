@@ -2,24 +2,27 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { readFile } from 'node:fs/promises'
+import { trackGraph } from './playback-soak.mjs'
 
 // Exercise the shipped patch and Web Audio graph in a fresh browser profile.
 // Headless Chrome disables timer throttling. Hold interval callbacks back for
 // one second while hidden, leaving actual audio processing and events alone.
-export function testPlaybackLife(files) {
+export function testPlaybackLife(files, duration = 0, reported = 0) {
   test('Chrome keeps Into K-Space sounding through timer throttling and repeated device interruptions', async () => {
+    assert.ok(duration === 0 || Number.isInteger(duration) && duration >= 12 && duration <= 7200)
     const { chromium } = await import('playwright-core')
     const { outputFiles } = await build({
       stdin: {
         resolveDir: process.cwd(),
         contents: `
+          import { soakPlayback } from './tests/playback-soak.mjs'
           import { FallsAudio } from './src/sim/sound'
           import { PulseClock } from './src/sim/pulse-clock'
           import { liveSettings } from './src/sim/modulation'
           import { preset, presets } from './src/sim/settings'
           import { riverFlow } from './src/sim/discharge'
           const named = name => preset(presets.findIndex(scene => scene.name === name))
-          window.fixture = { FallsAudio, PulseClock, liveSettings, named, riverFlow }
+          window.fixture = { soakPlayback, FallsAudio, PulseClock, liveSettings, named, riverFlow }
         `,
       },
       bundle: true, minify: true, write: false, target: 'es2022',
@@ -27,6 +30,10 @@ export function testPlaybackLife(files) {
     const browser = await chromium.launch({ channel: 'chrome', headless: true })
     try {
       const page = await browser.newPage()
+      if (reported) {
+        const cdp = await page.context().newCDPSession(page)
+        await cdp.send('Emulation.setHardwareConcurrencyOverride', { hardwareConcurrency: reported })
+      }
       const errors = []
       page.on('pageerror', e => errors.push(e.message))
       await page.route('https://cascade.test/**', async route => {
@@ -36,8 +43,10 @@ export function testPlaybackLife(files) {
         return route.fulfill({ contentType: 'audio/wav', body: await readFile('public/' + file) })
       })
       await page.goto('https://cascade.test/')
+      if (reported) assert.equal(await page.evaluate(() => navigator.hardwareConcurrency), reported)
       await page.addScriptTag({ content: outputFiles[0].text })
-      const result = await page.evaluate(async () => {
+      if (duration) await trackGraph(page)
+      const result = await page.evaluate(async seconds => {
         const { FallsAudio, PulseClock, named, liveSettings, riverFlow } = window.fixture
         const patch = named('Into K-Space')
         const next = named('Broken Orbit Club')
@@ -132,6 +141,9 @@ export function testPlaybackLife(files) {
           if (ctx.state === 'suspended') await ctx.resume()
         }
         const stable = output === audio.output && capture.track.readyState === 'live'
+        const soak = seconds ? await window.fixture.soakPlayback(
+          seconds, { audio, play, patch, next, hide, wake, wait },
+        ) : undefined
         const quiet = []
         for (const stop of [() => audio.holdFrame(), () => audio.update(0, 0, true), () => audio.mute()]) {
           stop()
@@ -152,10 +164,21 @@ export function testPlaybackLife(files) {
         await wait(100)
         const untouched = input.state
         await input.close()
-        return { initial, background, count, missed, interruptions, stable, quiet,
+        return { soak, initial, background, count, missed, interruptions, stable, quiet,
           dormant, contexts, permissions, untouched, state: audio.state, tempo: patch.audioTempo }
-      })
-      console.log('Into K-Space playback', JSON.stringify(result))
+      }, duration)
+      const { soak, ...summary } = result
+      console.log('Into K-Space playback', JSON.stringify(summary))
+      if (duration) {
+        const last = soak.at(-1)
+        assert.ok(last.seconds >= 0.95 * duration, 'audio must advance throughout the run')
+        assert.ok(last.peak > 0.001 && last.peak < 1.001, 'finite audible output with headroom')
+        assert.ok(last.longestSilenceMs < 100, 'unexpected signal drop in the master')
+        const baseline = soak.slice(0, 2)
+        assert.ok(last.heapMiB < 32 + Math.max(...baseline.map(row => row.heapMiB)))
+        assert.ok(last.nodes < 200 + Math.max(...baseline.map(row => row.nodes)))
+        assert.ok(last.sources < 60 + Math.max(...baseline.map(row => row.sources)))
+      }
       assert.deepEqual(errors, [])
       assert.equal(result.tempo, 128)
       assert.ok(result.initial > 0.001 && result.background > 0.001)

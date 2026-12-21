@@ -1,0 +1,125 @@
+// Optional long run of the same browser patch as the interruption regression.
+// The tap is silent. A UI analyser cannot see gaps between successive reads.
+const tap = `
+  class ContinuityProbe extends AudioWorkletProcessor {
+    silent = 0
+    worst = 0
+    frames = 0
+    peak = 0
+    next = 0
+
+    process(inputs, outputs) {
+      const block = outputs[0][0].length
+      for (let i = 0; i < block; i++) {
+        let level = 0
+        for (const channel of inputs[0]) level = Math.max(level, Math.abs(channel[i]))
+        this.peak = Math.max(level, this.peak)
+        this.silent = level < 1e-6 ? this.silent + 1 : 0
+        this.worst = Math.max(this.silent, this.worst)
+      }
+      this.frames += block
+      if (this.frames >= this.next) {
+        this.port.postMessage({
+          seconds: this.frames / sampleRate,
+          longestSilenceMs: 1000 * this.worst / sampleRate,
+          peak: this.peak,
+        })
+        this.next += sampleRate / 4
+      }
+      return true
+    }
+  }
+  registerProcessor('continuity-probe', ContinuityProbe)
+`
+
+// Bundled into the page by audio-lifecycle.mjs. The host reads node counts
+// after the outgoing deck has closed, always at the same point in the cycle.
+export async function soakPlayback(seconds, { audio, play, patch, next, hide, wake, wait }) {
+  const output = audio.output
+  const ctx = output.context
+  const url = URL.createObjectURL(new Blob([tap], { type: 'text/javascript' }))
+  try {
+    await ctx.audioWorklet.addModule(url)
+  } finally {
+    URL.revokeObjectURL(url)
+  }
+  const monitor = new AudioWorkletNode(ctx, 'continuity-probe')
+  let levels
+  monitor.port.onmessage = (e) => {
+    levels = e.data
+  }
+  output.connect(monitor).connect(ctx.destination)
+  const check = () => {
+    if (output !== audio.output || audio.state !== 'running') throw Error('Lost the playback context')
+    if (!levels || !Number.isFinite(levels.peak)) throw Error('Missing or non-finite PCM')
+  }
+  let cycle = 0
+  const start = performance.now()
+  const readings = []
+  try {
+    while (performance.now() - start < seconds * 1000) {
+      // Prioritise ordinary continuous listening, including a long steady
+      // section without any camera or user input. Alternate hidden intervals.
+      const duration = Math.min(50, seconds / 4)
+      const end = performance.now() + duration * 1000
+      while (performance.now() < end) {
+        play()
+        await wait(80)
+      }
+      check()
+      hide(true)
+      await wait(Math.min(6000, duration * 500))
+      check()
+      wake()
+      const previous = ctx.currentTime
+      await ctx.suspend()
+      await wait(700)
+      check()
+      if (ctx.currentTime <= previous) throw Error('The recovered audio clock stalled')
+      for (let n = 0; n <= 20; n++) {
+        const progress = n / 20
+        const incoming = progress >= 0.5
+        audio.transition(patch, { target: next, mode: 'Bitshift', progress, incoming, complete: n === 20 })
+        play(incoming ? next : patch)
+        await wait(50)
+      }
+      await wait(500)
+      audio.jump(next, patch)
+      play()
+      await wait(1200)
+      check()
+      const timing = audio.timing
+      const detail = {
+        ...levels,
+        cycle: ++cycle,
+        underruns: timing?.underruns ?? null,
+        lossMs: timing?.underrunDuration === undefined ? null : 1000 * timing.underrunDuration,
+        cpus: navigator.hardwareConcurrency,
+        baseMs: ctx.baseLatency * 1000,
+        sampleRate: ctx.sampleRate,
+      }
+      readings.push({ ...detail, ...(await window.samplePlayback(detail)) })
+    }
+  } finally {
+    output.disconnect(monitor)
+    monitor.port.close()
+    monitor.disconnect()
+  }
+  return readings
+}
+
+export async function trackGraph(page) {
+  const cdp = await page.context().newCDPSession(page)
+  const nodes = new Map()
+  cdp.on('WebAudio.audioNodeCreated', ({ node }) => nodes.set(node.nodeId, node.nodeType))
+  cdp.on('WebAudio.audioNodeWillBeDestroyed', ({ nodeId }) => nodes.delete(nodeId))
+  await cdp.send('WebAudio.enable')
+  await page.exposeFunction('samplePlayback', async (detail) => {
+    await cdp.send('HeapProfiler.collectGarbage')
+    const heap = await cdp.send('Runtime.getHeapUsage')
+    const sources = [...nodes.values()].filter((type) => /BufferSource|Oscillator/.test(type)).length
+    const sample = { nodes: nodes.size, sources, heapMiB: Math.round((heap.usedSize / 1048576) * 10) / 10 }
+    console.log('Playback sample', { ...detail, ...sample })
+    return sample
+  })
+}

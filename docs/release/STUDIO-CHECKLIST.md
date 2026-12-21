@@ -4,6 +4,18 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Preview 17 · release checks
+
+- [x] Complete the [459-scene review](../reviews/CATALOG-14.md). Compare the [final three groups](../reviews/PREVIEW-17.md), line up both breaks in ∞, and retest level changes around Plum Receiver.
+- [x] Show [EQ](../audio/EQ.md) on demand. Test a clean rack, explicit insert and removal, legacy gain and existing modulation on all 24 strips.
+- [x] Give Droplets fixed handles, live optical feedback and accessible adjustment. Check 140 drag targets across compact and full views.
+- [x] Light the notes on [Steel pan](../audio/steel-pan.md) and center the phrase presets. Test all 25 pitches on two simulated touch widths.
+- [x] Check Atari ST ink on desktop, small toolbar and phone. Complete the compact WebGPU control journey through display filters, desktop themes, vegetation, weather and object controls.
+- [x] Compare two playback buffers under graphics load. Verify Chrome follows the [requested buffer policy](../reviews/PLAYBACK-17.md) for reported counts of two and eight logical CPUs.
+- [x] Playback continued through 16 recoveries in 955.5 seconds. No silent PCM run. Chrome reported 720 ms missed output while other tests ran on this machine.
+- [x] TypeScript, project lint, catalog and build passed. Node passed 502, 443 and 87 tests across three groups. Two GPU-only cases were skipped there and the separate software Dawn suite passed 20/20. Chrome passed 124 audio tests, 328 toolbar layouts and found all 6,851 controls and 6,703 expected mappings.
+- [ ] Verify source, Pages and every published file.
+
 ## Preview 16 · published
 
 - [x] Check [tour layouts and reflection comparisons](../reviews/PREVIEW-16.md), including 320 px, the high-contrast Acid Test theme, fresh entry, held openings, saved tours and recovery from retired modes.
@@ -13,7 +25,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Verified [source bfdd3d3](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/bfdd3d3) on [Pages 2bcd3ce](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/2bcd3ce). All 95 public files matched the production build byte for byte, including the 16 recordings and both license files. The regular site served `1.4.0-preview.16` with build `99ffc252cd9a0823`.
 - [x] TypeScript, project lint, catalog generation and production build passed. The three Node groups passed 499, 443 and 87 checks. The native GPU run covered the two readback checks skipped by Node and passed all 20 suites. Chrome passed 122 audio checks, 328 toolbar layouts and two complete six-stop tour laps. Graphics testing used software adapters.
 - [x] The compact browser checks reached both animated previews, four LFO mappings, frozen orbit and PNG download. The remaining end-to-end sequence needs a selector update for the Liquid control and a fresh run.
-- [ ] Finish the [three open scene review groups](../reviews/CATALOG-14.md) and apply only tested revisions in a follow-up.
+- [x] Finish the [last three scene review groups](../reviews/CATALOG-14.md) and apply only tested revisions in a follow-up.
 
 ## Preview 15 · published
 
@@ -51,12 +63,12 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Put the '80s digital reverb anywhere in the rack, including Aviary. Verify independent tails across channels and returns and seamless edits. Keep the single draggable EQ accessible after every strip change.
 - [x] **BLKH0LE** gets a separate insert with extreme predelay, brilliant long decay, a controllable sustain and release, signal ducking and a live singularity. Check stability, bypass, latency, tail level, stereo width and many active instances.
 - [x] **2815** generates a late-night city. Hear cars pass on wet asphalt, tires and engines at different distances, distant sirens and a soft bed of city sound. Let it breathe without a strict beat. Keep weather independent. Check sparse intervals, distance, stereo motion and the mix with sustained synths.
-- [ ] Check long playback in Into K-Space across scene changes, hide, suspend, resume, disabled audio and a throttled event loop. Track hidden voices and memory over an extended run.
+- [x] [Check long playback in Into K-Space](../reviews/PLAYBACK-17.md) across scene changes, hide, suspend, resume, disabled audio and a throttled event loop. Track hidden voices and memory over an extended run.
 
 ### Image and performance
 
 - [x] Match the floating liquid reflections in the pool for spheres, beads and Möbius strips. Test mirrored highlights and transmission, scene reflections, angles and flicker in the Warp-style scenes.
-- [ ] Measure window responsiveness with several overlapping Apps and Mixer. Compare opaque, translucent, front, back, moved and collapsed windows. Keep live controls and shortcuts responsive.
+- [x] [Measure window responsiveness](../reviews/PLAYBACK-17.md) with several overlapping Apps and Mixer. Compare opaque, translucent, front, back, moved and collapsed windows. Keep live controls and shortcuts responsive.
 - [x] Add optional small, occasional workers on the factory roof. Verify scale, occlusion and contact with the roof before enabling them in any scene.
 
 ### Other requested studio work
@@ -71,7 +83,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] Measure menu placement, control reach, contrast, scrolling and live preview cost. Include Atari ST, narrow and high DPI layouts.
 - [ ] Check Riveria and Liminal Spaces in combination. Protect scenery outside the footprint and preserve shared water.
 - [x] Add four stereo water clips to Field recorder with independent loop markers and fades. Preserve the original Flowing water and the sample in Grains.
-- [ ] Refine Droplets, Steel pan and the forecast app. Keep the documented follow-up release boundaries.
+- [x] Refine Droplets and Steel pan.
+- [ ] Fit current weather controls into a dedicated forecast app. Keep changing weather fronts in 1.5.
 
 ## Preview 13 · playtest
 
@@ -97,7 +110,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [ ] Independent review of carrier pitch, intervals, harmonic motion, gain, measuring and bypass semantics. Check realistic hardware-inspired processing without claiming circuit-accurate emulation.
 - [x] Give the Divine Moment of Truth flower direct pitch and overtone control. Keep root and fifth attraction gentle, beat offset stable and pitch ribbon free.
-- [ ] Check Atari ST buttons in normal, selected, hovered, disabled and pressed states. Verify text and icons against actual surface colors.
+- [x] [Check Atari ST buttons](../reviews/PREVIEW-17.md) in normal, selected, hovered, disabled and pressed states. Verify text and icons against actual surface colors.
 - [ ] Compare 1.3.0 to 1.4 preview 13 on matched hardware, scenes and render budgets, including desktop interface and app overhead.
 
 - [x] **∞** · original atmospheric drum and bass sound presets, visual scenes and a tour. Keep the fast broken rhythm, half-time bass and free air moving independently. Search by infinity, Big Bud and drum and bass. All settings editable.
@@ -242,7 +255,7 @@ The launch check covered 1,228 startup and error layouts. The Apps check covered
 
 ### Catalog review
 
-[Per-scene checklist](../reviews/CATALOG-14.md) · 455 scenes in 65 collections. Each of the twelve groups receives a separate Astra 6.3 Max review of sound and picture. Check entries only after reviewing real render evidence.
+[Per-scene checklist](../reviews/CATALOG-14.md) · 459 scenes in 66 collections. All twelve groups have a sound and picture review. See [the final pass](../reviews/PREVIEW-17.md) for before-and-after frames, transition levels and test instructions.
 
 - [ ] Compare opening frames, musical roles, continuity, peaks and unnecessary noise. Record changes and reasons to preserve a scene.
 - [ ] Verify every changed recipe and replay the tour handoffs. Compare the final list against the live catalog so no scene can silently disappear.

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict'
 
 // Exercise the real voice and scheduler API without a speaker or a live
 // AudioContext. The shared interface fixture exposes these three imports.
-async function checkSteelSound(page) {
-  const audio = await page.evaluate(async () => {
+async function checkSteelSound(page, recipes) {
+  const audio = await page.evaluate(async presets => {
     const { audioNodes, createSteelPan, defaults } = window.model
     const base = { ...defaults, audioSteel: 74, audioTempo: 120 }
     async function render(patch, options = {}) {
       const s = { ...base, ...patch }
-      const { rate = 48000, seconds = 2.4, strokes = 16, manual = 0, stop } = options
+      const { rate = 48000, seconds = 2.4, strokes = 16, manual = 0, noteIndex = 7, stop } = options
       const ctx = new OfflineAudioContext(2, Math.ceil(rate * seconds), rate)
       const nodes = audioNodes(ctx)
       const voice = createSteelPan(nodes, ctx.destination)
@@ -18,7 +18,7 @@ async function checkSteelSound(page) {
       for (let i = 0; i < strokes; i++) {
         voice.pulse(s, i, 0.03 + tick * (i + (i % 2) * s.audioSwing / 100), tick)
       }
-      for (let i = 0; i < manual; i++) voice.play(7, 1)
+      for (let i = 0; i < manual; i++) voice.play(noteIndex, 1)
       const ms = performance.now() - t0
       const early = voice.read()?.note
       const paused = stop && ctx.suspend(0.072)
@@ -55,6 +55,11 @@ async function checkSteelSound(page) {
       audioSteelReach: 10, audioSteelMallet: 100, audioRoot: 330, audioTempo: 200,
     }
     return {
+      // On a fourths layout, every generated scale degree occupies
+      // the right half or the centreline. Measure complete phrases.
+      phrases: await Promise.all(presets.filter(s => s.audioSteelHits).map(patch =>
+        render({ ...patch, audioTempo: 112 }, { strokes: 64, seconds: 9 }))),
+      leftSide: await render(manual, { manual: 1, noteIndex: 5 }),
       normal: await render({}),
       again: await render({}),
       half: await render({ audioSteel: 37 }),
@@ -70,7 +75,13 @@ async function checkSteelSound(page) {
       close: await render(extreme, { stop: 'close', strokes: 16 }),
       stress: await Promise.all([32000, 44100, 48000, 96000].map(rate => render(extreme, { rate, strokes: 32, manual: 10 }))),
     }
-  })
+  }, recipes)
+  assert.equal(audio.phrases.length, 4)
+  for (const phrase of audio.phrases) {
+    assert.ok(phrase.left > 0 && phrase.right > 0)
+    assert.ok(Math.abs(10 * Math.log10(phrase.right / phrase.left)) < 0.5)
+  }
+  assert.ok(audio.leftSide.left > audio.leftSide.right * 1.5)
   assert.ok(audio.normal.peak > 0.05)
   assert.ok(Math.abs(audio.normal.left - audio.again.left) < 1e-9)
   assert.ok(Math.abs(audio.normal.right - audio.again.right) < 1e-9)
@@ -96,7 +107,6 @@ async function checkSteelSound(page) {
 }
 
 export async function checkSteelPan(page) {
-  await checkSteelSound(page)
   await page.evaluate(() => {
     const { defaults, palette, updateWindowStyle } = window.model
     const pan = document.createElement('steel-pan')
@@ -129,12 +139,32 @@ export async function checkSteelPan(page) {
   const picker = host.getByRole('combobox', { name: 'Steel pan preset' })
   const status = host.locator('.rhythm strong')
   try {
+    const recipes = await host.locator('preset-picker').evaluate(el => el.recipes.map(item => item.patch))
+    await checkSteelSound(page, recipes)
     assert.equal(await writes(), 0)
+    assert.equal(await host.locator('[data-note][tabindex="0"]').count(), 1)
+    assert.equal(await host.locator('[data-scale]').count(), 8)
     assert.equal(await host.locator('[data-note]').count(), 25)
     assert.equal(await host.getByRole('slider').count(), 6)
     assert.equal(await host.locator('.pattern i[data-hit]').count(), 5)
     assert.match(await status.innerText(), /off|paused/)
-    await note(0).click()
+    const quiet = await note(12).boundingBox()
+    await page.mouse.move(quiet.x + quiet.width / 2, quiet.y + quiet.height / 2)
+    await page.mouse.down()
+    assert.equal(await note(12).getAttribute('data-held'), '')
+    assert.equal(await host.locator('.pitch').innerText(), 'A4')
+    await page.mouse.up()
+    assert.equal(await host.locator('[data-held]').count(), 0)
+    await page.keyboard.down('Space')
+    assert.equal(await note(12).getAttribute('data-key'), '')
+    assert.equal(await note(12).locator('.focus').evaluate(el => getComputedStyle(el).opacity), '1')
+    await page.keyboard.up('Space')
+    assert.equal(await host.locator('[data-key]').count(), 0)
+    await page.keyboard.down('Enter')
+    await page.keyboard.press('ArrowDown')
+    assert.equal(await host.locator('[data-key]').count(), 0)
+    await page.keyboard.up('Enter')
+    assert.equal(await writes(), 0)
     await host.evaluate(e => { e.running = true })
     assert.match(await status.innerText(), /Raise Level/)
     await note(0).click()
@@ -169,11 +199,34 @@ export async function checkSteelPan(page) {
     await page.mouse.move(centre.x + centre.width / 2, centre.y + centre.height / 2, { steps: 9 })
     await page.mouse.up()
     assert.deepEqual((await played()).slice(-3).map(hit => hit.note), [0, 12, 24])
-    if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
-      await note(7).tap()
-      assert.equal((await played()).at(-1).note, 7)
+    // One pointer event traverses the inner ring in either direction.
+    await page.mouse.down()
+    await page.mouse.move(origin.x + origin.width / 2, origin.y + origin.height / 2)
+    await page.mouse.up()
+    assert.deepEqual((await played()).slice(-3).map(hit => hit.note), [24, 12, 0])
+    assert.equal(await host.locator('[data-held]').count(), 0)
+    const client = await page.context().newCDPSession(page)
+    try {
+      const touch = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+      const points = [origin, centre].map(({ x, y, width, height }, id) => ({ id, x: x + width / 2, y: y + height / 2 }))
+      const start = (await played()).length
+      await touch('touchStart', points)
+      assert.equal(await host.locator('[data-held]').count(), 2)
+      await touch('touchCancel', [])
+      assert.equal(await host.locator('[data-held]').count(), 0)
+      assert.deepEqual((await played()).slice(start).map(hit => hit.note), [0, 24])
+      const stylus = (type, force) => client.send('Input.dispatchMouseEvent', {
+        ...points[1], type, force, button: 'left', pointerType: 'pen', buttons: force ? 1 : 0,
+      })
+      for (const force of [0.15, 0.9]) {
+        await stylus('mousePressed', force)
+        await stylus('mouseReleased', 0)
+      }
+      const [soft, hard] = (await played()).slice(start + 2)
+      assert.ok(soft.velocity < 0.4 && hard.velocity > 0.9)
+    } finally {
+      await client.detach()
     }
-    const before = await writes()
     const volume = await read('audioSteel')
     const apply = button('Apply Steel pan preset')
     await picker.focus()
@@ -188,6 +241,13 @@ export async function checkSteelPan(page) {
     }
     assert.equal(await host.locator('.pattern i[data-hit]').count(), 0)
     assert.match(await status.innerText(), /by hand/)
+    assert.equal(await host.locator('[data-scale]').count(), 0)
+    await host.evaluate(e => {
+      e.readVoice = () => ({ time: 1, note: 12, level: 0.75, points: [[12, 0.75]] })
+    })
+    const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+    assert.equal(await host.locator('[data-ring]').count(), reduced ? 0 : 12)
+    await host.evaluate(e => { e.readVoice = undefined })
     await note(5).click()
     assert.equal((await played()).at(-1).note, 5)
     await dial('Hits per bar').press('ArrowRight')
@@ -197,6 +257,8 @@ export async function checkSteelPan(page) {
     assert.equal(await host.locator('.pattern i[data-hit]').count(), 16)
     await dial('Reach').press('Home')
     assert.equal(await read('audioSteelReach'), 0)
+    assert.equal(await host.locator('[data-scale]').count(), 1)
+    assert.equal(await note(0).getAttribute('data-scale'), '')
     await button('Edit value · Ring').click()
     const exact = host.getByLabel('Exact value · Ring')
     await exact.fill('1.67')
@@ -239,6 +301,37 @@ export async function checkSteelPan(page) {
       return errors
     })
     assert.deepEqual(overflow, [])
+    const layout = await host.evaluate(async e => {
+      const problems = []
+      const source = e.settings
+      const root = e.shadowRoot
+      const geometry = () => [...root.querySelectorAll('section, .pan, .display, flow-slider')].map(node => {
+        const { x, y, width, height } = node.getBoundingClientRect()
+        return [x, y, width, height].map(Math.round).join('/')
+      }).join(' ')
+      e.scrollTop = 0
+      for (const width of [245, 350, 390, 618, 650, 900]) {
+        e.style.width = `${width}px`
+        let expected
+        for (const patch of [
+          { audioSteel: 0 }, { audioSteel: 80, audioSteelHits: 0 },
+          { audioSteel: 80, audioSteelHits: 16, audioLevel: 0, audioRoot: 330, audioTempo: 200 },
+        ]) {
+          e.settings = { ...source, audioMixSteelMute: 0, ...patch }
+          await e.updateComplete
+          const current = geometry()
+          if (expected && expected !== current) problems.push([width, 'moving controls'])
+          expected = current
+        }
+        for (const field of root.querySelectorAll('[data-note]')) {
+          const { x, y, width: w, height: h } = field.getBoundingClientRect()
+          const target = root.elementFromPoint(x + w / 2, y + h / 2)
+          if (target?.closest('[data-note]') !== field) problems.push([width, field.dataset.note])
+        }
+      }
+      return problems
+    })
+    assert.deepEqual(layout, [])
   } finally {
     await host.evaluate(el => el.remove())
   }

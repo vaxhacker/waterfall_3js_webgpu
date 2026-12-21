@@ -7,7 +7,7 @@ const keys = [
 
 // The editor is a client of the scene clock. Keep a controllable clock in
 // the fixture so paused, hidden and reduced-motion views can be checked.
-export async function checkDroplets(page) {
+export async function checkDroplets(page, browser, bundle) {
   const previous = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.evaluate(() => {
@@ -122,6 +122,43 @@ export async function checkDroplets(page) {
     }
     assert.ok(await pixels() === original)
 
+    // Arrow keys, the marked ends and drags use the same physical direction.
+    for (const [key, arrow, value] of [
+      ['dropBend', 'ArrowRight', 1], ['dropAspect', 'ArrowDown', 1.01],
+      ['dropTaper', 'ArrowUp', 1], ['dropWaist', 'ArrowLeft', 1],
+    ]) {
+      const grip = handle(key)
+      await grip.press(arrow)
+      assert.equal(await read(key), value)
+      assert.equal(await grip.getAttribute('aria-valuenow'), String(value))
+      assert.equal(await host.locator('[data-grip]').getAttribute('data-control'), key)
+      await grip.dblclick()
+    }
+    const bend = handle('dropBend')
+    const box = await bend.boundingBox()
+    await bend.click({ position: { x: box.width - 12, y: box.height / 2 } })
+    assert.equal(await read('dropBend'), 1)
+    await bend.press('PageUp')
+    assert.equal(await read('dropBend'), 11)
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, box.y + 78)
+    assert.equal(await read('dropBend'), 11, 'orthogonal movement')
+    await page.keyboard.down('Shift')
+    await page.mouse.move(box.x + box.width / 2 + 48, box.y + 82)
+    await page.keyboard.up('Shift')
+    assert.equal(await read('dropBend'), 21, 'fine control')
+    await page.keyboard.press('Escape')
+    await page.mouse.move(box.x + 3, box.y + 130)
+    await page.mouse.up()
+    assert.equal(await read('dropBend'), 11, 'Escape restores the initial value and ends capture')
+    await bend.dblclick({ position: { x: box.width - 12, y: box.height / 2 } })
+    assert.equal(await read('dropBend'), 13, 'repeated taps on an arrow continue stepping')
+    await picker.selectOption('Falls')
+    await drag(loupe.locator('[data-joint="dropTaper"] circle'), 0, -24)
+    assert.deepEqual(await latest(), { dropTaper: 30 }, 'drag the point on the specimen')
+    await picker.selectOption('Falls')
+
     for (const [key, x, y] of [
       ['dropBend', 27, 0], ['dropAspect', 0, 26], ['dropTaper', 0, -41], ['dropWaist', -55, 0],
     ]) {
@@ -177,10 +214,18 @@ export async function checkDroplets(page) {
     await host.evaluate(el => { el.running = true })
     await idle()
     await dial('Rate').dblclick()
-    const pulse = await pixels()
+    const gripPositions = () => loupe.locator('.handle').evaluateAll(nodes => nodes.map(node => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return [x, y, width, height]
+    }))
+    const pulse = await pixels(), fixed = await gripPositions()
+    const tip = loupe.locator('[data-joint="dropAspect"] circle')
+    const length = await tip.getAttribute('cy')
     const tick = await host.evaluate(el => { el.time = .26; return el.reads })
     await page.waitForFunction(n => document.getElementById('droplet-test').reads > n, tick)
     assert.ok(await pixels() !== pulse, 'Motion follows the supplied simulation time')
+    assert.notEqual(await tip.getAttribute('cy'), length)
+    assert.deepEqual(await gripPositions(), fixed, 'controls stay still during a pulse')
     await host.evaluate(el => { el.running = false })
     await idle()
     const still = await pixels()
@@ -206,8 +251,21 @@ export async function checkDroplets(page) {
           el.style.width = `${width}px`
           const glass = el.shadowRoot.querySelector('drop-loupe').shadowRoot
           const frame = glass.querySelector('.glass-bed').getBoundingClientRect()
+          const grips = [...glass.querySelectorAll('.handle')]
+          for (const [i, grip] of grips.entries()) {
+            const r = grip.getBoundingClientRect()
+            if (r.width < 44 || r.height < 44 || r.left < frame.left || r.right > frame.right ||
+                r.top < frame.top || r.bottom > frame.bottom) failures.push([theme, width, grip.dataset.key, 'target'])
+            for (const other of grips.slice(i + 1)) {
+              const b = other.getBoundingClientRect()
+              if (Math.max(b.left - r.right, r.left - b.right, b.top - r.bottom, r.top - b.bottom) < 5)
+                failures.push([theme, width, grip.dataset.key, 'overlap'])
+            }
+          }
           for (const label of glass.querySelectorAll('.handle span')) {
             const rect = label.getBoundingClientRect()
+            if (glass.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) !== label.parentNode)
+              failures.push([theme, width, label.innerText, 'dead label'])
             if (rect.left < frame.left || rect.right > frame.right) failures.push([theme,width,label.innerText])
           }
           for (const item of [el, ...el.shadowRoot.querySelectorAll('drop-loupe, section, flow-slider, header, preset-picker')])
@@ -218,9 +276,91 @@ export async function checkDroplets(page) {
       return failures
     })
     assert.deepEqual(overflow, [])
+    await checkDropletTouch(browser, bundle)
     console.log('Droplet profiles, optical preview, handles, recipes, modulation, visibility and phone layouts passed')
   } finally {
     await host.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: previous ? 'reduce' : 'no-preference' })
+  }
+}
+
+// Mount the same instrument view used by a floating window. Its authored
+// value and the live, modulated shape can differ during a gesture.
+async function checkDropletTouch(browser, bundle) {
+  const page = await browser.newPage({
+    viewport: { width: 320, height: 760 }, hasTouch: true, deviceScaleFactor: 2, isMobile: true,
+  })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  const client = await page.context().newCDPSession(page)
+  try {
+    page.setDefaultTimeout(4500)
+    const origin = 'https://cascade.test/'
+    await page.route(origin, route => route.fulfill({
+      contentType: 'text/html',
+      body: '<meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}</style><flow-inspector hidden></flow-inspector>',
+    }))
+    await page.goto(origin)
+    await page.addScriptTag({ content: bundle })
+    await page.evaluate(() => {
+      const { defaults, applyPatch, updateWindowStyle } = window.model
+      const view = document.createElement('instrument-view')
+      view.id = 'touch-drops'
+      view.app = 'droplets'
+      view.base = { ...defaults, routes: { dropBend: 1 } }
+      view.settings = { ...view.base, dropBend: 62 }
+      view.playing = false
+      view.readTime = () => .14
+      view.edits = []
+      view.addEventListener('tune', e => {
+        view.edits.push(e.detail)
+        view.settings = view.base = applyPatch(view.base, e.detail)
+      })
+      updateWindowStyle(view.style, defaults)
+      document.body.append(view)
+    })
+    const host = page.locator('#touch-drops')
+    const glass = host.locator('drop-loupe')
+    const control = key => glass.locator(`.handle[data-key="${key}"]`)
+    await glass.getByText('22.76 mm').waitFor()
+    const initial = await glass.evaluate(el => {
+      const canvas = el.shadowRoot.querySelector('canvas')
+      return [el.settings.dropBend, el.live.dropBend, Math.round(canvas.width / canvas.clientWidth)]
+    })
+    assert.deepEqual(initial, [0, 62, 2])
+    const touch = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+    const at = async key => {
+      const box = await control(key).boundingBox()
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    for (const [key, dx, dy] of [
+      ['dropBend', 24, 3], ['dropAspect', 7, 38], ['dropTaper', 7, -31], ['dropWaist', -38, 4],
+    ]) {
+      const { x, y } = await at(key)
+      const before = await host.evaluate(el => el.edits.length)
+      await touch('touchStart', [{ x, y }])
+      assert.equal(await host.evaluate(el => el.edits.length), before)
+      await touch('touchMove', [{ x: x + dx, y: y + dy }])
+      await touch('touchEnd', [])
+      const patch = await host.evaluate(el => el.edits.at(-1))
+      assert.deepEqual(Object.keys(patch), [key])
+      assert.ok(patch[key] > (key === 'dropAspect' ? 1 : 0))
+      if (key === 'dropBend') assert.equal(patch[key], 30, 'drag starts at the authored value')
+      assert.deepEqual(await at(key), { x, y })
+      assert.equal(await glass.locator('[data-dragging]').count(), 0)
+    }
+    const waist = await control('dropWaist').boundingBox()
+    const read = () => host.evaluate(el => el.base.dropWaist)
+    const start = await read()
+    await page.touchscreen.tap(waist.x + 7, waist.y + waist.height / 2)
+    assert.equal(await read(), start + 1)
+    await touch('touchStart', [await at('dropTaper')])
+    await touch('touchCancel', [])
+    assert.equal(await glass.locator('[data-dragging]').count(), 0)
+    assert.equal(await page.evaluate(() => scrollY), 0)
+    assert.deepEqual(errors, [])
+  } finally {
+    await client.detach()
+    await page.close()
   }
 }

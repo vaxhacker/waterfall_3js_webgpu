@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {build} from 'esbuild'
 
-const sources = ['settings','config','infinity-design','infinity-cut','tours','scene-search','tour-search',
+const sources = ['settings','config','infinity-design','infinity-cut','infinity','tours','scene-search','tour-search',
   'modulation','strip-catalog','camera','crossfader','dynamics','share','sequencer','pulse-clock']
 const { outputFiles } = await build({
   stdin:{resolveDir:process.cwd(),contents:[
@@ -84,5 +84,48 @@ test('Infinity playback and display agree through clock jumps, tempo changes and
     for(const [time,tempo,swing] of [[0,82,30],[.22,174,5],[.4,123,25],[100.76,195,15]])
       clock.schedule(time,time+.228,15/tempo,swing,check)
     assert.ok(clock.points.length<=6)
+  }
+})
+
+test('a late Infinity deck catches the shared downbeat at the right sample of its first cut', () => {
+  const tour = m.tours.find(t => t.name === '∞')
+  const scenes = tour.cues.map(c => m.preset(m.sceneIndex(c.scene)))
+  for (const [i, from] of scenes.entries()) {
+    const to = scenes[(i + 1) % scenes.length]
+    const tick = 15 / from.audioTempo
+    const boundary = .008 + 96 * tick
+    const active = new m.PulseClock()
+    active.resume(0, .008)
+    active.schedule(0, boundary + .21, tick, from.audioSwing, () => {})
+    for (const late of [-.017, .011, .039, .071]) {
+      const now = boundary + late
+      const origin = m.infinityEntry(active, now, from, to)
+      assert.ok(Math.abs(origin - boundary) < 1e-9)
+      const starts = []
+      const ctx = {
+        currentTime: now,
+        createBuffer: (_, n, rate) => ({ duration: n / rate, getChannelData: () => new Float32Array(n) }),
+        createBufferSource: () => ({ connect() {}, start(at, offset) { starts.push({ at, offset }) } }),
+      }
+      const incoming = new m.PulseClock()
+      const deck = m.createInfinity({
+        ctx, gain: () => ({ gain: {}, connect() {} }), track: node => node, set() {},
+      }, {}, incoming)
+      deck.update(to)
+      incoming.resume(now, origin)
+      incoming.schedule(now, now + .22, tick, to.audioSwing, () => {})
+      deck.schedule()
+      const [head, next] = starts
+      assert.ok(Math.abs(head.at - Math.max(now, boundary)) < 1e-9)
+      assert.ok(Math.abs(head.offset - Math.max(late, 0)) < 1e-9)
+      assert.ok(Math.abs(next.at - boundary - tick * (1 + to.audioSwing / 100) / m.loopRate(to.audioInfinitySpeed)) < 1e-9)
+    }
+    for (const edit of [{ audioInfinity: 0 }, { audioTempo: 97 }, { audioSwing: 2 }]) {
+      assert.equal(m.infinityEntry(active, boundary, from, { ...to, ...edit }), undefined)
+      assert.equal(m.infinityEntry(active, boundary, { ...from, ...edit }, to), undefined)
+    }
+    for (const at of [boundary - tick, boundary + tick, boundary + 32 * tick])
+      assert.equal(m.infinityEntry(active, at, from, to), undefined)
+    assert.equal(m.infinityEntry(new m.PulseClock(), boundary, from, to), undefined)
   }
 })

@@ -1,9 +1,15 @@
-// Leave a few more milliseconds for the whole mix when both cues run.
-// This is a request. Keep the device's own sample rate and report what
-// the browser actually provides. Input monitoring has its own clock.
+// Leave more room for a graphics spike on machines with few logical CPUs.
+// Keep interactive latency on larger machines and when the hint is absent.
+// The browser chooses the actual latency. Input has a separate audio clock.
+export function playbackLatency(processors?: number): number {
+  return processors !== undefined && Number.isInteger(processors) && processors > 0 && processors <= 4
+    ? 0.048
+    : 0.024
+}
+
 export function playbackContext() {
   try {
-    return new AudioContext({ latencyHint: 0.024 })
+    return new AudioContext({ latencyHint: playbackLatency(globalThis.navigator?.hardwareConcurrency) })
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
     return new AudioContext()

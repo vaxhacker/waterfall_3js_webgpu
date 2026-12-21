@@ -9,6 +9,8 @@ import { bank07 } from './bank07'
 import { bank08 } from './bank08'
 import { bank09 } from './bank09'
 import { bank10 } from './bank10'
+import { bank11 } from './bank11'
+import { bank12 } from './bank12'
 
 // These are ordinary preset values. Resolve each shot once at catalog creation.
 // Scene edits, controls, macros and imports always own the running state.
@@ -23,6 +25,8 @@ export const collections = {
   bank08, // Showpieces and suspension
   bank09, // Nocturnes and story worlds
   bank10, // Ambient and experimental records
+  bank11, // Cities and synthetic landscapes
+  bank12, // Print, paint and living scores
 } as const
 
 export const performances: Readonly<Record<string, Partial<Settings>>> = {
@@ -36,4 +40,6 @@ export const performances: Readonly<Record<string, Partial<Settings>>> = {
   ...bank08,
   ...bank09,
   ...bank10,
+  ...bank11,
+  ...bank12,
 }

@@ -1,8 +1,7 @@
 import { blkhole } from './blkhole-design'
 import { availableEffects, effectOrder, type RackEffect } from './effect-chains'
 import { deviceKeys, eqFields, insertReverbDefaults, isReturn, type TrackId } from './insert-design'
-import { outputEQDefaults } from './equalizer'
-import type { Settings } from './settings'
+import { defaults, type Settings } from './settings'
 
 export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
 
@@ -27,7 +26,9 @@ export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
       case 'Glue':
         return s[keys.audioGlueMix] > 0 || routed(keys.audioGlueMix)
       case 'EQ':
-        return eqFields.some((key) => s[keys[key]] !== outputEQDefaults[key] || routed(keys[key]))
+        // Legacy strips and returns use different centre frequencies and Q
+        // from Master. Compare each control with its own authored default.
+        return eqFields.some((key) => s[keys[key]] !== defaults[keys[key]] || routed(keys[key]))
     }
     return false
   })

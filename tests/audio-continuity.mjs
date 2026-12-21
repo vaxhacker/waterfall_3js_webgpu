@@ -2,7 +2,12 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 
-export function playbackTests({ playbackStats, PulseClock, scheduleAhead, processorSource, tapeSource, watchMeter }) {
+export function playbackTests({ playbackLatency, playbackStats, PulseClock, scheduleAhead, processorSource, tapeSource, watchMeter }) {
+  test('only a small reported CPU budget requests extra playback headroom', () => {
+    for (const count of [1, 2, 3, 4]) assert.equal(playbackLatency(count), 0.048)
+    for (const count of [undefined, 0, NaN, -1, 2.5, 5, 8, 24, Infinity]) assert.equal(playbackLatency(count), 0.024)
+  })
+
   test('output underruns come only from observed browser playback', () => {
     const sample = { totalDuration: 12, underrunEvents: 4, underrunDuration: 0.029 }
     assert.equal(playbackStats({}), undefined)

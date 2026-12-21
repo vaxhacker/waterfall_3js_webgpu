@@ -172,7 +172,7 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const tag = elements[this.app]
-    if (this.app === 'lfo') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'lfo' || this.app === 'droplets') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}

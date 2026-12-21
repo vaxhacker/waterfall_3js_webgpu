@@ -189,8 +189,52 @@ export async function checkSoundTours(page) {
             delta = Math.max(delta, Math.abs(level - (last ?? level)))
             last = level
           }
+          // Locate the actual printed kicks in the stereo master. Grid
+          // arithmetic by itself cannot catch a deck starting one frame late.
+          let breaks
+          if (name === '∞' && full && !survey) {
+            const { loopCut, printRate } = window.mixes
+            const mono = (i) => l[i] + r[i]
+            const kick = (at, s) => {
+              const { left, right } = loopCut(s.audioInfinityLoop, 0)
+              const sample = (i) => left[i] + right[i]
+              // Differentiate the first 40 ms to reject the sustained bass.
+              const attack = new Float32Array(rate * .04)
+              let last = sample(0), norm = 0
+              for (let i = 0; i < attack.length; i++) {
+                const pos = (i + 1) * printRate / rate
+                const j = Math.floor(pos)
+                const v = sample(j) + (sample(j + 1) - sample(j)) * (pos - j)
+                attack[i] = v - last
+                norm += attack[i] ** 2
+                last = v
+              }
+              let score = 0, offset = 0
+              for (let i = Math.round((at - .05) * rate); i < (at + .06) * rate; i++) {
+                let dot = 0, energy = 0
+                for (let k = 0; k < attack.length; k++) {
+                  const y = mono(i + k + 1) - mono(i + k)
+                  dot += y * attack[k]
+                  energy += y * y
+                }
+                const fit = dot / Math.sqrt(norm * energy)
+                if (fit > score) {
+                  score = fit
+                  offset = i / rate - at
+                }
+              }
+              return { score, offset }
+            }
+            const first = kick(480 / settings[0].audioTempo, settings[0])
+            let downbeat = 0
+            breaks = cues.map((cue, i) => {
+              downbeat += cue.hold + transitionDuration(cue)
+              const hit = kick(downbeat, settings[(i + 1) % cues.length])
+              return { confidence: Math.min(hit.score, first.score), errorMs: (hit.offset - first.offset) * 1000 }
+            })
+          }
           if (saveAudio) window.mixBuffer = buffer
-          return { name, full, seconds, rate, edges, exits, master, min, max, delta, levels, processors: [...processors] }
+          return { name, full, seconds, rate, edges, exits, master, min, max, delta, levels, breaks, processors: [...processors] }
         } finally {
           mixer.close()
           Math.random = random
@@ -207,6 +251,13 @@ export async function checkSoundTours(page) {
     reports.push(report)
     await writeFile(path, JSON.stringify(reports, null, 2))
     console.log(name, report.edges.length, 'exits', report.seconds, 's', report.master.peak, 'dBFS peak')
+    if (report.breaks) {
+      console.log('Infinity kick offsets in ms', report.breaks.map(hit => hit.errorMs.toFixed(3)))
+      for (const hit of report.breaks) {
+        assert.ok(hit.confidence > .2, 'Missing Infinity kick')
+        assert.ok(Math.abs(hit.errorMs) < 1, 'Infinity downbeat drifted during the transition')
+      }
+    }
     assert.equal(report.edges.length, report.exits, name)
     assert.ok(Number.isFinite(report.min) && report.min > -100, `${name} dropped out`)
     assert.ok(report.master.peak < -3.36, `${name} hit the safety limiter`)

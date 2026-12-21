@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
 import type { DropProfile } from '../sim/drop-profile'
-import { controls } from '../sim/settings'
+import { controls, type Settings } from '../sim/settings'
 import { dropPrograms, type dropletKeys } from '../sim/drop-programs'
 import { fraction, mixtureProperties } from '../sim/liquid-mix'
 import { SettingsPanel } from './fields'
@@ -17,20 +17,24 @@ const emblem = html`<svg width="42" height="48" viewBox="-22 -26 44 52" fill="no
 
 export class DropletStudio extends SettingsPanel {
   static override properties = {
+    live: { attribute: false },
     readTime: { attribute: false },
     running: { type: Boolean },
-    activeDial: {state: true},
+    activeDial: { state: true },
+    activeGrip: { state: true },
   }
   static override styles = [...super.styles, styles]
+  declare live?: Settings
   declare readTime?: () => number
   declare running?: boolean
 
   declare private activeDial: typeof dropletKeys[number] | undefined
+  declare private activeGrip: keyof DropProfile | null
 
   private knob(key: typeof dropletKeys[number], label: string, idle?: string) {
     const show = () => { this.activeDial = idle ? undefined : key }
     const clear = () => { if (this.activeDial === key) this.activeDial = undefined }
-    return html`<div class="control" data-control=${key} ?data-idle=${!!idle}
+    return html`<div class="control" data-control=${key} ?data-idle=${!!idle} ?data-grip=${this.activeGrip === key}
       @pointerenter=${show} @pointerleave=${clear} @focusin=${show} @focusout=${clear}>
       <div ?inert=${!!idle}>${this.dial(key, label)}</div>
       ${idle ? html`<span class="inactive" data-tip=${controls[key][0] + ' · ' + idle}>${label}<i>${idle}</i></span>` : ''}
@@ -39,9 +43,10 @@ export class DropletStudio extends SettingsPanel {
 
   protected override render() {
     const s = this.settings
-    const w = fraction(s)
-    const material = w === 1 ? s.liquidB : w ? `${s.liquid} + ${s.liquidB}` : s.liquid
-    const index = (w ? mixtureProperties(s) : s).ior.toFixed(3)
+    const fluid = this.live ?? s
+    const w = fraction(fluid)
+    const material = w === 1 ? fluid.liquidB : w ? `${fluid.liquid} + ${fluid.liquidB}` : fluid.liquid
+    const index = (w ? mixtureProperties(fluid) : fluid).ior.toFixed(3)
     const uniform = s.dropMin === s.dropMax && !s.routes.dropMin && !s.routes.dropMax
     const fixed = !s.dropPulse && !s.routes.dropPulse
     const rigid = !s.variance && !s.routes.variance
@@ -54,11 +59,11 @@ export class DropletStudio extends SettingsPanel {
           </div>
           <div class="program">
             <preset-picker instant compact subject="Droplet" .recipes=${dropPrograms} .settings=${s}></preset-picker>
-
           </div>
         </header>
         <div class="bench">
-          <drop-loupe .settings=${s} .activeDial=${this.activeDial} .readTime=${this.readTime} .running=${this.running}
+          <drop-loupe .settings=${s} .live=${this.live} .activeDial=${this.activeDial} .readTime=${this.readTime} .running=${this.running}
+            @profile-focus=${(e: CustomEvent<keyof DropProfile | null>) => { this.activeGrip = e.detail }}
             @profile-edit=${(e: CustomEvent<Partial<DropProfile>>) => this.tune(e.detail)}></drop-loupe>
           <section class="shape" aria-label="Profile">
             <h3>Profile</h3>

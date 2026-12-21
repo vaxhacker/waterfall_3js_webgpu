@@ -67,6 +67,25 @@ export function ringSteel(samples: Float32Array, rate: number, hz: number, veloc
   }
 }
 
+const position = (note: number) => -Math.sin(steelAngle(note) * tau / 360) * (note < 12 ? 0.6 : 0.33)
+
+// Every pitch in this pentatonic scale lies on or to the right of the
+// centreline. Keep the player's stereo perspective for hand strikes. For
+// the generated part, centre each four-bar phrase on its sounding fields.
+// In an equal-power panner the difference in channel energies is sin(xπ/2).
+function phraseCentre(s: AudioDesign, start: number) {
+  let across = 0, forward = 0
+  for (let step = start; step < start + 64; step++) {
+    const hit = steelStroke(s, step)
+    if (!hit) continue
+    const angle = position(hit.note) * Math.PI / 2
+    const energy = hit.velocity ** 2 * 2 ** (-hit.note / 36)
+    across += energy * Math.sin(angle)
+    forward += energy * Math.cos(angle)
+  }
+  return Math.atan2(across, forward) * 2 / Math.PI
+}
+
 type Strike = {
   source: AudioBufferSourceNode
   gate: GainNode
@@ -89,6 +108,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
   let current: AudioDesign | undefined
   let closed = false
   let rhythmic = false
+  let phrase = -1, hits = -1, reach = -1, centre = 0
 
   function damp(hit: Strike, now: number) {
     if (hit.end <= now) return
@@ -125,7 +145,7 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
     const source = ctx.createBufferSource()
     source.buffer = buffer
     const gate = gain(1)
-    const x = -Math.sin(steelAngle(note) * tau / 360) * (note < 12 ? 0.6 : 0.33)
+    const x = position(note) - (automatic ? centre : 0)
     source.connect(gate).connect(pan(x)).connect(limit)
     const hit = { source, gate, note, at, end: at + life, velocity, automatic }
     ringing.add(hit)
@@ -151,7 +171,17 @@ export const createSteelPan: VoiceBuilder = (nodes, destination) => {
     pulse(s, step, when) {
       if (!current || !s.audioSteel) return
       const hit = steelStroke(s, step)
-      if (hit) strike(s, hit.note, hit.velocity, when, true)
+      if (!hit) return
+      const start = step - step % 64
+      const count = Math.round(s.audioSteelHits)
+      const span = Math.round(s.audioSteelReach)
+      if (phrase !== start || hits !== count || reach !== span) {
+        phrase = start
+        hits = count
+        reach = span
+        centre = phraseCentre(s, start)
+      }
+      strike(s, hit.note, hit.velocity, when, true)
     },
     play(note, velocity) {
       if (current) strike(current, note, velocity, ctx.currentTime + 0.004, false)

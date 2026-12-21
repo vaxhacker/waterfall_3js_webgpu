@@ -2,6 +2,16 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.17 · Shape a drop and play the pan
+
+- Grab the label or handle in Droplets. The four grips stay still while the bead changes shape. Tap the arrows to step or press Escape to cancel a drag.
+- Play the new Steel pan bowl by touch, pen or keyboard. Its four rhythm presets sit closer to the middle of the stereo image.
+- New channels start with their linked strip. Add Equalizer from Add effect. Saved equalizers, older EQ adjustments and mapped bands still open with the channel.
+- Audio output requests a larger buffer on computers reporting up to four logical processors. Input keeps its own timing.
+- All 459 scenes have an opening and sound review. This pass revises 66, including Rain Debt, The Flooded Ballcourt and Plum Receiver.
+- The ∞ tour now lines up its two breaks as it changes scenes. Free edits, tempo changes and manual A/B mixes keep their timing.
+- The Rain Camera and In One Breath ease into and out of Plum Receiver with smaller changes in level.
+
 ## 1.4.0-preview.16 · Night traffic and radio silence
 
 - Choose a named tour to hold its opening shot. Play it, edit the route or use the arrows to step through the stops. New visits open on a still camera without automatic playback.

@@ -1,7 +1,7 @@
 // The dispatcher in build.mjs, smokeTest and checkBalance all have early
 // returns. Fail before building if an earlier return would hide a selection.
 const dedicated = [
-  '--balance', '--audio', '--environmental', '--artwork', '--window-performance', '--toolbar', '--switch',
+  '--balance', '--audio', '--audio-soak', '--environmental', '--artwork', '--window-performance', '--toolbar', '--switch',
   '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--tour-performance',
 ]
 const smoke = [
@@ -50,6 +50,18 @@ export function checkTestSelection(args) {
   if (isBalance && journey === '--library') allow('--listen', '--long-listen', '--resume', '--rate=44100')
   if (isBalance && journey === '--sound-patches') allow('--voices', '--listen', '--long-listen', '--rate=44100')
   if (isBalance && journey === '--sound-tours') allow('--listen', '--full', '--sensors')
+  if (suite === '--audio-soak') {
+    const reports = args.filter(flag => /^--reported-cpus=(2|8)$/.test(flag))
+    if (reports.length > 1) throw Error('Choose one --reported-cpus count')
+    if (reports.length) allow(reports[0])
+    const lengths = args.filter(flag => /^--seconds=\d+$/.test(flag))
+    if (lengths.length > 1) throw Error('Choose one --seconds duration')
+    if (lengths.length) {
+      const seconds = Number(lengths[0].split('=')[1])
+      if (seconds < 12 || seconds > 7200) throw Error('Choose --seconds between 12 and 7200')
+      allow(lengths[0])
+    }
+  }
   for (const flag of flags) {
     if (allowed.has(flag)) continue
     if (suite === '--artwork' && /^--cover=.+/.test(flag)) continue

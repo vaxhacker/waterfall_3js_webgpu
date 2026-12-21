@@ -26,7 +26,6 @@
 .hold i { width: 7px; height: 7px; border-radius: 50%; background: #ffbc7c66; }
 .hold [aria-pressed=true] { background: #ffc97c; color: #10111c; }
 .hold [aria-pressed=true] i { background: #181420; }
-.hold button:hover { outline: 1px solid #ffcea1; }
 .void {
   position: relative;
   isolation: isolate;
@@ -80,9 +79,10 @@
   font-size: 14px;
   height: 36px;
 }
+.hold button:hover { outline: 1px solid #ffcea1; }
+.notes button:disabled { opacity:.63; }
 .notes button:enabled:hover { color: #17131a; background: #ffcc9d; }
 .notes button:enabled:active { color:#080b17; background:#aeedff; transform:translateY(2px); }
-.notes button:disabled { opacity:.63; }
 .bank { --columns: 5; border-top: 1px solid var(--edge); padding-top: 10px; }
 .bank flow-slider:nth-child(n+6) { --ring: #8dddff; }
 .bank flow-slider:nth-child(6) { border: 0; }

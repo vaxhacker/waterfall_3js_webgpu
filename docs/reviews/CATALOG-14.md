@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/)
 
-459 scenes across 66 collections. Each scene belongs to one review group. A checked scene has an Astra 6.3 Max review of its rendered opening and generative mix, plus follow-up checks for any changes. Audio measurements use browser renders. They cannot substitute for listening on different speakers.
+459 scenes across 66 collections. Each scene belongs to one review group. A checked scene has an Astra 6.3 Max review of its rendered opening and generative mix, plus follow-up checks for any changes. Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -12,12 +12,12 @@
 | [04 · Space and planetary light](#group-04) | 34 | 34 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
 | [06 · Games and old machines](#group-06) | 39 | 39 |
-| [07 · Electronic performance](#group-07) | 42 | 38 |
+| [07 · Electronic performance](#group-07) | 42 | 42 |
 | [08 · Showpieces and suspension](#group-08) | 34 | 34 |
 | [09 · Nocturnes and story worlds](#group-09) | 38 | 38 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
-| [11 · Cities and synthetic landscapes](#group-11) | 41 | 0 |
-| [12 · Print, paint and living scores](#group-12) | 44 | 0 |
+| [11 · Cities and synthetic landscapes](#group-11) | 41 | 41 |
+| [12 · Print, paint and living scores](#group-12) | 44 | 44 |
 
 <a id="group-01"></a>
 
@@ -361,10 +361,10 @@
 
 ### ∞
 
-- [ ] 456 · [The Offshore Hours](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15nn91t)
-- [ ] 457 · [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z)
-- [ ] 458 · [A School of Lanterns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wk3owq)
-- [ ] 459 · [Slow Water Radio](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=d4moac)
+- [x] 456 · [The Offshore Hours](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15nn91t) — The left side of the moonlit arch disappeared into shadow. Raised the sky fill and softened the contrast. The near-black area fell from 60% to 36% of the frame. Kept the soft keys over Night Swim at 82 BPM.
+- [x] 457 · [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z) — The right basalt peak nearly touched the top edge. Pulled back and aimed slightly higher. Reducing glare above the split fall halved the near-white area. Slipstream takes the break into double time under the high keys.
+- [x] 458 · [A School of Lanterns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wk3owq) — The dark overhang frames a patch of stars above the turquoise curtain. Kept the glowing shards and the quiet choir. Night Swim holds the double-time pulse while the mix rises just 0.2 dB from Coral Interval.
+- [x] 459 · [Slow Water Radio](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=d4moac) — Low sunlight catches the mist below the narrow waist of the fall. Slipstream returns to 82 BPM beneath the bowed and glass tones. Kept the softer mix, which averaged 0.3 dB below The Offshore Hours in the opening renders.
 
 
 ### Glitch lab
@@ -596,65 +596,65 @@
 
 ### Cloud Terraces
 
-- [ ] 277 · [The White Causeway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hr77o9)
-- [ ] 278 · [The Twin Stairways](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1oyl4tb)
-- [ ] 279 · [Orchid Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v8nce9)
-- [ ] 280 · [The Flooded Ballcourt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1plpr89)
-- [ ] 281 · [The Wind Gallery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16ow50g)
-- [ ] 282 · [Splayed Upon the Chac Mool](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wiy926)
+- [x] 277 · [The White Causeway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hr77o9) — Gave the roof comb more sky and cut the amber haze across its openings. The water recording peaked 19 dB above the birds. Quieter water and more frequent replies cut that gap to 9 dB.
+- [x] 278 · [The Twin Stairways](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1oyl4tb) — Moved the sun clear of the turquoise shrine. The grain peaks sat 17 dB above the bells. Spread the bells across both stairways and reduced the gap to 8 dB.
+- [x] 279 · [Orchid Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v8nce9) — Sun glare obscured the flowering vines at the crown of the arch. Turned the sun to the left and brought out the pink flowers. Paired the low choir with the Mühlgraben creek and placed birdsong by the left palm.
+- [x] 280 · [The Flooded Ballcourt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1plpr89) — Centered the stone rings and traded the glare over the left gallery for a gray rain sky. Lowered the roar beneath Canopy rain and added soft rainstick strikes. The mix fell from −23.9 to −26.6 dBFS RMS.
+- [x] 281 · [The Wind Gallery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16ow50g) — Kept the amber lookout against the violet ridge. The 870 Hz cutoff put the crickets well above the passband. Opened the filter to 2.26 kHz and moved the insects toward the lone palm.
+- [x] 282 · [Splayed Upon the Chac Mool](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wiy926) — Raised the camera to show the water inside the carved bowl. Eased the drums, removed the metallic noise and moved the drone left. The right channel’s lead fell from 1.5 to 0.2 dB.
 
 ### Neon Runoff
 
-- [ ] 291 · [Blackwater Exchange](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l5b24k)
-- [ ] 292 · [Caustic Violet](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=flsyuq)
-- [ ] 293 · [Last Watch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2axvbu)
-- [ ] 294 · [Rain Debt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1drzqxk)
-- [ ] 295 · [The Cobalt Works](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1r7bdgp)
-- [ ] 296 · [Cloud Customs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=if480m)
-- [ ] 297 · [Reservoir of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3fa4eb)
+- [x] 291 · [Blackwater Exchange](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l5b24k) — Kept the cyan and magenta reflections between the two burning drums. Added a slow lane of 2815 traffic behind the canal and lowered Strata. The two interlocking rhythms now peak alongside the drone.
+- [x] 292 · [Caustic Violet](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=flsyuq) — The acid jets and their reflections form a green arch beneath the violet signs. Kept the low camera and the short drum hits. They peak about 8 dB above the scattered glass bells.
+- [x] 293 · [Last Watch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2axvbu) — Kept the watchman directly above the fire and the two low pumps flanking the fall. The fire crackle and grain peaks already sit within 2 dB of each other.
+- [x] 294 · [Rain Debt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1drzqxk) — Straightened the high view so all six outlets and their landings read in pairs. Replaced some bubble hits with wet tires from 2815. The right channel’s lead fell from 1.6 to 0.5 dB.
+- [x] 295 · [The Cobalt Works](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1r7bdgp) — The high pipes clear the blue signs and meet over a single bright patch of spray. Kept the beacon and drone on the same slow modulation. Water and grain peaks were within 2 dB.
+- [x] 296 · [Cloud Customs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=if480m) — The frame cut through the tower roofs and the bottom of the suspended berth. Pulled back to include both. Grain peaks now sit within 2 dB of the bells, down from a gap of nearly 10 dB.
+- [x] 297 · [Reservoir of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3fa4eb) — Lowered the viewing angle until the towers stood clear above the aqueduct. Thinned the 521 ms grains and added open fifths from Brïn Éo. The channel difference fell from 1.1 to 0.5 dB.
 
 ### The Empty Baths
 
-- [ ] 298 · [After Closing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nbf9nm)
-- [ ] 299 · [Nine Steps Under](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1iaixuw)
-- [ ] 300 · [A Room for Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6y6rky)
-- [ ] 301 · [The Wrong Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gywm67)
-- [ ] 302 · [The Other End](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1a7ox8v)
+- [x] 298 · [After Closing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nbf9nm) — Kept the low view between the paired ladder reflections. The long grains and sustained drone peak within 1 dB of each other, leaving a steady note between the water sounds.
+- [x] 299 · [Nine Steps Under](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1iaixuw) — The near column took up most of the left arch. Centered the stairs and both unmarked doors. Slowed the chant and brought up the water. The left channel’s lead fell from 0.9 to 0.2 dB.
+- [x] 300 · [A Room for Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6y6rky) — Tipped the camera down to catch more of the skylight on the pool floor. Lowered the recording by 4 dB at its peak and set the synth slightly to the right.
+- [x] 301 · [The Wrong Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gywm67) — The stairs beyond the red pillar were almost black. Added a low red light along the steps and kept the landing dark. Lowered the grains and moved them left of the wood pulse.
+- [x] 302 · [The Other End](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1a7ox8v) — Kept the long green corridor, the vanishing line of ceiling tubes and the silent Falls strip. The choir carries across the gaps in the high grains. The full mix held at −26.7 dBFS RMS.
 
 ### Machine Garden
 
-- [ ] 303 · [The Singing Spine](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p41voa)
-- [ ] 304 · [Amber Lens](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vkkcm4)
-- [ ] 305 · [The Brine Organ](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1w09kx3)
-- [ ] 306 · [Salvage Weather](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1i90reu)
-- [ ] 307 · [Weld Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vvatod)
-- [ ] 308 · [The Last Dry Dock](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nzcvrk)
+- [x] 303 · [The Singing Spine](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p41voa) — Centered the rib vaults and softened the white reflection below the liquid metal. Raised the five glass strikes above the drone, one for each vault. Their peaks went from 4.5 dB below it to 2 dB above.
+- [x] 304 · [Amber Lens](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vkkcm4) — Both pylons now fit around the sixteen shutters. Moved the glare off the right tower and centered the amber eye. Brought the bells closer to the grain bursts, reducing the peak gap from 14 to 5 dB.
+- [x] 305 · [The Brine Organ](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1w09kx3) — The front resonators hid two of the red rings. Raised the view and reduced their size until all five showed. Cut the water peaks by nearly 8 dB and gave the organ a slowly shifting vowel.
+- [x] 306 · [Salvage Weather](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1i90reu) — Reframed the robot so the bearing and hook stand clear of the crane. The grain peaks were 12 dB above the metal. Shortened that gap to 3 dB and placed the bells opposite the mechanical sound.
+- [x] 307 · [Weld Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vvatod) — Moved closer to the workbenches and sharpened the reflected sparks. Reduced the water recording by 5 dB at its peak. A low metallic rasp on the left now answers the bells on the right.
+- [x] 308 · [The Last Dry Dock](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nzcvrk) — The upper gantry and crane tips were cropped. Raised the view to include the rigging above the stranded ship. Added Shore wash on the hull side and moved the metal to the crane side.
 
 ### Worlds on a Wire
 
-- [ ] 354 · [Annex D](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10oyxih)
-- [ ] 355 · [Temple of the Glowing Orb](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=153v32c)
-- [ ] 356 · [The Windmill Demo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12g0vln)
-- [ ] 357 · [Towers on 28.8](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1lofh1c)
-- [ ] 358 · [Space Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=eg8fev)
+- [x] 354 · [Annex D](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10oyxih) — Kept the gap between the blue cube and red sphere above the checkerboard. Separated the grains and bells across the speakers. The opening rose from −28.4 to −26.8 dBFS RMS.
+- [x] 355 · [Temple of the Glowing Orb](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=153v32c) — The turquoise orb sits neatly between the columns and casts a bright mark on the pool. Kept the chant out front, about 4 dB above the water recording at its peak.
+- [x] 356 · [The Windmill Demo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12g0vln) — Glare above and below the windmill swallowed the ends of the sails. Turned the sun aside to recover their reflections. Raised the bird calls by 7 dB at their peak and moved them toward the trees.
+- [x] 357 · [Towers on 28.8](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1lofh1c) — The four stepped pairs leave a clear path to the waterfall. The stereo field was narrow beside the spread of the towers. Moved grains left and metal right. Stereo correlation fell from 0.84 to 0.63.
+- [x] 358 · [Space Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=eg8fev) — One saucer hid behind another. Rotated the view and spaced all four across the sky while keeping Jupiter in the narrower frame. Softened the drums by 2 dB at their peak and spread the bells.
 
 ### Second Shift
 
-- [ ] 372 · [Flood Control Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l6hqt)
-- [ ] 373 · [Weathering Yard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1yxz9z3)
-- [ ] 374 · [Acid Test No. 5](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5naxc)
-- [ ] 375 · [Chromium Test Chamber](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2xcq6p)
-- [ ] 376 · [Tile Works at Dawn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hxaei2)
+- [x] 372 · [Flood Control Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l6hqt) — The four chimney tops were out of frame. Pulled back to include their beacons and thinned the mist by the lower lamps. Brought the spillway up to within 2 dB of the grains, from a gap of nearly 10 dB.
+- [x] 373 · [Weathering Yard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1yxz9z3) — A white patch of sky met the lip of the fall. Moved the sun above the rusted panels and lowered the ridge. Quieter choir leaves room for metal on the right and bells on the left.
+- [x] 374 · [Acid Test No. 5](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o5naxc) — Rock hid parts of both burning drums. Moved them inward until both platforms cleared the banks. Lengthened the grains from 31 to 55 ms and softened the hats. The largest sample jump fell from 0.173 to 0.112.
+- [x] 375 · [Chromium Test Chamber](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2xcq6p) — Five broad streams now carry the pink fog reflection through the silver wall. More than half the mix power sat below 90 Hz. Trimmed bass on synth, grains and drums to bring that share down to about 42%.
+- [x] 376 · [Tile Works at Dawn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hxaei2) — Warm light now crosses the blue tiles at the lip. Eased the sustained chant and added a low drone for the pumps. The gap between quiet and loud passages grew from 1.8 to 3.8 dB.
 
 ### Future Sound of Manchester
 
-- [ ] 449 · [Rain at Lock 92](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=kv2tva)
-- [ ] 450 · [Half the Windows in Ancoats](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10j8qx8)
-- [ ] 451 · [The Irwell Runs Red](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hlddtc)
-- [ ] 452 · [Voices Under Deansgate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=q3ev0q)
-- [ ] 453 · [Moss on the Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gqe32c)
-- [ ] 454 · [The Drowned Moor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xij6t8)
-- [ ] 455 · [Two Dawns at Longdendale](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7p80qq)
+- [x] 449 · [Rain at Lock 92](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=kv2tva) — Kept the close view of rain crossing the gate lights. The three notes cut from the spill peak about 10 dB above the drums, leaving the rain line in front.
+- [x] 450 · [Half the Windows in Ancoats](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10j8qx8) — Kept both chimney lights in view above the banks of amber windows. The drum kit and bass synth already peak within 1 dB of each other. The channels differ by just 0.2 dB.
+- [x] 451 · [The Irwell Runs Red](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hlddtc) — Kept the high angle that follows the red dye from the crest into the pool. The thirteen-step grain pattern and doubled snare leave an 8 dB range between quiet and loud passages.
+- [x] 452 · [Voices Under Deansgate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=q3ev0q) — Kept the narrow teal opening above the cave and the drumless break. Eased the choir and drone behind the reversed grains. The step up from the previous scene fell from 2.7 to 1.3 dB in the individual renders.
+- [x] 453 · [Moss on the Spillway](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gqe32c) — The side light catches the shoots between the spillway ribs. Kept the return of the drums two steps behind the thirteen-step figure. The opening measured −24.8 dBFS RMS, within 0.3 dB of the revised cave.
+- [x] 454 · [The Drowned Moor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xij6t8) — Basalt intruded through the upper curtain. Bowed the water forward above the bridge and kept the moon clear of the columns. Lowered the drone peak by 2.5 dB to give the slow kick more room.
+- [x] 455 · [Two Dawns at Longdendale](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7p80qq) — The larger sun touched the left edge of the crest. Raised it slightly and reduced its size. Kept the original camera and octave return of the rain line. The shortened tour looped back to Lock 92 within 0.1 dB.
 
 <a id="group-12"></a>
 
@@ -662,65 +662,65 @@
 
 ### Paper Current
 
-- [ ] 313 · [The Big Drip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=116i5pp)
-- [ ] 314 · [The Apricot Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ab7u61)
-- [ ] 315 · [A Quiet Appetite](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v2vfp6)
-- [ ] 316 · [The Night Crew](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7khfbv)
-- [ ] 317 · [Inside the Petal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18cn33i)
-- [ ] 318 · [Soft Circuit](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sqmbe6)
+- [x] 313 · [The Big Drip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=116i5pp) — The crooked tooth and curling ribs nearly squeezed the pool out of frame. Lowered the view and eased the dark ink. Three water taps in eleven steps now cut through softer grains and a quieter shaker.
+- [x] 314 · [The Apricot Sea](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ab7u61) — The smaller sun grazed a stone point above the blue pool. Lifted the disc and dimmed the sky. Eased the low keys, widened the bells and left three light hat strokes in eleven steps.
+- [x] 315 · [A Quiet Appetite](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v2vfp6) — Dense hatching crowded the wide eyes and crooked stems. Lightened the ink around the pool and slowed the grain attack. The high chirps now come from the left, opposite the crickets.
+- [x] 316 · [The Night Crew](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7khfbv) — The flame repeats the red of the water under the bridge. Pulled back to clear the skyline and opened the shadows. A shorter grain attack and softer hats give the heavy drums more definition.
+- [x] 317 · [Inside the Petal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18cn33i) — Orange caps and twisting tendrils crowded the green plunge. Thinned the growth and reduced the lens distortion. Sonar, glass and water taps cycle through 19, 23 and 31 steps beside a slowly swelling tone.
+- [x] 318 · [Soft Circuit](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sqmbe6) — Dark dots swallowed the joints of the two mechanical arms. Lowered the view and warmed the hinges. Moved the reversed grains away from the rubbery keys and brought the low choir forward.
 
 ### The Black Index
 
-- [ ] 319 · [Water for Bones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6q6k98)
-- [ ] 320 · [A Measure of Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1jlfbrx)
-- [ ] 321 · [The Lacquer Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14xm90q)
-- [ ] 322 · [The White Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=137thip)
-- [ ] 323 · [Neon Mycelium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=e6ghhg)
+- [x] 319 · [Water for Bones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6q6k98) — The angled jaw crowded the turquoise splash between the ribs. Pulled back and thinned the mist. Easing the beat and spreading the bell replies reduced the gap between their peaks from 9 dB to 5.
+- [x] 320 · [A Measure of Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1jlfbrx) — Posts lead the eye to a sepia arch that faded into the sky. Restored the outline with wider hatch spacing and darker exposure. Short grains and bright drops fill the gaps in a softer solo chant.
+- [x] 321 · [The Lacquer Garden](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14xm90q) — A black disc hangs just inside the arch over the red water. Darkened the print and opened up the hatching. The chant peaked 14 dB above the bells. Spread the voices and lifted the bells and bird calls.
+- [x] 322 · [The White Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=137thip) — The ceiling tubes and their reflections pulled away from the white fall. Squared the view and opened the corridor. A softer wooden pulse, sharp reversed grains and an 86 ms predelay give each knock a hollow reply.
+- [x] 323 · [Neon Mycelium](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=e6ghhg) — The green spines along the arch ran out of frame. Pulled back to show the full curve. Lowered the 37 ms grains and grouped them in pairs. Their peak fell from 11 to 7 dB above the water.
 
 ### The Quiet Brush
 
-- [ ] 324 · [Snow Above Stillwater](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v49wek)
-- [ ] 325 · [Two Little Pines](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10sukeg)
-- [ ] 326 · [The Last Warm Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j1u5jh)
-- [ ] 327 · [A Place for the Mist](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3sn3fk)
+- [x] 324 · [Snow Above Stillwater](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v49wek) — Kept the narrow blue reflection between the snowy pines. Backward sweeps peaked 14 dB above the bells. A slower grain attack and less resonance let the wider bell notes ring out.
+- [x] 325 · [Two Little Pines](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10sukeg) — The brown boat crosses the reflection between two pines. Kept that framing and eased the broad field recording. Brought the calls closer on the left, opposite the grains, over a 15-second swell.
+- [x] 326 · [The Last Warm Light](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j1u5jh) — Amber ribbons and red leaves reflect across the dark water. The field recording covered the insects at dusk. Eased the field and grains, with crickets on the right and birds on the left.
+- [x] 327 · [A Place for the Mist](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3sn3fk) — The beacon blurred into the fog under a violet sky. Reduced bloom and thinned the mist. Softened the drone and lifted the bells over a longer swell. The gap between their peaks fell from 15 to 4 dB.
 
 ### Light in Transit
 
-- [ ] 328 · [Parrot Patrol](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lgc8c5)
-- [ ] 329 · [The Bronze Giant](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gun3mp)
-- [ ] 330 · [A Lantern in the Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fs3da6)
-- [ ] 331 · [Tide at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iaoblb)
+- [x] 328 · [Parrot Patrol](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=lgc8c5) — Scarlet wings crossed the palm crowns above the twin blue streams. Shortened the palms and opened the flight path. Lifted the macaw calls and set the warbling keys a little to the right.
+- [x] 329 · [The Bronze Giant](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1gun3mp) — The shrines nearly touched the top edge above the turquoise eyes. Centered the bronze face and made room for both roofs. Raised the glass part an octave and eased the kicks. The percussion peak fell 1.9 dB, leaving space for the sliding 55 Hz bass.
+- [x] 330 · [A Lantern in the Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fs3da6) — Fireflies competed with the lamp at the end of the boat. Dimmed the swarm and left more blue water around the bow. A softer vocal answer leaves space for bells on the right and rain on the left.
+- [x] 331 · [Tide at Daybreak](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iaoblb) — The beam crosses a bright disc beyond the lighthouse. Reduced the glare around the larger sun. Widened the sustained chant and lengthened the reversed grain attack over a 17-second swell.
 
 ### The Rain Camera
 
-- [ ] 408 · [Milkweed at Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mcirii)
-- [ ] 409 · [Pocketful of Sun](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j8h0e1)
-- [ ] 410 · [Plum Receiver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mfpbm4)
-- [ ] 411 · [Rain on Both Sides](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mlrpm3)
-- [ ] 412 · [The Sky Is in the Pool](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=c97y01)
-- [ ] 413 · [The Listening Tube](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z6n0m9)
-- [ ] 414 · [A Signal in the Sleet](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ua2oz)
-- [ ] 415 · [Blue Until Morning](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iwilm5)
+- [x] 408 · [Milkweed at Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mcirii) — Kept the broad white curtain between dark ferns and tiny yellow lights. Bird calls peaked 18 dB below the rolled keys. Lifted the birds on the left and eased the keyboard part.
+- [x] 409 · [Pocketful of Sun](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j8h0e1) — Three white streams cast three reflections below the hidden sun. A low choir carries the swinging kick and seven shaker strokes per bar. Kept the opening at −20.8 LUFS and checked both tours through the next dissolve.
+- [x] 410 · [Plum Receiver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mfpbm4) — Lifted the shadows around two curving violet streams. The held ninth disappeared between louder scenes. Restored the keys, low choir and wooden pulse. The opening rose from −31.7 to −21.6 LUFS at the same 64 BPM.
+- [x] 411 · [Rain on Both Sides](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mlrpm3) — The sphere now sits to the right, large enough to show a second fall through the rain. Slowed the grain attack and moved the keys left, with a breathing vowel on the right.
+- [x] 412 · [The Sky Is in the Pool](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=c97y01) — A folded blue curtain hides the sky, but the turquoise aurora appears in the pool. Held keys and reversed grains both peaked near −8.7 dBFS above a low choir. Kept the framing and balance.
+- [x] 413 · [The Listening Tube](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=z6n0m9) — The close view filled with water. Widened it to show the dark overhang and a crease between the streams. Eased the drone and lengthened the reversed swells around three taps in nineteen steps.
+- [x] 414 · [A Signal in the Sleet](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ua2oz) — Kept the hourglass of water against gray ice and falling flakes. The opening reached −18.3 LUFS. Softer grains, a lower drone and less output trim brought it to −20.3 LUFS and cleared the bell repeats.
+- [x] 415 · [Blue Until Morning](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iwilm5) — The vertical aurora echoes the narrow blue streams. The opening keyboard figure returns over a low drone. Eased that drone and moved the keys left, reducing the rightward level difference from 1.14 to 0.70 dB.
 
 ### Reverse Label
 
-- [ ] 416 · [Radio at the Narrows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=yix38a)
-- [ ] 417 · [Two Signals West](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vc79zz)
-- [ ] 418 · [Capacitor Beach](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1u5qac8)
-- [ ] 419 · [Pocket Archipelago](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=h4aoae)
-- [ ] 420 · [Runout Groove](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=utwzy4)
-- [ ] 421 · [Black on Chrome](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16wbvyp)
-- [ ] 422 · [Salt on the Needle](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v92or8)
-- [ ] 423 · [Off Air at Dawn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=szg5nv)
+- [x] 416 · [Radio at the Narrows](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=yix38a) — The broad curtain now bends left against the sandstone. Keys peaked 13 dB above the drums. Brought the 84 BPM beat forward and shortened the glint that follows each strike.
+- [x] 417 · [Two Signals West](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vc79zz) — Raised the moon above two linked blue streams, leaving a dark wedge between them. The lower keyboard figure covered the backbeat. Eased the keys and raised the drums while keeping the sparse high ticks.
+- [x] 418 · [Capacitor Beach](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1u5qac8) — The sphere blended into the palms. Lifted the fronds and brought out the rim beside five narrow streams. Kept the loping 112 BPM keys and the snare response in the glass.
+- [x] 419 · [Pocket Archipelago](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=h4aoae) — The teal sphere lost its edge against the marbled water. Pulled back and reduced the distortion. Slowed the grain attack and gave the snare more room beneath the held keys.
+- [x] 420 · [Runout Groove](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=utwzy4) — The whirlpool barely showed beneath the copper ledges. Tilted down and enlarged the spiral below four streams. Kept the jump to 168 BPM, where clipped chords and faint hat strokes answer the kicks.
+- [x] 421 · [Black on Chrome](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16wbvyp) — The tips of the chrome strands disappeared in glare. Widened the view and reduced bloom along the dark blue walls. Kept the bouncing bass and clipped kick pattern clear of extra grains.
+- [x] 422 · [Salt on the Needle](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1v92or8) — The sea arch ran off the top edge. Pulled back to frame three cyan bands beneath it. Softened the grains and lifted the quieter snare strokes through the hiss of the water.
+- [x] 423 · [Off Air at Dawn](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=szg5nv) — Haze and glare flattened the sandstone around the closing pool. Reduced both and brought out a side jet. Eased the sustained keys so the return to 84 BPM carries through the loop.
 
 ### Living Score
 
-- [ ] 424 · [Green Counterpoint](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=81vjdq)
-- [ ] 425 · [The Bell in the Leaf](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1de9d59)
-- [ ] 426 · [The Blue Tributary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10jiv4e)
-- [ ] 427 · [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl)
-- [ ] 428 · [Porcelain Eddy](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=b48aos)
-- [ ] 429 · [The Violet Bank](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l5mx3z)
-- [ ] 430 · [The Third Shift](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6yws5)
-- [ ] 431 · [A Scale of Ice](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vhk6yk)
-- [ ] 432 · [Gold at the Outcrop](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rkziy5)
+- [x] 424 · [Green Counterpoint](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=81vjdq) — A fine left stream runs beside a silver curtain in green shade. Wet growth triggered 19 notes in the tour render. Kept the low tones under the crackling wash and the impact response on the rock.
+- [x] 425 · [The Bell in the Leaf](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1de9d59) — A thin stream threads between yellow blossoms and the broad fall. Fourteen opening shoots plucked fourteen notes during the replay. Kept the close view and the clear gaps between the bell tones.
+- [x] 426 · [The Blue Tributary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10jiv4e) — Blue and gold traces bend over the lip of the winding channel. Six arrivals of pigment moved the grain playhead, with hollow drops under a rising whistle. Kept the view along the bend and the live response.
+- [x] 427 · [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl) — A carmine streak turns down the bright face of the fall beside a gold stripe. Nine pigment arrivals sounded nine low notes against the reversing swells. Kept the close crop and the timing of the strikes.
+- [x] 428 · [Porcelain Eddy](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=b48aos) — Cream pools interrupt tight rings of navy and gold in the overhead view. Eight surges of dye shifted the grain playhead under a metallic swell. Kept the abstract framing and the pitch response to concentration.
+- [x] 429 · [The Violet Bank](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l5mx3z) — The blue fall leaves a strip of violet rings visible along the bank. Twelve bursts of growth opened the echo around high, chirping drops. Kept the low camera and the changing gaps between replies.
+- [x] 430 · [The Third Shift](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6yws5) — A vine climbs beside the gauge under amber factory lights. New shoots played 23 breathy notes over a low hum while rain changed the tone. Kept the close view of the stem and the pipes.
+- [x] 431 · [A Scale of Ice](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vhk6yk) — Bright water ribs show through a mostly frozen blue wall. The rising hiss still leaves room for high bell tones. Kept the ice coverage after eight growth pulses passed through the partially frozen scene.
+- [x] 432 · [Gold at the Outcrop](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rkziy5) — Ochre marks surround the narrow side jet. Seven bursts of wet growth added short notes over the steady kick and hats. Kept the rain response and checked the 2.08 dB rise back into Green Counterpoint.

@@ -12,7 +12,7 @@ export async function checkAnalogUI(page) {
       app, standalone:true, playing:false, audible:false, readTime:()=>0,
     })
     const editors = [desk,makeApp('drone'),makeApp('brin')]
-    let state = {...window.model.defaults,effectChains:{Drone:[]}}
+    let state = {...window.model.defaults}
     host.writes=0
     host.apply = (patch) => {
       state = {...state,...patch}
@@ -36,6 +36,7 @@ export async function checkAnalogUI(page) {
     assert.equal(await mixer.locator('mix-strip').count(),24)
     assert.equal(await mixer.locator('strip-tone').count(),24)
     assert.equal(await app.locator('rack-device').count(),0)
+    assert.equal(await mixer.locator('eq-studio').count(),0)
     assert.equal(await strip.locator('stereo-meter').count(),1)
     assert.equal(await horizontal.locator('stereo-meter').count(),1)
     assert.equal(await horizontal.getByRole('meter').first().getAttribute('aria-valuenow'),'-60.0')

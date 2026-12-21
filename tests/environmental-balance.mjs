@@ -17,6 +17,7 @@ export async function checkBalance() {
         import { areaResponse } from './src/sim/environmental-acoustics'
         import { ForgeDrive } from './src/sim/forge'
         import { riverFlow } from './src/sim/discharge'
+        import { loopCut, printRate } from './src/sim/infinity-cut'
         import { mixerBuses } from './src/sim/mixer'
         import { soundBank } from './tests/sound-patch-bank.mjs'
         import { audioPresets } from './src/sim/audio-design'
@@ -33,7 +34,7 @@ export async function checkBalance() {
         import { controls, preset, presets } from './src/sim/settings'
         const named = name => preset(presets.findIndex(x => x.name === name))
         window.mixes = {
-          soundBank,
+          loopCut, printRate, soundBank,
           SensorPlayback, detectorLanes, controls, presets, preset, mixerBuses, areaResponse, riverFlow, ForgeDrive, audioPresets, named,
           createStudio, soundLibrary, FallsAudio, SoundMixer, Sidechain, liveSettings,
           Crossfader, SlideTrack, isBlend, chainPresets, addChainRoutes,

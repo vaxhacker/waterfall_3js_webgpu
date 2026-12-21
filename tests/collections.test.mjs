@@ -9,15 +9,20 @@ test('each preset has one numbered review row with its live title and a unique p
   const links = new Set()
   const groups = file.split(/^## \d\d · /m).slice(1)
   assert.equal(groups.length, 12)
+  const summary = [...file.matchAll(/^\| \[\d\d .+?\]\(#group-(\d\d)\) \| (\d+) \| (\d+) \|$/gm)]
+  assert.equal(summary.length, groups.length, 'Every group needs a row in the summary')
+  assert.equal(Object.keys(m.collections).length, groups.length, 'Every review group is part of this build')
   for (const [i, section] of groups.entries()) {
     const bank = m.collections['bank' + String(i + 1).padStart(2, '0')]
     const titles = new Set()
+    let reviewed = 0
     const rows = section.matchAll(/^- \[([ x])\] (\d+) · \[(.+?)\]\(https:\/\/vaxhacker\.github\.io\/waterfall_3js_webgpu\/#p=([a-z0-9]+)\)(.*)$/gm)
     for (const [, mark, number, title, link, note] of rows) {
       assert.equal(m.presets[Number(number) - 1]?.name, title)
       assert.ok(!seen.has(title), title)
       assert.ok(!links.has(link), link)
       if (mark === 'x') {
+        reviewed++
         assert.ok(bank, 'A reviewed group should be in the build')
         assert.ok(note.length > 40, 'Missing verdict for ' + title)
       }
@@ -25,6 +30,10 @@ test('each preset has one numbered review row with its live title and a unique p
       seen.add(title)
       links.add(link)
     }
+    const [, group, size, done] = summary[i]
+    assert.equal(Number(group), i + 1)
+    assert.equal(titles.size, Number(size), 'Wrong scene count in group ' + group)
+    assert.equal(reviewed, Number(done), 'Wrong review count in group ' + group)
     assert.ok(titles.size > 0)
     for (const title of Object.keys(bank ?? {})) assert.ok(titles.has(title), title)
   }

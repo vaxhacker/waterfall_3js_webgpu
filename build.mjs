@@ -176,7 +176,12 @@ if (balanceTest) {
       ...outputs,
     ]),
   )
-  if (test && (process.argv.includes('--audio') || process.argv.includes('--environmental'))) {
+  if (test && process.argv.includes('--audio-soak')) {
+    const seconds = process.argv.find(flag => flag.startsWith('--seconds='))?.split('=')[1]
+    const reported = process.argv.find(flag => flag.startsWith('--reported-cpus='))?.split('=')[1]
+    const { testPlaybackLife } = await import('./tests/audio-lifecycle.mjs')
+    testPlaybackLife(Object.keys(audio), Number(seconds ?? 900), Number(reported ?? 0))
+  } else if (test && (process.argv.includes('--audio') || process.argv.includes('--environmental'))) {
     process.env.CASCADE_AUDIO_BROWSER = '1'
     if (process.argv.includes('--audio')) await import('./tests/audio.test.mjs')
     await import('./tests/environmental.test.mjs')

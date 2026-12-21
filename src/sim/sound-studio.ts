@@ -4,7 +4,7 @@ import { BarEntry } from './bar-entry'
 import { scheduleAhead } from './audio-playback'
 import type { MonitoredVoice, VoiceReading } from './voice'
 import { createVoiceRack, voiceBuilders } from './voice-rack'
-import { createInfinity } from './infinity'
+import { createInfinity, infinityEntry } from './infinity'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
 import { audioNodes, noiseBuffer } from './audio-nodes'
@@ -317,7 +317,7 @@ export function createStudio(
   // missing intervals after a background tab wakes instead of playing a burst.
   let nextDrop = 0
   let timer: number | undefined
-  function schedule(clock = ctx.currentTime) {
+  function schedule(clock = ctx.currentTime, origin?: number) {
     const now = clock + 0.008
     const horizon = now + scheduleAhead
     const s = design
@@ -331,7 +331,7 @@ export function createStudio(
     if (timer === undefined) {
       // Restore only the voice rack's queued strikes and pending Strata
       // entrance. Other strips keep their scheduled nodes across a pause.
-      for (const p of timeline.resume(clock, now)) {
+      for (const p of timeline.resume(clock, origin ?? now)) {
         if (p.step % 16 === 0) padEntry.downbeat(p.time)
         instruments.pulse(pulseDesign(p.swing), p.step, p.swung, p.seconds)
       }
@@ -385,6 +385,7 @@ export function createStudio(
     area?: AreaResponse,
     impact?: HammerBlow,
     timing?: MixTiming,
+    origin?: number,
   ) {
     design = s
     mixer.update(s, timing, area)
@@ -450,7 +451,7 @@ export function createStudio(
     set(bells.gain, s.audioBells * 0.011)
     hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot)
     if (timer === undefined) {
-      schedule()
+      schedule(ctx.currentTime, origin)
       timer = 'startRendering' in ctx ? -1 : window.setInterval(schedule, 40)
     }
   }
@@ -498,6 +499,7 @@ export function createStudio(
     output,
     silence,
     close,
+    breakEntry: (next: SoundScene) => timer === undefined ? undefined : infinityEntry(timeline, ctx.currentTime, design, next),
     readStep: () => timer === undefined ? -1 : timeline.stepAt(ctx.currentTime),
     readTick: () => timer === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,

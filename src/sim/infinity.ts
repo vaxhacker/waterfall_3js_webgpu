@@ -4,6 +4,22 @@ import { loopCut, printRate } from './infinity-cut'
 import { infinity, loopIndex, loopRate } from './infinity-design'
 
 type Design = typeof infinity.defaults
+type Meter = Design & { audioTempo: number; audioSwing: number }
+
+// Two different loop speeds can share a downbeat. If the tour frame arrived
+// just after it, keep the audio time of the original attack. A slice already
+// under way can then enter at its proper offset. Leave off-grid edits alone.
+export function infinityEntry(clock: PulseClock, now: number, from: Meter, to: Meter) {
+  if (!from.audioInfinity || !to.audioInfinity ||
+      from.audioTempo !== to.audioTempo || from.audioSwing !== to.audioSwing) return
+  const pulse = clock.points.at(-1)
+  if (!pulse || pulse.seconds !== 15 / from.audioTempo || pulse.swing !== from.audioSwing ||
+      now > pulse.time + pulse.seconds) return
+  const span = 32 / Math.min(loopRate(from.audioInfinitySpeed), loopRate(to.audioInfinitySpeed))
+  const start = pulse.time + (span * Math.round(pulse.step / span) - pulse.step) * pulse.seconds
+  if (Math.abs(start - now) < pulse.seconds / 2) return start
+}
+
 const caches = new WeakMap<BaseAudioContext, AudioBuffer[]>()
 
 // A phrase follows the deck's queued points, including the current slice

@@ -877,4 +877,15 @@ export const bank07 = {
     audioTapeMix: 32,
     audioTapeSaturation: 17,
   },
+  // ∞. The first shot needs soft fill under the arch and the second needs space above the peak.
+  'The Offshore Hours': {
+    ambient: 1.42,
+    contrast: 0.93,
+  },
+  'Coral Interval': {
+    skyPower: 0.72,
+    exposure: -0.4,
+    frameRadius: 15.6,
+    frameY: 4.96,
+  },
 } satisfies Record<string, Partial<Settings>>

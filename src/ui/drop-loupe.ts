@@ -1,4 +1,4 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { html, svg, LitElement, type PropertyValues } from 'lit'
 import { beadShape, dropSample, shapeAt } from '../sim/drop-profile'
 import { dropletKeys } from '../sim/drop-programs'
 import { liquidState } from '../sim/liquid-mix'
@@ -15,9 +15,25 @@ const stations = {
   dropAspect: { axis: 'y', y: 1, side: 0, direction: 1, tip: 'Drag down to lengthen the drop' },
 } as const
 type Handle = keyof typeof stations
-const labels = {dropBend: 'Bend', dropTaper: 'Taper', dropWaist: 'Waist', dropAspect: 'Length'} as const
+const labels = { dropBend: 'Bend', dropTaper: 'Taper', dropWaist: 'Waist', dropAspect: 'Length' } as const
 const handles = Object.keys(stations) as Handle[]
-type Grab = { id: number; x: number; y: number; value: number; key?: Handle }
+
+type Grab = {
+  id: number
+  owner: HTMLElement
+  tap: number
+  x: number
+  y: number
+  start: number
+  value: number
+  key?: Handle
+}
+type Leader = {
+  thread: SVGLineElement
+  point: SVGCircleElement
+  x: number
+  y: number
+}
 const seeds = [.22, .81, .11, .5, .94, .67, .34]
 const opticalFields = [...dropletKeys, 'liquid', 'liquidB', 'liquidMix', 'mixBias',
   'mixSurface', 'ior', 'absorption', 'tension'] as const
@@ -38,6 +54,7 @@ function bounds(s: Settings) {
  * Pick a different member without writing a setting or reseeding playback. */
 class DropLoupe extends LitElement {
   static override properties = {
+    live: { attribute: false },
     settings: { attribute: false },
     readTime: { attribute: false },
     running: { type: Boolean },
@@ -47,6 +64,7 @@ class DropLoupe extends LitElement {
   }
   static override styles = [...foundation, styles]
   declare settings: Settings
+  declare live?: Settings
   declare readTime?: () => number
   declare running?: boolean
   declare private selected: number
@@ -62,14 +80,15 @@ class DropLoupe extends LitElement {
   private series!: HTMLElement
   private length!: HTMLElement
   private scale!: HTMLElement
-  private readonly markers = new Map<Handle, HTMLElement>()
+  private readonly leaders = new Map<Handle, Leader>()
   private readonly optics = new DropOptics()
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly resize = new ResizeObserver(() => this.refresh())
   private dirty = true
   private readonly meter = new VisibleMeter(this, 32, () => {
     if (this.dirty) this.draw()
-    return !!(this.running && this.readTime && this.settings.dropPulse && this.settings.dropHertz && !this.reduced.matches)
+    const live = this.live ?? this.settings
+    return !!(this.running && this.readTime && live.dropPulse && live.dropHertz && !this.reduced.matches)
   }, () => this.draw())
 
   constructor() {
@@ -95,7 +114,7 @@ class DropLoupe extends LitElement {
     this.requestUpdate()
   }
   protected override firstUpdated() {
-    const element = <T extends HTMLElement = HTMLElement>(selector: string) => {
+    const element = <T extends Element = HTMLElement>(selector: string) => {
       const node = this.renderRoot.querySelector<T>(selector)
       if (!node) throw new Error(`Missing droplet control ${selector}`)
       return node
@@ -106,20 +125,30 @@ class DropLoupe extends LitElement {
     this.scale = element('.scale')
     this.hero = new DropSurface(element<HTMLCanvasElement>('.glass-bed canvas'))
     this.strip = new DropSurface(element<HTMLCanvasElement>('.series canvas'))
-    for (const key of handles) this.markers.set(key, element(`[data-key="${key}"]`))
+    // Locate the four leaders once. Their endpoints follow the glass, while
+    // the paddles stay under the pointer through the oscillation cycle.
+    for (const key of handles) {
+      const group = element<SVGGElement>(`[data-joint="${key}"]`)
+      this.leaders.set(key, { thread: group.querySelector('line')!, point: group.querySelector('circle')!, x: 0, y: 0 })
+    }
   }
   protected override willUpdate(changes: PropertyValues) {
-    if (changes.has('settings')) {
-      const snapshot = opticalFields.map(key => this.settings[key]).join('/')
+    if (changes.has('settings') || changes.has('live')) {
+      const live = this.live ?? this.settings
+      const snapshot = opticalFields.map(key => live[key]).join('/')
       if (snapshot !== this.snapshot) {
         this.snapshot = snapshot
-        this.model = liquidState(this.settings)
+        this.model = liquidState(live)
         this.envelope = bounds(this.model)
         this.dirty = true
       }
     }
     if (changes.has('running') || changes.has('readTime') || changes.has('selected'))
       this.dirty = true
+  }
+  protected override updated(changes: PropertyValues) {
+    if (changes.has('hint'))
+      this.dispatchEvent(new CustomEvent('profile-focus', { detail: this.hint ?? null }))
   }
   private refresh() {
     this.dirty = true
@@ -137,12 +166,14 @@ class DropLoupe extends LitElement {
     if (!chosen || !extent) return
     const fit = (w: number, h: number, size: { x: number; y: number }) =>
       Math.min(w / size.x, h / size.y)
-    const limit = fit(width / 2 - 23, height / 2 - 18, extent)
+    // Reserve room for the fixed controls at both extremes of the pulse.
+    const side = Math.min(78, Math.max(52, width * .208))
+    const limit = fit(Math.max(14, width / 2 - side - 15), Math.max(16, height / 2 - 61), extent)
     // Retain visible growth under the automatic magnifier.
-    const zoom = limit * (.55 + .45 / (1 + (limit / 13) ** 2))
+    const zoom = limit * (.68 + .32 / (1 + (limit / 13) ** 2))
     const x = chosen.x * zoom, y = chosen.y * zoom
     const cx = width / 2, cy = height / 2
-    this.optics.prepare(this.settings)
+    this.optics.prepare(this.live ?? this.settings)
     this.hero.begin(width, height)
     this.optics.paint(this.hero, s, cx, cy, x, y)
     this.hero.show()
@@ -154,19 +185,16 @@ class DropLoupe extends LitElement {
     this.scale.style.width = `${major * zoom}px`
     this.glass.style.setProperty('--span', `${x}px`)
     this.glass.style.setProperty('--reach', `${y}px`)
-    for (const [key, marker] of this.markers) {
+    for (const [key, leader] of this.leaders) {
       const { side, y: position } = stations[key]
       const station = key === 'dropTaper' ? -.6 * s.dropTaper / 100 : position
       const { offset, radius } = shapeAt(s, station)
-      const targetX = (offset + side * radius) * x
-      const targetY = y * station
-      // Keep opposite grip targets apart even on a thin filament or disk.
-      const handleX = side ? side * Math.max(20, side * targetX) : targetX
-      const handleY = side ? targetY : station * Math.max(42, y)
-      marker.style.left = `${100 * (cx + handleX) / width}%`
-      marker.style.top = `${100 * (cy + handleY) / height}%`
-      marker.style.setProperty('--reach-x', `${targetX - handleX}px`)
-      marker.style.setProperty('--reach-y', `${targetY - handleY}px`)
+      leader.x = cx + (offset + side * radius) * x
+      leader.y = cy + y * station
+      leader.thread.setAttribute('x2', String(leader.x))
+      leader.thread.setAttribute('y2', String(leader.y))
+      leader.point.setAttribute('cx', String(leader.x))
+      leader.point.setAttribute('cy', String(leader.y))
     }
     const spacing = sw / seeds.length
     const common = Math.min(...this.envelope.map(size => fit(spacing / 2 - 3, sh / 2 - 4, size)))
@@ -176,98 +204,177 @@ class DropLoupe extends LitElement {
     this.strip.show()
   }
 
-  private set(key: Handle, raw: number) {
-    const [, min, max, step] = beadShape.controls[key]
-    const value = Number(Math.max(min, Math.min(max, Math.round(raw / step) * step)).toFixed(2))
+  private edit(key: Handle, value: number) {
     if (value !== this.settings[key])
       this.dispatchEvent(new CustomEvent('profile-edit', { detail: { [key]: value } }))
+  }
+  private set(key: Handle, raw: number) {
+    const [, min, max, step] = beadShape.controls[key]
+    this.edit(key, Number(Math.max(min, Math.min(max, Math.round(raw / step) * step)).toFixed(2)))
+  }
+  private nearestTip(event: PointerEvent) {
+    const box = this.glass.getBoundingClientRect()
+    const x = event.clientX - box.left, y = event.clientY - box.top
+    // Keep the body gesture available on thin filaments and pinched waists.
+    const center = Math.hypot(x - box.width / 2, y - box.height / 2)
+    if (center < 4) return
+    let distance = center < 19 ? 5 : event.pointerType === 'touch' ? 20 : 13
+    let nearest: Handle | undefined
+    for (const [key, tip] of this.leaders) {
+      const d = Math.hypot(x - tip.x, y - tip.y)
+      if (d < distance) {
+        nearest = key
+        distance = d
+      }
+    }
+    return nearest
+  }
+  private stepAt(event: MouseEvent, key: Handle, marker: HTMLElement) {
+    const box = marker.getBoundingClientRect()
+    const { axis, direction } = stations[key]
+    const position = axis === 'x'
+      ? (event.clientX - box.left) / box.width
+      : (event.clientY - box.top) / box.height
+    return (position < .25 ? -1 : position > .75 ? 1 : 0) * direction * (event.shiftKey ? 10 : 1)
   }
   private down(event: PointerEvent) {
     if (!event.isPrimary || event.button || this.grab) return
     const target = event.target as HTMLElement
     const marker = target.closest<HTMLElement>('.handle')
-    const key = marker?.dataset.key as Handle | undefined
+    const key = (marker?.dataset.key as Handle | undefined) ?? this.nearestTip(event)
     if (!key && !target.classList.contains('grab')) return
     event.preventDefault()
-    if (key) marker?.focus({ preventScroll: true })
     const owner = marker ?? this.glass
+    marker?.focus({ preventScroll: true })
     owner.setPointerCapture(event.pointerId)
-    this.grab = { id: event.pointerId, x: event.clientX, y: event.clientY, value: 0 }
-    if (key) {
-      this.grab.key = key
-      this.grab.value = this.settings[key]
-      this.hint = key
-    }
+    const value = key ? this.settings[key] : 0
+    const tap = key && marker ? this.stepAt(event, key, marker) : 0
+    this.grab = { id: event.pointerId, owner, tap, x: event.clientX, y: event.clientY, start: value, value }
+    if (key) this.grab.key = key
+    this.hint = key
+    this.glass.dataset.dragging = key ?? 'body'
+    window.addEventListener('keydown', this.escape, true)
   }
   private move(event: PointerEvent) {
     const grab = this.grab
+    if (!grab && event.pointerType === 'mouse' && (event.target as HTMLElement).classList.contains('grab')) {
+      this.hint = this.nearestTip(event)
+      return
+    }
     if (grab?.id !== event.pointerId) return
     const dx = event.clientX - grab.x, dy = event.clientY - grab.y
+    if (grab.tap && Math.hypot(dx, dy) < 4) return
+    grab.tap = 0
     if (!grab.key) {
-      if (dx * dx + dy * dy < 9) return
-      grab.key = Math.abs(dx) > Math.abs(dy) ? 'dropBend' : 'dropAspect'
-      grab.value = this.settings[grab.key]
+      // Wait for a clear direction before locking a diagonal touch to one axis.
+      const x = Math.abs(dx), y = Math.abs(dy)
+      if (Math.max(x, y) < 4 || (Math.abs(x - y) < 2 && x + y < 16)) return
+      grab.key = x > y ? 'dropBend' : 'dropAspect'
+      grab.start = grab.value = this.settings[grab.key]
       this.hint = grab.key
+      this.glass.dataset.dragging = grab.key
     }
     const { axis, direction } = stations[grab.key]
     const [, min, max] = beadShape.controls[grab.key]
     grab.x = event.clientX
     grab.y = event.clientY
-    const delta = direction * (axis === 'x' ? dx : dy) * (max - min) / (event.shiftKey ? 900 : 147)
+    const distance = axis === 'x' ? dx : dy
+    if (!distance) return
+    const delta = direction * distance * (max - min) / (event.shiftKey ? 960 : 160)
     grab.value = Math.max(min, Math.min(max, grab.value + delta))
     this.set(grab.key, grab.value)
   }
-  private readonly release = () => {
+  private readonly escape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !this.grab) return
+    event.stopPropagation()
+    event.preventDefault()
+    if (this.grab.key) this.edit(this.grab.key, this.grab.start)
+    this.release()
+  }
+  private readonly release = (event?: Event) => {
+    const grab = this.grab
+    if (!grab || (event instanceof PointerEvent && event.pointerId !== grab.id)) return
+    if (event?.type === 'pointerup' && grab.tap && grab.key)
+      this.set(grab.key, grab.start + grab.tap * beadShape.controls[grab.key][3])
     delete this.grab
-    this.hint = undefined
+    if (grab.owner.hasPointerCapture(grab.id)) grab.owner.releasePointerCapture(grab.id)
+    delete this.glass.dataset.dragging
+    window.removeEventListener('keydown', this.escape, true)
+    this.hint = event instanceof PointerEvent && event.type === 'pointerup' && event.pointerType === 'mouse'
+      ? this.shadowRoot?.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('.handle')?.dataset.key as Handle | undefined
+      : undefined
   }
   private nudge(event: KeyboardEvent, key: Handle) {
     const [, min, max, step] = beadShape.controls[key]
-    const direction = event.key === 'ArrowUp' || event.key === 'ArrowRight' ? 1
-      : event.key === 'ArrowDown' || event.key === 'ArrowLeft' ? -1 : 0
+    const station = stations[key]
+    const horizontal = station.axis === 'x' ? station.direction : 1
+    const vertical = station.axis === 'y' ? station.direction : -1
+    const direction = event.key === 'ArrowUp' ? -vertical : event.key === 'ArrowDown' ? vertical
+      : event.key === 'ArrowLeft' ? -horizontal : event.key === 'ArrowRight' ? horizontal
+      : event.key === 'PageUp' ? 10 : event.key === 'PageDown' ? -10 : 0
     if (!direction && event.key !== 'Home' && event.key !== 'End') return
     event.preventDefault()
     event.stopPropagation()
-    this.set(key, direction ? this.settings[key] + direction * step * (event.shiftKey ? 10 : 1)
+    this.hint = key
+    const multiple = event.shiftKey && Math.abs(direction) === 1 ? 10 : 1
+    this.set(key, direction ? this.settings[key] + direction * step * multiple
       : event.key === 'Home' ? min : max)
   }
   private marker(key: Handle) {
-    const { axis, tip } = stations[key]
+    const { axis, direction, tip } = stations[key]
     const [label, min, max, , unit] = beadShape.controls[key]
+    const t = (this.settings[key] - min) / (max - min)
     return html`<button type="button" class="handle" role="slider" data-key=${key}
       ?data-active=${(this.hint ?? this.activeDial) === key}
-      aria-label=${`${label} handle`} aria-description=${`${tip}. Arrow keys adjust the value. Shift and arrows take larger steps.`}
+      aria-label=${`${label} handle`} aria-description=${`${tip}. Tap an arrow to step. Shift and arrow keys take larger steps.`}
       aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.settings[key]}
       aria-valuetext=${this.settings[key] + unit} aria-orientation=${axis === 'x' ? 'horizontal' : 'vertical'}
-      data-tip=${`${label}. ${tip}. Shift for fine control. Double-click resets ${labels[key].toLowerCase()}.`}
+      style=${`--position: ${100 * (direction > 0 ? t : 1 - t)}%`}
+      data-tip=${`${label}. ${tip}. Tap either arrow to step. Shift for fine control. Double-click resets ${labels[key].toLowerCase()}.`}
       @pointerenter=${() => { if (!this.grab) this.hint = key }}
       @pointerleave=${() => { if (!this.grab) this.hint = undefined }}
-      @focus=${() => { this.hint = key }} @blur=${() => { this.hint = undefined }}
-      @dblclick=${(event:MouseEvent) => { event.stopPropagation(); this.set(key,beadShape.defaults[key]) }}
-      @keydown=${(event: KeyboardEvent) => this.nudge(event, key)}><i></i>
-      <span aria-hidden="true">${labels[key]} ${axis === 'x'? '↔' : '↕'}</span></button>`
+      @focus=${() => { this.hint = key }} @blur=${() => { if (!this.grab) this.hint = undefined }}
+      @dblclick=${(event: MouseEvent) => {
+        event.stopPropagation()
+        if (!this.stepAt(event, key, event.currentTarget as HTMLElement)) this.set(key, beadShape.defaults[key])
+      }}
+      @keydown=${(event: KeyboardEvent) => this.nudge(event, key)}>
+      <span aria-hidden="true">${labels[key]}<i></i></span>
+    </button>`
   }
   protected override render() {
-    const samples = seeds.map((seed, i) => mm(dropSample(this.settings, quantile(i), 0, 5, seed).radius))
+    const scene = this.live ?? this.settings
+    const samples = seeds.map((seed, i) => mm(dropSample(scene, quantile(i), 0, 5, seed).radius))
     const active = this.hint ?? this.activeDial
     const live = this.running ? this.reduced.matches ? 'Still' : 'Live' : 'Paused'
-    const status = !this.settings.dropPulse ? 'Still' : !this.settings.dropHertz ? 'Fixed phase' : live
+    const status = !scene.dropPulse ? 'Still' : !scene.dropHertz ? 'Fixed phase' : live
     return html`
       <header>
         <b>${names[this.selected]}</b>
-        <span data-tip="Sample radius after Scale, before stretching.">R ${samples[this.selected]}</span>
-        <span data-tip="Reference profile at 5 metres per second, before source scaling and lens effects.">5 m/s ↓</span>
+        ${active ? html`<span class="meter">${controls[active][0]} <b>${Number(this.settings[active].toFixed(3))}${controls[active][4]}</b></span>` : html`
+          <span data-tip="Sample radius after Scale, before stretching.">R ${samples[this.selected]}</span>
+          <span data-tip="Reference profile at 5 metres per second, before source scaling and lens effects.">5 m/s ↓</span>
+        `}
       </header>
       <div class="glass-bed" @pointerdown=${this.down} @pointermove=${this.move}
-        @pointercancel=${this.release} @lostpointercapture=${this.release}>
-        <div class="caliper" aria-hidden="true"></div>
+        @pointerup=${this.release} @pointercancel=${this.release} @lostpointercapture=${this.release}>
         <canvas role="img" aria-label="Magnified droplet at 5 metres per second"
           aria-description="Drag vertically to change length or sideways to bend. Use the four handles or the profile dials for keyboard control."></canvas>
-        <div class="grab" aria-hidden="true"></div>
+        <svg class="leaders" width="100%" height="100%" aria-hidden="true">
+          ${handles.map(key => {
+            const { side, y } = stations[key]
+            return svg`<g data-joint=${key} ?data-active=${active === key}>
+              <line x1=${side === 1 ? '94%' : side === -1 ? '6%' : '50%'}
+                y1=${y === 1 ? '94%' : y === -1 ? '6%' : '50%'} />
+              <circle r="3.25"/>
+            </g>`
+          })}
+        </svg>
+        <div class="grab" aria-hidden="true" data-axis=${this.hint ? stations[this.hint].axis : ''}
+          @pointerleave=${() => { if (!this.grab) this.hint = undefined }}></div>
         ${handles.map(key => this.marker(key))}
       </div>
       <div class="readout"><span>Length <b class="length"></b></span><span class="scale"></span></div>
-      <div class="tip">${active ? html`<span>${controls[active][0]} <b>${this.settings[active].toFixed(controls[active][3] >= 1 ? 0 : 2)}${controls[active][4]}</b></span>` : 'Size samples'}</div>
       <div class="series" role="group" aria-label="Inspect sample by size">
         <canvas aria-hidden="true"></canvas>
         ${samples.map((radius, i) => {

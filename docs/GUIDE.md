@@ -379,7 +379,11 @@ Press **L** or choose **Mixer** beside the other tools. Drag its title bar to ke
 
 ### Two hands on the water
 
-Open **Apps → Droplets** to drag the silhouette of a bead. Move the top handle vertically to stretch the drop, then pull its waist in. Try a different liquid in **Simulation**. The preview follows its refractive index. Leave the editor open, turn on **Sheet reflections** in **Fluid → Whitewater** and [place lights behind the moving water](reviews/FALLING-LIGHT.md).
+Open **Apps → Droplets**. Drag **Length** down to stretch a bead and **Waist** left to pinch its middle. Drag **Bend** sideways to move the tips. Move **Taper** up for a narrow tail or down for a narrow nose. The grips stay put while the bead pulses. Tap a chevron for one step, hold Shift to fine-tune a drag or press Escape to cancel it. Double-click a label to reset that control.
+
+[![Four fixed grips around the live droplet](studio/droplets-17-desk.webp)](studio/droplets-17-desk.webp)
+
+Try a different **Liquid** in **Simulation → Fluid**. The preview follows its refractive index. Leave the editor open, turn on **Sheet reflections** in **Fluid → Whitewater** and [place lights behind the moving water](reviews/FALLING-LIGHT.md).
 
 ### Let a scene play the notes
 

@@ -399,6 +399,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       return
     }
     const incoming = this.open(this.other)
+    const entering = !p.opened && p.kind === 'tour' && !p.entered
     p.opened = true
     const live = p.kind !== 'cut' && (!p.entered || p.kind === 'ab')
     const first = live ? this.sample?.(p.from, p.entered) : undefined
@@ -417,6 +418,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
         wet,
         stage?.impact,
         timing,
+        entering && deck === incoming ? active.breakEntry(s) : undefined,
       )
     }
     // A cut or a fade through black can discard the previous stage early.

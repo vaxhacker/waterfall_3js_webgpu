@@ -229,7 +229,7 @@ button.pin { color: #b9b1cf; transform: translate(-1px, 3px); }
   .street::after { background: none; }
   .banks { grid-template-columns: 1fr; }
   section:nth-child(even) { border-left: 0; }
-  section + section { border-top: var(--hairline); }
+  section:nth-child(n + 2) { border-top: var(--hairline); }
   article { --knob: clamp(42px, 13cqi, 58px); }
   .status { font-size: 11px; }
   preset-picker { margin-top: 0; }

@@ -20,6 +20,24 @@ const keys = [m.limiter, m.returnEcho, m.returnReverb, m.returnHeads].flatMap(ba
 const amp = db => 10 ** (db / 20)
 const near = (x, y, tolerance = 1e-6) => assert.ok(Math.abs(x - y) < tolerance, `${x} ≠ ${y}`)
 
+test('clean strips expose EQ only on request, legacy edits or routing', () => {
+  const clean = { ...m.defaults, effectChains: {} }
+  for (const id of [...m.channelIds, 'Master']) {
+    const keys = m.deviceKeys(id)
+    assert.ok(!m.rackOrder(clean, id).includes('EQ'), id)
+    const added = { ...clean, ...m.editRack(clean, id, { add: 'EQ' }) }
+    assert.ok(m.rackOrder(added, id).includes('EQ'), id)
+    const gain = keys.audioEqCGain
+    const legacy = { ...clean, [gain]: 4 }
+    assert.ok(m.rackOrder(legacy, id).includes('EQ'), id)
+    assert.ok(m.rackOrder({ ...clean, routes: { [gain]: 1 } }, id).includes('EQ'), id)
+    const removed = { ...legacy, ...m.editRack(legacy, id, { remove: 'EQ' }) }
+    assert.ok(!m.rackOrder(removed, id).includes('EQ'), id)
+    assert.equal(removed[gain], 4)
+    assert.ok(!m.editRack(clean, id, { add: 'Reverb' }).effectChains[id].includes('EQ'), id)
+  }
+})
+
 test('Reverb is opt-in on every strip including Master, with independent room settings', () => {
   const legacy = { ...m.preset(0), audioRoom: 6, audioTail: 2.5, audioReturnReverbBypass: 1 }
   const local = new Set()

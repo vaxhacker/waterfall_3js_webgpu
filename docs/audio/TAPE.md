@@ -1,6 +1,6 @@
 # Stereo tape
 
-Open **Mixer** with **L**. Choose a strip by name and find **Tape** in the rack. Switch on **Audio** in Master. Choose a tape preset or turn on the power switch on the deck. The switch lets you compare the processed and original signals without losing the settings.
+Open **Mixer** with **L**. Choose a strip by name. If the rack has no Tape, choose **Add effect → Tape**. Switch on **Audio** in Master. Choose a tape preset or turn on the power switch on the deck. The switch lets you compare the processed and original signals without losing the settings.
 
 * Try **Master · 30** for light peak rounding or **Studio · 15** for a more pronounced low end.
 * For drums, raise send **A** to −12 dB on a playing **Drums** strip. On **Return A**, turn Echo off and choose **Drum crush** in Tape. Blend it with the Return A fader.
@@ -9,9 +9,9 @@ Open **Mixer** with **L**. Choose a strip by name and find **Tape** in the rack.
 
 ## Routing
 
-Each of the 20 source strips has direct, Room, A and B paths. A and B sends are independent of the direct fader. Control them on the sending strip. **Mute** also silences the sends.
+Each source strip has **Dry**, **A** and **B** paths. The sends follow the channel’s inserts and pan. Lower **Dry** to hear just the returns. **Mute** silences all three paths.
 
-Each return carries the processed signal. Click the curve on its strip to edit the return EQ. The master tape hears the combined direct, room and return paths before the Master EQ. **Input → Input EQ** shapes only the sidechain detector. [Follow the full signal path](../STUDIO-MAP.md#fixed-signal-chains).
+Place **Tape** on a source to process that instrument, on a return to color several sends together, or on **Master** to process the combined mix. Move Tape before or after the Equalizer to change which frequencies drive it. Use **Add effect → Equalizer** to add a missing EQ. **Input → Input EQ** shapes the external detector signal. [Follow the signal path](../STUDIO-MAP.md#signal-flow).
 
 ## Controls
 

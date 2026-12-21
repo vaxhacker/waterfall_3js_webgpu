@@ -4,14 +4,18 @@ A bell boost before Tape drives that frequency into saturation. Move EQ after Ta
 
 ## Routing
 
-| Strip | Fixed input | Default inserts in signal order | Output |
-| --- | --- | --- | --- |
-| Each source | Instrument or recording | Tape → EQ → Glue | Pan, then independent Dry, A and B feeds |
-| Return A | Echo or Multitap | Tape → EQ → Glue | Return pan and level into Master |
-| Return B | Reverb | Tape → EQ → Glue | Return pan and level into Master |
-| Master | Dry mix and both returns | Tape → EQ → Glue → Converter | Limiter, fixed peak guard, speakers and capture |
+Select a channel by name in Mixer. The rack reads from top to bottom. Opening an instrument from Apps gives you the same controls and order. The strip’s **Tone** controls stay attached when the list of effects is empty.
 
-A missing strip in `effectChains` selects the default inserts with the scene’s existing dials and bypasses. An explicit `[]` removes all movable inserts on that strip. Removing an insert leaves its dials available for recall. Echo, Reverb and the final protection stages keep their positions.
+| Strip | Fixed input | After the input | Output |
+| --- | --- | --- | --- |
+| Each source | Instrument or recording | Strip tone → inserts in the order shown | Pan, then independent Dry, A and B feeds |
+| Return A | Echo or Multitap | Strip tone → inserts | Return pan and level into Master |
+| Return B | Reverb | Strip tone → inserts | Return pan and level into Master |
+| Master | Dry mix and both returns | Strip tone → inserts | Limiter, peak guard, speakers and capture |
+
+Choose **Add effect** to preview a processor. Selecting **Equalizer**, **Tape**, **Glue**, **Reverb** or **BLKH0LE** adds it to that channel. Master also offers Converter. You can move a processor, bypass it for comparison or remove it and retain its dials for recall. The fixed instruments, the two return generators and the final limiter keep their positions.
+
+**Saved scenes.** Older scenes without an explicit order use Tape → EQ → Glue, then Converter on Master. The editor shows the configured and modulated effects. The first rack edit stores the visible order in `effectChains`. An explicit `[]` leaves only the fixed stages.
 
 With Echo or Reverb bypassed, a return can still supply parallel tape, EQ or compression. If every remaining insert is empty, bypassed, flat or waiting for an external key, the return stays silent. An open spatial effect supplies only its wet sound. A silent Multitap pattern therefore stays silent.
 
