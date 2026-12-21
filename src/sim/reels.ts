@@ -1,4 +1,5 @@
 import { betweenTwoSeconds, heldWater } from './zero-tour'
+import { everythingUnder, underCues } from './abyss-tour'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
 import { palaceScenes } from './palace-scenes'
@@ -120,4 +121,5 @@ export const reels: Reel[] = [
   { name: 'Under New Management', scenes: regrowthScenes, cues: regrowthCues },
   { name: 'Between Two Seconds', scenes: heldWater, cues: betweenTwoSeconds },
   { name: 'The Weather Takes a Bow', scenes: monsoonScenes, cues: monsoonCues },
+  { name: 'Everything Under the Boat', scenes: everythingUnder, cues: underCues },
 ]

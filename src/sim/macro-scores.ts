@@ -518,4 +518,9 @@ export const scores: Readonly<Record<string, Score>> = {
   'Thunder on Three': ['Count to three', 1, 4, -6, 2, 3, 5, -7, 8],
   'The Second Arch': ['Sun behind you', 1, 7, -4, 2, 6, 5, -3, 8],
   'Sky Left on the Floor': ['Last drops', -1, 2, 5, 3, 4, 6, -7, 8],
+  'A Boat on Nothing': ['Hung in clear air', 1, 4, 2, 3, -6, 5, 7, 8],
+  'High Water on Lamp Street': ['Lamps first', 1, 2, 3, -6, 4, 5, 7, 8],
+  'Too Big to Notice Us': ['A wing goes under', 2, 3, 1, -5, 4, 6, 7, 8],
+  'The Oldest Jellyfish': ['Slow umbrellas', 3, 2, 4, 1, 5, -6, 7, 8],
+  'Air, With Morning in It': ['The fog lets go', -1, 2, 3, 6, 4, -5, 7, 8],
 }
