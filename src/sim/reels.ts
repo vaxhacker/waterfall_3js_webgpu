@@ -45,6 +45,7 @@ import { orchard } from './orchard'
 import { broward } from './broward'
 import { scenes as monsoonScenes, cues as monsoonCues } from './monsoon-tour'
 import { cues as roofCues, scenes as roofScenes } from './firmament-tour'
+import { headraceCues, headraceScenes } from './headrace-tour'
 import type { Settings } from './settings'
 import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
@@ -124,4 +125,5 @@ export const reels: Reel[] = [
   { name: 'The Weather Takes a Bow', scenes: monsoonScenes, cues: monsoonCues },
   { name: 'Everything Under the Boat', scenes: everythingUnder, cues: underCues },
   { name: 'A House Without a Roof', scenes: roofScenes, cues: roofCues },
+  { name: 'The Water Clocks In', scenes: headraceScenes, cues: headraceCues },
 ]

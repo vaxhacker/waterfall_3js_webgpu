@@ -2059,4 +2059,26 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['twist', 'wave', 'cosmic', 'head', 'key', 'longlight', 'lamps', 'glow'],
     'orbit', { twist: 'attack', wave: 'hall', cosmic: 'choir', head: 'surge', key: 'rings', lamps: 'chant' },
   ),
+
+  // The Water Clocks In
+  'Flood by Appointment': cast(
+    ['spillway', 'white', 'stone', 'hazeair', 'longlight', 'horizon', 'sun', 'glow'],
+    'surge', { spillway: 'surge', white: 'breaks', stone: 'hall', hazeair: 'drone' },
+  ),
+  'Swimming Lessons for Stones': cast(
+    ['skip', 'fan', 'ripples', 'stonewake', 'chute', 'shore', 'sun', 'glow'],
+    'syncopation', { skip: 'strikes', fan: 'breaks', ripples: 'bubbles', chute: 'surge' },
+  ),
+  'The Wheel Strikes Twelve': cast(
+    ['wheel', 'see', 'fog', 'wind', 'shade', 'flare', 'sun', 'glow'],
+    'duet', { wheel: 'rings', see: 'bubbles', fog: 'hall', wind: 'drone' },
+  ),
+  'Each Skip a Lantern': cast(
+    ['skip', 'stonewake', 'ringskip', 'pool', 'pinch', 'night', 'haze', 'glow'],
+    'breath', { skip: 'accent', stonewake: 'choir', night: 'crickets', haze: 'hall' },
+  ),
+  'Overtime at the Outfall': cast(
+    ['whirl', 'spillway', 'rim', 'lamps', 'wakes', 'mist', 'horizon', 'glow'],
+    'orbit', { whirl: 'drone', spillway: 'surge', wakes: 'breaks', mist: 'distance' },
+  ),
 }
