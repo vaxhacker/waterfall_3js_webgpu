@@ -18,7 +18,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [ ] **∞.** Move the starting slice directly on the waveform. Expose it to modulation and keep the two breaks, speed keys and swing. Use an original ambient sleeve treatment and a gentler sound option.
 
-## Preview 27 · in review
+## Preview 27 · published
 
 - [x] **HEADWORKS.** Build a modern Dutch water-control desk with English labels. Route upstream storage, gate release, in-flight volume, downstream depth and outlet discharge into the existing simulation. Check conservation, dry spells, spill, save, replay, modulated flow and the disabled baseline.
 - [x] **Liquid Love.** Replace the record sleeve with a 500 mL graduated beaker. Meter two additions into a 100 mL base. Check all four phases, bias, viscosity curve, probe, live picture, new blend presets and older links.
@@ -27,7 +27,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **[Faceplates](../reviews/HEADWORKS-27.md#on-the-desk).** Give ∞ stamped keys and two original stickers, paint a terraced waterfall in 2815, add the Waterfall Co. seal to the mixer and make SCRIPTURE highlight each word. Use shared Lit controls.
 - [x] **Shared state.** Close the hydraulic gate, reopen it with Liquid Love visible and check probe and beaker updates. Cover spill, modulation at zero, the full-basin save and forward flow onto solid floors.
 - [x] TypeScript, build, catalog and lint passed with warnings. Node passed 571 studio, 531 world and 87 simulation tests. Two GPU-only cases were skipped on Node. All 27 software WebGPU suites passed. Chrome passed 132 audio checks, 328 toolbar layouts, 7,089 controls and 6,931 expected mapping routes. Physical GPUs and real phones remain unmeasured.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 81045b7](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/81045b7) on [Pages 400d618](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/400d618). The public URL served Preview 27, build `6fb1c02b263b1c90`. All 123 hosted files matched the release byte for byte.
 
 ## Preview 26 · published
 
