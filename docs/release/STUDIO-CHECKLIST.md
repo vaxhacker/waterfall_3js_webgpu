@@ -16,7 +16,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-## Preview 29 · in review
+## Preview 29 · published
 
 - [x] **Apps launcher.** Match the desktop with a glass waterfall orb or a square pixel tile. Give it a stable click target and direct access from the phone toolbar. Preserve keyboard search, return focus, desktop themes and reduced motion. Check 328 layouts, including the narrowest tour toolbar.
 - [x] **[Black Transit](../reviews/MATERIAL-29.md#lava-on-the-ledges).** Divert magma around both side ledges. Let the second impact renew the molten surface. Check the moving GPU mesh, three camera views, mixed liquids and dry controls. Fit the curved ledge in Last Light and rerun all 6,230 sampled contacts across four scenes.
@@ -27,7 +27,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **[Caldera](../reviews/MATERIAL-29.md#move-the-cooling-front).** Shape a lava channel and drag the cooling front. Test hot flow, crust, plate size, fracture and pulses on the waterfall and pool.
 - [x] **Integration.** Use Liquid Love's recipe for both. Verify presets, doses, switches, modulation, menus, keyboard, touch, scene files, links, real rendered frames and ordinary water.
 
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 483eb26](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/483eb26) on [Pages 42be03f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/42be03f). The public URL served Preview 29, build `4af350a3a64778c6`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 28 · published
 
