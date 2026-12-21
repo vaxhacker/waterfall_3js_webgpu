@@ -1916,8 +1916,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'surge', { spillway: 'surge', white: 'breaks', stone: 'hall', hazeair: 'drone' },
   ),
   'Swimming Lessons for Stones': cast(
-    ['skip', 'ribbons', 'ripples', 'stonewake', 'chute', 'shore', 'sun', 'glow'],
-    'syncopation', { skip: 'strikes', ribbons: 'breaks', ripples: 'bubbles', chute: 'surge' },
+    ['skip', 'fan', 'ripples', 'stonewake', 'chute', 'shore', 'sun', 'glow'],
+    'syncopation', { skip: 'strikes', fan: 'breaks', ripples: 'bubbles', chute: 'surge' },
   ),
   'The Hammer Counts Three': cast(
     ['head', 'spray', 'stone', 'wakes', 'shade', 'wind', 'sun', 'glow'],
