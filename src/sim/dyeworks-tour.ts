@@ -8,7 +8,7 @@ import type { ShotMove } from './shot'
 // stitch in it, is marbled, printed by the sun, folded like candy and pulled
 // through a screen, then comes back to the first room carrying every colour.
 // The whole reel runs at 100 BPM. A beat is 0.6 s, so stitches (0.3 s),
-// folds (1.2 s) and combs (1.2 s) are set directly in seconds.
+// folds (1.2 s) and combs (4.8 s) are set directly in seconds.
 const bpm = 100
 // A beat is six tenths of a second, so whole tenths are exact.
 const bars = (n: number) => Math.round(n * 2400 / bpm) / 10
@@ -238,7 +238,7 @@ export const scenes = [
   dyed(
     'Endpapers for a Flood',
     'Open highlands · Marbled river',
-    'Stand in the river and look over the brink. A comb draws blue, red and gold through ivory water every two beats, and the marbling slides past your feet into green mist. Koto and shamisen trade quick, woody figures.',
+    'Stand in the river and look over the brink. A comb draws blue, red and gold through ivory water, one pass for every koto phrase, and the marbling slides past your feet into green mist. Koto and shamisen trade quick, woody figures.',
     'Falls',
     {
       region: 'Open highlands',
@@ -274,7 +274,11 @@ export const scenes = [
       shoreFoam: 0,
       spray: 0,
       ao: false,
+      // Slow enough to follow a single vein from the comb to the brink.
       riverEnabled: true,
+      riverLinked: false,
+      riverVelocity: 0.8,
+      riverFoam: 0,
       riverWidth: 4,
       riverLength: 20,
       meander: 1.2,
@@ -285,13 +289,13 @@ export const scenes = [
       dyeWidth: 1.52,
       dyeDose: 2.4,
       dyeSplit: 92,
-      dyeVeins: 90,
+      dyeVeins: 78,
       dyeStir: 88,
       dyeMix: 4,
       dyeDecay: 28,
       dyeSweep: 41,
-      dyePeriod: 1.2,
-      dyeStation: 66,
+      dyePeriod: 4.8,
+      dyeStation: 34,
       dyeAcross: 6,
       ...pigments([224, 90, 38], [8, 88, 48], [42, 92, 60]),
       // Stand in the river and look downstream to the brink.
@@ -357,7 +361,7 @@ export const scenes = [
   dyed(
     'Rinse Until Blue',
     'Bamboo grove · Sun print',
-    'Everything the sun missed stays white. Bamboo and falling water sit pale on Prussian blue while lace creeps over the wet stone, and a flock crosses once for every phrase of the flute.',
+    'Everything the sun missed stays white. Bamboo and falling water sit pale on Prussian blue while lace creeps over the wet stone, and a slow flock crosses, one bird to a beat, once for every two phrases of the flute.',
     'Falls',
     {
       region: 'Bamboo grove',
@@ -406,9 +410,12 @@ export const scenes = [
       patternGlow: 3.2,
       patternContour: 80,
       wetness: 100,
-      // One pass of the flock takes four bars, as long as a flute phrase.
-      birds: 14,
-      flight: 0.99,
+      // At 2 m/s and 1.2 m apart, one bird passes on every beat and the flock
+      // comes round every eight bars. Wings also beat about once a beat.
+      birds: 12,
+      spacing: 1.2,
+      flight: 0.5,
+      wingbeat: 0.56,
       zonePropsCrayon: 100,
       zonePropsCrayonHue: 206,
       zonePropsCrayonSaturation: 90,
@@ -744,9 +751,14 @@ const duskInks: Partial<Settings> = {
   zonePoolCrayonLightness: 60,
 }
 
+// Where one cue ends in the framing that the next one opens with, the camera
+// makes only its own move. The usual drift would pull the two pictures apart.
+const locked: Partial<Settings> = { panArc: 0, tiltArc: 0 }
+
 // The bed of the stitched river, so marbling can run down the same road.
 const road: Partial<Settings> = {
   ...drape,
+  ...locked,
   region: 'Basalt needles',
   terrainSeed: 4,
   horizonStyle: 'Tropical karst',
@@ -763,7 +775,10 @@ const road: Partial<Settings> = {
   riverWidth: 3,
   riverGrade: 0.14,
   meander: 2.2,
+  // Quick enough for the dye to reach the pool before the shot opens.
+  riverVelocity: 2.4,
   dyeAcross: 0,
+  dyePeriod: 2.4,
   dyeStation: 80,
   dyeWidth: 1.4,
   frameX: -0.72,
@@ -796,6 +811,7 @@ export const cues: ReelCue[] = [
     ...dissolve(bars(6), bars(1)),
     shot: { ...move('Lip', 100, -110, 2, 7), start: 12 },
     patch: {
+      ...locked,
       frameX: -0.49,
       frameY: 1.88,
       frameZ: -0.53,
@@ -819,7 +835,7 @@ export const cues: ReelCue[] = [
     edgeLight: 16,
     waveScale: 1.6,
     shot: move('View', 0, -12, 0, 0),
-    patch: { frameRadius: 17 },
+    patch: { ...locked, frameRadius: 17 },
   },
   {
     scene: 'Endpapers for a Flood',
@@ -846,7 +862,9 @@ export const cues: ReelCue[] = [
     fadeTint: 100,
     fadeLight: 24,
     fadeBlur: 8,
+    // The camera sinks close to the surface, so the river slows down for it.
     shot: move('Lip', 35, 28, 8, -5),
+    patch: { riverVelocity: 0.6 },
   },
   {
     scene: 'Rinse Until Blue',
@@ -939,7 +957,7 @@ export const cues: ReelCue[] = [
     in: 0,
     shot: move('View', 0, 18, 0, 0, 90),
     patch: {
-      drift: 0.05,
+      ...locked,
       frameRadius: 22,
       audioChant: 0,
       audioEuclid: 84,
@@ -952,7 +970,7 @@ export const cues: ReelCue[] = [
     hold: bars(2),
     out: 0,
     in: 0,
-    patch: { ...mintInks, drift: 0.05, audioSteelHits: 9 },
+    patch: { ...mintInks, ...locked, audioSteelHits: 9 },
   },
   {
     scene: 'Halftone Holiday',
@@ -965,7 +983,7 @@ export const cues: ReelCue[] = [
     fadeColor: 0,
     fadeBlur: 6,
     shot: move('View', 0, -10, 0, 0),
-    patch: { ...duskInks, drift: 0.05, audioSteelHits: 9 },
+    patch: { ...duskInks, ...locked, audioSteelHits: 9 },
   },
   {
     // Home, with three colours on the cloth and a voice for each: flute, koto
@@ -976,6 +994,7 @@ export const cues: ReelCue[] = [
     ...dissolve(bars(6), bars(2)),
     shot: move('Pool', 75, 42, -2, -7, 95),
     patch: {
+      ...locked,
       frameRadius: 14,
       eq5Saturation: 0,
       dyeWidth: 0.8,
