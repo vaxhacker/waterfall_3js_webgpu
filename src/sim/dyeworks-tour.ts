@@ -73,6 +73,24 @@ const pigments = (a: Hsl, b: Hsl, c: Hsl): Partial<Settings> => ({
   dyeCLightness: c[2],
 })
 
+// The floor under the flute scenes: the same breath through a longer tube,
+// two octaves down, with no rhythm of its own. Its fifth partial is a major
+// third, which neither scale has, so the strip's middle band takes it out.
+const breath = (level: number, third: number): Partial<Settings> => ({
+  audioDidgeridoo: level,
+  audioDidgeridooVowel: 12,
+  audioDidgeridooBreath: 34,
+  audioDidgeridooLips: 8,
+  audioDidgeridooBore: 40,
+  audioDidgeridooVoice: 0,
+  audioDidgeridooCircle: 70,
+  audioDidgeridooAccents: 0,
+  audioMixDidgeridooMid: -12,
+  audioMixDidgeridooMidHz: third,
+  audioMixDidgeridooMidQ: 2.5,
+  audioMixDidgeridooTapeB: -4,
+})
+
 export const scenes = [
   dyed(
     'One Red Stitch',
@@ -155,6 +173,7 @@ export const scenes = [
       // D, open fifths. The flute rests on D and the koto answers between its
       // breaths. A wooden tick keeps the eighth note the dye is falling to.
       audioRoot: 147,
+      ...breath(34, 368),
       audioChoir: 32,
       audioVowel: 20,
       audioSankyoku: 96,
@@ -269,6 +288,7 @@ export const scenes = [
       // G. The koto walks up and comes home every two bars. The shamisen
       // fills the off-beats an octave down, over talking and frame drums.
       audioRoot: 98,
+      audioMixRingsBass: 6,
       audioChoir: 22,
       audioVowel: 44,
       audioSankyoku: 90,
@@ -387,6 +407,7 @@ export const scenes = [
       // E, in a scale with a minor third and a major sixth. The flute asks
       // for two phrases and lands on E in the third. The koto runs behind it.
       audioRoot: 165,
+      ...breath(36, 412),
       audioChoir: 38,
       audioVowel: 34,
       audioRainmaker: 54,
@@ -512,6 +533,7 @@ export const scenes = [
       // C, with a skip in it. Steel pan carries the tune inside one octave.
       // The shamisen only plucks the root and second, so it stays a drum.
       audioRoot: 131,
+      audioMixRingsBass: 6,
       audioSwing: 14,
       audioSteel: 88,
       audioSteelHits: 6,
@@ -627,6 +649,8 @@ export const scenes = [
       // D again, and out in the street. Four on the floor, a five-stroke rim
       // figure, festival drums, a steel pan tune and singers trading lines.
       audioRoot: 147,
+      audioMixRingsBass: 5,
+      audioMixRingsBassHz: 90,
       audioSwing: 8,
       audioSteel: 86,
       audioSteelHits: 7,
