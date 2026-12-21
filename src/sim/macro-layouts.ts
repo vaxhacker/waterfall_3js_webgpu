@@ -1910,7 +1910,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
   'The Thaw Hasn’t Decided': cast(
-    ['icesignal', 'ice', 'focus', 'slow', 'sun', 'horizon', 'dusk', 'glow'],
+    ['icesignal', 'ice', 'focus', 'slow', 'sun', 'dewdrop', 'dusk', 'glow'],
     'breath', { icesignal: 'bells', ice: 'rings', focus: 'hall', slow: 'ebb' },
   ),
   'The Only Warm Thing': cast(
@@ -1926,7 +1926,7 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { pinch: 'reverse', twist: 'choir', icesignal: 'bells', mist: 'hall' },
   ),
   'What the Ice Was Keeping': cast(
-    ['flow', 'orbsize', 'glassorb', 'splitlight', 'doublearc', 'kick', 'see', 'glow'],
+    ['flow', 'orbsize', 'glassorb', 'splitlight', 'silverorb', 'kick', 'see', 'glow'],
     'surge', { flow: 'surge', orbsize: 'pluck', splitlight: 'bells', kick: 'bubbles', see: 'rings' },
   ),
 }
