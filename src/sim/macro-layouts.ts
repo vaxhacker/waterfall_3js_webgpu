@@ -1920,15 +1920,15 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'syncopation', { wind: 'choir', grass: 'keys', rain: 'rings', kick: 'surge' },
   ),
   'Thunder on Three': cast(
-    ['lightning', 'forks', 'rain', 'head', 'mist', 'hazeair', 'night', 'glow'],
-    'syncopation', { lightning: 'breaks', rain: 'accent', head: 'surge', mist: 'hall' },
+    ['lightning', 'forks', 'rain', 'head', 'fog', 'hazeair', 'night', 'glow'],
+    'syncopation', { lightning: 'breaks', rain: 'accent', head: 'surge', fog: 'hall' },
   ),
   'The Second Arch': cast(
     ['bow', 'doublearc', 'cone', 'rain', 'airfall', 'see', 'sun', 'glow'],
     'orbit', { bow: 'choir', doublearc: 'bells', rain: 'rings', airfall: 'surge', see: 'hall' },
   ),
   'Sky Left on the Floor': cast(
-    ['pool', 'spill', 'polish', 'shade', 'sun', 'clouds', 'mist', 'glow'],
-    'nocturne', { pool: 'hall', spill: 'surge', polish: 'keys', sun: 'answers', mist: 'rings' },
+    ['rainpool', 'spill', 'polish', 'colour', 'sun', 'horizon', 'mist', 'glow'],
+    'nocturne', { rainpool: 'hall', spill: 'surge', polish: 'keys', sun: 'answers', mist: 'rings' },
   ),
 }
