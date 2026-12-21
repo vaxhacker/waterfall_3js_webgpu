@@ -14,6 +14,16 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **Orrery and Sens0R.** Detail the dial at full resolution while freeing space around it. Show what each live sensor measures and what that signal changes.
 - [ ] **Landscape and instruments.** Review the ice, rock contacts, canopy, frogs and station from multiple angles. Check the hit controls on didgeridoo, steel pan and Sankyoku with LFOs, sidechain and Sens0R.
 
+### App review and ownership
+
+- [ ] **Skybox, Orrery and Beamz.** Skybox moves the background only. Remove the tall panel around one dropdown. Move the Sun, Moon, other planets and solar lighting in Orrery, with one set of controls. Keep the same detailed waterfall-themed dial, compare a shallow angle and a front view in high DPI. Beamz controls the three local lights with a color wheel, white temperature, dimmer and aim.
+- [ ] **Weather.** Verify the same rain and snow reach the outer edges in wide, vertical and orbit views. Eliminate underwater flakes. Check the source of actual contact events, accumulation, forecasts and time offsets. Replace the unrelated city artwork. Use a 1990s weather station clock and draggable local forecast.
+- [ ] **Live controls.** Make BLKH0LE’s singularity editable. Sens0R should show the real trigger and its destination. Keep the existing Chroma Flow controls and strengthen its line weight and contrast. A device display earns its space through interaction, physical timing or measurements that the scene cannot show.
+- [ ] **Distinct devices.** Give Liquid Love a soul record sleeve and a working blend control. Give Walker House its own maple sugarhouse label and viscometer. Update APOLLO with lunar mission instrumentation, ALT4R with Wiccan engraving and JUL1A FRACTER with a central, interactive DOS demoscene fractal.
+- [ ] **Menus.** Capture desktop and mobile reference views and measure open and closed layouts. Check the Next hover shift, Add FX, effect previews, fold icon, native and custom dropdowns, keyboard focus, long labels, viewport edges and retro theme contrast.
+- [ ] **Audio.** Verify the same on/off and A/B sends in both strip views. Verify the 1980s digital group, program recall and the physical face of Reverb on Return B and as an insert. Review the documentation for references to the removed shared Room path.
+- [ ] **Integration audit.** Trace settings from controls through simulation, live rendering, sound and persistence. Record direct connections, approximations and missing effects separately. Selecting a preset must not imply a second hidden engine.
+
 ## Preview 23 · published
 
 - [x] [Waterline](../reviews/WATERLINE-23.md) in GR1PH4ND. Verify the nine dials, both switches, camera shuffle lock, save, restore, reduced motion and the listener.
