@@ -30,7 +30,7 @@ const film = shoot(
     audioCycle: 10,
     audioHumanize: 9,
   },
-  ['Opus 5.6', 'Please Stand By', 'dead media', 'retro video', 'glitch'],
+  ['Opus 5.6', 'Please Stand By', 'dead media', 'retro video'],
 )
 
 export const broadcastScenes: ReelScene[] = [

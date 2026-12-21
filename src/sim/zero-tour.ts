@@ -254,7 +254,7 @@ export const heldWater: ReelScene[] = [
       phaseA: 0,
       // Crimson to orange and back, once a bar.
       routes: { orbHue: 1, orbGlow: 1 },
-      routeAmounts: { orbHue: { 1: 0.018 }, orbGlow: { 1: 0.015 } },
+      routeAmounts: { orbHue: { 1: 0.02 }, orbGlow: { 1: 0.02 } },
       // A, suspended. The pair of carriers beats once a second.
       audioRoot: 110,
       audioFxMasterHoleRoot: 45,

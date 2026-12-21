@@ -7,6 +7,7 @@ import { macroTour } from './macro-sessions'
 import { musicTour } from './music-tour'
 import { dubTour } from './dub-tour'
 import { reels, type ReelCue } from './reels'
+import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
@@ -117,7 +118,7 @@ function spiral(
 function directed({ patch, ...c }: ReelCue): Cue {
   const index = sceneIndex(c.scene)
   if (index < 0) throw Error(`Missing tour scene ${c.scene}`)
-  return { ...c, ...(patch ? { settings: Object.assign(preset(index), patch) } : {}) }
+  return { ...c, ...(patch ? { settings: tidyRoutes(Object.assign(preset(index), patch)) } : {}) }
 }
 const programs: Tour[] = [
   {

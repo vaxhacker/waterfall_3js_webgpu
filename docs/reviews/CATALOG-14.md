@@ -2,22 +2,22 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/)
 
-465 scenes across 68 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+515 scenes across 78 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
-| [01 · Water and weather](#group-01) | 38 | 38 |
-| [02 · Landmarks and expeditions](#group-02) | 42 | 42 |
-| [03 · Material studies](#group-03) | 34 | 34 |
-| [04 · Space and planetary light](#group-04) | 34 | 34 |
+| [01 · Water and weather](#group-01) | 43 | 43 |
+| [02 · Landmarks and expeditions](#group-02) | 47 | 47 |
+| [03 · Material studies](#group-03) | 39 | 39 |
+| [04 · Space and planetary light](#group-04) | 39 | 39 |
 | [05 · Optical and kinetic studies](#group-05) | 35 | 35 |
-| [06 · Games and old machines](#group-06) | 39 | 39 |
+| [06 · Games and old machines](#group-06) | 49 | 49 |
 | [07 · Electronic performance](#group-07) | 42 | 42 |
-| [08 · Showpieces and suspension](#group-08) | 34 | 34 |
-| [09 · Nocturnes and story worlds](#group-09) | 41 | 41 |
+| [08 · Showpieces and suspension](#group-08) | 39 | 39 |
+| [09 · Nocturnes and story worlds](#group-09) | 46 | 46 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
-| [11 · Cities and synthetic landscapes](#group-11) | 41 | 41 |
-| [12 · Print, paint and living scores](#group-12) | 44 | 44 |
+| [11 · Cities and synthetic landscapes](#group-11) | 46 | 46 |
+| [12 · Print, paint and living scores](#group-12) | 49 | 49 |
 
 <a id="group-01"></a>
 
@@ -75,6 +75,14 @@
 - [x] 86 · [Sandstone Oasis](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18m1fz9) — Bright reflections and broad palm fronds crowded the orange sandstone shallows. The quiet bank had little movement between waves of spray. Deepened the turquoise, thinned the fronds and left room for a slow trill.
 - [x] 87 · [Steam in the Cedars](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=odn7jf) — Uniform steam obscured the turquoise surface below the thin cascade. The hiss covered the bubbling and the quiet response across the spring. Opened gaps in the steam and raised the bubbles between lower, widely spaced coos.
 - [x] 88 · [Camp at Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1yq8lif) — The fire and blue curtain reflect separately beneath a strip of pink sky. Fire, insects and evening calls were distinct, with the fire spread across the bank. Kept the framing, tightened the crackle on the left and moved the coo right.
+
+### The Weather Takes a Bow
+
+- [x] 486 · [The Glass Is Falling](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1d85iyv) — Redwall canyon · Flash flood. Checked from rendered stills and a measured mix, not by ear.
+- [x] 487 · [The Field Leans In](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hkbge0) — Open highlands · Gust front. Checked from rendered stills and a measured mix, not by ear.
+- [x] 488 · [Thunder on Three](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=opg69m) — Basalt needles · Forked lightning. Checked from rendered stills and a measured mix, not by ear.
+- [x] 489 · [The Second Arch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11gng2w) — Sea arch · Double rainbow. Checked from rendered stills and a measured mix, not by ear.
+- [x] 490 · [Sky Left on the Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xlumft) — Ancient ruins · Wet terrace. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-02"></a>
 
@@ -137,6 +145,14 @@
 - [x] 461 · [The Fourteenth Mark](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) — Keep the left stair and both brass scales in shot. A 21-second rise and fall now covers all fourteen intervals while bells and a low pulse mark time.
 - [x] 462 · [The Bronze Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1j2p5bf) — Reserve the fixed compass for this night view. Its warm rim clears the blue curtain. A lower root and softer treble give the long voices more room.
 
+### Everything Under the Boat
+
+- [x] 491 · [A Boat on Nothing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=173vq4i) — Canyon shallows · Midday. Checked from rendered stills and a measured mix, not by ear.
+- [x] 492 · [High Water on Lamp Street](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1tazq1q) — Flooded colonnade · Dusk. Checked from rendered stills and a measured mix, not by ear.
+- [x] 493 · [Too Big to Notice Us](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=151s3f4) — Basalt deep · Midnight. Checked from rendered stills and a measured mix, not by ear.
+- [x] 494 · [The Oldest Jellyfish](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ve82f9) — Jade cavern · Moon jellies. Checked from rendered stills and a measured mix, not by ear.
+- [x] 495 · [Air, With Morning in It](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2s6zvf) — Fjord jetty · Sunrise. Checked from rendered stills and a measured mix, not by ear.
+
 <a id="group-03"></a>
 
 ## 03 · Material studies
@@ -193,6 +209,14 @@
 - [x] 406 · [Prism Motor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1jrx49j) — Moving rings remained clear while much of the violet wall fell into black. A strong pulse and long echoes blurred individual attacks. Lifted the wall, preserved both oscillators and crossed eight-step bass with eleven-step accents at 64 BPM.
 - [x] 407 · [Moon Crossing the Spray](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=159v3tq) — Bamboo nearly disappeared around the blue sliver of moonbow. The 870 Hz cutoff muffled the cricket pulses. Added cool fill, eased the bow and opened the filter to 3010 Hz over quieter spray.
 
+### One Heat
+
+- [x] 466 · [Silver Before Breakfast](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17009he) — Blue iron at first light · Drawn silver. Checked from rendered stills and a measured mix, not by ear.
+- [x] 467 · [Where the Pennies Went](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wh2jrl) — Oxidized temple · Molten copper. Checked from rendered stills and a measured mix, not by ear.
+- [x] 468 · [Nine Tons on the One](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=nsuvid) — Trip hammer · Black-and-white forge. Checked from rendered stills and a measured mix, not by ear.
+- [x] 469 · [The Mountain Clears Its Throat](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=h5m2ah) — Violet dusk · Lava over two shelves. Checked from rendered stills and a measured mix, not by ear.
+- [x] 470 · [The Blue Part of the Flame](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=u6q7ky) — Sulfur fields · Burning blue lava. Checked from rendered stills and a measured mix, not by ear.
+
 <a id="group-04"></a>
 
 ## 04 · Space and planetary light
@@ -245,6 +269,14 @@
 - [x] 439 · [Four False Suns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=x6bspp) — All four sundogs were clear. The twin pale falls faded into the ice. The live Cut glass grains peaked 8 dB below the falls. Kept the halo geometry, separated the falls from the ice and paired the grains in each live burst.
 - [x] 440 · [Amber Downpour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1bks12i) — Saturn rose above two methane bows. The inner arc grazed a bright, uniform curtain. Live Ripple canon grains peaked 8.5 dB below the falls and the bells were fainter still. Preserved the bows, broke the sheet into strands and raised both the live canon and bells over lighter echoes.
 - [x] 441 · [The Crossing on Nysa](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193z6oa) — The bows crossed clearly beneath a fractured ice world. The banks receded into deep blue. The live Night ferry grains peaked 10 dB below the falls and the chant. Lifted the banks and pool, kept the crossing and paired the live grains under a wider vocal reply.
+
+### A House Without a Roof
+
+- [x] 496 · [The Low Ceiling of Morning](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17r8n3u) — Basalt columns · A ringed giant overhead. Checked from rendered stills and a measured mix, not by ear.
+- [x] 497 · [Compass and Straightedge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qxxaih) — Stone desert · Ice halo over three pyramids. Checked from rendered stills and a measured mix, not by ear.
+- [x] 498 · [The Gate Keeps Its Appointment](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=y8y1ty) — Ruined arch · Total eclipse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 499 · [The Other Half of the Arch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=juum9h) — Still lake · A dark world’s bright rim. Checked from rendered stills and a measured mix, not by ear.
+- [x] 500 · [Fan Vault, Unfinished](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=r0waur) — Hanging stones · Aurora ribs. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-05"></a>
 
@@ -361,6 +393,22 @@
 - [x] 365 · [Palette at the End of the Disk](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wqx23g) — A straight fall bisected the shifting bands of color. A slow 55 Hz bass line anchors the pitch drift. Curved the fall and matched a thirteen-beat grain figure to the 13.4-second swell.
 - [x] 366 · [Nobody at the Terminal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wwnom4) — Bubbles and stars crossed the fine lines of a rotating hypercube. The quiet ticks and low drone give the tour a restrained ending. Thinned the stars and bubbles, shifted the drone left and spread the reversed grains.
 
+### Please Stand By
+
+- [x] 471 · [We Interrupt This River](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e02m7c) — Flooded studio · Colour bars. Checked from rendered stills and a measured mix, not by ear.
+- [x] 472 · [Low Battery, High Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p2b1mv) — Pocket console · Windmill falls. Checked from rendered stills and a measured mix, not by ear.
+- [x] 473 · [The Sysop Breaks In](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10pd1sp) — Bulletin board · Talking skull. Checked from rendered stills and a measured mix, not by ear.
+- [x] 474 · [Postcard, Second Printing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12hha9u) — Sea arch · Three spot inks. Checked from rendered stills and a measured mix, not by ear.
+- [x] 475 · [Nine Hours per Frame](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1knxufk) — Virtual gazebo · Chrome sphere. Checked from rendered stills and a measured mix, not by ear.
+
+### The Water Clocks In
+
+- [x] 501 · [Flood by Appointment](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hfhnvh) — Red canyon · Timed sluice. Checked from rendered stills and a measured mix, not by ear.
+- [x] 502 · [Swimming Lessons for Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7y93tk) — Highland pool · Five stones a bar. Checked from rendered stills and a measured mix, not by ear.
+- [x] 503 · [The Wheel Strikes Twelve](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19z080t) — Bamboo mill · Twelve-spoke clock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 504 · [Each Skip a Lantern](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11pyzqs) — Drowned colonnade · Violet dusk. Checked from rendered stills and a measured mix, not by ear.
+- [x] 505 · [Overtime at the Outfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=s9pszt) — Power station · Night discharge. Checked from rendered stills and a measured mix, not by ear.
+
 <a id="group-07"></a>
 
 ## 07 · Electronic performance
@@ -476,6 +524,14 @@
 - [x] 400 · [A Ribbon with One Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g2t6df) — Gold glare obscured the violet rim as the half twist turned toward the camera. A 42 Hz bass tone and four kicks repeated the pearl scene’s pulse. Slowed the roll, brought out the drips and crossed 15-step glass with 16-step taps above a quiet 164 Hz carrier.
 - [x] 401 · [Rain Made of Mirrors](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=di1xsl) — Three silver lenses reflected the forest, with tiny drips and little image in the pool. Grain peaks led the birds by over 18 dB. Enlarged the hanging drips and their reflections, then paired glass and water taps with a twelve-beat rainstick sweep.
 
+### Between Two Seconds
+
+- [x] 481 · [The Thaw Hasn’t Decided](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3qveuj) — Sea arch · One drop on one icicle. Checked from rendered stills and a measured mix, not by ear.
+- [x] 482 · [The Only Warm Thing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fig31b) — White basin · One vermilion drop. Checked from rendered stills and a measured mix, not by ear.
+- [x] 483 · [One Thousandth of a Second](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=5rtsp) — Black basalt · Water stopped in mid-air. Checked from rendered stills and a measured mix, not by ear.
+- [x] 484 · [Turn the Glass Over](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=oy4ku5) — Ruins at dusk · An hourglass of water. Checked from rendered stills and a measured mix, not by ear.
+- [x] 485 · [What the Ice Was Keeping](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fbarlt) — Grey moon at noon · A green world inside the ice. Checked from rendered stills and a measured mix, not by ear.
+
 <a id="group-09"></a>
 
 ## 09 · Nocturnes and story worlds
@@ -538,6 +594,14 @@
 - [x] 463 · [A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g421vt) — The halo hangs over open water between the lit towers. Purple felt separates the hat from the moonlit reflection. Wide bell strikes sit over the pad.
 - [x] 464 · [The Missing Astronomer](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jch3mc) — The close shot leaves enough space for the drifting brim in portrait. Beads on the felt catch amber light. Sparse drops carry the foreground.
 - [x] 465 · [Winter Orrery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xtq3c9) — Remove the hat to leave the ice and spires against the rising sun. The 48 BPM pulse and quiet choir settle below the high frozen fall.
+
+### Under New Management
+
+- [x] 476 · [No Lifeguard on Duty](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14ljo4m) — Municipal baths · Time-lapse growth. Checked from rendered stills and a measured mix, not by ear.
+- [x] 477 · [A Quorum of Frogs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1s85vh) — Lily pond · Macro lens. Checked from rendered stills and a measured mix, not by ear.
+- [x] 478 · [Macaws Hold Court](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g3lmfp) — Ballcourt · Eye level with the flock. Checked from rendered stills and a measured mix, not by ear.
+- [x] 479 · [Autumn Takes the Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1waxngm) — Old forum · Leaf fall. Checked from rendered stills and a measured mix, not by ear.
+- [x] 480 · [The Grid Came Back Green](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=zuu2e6) — Power station · Blossom light. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-10"></a>
 
@@ -668,6 +732,14 @@
 - [x] 454 · [The Drowned Moor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xij6t8) — Basalt intruded through the upper curtain. Bowed the water forward above the bridge and kept the moon clear of the columns. Lowered the drone peak by 2.5 dB to give the slow kick more room.
 - [x] 455 · [Two Dawns at Longdendale](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7p80qq) — The larger sun touched the left edge of the crest. Raised it slightly and reduced its size. Kept the original camera and octave return of the rain line. The shortened tour looped back to Lock 92 within 0.1 dB.
 
+### Until the First Train
+
+- [x] 511 · [Sodium Over the Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15feknb) — Drainage canal · Street lamps. Checked from rendered stills and a measured mix, not by ear.
+- [x] 512 · [Standing Water, Platform Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sukn0j) — Flooded station · Fluorescent tubes. Checked from rendered stills and a measured mix, not by ear.
+- [x] 513 · [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) — Basement floor · Mirror ball. Checked from rendered stills and a measured mix, not by ear.
+- [x] 514 · [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) — Harbour mouth · Lighthouse. Checked from rendered stills and a measured mix, not by ear.
+- [x] 515 · [First Train Over Wet Concrete](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ovkkuy) — Drainage canal · Daybreak. Checked from rendered stills and a measured mix, not by ear.
+
 <a id="group-12"></a>
 
 ## 12 · Print, paint and living scores
@@ -736,3 +808,11 @@
 - [x] 430 · [The Third Shift](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6yws5) — A vine climbs beside the gauge under amber factory lights. New shoots played 23 breathy notes over a low hum while rain changed the tone. Kept the close view of the stem and the pipes.
 - [x] 431 · [A Scale of Ice](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vhk6yk) — Bright water ribs show through a mostly frozen blue wall. The rising hiss still leaves room for high bell tones. Kept the ice coverage after eight growth pulses passed through the partially frozen scene.
 - [x] 432 · [Gold at the Outcrop](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rkziy5) — Ochre marks surround the narrow side jet. Seven bursts of wet growth added short notes over the steady kick and hats. Kept the rain response and checked the 2.08 dB rise back into Green Counterpoint.
+
+### Colourfast
+
+- [x] 506 · [One Red Stitch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11x8vdh) — Basalt needles · A running stitch. Checked from rendered stills and a measured mix, not by ear.
+- [x] 507 · [Endpapers for a Flood](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1b7k4yd) — Open highlands · Marbled river. Checked from rendered stills and a measured mix, not by ear.
+- [x] 508 · [Rinse Until Blue](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1pdk5i) — Bamboo grove · Sun print. Checked from rendered stills and a measured mix, not by ear.
+- [x] 509 · [Ribbon Candy, Still Warm](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rqa3o7) — Tiled bath-house · Pulled candy. Checked from rendered stills and a measured mix, not by ear.
+- [x] 510 · [Halftone Holiday](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wkh9qo) — Redwall canyon · Screen print. Checked from rendered stills and a measured mix, not by ear.

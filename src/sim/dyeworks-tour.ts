@@ -416,6 +416,9 @@ export const scenes = [
       spacing: 1.2,
       flight: 0.5,
       wingbeat: 0.56,
+      // A far-off call now and then. The flute keeps the foreground.
+      audioMacaw: 6,
+      audioMacawChance: 12,
       zonePropsCrayon: 100,
       zonePropsCrayonHue: 206,
       zonePropsCrayonSaturation: 90,
