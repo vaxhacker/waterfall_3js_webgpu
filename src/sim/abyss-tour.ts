@@ -673,7 +673,7 @@ const move = (push: number, yaw: number, target: ShotMove['target'] = 'View', st
   start: 0,
   finish: 100,
 })
-// Below the surface the lens looks level and the high notes stay above.
+// Below the surface only the low notes carry.
 const sink = { diveEnabled: true, diveEase: 0, diveBubbles: 30, diveMuffle: 80, diveCutoff: 900 } as const
 
 export const underCues: ReelCue[] = [
@@ -682,7 +682,18 @@ export const underCues: ReelCue[] = [
     scene: 'A Boat on Nothing',
     hold: 24,
     ...keep(canyon, street, 48, 50),
-    patch: { ...sink, diveEase: 16, diveHeight: -2.2 },
+    // A calm surface, and a slow school that keeps its distance. Stripes or
+    // ripples that rush past the lens would flicker.
+    patch: {
+      ...sink,
+      diveEase: 16,
+      diveHeight: -2.2,
+      normal: 15,
+      ripple: 20,
+      schoolZ: 4.8,
+      schoolSpread: 1.3,
+      shoalTurn: 0.25,
+    },
     shot: move(18, 24, 'Veil', 35),
   },
   // Dusk. Row in under the arch, then go down beside the lanterns.
