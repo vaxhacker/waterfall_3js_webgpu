@@ -1,3 +1,4 @@
+import { takeGraphics } from './gpu/first-device'
 import { diveAudio } from './sim/dive-audio'
 import { Crossfader } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
@@ -427,21 +428,14 @@ export class Lab {
     else if (saved) this.budgetFor(saved)
     this.syncMotion()
     this.motionPreference.addEventListener('change', this.syncMotion)
-    const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })
-    if (!adapter)
-      throw new Error(
-        'WebGPU is unavailable. Enable hardware acceleration in a WebGPU browser and open this page over HTTPS or localhost.',
-      )
-    const context = canvas.getContext('webgpu')
-    if (!context) throw new Error('This browser could not initialize a WebGPU canvas.')
-    this.stats.gpuAvailable = adapter.features.has('timestamp-query')
     this.onLoading(2, 'Starting graphics')
-    const device = await adapter.requestDevice({
-      requiredFeatures: this.stats.gpuAvailable ? ['timestamp-query'] : [],
-      requiredLimits: {
-        maxTextureDimension2D: Math.min(16384, adapter.limits.maxTextureDimension2D),
-      },
-    })
+    const { adapter, device } = await takeGraphics()
+    const context = canvas.getContext('webgpu')
+    if (!context) {
+      device.destroy()
+      throw new Error('This browser could not initialize a WebGPU canvas.')
+    }
+    this.stats.gpuAvailable = adapter.features.has('timestamp-query')
     if (this.disposed) {
       device.destroy()
       return
@@ -483,7 +477,7 @@ export class Lab {
       if (first && !this.disposed) this.onLoading(4, label)
       first = false
     }
-    const [maps, opening] = await Promise.all([
+    const [maps, opening, createRenderer] = await Promise.all([
       loadRock(device, () => this.invalidate(), textureSize).then((atlas) => {
         waitingFor('Loading terrain')
         return atlas
@@ -492,16 +486,19 @@ export class Lab {
         waitingFor('Loading textures')
         return { ready: this.disposed ? undefined : landscapes.opening(this.budget.render(this.settings)) }
       }),
+      // Software adapters serialize pipeline compilation and texture uploads.
+      // Put the initial atlas first so its copies cannot block on compilation.
+      this.pacer.software ? undefined : Renderer.prepare(device, format),
     ])
     this.maps = maps
     if (this.disposed) return
     this.onLoading(5, 'Building the landscape')
-    const createRenderer = Renderer.begin(device, format)
     await opening.ready
     if (this.disposed) return
     // Read the current key again in case the link changed while loading.
     // A blocked worker leaves the original synchronous fallback available.
-    this.stage.attach(createRenderer(maps, this.budget.render(this.settings)))
+    const create = createRenderer ?? Renderer.begin(device, format)
+    this.stage.attach(create(maps, this.budget.render(this.settings)))
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -835,7 +832,7 @@ export class Lab {
     if (!this.pacer.allow(now, this.ready)) {
       if (logging) {
         if (this.sim.paused) this.stats.suspend()
-        else this.stats.skip(start, this.pacer.pending, this.ready ? this.pacer.limit : 2)
+        else this.stats.skip(start, this.pacer.pending, this.pacer.capacity(this.ready))
       }
       return
     }

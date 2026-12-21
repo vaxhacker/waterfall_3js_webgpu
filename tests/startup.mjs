@@ -106,8 +106,8 @@ export async function startupTest() {
     }
     assert.equal(profile.paused, false)
     assert.ok(profile.ready)
-    assert.equal(profile.opening, 'In One Breath')
-    assert.equal(profile.loop, false)
+    assert.equal(profile.opening, undefined, 'Opening a clean URL should not start a tour')
+    assert.equal(profile.loop, undefined)
     assert.equal(profile.audio, false)
     assert.equal(profile.sidechain, false)
     assert.equal(profile.mask & 4095, 4095)
@@ -168,12 +168,9 @@ export async function startupTest() {
     })
     await page.waitForFunction(() => document.querySelector('cascade-lab')?.lab?.settings.flow === 6.3)
     assert.equal(await page.evaluate(() => document.querySelector('cascade-lab').lab.sim.paused), true)
-    assert.deepEqual(await page.evaluate(() => {
-      const root = document.querySelector('cascade-lab')
-      return [root.welcoming, root.tour?.tour.name, root.tour?.tour.loop]
-    }), [true, 'In One Breath', false])
+    assert.ok(!await page.evaluate(() => document.querySelector('cascade-lab').tour))
     await page.keyboard.press('Escape')
-    assert.equal(await page.evaluate(() => document.querySelector('cascade-lab').tour), null)
+    assert.ok(!await page.evaluate(() => document.querySelector('cascade-lab').tour))
     assert.deepEqual(errors, [])
     console.log('New release notification, deferral, reload and recovery passed')
   } finally {

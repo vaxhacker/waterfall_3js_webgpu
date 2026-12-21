@@ -15,6 +15,8 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[Snow across the valley](docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
+
 **Running on a smaller GPU?** Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a lighter scene or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
 | [Watch the stairs disappear](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) | [Visit the observatory](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1g421vt) |
@@ -125,7 +127,7 @@ Turn on sound and open either instrument in **Apps**. **2815** feeds Drone. **AP
 
 [![Three strands of bright dye turn at the lip and spread as they reach the pool](docs/dye/travel.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10jiv4e)
 
-Open **Apps → [K0LORS](docs/COLOR.md)** or press **G**. Under **Materials**, choose **Waterfall**. Move **Hue shift** or pick a swatch to color just the falling sheet. Hold **Locate** to see its reach. **P** samples the image with the [Probe](docs/PROBE.md).
+Open **Apps → [K0LORS](docs/COLOR.md)** or press **G**. The live **Color EQ** opens first. Drag a band up to bring out colors across the image. To color the falls alone, open **Materials** and choose **Waterfall**. Move **Hue shift** or pick a swatch to color just the falling sheet. Hold **Locate** to see its reach. **P** samples the image with the [Probe](docs/PROBE.md).
 
 [![K0LORS material swatches, strength, brightness, saturation, hue and color plane](docs/studio/kolors.webp)](docs/COLOR.md)
 

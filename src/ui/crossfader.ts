@@ -76,6 +76,14 @@ export class SceneCrossfader extends LitElement {
     this.renderRoot.querySelector<HTMLButtonElement>('.options')?.focus({ preventScroll: true })
     return true
   }
+  private async toggleOptions(event: MouseEvent) {
+    if (this.closeOptions()) return
+    this.expanded = true
+    if (event.detail === 0) {
+      await this.updateComplete
+      this.renderRoot.querySelector<HTMLSelectElement>('aside select')?.focus({ preventScroll: true })
+    }
+  }
   private endpoint(side: Side) {
     const { index, settings } = this.mix.slot(side)
     const name = this.name(side)
@@ -99,22 +107,22 @@ export class SceneCrossfader extends LitElement {
     const mix = this.mix
     return html`<div class="loop-strip" ?data-loop=${mix.loop}>
       <label class="pattern">Loop
-        ${optionDiagram(mix.loop ? mix.sweep.pattern : 'Once')}
-        <select class="illustrated" aria-label="Loop pattern"  title="Repeat a selected portion of the mix. Press Play in the A/B strip to begin."
-          @change=${(e: Event) => {
-            const value = (e.currentTarget as HTMLSelectElement).value
-            const pattern = sweepPatterns.find((v) => v === value)
-            if (pattern) mix.sweep = { ...mix.sweep, pattern }
-            mix.loop = pattern !== undefined
-            this.changed()
-          }}>
-          <option value="" .selected=${!mix.loop}>${optionDiagram('Once',true)}Off · one pass</option>
-          ${sweepPatterns.map((pattern) => html`<option value=${pattern} .selected=${mix.loop && mix.sweep.pattern === pattern}>${optionDiagram(pattern,true)}${loopNames[pattern]}</option>`)}
-        </select>
+        <span class="field">
+          ${optionDiagram(mix.loop ? mix.sweep.pattern : 'Once')}
+          <select class="illustrated" aria-label="Loop pattern" title="Repeat the range marked above the fader."
+            @change=${(e: Event) => {
+              const value = (e.currentTarget as HTMLSelectElement).value
+              const pattern = sweepPatterns.find((v) => v === value)
+              if (pattern) mix.sweep = { ...mix.sweep, pattern }
+              mix.loop = pattern !== undefined
+              this.changed()
+            }}>
+            <option value="" .selected=${!mix.loop}>${optionDiagram('Once',true)}Off · one pass</option>
+            ${sweepPatterns.map((pattern) => html`<option value=${pattern} .selected=${mix.loop && mix.sweep.pattern === pattern}>${optionDiagram(pattern,true)}${loopNames[pattern]}</option>`)}
+          </select>
+        </span>
       </label>
-      ${
-        mix.loop
-          ? html`<div class="delay">
+      <fieldset class="delay" ?disabled=${!mix.loop}>
         ${rangeField({
           label: 'Delay',
           name: 'Loop delay',
@@ -129,9 +137,7 @@ export class SceneCrossfader extends LitElement {
             this.changed()
           },
         })}
-      </div>`
-          : nothing
-      }
+      </fieldset>
     </div>`
   }
   private options() {
@@ -147,6 +153,12 @@ export class SceneCrossfader extends LitElement {
         >Blend
         <select
           aria-label="Morph style"
+          @keydown=${(event: KeyboardEvent) => {
+            if (event.key === 'Escape' && !(event.currentTarget as HTMLSelectElement).matches(':open')) {
+              event.stopPropagation()
+              this.closeOptions()
+            }
+          }}
           @change=${(e: Event) => {
             const value = (e.currentTarget as HTMLSelectElement).value
             if (value === 'through' || value === 'zones') mix.coverage = value
@@ -196,8 +208,7 @@ export class SceneCrossfader extends LitElement {
       </div>
       ${
         mix.coverage
-          ? html`<p>${mix.side} holds the camera. Move toward ${opposite(mix.side)} to reveal it.
-        Select Keep mix to keep both scenes live. Copy URL saves the pair.</p>
+          ? html`<p>${mix.side} holds the camera. ${opposite(mix.side)} appears through the selected surfaces.</p>
         <zone-sends .settings=${this.live ?? mix.active.settings} .mode=${mix.coverage}></zone-sends>`
           : html`
       <morph-controls .flipped=${mix.flipped} pair
@@ -207,14 +218,12 @@ export class SceneCrossfader extends LitElement {
           this.changed()
         }}
       ></morph-controls>
-      <p>
-        Simulation controls edit ${mix.side}. Capture the current settings with ${mix.side}’s landscape to
-        either side.
-      </p>
+      <p>Editing ${mix.side} · ${this.name(mix.side)}</p>
       <div class="row">
         ${(['A', 'B'] as const).map(
           (side) =>
-            html`<button @click=${() => this.capture(side)} aria-label=${`Capture settings to ${side}`}>
+            html`<button @click=${() => this.capture(side)} aria-label=${`Capture settings to ${side}`}
+              title=${`Save the current settings and ${mix.side}’s landscape to ${side}.`}>
               Capture to ${side}
             </button>`,
         )}
@@ -283,8 +292,8 @@ export class SceneCrossfader extends LitElement {
         <button
           class="options"
           aria-expanded=${!!this.expanded}
-          title="Shape the morph, loop a sweep or capture the current settings."
-          @click=${() => (this.expanded = !this.expanded)}
+          title="Shape the morph, adjust timing or capture the current settings."
+          @click=${this.toggleOptions}
         >
           Settings${icon(this.expanded ? 'down' : 'up', 13)}
         </button>

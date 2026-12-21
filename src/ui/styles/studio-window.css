@@ -151,8 +151,11 @@ small {
 :host(.instrument) {
   --window-width: 918px;
   top: clamp(8px, 100dvh - 670px, 88px);
-  left: clamp(8px, (100vw - 918px) / 2, 20vw);
+  left: clamp(8px, (100vw - var(--window-width)) / 2, 20vw);
   --window-height: min(100dvh - 16px, max(654px, 100dvh - 108px));
+}
+:host(#designer) {
+  --window-width: 990px;
 }
 :host(.instrument) #content {
   padding: 6px;

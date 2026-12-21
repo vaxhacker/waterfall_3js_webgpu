@@ -12,7 +12,7 @@ section {
   display: grid;
   grid-template-columns: 20% minmax(0, 1fr) 20%;
   grid-template-areas: "a rail b" "a actions b";
-  gap: 3px 10px;
+  gap: 6px 10px;
   align-items: center;
   padding: 9px;
   background-color: var(--desk-paper, hsl(var(--tint) 6% / 0.4));
@@ -20,7 +20,8 @@ section {
 .slot {
   width: 100%;
   min-width: 0;
-  height: 82px;
+  align-self: stretch;
+  min-height: 80px;
   border: var(--ui-stroke);
   position: relative;
   overflow: hidden;
@@ -36,7 +37,9 @@ section {
 }
 .slot scene-thumb {
   position: absolute;
-  width: max(100%, 146px);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   z-index: -1;
 }
 .slot:hover {
@@ -58,7 +61,7 @@ section {
 .slot small {
   right: 6px;
   background: #241506da;
-  color: var(--silver-ink, #ffe0aa);
+  color: #ffe0aa;
 }
 .slot span {
   position: absolute;
@@ -68,6 +71,7 @@ section {
   align-items: center;
   gap: 3px;
   background: linear-gradient(transparent, #021112df 70%);
+  color: white;
   text-shadow: 0 1px 3px black;
 }
 .slot strong {
@@ -99,9 +103,12 @@ aside button {
   font-weight: 550;
   white-space: nowrap;
   gap: 5px;
-  min-height: 35px;
+  min-height: 36px;
   padding: 0 10px;
   background: #ffffff10;
+}
+footer .transport {
+  min-width: 83px;
 }
 footer .cancel {
   margin-left: auto;
@@ -157,24 +164,35 @@ aside.glass {
   flex: 1;
 }
 .row input {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   margin: 0;
+  min-height: 26px;
   accent-color: var(--aqua);
 }
 output {
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
-  width: 48px;
+  width: 56px;
   text-align: right;
   color: var(--aqua);
 }
+.row label, .row:has(select) {
+  display: grid;
+  grid-template-columns: 49px minmax(0, 1fr) auto;
+  gap: 8px;
+}
 .row select {
+  grid-column: 2 / -1;
+}
+select {
   border: var(--ui-stroke);
-  padding: 7px;
   border-radius: var(--ui-radius);
-  color: white;
-  background: hsl(var(--tint) 11%);
+  padding: 6px 9px;
+  color: var(--desk-field-ink, #f3fcff);
+  background: var(--desk-field-bg, hsl(var(--tint) 8% / 0.75));
+  box-shadow: var(--desk-field, none);
+  min-height: 36px;
 }
 p {
   border-top: var(--ui-stroke);
@@ -189,82 +207,144 @@ p {
   margin-top: 8px;
 }
 
+/* Keep the pattern field and its picker at the same position in both
+   transport states. The delay only needs another row on narrow screens. */
 .loop-strip {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: minmax(292px, 1.12fr) minmax(0, 1fr);
+  gap: 4px 18px;
   align-items: center;
-  gap: 5px 16px;
-  padding-top: 6px;
+  padding-top: 7px;
   border-top: var(--ui-stroke);
+  --diagram: 42px;
+  --caption: 39px;
 }
 .pattern,
-.delay,
 .delay label {
-  display: flex;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: var(--caption) minmax(0, 1fr);
+  gap: 6px;
   align-items: center;
   font-size: var(--ui-detail);
+  font-weight: 550;
   font-variant-numeric: tabular-nums;
 }
-.pattern select,
-.delay label,
-.delay input {
-  flex: 1;
-  width: 0;
+.field {
+  position: relative;
   min-width: 0;
 }
 .pattern select {
+  width: 100%;
+  min-width: 0;
+  padding-inline-start: calc(var(--diagram) + 21px);
   font: inherit;
-  color: inherit;
-  min-height: 29px;
 }
-.delay output {
-  min-width: 40px;
-  text-align: end;
+.field > .option-diagram {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--desk-field-ink, var(--aqua));
 }
-.loop-strip[data-loop] {
-  grid-template-columns: minmax(0, 1.35fr) minmax(206px, 1fr);
+.pattern .option-diagram {
+  width: var(--diagram);
 }
-@container (max-width: 592px) {
-  .loop-strip[data-loop] {
-    grid-template-columns: minmax(0, 1fr);
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .pattern .illustrated {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pattern .illustrated::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    min-width: 0;
+    max-width: calc(100vw - 2 * var(--edge, 12px));
+    margin-block: 4px;
+  }
+  .pattern .illustrated option {
+    padding-inline: 8px;
+    gap: 10px;
+    font-size: var(--ui-detail);
+  }
+  .pattern .illustrated option:checked .option-diagram {
+    color: var(--desk-field-ink, var(--aqua));
   }
 }
-@container (max-width: 680px) {
+.delay {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.delay:disabled {
+  opacity: 0.58;
+}
+.delay label {
+  grid-template-columns: var(--caption) minmax(0, 1fr) auto;
+}
+.delay input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  height: 36px;
+  accent-color: var(--aqua);
+}
+@container style(--desk-style: light) {
+  section { --side-b: #773803; }
+}
+@container (max-width: 704px) {
   section {
-    grid-template-columns: 16% minmax(0, 1fr) 16%;
+    grid-template-columns: 21% minmax(0, 1fr) 21%;
     grid-template-areas: "a rail b" "actions actions actions";
     gap: 6px;
   }
   .slot {
-    height: 56px;
+    min-height: 56px;
+  }
+  .loop-strip {
+    column-gap: 12px;
+    --diagram: 35px;
   }
 }
-@container (max-width: 490px) {
+@container (max-width: 533px) {
   section {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-areas: "a b" "rail rail" "actions actions";
-    gap: 2px 6px;
+    gap: 4px 6px;
     padding: 7px;
+  }
+  .loop-strip {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 5px;
+    row-gap: 2px;
+  }
+  .delay input {
+    height: 28px;
+  }
+  .delay:disabled {
+    display: none;
   }
   footer {
     gap: 4px;
   }
   footer button {
     padding: 0 8px;
-    min-width: 32px;
+    min-width: 34px;
     min-height: 38px;
   }
 }
-@container (max-width: 380px) {
+@container (max-width: 390px) {
   .transport span {
     display: none;
   }
   footer {
     gap: 3px;
   }
-  footer button {
+  footer button,
+  footer .transport {
+    min-width: 36px;
     padding: 0 6px;
     gap: 3px;
   }
@@ -277,6 +357,14 @@ p {
     padding: 0 5px;
     font-size: 11.5px;
   }
+  .loop-strip {
+    --diagram: 30px;
+  }
 }
-
-.pattern .option-diagram { width: clamp(34px, 9cqi, 54px); }
+@media (max-height: 427px) {
+  aside.glass {
+    bottom: 0;
+    max-height: calc(100dvh - 2 * var(--edge, 12px));
+    z-index: 3;
+  }
+}

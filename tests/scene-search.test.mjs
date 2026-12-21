@@ -9,7 +9,7 @@ const { outputFiles } = await build({
       export * from './src/sim/scene-finder'
       export { searchTours } from './src/sim/tour-search'
       export { tours } from './src/sim/tours'
-      export { preset, presets } from './src/sim/settings'
+      export { preset, presets, presetView, defaults, materializeFrame } from './src/sim/settings'
       export { sceneTags } from './src/sim/tags'
     `,
     resolveDir: process.cwd(),
@@ -23,6 +23,9 @@ const { outputFiles } = await build({
 const {
   preset,
   presets,
+  defaults,
+  presetView,
+  materializeFrame,
   sceneCatalog,
   sceneFilter,
   sceneFacets,
@@ -37,6 +40,21 @@ const {
   searchTours,
   tours,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+test('sparse startup views read the same settings as all editable scenes', () => {
+  const keys = Object.keys(defaults)
+  for (const [i, scene] of presets.entries()) {
+    const view = presetView(i)
+    const full = preset(i)
+    assert.ok(Object.keys(view).length < keys.length, scene.name)
+    assert.equal(Object.keys(full).length, keys.length, scene.name)
+    assert.deepEqual(materializeFrame(view), full, scene.name)
+    assert.notEqual(view.routes, full.routes)
+    assert.equal(Object.getPrototypeOf(full), Object.prototype)
+    assert.equal(sceneCatalog[i].liquid, full.liquid)
+    assert.equal(sceneCatalog[i].gravity, full.gravity)
+  }
+})
 
 const names = (query) => sceneCatalog.filter(sceneFilter(query)).map(({ name }) => name)
 const shows = (query) => searchTours(tours, query).map(({ name }) => name)

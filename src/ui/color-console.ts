@@ -46,7 +46,7 @@ import { ColorHistory } from '../sim/color-history'
 import './studio-tabs'
 import './preset-picker'
 
-const pages = ['Materials', 'Color EQ', 'Palette', 'Tone', 'Tints'] as const
+const pages = ['Color EQ', 'Materials', 'Palette', 'Tone', 'Tints'] as const
 type Page = (typeof pages)[number]
 const pageHelp: Record<Page, string> = {
   'Color EQ':
@@ -199,7 +199,7 @@ export class ColorConsole extends SettingsPanel {
   constructor() {
     super()
     new PinController(this)
-    this.page = 'Materials'
+    this.page = pages[0]
     this.compactSliders = true
     this.band = 5
     this.tint = 'Water'

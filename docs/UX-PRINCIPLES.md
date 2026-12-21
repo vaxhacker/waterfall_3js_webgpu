@@ -29,6 +29,7 @@ Someone should be able to predict the effect before clicking, even in a monochro
 | Choose a Color or device preset | Use a compact field with a named destination. Choosing an entry immediately updates the controls and the picture or active signal. Preserve playback and permissions. If a preset powers its own effect, make that clear in the field and on the power switch. Show **Custom** after manual edits. |
 | Load a scene or a broad setup | Describe all affected destinations before committing. Keep the preview separate from the explicit load or morph command. |
 | Do something once | Use a verb and object such as **Connect mic**, **Clear solos** or **Load scene**. State the scope of a broad change and give it a way back. |
+| Edit through a preview | Keep the preview when it carries a gesture, comparison, meter or inspection. Use the actual scene or instrument state. Show where a pointer will act and update the corresponding dial in both directions. Selecting a fixture must preserve power and aim. |
 | Inspect or audition | Mark a temporary preview, how to end it and what others may hear. Release, cancellation, lost focus and leaving the view restore the prior state. |
 | Report status | Use text, a meter or a trace. Keep readings passive. A separate action can explain how to resolve a problem. |
 

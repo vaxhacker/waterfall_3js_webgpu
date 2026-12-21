@@ -71,7 +71,7 @@ header company-seal {
     250px -
     5 *
     var(--spacing),
-    334px
+    clamp(334px, 36.7cqi, 358px)
   );
   margin-block: 4px var(--spacing);
   position: relative;

@@ -245,7 +245,7 @@ function randomTexture(device: GPUDevice) {
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
   return device.createBindGroupLayout({ entries })
 }
-function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
+function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const F = GPUShaderStage.FRAGMENT,
     V = GPUShaderStage.VERTEX
   const texture = (binding: number, depth = false, visibility: number = F): GPUBindGroupLayoutEntry => ({
@@ -320,19 +320,16 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
         liminalShader +
         machinesShader +
         sunsShader +
-        maskShader +
-        airjetShader +
-        planetariumShader +
         body,
       label,
     })
   const env = shader(
       'Landscape',
-      channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + palaceShader + altarShader + scene + shiftShader,
+      maskShader + airjetShader + planetariumShader + channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + palaceShader + altarShader + scene + shiftShader,
     ),
     drops = shader(
       'Cascade',
-      channel + station + landingShader + foamState + waterline + floatingSurface + plungeShader + nappeShader + silverShader + waterLightShader + localRay + dyeShader + dropProfile + duck + diveBubbles + falls + cataract + elements + weather + botany + firShader + marine + motes + practicals,
+      airjetShader + channel + station + landingShader + foamState + waterline + floatingSurface + plungeShader + nappeShader + silverShader + waterLightShader + localRay + dyeShader + dropProfile + duck + diveBubbles + falls + cataract + elements + weather + botany + firShader + marine + motes + practicals,
     )
   let forge: GPUShaderModule | undefined
   function forgeModule() {
@@ -422,9 +419,6 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     }
   }
   const variants = new CoveragePipelines(device)
-  function pipeline(...args: Parameters<typeof descriptor>) {
-    return variants.create(descriptor(...args))
-  }
   function shadowDescriptor(scan: boolean): GPURenderPipelineDescriptor {
     return {
       label: scan ? 'Scanned sun shadow' : 'Sun shadow map',
@@ -557,7 +551,21 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     displayHDR: () => descriptor(grade, 'quad', 'display', { extra: finish, output: FLOAT }),
   }
   const effect = (key: keyof typeof effects) => optional(key, effects[key])
-  return {
+  // Queue the large water and bank shaders first. Build exactly the same
+  // descriptors for asynchronous startup and immediate offscreen rendering.
+  const core = {
+    pool: descriptor(surface, 'poolVS', 'poolFS', { extra: water }),
+    curtain: descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
+    rocks: descriptor(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
+    spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    sky: descriptor(env, 'quad', 'atmosphere', { depth: 'read' }),
+    output: descriptor(grade, 'quad', 'finish', { extra: finish, output: format }),
+    captureSky: descriptor(env, 'quad', 'captureSky'),
+    scanned: descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write' }),
+    filterSky: descriptor(env, 'quad', 'filterSky'),
+    bloom: descriptor(grade, 'quad', 'bloomFS', { extra: bright }),
+  }
+  const library = {
     format,
     masked: variants.masked,
     shaped: variants.shaped,
@@ -595,7 +603,6 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     get scanShadow() {
       return effect('scanShadow')
     },
-    scanned: pipeline(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write' }),
     get leafEdges() {
       return effect('leafEdges')
     },
@@ -661,24 +668,18 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     get weather() {
       return effect('weather')
     },
-    captureSky: pipeline(env, 'quad', 'captureSky'),
-    filterSky: pipeline(env, 'quad', 'filterSky'),
-    sky: pipeline(env, 'quad', 'atmosphere', { depth: 'read' }),
     get floor() {
       return effect('floor')
     },
     get built() {
       return effect('built')
     },
-    rocks: pipeline(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
     get ice() {
       return effect('ice')
     },
     get glisten() {
       return effect('glisten')
     },
-    curtain: pipeline(drops, 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
-    spray: pipeline(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     get glass() {
       return effect('glass')
     },
@@ -688,16 +689,41 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     get crown() {
       return effect('crown')
     },
-    pool: pipeline(surface, 'poolVS', 'poolFS', { extra: water }),
-    bloom: pipeline(grade, 'quad', 'bloomFS', { extra: bright }),
     get display() {
       return effect('display')
     },
     get displayHDR() {
       return effect('displayHDR')
     },
-    output: pipeline(grade, 'quad', 'finish', { extra: finish, output: format }),
   }
+  type Pass = keyof typeof core
+  const passes = Object.keys(core) as Pass[]
+  // Assign into the library to preserve its optional effect getters.
+  const built = {} as Record<Pass, GPURenderPipeline>
+  return {
+    now() {
+      for (const pass of passes) built[pass] = variants.create(core[pass])
+      return Object.assign(library, built)
+    },
+    async prepare() {
+      if (!device.createRenderPipelineAsync) return this.now()
+      await Promise.all(passes.map(async (pass) => {
+        const spec = core[pass]
+        try {
+          const pipeline = await device.createRenderPipelineAsync(spec)
+          built[pass] = variants.remember(pipeline, spec)
+        } catch {
+          // Retain successful siblings when a driver rejects an async request.
+          built[pass] = variants.create(spec)
+        }
+      }))
+      return Object.assign(library, built)
+    },
+  }
+}
+
+function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
+  return pipelinePlan(device, format).now()
 }
 
 function photographic(s: Settings) {
@@ -918,6 +944,11 @@ export class Renderer {
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
+  static async prepare(device: GPUDevice, format: GPUTextureFormat) {
+    const pipelines = await pipelinePlan(device, format).prepare()
+    return (maps: GPUTexture, settings: Settings) =>
+      new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
+  }
   static begin(device: GPUDevice, format: GPUTextureFormat) {
     const pipelines = makePipelines(device, format)
     return (maps: GPUTexture, settings: Settings) =>
@@ -2788,7 +2819,10 @@ export class Renderer {
       if (leaves || rain) {
         pass.setPipeline(primary(p.weather))
         if (leaves) pass.draw(6, 860)
-        if (rain) pass.draw(6, rain, 0, 860)
+        if (rain) {
+          pass.setIndexBuffer(this.assets.sprite, 'uint16')
+          pass.drawIndexed(6, rain, 0, 0, 860)
+        }
       }
       pass.end()
     }

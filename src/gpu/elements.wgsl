@@ -342,73 +342,175 @@ struct FlameSample {
     select(Z_PROPS,Z_SPRAY,vapor),v.world.y,select(0.,1.,vapor),v.speed,v.pos.xy);
 }
 
-@vertex fn weatherVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
+// The first 860 instances are canopy litter. These stay in the grove even
+// when precipitation reaches the opposite side of the valley.
+fn driftingLeaf(id:u32,i:u32)->Particle{
   let k=f32(i)*2.93;
-  let leaf=i<860u;
+  let r=vec3f(hash(k+2.),hash(k+9.),hash(k+3.));
+  let speed=.87*g.leaves.y*(.74+r.z*.59)*g.storm.w*sqrt(g.physics.x/9.81);
+  let t=fract(hash(k+7.)+.87*g.stormTravel.w*(.74+r.z*.59)/13.);
+  let swirl=sin(g.eye.w*1.2+6.*t+r.z*10.)*(.68*g.leaves.w);
+  let x=fract(r.x+(g.stormTravel.z+swirl)/23.)*23.-11.5;
+  let p=vec3f(x*g.canopy.z+sin(g.eye.w+floor(r.x*8.))*g.leaf.z*2.,
+              13.*(1.-t)+sin(t*17.+k)*.48*g.leaf.y,
+              mix(r.y*10.-4.,19.*r.y-6.8+swirl,g.leaf.x));
+  let world=warp(p+.153*fanVelocity(p));
+  let size=vec2f(.034*(1.+.32*g.canopy.y*sin(k+g.eye.w*2.)),.078)*(.72+r.z)*g.canopy.x;
+  let proj=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
+  let px=2.*max(.001,clip(world).w)/(g.screen.y*max(.01,proj));
+  let axes=sqrt(size*size+vec2f(1.08*px*px*g.stability.y));
+  var a=select(1.,0.,r.z>g.weather.w)*size.x*size.y/max(1e-12,axes.x*axes.y);
+  a*=smoothstep(.56,1.55,distance(world,g.eye.xyz));
+  var particle=billboard(id,world,axes,7.,a,g.eye.w*2.*g.leaves.z+k);
+  particle.speed=length(vec2f(g.physics.y+.65,speed));
+  return particle;
+}
+
+// Integer mixing keeps the positions and flight rates independent even
+// near the end of the 28,000-particle blizzard budget.
+fn stormSeed(i:u32)->vec4f{
+  var v=i*4u+vec4u(0u,1u,2u,3u);
+  v=(v^(v>>vec4u(16u)))*0x7feb352du;
+  v=(v^(v>>vec4u(15u)))*0x846ca68bu;
+  return vec4f(v>>vec4u(8u))*(1./16777216.);
+}
+@vertex fn weatherVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{
+  if(i<860u){return driftingLeaf(id,i);}
+  let empty=Particle(vec4f(2.,2.,2.,1.),vec3f(0.),vec2f(0.),vec3f(0.),0.);
+  var immersion=g.dive.w;
+  // A high flood can also reach a manually positioned lens.
+  if(g.dive.x==0. && g.eye.y<poolStage()+.045 && floatingWet(g.eye.xz)){
+    immersion=smoothstep(-.045,.045,poolStage()-g.eye.y);
+  }
+  if(immersion>=1.){return empty;}
   let mode=g.storm.x;
   let hail=mode==4.;
   let snow=mode>=5.;
-  let r=vec3f(hash(k+2.),hash(k+9.),hash(k+3.));
-  let speed=select(select(8.7,1.28,snow),0.87*g.leaves.y,leaf)*(0.74+r.z*0.59)*g.storm.w*sqrt(g.physics.x/9.81);
-  let travel=select(select(8.7,1.28,snow)*g.stormTravel.y,.87*g.stormTravel.w,leaf);
-  let t=fract(hash(k+7.)+travel*(.74+r.z*.59)/13.);
-  var y=13.*(1.-t);
-  if(hail && t>0.83){y=sin((t-0.83)*18.48)*0.51;}
-  let breeze=select(g.storm.z+select(0.,6.,mode==3.||mode==6.),g.physics.y+0.65,leaf);
-  let swirl=sin(g.eye.w*1.2+6.*t+r.z*10.)*select(0.,select(.68,.68*g.leaves.w,leaf),leaf||snow);
-  let x=fract(r.x+(select(g.stormTravel.x,g.stormTravel.z,leaf)+swirl)/23.)*23.-11.5;
-  var p=vec3f(x,y,19.*r.y-6.8+swirl);
-  if(leaf){
-   p.x=x*g.canopy.z+sin(g.eye.w+floor(r.x*8.))*g.leaf.z*2.;
-   p.y+=sin(t*17.+k)*.48*g.leaf.y;
-   p.z=mix(r.y*10.-4.,p.z,g.leaf.x);
+  let r=stormSeed(i*2u);
+  let s=stormSeed(i*2u+1u);
+  let rate=select(8.7,1.28,snow)*(.74+r.w*.59);
+  let speed=rate*g.storm.w*sqrt(g.physics.x/9.81);
+  let slant=g.storm.z+select(0.,6.,mode==3.||mode==6.);
+  let drift=select(.28,.7,snow);
+  // AirMotion already integrates the crosswind plus the leaves' 0.65 m/s
+  // bias. Remove just that bias, so wind edits never act on past travel.
+  let wind=g.stormTravel.z-.65*g.eye.w;
+  var travel=vec3f(g.stormTravel.x+drift*wind,-rate*g.stormTravel.y,0.);
+  var velocity=vec3f(slant+drift*g.physics.y,-speed,0.);
+  let flutter=.78+1.52*s.z;
+  let turn=flutter*g.eye.w+2.*PI*s.y;
+  if(snow){
+    let radius=.16+.29*s.w;
+    let swing=.79*turn+5.*s.w;
+    travel+=radius*vec3f(sin(turn),0.,cos(swing));
+    velocity+=radius*flutter*vec3f(cos(turn),0.,-.79*sin(swing));
   }
-  let radius=(0.55+r.z)*g.weather.x;
-  var size=vec2f(0.003,0.06+speed*0.009)*radius;
-  var a=select(0.29,0.115,mode==1.);
-  if(snow||hail){size=vec2f(select(0.027,0.018,snow))*radius;a=0.94;}
-  if(leaf){size=vec2f(.034*(1.+.32*g.canopy.y*sin(k+g.eye.w*2.)),.078)*(.72+r.z)*g.canopy.x;a=1.;}
-  let spin=select(atan2(breeze,speed),g.eye.w*2.*g.leaves.z+k,leaf);
-  if(leaf && r.z>g.weather.w){a=0.;}
-  p+=fanVelocity(p)*select(.033,.153,leaf||snow);
-  let world=warp(p);
-  if(!leaf&&snow){
-    // Keep a subpixel flake's energy continuous as it falls through a
-    // pixel. The foggy near field softens rather than becoming white discs.
-    let proj=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
-    let footprint=2.*max(.01,clip(world).w)/(g.screen.y*max(.01,proj));
-    let sigma=sqrt(size.x*size.x+footprint*footprint*.73);
-    a*=size.x*size.y/(sigma*sigma);
-    size=vec2f(sigma);
-    if(g.smoke.w>0.){
+  // Each seed describes a moving lattice in world space. The eye only
+  // selects the nearest copy ahead of it. Fade to zero before any copy
+  // changes, on all six faces. Vary spacing continuously so the near field
+  // overlaps the long view without a shared seam or repeated tiles.
+  let forward=vec3f(g.vp[0].w,g.vp[1].w,g.vp[2].w);
+  let span=9.5+s.x*(7.+56.*s.x*s.x*s.x);
+  let center=g.eye.xyz+.395*span*forward;
+  // Reflection is its own inverse. Different cell orientations avoid
+  // periodic columns and keep the sampling density stable on a turn.
+  let orientation=normalize(s.yzw-.5);
+  let seed=r.xyz-.5;
+  let relative=reflect(center-travel,orientation)/span-seed;
+  let tile=round(relative);
+  var p=travel+reflect(tile+seed,orientation)*span;
+  let edge=abs(relative-tile);
+  var a=(1.-smoothstep(.38,.5,max(edge.x,max(edge.y,edge.z))))*(1.-immersion);
+  if(a<=.001){return empty;}
+
+  // Use the same travelling gust front as vegetation. Short wavelengths
+  // get shorter excursions to keep nearby trajectories from folding.
+  let axis=vec2f(cos(g.breeze.y),sin(g.breeze.y));
+  let omega=2.*PI*g.breeze.x*g.cycle.x/g.breeze.w;
+  let k=1.978/g.flex.y;
+  let phase=omega*g.eye.w-dot(p.xz,axis)*k;
+  let rateAtDrop=omega-dot(velocity.xz,axis)*k;
+  let gust=vec3f(axis.x,0.,axis.y)*(drift*g.physics.y*g.breeze.z);
+  let excursion=min(.075*g.flex.y,.53/(1.+abs(omega)));
+  let jet=fanVelocity(p);
+  p+=jet*select(.033,.153,snow)-gust*(excursion*cos(phase));
+  velocity+=jet+gust*(rateAtDrop*excursion*sin(phase));
+
+  var world=warp(p);
+  var pos=clip(world);
+  // Reject out-of-view paths before looking up the displaced pool. Hail
+  // may still bounce into view from below the projected waterline.
+  let margin=.11*vec2f(g.screen.y/g.screen.x,1.);
+  if(!hail && (pos.w<.06 || any(abs(pos.xy)>(1.+margin)*pos.w))){return empty;}
+  var surface=poolStage();
+  let wet=floatingWet(p.xz);
+  if(wet){surface=floatingSurface(p.xz).x;}
+  let clearance=p.y-surface;
+  let radius=(.55+r.w)*g.weather.x;
+  if(hail && clearance<0.){
+    // One ballistic rebound. Open water absorbs most of the momentum.
+    let rebound=min(sqrt(.96*g.physics.x),speed*select(.24,mix(.05,.24,g.ice.x),wet));
+    let t=-clearance/speed;
+    let u=t*g.physics.x/(2.*rebound);
+    if(u>=1.){return empty;}
+    p.y=surface+t*(rebound-.5*g.physics.x*t);
+    velocity.y=rebound-g.physics.x*t;
+    a*=1.-smoothstep(.67,1.,u);
+    world=warp(p);
+    pos=clip(world);
+  }else if(!hail){
+    a*=smoothstep(0.,select(.17,.045,snow)*radius,clearance);
+  }
+  if(a<=.001 || pos.w<.06){return empty;}
+
+  let proj=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
+  let frame=2.*pos.w/max(.01,proj);
+  let px=frame/g.screen.y;
+  a*=smoothstep(.62,1.95,pos.w);
+  var size=vec2f(0.);
+  // Project velocity in the actual camera, including roll. A crosswind
+  // viewed end-on has no apparent slant, and rain foreshortens overhead.
+  let motion=g.vp*vec4f(velocity,0.);
+  let tangent=(motion.xy-pos.xy*(motion.w/pos.w))*g.screen.xy*.5*px;
+  let projected=length(tangent);
+  var spin=atan2(tangent.x,-tangent.y+.00001)+radians(g.flags.y)+g.lens.w*PI;
+  if(snow || hail){
+    // Bound the angular size near the lens, not the size on a particular
+    // display. Convolve subpixel flakes with the sample footprint and
+    // preserve their total opacity through the transition.
+    let oblique=sqrt(min(2.,distance(world,g.eye.xyz)/pos.w));
+    let physical=select(.027,.018,snow)*radius*oblique;
+    let ratio=physical/(frame*select(.012,.009+.002*s.y,snow));
+    let width=physical*inverseSqrt(1.+ratio*ratio);
+    var axes=vec2f(width);
+    var streak=0.;
+    if(snow){
+      let tumble=(1.-smoothstep(2.,5.,projected))*smoothstep(.03,.53,projected);
+      spin+=tumble*(1.45*sin(.73*turn)+4.*s.y);
+      axes.y*=1.-.29*tumble*cos(turn)*cos(turn);
+      streak=min(.011*frame,.0019*max(0.,projected-2.));
+      a*=.61+.33*s.y;
+    }else{a*=.94;}
+    size=sqrt(axes*axes+vec2f(0.,streak*streak)+px*px*select(1.08*g.stability.x,1.52,snow));
+    a*=axes.x*axes.y/max(1e-12,size.x*size.y);
+    if(snow && g.smoke.w>0.){
       // Snow entrained at the edge of a hot plume melts on the way in.
       let height=g.fire.y*g.smoke.w;
       let q=p-g.pit.xyz;
       let lane=clamp(q.y/max(.01,height),0.,1.);
-      let radius=length(q.xz-vec2f(fireBend(height)*lane,0.));
+      let reach=length(q.xz-vec2f(fireBend(height)*lane,0.));
       let zone=g.combustion.x+height*.18;
       let warm=1.-smoothstep(height*.65,height*1.6+.5,q.y);
-      a*=1.-warm*g.smoke.w*(1.-smoothstep(zone*.36,zone*1.39,radius));
+      a*=1.-warm*g.smoke.w*(1.-smoothstep(zone*.36,zone*1.39,reach));
     }
+  }else{
+    let width=min(.003*radius,.003*frame);
+    let extent=min(.048*frame,projected*min(.012*radius,clearance/speed));
+    size=vec2f(max(width,.82*px),max(max(width,.92*px),extent));
+    a*=select(.29,.115,mode==1.)*width/size.x;
   }
-  if(leaf||hail){
-    let proj=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
-    let px=2.*max(.001,clip(world).w)/(g.screen.y*max(.01,proj));
-    let axes=sqrt(size*size+vec2f(1.08*px*px*select(g.stability.x,g.stability.y,leaf)));
-    a*=size.x*size.y/max(1e-12,axes.x*axes.y);
-    size=axes;
-  }
-  if(!leaf&&!snow&&!hail){
-    // Thin oblique streaks straddle several sample centers. Cover the
-    // pixel footprint and preserve the integrated opacity of the drop.
-    let proj=length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y));
-    let width=max(size.x,1.55*max(.001,clip(world).w)/(g.screen.y*max(.01,proj)));
-    a*=size.x/width;
-    size.x=width;
-  }
-  a*=smoothstep(0.56,1.55,distance(world,g.eye.xyz));
-  var particle=billboard(id,world,size,select(mode,7.,leaf),a,spin);
-  particle.speed=length(vec2f(breeze,speed));
+  var particle=billboard(id,world,size,mode,a,spin);
+  particle.speed=length(velocity);
   return particle;
 }
 @fragment fn weatherFS(v:Particle)->ZonePixel{
@@ -418,10 +520,15 @@ struct FlameSample {
   let mode=v.attrs.x;
   var alpha=1.-smoothstep(0.48,1.,r);
   var c=skyTint()*1.23;
-  if(mode>=4.5){
-    alpha=pow(1.-r,0.29+g.weather.y*2.);
+  if(mode>=4.5 && mode<6.5){
+    // Six shallow lobes only on flakes large enough to resolve them.
+    // The cubic is the real part of (x + iy)^3. Squaring gives six arms.
+    let arm=v.uv.x*(v.uv.x*v.uv.x-3.*v.uv.y*v.uv.y);
+    let detail=.62*(1.-smoothstep(.09,.55,pixel))*(1.-.42*g.weather.y);
+    let cut=max(0.,r*r*r-arm*arm)/(.08+r*r);
+    alpha=pow(sat(1.-r-detail*cut),.52+g.weather.y*1.72);
     c=vec3f(.8,.89,1.)*mix(.71,1.38,sat(.49*g.sun.y+.52));
-    if(mode<6.5&&g.fire.x>0.){
+    if(g.fire.x>0.){
       let gas=warp(g.pit.xyz+vec3f(0.,g.fire.y*.54,0.));
       let d=v.world-gas;
       let heat=1.-exp(-.61*g.fire.x/(.32+dot(d,d)));
@@ -438,6 +545,7 @@ struct FlameSample {
     alpha=1.-smoothstep(-aa,.07+aa,abs(d)+v.uv.y*v.uv.y*.66-.65-serration);
     c*=.78+.21*abs(d)+.29*exp(-abs(d)*30.)+.14*keep*cos(v.uv.y*25.-abs(d)*14.);
   }
+  if(mode<3.5){alpha=(1.-smoothstep(.12,1.,r))*(.87-.13*v.uv.y);}
   if(mode<3.5&&g.bowOne.w>0.){
     let view=normalize(scenePoint(g.eye.xyz)-v.world);
     c+=spraySpectrum(view,sprayLight(v.world));

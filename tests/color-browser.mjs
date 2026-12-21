@@ -581,6 +581,9 @@ export async function checkColorWindow(page) {
   // optional probe and grade shaders. Later samples use the normal cache.
   await launch.click()
   await app.locator('.utilities [data-app=color]').click()
+  await desk.locator('color-plot').waitFor()
+  assert.equal(await pageButton('Color EQ').getAttribute('aria-selected'), 'true')
+  await pageButton('Materials').click()
   await desk.getByRole('combobox',{name:'Material',exact:true}).waitFor()
   await desk.locator('material-monitor canvas').waitFor()
   await page.mouse.move(1000, 480)

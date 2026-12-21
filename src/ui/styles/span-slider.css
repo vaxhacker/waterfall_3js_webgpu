@@ -108,13 +108,13 @@ i {
 }
 
 /* In A/B the native fader is the only track. Expose just its two trim marks. */
-:host([compact]) .track { height: 20px; margin-inline: 0; }
+:host([compact]) .track { height: var(--grip); margin-inline: 0; }
 :host([compact]) .track::before, :host([compact]) i { display: none; }
 :host([compact]) .span { height: 100%; background: none; box-shadow: none; }
 :host([compact]) .span::after {
   content: "";
   position: absolute;
-  inset: 5px 0 auto;
+  inset: calc(50% - 5px) 0 auto;
   height: 1px;
   background: linear-gradient(90deg,var(--aqua),var(--accent));
 }

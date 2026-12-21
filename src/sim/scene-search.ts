@@ -5,7 +5,7 @@ import { chantStyles } from './chant-score'
 import { riverFlow } from './environment'
 import { category, note } from './gallery'
 import { angleOfView } from './lens'
-import { preset, presets, type Settings } from './settings'
+import { presetView, presets, type Settings } from './settings'
 
 const groupTags: Record<string, string[]> = {
   Briarfall: ['RuneScape', 'OSRS', 'Old School RuneScape', 'fantasy', 'guild'],
@@ -386,7 +386,7 @@ export function sceneEntry({ name, description, tags }: SceneInfo, s: Settings) 
 // Build the index once. Moving between previews never re-evaluates a preset.
 export const sceneCatalog = presets.map((scene, index) => {
   const { name, description, tags } = scene
-  const s = preset(index)
+  const s = presetView(index)
   return {
     index,
     name,

@@ -32,6 +32,11 @@ export class FramePacer {
     if (this.software) return 2
     return Math.min(18, Math.max(2, 1 + Math.ceil(112 / Math.max(this.refresh, this.interval))))
   }
+  // A second startup frame on software can stall the compositor for
+  // seconds before it gets to present the first one.
+  capacity(ready: boolean) {
+    return ready ? this.limit : this.software ? 1 : 2
+  }
   allow(now: number, ready = true) {
     const delta = now - this.lastTick
     this.lastTick = now
@@ -51,7 +56,7 @@ export class FramePacer {
       } else this.pressure *= 0.91
       this.stalled = false
     }
-    if (this.pending >= (ready ? this.limit : 2)) return false
+    if (this.pending >= this.capacity(ready)) return false
     return now + 0.45 >= this.due
   }
   submit(now: number) {

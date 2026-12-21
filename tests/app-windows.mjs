@@ -74,6 +74,13 @@ export async function checkAppWindows(fixture, page) {
     await shell.locator(tag).waitFor({ state: 'visible' })
     assert.equal(await shell.getAttribute('front'), '')
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
+    if (id === 'designer') {
+      const bounds = await shell.boundingBox()
+      const viewport = page.viewportSize()
+      assert.equal(bounds.width, Math.min(990, viewport.width - 16))
+      assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= viewport.width)
+      assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= viewport.height)
+    }
     await page.mouse.move(1, 1)
     await shell.screenshot({ path: '.cache/window-' + id + '.png' })
     await shell.getByRole('button', { name: /^Fold / }).first().click()

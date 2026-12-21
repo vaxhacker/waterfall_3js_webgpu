@@ -11,6 +11,8 @@ Open **Apps → Local Forecast** and choose a **Weather preset**. The change is 
 
 [![Snow squall in Sapporoa](studio/local-squall.webp)](studio/local-squall.webp)
 
+[Compare a wide view before and after the field change](reviews/START-24.md#follow-the-flakes). The same weather now reaches beyond the waterfall into the foreground and out to both sides. A submerged camera sees no airborne flakes.
+
 ## The eight places
 
 The names are fictional. Each snapshot interprets a regional pattern using the simulator’s existing controls. Values are artistic, with no live weather feeds or location requests. Saving the scene captures your changes. Switching to a different scene loads its own weather.

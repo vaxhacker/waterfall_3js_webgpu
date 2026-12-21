@@ -2,6 +2,14 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.24 · Snow across the valley
+
+- Snow, rain and hail fill wide and close views of the landscape. Gusts and fans bend their paths, waves meet them at the surface and flakes stay out of the water below.
+- A/B Mix keeps its loop menu in place. The diagram, trim markers, scene labels and play direction stay aligned as the loop starts.
+- BLKH0LE keeps APOLLO and other sources audible as Mix rises. Duck leaves more room for reflections at medium settings. Hold and long predelays still work.
+- K0LORS opens on the live Color EQ. The Loupe tracks sky beneath the toolbar and marks its source when the glass moves aside.
+- The app starts graphics and landscape work while the main script downloads. Search indexes scenes without creating a complete editable copy of each one.
+
 ## 1.4.0-preview.23 · Through the waterline
 
 - Open Apps → GR1PH4ND and choose the Waterline shot to pass through the surface. Drag the curve to set height and timing, or repeat the dive.

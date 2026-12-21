@@ -1,5 +1,28 @@
 import assert from 'node:assert/strict'
 
+// Native options are only measurable when the customizable picker is open.
+async function checkLoopPicker(page, pattern) {
+  if (!await pattern.evaluate(() => CSS.supports('selector(select::picker(select))'))) return
+  await pattern.click()
+  const errors = await pattern.evaluate((select) => {
+    const box = select.getBoundingClientRect()
+    const rows = [...select.options].map((el) => el.getBoundingClientRect())
+    const first = rows[0]
+    const last = rows.at(-1)
+    const style = getComputedStyle(select, '::picker(select)')
+    const pad = parseFloat(style.paddingLeft) + parseFloat(style.borderLeftWidth)
+    return [
+      Math.abs(first.left - pad - box.left) > 1 && 'picker start',
+      Math.abs(first.right + pad - box.right) > 1 && 'picker end',
+      (first.top < pad || last.bottom + pad > innerHeight) && 'picker clipped',
+      rows.some((r) => r.height < 32) && 'row target',
+      (last.bottom > box.top || box.top - last.bottom > 12) && 'picker anchor',
+    ].filter(Boolean)
+  })
+  await page.keyboard.press('Escape')
+  assert.deepEqual(errors, [], `loop menu at ${page.viewportSize().width}px`)
+}
+
 export async function crossfaderTest(page) {
   const app = page.locator('cascade-lab')
   const button = (name) => page.getByRole('button', { name, exact: true })
@@ -229,7 +252,22 @@ export async function crossfaderTest(page) {
   await verify(499,500)
   await pattern.selectOption('')
   assert.equal(await region.count(),0)
+  const off = await pattern.boundingBox()
   await pattern.selectOption('Double back')
+  const on = await pattern.boundingBox()
+  assert.equal(on.x, off.x)
+  assert.equal(on.width, off.width)
+  const aligned = await region.evaluate((trim) => {
+    const rail = trim.getRootNode()
+    const input = rail.querySelector('input').getBoundingClientRect()
+    const track = trim.shadowRoot.querySelector('.track').getBoundingClientRect()
+    const labels = [...rail.querySelectorAll('button')].map((el) => el.getBoundingClientRect())
+    return track.bottom <= input.top && Math.abs(track.left - input.left - 10) < 1 &&
+      Math.abs(input.right - track.right - 10) < 1 &&
+      labels.every((r) => Math.abs(r.top + r.height / 2 - input.top - input.height / 2) < 1)
+  })
+  assert.ok(aligned, 'loop marks sit over the thumb travel, percentages beside the fader')
+  await checkLoopPicker(page, pattern)
   await verify(499,500)
   await page.screenshot({ path: '.cache/crossfader-options.png' })
   await button('Start loop').click()
@@ -309,6 +347,11 @@ export async function crossfaderTest(page) {
     assert.ok(chooser.x + chooser.width <= tools.x, `chooser overlaps at ${width}`)
     if (width === 390 || width === 844) await page.screenshot({ path: `.cache/crossfader-${width}.png` })
   }
+  await checkLoopPicker(page, pattern)
+  await button('Settings').press('Enter')
+  assert.ok(await mode.evaluate((el) => el.matches(':focus')))
+  await page.keyboard.press('Escape')
+  assert.ok(await button('Settings').evaluate((el) => el.matches(':focus')))
   await button('Settings').click()
   await button('Capture settings to B').click()
   assert.equal(await slider.inputValue(), '100')

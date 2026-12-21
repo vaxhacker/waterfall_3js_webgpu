@@ -1,6 +1,6 @@
 import type { Settings } from '../sim/settings'
 
-// Only camera-independent panoramas in common.wgsl:skyRadiance. Treat
+// Only camera-independent panoramas in scene.wgsl:skyRadiance. Treat
 // new backdrops as animated until their shader inputs have been checked.
 const panoramas = new Set<Settings['backdrop']>([
   'Alpine valley',

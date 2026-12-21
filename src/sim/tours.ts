@@ -60,7 +60,7 @@ function shot(c: Cue, settings: Partial<Settings>, feather = 80, warp = 18, swir
   return {
     ...c,
     ...(c.mode.endsWith('morph') ? { feather, warp, swirl } : {}),
-    settings: { ...preset(index), intro: 0, ...settings },
+    settings: Object.assign(preset(index), { intro: 0 }, settings),
   }
 }
 

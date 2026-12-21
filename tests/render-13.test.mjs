@@ -407,6 +407,76 @@ test('starting shader creation ahead of terrain holds no textures or meshes and 
   assert.equal(device.log.live, 0)
 })
 
+test('parallel opening awaits every pass before exposing a reusable renderer and keeps optional effects cold', async () => {
+  const device = deviceForAudit()
+  const create = device.createRenderPipeline
+  const pending = []
+  const built = []
+  device.createRenderPipeline = (spec) => {
+    built.push(spec.label)
+    return create(spec)
+  }
+  device.createRenderPipelineAsync = (spec) => new Promise((resolve) => {
+    pending.push(() => resolve(create(spec)))
+  })
+  const sky = []
+  device.createShaderModule = (spec) => {
+    if (spec.code.includes('fn skyRadiance(')) sky.push(spec.label)
+    return spec
+  }
+  let ready = false
+  const opening = m.Renderer.prepare(device, 'bgra8unorm').then((create) => {
+    ready = true
+    return create
+  })
+  assert.equal(pending.length, 10)
+  assert.deepEqual(sky, ['Landscape'])
+  const last = pending.shift()
+  for (const complete of pending.reverse()) complete()
+  await new Promise((done) => setImmediate(done))
+  assert.equal(ready, false)
+  last()
+  const begin = await opening
+  assert.equal(device.log.live, 0)
+  const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const renderer = begin(maps, m.preset(0))
+  try {
+    const { p } = renderer
+    assert.deepEqual(built, [])
+    assert.equal(p.pool.fragment.entryPoint, 'poolFS')
+    assert.equal(p.output.fragment.targets[0].format, 'bgra8unorm')
+    assert.equal(p.masked(p.pool).fragment.targets.length, 3)
+    assert.equal(p.shaped(p.curtain).fragment.targets.length, 4)
+    assert.equal(p.glass, p.glass)
+    assert.deepEqual(built, ['poolFS · zones', 'fallsFS · zones and mask', 'lensFS'])
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
+})
+
+test('opening retries only rejected passes and supports devices without asynchronous compilation', async () => {
+  for (const available of [true, false]) {
+    const device = deviceForAudit()
+    const create = device.createRenderPipeline
+    const built = []
+    device.createRenderPipeline = (spec) => {
+      built.push(spec.label)
+      return create(spec)
+    }
+    device.createRenderPipelineAsync = available ? async (spec) => {
+      if (spec.label === 'poolFS') throw Error('deliberate rejection')
+      return create(spec)
+    } : undefined
+    const begin = await m.Renderer.prepare(device, 'rgba8unorm')
+    if (available) assert.deepEqual(built, ['poolFS'])
+    else assert.equal(built.length, 10)
+    assert.equal(typeof begin, 'function')
+    assert.equal(device.log.live, 0)
+  }
+})
+
 test('a shadow cap skips both caster pipelines until the first enabled view', () => {
   const state = setup({ quality: 'Low', shadows: false })
   const { renderer, s, device, output, rig, sim } = state

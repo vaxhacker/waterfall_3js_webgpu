@@ -22,7 +22,7 @@ export const skyboxKeys = skyFields.filter(key => !solarFields.has(key))
 const keys = new Set<string>(skyFields)
 const owns = (key: string): key is SkyboxKey => keys.has(key)
 
-// Mirror common.wgsl:skyRadiance. A daylit woodland samples a split
+// Mirror scene.wgsl:skyRadiance. A daylit woodland samples a split
 // panorama. Empty, night and extraterrestrial Landscapes use fixed noise.
 const space = (s: Settings) => ['Outer space', 'Lunar surface', 'Frozen moon'].includes(s.region)
 const day = (s: Settings) => s.sky === 'Sunlight' || s.sky === 'Sunset'

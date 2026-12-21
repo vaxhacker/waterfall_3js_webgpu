@@ -42,7 +42,7 @@ export function holeKernel(rate: number, initial: HoleFrame) {
   let drive = 0, release = 0, speed = 0, duck = 0
   let width = 1, tone = 0, baseL = 0, baseR = 0, envelope = 0, angle = 0
   let strike = 0, amp = 0, phase = 0, step = 0
-  let currentDrive = 0
+  let currentDrive = 0, balance = 1
   const meter = new Float32Array(4)
   function update(s: HoleFrame) {
     settings = s
@@ -63,13 +63,27 @@ export function holeKernel(rate: number, initial: HoleFrame) {
     drive = Math.sqrt(energy / 8) * .53
     release = 1 - Math.exp(-1000 / (rate * Math.max(40, s.audioHoleRelease)))
     speed = 2 * Math.PI * .68 * (s.audioHoleSpin / 100) ** 2 / rate
-    duck = 95 * (s.audioHoleDuck / 100) ** 2
+    // A linear crossfade loses power between decorrelated signals.
+    // Keep the dry wire & wet gain complementary for safe summation,
+    // and compensate on the wet read *before* its soft ceiling. For
+    // mix m, (1−m)² + (m·balance)² = 1. Bound the boost at 6 dB near
+    // dry so low sends stay controllable, and never boost feedback.
+    balance = Math.sqrt(2 / Math.max(.4, s.audioHoleMix / 100) - 1)
+    // Reserve deep dips for the top of the dial. At the default Duck
+    // a sustained 0.1 envelope costs ~1.3 dB. Full Duck still ducks
+    // a loud (0.5) foreground by >24 dB with the specified recovery.
+    duck = Math.expm1(3.5 * (s.audioHoleDuck / 100) ** 2)
   }
   update(initial)
   gainLow.set(targetLow)
   gainHigh.set(targetHigh)
   currentDrive = drive
-  let early = drive ? .23 : 0, duckDepth = duck
+  let currentBalance = balance
+  // Long T60 means a deliberately slow build. Bring the first diffuse
+  // reflections up alongside the late field. Trim only the reads, never
+  // the feedback or Hold, so no extra energy returns to the delay lines.
+  const earlyGain = .87, lateGain = .54
+  let early = drive ? earlyGain : 0, duckDepth = duck
   tone = initial.audioHoleSing / 100
   width = initial.audioHoleWidth / 100
   function excite(semitones: number, level = 1) {
@@ -174,11 +188,13 @@ export function holeKernel(rate: number, initial: HoleFrame) {
         line[index] = Math.abs(v) < 1e-22 ? 0 : limit(v)
         indices[j] = index + 1 === line.length ? 0 : index + 1
       }
-      early += slew * ((drive ? .23 : 0) - early)
-      const mid = (b1 - b5) * .27 + early * (l + r) * .5
-      const side = (((b2 + b6) * cosine + (b3 - b7) * sine) * .27 + early * (l - r) * .5) * width
-      const outputL = limit((mid + side) * attenuate)
-      const outputR = limit((mid - side) * attenuate)
+      early += slew * ((drive ? earlyGain : 0) - early)
+      const mid = (b1 - b5) * lateGain + early * (l + r) * .5
+      const side = (((b2 + b6) * cosine + (b3 - b7) * sine) * lateGain + early * (l - r) * .5) * width
+      currentBalance += slew * (balance - currentBalance)
+      const gain = currentBalance * attenuate
+      const outputL = limit((mid + side) * gain)
+      const outputR = limit((mid - side) * gain)
       outL[i] = outputL
       outR[i] = outputR
       peakL = Math.max(peakL, Math.abs(outputL))

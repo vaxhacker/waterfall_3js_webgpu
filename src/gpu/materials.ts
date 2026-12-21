@@ -364,7 +364,13 @@ export class MaterialStream {
     try {
       if (index === hempIndex) await this.loadHemp()
       else await this.loadLayer(index)
-      await this.device.queue.onSubmittedWorkDone()
+      // The smallest atlas decodes serially. Its twelve 512² base layers
+      // together occupy 12 MiB, less than one desktop upload. Fence them
+      // together or slow GPUs wait for an entire scene draw between layers.
+      // Optional layers still have individual lifetimes and redraws.
+      const smallBase = this.texture.width === 512 && index < terrainLayers
+      if (!smallBase || this.baseCount + 1 === terrainLayers)
+        await this.device.queue.onSubmittedWorkDone()
       if (this.stopped) return
     } catch (error) {
       if (!this.stopped) {

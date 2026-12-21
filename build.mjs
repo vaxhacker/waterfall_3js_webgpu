@@ -58,7 +58,7 @@ if (balanceTest) {
 } else {
   // Keep a single-file edition for file:// where reading local images into WebGPU is restricted.
   const html = pageHTML
-  const [site, offline] = await Promise.all([
+  const [site, offline, bootstrap] = await Promise.all([
     build({
       ...options,
       loader: { ...options.loader, '.bin': 'file' },
@@ -73,7 +73,9 @@ if (balanceTest) {
       write: false,
       logLevel: 'silent',
     }),
+    build({ entryPoints: ['src/opening.ts'], bundle: true, minify: true, write: false, target: 'es2022' }),
   ])
+  const opening = bootstrap.outputFiles[0].text
   const worker = await build({
     entryPoints: ['src/gpu/prepare-worker.ts'],
     bundle: true,
@@ -127,6 +129,7 @@ if (balanceTest) {
     .update(Buffer.concat(identity))
     .update(html)
     .update(workerName)
+    .update(opening)
     .update(script)
     .update(JSON.stringify(audio))
     .update(radio.map(item => item.tag).join(''))
@@ -147,7 +150,7 @@ if (balanceTest) {
     'dist/index.html',
     siteHTML.replace(
       marker,
-      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="image" href="${starter}"><script defer src="${script}"></script>`,
+      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="image" href="${starter}"><script defer src="${script}"></script><script>${opening}</script>`,
     ),
   )
   await writeFile(
@@ -194,6 +197,8 @@ if (balanceTest) {
     await (await import('./tests/loop-transfer.mjs')).loopTransfer()
   else if (test && process.argv.includes('--theme-switch'))
     await (await import('./tests/theme-switch.mjs')).themeTest()
+  else if (test && process.argv.includes('--startup') && process.argv.includes('--network'))
+    await (await import('./tests/startup-transfer.mjs')).transferTest()
   else if (test && process.argv.includes('--startup'))
     await (await import('./tests/startup.mjs')).startupTest()
   else if (test && process.argv.includes('--tab-audio'))

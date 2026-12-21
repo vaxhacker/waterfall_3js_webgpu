@@ -156,5 +156,52 @@ export async function renderApollo(page,host,loaded) {
     assert.ok(Math.abs(seek.position-19.5)<.03)
     assert.equal(navigation.retired,0)
     assert.deepEqual(loaded.slice(-2),['check.mp3','descent.mp3'])
+    await verifyApolloReverb(page)
   } finally { await page.unroute('**/audio/water.wav',water) }
+}
+
+// Exercise the actual mono NASA speech, shared Recording bus and common
+// Master insert. A healthy wet meter alone cannot catch excessive ducking.
+export async function verifyApolloReverb(page) {
+  const rows = await page.evaluate(async () => {
+    const { SoundMixer, defaults } = window.model
+    const samples = []
+    for (const [id, mix, bypass = 0] of [
+      ['Field', 0], ['Field', 34], ['Field', 50], ['Field', 75], ['Field', 100],
+      ['Master', 100], ['Field', 100, 1],
+    ]) {
+      const rate = 32000
+      const ctx = new OfflineAudioContext(2, rate * 6, rate)
+      const studio = new SoundMixer(ctx)
+      try {
+        studio.update(16, 0, { ...defaults, audioApollo: 90, audioField: 0, audioMixFieldSolo: 1,
+          audioResponse: 0, audioDrops: 0, audioMixFieldTapeA: -60, audioMixFieldTapeB: -60,
+          effectChains: { [id]: ['BLKH0LE'] }, [`audioFx${id}HoleMix`]: mix,
+          [`audioFx${id}HoleBypass`]: bypass }, 0)
+        await studio.ready
+        const state = (id === 'Master' ? studio.hole : studio.insert(id).hole).read().state
+        const output = await ctx.startRendering()
+        const left = output.getChannelData(0), right = output.getChannelData(1)
+        let power = 0, stereo = 0, peak = 0
+        for (let i = 0; i < left.length; i++) {
+          power += (left[i] ** 2 + right[i] ** 2) / 2
+          stereo += (left[i] - right[i]) ** 2
+          peak = Math.max(peak, Math.abs(left[i]), Math.abs(right[i]))
+        }
+        samples.push({ id, mix, bypass, state, peak,
+          db: 10 * Math.log10(power / left.length), side: Math.sqrt(stereo / left.length) })
+      } finally { studio.close() }
+    }
+    return samples
+  })
+  console.log('APOLLO through BLKH0LE to Master', rows)
+  const dry = rows[0].db
+  assert.ok(dry > -40 && dry < -20)
+  for (const row of rows) {
+    const report = JSON.stringify(row)
+    const wet = row.mix && !row.bypass
+    assert.equal(row.state, wet ? 'active' : 'idle', report)
+    assert.ok(Math.abs(row.db - dry) < (wet ? 4 : .01), report)
+    assert.ok(row.peak < .7 && (wet ? row.side > .01 : row.side < .0001), report)
+  }
 }

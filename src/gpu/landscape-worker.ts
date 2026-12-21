@@ -1,3 +1,4 @@
+import { takeTerrainWorker } from './first-device'
 import { materializeFrame, type Settings } from '../sim/settings'
 import { Terrain } from '../sim/terrain'
 import { fieldKey, fieldScans } from './field'
@@ -26,7 +27,7 @@ export class LandscapeWorker {
         this.url = text ? URL.createObjectURL(new Blob([text], { type: 'text/javascript' })) : ''
         const url = this.url || document.querySelector<HTMLMetaElement>('meta[name=terrain-worker]')?.content
         if (!url) return
-        this.worker = new Worker(url)
+        this.worker = takeTerrainWorker() ?? new Worker(url)
         this.worker.onerror = this.worker.onmessageerror = () => this.fail()
         this.worker.postMessage({ scans: fieldScans() })
       }

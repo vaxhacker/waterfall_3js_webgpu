@@ -224,7 +224,19 @@ export class SceneLoupe extends LitElement {
     }
     this.style.setProperty('--loupe-x', `${this.center.x}px`)
     this.style.setProperty('--loupe-y', `${this.center.y}px`)
+    // Near the edge the image can move while the glass stays parked.
+    // Mark the actual source point, including when pinned via keyboard.
     this.toggleAttribute('offset', distance > 4)
+    this.toggleAttribute('detached', distance > 18 ** 2)
+    if (distance > 18 ** 2) {
+      const dx = this.center.x - point.x, dy = this.center.y - point.y
+      const reach = this.options.square ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.sqrt(distance)
+      const gap = reach > r ? Math.sqrt(distance) * (1 - r / reach) : 0
+      this.style.setProperty('--aim-x', `${point.x}px`)
+      this.style.setProperty('--aim-y', `${point.y}px`)
+      this.style.setProperty('--aim-gap', `${Math.max(0, gap - 8)}px`)
+      this.style.setProperty('--aim-angle', `${Math.atan2(dy, dx)}rad`)
+    }
     if (!this.pending) this.pending = requestAnimationFrame(() => {
       this.pending = 0
       this.source.refresh?.()
@@ -260,6 +272,10 @@ export class SceneLoupe extends LitElement {
     this.focusAim()
     if (!relative) this.aim(start)
     if (this.editing) emit(this, 'loupe-dismiss', null)
+  }
+  /** Keep sampling sky under the toolbar without taking its clicks. */
+  followSky(e: PointerEvent) {
+    if (!this.drag && !e.buttons) this.move(e)
   }
   private move(e: PointerEvent) {
     const drag = this.drag
@@ -346,6 +362,7 @@ export class SceneLoupe extends LitElement {
           ${pixels && x>=0 && y>=0 ? html`<span>${x}, ${y}</span>` : nothing}
         </div>
       </div>
+      <i class="sample-point" aria-hidden="true"></i>
     </div>`
   }
 }

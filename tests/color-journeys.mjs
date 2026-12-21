@@ -171,7 +171,9 @@ async function inputs(page, desk) {
 }
 
 export async function checkColorJourneys(page,desk) {
-  await tab(desk,'Color EQ')
+  assert.equal(await desk.getByRole('tab').first().getAttribute('data-tab'), 'Color EQ')
+  assert.equal(await desk.getByRole('tab',{name:'Color EQ',exact:true}).getAttribute('aria-selected'), 'true')
+  assert.ok(await desk.locator('color-plot').isVisible())
   const slate=desk.locator('color-measurements')
   await target(slate,'Hold image readings').waitFor()
   await slate.locator('.live').waitFor()
@@ -240,6 +242,7 @@ export async function checkColorTouch(browser, bundle) {
       document.body.style.cssText='margin:0;--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123'
     })
     const desk=page.locator('color-console')
+    assert.equal(await desk.getByRole('tab',{name:'Color EQ',exact:true}).getAttribute('aria-selected'),'true')
     const field=desk.locator('color-plane .field')
     const panel=page.locator('studio-window#color')
     const check = async (name, amount) => {
@@ -259,6 +262,7 @@ export async function checkColorTouch(browser, bundle) {
       assert.deepEqual(await get(desk,'routes'),{paletteAmount:1,tintWaterAmount:16})
       await panel.screenshot({path:'.cache/test-color-touch-'+name+'.png'})
     }
+    await desk.getByRole('tab', { name: 'Materials', exact: true }).tap()
     await desk.getByRole('radio', {name:'Jade swatch'}).tap()
     assert.equal(await get(desk,'zoneSheetCrayon'),80)
     assert.equal(await target(desk,'Waterfall HEX').inputValue(),'#00c790')

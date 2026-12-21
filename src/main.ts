@@ -892,7 +892,7 @@ export class CascadeLab extends LitElement {
     this.lab.onStats = () => {
       if (!revealed && this.lab.ready) {
         revealed = true
-        void launch?.reveal()
+        void launch?.reveal(!this.lab.pacer.software)
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
       this.requestUpdate()
@@ -1295,6 +1295,9 @@ export class CascadeLab extends LitElement {
     this.menu(null)
     this.requestUpdate()
   }
+  private aimThroughToolbar(e: PointerEvent) {
+    this.renderRoot.querySelector<SceneLoupe>('scene-loupe')?.followSky(e)
+  }
   private loupeObstacles = () =>
     this.renderRoot.querySelectorAll('.top, .info, .dock, .corner, loupe-controls, flow-inspector:not([floating])')
   private changeLoupe = (e: CustomEvent<Partial<LoupeSettings>>) => {
@@ -1601,7 +1604,8 @@ export class CascadeLab extends LitElement {
     const enabled = this.lab.audio.enabled
     const tour = this.tour
     const showTours = this.popup === 'tours'
-    return html`<header class=${this.presenting ? 'top presenting' : 'top'}>
+    return html`<header class=${this.presenting ? 'top presenting' : 'top'}
+      @pointermove=${this.magnifying ? this.aimThroughToolbar : nothing}>
       <a
         class="brand"
         href=${brand.repository}

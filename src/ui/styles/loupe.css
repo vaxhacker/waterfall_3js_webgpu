@@ -13,6 +13,30 @@
 }
 .aim:has([data-pin]),
 :host([offset]) .aim {cursor:crosshair}
+.sample-point {
+  display: none;
+  position: absolute;
+  left: var(--aim-x);
+  top: var(--aim-y);
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #031419, inset 0 0 0 1px #031419;
+  transform: translate(-50%, -50%) rotate(var(--aim-angle));
+  pointer-events: none;
+}
+:host([detached]) .sample-point {display: block;}
+.sample-point::after {
+  content: "";
+  position: absolute;
+  left: calc(50% + 8px);
+  top: 50%;
+  height: 1px;
+  width: var(--aim-gap);
+  background: #e3ffff;
+  box-shadow: 0 0 0 1px #03141988;
+}
 .glass-body {
   position:absolute;
   width:var(--loupe-size);

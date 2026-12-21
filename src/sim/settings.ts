@@ -4148,19 +4148,26 @@ function sceneTheme(group: string, s: Partial<Settings>): Settings['theme'] {
   if (s.palms || s.shrubs || s.hemp) return 'Canopy'
   return 'Lagoon'
 }
-export function preset(index: number, current: Settings = defaults): Settings {
+function populatePreset(target: Settings, index: number, current: Settings) {
   const item = presets[index]
   const group = category(item?.name ?? '')
   const theme = item?.options.theme ?? sceneTheme(group, item?.options ?? {})
-  return {
-    ...defaults,
-    ...palette(theme),
-    ...item?.options,
+  return Object.assign(target, palette(theme), item?.options, {
     routes: { ...item?.options.routes },
     size: current.size,
     quality: current.quality,
     hdr: current.hdr,
-  }
+  })
+}
+
+/** Read-only lookup during search indexing. Read inherited fields directly.
+ * A live editor, spread, structured clone or save always uses preset(). */
+export function presetView(index: number): Readonly<Settings> {
+  return populatePreset(draftFrame(defaults), index, defaults)
+}
+
+export function preset(index: number, current: Settings = defaults): Settings {
+  return populatePreset(copySettings(defaults), index, current)
 }
 
 export function resolution(size: Settings['size'], width: number, height: number, limit: number) {

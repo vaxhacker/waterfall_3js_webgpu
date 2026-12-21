@@ -44,7 +44,10 @@ export function checkTestSelection(args) {
   if (!runSmoke && !isBalance && journey) throw Error(`Cannot run ${journey} with ${suite}`)
   if (suite === '--quality') allow('--baseline', '--gallery', '--pan', '--timed', '--small')
   if (suite === '--tour-performance') allow('--prewarm')
-  if (suite === '--startup') allow('--first-frame')
+  if (suite === '--startup') {
+    exclusive(['--first-frame', '--network'])
+    allow('--first-frame', '--network')
+  }
   if (suite === '--switch') allow('--opening')
   if (isBalance && !journey) allow('--dry')
   if (isBalance && journey === '--library') allow('--listen', '--long-listen', '--resume', '--rate=44100')

@@ -1,7 +1,8 @@
 :host {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
+  grid-template-columns: 62px minmax(0, 1fr) 62px;
+  align-items: end;
+  --thumb: 20px;
   --rail-height: 42px;
 }
 button {
@@ -9,7 +10,7 @@ button {
   font-variant-numeric: tabular-nums;
   font-size: var(--ui-detail);
   font-weight: 550;
-  min-width: 62px;
+  min-width: 0;
   min-height: var(--rail-height);
   color: var(--aqua);
 }
@@ -25,33 +26,24 @@ b {
   align-items: center;
   position: relative;
 }
+/* The native thumb travels between half-thumb insets. The trim strip
+   occupies its own row, with exactly the same usable travel. */
 span-slider {
-  position: absolute;
-  inset: 0 10px auto;
-  z-index: 2;
-}
-.rail:has(span-slider) {
-  padding-top: 14px;
-}
-.rail:has(span-slider)::before,
-.rail:has(span-slider)::after {
-  top: calc(14px + var(--rail-height) / 2);
-  translate: 0 -50%;
-}
-:host(:has(span-slider)) button {
-  align-self: end;
+  margin-inline: calc(var(--thumb) / 2);
 }
 .rail::before,
 .rail::after {
   content: "";
   position: absolute;
   pointer-events: none;
-  inset-inline: 10px;
+  inset-inline: calc(var(--thumb) / 2);
+  bottom: calc(var(--rail-height) / 2);
+  translate: 0 50%;
   height: 20px;
   background:
     linear-gradient(to right, #fffc, #fffc) center / 2px 100% no-repeat,
     repeating-linear-gradient(to right, #ffffff73 0 1px, transparent 1px 10%) center / 100% 14px no-repeat;
-  border-right: 1px solid #ffffff73;
+  box-shadow: inset -1px 0 #ffffff73;
 }
 .rail::after {
   height: 5px;
@@ -86,14 +78,14 @@ input {
 }
 input::-webkit-slider-thumb {
   appearance: none;
-  width: 20px;
+  width: var(--thumb);
   height: 32px;
   border-radius: 5px;
   background: var(--cap);
   box-shadow: var(--shadow);
 }
 input::-moz-range-thumb {
-  width: 20px;
+  width: var(--thumb);
   height: 32px;
   border: none;
   border-radius: 5px;

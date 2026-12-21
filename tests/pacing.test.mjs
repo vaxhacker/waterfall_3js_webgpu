@@ -122,3 +122,17 @@ test('alternating quick and 100 ms callbacks keep a 120 Hz view moving', () => {
   assert.ok(total > 1770)
   assert.ok(maxGap < 17)
 })
+
+test('present a single queued software frame during boot and restore steady-state depth after reveal', () => {
+  for (const software of [false, true]) {
+    const pacer = new FramePacer()
+    pacer.software = software
+    assert.equal(pacer.capacity(false), software ? 1 : 2)
+    assert.ok(pacer.allow(0, false))
+    const first = pacer.submit(0)
+    assert.equal(pacer.allow(17, false), !software)
+    pacer.complete(first, 170)
+    assert.ok(pacer.capacity(true) >= 2)
+    assert.ok(pacer.allow(171, true))
+  }
+})

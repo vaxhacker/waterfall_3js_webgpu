@@ -2,6 +2,10 @@
 
 Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for an integrated GPU. [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) cut more work before the first frame. [Device limits](GUIDE.md#device-limits) lists every profile.
 
+## Opening the scene
+
+[Preview 24 startup measurements](reviews/START-24.md#first-frame) separate starting the worker, submitting the first frame, finishing it and revealing the scene. The browser can start the GPU and load terrain while the main script downloads. A software renderer still takes considerably longer to draw.
+
 ## Open windows
 
 The [studio benchmark](reviews/WINDOWS-18.md) tests the Apps preview, mixer, EQ and individual instruments separately from the water renderer. The Apps preview with a moving background went from 50.1 to 16.7 ms at the 95th percentile in software Chrome. The EQ and heavy glass blur still cost more. For a slower machine, lowering blur or folding an unused window preserves the scene settings.

@@ -707,12 +707,6 @@ fn material(uv:vec2f,id:i32,lod:f32)->vec4f{
  }
  return textureSampleLevel(rockMaps,linear,uv,id,max(level,0.));
 }
-fn woodland(dir:vec3f,lod:f32)->vec3f{
-  let uv=vec2f(fract(0.53+(atan2(dir.x,-dir.z)+g.horizon.y)/(2.*PI)),0.5-asin(clamp(dir.y,-1.,1.))/PI+g.horizon.z);
-  let coord=vec2f(clamp(fract(2.*uv.x),.001,.999),clamp(uv.y,.001,.999));
-  let tex=material(coord,10+i32(uv.x*2.),lod).rgb;
-  return pow(tex,vec3f(2.2))*(0.95+1.55*smoothstep(.7,1.,tex.g));
-}
 fn ridges(pos:vec2f)->f32{
   if(g.fractal.x<.001){return .5;}
   var p=pos*g.fractal.y+g.eye.w*g.fractal.z;
@@ -737,20 +731,6 @@ fn magma(p:vec2f)->vec3f{
   let crust=vec3f(.028,.019,.017)*(.26+fine*1.27);
   return crust+g.river.z*vec3f(6.2*pow(heat,2.7),1.48*pow(heat,5.6),.096*pow(heat,12.));
 }
-// A stable angular grid with a pixel-sized Gaussian footprint. Quiet at
-// grazing latitudes and energy limited when the viewport gets very small.
-fn starField(uv:vec2f)->f32{
- let grid=uv*vec2f(360.,180.);
- let cell=floor(grid);
- let seed=cell.x+cell.y*367.;
- let magnitude=hash(seed);
- let center=.23+.54*vec2f(hash(seed+72.1),hash(seed+672.3));
- let delta=(fract(grid)-center)*vec2f(max(.24,sin(PI*uv.y)),1.);
- let pixels=g.screen.y*.016;
- let width=.61+.37*pow(magnitude,19.)+pixels*.014;
- return exp(-dot(delta,delta)*pixels*pixels/(width*width))*smoothstep(.67,1.,magnitude)*
-        (.19+1.7*pow(magnitude,18.))*smoothstep(.6,5.,pixels)*g.celestial.y;
-}
 fn angles(dir:vec3f)->vec2f{
  return vec2f(.5+atan2(dir.x,-dir.z)/(2.*PI),.5-asin(clamp(dir.y,-1.,1.))/PI);
 }
@@ -772,119 +752,6 @@ fn environment(dir:vec3f,rough:f32)->vec3f{
  let uv=angles(dir);
  let limit=.5*exp2(ceil(level))/f32(textureDimensions(radianceMap).y);
  return textureSampleLevel(radianceMap,linear,vec2f(uv.x,clamp(uv.y,limit,1.-limit)),level).rgb;
-}
-fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
-  let day=g.scene.y<2.&&(g.orrery.x==0.||g.sun.y>-.06);
-  let sun=sat(dot(dir,g.sun.xyz));
-  // A panorama completely replaces the procedural sky underneath it.
-  // Keep the cloud mask only for flashes that also light the panorama.
-  var cloud=0.;
-  if(g.horizon.x==0.||g.flash.x>.0001){
-    let uv=dir.xz/(abs(dir.y)+0.17);
-    cloud=smoothstep(0.39,0.81,fbm(uv*2.3+g.eye.w*0.016));
-  }
-  var color=vec3f(0.);
-  if(g.horizon.x==0.){
-    color=mix(skyTint()*0.98,skyTint()*vec3f(0.20,0.42,0.63),sat(dir.y*1.7));
-    color+=cloud*skyTint()*0.74;
-    if(day&&g.scene.z==0. && g.grove.w>0.){
-      let leaves=woodland(dir,.48+rough*6.+g.skyGrade.z)*mix(vec3f(.98,1.,1.06),vec3f(1.,.65,.44),g.scene.y);
-      color=mix(leaves,color,smoothstep(.33,.86,dir.y)*.54);
-    }
-    if (!day){
-      let stars=starField(angles(dir))*(1.-smoothstep(.0,.22,rough));
-      color=color*(0.05+0.65*pow(cloud,3.))+stars;
-    }
-    if(g.scene.z>0.){
-      let center=normalize(vec3f(-0.28,0.42,-1.));
-      let dist=length(dir-center);
-      let ring=vec3f(0.6,0.86,1.0)*exp(-abs(dist-0.19)*78.);
-      color+=ring*4.;
-      if(dist<0.183){
-        color=skyTint()*(0.02+pow(dist/0.183,8.)) * select(1.,0.07,g.scene.z==3.);
-      }
-    }
-    if(g.style.w>=7.&&g.style.w<=9.){
-      let coord=vec2f(atan2(dir.x,-dir.z),asin(clamp(dir.y,-1.,1.)));
-      let stars=starField(angles(dir))*(1.-smoothstep(.0,.22,rough));
-      let nebula=fbm(coord*4.+fbm(coord*8.));
-      color=vec3f(.002,.004,.012)+stars+skyTint()*pow(nebula,5.)*g.air.w;
-    }
-  }else{
-    let coord=vec2f(fract(.5+(atan2(dir.x,-dir.z)+g.horizon.y)/(2.*PI)),clamp(.5-asin(clamp(dir.y,-1.,1.))/PI+g.horizon.z,.002,.998));
-    if(g.horizon.x>=13.){color=digitalSky(coord,rough);}
-    else if(g.horizon.x<=6.){
-      let tex=material(coord,12+i32(g.horizon.x),.4+rough*6.+g.skyGrade.z).rgb;
-      color=pow(tex,vec3f(2.2))*(.94+smoothstep(.72,1.,tex.r)*.93);
-    }else{
-      let night=fbm(coord*vec2f(11.,32.)+fbm(coord*16.)*3.4);
-      color=vec3f(.001,.005,.017)+starField(coord)*(1.-smoothstep(.0,.22,rough));
-      if(g.horizon.x==7.){
-        let a=coord.x*PI*2.;
-        let curtain=coord.y-.32+.081*sin(5.*a+g.eye.w*.13)+.038*sin(11.*a-.24*g.eye.w);
-        let fibers=.44+.74*noise(vec2f(coord.x*680.,g.eye.w*.41));
-        color+=mix(vec3f(.26,.063,.67),vec3f(.024,.94,.52),sat(1.+curtain*8.))*exp(-abs(curtain)*12.)*fibers*night;
-      }else if(g.horizon.x==12.){
-        let tone=smoothstep(.13,.51,coord.y);
-        color+=mix(vec3f(.044,.009,.115),vec3f(.69,.22,.29),tone);
-        for(var i=0;i<4;i++){
-          let x=f32(i);
-          let ridge=.446+.047*x-.115*fbm(vec2f(coord.x*(24.+x*13.),x+8.));
-          color=mix(color,vec3f(.16,.04,.235)*exp(-x*.94),smoothstep(ridge-.001,ridge+.001,coord.y));
-        }
-      }else if(g.horizon.x>=9.){
-        let angle=g.galaxy.y;
-        let rotated=vec3f(dir.x*cos(angle)-dir.y*sin(angle),dir.x*sin(angle)+dir.y*cos(angle),dir.z);
-        let uv=vec2f(fract(.5+(atan2(rotated.x,-rotated.z)+g.horizon.y)/(2.*PI)),clamp(.5-asin(clamp(rotated.y,-1.,1.))/PI+g.horizon.z,.002,.998));
-        var dust=vec3f(.13,.13,.23)*pow(night,2.);
-        if(textureDimensions(milkyWay).x>=2048u){
-          // Match the angular footprint of the 8K map on its 2K counterpart.
-          let bias=f32(13u-textureNumLevels(milkyWay));
-          let image=textureSampleLevel(milkyWay,linear,uv,max(0.,.28+g.skyGrade.z+rough*8.-bias)).rgb;
-          dust=pow(max(vec3f(0.),image-.044),vec3f(2.32));
-        }
-        color+=dust*g.galaxy.x+g.galaxy.z*vec3f(.64,.11,.93)*pow(night,4.);
-        if(g.horizon.x>=10.){
-          let red=vec3f(1.,.012,.026);
-          color=red*(dot(color,vec3f(.6,.93,.36))+.48*pow(night,3.))+vec3f(.029,.002,.034);
-          if(g.horizon.x==10.&&g.orrery.x==0.){
-            let disk=length(dir-normalize(vec3f(-.16,.25,-1.)))/(.133*g.galaxy.w);
-            color+=red*(exp(-abs(disk-1.)*5.)*(1.+1.5*night)+.056);
-            color+=vec3f(2.,.8,.29)*exp(-abs(disk-1.)*85.);
-            color=mix(vec3f(.001,.0001,.002),color,smoothstep(.983,1.,disk));
-          }
-        }
-      }else{color+=mix(vec3f(.09,.19,.52),vec3f(.47,.095,.27),noise(coord*6.))*pow(night,4.8)*(1.1+1.3*fbm(coord*117.));}
-    }
-  }
-  let luminance=dot(color,vec3f(.2126,.7152,.0722));
-  color=max(vec3f(0.),mix(vec3f(luminance),color,g.skyGrade.y));
-  color*=g.horizon.w*pow(clamp(luminance/.18,.025,3.),g.skyGrade.x-1.);
-  if(g.flash.x>.0001){
-    let cone=pow(sat(dot(dir,normalize(vec3f(g.arcs.x,9.,-5.)-g.eye.xyz))),8.);
-    color+=boltTint()*g.flash.x*g.flash.w*(.09+cloud*.37+cone*(.51+cloud*3.6));
-  }
-  if(g.orrery.x>0.&&g.horizon.x>0.&&g.horizon.x<=6.){
-    color*=mix(vec3f(.016,.035,.09),vec3f(1.),smoothstep(-.16,.1,g.sun.y)*(.07+.93*g.orrery.z));
-  }
-  color+=companionSky(dir);
-  color=planetariumLight(dir,rough,color);
-  color=planetariumSky(dir,rough,color);
-  if(g.lunarDisc.x>0.||g.veilSky.x>0.){color=moonfallSky(dir,rough,color);}
-  color=foundryClouds(dir,rough,color);
-  if(g.halo.x+g.halo.y+g.iceLight.z+g.iceLight.w>0.){
-    color+=iceOptics(dir,rough);
-  }
-  if(modelView()){
-    let level=round(sat(abs(dir.y)*1.77)*g.vrSky.w)/g.vrSky.w;
-    let wash=.5+.49*cos(g.vrSky.z+vec3f(0.,-2.0944,2.0944));
-    let zenith=select(wash*.28,wash.zyx*.05,dir.y<0.);
-    color=mix(color,mix(.4+wash*.76,zenith,sqrt(level)),g.vrSky.y);
-  }
-  // The striped disc stands in for the visible highlight, leaving sun illumination intact.
-  if(g.neon.x>0. || g.neonSun.x>0.){color=neonSky(color,dir);}
-  if(g.orrery.x>0.){return gradeTarget(color,g.skyTintGrade);}
-  return gradeTarget(color,g.skyTintGrade)+(1.-g.neonSun.x)*lightColor()*(g.airOptics.w*(pow(sun,8.)*0.21+pow(sun,170.)*1.7)+smoothstep(1.-.0004*g.ambient.z*g.ambient.z,1.-.00005*g.ambient.z*g.ambient.z,sun)*15.*exp(-rough*32.));
 }
 fn shadow(p:vec3f) -> f32 {
   if (g.detail.w==0.) {return 1.;}

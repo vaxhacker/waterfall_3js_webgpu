@@ -22,7 +22,11 @@ export async function checkLaunch(browser) {
     return route.fulfill({ path: `dist/${file || 'index.html'}` })
   })
   await page.addInitScript(() => {
-    const requestAdapter = () => new Promise((resolve) => { window.noAdapter = () => resolve(null) })
+    window.requests = 0
+    const requestAdapter = () => new Promise((resolve) => {
+      window.requests++
+      window.noAdapter = () => resolve(null)
+    })
     Object.defineProperty(navigator, 'gpu', { value: { requestAdapter } })
   })
   try {
@@ -36,8 +40,11 @@ export async function checkLaunch(browser) {
     const before = await imprint.boundingBox()
     assert.ok(await imprint.evaluate(el => el.getAnimations({ subtree: true }).length > 0))
     await page.screenshot({ path: '.cache/launch-boot.png' })
-    resume()
+    // Even with the main script deliberately delayed, the hosted page
+    // requests its adapter. Lit must claim that request exactly once.
     await page.waitForFunction(() => window.noAdapter !== undefined)
+    assert.equal(await page.evaluate(() => customElements.get('cascade-lab') === undefined), true)
+    resume()
     await cover.locator('video.playing').waitFor()
     assert.equal(await version.innerText(), release)
     assert.deepEqual(await imprint.boundingBox(), before, 'The title should not jump when Lit takes over')
@@ -73,6 +80,7 @@ export async function checkLaunch(browser) {
     assert.equal(await imprint.evaluate(el => el.getAnimations({ subtree: true }).length), 0)
 
     // A device failure can also arrive after the opening has disappeared.
+    assert.equal(await page.evaluate(() => window.requests), 1)
     await page.evaluate(() => window.noAdapter())
     await retry.waitFor()
     assert.match(await cover.getByRole('alert').innerText(), /WebGPU is unavailable/)

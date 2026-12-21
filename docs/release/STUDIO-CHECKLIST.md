@@ -6,13 +6,20 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Next in testing
 
-- [ ] **Startup.** Measure cold and repeat visits, time to motion and working controls. Overlap downloads with GPU setup. Keep the default quality, offline edition, device limits and failure recovery.
-- [ ] **A/B Mix.** Anchor the open picker to the loop field, keep widths and fader labels steady, and check the range handles, keyboard, narrow layouts and retro themes with before and after views.
-- [ ] **Mixer and Apps.** Keep the fader bank compact. Put the same linked strip immediately after the source in both chains, with Source on/off, level, pan, tone and A Echo and B Reverb sends. Keep EQ an optional effect. Verify linked edits, routing and recall.
+- [ ] **Mixer and Apps.** Keep only names, levels, meters, mute and solo in the source bank. Mute and solo show the same state in both views. Keep Master pinned. Put the same linked strip immediately after the source in both chains, with Source on/off, level, pan, tone and A Echo and B Reverb sends. Keep EQ an optional effect. Verify linked edits, routing and recall.
 - [ ] **Liquid Love.** Show the ingredients, proportions and moving film in the graphic. Let dragging change the same controls as the dials. Check pure oil, marbling, the pool and color changes in the actual render.
 - [ ] **Local Forecast.** Schedule storm patterns on scene time. Use the real waterfall in the display. Check ground, heat, water, plants, sound, sensors, camera coverage, pausing and continuity on reload.
 - [ ] **Orrery and Sens0R.** Detail the dial at full resolution while freeing space around it. Show what each live sensor measures and what that signal changes.
 - [ ] **Landscape and instruments.** Review the ice, rock contacts, canopy, frogs and station from multiple angles. Check the hit controls on didgeridoo, steel pan and Sankyoku with LFOs, sidechain and Sens0R.
+
+- [ ] **Tour Editor.** Move editing out of the Tour picker and into its own wide, dockable timeline. Edit the same named tour, reorder and trim scenes, adjust transitions, preview a cue and keep save, link, import and export. The picker handles finding and playing tours.
+- [ ] **DSP signal levels.** Meter each visible stage at its own header, even when folded. Keep one linked volume setting. Test silence, bypass, reorder, stops and visibility.
+
+- [ ] **Working previews.** In Beamz, match the scene and make Key, Fill and Rim selectable without changing their power or aim. Keep the interactive JUL1A surface, meter displays and all previews needed for editing.
+- [ ] **Living Score.** Show the real trigger, receiving instrument and signed route amount in Sens0R. Recheck Pattern in Green Counterpoint and Pigment in The Blue Tributary.
+
+- [ ] **Field Recorder.** Use a 1970s portable reel-to-reel layout. Drive the tape motion, VU reading and head position with playback. Keep the sample, envelope and loop controls.
+- [ ] **Test audit.** Find missing suites, verify channel changes in actual waveforms and add regression tests for disconnected controls. Separate proven paths from checks still requiring physical devices.
 
 ### App review and ownership
 
@@ -23,6 +30,19 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **Menus.** Capture desktop and mobile reference views and measure open and closed layouts. Check the Next hover shift, Add FX, effect previews, fold icon, native and custom dropdowns, keyboard focus, long labels, viewport edges and retro theme contrast.
 - [ ] **Audio.** Verify the same on/off and A/B sends in both strip views. Verify the 1980s digital group, program recall and the physical face of Reverb on Return B and as an insert. Review the documentation for references to the removed shared Room path.
 - [ ] **Integration audit.** Trace settings from controls through simulation, live rendering, sound and persistence. Record direct connections, approximations and missing effects separately. Selecting a preset must not imply a second hidden engine.
+
+## Preview 24 · in review
+
+- [x] [Rain, snow and hail across the valley](../reviews/START-24.md#follow-the-flakes). Compare 45 pairs, top, reverse, underwater, close and wide views at unchanged particle budgets.
+- [x] [BLKH0LE and APOLLO](../reviews/START-24.md#apollo-through-blkh0le). Check the actual radio with a Recording insert and on Master. Keep dry signal at zero and correct the loss at high mix. Verify Hold, ducking, tail length and peak limits.
+- [x] [A/B Mix](../reviews/START-24.md#ab-mix). Align menu edges and test handles, fader, keyboard, touch and fixed positions across 132 layouts.
+- [ ] Complete the entire A/B journey on a hardware GPU. Software rendering passed the camera and water checks. Loop gestures passed in the separate controls test.
+- [x] [Startup](../reviews/START-24.md#first-frame). Measure cold and repeat visits with a throttled connection. Keep landscape worker reuse, default quality and offline loading.
+- [x] The Loupe follows sky behind the toolbar. Verify the top row and corners on WebGPU, desktop and touch placement, freeze and split.
+- [x] Give Waterfall Designer more desktop space. In the reference window, 918 × 677 becomes 990 × 697. Retain the viewport cap.
+- [x] Check K0LORS on desktop and touch. Open Color EQ first while preserving Materials, Palette, Tone and Tints.
+- [x] Check the release with 1,106 passing Node tests, two adapter-only skips in that run, all 25 native GPU suites, 328 toolbar layouts, 6,901 settings, 6,743 mappings, the separate Loupe tests and release reload recovery. A stale shader test now samples the sky pass. The touch test explicitly opens Materials after confirming Color EQ is first.
+- [ ] Confirm the hosted files and version.
 
 ## Preview 23 · published
 

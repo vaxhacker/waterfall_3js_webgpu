@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { gzipSync } from 'node:zlib'
+import { chromium } from 'playwright-core'
+
+const types = {
+  html: 'text/html',
+  js: 'text/javascript',
+  json: 'application/json',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  webm: 'video/webm',
+  png: 'image/png',
+}
+
+// Warm and cold visits need a real browser cache. Route interception disables
+// that cache, and the dev server would measure uncompressed source bytes.
+async function serveBuild(root) {
+  const files = new Map()
+  const requests = []
+  const manifest = JSON.parse(await readFile(root + '/site.json', 'utf8'))
+  await Promise.all(
+    manifest
+      .filter((f) => !f.startsWith('audio/') && f !== 'offline.html')
+      .map(async (file) => {
+        const ext = file.split('.').at(-1)
+        const compress = ['html', 'svg', 'js', 'json'].includes(ext)
+        const data = await readFile(root + '/' + file)
+        const bytes = compress ? gzipSync(data) : data
+        files.set('/' + file, {
+          bytes,
+          headers: {
+            'content-type': types[ext] ?? 'application/octet-stream',
+            'content-length': bytes.length,
+            'cache-control': ext === 'html' || ext === 'json' ? 'no-store' : 'public, max-age=600',
+            ...(compress && { 'content-encoding': 'gzip' }),
+          },
+        })
+      }),
+  )
+  const server = createServer((req, res) => {
+    const path = req.url.split('?')[0]
+    const data = files.get(path === '/' ? '/index.html' : path)
+    if (!data) return res.writeHead(404).end()
+    requests.push({ path, bytes: data.bytes.length })
+    res.writeHead(200, data.headers).end(data.bytes)
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  return { server, requests, url: 'http://127.0.0.1:' + server.address().port + '/' }
+}
+
+function measure() {
+  const now = () => Math.round(performance.now())
+  const profile = { frames: [], longest: 0, workers: [], gpu: {} }
+  window.boot = profile
+  new PerformanceObserver((list) => {
+    for (const entry of list.getEntries())
+      profile.longest = Math.max(profile.longest, Math.round(entry.duration))
+  }).observe({ type: 'longtask' })
+  customElements.whenDefined('cascade-lab').then(() => {
+    profile.app = now()
+  })
+  const gpu = profile.gpu
+  for (const [type, method] of [
+    [GPU, 'requestAdapter'],
+    [GPUAdapter, 'requestDevice'],
+  ]) {
+    const request = type.prototype[method]
+    type.prototype[method] = function (...args) {
+      gpu[method] = now()
+      const result = request.apply(this, args)
+      result.then(() => {
+        gpu[method + 'Done'] = now()
+      })
+      return result
+    }
+  }
+  for (const method of ['createShaderModule', 'createRenderPipeline', 'createRenderPipelineAsync']) {
+    const f = GPUDevice.prototype[method]
+    if (!f) continue
+    GPUDevice.prototype[method] = function (...args) {
+      gpu[method] ??= now()
+      return f.apply(this, args)
+    }
+  }
+  const WorkerCtor = window.Worker
+  window.Worker = class extends WorkerCtor {
+    constructor(...args) {
+      super(...args)
+      const s = { opened: now() }
+      profile.workers.push(s)
+      this.addEventListener(
+        'message',
+        () => {
+          s.reply = now()
+        },
+        { once: true },
+      )
+    }
+  }
+  let next = false
+  const obtain = GPUCanvasContext.prototype.getCurrentTexture
+  GPUCanvasContext.prototype.getCurrentTexture = function () {
+    next = true
+    return obtain.call(this)
+  }
+  const submit = GPUQueue.prototype.submit
+  GPUQueue.prototype.submit = function (...args) {
+    submit.apply(this, args)
+    if (!next || profile.frames.length >= 4) return
+    next = false
+    const frame = { submit: now(), clock: document.querySelector('cascade-lab').lab.sim.time }
+    profile.frames.push(frame)
+    this.onSubmittedWorkDone().then(() => {
+      frame.done = now()
+    })
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const cover = document.querySelector('launch-status')
+    const observer = new MutationObserver(() => {
+      if (cover.hidden) {
+        profile.reveal = now()
+        observer.disconnect()
+      }
+    })
+    observer.observe(cover, { attributes: true, attributeFilter: ['hidden'] })
+  })
+}
+
+export async function transferTest(root = 'dist', mbps = 24) {
+  const { server, requests, url } = await serveBuild(root)
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: true,
+    args: [
+      '--enable-unsafe-webgpu',
+      '--use-angle=swiftshader',
+      '--use-vulkan=swiftshader',
+      '--enable-features=Vulkan',
+    ],
+  })
+  try {
+    const page = await browser.newPage({ viewport: { width: 384, height: 216 } })
+    const errors = []
+    page.on('pageerror', (e) => errors.push(e.message))
+    await page.addInitScript(measure)
+    if (mbps) {
+      const network = await page.context().newCDPSession(page)
+      await network.send('Network.enable')
+      await network.send('Network.emulateNetworkConditions', {
+        offline: false,
+        latency: 45,
+        downloadThroughput: mbps * 125000,
+        uploadThroughput: mbps * 125000,
+      })
+    }
+    console.log('Chrome', browser.version(), 'SwiftShader 384×216', mbps || 'local', 'Mbit/s')
+    for (const visit of ['cold', 'repeat']) {
+      requests.length = 0
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 90000 })
+      await page.waitForFunction(
+        () =>
+          (window.boot.frames[3]?.done && window.boot.reveal) || document.querySelector('cascade-lab')?.error,
+        null,
+        { timeout: 180000 },
+      )
+      const data = await page.evaluate(() => {
+        const el = document.querySelector('cascade-lab')
+        const at = (name) => Math.round(performance.getEntriesByName(name)[0]?.startTime ?? 0)
+        const resources = performance
+          .getEntriesByType('resource')
+          .filter((r) => r.startTime < window.boot.frames[0]?.submit)
+          .map((r) => [
+            r.name.split('/').at(-1),
+            Math.round(r.startTime),
+            Math.round(r.responseEnd),
+            r.transferSize,
+          ])
+        return {
+          ...window.boot,
+          paint: at('first-contentful-paint'),
+          terrain: at('landscape-opening'),
+          active: el.lab.ready && !el.lab.sim.paused,
+          tour: !!el.tour,
+          error: el.error,
+          resources,
+        }
+      })
+      const terrainRequests = requests.filter((r) => r.path.startsWith('/terrain-'))
+      console.log(visit, JSON.stringify({ ...data, terrainRequests }))
+      await page.evaluate(async () => {
+        const { lab } = document.querySelector('cascade-lab')
+        lab.sim.paused = true
+        lab.camera.reducedMotion = true
+        await lab.device.queue.onSubmittedWorkDone()
+      })
+      assert.deepEqual(errors, [])
+      assert.ok(!data.error, data.error)
+      assert.ok(data.active && !data.tour)
+      assert.ok(data.frames.at(-1).clock > data.frames[0].clock)
+      assert.ok(data.terrain && data.reveal)
+      assert.equal(data.workers.length, 1)
+      assert.ok(data.workers[0].opened < data.app)
+      assert.ok(data.gpu.requestAdapter < data.app)
+      assert.equal(terrainRequests.length, visit === 'cold' ? 1 : 0)
+      assert.equal(requests.filter((r) => r.path.endsWith('.bin')).length, visit === 'cold' ? 1 : 0)
+    }
+  } finally {
+    await browser.close()
+    server.close()
+  }
+}

@@ -29,11 +29,11 @@ export class LaunchStatus extends LitElement {
   }
 
   /** Called only after the GPU has finished the first frame. */
-  async reveal() {
+  async reveal(animate = true) {
     this.phase = 'ready'
     this.label = 'Ready'
     let fade: Animation | undefined
-    if (!document.hidden && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    if (animate && !document.hidden && matchMedia('(prefers-reduced-motion: no-preference)').matches) {
       fade = this.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: 360,
         easing: 'ease-out',

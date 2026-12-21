@@ -1,6 +1,8 @@
 # K0LORS
 
-Open **Apps → K0LORS** or press **G**. Start in **Hidden Sanctuary** and move the window clear of the waterfall.
+Open **Apps → K0LORS** or press **G**. **Color EQ** opens first. In **Hidden Sanctuary**, move the window clear of the waterfall. With **Plot** set to **Saturation**, drag the green band up or down. Watch the leaves and the moss. Select **Neutrals** to work on the white spray.
+
+## Change one material
 
 ![Editing the falling sheet without recoloring the bank](studio/kolors.webp)
 

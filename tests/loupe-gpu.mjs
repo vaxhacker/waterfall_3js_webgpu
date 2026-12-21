@@ -79,6 +79,15 @@ try {
   assert.deepEqual(await pixel(4,4),[144,160,80,255])
   assert.equal(monitor.reference,undefined)
   assert.equal(monitor.paused,undefined)
+  // The sky on the first row of the presentation is reachable, without depth.
+  const home = { ...view }
+  for (const [x,want] of [[0,0],[.5,96],[1,192]]) {
+    view.x = x
+    view.y = 0
+    monitor.paint(device,a,false,false)
+    assert.deepEqual(await pixel(),[want,0,80,255])
+  }
+  Object.assign(view, home)
   view.width *= .5
   view.height *= .5
   view.pixels = false

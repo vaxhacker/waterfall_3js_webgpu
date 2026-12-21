@@ -156,3 +156,60 @@ test('rectangular panoramas fill the final 1 × 1 mip even when one axis reaches
   texture.destroy()
   assert.equal(gpu.log.live, 0)
 })
+
+test('the 512 atlas shares one completion fence and stays on the starter mips until it resolves', async t => {
+  const gpu = deviceForAudit()
+  const texture = m.atlas(gpu, 512)
+  const redraw = []
+  const stream = new m.MaterialStream(gpu, texture, () => redraw.push(stream.mask))
+  const starter = stream.view
+  const uploaded = []
+  const gate = {}
+  let count = 0
+  const submitted = new Promise(resolve => {
+    gpu.queue.onSubmittedWorkDone = () => {
+      count++
+      resolve()
+      return new Promise(done => { gate.release = done })
+    }
+  })
+  gpu.queue.copyExternalImageToTexture = (_source, dest) => uploaded.push(dest.origin[2])
+  const browser = {
+    window: { setTimeout },
+    Image: class { async decode() {} },
+    createImageBitmap: async (_image, options) => ({
+      width: options.resizeWidth ?? 1536, height: options.resizeHeight ?? 1024, close() {},
+    }),
+  }
+  for (const [name, value] of Object.entries(browser)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous)
+      else delete globalThis[name]
+    })
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+  }
+  const controller = new AbortController()
+  try {
+    await stream.prepare()
+    uploaded.length = 0
+    const settled = stream.settle(controller.signal)
+    try {
+      await submitted
+      assert.deepEqual(uploaded, Array.from({ length: 12 }, (_, i) => i))
+      assert.equal(stream.detailed, false)
+      assert.equal(stream.view, starter)
+      assert.deepEqual(redraw, [])
+    } finally {
+      gate.release()
+    }
+    await settled
+    assert.equal(count, 1)
+    assert.equal(stream.detailed, true)
+    assert.notEqual(stream.view, starter)
+    assert.deepEqual(redraw, [4095])
+  } finally {
+    stream.stop()
+    texture.destroy()
+  }
+})

@@ -7,7 +7,7 @@ import type { Tour } from './tours'
 function shot(scene: string, exit: SlideOptions, options: Partial<Settings>) {
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error(`Unknown tour scene: ${scene}`)
-  return { scene, ...exit, keepVolume: true, settings: { ...preset(index), ...options } }
+  return { scene, ...exit, keepVolume: true, settings: Object.assign(preset(index), options) }
 }
 
 const prism = skipRecipes.find((recipe) => recipe.name === 'Prism storm')!.options

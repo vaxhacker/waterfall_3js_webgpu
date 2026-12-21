@@ -226,7 +226,7 @@ const transit = `
 if (process.env.CASCADE_DAWN)
   test('GPU separates the local horizon from light on a planet and scans a lunar eclipse by the host', () =>
     sweep(
-      'output',
+      'sky',
       transit,
       2,
       async (measure) => {

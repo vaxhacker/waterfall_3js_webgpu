@@ -19,9 +19,9 @@ function shot(scene: string, look: MusicLook, hold: number, turn: number, art: P
   if (index < 0) throw Error('Unknown music tour scene ' + scene)
   // Calculate route headroom from the authored shot, including any changes
   // to the base look's palette, before scaling the routes for full-level hits.
-  const source = { ...preset(index), ...art, intro: 0 }
+  const source = Object.assign(preset(index), art, { intro: 0 })
   const designed = { ...look, picture: { ...look.picture, ...art } }
-  const settings = { ...source, ...new MusicAudition().apply(source, designed) }
+  const settings = Object.assign(source, new MusicAudition().apply(source, designed))
   const at = settings.chainDepth
   settings.macro1 = at
   settings.macroMap = [
