@@ -17,14 +17,14 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-## Preview 31 · in review
+## Preview 31 · published
 
 - [x] **SunO))) and Apps.** Reuse the solar face and three arcs in the launcher, preview, title and device. Keep the searchable name. Grow the desktop Apps orb to 48 px.
 - [x] **Morpheus.** Scrub the outgoing Soft or Cascade morph in the [Tour Editor](../reviews/MORPHEUS-31.md#shape-one-transition). The browser test rebuilt the nine Living Score cues, checked JSON and timing, and measured six layouts.
 - [x] **Tool pullouts.** Share one Lit panel across Orbit, Pour, Splash, Skip, Drop, Loupe and Time scale. Checked drag, keyboard, object selection, immediate patterns, 30 pullout layouts, touch magnification and 328 toolbar layouts.
 - [x] **Designing the basin.** [One pool, two flows](../reviews/MORPHEUS-31.md#one-pool-two-flows) holds the 42 m pool fixed. The link tests restore each scene and check every setting. Only discharge changes.
 - [x] **Release checks.** Passed 597 studio tests, 545 world tests, 90 simulation tests and 27 WebGPU suites. The final Chrome interface scan found no missing controls or routes. The actions, Loupe, desktop theme and toolbar runs passed. Checked TypeScript, build, catalog, documentation links and lint. Lint still reports 1,475 warnings in the project. Chrome used software WebGPU here. Hardware and Safari checks stay open above.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 3f8cae1](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/3f8cae1) on [Pages 0afba2d](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0afba2d). The public URL served Preview 31, build `a5a98fa5c20d94b9`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 30 · published
 
