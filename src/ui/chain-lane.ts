@@ -6,8 +6,8 @@ import { grainLanes } from '../sim/grain-score'
 import { firstSceneLane, isTrigger, sceneSensors, scoreSource, sensorIndex, sensorLabel } from '../sim/scene-signals'
 import type { ChainLane, Parameter } from '../sim/settings'
 import type { Sidechain } from '../sim/sidechain'
-import { foundation } from './foundation'
 import { VisibleMeter } from './visible-meter'
+import { foundation } from './foundation'
 
 const music = [
   ['Bass', `Below ${bassEdge} Hz. Follow kick drums and low notes.`],
@@ -180,6 +180,26 @@ export class LaneMeters extends LitElement {
   }
 }
 customElements.define('chain-meters', LaneMeters)
+
+// Only a visible Water connection needs the split shared input meters.
+// Scene level and trigger channels are independent of these filters.
+class PickupMeter extends LaneMeters {
+  static override properties = {
+    ...LaneMeters.properties, paused: {type: Boolean},
+  }
+  declare paused: boolean
+  private release?: (() => void)
+  constructor() {
+    super()
+    new VisibleMeter(this, 100, () => !this.paused && this.chain?.mode === 'Water',
+      () => { this.release ??= this.chain.watchLanes(); this.requestUpdate() },
+      () => { this.release?.(); delete this.release })
+  }
+  protected override render() {
+    return [html`<b style="grid-column:1/-1">Water input</b>`, ...super.render()]
+  }
+}
+customElements.define('pickup-meter', PickupMeter)
 
 class SceneMeters extends LitElement {
   static override properties = {

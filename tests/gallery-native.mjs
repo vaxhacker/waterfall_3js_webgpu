@@ -37,6 +37,8 @@ async function bundle() {
       contents: `
       export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
       export { reliefZoom } from './src/sim/reliefs'
+      export { stocks } from './src/sim/settings'
+      export { darkroomPrograms } from './src/sim/darkroom-programs'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
       export { landscapes } from './src/gpu/cache'
@@ -297,6 +299,28 @@ async function review(m, device, indices, variations) {
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   })
   try {
+    if (process.argv.includes('--film-samples')) {
+      const scene = { ...m.preset(indices[0] ?? 0), quality }
+      for (const [i, stock] of m.stocks.entries()) {
+        const print = { ...scene, ...m.darkroomPrograms['Clear base'], stock }
+        const capture = {}
+        await expose(m, device, renderer, output, readback, print, 'stock-' + i, capture)
+        console.log('Stock', i, stock)
+      }
+      for (const [i, [name, patch]] of Object.entries(m.darkroomPrograms).entries()) {
+        await expose(m, device, renderer, output, readback, { ...scene, ...patch }, 'roll-' + i, {})
+        console.log('Roll', i, name)
+      }
+      const print = { ...scene, ...m.darkroomPrograms['White orchard'] }
+      const dry = {}
+      await expose(m, device, renderer, output, readback, { ...print, filmBypass: true }, 'bypass', dry)
+      for (const amount of [0, 25, 50, 75, 100]) {
+        const wet = {}
+        await expose(m, device, renderer, output, readback, { ...print, filmWet: amount }, 'wet-' + amount, wet)
+        assert.equal(Buffer.compare(wet.reference, dry.reference) === 0, amount === 0)
+      }
+      return
+    }
     if (process.argv.includes('--mode-samples')) {
       const base = { ...m.preset(0), quality }
       for (const [key, modes] of [['filter', m.filters], ['look', m.looks]]) {

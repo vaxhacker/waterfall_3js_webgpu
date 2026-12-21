@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { verifyRolls, compareRolls } from './film-palette.mjs'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
@@ -10,9 +11,19 @@ const { darkroomKeys, darkroomPrograms, loadStock } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
+test('all stock proofs have distinct colours, monotone ramps and the right spectral bias', () => {
+  verifyRolls(m.stocks)
+})
+
+if (process.env.CASCADE_DAWN) {
+  test('the twelve contact sheets agree with actual stock shader output', async () => {
+    await compareRolls(m.stocks, process.env.CASCADE_DAWN)
+  })
+}
+
 test('Darkroom programs reproduce the print from exposed settings and keep routing, lens and scene intact', () => {
   const dials = ['filmMix', 'iso', 'exposure', 'contrast', 'halation', 'grain', 'grainSize', 'grainColor', 'filmRate']
-  const print = [...dials, 'stock', 'filmBypass'].sort()
+  const print = [...dials, 'filmWet', 'stock', 'filmBypass'].sort()
   const sends = m.zones.map(zone => m.sendKey('halation', zone))
   assert.deepEqual([...darkroomKeys].sort(), [...print, ...sends, 'maskHalation'].sort())
   const base = {
@@ -40,6 +51,20 @@ test('Darkroom programs reproduce the print from exposed settings and keep routi
   assert.deepEqual(loadStock({ ...base, filmMix: 0 }, 'Kodak Gold 200'),
     { stock: 'Kodak Gold 200', filmBypass: false, filmMix: 1 })
   assert.deepEqual(loadStock({ ...m.defaults, filmMix: 0.34 }, 'Ilford HP5 Plus'), { stock: 'Ilford HP5 Plus' })
+})
+
+test('a new stock restores a dry print and the old stock indices never move', () => {
+  assert.deepEqual(m.stocks.slice(0,6), ['Neutral','Kodak Portra 400','Kodak Gold 200','Fujifilm Velvia 50','CineStill 800T','Ilford HP5 Plus'])
+  assert.equal(m.stocks.length, 12)
+  const recipes = new Set(Object.values(darkroomPrograms).map(x=>x.stock))
+  for (const stock of m.stocks.slice(6)) {
+    assert.ok(recipes.has(stock))
+    assert.deepEqual(loadStock({ ...m.defaults, filmWet: 0 }, stock), { stock, filmWet: 100 })
+    assert.deepEqual(loadStock({ ...m.defaults, filmWet: 37 }, stock), { stock })
+    const checked = m.validateSettings({ ...m.defaults, stock, filmWet: 37 })
+    assert.equal(checked.stock, stock)
+    assert.equal(checked.filmWet, 37)
+  }
 })
 
 test('Film bypass suppresses emulsion, grain and halation at constant physical camera gain', () => {
@@ -70,9 +95,23 @@ test('Film bypass suppresses emulsion, grain and halation at constant physical c
       stock: m.stocks.indexOf(s.stock), grain: Math.fround(s.grain / 100),
       emulsion: [s.contrast, s.halation, s.filmMix].map(Math.fround), mask: [2, 1], glow: true,
     })
+    // The combined coefficients must be equivalent to adding dry light
+    // to the printed signal. Meter settings stay outside this blend.
+    for (const wet of [0.01, 0.5, 0.99]) {
+      const value = frame({ ...s, filmWet: 100 * wet })
+      const [contrast, halation, stock] = value.emulsion
+      assert.ok(Math.abs(halation - s.halation * wet) < 1e-6)
+      assert.ok(Math.abs(value.grain - s.grain / 100 * wet) < 1e-6)
+      for (const source of [0, .19, .46, 1]) for (const color of [0, .3, .9, 1]) {
+        const print = (pivot, strength) => (source + (color-source)*strength - .44)*pivot + .44
+        const expected = source*(1-wet) + wet*print(s.contrast,s.filmMix)
+        assert.ok(Math.abs(print(contrast, stock)-expected)<1e-6)
+      }
+    }
     const bypass = { ...s, filmBypass: true }
     const dry = { stock: 0, grain: 0, emulsion: [1, 0, 0], mask: [0, 0], glow: false }
     assert.deepEqual(frame(bypass), dry)
+    assert.deepEqual(frame({ ...s, filmWet: 0 }), dry)
     assert.deepEqual(frame({ ...bypass, bloom: 23, sendBloomPool: 5 }), { ...dry, glow: true, mask: [1, 0] })
     assert.deepEqual(frame({ ...bypass, shafts: 15 }), { ...dry, glow: true })
     assert.deepEqual(frame({ ...bypass, lampMist: 0.3 }), { ...dry, glow: true })

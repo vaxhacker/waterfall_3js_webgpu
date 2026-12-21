@@ -1,0 +1,134 @@
+:host {
+  display: block;
+  --aqua:#8ce5c6;
+  --pickup-meter:#6de4c0;
+  --silver-ink:#eff5ea;
+  --ui-muted:#b7c9c3;
+  --desk-mid:#a7b6b3;
+  --desk-field-bg:#101c1f;
+  --desk-field-ink:#ecf5ed;
+  --desk-pick:#a6eed1;
+  --desk-pick-text:#12201e;
+  --desk-inverse:#112321;
+  --desk-ruler:1px solid #e1f3de36;
+  --desk-style:dark;
+  --desk-corner:4px;
+  --desk-font:system-ui, sans-serif;
+  color-scheme: dark;
+  color:#f3f1de;
+}
+article {
+  display:grid;
+  gap:8px;
+  padding:8px 15px 6px;
+  background:
+    repeating-linear-gradient(0deg,#fff0 0 2px,#fff1 3px,#0001 4px),
+    linear-gradient(140deg,#495450,#30403d 58%,#374340);
+  border-radius:9px;
+  box-shadow:inset 0 1px #ffffff3a,inset 0 -3px #060f0c60;
+  border:1px solid #102421;
+}
+.plate, .connection, .brand, .history {
+  display:flex;
+  gap:9px;
+  align-items:center;
+  min-width:0;
+}
+.plate { padding:0 3px; }
+.brand {
+  gap:0;
+  padding-inline-end:10px;
+  font:italic 850 26px/1 "Arial",sans-serif;
+  letter-spacing:-1px;
+  color:#f8f4d9;
+  text-shadow:0 1px 2px #111;
+}
+.brand b { color:#ffc274; }
+.brand svg { width:47px; margin-right:9px; stroke:var(--aqua); stroke-width:3px; fill:none; }
+.connection { flex:1; justify-content:end; }
+.connection strong {
+  font-size:12px;
+  display:block;
+  min-width:0;
+  max-width:38ch;
+  text-overflow:ellipsis;
+  overflow:hidden;
+  white-space:nowrap;
+}
+.connection .link, .connection small { flex:none; }
+.connection small { font-size:11px; color:#d1e1db; }
+.plate button.connect:not(.toggle) {
+  background:linear-gradient(#465855,#283736);
+  border-radius:4px;
+  box-shadow:inset 0 1px #ffffff16, 0 2px 3px #08141269;
+  font-weight:600;
+  color:#e8f4ea;
+}
+.warning {
+  margin-top:-3px;
+  color:#ffe9be;
+  font-size:12px;
+  text-align:end;
+}
+.surface {
+  display:grid;
+  grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);
+  gap:12px;
+}
+.surface > * {
+  border:1px solid #132423c4;
+  box-shadow:0 1px 0 #ffffff26;
+  border-radius:5px;
+  padding:5px 11px 7px;
+  min-width:0;
+  background:linear-gradient(150deg,#2e3e3d,#1e2b2d);
+}
+.deck { display:grid; gap:9px; min-width:0; }
+.follow, .pulse { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; --knob:55px; }
+.pulse { grid-template-columns:repeat(3,minmax(0,1fr)); --ring:#ffc181; padding-top:8px; border-top:1px dashed #c9ccbb50; }
+.deck flow-slider::part(label) { min-height:22px; font-size:12px; line-height:1.2; }
+.deck flow-slider[rotary]::part(label) { min-height:28px; align-items:center; }
+.pairs { display:grid; gap:12px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+.pairs flow-slider { min-width:0; }
+.line { display:grid; grid-template-columns:1fr auto; }
+.line button[aria-pressed=true] { background:#a0eacb; color:#152421; }
+.links { align-content:start; padding-top:11px; }
+.links music-response { padding-top:10px; border-top:1px solid #d8ffe933; }
+.links input-targets, .links music-response, .links pickup-meter { min-width:0; }
+.history { border-top:1px solid #e4efce3d; padding-top:5px; }
+.history button { background:#10212244; }
+.history small { flex:1; text-align:right; color:#d8e1da; overflow-wrap:anywhere; }
+@container (width < 840px) {
+  .surface { grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); }
+}
+@container (width < 700px) {
+  article { padding:8px; gap:7px; }
+  .surface { grid-template-columns:minmax(0,1fr); gap:7px; }
+  .links { grid-row:1; }
+  .plate { flex-wrap:wrap; gap:6px; }
+  .brand { font-size:21px; }
+  .brand svg { width:32px; margin-right:6px; }
+  .surface > * { padding:6px 8px 10px; }
+  .history small { font-size:11px; }
+}
+@container (width < 520px) {
+  .connection { order:3; flex-basis:100%; justify-content:start; }
+  .plate { justify-content:space-between; }
+}
+@container (width < 440px) {
+  .follow { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pairs { grid-template-columns:minmax(0,1fr); }
+  .line { grid-template-columns:minmax(0,1fr); }
+}
+@container (width < 390px) {
+  article { padding:6px; }
+  .surface > * { padding:4px 6px 8px; }
+
+  .follow, .pulse { --knob:51px; }
+  .brand { font-size:20px; }
+  .brand svg { display:none; }
+}
+@container (width < 336px) {
+  .pulse { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .pulse > :first-child { grid-column:1/-1; }
+}

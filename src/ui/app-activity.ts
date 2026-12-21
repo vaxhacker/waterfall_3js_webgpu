@@ -1,3 +1,4 @@
+import { sceneMask } from '../sim/scene-signals'
 import { displayActive } from '../sim/philter'
 import { html, nothing } from 'lit'
 import { activeFilter, activeProfile } from '../sim/lens-profiles'
@@ -82,13 +83,14 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'lens': return activeProfile(s) !== 'Original' || activeFilter(s) !== 'None' || s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
     case 'textures': return s.look
     case 'darkroom':
-      if (s.filmBypass) return ''
+      if (s.filmBypass || !s.filmWet) return ''
       if (s.grain || s.contrast !== 1 || (s.stock !== 'Neutral' && s.filmMix)) return 'Film'
       return s.halation && zones.some(z => s[sendKey('halation', z)]) ? 'Halation' : ''
     case 'philter': return displayActive(s) ? s.filter : ''
     case 'bash':
       return !s.bashBypass && s.glitch && zones.some(z => s[sendKey('glitch', z)]) ? 'Distortion' : ''
     case 'color': return grading(s)
+    case 'sensor': return sceneMask(s) ? 'Scene routing' : ''
     case 'lfo': return Object.values(s.routes).some(mask => (mask ?? 0) & 15) ? 'LFO routing' : ''
     default: return ''
   }

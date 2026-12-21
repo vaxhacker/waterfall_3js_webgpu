@@ -273,7 +273,7 @@ export async function checkInputWorkflow(page, side) {
   await add()
   await button('Add Spray connection').click()
   assert.deepEqual(await scene(),linked)
-  for (const view of ['Source','Response','Input EQ','Compressor','Scene','Detector']) {
+  for (const view of ['Source','Response','Input EQ','Compressor','Detector']) {
     await tab(view)
     await page.waitForFunction(visible=>!!window.source.lanes===visible,view==='Source')
     await layout(278,640,view.toLowerCase().replace(' ','-')+'-small')

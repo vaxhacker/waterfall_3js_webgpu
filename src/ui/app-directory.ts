@@ -15,6 +15,10 @@ const entries = {
     'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger',
     'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',
   ],
+  sensor: [
+    'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment',
+    'M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0',
+  ],
   lfo: [
     'oscillator low frequency eurorack designer modular patch modulation envelope adsr waveform mappings tempo sync',
     'M2 12c3-13 7-13 10 0s7 13 10 0M2 3h5m10 18h5M4 16v5h5M15 3h5v5',
@@ -121,7 +125,7 @@ const columns = [
   [
     ['Scene', ['designer', 'droplets', 'resort', 'orrery', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'textures', 'darkroom', 'philter', 'bash', 'saver']],
-    ['Rhythm', ['lfo', 'drums', 'infinity', 'agate', 'tekher']],
+    ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
   ],
   [
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],

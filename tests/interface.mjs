@@ -72,7 +72,8 @@ const { outputFiles } = await build({
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
-   window.model={createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   import {Simulation} from './src/sim/dynamics'
+   window.model={Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
    Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
@@ -96,6 +97,7 @@ const { outputFiles } = await build({
 })
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
+  await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))
@@ -318,6 +320,7 @@ try {
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./forecast-device.mjs')).checkForecast(page, browser, outputFiles[0].text)
+  await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
@@ -387,8 +390,7 @@ try {
         if (node.localName === 'settings-details' && node.heading) path.unshift(node.heading)
         if (node.dataset?.panel) path.unshift(node.dataset.panel)
         if (node.localName === 'side-chain') {
-          const page = node.view === 'Scene' ? 'Scene › ' + node.editor.processing.sensor : node.view
-          return record(key, 'Input › ' + page)
+          return record(key, 'Input › ' + node.view)
         }
         if (node.localName === 'sound-mixer') return record(key, window.model.mixerPath(key))
         if (node.localName === 'instrument-view')
@@ -602,9 +604,6 @@ try {
       'chainDepth',
       'chainCompAttack',
       'chainEqDGain',
-      'sceneDepth',
-      'senseDrops',
-      'senseFalls',
     ]) {
       await input.reveal(field)
       await collect(input.shadowRoot)
@@ -714,6 +713,13 @@ try {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      if (app === 'sensor') {
+        const sensor = view.shadowRoot.querySelector('sensor-studio')
+        for (const field of ['senseFalls', 'senseDrops']) {
+          if (!await sensor.reveal(field)) issues.push('Sens0R jump to ' + field)
+          await collect(sensor.shadowRoot)
+        }
+      }
       if (app === 'interface') {
         // The desktop-only effects include line pitch on striped title bars.
         const saved = inspector.settings

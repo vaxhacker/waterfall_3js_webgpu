@@ -17,6 +17,7 @@ export async function checkEnvironment() {
       contents: `
         import './src/ui/mixer'
         import './src/ui/sidechain'
+        import './src/ui/sensor-studio'
         import { defaults } from './src/sim/settings'
         import { Simulation } from './src/sim/dynamics'
         import { Sidechain } from './src/sim/sidechain'
@@ -45,7 +46,7 @@ export async function checkEnvironment() {
           sim.advance(0.1, state.settings)
         }
         chain.addEventListener('status', sample)
-        const panels = ['side-chain', 'sound-mixer'].map(name => document.createElement(name))
+        const panels = ['side-chain', 'sound-mixer', 'sensor-studio'].map(name => document.createElement(name))
         for (const panel of panels) {
           panel.style.width = '242px'
           panel.pins = []
@@ -70,7 +71,7 @@ export async function checkEnvironment() {
   })
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try {
-    const page = await browser.newPage({ viewport: { width: 660, height: 800 } })
+    const page = await browser.newPage({ viewport: { width: 920, height: 800 } })
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
     page.setDefaultTimeout(5000)
@@ -88,35 +89,25 @@ export async function checkEnvironment() {
 }
 
 async function checkInputs(page) {
-  const side = page.locator('side-chain')
+  const side = page.locator('sensor-studio')
+  const external = page.locator('side-chain')
   const sound = page.locator('sound-mixer')
   const button = (panel, name) => panel.getByRole('button', { name, exact: true })
   const read = (key) => page.evaluate((name) => window.input.settings[name], key)
-  const tab = name => side.getByRole('tab',{name,exact:true}).click()
+  const tab = (name, panel=side) => panel.getByRole('tab',{name,exact:true}).click()
   async function apply(subject, name, panel=side) {
     const before = await page.evaluate(()=>JSON.stringify(window.input.settings))
     await panel.getByLabel(subject + ' preset', {exact:true}).selectOption({label:name})
-    if(panel===sound){
-      assert.notEqual(await page.evaluate(()=>JSON.stringify(window.input.settings)),before)
-      assert.equal(await button(panel,'Apply '+subject+' preset').count(),0)
-    }else{
-      assert.equal(await page.evaluate(()=>JSON.stringify(window.input.settings)),before)
-      await button(panel, 'Apply ' + subject + ' preset').click()
-    }
+    assert.notEqual(await page.evaluate(()=>JSON.stringify(window.input.settings)),before)
+    assert.equal(await button(panel,'Apply '+subject+' preset').count(),0)
   }
   async function response(name) {
-    await tab('Response')
     await side.getByLabel('Response preset',{exact:true}).selectOption({label:name})
     await button(side,'Apply response').click()
   }
-  const openScene = async name => {
-    await tab('Scene')
-    await side.getByLabel('Scene signals',{exact:true}).selectOption({label:name})
-  }
-  await side.getByLabel('Choose source',{exact:true}).selectOption('Water')
   await button(side, 'Connect Water').press('Enter')
   assert.equal(await read('senseFalls'), 0)
-  await button(side,'Edit water pickup ↗').click()
+  await tab('Water pickup')
   await button(side,'Continuous waterfall').press('Enter')
   assert.equal(await page.evaluate(() => window.input.chain.mode), 'Water')
   assert.equal(await read('senseFalls'), 100)
@@ -131,15 +122,14 @@ async function checkInputs(page) {
   assert.equal(routes.audioTapeBLevel[16], 0.84)
   assert.equal(routes.audioDamping[16], -0.32)
   await response('Split the falls')
-  await tab('Source')
   assert.deepEqual(await read('chainLanes'), { crestGlint: 1, ripple: 2, shafts: 3 })
-  assert.equal(await side.locator('chain-meters meter').count(), 3)
+  assert.equal(await side.locator('pickup-meter meter').count(), 3)
   await button(side,'Edit Spray connection').click()
   const lane = side.getByRole('combobox', { name: 'Sidechain source · Spray', exact: true })
   await lane.selectOption({ label: 'Impact' })
   assert.equal((await read('chainLanes')).spray, 2)
   assert.equal((await read('routeAmounts')).spray[16], 0.72)
-  await openScene('Water pickup')
+  await button(side,'← Back to targets').click()
   await side.getByRole('slider', { name: 'Falling sheet', exact: true }).press('ArrowLeft')
   assert.equal(await read('senseSheet'), 159.9)
   await button(side, 'Map LFO · Falling sheet').click()
@@ -154,42 +144,46 @@ async function checkInputs(page) {
   assert.equal(await read('senseFalls'), 68.125)
   await mkdir('.cache', { recursive: true })
   await side
-    .locator('input-processing')
+    .locator('.deck')
     .screenshot({ path: '.cache/environmental-water.png' })
   await button(side, 'Continuous waterfall').click()
   assert.equal(await read('senseFalls'), 0)
   assert.equal(await page.evaluate(() => window.input.chain.mode), 'Water')
   await button(side, 'Continuous waterfall').click()
   assert.equal(await read('senseFalls'), 68.125)
-  await button(side, 'Disconnect input').click()
+  await button(side, 'Disconnect Water').click()
   assert.equal(await page.evaluate(() => window.input.chain.value), 0)
-  await openScene('Contacts')
+  await tab('Contacts')
   await apply('Impact','Droplet taps')
   assert.equal(await read('chainAdsr'),23)
-  await tab('Detector')
-  await button(side,'Threshold ADSR').click()
+  await tab('Detector',external)
+  await button(external,'Threshold ADSR').click()
   assert.equal(await read('chainAdsr'),0)
-  await tab('Response')
-  await tab('Detector')
-  await button(side,'Threshold ADSR').click()
+  await tab('Response',external)
+  await tab('Detector',external)
+  await button(external,'Threshold ADSR').click()
   assert.equal(await read('chainAdsr'),23)
   await response('Water keys')
   assert.equal((await read('chainLanes')).audioSynth, 12)
   assert.equal((await read('routeAmounts')).audioTapeBLevel[16], 0.84)
-  await tab('Source')
-  await button(side,'Edit Spray connection').click()
-  await lane.selectOption({ label: 'Wind level' })
+  await tab('Source',external)
+  assert.equal(await button(side,'Edit Spray connection').count(), 0)
+  await button(external,'Edit Spray connection').click()
+  await external.getByRole('combobox',{name:'Sidechain source · Spray'}).selectOption({ label: 'Wind level' })
+  await button(side,'Edit Spray connection').waitFor()
+  await button(external,'Sens0R ↗').waitFor()
   assert.equal((await read('chainLanes')).spray, 8)
   await response('Storm echoes')
   await response('Fire choir')
   assert.equal((await read('chainLanes')).audioEcho, 16)
   assert.equal((await read('chainLanes')).audioChoir, 10)
-  await openScene('Followers and triggers')
-  assert.equal(await side.locator('scene-meters meter').count(), 12)
+  await tab('Signals')
+  assert.equal(await side.locator('sensor-screen [role=meter]').count(), 20)
+  assert.equal(await side.locator('sensor-screen [data-linked]').count(), 6)
   await side.getByRole('slider', { name: 'Retrigger delay', exact: true }).press('ArrowRight')
   assert.equal(await read('sceneCooldown'), 106)
   assert.equal(await page.evaluate(() => window.input.chain.mode), undefined)
-  await side.locator('input-processing')
+  await side.locator('sensor-screen')
     .screenshot({ path: '.cache/scene-signals.png' })
   await sound.locator('mix-strip[track="TapeB"] .owner').click()
   await sound.locator('rack-device[data-device="ReturnReverb"]').scrollIntoViewIfNeeded()

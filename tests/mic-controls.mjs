@@ -6,15 +6,27 @@ export async function checkMicControls(page) {
   const side = page.locator('side-chain')
   const button = (name) => page.getByRole('button', { name, exact: true })
   const source = () => app.evaluate((el) => [el.lab.chain.mode ?? null, el.lab.audio.enabled])
-  const signal = (mode) =>
-    page.waitForFunction(
-      (expected) => {
-        const { chain } = document.querySelector('cascade-lab').lab
-        return chain.mode === expected && chain.level > 0 && chain.value > 0
-      },
-      mode,
-      { timeout: 45000 },
-    )
+  const signal = async (mode) => {
+    // Use the same elapsed-time polling as compression. A software renderer
+    // can hold the next animation callback after the detector has updated.
+    try {
+      await page.waitForFunction(
+        (expected) => {
+          const { chain } = document.querySelector('cascade-lab').lab
+          return chain.mode === expected && chain.level > 0 && chain.value > 0
+        },
+        mode,
+        { timeout: 45000, polling: 50 },
+      )
+    } catch (error) {
+      console.error('Expected signal', mode, await app.evaluate(({ lab: { chain, settings, sim, audio } }) => ({
+        mode: chain.mode, pending: chain.pending, error: chain.error, paused: sim.paused, suspended: chain.suspended,
+        enabled: audio.enabled, input: chain.input, level: chain.level, value: chain.value,
+        gain: settings.chainGain, depth: settings.chainDepth, gate: settings.chainGate,
+      })))
+      throw error
+    }
+  }
 
   // A software GPU can spend several seconds preparing a new scene while
   // Web Audio keeps running. Allow the same time as the live signal check.
@@ -53,18 +65,21 @@ export async function checkMicControls(page) {
   await button('Connect Mix').click()
   assert.deepEqual(await source(), ['Mix', true])
   await button('Disconnect input').click()
-  await choose('Water')
+  await button('Water pickup · Sens0R ↗').click()
+  const sensor = app.locator('#sensor sensor-studio')
   await button('Connect Water').click()
   assert.deepEqual(await source(), ['Water', true])
-  await tab('Scene')
-  await side.getByLabel('Scene signals',{exact:true}).selectOption('Contacts')
-  await preset('Impact','All impacts')
+  await sensor.getByRole('tab',{name:'Contacts'}).click()
+  await sensor.getByLabel('Impact preset',{exact:true}).selectOption({label:'All impacts'})
+  assert.equal(await button('Apply Impact preset').count(),0)
+  assert.equal(await app.evaluate(el => el.lab.settings.senseRain),0.45)
   await app.evaluate((el) => {
     el.lab.sim.splash(el.lab.camera.target, el.lab.live)
     el.lab.step()
   })
   await signal('Water')
-  await button('Disconnect input').click()
+  await button('Disconnect Water').click()
+  await button('Close Sens0R').click()
   await response('Voice','Detector and targets')
   assert.deepEqual(await source(), [null, true])
   assert.deepEqual(

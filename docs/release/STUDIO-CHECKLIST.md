@@ -4,6 +4,16 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Preview 19 · in review
+
+- [x] [Sens0R](../audio/SENSOR.md) owns the ten independent signals, contacts and the continuous Water pickup. Check Rain → Spray with another route present, the phone layout, external capture replacement and the shared input detector.
+- [x] [Darkroom](../reviews/DARKROOM-19.md) has twelve illustrated stocks, fifteen print presets and a whole-print wet/dry control. Check 876 swatches on WebGPU, both endpoints and intermediate mixes.
+- [x] [Instant replay](../reviews/REPLAY-19.md) can carry the enabled simulator mix. Check both ears, silence, unsupported capture, stops, dropped time and preview mute. Keep image formats silent.
+- [x] Keep the last stock reachable in the shared picker at 245, 375 and 720 px. Regenerate search paths. Check 6,852 controls and 6,704 mappings.
+- [x] TypeScript, lint at error level, catalog and production build passed. Node passed 511, 448 and 87 tests with two GPU-only skips. Software Dawn passed all 21 suites.
+- [x] Chrome passed all 125 audio tests, 328 toolbar layouts, interface controls, replay playback and a compact WebGPU run through microphone, file, Water, ADSR, EQ and Mix. The test used simulated mic capture.
+- [ ] Confirm the hosted files and version.
+
 ## Preview 18 · published
 
 - [x] [Local Forecast](../REGIONAL-WEATHER.md). Move the existing weather controls to a shared panel. Verify 14 regional settings, precipitation response, keyboard and touch, 39 theme and width combinations, and 210 unchanged simulation readbacks.
@@ -16,8 +26,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Remaining work by release
 
-- **1.4 studio devices** · Sens0R, film stocks and wet/dry, the fluid and vegetation devices, SCENE.EXE, JUL1A FRACTER, Beamz and ALT4R. Keep current controls accessible until each replacement is verified.
-- **1.4 environment and capture** · [Flood Memory and the waterline](ROADMAP.md), two original architecture studies, recorded sound in supported replay exports and continued hardware checks.
+- **1.4 studio devices** · Liquid Love, Walker House, GR1PH4ND, Chroma Flow, Growroom, SCENE.EXE, JUL1A FRACTER, Beamz and ALT4R. Keep current controls accessible until each replacement is verified.
+- **1.4 environment and capture** · [Flood Memory and the waterline](ROADMAP.md), two original architecture studies and continued hardware checks.
 - **1.5** · Evolving fronts, envelope followers, branching history and a tour timeline.
 - **1.6** · Streaming and social capture. The [schedule](ROADMAP.md) keeps the later releases separate.
 

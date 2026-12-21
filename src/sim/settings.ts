@@ -229,6 +229,12 @@ export const stocks = [
   'Fujifilm Velvia 50',
   'CineStill 800T',
   'Ilford HP5 Plus',
+  'ILFORD DELTA 400',
+  'ILFORD DELTA 3200',
+  'ILFORD ORTHO PLUS',
+  'ILFORD SFX 200',
+  'LomoChrome Purple',
+  'LomoChrome Turquoise',
 ] as const
 export const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold', 'Smooth random'] as const
 export const channels = ['A', 'B', 'C', 'D'] as const
@@ -647,6 +653,7 @@ export const motionDefaults = {
   contrast: 1,
   halation: 0,
   filmMix: 1,
+  filmWet: 100,
   glitch: 0,
   tear: 0.37,
   split: 11,
@@ -1002,6 +1009,7 @@ export const controls = {
   contrast: ['Contrast', 0.25, 2, 0.01, '×'],
   halation: ['Halation', 0, 2, 0.01, ''],
   filmMix: ['Stock strength', 0, 1, 0.01, ''],
+  filmWet: ['Film wet/dry', 0, 100, 1, '%'],
   glitch: ['Data corruption', 0, 1, 0.01, ''],
   tear: ['Horizontal tear', 0, 1, 0.01, ''],
   split: ['Channel split', 0, 100, 1, 'px'],

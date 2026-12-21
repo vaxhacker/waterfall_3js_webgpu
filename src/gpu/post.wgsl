@@ -98,15 +98,54 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   if(g.beams.x>0.){light+=lampHaze(uv,jitter);}
   return vec4f(light,rays*exp(-length(toSun)*2.48)*0.0625);
 }
-// Photographic stage. ISO is relative to a metered ISO 100 exposure.
-fn printFilm(v:vec3f,p:vec2f)->vec3f{
+// Six hue anchors and a neutral axis. Each chromatic sample is a
+// nonnegative combination of one primary, one secondary and grey.
+fn dyePrint(v:vec3f, turquoise:bool)->vec3f{
+  let neutral=min(v.x,min(v.y,v.z));
+  let ink=v-vec3f(neutral);
+  let pair=min(ink,ink.yzx);
+  let primary=ink-pair-pair.zxy;
+  if(turquoise){
+    return vec3f(neutral)+
+      primary.r*vec3f(.045,.33,.94)+primary.g*vec3f(.02,.49,.28)+primary.b*vec3f(1.,.7,.11)+
+      pair.r*vec3f(.06,.86,.84)+pair.g*vec3f(.67,.78,.34)+pair.b*vec3f(.56,.29,.21);
+  }
+  return vec3f(neutral)+
+    primary.r*vec3f(.96,.12,.075)+primary.g*vec3f(.7,.17,.86)+primary.b*vec3f(.1,.7,.41)+
+    pair.r*vec3f(1.,.39,.68)+pair.g*vec3f(.46,.72,.84)+pair.b*vec3f(.86,.41,.29);
+}
+
+// IDs 0–5 retain the original print response and order. ILFORD SFX is
+// an RGB approximation with a red filter. The scene has no IR channel.
+fn stockColor(v:vec3f,stock:f32)->vec3f{
   var c=v;
-  let stock=g.film.x;
   if(stock==1.){c=vec3f(.98,.92,.87)*v+vec3f(.042,.045,.059);}
   if(stock==2.){c=pow(v,vec3f(.92,1.,1.14))*vec3f(1.04,1.,.96);}
   if(stock==3.){c=mix(vec3f(luma(v)),v,1.32)*vec3f(1.04,1.06,1.11)-.052;}
   if(stock==4.){c=v*vec3f(1.04,.97,.93)+(1.-v)*vec3f(.008,.054,.097);}
   if(stock==5.){c=vec3f(dot(v,vec3f(.31,.59,.10))*1.12-.053);}
+  if(stock==6.){
+    let y=dot(v,vec3f(.265,.615,.12));
+    c=vec3f(y+.33*(y-.46)*y*(1.-y));
+  }
+  if(stock==7.){
+    let y=dot(v,vec3f(.32,.56,.12));
+    c=vec3f(.035+.905*y+.09*y*(1.-y));
+  }
+  if(stock==8.){c=vec3f(dot(v,vec3f(.012,.625,.363))*1.05-.025);}
+  if(stock==9.){
+    let leaf=smoothstep(.01,.18,v.g-max(v.r,v.b));
+    let sky=smoothstep(.01,.32,v.b-v.r);
+    let density=dot(v,vec3f(.76,.22,.02))*(1.-.72*sky);
+    c=vec3f(mix(density,.94,leaf*.92));
+  }
+  if(stock==10. || stock==11.){c=dyePrint(v,stock==11.);}
+  return c;
+}
+
+// Photographic stage. ISO is relative to a metered ISO 100 exposure.
+fn printFilm(v:vec3f,p:vec2f)->vec3f{
+  let c=stockColor(v,g.film.x);
   let result=(mix(v,c,g.emulsion.w)-.44)*g.emulsion.y+.44;
   if(g.style.y==0.){return result;}
   let frame=floor(g.eye.w*g.emulsion.x);

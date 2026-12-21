@@ -70,7 +70,7 @@ class EnvironmentalMeter extends LitElement {
   protected override render() {
     if (!this.chain) return nothing
     if (!this.room) {
-      const p = this.chain.pickup
+      const p = this.chain.monitoredWater
       return html`<div role="group" aria-label="Waterfall levels before reflection blend and detector trim in dB">
         <b>Before reflection blend · dB</b>
         ${this.level('Contacts', p?.contacts ?? 0)}

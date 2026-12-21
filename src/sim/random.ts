@@ -529,6 +529,7 @@ export const lockGroups = {
     'contrast',
     'halation',
     'filmMix',
+    'filmWet',
     'grain',
     'vibrance',
   ],

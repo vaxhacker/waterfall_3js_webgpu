@@ -3,6 +3,7 @@ import './progress'
 import { LitElement, html, nothing } from 'lit'
 import type { Lab } from '../lab'
 import { ReplayBuffer, ReplayClock, replayFps, replaySeconds } from '../sim/replay'
+import { startReplayAudio } from '../sim/replay-audio'
 import { foundation } from './foundation'
 import { action } from './shared'
 import { icon } from './icons'
@@ -12,6 +13,8 @@ import replayStyles from './styles/replay.css'
 
 interface Capture {
   encoder: VideoEncoder
+  audio: ReturnType<typeof startReplayAudio>
+  withSound: boolean
   stop: () => void
   buffer: ReplayBuffer
   width: number
@@ -34,6 +37,8 @@ export class InstantReplay extends LitElement {
   private filled = 0
   private clip: MediaFile | undefined
   private speed = 0.5
+  private hasSound = false
+  private previewMuted = true
   private get dialog() {
     return this.renderRoot.querySelector('dialog')!
   }
@@ -75,6 +80,7 @@ export class InstantReplay extends LitElement {
     this.capture = undefined
     this.finishing = false
     capture.stop()
+    capture.audio?.cancel()
     if (capture.encoder.state !== 'closed') capture.encoder.close()
     this.changed()
   }
@@ -100,13 +106,17 @@ export class InstantReplay extends LitElement {
     )
     const width = Math.max(2, 2 * Math.round((canvas.width * scale) / 2))
     const height = Math.max(2, 2 * Math.round((canvas.height * scale) / 2))
-    const buffer = new ReplayBuffer()
+    const clock = new ReplayClock()
+    const withSound = lab.audio.enabled
+    const audio = startReplayAudio(lab.audio, clock)
+    const buffer = new ReplayBuffer(audio?.bytes)
     // A detached stream video provides frames as the canvas presents them.
     // This keeps capture out of the WebGPU render loop, even at low frame rates.
     const source = document.createElement('video')
     source.playsInline = source.muted = true
     let callback = 0
     const stop = () => {
+      audio?.stop()
       source.cancelVideoFrameCallback(callback)
       source.pause()
       const stream = source.srcObject as MediaStream | null
@@ -127,7 +137,7 @@ export class InstantReplay extends LitElement {
           if (this.capture?.encoder === encoder) this.fail()
         },
       })
-      this.capture = { stop, encoder, buffer, width, height }
+      this.capture = { stop, encoder, audio, withSound, buffer, width, height }
       this.filled = 0
       encoder.configure({
         codec: 'vp8',
@@ -137,13 +147,14 @@ export class InstantReplay extends LitElement {
         bitrate: Math.max(1e6, Math.round(width * height * 3.5)),
         latencyMode: 'realtime',
       })
-      const clock = new ReplayClock()
       let lastKey = -Infinity
       const frame: VideoFrameRequestCallback = (_, metadata) => {
         if (this.capture?.encoder !== encoder || !this.armed) return
         try {
           // Never queue a backlog of full-size frames behind a slow encoder.
-          const timestamp = encoder.encodeQueueSize < 2 ? clock.frame(metadata.mediaTime) : undefined
+          const timestamp = encoder.encodeQueueSize < 2
+            ? clock.frame(metadata.mediaTime, metadata.captureTime ?? metadata.presentationTime)
+            : undefined
           if (timestamp !== undefined) {
             const keyFrame = timestamp - lastKey >= 500_000
             const image = new VideoFrame(source, { timestamp })
@@ -171,6 +182,7 @@ export class InstantReplay extends LitElement {
       lab.invalidate()
       this.changed()
     } catch {
+      if (!this.capture) stop()
       this.fail()
     }
   }
@@ -180,14 +192,27 @@ export class InstantReplay extends LitElement {
     capture.stop()
     this.dialog.showModal()
     this.changed()
+    // HTMLDialogElement queues its close event. Both native flushes may
+    // resolve before it fires, especially for short clips.
+    const cancelled = () => {
+      if (this.capture !== capture) return true
+      if (this.dialog.open) return false
+      this.disarm()
+      return true
+    }
     try {
       await capture.encoder.flush()
-      if (this.capture !== capture) return
-      const result = capture.buffer.clip(capture.width, capture.height)
+      if (cancelled()) return
+      const sound = await capture.audio?.encode(capture.buffer)
+      if (cancelled()) return
+      const result = capture.buffer.clip(capture.width, capture.height, sound)
       if (!result) throw Error()
       const clip = new MediaFile(result.file, exportName('webm', 'replay'), result.seconds)
       this.disarm()
       this.clearClip()
+      this.hasSound = !!sound
+      this.previewMuted = true
+      this.message = capture.withSound && !sound ? 'Replay audio was unavailable. The video is ready to save.' : ''
       this.clip = clip
       this.requestUpdate()
       await this.updateComplete
@@ -196,15 +221,20 @@ export class InstantReplay extends LitElement {
         void this.player.play().catch(() => this.requestUpdate())
       }
     } catch {
-      if (this.capture === capture) this.fail()
+      if (!cancelled()) this.fail()
     }
   }
   private clearClip() {
+    this.player?.pause()
     this.clip?.dispose()
     this.clip = undefined
   }
   private closePreview() {
+    if (this.dialog.open) return
+    if (this.finishing) this.disarm()
     this.player?.pause()
+    this.previewMuted = true
+    this.requestUpdate()
     this.renderRoot.querySelector<MediaExport>('media-export')?.reset()
   }
   override disconnectedCallback() {
@@ -225,7 +255,7 @@ export class InstantReplay extends LitElement {
     return html`
       <video
         playsinline
-        .muted=${true}
+        .muted=${this.previewMuted}
         aria-label="Retained waterfall replay"
         src=${clip.url}
         @timeupdate=${() => this.requestUpdate()}
@@ -246,6 +276,12 @@ export class InstantReplay extends LitElement {
         >
           ${icon('reset', 19)}
         </button>
+        ${this.hasSound
+          ? action(this.previewMuted ? 'mute' : 'sound', this.previewMuted ? 'Unmute replay' : 'Mute replay', () => {
+              this.previewMuted = !this.previewMuted
+              this.requestUpdate()
+            })
+          : nothing}
         <input
           type="range"
           aria-label="Replay position"
@@ -272,8 +308,8 @@ export class InstantReplay extends LitElement {
         </select>
       </div>
       <small
-        >Silent WebM · Saves at normal speed. Your last replay stays here until you replace it or
-        reload.</small
+        >${this.hasSound ? 'WebM with simulator sound' : 'Silent WebM'} · Saves at normal speed.
+        GIF and animated PNG are silent. Your last replay stays here until you replace it or reload.</small
       >
       <media-export .source=${clip} label="replay"></media-export>
     `
@@ -299,9 +335,11 @@ export class InstantReplay extends LitElement {
                             <strong>Replay last ${replaySeconds} s</strong> to watch it in slow motion.
                           </p>
                           <small
-                            >Only the scene is captured. Holds over a second are shortened. Up to ${replaySeconds} seconds of silent video stay
-                            in memory at up to 1080p and ${replayFps} fps. Keep this tab visible. Save the
-                            replay as WebM, GIF or animated PNG.</small
+                            >Only the scene and simulator mix are captured. Turn sound on before enabling
+                            replay to include it in supported WebM exports. GIF and animated PNG are silent.
+                            Up to ${replaySeconds} seconds stay
+                            in memory at up to 1080p and ${replayFps} fps. Holds over a second are shortened.
+                            Keep this tab visible.</small
                           >`
                       : html`<p>
                           This browser needs WebCodecs with VP8 and canvas capture for instant replay. Try

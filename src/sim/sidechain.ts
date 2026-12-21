@@ -7,7 +7,7 @@ import { pickupAt, WaterfallPickup } from './environmental-water'
 import type { Simulation } from './dynamics'
 import type { ChainLane, Parameter, Settings } from './settings'
 import { AccentMeter } from './music-accent'
-import { detectorLanes, firstSceneLane, sceneMask, sensorIndex, usesSplitDetector } from './scene-signals'
+import { detectorLanes, firstSceneLane, sceneMask, sceneSensors, sensorIndex, usesSplitDetector } from './scene-signals'
 import { SceneSensors } from './scene-sensors'
 export * from './sidechain-design'
 
@@ -44,6 +44,21 @@ export class Sidechain extends EventTarget implements WaterInput {
   lanes: readonly ChainFollower[] | undefined
   scene: SceneSensors | undefined
   private sceneWater = false
+  private observers = 0
+  private monitor?: { bank: SceneSensors; area?: AreaResponse; pickup?: WaterfallPickup }
+
+  /** Preview only unassigned sensors. Keep their followers and return
+   * history out of lane(), Glue and note triggers, including on first route. */
+  watchScene() {
+    this.observers++
+    return () => {
+      if (!--this.observers) delete this.monitor
+    }
+  }
+  sensorReading(index: number) {
+    return this.scene?.channels[index] ?? this.monitor?.bank.channels[index]
+  }
+  get monitoredWater() { return this.pickup ?? this.monitor?.pickup }
 
   /** Only build the split bank when a destination or visible meter needs it. */
   watchLanes() {
@@ -62,7 +77,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     return this.lanes
   }
   listens(id: number) {
-    return !!this.scene?.channels[sensorIndex(id)]
+    return !!this.sensorReading(sensorIndex(id))
   }
   lane(id: ChainLane) {
     if (id >= firstSceneLane) return this.scene ? (this.scene.read(id) ?? 0) * this.scene.depth : 0
@@ -96,6 +111,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.clearWater()
     this.scene = undefined
     this.sceneWater = false
+    delete this.monitor
     if (this.mode === 'Water') this.resetLevels()
   }
   bindWater(sim: Simulation) {
@@ -108,13 +124,17 @@ export class Sidechain extends EventTarget implements WaterInput {
   syncWater(sim: Simulation, s: Settings) {
     const other = this.arriving?.()
     const mask = sceneMask(s) | (other ? sceneMask(other) : 0)
-    if (this.mode === 'Water' || mask) {
+    if (this.mode === 'Water' || mask || this.observers) {
       this.bindWater(sim)
       if (mask) {
         this.scene ??= new SceneSensors()
         this.scene.arm(mask)
       } else this.scene = undefined
       this.sceneWater = !!(mask & 7)
+      if (this.observers) {
+        this.monitor ??= { bank: new SceneSensors() }
+        this.monitor.bank.arm(((1 << sceneSensors.length) - 1) & ~mask)
+      }
     } else if (this.waterSim || sim.waterInput === this) {
       this.resetWater()
       delete sim.waterInput
@@ -131,12 +151,16 @@ export class Sidechain extends EventTarget implements WaterInput {
       needsArea(s) || this.sceneWater || (this.mode === 'Water' && s.senseFalls > 0)
         ? areaResponse(s, sim.terrain, listener)
         : undefined
+    if (this.monitor) this.monitor.area = this.area ?? areaResponse(s, sim.terrain, listener)
   }
   // Accumulate short contacts at the same fixed rate as the integrator.
   // No MediaStream, microphone or running AudioContext is needed.
   impact(s: ChainSettings, kind: ContactKind, strength: number, x: number, z: number) {
-    if (kind === 'senseRain' && this.scene) this.scene.rainHit = Math.max(this.scene.rainHit, strength)
-    if (this.mode !== 'Water' && !this.sceneWater) return
+    if (kind === 'senseRain') {
+      if (this.scene) this.scene.rainHit = Math.max(this.scene.rainHit, strength)
+      if (this.monitor) this.monitor.bank.rainHit = Math.max(this.monitor.bank.rainHit, strength)
+    }
+    if (this.mode !== 'Water' && !this.sceneWater && !this.monitor) return
     const amplitude = Math.min(1, Math.max(0, strength) * s[kind] * pickupAt(s, x, z))
     this.power += amplitude * amplitude
     this.peak = Math.max(this.peak, amplitude)
@@ -144,7 +168,7 @@ export class Sidechain extends EventTarget implements WaterInput {
   sampleWater(s: Settings, dt: number, sim?: Simulation) {
     if (sim && this.waterSim !== sim) this.syncWater(sim, s)
     const main = this.mode === 'Water'
-    if (!main && !this.scene) return
+    if (!main && !this.scene && !this.monitor) return
     const lanes = main ? this.split(s) : undefined
     const level = Math.min(1, Math.sqrt(this.power) * 0.58)
     const peak = Math.max(level, this.peak)
@@ -154,6 +178,18 @@ export class Sidechain extends EventTarget implements WaterInput {
       this.pickup.sample(s, room ?? areaResponse(s, sim.terrain, this.listener), level, peak, !!lanes || this.sceneWater)
     } else this.pickup = undefined
     if (sim) this.scene?.sample(s, dt, sim, this.pickup, peak)
+    const monitor = this.monitor
+    if (monitor && sim) {
+      // Reuse an already split pickup. Metering an unused source cannot
+      // warm up the live detector, its airborne spray or its reflection tail.
+      if (this.pickup?.lanes) delete monitor.pickup
+      else {
+        if (!monitor.pickup?.continues(sim)) monitor.pickup = new WaterfallPickup(sim)
+        const room = this.frame === s ? monitor.area : undefined
+        monitor.pickup.sample(s, room ?? areaResponse(s, sim.terrain, this.listener), level, peak, true)
+      }
+      monitor.bank.sample(s, dt, sim, monitor.pickup ?? this.pickup, peak)
+    }
     this.power = this.peak = 0
     if (!main) return
     this.energy.rms = this.pickup?.rms ?? level

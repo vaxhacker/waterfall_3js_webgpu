@@ -10,12 +10,13 @@ Opening, folding or closing a window leaves the picture alone. Each device share
 
 ## Darkroom
 
-![Darkroom showing a monochrome film preview, camera gain meter and grain controls](media/darkroom.webp)
+![Darkroom with Plum grove, camera gain meter, stock strength and wet/dry](studio/film-darkroom-19.webp)
 
 Open **Apps → Darkroom** for stills and film. The center monitor follows the scene. With playback paused you can compare the same frame under different settings.
 
-- Pick one of nine **Darkroom presets** to recall the print, camera gain and grain together. Try **Fern slide** for foliage, **Silver falls** for black and white, or **Clear base** to start clean.
-- Choose **Stock emulation** to change the color response while keeping camera gain and grain. A colored stock loaded at zero strength brings strength back up so you can see it.
+- Pick one of fifteen **Darkroom presets** to recall the print, camera gain and grain together. Try **Fern slide** for foliage, **Silver falls** for black and white, or **Clear base** to start clean.
+- Choose **Stock emulation** to change the color response while keeping camera gain and grain. Each of the twelve cartridges shows the same scene colors. [Compare the new rolls](reviews/DARKROOM-19.md).
+- Move **Film wet/dry** to blend the whole print. **Stock strength** affects only the stock. Selecting a non-neutral roll at zero strength or a dry mix restores the zeroed control to full.
 - **Film** bypasses the stock, contrast, halation and grain. The settings stay available. **Film ISO** and **Exposure** still set camera gain with film off. Use **Lens & bokeh** for shutter, aperture and depth of field.
 - **Halation** adds a warm glow around bright highlights. Raise it to see the individual material levels. Raising **Film grain** makes size and color noise visible. Resume playback to see the cadence change.
 - These edits are local to the scene. A film preset keeps your material amounts and modulation routes.

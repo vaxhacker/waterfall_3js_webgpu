@@ -27,6 +27,14 @@ export async function checkStudioDiscovery(page, panel) {
     const chain = new window.model.Sidechain(() => undefined, () => el.settings)
     const input = document.createElement('side-chain')
     input.addEventListener('get-chain', e => e.detail(chain))
+    input.addEventListener('open-apps', async e => {
+      const sensor = document.createElement('sensor-studio')
+      sensor.settings = el.settings
+      sensor.paused = true
+      sensor.addEventListener('get-chain', ev => ev.detail(chain))
+      document.body.append(sensor)
+      await sensor.reveal(e.detail)
+    }, { once: true })
     input.settings = el.settings
     input.paused = true
     el.addEventListener('open-input', async e => {
@@ -42,8 +50,13 @@ export async function checkStudioDiscovery(page, panel) {
   assert.ok(await focused(source))
   const paused = input.locator('[data-input-paused][role=status]')
   assert.equal(await paused.count(), 0)
-  await source.selectOption('Water')
-  await input.getByRole('button',{name:'Connect Water'}).click()
+  assert.equal(await source.locator('option[value=Water]').count(), 0)
+  await input.getByRole('button',{name:'Water pickup · Sens0R ↗'}).click()
+  const sensor = page.locator('sensor-studio')
+  assert.equal(await sensor.getByRole('tab',{name:'Water pickup'}).getAttribute('aria-selected'), 'true')
+  assert.equal(await paused.count(), 0)
+  await sensor.getByRole('button',{name:'Connect Water'}).click()
+  await sensor.evaluate(el => el.remove())
   await paused.waitFor()
   await input.evaluate((el) => (el.paused = false))
   await paused.waitFor({ state: 'detached' })

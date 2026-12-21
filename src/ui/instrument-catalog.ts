@@ -24,6 +24,7 @@ import { mushikagoKeys } from '../sim/mushikago'
 import { grainKeys } from '../sim/grain-studies'
 import { chantControls } from '../sim/chant-score'
 import { aviaryKeys } from '../sim/aviary'
+import { sensorKeys } from './sensor-layout'
 import { forecastKeys } from '../sim/regional-weather'
 import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
@@ -55,6 +56,7 @@ export const instruments = {
   ditto: {title:'DITT0', group:'Interface', keys:[]},
   orbita:{title:'Орбита',group:'Interface',keys:['audioTempo','audioSwing','audioRoot']},
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
+  sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
     title: 'LFO Studio',
     group: 'Modulation',
@@ -173,7 +175,9 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
   if (fx === 'halation' && !spatialActive(s, fx)) {
     return s.filmBypass
       ? { focus: 'filmBypass', hint: 'Switch Film on to use halation.' }
-      : { focus: 'halation', hint: 'Raise Halation to use material levels.' }
+      : !s.filmWet
+        ? { focus: 'filmWet', hint: 'Raise Film wet/dry to use halation.' }
+        : { focus: 'halation', hint: 'Raise Halation to use material levels.' }
   }
   return { focus: key }
 }

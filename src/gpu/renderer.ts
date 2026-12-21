@@ -1515,7 +1515,13 @@ export class Renderer {
     const film = camera.film
     // Bypass the emulsion at constant camera gain. Independent bloom,
     // light shafts and lamp mist may still need the same highlight pass.
-    const halation = s.filmBypass ? 0 : s.halation
+    // Fold the dry signal into the film coefficients, keeping the legacy
+    // contrast pivot at .44 and unity wet settings bit-identical. This is
+    // affine in stock colour, so it needs no second camera or render pass.
+    const filmWet = s.filmBypass ? 0 : s.filmWet / 100
+    const printContrast = filmWet === 1 ? s.contrast : 1 + (s.contrast - 1) * filmWet
+    const stockAmount = filmWet === 1 ? s.filmMix : (s.filmMix * s.contrast * filmWet) / printContrast
+    const halation = s.halation * filmWet
     const inspecting = film ? undefined : this.gradePreview
     camera.inspectingMask = !!inspecting && inspecting.kind !== 'original'
     // Magma, mud and blood retain an intrinsic reflection in poolFS.
@@ -1806,7 +1812,7 @@ export class Renderer {
         sunScreen.z > 1 ? 9 : (sunScreen.x * 0.5 + 0.5 - dx) / scaleX,
         (0.5 - sunScreen.y * 0.5 - dy) / scaleY,
         textureIds.indexOf(s.look),
-        s.filmBypass ? 0 : s.grain / 100,
+        (s.grain / 100) * filmWet,
         s.textureScale,
         regions.indexOf(s.region),
         s.fluidity,
@@ -1956,14 +1962,14 @@ export class Renderer {
         lightning.age,
         s.flashDuration,
         s.sheetGlow,
-        s.filmBypass ? 0 : stocks.indexOf(s.stock),
+        filmWet ? stocks.indexOf(s.stock) : 0,
         s.iso,
         s.grainSize,
         s.grainColor,
         s.filmRate,
-        s.filmBypass ? 1 : s.contrast,
+        printContrast,
         halation,
-        s.filmBypass ? 0 : s.filmMix,
+        stockAmount,
         s.bashBypass ? 0 : s.glitch,
         s.tear,
         s.split,

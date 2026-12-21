@@ -1,3 +1,4 @@
+import { effectOrder } from '../sim/effect-chains'
 import { channelIds, deviceKeys, trackName } from '../sim/insert-design'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
@@ -35,7 +36,7 @@ export function consumers(s: Settings, scene = false) {
   const glue = [...channelIds, 'Master' as const].flatMap(id => {
     const key = deviceKeys(id)
     const lane = detectorLanes[Math.round(s[key.audioGlueSource])] ?? -1
-    return s[key.audioGlueBypass] < 0.5 && s[key.audioGlueMix] > 0 && includes(lane)
+    return s[key.audioGlueBypass] < 0.5 && s[key.audioGlueMix] > 0 && includes(lane) && effectOrder(s, id).includes('Glue')
       ? [{ name: trackName(id) + ' Glue', lane, key: key.audioGlueSource }] : []
   })
   return { targets, glue, names: [...targets.map(k => targetLabel(s, k)), ...glue.map(g => g.name)] }

@@ -20,6 +20,10 @@
   align-items: center;
 }
 input[type=range] { min-width: 0; accent-color: var(--aqua); width: 100%; }
+@container (width < 320px) {
+  .line:has(#add) strong { flex-basis:6ch; }
+  #add { flex:1 0 100%; }
+}
 @container (width < 260px) {
   .route { grid-template-columns: minmax(0,1fr); gap: 3px; }
   .route button:last-child { justify-self:end; min-height: 29px; }

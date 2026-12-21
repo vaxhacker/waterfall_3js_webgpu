@@ -34,6 +34,10 @@ export async function checkDarkroom(page) {
   const last = () => host.evaluate(el => el.writes.at(-1))
   const picker = host.getByRole('combobox', { name: 'Darkroom preset' })
   const stock = host.getByRole('combobox', { name: 'Stock emulation' })
+  const load = async name => {
+    await stock.click()
+    await host.getByRole('option', { name, exact: true }).click()
+  }
   const power = host.getByRole('switch', { name: 'Darkroom film power' })
   const meter = host.locator('.meter output')
   const dials = host.locator('.dial flow-slider')
@@ -48,6 +52,20 @@ export async function checkDarkroom(page) {
     await host.evaluate(el => { el.knobs = [...el.shadowRoot.querySelectorAll('.dial flow-slider')] })
     await checkLayout(host)
 
+    await stock.click()
+    const roll = host.locator('face-picker[setting=stock]')
+    assert.equal(await roll.getByRole('option').count(), 12)
+    assert.equal(await roll.locator('[role=option] svg').count(), 24)
+    await stock.press('End')
+    await stock.press('Escape')
+    assert.equal(await count(), 0)
+    assert.equal(await read('stock'), 'Neutral')
+    const blend = host.locator('.develop flow-slider input[type=range]')
+    await blend.press('Home')
+    assert.equal(await read('filmWet'), 0)
+    assert.equal(await host.locator('figcaption span').first().textContent(), 'Dry')
+    await blend.press('End')
+    assert.equal(await read('filmWet'), 100)
     await dial('Stock strength').press('Home')
     await power.click()
     assert.deepEqual(await last(), { filmBypass: true })
@@ -57,13 +75,13 @@ export async function checkDarkroom(page) {
     assert.equal(await read('iso'), 125)
     assert.equal(await meter.textContent(), '-0.43 EV')
     const first = await count()
-    await stock.selectOption('CineStill 800T')
+    await load('CineStill 800T')
     assert.equal(await count(), first + 1)
     assert.deepEqual(await last(), { stock: 'CineStill 800T', filmBypass: false, filmMix: 1 })
     assert.equal(await read('iso'), 125)
     assert.equal(await picker.inputValue(), '')
     await dial('Stock strength').press('ArrowDown')
-    await stock.selectOption('Kodak Gold 200')
+    await load('Kodak Gold 200')
     assert.deepEqual(await last(), { stock: 'Kodak Gold 200' })
     assert.equal(await read('filmMix'), 0.99)
 
@@ -76,7 +94,7 @@ export async function checkDarkroom(page) {
     // A manually selected option has a dirty selected property. Updating just
     // its HTML attribute on preset recall can leave the old roll in view.
     assert.equal(await read('stock'), 'CineStill 800T')
-    assert.equal(await stock.inputValue(), 'CineStill 800T')
+    assert.equal((await stock.innerText()).trim(), 'CineStill 800T')
     assert.equal(await meter.textContent(), '-1.30 EV')
     assert.equal(await host.locator('zone-sends flow-slider').count(), 7)
     const sends = host.getByText('Halation by material', { exact: true })
@@ -130,6 +148,34 @@ export async function checkDarkroom(page) {
     assert.equal(await read('gravity'), 5.17)
     assert.equal(await read('grain'), 38)
     assert.deepEqual(await read('routes'), { grain: 2 })
+    const size = page.viewportSize()
+    try {
+      for (const width of [245, 375, 720]) {
+        await page.setViewportSize({ width, height: width === 720 ? 380 : 568 })
+        await host.evaluate((el, width) => { el.style.width = width + 'px' }, width)
+        await stock.click()
+        await stock.press('End')
+        const end = host.getByRole('option', { name: 'LomoChrome Turquoise', exact: true })
+        await end.waitFor()
+        await end.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+        const box = await end.boundingBox()
+        assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1 && box.y >= 0 &&
+          box.y + box.height <= page.viewportSize().height + 1, JSON.stringify({ width, box }))
+        const before = await count()
+        await stock.press('Enter')
+        assert.equal(await read('stock'), 'LomoChrome Turquoise')
+        assert.equal(await stock.getAttribute('aria-expanded'), 'false')
+        assert.equal(await count(), before + 1)
+        await stock.click()
+        await stock.press('Home')
+        await stock.press('Enter')
+        assert.equal(await read('stock'), 'Neutral')
+        assert.equal(await count(), before + 2)
+      }
+    } finally {
+      if (size) await page.setViewportSize(size)
+      await host.evaluate(el => { el.style.width = '900px' })
+    }
     const lifecycle = await host.evaluate(async el => {
       if (el.monitor !== el.shadowRoot.querySelector('canvas') || el.knobs.some(d => !d.isConnected)) return
       const feed = el.watchVideo
@@ -155,12 +201,12 @@ async function checkLayout(host) {
     const root = el.shadowRoot
     const data = []
     const base = el.settings
-    const nodes = [el, ...root.querySelectorAll('article,header,section,.gate,figcaption,.row,.pair,flow-slider,preset-picker,flow-select')]
+    const nodes = [el, ...root.querySelectorAll('article,header,section,.gate,figcaption,.row,.pair,flow-slider,preset-picker,face-picker,flow-select')]
     for (const width of [900, 850, 800, 799, 695, 694, 650, 620, 619, 442, 441, 390, 330, 290, 270, 245]) {
       el.style.width = `${width}px`
       el.theme(width % 2 ? 'Amiga Workbench' : width < 850 ? 'Windows 3.11' : 'Lagoon')
       let previous
-      for (const s of [base, { ...base, stock: 'Fujifilm Velvia 50', iso: 6400, exposure: 2, grain: 100, halation: 1 }, { ...base, filmBypass: true }]) {
+      for (const s of [base, { ...base, stock: 'Fujifilm Velvia 50', iso: 6400, exposure: 2, grain: 100, halation: 1 }, { ...base, stock: 'LomoChrome Turquoise', filmWet: 0 }, { ...base, stock: 'ILFORD DELTA 3200' }, { ...base, filmBypass: true }]) {
         el.settings = s
         await el.updateComplete
         await Promise.all(el.knobs.map(d => d.updateComplete))

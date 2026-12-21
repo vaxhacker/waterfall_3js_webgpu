@@ -12,11 +12,10 @@ const choices = {
   Tab: ['Tab audio', 'Share tab audio', 'Choose a playing browser tab and enable Share tab audio. Video stops immediately. The original tab keeps playing.'],
   Mic: ['Mic or loopback', 'Connect mic', 'Capture stays local. Connecting a microphone or loopback mutes generated playback.'],
   Mix: ['Mixer output', 'Connect Mix', 'Follows generated audio before Master Glue. Requires playback in Mixer.'],
-  Water: ['Water', 'Connect Water', 'Uses simulation energy. Works with playback off, without audio processing.'],
 } as const
 
 export class SourceSelection {
-  mode: Source = 'File'
+  mode: Exclude<Source, 'Water'> = 'File'
   device = ''
   testFile = false
 }
@@ -72,18 +71,18 @@ export class InputSourcePicker extends SettingsPanel {
     const silent = mode === 'Mix' && !this.playing
     const blocked = !!c.pending || !!c.test || silent
     const replacing = c.mode && (mode !== c.mode || mode === 'Tab' || mode === 'File' || mode === 'Mic')
-    const existing = c.mode === mode && (mode === 'Mix' || mode === 'Water')
+    const existing = c.mode === mode && mode === 'Mix'
     const micConflict = mode === 'Mic' && this.playing
     return html`<div class="select">
       <label>Choose source
         <select id="source" aria-label="Choose source" ?disabled=${!!c.test || !!c.pending}
           aria-description="Select a source. Use Connect or Test input to request access."
           @change=${(e: Event) => {
-            this.selection.mode = (e.currentTarget as HTMLSelectElement).value as Source
+            this.selection.mode = (e.currentTarget as HTMLSelectElement).value as keyof typeof choices
             if (c.error) c.cancel()
             this.requestUpdate()
           }}>
-          ${(Object.keys(choices) as Source[]).map(id => html`<option value=${id} .selected=${mode === id}>${choices[id][0]}</option>`)}
+          ${(Object.keys(choices) as (keyof typeof choices)[]).map(id => html`<option value=${id} .selected=${mode === id}>${choices[id][0]}</option>`)}
         </select>
       </label>
       <input type="file" accept="audio/*" hidden
@@ -98,13 +97,12 @@ export class InputSourcePicker extends SettingsPanel {
     </div>
     ${mode === 'Mic' ? this.devices() : nothing}
     <small>${text}
-      ${mode === 'Water' ? html`Saved pickup · ${this.base.senseFalls ? 'Continuous ' + this.base.senseFalls + '%' : 'Impacts only'}.
-        <button class="link" @click=${() => emit(this, 'input-water', null)}>Edit water pickup ↗</button>` : nothing}
+      <button class="link" aria-description="Open Sens0R without switching the connected input." @click=${() => emit(this, 'open-apps', 'senseFalls')}>Water pickup · Sens0R ↗</button>
       ${silent || micConflict ? html`${micConflict ? 'Mute playback before an isolated mic test.' : ''}
         <button class="link" @click=${() => emit(this, 'open-mixer', null)}>Open Mixer ↗</button>` : nothing}
     </small>
     ${impact.length && !existing ? html`<small>Connecting can immediately drive ${impact.join(', ')}.</small>` : nothing}
-    ${!existing && mode !== 'Water' && (!c.mode || replacing) ? html`<div class="line">
+    ${!existing && (!c.mode || replacing) ? html`<div class="line">
       <button id="candidate" ?disabled=${blocked || micConflict} @click=${() => this.choose(true)}
         aria-description="Check this selection silently. No changes to the current connection or saved controls.">
         ${c.mode ? 'Test before replacing' : 'Test input'}

@@ -1,4 +1,6 @@
 import { brand } from '../brand'
+import type { ReplayOpus } from './replay-audio'
+
 export const replaySeconds = 6
 export const replayFps = 30
 const byteLimit = 12 * 1024 * 1024
@@ -12,13 +14,28 @@ const byteLimit = 12 * 1024 * 1024
 export class ReplayClock {
   private sourceUs = -1
   private elapsedUs = 0
+  private wallUs = 0
+  private resumedUs = 0
 
-  frame(mediaTime: number): number | undefined {
+  frame(mediaTime: number, presentationTime = mediaTime * 1000): number | undefined {
     const now = Math.round(mediaTime * 1e6)
     if (!Number.isSafeInteger(now) || now <= this.sourceUs) return
-    if (this.sourceUs >= 0) this.elapsedUs += Math.min(1_000_000, now - this.sourceUs)
+    const delta = this.sourceUs < 0 ? 0 : now - this.sourceUs
+    this.elapsedUs += Math.min(1_000_000, delta)
+    // AudioData uses the page clock while canvas mediaTime starts at zero.
+    // Advance the anchor with mediaTime so callback jitter cannot shift it.
+    this.wallUs += delta
+    const presentedUs = Math.round(presentationTime * 1000)
+    if (this.sourceUs < 0 || delta > 1_000_000 || Math.abs(presentedUs - this.wallUs) > 250_000) {
+      this.wallUs = this.resumedUs = presentedUs
+    }
     this.sourceUs = now
     return this.elapsedUs
+  }
+  audio(timestamp: number) {
+    if (this.sourceUs < 0 || !Number.isFinite(timestamp) ||
+      timestamp < this.resumedUs || timestamp >= this.wallUs + 1_000_000) return
+    return this.elapsedUs + timestamp - this.wallUs
   }
 }
 
@@ -29,11 +46,16 @@ export class ReplayBuffer {
   private bytes = 0
   private latest = -1
 
+  constructor(private readonly reservedBytes = 0) {}
+
+  get startUs() {
+    return this.groups[0]?.[0]?.timestamp ?? 0
+  }
   get seconds() {
     const first = this.groups[0]?.[0]
     return first ? (this.latest - first.timestamp) / 1e6 : 0
   }
-  private get durationMs() {
+  get durationMs() {
     // Include the display interval of the last frame.
     return Math.round((this.seconds + 1 / replayFps) * 1000)
   }
@@ -45,21 +67,22 @@ export class ReplayBuffer {
     group.push(chunk)
     this.latest = chunk.timestamp
     this.bytes += chunk.byteLength
-    while (this.durationMs > replaySeconds * 1000 || this.bytes > byteLimit) {
+    while (this.groups.length &&
+      (this.durationMs > replaySeconds * 1000 || this.bytes + this.reservedBytes > byteLimit)) {
       for (const frame of this.groups.shift()!) this.bytes -= frame.byteLength
     }
   }
-  clip(width: number, height: number) {
+  clip(width: number, height: number, sound?: ReplayOpus) {
     if (!this.seconds) return
     return {
-      file: webm(this.groups, this.durationMs, width, height),
+      file: webm(this.groups, this.durationMs, width, height, sound),
       seconds: this.durationMs / 1000,
     }
   }
 }
 
-// A single silent VP8 track. Give each keyframe its own cluster and cue
-// so that a retained window can be scrubbed and downloaded without re-encoding.
+// Each VP8 keyframe starts a cluster and cue. Optional Opus packets are
+// interleaved after it so the video remains independently seekable.
 function uint(value: number) {
   const bytes = new Uint8Array(4)
   new DataView(bytes.buffer).setUint32(0, value)
@@ -70,23 +93,53 @@ function element(id: number, ...parts: BlobPart[]) {
   // Four-byte EBML size field. The replay byte limit keeps this under 2^28 - 1.
   return new Blob([uint(id), uint(0x10000000 + payload.size), payload])
 }
-function webm(groups: EncodedVideoChunk[][], duration: number, width: number, height: number) {
+function float(value: number) {
+  const result = new DataView(new ArrayBuffer(8))
+  result.setFloat64(0, value)
+  return result
+}
+function block(frame: EncodedVideoChunk | EncodedAudioChunk, track: 1 | 2, time: number, padding = 0) {
+  const data = new Uint8Array(4 + frame.byteLength)
+  data[0] = 0x80 | track
+  new DataView(data.buffer).setInt16(1, time)
+  data[3] = !padding && (track === 2 || frame.type === 'key') ? 0x80 : 0
+  frame.copyTo(data.subarray(4))
+  if (!padding) return element(0xa3, data)
+  // DiscardPadding needs a BlockGroup instead of a SimpleBlock.
+  const trim = new DataView(new ArrayBuffer(4))
+  trim.setInt32(0, padding)
+  return element(0xa0, element(0xa1, data), element(0x75a2, trim))
+}
+function webm(groups: EncodedVideoChunk[][], duration: number, width: number, height: number, sound?: ReplayOpus) {
   const header = element(
     0x1a45dfa3,
     element(0x4282, 'webm'),
-    element(0x4287, uint(2)),
+    element(0x4287, uint(sound ? 4 : 2)),
     element(0x4285, uint(2)),
   )
-  const time = new DataView(new ArrayBuffer(8))
-  time.setFloat64(0, duration)
   const info = element(
     0x1549a966,
     element(0x2ad7b1, uint(1_000_000)), // 1 ms per tick
     element(0x4d80, brand.name),
     element(0x5741, brand.name),
-    element(0x4489, time),
+    element(0x4489, float(duration)),
   )
   const video = element(0xe0, element(0xb0, uint(width)), element(0xba, uint(height)))
+  // OpusHead pre-skip is always measured at 48 kHz. Matroska stores
+  // CodecDelay, SeekPreRoll and final DiscardPadding in nanoseconds.
+  const skip = sound ? new DataView(sound.head.buffer, sound.head.byteOffset).getUint16(10, true) : 0
+  const delay = Math.round(skip * 1e9 / 48000)
+  const audio = sound ? element(
+    0xae,
+    element(0xd7, uint(2)),
+    element(0x73c5, uint(2)),
+    element(0x83, uint(2)), // audio
+    element(0x86, 'A_OPUS'),
+    element(0x63a2, sound.head),
+    element(0x56aa, uint(delay)),
+    element(0x56bb, uint(80_000_000)),
+    element(0xe1, element(0xb5, float(48000)), element(0x9f, uint(2))),
+  ) : new Blob()
   const tracks = element(
     0x1654ae6b,
     element(
@@ -98,21 +151,36 @@ function webm(groups: EncodedVideoChunk[][], duration: number, width: number, he
       element(0x23e383, uint(Math.round(1e9 / replayFps))),
       video,
     ),
+    audio,
   )
   const start = groups[0]![0]!.timestamp
   const tick = (frame: EncodedVideoChunk) => Math.round((frame.timestamp - start) / 1000)
   const cues: Blob[] = []
   let offset = info.size + tracks.size
-  const clusters = groups.map((group) => {
+  const packets = sound?.packets ?? []
+  let packet = 0
+  let pending = packets[0]
+  const origin = pending?.timestamp ?? 0
+  const clusters = groups.map((group, index) => {
     const base = tick(group[0]!)
-    const blocks = group.map((frame) => {
-      const data = new Uint8Array(4 + frame.byteLength)
-      data[0] = 0x81 // track 1
-      new DataView(data.buffer).setInt16(1, tick(frame) - base)
-      data[3] = frame.type === 'key' ? 0x80 : 0
-      frame.copyTo(data.subarray(4))
-      return element(0xa3, data)
-    })
+    const nextKey = groups[index + 1]?.[0]
+    const blocks: Blob[] = []
+    for (const [i, frame] of group.entries()) {
+      blocks.push(block(frame, 1, tick(frame) - base))
+      if (!pending) continue
+      const next = group[i + 1] ?? nextKey
+      const until = next ? tick(next) : Infinity
+      while (pending) {
+        const elapsed = pending.timestamp - origin
+        const time = Math.round(elapsed / 1000)
+        if (time >= until) break
+        const padding = packet === packets.length - 1
+          ? Math.max(0, (elapsed + (pending.duration ?? 0)) * 1000 - delay - duration * 1e6)
+          : 0
+        blocks.push(block(pending, 2, time - base, padding))
+        pending = packets[++packet]
+      }
+    }
     const cluster = element(0x1f43b675, element(0xe7, uint(base)), ...blocks)
     const position = element(0xb7, element(0xf7, uint(1)), element(0xf1, uint(offset)))
     cues.push(element(0xbb, element(0xb3, uint(base)), position))

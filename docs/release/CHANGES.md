@@ -2,6 +2,13 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.19 · Sens0R, film and replay sound
+
+- Apps → Sens0R shows ten live scene signals. Map a level or hit to a control and see its actual response. Input keeps the microphone, tab, file and mixer connections.
+- Darkroom adds six stocks and six print presets. Blend the whole print with Film wet/dry or adjust only the stock response.
+- Instant replay includes stereo simulator sound if audio is already on when you arm it and the browser supports capture. The review starts muted.
+- Long illustrated dropdowns now scroll to the last option on short screens.
+
 ## 1.4.0-preview.18 · Local Forecast and Riveria
 
 - Apps → Local Forecast puts 14 regional weather presets, wind, visibility, storms and precipitation beside a live skyline.

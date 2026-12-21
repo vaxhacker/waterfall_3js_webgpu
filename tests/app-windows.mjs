@@ -8,6 +8,7 @@ export const apps = {
   designer:'waterfall-designer',
   spectra:'spectra-scope',
   lfo:'lfo-rack',
+  sensor:'sensor-studio',
   interface: 'interface-studio',
   metal: 'metal-studio',
   drone: 'drone-studio',

@@ -249,3 +249,55 @@ test('all scene choices survive links and preset auditions with independent dept
   near(m.modulate(absolute, 0, { value: -0.6, lane: () => 0 }).flow, 3)
   near(m.modulate(absolute, 0, { value: -0.6, lane: () => 0.5 }).flow, 6.5)
 })
+
+test('Sens0R meters idle lanes without arming routes, opening audio or warming a later trigger', () => {
+  const { s, sim, chain, tick } = setup({}, {flow: 13, wind: 3})
+  const release = chain.watchScene()
+  chain.syncWater(sim, s)
+  tick(40)
+  assert.ok(chain.monitoredWater.levels.senseSheet > 0)
+  assert.ok(chain.sensorReading(m.sensorIndex(4)).level > 0)
+  assert.ok(chain.sensorReading(m.sensorIndex(8)).level > 0)
+  assert.ok(chain.sensorReading(m.sensorIndex(15)).count > 0)
+  assert.equal(chain.mode, undefined)
+  assert.equal(chain.scene, undefined)
+  assert.equal(chain.pickup, undefined)
+  assert.equal(chain.lane(4), 0)
+  assert.equal(chain.keyLevel(5), undefined)
+  s.chainLanes = { audioSynth: 15 }
+  s.routes = { audioSynth: 16 }
+  chain.syncWater(sim, s)
+  assert.equal(chain.scene.trigger(15).count, 0)
+  tick()
+  assert.equal(chain.scene.trigger(15).count, 1)
+  const running = chain.scene.trigger(15)
+  release()
+  chain.syncWater(sim, s)
+  tick()
+  assert.equal(chain.scene.trigger(15), running)
+  assert.equal(chain.sensorReading(m.sensorIndex(4)), undefined)
+  assert.equal(chain.monitoredWater, undefined)
+  chain.syncWater(sim, { ...s, routes: {} })
+  assert.equal(sim.waterInput, undefined)
+})
+
+test('a visible monitor preserves routed water, triggers and detector history across swaps', async () => {
+  for (const [lanes, falls] of [[{ mist: 12, tintWaterHue: 8 }, 0], [{ mist: 1 }, 70], [{}, 0]]) {
+    const make = () => setup(lanes, { senseFalls: falls, flow: 8, wind: 2, senseReflections: 36 })
+    const a = make(), b = make()
+    for (const { chain } of [a,b]) await chain.connect('Water')
+    let release
+    for (let n=0;n<200;n++) {
+      if (n === 15) release = b.chain.watchScene()
+      if (n === 125) release()
+      for (const { chain, sim, s, tick } of [a,b]) {
+        chain.syncWater(sim,s)
+        if (n % 27 === 0) chain.impact(s,'senseDrops',.83,0,0)
+        tick()
+      }
+      assert.equal(b.chain.value, a.chain.value)
+      for (const id of Object.values(lanes)) assert.equal(b.chain.lane(id), a.chain.lane(id))
+      assert.equal(b.chain.scene?.trigger(12)?.count, a.chain.scene?.trigger(12)?.count)
+    }
+  }
+})

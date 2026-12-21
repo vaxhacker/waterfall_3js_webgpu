@@ -18,7 +18,7 @@ const labels = {
   input: [
     'Input',
     'O',
-    'Use sound or scene activity to move controls. Test a source silently and edit sidechain connections.',
+    'Connect a tab, file, mic or Mixer output. Test silently and shape sidechain signals.',
   ],
   mixer: [
     'Mixer',

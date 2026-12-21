@@ -17,7 +17,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 **Running on a smaller GPU?** Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a lighter scene or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
-[Before and after · Preview 17](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
+[Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](docs/reviews/WINDOWS-18.md) · [Scene comparisons](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
 **Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/reviews/RIVERIA-18.md) and try *Palm Springs ’86* under the same fall.
 
@@ -45,7 +45,7 @@ Keep a note about the shot in **Apps → DITT0**. Each preset has one editable d
 
 **Drop a [rubber duck](docs/GUIDE.md#drop-a-rubber-duck).** Open the arrow beside **Drop**, choose **Rubber duck** and drag across the pool to toss it. Watch the wake turn it back upright.
 
-**Play with the picture.** Try **Apps → Darkroom → Silver falls** for a grainy black and white print. Use **Apps → Screensavers** to switch a program on or off. In **Apps → Glitch & Bash**, try **Prism edges** and drag the joystick. [See the video devices](docs/VIDEO.md).
+**Play with the picture.** Try **Apps → Darkroom → White orchard** for brilliant leaves over deep water. [Compare prints](docs/reviews/DARKROOM-19.md). Use **Apps → Screensavers** to switch a program on or off. In **Apps → Glitch & Bash**, try **Prism edges** and drag the joystick. [See the video devices](docs/VIDEO.md).
 
 **Try a change while the scene runs.** Open [**Apps → Droplets**](docs/GUIDE.md#two-hands-on-the-water) and drag **Waist** to pinch the bead. Open **Apps → SKYYB0X1000** and drag the sun. To play the falling water, switch on **Mixer → Master → Audio** and open **Apps → Grains**. [Explore the instruments](docs/STUDIO-MAP.md) or [follow the light through the waterfall](docs/reviews/FALLING-LIGHT.md).
 
@@ -70,6 +70,8 @@ Start [After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1iw4ddd).
 Play music in another tab. Open **Input → Source**, choose **Tab audio → Share tab audio** and select the tab playing the music. Enable **Share tab audio** in the browser picker. Under **Response**, choose **Whole track**. Leave the simulator’s own sound off if you only want the picture to react.
 
 Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](docs/GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i)
+
+**Let the rain play.** Open [**Apps → Sens0R**](docs/audio/SENSOR.md) and map a rain hit to Spray. The ten scene signals work with a song playing or in silence.
 
 ## Get close to the water
 
@@ -160,7 +162,7 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 - **Search for a setting** in Simulation. Results show the path. Pin favorites or click a numeric readout to type an exact value.
 - **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Input** for a playing tab, a microphone, a local track or water impacts.
 - **For very quiet input try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
-- **Record the result** with **V** or arm replay with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
+- **Record the result** with **V** or arm [replay with stereo sound](docs/reviews/REPLAY-19.md) with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 
 ## Suspend the water
 

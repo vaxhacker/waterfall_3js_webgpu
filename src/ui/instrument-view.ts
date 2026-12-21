@@ -12,6 +12,7 @@ import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import './droplets'
+import './sensor-studio'
 import './local-forecast'
 import './orrery'
 import './interface-studio'
@@ -90,6 +91,7 @@ const elements = {
   apollo: literal`apollo-studio`,
   crickets: literal`mushikago-studio`,
   droplets: literal`droplet-studio`,
+  sensor: literal`sensor-studio`,
   forecast: literal`local-forecast`,
   drums: literal`break-editor`,
   infinity: literal`infinity-looper`,
@@ -107,7 +109,7 @@ const elements = {
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
-    sceneName: {}, standalone: {type:Boolean}, showStrip:{state:true}, app: {},
+    owner: {attribute:false}, sceneName: {}, standalone: {type:Boolean}, showStrip:{state:true}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
     playing: { type: Boolean },
@@ -121,6 +123,7 @@ export class InstrumentView extends AudioPanel {
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
+  declare owner?: object
   declare sceneName?: string
   declare standalone?: boolean
   declare private showStrip: boolean
@@ -179,6 +182,9 @@ export class InstrumentView extends AudioPanel {
     const tag = elements[this.app]
     if (this.app === 'lfo' || this.app === 'droplets') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
+    if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
+      .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
+      .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .airMotion=${this.airMotion} .pins=${this.pins}></local-forecast>`

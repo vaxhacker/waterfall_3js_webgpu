@@ -708,7 +708,7 @@ export function equations(
   lens(
     'Grain amplitude',
     (s.look === 'Film' ? '.42' : '.36') + ' · grain · √(ISO/100) · (1 − bypass)',
-    s.filmBypass ? 0 : (s.look === 'Film' ? 0.42 : 0.36) * (s.grain / 100) * Math.sqrt(s.iso / 100),
+    s.filmBypass ? 0 : (s.look === 'Film' ? 0.42 : 0.36) * (s.grain / 100) * (s.filmWet / 100) * Math.sqrt(s.iso / 100),
   )
   lens(
     'Blur radius at 2 m',

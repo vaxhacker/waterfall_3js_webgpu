@@ -90,14 +90,20 @@ footer .primary:hover {
 }
 @media (max-width: 440px) {
   .transport {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, max-content) minmax(0, 1fr) max-content;
   }
   .transport input {
-    flex-basis: 100%;
-    order: -1;
+    grid-area: 1 / 1 / 2 / 5;
+    min-width: 0;
   }
   .transport span {
-    margin-right: auto;
+    grid-area: 1 / 5;
+    justify-self: end;
+  }
+  .transport select {
+    grid-column: 5;
+    justify-self: end;
   }
   footer {
     justify-content: start;

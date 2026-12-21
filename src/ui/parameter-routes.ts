@@ -3,6 +3,8 @@ import { assignable, channels, type Channel } from '../sim/modulation'
 import { isMacro } from '../sim/macro-dials'
 import { firstSceneLane, scoreSource } from '../sim/scene-signals'
 import { controls, type Parameter, type RouteRange, type Settings } from '../sim/settings'
+import type { Sidechain } from '../sim/sidechain'
+import { sensorRoute } from './sensor-layout'
 import { emit } from './events'
 import { icon } from './icons'
 import './route-range'
@@ -43,6 +45,19 @@ export class ParameterRoutes extends LitElement {
   declare ranges?: Partial<Record<number, RouteRange>>
   declare sources?: Settings
   declare protected editing: number
+  private chain: Sidechain | undefined
+  private readonly status = () => this.requestUpdate()
+  private linkSource(visible: boolean) {
+    if (visible && !this.chain) {
+      emit(this, 'get-chain', (chain: Sidechain) => {
+        this.chain = chain
+        chain.addEventListener('status', this.status)
+      })
+    } else if (!visible && this.chain) {
+      this.chain.removeEventListener('status', this.status)
+      this.chain = undefined
+    }
+  }
   private hold = 0
   private held = false
 
@@ -65,7 +80,7 @@ export class ParameterRoutes extends LitElement {
     // Sliders receive the whole scene for the open amount editor and
     // macro hints. The value, route mask, ranges and amounts have their
     // own bindings. Keep the latest sources without redrawing idle knobs.
-    return changed.size !== 1 || !changed.has('sources') || !!this.editing || isMacro(this.param)
+    return changed.size !== 1 || !changed.has('sources') || !!this.editing || !!this.mapping || isMacro(this.param)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     // Lit can reuse this slider for another LFO channel or EQ band.
@@ -77,9 +92,11 @@ export class ParameterRoutes extends LitElement {
       this.editing = 0
     }
     this.listenOutside(!!this.editing)
+    this.linkSource(!!this.mapping || this.editing === 16)
   }
   override disconnectedCallback() {
     this.cancelHold()
+    this.linkSource(false)
     this.listenOutside(false)
     this.editing = 0
     super.disconnectedCallback()
@@ -222,12 +239,13 @@ export class ParameterRoutes extends LitElement {
   }
 
   private inputLink(label: string) {
-    return html`<button class="input-link" type="button" aria-label=${'Open Input for ' + label}
-      aria-description="Edit this connection in Input without changing the route."
+    const app = sensorRoute(this.sources?.chainLanes?.[this.param] ?? 0, this.chain?.mode === 'Water') ? 'Sens0R' : 'Input'
+    return html`<button class="input-link" type="button" aria-label=${'Open ' + app + ' for ' + label}
+      aria-description="Edit this connection in ${app} without changing the route."
       @click=${() => {
         this.editing = 0
         emit(this, 'open-input', { target: this.param })
-      }}>Input ↗</button>`
+      }}>${app} ↗</button>`
   }
   protected routeRow(label: string, inline = false) {
     return html`<div part="sockets" class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">

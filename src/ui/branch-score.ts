@@ -13,7 +13,7 @@ function guidance(s: Settings, routed: boolean, occupied: boolean) {
   if (!s.vineReach) return 'Raise Vine reach in Climbing & hanging vines to let the stems grow.'
   if (!s.vineWall && !s.vineRock) return 'Raise Vine wall coverage or Vine cliff coverage to choose a surface.'
   if (routed) {
-    if (!s.sceneDepth) return 'Raise Scene depth in Sound to hear the accents.'
+    if (!s.sceneDepth) return 'Raise Scene depth in Sens0R to hear the accents.'
     if ((s.routeAmounts.audioSynth?.[16] ?? 1) <= 0)
       return 'Set a positive amount on the pink dot for Synth level to play a note on each trigger.'
     if (!s.audioLevel) return 'Master is at zero. Raise it in Mixer to hear the accents.'

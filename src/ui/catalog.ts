@@ -175,7 +175,7 @@ const sourceNames = new Set([
   'audio', 'sound', 'sidechain', 'side chain', 'audio input', 'audio input sidechain',
   'audio visualizer', 'audio visualiser', 'visualizer', 'visualiser', 'open audio visualizer',
   'open audio input sidechain', 'music', 'microphone', 'mic', 'connect mic', 'tab audio',
-  'share tab audio', 'water impacts', 'music visualizer', 'music visualiser', 'music response', ...otherInputs,
+  'share tab audio', 'music visualizer', 'music visualiser', 'music response', ...otherInputs,
 ])
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
@@ -290,7 +290,8 @@ const synonyms: Partial<Record<Field, string>> = {
   chainAdapt: 'music volume sensitivity mic microphone tab audio',
   chainHysteresis: 'gate closing margin',
   chainAdsr: 'trigger blend envelope',
-  senseContacts: 'water impacts sensors',
+  senseContacts: 'water impacts sensors sens0r sensor',
+  sceneGain: 'sens0r sensor sidechain scene sensors scene activity trigger follower',
   audioLevel: 'sound master volume playback speakers',
   audioTempo: 'music tempo bpm',
   audioConverterRate: 'sampler resampling downsample decimate clock frequency',

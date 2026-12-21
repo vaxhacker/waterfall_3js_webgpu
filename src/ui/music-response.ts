@@ -93,8 +93,9 @@ function resolve(s: Settings, response: Response, state: ResponseState) {
 }
 
 export class MusicResponse extends SettingsPanel {
-  static override properties = { base: { attribute: false }, state: { attribute: false }, mode: {} }
+  static override properties = { sensor: { type: Boolean }, base: { attribute: false }, state: { attribute: false }, mode: {} }
   static override styles = [...super.styles, tools, styles]
+  declare sensor: boolean
   declare base: Settings
   declare state: ResponseState
   declare mode?: Source
@@ -119,17 +120,19 @@ export class MusicResponse extends SettingsPanel {
     const label = (key: Parameter) => targetLabel(s, key)
     return html`<section>
       <small>${response.description}</small>
+      ${this.sensor && this.mode && this.mode !== 'Water' && !sceneSuggestions.some(r => r.title === response.name)
+        ? html`<small>${this.mode} stays connected. These targets will follow it until you switch to Water.</small>` : nothing}
       <div class="scope">
-        <label>Apply to
-          <select aria-label="Response scope" ?disabled=${scopes.length === 1}
+        ${scopes.length > 1 ? html`<label>Apply to
+          <select aria-label="Response scope"
             @change=${(e: Event) => { this.state.scope = (e.currentTarget as HTMLSelectElement).value as Scope; this.requestUpdate() }}>
             ${scopes.map(scope => html`<option .selected=${scope === this.state.scope}>${scope}</option>`)}
           </select>
-        </label>
+        </label>` : nothing}
         <button class="primary" ?disabled=${!any} @click=${() => this.apply(response)}>Apply response</button>
       </div>
       <div class="note" role="status">${any
-        ? `${detector} detector changes · ${routes.length} new or changed targets · ${picture.length} picture edits` +
+        ? this.sensor ? `${routes.length} new or changed targets` : `${detector} detector changes · ${routes.length} new or changed targets · ${picture.length} picture edits` +
           (removed.length ? ' · ' + removed.length + ' removals' : '')
         : 'No changes to apply.'}
       </div>
@@ -148,20 +151,22 @@ export class MusicResponse extends SettingsPanel {
     const base = this.base
     const current = detectors.find(r => matchesRecipe(base, r.detector!.patch))
     const selected = this.state.selected
-    return html`<div class="line"><strong>Response</strong><small>Detector · ${current?.name ?? (matchesRecipe(base, detectorDefaults) ? 'Default' : 'Custom')}</small></div>
-      <label>Response preset
-        <select aria-label="Response preset" @change=${(e: Event) => this.show((e.currentTarget as HTMLSelectElement).value)}>
+    const shown = groups.filter(name => (name === 'Water and scene') === !!this.sensor)
+    return html`${!this.sensor ? html`<div class="line"><strong>Response</strong><small>Detector · ${current?.name ?? (matchesRecipe(base, detectorDefaults) ? 'Default' : 'Custom')}</small></div>` : nothing}
+      <label>${this.sensor ? 'Route preset' : 'Response preset'}
+        <select aria-label="Response preset" aria-description="Review suggested changes before adding or replacing routes."
+          @change=${(e: Event) => this.show((e.currentTarget as HTMLSelectElement).value)}>
           <option value="" .selected=${!selected}>Choose a response…</option>
-          ${groups.map(name => html`<optgroup label=${name}>${responses.filter(r => r.group === name)
+          ${shown.map(name => html`<optgroup label=${name}>${responses.filter(r => r.group === name)
             .map(r => html`<option value=${r.name} .selected=${selected === r}>${r.name}</option>`)}</optgroup>`)}
         </select>
       </label>
-      ${selected ? this.plan(selected) : html`<small>Browse detector settings, music mappings and visual looks. Review the changes before applying.</small>`}
-      <section>
+      ${selected ? this.plan(selected) : nothing}
+      ${!this.sensor ? html`<section>
         <strong>Music tour</strong>
         <small>Loads eight scenes. Macro 1 adjusts intensity. The current input stays connected.</small>
         <button @click=${() => emit(this, 'play-tour', musicTour)}>Play ${musicTour.name}</button>
-      </section>`
+      </section>` : nothing}`
   }
 }
 customElements.define('music-response', MusicResponse)

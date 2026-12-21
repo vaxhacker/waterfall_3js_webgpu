@@ -71,6 +71,8 @@ import './ui/skipping'
 import './ui/tip'
 import './ui/inspector'
 import './ui/studio-window'
+import { sensorRoute } from './ui/sensor-layout'
+import type { SensorStudio } from './ui/sensor-studio'
 import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
@@ -1061,6 +1063,8 @@ export class CascadeLab extends LitElement {
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
       await view.updateComplete
+      const sensor = view.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
+      if (sensor && await sensor.reveal(field)) return
       const motor = view.shadowRoot?.querySelector<import('./ui/orrery').OrreryStudio>('orrery-studio')
       if (motor && await motor.reveal(field)) return
       const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
@@ -1119,6 +1123,16 @@ export class CascadeLab extends LitElement {
   private toggleMacros = () => this.toggleStudio('macros')
   private toggleInput = () => this.toggleStudio('input')
   private async openInput(destination: InputDestination) {
+    if (typeof destination === 'string' && instrumentFor(destination, this.lab.settings) === 'sensor')
+      return this.openInstrument('sensor', destination)
+    if (destination && typeof destination === 'object' &&
+      sensorRoute(this.editable.chainLanes[destination.target] ?? 0, this.lab.chain.mode === 'Water')) {
+      await this.openInstrument('sensor')
+      const view = this.renderRoot.querySelector<LitElement>('#sensor instrument-view')
+      await view?.updateComplete
+      await view?.shadowRoot?.querySelector<SensorStudio>('sensor-studio')?.openTarget(destination.target)
+      return
+    }
     const panel = await this.showStudio('input')
     await panel?.querySelector<SideChain>('side-chain')?.reveal(destination)
   }
@@ -2213,7 +2227,9 @@ export class CascadeLab extends LitElement {
                     id=${id} class="instrument" .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${!!this.popup}>
-                    <instrument-view standalone .app=${id} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
+                    <instrument-view standalone .app=${id} .owner=${id === 'sensor' ? lab.crossfader?.active ?? this.inputScene : undefined}
+                      @open-mixer=${this.openMixer} @open-color=${this.openColor}
+                      @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}

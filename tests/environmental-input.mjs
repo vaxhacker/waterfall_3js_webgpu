@@ -14,6 +14,7 @@ export async function checkTabInput() {
       resolveDir: process.cwd(),
       contents: `
         import './src/ui/sidechain'
+        import './src/ui/sensor-studio'
         import './src/ui/studio-window'
         import {updateWindowStyle} from './src/ui/window-theme'
         import { Sidechain } from './src/sim/sidechain'
@@ -36,7 +37,16 @@ export async function checkTabInput() {
         window.changes = []
         panel.pins=[]
         panel.settings=settings
-        window.externalEdit = detail => { panel.settings = settings = { ...settings, ...detail } }
+        const sensor = window.sensor = document.createElement('sensor-studio')
+        sensor.style.cssText = 'position:fixed;inset:5px;overflow:auto;z-index:1000;max-width:850px'
+        sensor.addEventListener('get-chain', ({detail})=>detail(c))
+        sensor.addEventListener('tune', ({detail})=>window.externalEdit(detail))
+        sensor.settings = settings
+        panel.addEventListener('open-apps', ({detail})=>{
+          document.body.append(sensor)
+          sensor.reveal(detail)
+        })
+        window.externalEdit = detail => { sensor.settings = panel.settings = settings = { ...settings, ...detail } }
         panel.addEventListener('tune', ({ detail }) => {
           window.changes.push(Object.keys(detail))
           window.externalEdit(detail)
@@ -133,6 +143,9 @@ export async function checkTabInput() {
     })
     await page.addScriptTag({ content: outputFiles[0].text })
     const side = page.locator('side-chain')
+    const sensor = page.locator('sensor-studio')
+    const sensorButton = name => sensor.getByRole('button', {name,exact:true})
+    const closeSensor = () => sensor.evaluate(el => el.remove())
     const button = (name) => side.getByRole('button', { name, exact: true })
     const choose = mode => side.getByLabel('Choose source', {exact:true}).selectOption(mode)
     const tab = name => side.getByRole('tab', {name,exact:true}).click()
@@ -246,9 +259,14 @@ export async function checkTabInput() {
       assert.equal(state.live, 0)
     }
     await request('delay')
+    await button('Water pickup · Sens0R ↗').click()
+    assert.ok(await sensorButton('Connect Water').isDisabled())
+    assert.equal(await page.evaluate(() => window.source.pending),'Tab')
+    await closeSensor()
     await button('Cancel request').click()
-    await choose('Water')
-    await button('Connect Water').click()
+    await button('Water pickup · Sens0R ↗').click()
+    await sensorButton('Connect Water').click()
+    await closeSensor()
     await page.evaluate(() => {
       window.lastVideo = null
       window.grant()
@@ -294,7 +312,38 @@ export async function checkTabInput() {
     await button('Use this source').click()
     await page.waitForFunction(() => window.source.mode === 'Tab' && window.source.level > 0)
     assert.equal((await status()).live,1)
-    await button('Disconnect input').click()
+    const afterAudio = await settings()
+    await button('Water pickup · Sens0R ↗').click()
+    await sensor.getByText(/disconnects Tab input/).waitFor()
+    assert.equal((await status()).audio,'live')
+    assert.equal(await settings(),afterAudio)
+    await sensor.getByRole('slider', { name:'Falling sheet' }).press('ArrowRight')
+    const beforeContact = await settings()
+    await sensor.getByRole('tab',{name:'Contacts'}).click()
+    await sensor.getByLabel('Impact preset',{exact:true}).selectOption({label:'Droplet taps'})
+    assert.equal(await sensorButton('Apply Impact preset').count(),0)
+    assert.equal((await status()).mode,'Tab')
+    assert.equal((await status()).audio,'live')
+    assert.equal(JSON.parse(await settings()).chainAdsr,23)
+    assert.deepEqual(JSON.parse(await settings()).routes,JSON.parse(beforeContact).routes)
+    await sensorButton('Undo Impact preset').press('Enter')
+    assert.equal(await settings(),beforeContact)
+    await sensorButton('Rain').click()
+    await sensorButton('Trigger').press('Enter')
+    await sensorButton('Map Rain trigger').waitFor()
+    assert.equal((await status()).mode,'Tab')
+    assert.equal((await status()).audio,'live')
+    const edited = await settings()
+    assert.notEqual(edited, afterAudio)
+    await sensor.screenshot({path:'.cache/sensor-external.png'})
+    await sensorButton('Replace Tab with Water').press('Enter')
+    await page.waitForFunction(() => window.source.mode === 'Water' && window.lastAudio.readyState === 'ended')
+    assert.equal((await status()).live,0)
+    assert.equal(await settings(), edited)
+    assert.equal(await side.getByLabel('Choose source',{exact:true}).inputValue(), 'Tab')
+    await sensorButton('Disconnect Water').click()
+    await closeSensor()
+    assert.equal(await settings(),edited)
     await checkDetector(page)
     await checkMusicLevels(page)
     await choose('File')

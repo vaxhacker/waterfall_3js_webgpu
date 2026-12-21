@@ -109,13 +109,15 @@ export class MasterCompressor extends SettingsPanel {
     if(!mode)return 'Waiting for an audio input. This strip passes through unchanged.'
     if(mode==='Mic')return 'Microphone capture mutes playback. Use a tab or file to hear compression.'
     if(mode==='Mix')return 'The detector hears the full mix before Master compression.'
-    if(mode==='Water'&&!this.settings.senseFalls&&(key===1||key===3))return 'Waterfall pickup is at zero. Enable flow in Input for Crest and Spray.'
+    if(mode==='Water'&&!this.settings.senseFalls&&(key===1||key===3))return 'Waterfall pickup is at zero. Enable flow in Sens0R for Crest and Spray.'
     return mode+' input drives reduction. Input sets sensitivity, attack and release.'
   }
   protected override render(){
     const s=this.settings, k=deviceKeys(this.track)
     const active=s[k.audioGlueMix]>0 && s[k.audioGlueBypass]<0.5
     const source=detectorLanes[Math.round(s[k.audioGlueSource])]??-1
+    const field = source >= firstSceneLane ? 'sceneGain' : source >= 0 && this.chain?.mode === 'Water' ? 'senseFalls' : null
+    const app = field ? 'Sens0R' : 'Input'
     return html`
       <device-strip label="Glue" .field=${k.audioGlueBypass} .enabled=${active} .subject=${trackName(this.track)+' Glue'}
         hint="Compress this strip. Off keeps the settings and passes the original through. Turning on at zero mix restores 100%."
@@ -142,8 +144,8 @@ export class MasterCompressor extends SettingsPanel {
           <div class="meter">
             <glue-gauge .track=${this.track} .audio=${this.running===false?undefined:this.audio} .enabled=${active}></glue-gauge>
             <div class="legend">${this.describe(source)}
-              <button class="open-input" aria-description="Open Input without changing the Glue key."
-                @click=${() => emit(this, 'open-input', source >= firstSceneLane ? 'sceneGain' : null)}>Open Input ↗</button>
+              <button class="open-input" aria-description="Open ${app} without changing the Glue key."
+                @click=${() => emit(this, 'open-input', field)}>Open ${app} ↗</button>
             </div>
           </div>
           <div class="bank time">
