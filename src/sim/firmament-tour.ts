@@ -204,7 +204,7 @@ const ceiling = house(
 const compass = house(
   'Compass and Straightedge',
   'Stone desert · Ice halo over three pyramids',
-  'The ring around the sun opens until it touches the tallest pyramid, then closes. Two false suns beside it flare on every downbeat.',
+  'The ring around the sun closes until it rests on the tallest pyramid, then opens and sinks behind all three. Two false suns flare on every downbeat.',
   'Ambient drift',
   {
     theme: 'Amber',
@@ -264,7 +264,7 @@ const compass = house(
     routeRanges: {
       haloRadius: { 1: { min: 14, max: 19.5, curve: 1, scale: 1 } },
       audioSynthTone: { 1: { min: 2200, max: 6200, curve: 1, scale: 1 } },
-      sundogs: { 8: { min: 1.3, max: 2.3, curve: 2, scale: 1 } },
+      sundogs: { 8: { min: 0.3, max: 2, curve: 2, scale: 1 } },
     },
     aerialHaze: 0.9,
     hazeHue: 44,
