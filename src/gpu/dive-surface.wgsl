@@ -61,7 +61,7 @@ fn belowSurface(v:Pool,n:vec3f,view:vec3f,pixel:f32)->ZonePixel{
   let cosine=sat(dot(incident,normal));
   let optical=internalInterface(cosine,g.fluid.w);
   let reflected=reflect(incident,-normal);
-  let pigment=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x);
+  let pigment=pouredTint();
   let bed=(.23*pigment+vec3f(.014,.051,.048))*(.34+.66*g.droplet.w);
   let bounced=interfaceScene(p,reflected,false,bed);
   var color=bounced;

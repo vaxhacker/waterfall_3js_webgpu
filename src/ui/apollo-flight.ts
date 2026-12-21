@@ -1,5 +1,5 @@
-import { html, LitElement, svg } from 'lit'
-import { apolloReels } from '../sim/apollo-design'
+import { html, LitElement, svg, type PropertyValues } from 'lit'
+import { apollo, apolloReels, apolloTapes, genesisReel } from '../sim/apollo-design'
 import { emit } from './events'
 import { craft } from './apollo-craft'
 import { paintMoon } from './apollo-moon'
@@ -8,35 +8,45 @@ import { requiredElements } from './required-element'
 import style from './styles/apollo-flight.css'
 
 const phases: Record<number, string> = {
-  2: 'Outbound', 3: 'Lunar approach', 5: 'Lunar orbit', 7: 'Earth return',
+  2: 'Outbound', 3: 'Lunar approach', 4: 'Lunar orbit', 5: 'Lunar orbit', 7: 'Earth return',
 }
-const markers = apolloReels.map((_reel, i) => {
-  const angle = Math.PI - .29 + (Math.PI + .58) * i / (apolloReels.length - 1)
-  return { x: 150 + 130 * Math.cos(angle), y: 113 + 92 * Math.sin(angle) }
-})
-const guide = 'Choose a start reel on the arc. Drag to preview, release to tune, Escape to cancel. Arrow keys step between reels.'
+function markers(length: number) {
+  return Array.from({ length }, (_, i) => {
+    const angle = Math.PI - .29 + (Math.PI + .58) * i / (length - 1)
+    return { x: 150 + 130 * Math.cos(angle), y: 113 + 92 * Math.sin(angle) }
+  })
+}
+const reels = markers(apolloReels.length)
+const calls = markers(apollo.controls.audioApolloCall[2] + 1)
 
 /** The arc indexes recordings, not spacecraft positions. Moving across it
  * never fetches a reel until release. The waveform keeps following audio. */
 class ApolloFlight extends LitElement {
-  static override properties = { reel: { type: Number }, preview: { state: true } }
+  static override properties = { reel: { type: Number }, call: { type: Number }, preview: { state: true } }
   static override styles = style
   declare reel: number
+  declare call: number
   declare private preview: number | undefined
   private pointer: number | undefined
+  private get genesis() { return this.reel === genesisReel }
+  private get active() { return this.genesis ? this.call : this.reel }
+  private get marks() { return this.genesis ? calls : reels }
 
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('reel') && (changed.get('reel') === genesisReel) !== this.genesis) this.cancel()
+  }
   protected override firstUpdated() {
     paintMoon(requiredElements(this.renderRoot)('canvas'))
   }
   private choose(index: number) {
-    if (this.reel !== index) emit(this, 'choose-reel', index)
+    if (this.active !== index) emit(this, this.genesis ? 'choose-call' : 'choose-reel', index)
   }
   private locate(event: PointerEvent) {
     const r = (event.currentTarget as HTMLElement).getBoundingClientRect()
     const x = 300 * (event.clientX - r.left) / r.width
     const y = 200 * (event.clientY - r.top) / r.height
     let distance = Infinity, next = 0
-    for (const [i, mark] of markers.entries()) {
+    for (const [i, mark] of this.marks.entries()) {
       const d = Math.hypot(x - mark.x, y - mark.y)
       if (d < distance) { distance = d; next = i }
     }
@@ -69,10 +79,10 @@ class ApolloFlight extends LitElement {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     if (event.key === 'Escape' && this.pointer !== undefined) this.cancel()
     else {
-      const last = apolloReels.length - 1
+      const last = this.marks.length - 1
       const delta: Record<string, number> = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }
       const next = event.key === 'Home' ? 0 : event.key === 'End' ? last :
-        Object.hasOwn(delta, event.key) ? this.reel + (delta[event.key] ?? 0) : undefined
+        Object.hasOwn(delta, event.key) ? this.active + (delta[event.key] ?? 0) : undefined
       if (next === undefined) return
       this.cancel()
       this.choose(Math.min(last, Math.max(0, next)))
@@ -85,15 +95,17 @@ class ApolloFlight extends LitElement {
     super.disconnectedCallback()
   }
   protected override render() {
-    const index = this.preview ?? this.reel
-    const tape = apolloReels[index]
+    const index = this.preview ?? this.active
+    const tape = apolloTapes[this.genesis ? genesisReel : index]
     if (!tape) return
     const day = tape.day
-    const title = this.preview === undefined ? phases[day] : tape.title
-    // Arc spacing follows twelve discrete programme slots, not durations.
-    return html`<div tabindex="0" role="slider" aria-label="Mission reel" aria-valuemin="1"
-      aria-valuemax=${apolloReels.length} aria-valuenow=${index + 1}
-      aria-valuetext=${`Reel ${index + 1}, ${tape.title}, day ${day}`}
+    const name = this.genesis ? tape.calls[index]?.name : tape.title
+    const title = this.preview === undefined ? phases[day] : name
+    const kind = this.genesis ? 'call' : 'reel'
+    const guide = `Choose a start ${kind} on the arc. Drag to preview, release to tune, Escape to cancel. Arrow keys step between ${kind}s.`
+    return html`<div tabindex="0" role="slider" aria-label=${`Mission ${kind}`} aria-valuemin="1"
+      aria-valuemax=${this.marks.length} aria-valuenow=${index + 1}
+      aria-valuetext=${`${this.genesis ? 'Call' : 'Reel'} ${index + 1}, ${name}, day ${day}`}
       data-tip=${guide} aria-description=${guide}
       @pointerdown=${this.start} @pointermove=${this.move} @pointerup=${this.stop}
       @pointercancel=${this.stop} @lostpointercapture=${this.stop} @blur=${this.cancel} @keydown=${this.key}>
@@ -106,12 +118,12 @@ class ApolloFlight extends LitElement {
           <path d="M44 158Q230 1 248 101T99 169" stroke-dasharray="4 3"/>
         </g>
         ${craft(day)}
-        ${markers.map(({ x, y }, i) => svg`<g class=${i === index ? 'active' : ''}
+        ${this.marks.map(({ x, y }, i) => svg`<g class=${i === index ? 'active' : ''}
           transform=${`translate(${x} ${y})`}>
           <circle r="11"/><text y=".36em" text-anchor="middle">${two(i + 1)}</text>
         </g>`)}
       </svg>
-      <footer><span>Day ${two(day)}</span><b>${title}</b><em>Tune reel</em></footer>
+      <footer><span>Day ${two(day)}</span><b>${title}</b><em>Tune ${kind}</em></footer>
     </div>`
   }
 }

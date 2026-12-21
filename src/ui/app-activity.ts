@@ -1,3 +1,4 @@
+import { blendNames } from '../sim/liquid-mix'
 import { sceneMask } from '../sim/scene-signals'
 import { syrupShare } from '../sim/syrup'
 import { displayActive } from '../sim/philter'
@@ -82,7 +83,8 @@ export function sceneActivity(id: AppId, s?: Settings) {
     }
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'designer': return s.flow ? 'Water flow' : ''
-    case 'liquid': return s.liquidMix >= 100 ? s.liquidB : s.liquidMix ? s.liquid + ' + ' + s.liquidB : s.liquid
+    case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
+    case 'liquid': return blendNames(s).join(' + ')
     case 'walker': return syrupShare(s) > 0 ? 'Syrup' : ''
     case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''

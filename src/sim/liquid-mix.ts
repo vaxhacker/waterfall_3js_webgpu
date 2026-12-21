@@ -3,6 +3,10 @@ import { liquids, type Liquid } from './liquids'
 
 export const mixtureDefaults = {
   liquidB: 'Honey' as Liquid,
+  liquidC: 'Oil' as Liquid,
+  liquidD: 'Maple syrup' as Liquid,
+  mixDoseC: 0,
+  mixDoseD: 0,
   liquidMix: 0,
   mixBias: 0,
   mixPattern: 0,
@@ -16,6 +20,8 @@ export const mixtureDefaults = {
   mixSurface: 0,
 }
 export const mixtureControls = {
+  mixDoseC: ['Dose C', 0, 200, 0.1, 'mL'],
+  mixDoseD: ['Dose D', 0, 200, 0.1, 'mL'],
   liquidMix: ['Liquid B share', 0, 100, 0.1, '%'],
   mixBias: ['Ratio bias', -4, 4, 0.01, 'EV'],
   mixPattern: ['Marbling', 0, 1, 0.01, ''],
@@ -30,8 +36,11 @@ export const mixtureControls = {
 } as const
 export const mixtureAdvice: Record<keyof typeof mixtureDefaults, string> = {
   liquidB: 'Pick the second fluid. The main liquid and its physical controls stay editable as ingredient A.',
-  liquidMix:
-    'Set the proportion of B. At the ends the other ingredient contributes nothing. The meter includes ratio bias.',
+  liquidC: 'Choose the liquid for inlet C. It enters the base blend as you raise Dose C.',
+  liquidD: 'Choose the liquid for inlet D. It enters the base blend as you raise Dose D.',
+  mixDoseC: 'Meter C into the 100 mL base without changing the ratio between A and B.',
+  mixDoseD: 'Meter D into the 100 mL base. The beaker shows each ingredient’s share of the final volume.',
+  liquidMix: 'Set the B share of the 100 mL base. Ratio bias shifts the split before any additions.',
   mixBias: 'Multiply the B to A ratio by two per stop. Useful for fine control near the ends.',
   mixPattern: 'At zero the colors blend evenly. At one, the ingredients form distinct flowing ribbons.',
   mixScale: 'Set the width of a patch of liquid B on the surface in metres.',
@@ -141,6 +150,21 @@ export const mixtureRecipes = {
     mixSwirl: 0.61,
     mixFoam: 0.12,
   },
+  'Prism tide': {
+    liquid: 'Water', liquidB: 'Plasma', liquidMix: 45, liquidC: 'Oil', mixDoseC: 35,
+    liquidD: 'Kool-Aid', mixDoseD: 85, mixPattern: 0.94, mixScale: 0.64, mixSwirl: 1.27,
+    mixStretch: 2.6, mixSpeed: 0.61, mixFoam: 0.15,
+  },
+  'Maple cream': {
+    liquid: 'Maple syrup', liquidB: 'Honey', liquidMix: 30, liquidC: 'Water', mixDoseC: 55,
+    liquidD: 'Elmer’s Glue', mixDoseD: 75, mixPattern: 0.88, mixScale: 1.7, mixSwirl: 0.41,
+    mixStretch: 4.5, mixSpeed: 0.26, mixFoam: 0.24, mixDrag: 0.65,
+  },
+  'Ember glass': {
+    liquid: 'Magma', liquidB: 'Liquid metal', liquidMix: 35, liquidC: 'Oil', mixDoseC: 24,
+    liquidD: 'Plasma', mixDoseD: 96, mixPattern: 0.98, mixScale: 0.94, mixSwirl: 0.79,
+    mixStretch: 3.7, mixBoundary: 0.026, mixSpeed: 0.47,
+  },
   'Ion storm': {
     liquid: 'Oil',
     liquidB: 'Plasma',
@@ -159,19 +183,80 @@ export function fraction(s: Settings) {
   const w = t * 2 ** s.mixBias
   return w / (1 - t + w)
 }
+export function hasMixture(s: Settings) {
+  return s.liquidMix > 0 || s.mixDoseC > 0 || s.mixDoseD > 0
+}
+
+export function blendVolume(s: Settings) {
+  return 100 + s.mixDoseC + s.mixDoseD
+}
+
+/** Volume fractions after dosing. Keep the historical two-inlet case exact. */
+export function blendFractions(s: Settings) {
+  const w = fraction(s)
+  if (!s.mixDoseC && !s.mixDoseD) return [1 - w, w, 0, 0] as const
+  const volume = blendVolume(s)
+  return [(1 - w) * 100 / volume, w * 100 / volume, s.mixDoseC / volume, s.mixDoseD / volume] as const
+}
+
+export function blendNames(s: Settings) {
+  const inputs = [s.liquid, s.liquidB, s.liquidC, s.liquidD]
+  const weights = blendFractions(s)
+  return [...new Set(inputs.filter((_, i) => weights[i]! > 0))]
+}
+
 export function shareOf(s: Settings, liquid: Liquid) {
   const w = fraction(s)
-  return (s.liquid === liquid ? 1 - w : 0) + (s.liquidB === liquid ? w : 0)
+  const base = (s.liquid === liquid ? 1 - w : 0) + (s.liquidB === liquid ? w : 0)
+  if (!s.mixDoseC && !s.mixDoseD) return base
+  return (100 * base + (s.liquidC === liquid ? s.mixDoseC : 0)
+    + (s.liquidD === liquid ? s.mixDoseD : 0)) / blendVolume(s)
 }
 // Mix the Lorentz–Lorenz term by volume, then solve for n.
 const polar = (n: number) => (n * n - 1) / (n * n + 2)
 const between = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 /** Apply exactly once after modulation, keeping the primary sliders editable. */
 export function liquidState(s: Settings): Settings {
-  if (!s.liquidMix) return s
+  if (!hasMixture(s)) return s
   return { ...s, ...mixtureProperties(s) }
 }
+// Each pair of unlike materials contributes 4φᵢφⱼ. Splitting a dose
+// between two inlets must not manufacture a new interface.
+export function contactFactor(s: Settings, weights = blendFractions(s)) {
+  const ids = [s.liquid, s.liquidB, s.liquidC, s.liquidD]
+  let pairs = 0
+  for (let i = 1; i < ids.length; i++)
+    for (let j = 0; j < i; j++)
+      if (ids[i] !== ids[j]) pairs += weights[i]! * weights[j]!
+  return Math.min(1, 4 * pairs)
+}
+
+// Multi-ingredient blends use ideal volume additivity. Log viscosity,
+// interface drag and surface interaction are visual approximations. The
+// interaction factor equals the two-material 4ab law for every binary pair.
+function dosedProperties(s: Settings) {
+  const weights = blendFractions(s)
+  const inputs = [s, liquids[s.liquidB], liquids[s.liquidC], liquids[s.liquidD]] as const
+  let density = 0, tension = 0, absorption = 0, index = 0, logViscosity = 0
+  for (const [i, p] of inputs.entries()) {
+    const w = weights[i]
+    if (!w) continue
+    density += p.density * w
+    tension += p.tension * w
+    absorption += p.absorption * w
+    index += polar(p.ior) * w
+    logViscosity += Math.log2(p.viscosity) * w
+  }
+  const boundary = contactFactor(s, weights)
+  return {
+    density, absorption,
+    ior: Math.sqrt((1 + 2 * index) / (1 - index)),
+    viscosity: between(2 ** (logViscosity + s.mixDrag * boundary), 0.1, 20000),
+    tension: between(tension * (1 + s.mixSurface * boundary), 1, 500),
+  }
+}
 export function mixtureProperties(s: Settings) {
+  if (s.mixDoseC || s.mixDoseD) return dosedProperties(s)
   const w = fraction(s),
     b = liquids[s.liquidB]
   if (w === 1) {
@@ -179,7 +264,7 @@ export function mixtureProperties(s: Settings) {
     return { liquid: s.liquidB, viscosity, density, tension, ior, absorption }
   }
   const mix = (a: number, b: number) => a + (b - a) * w
-  const boundary = 4 * w * (1 - w)
+  const boundary = s.liquid === s.liquidB ? 0 : 4 * w * (1 - w)
   const r = mix(polar(s.ior), polar(b.ior))
   return {
     ior: Math.sqrt((1 + 2 * r) / (1 - r)),

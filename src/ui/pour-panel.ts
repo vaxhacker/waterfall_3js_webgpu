@@ -4,7 +4,7 @@ import { controls, type Parameter, type Settings } from '../sim/settings'
 import { displayValue } from './parameter-help'
 import { SettingsPanel } from './fields'
 import './preset-picker'
-import { pourFields } from './pour-scope'
+import { pourChanged } from './pour-scope'
 import { liquidGate } from './liquid-programs'
 import styles from './styles/liquid-mixer.css'
 
@@ -36,7 +36,7 @@ export abstract class PourPanel extends SettingsPanel {
     if (!super.shouldUpdate(changed)) return false
     const was = changed.get('live')
     const live = this.live
-    return !was || !live || changed.size !== 1 || pourFields.some(key => was[key] !== live[key])
+    return !was || !live || changed.size !== 1 || pourChanged(was, live)
   }
 
   protected scope(walker: boolean) {

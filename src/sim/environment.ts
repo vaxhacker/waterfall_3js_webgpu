@@ -2,7 +2,7 @@ import { applyForecast, forecastSample, weatherActive, type WeatherSurface } fro
 import { focusPlane, macroAmount } from './close-focus'
 import { focalLength } from './lens'
 import { riverFlow, riverVelocity } from './discharge'
-import { mixtureProperties } from './liquid-mix'
+import { hasMixture, mixtureProperties } from './liquid-mix'
 import { copySettings, draftFrame, type Settings } from './settings'
 
 export { riverFlow, riverVelocity }
@@ -96,13 +96,13 @@ export function weatherFrame(s: Settings, time: number, surface?: WeatherSurface
 }
 
 export function airState(s: Settings, t: number, surface?: WeatherSurface) {
-  return s.iceHours || s.iceGrowth || s.liquidMix || weatherActive(s, surface) ? applyAir(copySettings(s), t, surface) : s
+  return s.iceHours || s.iceGrowth || hasMixture(s) || weatherActive(s, surface) ? applyAir(copySettings(s), t, surface) : s
 }
 // Only call on a private frame copy.
 export function applyAir(s: Settings, t: number, surface?: WeatherSurface) {
   applyForecast(s, t, surface)
   if (s.iceHours || s.iceGrowth) s.freeze = 500 * iceThickness(s, t)
-  if (s.liquidMix) Object.assign(s, mixtureProperties(s))
+  if (hasMixture(s)) Object.assign(s, mixtureProperties(s))
   return s
 }
 export function fireDynamics(s: Settings) {

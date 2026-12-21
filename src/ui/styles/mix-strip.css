@@ -145,6 +145,20 @@ strip-tone { grid-area: tone; margin-inline: -2px; }
 .level { grid-area: level; padding-right: 20px; }
 stereo-meter { grid-area: level; }
 strong, .gates { grid-area: switches; }
+:host([track=Master]:not([horizontal])) strong {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+:host([track=Master]:not([horizontal])) strong::before,
+:host([track=Master]:not([horizontal])) strong::after {
+  content: '';
+  width: 19px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 19 12'%3E%3Cpath d='M0 1h9q7 0 7 6v4M0 3h8q5 0 5 5v3M0 5h7q3 0 3 3v3M5 11h14' stroke='%23d3ac79' stroke-width='1' fill='none'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+:host([track=Master]:not([horizontal])) strong::after { transform: scaleX(-1); }
 .gates { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .gates button {
   padding: 0;

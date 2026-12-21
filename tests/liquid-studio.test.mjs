@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     contents: `
       export { liquidKeys, walkerKeys, blends, syrups, filmKeys } from './src/ui/liquid-programs'
       export { pourModel, pourProfile, shareSetting, mapleGrade } from './src/ui/pour-model'
+      export { fallProfile, probeAt, resistanceCurve } from './src/ui/pour-analysis'
       export { instrumentFor, instrumentEntry } from './src/ui/instrument-catalog'
       export { oilRecipes } from './src/sim/oil'
       export { spectrum, opticalIndex, opticalPath } from './src/ui/oil-film'
@@ -15,9 +16,9 @@ const { outputFiles } = await build({
       export { pathFor } from './src/ui/paths'
       export { defaults, preset, draftFrame } from './src/sim/settings'
       export { liquids, withLiquid } from './src/sim/liquids'
-      export { fraction, mixtureDefaults, liquidState } from './src/sim/liquid-mix'
+      export { fraction, contactFactor, blendFractions, mixtureDefaults, liquidState } from './src/sim/liquid-mix'
       export { syrupDrag, syrupDraw, syrupShare } from './src/sim/syrup'
-      export { fallTime } from './src/sim/nappe'
+      export { fallTime, jetSection, LIP } from './src/sim/nappe'
       export { applyPatch, sceneRecipe } from './src/sim/recipe'
       export { validateSettings, presetPatch, restorePatch } from './src/sim/config'
       export { modulate, liveSettings, assignable } from './src/sim/modulation'
@@ -34,8 +35,8 @@ const {
   liquidKeys, walkerKeys, blends, syrups, pourModel, shareSetting, mapleGrade,
   instrumentFor, instrumentEntry, findApps, searchSettings, pathFor,
   filmKeys, oilRecipes, pourProfile, spectrum, opticalIndex, opticalPath,
-  defaults, preset, draftFrame, liquids, withLiquid, fraction, mixtureDefaults, liquidState, syrupDrag, syrupDraw,
-  syrupShare, fallTime, applyPatch, sceneRecipe, validateSettings, presetPatch, restorePatch,
+  defaults, preset, draftFrame, liquids, withLiquid, fraction, contactFactor, blendFractions, mixtureDefaults, liquidState, syrupDrag, syrupDraw,
+  syrupShare, fallTime, jetSection, LIP, fallProfile, probeAt, resistanceCurve, applyPatch, sceneRecipe, validateSettings, presetPatch, restorePatch,
   modulate, liveSettings, assignable,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -194,5 +195,104 @@ test('all recipes survive share and A/B patches with routing, source properties 
       assert.equal(restored[key], s[key], `${name} · ${key}`)
       assert.equal(recipe[key], s[key], `${name} · ${key}`)
     }
+  }
+})
+
+test('the beaker displays the complete biased base, independent doses and exact syrup share', () => {
+  const raw = sample({ ...withLiquid('Water'), liquidB: 'Honey', liquidMix: 20, mixBias: 2,
+    liquidC: 'Oil', liquidD: 'Maple syrup', mixDoseC: 40, mixDoseD: 60, mixPattern: 1 })
+  const model = pourModel(raw, false, 0)
+  assert.deepEqual(model.shares, [.25, .25, .2, .3])
+  assert.deepEqual(model.materials, ['Water', 'Honey', 'Oil', 'Maple syrup'])
+  assert.equal(model.volume, 200)
+  assert.equal(model.w, .5)
+  close(model.oil, .2)
+  close(model.sticky, .55)
+  const pigments = [model.a, model.b, model.c, model.d]
+  for (let channel = 0; channel < 3; channel++)
+    close(model.ink[channel], pigments.reduce((sum, color, i) => sum + color[channel] * model.shares[i], 0))
+  const distinct = Object.assign(draftFrame(raw), { liquidMix: 0, mixDoseD: 0 })
+  assert.equal(pourModel(distinct, false, 0).separated, true)
+  assert.equal(pourModel(distinct, true, 0).reference, true)
+  assert.equal(pourModel(distinct, true, 0).sticky, 1)
+  distinct.liquidC = 'Water'
+  assert.equal(pourModel(distinct, false, 0).separated, false)
+  assert.equal(pourModel(raw, true, 0).reference, false)
+})
+
+test('Splitting one ingredient between wells preserves the contact factor, optics and rheology', () => {
+  for (const name of Object.keys(liquids)) {
+    const base = sample({ routes: {}, ...withLiquid('Water'), liquidB: name, liquidMix: 50, liquidC: name,
+      liquidD: name, mixDoseC: 0, mixDoseD: 0, mixDrag: 2, mixSurface: -.4 })
+    const target = liquidState(base)
+    for (const share of [0, .13, .5, 1]) {
+      const split = { ...base, liquidMix: 0, mixDoseC: 100 * share, mixDoseD: 100 * (1 - share) }
+      const result = liquidState(split)
+      close(contactFactor(split), name === 'Water' ? 0 : 1)
+      for (const field of properties) close(result[field], target[field])
+      if (name === 'Water') {
+        for (const field of properties) close(result[field], liquids.Water[field])
+        for (const field of ['mixDrag','mixSurface']) assert.equal(instrumentEntry(field, split).focus, 'liquidB')
+      }
+    }
+  }
+})
+
+test('Contact saturates for four distinct liquids and follows unique volume shares under modulation', () => {
+  const s = sample({ ...withLiquid('Oil'), liquidB: 'Honey', liquidMix: 50, liquidC: 'Maple syrup',
+    liquidD: 'Liquid metal', mixDoseC: 50, mixDoseD: 50 })
+  assert.deepEqual(blendFractions(s), [.25, .25, .25, .25])
+  close(contactFactor(s), 1)
+  s.liquidB = s.liquidC = 'Oil'
+  for (let i = 0; i <= 200; i++) {
+    s.mixDoseD = i
+    const f = i / (150 + i)
+    close(contactFactor(s), 4 * f * (1 - f))
+  }
+})
+
+test('viscosity response follows simulator properties across the entire B control with C and D held fixed', () => {
+  for (const patch of [blends['Prism tide'], blends['Ember glass'], blends['Maple cream'], blends['Amber current']]) {
+    const scene = Object.freeze({ ...defaults, ...patch, viscosity: 28, mixBias: -2, mixDrag: 1.8 })
+    const curve = resistanceCurve(scene)
+    let affected = false
+    const trial = draftFrame(scene)
+    for (const { share, viscosity, reference } of curve) {
+      trial.liquidMix = share
+      trial.mixBias = scene.mixBias
+      trial.mixDrag = scene.mixDrag
+      close(viscosity, liquidState(trial).viscosity)
+      trial.mixBias = trial.mixDrag = 0
+      close(reference, liquidState(trial).viscosity)
+      affected ||= Math.abs(viscosity - reference) > 1e-5
+    }
+    assert.ok(affected)
+    assert.equal(curve[0].share, 0)
+    assert.equal(curve.at(-1).share, 100)
+    assert.equal(scene.liquidMix, patch.liquidMix)
+  }
+})
+
+test('the drop probe samples the simulated falling sheet and uses the core depth for both dimensionless numbers', () => {
+  for (const patch of [blends['Prism tide'], blends['Ember glass'], { flow: 0 }, { freeze: 100 },
+    { ...blends['Maple cream'], jetLaunch: 100, riverEnabled: true, riverLinked: true, gravity: 1.8 }]) {
+    const model = pourModel(sample(patch), false, 0)
+    const { s } = model
+    for (const u of [0, .15, .5, Math.SQRT1_2, .75, 1]) {
+      const { speed, depth, drop, time, reach, unitFlow, reynolds, weber } = probeAt(model, u * u * LIP)
+      const expected = jetSection(s, u)
+      close(time, u * model.flight)
+      close(drop, u * u * LIP)
+      close(reach, u * expected.distance)
+      close(speed, expected.speed)
+      close(speed * depth, unitFlow)
+      close(reynolds, s.density * speed * depth / (s.viscosity * .001), 1e-5)
+      close(weber, s.density * speed * speed * depth / (s.tension * .001), 1e-5)
+    }
+    const chart = fallProfile(model)
+    assert.doesNotMatch(JSON.stringify(chart), /NaN|Infinity/)
+    close(chart.end * chart.span, model.section.distance)
+    close(probeAt(model, -1).time, 0)
+    close(probeAt(model, 10).time, model.flight)
   }
 })

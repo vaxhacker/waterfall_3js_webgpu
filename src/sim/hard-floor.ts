@@ -1,3 +1,5 @@
+import { worksRunning } from './headworks-design'
+import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
 import { defineDials } from './dials'
 import { designerUniforms } from './designer'
@@ -214,10 +216,10 @@ export class HardFloor {
 
   // Integrate the signed, delayed discharge rather than the number of
   // rendered particles. Match the axis, reach, arc and pitch of landing().
-  private feed(s: Settings, transit: CascadeTransit, dt: number) {
+  private feed(s: Settings, transit: CascadeTransit, dt: number, arrival?: number) {
     const tap = riverFlow(s)
     const flight = fallTime(s)
-    const flow = (tap + (transit.profile[15]! - tap) * s.fallDelay) * envelope(transit.seconds - flight, s)
+    const flow = arrival ?? (tap + (transit.profile[15]! - tap) * transportWeight(s)) * envelope(transit.seconds - flight, s)
     if (flow <= 0 || s.fallDirection === 0) return
     const shape = designerUniforms(s)
     const [span, arc, broad, site, ax, az, width, reach] = landingShape(s, shape)
@@ -230,7 +232,7 @@ export class HardFloor {
     const count = Math.max(16, Math.ceil(4 * radius / this.dx))
     const force = Math.min(6, Math.sqrt(s.plunge) * 0.33 * 2 * LIP / flight)
     const velocity = Math.min(3, distance / flight)
-    const volume = flow * dt * s.fallDirection
+    const volume = arrival === undefined ? flow * dt * s.fallDirection : arrival * dt
     const side = s.riverEnabled || s.region === 'Power station' ? 0 :
       Math.min(0.32, 0.23 * s.sideJets * (1 - shape[0] * shape[11]))
     for (let i = 0; i < count; i++) {
@@ -310,8 +312,13 @@ export class HardFloor {
 
   tick(s: Settings, transit: CascadeTransit, seconds: number) {
     const dt = seconds * (1 - s.freeze / 100)
+    // HEADWORKS has already transported the bulk delivery at the
+    // selected speed. The pulse and ice only affect its appearance and
+    // the floor's response. Count each physical tick of arrivals once.
+    const arrival = worksRunning(s) ? transit.discharge(0) : undefined
+    if (arrival !== undefined) this.feed(s, transit, seconds, arrival)
     if (!dt) return
-    this.feed(s, transit, dt)
+    if (arrival === undefined) this.feed(s, transit, dt)
     if (s.outfallCount && s.outfallFlow) {
       const volume = dt * Math.PI * (s.outfallWidth / 2) ** 2 * s.outfallFlow
       for (const { x, z } of outfallContacts(s)) this.land(x, z, volume, 0, 0, 3)

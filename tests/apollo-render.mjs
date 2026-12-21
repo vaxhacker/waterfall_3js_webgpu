@@ -207,3 +207,59 @@ export async function verifyApolloReverb(page) {
     assert.ok(row.peak < .7 && (wet ? row.side > .01 : row.side < .0001), report)
   }
 }
+
+// Render the actual preset from the instrument, including the complete
+// reading, the quiet gap and the restart on this same mission.
+export async function renderGenesis(page,patch,loaded) {
+  const before = loaded.length
+  const result = await page.evaluate(async patch => {
+    const {voiceBuilders,audioNodes,defaults} = window.model
+    const rate = 16000
+    const ctx = new OfflineAudioContext(2,rate*148,rate)
+    const nodes = audioNodes(ctx)
+    const factory = voiceBuilders().Apollo
+    const merge = ctx.createChannelMerger(2)
+    merge.connect(ctx.destination)
+    const voices = [0,1].map(i=>{
+      const input = ctx.createGain()
+      input.connect(merge,0,i)
+      const voice = factory(nodes,input)
+      voice.update({...defaults,...patch,audioApollo:100,audioApolloScan:i,audioApolloCall:i*5},0)
+      return voice
+    })
+    try {
+      await Promise.all(voices.map(voice=>voice.ready))
+      const times = [1,16,47,56,84,103,116,145.54,147]
+      const waits = times.map(time=>ctx.suspend(time))
+      const promise = ctx.startRendering()
+      const calls = []
+      for (const [i,time] of times.entries()) {
+        await waits[i]
+        const voice = voices[0]
+        const frame = voice.read()
+        calls.push([frame.reel,frame.call,frame.status])
+        if (time === 1) voice.play(0)
+        if (time === 145.54) voice.schedule(patch,ctx.currentTime+.008,ctx.currentTime+.148)
+        await ctx.resume()
+      }
+      const output = await promise
+      const peak = (i,from,to) => output.getChannelData(i).subarray(rate*from,rate*to)
+        .reduce((m,x)=>Math.max(m,Math.abs(x)),0)
+      const speech = output.getChannelData(0).subarray(0,rate*115.6)
+      return {calls,peak:peak(0,0,115.6),rms:Math.sqrt(speech.reduce((sum,x)=>sum+x*x,0)/speech.length),
+        paused:peak(0,116,145.5),repeat:peak(0,146,148),signOff:peak(1,0,13),scanGap:peak(1,14,43)}
+    } finally {
+      for (const voice of voices) voice.close()
+      nodes.stop()
+    }
+  },patch)
+  console.log('APOLLO Christmas Eve · Flight, Scan sign-off, quiet and repeat',result)
+  assert.deepEqual(loaded.slice(before),['genesis.mp3'])
+  assert.deepEqual(result.calls.map(([reel])=>reel),Array(9).fill(12))
+  assert.deepEqual(result.calls.map(([,call])=>call),[0,1,2,3,4,5,5,5,0])
+  assert.equal(result.calls[6][2],'gap')
+  assert.equal(result.calls[8][2],'receiving')
+  assert.ok(result.peak<.75 && result.rms>.01 && result.repeat>.02 && result.signOff>.02)
+  assert.equal(result.paused,0)
+  assert.equal(result.scanGap,0)
+}

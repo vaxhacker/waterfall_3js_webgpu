@@ -105,22 +105,22 @@ fn bubbleCap(data:vec4f,uv:vec2f)->Particle{
   let view=normalize(g.eye.xyz-v.world);
   let mu=sat(dot(n,view));
   let rim=1.-smoothstep(.025,.22,v.uv.y);
-  let clay=g.scene.w==8.;
+  let clay=finishShare(8.);
   let ior=max(1.001,g.fluid.w);
   let q=(ior-1.)/(ior+1.);
   let glossy=schlick(q*q,mu);
-  let rough=select(.082,.24,clay)+rim*.16;
+  let rough=mix(.082,.24,clay)+rim*.16;
   let bg=environment(reflect(-view,n),rough);
-  let tint=g.tint.rgb*(.44+.35*sat(dot(g.sun.xyz,n)));
+  let tint=finishTint()*(.44+.35*sat(dot(g.sun.xyz,n)));
   // The upper film drains as it ages. A narrow contact ring shows
   // where the displaced meniscus meets the surrounding liquid.
   let thickness=.11+.39*(1.-v.uv.x)+.16*(1.-v.uv.y);
   let phase=12.56637*thickness*sqrt(max(0.,ior*ior-1.+mu*mu));
   let film=.86+.14*cos(phase/vec3f(.65,.55,.45));
   var c=mix(tint,bg*film,.17+.83*glossy)+lightColor()*ggx(n,view,rough,q*q);
-  c=mix(c,tint*(.68+g.air.x)+.28*c,select(0.,.84,clay));
+  c=mix(c,tint*(.68+g.air.x)+.28*c,.84*clay);
   c+=rim*(.045+.095*g.fx.y)*mix(vec3f(1.),tint,.5);
-  let opacity=select(sat(.37+.36*glossy+.26*rim+.12*(1.-v.uv.x)),.99,clay);
+  let opacity=mix(sat(.37+.36*glossy+.26*rim+.12*(1.-v.uv.x)),.99,clay);
   return gradeSample(vec4f(c,opacity),Z_SPRAY,v.world.y,1.,v.speed,v.pos.xy);
 }
 @vertex fn vaporVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{

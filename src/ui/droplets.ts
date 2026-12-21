@@ -2,7 +2,7 @@ import { html, svg } from 'lit'
 import type { DropProfile } from '../sim/drop-profile'
 import { controls, type Settings } from '../sim/settings'
 import { dropPrograms, type dropletKeys } from '../sim/drop-programs'
-import { fraction, mixtureProperties } from '../sim/liquid-mix'
+import { blendNames, hasMixture, mixtureProperties } from '../sim/liquid-mix'
 import { SettingsPanel } from './fields'
 import './preset-picker'
 import './drop-loupe'
@@ -44,9 +44,8 @@ export class DropletStudio extends SettingsPanel {
   protected override render() {
     const s = this.settings
     const fluid = this.live ?? s
-    const w = fraction(fluid)
-    const material = w === 1 ? fluid.liquidB : w ? `${fluid.liquid} + ${fluid.liquidB}` : fluid.liquid
-    const index = (w ? mixtureProperties(fluid) : fluid).ior.toFixed(3)
+    const material = blendNames(fluid).join(' + ')
+    const index = (hasMixture(fluid) ? mixtureProperties(fluid) : fluid).ior.toFixed(3)
     const uniform = s.dropMin === s.dropMax && !s.routes.dropMin && !s.routes.dropMax
     const fixed = !s.dropPulse && !s.routes.dropPulse
     const rigid = !s.variance && !s.routes.variance

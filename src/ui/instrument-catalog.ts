@@ -3,6 +3,7 @@ import { fieldDials } from '../sim/field-design'
 import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
+import { headworksKeys } from '../sim/headworks-design'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
@@ -37,6 +38,7 @@ import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
 import { sankyoku } from '../sim/sankyoku-design'
 import { apollo } from '../sim/apollo-design'
+import { scripture } from '../sim/scripture-design'
 import { brin } from '../sim/brin-design'
 import { city } from '../sim/city-design'
 import { rainmaker } from '../sim/rainmaker-design'
@@ -62,6 +64,7 @@ export const instruments = {
   ditto: {title:'DITT0', group:'Interface', keys:[]},
   orbita:{title:'Орбита',group:'Interface',keys:['audioTempo','audioSwing','audioRoot']},
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
+  headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
     title: 'LFO Studio',
@@ -101,6 +104,7 @@ export const instruments = {
   synth: { title: 'Tiny Acid', group: 'Sound', bus: 'Synth', monitor: 'Synth', keys: Object.keys(synthControls) },
   field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls)] },
   apollo: { title: 'APOLLO', group: 'Sound', bus: 'Field', voice: 'Apollo', keys: Object.keys(apollo.controls) },
+  scripture: { title: 'SCRIPTURE', group: 'Sound', bus: 'Field', voice: 'Scripture', keys: Object.keys(scripture.controls) },
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
   liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
   walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
@@ -153,9 +157,22 @@ export const instrumentFor = (key: Field, s?: Settings) =>
 export const instrumentsOn = (bus: Bus): readonly InstrumentId[] => sources.get(bus) ?? []
 export const instrumentOn = (bus: Bus) => instrumentsOn(bus)[0]
 
+const delayDials: readonly Field[] = [
+  'audioScriptureWidth','audioScriptureLeft','audioScriptureRight','audioScriptureDuck',
+  'audioScriptureFeedback','audioScriptureAttack','audioScriptureRelease',
+]
+export function scriptureDelayIdle(s: Settings) {
+  return s.audioScriptureWet || s.routes.audioScriptureWet
+    ? undefined : 'Raise Echo level to enable the delay.'
+}
+
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  if (delayDials.includes(key)) {
+    const hint = scriptureDelayIdle(s)
+    if (hint) return { focus: 'audioScriptureWet', hint }
+  }
   if (instrumentFor(key) === 'liquid') {
     const gate = liquidGate(key, s)
     if (gate) return gate

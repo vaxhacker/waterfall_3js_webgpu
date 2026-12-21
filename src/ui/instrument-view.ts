@@ -50,9 +50,11 @@ import './aviary'
 import './mushikago'
 import './field-recorder'
 import './apollo-studio'
+import './scripture-studio'
 import './chant-studio'
 import './synth-studio'
 import './designer'
+import './headworks'
 import './clock-studio'
 import './lfo'
 import './spectra-scope'
@@ -72,6 +74,7 @@ const elements = {
   ditto: literal`ditto-editor`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
+  headworks: literal`headworks-studio`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
@@ -100,6 +103,7 @@ const elements = {
   chant: literal`chant-studio`,
   field: literal`field-recorder`,
   apollo: literal`apollo-studio`,
+  scripture: literal`scripture-studio`,
   crickets: literal`mushikago-studio`,
   liquid: literal`liquid-mixer`,
   walker: literal`walker-house`,
@@ -215,6 +219,8 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
+    if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`

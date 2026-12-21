@@ -1,5 +1,5 @@
 import { liquids, type Liquid } from '../sim/liquids'
-import { fraction, mixtureDefaults } from '../sim/liquid-mix'
+import { blendFractions, fraction, mixtureDefaults } from '../sim/liquid-mix'
 import { syrup } from '../sim/syrup'
 import type { Settings } from '../sim/settings'
 import { pigment } from './pour-model'
@@ -15,6 +15,16 @@ export const liquidSwatches = Object.fromEntries((Object.keys(liquids) as Liquid
 export function recipeSwatches(recipes: Record<string, Partial<Settings> & { liquid: Liquid }>) {
   return Object.fromEntries(Object.entries(recipes).map(([name, recipe]) => {
     const s = { ...mixtureDefaults, ...recipe }
-    return [name, sample(s.liquid, s.liquidB, fraction(s as Settings), s.syrupTransmission)]
+    const swatch = sample(s.liquid, s.liquidB, fraction(s as Settings), s.syrupTransmission)
+    if (!s.mixDoseC && !s.mixDoseD) return [name, swatch]
+    const shares = blendFractions(s as Settings)
+    let at = 0
+    const stops = [s.liquid, s.liquidB, s.liquidC, s.liquidD].map((name, i) => {
+      const start = at
+      at += 100 * (shares[i] ?? 0)
+      const tint = color(pigment(name, s.syrupTransmission ?? syrup.defaults.syrupTransmission))
+      return `${tint} ${start.toFixed(2)}% ${at.toFixed(2)}%`
+    })
+    return [name, swatch + ';--pour-stops:' + stops.join(',')]
   }))
 }

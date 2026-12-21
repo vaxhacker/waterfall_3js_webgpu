@@ -1,20 +1,27 @@
-import { html, nothing, svg } from 'lit'
-import { mixtureDefaults } from '../sim/liquid-mix'
+import { html, nothing } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { blendFractions, blendVolume, mixtureDefaults } from '../sim/liquid-mix'
 import { liquids } from '../sim/liquids'
 import { oilRecipes } from '../sim/oil'
 import type { Settings } from '../sim/settings'
 import { blends, filmKeys, liquidGate, oilFlowing, oilSelected, ribbons } from './liquid-programs'
 import { recipeSwatches } from './liquid-swatches'
 import { filmColor } from './oil-film'
+import { color } from './pour-light'
+import { pigment } from './pour-model'
 import { PourPanel } from './pour-panel'
+import './pour-response'
 import styles from './styles/liquid-love.css'
 
 const materials = Object.keys(liquids)
-const label = html`<svg aria-hidden="true" viewBox="0 0 80 72" fill="none" stroke-width="4">
-  ${['#fff1bf', '#f6b549', '#ef643b', '#a62727'].map((color, i) => svg`<path stroke=${color}
-    transform=${'translate(40 35)scale(' + (1 - i * .198) + ')'}
-    d="M0 32C-9 24-36 10-36-10A18 18 0 0 1 0-14A18 18 0 0 1 36-10C36 10 9 24 0 32Z"/>`)}
-  <path d="M40 28Q36 34 36 37A4 4 0 0 0 44 37Q44 34 40 28" fill="#fff1bf"/>
+const inlets = [
+  ['A', 'liquid', 'mixBias'], ['B', 'liquidB', 'liquidMix'],
+  ['C', 'liquidC', 'mixDoseC'], ['D', 'liquidD', 'mixDoseD'],
+] as const
+const logo = html`<svg aria-hidden="true" viewBox="0 0 42 46" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <path stroke="#acfff6" stroke-width="3" d="M13 4H29M16 4V16L4 35Q2 41 9 41H33Q40 41 38 35L26 16V4"/>
+  <path fill="#ff7796" d="M21 26C15 19 6 28 14 34L21 39L28 34C36 28 27 19 21 26"/>
+  <path d="M22 10H26M22 15H26" stroke="#acfff6" stroke-width="2"/>
 </svg>`
 
 const samples = recipeSwatches(blends)
@@ -26,15 +33,6 @@ function filmSwatches() {
 }
 
 const mixKeys = Object.keys(mixtureDefaults) as (keyof typeof mixtureDefaults)[]
-
-const sleeve = html`<svg class="sleeve" viewBox="0 0 330 90" aria-hidden="true" fill="none">
-  ${['#652540', '#b5294b', '#ef4d2f', '#f9942a', '#ffc54b', '#ffdc9c'].map((color, i) =>
-    svg`<path d="M-12 86H52C132 86 102-14 179-14H344" stroke=${color} stroke-width="8.5"
-      transform=${`translate(${-i * 9} ${-i * 8})`}/>`)}
-  ${['#ffda81', '#fea433', '#ee5f2c', '#b72c49', '#713256'].map((color, i) =>
-    svg`<path d="M118 111C165 111 157 2 241 2H366" stroke=${color} stroke-width="9"
-      transform=${`translate(${i * 10} ${i * 8})`}/>`)}
-</svg>`
 
 export class LiquidMixer extends PourPanel {
   static override styles = [...super.styles, styles]
@@ -49,44 +47,59 @@ export class LiquidMixer extends PourPanel {
         subject="Oil finish"></preset-picker>
     </div>`
   }
+  private feed([letter, key, field]: typeof inlets[number], share: number, volume: number) {
+    const live = this.live ?? this.settings
+    const name = live[key]
+    const tint = color(pigment(name, live.syrupTransmission), 1.5)
+    const ml = share * volume
+    const portion = share > 0 && share < .001 ? '<0.1' : share > .999 && share < 1 ? '>99.9' : (share * 100).toFixed(1)
+    const viscosity = key === 'liquid' ? live.viscosity : liquids[name].viscosity
+    const description = share ? 'Volume and fraction after ratio bias and both added doses.'
+      : 'No volume in this sample. Viscosity is shown for the inlet alone.'
+    const hint = liquidGate(field, this.settings)?.hint
+    return html`<div class="inlet" style=${`--tint-fluid:${tint};--portion:${100 * share}%`}>
+      ${guard([key, this.settings[key], this.pins], () => this.select('Liquid ' + letter, key, materials, true))}
+      <div class="amount" data-tip=${`${name} · ${description}`}>
+        ${share ? html`<b>${ml < .1 ? '<0.1' : ml.toFixed(1)} mL</b><span></span><b>${portion}%</b>`
+          : html`<b>Closed</b><b>${+viscosity.toFixed(1)} mPa·s</b>`}
+      </div>
+      <div class="control" ?data-resting=${!!hint} data-tip=${hint ?? nothing}>
+        ${guard([field, this.settings, this.pins], () => this.slider(field, undefined, undefined, false, hint))}
+        ${this.reading(field)}
+      </div>
+    </div>`
+  }
+
   protected override render() {
     const s = this.settings
     const live = this.live ?? s
-    const single = !live.liquidMix || live.liquidMix === 100
-    const oil = oilSelected(s)
-    const bias = liquidGate('mixBias', s)?.hint
+    const shares = blendFractions(live)
+    const volume = blendVolume(live)
     const mixed = mixKeys.some(key => s[key] !== mixtureDefaults[key])
-    const note = single ? (live.liquidMix ? 'B only' : 'A only')
-      : live.liquid === live.liquidB ? 'Same liquid'
-      : live.mixPattern ? 'Marbled blend' : 'Even blend'
     return html`<article class="device love" aria-label="Liquid Love">
       <header>
-        ${sleeve}
-        <h2>${label}Liquid Love</h2>
+        <h2>${logo}Liquid <span>Love</span></h2>
         <preset-picker instant compact .swatches=${samples} subject="Blend" .recipes=${blends} .settings=${s}></preset-picker>
+        <button type="button" ?disabled=${!mixed}
+          aria-description="Keep A, its properties and the oil finish. Reset B, C, D and the blend controls."
+          @click=${() => this.tune({ ...mixtureDefaults })}>Reset blend</button>
       </header>
       <div class="main">
         ${this.scope(false)}
         <section class="feeds" aria-label="Liquid ingredients">
-          <div class="materials">
-            ${this.select('Liquid A', 'liquid', materials)}
-            ${this.select('Liquid B', 'liquidB', materials)}
-          </div>
-          <div>${this.slider('liquidMix')}${this.reading('liquidMix')}</div>
-          <div ?data-resting=${!!bias} data-tip=${bias ?? nothing}>${this.slider('mixBias', undefined, undefined, false, bias)}${this.reading('mixBias')}</div>
-          ${oil ? this.film(s) : nothing}
-          <div class="status">
-            <span data-tip="Marbling separates a blend of two different liquids into ribbons.">${note}</span>
-            ${mixed ? html`<button type="button" aria-description="Use A only. Reset the second ingredient and marbling. Keep the properties of A and the oil film."
-              @click=${() => this.tune({ ...mixtureDefaults })}>Reset blend</button>` : nothing}
-          </div>
+          <h3>100 mL base</h3>
+          ${inlets.map((inlet, i) => html`
+            ${i === 2 ? html`<h3>Additional doses</h3>` : nothing}
+            ${this.feed(inlet, shares[i] ?? 0, volume)}`)}
         </section>
       </div>
+      <pour-response .source=${live} .running=${this.running} .readTime=${this.readTime}></pour-response>
       <div class="physical">
         ${this.bank('Liquid A', ['viscosity', 'density', 'tension', 'ior', 'absorption'])}
         ${this.bank('Flow & blend', ['fluidity', 'mixDrag', 'mixSurface'])}
       </div>
       ${this.bank('Marbling & foam', ribbons)}
+      ${oilSelected(s) ? this.film(s) : nothing}
       ${oilFlowing(s) ? this.bank('Rainbow film', filmKeys) : nothing}
     </article>`
   }

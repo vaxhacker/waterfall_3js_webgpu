@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { checkBeaker } from './liquid-beaker.mjs'
 
 // Open the real instrument surfaces on the component page. No landscape,
 // sound or permission is needed to test the two material editors.
@@ -73,7 +74,9 @@ export async function checkLiquids(page, browser, code) {
     const info = await face.evaluate(el => {
       const scope = el.shadowRoot.querySelector('pour-scope')
       const roots = [el.shadowRoot, scope.shadowRoot, ...Array.from(el.shadowRoot.querySelectorAll('flow-slider, flow-select'), f => f.shadowRoot)]
-      const over = roots.flatMap(root => Array.from(root.querySelectorAll('article, section, .knobs, .materials, .caption, dl, .row, .letters, label, precise-value'),
+      const response = el.shadowRoot.querySelector('pour-response')
+      if (response) roots.push(response.shadowRoot)
+      const over = roots.flatMap(root => Array.from(root.querySelectorAll('article, section, .knobs, .amount, .materials, .caption, dl, .row, .letters, label, precise-value'),
         node => [node.localName, node.className, node.scrollWidth - node.clientWidth, node.textContent.trim().slice(0, 17)])).filter(row => row[2] > 2)
       return { width: el.clientWidth, height: el.scrollHeight, spill: el.scrollWidth - el.clientWidth, over }
     })
@@ -178,7 +181,7 @@ export async function checkLiquids(page, browser, code) {
     assert.equal(await finish.count(), 0)
     assert.ok(await button('LFO A · Marbling').isEnabled())
     await illustrated(choice('Liquid B'), 'drop', 17)
-    await illustrated(picker, 'blend', 10)
+    await illustrated(picker, 'blend', 13)
     assert.equal(await writes(), 0)
     await picker.selectOption('Amber current')
     assert.equal(await get('liquidMix'), 37)
@@ -240,7 +243,9 @@ export async function checkLiquids(page, browser, code) {
     })
     await picker.selectOption('Ink in ice')
     await sheet('film', 900)
-    await verifyDevice('liquid', 10)
+    await verifyDevice('liquid', 13)
+    await checkBeaker({ page, host, face, frame, sheet, get, writes, exact, picker, slider, button, choice, photo, finish })
+    await sheet('return', 900)
     const matchOil = () => host.evaluate(({base}) => {
       const {liquid, liquidB, liquidMix, mixBias, viscosity, routes} = base
       return {liquid, liquidB, liquidMix, mixBias, viscosity, routes}
@@ -416,12 +421,12 @@ async function checkTouch(browser, code, slates) {
       document.body.append(el)
     })
     const view = page.locator('instrument-view')
-    const track = view.locator('pour-scope input')
+    const track = view.locator('pour-scope .glass > input')
     const picker = view.locator('header preset-picker select')
     const value = key => view.evaluate((el, key) => el.settings[key], key)
     const wait = async () => view.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-    const drag = async (x, y, dx, dy) => {
-      const bounds = await track.boundingBox()
+    const drag = async (x, y, dx, dy, target = track) => {
+      const bounds = await target.boundingBox()
       for (const step of [0, .5, 1, null]) {
         await client.send('Input.dispatchTouchEvent', {
           type: step === 0 ? 'touchStart' : step === null ? 'touchEnd' : 'touchMove',
@@ -441,6 +446,17 @@ async function checkTouch(browser, code, slates) {
     assert.ok(Math.abs((await value('mixPattern')) - .44) < .02)
     assert.equal(await view.evaluate(el => el.scrollTop), 0)
     if (slates) await page.screenshot({ path: '.cache/love-touch.png' })
+    await picker.selectOption('Prism tide')
+    await wait()
+    for (const letter of ['C', 'D']) {
+      const tube = view.getByRole('slider', { name: 'Beaker dose ' + letter })
+      const size = await tube.boundingBox()
+      await drag(size.width / 2, size.height * .85, 0, -size.height * .44, tube)
+      assert.ok(await value('mixDose' + letter) > 100)
+    }
+    assert.equal(await value('liquidMix'), 45)
+    assert.equal(await view.evaluate(el => el.scrollTop), 0)
+    if (slates) await page.screenshot({ path: '.cache/prism-touch.png' })
     await picker.selectOption('Ion storm')
     await view.getByRole('slider', { name: 'Mirror', exact: true }).scrollIntoViewIfNeeded()
     await wait()

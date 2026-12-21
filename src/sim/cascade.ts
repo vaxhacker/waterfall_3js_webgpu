@@ -1,3 +1,4 @@
+import { advanceRunoff, limitedSlope, maxWaveSteps, stations, transportWeight, type TransitTube } from './transit-tube'
 import { sputterValve } from './nozzle'
 import type { Settings } from './settings'
 
@@ -39,15 +40,15 @@ export function envelope(time: number, s: Settings) {
 }
 
 export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[] }
-export const MAX_WAVE_STEPS = 128
+export const MAX_WAVE_STEPS = maxWaveSteps
 
 /** A fixed strip of delayed discharge values. Upwind interpolation follows
  * the signed velocity and stays bounded even at extreme fall speeds. */
 export class CascadeTransit {
-  readonly profile = new Float32Array(16)
+  readonly profile = new Float32Array(stations)
   // A second flight at the same pitch for water slowed by a ledge.
   // Keep the original open boundary at station 15 for the main sheet.
-  readonly runoff = new Float32Array(16)
+  readonly runoff = new Float32Array(stations)
   // A display frame can contain several physical ticks. Keep each tick's
   // discharge until the wave solver consumes that batch. This is transient
   // like the wave grid itself, never part of a save or a photo checkpoint.
@@ -63,7 +64,7 @@ export class CascadeTransit {
     this.profile.fill(0)
     this.runoff.fill(0)
   }
-  advance(s: Settings, dt: number, flow: number, flight: number, elapsed = 0) {
+  advance(s: Settings, dt: number, flow: number, flight: number, elapsed = 0, tube?: TransitTube) {
     if (!this.initialized) {
       // Older scene links include simulation age but no separate transit clock.
       this.seconds = elapsed * s.fallDirection
@@ -75,6 +76,10 @@ export class CascadeTransit {
     const speed = s.fallDirection
     this.seconds += dt * speed
     this.cycles += (dt * speed) / flight
+    if (tube) {
+      this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = tube.advance(s, dt, flow, flight, this.profile, this.runoff)
+      return
+    }
     this.transport(s, dt, flow, flight)
     this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = flow + (this.profile[15]! - flow) * s.fallDelay
   }
@@ -98,12 +103,7 @@ export class CascadeTransit {
     // Walk in flow order so the old stencil fits in three scalar registers.
     for (let n=0; n<substeps; n++) {
       const tail = this.runoff
-      if (speed > 0) {
-        for (let j = tail.length - 1; j >= 0; j--) {
-          const upstream = j ? tail[j - 1]! : q[15]!
-          tail[j] = tail[j]! + c * (upstream - tail[j]!)
-        }
-      }
+      if (speed > 0) advanceRunoff(tail, q[15]!, c)
       let previous = q[entry]!
       let incoming = previous
       for (let i=1; i<q.length; i++) {
@@ -111,8 +111,7 @@ export class CascadeTransit {
         const here = q[j]!
         const left = here - previous
         const right = i+1 < q.length ? q[j+delta]! - here : 0
-        const slope = left*right <= 0 ? 0 :
-          Math.sign(left)*Math.min(2*Math.abs(left),2*Math.abs(right),.5*Math.abs(left+right))
+        const slope = limitedSlope(left, right)
         const outgoing = here + gain * slope
         const value = here + c * (incoming - outgoing)
         q[j] = Math.max(Math.min(previous,here),Math.min(Math.max(previous,here),value))
@@ -126,9 +125,10 @@ export class CascadeTransit {
   /** The tap may be closed while the last parcel is still in flight. Match
    * arrivalFlow() at all stations, ignoring less than a millilitre per second. */
   flowing(s: Settings, feed: number) {
+    const delay = transportWeight(s)
     return (
-      feed * (1 - s.fallDelay) > 0 ||
-      (s.fallDelay > 0 && (!this.initialized ? feed > 0 : this.profile.some((q) => q * s.fallDelay > 1e-6)))
+      feed * (1 - delay) > 0 ||
+      (delay > 0 && (!this.initialized ? feed > 0 : this.profile.some((q) => q * delay > 1e-6)))
     )
   }
   snapshot(): TransitSnapshot | null {
@@ -160,7 +160,7 @@ export class CascadeTransit {
       this.initialized ? this.cycles + shift / flight : seconds / flight,
       s.fallDirection,
       s.fallSpread,
-      s.fallDelay,
+      transportWeight(s),
       s.fallFlutter,
       s.syrupTransmission / 100,
       s.syrupRise,

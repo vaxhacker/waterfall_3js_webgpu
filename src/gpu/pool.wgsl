@@ -604,8 +604,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let opaqueSize=textureDimensions(opaque);
   let seen=textureLoad(opaque,clamp(vec2i(through*vec2f(opaqueSize)),vec2i(0),vec2i(opaqueSize)-1),0).a;
   let dist=liquidPath(p,end,dir,water,seen);
-  let fraction=stirred(p.xz+.23*micro);
-  var tint=mix(g.tint.rgb,g.ingredient.rgb,fraction);
+  let phases=stirred(p.xz+.23*micro);
+  var tint=phaseTint(phases.weights);
   var swimming=g.resort.x>0. && abs(p.x+.72)<g.resort.x && p.z>=-3.26 && p.z<=g.resort.y;
   if(swimming&&g.resortShape.x>0.){
     let corner=max(vec2f(0.),g.resortShape.x+vec2f(abs(p.x+.72)-g.resort.x,max(-3.26-p.z,p.z-g.resort.y)));
@@ -615,8 +615,8 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     tint=mix(tint,g.resortWater.rgb*.71,g.resortWater.w*water);
   }
   var trans=exp(-g.tint.w*dist/g.surface.y*(vec3f(2.05,0.85,0.88)-min(tint,vec3f(0.66))*0.83));
-  if(g.scene.w==7.||g.ingredient.w==7.){
-    let juice=mix(select(0.,1.,g.scene.w==7.),select(0.,1.,g.ingredient.w==7.),fraction);
+  let juice=phaseShare(7.,phases.weights);
+  if(juice>0.){
     trans=mix(trans,exp(-vec3f(.36,3.4,2.38)*dist*(.75+g.aim.w)*g.tint.w/g.surface.y),juice);
   }
   let bed=textureSampleLevel(opaque,linear,through,0.).rgb;
@@ -677,7 +677,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   }else{
     reflected=textureSampleLevel(mirror,linear,sampleUV,0.).rgb;
   }
-  let metal=mix(select(0.,1.,g.scene.w==2.),select(0.,1.,g.ingredient.w==2.),fraction);
+  let metal=phaseShare(2.,phases.weights);
   // A distant pixel covers many capillary waves. Widen the lobe
   // rather than letting a single facet become a flickering pin of light.
   let footprint=smoothstep(.003,.048,pixel)*water*sat(scale*1.6);
@@ -718,7 +718,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let aerated=max(air,v.foam.x)*clamp(1.14+.73*ridge,.74,1.58)+abs(v.foam.y)*.68;
   let flecks=turbulence*.71+cells*.49-.36;
   var foam=smoothstep(.53,.95,(aerated+wash)*g.fx.y+flecks);
-  color+=tint*(ingredientShare(4.)+ingredientShare(5.))*(0.52+0.77*turbulence);
+  var glow=ingredientShare(4.)+ingredientShare(5.);
+  if(dosed()){glow=phaseShare(4.,phases.weights)+phaseShare(5.,phases.weights);}
+  color+=tint*glow*(0.52+0.77*turbulence);
   var white=skyTint()*(.78+.45*l+cells*.4);
   if(water>0.){
     // A crest squeezes air against the upstream face. Behind the rock,
@@ -811,9 +813,13 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   color+=strike(p,n,view,volume)+fireLight(p,n,view,volume,0.12);
   let baseColor=color;
   var sum=vec3f(0.);
-  for(var layer=0;layer<select(1,2,fraction>0.);layer++){
-    let materialID=select(g.scene.w,g.ingredient.w,layer>0);
-    let pigment=select(g.tint.rgb,g.ingredient.rgb,layer>0);
+  let phaseLimit=phaseCount(phases.weights);
+  for(var layer=0;layer<phaseLimit;layer++){
+    let part=phases.weights[layer];
+    if(part<=0.){continue;}
+    let materialPhase=phaseMaterial(layer);
+    let materialID=materialPhase.w;
+    let pigment=materialPhase.rgb;
     color=baseColor;
     if(syrupPhase(materialID)>0.){
       let ribbon=noise(q*.36+micro*.21);
@@ -907,9 +913,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     if(materialID==10.){
       color=mix(vec3f(.12,.001,.003)*(.21+.69*turbulence+.41*foam),reflected,fresnel*.79)+lightColor()*spec*.44;
     }
-    sum+=color*select(1.-fraction,fraction,layer>0);
+    sum+=color*part;
   }
-  color=sum+mixtureFoam(fraction,cells);
+  color=sum+mixtureFoam(phases,cells);
   if(ring.z>0.){
     let bubbles=.29*skyTint()+.29*tint+.091*lightColor()+.163;
     color+=bubbles*ring.z*sat(2.*g.fx.y);
@@ -1035,7 +1041,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     result=mix(result,curtain.rgb,weight);
     var gate=1.;
     if(g.coverage.y!=0.){
-      let y=select(1.,g.sand.y,g.scene.w==12.);
+      let y=mix(1.,g.sand.y,finishShare(12.));
       let sheet=postGate(p.y,y,sheetSpeed(1.,freeOutlet(0u).z));
       gate=mix(postGate(p.y,1.,surfaceSpeed),sheet,weight);
     }
@@ -1133,7 +1139,7 @@ fn sampleBeam(p:vec2f,unit:f32)->vec3f{
   let glint=reflect(-view,n);
   let visibility=shadow(v.world);
   let metal=ingredientShare(2.);
-  let water=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x);
+  let water=pouredTint();
   let spec=mix(schlick(.021,mu),.82,metal);
   let sky=environment(glint,.17);
   let direct=lightColor()*visibility;

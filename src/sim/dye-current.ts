@@ -1,3 +1,4 @@
+import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
 import { envelope, type CascadeTransit } from './cascade'
 import { designerUniforms } from './designer'
@@ -18,7 +19,7 @@ export function dyeCurrent(s: Settings, transit: CascadeTransit, time: number) {
   const shape = designerUniforms(s)
   const [half, arc, broad, step, ax, az, depth, reach] = landingShape(s, shape)
   const q = riverFlow(s)
-  const flow = (q + ((transit.profile[15] ?? q) - q) * s.fallDelay) * envelope(transit.seconds - fallTime(s), s) / 10.5
+  const flow = (q + ((transit.profile[15] ?? q) - q) * transportWeight(s)) * envelope(transit.seconds - fallTime(s), s) / 10.5
   const speed = Math.sqrt(flow)
   const thaw = 1 - s.freeze / 100
   const x = -.53 + .38 * sheetWind(s)

@@ -4,7 +4,7 @@ import { syrup, syrupRecipes } from '../sim/syrup'
 // properties of A are included so a dial edit clears the preset name.
 export const syrupBank = {
   recipes: syrupRecipes,
-  base: { ...syrup.defaults, liquidMix: 0 },
+  base: { ...syrup.defaults, liquidMix: 0, mixDoseC: 0, mixDoseD: 0 },
   fields: ['temperature', 'syrupHeat', 'syrupResistance', 'syrupPull', 'syrupWidth'],
   groups: [
     { title: 'Landing', fields: ['syrupCreep', 'syrupBead', 'syrupFold', 'syrupCoils', 'syrupRise'] },

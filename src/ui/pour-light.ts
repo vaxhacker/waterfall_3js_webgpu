@@ -15,12 +15,6 @@ const rgb = (v: number) => Math.round(255 * Math.sqrt(clamp(v)))
 export const color = (ink: Pigment, gain = 1) =>
   'rgb(' + rgb(ink[0] * gain) + ' ' + rgb(ink[1] * gain) + ' ' + rgb(ink[2] * gain) + ')'
 
-export const blend = (a: Pigment, b: Pigment, w: number): Pigment => [
-  a[0] + w * (b[0] - a[0]),
-  a[1] + w * (b[1] - a[1]),
-  a[2] + w * (b[2] - a[2]),
-]
-
 // A small seamless turbulence tile for the viewfinder. Bake once on the
 // first marbled pour. This keeps five noise octaves out of the paint loop.
 let tile: Float32Array | undefined
@@ -75,10 +69,14 @@ export class Marbling {
   private stationary: PourModel | undefined
   paint(model: PourModel, time: number, film = false) {
     if (this.stationary === model) return this.cloth
-    const { s, w, a, b } = model
+    const { s, w, a, b, c, d, materials, shares } = model
     const palette = film ? spectrum() : undefined
-    const oilA = Number(s.liquid === 'Oil')
-    const oilB = Number(s.liquidB === 'Oil')
+    const oilA = Number(materials[0] === 'Oil')
+    const oilB = Number(materials[1] === 'Oil')
+    const oilC = Number(materials[2] === 'Oil')
+    const oilD = Number(materials[3] === 'Oil')
+    // Add C to the 100 mL base first, then add D to that result.
+    const doseC = shares[2] / (1 - shares[3]), doseD = shares[3]
     // The sample spans the flight. Its midpoint already has half a
     // transit of travel on the first frame, even with motion reduced.
     const age = time + model.flight * .5
@@ -93,6 +91,10 @@ export class Marbling {
     const delta = model.separated ? 2.32 * 4 * w * (1 - w) : 0
     const boundary = 1 / (2 * s.mixBoundary)
     const { mixPattern, slickScale, slickBreak, slickEdge, slickMirror, oilShine } = s
+    const join = (share: number, f: number, swing = 2.32 * 4 * share * (1 - share)) => {
+      const r = clamp(.5 + (share - .5 + (.49 - f) * swing) * boundary)
+      return share + (r * r * (3 - 2 * r) - share) * mixPattern
+    }
     // Keep the film's high-order fringes wider than the thumbnail texels.
     const density = 1.59 * s.slickBands, curlScale = s.slickCurl * 13, specular = 1 / s.slickRough
     const foam = s.mixFoam * mixPattern * 4
@@ -107,19 +109,21 @@ export class Marbling {
       const y1 = .78 * y + txDrift, y2 = .71 * y + tyDrift
       for (let col = 0; col < width; col++) {
         const x = col * dx
-        let r = w, froth = 0
-        if (delta) {
+        let r = w, rc = doseC, rd = doseD, froth = 0
+        if (model.separated) {
           const tx = sample(data, x * .78 + txDrift, y1) - .5
           const ty = sample(data, x * .71 + tyDrift, y2) - .5
-          const f = sample(data, x + tx * twist, y + ty * twist)
-          const join = clamp(.5 + (w - .5 + (.49 - f) * delta) * boundary)
-          r = w + (join * join * (3 - 2 * join) - w) * mixPattern
-          froth = foam * r * (1 - r) * clamp((tx + ty - .07) * 3)
+          const u = x + tx * twist, v = y + ty * twist
+          if (delta) r = join(w, sample(data, u, v), delta)
+          if (doseC) rc = join(doseC, sample(data, u + 87, v + 19))
+          if (doseD) rd = join(doseD, sample(data, u - 44, v + 72))
+          froth = foam * Math.max(r * (1 - r), rc * (1 - rc), rd * (1 - rd)) * clamp((tx + ty - .07) * 3)
         }
-        let red = r0 + r * dr + froth
-        let green = g0 + r * dg + froth
-        let blue = b0 + r * db + froth
-        const oil = oilA * (1 - r) + oilB * r
+        const base = (1 - rc) * (1 - rd), wc = rc * (1 - rd)
+        let red = (r0 + r * dr) * base + wc * c[0] + rd * d[0] + froth
+        let green = (g0 + r * dg) * base + wc * c[1] + rd * d[1] + froth
+        let blue = (b0 + r * db) * base + wc * c[2] + rd * d[2] + froth
+        const oil = (oilA * (1 - r) + oilB * r) * base + wc * oilC + rd * oilD
         if (palette && oil > 0) {
           // A local crop of the pool film. Weight each fringe by the
           // actual oil in this patch, including separated A and B.

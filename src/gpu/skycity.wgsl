@@ -127,7 +127,7 @@ fn portSurface(local:vec3f,p:vec3f,n:vec3f,v:vec3f,f:i32,wet:f32,px:f32)->Foundr
     let ripple=fbm(uv*vec2f(3.6,1.4));
     let crest=fbm(uv*vec2f(13.,6.)+ripple*1.83);
     normal=normalize(vec3f(.26*(crest-.51),1.,.37*(ripple-.52)));
-    let tint=mix(g.tint.xyz,g.ingredient.xyz,g.blend.x);
+    let tint=pouredTint();
     albedo=tint*.62;
     emission=(.14*tint+vec3f(.01,.067,.075))*(.56+.87*crest);
     let release=smoothstep(-4.53,-2.29,p.z);
@@ -202,7 +202,7 @@ fn portJetColor(j:Jet)->vec4f{
   let air=.14*stripe+.47*tuft+.17*speck+.22*lobe;
   let height=sat(1.-j.p.y/g.cityDrain.z);
   let froth=smoothstep(.39,.71,air+.13*height);
-  let water=mix(g.tint.xyz,g.ingredient.xyz,g.blend.x);
+  let water=pouredTint();
   let n=normalize(j.normal+vec3f(stripe-.51,tuft-.48,speck-.51)*1.32);
   let reflection=environment(reflect(-view,n),.12);
   let fresnel=schlick(.032,dot(n,view));

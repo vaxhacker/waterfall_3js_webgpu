@@ -1,4 +1,5 @@
 import { sourceIcon } from './app-activity'
+import { brand } from '../brand'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { anySolo, clearSwitches, mixKey, mixerBuses, resetStrip, type MeterReader } from '../sim/mixer'
@@ -18,6 +19,7 @@ import { rackOrder } from '../sim/rack-edit'
 import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { soundPrograms } from './mix-programs'
 import './audio'
+import './company-seal'
 import './preset-picker'
 import './master-compressor'
 import './tape'
@@ -36,6 +38,9 @@ const titles:Record<Editor,string>={
   Source:'Source', Tape:'Tape', EQ:'Equalizer', Glue:'Glue compressor',
   BLKH0LE:'BLKH0LE', Sound:'Master sound', ReturnReverb:'Reverb', Reverb:'Reverb insert', Echo:'Echo', Converter:'Converter', Limiter:'Limiter'
 }
+const maker = html`<div class="maker" aria-hidden="true">
+  <div class="plate"><company-seal></company-seal><i>${brand.company}</i></div>
+</div>`
 /** Only the selected rack is mounted. Changing the view must not
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
@@ -329,6 +334,7 @@ export class SoundMixer extends AudioPanel {
           title=${this.short?'Show devices':'Strips only'} @click=${()=>{this.short=!this.short}}>
           <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${sourceIcon(this.track, 16)}${trackName(this.track)} · Signal chain
         </button>
+        ${maker}
         ${this.short ? nothing : this.utilities()}
       </div>
       ${this.short ? nothing : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${trackName(this.track)+' signal chain'}>

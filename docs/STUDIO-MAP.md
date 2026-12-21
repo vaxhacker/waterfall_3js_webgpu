@@ -51,7 +51,8 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Simulation → World → [Flooded city](reviews/FLOOD-22.md#the-sunken-meridian) | Place stone stairs, brass gauges, galleries and a sun gate. |
 | Simulation → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
-| Apps → [Liquid Love](reviews/WATER-20.md) | Set two liquids, blend their properties and preview the incoming strands. |
+| Apps → [HEADWORKS](reviews/HEADWORKS-27.md#close-a-waterfall) | Close a sluice, let a reservoir fill and compare flow over the lip with water arriving at the pool. |
+| Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
 | Apps → [GR1PH4ND](reviews/WATER-20.md#gr1ph4nd) | Drag the camera path, [dive through the surface](reviews/WATERLINE-23.md) or reset the framing without touching the lens. |
@@ -68,7 +69,8 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |
 | Apps → [PHiLTER](PHILTER.md) | Compare display formats on the same view. Turn Filter off to keep the current selection for later. |
-| Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. The radio shares the Recording strip with Field recorder. |
+| Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
+| Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field and time separate echoes around the end of each phrase. |
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. The output follows Drone. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
 | Simulation → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
@@ -90,7 +92,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | Source | What to adjust first |
 | --- | --- |
 | Falls | Move the three faders in the ravine. Tidal swell and Wave period also shape Recording. |
-| Recording | Field recorder offers five stereo recordings, loop markers and edge fades. APOLLO has its own level on this strip. |
+| Recording | Field recorder offers five stereo recordings, loop markers and edge fades. APOLLO and SCRIPTURE have their own levels on this strip. |
 | Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |
 | Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
 | Grains | [Set the grain window](audio/GRAINS.md), freeze the source or change its size, pitch and playhead. |

@@ -13,7 +13,8 @@ import { readLibrary } from './macro-library'
 import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
-import { readFlood } from './flood-memory'
+import { readWorksSnapshot } from './headworks'
+import { floodActive, readFlood } from './flood-memory'
 import { readDrums } from './drum-fires'
 import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
@@ -96,6 +97,8 @@ const choices = {
   bed: beds,
   liquid: Object.keys(liquids),
   liquidB: Object.keys(liquids),
+  liquidC: Object.keys(liquids),
+  liquidD: Object.keys(liquids),
   shelter: shelters,
   backdrop: horizons,
   horizonStyle: horizonStyles,
@@ -306,6 +309,12 @@ export function presetPatch(index: number, settings: Settings): Partial<Settings
   return { ...returnPower(values, settings), ...values }
 }
 
+// A mapped fall direction can open the sluice while the authored
+// direction is zero or negative. Save the wet bands of the running gate.
+function keepFlood(settings: Settings, sim: Simulation) {
+  return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
+}
+
 export function sceneJSON(
   settings: Settings,
   camera: CameraRig,
@@ -336,10 +345,11 @@ export function sceneJSON(
       remainder: sim.remainder,
       riverTravel: sim.riverTravel,
       transit: sim.transit.snapshot(),
+      headworks: settings.worksEnabled ? sim.works.snapshot() : undefined,
       floor: settings.hardFloor ? sim.floorSnapshot() : undefined,
       dye: sim.dye.snapshot(settings.dyeLead > 0),
       airMotion: sim.airMotion.snapshot(),
-      floodMemory: settings.floodEnabled && !settings.hardFloor ? sim.floodMemory.snapshot() : undefined,
+      floodMemory: keepFlood(settings, sim) ? sim.floodMemory.snapshot() : undefined,
       forge: sim.forge.phase == null ? undefined : { phase: sim.forge.phase, age: sim.forge.age },
       paused: sim.paused,
       skips: sim.skips,
@@ -485,6 +495,8 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   }
   if (floor && !Number.isInteger(floor.seed)) throw Error('Invalid hard floor seed')
   const airMotion = readAirMotion(physics.airMotion)
+  const headworks = readWorksSnapshot(physics.headworks)
+  if (headworks && !profile) throw new Error('Missing hydraulic discharge profile')
   const floodMemory = readFlood(physics.floodMemory)
   const dye = readDye(physics.dye)
   const forge = physics.forge == null ? undefined : record(physics.forge)
@@ -511,13 +523,14 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   sim.clear()
   sim.restoreRemainder(remainder)
   sim.transit.restore(profile)
+  sim.works.restore(settings.worksEnabled ? headworks : undefined)
   sim.airMotion.restore(airMotion)
   if (floor && settings.hardFloor) {
     floor.field.configure(settings)
     sim.restoreFloor(floor.field, floor.seed, floor.outlet, floor.rain, floor.pour)
   }
   sim.dye.restore(dye)
-  sim.floodMemory.restore(settings.floodEnabled && !settings.hardFloor ? floodMemory : undefined)
+  sim.floodMemory.restore(keepFlood(settings, sim) ? floodMemory : undefined)
   if (drive) Object.assign(sim.forge, drive)
   sim.skipSchedule.restore(schedule)
   sim.quench.restore(quench)

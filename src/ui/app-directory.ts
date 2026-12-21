@@ -16,6 +16,10 @@ const entries = {
     'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger',
     'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',
   ],
+  headworks: [
+    'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
+    'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
+  ],
   sensor: [
     'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment',
     'M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0',
@@ -137,8 +141,12 @@ const entries = {
     'M2 8h20v12H2zM5 8l12-6M7 11a3 3 0 1 0 0 6 3 3 0 1 0 0-6m6 1h6m-6 4h3',
   ],
   apollo: [
-    'apollo 11 radio nasa flight communications archive houston moon lunar quindar mission chatter telemetry',
+    'apollo 11 apollo 8 genesis christmas eve 1968 anders lovell borman radio nasa flight communications archive houston moon lunar quindar mission chatter telemetry',
     'M4 6a10 10 0 0 0 14 14L4 6Zm7 7 5-5m-1-1a1 1 0 1 1 2 2 1 1 0 1 1-2-2M15 4a5 5 0 0 1 5 5m-6-8a9 9 0 0 1 9 9M8 19l-2 3h10',
+  ],
+  scripture: [
+    'bible scripture readings spoken word voice verse psalms poetry ecclesiastes genesis amos 9 13 sweet wine librivox stereo delay echoes',
+    'M12 8Q8 4 2 6V19Q7 17 12 21Q17 17 22 19V6Q16 4 12 8V21M5 10l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1M12 2v2',
   ],
   field: [
     'field recorder recording sample ambience',
@@ -160,7 +168,7 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'liquid', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Water', ['designer', 'headworks', 'liquid', 'walker', 'droplets', 'chroma', 'resort']],
     ['Scene', ['growroom', 'altar', 'beamz', 'orrery', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
   ],
@@ -170,7 +178,7 @@ const columns = [
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier']],
   ],
   [
-    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo']],
+    ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
     ['Video', ['timeline', 'bash', 'demo', 'julia', 'saver']],
     ['System',['orbita','widget','ditto','interface']],

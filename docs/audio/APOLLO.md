@@ -2,9 +2,26 @@
 
 Open **Apps → Soundscape → APOLLO** or **Recording → Source → APOLLO**. Raise Level with Master audio enabled. Try 40–60% behind an existing pad, piano or choir. The first call asks the crew for a camera close-up. Listen through the pause for the answer.
 
-The field recorder and radio have independent levels on one Recording strip. Channel mute, solo, inserts and sends affect both. Turn the field recorder down separately to isolate the radio. Presets change only the receiver sound and mode. Opening a window, selecting a preset or tuning a reel never switches on Master audio.
+Field recorder, APOLLO and [SCRIPTURE](SCRIPTURE.md) have independent levels on the Recording strip. Mute, solo, inserts and sends affect all three. Lower the other two levels to isolate the radio. Opening a window, selecting a preset or tuning a reel never switches on Master audio.
 
-## Listening
+## Apollo 8 · Christmas Eve 1968
+
+Choose the **Apollo 8 · Genesis** preset to hear the crew’s message from lunar orbit on December 24, 1968. William Anders introduces the reading. He, Jim Lovell and Frank Borman take turns reading Genesis 1:1–10, then Borman signs off. The preset leaves Level alone, switches off added Static, Fade and Nudge, and keeps the noise on the original recording. **Flight** repeats the entire 1 minute 55.6 second excerpt after 30 seconds of quiet.
+
+Use **Start call**, the waveform or the six points around the Moon to begin at a particular passage. **Scan** plays these six cuts in order with the selected Gap between them. Times below are seconds into [NASA’s Christmas Eve recording](https://www.nasa.gov/specials/apollo50th/audio.html). The speaker credits follow [NASA Goddard’s transcript](https://nssdc.gsfc.nasa.gov/planetary/lunar/apollo8_xmas.html).
+
+| Call | Seconds | Speaker | Passage |
+| --- | --- | --- | --- |
+| 01 | 0–14.20 | William Anders | Lunar sunrise and introduction |
+| 02 | 14.74–43.80 | William Anders | Genesis 1:1–4 |
+| 03 | 46.42–54.82 | Jim Lovell | Genesis 1:5 |
+| 04 | 55.10–78.16 | Jim Lovell | Genesis 1:6–8 |
+| 05 | 82.40–101.50 | Frank Borman | Genesis 1:9–10 |
+| 06 | 101.96–115.60 | Frank Borman | Christmas greeting and sign-off |
+
+Use **Mission** to switch recordings while keeping the current receiver settings. Each switch starts at the first call. The five sound presets work on either mission. Apollo 11 remains the default and retains its saved Start reel. Flight, Scan and modulation of Start reel all stay within the selected mission.
+
+## Apollo 11
 
 **Flight** plays 12 chronological excerpts from four Apollo 11 flight days. Each lasts 3–8 minutes, with all pauses, radio interference, talkback and keying tones inside that stretch. The recordings total 66 minutes 33 seconds before gaps. The source is NASA’s edited highlights, so a jump between mission events can already be present on a reel.
 
@@ -31,11 +48,13 @@ Low cut and High cut narrow the speaker bandwidth. Tones shapes a small band aro
 
 ## Source and mastering
 
-Audio and transcripts come from [NASA’s Apollo 11 Audio Highlights](https://www.nasa.gov/history/apollo-11-audio-highlights/). Direct source links and excerpt credits appear in [Third-party notices](../../public/THIRD-PARTY-NOTICES.txt). See [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) before reusing identifiable voices commercially. No third-party music, broadcast feed, agency insignia or stock effects are included.
+The [Apollo 8 MP3](https://www.nasa.gov/wp-content/uploads/static/apollo50th/audio/ap8_xmas_eve.mp3) comes from NASA’s Apollo 50th mission audio collection. The twelve Apollo 11 recordings come from [NASA’s Apollo 11 Audio Highlights](https://www.nasa.gov/history/apollo-11-audio-highlights/). Direct links and credits appear in [Third-party notices](../../public/THIRD-PARTY-NOTICES.txt). See [NASA media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) before reusing identifiable voices commercially. The clips contain only NASA mission audio.
 
-The edit list is in [apollo-tapes.json](../../src/sim/apollo-tapes.json). All times are seconds on the source file clock. To reproduce the audio and display envelopes, save the four original NASA MP3s under their original names outside the project, install FFmpeg with libmp3lame, and run `node build/apollo-tapes.mjs /path/to/originals`. Regular builds use the finished clips and need no audio tools.
+The edit list is in [apollo-tapes.json](../../src/sim/apollo-tapes.json). All times are seconds on the source file clock. To reproduce the audio and display envelopes, save the five NASA MP3s under their original names outside the project, install FFmpeg with libmp3lame, and run `node build/apollo-tapes.mjs /path/to/originals`. To rebuild only Apollo 8, place `ap8_xmas_eve.mp3` in that folder and run `node build/apollo-tapes.mjs /path/to/originals genesis`. Regular builds use the finished clips and need no audio tools.
 
-The mastering pass decodes before seeking, reduces low hum, softens narrow tone bursts around 2.5 kHz, rides levels slowly against speech and rounds peaks. It applies short edge fades without removing time. Mono MP3 at 16 kHz and 40 kb/s takes 19,972,800 bytes for all reels. The script decodes each delivered file again to confirm sample counts and measure it in 40 ms windows. Across the 12 reels, the 95th percentile RMS lies between −20.1 and −19.7 dBFS. The largest decoded sample is −7.4 dBFS. A −36 dBFS threshold finds a 28-second quiet interval on reel 06. The threshold measures signal level and can classify noisy silences as active.
+The mastering pass decodes before seeking, reduces low hum, softens narrow tone bursts around 2.5 kHz, rides levels slowly against speech and rounds peaks. It applies short edge fades without removing time. Mono MP3 at 16 kHz and 40 kb/s takes 19,972,800 bytes for Apollo 11 and 578,745 bytes for Apollo 8. The script decodes each delivered file again to confirm sample counts and measure it in 40 ms windows. Across the 12 Apollo 11 reels, the 95th percentile RMS lies between −20.1 and −19.7 dBFS. The largest decoded sample is −7.4 dBFS. A −36 dBFS threshold finds a 28-second quiet interval on reel 06. The threshold measures signal level and can classify noisy silences as active.
+
+The separate Apollo 8 recording has a 95th percentile RMS of −19.6 dBFS and a sample peak of −10.0 dBFS. The first and last 45 ms of each marked cut measure below −44 dBFS RMS. Flight preserves the radio pauses between those cuts.
 
 ## Playback checks
 

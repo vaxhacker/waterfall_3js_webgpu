@@ -372,6 +372,7 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 | --- | --- | --- |
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | Drone |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone |
+| [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Set Level, Pause, Scatter, Echo width and Tail. | Recording |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | Recording |
 | Field recorder | Choose a recording. Drag the bottom markers to bound the loop, then the upper handles to fade the edges. | Recording |
 
@@ -644,6 +645,8 @@ For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/wat
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
+| Apps → [HEADWORKS](reviews/HEADWORKS-27.md) | Switch on the gate and drag the target. Set Spillway width to zero for a complete cutoff. The pool continues to receive water in flight. |
+| Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |

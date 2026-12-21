@@ -1,3 +1,4 @@
+import { worksRunning } from '../sim/headworks-design'
 import { materialSends } from './zone-sends'
 import { WindowMotion } from './window-motion'
 import './control-path'
@@ -158,7 +159,7 @@ export class FlowInspector extends SettingsPanel {
   }
   async openSection(event: CustomEvent<Field>) {
     const requested = event.detail
-    const field = requested.startsWith('flood') && !this.settings.floodEnabled && !this.settings.hardFloor
+    const field = requested.startsWith('flood') && !worksRunning(this.settings) && !this.settings.floodEnabled && !this.settings.hardFloor
       ? 'floodEnabled' : requested
     const path = inspectorPath(field, this.settings.riverLinked)
     const group = inspectorGroup(path)
@@ -287,7 +288,10 @@ export class FlowInspector extends SettingsPanel {
         `)}
         ${this.group('Flood memory', () => this.settings.hardFloor
           ? html`<small>Hard floor uses its own water volume. Pool &amp; shoreline controls the floor.</small>`
-          : html`<parameter-bank .bank=${floodBank} .settings=${this.settings} .pins=${this.pins}>
+          : worksRunning(this.settings) ? html`
+            <small>HEADWORKS sets the waterline</small>
+            ${this.sliders('floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss')}
+          ` : html`<parameter-bank .bank=${floodBank} .settings=${this.settings} .pins=${this.pins}>
             ${this.settings.floodEnabled ? html`
               <flood-gauge .settings=${this.settings} .monitor=${this.floodMonitor} .paused=${this.paused}></flood-gauge>
               ${this.sliders('floodBase', 'floodPulse', 'floodPeriod', 'floodHold', 'floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss')}

@@ -1,3 +1,4 @@
+import { headworksKeys } from '../sim/headworks-design'
 import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
 import { altarForms, altarMarks, altarStones } from '../sim/altar'
 import { demoKeys, juliaKeys, ridgeDials } from '../sim/post-programs'
@@ -71,6 +72,8 @@ export const choices = {
   pattern: ['Distortion', distortions],
   liquid: ['Liquid', Object.keys(liquids)],
   liquidB: ['Liquid B', Object.keys(liquids)],
+  liquidC: ['Liquid C', Object.keys(liquids)],
+  liquidD: ['Liquid D', Object.keys(liquids)],
   ball: ['Drop object', dropObjects],
   region: ['Landscape', regions],
   backdrop: ['Skybox', horizons],
@@ -139,6 +142,7 @@ export const switches = {
   aa: 'Anti-aliasing · FXAA',
   ao: 'Ambient occlusion',
   shadows: 'Sun shadows',
+  worksEnabled: 'HEADWORKS',
   floodEnabled: 'Flood memory',
   hardFloor: 'Hard floor',
   pourLocked: 'Continuous pour',
@@ -310,6 +314,7 @@ const synonyms: Partial<Record<Field, string>> = {
   jetTemp: 'pressure freeze evaporation ice water temperature cooling',
   escapeRate: 'vapor water vacuum vapour evaporation boiling ice',
   skinDepth: 'pressure cold spray freezing ice exposed thickness',
+  ...Object.fromEntries(headworksKeys.map(key => [key, 'headworks hydraulics engineering reservoir dam sluice weir flood control river storage outlet volume overflow'])),
   floodEnabled: 'surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
   hardFloor: 'solid dry ground collision bounce puddles checkerboard',
   floorRelief: 'hard floor depression puddles',
@@ -407,7 +412,9 @@ const startingControls: Partial<Record<Field, string[]>> = {
   frameRadius: ['starting view', 'framing'],
   dyeEnabled: ['chroma', 'chroma flow', 'dye', 'dye and flow prints', 'dye flow prints', 'flow prints'],
   liquid: ['liquid love', 'liquid mixer', 'fluid material'],
-  liquidMix: ['liquid blend', 'liquid ratio', 'mix liquids', 'blend ratio'],
+  mixDoseC: ['add liquid', 'beaker', 'third ingredient', 'liquid lab', 'volume'],
+  mixDoseD: ['add liquid', 'beaker', 'fourth ingredient', 'liquid lab', 'volume'],
+  liquidMix: ['liquid lab', 'beaker', 'liquid blend', 'liquid ratio', 'mix liquids', 'blend ratio'],
   viscosity: ['thickness', 'liquid thickness', 'fluid viscosity'],
   syrupResistance: ['walker house', 'honey', 'syrups', 'molasses', 'honey maple molasses'],
   syrupTransmission: ['maple syrup', 'maple grade'],

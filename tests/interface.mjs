@@ -68,12 +68,12 @@ const { outputFiles } = await build({
    import './src/ui/route-list'
    import {equations, topics} from './src/sim/equations'
    import {applyPatch} from './src/sim/recipe'
-   import {modulate,editMapping} from './src/sim/modulation'
+   import {liveSettings,modulate,editMapping} from './src/sim/modulation'
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
-   window.model={Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -307,6 +307,7 @@ try {
   await (await import('./light-panel.mjs')).checkLightPanel(page)
   await (await import('./beam-device.mjs')).checkBeam(page, browser, outputFiles[0].text)
   await (await import('./infinity-device.mjs')).checkInfinity(page)
+  await (await import('./infinity-look.mjs')).checkInfinityLook(page)
   await (await import('./infinity-device.mjs')).checkInfinityAudio(page)
   await (await import('./blkhole-browser.mjs')).checkHole(page)
   await (await import('./face-picker.mjs')).checkFacePicker(page)
@@ -323,6 +324,7 @@ try {
   await (await import('./rainmaker-device.mjs')).checkRainmaker(page)
   await (await import('./sankyoku-device.mjs')).checkSankyoku(page)
   await (await import('./brin-device.mjs')).checkBrin(page)
+  await (await import('./scripture-device.mjs')).checkScripture(page)
   await (await import('./apollo-device.mjs')).checkApollo(page)
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
@@ -354,6 +356,7 @@ try {
   await (await import('./saver-device.mjs')).checkSaver(page)
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
+  await (await import('./headworks-device.mjs')).checkHeadworks(page)
   await (await import('./liquid-device.mjs')).checkLiquids(page, browser, outputFiles[0].text)
   await (await import('./altar-device.mjs')).checkAltar(page)
   await (await import('./post-device.mjs')).checkPost(page)

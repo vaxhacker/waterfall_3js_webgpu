@@ -80,7 +80,7 @@ struct PourVertex{
   let thread=fbm(vec2f(uv.x*17.,8.*x+f*4.3));
   let air=smoothstep(.57,.88,thread+.31*f+.23*smoothstep(.67,.95,uv.y));
   let sheen=pow(sat(1.-abs(dot(n,view))),3.);
-  let tint=skyTint()*(.19+.16*thread)+g.tint.rgb*.27;
+  let tint=skyTint()*(.19+.16*thread)+finishTint()*.27;
   let scatter=mix(tint,vec3f(.61,1.19,1.46),sat(.77*air+.32*sheen));
   let wave=normalize(n*sign(dot(n,view))+vec3f(f-.5,.37-thread,thread-.47)*.24);
   let light=rig(p,wave,view,scatter,.22);

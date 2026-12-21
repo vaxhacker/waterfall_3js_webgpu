@@ -1,6 +1,7 @@
 import { syrupDraw } from '../sim/syrup'
-import { blend, color, Marbling, sampleAt } from './pour-light'
-import { pourProfile, type Pigment, type PourModel } from './pour-model'
+import { color, Marbling, sampleAt } from './pour-light'
+import { pourBeaker } from './pour-beaker'
+import type { Pigment, PourModel } from './pour-model'
 
 const tau = Math.PI * 2
 const fract = (n: number) => n - Math.floor(n)
@@ -8,9 +9,7 @@ const ease = (t: number) => t * t * (3 - 2 * t)
 const steps = 48
 type Pen = CanvasRenderingContext2D
 
-/** A side view of a test pour, independent of the camera. Both devices
- * use the same fluid and optical cross-section. In Liquid Love two feeds
- * meet over a single ribbon. Walker House enlarges the individual threads. */
+/** Keep both devices on one material and optical sample. */
 export class PourPainter {
   private cloth?: Marbling
   private readonly x = new Float32Array(steps + 1)
@@ -27,18 +26,7 @@ export class PourPainter {
 
   draw(m: PourModel, walker: boolean, time: number, phase: number) {
     const c = this.pen
-    const { s, w, a, b, sticky, drag, section } = m
-    // A rope's draw is independent of its lateral displacement. Share
-    // the same sampled profile across all threads and animation ticks.
-    if (this.profile !== m) {
-      this.profile = m
-      for (let j = 0; j <= steps; j++) this.contraction[j] = syrupDraw(s, section.distance, j / steps)
-    }
-    const ink = blend(a, b, w)
-    c.setTransform(this.canvas.width / 360, 0, 0, this.canvas.height / 188, 0, 0)
-    c.clearRect(0, 0, 360, 188)
-    const height = 143 - 74 * s.syrupRise * sticky * (1 - 1 / drag)
-    const power = Math.min(1, Math.sqrt(section.unitFlow / 2.5))
+    const { s, sticky, ink, drag, section } = m
     // A dry or frozen scene still has a stationary material sample.
     let texture: OffscreenCanvas | undefined
     const film = !walker && m.oil > 0
@@ -46,33 +34,45 @@ export class PourPainter {
       this.cloth ??= new Marbling()
       texture = this.cloth.paint(m, time, film)
     }
-    if (walker) {
-      this.pool(ink, phase, height, m)
-      const count = Math.ceil(s.syrupWidth)
-      const pitch = Math.min(78, 203 / s.syrupWidth)
-      const curl = Math.min(36, pitch * .49, s.syrupFold * (20 + 31 * (1 - 1 / drag))) * sticky
-      const opacity = Math.exp(-s.absorption * s.fallThickness)
-      for (let i = 0; i < count; i++) {
-        const seed = i * 7.91 - 1.5
-        const partial = Math.min(1, s.syrupWidth - i)
-        const middle = 180 + (i - (s.syrupWidth - 1) / 2) * pitch
-        for (let j = 0; j <= steps; j++) {
-          const t = j / steps, cycle = (t - phase) * 8.21 + seed
-          const coil = tau * s.syrupCoils * phase + seed + 31 * (1 - t)
-          const turn = ease(Math.max(0, (t - .89) / .11)) * curl
-          const swing = 17 * s.syrupCreep * Math.sin(cycle) * t
-          const travel = t - phase
-          const bead = 1 + s.syrupBead * (.215 * Math.sin(13.7 * travel - 2.4 * i) +
-            .118 * Math.sin(23.4 * travel + 1.67 * i))
-          this.x[j] = middle + sticky * swing + turn * Math.cos(coil)
-          this.y[j] = -3 + (height + 3) * t * t + turn * .3 * Math.sin(coil)
-          this.r[j] = pitch * (.3 + power * .11) * partial * bead * sampleAt(this.contraction, j)
-        }
-        this.thread(m, ink, phase, seed, texture)
-        if (curl) this.landing(m, ink, curl, phase * s.syrupCoils * tau + seed, opacity)
+    if (!walker) {
+      pourBeaker(c, this.canvas.width, this.canvas.height, m, phase, texture)
+      return
+    }
+    // A rope's draw is independent of its lateral displacement. Share
+    // the same sampled profile across all threads and animation ticks.
+    if (this.profile !== m) {
+      this.profile = m
+      for (let j = 0; j <= steps; j++) this.contraction[j] = syrupDraw(s, section.distance, j / steps)
+    }
+    c.setTransform(this.canvas.width / 360, 0, 0, this.canvas.height / 188, 0, 0)
+    c.clearRect(0, 0, 360, 188)
+    const height = 143 - 74 * s.syrupRise * sticky * (1 - 1 / drag)
+    const power = Math.min(1, Math.sqrt(section.unitFlow / 2.5))
+    this.pool(ink, phase, height, m)
+    const count = Math.ceil(s.syrupWidth)
+    const pitch = Math.min(78, 203 / s.syrupWidth)
+    const curl = Math.min(36, pitch * .49, s.syrupFold * (20 + 31 * (1 - 1 / drag))) * sticky
+    const opacity = Math.exp(-s.absorption * s.fallThickness)
+    for (let i = 0; i < count; i++) {
+      const seed = i * 7.91 - 1.5
+      const partial = Math.min(1, s.syrupWidth - i)
+      const middle = 180 + (i - (s.syrupWidth - 1) / 2) * pitch
+      for (let j = 0; j <= steps; j++) {
+        const t = j / steps, cycle = (t - phase) * 8.21 + seed
+        const coil = tau * s.syrupCoils * phase + seed + 31 * (1 - t)
+        const turn = ease(Math.max(0, (t - .89) / .11)) * curl
+        const swing = 17 * s.syrupCreep * Math.sin(cycle) * t
+        const travel = t - phase
+        const bead = 1 + s.syrupBead * (.215 * Math.sin(13.7 * travel - 2.4 * i) +
+          .118 * Math.sin(23.4 * travel + 1.67 * i))
+        this.x[j] = middle + sticky * swing + turn * Math.cos(coil)
+        this.y[j] = -3 + (height + 3) * t * t + turn * .3 * Math.sin(coil)
+        this.r[j] = pitch * (.3 + power * .11) * partial * bead * sampleAt(this.contraction, j)
       }
-      this.spout(180, 220, 8)
-    } else this.mixer(m, ink, phase, texture)
+      this.thread(m, ink, phase, seed, texture)
+      if (curl) this.landing(m, ink, curl, phase * s.syrupCoils * tau + seed, opacity)
+    }
+    this.spout(180, 220, 8)
   }
 
   // Trace deposited syrup back from the exact contact point. Older coils
@@ -116,128 +116,6 @@ export class PourPainter {
     c.globalAlpha = 1
   }
 
-  // Keep both inlet positions fixed. The combined stream and impact move
-  // continuously between them, including at the two pure endpoints.
-  private mixer(m: PourModel, ink: Pigment, phase: number, texture?: OffscreenCanvas) {
-    const { s, w, a, b } = m
-    const profile = pourProfile(m)
-    const { round, spread, body, travel, jet, waist } = profile
-    const center = 86 + 188 * w
-    const pure = w === 0 || w === 1
-    const height = 136 + 8 * round - 10 * spread - 14 * m.sticky * s.syrupRise * (1 - 1 / m.drag)
-    const join = pure ? 0 : 39 + 17 * round + 9 * body
-    const flare = .49 + .64 * spread - .35 * round
-    const motion = (1 - .7 * body) * (1 - .55 * round)
-    const frequency = 8 + 4 * travel
-    this.basin(m, ink, phase, center, height, profile, texture)
-
-    for (let j = 0; j <= steps; j++) {
-      const t = j / steps
-      const wave = Math.sin(frequency * (t - phase)) * Math.sin(Math.PI * t) * motion
-      const shape = 1 + (1 - t) ** 4 * (jet / waist - 1) * (pure ? 1 : .23) + flare * t ** 7
-      this.x[j] = center + 7 * wave
-      this.y[j] = join + (height - join) * t
-      this.r[j] = waist * shape * sampleAt(this.contraction, j) * (1 + .083 * wave)
-    }
-    const width = sampleAt(this.r, 0)
-    this.thread(m, ink, phase, 0, texture, profile)
-    for (const side of [-1, 1]) {
-      const share = side < 0 ? 1 - w : w
-      const feed = side < 0 ? a : b
-      const spout = 180 + side * 94
-      if (!pure) {
-        const end = center + side * (1 - share) * width
-        const length = join + 15
-        for (let j = 0; j <= steps; j++) {
-          const y = length * j / steps, t = Math.min(1, y / join)
-          const u = ease(t), taper = ease(Math.max(0, (y - join) / 15))
-          const wave = motion * Math.sin(19 * (t - phase)) * Math.sin(Math.PI * t)
-          this.x[j] = spout + (end - spout) * u - side * 8 * taper
-          this.y[j] = y
-          this.r[j] = (1 - taper) * (1 + .075 * wave) *
-            (jet * Math.sqrt(share) * (1 - u) + width * share * u)
-        }
-        this.thread(m, feed, phase, side, undefined, profile)
-      } else if (!share) {
-        // The pendant at a closed nozzle shows its selected ingredient.
-        const c = this.pen
-        c.beginPath()
-        c.moveTo(spout - 7, 6)
-        c.bezierCurveTo(spout + 1, 13, spout - 11, 23, spout, 27)
-        c.bezierCurveTo(spout + 11, 23, spout - 1, 13, spout + 7, 6)
-        c.fillStyle = color(feed, 1.17)
-        c.fill()
-        c.strokeStyle = '#ffde87'
-        c.lineWidth = .85
-        c.stroke()
-        c.fillStyle = '#fffce3'
-        c.fillRect(spout - 2.8, 17, 1.4, 5)
-      }
-      this.spout(spout, 149, 8)
-    }
-  }
-
-  private basin(m: PourModel, ink: Pigment, phase: number, center: number, y: number,
-    profile: ReturnType<typeof pourProfile>, texture?: OffscreenCanvas) {
-    const c = this.pen
-    const { round, spread, travel, transmission, bend, body } = profile
-    const radius = 137 + 32 * spread + 7 * round
-    const rise = 28 + 13 * spread
-    const level = y + 11
-    const sheen = c.createLinearGradient(0, level - rise, 0, level + rise)
-    sheen.addColorStop(0, color(ink, .24))
-    sheen.addColorStop(.43, color(ink, 1.11 + .32 * transmission))
-    sheen.addColorStop(.75, color(ink, .48))
-    sheen.addColorStop(1, color(ink, .11))
-    c.beginPath()
-    c.ellipse(180, level, radius, rise, 0, 0, tau)
-    c.fillStyle = sheen
-    c.fill()
-    c.save()
-    c.clip()
-    if (texture) {
-      c.globalAlpha = .94
-      c.drawImage(texture, 180 - radius, level - rise, 2 * radius, 2 * rise)
-    }
-    const depth = c.createLinearGradient(0, level - rise, 0, level + rise)
-    depth.addColorStop(0, '#240e2266')
-    depth.addColorStop(.42, '#fff1ba1f')
-    depth.addColorStop(.67, '#24142418')
-    depth.addColorStop(1, '#0e0712bf')
-    c.fillStyle = depth
-    c.fillRect(0, level - rise, 360, 2 * rise)
-    c.globalAlpha = 1
-    const wave = (phase * .59 + 1.4 * spread + .78 * round)
-    for (let i = 0; i < 8; i++) {
-      const u = fract(wave + i / 8)
-      const x = center + (180 - center) * u
-      const sweep = 2.9 + 3 * round
-      const start = i * 4.7 + bend * 9
-      c.beginPath()
-      c.ellipse(x, y + 2 + 9 * u, radius * u, rise * u, 0, start, start + sweep)
-      c.lineWidth = .84 + body * 2 + .41 * (i % 3)
-      c.strokeStyle = `rgb(255 240 191 / ${(.83 - .48 * u) * Math.min(1, u * 11) * (1 - u * u)})`
-      c.stroke()
-    }
-    c.restore()
-    c.beginPath()
-    c.ellipse(180, level, radius, rise, 0, 0, tau)
-    c.strokeStyle = '#ffe6aab8'
-    c.lineWidth = 1.15
-    c.stroke()
-    const splash = (1 - .78 * body) * (1 - .77 * round) * (.31 + spread) * travel
-    const count = Math.round(4 + 63 * splash + 12 * m.section.voidFraction)
-    for (let i = 0; i < count; i++) {
-      const t = fract(phase * 1.3 + i * .581)
-      const x = center + (i % 2 ? 1 : -1) * (28 + t * (27 + 49 * spread + i % 14))
-      const z = y - (13 + 62 * splash + i % 19) * t * (1 - t) * 4
-      c.beginPath()
-      c.arc(x, z, (.71 + (i % 4) * .5) * (.67 + round), 0, tau)
-      c.fillStyle = i % 3 ? '#fff8cfce' : color(ink, 1.8)
-      c.fill()
-    }
-  }
-
   private spout(mid: number, width: number, depth: number) {
     const c = this.pen, x = mid - width / 2
     const band = c.createLinearGradient(x, 0, x + width, 0)
@@ -265,12 +143,11 @@ export class PourPainter {
     c.fill()
   }
 
-  private thread(m: PourModel, ink: Pigment, phase: number, seed: number, texture?: OffscreenCanvas,
-    profile?: ReturnType<typeof pourProfile>) {
+  private thread(m: PourModel, ink: Pigment, phase: number, seed: number, texture?: OffscreenCanvas) {
     const { s, sticky } = m
     const c = this.pen
     const brightness = .88 + .34 * s.syrupLight * sticky
-    const opacity = profile ? 1 - profile.transmission ** 2 : Math.min(.75, s.absorption * s.fallThickness)
+    const opacity = Math.min(.75, s.absorption * s.fallThickness)
     const shine = Math.min(.93, .23 + (s.ior - 1) * .54 + .2 * s.syrupGloss * sticky)
     const core = c.createLinearGradient(0, 0, 0, 156)
     core.addColorStop(0, color(ink, .48))
@@ -291,7 +168,7 @@ export class PourPainter {
     this.rail(0, steps, .62, .29, 'rgb(255 218 138 / ' + (.09 + sticky * s.syrupLight * .11) + ')')
     this.rail(0, steps, .35, .08, '#12081c3d')
     this.rail(0, steps, -.7, .04, '#00000050')
-    const bend = profile?.bend ?? .25
+    const bend = .25
     this.rail(0, steps, -.94 + .44 * bend, .035 + .14 * bend, 'rgb(255 245 204 / ' + shine + ')')
     this.rail(0, steps, -.59, .01 + .025 * s.crestRefract, '#fffce967')
     this.rail(0, steps, .94, .02, '#fffdd9cb')

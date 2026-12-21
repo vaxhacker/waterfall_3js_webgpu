@@ -7,7 +7,7 @@ import styles from './styles/field-peaks.css'
 const ears = ['left', 'right'] as const
 const marks = [-60, -40, -30, -20, -10, 0, 6]
 const sweep = (db: number) => -53 + 106 * ((db + 60) / 66) ** 1.4
-const tip = 'Recording dry peaks after inserts, pan and Dry gain. Includes APOLLO on the same strip. Sends and Master are separate.'
+const tip = 'Recording dry peaks after inserts, pan and Dry gain. Includes APOLLO and SCRIPTURE on the same strip. Sends and Master are separate.'
 function point(db: number, radius: number) {
   const angle = sweep(db) * Math.PI / 180
   return `${100 + radius * Math.sin(angle)} ${112 - radius * Math.cos(angle)}`

@@ -1,0 +1,98 @@
+{
+  "sweet-wine": {
+    "text": "And the mountains shall drop sweet wine, and all the hills shall melt.",
+    "starts": [0.04, 0.14, 0.20, 0.69, 0.99, 1.32, 1.80, 2.78, 2.93, 3.18, 3.28, 3.82, 4.19]
+  },
+  "their-land": {
+    "text": "And I will plant them upon their land.",
+    "starts": [0.04, 0.18, 0.35, 0.46, 0.98, 1.11, 1.54, 1.70]
+  },
+  "waste-cities": {
+    "text": "And they shall build the waste cities, and inhabit them.",
+    "starts": [0.04, 0.16, 0.28, 0.48, 1.06, 1.18, 1.66, 2.28, 2.42, 3.08]
+  },
+  "vineyards": {
+    "text": "And they shall plant vineyards, and drink the wine thereof.",
+    "starts": [0.04, 0.15, 0.23, 0.43, 0.77, 1.45, 1.60, 1.97, 2.04, 2.57]
+  },
+  "behold": {
+    "text": "Behold, the days come, saith the LORD.",
+    "starts": [0.04, 0.60, 0.77, 1.22, 2.04, 2.46, 2.52]
+  },
+  "plowman": {
+    "text": "That the plowman shall overtake the reaper.",
+    "starts": [0.20, 0.42, 0.59, 1.50, 1.95, 2.78, 2.88]
+  },
+  "treader": {
+    "text": "And the treader of grapes him that soweth seed.",
+    "starts": [0.04, 0.18, 0.25, 0.64, 0.78, 1.36, 1.81, 1.99, 2.41]
+  },
+  "captivity": {
+    "text": "And I will bring again the captivity of my people of Israel.",
+    "starts": [0.04, 0.26, 0.40, 0.54, 0.92, 1.42, 1.56, 2.37, 2.53, 2.75, 3.62, 3.93]
+  },
+  "gardens": {
+    "text": "They shall also make gardens, and eat the fruit of them.",
+    "starts": [0.04, 0.18, 0.35, 0.66, 1.00, 1.64, 1.77, 2.02, 2.15, 2.48, 2.62]
+  },
+  "no-more": {
+    "text": "And they shall no more be pulled up out of their land which I've given them.",
+    "starts": [0.04, 0.17, 0.26, 0.56, 0.73, 0.96, 1.12, 1.50, 1.65, 1.92, 2.03, 2.16, 2.55, 2.79, 3.00, 3.37]
+  },
+  "thy-god": {
+    "text": "Saith the LORD thy God.",
+    "starts": [0.04, 0.74, 0.80, 1.43, 1.62]
+  },
+  "beginning": {
+    "text": "In the beginning God created the heaven and the earth.",
+    "starts": [0.04, 0.29, 0.37, 1.31, 1.88, 2.65, 2.87, 3.52, 3.67, 3.81]
+  },
+  "formless": {
+    "text": "And the earth was without form, and void.",
+    "starts": [0.04, 0.30, 0.52, 0.75, 0.97, 1.33, 2.29, 2.60]
+  },
+  "deep": {
+    "text": "And darkness was upon the face of the deep.",
+    "starts": [0.04, 0.25, 0.92, 1.10, 1.50, 1.60, 2.04, 2.13, 2.20]
+  },
+  "spirit": {
+    "text": "And the Spirit of God moved upon the face of the waters.",
+    "starts": [0.04, 0.29, 0.41, 0.98, 1.17, 1.51, 2.06, 2.32, 2.40, 2.90, 3.01, 3.08]
+  },
+  "light": {
+    "text": "Let there be light.",
+    "starts": [0.04, 0.44, 0.58, 0.73]
+  },
+  "there-was": {
+    "text": "And there was light.",
+    "starts": [0.05, 0.51, 0.94, 1.32]
+  },
+  "night": {
+    "text": "And the darkness he called Night.",
+    "starts": [0.04, 0.46, 0.60, 1.30, 1.42, 2.26]
+  },
+  "firmament": {
+    "text": "Let there be a firmament in the midst of the waters, and let it divide the waters from the waters.",
+    "starts": [0.04, 0.31, 0.50, 0.86, 0.95, 1.66, 1.77, 1.84, 2.26, 2.32, 2.38, 3.75, 3.89, 4.08, 4.35, 4.92, 5.03, 5.60, 5.92, 6.01]
+  },
+  "so": {
+    "text": "And it was so.",
+    "starts": [0.04, 0.46, 0.64, 1.09]
+  },
+  "flood": {
+    "text": "And it shall rise up wholly like a flood.",
+    "starts": [0.04, 0.16, 0.28, 0.55, 0.92, 1.09, 1.60, 1.86, 1.93]
+  },
+  "poured": {
+    "text": "He that calleth for the waters of the sea, and poureth them out upon the face of the earth.",
+    "starts": [0.03, 0.21, 0.40, 0.85, 0.99, 1.10, 1.57, 1.68, 1.80, 2.56, 2.72, 3.17, 3.39, 3.66, 3.96, 4.04, 4.41, 4.53, 4.77]
+  },
+  "billows": {
+    "text": "Deep calleth unto deep at the noise of thy waterspouts. All thy waves and thy billows are gone over me.",
+    "starts": [0.05, 0.38, 0.85, 1.18, 1.73, 1.93, 2.04, 2.63, 2.75, 2.94, 4.41, 4.68, 4.84, 5.44, 5.54, 5.73, 6.40, 6.56, 6.95, 7.20]
+  },
+  "rivers": {
+    "text": "All the rivers run into the sea, yet the sea is not full.",
+    "starts": [0.05, 0.19, 0.26, 0.59, 0.76, 0.98, 1.06, 1.37, 1.58, 1.65, 2.08, 2.26, 2.50]
+  }
+}

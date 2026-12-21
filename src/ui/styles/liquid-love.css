@@ -1,148 +1,169 @@
 .love {
-  --aqua: #ffcf69;
-  --seam: #ffd7a836;
-  --desk-field-bg: #240f22;
-  --desk-field-ink: #fff2ca;
-  --ui-muted: #ffdeba;
-  --value-size: 11px;
-  --ring: #91e6d5;
-  --gap: clamp(7px, 1cqi, 11px);
-  --knob: clamp(39px, 5cqi, 46px);
-  background:
-    repeating-linear-gradient(122deg, #fcc69005 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse 70% 72% at 15% -7%, #b43a24 0%, #9e2530 36%, #73253a 57%, transparent 100%),
-    radial-gradient(ellipse 58% 63% at 86% 104%, #71203a, transparent),
-    linear-gradient(157deg, #512136 0%, #341529 90%);
-  box-shadow: inset 0 0 0 1px #ffc674, inset 0 0 0 4px #381424, inset 0 0 0 5px #e8815782;
-}
-.love header {
-  gap: 10px;
-  min-height: 69px;
-}
-.sleeve {
-  position: absolute;
-  pointer-events: none;
-  width: 36%;
-  min-height: 100%;
-  left: 32%;
-  top: 0;
-  z-index: -1;
-  mask-image: linear-gradient(90deg, transparent, black 26%, black 62%, transparent 96%);
-}
-.love h2 {
-  font: italic 1000 clamp(35px, 5.66cqi, 52px)/1 Georgia, 'Liberation Serif', serif;
-  letter-spacing: -.065em;
-  word-spacing: .065em;
-  color: #fff1ba;
-  padding-bottom: 8px;
-  transform: rotate(-2deg);
-  -webkit-text-stroke: .5px #ffebb5;
-  text-shadow: 1px 2px #fda345, 2px 4px #f76527, 3px 6px #6b1730, 4px 8px #3b1325;
-}
-.love h2 svg {
-  transform: rotate(-13deg) translateY(4px);
-  background: radial-gradient(circle, #a62631 0 47%, transparent 48%),
-    repeating-radial-gradient(circle, #37172d 0 1px, #511d32 1px 2px);
-  border: 1px solid #ffbb69;
-  border-radius: 50%;
-  box-shadow: 0 2px #2a0f23;
-  padding: 5px;
-  width: 1.12em;
-  aspect-ratio: 1;
-}
-.love header preset-picker { width: min(38%, 320px); }
-.love .main {
-  grid-template-columns: minmax(0, 53fr) minmax(0, 47fr);
-  align-items: stretch;
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: #441529;
-  box-shadow: 0 0 0 2px #290d1a, 0 1px 0 3px #ffad6466;
-  border-radius: 12px;
-}
-.love .feeds { padding: 9px 13px 8px 3px; gap: 5px; }
-.love .materials { gap: 9px; margin-bottom: 1px; }
-.love .status { min-height: 28px; font-weight: 630; }
-.love .status span { color: #ffda83; display: flex; align-items: center; gap: 7px; }
-.love .status span::before {
-  content: '';
-  width: 32px;
-  height: 10px;
+  --aqua: #8afde3;
+  --silver-ink: #edf8fd;
+  --ring: var(--aqua);
+  --seam: #80c7df42;
+  --gap: clamp(7px, 1cqi, 12px);
+  --knob: clamp(35px, 4.6cqi, 43px);
+  --value-size: 11.5px;
+  --desk-field-bg: #081826;
+  --desk-field-ink: #f1ffff;
+  --desk-mid: #b0d6e3;
+  --desk-button-surface: #1f4656;
+  --desk-field: inset 0 1px 4px #01091085, 0 1px #d1f9ff1f;
+  --desk-ruler: 1px solid #8fc1d157;
+  --ui-muted: #bbdce6;
+  --chamber: #102737;
+  --steel: #1f3a4c;
+  border: 1px solid #061320;
+  padding: 0 var(--gap) var(--gap);
   border-radius: 10px;
-  background: linear-gradient(90deg, #ffdc7d 25%, #f99837 25% 50%, #f45728 50% 75%, #c33654 75%);
-  transform: skew(-22deg);
+  background:
+    repeating-linear-gradient(0deg, #f4fcff04 0 1px, transparent 1px 3px),
+    linear-gradient(150deg, #24495c, #122536 51%, #132b3f);
+  box-shadow: inset 0 0 0 1px #94c7d788, inset 0 2px 1px #dbfcff30;
+  font-variant-numeric: tabular-nums;
 }
-.love .status button { background: #64253a; border-color: #eea76278; min-height: 28px; }
-.love .status button:hover { background: #963949; }
-.finish { display: flex; align-items: center; gap: 7px; }
-.love .finish preset-picker { flex: 1; width: auto; }
+.love header { min-height: 56px; gap: 12px; padding: 0 4px; }
+.love h2 {
+  gap: 4px;
+  font: 800 clamp(23px, 3.6cqi, 32px)/1 system-ui, sans-serif;
+  letter-spacing: -.04em;
+  color: #ebfffc;
+}
+.love h2 span { color: #ff93a7; }
+.love h2 svg { width: 1.25em; margin-right: 3px; }
+.love header preset-picker { width: min(42%, 308px); margin-left: auto; }
+.love header button {
+  border-radius: 4px;
+  padding: 6px 11px;
+  border: 1px solid #85bcc375;
+  background: #163143;
+  font-weight: 630;
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--silver-ink);
+  min-height: 32px;
+}
+.love header button:disabled { opacity: .66; }
+.love header button:focus-visible { outline: 2px solid #fff2a4; }
+.love header button:enabled:hover { background: #265768; }
+.love .main {
+  grid-template-columns: minmax(335px, .82fr) minmax(0, 1fr);
+  align-items: stretch;
+}
+.love .feeds {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 10px;
+  background: #0a1b2a;
+  padding: 3px 10px 0;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px #081421, 0 1px #bbf3ff30;
+}
+.love h3 {
+  grid-column: 1 / -1;
+  color: var(--ring);
+  font-size: 11.5px;
+  letter-spacing: .1em;
+}
+.inlet { min-width: 0; }
+.amount {
+  display: flex;
+  justify-content: space-between;
+  gap: 7px;
+  align-items: center;
+  height: 26px;
+  font-size: 12px;
+}
+.love .amount span {
+  flex: 1;
+  height: 6px;
+  border: 1px solid #bddff44d;
+  background: linear-gradient(90deg, var(--tint-fluid) var(--portion), #0d1825 var(--portion));
+  border-radius: 2px;
+}
+.amount b { font-weight: 630; color: #b8ede7; }
+.amount b:last-child { color: #bcdae6; }
+.control { min-height: 60px; position: relative; }
+.control flow-slider::part(label) { font-size: 12px; }
+.control output { color: #ffb3cb; font-weight: 700; }
+.finish {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin: var(--gap) 4px;
+}
+.love .finish preset-picker { width: min(76%, 295px); }
 .foil {
-  flex: .22 0 34px;
-  height: 21px;
-  border-radius: 51% 37% 58% 48%;
-  box-shadow: 0 0 0 1px #edba806e, inset 0 3px 3px #ffedb960, inset 0 -5px 6px #361343ad;
+  height: 22px;
+  flex: 1;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #d3f8fe77;
 }
 .love .bank {
-  padding: 3px 6px 5px;
-  border: none;
-  border-radius: 6px 6px 12px 12px;
-  box-shadow: inset 0 1px #ffecbd4d, 0 2px #e19b6242;
-  background: linear-gradient(120deg, #231225da, #301227ed);
+  padding: 4px 5px 5px;
+  border-radius: 6px;
+  background: linear-gradient(162deg, #193346, #0f2031);
+  border: 1px solid #030d18;
+  box-shadow: inset 0 1px #c5eeff36, 0 1px #c6f5ff24;
 }
-.love .bank h3 {
-  font-size: 11.5px;
-  color: var(--ring);
-  letter-spacing: .12em;
-}
-.love > .bank { --ring: #ffcf6c; }
-.love .physical .bank:last-child { --ring: #ff9571; }
-.love > .bank[aria-label="Rainbow film"] { --ring: #ebb5f3; }
 .love .knob { border: none; }
-.love [data-resting]:not(:focus-within, :hover) { opacity: .75; --ring: #eea18a; }
-.love flow-slider { scroll-margin-block-start: 290px; }
+.love > .bank { --ring: #ff9ab3; }
+.love .physical .bank:last-child { --ring: #ffba88; }
+.love > .bank[aria-label="Rainbow film"] { --ring: #c7bdff; }
+.love [data-resting]:not(:focus-within, :hover) { opacity: .74; --ring: #a0becc; }
 .love flow-slider::part(wheel) {
-  box-shadow: 0 0 0 2px #180b18, 0 4px 7px 1px #0b0611ca;
-  background: repeating-conic-gradient(#50291e 0deg 2.25deg, #f8b759 2.25deg 3.75deg, #ffc676 3.75deg 5.625deg);
+  background: linear-gradient(125deg, #93b6c4, #0e2231 55%, #7295a3);
+  box-shadow: 0 0 0 1px #040d1c, 0 3px 5px #030910c7;
 }
 .love flow-slider::part(wheel)::before {
-  inset: 9%;
-  background:
-    radial-gradient(ellipse at 29% 18%, #fde6c038, transparent 63%),
-    repeating-radial-gradient(circle, #201320 0 2px, #492434 2px 3px),
-    #30152a;
-  box-shadow: 0 0 0 1px #4a2422, inset 0 2px 1px #d593679d;
+  inset: 7%;
+  background: linear-gradient(135deg, #486477, #112133 77%);
+  box-shadow: inset 0 1px #b8e9fa7a;
 }
 .love flow-slider::part(wheel)::after {
-  background: linear-gradient(#ffecbc, var(--ring)) center 7% / 11% 31% no-repeat,
-    radial-gradient(circle, var(--ring) 0 10%, #471922 11% 17%, transparent 19%);
+  background: linear-gradient(var(--ring), var(--ring)) center 9% / 10% 39% no-repeat;
 }
-@container (width < 880px) {
-  .love .main { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.love output { color: #ffb1c5; }
+@container (width < 900px) {
   .love .bank[aria-label="Rainbow film"] .knobs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
-@container (width < 740px) {
-  .love .main { display: contents; }
-  .love pour-scope { position: sticky; top: 0; z-index: 3; display: grid; }
-  .love .feeds { margin-block: var(--gap); padding: 7px 10px; background: #260d1f94; }
-  .love .sleeve { width: 32%; left: 40%; }
+@container (width < 750px) {
+  .love header button:enabled:hover { background: #265768; }
+.love .main { display: contents; }
+  .love .feeds { margin-block: var(--gap); }
+  .love pour-scope {
+    --small-pour: 1;
+    width: min(100%, 430px);
+    margin-inline: auto;
+    position: sticky;
+    top: 0;
+    z-index: 3;
+  }
+  .love flow-slider, .love flow-select { scroll-margin-block-start: 319px; }
 }
-@container (width < 552px) {
-  .love header { min-height: 56px; padding: 6px 4px 9px; gap: 0; }
-  .love header preset-picker { width: auto; flex: 1 1 320px; }
-  .love .sleeve { top: -15%; width: 55%; left: 45%; }
-  .love h2 { font-size: 37px; }
+@container (width < 550px) {
+  .love header { gap: 4px; padding: 6px 3px; }
+  .love header preset-picker { width: 100%; order: 1; }
+  .love header button { padding-inline: 6px; }
   .love .bank[aria-label="Rainbow film"] .knobs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .love flow-slider { scroll-margin-block-start: 220px; }
 }
-@container (width >= 365px) and (width < 450px) {
-  .love .materials { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container (width >= 366px) and (width < 437px) {
+  .love .feeds { gap: 0 7px; padding-inline: 7px; }
+  .control flow-slider::part(label) { font-size: 11.5px; }
+  .control { --value-size: 11px; }
+  .control flow-slider::part(label) { min-height: 38px; align-items: center; }
 }
-@container (width < 342px) {
-  .love h2 { font-size: 32px; }
+@container (width < 366px) {
+  .love .feeds { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .love .bank[aria-label="Rainbow film"] .knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (height < 510px) {
-  .love .main, .love pour-scope { position: static; }
-  .love flow-slider { scroll-margin-block-start: 0; }
+@container (width < 280px) {
+  .love h2 { font-size: 19px; }
+  .love header button { font-size: 11px; }
+}
+@media (height < 585px) {
+  .love pour-scope { position: static; }
+  .love flow-slider, .love flow-select { scroll-margin-block-start: 0; }
 }

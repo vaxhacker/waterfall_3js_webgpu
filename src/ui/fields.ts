@@ -135,18 +135,21 @@ const windowSamples = new Map<string, string>(themes.map(name => {
 }))
 
 export class FlowSelect extends LitElement {
-  static override properties = { label: {}, field: {}, value: {}, options: { attribute: false } }
+  static override properties = { label: {}, field: {}, value: {}, options: { attribute: false }, compact: { type: Boolean } }
+  declare compact?: boolean
   declare label: string
   declare field: SettingKey<string>
   declare value: string
   declare options: readonly string[]
   static override styles = [focusStyles, selectStyles, samples]
   private get swatches() {
-    return this.field === 'liquid' || this.field === 'liquidB' ? liquidSwatches : undefined
+    return this.field === 'liquid' || this.field === 'liquidB' || this.field === 'liquidC' || this.field === 'liquidD'
+      ? liquidSwatches : undefined
   }
   private readonly option = (o: string) => {
     const paint = this.field === 'theme' ? windowSamples.get(o) : this.swatches?.[o]
-    return html`<option value=${o} .selected=${o === this.value} style=${paint ?? nothing}>${this.swatches && o === 'Liquid metal' ? 'Mercury · Liquid metal' : o}</option>`
+    const name = this.swatches && o === 'Liquid metal' ? (this.compact ? 'Mercury' : 'Mercury · Liquid metal') : o
+    return html`<option value=${o} .selected=${o === this.value} style=${paint ?? nothing}>${name}</option>`
   }
   private choices() {
     if (this.field !== 'theme') return this.options.map(this.option)
@@ -302,8 +305,9 @@ export abstract class SettingsPanel extends LitElement {
     return keys.map((key) => this.slider(key))
   }
 
-  protected select(label: string, field: SettingKey<string>, options: readonly string[]) {
+  protected select(label: string, field: SettingKey<string>, options: readonly string[], compact = false) {
     return html`<flow-select
+      ?compact=${compact}
       .label=${label}
       .field=${field}
       .options=${options}

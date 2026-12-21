@@ -35,7 +35,7 @@ fn currentFold(u:f32,t:f32,progress:f32,layer:f32,seed:f32)->vec3f{
 // Snell refraction of the image behind the clear head. Distance through
 // the sheet is bounded near grazing angles, then Beer attenuation takes
 // over. Fade near the viewport edges where the off-screen scene is unknown.
-fn transmittedSheet(p:vec3f,v:vec3f,n:vec3f,thickness:f32,fallback:vec3f)->vec3f {
+fn transmittedSheet(p:vec3f,v:vec3f,n:vec3f,thickness:f32,fallback:vec3f,pigment:vec3f)->vec3f {
  if(g.brinkLight.z<=0.||g.detail.z>0.){return fallback;}
  let rayIn=refract(-v,select(n,-n,dot(n,v)<0.),1./max(1.001,g.fluid.w));
  let distance=thickness/max(.26,abs(dot(n,rayIn)));
@@ -43,8 +43,8 @@ fn transmittedSheet(p:vec3f,v:vec3f,n:vec3f,thickness:f32,fallback:vec3f)->vec3f
  let edge=min(screen,1.-screen);
  let inside=smoothstep(.001,.029,min(edge.x,edge.y));
  let bg=textureSampleLevel(backdrop,linear,clamp(screen,vec2f(.001),vec2f(.999)),0.).rgb;
- let absorption=exp(-distance*g.tint.w*max(vec3f(.02),1.06-g.tint.rgb));
- return mix(fallback,bg*absorption+g.tint.rgb*(1.-absorption),inside);
+ let absorption=exp(-distance*g.tint.w*max(vec3f(.02),1.06-pigment));
+ return mix(fallback,bg*absorption+pigment*(1.-absorption),inside);
 }
 
 // Liquid distance in metres and the fraction of background surviving
@@ -61,7 +61,7 @@ fn corePath(down:f32,chord:f32,voids:f32,air:f32,entrained:f32,lane:f32)->vec2f{
 struct Cataract {color:vec3f,coverage:f32}
 fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
             scattered:f32,clump:f32,air:f32,entrained:f32,section:vec2f,
-            faceNormal:vec3f,speed:f32,thickness:f32,discharge:f32)->Cataract{
+            faceNormal:vec3f,speed:f32,thickness:f32,discharge:f32,pigment:vec3f)->Cataract{
  let down=v.coords.z;
  let upper=1.-smoothstep(.01,.64,down);
  let falling=smoothstep(.24,.93,down);
@@ -124,12 +124,12 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  // Only the two faces of the water volume enclose this full path.
  let sheet=select(0.,resolved,v.layer<.5);
  let d=mix(nominal,optics.x,sheet);
- let base=mix(g.tint.rgb*skyTint()*.28,old,.49);
+ let base=mix(pigment*skyTint()*.28,old,.49);
  var color=old;
  let clearFilm=upper*g.brinkLight.y*(1.04-air*.75);
  let strength=sat(mix(clearFilm,g.brinkLight.y*optics.y,sheet));
  if(upper>.001 || (sheet>0.&&strength>.005)){
-    let clear=transmittedSheet(v.world,view,n,d,base);
+    let clear=transmittedSheet(v.world,view,n,d,base,pigment);
     color=mix(color,mix(clear,reflected,fres),strength);
  }
  // Expose only clear paths through the sheet. The reflection and
@@ -142,8 +142,8 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
       let span=d/max(.26,abs(dot(normal,inRay)));
       let hit=project(v.world+inRay*span);
       let clear=partnerLight(windowUV(v.pos.xy),hit);
-      let body=exp(-span*g.revealOptics.x*g.tint.w*max(vec3f(.02),1.06-g.tint.rgb));
-      color=mix(color,mix(mix(g.tint.rgb,clear,body),reflected,fres),w);
+      let body=exp(-span*g.revealOptics.x*g.tint.w*max(vec3f(.02),1.06-pigment));
+      color=mix(color,mix(mix(pigment,clear,body),reflected,fres),w);
     }
  }
  color+=g.brinkLight.w*(.65*min(glint,vec3f(1.18))+.4*fres*reflected)*(.22+upper*.78);
@@ -181,8 +181,8 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let body=resolved*(lane-.5)*sat(g.whitewater.z*g.fx.y);
  let tau=depth*density*(1.36+6.82*section.y+4.1*entrained)*(.56+.8*billow)*start*g.whitewater.y*(1.+1.57*body);
  let opaque=1.-exp(-tau);
- let absorption=exp(-depth*g.tint.w*max(vec3f(.04),1.14-g.tint.rgb));
- let albedo=mix(g.tint.rgb,vec3f(.91,.98,1.),sat(.09+(.06+.46*air+.93*entrained+.56*body)*g.whitewater.z));
+ let absorption=exp(-depth*g.tint.w*max(vec3f(.04),1.14-pigment));
+ let albedo=mix(pigment,vec3f(.91,.98,1.),sat(.09+(.06+.46*air+.93*entrained+.56*body)*g.whitewater.z));
  let occluded=.49+.27*billow+.19*bulge+.13*sat(dot(n,g.sun.xyz))+(.19+.32*falling)*body;
  let diffuse=albedo*(skyTint()*(.72+.12*silver)+scattered*lightColor()*(.021+.073*billow));
  let radiant=diffuse*occluded*mix(vec3f(1.),absorption,.39);

@@ -86,7 +86,7 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   // the narrow strip cut by the glass, leaving distant detail intact.
   let submerged=smoothstep(-.0021,.0021,line);
   let path=waterPath(max(.0,max(line,depth)),direction.y,range);
-  let pigment=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x);
+  let pigment=pouredTint();
   let density=g.tint.w/max(.05,g.surface.y);
   let absorption=vec3f(1.17,.495,.458)-min(pigment,vec3f(.72))*.52;
   let rayLight=vec3f(.045,.063,.065);

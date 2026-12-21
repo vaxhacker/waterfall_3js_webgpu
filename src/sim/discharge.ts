@@ -1,11 +1,10 @@
-import { syrupDrag } from './syrup'
+import { gateDischarge } from './headworks'
+import { worksRunning } from './headworks-design'
+import { riverSupply } from './inflow'
 import type { Settings } from './settings'
 
-// Reference cross-section is 4.2 m × 0.75 m. Cap the grid forcing
-// at the same headroom as the flow control.
 export function riverFlow(s: Settings) {
-  if (!s.riverEnabled || !s.riverLinked) return s.flow
-  return Math.min(24, (s.flow * s.riverWidth * s.riverDepth * s.riverSpeed) / (4.2 * 0.75 * syrupDrag(s)))
+  return worksRunning(s) ? gateDischarge(s) : riverSupply(s)
 }
 
 export function riverVelocity(s: Settings) {

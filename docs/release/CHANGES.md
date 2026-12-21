@@ -2,6 +2,14 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.27 · Sweet wine and high water
+
+- Open HEADWORKS and drag the sluice. Hold water back, watch the last parcel land and release a surge. Follow both water levels and the flow over the last minute.
+- Liquid Love now has a 500 mL beaker. Meter two additions into the base, inspect the viscosity curve and follow a drop to the pool. Try Prism tide, Maple cream or Ember glass.
+- SCRIPTURE plays 24 short readings on the Recording strip. Position the voice separately from the stereo echoes and let them bloom after each phrase. Try Sweet wine from Amos 9.
+- APOLLO adds six indexed passages from the Apollo 8 Christmas Eve broadcast. Existing Apollo 11 settings still play the same reels.
+- Find the two loops on the new ∞ sampler, follow the words in SCRIPTURE, and look for rooftop falls in 2815 and the Waterfall Co. plate on the Mixer.
+
 ## 1.4.0-preview.26 · Weather over the whole valley
 
 - Local Forecast follows the simulation clock. Shape the build, peak, clearing and quiet interval of a storm. Snow collects and thaws on the ground and affects the water.

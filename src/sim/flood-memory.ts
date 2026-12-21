@@ -1,3 +1,5 @@
+import { worksFrame } from './headworks'
+import { basinLimit, worksRunning } from './headworks-design'
 import { defineDials } from './dials'
 import type { Settings } from './settings'
 
@@ -52,15 +54,28 @@ export const floodRecipes = {
   'Drawdown': { ...floodDefaults, floodEnabled: true, floodBase: 0, floodPulse: 0, floodPocket: 86, floodStain: 100 },
 } satisfies Record<string, typeof floodDefaults>
 
-type Flood = typeof floodDefaults & Pick<Settings, 'hardFloor'>
+type Flood = typeof floodDefaults & Pick<Settings, 'hardFloor' | 'worksEnabled' | 'fallDirection'>
+
+export function floodActive(s: Flood) {
+  return !s.hardFloor && (s.floodEnabled || worksRunning(s))
+}
 
 export function floodLimit(s: Flood) {
+  if (worksRunning(s) && !s.hardFloor) return basinLimit
   return s.floodEnabled && !s.hardFloor ? s.floodBase + (1.4 - s.floodBase) * (s.floodPulse / 100) : 0
 }
 
 /** Prescribed inflow and drawdown. The rectangular hard floor has a separate
  * volume solver. A C1 curve avoids a discontinuity at the top and at loop. */
-export function floodLevel(s: Flood, time: number) {
+export function floodLevel(s: Settings, time: number) {
+  if (worksRunning(s) && !s.hardFloor) {
+    const frame = worksFrame(s)
+    if (frame?.active) return frame.level
+  }
+  return prescribedFlood(s, time)
+}
+
+export function prescribedFlood(s: Flood, time: number) {
   if (!s.floodEnabled || s.hardFloor) return 0
   if (!s.floodPulse) return s.floodBase
   const phase = time / s.floodPeriod - Math.floor(time / s.floodPeriod)
@@ -68,7 +83,7 @@ export function floodLevel(s: Flood, time: number) {
   const rise = moving * 0.32
   const fall = moving * 0.48
   const scale = Math.max(0, Math.min(1, phase / rise, (rise + 1 - moving + fall - phase) / fall))
-  return s.floodBase + (floodLimit(s) - s.floodBase) * (scale * scale * (3 - 2 * scale))
+  return s.floodBase + (1.4 - s.floodBase) * (s.floodPulse / 100) * (scale * scale * (3 - 2 * scale))
 }
 
 // Interleaved exposed and sheltered reservoirs every 6 cm. The top is
@@ -103,7 +118,7 @@ export class FloodMemory {
   }
 
   step(s: Flood, level: number, dt: number) {
-    if (!s.floodEnabled || s.hardFloor) {
+    if (!floodActive(s)) {
       this.clear()
       return
     }

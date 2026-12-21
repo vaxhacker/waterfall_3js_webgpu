@@ -68,10 +68,12 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     let u=fract(r.x+t/lifetime);
     let age=u*lifetime;
     let lane=select(0u,index%5u,r.w<.34*g.entrain.w && g.plunging.z==0.);
-    let flow=sqrt(g.fluid.x*flowPulse(t-age-g.physics.z)/10.5);
+    // Mist follows the last parcel reaching the pool after a gate shuts.
+    let impact=select(g.fluid.x,g.discharge[3].w,g.glitter.w>0.);
+    let flow=sqrt(impact*flowPulse(t-age-g.physics.z)/10.5);
     let x=r.y-.5;
-    let chute=g.skyPort.x>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(g.fluid.x<=0.||index%3u!=2u);
-    let drain=g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(g.fluid.x<=0.||index%2u==0u);
+    let chute=g.skyPort.x>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(impact<=0.||index%3u!=2u);
+    let drain=g.cityBuild.w>0.&&g.cityDrain.x*g.cityDrain.w>0.&&(impact<=0.||index%2u==0u);
     var origin=mistLanding(lane,x,flow);
     if(chute){
       let side=select(-1.,1.,index%2u==1u&&g.cityDrain.x>1.);
@@ -80,7 +82,7 @@ fn mistLanding(lane:u32,x:f32,flow:f32)->vec3f {
     if(drain){
       // Share the existing impact budget among active discharges. Pick
       // the same numbered row as outfallVS, including an unpaired pipe.
-      let jet=select(index/2u,index,g.fluid.x<=0.)%max(1u,u32(g.cityDrain.x));
+      let jet=select(index/2u,index,impact<=0.)%max(1u,u32(g.cityDrain.x));
       let side=select(-1.,1.,jet%2u==1u);
       origin=vec3f(-.72+side*drainLanding()+.58*g.cityDrain.y*x,.04,-.27+2.18*f32(jet/2u));
     }

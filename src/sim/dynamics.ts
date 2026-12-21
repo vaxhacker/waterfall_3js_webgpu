@@ -17,7 +17,9 @@ import { DrumFires } from './drum-fires'
 import { DyeFlow } from './dye-flow'
 import { CascadeTransit } from './cascade'
 import { whirlAt, whirlField } from './whirlpool'
-import { FloodMemory } from './flood-memory'
+import { bindWorks, Headworks, worksFrame } from './headworks'
+import { worksRunning } from './headworks-design'
+import { FloodMemory, prescribedFlood } from './flood-memory'
 import { displacementLimit, poolDisplacement, poolStage } from './ripples'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
@@ -27,7 +29,7 @@ import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environme
 import { liquidFraction, snowing } from './weather-input'
 import { type Ray, Vector3 } from 'three'
 import type { Terrain } from './terrain'
-import { defaults, type Settings } from './settings'
+import { defaults, draftFrame, type Settings } from './settings'
 import { vents } from './thermal'
 import { Hearth, PIT } from './hearth'
 import { Quench } from './steam'
@@ -336,6 +338,7 @@ export class Simulation {
   readonly airMotion = new AirMotion()
   readonly floodMemory = new FloodMemory()
   readonly transit = new CascadeTransit()
+  readonly works = new Headworks()
   readonly dye = new DyeFlow()
   riverTravel = 0
   skips = 0
@@ -393,6 +396,7 @@ export class Simulation {
     out.riverWakes.copy(this.riverWakes)
     out.skipSchedule.restore(this.skipSchedule.snapshot())
     out.transit.restore(this.transit.snapshot())
+    out.works.restore(this.works.snapshot())
     out.dye.copy(this.dye)
     out.forge.phase = this.forge.phase
     out.forge.age = this.forge.age
@@ -425,6 +429,7 @@ export class Simulation {
     this.seed = 32
     this.riverWakes.clear()
     this.transit.clear()
+    this.works.clear()
     this.dye.clear()
     this.forge.clear()
     this.airMotion.clear()
@@ -444,7 +449,13 @@ export class Simulation {
     this.checker = bodies.find((b) => b.kind === 'Checkerball')
   }
 
+  /** Use the right inventory for this deck, including a private photo shutter. */
+  waterFrame(s: Settings) {
+    return worksRunning(s) && worksFrame(s) !== this.works ? bindWorks(draftFrame(s), this.works) : s
+  }
+
   poolLevel(s: Settings, x: number, z: number) {
+    s = this.waterFrame(s)
     if (s.hardFloor) return this.syncFloor(s)!.level(x, z)
     const funnel = s.whirlSpeed && whirlAt(s, whirlField(s), x, z)?.height
     return (funnel ?? 0) + poolDisplacement(s, this.time, x, z, this.rings)
@@ -744,7 +755,11 @@ export class Simulation {
   }
 
   tick(s: Settings) {
-    s = weatherFrame(s, this.time, this.airMotion)
+    s = this.waterFrame(weatherFrame(s, this.time, this.airMotion))
+    const previousStage = worksRunning(s) ? poolStage(s, this.time) : undefined
+    if (worksRunning(s)) {
+      this.works.begin(s, STEP, this.works.active ? 0 : prescribedFlood(s, this.time))
+    } else this.works.clear()
     const floor = this.syncFloor(s)
     this.syncChecker(s)
     this.forge.advance(s, this.time, STEP)
@@ -754,7 +769,9 @@ export class Simulation {
     const previousTravel = this.riverTravel
     this.riverWakes.advance(s, this.time, STEP)
     this.riverTravel += STEP * riverVelocity(s)
-    this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time)
+    const tube = this.works.active ? this.works.tube : undefined
+    this.transit.advance(s, STEP, riverFlow(s), fallTime(s), this.time, tube)
+    if (tube) this.works.finish(s, STEP, this.transit.discharge(0)!)
     this.time += STEP
     if (s.roofWorkers > 0 && stationRoof(s)) {
       // Count only time on this job. Changing the interval never slides
@@ -830,7 +847,7 @@ export class Simulation {
     const lenses = this.spheres.advance(s,this.time,this.riverTravel,previousTravel,STEP,
       this.bodies.length>0||this.hearth.moving,this.shed)
     // Each stage is shared by every contact in this tick, including spray.
-    const oldTide = poolStage(s, this.time - STEP)
+    const oldTide = previousStage ?? poolStage(s, this.time - STEP)
     const band = floor ? FLOOR_RIM :
       this.bodies.length || this.hearth.moving ? displacementLimit(s, this.time - STEP, this.rings) : 0
     for (let i = this.bodies.length - 1; i >= first; i--) {

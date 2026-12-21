@@ -9,11 +9,13 @@
     radial-gradient(ellipse 21% 13% at 31% 21%, #fff 15%, transparent 95%),
     radial-gradient(ellipse 44% 28% at 57% 79%, #fff7, transparent),
     radial-gradient(ellipse closest-side, transparent 36%, #210a0e75 87%, #fff8),
-    linear-gradient(112deg, var(--pour-a) 0 var(--pour-stop), var(--pour-b) var(--pour-stop));
+    linear-gradient(112deg, var(--pour-stops, var(--pour-a) 0 var(--pour-stop), var(--pour-b) var(--pour-stop)));
   box-shadow: 0 1px 2px #050812a0, inset 0 0 0 1px #ffffff9e;
 }
 .liquid-drop { position: absolute; left: 8px; z-index: 1; }
 .liquid-drop + select { padding-left: 42px; }
+:host([compact]) .liquid-drop { width: 21px; height: 16px; left: 7px; }
+:host([compact]) .liquid-drop + select { padding-left: 34px; font-size: 13px; }
 @supports (appearance: base-select) and selector(select::picker(select)) {
   select[data-swatches], select[data-swatches]::picker(select) { appearance: base-select; }
   select[data-swatches] {

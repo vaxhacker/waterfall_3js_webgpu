@@ -108,6 +108,7 @@ import { bareBranches, BranchDraw } from './branch-draw'
 import scenery from './scenery.wgsl'
 import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
+import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
 import cataract from './cataract.wgsl'
 import rainbowShader from './rainbow.wgsl'
@@ -124,7 +125,8 @@ import skycityShader from './skycity.wgsl'
 import { effluentUniforms } from '../sim/effluent'
 import { liminalUniforms } from '../sim/liminal'
 import { resortUniforms } from '../sim/resort'
-import { floodLevel } from '../sim/flood-memory'
+import { backwater } from '../sim/headworks'
+import { floodActive, floodLevel } from '../sim/flood-memory'
 import resortShader from './resort.wgsl'
 import { palaceUniforms } from '../sim/palace'
 import palaceShader from './palace.wgsl'
@@ -1065,7 +1067,7 @@ export class Renderer {
     const prepare = (item: SceneProp) => p.warmProp(item, shaped)
     if (staged) this.assets.props.warm(s, this.birdLevel(s), prepare)
     else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
-    const falling = s.flow > 0 || s.freeze > 0 || s.riverEnabled
+    const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
     if (shaped !== undefined) {
       for (const pipeline of [p.rocks, p.scanned, p.sky, p.pool]) p.warmCoverage(pipeline, shaped)
       if (falling) p.warmCoverage(p.curtain, shaped)
@@ -1533,6 +1535,7 @@ export class Renderer {
     layer?: { source: true; width: number; height: number } | (Reveal & { source: false; image: GPUTexture }),
   ) {
     s = weatherFrame(s, sim.time, sim.airMotion)
+    if (s.worksEnabled) s = sim.waterFrame(s)
     const world = layer?.source === false ? layer.image : undefined
     const q = detail.indexOf(s.quality)
     const { device, p } = this
@@ -1777,6 +1780,7 @@ export class Renderer {
     }
     const spheres = this.spheres
     let uniformLength = 0
+    let photoOffset = 0
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, sim.fractionalTime, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
@@ -2056,7 +2060,7 @@ export class Renderer {
         s.riverEnabled ? s.riverLength : 0,
         s.rapids,
         lipDraft(s),
-        +s.riverLinked,
+        backwater(s),
         s.demoBypass ? 0 : demos.indexOf(s.demo),
         s.demoMix,
         s.demoRate,
@@ -2269,7 +2273,7 @@ export class Renderer {
         ...palaceUniforms(s, sim.time + exposureStep, this.terrain),
         ...resortUniforms(s),
         floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
-        +(s.floodEnabled && !s.hardFloor),
+        +floodActive(s),
         ...sim.floodMemory.bands,
         +(s.diveEnabled && camera.dive.active), camera.dive.surface, camera.dive.depth, camera.dive.immersion,
         camera.dive.wet, camera.dive.age, s.diveBubbles * .01, s.diveDry,
@@ -2295,21 +2299,26 @@ export class Renderer {
         s.contactFilter,
       ]
       const u = this.frameData
-      uniformLength=values.length
+      // Mirror cameras replace photoUV and sampling. Keep that offset
+      // independent of any fields appended after the stability vector.
+      photoOffset = values.length - 12
+      const phases = phaseUniforms(s)
+      uniformLength = values.length + phases.length
       u.set(values)
-      device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, values.length)
+      u.set(phases, values.length)
+      device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, uniformLength)
       if (mirrorPass) {
         // writeBuffer snapshots its input before we prepare the second camera.
         if (batch && film) {
           u.set(film.reference.vp.elements,0)
           u.set(film.reference.inverse.elements,16)
           // This reference view has one sample per texel and no film shift.
-          u.set([1,1,0,0,1,1,+leafEdges,0],values.length-12)
+          u.set([1,1,0,0,1,1,+leafEdges,0],photoOffset)
         }
         const detailOffset = 3 * 16 + 8 * 4
         u[detailOffset + 1] = subdivisions[1]!
         u[detailOffset + 2] = 1
-        device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, values.length)
+        device.queue.writeBuffer(this.uniforms[1]!, 0, u, 0, uniformLength)
       }
     }
     const instances = packBodies(this.bodyData, sim.bodies, s, dt, !!checker, spheres?.flying ?? 0, this.miniature ? 0 : q)
@@ -2588,7 +2597,7 @@ export class Renderer {
       if (this.banks.length > 2) this.banks.length = 2
     } else {
       const m = subdivisions[1]!
-      local.capture(cmd, bindView, this.frameData, uniformLength, m, (pass, vp, face) => {
+      local.capture(cmd, bindView, this.frameData, uniformLength, photoOffset, m, (pass, vp, face) => {
         pass.setVertexBuffer(0, this.stone)
         // Leave the two camera caches intact while the probe rotates.
         const slot = 2 + face

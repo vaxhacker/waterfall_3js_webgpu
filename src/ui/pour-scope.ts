@@ -2,26 +2,37 @@ import { requiredElements } from './required-element'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { iceThickness } from '../sim/environment'
+import { riverFlow } from '../sim/discharge'
+import { worksFrame } from '../sim/headworks'
+import { worksRunning } from '../sim/headworks-design'
 import { shareOf } from '../sim/liquid-mix'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { color } from './pour-light'
-import { mapleGrade, pourModel, shareSetting, type PourModel } from './pour-model'
+import labStyles from './styles/pour-beaker.css'
+import { mapleGrade, pourModel, releaseChanged, shareSetting, type PourModel } from './pour-model'
 import { PourPainter } from './pour-painter'
 import { VisibleMeter } from './visible-meter'
 import { liquidKeys, walkerKeys } from './liquid-programs'
 import styles from './styles/pour-scope.css'
 
-export const pourFields = [
+const pourFields = [
   ...liquidKeys, ...walkerKeys, 'flow', 'temperature', 'gravity', 'freeze', 'iceGrowth', 'iceHours',
   'fallDirection', 'riverEnabled', 'riverLinked', 'riverWidth', 'riverDepth', 'riverSpeed',
   'reach', 'lip', 'fallStrength', 'waterfallShape', 'jetLaunch', 'jetAir', 'gasPressure', 'airTemp',
-  'fallThickness', 'crestRefract', 'crestClarity',
+  'fallThickness', 'crestRefract', 'crestClarity', 'worksEnabled',
 ] as (keyof Settings)[]
+
+export function pourChanged(before: Settings, after: Settings) {
+  if (pourFields.some(key => before[key] !== after[key])) return true
+  // A design preview computes discharge from its dials. A running
+  // reservoir is mutable, so the visible meters also follow its release.
+  return worksRunning(after) && (worksFrame(before) !== worksFrame(after) || riverFlow(before) !== riverFlow(after))
+}
 
 const percent = (w: number) => w > 0 && w < .001 ? '<0.1%' : w > .999 && w < 1 ? '>99.9%' : `${(100 * w).toFixed(1)}%`
 const sampleHint = 'No syrup in this scene. The preview shows a maple sample. Choosing a syrup preset replaces the blend.'
-const directions = 'Drag across for final B share or up for more marbling. Shift and ↑ or ↓ change marbling. The bias stays in place.'
+const directions = 'Drag across to split the 100 mL base after bias. Drag up for more marbling, or hold Shift and use ↑ or ↓.'
 const ropes = 'Drag across the lip to change the number of syrup ropes.'
 const reading = (name: string, value: string) => html`<div><dt>${name}</dt><dd>${value}</dd></div>`
 
@@ -52,7 +63,7 @@ export class PourScope extends LitElement {
     walker: { type: Boolean },
     axis: { state: true },
   }
-  static override styles = [styles]
+  static override styles = [styles, labStyles]
   declare source: Settings
   declare authored?: Settings
   declare private axis: 'share' | 'marbling' | undefined
@@ -64,12 +75,16 @@ export class PourScope extends LitElement {
   private painter?: PourPainter
   private phase = 0
   private last?: number
+  private sampledAt = -Infinity
   private dirty = true
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly meter = new VisibleMeter(this, 33, () => {
     if (this.dirty) this.draw()
-    if (!this.running || !this.readTime || this.reduced.matches) return false
+    if (!this.running) return false
+    if (this.model?.monitorGate) return true
+    if (!this.readTime || this.reduced.matches) return false
     if (this.source.iceGrowth && this.source.airTemp > 0 && this.model.s.freeze) return true
+    if (this.source.iceGrowth && this.source.airTemp < 0 && this.model.s.freeze < 100) return true
     return !!(this.flows && (this.source.fallDirection || (this.model.separated && this.source.mixSpeed) ||
       (!this.walker && this.model.oil && this.source.slickRate)))
   }, () => this.draw())
@@ -87,7 +102,7 @@ export class PourScope extends LitElement {
     return this.model.section.unitFlow > 0 && this.model.s.freeze < 100
   }
   private get blended() {
-    return this.model.w > 0 && this.model.w < 1 && this.source.liquid !== this.source.liquidB
+    return this.model.distinct
   }
   private readonly changed = () => {
     this.dirty = true
@@ -114,7 +129,7 @@ export class PourScope extends LitElement {
   }
   protected override shouldUpdate(changed: PropertyValues<this>) {
     const was = changed.get('source')
-    return !was || changed.size !== 1 || !this.model || pourFields.some(key => was[key] !== this.source[key])
+    return !was || changed.size !== 1 || !this.model || pourChanged(was, this.source)
   }
   protected override willUpdate() {
     this.model = pourModel(this.source, !!this.walker, this.readTime?.() ?? 0)
@@ -123,11 +138,29 @@ export class PourScope extends LitElement {
   private draw() {
     if (!this.painter || !this.model) return
     const time = this.readTime?.() ?? 0
+    if (!this.dirty && releaseChanged(this.model)) {
+      // Only the canvas changes while the beaker keeps flowing. Crossing
+      // zero, growing ice or Walker's radius gauge also need new readouts.
+      if (this.walker || this.source.iceGrowth || !this.model.flow || !riverFlow(this.model.s)) {
+        this.requestUpdate()
+        return
+      }
+      this.model = pourModel(this.source, false, time)
+      this.dirty = true
+    }
     if (!this.dirty && this.last === time) return
+    // A routed edit already painted the beaker synchronously. Leave
+    // the next motion-only tick to the clock if no newer sample arrives.
+    if (!this.walker) {
+      const now = performance.now()
+      if (this.dirty) this.sampledAt = now
+      else if (now - this.sampledAt < 30) return
+    }
     if (!this.dirty && this.source.iceGrowth && this.model.s.freeze !== 500 * iceThickness(this.source, time)) {
       this.requestUpdate()
       return
     }
+    if (!this.dirty && (!this.flows || this.reduced.matches)) return
     // Integrate rather than multiplying a new speed by the age of a scene.
     const previous = this.last ?? time
     if (this.flows && !this.reduced.matches) {
@@ -140,7 +173,7 @@ export class PourScope extends LitElement {
   }
 
   // Choose the dominant axis once per gesture. A grab keeps its offset
-  // so a fingertip can catch the ring anywhere without a value jump.
+  // so a fingertip can catch the handle without a value jump.
   private take(e: PointerEvent) {
     if (!e.isPrimary || e.button !== 0 || this.grab) return
     e.preventDefault()
@@ -209,6 +242,9 @@ export class PourScope extends LitElement {
   }
 
   private mix(e: Event) {
+    // Mobile range controls can send their own input during capture.
+    // The two-axis grab has already resolved this pointer's intent.
+    if (this.grab) return
     const next = (e.currentTarget as HTMLInputElement).valueAsNumber / 1000
     this.share(next)
   }
@@ -218,9 +254,31 @@ export class PourScope extends LitElement {
     if (syrupWidth !== (this.authored ?? this.source).syrupWidth) emit(this, 'tune', { syrupWidth })
   }
 
+  private dose(letter: 'C' | 'D') {
+    const key = `mixDose${letter}` as const
+    const value = this.source[key]
+    const tint = color(letter === 'C' ? this.model.c : this.model.d, 1.7)
+    const hint = `Drag up to add ${this.source[`liquid${letter}`]} from inlet ${letter}. The base stays at 100 mL.`
+    return html`<label class=${'dose ' + letter} data-tip=${hint} style=${`--level:${value / 2}%;--fluid:${tint}`}>
+      <strong>${letter}</strong><span>200</span>
+      <span class="tube">
+        <i></i>
+        <input type="range" min="0" max="200" step=".1" aria-orientation="vertical"
+          aria-label=${'Beaker dose ' + letter} aria-description=${hint} aria-valuetext=${value.toFixed(1) + ' mL'}
+          .value=${live(String(value))}
+          @input=${(event: Event) => {
+            const next = (event.currentTarget as HTMLInputElement).valueAsNumber
+            if (next !== (this.authored ?? this.source)[key]) emit(this, 'tune', { [key]: next })
+          }}>
+      </span>
+      <b>${Number(value.toFixed(1))}</b><span>mL</span>
+    </label>`
+  }
+
   protected override render() {
-    const { s, a, b, w, flight, sticky, radius, drag, reference, turns, maple } = this.model
+    const { s, w, flight, sticky, radius, drag, reference, turns, maple, volume } = this.model
     const status = reference ? 'Maple sample' : !this.flows ? 'Still sample' : ''
+    const ratio = volume === 100 ? percent(w) : `${percent(w)} of the base, ${percent(this.model.shares[1])} of the batch`
     const syrup = maple > 0 ? mapleGrade(s.syrupTransmission) + ' maple'
       : shareOf(s, 'Molasses') ? (shareOf(s, 'Honey') ? 'Honey & molasses' : 'Molasses') : 'Honey'
     return html`<div class=${this.walker ? 'meter copper' : 'meter mix'}>
@@ -228,9 +286,9 @@ export class PourScope extends LitElement {
         <b data-tip=${reference ? sampleHint : nothing}>${status || syrup}</b>
         <span data-tip=${reference ? sampleHint : nothing}>${reference ? 'Preview only' : percent(sticky) + ' syrup'}</span>
       </div>` : html`<div class="caption">
-        <b>A · ${percent(1 - w)}</b>
-        <span>${this.axis === 'marbling' && this.blended ? 'Marbling ' + Math.round(s.mixPattern * 100) + '%' : status || flight.toFixed(2) + ' s flight'}</span>
-        <b>B · ${percent(w)}</b>
+        <b>${volume.toFixed(1)} mL</b>
+        <span>${status || '500 mL capacity'}</span>
+        <b data-tip="Estimated sample mass from the blended density and total volume. Volumes add directly.">${(s.density * volume / 1000).toFixed(1)} g</b>
       </div>`}
       <div class="glass">
         <canvas aria-hidden="true"></canvas>
@@ -242,26 +300,27 @@ export class PourScope extends LitElement {
             aria-label="Ropes in sight glass" aria-valuetext=${s.syrupWidth.toFixed(1) + ' ropes'}
             data-tip=${ropes} aria-description=${ropes} @input=${this.strands}>` : html`
           <div aria-hidden="true" class="balance" data-axis=${this.axis ?? nothing} ?data-mixing=${this.blended}
-            style=${`--a:${color(a, 1.38)};--b:${color(b, 1.38)};--share:${percent(w)};--pattern:${percent(this.blended ? 1 - s.mixPattern : .5)}`}>
+            style=${`--share:${w * 100}%;--pattern:${100 - 100 * s.mixPattern}%`}>
             <i></i><span></span>
-            ${this.blended ? html`<em>Marbling</em>` : nothing}
-            <svg viewBox="0 0 44 44" fill="none" stroke-linejoin="round" stroke-linecap="round">
-              <circle cx="22" cy="22" r="9.5" stroke="#1c1011" stroke-width="6"></circle>
-              <circle cx="22" cy="22" r="9.5" stroke="#fff1be" stroke-width="2.5"></circle>
-              <path class="x" d="M8 17l-6 5 6 5ZM36 17l6 5-6 5Z"></path>
-              <path class="y" d="M17 8l5-6 5 6ZM17 36l5 6 5-6Z"></path>
+            <svg viewBox="0 0 40 40" fill="none" stroke-linejoin="round" stroke-linecap="round">
+              <path class="x" d="M3 20L9 15M3 20L9 25M3 20H37M37 20L31 15M37 20L31 25"/>
+              <path class="y" d="M20 3L15 9M20 3L25 9M20 3V37M20 37L15 31M20 37L25 31"/>
             </svg>
           </div>
           <input type="range" min="0" max="1000" step="1" .value=${live(String(Math.round(w * 1000)))}
-            aria-label="Final B share" aria-valuetext=${percent(w)} aria-description=${directions}
+            aria-label="Final B share" aria-valuetext=${ratio} aria-description=${directions}
             data-tip=${directions} @input=${this.mix} @keydown=${this.stepMix}
             @pointerdown=${this.take} @pointermove=${this.move} @pointerup=${this.drop}
-            @pointercancel=${this.release} @lostpointercapture=${this.release}>`}
+            @pointercancel=${this.release} @lostpointercapture=${this.release}>
+          ${this.dose('C')}${this.dose('D')}`}
       </div>
       ${this.walker ? html`<div class="gauges" aria-hidden="true">
         ${gauge(Math.log(drag) / Math.log(81), ['1', '3', '9', '27', '81'])}
         ${gauge(radius, ['0', '25', '50', '75', '100'])}
-      </div>` : nothing}
+      </div>` : html`<div class="axes">
+        <span>↔ B ${(w * 100).toFixed(1)} mL</span>
+        <span>↕ Marbling ${this.blended ? Math.round(s.mixPattern * 100) + '%' : 'off'}</span>
+      </div>`}
       <dl aria-live="off">${this.walker ? html`
         ${reading('Drag', drag.toFixed(2) + '×')}${reading('Flight', flight.toFixed(2) + ' s')}
         ${reading('Thread radius', percent(radius))}${reading('Coil', turns.toFixed(2) + ' Hz')}` : html`

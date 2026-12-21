@@ -1,3 +1,5 @@
+import { transportWeight } from './transit-tube'
+import { riverFlow } from './discharge'
 import { sheetWind } from './decompression'
 import { envelope, type CascadeTransit } from './cascade'
 import { designerUniforms } from './designer'
@@ -49,7 +51,7 @@ export class RockImpact {
     // Gallery miniatures omit the field entirely and take this early out.
     if (!face || s.hardFloor || s.space !== 'Gorge' || s.pattern !== 'None' ||
         s.riverEnabled || s.region === 'Power station' || !s.sideJets || s.fallDirection <= 0 ||
-        (!transit.flowing(s, s.flow) && !transit.runoff.some(q => q * s.fallDelay > .001))) return
+        (!transit.flowing(s, riverFlow(s)) && !transit.runoff.some(q => q * transportWeight(s) > .001))) return
     const shape = designerUniforms(s)
     const blend = shape[0]
     const liquid = shareOf(s, 'Water') * (1 - smooth(.04, .94, s.freeze / 100))
@@ -68,7 +70,7 @@ export class RockImpact {
       const a = Math.floor(cell)
       const q = a > 15 ? transit.runoff[a - 16]! : transit.profile[a]!
       const r = a > 14 ? transit.runoff[Math.min(a - 15, 15)]! : transit.profile[a + 1]!
-      return mix(s.flow, mix(q, r, cell - a), s.fallDelay)
+      return mix(riverFlow(s), mix(q, r, cell - a), transportWeight(s))
     }
 
     for (let jet = 0; jet < upper.length; jet++) {

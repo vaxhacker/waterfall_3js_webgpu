@@ -15,6 +15,12 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[Close a sluice, mix four liquids or listen to a reading spread across the valley](docs/reviews/HEADWORKS-27.md). Open **Apps → HEADWORKS** and try **Rotterdam · isolation** followed by **IJssel · flood release**.
+
+| [Water held back](docs/reviews/HEADWORKS-27.md#close-a-waterfall) | [First water over the lip](docs/reviews/HEADWORKS-27.md#close-a-waterfall) | [Surge arriving](docs/reviews/HEADWORKS-27.md#close-a-waterfall) |
+| --- | --- | --- |
+| ![Empty curtain](docs/reviews/studio-27/hydro-0-stored.webp) | ![Crest reopening](docs/reviews/studio-27/hydro-0-release.webp) | ![Water hitting the pool](docs/reviews/studio-27/hydro-0-surge.webp) |
+
 [Run a storm, try the DOS desktop or browse field recordings by waveform](docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
 
 **Running on a smaller GPU?** Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a lighter scene or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.

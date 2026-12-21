@@ -96,14 +96,21 @@ fn beamTransmission(liquid:f32)->f32{
   return 0.;
 }
 
-fn backlitCurtain(p:vec3f,view:vec3f,air:f32,depth:f32,clump:f32,strands:f32,pixel:f32)->vec3f{
+fn phaseTransmission(w:vec4f)->f32{
+  let a=beamTransmission(g.scene.w);
+  let b=beamTransmission(g.ingredient.w);
+  if(!dosed()){return mix(a,b,w.y);}
+  return dot(w,vec4f(a,b,beamTransmission(g.ingredientC.w),beamTransmission(g.ingredientD.w)));
+}
+
+fn backlitCurtain(p:vec3f,view:vec3f,air:f32,depth:f32,clump:f32,strands:f32,pixel:f32,pigment:vec3f)->vec3f{
   let focus=g.lampWater.z;
   let contrast=g.lampWater.w*(1.-smoothstep(.04,.72,pixel));
   let fold=max(.23,1.+contrast*((clump-.5)*1.25+(strands-.5)*1.15));
   let span=clamp(depth*fold,.016,.76);
   let tau=g.lampWater.y*(.93+6.28*air)*span;
   let scattered=(1.-exp(-tau))*exp(-.53*tau);
-  let tint=exp(-span*g.tint.w*max(vec3f(.018),1.08-g.tint.rgb));
+  let tint=exp(-span*g.tint.w*max(vec3f(.018),1.08-pigment));
   var sum=vec3f(0.);
   for(var j=0u;j<3u;j++){
     let src=g.lamps[j*3u];

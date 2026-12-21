@@ -237,6 +237,7 @@ export class LocalReflection {
     bind: SceneBinding,
     frame: Float32Array,
     length: number,
+    photoOffset: number,
     grid: number,
     draw: DrawFace,
     compactRocks = false,
@@ -260,7 +261,7 @@ export class LocalReflection {
     f[81] = grid
     f[82] = 1
     f[92] = f[93] = this.side
-    f.set([1, 1, 0, 0, 1, 1, 0, 0], length - 12)
+    f.set([1, 1, 0, 0, 1, 1, 0, 0], photoOffset)
     for (let n = 0; n < this.captured; n++) {
       const face = this.cursor
       this.cursor = (face + 1) % 6

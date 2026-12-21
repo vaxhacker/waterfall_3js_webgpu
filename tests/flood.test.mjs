@@ -170,10 +170,14 @@ test('Flood uniforms reach every pass and keep the full shader layout below the 
   }
 })
 
-if (process.env.CASCADE_DAWN) test('GPU waves submerge exactly the terrain below the active shoreline, reversibly', async () => {
+if (process.env.CASCADE_DAWN) test('GPU waves submerge exactly the terrain below the active shoreline, reversibly', async t => {
   const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
   const gpu = create([])
   const adapter = await gpu.requestAdapter()
+  // Dawn's Node binding needs its native instance to live through device
+  // teardown, including asynchronous map and lost callbacks under GC.
+  const owners = [gpu, adapter]
+  t.after(() => { owners.length = 0 })
   const device = await adapter.requestDevice()
   const usage = { GPUBufferUsage: globalThis.GPUBufferUsage, GPUShaderStage: globalThis.GPUShaderStage }
   const B = globals.GPUBufferUsage

@@ -54,6 +54,7 @@ async function render({ index, rate, seconds, listen, seed }) {
       await window.checkStudio(mixer, processors)
       if (i === 1) {
         if (s.audioApollo && mixer.readVoice('Apollo')?.status !== 'receiving') throw Error(`${name} missing speech`)
+        if (s.audioScripture && mixer.readVoice('Scripture')?.status !== 'speaking') throw Error(`${name} missing reading`)
         if (s.audioField && mixer.readField()?.take !== s.audioFieldTake) throw Error(`${name} missing recording`)
       }
       for (const id of taps) readings[id].push(Math.max(...mixer.meterLevels(id)))

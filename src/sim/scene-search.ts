@@ -1,3 +1,4 @@
+import { blendNames, hasMixture } from './liquid-mix'
 import { displayActive } from './philter'
 import { industrialBeds } from './industrial'
 import { branching } from './branches'
@@ -81,9 +82,10 @@ export function settingTags(s: Settings) {
   if (s.growSeconds) add('time lapse', 'timelapse')
   if (s.growSeconds && s.growCycle) add('regrowth')
   if (s.propGrowth) add('overgrown', 'reclaimed')
-  if (s.liquidMix < 100) add(s.liquid)
-  if (s.liquidMix > 0) add(s.liquidB)
-  if (s.liquidMix > 0 && s.liquidMix < 100) add('mixed liquids', 'blend', 'mixture')
+  const materials = blendNames(s)
+  add(...materials)
+  if (materials.length > 1) add('mixed liquids', 'blend', 'mixture')
+  if (s.worksEnabled) add('headworks', 'dam', 'sluice', 'hydraulic', 'reservoir', 'spillway')
   if (tags.includes('Honey') || tags.includes('Molasses') || tags.includes('Maple syrup'))
     add('syrup', 'viscous', 'sticky')
   if (tags.includes('Molasses')) add('blackstrap', 'treacle')
@@ -309,7 +311,7 @@ export function settingTags(s: Settings) {
     s.sky === 'Nebula'
   if (surreal) add('surreal', 'mind bending', 'abstract')
   else if (s.look === 'Ultra photorealistic' || s.look === 'Photorealistic') {
-    if (s.liquid === 'Water' && !s.liquidMix && !s.planet && (!s.glitch || s.bashBypass) && !displayActive(s))
+    if (s.liquid === 'Water' && !hasMixture(s) && !s.planet && (!s.glitch || s.bashBypass) && !displayActive(s))
       add('realism', 'realistic', 'hyperrealistic', 'hyper realistic')
   }
   return tags

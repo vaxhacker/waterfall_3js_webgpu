@@ -102,20 +102,21 @@ if (balanceTest) {
       }),
     ),
   )
-  // Keep offline reels separate so ordinary audio startup never parses
-  // a large base64 map. The hosted page has no MP3 preloads.
-  const tapes = JSON.parse(await readFile('src/sim/apollo-tapes.json', 'utf8'))
-  const radio = await Promise.all(tapes.map(async ({ file }) => {
-    const path = 'audio/apollo/' + file + '.mp3'
-    const recording = await readFile('public/' + path)
-    return { path, tag: `<script type="text/plain" id="apollo-${file}">${recording.toString('base64')}</script>` }
-  }))
-  const takes = JSON.parse(await readFile('src/sim/field-recordings.json', 'utf8'))
-  const field = await Promise.all(takes.map(async ({ file }) => {
-    const path = 'audio/field/' + file + '.mp3'
-    const recording = await readFile('public/' + path)
-    return { path, tag: `<script type="text/plain" id="field-${file}">${recording.toString('base64')}</script>` }
-  }))
+  // Store each recording separately. The hosted page has no MP3
+  // preloads, and offline playback unwraps only a requested recording.
+  async function recordings(folder, catalog) {
+    const entries = JSON.parse(await readFile('src/sim/' + catalog, 'utf8'))
+    return Promise.all(entries.map(async ({ file }) => {
+      const path = `audio/${folder}/${file}.mp3`
+      const recording = await readFile('public/' + path)
+      return { path, tag: `<script type="text/plain" id="${folder}-${file}">${recording.toString('base64')}</script>` }
+    }))
+  }
+  const archive = (await Promise.all([
+    recordings('apollo', 'apollo-tapes.json'),
+    recordings('field', 'field-recordings.json'),
+    recordings('scripture', 'scripture-cuts.json'),
+  ])).flat()
   const museum = Object.fromEntries(
     await Promise.all((await readdir('public/museum')).sort().map(async (name) => {
       const file = `museum/${name}`
@@ -132,8 +133,7 @@ if (balanceTest) {
     .update(opening)
     .update(script)
     .update(JSON.stringify(audio))
-    .update(radio.map(item => item.tag).join(''))
-    .update(field.map(item => item.tag).join(''))
+    .update(archive.map(item => item.tag).join(''))
     .update(JSON.stringify(museum))
     .update(await readFile('LICENSE'))
     .update(await readFile('public/THIRD-PARTY-NOTICES.txt'))
@@ -158,7 +158,7 @@ if (balanceTest) {
     html.replace(
       marker,
       () =>
-        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${radio.map(item => item.tag).join('')}${field.map(item => item.tag).join('')}<script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script type="application/json" id="cascade-museum">${JSON.stringify(museum)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
+        `<script type="text/plain" id="terrain-code">${workerCode.replaceAll(/<\/script/gi, '<\\/script')}</script>${archive.map(item => item.tag).join('')}<script type="application/json" id="cascade-audio">${JSON.stringify(audio)}</script><script type="application/json" id="cascade-museum">${JSON.stringify(museum)}</script><script>${offline.outputFiles[0].text.replaceAll(/<\/script/gi, '<\\/script')}</script>`,
     ),
   )
   await writeFile(
@@ -173,8 +173,7 @@ if (balanceTest) {
       'THIRD-PARTY-NOTICES.txt',
       workerName,
       ...Object.keys(audio),
-      ...radio.map(item => item.path),
-      ...field.map(item => item.path),
+      ...archive.map(item => item.path),
       ...Object.keys(museum),
       ...outputs,
     ]),

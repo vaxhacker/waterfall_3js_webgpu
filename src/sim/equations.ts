@@ -1,7 +1,10 @@
 import { lunarBeams } from './illumination'
 import { precipitationSpeed } from './weather-input'
 import { orreryAt } from './orrery'
-import { floodLevel, floodLimit } from './flood-memory'
+import { readWorks } from './headworks'
+import { gateRegime, worksRunning } from './headworks-design'
+import { riverSupply } from './inflow'
+import { floodActive, floodLevel, floodLimit } from './flood-memory'
 import { companionAt, parhelionAzimuth } from './suns'
 import { effectiveCurve, grayResponse, highlightChroma } from './print-curve'
 import { capillaryHz, sphereOptics } from './suspended'
@@ -15,7 +18,7 @@ import { sprayAngle, sprayDispersion, conductorFresnel, fringeSpacing } from './
 import { fanField } from './airjet'
 import { syrupDrag, syrupDraw, syrupShare } from './syrup'
 import { airLoad, filmPhase, saturation, waterFilm } from './decompression'
-import { fraction, shareOf } from './liquid-mix'
+import { blendFractions, blendVolume, contactFactor, fraction, hasMixture, shareOf } from './liquid-mix'
 import { activeFilter, activeProfile, angleOfView, lensExposure } from './lens'
 import { whirlField } from './whirlpool'
 import { grainRestitution } from './sand'
@@ -140,9 +143,17 @@ export function equations(
     'rad/s',
   )
   waves('Analytic swell at origin', 'η = Σ Aᵢ sin(θᵢ)', swellAt(0, t, s) * 100, 'cm')
-  if (s.floodEnabled && !s.hardFloor) {
-    waves('Flood crest', 'H = b + (1.4 − b)P/100', floodLimit(s), 'm')
-    waves('Flood height', 'h = b + (H − b) · x²(3 − 2x)', floodLevel(s, t), 'm')
+  const gated = worksRunning(s)
+  if (floodActive(s)) {
+    if (gated) {
+      const w = readWorks(s)
+      waves('Basin level', 'h = Vᵦ / Aᵦ', w.level, 'm')
+      waves('Basin outlet', 'Qₒ = bₒ √g · (⅔[h−zₒ]₊)³ᐟ²', w.outlet, 'm³/s')
+      waves('Overbank loss', 'Qₓ = [Vᵦ − 1.4Aᵦ]₊ / Δt', w.overflow, 'm³/s')
+    } else {
+      waves('Flood crest', 'H = b + (1.4 − b)P/100', floodLimit(s), 'm')
+      waves('Flood height', 'h = b + (H − b) · x²(3 − 2x)', floodLevel(s, t), 'm')
+    }
     waves('Exposed drying', 'λ = ln 2 / t½', Math.LN2 / s.floodDry, '1/s')
     waves('Pocket half-life', 't½ · (1 + 8r)', s.floodDry * (1 + 0.08 * s.floodPocket), 's')
   }
@@ -205,12 +216,20 @@ export function equations(
   falls('Estimated air', 'α = 2ξ / (b + 2ξ)', 100 * foot.voidFraction, '%')
   falls('Sheet Reynolds', 'Re = ρq / μ', foot.reynolds)
   falls('Sheet Weber', 'We = ρvq / σ', foot.weber)
-  if (s.liquidMix > 0) {
-    falls('B fraction', 'w = 2ᵇ x / (1 − x + 2ᵇ x)', 100 * fraction(s), '%')
-    falls('Mix density', 'ρ = (1−w)ρA + wρB', s.density, 'kg/m³')
-    falls('Mix viscosity', 'μA¹⁻ʷ μBʷ 2⁴ʷ⁽¹⁻ʷ⁾ᵈ', s.viscosity, 'mPa·s')
+  if (hasMixture(s)) {
+    const doses = s.mixDoseC || s.mixDoseD
+    falls(doses ? 'Base B fraction' : 'B fraction', 'w = 2ᵇ x / (1 − x + 2ᵇ x)', 100 * fraction(s), '%')
+    if (doses) {
+      const weights = blendFractions(s)
+      falls('Blend volume', 'V = 100 + C + D', blendVolume(s), 'mL')
+      for (const [i, weight] of weights.entries())
+        falls('ABCD'[i] + ' share', 'φᵢ = Vᵢ / V', weight * 100, '%')
+      falls('Contact factor', 'I = min(1, 4Σ φᵢφⱼ), unlike pairs', contactFactor(s, weights))
+    }
+    falls('Mix density', doses ? 'ρ = Σφᵢρᵢ' : 'ρ = (1−w)ρA + wρB', s.density, 'kg/m³')
+    falls('Mix viscosity', doses ? 'log₂ μ = Σφᵢ log₂ μᵢ + dI' : s.liquid === s.liquidB ? 'μA¹⁻ʷ μBʷ' : 'μA¹⁻ʷ μBʷ 2⁴ʷ⁽¹⁻ʷ⁾ᵈ', s.viscosity, 'mPa·s')
     falls('Mixed IOR', 'n = √((1 + 2R) / (1 − R))', s.ior)
-    falls('Surface tension', 'σ̄ (1 + 4kw(1−w))', s.tension, 'mN/m')
+    falls('Surface tension', doses ? 'σ = Σφᵢσᵢ (1 + kI)' : s.liquid === s.liquidB ? 'σ = σ̄' : 'σ̄ (1 + 4kw(1−w))', s.tension, 'mN/m')
   }
   if (shareOf(s, 'Sand') > 0) falls('Grain restitution', 'ε = .53b(1 − .92m)', grainRestitution(s))
   falls('Gravity', 'g', s.gravity, 'm/s²')
@@ -236,15 +255,29 @@ export function equations(
   falls('Pulse period', 'P = attack + hold + decay', s.attack + s.hold + s.decay, 's')
   falls('Envelope', 'E = 1 − d (1 − smoothstep(u))', pulse)
   falls(
-    'Feed to lip',
+    gated ? 'Reservoir supply' : 'Feed to lip',
     s.riverEnabled && s.riverLinked
       ? drag > 1
         ? 'Qᵤ = min(24, Q₀ W h v / (3.15 D))'
         : 'Qᵤ = min(24, Q₀ W D v / 3.15)'
       : 'Qᵤ = Q₀',
-    riverFlow(s),
+    riverSupply(s),
     'm³/s',
   )
+  if (gated) {
+    const w = readWorks(s)
+    const mode = gateRegime(w.head, w.gate, s.worksCd)
+    falls('Reservoir head', 'H = Vᵣ / Aᵣ', w.head, 'm')
+    falls('Gate position', 'a′ = a + clamp(Δa, ±uΔt)', w.gate, 'm')
+    falls('Sluice discharge', mode === 'Free crest' ? 'Qₛ = b √g · (⅔H)³ᐟ²'
+      : mode === 'Transition' ? 'Qₛ ≈ smooth min(Qfree, Qgate)' : 'Qₛ = Cᴅ ba √(2gH)', w.sluice, 'm³/s')
+    falls('Spillway', 'Qw = bₛ √g · (⅔[H−z]₊)³ᐟ²', w.spill, 'm³/s')
+    falls('Feed to lip', 'Q = Qₛ + Qw ≤ 24', w.release, 'm³/s')
+    falls('Emergency bypass', 'Qᵦ = [Vᵣ − 2.2Aᵣ]₊ / Δt', w.bypass, 'm³/s')
+    falls('In flight', 'V𝒻 = ΣVⱼ', w.airborne, 'm³')
+    falls('Bulk arrival', 'Qₐ = Qfast + F₁₅', w.arrival, 'm³/s')
+    falls('Balance error', 'ε = V₀ + ∫(Qᵢ − Qₒ)dt − ΣV', w.residual * 1e6, 'mL')
+  }
   falls(
     'Channel velocity',
     !s.riverEnabled ? 'v = 0' : s.riverLinked ? 'v = thaw · Qᵤ / WD' : 'v = thaw · vᵣ',
@@ -414,15 +447,18 @@ export function equations(
       (180 / Math.PI) * Math.asin(Math.SQRT1_2 / s.ior),
       '°',
     )
-    for (const [i, tint] of liquids[s.liquid].tint.entries()) {
-      const factor =
-        s.liquid === 'Kool-Aid'
-          ? [0.36, 3.4, 2.38][i]! * (0.75 + s.sugar)
-          : [2.05, 0.85, 0.88][i]! - 0.83 * Math.min(0.66, tint)
+    const weights = blendFractions(s)
+    const inputs = [s.liquid, s.liquidB, s.liquidC, s.liquidD]
+    const juice = shareOf(s, 'Kool-Aid')
+    for (let i = 0; i < 3; i++) {
+      const tint = inputs.reduce((sum, id, j) => sum + weights[j]! * liquids[id].tint[i]!, 0)
+      const distance = -s.absorption / s.clearWater
+      const natural = Math.exp(distance * ([2.05, 0.85, 0.88][i]! - 0.83 * Math.min(0.66, tint)))
+      const sugary = Math.exp(distance * [0.36, 3.4, 2.38][i]! * (0.75 + s.sugar))
       optics(
         'RGB'[i] + ' transmission at 1 m',
         'T = exp(−σ d / clarity)',
-        Math.exp((-s.absorption * factor) / s.clearWater) * 100,
+        (natural * (1 - juice) + sugary * juice) * 100,
         '%',
       )
     }

@@ -78,7 +78,7 @@ fn drainFroth(p:vec3f,n:vec3f)->vec3f{
   let wave=ring*(1.-smoothstep(core,.82+core,radius));
   let bubbles=smoothstep(.32,.68,spray+.13*ring);
   let air=(front+.29*wave)*(.13+.87*bubbles);
-  let tint=mix(g.tint.xyz,g.ingredient.xyz,g.blend.x);
+  let tint=pouredTint();
   let foam=.38*skyTint()+.34*tint+.074*lightColor()+.127;
   let low=1.-smoothstep(.11,.41,abs(p.y));
   return foam*air*sat(g.cityDrain.w*1.8)*low*sat(n.y*2.);
@@ -604,7 +604,7 @@ fn outfallColor(v:Jet)->vec4f{
   let eye=scenePoint(g.eye.xyz);
   let view=normalize(eye-v.p);
   if(g.cityBuild.w>0.){
-    let pigment=mix(g.tint.xyz,g.ingredient.xyz,g.blend.x);
+    let pigment=pouredTint();
     let poison=ingredientShare(14.);
     if(v.st.x>1.){
       let t=v.st.y;
@@ -649,7 +649,7 @@ fn outfallColor(v:Jet)->vec4f{
   let n=normalize(v.normal+vec3f(air-.5,thread-.5,spray-.5)*.58);
   let fresnel=schlick(.023,sat(dot(n,view)));
   let spec=pow(sat(dot(n,normalize(view+g.sun.xyz))),52.);
-  let base=mix(g.tint.xyz,g.ingredient.xyz,g.blend.x);
+  let base=pouredTint();
   let froth=(skyTint()+.28)*smoothstep(.52,.86,.59*air+.41*spray);
   let glint=lightColor()*(.02+.71*spec)+(.52*skyTint()+.19)*fresnel;
   let toxic=ingredientShare(14.);

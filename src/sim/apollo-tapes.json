@@ -82,5 +82,14 @@
       [2494, 2525, "How do you read"], [2525, 2568, "Quiet watch"], [2588, 2629, "Apollo Control"],
       [2630, 2648, "Velocity update"], [2667, 2707, "Control bulletin"], [2707, 2762, "Radio check"]
     ]
+  },
+  {
+    "file": "genesis", "day": 4, "title": "Christmas Eve 1968", "from": 0, "to": 115.6,
+    "source": "ap8_xmas_eve.mp3", "mission": 8,
+    "calls": [
+      [0, 14.2, "Anders · Message"], [14.74, 43.8, "Anders · 1:1–4"],
+      [46.42, 54.82, "Lovell · 1:5"], [55.1, 78.16, "Lovell · 1:6–8"],
+      [82.4, 101.5, "Borman · 1:9–10"], [101.96, 115.6, "Borman · Sign-off"]
+    ]
   }
 ]

@@ -1,0 +1,157 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1fr);
+  gap: var(--gap);
+  margin-bottom: var(--gap);
+  font: 11.5px/1.2 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: #b7ceda;
+}
+section {
+  display: grid;
+  min-width: 0;
+  border: 1px solid #040f1d;
+  border-radius: 7px;
+  background: #071a29;
+  box-shadow: inset 0 1px #eaffff12, 0 1px #eaffff38;
+  padding: 7px 12px;
+  --cursor: #fff2a2;
+}
+.waterfall {
+  grid-template-columns: minmax(0, 1fr) minmax(138px, .7fr);
+  align-items: center;
+  gap: 10px;
+}
+h3 {
+  margin: 0 1px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 5px;
+  font: 690 13px/18px system-ui, sans-serif;
+  color: #ecffff;
+}
+h3 b { color: #8ef5dc; font-size: 12px; }
+.chart {
+  position: relative;
+  height: 97px;
+  margin: 10px 12px 21px 41px;
+  background:
+    linear-gradient(90deg, #4874905c 1px, transparent 1px) 0 0 / 25% 100%,
+    linear-gradient(#4874905c 1px, transparent 1px) 0 100% / 100% 25%,
+    linear-gradient(#14324730, #1432479e);
+  border: 1px solid #487490ad;
+  border-radius: 2px;
+}
+.response .chart { background-size: 25% 100%, 0 0, auto; }
+.grid { stroke: #4874905c; fill: none; }
+.scale span {
+  position: absolute;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+svg { display: block; width: 100%; height: 100%; }
+path { vector-effect: non-scaling-stroke; }
+.line, .guide, .reference, .centre, .motion { fill: none; }
+.line { stroke: #6ffff0; stroke-width: 2px; }
+.reference { stroke: #c9adff; stroke-dasharray: 4 3; stroke-width: 1.6px; }
+.guide { stroke: var(--cursor); stroke-width: 1.2px; stroke-dasharray: 4 2; }
+.centre { stroke: #ffffff87; }
+.core { stroke: #bdf7ff96; }
+.motion { stroke: #efffff; stroke-width: 2px; stroke-linecap: round; }
+.marker, .grip {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 1px #02162b;
+  background: var(--cursor);
+}
+.marker { width: 9px; height: 9px; border-radius: 50%; }
+.grip {
+  left: 100%;
+  color: #081531;
+  border-radius: 3px;
+  padding: 1px 4px;
+  font: bold 14px/16px system-ui, sans-serif;
+}
+.bottom {
+  position: absolute;
+  inset: calc(100% + 5px) 0 auto;
+  display: flex;
+  justify-content: space-between;
+  line-height: 12px;
+}
+.bottom strong { color: var(--cursor); }
+.waterfall .bottom strong { color: inherit; font-weight: 500; }
+.legend {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  padding-top: 4px;
+  min-height: 15px;
+}
+.legend span::before {
+  content: '';
+  display: inline-block;
+  width: 15px;
+  margin-right: 4px;
+  vertical-align: middle;
+  border-top: 2px solid #6ffff0;
+}
+.legend span + span::before { border-top: 2px dashed #c9adff; }
+dl { margin: 0; padding-left: 8px; border-left: 1px solid var(--seam); }
+dl div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 24px;
+}
+dl div + div { border-top: 1px solid #8dc5df22; }
+dd { margin: 0; color: #efffff; font-weight: 660; font-size: 12px; }
+dl div:first-child dd { color: var(--cursor); }
+input {
+  position: absolute;
+  width: calc(100% + 16px);
+  height: 100%;
+  inset: 0 -8px;
+  margin: 0;
+  opacity: 0;
+  appearance: none;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.waterfall input {
+  writing-mode: vertical-lr;
+  direction: ltr;
+  cursor: ns-resize;
+  height: calc(100% + 16px);
+  top: -8px;
+  touch-action: none;
+}
+input::-webkit-slider-thumb { appearance: none; height: 16px; width: 16px; }
+input::-moz-range-thumb { width: 16px; height: 16px; }
+.chart:has(input:focus-visible) { outline: 2px solid var(--cursor); outline-offset: 4px; }
+@container (width < 750px) {
+  :host { grid-template-columns: minmax(0, 1fr); }
+  .waterfall { grid-template-columns: minmax(0, 1fr) minmax(126px, .9fr); }
+}
+@container (width < 413px) {
+  .waterfall { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  dl {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-left: 0;
+    padding: 0;
+    column-gap: 14px;
+  }
+  dl div:first-child { border-top: 1px solid #8dc5df22; }
+}
+@container (width < 340px) {
+  dl { grid-template-columns: minmax(0, 1fr); }
+  .legend { gap: 5px; font-size: 10.5px; }
+  section { padding-inline: 8px; }
+}

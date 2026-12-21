@@ -59,6 +59,7 @@ import { steamAdvice } from '../sim/steam'
 import { fireAdvice } from '../sim/fire'
 import { lifeAdvice } from '../sim/life'
 import { pond } from '../sim/pond'
+import { works } from '../sim/headworks-design'
 import { flood } from '../sim/flood-memory'
 import { rippleAdvice } from '../sim/ripples'
 import { chainAdvice } from '../sim/sidechain-design'
@@ -169,6 +170,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   tipSize: 'Change the reading size of tooltip text.',
   ...lifeAdvice,
   ...pond.advice,
+  ...works.advice,
+  worksEnabled: 'Store the river supply behind a moving gate. Its release feeds the fall, and the arriving water sets pool height instead of the flood cycle. Reverse and suspended falls bypass the gate.',
   ...flood.advice,
   ...rippleAdvice,
   ...chainAdvice,

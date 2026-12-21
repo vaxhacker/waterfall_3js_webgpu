@@ -36,6 +36,8 @@ import type { Field } from './ui/fields'
 import { revealSetting } from './ui/reveal'
 import './ui/studio-launch'
 import './ui/objects'
+import { bindWorks } from './sim/headworks'
+import { hasMixture } from './sim/liquid-mix'
 import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
@@ -61,7 +63,7 @@ import { cache } from 'lit/directives/cache.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
-import { defaults, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
+import { defaults, draftFrame, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
 import './ui/release-notes'
@@ -1031,7 +1033,7 @@ export class CascadeLab extends LitElement {
     if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
       .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
     // The material preview applies the blend once, after modulation.
-    const source = id === 'liquid' || id === 'walker' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
+    const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
@@ -1961,8 +1963,13 @@ export class CascadeLab extends LitElement {
     // A/B panels edit the selected side. Share its sampled settings only
     // within this render. Liquid editors need the pre-mixture values too.
     let sampled: Settings | undefined
-    const editFrame = () => (sampled ??= modulate(this.editable, sim.signalTime, lab.chain))
-    const separate = lab.crossfader || lab.settings.liquidMix || live.liquidMix
+    const editFrame = () => {
+      if (sampled) return sampled
+      const state = modulate(this.editable, sim.signalTime, lab.chain)
+      sampled = state.worksEnabled ? bindWorks(draftFrame(state), sim.works) : state
+      return sampled
+    }
+    const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
     updateWindowStyle(this.style, live, this.renderRoot)
     return html`
       <control-tip .settings=${live}></control-tip>

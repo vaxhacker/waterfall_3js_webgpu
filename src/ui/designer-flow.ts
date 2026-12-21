@@ -1,3 +1,4 @@
+import { transportWeight } from '../sim/transit-tube'
 import { envelope, type CascadeTransit } from '../sim/cascade'
 import { sheetWind, airLoad, dragTravel } from '../sim/decompression'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
@@ -70,7 +71,7 @@ export function designSurface(s: Settings, time: number, transit?: DesignTransit
       const u = 15 * Math.min(1, t + age / flight)
       const i = Math.min(14, Math.floor(u))
       const carried = mix(transit.profile[i] ?? q, transit.profile[i + 1] ?? q, u - i)
-      q = mix(q, carried, s.fallDelay)
+      q = mix(q, carried, transportWeight(s))
     }
     return q * envelope(seconds - t * flight - age, s)
   }

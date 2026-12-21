@@ -68,6 +68,8 @@ import { waterfrontDefaults, waterfrontControls } from './waterfront'
 import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
+import { carryWorks } from './headworks'
+import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
 import { chainDefaults, chainControls } from './sidechain-design'
@@ -352,6 +354,7 @@ export const motionDefaults = {
   ...growth.defaults,
   ...pond.defaults,
   ...floodDefaults,
+  ...headworksDefaults,
   ...wetPatterns.defaults,
   ...sceneMasters.defaults,
   effectChains: emptyChains,
@@ -795,6 +798,7 @@ export const controls = {
   ...growth.controls,
   ...pond.controls,
   ...flood.controls,
+  ...works.controls,
   ...wetPatterns.controls,
   ...sceneMasters.controls,
   ...whitewater.controls,
@@ -1253,6 +1257,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
     floodEnabled: boolean
+    worksEnabled: boolean
     pourLocked: boolean
     autoSkip: boolean
     skipPattern: (typeof skipPatterns)[number]
@@ -1279,6 +1284,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     inverted: boolean
     bars: boolean
     liquidB: Liquid
+    liquidC: Liquid
+    liquidD: Liquid
     liquid: Liquid
     bed: (typeof beds)[number]
     space: (typeof spaces)[number]
@@ -1409,6 +1416,7 @@ export function draftFrame(source: Settings): Settings {
   const frame = Object.create(source) as Settings
   frames.add(frame)
   carryForecast(source, frame)
+  carryWorks(source, frame)
   return frame
 }
 
@@ -1418,6 +1426,7 @@ export function copySettings(source: Settings) {
   while (frames.has(base)) base = Object.getPrototypeOf(base) as Settings
   for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
+  carryWorks(source, result as Settings)
   return result as Settings
 }
 

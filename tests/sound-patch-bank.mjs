@@ -12,7 +12,8 @@ import { rainmakerPresets } from '../src/sim/rainmaker-design'
 import { sankyokuPresets } from '../src/sim/sankyoku-design'
 import { brinPresets } from '../src/sim/brin-design'
 import { cityPresets } from '../src/sim/city-design'
-import { apolloPresets } from '../src/sim/apollo-design'
+import { scripturePresets } from '../src/sim/scripture-design'
+import { apolloGenesis, apolloPresets } from '../src/sim/apollo-design'
 import { fieldRecordings } from '../src/sim/field-design'
 import { chantPresets } from '../src/sim/chant-score'
 import { carrierPresets } from '../src/sim/carrier'
@@ -31,7 +32,8 @@ function instruments() {
     Sankyoku: sankyokuPresets,
     Brin: brinPresets,
     City: cityPresets,
-    Apollo: apolloPresets,
+    Apollo: [...apolloPresets, apolloGenesis],
+    Scripture: scripturePresets,
     Field: fieldRecordings.map(({ name }, audioFieldTake) => ({ name, patch: { audioFieldTake } })),
     Chant: chantPresets,
     Carrier: carrierPresets,

@@ -1135,7 +1135,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
       lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
-      if(g.scene.w==4.){lit+=g.tint.rgb*0.48*wet;}
+      if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
     }
   }
   if(plant&&!bark){
@@ -1205,7 +1205,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   if(g.style.w==2.){lit*=0.34;}
   lit+=livingGlow+terraceGlow;
-  if(g.scene.w==5.&&!plant){lit+=lavaBounce(p,n,view,color,rough);}
+  if(finishShare(5.)>0.&&!plant){lit+=lavaBounce(p,n,view,color,rough)*finishShare(5.);}
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
   if(modelView()){lit=modelSurface(p,n,view,color,lit,v.tri);}
   if(g.checkTone.y>0. && g.checkArc.w>0.){
@@ -1305,13 +1305,13 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   {
     let reflectedDir=reflect(-view,n);
     lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic);
-    if(g.scene.w==4.){lit+=g.tint.rgb*0.48*wet;}
+    if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
   }
 
   if(g.style.w==12.){lit+=sluiceLight(p,n,view,color,rough,false);}
   if(g.style.w==2.){lit*=.34;}
   lit+=surface.glow;
-  if(g.scene.w==5.){lit+=lavaBounce(p,n,view,color,rough);}
+  if(finishShare(5.)>0.){lit+=lavaBounce(p,n,view,color,rough)*finishShare(5.);}
   lit+=rig(p,n,view,color,rough)+strike(p,n,view,color)+fireLight(p,n,view,color,rough);
   if(modelView()){lit=modelSurface(p,n,view,color,lit,v.tri);}
   var tag=select(85.,86.,finish>=32);
@@ -1607,7 +1607,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     }
   }
   if(g.style.w==2.){c*=.29;}
-  if(g.scene.w==5.&&!plant){c+=lavaBounce(p,n,view,albedo,rough);}
+  if(finishShare(5.)>0.&&!plant){c+=lavaBounce(p,n,view,albedo,rough)*finishShare(5.);}
   if(g.style.w==12.){c+=sluiceLight(p,n,view,albedo,rough,false);}
   c+=livingGlow+rig(p,n,view,albedo,rough)+strike(p,n,view,albedo)+fireLight(p,n,view,albedo,rough);
   if(modelView()){c=modelSurface(p,n,view,albedo,c,vec3f(1.));}

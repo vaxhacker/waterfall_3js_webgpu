@@ -1,7 +1,7 @@
-import { html, type PropertyValues } from 'lit'
-import { apollo, apolloPresets, apolloReels } from '../sim/apollo-design'
+import { html, nothing, type PropertyValues } from 'lit'
+import { apollo, apolloGenesis, apolloPresets, apolloReels, apolloTapes, genesisReel, startingReel } from '../sim/apollo-design'
 import type { ApolloFrame } from '../sim/apollo'
-import { busAudible } from '../sim/mixer'
+import { monitorStatus } from './monitor-status'
 import { InstrumentPanel } from './instrument-panel'
 import { VisibleMeter } from './visible-meter'
 import './apollo-flight'
@@ -9,6 +9,7 @@ import { clock, readout, setClock, traces, two } from './apollo-display'
 import styles from './styles/apollo.css'
 
 const labels = ['Flight', 'Scan']
+const programs = [...apolloPresets, apolloGenesis]
 const hints = [
   'Play whole reels in order, including the original pauses. Gap sets the wait between reels.',
   'Hear six shorter exchanges per reel in order. Gap sets the wait between exchanges.',
@@ -33,21 +34,22 @@ export class ApolloStudio extends InstrumentPanel {
   private get status() {
     const s = this.settings
     if (!s.audioApollo) return 'Raise Level to tune in'
-    if (!this.running) return 'Audio off or paused'
-    if (!s.audioLevel) return 'Master at zero'
-    if (s.audioMixFieldMute >= .5) return 'Recording muted'
-    if (!busAudible(s, 'Field')) return 'Another strip soloed'
-    if (Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5) return 'Return soloed'
-    if (Math.max(s.audioMixFieldDry, s.audioMixFieldTapeA, s.audioMixFieldTapeB) <= -60) return 'Dry and sends off'
+    const blocked = monitorStatus(s, this.running, 'Field', 'Recording')
+    if (blocked) return blocked
     if (this.frame?.status === 'retry') return 'Reel unavailable · retrying'
     if (this.frame?.status === 'gap') return 'Next in ' + Math.ceil(this.frame.wait) + ' s'
     return this.frame?.status === 'receiving' ? 'Receiving' : 'Tuning…'
   }
-  private get reel() { return this.frame?.reel ?? Math.round(this.settings.audioApolloReel) }
+  private get reel() { return this.frame?.reel ?? startingReel(this.settings) }
   private get call() { return this.frame?.call ?? Math.round(this.settings.audioApolloCall) }
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (changed.has('settings') && !this.settings.audioApollo) this.frame = undefined
+    const previous = changed.get('settings')
+    if (previous && (previous.audioApolloGenesis >= .5) !== (this.settings.audioApolloGenesis >= .5)) {
+      this.frame = undefined
+      this.preview = -1
+    }
+    if (!this.settings.audioApollo) this.frame = undefined
     if (changed.has('running') && !this.running) this.frame = undefined
   }
   protected override firstUpdated() {
@@ -63,16 +65,18 @@ export class ApolloStudio extends InstrumentPanel {
     const frame = this.readVoice?.() as ApolloFrame | undefined
     if (!frame || frame.reel === undefined) return
     const previous = this.reel
+    const call = this.call
     this.frame = frame
     if (previous !== this.reel) {
       this.preview = -1
       this.requestUpdate()
-    } else this.refresh()
+    } else if (previous === genesisReel && call !== this.call) this.requestUpdate()
+    else this.refresh()
   }
   private refresh() {
     const d = this.display
     if (!d) return
-    const tape = apolloReels[this.reel]!
+    const tape = apolloTapes[this.reel]!
     const selected = this.preview >= 0 ? this.preview : this.call
     const mark = tape.calls[selected]!
     const frame = this.frame
@@ -116,13 +120,14 @@ export class ApolloStudio extends InstrumentPanel {
     const reel = this.reel
     const call = Math.max(0, Math.min(5, index))
     this.preview = -1
-    if (this.settings.audioApolloCall === call && this.settings.audioApolloReel === reel) {
+    if (this.settings.audioApolloCall === call && startingReel(this.settings) === reel) {
       this.playNote(6 * reel + call)
-    } else this.tune({ audioApolloCall: call, audioApolloReel: reel })
+    } else if (reel === genesisReel) this.tune({ audioApolloCall: call })
+    else this.tune({ audioApolloCall: call, audioApolloReel: reel })
   }
   private nearest(e: MouseEvent) {
     const box = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const tape = apolloReels[this.reel]!
+    const tape = apolloTapes[this.reel]!
     const time = (e.clientX - box.left) / box.width * tape.duration
     const inside = tape.calls.findIndex(mark => time >= mark.start && time < mark.stop)
     if (inside >= 0) return inside
@@ -142,10 +147,10 @@ export class ApolloStudio extends InstrumentPanel {
   }
   private scope() {
     const reel = this.reel
-    const tape = apolloReels[reel]!
+    const tape = apolloTapes[reel]!
     return html`<section class="scope" aria-label="Receiver monitor">
       <div class="readings">
-        <div class="time" role="img" aria-label="Archive time" data-tip="Elapsed time in the NASA highlights file for this flight day.">
+        <div class="time" role="img" aria-label="Archive time" data-tip="Elapsed time in the original NASA audio file.">
           <span>Archive min / sec</span>${readout}
         </div>
         <div class="signal" data-tip="Peak signal at the receiver output before the shared Recording channel and Master.">
@@ -155,7 +160,8 @@ export class ApolloStudio extends InstrumentPanel {
         </div>
         <div class="monitor"><span>Audio</span><canvas width="256" height="48" aria-hidden="true"></canvas></div>
       </div>
-      <div class="title"><span>Reel ${two(reel + 1)} / ${apolloReels.length}</span><strong>${tape.title}</strong><span>${clock(tape.duration)}</span></div>
+      <div class="title"><span>${reel === genesisReel ? 'Genesis' : `Reel ${two(reel + 1)} / ${apolloReels.length}`}</span>
+        <strong>${tape.title}</strong><span>${clock(tape.duration)}</span></div>
       <button class="wave" type="button" data-setting="audioApolloCall" aria-label="Seek exchange"
         data-tip=${seekHint} aria-description=${seekHint}
         @pointermove=${(e: PointerEvent) => { if (e.pointerType === 'mouse') { this.preview = this.nearest(e); this.refresh() } }}
@@ -170,11 +176,23 @@ export class ApolloStudio extends InstrumentPanel {
     </section>`
   }
   private selectors() {
-    const selected = Math.round(this.settings.audioApolloReel)
+    const selected = startingReel(this.settings)
+    const genesis = selected === genesisReel
     const call = Math.round(this.settings.audioApolloCall)
     const scan = Math.round(this.settings.audioApolloScan)
-    return html`<div class="selectors">
+    const advice = apollo.advice.audioApolloGenesis
+    return html`<div class="selectors" ?data-genesis=${genesis}>
       <div class="memory">
+        <label for="mission">Mission</label>
+        <select id="mission" aria-label="Mission" aria-description=${advice}
+          data-tip=${advice} data-setting="audioApolloGenesis"
+          @change=${(e: Event) => this.tune({ audioApolloGenesis: (e.target as HTMLSelectElement).selectedIndex, audioApolloCall: 0 })}>
+          <option value="0" .selected=${!genesis}>Apollo 11</option>
+          <option value="1" .selected=${genesis}>Apollo 8 · Genesis</option>
+        </select>
+        ${this.routing('audioApolloGenesis','Mission')}
+      </div>
+      ${genesis ? nothing : html`<div class="memory">
         <label for="reel">Start reel</label>
         <select id="reel" aria-label="Start reel" aria-description=${apollo.advice.audioApolloReel}
           data-tip=${apollo.advice.audioApolloReel} data-setting="audioApolloReel"
@@ -183,13 +201,13 @@ export class ApolloStudio extends InstrumentPanel {
             ${two(i + 1)} · ${tape.title} · Day ${tape.day}</option>`)}
         </select>
         ${this.routing('audioApolloReel','Start reel')}
-      </div>
+      </div>`}
       <div class="memory">
         <label for="call">Start call</label>
         <select id="call" aria-label="Start call" data-tip=${apollo.advice.audioApolloCall}
           aria-description=${apollo.advice.audioApolloCall}
           @change=${(e: Event) => this.tune({ audioApolloCall: (e.target as HTMLSelectElement).selectedIndex })}>
-          ${apolloReels[selected]!.calls.map((mark,i) => html`<option value=${i} .selected=${i === call}>
+          ${apolloTapes[selected]!.calls.map((mark,i) => html`<option value=${i} .selected=${i === call}>
             ${two(i + 1)} · ${mark.name}</option>`)}
         </select>
         ${this.routing('audioApolloCall', 'Start call')}
@@ -205,6 +223,7 @@ export class ApolloStudio extends InstrumentPanel {
     </div>`
   }
   protected override render() {
+    const mission = apolloTapes[this.reel]?.mission
     return html`<article aria-label="APOLLO">
       <header>
         <div class="stamp">
@@ -215,12 +234,14 @@ export class ApolloStudio extends InstrumentPanel {
             <ellipse cx="24" cy="24" rx="23" ry="7" transform="rotate(-32 24 24)" fill="none" stroke="#f8b873" stroke-width="1.5"/>
             <path d="M13 12l1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="white"/>
           </svg>
-          <h3>APOLLO</h3><b>11</b><span>Air / Ground receiver</span></div>
-        <preset-picker instant compact subject="APOLLO" .settings=${this.settings} .recipes=${apolloPresets}></preset-picker>
+          <h3>APOLLO</h3><b>${mission}</b><span>Air / Ground receiver</span></div>
+        <preset-picker instant compact subject="APOLLO" .settings=${this.settings} .recipes=${programs}></preset-picker>
       </header>
       <div class="glass">
         <section class="flight">
-          <apollo-flight .reel=${this.reel} @choose-reel=${(e: CustomEvent<number>) => {
+          <apollo-flight .reel=${this.reel} .call=${this.call}
+            @choose-call=${(e: CustomEvent<number>) => this.tuneCall(e.detail)}
+            @choose-reel=${(e: CustomEvent<number>) => {
             const reel = e.detail
             if (this.settings.audioApolloReel === reel && !this.settings.audioApolloCall) this.playNote(6 * reel)
             else this.tune({ audioApolloReel: reel, audioApolloCall: 0 })
@@ -240,7 +261,7 @@ export class ApolloStudio extends InstrumentPanel {
         ${this.dial('audioApolloGap','Gap')}
         ${this.dial('audioApolloNudge','Nudge')}
       </div>
-      <footer><span>NASA · Apollo 11 audio</span><span>APOLLO → Recording → Master</span></footer>
+      <footer><span>NASA · Apollo ${mission} audio</span><span>APOLLO → Recording → Master</span></footer>
     </article>`
   }
 }

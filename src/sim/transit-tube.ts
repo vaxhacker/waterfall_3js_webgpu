@@ -1,0 +1,104 @@
+import { maxDischarge, worksRunning } from './headworks-design'
+import type { Settings } from './settings'
+
+export const stations = 16
+export const maxWaveSteps = 128
+
+/** Monotonized central limiter. An extremum reverts to first-order upwind. */
+export function limitedSlope(left: number, right: number) {
+  return left * right <= 0 ? 0 :
+    Math.sign(left) * Math.min(2 * Math.abs(left), 2 * Math.abs(right), 0.5 * Math.abs(left + right))
+}
+
+export function advanceRunoff(tail: Float32Array, input: number, c: number) {
+  for (let j = tail.length - 1; j >= 0; j--) {
+    const upstream = j ? tail[j - 1]! : input
+    tail[j] = tail[j]! + c * (upstream - tail[j]!)
+  }
+}
+
+// A metered sheet already includes both paths. Only legacy profiles need a
+// mix with the current tap when a shader or an impact samples the profile.
+export function transportWeight(s: Settings) {
+  return worksRunning(s) ? 1 : s.fallDelay
+}
+
+/** Conservative companion to the 16 visual stations. Store the actual
+ * inventory in m³, not a discharge that changes meaning when flight time
+ * changes. The first station is the entrance filter, the other 15 are cells.
+ * Runoff is a delayed view of the same water for rock deflection. */
+export class TransitTube {
+  readonly cells = new Float64Array(stations)
+  private initialized = false
+  seedVolume = 0
+
+  get volume() {
+    let volume = 0
+    for (const v of this.cells) volume += v
+    return volume
+  }
+
+  clear() {
+    this.cells.fill(0)
+    this.seedVolume = 0
+    this.initialized = false
+  }
+
+  restore(cells: readonly number[]) {
+    this.cells.set(cells)
+    this.initialized = true
+    this.seedVolume = 0
+  }
+
+  advance(s: Settings, dt: number, flow: number, flight: number, q: Float32Array, tail: Float32Array) {
+    const duration = flight / (s.fallDirection * (stations - 1))
+    const substeps = Math.max(1, Math.ceil(dt / duration))
+    const h = dt / substeps
+    const c = h / duration
+    const gain = 0.5 * (1 - c) * s.jetTransport
+    const alpha = s.fallSmoothing > 0 ? -Math.expm1(-h / s.fallSmoothing) : 1
+    const delayed = s.fallDelay * flow
+    const fast = flow - delayed
+    const capacity = maxDischarge - fast
+    const cells = this.cells
+    if (!this.initialized) {
+      // Pick up the running sheet when the operator enables the works.
+      // A sine crossing can be a few ulps above zero. Fade the inferred
+      // inventory to zero below the first forward dial step instead of
+      // extrapolating an infinite sheet. Actual transport keeps its speed.
+      const firstStep = .01
+      const seedDuration = s.fallDirection < firstStep
+        ? (s.fallDirection / firstStep) * flight / (firstStep * (stations - 1))
+        : duration
+      cells[0] = q[0]! * s.fallDelay * h * (1 - alpha) / alpha
+      for (let j = 1; j < stations; j++) cells[j] = q[j]! * s.fallDelay * seedDuration
+      this.seedVolume = this.volume
+      this.initialized = true
+    }
+
+    let landed = 0
+    for (let n = 0; n < substeps; n++) {
+      advanceRunoff(tail, q[stations - 1]!, c)
+      const available = cells[0]! + delayed * h
+      let incoming = Math.min(capacity, available * alpha / h)
+      cells[0] = Math.max(0, available - incoming * h)
+      q[0] = fast + incoming
+      let previous = incoming
+      for (let j = 1; j < stations; j++) {
+        const here = cells[j]! / duration
+        const slope = j === stations - 1 ? 0 : limitedSlope(here - previous, cells[j + 1]! / duration - here)
+        // Bound the face flux, never the stored volume. A sudden speed-up
+        // may otherwise silently discard water above the renderer's ceiling.
+        const outgoing = Math.max(0, Math.min(capacity, cells[j]! / h, here + gain * slope))
+        cells[j] = Math.max(0, cells[j]! + (incoming - outgoing) * h)
+        q[j] = fast + outgoing
+        previous = here
+        incoming = outgoing
+      }
+      landed += fast + incoming
+    }
+    const arrival = landed / substeps
+    q[stations - 1] = arrival
+    return arrival
+  }
+}

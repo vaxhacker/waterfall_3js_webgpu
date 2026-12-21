@@ -1,3 +1,5 @@
+import { transportWeight } from '../sim/transit-tube'
+import { poolTide } from '../sim/orrery'
 import { poolStage } from '../sim/ripples'
 import { sheetWind } from '../sim/decompression'
 import { syrupDrag } from '../sim/syrup'
@@ -117,7 +119,7 @@ export class WaveGrid {
     if (written) this.device.queue.writeBuffer(this.hits, 0, this.schedule.data, 0, written)
     const shape = designerUniforms(s)
     const feed = riverFlow(s)
-    const fallback = feed + (sim.transit.profile[15]! - feed) * s.fallDelay
+    const fallback = feed + (sim.transit.profile[15]! - feed) * transportWeight(s)
     const flight = fallTime(s)
     const thaw = 1 - s.freeze / 100
     const vortex = whirlField(s)
@@ -208,7 +210,9 @@ export class WaveGrid {
         flow = (sim.transit.discharge(steps - 1 - tick) ?? fallback) / 10.5
       } else this.values[offset + 8] = 0
       this.values[offset + 4] = time
-      this.values[offset + 7] = poolStage(s, time)
+      this.values[offset + 7] = sim.works?.active && !s.hardFloor
+        ? poolTide(s, time) + sim.works.stage(steps - 1 - Math.floor(i / sub), (i % sub + 1) / sub)
+        : poolStage(s, time)
       // Partial freezing and slow motion weaken the impulse. Keep the
       // projected width and throw on the falling sheet's arrival profile.
       const arrival = flow * envelope(sim.transit.seconds - (sim.time - time) * s.fallDirection - flight, s)

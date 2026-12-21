@@ -1,8 +1,11 @@
+import { bindWorks } from './headworks'
+import { worksRunning } from './headworks-design'
 import { weatherActive } from './forecast-cycle'
 import { isMacro, macroKeys, type MacroKey, type MacroTarget } from './macro-dials'
 import { logarithmicDial } from './dials'
 import { macros, writeMaster } from './macros'
 import type { Simulation } from './dynamics'
+import { hasMixture } from './liquid-mix'
 import { applyAir, airState } from './environment'
 import { firstSceneLane, scoreSource } from './scene-signals'
 import {
@@ -336,10 +339,11 @@ export function modulate(base: Settings, t: number, input: ChainSignal = 0) {
 
 // Only the freshly sampled settings belong to this frame. Reuse them for
 // ice and mixture adjustments without mutating the editable scene.
-type Clock = Pick<Simulation, 'signalTime' | 'time'> & Partial<Pick<Simulation, 'airMotion'>>
+type Clock = Pick<Simulation, 'signalTime' | 'time'> & Partial<Pick<Simulation, 'airMotion' | 'works'>>
 export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0) {
   const state = modulate(base, sim.signalTime, input)
-  return state === base ? airState(base, sim.time, sim.airMotion) : applyAir(state, sim.time, sim.airMotion)
+  const live = state === base ? airState(base, sim.time, sim.airMotion) : applyAir(state, sim.time, sim.airMotion)
+  return sim.works && worksRunning(live) ? bindWorks(live === base ? copySettings(base) : live, sim.works) : live
 }
 
 // The public liveSettings API returns an enumerable scene for editors,
@@ -347,12 +351,14 @@ export function liveSettings(base: Settings, sim: Clock, input: ChainSignal = 0)
 export function renderSettings(base: Settings, sim: Clock, input: ChainSignal = 0) {
   const keys = Object.keys(base.routes) as Parameter[]
   if (!keys.length && sim.signalTime >= base.lfoClock.time) return frameAir(base, sim)
-  return applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base)), sim.time, sim.airMotion)
+  const live = applyAir(sample(base, sim.signalTime, keys, input, draftFrame(base)), sim.time, sim.airMotion)
+  return sim.works && worksRunning(live) ? bindWorks(live, sim.works) : live
 }
 
 function frameAir(source: Settings, sim: Clock) {
-  return source.iceHours || source.iceGrowth || source.liquidMix || weatherActive(source, sim.airMotion)
+  const live = source.iceHours || source.iceGrowth || hasMixture(source) || weatherActive(source, sim.airMotion)
     ? applyAir(draftFrame(source), sim.time, sim.airMotion) : source
+  return sim.works && worksRunning(live) ? bindWorks(live === source ? draftFrame(source) : live, sim.works) : live
 }
 
 /** Integrate modulated settings on the control grid, including partial

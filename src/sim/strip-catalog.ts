@@ -2,7 +2,7 @@
 // instruments' own macros. Changing a balance never overwrites their levels.
 export const mixerBuses = [
   { id: 'Falls', name: 'Falls', sources: ['audioRoar', 'audioSpray', 'audioDrops'] },
-  { id: 'Field', name: 'Recording', sources: ['audioField', 'audioApollo'] },
+  { id: 'Field', name: 'Recording', sources: ['audioField', 'audioApollo', 'audioScripture'] },
   { id: 'Birds', name: 'Birds', sources: ['audioCalls', 'audioBirdsong', 'audioMacaw'] },
   { id: 'Crickets', name: 'Crickets', sources: ['audioCrickets'] },
   { id: 'Grains', name: 'Grains', sources: ['audioGrains'] },

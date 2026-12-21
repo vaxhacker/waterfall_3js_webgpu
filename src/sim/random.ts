@@ -21,6 +21,7 @@ import { riverProfiles } from './environment'
 import { category } from './gallery'
 import { lifeDefaults, mushrooms } from './life'
 import { pond } from './pond'
+import { headworksDefaults } from './headworks-design'
 import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
@@ -241,6 +242,7 @@ export const lockGroups = {
   Pool: [
     'hardFloor',
     ...keys(floodDefaults),
+    ...keys(headworksDefaults),
     'floorDrain',
     'floorRelief',
     ...keys(splashDefaults),
@@ -896,6 +898,7 @@ const fixed = new Set<keyof Settings>([
   ...glassKeys,
   ...keys(resortDefaults),
   ...keys(floodDefaults),
+  ...keys(headworksDefaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',

@@ -1,3 +1,4 @@
+import { works } from './headworks-design'
 import { logarithmicDial } from './dials'
 import { gradeAngle } from './zones'
 import { macroKeys } from './macro-dials'
@@ -48,7 +49,10 @@ const water = new Set<Parameter>([
   'fallFlutter',
   'fallDirection',
   'flow',
+  ...Object.keys(works.controls) as (keyof typeof works.controls)[],
   'liquidMix',
+  'mixDoseC',
+  'mixDoseD',
   'mixBias',
   'mixPattern',
   'mixScale',

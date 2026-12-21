@@ -53,7 +53,7 @@ struct Globals {
   canopy:vec4f,leaf:vec4f,
   thermal:vec4f, // superheat, rise speed, surface tension/density, kinematic viscosity
   vents:array<vec4f,48>,
-  wild:vec4f, alien:vec4f, inlet:vec4f, channel:vec4f, // length, rapids, sill draft, linked flow
+  wild:vec4f, alien:vec4f, inlet:vec4f, channel:vec4f, // length, rapids, sill draft, backwater
   demo:vec4f, globe:vec4f, lensKit:vec4f, iris:vec4f, frost:vec4f,
   combustion:vec4f, plume:vec4f, horizon:vec4f,
   hydraulic:vec4f, resin:vec4f,
@@ -81,7 +81,7 @@ struct Globals {
   caps:vec4f,mycelium:vec4f,school:vec4f,diving:vec4f,reef:vec4f,
   wakeSize:vec4f,wakeWave:vec4f,wakeFx:vec4f,quench:vec4f,vapor:vec4f,condensate:vec4f,halo:vec4f,iceLight:vec4f,flare:vec4f,ghosts:vec4f,galaxy:vec4f,slick:vec4f,oilSkin:vec4f,
   emberFlow:vec4f,emberLight:vec4f,ashFlow:vec4f,pollenFlow:vec4f,flyFlow:vec4f,moteAir:vec4f,fogFlow:vec4f,fogSite:vec4f,mistFlow:vec4f,mistShape:vec4f,
-  foil:vec4f, sparkle:vec4f, glitter:vec4f,
+  foil:vec4f, sparkle:vec4f, glitter:vec4f, // glitter.w selects metered mist arrivals
   flight:vec4f,bread:vec4f,enamel:vec4f,desktop:vec4f,saver:vec4f,
   code:vec4f,terminal:vec4f,scanline:vec4f,
   tunnel:vec4f,ribbons:vec4f,tank:vec4f,oscillo:vec4f,
@@ -261,6 +261,8 @@ struct Globals {
   photoUV:vec4f, // film UV to pass UV, scale then bias
   sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1, screen + forms -2)
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
+  ingredientC:vec4f, ingredientD:vec4f, // added liquid RGB and material ID
+  dose:vec4f, // final A, B, C and D shares, or all zero on the original A/B path
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -861,25 +863,130 @@ struct Quad {
   return Quad(vec4f(p*2.-1.,0.999999,1.),vec2f(p.x,1.-p.y));
 }
 
-// One fluid solver, with two optically distinct phases. Equal ingredients
-// and pure endpoints bypass both marbling and the second shading pass.
-fn ingredientShare(id:f32)->f32 {
- return mix(select(0.,1.,g.scene.w==id),select(0.,1.,g.ingredient.w==id),g.blend.x);
+// The optical layers share the flow solver. Keep A/B-only frames on the
+// original interpolation path, including pure and identical endpoints.
+fn dosed()->bool {
+ return g.dose.z+g.dose.w>0.;
 }
-fn stirred(st:vec2f)->f32 {
- let w=g.blend.x;
- if(g.scene.w==g.ingredient.w||w<=0.||w>=1.){return 0.;}
- if(g.blend.y==0.){return w;}
- let t=g.eye.w*g.marbling.y;
- let u=(st-vec2f(0.,t*.43))/vec2f(g.blend.z,g.blend.z*g.marbling.x);
- let twist=vec2f(fbm(u*.78+t*.058),fbm(u*.71-t*.041+71.))-.5;
- let f=fbm(u+twist*g.blend.w*2.06);
+fn batchShares()->vec4f {
+ if(dosed()){return g.dose;}
+ return vec4f(1.-g.blend.x,g.blend.x,0.,0.);
+}
+fn phaseShare(id:f32,w:vec4f)->f32 {
+ let a=select(0.,1.,g.scene.w==id);
+ let b=select(0.,1.,g.ingredient.w==id);
+ if(!dosed()){return mix(a,b,w.y);}
+ let c=select(0.,1.,g.ingredientC.w==id);
+ let d=select(0.,1.,g.ingredientD.w==id);
+ return dot(w,vec4f(a,b,c,d));
+}
+fn ingredientShare(id:f32)->f32 {
+ return phaseShare(id,batchShares());
+}
+fn phaseTint(w:vec4f)->vec3f {
+ if(!dosed()){return mix(g.tint.rgb,g.ingredient.rgb,w.y);}
+ return g.tint.rgb*w.x+g.ingredient.rgb*w.y+g.ingredientC.rgb*w.z+g.ingredientD.rgb*w.w;
+}
+fn pouredTint()->vec3f {
+ return phaseTint(batchShares());
+}
+// Secondary lighting and spray historically followed the primary finish.
+// Dosed scenes retain A even at 100% B, so use the complete batch there.
+fn finishTint()->vec3f {
+ if(!dosed()){return g.tint.rgb;}
+ return phaseTint(g.dose);
+}
+fn finishShare(id:f32)->f32 {
+ if(!dosed()){return select(0.,1.,g.scene.w==id);}
+ return phaseShare(id,g.dose);
+}
+fn phaseCount(w:vec4f)->i32 {
+ if(w.w>0.){return 4;}
+ if(w.z>0.){return 3;}
+ return select(1,2,w.y>0.);
+}
+fn phaseMaterial(i:i32)->vec4f {
+ if(i<2){return select(vec4f(g.tint.rgb,g.scene.w),g.ingredient,i==1);}
+ return select(g.ingredientC,g.ingredientD,i==3);
+}
+fn syrupWeight(w:vec4f)->f32 {
+ let a=syrupPhase(g.scene.w);
+ let b=syrupPhase(g.ingredient.w);
+ if(!dosed()){return mix(a,b,w.y);}
+ return dot(w,vec4f(a,b,syrupPhase(g.ingredientC.w),syrupPhase(g.ingredientD.w)));
+}
+fn syrupTint(w:vec4f)->vec3f {
+ let a=syrupPigment(g.scene.w,g.tint.rgb);
+ let b=syrupPigment(g.ingredient.w,g.ingredient.rgb);
+ if(!dosed()){return mix(a,b,w.y);}
+ return a*w.x+b*w.y+syrupPigment(g.ingredientC.w,g.ingredientC.rgb)*w.z+
+    syrupPigment(g.ingredientD.w,g.ingredientD.rgb)*w.w;
+}
+fn syrupFilter(path:f32)->vec3f {
+ let a=syrupTransmission(g.scene.w,path);
+ let b=syrupTransmission(g.ingredient.w,path);
+ if(!dosed()){return mix(a,b,g.blend.x);}
+ return a*g.dose.x+b*g.dose.y+syrupTransmission(g.ingredientC.w,path)*g.dose.z+
+    syrupTransmission(g.ingredientD.w,path)*g.dose.w;
+}
+
+struct Phases {
+ weights:vec4f,
+ seam:f32,
+}
+// A repeated material occupies a single optical layer. In particular,
+// water coverage and evaporation must be applied only once to the sheet.
+fn mergePhases(shares:vec4f)->vec4f {
+ var w=shares;
+ if(g.scene.w==g.ingredient.w){w.x+=w.y;w.y=0.;}
+ if(g.ingredientC.w==g.scene.w){w.x+=w.z;w.z=0.;}
+ else if(g.ingredientC.w==g.ingredient.w){w.y+=w.z;w.z=0.;}
+ if(g.ingredientD.w==g.scene.w){w.x+=w.w;w.w=0.;}
+ else if(g.ingredientD.w==g.ingredient.w){w.y+=w.w;w.w=0.;}
+ else if(g.ingredientD.w==g.ingredientC.w){w.z+=w.w;w.w=0.;}
+ return w;
+}
+fn phaseEdge(w:f32,f:f32)->f32 {
  let edge=w+2.32*(.49-f)*4.*w*(1.-w);
  let separate=smoothstep(.5-g.marbling.z,.5+g.marbling.z,edge);
  return mix(w,separate,g.blend.y);
 }
-fn mixtureFoam(w:f32,a:f32)->vec3f {
- return skyTint()*g.marbling.w*g.blend.y*(4.*w*(1.-w))*smoothstep(.59,.89,a);
+// The same eddies displace all three boundaries. C enters the 100 mL
+// base first, then D is measured against that larger volume. This leaves
+// the A:B proportion intact and keeps every patch a convex combination.
+fn stirred(st:vec2f)->Phases {
+ let w=g.blend.x;
+ let extra=dosed();
+ let pure=g.scene.w==g.ingredient.w||w<=0.||w>=1.;
+ if(pure){
+   if(!extra){return Phases(vec4f(1.,0.,0.,0.),0.);}
+   let id=select(g.scene.w,g.ingredient.w,w>=1.);
+   if((g.dose.z==0.||g.ingredientC.w==id)&&(g.dose.w==0.||g.ingredientD.w==id)){
+     return Phases(select(vec4f(1.,0.,0.,0.),vec4f(0.,1.,0.,0.),w>=1.),0.);
+   }
+ }
+ if(g.blend.y==0.){
+   if(extra){return Phases(mergePhases(g.dose),0.);}
+   return Phases(vec4f(1.-w,w,0.,0.),0.);
+ }
+ let t=g.eye.w*g.marbling.y;
+ let u=(st-vec2f(0.,t*.43))/vec2f(g.blend.z,g.blend.z*g.marbling.x);
+ let twist=vec2f(fbm(u*.78+t*.058),fbm(u*.71-t*.041+71.))-.5;
+ let p=u+twist*g.blend.w*2.06;
+ var b=select(w,0.,g.scene.w==g.ingredient.w);
+ if(!pure){b=phaseEdge(w,fbm(p));}
+ let join=4.*b*(1.-b);
+ if(!extra){return Phases(vec4f(1.-b,b,0.,0.),join);}
+ var c=0.;
+ var d=0.;
+ if(g.dose.z>0.){c=phaseEdge(g.dose.z/(1.-g.dose.w),fbm(p+vec2f(87.,19.)/16.));}
+ if(g.dose.w>0.){d=phaseEdge(g.dose.w,fbm(p+vec2f(-44.,72.)/16.));}
+ let base=(1.-c)*(1.-d);
+ let shares=vec4f((1.-b)*base,b*base,c*(1.-d),d);
+ return Phases(mergePhases(shares),max(join,4.*max(c*(1.-c),d*(1.-d))));
+}
+fn mixtureFoam(phases:Phases,a:f32)->vec3f {
+ return skyTint()*g.marbling.w*g.blend.y*phases.seam*smoothstep(.59,.89,a);
 }
 
 // Add a suspended layer without losing the grazing reflection of the
@@ -896,6 +1003,25 @@ fn contaminated(id:f32, tint:vec3f, base:vec3f, coarse:f32, fine:f32, edge:f32)-
   let acid=tint*(.13+.33*coarse+.14*fine)+vec3f(.061,.17,.014)*foam;
   return mix(base,acid,.79)+(tint*.76+vec3f(.067,.018,.002))*pulse*g.fluorescence.x*
     (.17+.38*coarse+fleck*(.21+.89*foam));
+}
+
+// Each effluent has its own scattering and luminescence model.
+fn phaseEffluent(w:vec4f,base:vec3f,coarse:f32,fine:f32,edge:f32)->vec3f {
+ if(!isEffluent(g.scene.w)&&!isEffluent(g.ingredient.w)&&
+    !isEffluent(g.ingredientC.w)&&!isEffluent(g.ingredientD.w)){return base;}
+ if(!dosed()){
+   let a=select(base,contaminated(g.scene.w,g.tint.rgb,base,coarse,fine,edge),isEffluent(g.scene.w));
+   let b=select(base,contaminated(g.ingredient.w,g.ingredient.rgb,base,coarse,fine,edge),isEffluent(g.ingredient.w));
+   return mix(a,b,w.y);
+ }
+ var result=base;
+ for(var i=0;i<phaseCount(w);i++){
+    let m=phaseMaterial(i);
+    if(w[i]>0.&&isEffluent(m.w)){
+      result+=w[i]*(contaminated(m.w,m.rgb,base,coarse,fine,edge)-base);
+    }
+ }
+ return result;
 }
 
 // Analytic box filter for a unit checker. Integration over a pixel footprint

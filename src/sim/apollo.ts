@@ -1,4 +1,4 @@
-import { apolloReels, type ApolloDesign } from './apollo-design'
+import { apolloReels, apolloTapes, genesisReel, startingReel, type ApolloDesign } from './apollo-design'
 import { apolloChannel } from './apollo-channel'
 import { apolloShelf } from './apollo-library'
 import type { VoiceBuilder, VoiceReading } from './voice'
@@ -25,7 +25,7 @@ export interface ApolloFrame extends VoiceReading {
 
 function selection(s: ApolloDesign): Selection {
   return {
-    reel: Math.round(s.audioApolloReel),
+    reel: startingReel(s),
     call: Math.round(s.audioApolloCall),
     scan: s.audioApolloScan >= .5,
   }
@@ -35,15 +35,16 @@ function same(a: Selection, b: Selection) {
 }
 
 export function segment({ reel, call, scan }: Selection): Segment {
-  const tape = apolloReels[reel]!
+  const tape = apolloTapes[reel]!
   const mark = tape.calls[call]!
   return { reel, call, scan, offset: mark.start, end: scan ? mark.stop : tape.duration }
 }
 
 export function following({ reel, call, scan }: Selection) {
-  return segment(scan && call < apolloReels[reel]!.calls.length - 1
+  const next = reel === genesisReel ? reel : (reel + 1) % apolloReels.length
+  return segment(scan && call < apolloTapes[reel]!.calls.length - 1
     ? { reel, call: call + 1, scan }
-    : { reel: (reel + 1) % apolloReels.length, call: 0, scan })
+    : { reel: next, call: 0, scan })
 }
 
 // Move only an automatic start, at most one fifth of the distance to
@@ -202,7 +203,7 @@ export function apolloRadio(): VoiceBuilder {
     function currentCall(run: Transmission, now: number) {
       if (run.scan) return run.call
       const position = run.offset + Math.max(0, now - run.at)
-      return apolloReels[run.reel]!.calls.findLastIndex(mark => mark.start <= position)
+      return apolloTapes[run.reel]!.calls.findLastIndex(mark => mark.start <= position)
     }
     return {
       update(s) {
@@ -211,7 +212,7 @@ export function apolloRadio(): VoiceBuilder {
         radio.update(s)
         gap = s.audioApolloGap
         assist = s.audioApolloNudge
-        const changed = !saved || saved.reel !== Math.round(s.audioApolloReel)
+        const changed = !saved || saved.reel !== startingReel(s)
           || saved.call !== Math.round(s.audioApolloCall) || saved.scan !== (s.audioApolloScan >= .5)
         if (peer && !changed) return
         const selected = selection(s)
@@ -247,8 +248,10 @@ export function apolloRadio(): VoiceBuilder {
       },
       // Tapping a saved entry point a second time is a transient seek.
       play(index) {
-        if (!peer || !Number.isInteger(index) || index < 0 || index >= apolloReels.length * 6) return
-        tune({ segment: segment({ reel: Math.floor(index / 6), call: index % 6, scan: peer.selection.scan }), delay: 0 })
+        if (!peer || !Number.isInteger(index) || index < 0 || index >= apolloTapes.length * 6) return
+        const reel = Math.floor(index / 6)
+        if ((reel === genesisReel) !== (peer.selection.reel === genesisReel)) return
+        tune({ segment: segment({ reel, call: index % 6, scan: peer.selection.scan }), delay: 0 })
         schedule(ctx.currentTime + .008, ctx.currentTime + .14)
       },
       read(): ApolloFrame | undefined {

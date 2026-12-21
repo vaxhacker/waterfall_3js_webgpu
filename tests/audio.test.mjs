@@ -1486,6 +1486,9 @@ async function testMixer(page, context) {
 if (process.env.CASCADE_AUDIO_BROWSER) {
   const { testPlaybackLife } = await import('./audio-lifecycle.mjs')
   testPlaybackLife(files)
+  test('SCRIPTURE renders the dry voice, stereo echoes, long pauses and shared strip in Chrome', async () => {
+    await import('./scripture-render.mjs')
+  })
   test('Chrome edits the channel mixer, shared devices and pinned Master', async (context) => {
     const { chromium } = await import('playwright-core')
     const browser = await chromium.launch({ channel: 'chrome', headless: true })

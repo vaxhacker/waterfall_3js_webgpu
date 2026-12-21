@@ -64,6 +64,77 @@ function lamp(p: Pen, x: number, y: number, arm: number, color: string) {
   polygon(p, color + '0e', light - w, y + 2, light + w, y + 2, light + 13 * w, curb, light - 13 * w, curb)
 }
 
+// A stepped spillway in the hotel garden. Draw it before the railway
+// and the street reflection so both have the same perspective and occlusion.
+function skyGarden(p: Pen) {
+  const sample = (i: number, salt: number) => draw(2815, i, 481 + salt)
+  p.save()
+  // Amber rooms behind two blue cantilevered terraces.
+  polygon(p, '#302064', 295,37, 359,37, 391,48, 391,147, 295,147)
+  box(p, '#392775', 359,48,32,93)
+  for (let i = 0; i < 16; i++) {
+    const y = 43 + i * 6
+    box(p, '#170e4266', 295,y,63,4)
+    for (let j = 0; j < 17; j++) {
+      const n = sample(i, j)
+      if (n > .64) box(p, n > .84 ? '#ffbc95' : '#b09eef', 297 + 5.5 * j, y + (j > 11 ? 7 : 0), 3, 1)
+    }
+  }
+  function garden(x: number, y: number, span: number) {
+    const length = Math.round(span)
+    for (let i = 0; i < length; i++) {
+      const h = 3 + 3 * Math.cos(i * .28) + sample(i,y) * 5
+      box(p, '#15173D', x + i, y - h, 1.4, h)
+      box(p, i % 2 ? '#4394AC' : '#99DCCC', x + i, y - h, 1, 1)
+    }
+    box(p, ink, x - 3, y - 1, span + 7, 6)
+    box(p, rose, x - 3, y + 2, span + 7, .8)
+    box(p, '#afffff', x - 3, y - 1, span + 7, .7)
+  }
+  function spill(x: number, y: number, span: number, end: number, drift: number) {
+    const h = end - y
+    const center = x + span / 2
+    bloom(p, center, y + h * .45, span * 1.6, h * .9, '#228bff', .69)
+    const tint = p.createLinearGradient(0, y, 0, end)
+    tint.addColorStop(0, '#f3ffff')
+    tint.addColorStop(.12, ice)
+    tint.addColorStop(.55, '#609bffab')
+    tint.addColorStop(.85, '#b89effbe')
+    tint.addColorStop(1, '#ffcffb')
+    p.strokeStyle = tint
+    p.lineCap = 'round'
+    for (let i = 0; i < span * 2; i++) {
+      const u = i / (span * 2)
+      const left = x + i * .5
+      const spread = (u - .5) * 6 + sample(i, 50) * 3
+      const curve = drift * (.55 + .5 * Math.sin(u * 10)) + sample(i, 52) * 2
+      const shine = .5 + .5 * Math.sin(u * 23)
+      p.lineWidth = .4 + sample(i, 53)
+      p.globalAlpha = .16 + .54 * shine + .24 * sample(i, 54)
+      p.beginPath()
+      p.moveTo(left - 3, y)
+      p.bezierCurveTo(left + curve, y, left + curve, y + h * .28, left + curve + spread, end)
+      p.stroke()
+    }
+    p.globalAlpha = 1
+    bloom(p, center + drift, y, span, 5, ice, .7)
+    bloom(p, center + drift, end, span * 1.3, 13, '#e4cbff', .88)
+    for (let i = 0; i < span * 2; i++) {
+      const spray = center + drift + (sample(i, 41) - .5) * span * 1.48
+      const rise = sample(i, 42) ** 3
+      box(p, '#f0e9ffbb', spray, end - .5 - rise * 11, .55 + sample(i, 43), .5 + rise)
+    }
+  }
+  garden(292,38,68)
+  garden(307,80,81)
+  spill(308,37,35,78,5)
+  spill(330,79,37,143,4)
+  spill(376,79,6,143,-2)
+  box(p, '#201332', 320,144,65,4)
+  box(p, '#ffb6ce', 319,144,67,1)
+  p.restore()
+}
+
 // One seeded, static street painting. Traffic has a separate transparent
 // surface, so glass, windows, wires and wet reflections are drawn once.
 export function paintStreet(canvas: HTMLCanvasElement) {
@@ -134,6 +205,7 @@ export function paintStreet(canvas: HTMLCanvasElement) {
       if (draw(2815, x, y) > 0.5) box(p, '#ffdcabce', x + 1, curb - y, 4, 1)
     }
   }
+  skyGarden(p)
   for (const x of [330, 337, 349, 359, 367, 384]) {
     box(p, ink, x, 148, 7, 5)
     box(p, '#fbdec4', x, 150, 1, 1)

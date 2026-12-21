@@ -1,5 +1,7 @@
 import { Vector3, type Ray } from 'three'
 import { riverFlow, riverVelocity } from './discharge'
+import { backwater } from './headworks'
+import { riverSupply } from './inflow'
 import { jetSection } from './nappe'
 import type { Settings } from './settings'
 
@@ -106,13 +108,13 @@ function channelZ(s: Settings, x: number, d: number) {
 function level(s: Settings, d: number, base: number, shoal: number) {
   const standing =
     shoal * Math.min(0.18, 0.22 * s.riverDepth) * s.rapids * saturate(Math.abs(riverVelocity(s)))
-  return base + standing - 0.22 * (1 - smooth(riverFlow(s) / 0.35)) * (1 - smooth(d / 0.96))
+  return base + standing + backwater(s) * smooth(d / 1.55) - 0.22 * (1 - smooth(riverFlow(s) / 0.35)) * (1 - smooth(d / 0.96))
 }
 
 // Upstream of the shaped crest d is exactly z0 - z. Inside it the inverse
 // search is bounded by 5 m. Allow the full 11 cm rise and 18 cm standing wave.
 export function riverCeiling(s: Settings, z: number) {
-  return y0 + s.riverGrade * Math.max(5, z0 - z) + 0.11 + 0.18
+  return y0 + s.riverGrade * Math.max(5, z0 - z) + 0.11 + 0.18 + Math.max(0, backwater(s))
 }
 
 /** Distance between the shaped banks at one station in metres. */
@@ -145,7 +147,8 @@ function upstreamDistance(station: number, length: number, offset: number, reach
  * At zero discharge the falling surface subsides behind its stone sill. */
 export function lipDraft(s: Settings) {
   if (!s.riverEnabled || !s.riverLinked) return 0.1
-  const q = riverFlow(s)
+  // Excavate once for the inlet design. A moving gate must not move rock.
+  const q = riverSupply(s)
   const core = jetSection(s, 0, q).depth
   return lerp(0.1, Math.min(1.85, Math.max(0.025, core)), smooth(q / 0.35))
 }

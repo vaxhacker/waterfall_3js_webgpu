@@ -1,3 +1,4 @@
+import { hasMixture } from './liquid-mix'
 import { analogKeys } from './analog-design'
 import { drumVelocityKeys } from './break-score'
 import { effectOrder } from './effect-chains'
@@ -26,7 +27,7 @@ const sceneFields = [
 // A hand edit can dim the light or thin the flock without changing the
 // composition. Removing its subject entirely calls for a new arrangement.
 const subjects = [
-  'flow', 'liquidMix', 'freeze', 'macroRatio', 'orbSatellites', 'julia', 'orbitPlane', 'orbitFold',
+  'flow', 'liquidMix', 'mixDoseC', 'mixDoseD', 'freeze', 'macroRatio', 'orbSatellites', 'julia', 'orbitPlane', 'orbitFold',
   'orbitCubic', 'planet', 'moon', 'rings', 'shardCount', 'birds', 'bats', 'fish', 'rays', 'jellies',
   'fungi', 'palms', 'pines', 'barrelCount', 'outfallCount', 'glitter', 'ash', 'groundFog', 'pollen',
   'fireflies', 'lightning', 'keyPower', 'fillPower', 'rimPower',
@@ -55,7 +56,7 @@ export function factoryLayout(s: Settings): Layout | undefined {
 
 function material(s: Settings): GestureId {
   if (s.freeze || s.iceHours) return 'ice'
-  if (s.liquidMix) return 'mix'
+  if (hasMixture(s)) return 'mix'
   switch (s.liquid) {
     case 'Honey':
     case 'Maple syrup':

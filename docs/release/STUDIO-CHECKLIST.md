@@ -8,11 +8,26 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [ ] **Stacked windows.** Compare physical laptop, phone and desktop GPUs under the same waterfall, camera path, scene resolution and sound settings. Measure both stacking orders, clips while moving windows and audio continuity. [What the software test covers](../reviews/MIX-25.md#browser-measurements).
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
-- [ ] **HEADWORKS.** Build a modern Dutch water-control desk with English labels. Route upstream storage, gate release, in-flight volume, downstream depth and outlet discharge into the existing simulation. Check conservation, dry spells, spill, save, replay, modulated flow and the disabled baseline.
-- [ ] **Liquid Love.** Replace the record sleeve with a 500 mL graduated beaker. Meter two additions into a 100 mL base. Check all four phases, bias, viscosity curve, probe, live picture, new blend presets and older links.
-- [ ] **SCRIPTURE.** Use documented public-domain spoken phrases from Amos, Genesis and other readings. Test random gaps, stereo spread, envelope-shaped stereo delays, source level, effects, silence and offline files.
-- [ ] **APOLLO.** Add a separate, opt-in Apollo 8 Genesis recording and index the six cues without changing Apollo 11 rotation or existing sound settings.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
+
+## Preview 28 · in progress
+
+- [ ] **Independent strips.** Give each of the 26 sound instruments its own level, mute, solo, pan, sends, inserts, meter and signal chain in Apps and Mixer. Carry over shared-strip settings from older files.
+- [ ] **Active mixer.** Show the instruments used by the scene. Keep selected and switched-off strips until the mixer closes. Check quiet gaps, modulation, switching scenes, empty mixes, scrolling, returns, Master, narrow screens and search.
+- [ ] **SunO))).** Put sunlight and optical effects together. Keep celestial positions and time in Orrery, the backdrop in SKYYB0X1000 and lamps in Beamz. Measure the Orrery selector and compass through body and mode changes.
+
+- [ ] **∞.** Move the starting slice directly on the waveform. Expose it to modulation and keep the two breaks, speed keys and swing. Use an original ambient sleeve treatment and a gentler sound option.
+
+## Preview 27 · in review
+
+- [x] **HEADWORKS.** Build a modern Dutch water-control desk with English labels. Route upstream storage, gate release, in-flight volume, downstream depth and outlet discharge into the existing simulation. Check conservation, dry spells, spill, save, replay, modulated flow and the disabled baseline.
+- [x] **Liquid Love.** Replace the record sleeve with a 500 mL graduated beaker. Meter two additions into a 100 mL base. Check all four phases, bias, viscosity curve, probe, live picture, new blend presets and older links.
+- [x] **SCRIPTURE.** Use documented public-domain spoken phrases from Amos, Genesis and other readings. Test random gaps, stereo spread, envelope-shaped stereo delays, source level, effects, silence and offline files.
+- [x] **APOLLO.** Add a separate, opt-in Apollo 8 Genesis recording and index the six cues without changing Apollo 11 rotation or existing sound settings.
+- [x] **[Faceplates](../reviews/HEADWORKS-27.md#on-the-desk).** Give ∞ stamped keys and two original stickers, paint a terraced waterfall in 2815, add the Waterfall Co. seal to the mixer and make SCRIPTURE highlight each word. Use shared Lit controls.
+- [x] **Shared state.** Close the hydraulic gate, reopen it with Liquid Love visible and check probe and beaker updates. Cover spill, modulation at zero, the full-basin save and forward flow onto solid floors.
+- [x] TypeScript, build, catalog and lint passed with warnings. Node passed 571 studio, 531 world and 87 simulation tests. Two GPU-only cases were skipped on Node. All 27 software WebGPU suites passed. Chrome passed 132 audio checks, 328 toolbar layouts, 7,089 controls and 6,931 expected mapping routes. Physical GPUs and real phones remain unmeasured.
+- [ ] Confirm the hosted files and version.
 
 ## Preview 26 · published
 

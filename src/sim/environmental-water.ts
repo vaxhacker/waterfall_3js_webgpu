@@ -1,3 +1,4 @@
+import { transportWeight } from './transit-tube'
 import { sheetWind } from './decompression'
 import { riverAt, riverPoint } from './channel'
 import { designerUniforms } from './designer'
@@ -177,7 +178,7 @@ export class WaterfallPickup extends WaterSignal {
     // Mirror arrivalFlow and the signed pulse clock in the ribbon and wave
     // shaders. The 16-point profile also carries a reversed or draining feed.
     const arrival = (i: number) =>
-      (mix(q, sim.transit.profile[i] ?? q, s.fallDelay) *
+      (mix(q, sim.transit.profile[i] ?? q, transportWeight(s)) *
         envelope(sim.transit.seconds - (flight * i) / 15, s) *
         motion) /
       10.5

@@ -1,13 +1,13 @@
 import { html, svg } from 'lit'
 import envelopes from '../sim/apollo-envelopes.json'
-import { apolloReels } from '../sim/apollo-design'
+import { apolloTapes } from '../sim/apollo-design'
 
 export const two = (n: number) => String(n).padStart(2, '0')
 export const clock = (seconds: number) => two(Math.floor(seconds / 60)) + ':' + two(Math.floor(seconds % 60))
 
 // The overview comes from the level measurements of each delivered file.
 // Keep it visible before the first download and through a signal loss.
-export const traces = apolloReels.map(reel => {
+export const traces = apolloTapes.map(reel => {
   const data = envelopes[reel.file as keyof typeof envelopes]
   return [...data].map((sample,i) => {
     const level = 1 + Math.round(35 * (Math.max(0, parseInt(sample, 36) - 6) / 29) ** 1.35)

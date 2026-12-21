@@ -17,6 +17,7 @@ import { city } from './city-design'
 import { rainmaker } from './rainmaker-design'
 import { sankyoku } from './sankyoku-design'
 import { apollo } from './apollo-design'
+import { scripture } from './scripture-design'
 import { brin } from './brin-design'
 import { tekher } from './tekher-design'
 import { spirit } from './spirit-design'
@@ -58,6 +59,7 @@ export const audioDefaults = {
   ...brin.defaults,
   ...fieldDials.defaults,
   ...apollo.defaults,
+  ...scripture.defaults,
   ...carrierDefaults,
   ...chantDefaults,
   ...synthDefaults,
@@ -133,6 +135,7 @@ export const audioControls = {
   ...brin.controls,
   ...fieldDials.controls,
   ...apollo.controls,
+  ...scripture.controls,
   ...carrierControls,
   ...chantControls,
   ...synthControls,
@@ -207,6 +210,7 @@ export const audioAdvice: Record<keyof AudioDesign, string> = {
   ...brin.advice,
   ...fieldDials.advice,
   ...apollo.advice,
+  ...scripture.advice,
   ...carrierAdvice,
   ...chantAdvice,
   ...synthAdvice,

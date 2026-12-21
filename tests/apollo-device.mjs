@@ -1,4 +1,4 @@
-import { renderApollo } from './apollo-render.mjs'
+import { renderApollo, renderGenesis } from './apollo-render.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 
@@ -105,33 +105,80 @@ export async function checkApollo(page) {
     ])
     await presets.selectOption('Open circuit')
     assert.equal(await value('audioApolloNudge'),0)
+    const mission = device.getByRole('combobox',{name:'Mission',exact:true})
+    await select.selectOption('11')
+    await presets.selectOption('Apollo 8 · Genesis')
+    const genesis = await host.evaluate(el=>el.writes.at(-1))
+    assert.equal(await value('audioApollo'),100)
+    assert.equal(await value('audioApolloGenesis'),1)
+    assert.equal(await value('audioApolloReel'),11)
+    assert.equal(await value('audioApolloNoise'),0)
+    assert.equal(await value('audioApolloFade'),0)
+    assert.equal(await select.count(),0)
+    assert.match(await device.locator('.title').innerText(),/1968/)
+    assert.match(await device.locator('.call').innerText(),/Anders/)
+    const cues = device.getByRole('slider',{name:'Mission call'})
+    await cues.press('End')
+    assert.equal(await value('audioApolloCall'),5)
+    assert.match(await device.locator('.call').innerText(),/Borman/)
+    await cues.press('Home')
+    await wave.press('ArrowRight')
+    await wave.press('ArrowRight')
+    assert.match(await device.locator('.call').innerText(),/Lovell/)
+    assert.equal(await value('audioApolloCall'),2)
+    assert.equal(await value('audioApolloReel'),11)
+    for (const width of [920,650,390,270,245]) {
+      const fit = await host.evaluate(async (el,w)=>{
+        el.style.width=`${w}px`
+        await new Promise(done=>requestAnimationFrame(done))
+        return [el.clientWidth,el.scrollWidth]
+      },width)
+      assert.ok(fit[1]<=fit[0]+1,`Apollo 8 horizontal overflow at ${width}`)
+      await device.screenshot({path:`.cache/apollo-8-${width}.png`})
+    }
+    await host.evaluate(el=>{el.style.width='920px'})
+    await presets.selectOption('Radio watch')
+    assert.equal(await value('audioApolloGenesis'),1)
+    assert.equal(await value('audioApolloCall'),2)
+    await mission.selectOption('0')
+    assert.equal(await select.inputValue(),'11')
+    assert.equal(await value('audioApolloCall'),0)
+    await mission.selectOption('1')
+    assert.match(await device.locator('.call').innerText(),/Anders/)
+    await mission.selectOption('0')
+    await select.selectOption('0')
+    await presets.selectOption('Open circuit')
     assert.deepEqual(loaded,[])
     assert.ok(await host.evaluate(el=>el.writes.every(p=>Object.keys(p).every(k=>k.startsWith('audioApollo')))))
     await renderApollo(page,host,loaded)
-    const offline = (await readFile('dist/offline.html','utf8')).match(/id="apollo-check">([^<]+)<\/script>/)?.[1]
-    assert.ok(offline)
+    await renderGenesis(page,genesis,loaded)
+    const html = await readFile('dist/offline.html','utf8')
     const beforeOffline = loaded.length
-    const offlinePeak = await page.evaluate(async code=>{
-      const tag = document.createElement('script')
-      tag.id = 'apollo-check'
-      tag.type = 'text/plain'
-      tag.textContent = code
-      document.body.append(tag)
-      const {voiceBuilders,audioNodes,defaults}=window.model
-      const ctx = new OfflineAudioContext(1,32000*4,32000)
-      const receiver = voiceBuilders().Apollo(audioNodes(ctx),ctx.destination)
-      try {
-        receiver.update({...defaults,audioApollo:100,audioApolloReel:5,audioApolloNoise:0},0)
-        await receiver.ready
-        const output = await ctx.startRendering()
-        return output.getChannelData(0).reduce((top,x)=>Math.max(top,Math.abs(x)),0)
-      } finally {
-        tag.remove()
-        receiver.close()
-      }
-    },offline)
-    assert.equal(loaded.length,beforeOffline)
-    assert.ok(offlinePeak>.01 && offlinePeak<.75)
+    for (const [id,patch] of [['apollo-check',{audioApolloReel:5,audioApolloNoise:0}],['apollo-genesis',genesis]]) {
+      const code = html.match(new RegExp(`id="${id}">([^<]+)</script>`))?.[1]
+      assert.ok(code)
+      const offlinePeak = await page.evaluate(async ({id,patch,code})=>{
+        const tag = document.createElement('script')
+        tag.id = id
+        tag.type = 'text/plain'
+        tag.textContent = code
+        document.body.append(tag)
+        const {voiceBuilders,audioNodes,defaults}=window.model
+        const ctx = new OfflineAudioContext(1,32000*4,32000)
+        const receiver = voiceBuilders().Apollo(audioNodes(ctx),ctx.destination)
+        try {
+          receiver.update({...defaults,audioApollo:100,...patch},0)
+          await receiver.ready
+          const output = await ctx.startRendering()
+          return output.getChannelData(0).reduce((top,x)=>Math.max(top,Math.abs(x)),0)
+        } finally {
+          tag.remove()
+          receiver.close()
+        }
+      },{id,patch,code})
+      assert.equal(loaded.length,beforeOffline)
+      assert.ok(offlinePeak>.01 && offlinePeak<.75)
+    }
     await host.evaluate(el=>{
       el.reads=0
       el.audio={readVoice(id){ if(id==='Apollo'){el.reads++;return el.frame}}}

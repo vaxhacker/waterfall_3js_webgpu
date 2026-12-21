@@ -135,7 +135,7 @@ fn waterfrontFinish(local:vec3f,p:vec3f,n:vec3f,v:vec3f,finish:i32,wet:f32,px:f3
     glow=lamp*(1.15+2.25*facing*facing+.54*rings);
     rough=.12;
   }else if(finish==30){
-    color=.55*skyTint()+.18*g.tint.rgb;
+    color=.55*skyTint()+.18*finishTint();
     glow=skyTint()*(.33+.69*(1.-facing));
     metal=.08;
     rough=.14;

@@ -1,5 +1,7 @@
 import type { Simulation } from './dynamics'
 import { sluice } from './foundry'
+import { worksFrame } from './headworks'
+import { worksRunning } from './headworks-design'
 import type { Settings } from './settings'
 
 // Keep each default, control and hint together. The inspector, scene files,
@@ -506,7 +508,9 @@ export function moteBatches(s: Settings, sim?: State) {
   // An arriving scene can precompile the shader before the first tick.
   const hot = s.fire && (!sim || sinceDousing(sim) < 1.35 * s.emberLife)
   const chutes = (s.cityBasin > 0 || s.citySluice > 0) && s.outfallCount > 0 && s.outfallFlow > 0
-  const mist = (s.flow > 0 || chutes) && s.freeze < 100 && s.mistOpacity > 0
+  const works = worksRunning(s) ? worksFrame(s) : undefined
+  const impact = works?.active ? works.arrival > 1e-6 : s.flow > 0
+  const mist = (impact || chutes) && s.freeze < 100 && s.mistOpacity > 0
   const counts = [
     s.fogOpacity > 0 ? s.groundFog : 0,
     mist ? s.impactMist : 0,
@@ -578,6 +582,6 @@ export function moteUniforms(s: Settings, sim: State) {
     s.glitterStars,
     s.glitterDrift,
     s.glitterZ,
-    0,
+    +worksRunning(s),
   ]
 }

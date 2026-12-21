@@ -1,6 +1,9 @@
-import { fraction, shareOf } from '../sim/liquid-mix'
+import { blendFractions, blendVolume, fraction, shareOf } from '../sim/liquid-mix'
 import { liquids, withLiquid, type Liquid } from '../sim/liquids'
 import { applyAir } from '../sim/environment'
+import { riverFlow } from '../sim/discharge'
+import { worksFrame } from '../sim/headworks'
+import { worksRunning } from '../sim/headworks-design'
 import { draftFrame, type Settings } from '../sim/settings'
 import { fallTime, jetSection } from '../sim/nappe'
 import { syrupDrag, syrupDraw, syrupShare } from '../sim/syrup'
@@ -30,26 +33,44 @@ export function pourModel(source: Settings, walker: boolean, time: number) {
   const reference = walker && !syrupShare(source)
   // A bench sample lets the syrup controls be inspected on an ordinary
   // water scene. It is never applied to the actual waterfall.
-  const input = reference ? Object.assign(draftFrame(source), withLiquid('Maple syrup'), { liquidMix: 0 }) : source
+  const input = reference ? Object.assign(draftFrame(source), withLiquid('Maple syrup'),
+    { liquidMix: 0, mixDoseC: 0, mixDoseD: 0 }) : source
   const w = fraction(input)
   const s = applyAir(draftFrame(input), time)
   const sticky = syrupShare(s)
   const oil = shareOf(input, 'Oil')
   const drag = syrupDrag(s)
   const flight = fallTime(s)
-  const section = jetSection(s, 1)
+  // The reservoir can release a different volume between control edits.
+  // Keep one discharge for the whole profile and any later probe moves.
+  const flow = riverFlow(s)
+  const monitorGate = worksRunning(s) && !!worksFrame(s)
+  const section = jetSection(s, 1, flow)
   const radius = syrupDraw(s, section.distance)
   const a = pigment(input.liquid, s.syrupTransmission)
   const b = pigment(input.liquidB, s.syrupTransmission)
+  const c = pigment(input.liquidC, s.syrupTransmission)
+  const d = pigment(input.liquidD, s.syrupTransmission)
+  const shares = blendFractions(input)
+  const volume = blendVolume(input)
+  const materials = [input.liquid, input.liquidB, input.liquidC, input.liquidD] as const
+  const distinct = new Set(materials.filter((_, i) => shares[i])).size > 1
+  const sample = (k: 0 | 1 | 2) => a[k] * shares[0] + b[k] * shares[1] + c[k] * shares[2] + d[k] * shares[3]
+  const ink: Pigment = [sample(0), sample(1), sample(2)]
   return {
-    s, a, b, w, sticky, oil, flight, drag, radius, section, reference,
+    s, a, b, c, d, ink, w, shares, volume, materials, distinct, sticky, oil, flight, drag, radius, section, reference,
+    flow, monitorGate,
     maple: shareOf(s, 'Maple syrup'),
-    separated: w > 0 && w < 1 && input.liquid !== input.liquidB && s.mixPattern > 0,
+    separated: distinct && s.mixPattern > 0,
     turns: s.syrupCoils * s.fallDirection / flight,
   }
 }
 
 export type PourModel = ReturnType<typeof pourModel>
+
+export function releaseChanged(sample: PourModel) {
+  return sample.monitorGate && riverFlow(sample.s) !== sample.flow
+}
 
 const unit = (n: number) => Math.min(1, Math.max(0, n))
 

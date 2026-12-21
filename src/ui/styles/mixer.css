@@ -142,7 +142,7 @@ button:enabled:hover { border-color: var(--aqua); }
 }
 .output small { color: inherit; display: block; font: 11px/1.2 Arial, sans-serif; letter-spacing: .06em; }
 
-.rack { flex-wrap: wrap; gap: 16px; border-top: var(--ui-stroke); padding-top: var(--gutter); }
+.rack { position: relative; flex-wrap: wrap; gap: 6px 3px; border-top: var(--ui-stroke); padding-top: var(--gutter); }
 .rack strong { font-size: 15px; }
 .rack span { color: var(--ui-muted); font-size: var(--ui-label); }
 .editor > :is(rack-device + rack-device, mix-strip + rack-device, .channel-heading) {
@@ -169,7 +169,6 @@ button:enabled:hover { border-color: var(--aqua); }
   preset-picker { grid-row: 1 / span 2; }
 }
 @container (width < 710px) {
-  .rack { gap: 6px; }
   .strip-tools { gap: 4px; }
   .strip-tools button { font-size: 12px; }
 }
@@ -218,4 +217,54 @@ button:enabled:hover { border-color: var(--aqua); }
   font: 600 var(--ui-label)/1.2 system-ui;
   min-height:31px;
 }
-.rack { gap: 6px; }
+/* Two 3px gaps retain the original 6px minimum space. The maker can
+   occupy the end of a row by itself on Master or when return tools wrap. */
+.maker {
+  container: maker / inline-size;
+  flex: 1 0 0;
+  min-width: 0;
+  height: 0;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+  user-select: none;
+}
+/* On a full console even the two return actions leave the centre free. */
+@container (width >= 850px) {
+  .maker { position: absolute; inset-inline: 0; margin-inline: auto; width: 240px; }
+}
+.plate {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 29px;
+  padding: 0 20px;
+  border: 1px solid #88623f;
+  border-radius: 2px;
+  background:
+    radial-gradient(circle, #40301f 1px, #e0ca8f 1.6px, #69462c 2px, transparent 2.6px) left 5px center / 6px 6px no-repeat,
+    radial-gradient(circle, #40301f 1px, #e0ca8f 1.6px, #69462c 2px, transparent 2.6px) right 5px center / 6px 6px no-repeat,
+    linear-gradient(115deg, #b68153, #efd493 24%, #bb8e5f 55%, #dec387 82%, #b18355);
+  color: #153439;
+  font: bold italic 17px/1 Georgia, 'Times New Roman', serif;
+  text-shadow: 0 1px #fff1b477;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px #100d09, inset 0 1px #fff0bb, inset 0 -1px #61472f, 0 2px 2px #0007;
+}
+.plate company-seal { width: 35px; margin: 0; }
+@container maker (width < 224px) {
+  .plate { padding: 0 15px; font-size: 14px; }
+  .plate company-seal { display: none; }
+}
+@container maker (width < 158px) {
+  .plate { padding: 0 5px; font-size: 12px; background-size: 0 0, 0 0, auto; height: 24px; }
+}
+@container maker (width < 104px) {
+  .plate { padding: 0; background: none; border: none; box-shadow: none; }
+  .plate i { display: none; }
+  .plate company-seal { display: block; }
+}
+@container maker (width < 42px) {
+  .plate { display: none; }
+}

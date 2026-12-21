@@ -64,6 +64,6 @@ fn plungeLight(froth:vec3f,normal:vec3f,visibility:f32)->vec3f{
   let pockets=g.jetAir.y*(.71*(froth.y-.5)+1.29*froth.z);
   let scattering=.32+1.03*froth.x+pockets;
   let bubbleLight=(sky+beam)*max(.24,scattering);
-  let hollow=skyTint()*.16+g.tint.rgb*.08;
+  let hollow=skyTint()*.16+finishTint()*.08;
   return mix(hollow,bubbleLight,.35+.65*smoothstep(.06,.45,density));
 }

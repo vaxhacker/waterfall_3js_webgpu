@@ -507,7 +507,7 @@ fn localMirror(p:vec3f,dir:vec3f,rough:f32,cone:f32,owner:u32)->vec3f{
   let mu=sat(dot(n,view));
   let h=groupLens.hue.x+groupLens.hue.y*form.y;
   let pigment=.5+.5*cos(2.*PI*h+vec3f(0.,-2.0944,2.0944));
-  let poured=mix(g.tint.rgb,g.ingredient.rgb,g.blend.x);
+  let poured=pouredTint();
   let dye=mix(mix(vec3f(1.),pigment,groupLens.hue.z),clamp(poured,vec3f(.008),vec3f(1.)),groupLens.liquid.w);
   let eta=groupLens.liquid.x;
   let metal=groupLens.liquid.y;
