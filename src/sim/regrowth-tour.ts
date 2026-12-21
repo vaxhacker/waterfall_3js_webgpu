@@ -907,11 +907,19 @@ export const regrowthCues: ReelCue[] = [
     shot: { ...wide, push: 17, yaw: -5, tilt: 2 },
     patch: { growStart: 0, growSeconds: 21 },
   },
-  // The members arrive. The camera only circles. The focus does the walking.
+  // The members arrive. The camera circles and the focus does the walking.
+  // Then the lens closes on a frog and opens where the court has a stone ring.
+  // A morph would deal the lily pads afresh on every frame.
   {
     scene: 'A Quorum of Frogs',
-    ...cascade(6 * bar, bar, 18),
-    shot: { ...wide, push: -4, yaw: 16, tilt: 4 },
+    mode: 'Iris',
+    hold: 6 * bar,
+    in: bar / 2,
+    out: bar / 2,
+    irisX: 15,
+    irisY: 59,
+    irisEdge: 10,
+    shot: { ...wide, push: -12, yaw: 16, tilt: -3 },
   },
   // Cut on the flock. The hold gives its last beat to the cut's release.
   {
@@ -923,6 +931,7 @@ export const regrowthCues: ReelCue[] = [
     cutZoom: 14,
     cutRelease: 0.75,
     shot: { ...wide, push: 24, yaw: -12, tilt: -2 },
+    patch: { wingbeat: 0.7 },
   },
   // Above the same flock, looking down. The pan thins out, the drums stay.
   {
@@ -938,6 +947,7 @@ export const regrowthCues: ReelCue[] = [
       fov: 32,
       caustics: 1.1,
       ripple: 60,
+      wingbeat: 0.7,
       audioSteelHits: 4,
       audioDidgeridoo: 36,
     },
