@@ -24,7 +24,12 @@ export async function verifyDesktops(page) {
   await launcher(page.locator('cascade-lab')).choose('interface')
   const field = page.locator('studio-window#interface').getByLabel('Window theme', { exact: true })
   const groups = await field.locator('optgroup').evaluateAll((list) => list.map((x) => x.label))
-  assert.deepEqual(groups, ['Glass', 'Early desktops', 'Windows', 'Macintosh'])
+  assert.deepEqual(groups, ['Glass', 'Early desktops', 'Windows', 'Macintosh', 'Workstations'])
+  const stations = field.locator('optgroup[label=Workstations] option')
+  const desktopNames = await stations.allTextContents()
+  assert.deepEqual(desktopNames, ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX'])
+  const key = launcher(page.locator('cascade-lab')).trigger
+  const keyBounds = await key.boundingBox()
   const themes = await field.locator('optgroup:not(:first-child) option').allTextContents()
   const header = page.locator('flow-inspector header').first()
   const panel = page.locator('flow-inspector')
@@ -69,6 +74,13 @@ export async function verifyDesktops(page) {
         fill: selected.backgroundColor,
       }
     })
+    if (desktopNames.includes(theme)) {
+      assert.equal(await key.getAttribute('data-finish'), theme === 'Sun NeWS' ? 'mono' : 'workstation')
+      const bounds = await key.boundingBox()
+      assert.equal(bounds.width, keyBounds.width, theme)
+      assert.equal(bounds.height, keyBounds.height, theme)
+      assert.equal(bounds.height, 46, theme)
+    }
     assert.ok(view.scroll <= view.width + 1, theme)
     assert.equal(!!view.bar, theme !== 'Lagoon', theme)
     if (view.selection) {
@@ -87,6 +99,12 @@ export async function verifyDesktops(page) {
         'Atari ST',
         'DOS ASCII',
         'GEOS 64',
+        'CDE',
+        'Solaris OpenWindows',
+        'Sun NeWS',
+        'OSF/Motif',
+        'NeXTSTEP',
+        'SGI IRIX',
         'Windows 3.1',
         'Windows 3.11',
         'Windows 95',
@@ -98,7 +116,7 @@ export async function verifyDesktops(page) {
         'Lagoon',
       ].includes(theme)
     ) {
-      await panel.screenshot({ path: `.cache/desktop/${theme}.png` })
+      await panel.screenshot({ path: `.cache/desktop/${theme.replaceAll('/', '-')}.png` })
       if (['Windows 3.11', 'Windows 95', 'Amiga Workbench', 'Lagoon', 'DOS ASCII'].includes(theme))
         await page.screenshot({ path: `.cache/desktop/screen-${theme}.png` })
     }

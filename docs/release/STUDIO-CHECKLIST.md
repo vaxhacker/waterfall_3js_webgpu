@@ -10,11 +10,19 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Next in testing
 
-- [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record sustained playback measurements and what still needs Mac hardware.
+- [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record [sustained playback measurements](../reviews/PLAYBACK-30.md) and what still needs Mac hardware.
 
 - [ ] **Stacked windows.** Compare physical laptop, phone and desktop GPUs under the same waterfall, camera path, scene resolution and sound settings. Measure both stacking orders, clips while moving windows and audio continuity. [What the software test covers](../reviews/MIX-25.md#browser-measurements).
 - [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
+
+## Preview 30 · in review
+
+- [x] **Apps size.** Increase the glass orb from 40 to 44 px and scale the pixel tile and phone variants. Check the space next to Input and the open menu at 320 px and above.
+- [x] **Workstations.** Add CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX with shared window actions. [Compare the six desktops and open the saved scenes](../reviews/WORKSTATIONS-30.md).
+- [x] **Appearance checks.** Check toolbar fit, caption and value contrast, live switching and link restoration. Keep previous scene indices stable.
+- [x] **[Note playback](../reviews/PLAYBACK-30.md).** Reuse idle panners and gains for synth and percussion. Preserve the envelopes, notes, filter histories and simultaneous strikes. Check both sample rates. Keep the physical Safari test open.
+- [ ] Confirm the hosted files and version.
 
 ## Preview 29 · published
 

@@ -180,6 +180,49 @@ tip-surface {
   .screen { border-radius: 8px; box-shadow: 0 0 0 2px #49483e,0 2px 0 2px #fffd,inset 0 0 18px #0005; }
   .lamp { background: #125a24; box-shadow: inset 0 1px #08290c,0 0 0 1px #5d6050; }
 }
+/* Period workstations use the same live sample and display controls. */
+@container style(--desk-workstation: yes) {
+  .monitor {
+    --cabinet: linear-gradient(162deg,#efede1,#dadad0 55%,#908e88);
+    border-radius: 5px;
+    background: var(--cabinet);
+    box-shadow: inset 1px 1px #fff8,inset -2px -3px #0005,0 2px 0 #232323;
+  }
+  .monitor::before, .monitor::after {
+    width: 57%;
+    background: var(--cabinet);
+    box-shadow: inset 0 4px 7px #0005,0 1px 0 #0007;
+  }
+  .monitor::after { width: 73%; }
+  .screen { border-radius: 7px; }
+  .lamp { background: #c4ff7a; box-shadow: 0 0 0 1px #373b2b; }
+}
+@container style(--desk-chrome: cde) {
+  .monitor {
+    --wallpaper: repeating-linear-gradient(45deg,#1f535b 0 1px,transparent 1px 3px),#295f68;
+    --cabinet: linear-gradient(163deg,#ecebe3,#c6c5cc 78%,#8a8896 80%,#d2d2d0 82%);
+  }
+}
+@container style(--desk-chrome: mwm) {
+  .monitor { --wallpaper: repeating-conic-gradient(#859297 0 25%,#627379 0 50%) 0 0/4px 4px; }
+}
+@container style(--desk-chrome: openlook) { .monitor { --wallpaper: #497a9b; } }
+@container style(--desk-chrome: news) {
+  .monitor { --wallpaper: repeating-conic-gradient(#fff 0 25%,#000 0 50%) 0 0/2px 2px; }
+}
+@container style(--desk-chrome: nextstep) {
+  .monitor {
+    --wallpaper: #555;
+    --cabinet: linear-gradient(145deg,#303238,#101014 76%,#393942 77%,#151517 78%);
+  }
+}
+@container style(--desk-chrome: irix) {
+  .monitor {
+    --wallpaper: linear-gradient(155deg,#657da3,#584788 68%,#50386c);
+    --cabinet: linear-gradient(140deg,#8783a0,#565575 55%,#342f54);
+    border-radius: 14px;
+  }
+}
 @container style(--desk-chrome: gem) { .monitor { --wallpaper: #009d39; } }
 @container style(--desk-chrome: workbench) { .monitor { --wallpaper: #0055aa; } }
 @container style(--desk-chrome: win1) or style(--desk-chrome: win2) { .monitor { --wallpaper: #0c8d47; } }

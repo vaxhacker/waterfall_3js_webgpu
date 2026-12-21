@@ -8,9 +8,9 @@ import { trackGraph } from './playback-soak.mjs'
 // Headless Chrome disables timer throttling. Hold interval callbacks back for
 // one second while hidden, leaving actual audio processing and events alone.
 export function testPlaybackLife(files, duration = 0, reported = 0, steady = '') {
-  const check = steady ? 'Chrome holds continuous audio in ' + steady :
+  const check = steady ? 'Chrome keeps the master signal and pulse clock running in ' + steady :
     'Chrome keeps Into K-Space sounding through timer throttling and repeated device interruptions'
-  test(check, async () => {
+  test(check, async t => {
     assert.ok(duration === 0 || Number.isInteger(duration) && duration >= 12 && duration <= 7200)
     const { chromium } = await import('playwright-core')
     const { outputFiles } = await build({
@@ -194,6 +194,13 @@ export function testPlaybackLife(files, duration = 0, reported = 0, steady = '')
         assert.ok(last.seconds >= 0.95 * duration, 'audio must advance throughout the run')
         assert.ok(last.peak > 0.001 && last.peak < 1.001, 'finite audible output with headroom')
         assert.ok(last.longestSilenceMs < 100, 'unexpected signal drop in the master')
+        // The tap runs before the output device. Report a delivery failure
+        // even when the PCM and pulse assertions pass on a busy test host.
+        t.diagnostic(last.underruns === null || last.lossMs === null
+          ? 'Output delivery unmeasured. Browser playback counters unavailable.'
+          : last.underruns || last.lossMs
+            ? `Output dropped ${last.lossMs.toFixed(1)} ms across ${last.underruns} underruns. Check CPU contention.`
+            : 'Browser reported no output underruns during this interval.')
       }
       if (steady) {
         console.log('Steady playback', steady, JSON.stringify(soak))

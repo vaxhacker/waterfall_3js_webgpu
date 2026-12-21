@@ -1,0 +1,122 @@
+/* Match workstation window managers around the same move, roll-up and
+   close actions. Inner instruments keep their own controls and spacing. */
+@container style(--desk-workstation: yes) {
+  .glass > header:has(> h2) {
+    --gadget-inset: 4px 2px;
+    padding-inline: 3px;
+  }
+  .glass > header .handle { justify-content: center; }
+  .glass > header button.square[aria-expanded] { order: -1; }
+  .glass > header button.square svg { stroke-linecap: square; }
+}
+
+/* A raised frame with a separately relieved caption and square wells. */
+@container style(--desk-chrome: cde) or style(--desk-chrome: mwm) or style(--desk-chrome: irix) {
+  .glass > header:has(> h2) {
+    --gadget: var(--desk-bar);
+    --gadget-ink: var(--desk-head-ink);
+    --gadget-inset: 1px 0;
+    padding: 3px;
+    gap: 0;
+  }
+  .glass > header > h2 {
+    box-shadow: var(--desk-bevel);
+    margin: 0;
+  }
+  .glass > header:has(h2) button.square > svg { stroke-width: 2; }
+  .glass > header:has(h2) button.square[aria-expanded] svg { visibility: hidden; }
+  .glass > header button[aria-expanded]::after {
+    content: '';
+    position: absolute;
+    width: 10px;
+    height: 5px;
+    background: var(--desk-head-ink);
+    box-shadow: 1px 1px #000a;
+  }
+  .glass > header button[aria-expanded='false']::after {
+    height: 10px;
+    border: 2px solid currentColor;
+    background: transparent;
+  }
+}
+@container style(--desk-chrome: cde) {
+  .glass > header:has(> h2) {
+    --gadget-shadow: inset 1px 1px #babcdc, inset -2px -2px #323553;
+    padding: 5px;
+  }
+  .glass > header > h2 { text-shadow: 1px 1px #151638; }
+}
+@container style(--desk-chrome: irix) {
+  .glass > header:has(> h2) {
+    --gadget-radius: 3px;
+    --gadget-inset: 2px 1px;
+    background: var(--desk-paper);
+  }
+  .glass > header > h2 {
+    background: var(--desk-bar);
+    font-style: italic;
+    text-shadow: 0 1px #e9dcfc;
+    border-radius: 3px;
+  }
+}
+
+/* OPEN LOOK uses a round abbreviated control and an inset keyline. */
+@container style(--desk-chrome: openlook) {
+  .glass > header:has(> h2) {
+    --gadget-radius: 50%;
+    --gadget-inset: 5px 4px;
+    border-bottom: 1px solid #4b4e52;
+    padding: 2px 5px;
+  }
+  .glass > header > h2 {
+    border: 1px solid #636569;
+    border-radius: 16px;
+    background: linear-gradient(#f7f7f7, #e5e7e7 51%, #c6c9cc);
+  }
+  .glass > header .handle { min-height: 25px; }
+  .glass > header button[aria-expanded] svg path { d: path('M5 8h14l-7 9z'); stroke-width: 1px; }
+  .glass > header button[aria-expanded='false'] svg { transform: rotate(180deg); }
+}
+
+/* One-bit stipple in the free space beside the title. */
+@container style(--desk-chrome: news) {
+  .glass > header:has(> h2) {
+    --gadget-inset: 6px 4px;
+    background: repeating-conic-gradient(#121212 0 25%, #fff 0 50%) 0 0 / 4px 4px;
+    padding: 2px 4px;
+  }
+  .glass > header > h2 {
+    justify-content: center;
+    margin-inline: 4px;
+    padding-inline: 0;
+  }
+  .glass > header .handle {
+    flex: 0 1 auto;
+    background: #fff;
+    padding-inline: 10px;
+    border: 1px solid #000;
+    min-height: 24px;
+  }
+}
+
+/* The key window has a black band with a silver control at either end. */
+@container style(--desk-chrome: nextstep) {
+  .glass > header:has(> h2) {
+    --gadget-inset: 6px 5px;
+    --gadget: linear-gradient(135deg, #eee, #b0b0b0);
+    --gadget-shadow: inset 1px 1px white, inset -1px -1px #686868;
+    padding: 1px;
+  }
+  .glass > header button.square[aria-expanded] svg { visibility: hidden; }
+  .glass > header button.square[aria-expanded]::after {
+    content: '';
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border: 1px solid #111;
+    border-top-width: 4px;
+    background: #ddd;
+  }
+  .glass > header button.square[aria-expanded='false']::after { background: #777; }
+  .glass > header .handle { font-weight: 700; }
+}

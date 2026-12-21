@@ -5,7 +5,8 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['settings', 'config', 'sequencer', 'acid-patterns', 'modulation']
+    contents: ['settings', 'config', 'sequencer', 'acid-patterns', 'modulation',
+      'percussion', 'audio-nodes', 'audio-playback', 'pulse-clock', 'note-output']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, platform: 'node', format: 'esm', target: 'es2022', write: false,
@@ -18,6 +19,87 @@ const classics = [
   'Distant dial', 'Plastic ocean', 'Soft reset', 'Last acetate', 'Half a mile', 'Slate dub',
 ]
 const programs = m.acidPatterns.map(({ name }) => m.synthPresets[name])
+
+test('Into K-Space keeps every pitch and drum layer over five minutes of queued attacks', t => {
+  const s = Object.freeze(m.preset(m.presets.findIndex(p => p.name === 'Into K-Space')))
+  // Count just the two players. A stopped source marks the entire path
+  // busy through its scheduled end, including any later layer of a hit.
+  function schedule(fresh) {
+    const counts = { gain: 0, pan: 0, filter: 0, oscillator: 0, sample: 0, starts: 0 }
+    const ctx = { currentTime: 0, sampleRate: 48000 }
+    function make(kind) {
+      counts[kind]++
+      const idle = () => assert.ok(node.until < ctx.currentTime, `changed a playing or queued ${kind}`)
+      const param = () => ({
+        set value(x) { idle(); assert.ok(Number.isFinite(x)) },
+        setValueAtTime: idle, linearRampToValueAtTime() {}, exponentialRampToValueAtTime() {},
+        setValueCurveAtTime() {}, setTargetAtTime() {},
+      })
+      const node = {
+        until: -1, gain: param(), pan: param(), frequency: param(), detune: param(), Q: param(),
+        connect(to) {
+          assert.ok(!this.to, 'old route still attached')
+          this.to = to
+          return to
+        },
+        disconnect(to) {
+          idle()
+          if (to) assert.equal(this.to, to)
+          this.to = undefined
+        },
+        start() { counts.starts++ },
+        stop(time) {
+          for (let n = this; n; n = n.to) n.until = Math.max(n.until ?? -1, time)
+        },
+      }
+      return node
+    }
+    ctx.createGain = () => make('gain')
+    ctx.createStereoPanner = () => make('pan')
+    ctx.createBiquadFilter = () => make('filter')
+    ctx.createOscillator = () => make('oscillator')
+    ctx.createBufferSource = () => make('sample')
+    const nodes = m.audioNodes(ctx)
+    const synth = m.createSequencer(nodes, {})
+    const kit = m.createPercussion(nodes, { duration: 5 }, {})
+    synth.update(s)
+    kit.update(s)
+    const clock = new m.PulseClock()
+    clock.resume(0, 0.008)
+    const length = 15 / s.audioTempo
+    for (let i = 0; i < 7500; i++) {
+      const t = 0.04 * i
+      // Freeze only the reference device clock so no lane is ever available.
+      if (!fresh) ctx.currentTime = t
+      clock.schedule(t, t + 0.008 + m.scheduleAhead, length, s.audioSwing, p => {
+        if (p.time >= 300) return
+        synth.pulse(s, p.step, p.swung, p.seconds)
+        kit.pulse(s, p.step, p.swung)
+      })
+    }
+    return counts
+  }
+  const reference = schedule(true), pooled = schedule(false)
+  t.diagnostic(JSON.stringify({ reference, pooled }))
+  assert.ok(reference.starts > 9000)
+  for (const key of ['starts', 'oscillator', 'sample', 'filter']) assert.equal(pooled[key], reference[key], key)
+  assert.ok(pooled.pan <= 32 && pooled.gain < reference.gain / 6)
+})
+
+test('a full reserve lets an extra attack play and never reuses the current audio frame', () => {
+  const ctx = { currentTime: 0 }
+  const reserve = m.noteReserve(ctx, () => ({}))
+  const batch = (key, until) => Array.from({ length: 24 }, () => reserve(key, until).path)
+  const first = new Set(batch('glass', 1))
+  assert.equal(first.size, 24)
+  ctx.currentTime = 1
+  assert.ok(batch('glass', 2).every(item => !first.has(item)))
+  ctx.currentTime = 1.5
+  assert.ok(batch('snare', 2).every(item => !first.has(item)))
+  const next = batch('glass', 2)
+  assert.equal(new Set(next).size, 24)
+  assert.equal(next.filter(item => first.has(item)).length, 16)
+})
 
 test('Tiny Acid appends four programs without replacing a classic score or starting the Synth', () => {
   assert.equal(m.defaults.audioSynth, 0)

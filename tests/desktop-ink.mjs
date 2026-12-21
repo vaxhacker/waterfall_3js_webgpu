@@ -126,7 +126,10 @@ export async function inspectDesktopInk(fixture, page) {
   const nativeLists = await page.evaluate(() =>
     CSS.supports('appearance: base-select') && CSS.supports('selector(select::picker(select))'),
   )
-  const check = ['DOS ASCII','Windows 3.11','Windows 98','Windows Me','Windows XP','Windows 7','Windows 11',themeName]
+  const check = [
+    'DOS ASCII','Windows 3.11','Windows 98','Windows Me','Windows XP','Windows 7','Windows 11',
+    'CDE','Solaris OpenWindows','Sun NeWS','OSF/Motif','NeXTSTEP','SGI IRIX',themeName,
+  ]
   for (const name of check) {
     await theme.selectOption(name)
     await page.mouse.move(1,1)

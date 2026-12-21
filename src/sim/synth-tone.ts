@@ -13,10 +13,13 @@ export function wowCurve(s: SynthTone, time: number, duration: number) {
 
 export function attackFM(
   { ctx, gain }: VoiceNodes, carrier: OscillatorNode, s: SynthTone,
-  hz: number, time: number, duration: number, high: boolean,
+  hz: number, time: number, duration: number, high: boolean, depth?: GainNode,
 ) {
   if (!s.audioSynthFM) return
-  const mod = ctx.createOscillator(), index = gain(0)
+  // Release the previous carrier's frequency input before routing a new
+  // attack. Tied bass notes use an independent, single-use FM path.
+  depth?.disconnect()
+  const mod = ctx.createOscillator(), index = depth ?? gain(0)
   mod.frequency.value = Math.min(hz * (high ? 2.98 : 2.03), ctx.sampleRate * 0.44)
   index.gain.setValueAtTime(hz * s.audioSynthFM * 0.025, time)
   index.gain.exponentialRampToValueAtTime(0.01, time + duration * 0.52)

@@ -54,6 +54,10 @@ The ledge solver used to multiply every contact by the fraction of water. Pure m
 
 All ten paths reached the basin in the opening, across the eight built-in macro presets and at all 101 whole-number positions of **Shoot the gap**. At those settings the two pressure centers stay in wet cells. The outermost splash can still hit the bank. On a narrow portrait screen the left landing can fall outside the frame.
 
+### Contact measurement limits
+
+The High mesh check sampled 6,230 contacts. None crossed the 4 cm depth threshold. The distance along a falling stream can differ from the nearest distance to the stone. In a separate Ultra run on Last Light, 31 of 2,142 samples exceeded 4 cm along the projection. Those points were within 1.08 cm of the actual triangles. Low detail can leave gaps of up to 12 cm in the sampled geometry. These checks cover the sampled paths, camera angles and meshes.
+
 ## Mix both in one scene
 
 [![Silver and hot rock meeting at the pool](studio-29/mixed.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJw9UUFOwzAQ_Eq14uhGTurYjm-UCxIUIXrgUPWwjU2xmsbBdkor1L8jmxT5sjs7Ozsjb-DRam362Rr7No7oL0B-4O5oz6BKAtq74T4Mpo2gaCFLAkcTsXsCxYpb82LaA6iyqKf-wXkdQFVs6t_dbteZtC_kBL3ZkIGKT8B68AZ15ty28GCSKqsJdPZrtHoJCla4PyLckFVyydIde37FGI3vk0TD_oyvMI2nFEuLIelV_3qg4DkXs3wQCJxsaF2w8TLFiaYP1vWgakoJWOezIVkT0GmSeYuaUQK4C84PMZPZlfxARL83EdRmTouqJFVBazIvC9ZsCVzwG9ScFmUtqGj4ouKiYbLhnMBgY_uZMlAuKReSUVkJIWS66VHbMWVYFJwAjtGB-sAuGAJt59IfJCPe2xN2oOiV0PwyZfsLUfCRAg)

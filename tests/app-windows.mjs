@@ -63,6 +63,7 @@ export const apps = {
 }
 
 export async function checkAppWindows(fixture, page) {
+  await page.setViewportSize({ width: 1420, height: 810 })
   const menu = launcher(fixture)
   await checkLauncher(fixture, page, apps)
   const state = () =>
@@ -109,11 +110,15 @@ export async function checkAppWindows(fixture, page) {
     await shell.waitFor({ state: 'detached' })
   }
   assert.deepEqual(await state(), initial)
-  await page.setViewportSize({ width: 375, height: 680 })
   const mobile = launcher(fixture)
-  await mobile.trigger.locator('waterfall-orb svg').waitFor()
-  const touch = await mobile.trigger.boundingBox()
-  assert.ok(touch.width >= 40 && touch.height >= 40 && touch.y < 60 && touch.x + touch.width <= 375)
+  for (const [width, target, icon] of [[320, 34, 33], [375, 40, 38]]) {
+    await page.setViewportSize({ width, height: 680 })
+    await mobile.trigger.locator('waterfall-orb svg').waitFor()
+    const touch = await mobile.trigger.boundingBox()
+    assert.ok(touch.width >= target && touch.height >= 44 && touch.y >= 0 && touch.y < 60 && touch.x + touch.width <= width)
+    const glass = await mobile.trigger.getAttribute('data-finish') === 'glass'
+    assert.equal(await mobile.trigger.locator('waterfall-orb').evaluate(el => el.offsetWidth), glass ? icon : icon - 3)
+  }
   await mobile.choose('steel')
   await fixture.locator('#steel steel-pan').waitFor()
   assert.deepEqual(await state(), initial)

@@ -1,5 +1,13 @@
 [
   {
+    "version": "1.4.0-preview.30",
+    "title": "Workstations",
+    "changes": [
+      "Choose CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP or SGI IRIX under Apps → UI Settings → Window theme. The larger Apps icon and window controls follow the desktop.",
+      "Synth and Euclidean percussion reuse output paths after a note ends, reducing the number of new audio nodes in long sessions."
+    ]
+  },
+  {
     "version": "1.4.0-preview.29",
     "title": "Silver and fire",
     "changes": [

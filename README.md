@@ -15,6 +15,10 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[**Workstations · Preview 30**](docs/reviews/WORKSTATIONS-30.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon beside **Input**, then choose **UI Settings → Window theme → Workstations**.
+
+[![Simulation in CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX](docs/reviews/studio-30/comparison.webp)](docs/reviews/WORKSTATIONS-30.md)
+
 [**Silver and fire · Preview 29**](docs/reviews/MATERIAL-29.md) · The **waterfall** at the top right opens **Apps**. Retro desktops show a pixel tile in place of the orb. Search for **Gallium** and pull the silver drop apart. In **Caldera**, drag the cooling front down to expose more molten rock.
 
 | [Drawn wire](docs/reviews/MATERIAL-29.md#shape-the-metal) | [Basalt](docs/reviews/MATERIAL-29.md#move-the-cooling-front) |

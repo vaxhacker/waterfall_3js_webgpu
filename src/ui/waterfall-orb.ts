@@ -5,6 +5,12 @@ import styles from './styles/waterfall-orb.css'
 // Keep the mark recognizable when the desktop calls for a square start key.
 export function launcherFinish(theme: string) {
   switch (desktopFor(theme)?.chrome) {
+    case 'cde':
+    case 'openlook':
+    case 'mwm':
+    case 'irix':
+    case 'nextstep': return 'workstation'
+    case 'news':
     case 'system':
     case 'gem':
     case 'geos': return 'mono'

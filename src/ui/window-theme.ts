@@ -1,5 +1,6 @@
 import { updateStripes } from './title-stripes'
 import emblem from '../../public/icon.svg' with { type: 'text' }
+import { workstationStyle } from './workstation-theme'
 import { desktopFor, type Desktop } from '../sim/desktops'
 import type { Settings } from '../sim/settings'
 
@@ -31,25 +32,21 @@ export function appearanceOnly(patch: Partial<Settings>) {
 }
 
 const badge = 'url("data:image/svg+xml,' + encodeURIComponent(emblem) + '")'
-const fixed = '"Lucida Console", "DejaVu Sans Mono", monospace'
-const sans = 'Tahoma, Arial, sans-serif'
-const system = '"Segoe UI", Arial, sans-serif'
-
-function desktopType({chrome, group}: Desktop, name: Settings['theme']) {
-  if (name === 'Windows Me' || name === 'Windows 2000') return sans
+// Keep the small set of UI font families warm across desktop changes.
+// The first layout of a missing legacy font can block the frame while
+// the browser resolves each unavailable family before reaching its fallback.
+function desktopType({ chrome }: Desktop) {
   switch (chrome) {
+    case 'news':
     case 'dos':
     case 'workbench':
-    case 'gem': return fixed
-    case 'system':
-    case 'platinum': return 'Charcoal, Geneva, Helvetica, Arial, sans-serif'
-    case 'brushed':
-    case 'aqua': return '"Lucida Grande", "Lucida Sans", Arial, sans-serif'
-    case 'dark': return '-apple-system, BlinkMacSystemFont, system-ui, sans-serif'
+    case 'gem': return 'monospace'
+    case 'cde':
+    case 'dark':
+    case 'fluent':
     case 'aero':
-    case 'metro':
-    case 'fluent': return system
-    default: return group === 'Windows' && chrome !== 'luna' ? '"MS Sans Serif", ' + sans : sans
+    case 'metro': return 'system-ui, sans-serif'
+    default: return 'Arial, sans-serif'
   }
 }
 
@@ -144,7 +141,7 @@ function desktopTokens(s: Settings, d: Desktop) {
     'desk-chrome': c,
     'desk-name': s.theme,
     'desk-badge': badge,
-    'desk-font': desktopType(d, s.theme),
+    'desk-font': desktopType(d),
     'desk-style': dark ? 'dark' : 'light',
     'desk-face': text,
     'desk-mid': dark ? '#e4edf8' : '#35383e',
@@ -187,6 +184,7 @@ function desktopTokens(s: Settings, d: Desktop) {
     'desk-track': dos ? '10px' : '7px',
     'desk-thumb': dos ? '8px' : flat || classic ? '11px' : '15px',
     'desk-open': `window-reveal ${s.desktopOpen}ms steps(4,end)`,
+    ...workstationStyle(s, d),
   }
 }
 
@@ -196,7 +194,7 @@ export function windowTokens(s: Settings) {
   const face = s.lettering === 'Match texture' ? s.look : s.lettering
   const type = face === 'PlayStation' ? '"Courier New",monospace'
     : face === 'Elden Ring' ? 'Georgia,"Times New Roman",serif'
-    : desktop ? desktopType(desktop, s.theme) : 'inherit'
+    : desktop ? desktopType(desktop) : 'inherit'
   const accent = `hsl(${s.accentHue} ${desktop ? '100% 72%' : '83% 68%'})`
   return {
     display: type,

@@ -1,6 +1,7 @@
 import { infinityKeys } from './infinity-keys'
 import { acid, acidPatterns, acidReader, type AcidLine } from './acid-patterns'
 import { createAcidBass, wowCurve, attackFM } from './synth-tone'
+import { noteReserve } from './note-output'
 import { sleeveKeys } from './sleeve-keys'
 import { rainKeys } from './lofi-keys'
 import type { audioNodes } from './audio-nodes'
@@ -581,6 +582,14 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
     bass ??= createAcidBass(nodes, master)
     return bass
   }
+  // Each pitch keeps its two oscillator weights and one panner. Keep the
+  // whole chord's gate and resonant filter fresh so their tails can ring.
+  const pitchPath = noteReserve(ctx, (fm: boolean) => {
+    const wave = gain(0.47), base = gain(0.53), place = pan(0)
+    wave.connect(place)
+    base.connect(place)
+    return { wave, base, place, depth: fm ? gain(0) : undefined }
+  })
   function note(s: SynthTone, hit: Hit, high: boolean, time: number, tick: number, soft = false, trim = 1) {
     const [, root, steps, accent, ...extra] = hit
     const duration = Math.min(8, steps * tick * s.audioSynthLength)
@@ -601,27 +610,29 @@ export function createSequencer(nodes: ReturnType<typeof audioNodes>, sink: Audi
     shape.frequency.exponentialRampToValueAtTime(top * 2 ** (-s.audioSynthSweep * 0.046), end)
     amp.connect(shape).connect(high ? keys : master)
 
+    const wow = wowCurve(s, time, duration)
     for (const [i, step] of voices.entries()) {
       const hz = Math.min(ctx.sampleRate * 0.26, s.audioRoot * 2 ** ((step + s.audioSynthTune) / 12))
       const stereo = high ? (Math.sin(hit[0] * 3.64 + i * 2.49 + 0.72) * s.audioSynthWidth) / 100 : 0
-      const place = pan(stereo)
+      const { wave, base, place, depth } = pitchPath(!!s.audioSynthFM, end).path
+      place.disconnect()
+      place.pan.value = stereo
       place.connect(amp)
       const carrier = ctx.createOscillator(),
         body = ctx.createOscillator()
       carrier.type = soft ? 'triangle' : 'sawtooth'
       const glide = Math.min(duration * 0.62, s.audioSynthGlide * 0.001)
-      const wow = wowCurve(s, time, duration)
       for (const o of [carrier, body]) {
         const from = !high && previous && glide ? previous : hz
         o.frequency.setValueAtTime(from, time)
         if (from !== hz) o.frequency.exponentialRampToValueAtTime(hz, time + glide)
         o.detune.setValueCurveAtTime(wow, time, duration)
-        o.connect(gain(o === carrier ? 0.47 : 0.53)).connect(place)
+        o.connect(o === carrier ? wave : base)
         o.start(time)
         o.stop(end)
       }
       if (!high) previous = hz
-      attackFM(nodes, carrier, s, hz, time, duration, high)
+      attackFM(nodes, carrier, s, hz, time, duration, high, depth)
     }
   }
   function pulse(s: SynthTone, step: number, time: number, tick: number) {

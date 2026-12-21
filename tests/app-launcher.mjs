@@ -28,7 +28,8 @@ async function checkLauncherFinishes(host) {
     const mark = key.querySelector('waterfall-orb')
     const rows = []
     try {
-      for (const theme of ['Windows 3.11', 'Atari ST', 'Amiga Workbench', 'DOS ASCII', 'Windows 7', 'Lagoon']) {
+      for (const theme of ['Windows 3.11', 'Atari ST', 'Amiga Workbench', 'DOS ASCII', 'Windows 7', 'Lagoon',
+        'CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX']) {
         menu.settings = { ...initial, theme }
         await menu.updateComplete
         await mark.updateComplete
@@ -36,7 +37,7 @@ async function checkLauncherFinishes(host) {
         const svg = mark.shadowRoot.querySelector('svg')
         rows.push([key.dataset.finish, svg?.getAttribute('viewBox'), width, height,
           key === menu.shadowRoot.querySelector('.trigger') && key.contains(mark),
-          getComputedStyle(mark).getPropertyValue('--sky').trim()])
+          getComputedStyle(mark).getPropertyValue('--sky').trim(), mark.offsetWidth, mark.offsetHeight])
       }
     } finally {
       menu.settings = initial
@@ -44,10 +45,16 @@ async function checkLauncherFinishes(host) {
     }
     return rows
   })
-  assert.deepEqual(results.map(row => row[0]), ['pixel', 'mono', 'workbench', 'dos', 'glass', 'glass'])
+  assert.deepEqual(results.map(row => row[0]), [
+    'pixel', 'mono', 'workbench', 'dos', 'glass', 'glass',
+    'workstation', 'workstation', 'mono', 'workstation', 'workstation', 'workstation',
+  ])
   // Catch a shared tile style overriding the real desktop palettes.
   assert.equal(new Set(results.slice(0, 4).map(row => row[5])).size, 4)
-  for (const [finish, viewport, width, height, same] of results) {
+  for (const [finish, viewport, width, height, same, , markWidth, markHeight] of results) {
+    assert.deepEqual([width, height], [46, 46])
+    assert.equal(markWidth, finish === 'glass' ? 44 : 41)
+    assert.equal(markHeight, markWidth)
     assert.equal(viewport, finish === 'glass' ? '0 0 96 96' : '0 0 20 20')
     assert.ok(same && width === results[0][2] && height === results[0][3])
   }
