@@ -255,6 +255,7 @@ export const regrowthScenes: ReelScene[] = [
       audioMixBirdsTapeB: -1,
       audioMixChoirTapeB: -2,
       audioMixBrinTapeB: -3,
+      audioMixSankyokuDry: 1.5,
       audioMixSankyokuTapeA: -8,
       audioMixSankyokuTapeB: -3,
       audioMixSankyokuPan: 26,
@@ -270,7 +271,6 @@ export const regrowthScenes: ReelScene[] = [
         },
         [['audioSankyokuStrike', 27, 1]],
       ),
-      audioMixSankyokuDry: 1.5,
     },
     dissolve(7 * bar, bar),
     ['liminal', 'swimming pool', 'time-lapse', 'dawn'],
@@ -333,8 +333,8 @@ export const regrowthScenes: ReelScene[] = [
       framePitch: 11,
       frameRadius: 2.6,
       fov: 40,
-      aperture: 24,
-      focus: 2.6,
+      aperture: 17,
+      focus: 2.2,
       roundIris: 1,
       bokeh: 0.35,
 
@@ -414,7 +414,7 @@ export const regrowthScenes: ReelScene[] = [
         audioMixSteelDry: { [A]: 0.6 },
         audioMixRingsDry: { [A]: -0.7 },
         audioMixCricketsDry: { [A]: -0.8 },
-        focus: { [A]: 0.19 },
+        focus: { [A]: 0.2 },
         lilyOpen: { [B]: 0.5 },
         breeze: { [C]: 0.2 },
       }),
@@ -710,7 +710,7 @@ export const regrowthScenes: ReelScene[] = [
     ['autumn', 'ruins', 'golden hour', 'koto'],
   ),
 
-  // Night. The windows stay dark and the flowers take over.
+  // Night. Most windows stay dark and the flowers take over.
   vacancy(
     'The Grid Came Back Green',
     'Power station · Blossom light',
@@ -859,16 +859,6 @@ export const regrowthScenes: ReelScene[] = [
       audioMixCricketsDry: 3,
       audioMixSteelTapeA: -6,
       audioMixSteelTapeB: -2,
-      ...score({
-        audioMixCricketsDry: { [A]: -0.6 },
-        audioMixBrinDry: { [A]: 0.4 },
-        audioMixChoirDry: { [B]: 0.6 },
-        vineGlow: { [D]: 0.5 },
-        flyGlow: { [A]: -1 },
-        fogOpacity: { [B]: 0.4 },
-        breeze: { [C]: 0.1 },
-        audioSankyokuString: { [C]: 0.8 },
-      }, [['audioSankyokuStrike', 27, 1]]),
       audioSankyoku: 58,
       audioSankyokuKotoPulses: 0,
       audioSankyokuShamisenPulses: 0,
@@ -880,6 +870,19 @@ export const regrowthScenes: ReelScene[] = [
       audioMixSankyokuPan: -30,
       audioMixSankyokuTapeA: -8,
       audioMixSankyokuTapeB: -2,
+      ...score(
+        {
+          audioMixCricketsDry: { [A]: -0.6 },
+          audioMixBrinDry: { [A]: 0.4 },
+          audioMixChoirDry: { [B]: 0.6 },
+          audioSankyokuString: { [C]: 0.8 },
+          vineGlow: { [D]: 0.5 },
+          flyGlow: { [A]: -1 },
+          fogOpacity: { [B]: 0.4 },
+          breeze: { [C]: 0.1 },
+        },
+        [['audioSankyokuStrike', 27, 1]],
+      ),
     },
     dissolve(6 * bar, bar),
     ['fireflies', 'power station', 'night', 'time-lapse'],
@@ -907,11 +910,11 @@ export const regrowthCues: ReelCue[] = [
     shot: { ...wide, push: 17, yaw: -5, tilt: 2 },
     patch: { growStart: 0, growSeconds: 21 },
   },
-  // The members arrive. Drop to the water and drift past the nearest lily.
+  // The members arrive. The camera only circles. The focus does the walking.
   {
     scene: 'A Quorum of Frogs',
     ...cascade(6 * bar, bar, 18),
-    shot: { ...wide, push: 16, yaw: 13, tilt: -2 },
+    shot: { ...wide, push: -4, yaw: 16, tilt: 4 },
   },
   {
     scene: 'Macaws Hold Court',
@@ -923,7 +926,7 @@ export const regrowthCues: ReelCue[] = [
     cutRelease: 0.75,
     shot: { ...wide, push: 24, yaw: -12, tilt: -2 },
   },
-  // Straight down on the same flock. The pan rests and the drums carry on.
+  // Above the same flock, looking down. The pan thins out, the drums stay.
   {
     scene: 'Macaws Hold Court',
     ...dissolve(4 * bar, bar),
@@ -960,10 +963,23 @@ export const regrowthCues: ReelCue[] = [
     fadeTint: 57,
     fadeColor: 83,
     fadeBlur: 14,
-    shot: { target: 'Veil', strength: 60, across: 0, push: 18, yaw: -9, tilt: 3, ease: 100, start: 0, finish: 100 },
-    patch: { frameYaw: -10, framePitch: -2, frameRadius: 11, frameY: 3.6, fov: 36, aperture: 14, focus: 11, gust: 1,
-      audioSankyokuSeed: 64, audioSankyokuKotoPulses: 7, audioSankyokuKotoRests: 0, audioSankyokuFlutePulses: 2,
-      audioRainmakerCycle: 8, audioRainmaker: 74 },
+    shot: { ...wide, target: 'Veil', strength: 60, push: 18, yaw: -9, tilt: 3 },
+    patch: {
+      frameYaw: -10,
+      framePitch: -2,
+      frameRadius: 11,
+      frameY: 3.6,
+      fov: 36,
+      aperture: 14,
+      focus: 11,
+      gust: 1,
+      audioSankyokuSeed: 64,
+      audioSankyokuKotoPulses: 7,
+      audioSankyokuKotoRests: 0,
+      audioSankyokuFlutePulses: 2,
+      audioRainmaker: 74,
+      audioRainmakerCycle: 8,
+    },
   },
   {
     scene: 'The Grid Came Back Green',
@@ -1005,7 +1021,7 @@ export const regrowthCues: ReelCue[] = [
     matchZoom: 80,
     matchPause: 30,
     matchBlend: 58,
-    shot: { ...wide, push: 14, yaw: -12, tilt: 1 },
+    shot: { ...wide, push: 4, yaw: -12, tilt: 4 },
     patch: {
       sky: 'Moonlight',
       sun: -58,
@@ -1014,7 +1030,7 @@ export const regrowthCues: ReelCue[] = [
       fireflies: 300,
       flySize: 5,
       flyGlow: 2,
-      aperture: 8,
+      aperture: 4,
       exposure: -0.35,
       audioRoot: 110,
       audioCricketHz: 880,
@@ -1025,7 +1041,8 @@ export const regrowthCues: ReelCue[] = [
       audioPulse: 0,
     },
   },
-  // A hundred years later the baths are open again, with the whole staff in.
+  // A hundred years later. The river has come up through the tiles, the
+  // ladders still hang on the edge, and the whole staff is in.
   {
     scene: 'No Lifeguard on Duty',
     mode: 'Fade',
@@ -1043,7 +1060,16 @@ export const regrowthCues: ReelCue[] = [
       hallCut: 0,
       hallCeiling: 0,
       hallSlats: 0,
-      birds: 20,
+      bed: 'Mossy basalt',
+      opening: 2.2,
+      mossScale: 0.6,
+      lichen: 0,
+      sun: -46,
+      elevation: 30,
+      sunlight: 2.5,
+      haze: 1,
+      shafts: 150,
+      birds: 32,
       spacing: 1.4,
       flight: 0.7,
       plumage: 0.92,
