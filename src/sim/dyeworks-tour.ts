@@ -73,6 +73,17 @@ const pigments = (a: Hsl, b: Hsl, c: Hsl): Partial<Settings> => ({
   dyeCLightness: c[2],
 })
 
+// Hang the fall like cloth. Six closed ribbons become six pleats, the curve
+// carries the river's meander down the cliff, and the bow clears the rock.
+const drape: Partial<Settings> = {
+  waterfallShape: 'Curtain',
+  fallBands: 6,
+  fallGap: -80,
+  fallPleat: 0.22,
+  fallWave: -0.7,
+  fallArch: 1.1,
+}
+
 // The floor under the flute scenes: the same breath through a longer tube,
 // two octaves down, with no rhythm of its own. Its fifth partial is a major
 // third, which neither scale has, so the strip's middle band takes it out.
@@ -95,7 +106,7 @@ export const scenes = [
   dyed(
     'One Red Stitch',
     'Basalt needles · A running stitch',
-    'A white river winds down out of pale grey peaks with one red thread in it, a stitch for every eighth note. A wooden tick keeps the count while a bamboo flute and a koto answer each other across long rests.',
+    'A river of white cloth hangs from pale grey peaks in soft pleats, with one red stitch for every eighth note. A wooden tick keeps the count while a bamboo flute and a koto answer each other across long rests.',
     'Falls',
     {
       region: 'Basalt needles',
@@ -126,8 +137,7 @@ export const scenes = [
       eq5Center: 205,
       eq5Width: 160,
       eq5Saturation: -100,
-      waterfallShape: 'Curtain',
-      fallBands: 1,
+      ...drape,
       flow: 5,
       lip: 0.62,
       // Light gravity gives the drop time for four or five stitches.
@@ -155,7 +165,7 @@ export const scenes = [
       dyeDuration: 0.17,
       dyeLead: 8,
       dyeStation: 98,
-      dyeWidth: 0.5,
+      dyeWidth: 0.56,
       dyeDose: 2.6,
       dyeSplit: 0,
       dyeSweep: 0,
@@ -212,8 +222,15 @@ export const scenes = [
       audioRing2Pitch: -4,
       audioRing2Level: 64,
       audioRing3Pulses: 0,
-      routes: { fogOpacity: 1, mist: 1, audioChoir: 4, audioVowel: 4 },
-      routeAmounts: { fogOpacity: { 1: 0.4 }, mist: { 1: 0.4 }, audioChoir: { 4: 0.4 }, audioVowel: { 4: 0.5 } },
+      // The cloth sways once every four bars, as long as a flute phrase.
+      routes: { fallWave: 1, fogOpacity: 1, mist: 1, audioChoir: 4, audioVowel: 4 },
+      routeAmounts: {
+        fallWave: { 1: 0.2 },
+        fogOpacity: { 1: 0.4 },
+        mist: { 1: 0.4 },
+        audioChoir: { 4: 0.4 },
+        audioVowel: { 4: 0.5 },
+      },
     },
     dissolve(bars(7), bars(1)),
     ['ink landscape', 'near monochrome', 'shakuhachi', 'koto'],
@@ -729,6 +746,7 @@ const duskInks: Partial<Settings> = {
 
 // The bed of the stitched river, so marbling can run down the same road.
 const road: Partial<Settings> = {
+  ...drape,
   region: 'Basalt needles',
   terrainSeed: 4,
   horizonStyle: 'Tropical karst',
@@ -813,7 +831,7 @@ export const cues: ReelCue[] = [
     wipeAngle: 90,
     wipeSlats: 18,
     wipeEdge: 20,
-    shot: move('Lip', 60, 42, -14, 10),
+    shot: move('Veil', 70, 53, -12, 2),
     patch: { ...road, audioRing1Pulses: 0, audioRing3Pulses: 0 },
   },
   {
