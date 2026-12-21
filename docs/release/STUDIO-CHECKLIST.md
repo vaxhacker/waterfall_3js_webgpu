@@ -4,7 +4,7 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
-## Preview 14 · in verification
+## Preview 14 · published
 
 - [x] Share the instrument preview and illustrated effect selector across Apps and the rack. Browsing is silent and selection inserts one effect.
 - [x] Fix Profile and Ribbons anchoring at all Designer widths. Keep keyboard, hover and Escape behavior. Sharpen glass markings.
@@ -13,10 +13,32 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Verify live control sampling across all presets and transient settings in the terrain worker. Repeat interface, native GPU and full release checks.
 - [x] Return K0LORS to compact swatches and a conventional color plane. Keep the artwork in the header. Check swatch, eyedropper and keyboard changes in the renderer.
 - [x] Add Changes and software licenses to Help. Generate repository and in-app release notes from one record.
-- [ ] Verify interrupted and long-running playback in Into K-Space, including hidden tabs and scene handoffs.
-- [ ] Publish the tested build and verify actual public bytes.
+- [x] Chrome passed 108 audio checks including Into K-Space playback and recovery. An isolated background test recovered from four forced suspensions. Physical hardware and longer runs remain open.
+- [x] Verified [source 0e1f810](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0e1f810) on [Pages df5e7df](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/df5e7df). Public HTML, app, worker and both license files matched the build. The renderer passed 19 native tests on software Vulkan.
 
-## Next studio work
+## Current studio queue
+
+### Tours and presentation
+
+- [ ] Remove Showcase, first-visit autoplay, gallery slideshows and their controls. Start on the user's scene. Keep named tours, direct links, playback, loop, presentation, cue editing, save, JSON and scene morphs.
+- [ ] Give Tours one visual picker. Browse without making changes. Show the scenes, time and stop count. Select a tour to cue the opening and make Edit available in context. Check keyboard, mouse and touch, including narrow views.
+- [ ] Check existing bookmarks and interrupted sessions. Never restart retired automatic playback on an update.
+
+### Sound and instruments
+
+- [ ] Put a linked analog channel strip after each instrument, followed by the same optional effects rack available in the mixer. Check synchronization, level, model, tone, mute, solo, sends, drag order and bypass. Leave EQ optional.
+- [ ] Put the '80s digital reverb anywhere in the rack, including Aviary. Verify independent tails across channels and returns and seamless edits. Keep the single draggable EQ accessible after every strip change.
+- [ ] **BLKH0LE** gets a separate insert with extreme predelay, brilliant long decay, a controllable sustain and release, signal ducking and a live singularity. Check stability, bypass, latency, tail level, stereo width and many active instances.
+- [ ] **2815** generates a late-night city. Hear cars pass on wet asphalt, tires and engines at different distances, distant sirens and a soft bed of city sound. Let it breathe without a strict beat. Keep weather independent. Check sparse intervals, distance, stereo motion and the mix with sustained synths.
+- [ ] Check long playback in Into K-Space across scene changes, hide, suspend, resume, disabled audio and a throttled event loop. Track hidden voices and memory over an extended run.
+
+### Image and performance
+
+- [ ] Match the floating liquid reflections in the pool for spheres, beads and Möbius strips. Test mirrored highlights and transmission, scene reflections, angles and flicker in the Warp-style scenes.
+- [ ] Measure window responsiveness with several overlapping Apps and Mixer. Compare opaque, translucent, front, back, moved and collapsed windows. Keep live controls and shortcuts responsive.
+- [ ] Add optional small, occasional workers on the factory roof. Verify scale, occlusion and contact with the roof before enabling them in any scene.
+
+### Other requested studio work
 
 - [ ] APOLLO radio uses measured flight audio, including long ordinary conversations, tones, static and telemetry calls. Preserve transmission timing. Any optional beat nudge is small and off by default.
 
