@@ -1180,7 +1180,8 @@ export class CascadeLab extends LitElement {
       const panel = this.renderRoot.querySelector('studio-launch[kind='+id+']')
       const key = { input: 'O', macros: 'K', mixer: 'L', color: 'G', watershed: 'Y' }[id]
       const target = panel?.shadowRoot?.querySelector<HTMLElement>(`[aria-keyshortcuts="${key}"]`)
-      ;(target ?? this.canvas).focus({preventScroll: true})
+      // The smallest toolbars leave Watershed's launcher to Help.
+      ;(target?.getClientRects().length ? target : this.canvas).focus({preventScroll: true})
     })
   }
   private toggleMacros = () => this.toggleStudio('macros')

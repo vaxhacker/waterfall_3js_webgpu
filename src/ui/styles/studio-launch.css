@@ -87,6 +87,10 @@ kbd {
   :host([kind]) button { width: 25px; }
   :host([kind]) svg { width: 16px; }
 }
+@media (max-width: 399px) {
+  :host([kind='watershed']) button { width: 25px; }
+  :host([kind='watershed']) svg { width: 16px; }
+}
 @media (prefers-reduced-motion: no-preference) {
   :host(:is([kind='input'],[kind='mixer'])) button {
     position: relative;

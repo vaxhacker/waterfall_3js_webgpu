@@ -203,15 +203,15 @@ small {
   ::slotted(side-chain) { flex: none; }
 }
 
-/* Beside the falls rather than over them. The list scrolls inside, so the
-   search and the views stay in reach. */
+/* Opposite Simulation and as tall, clear of the toolbar and the dock. The
+   list scrolls inside, so the search and the views stay in reach. */
 :host(#watershed) {
-  --window-width: 404px;
-  top: clamp(8px, 100dvh - 860px, 86px);
-  left: 14px;
+  --window-width: 368px;
+  top: 93px;
+  left: var(--edge, 26px);
 }
 :host(#watershed) section:has(#content:not([hidden])) {
-  height: min(800px, 100dvh - 100px);
+  height: min(860px, 100dvh - 182px);
 }
 :host(#watershed) #content:not([hidden]) {
   display: flex;

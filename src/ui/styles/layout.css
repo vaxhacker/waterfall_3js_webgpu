@@ -379,9 +379,13 @@ scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-in
   .tour-options { padding-inline: 3px; }
   .top { gap: 2px; }
 }
-/* The smallest phones keep the scene name and open Watershed from Help. */
+/* The scene name keeps its room on the smallest phones, and beside the tour
+   buttons on any phone. Help has the same launcher. */
 @media (max-width: 343px) {
   .utilities studio-launch[kind='watershed'] { display: none; }
+}
+@media (max-width: 421px), (min-width: 661px) and (max-width: 675px) {
+  .top:has(.stop) .utilities studio-launch[kind='watershed'] { display: none; }
 }
 @media (max-width: 329px) {
   :host { --edge: 4px; }
