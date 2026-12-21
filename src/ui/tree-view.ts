@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit } from './events'
+import { emit, focusWindow } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import treeStyles from './styles/tree-view.css'
@@ -122,8 +122,10 @@ export class TreeView extends LitElement {
     // Going back lands on the folder just left. Going in, on the way back.
     if (this.rows().some(({ node }) => node.id === left)) return void this.focusNode(left)
     const back = this.renderRoot.querySelector<HTMLElement>('.back')
-    back?.scrollIntoView({ block: 'nearest' })
-    back?.focus({ preventScroll: true })
+    if (!back) return
+    back.scrollIntoView({ block: 'nearest' })
+    // Nobody pointed at it, so its hint must not cover the folder.
+    focusWindow(back)
   }
   private activate(node: TreeNode) {
     this.active = node.id

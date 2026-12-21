@@ -1,6 +1,6 @@
 import { html, LitElement, nothing } from 'lit'
 import { pathWindow } from './control-path'
-import { emit } from './events'
+import { emit, focusWindow } from './events'
 import type { Field } from './fields'
 import { foundation } from './foundation'
 import { icon } from './icons'
@@ -36,13 +36,15 @@ export class SettingMarks extends LitElement {
     this.label = ''
     this.tags = []
   }
-  override focus(options?: FocusOptions) {
-    this.renderRoot.querySelector<HTMLElement>('.tag')?.focus(options)
+  /** Return the keyboard here without a hint over the control. */
+  override focus() {
+    const tag = this.renderRoot.querySelector<HTMLElement>('.tag')
+    if (tag) focusWindow(tag)
   }
   private readonly reset = () => {
     // The button goes away with the change. Keep the keyboard on this row.
     if (this.shadowRoot?.activeElement?.classList.contains('reset'))
-      this.focus({ preventScroll: true })
+      this.focus()
     emit(this, 'reset-setting', this.field)
   }
   protected override render() {
