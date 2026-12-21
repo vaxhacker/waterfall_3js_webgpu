@@ -264,6 +264,25 @@ fn liquidMetal(r:Ribbon,cord:vec3f,v:vec3f,geom:vec3f,visibility:f32,pixel:f32,c
  return silverLight(n,v,rough,incident+fixtureReflection(r.world,ray,rough),visibility);
 }
 
+// Subpixel air. The detailed lens below fades as its footprint grows.
+// For U uniform on [0,1], E[U^k] = 1/(k+1). Integrate the same radius
+// distribution for the mean projected area of a cell. The transition uses
+// the area-weighted radius E[r³]/E[r²] so the largest lenses resolve first.
+fn airCoverage(pixel:f32,air:f32,bias:f32,fine:f32)->f32{
+  let a=.22;
+  let b=.78;
+  let m1=1./(1.+bias);
+  let m2=1./(1.+2.*bias);
+  let m3=1./(1.+3.*bias);
+  let area=a*a+2.*a*b*m1+b*b*m2;
+  let cube=a*a*a+3.*a*b*(a*m1+b*m2)+b*b*b*m3;
+  let size=pixel*area/(.268*cube);
+  let one=3.14159265*.268*.268*area*(.86*air+.04)*min(1.,air*5.5);
+  let large=one*smoothstep(.47,2.3,size);
+  let small=one*fine*smoothstep(.47,2.3,size*3.43);
+  return large+(1.-large)*small;
+}
+
 // Gas inside a denser liquid acts as a diverging lens. The critical
 // angle separates the central window from a band of total reflection.
 // Evaluate its projected shape in the carried, stretching fluid frame.

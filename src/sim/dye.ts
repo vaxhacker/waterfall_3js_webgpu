@@ -103,9 +103,10 @@ export function dyePatch(id: Pigment, value: string): Partial<Settings> {
     [`dye${id}Lightness`]: Math.min(100, 100 * l),
   }
 }
-export function dyeRamp(s: Settings) {
+export function dyeRamp(s: Settings): [string, string, string, string, string] {
   const a = dyeColor(s, 'A'), b = dyeColor(s, 'B'), c = dyeColor(s, 'C')
-  return [a, a.clone().lerp(b, .5), b, b.clone().lerp(c, .5), c].map(color => `#${color.getHexString()}`)
+  const hex = (color: typeof a) => '#' + color.getHexString()
+  return [hex(a), hex(a.clone().lerp(b, .5)), hex(b), hex(b.clone().lerp(c, .5)), hex(c)]
 }
 /** Probe lines and Color ramps share a three-stop transfer. If two
  * stops straddle the center, interpolate in linear light. */

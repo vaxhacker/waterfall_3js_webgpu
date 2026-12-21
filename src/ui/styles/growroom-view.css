@@ -1,0 +1,42 @@
+:host {
+  display: block;
+  position: relative;
+  height: clamp(146px, 23cqi, 222px);
+  overflow: clip;
+  contain: strict;
+  background: #0a342b;
+}
+:host([sample]) {
+  height: auto;
+  aspect-ratio: 1.56;
+}
+canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.specimen {
+  inset: 50% 2% auto auto;
+  transform: translateY(-50%);
+  height: auto;
+  width: 43%;
+  max-height: 85.7%;
+  object-fit: contain;
+  object-position: right;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :host([moving]) .bank {
+    transform-origin: 50% 89%;
+    animation: sway var(--period) ease-in-out infinite;
+  }
+  @keyframes sway {
+    23% { transform: skewX(var(--bend)); }
+    53% { transform: skewX(calc(-0.45 * var(--bend))); }
+    72% { transform: skewX(calc(0.33 * var(--bend))); }
+  }
+}
+@media (height < 800px) {
+  :host(:not([sample])) { height: clamp(140px, 20cqi, 182px); }
+}

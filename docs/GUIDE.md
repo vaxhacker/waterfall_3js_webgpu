@@ -2,7 +2,7 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [README](../README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
 
-Start in **Hidden Sanctuary**. Click its name to find 455 scenes in 65 collections. Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
+Start in **Hidden Sanctuary**. Click its name to open the [scene library](CATALOG.md#scenes). Choose a shot for its light, movement or sound, then search the inspector for the setting you want to change.
 
 [Scene contact sheet](../renders/Gallery.webp) · [Full opening view](../renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](release/RELEASE-CHECKLIST.md)
 
@@ -31,7 +31,7 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 | Across the pool | Whitewater → Pooling foam and Pool & shoreline | The drift and persistence of foam above the wave grid |
 | Near the bank | Ripples, Whirlpool and Rock skipping | Wave spacing, circulation, skipping angle and spin |
 
-Try the same camera with [maple syrup](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy). **Fluid → Honey, maple & molasses** exposes transmission, temperature, resistance, strand contraction, folding, glints, bubbles and landing coils. [The material notes](SYRUP.md) separate measured properties from illustrative parameters.
+Try the same camera with [maple syrup](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy). **Apps → Walker House** exposes transmission, temperature, resistance, strand contraction, folding, glints, bubbles and landing coils. [The material notes](SYRUP.md) separate measured properties from illustrative parameters.
 
 [![The light reflected off an amber sheet above a green pool](../renders/Maple.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl)
 
@@ -387,7 +387,7 @@ Try a different **Liquid** in **Simulation → Fluid**. The preview follows its 
 
 ### Let a scene play the notes
 
-[Living Score](LIVING-SCORE.md) lets a growing shoot, a drop of red ink or a patch of lichen change what you hear. Turn on **Mixer → Master → Audio** and open [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl). Under **Fluid → Dye & flow prints**, set **Dye feed** to **Manual**. Listen as the last color reaches the pool. Choose **Dose now** for another note. Each key waits for the pigment to travel the full distance.
+[Living Score](LIVING-SCORE.md) lets a growing shoot, a drop of red ink or a patch of lichen change what you hear. Turn on **Mixer → Master → Audio** and open [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl). Under **Apps → Chroma Flow**, set **Dye feed** to **Manual**. Listen as the last color reaches the pool. Choose **Dose now** for another note. Each key waits for the pigment to travel the full distance.
 
 The same waveform button on a slider can listen to a level, a trigger, a breakbeat or a [grain cut directly from the waterfall](audio/GRAINS.md). The detector runs with or without speakers. External music is optional.
 
@@ -622,15 +622,15 @@ For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/wat
 | World → Macaw flock | Choose Lo-fi, Hi-fi or Ultra hi-fi geometry and set flight speed, wings, spacing and feather glow. |
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
-| Fluid → Liquid | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
+| Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
-| World → Vegetation & hemp | Switch to **Silver Meadow** for windblown grass, then vary shrub density, hemp height, leaf spread, autumn color and wind sway. |
+| Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
-| Render → Texture mode | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
-| Motion → Camera travel | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
-| Render → Lens & bokeh | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
+| Apps → Textures | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
+| Apps → GR1PH4ND | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
+| Apps → LENS | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
 | Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
 | Motion → Plant movement | Set the bearing, wind response and flutter of the plants. Change crosswind and gust period in **Apps → Local Forecast**. |
 | Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. Turn on [Hard floor](HARD-FLOOR.md) to pour onto a solid surface, deepen the low spots or close the drains and let the water rise. |

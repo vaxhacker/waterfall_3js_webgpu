@@ -23,7 +23,6 @@ for (const [path, fields] of Object.entries(settingLocations)) {
 // explanation of which signal they affect more than a list of controls.
 const groupNotes: Record<string, string> = {
   'Scene recipe': 'See the settings changed from defaults, with their saved values before animation.',
-  'Liquid mixer': 'Combine two liquids. Set their proportions, marbling and foam.',
   'Waterfall designer': 'Choose a shape, reverse the flow or adjust the width and twist of the falling sheet.',
   'Dye & flow prints': 'Follow three pigments through the river, over the lip and into the pool. Hold a print for Photo or send the ramp to Color.',
   'Pool & shoreline': 'Choose a pool or a hard floor. Set the width of the basin and how the water reflects light.',

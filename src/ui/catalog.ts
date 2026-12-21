@@ -1,8 +1,10 @@
+import { liquidKeys, walkerKeys } from './liquid-programs'
 import { lensProfiles, opticalFilters } from '../sim/lens-profiles'
 import { legacyColorKey } from '../sim/material-edits'
 import { inkDefaults, inkWeaves } from '../sim/paint-cycle'
 import { isPrintKey } from '../sim/print-curve'
 import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
+import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import {
   themes,
@@ -196,6 +198,8 @@ function colorTerms(key: string) {
   return 'color master grade'
 }
 const synonyms: Partial<Record<Field, string>> = {
+  ...Object.fromEntries(liquidKeys.map(key => [key, 'fluid liquid mixer'])),
+  ...Object.fromEntries(walkerKeys.map(key => [key, 'fluid honey maple molasses syrups'])),
   weather: 'world weather storms preset forecast precipitation rain snow hail blizzard showers',
   rain: 'weather storms rainfall precipitation intensity downpour',
   slant: 'weather storms precipitation drift rain snow',
@@ -243,6 +247,9 @@ const synonyms: Partial<Record<Field, string>> = {
   orreryHour: 'time longitude sunrise noon sunset',
   orreryMoonMean: 'phase orbital position',
   orreryPlanetMean: 'phase orbital position',
+  foliage: 'vegetation and hemp greenhouse grow room growth vines evergreen plants bank',
+  plantLayout: 'plant layout vegetation bank grove planting',
+  hemp: 'vegetation and hemp fan leaf plants cannabis marijuana',
   hempForm: 'cannabis marijuana weed forest canopy cultivar strain',
   hempFlower: 'cannabis marijuana buds budding maturity flowers clusters',
   hempResin: 'cannabis trichomes resin frost sparkle gloss',
@@ -326,9 +333,18 @@ const startingControls: Partial<Record<Field, string[]>> = {
   audioLevel: ['mixer', 'channel mixer', 'master volume'],
   audioConverterBypass: ['converter', 'bitcrusher', 'bit crush', 'resampler', 'sampler'],
   audioGrains: ['grain', 'grains', 'granular', 'granular synth', 'grain synth', 'grain links'],
+  foliage: ['growroom', 'grow room', 'vegetation and hemp', 'vegetation hemp', 'greenhouse', 'plants'],
+  hemp: ['hemp', 'cannabis'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
-  dyeEnabled: ['dye', 'dye and flow prints', 'dye flow prints', 'flow prints'],
+  path: ['grip', 'grip hand', 'griphand', 'gr1ph4nd', 'camera travel', 'camera motion'],
+  frameRadius: ['starting view', 'framing'],
+  dyeEnabled: ['chroma', 'chroma flow', 'dye', 'dye and flow prints', 'dye flow prints', 'flow prints'],
+  liquid: ['liquid love', 'liquid mixer', 'fluid material'],
+  liquidMix: ['liquid blend', 'liquid ratio', 'mix liquids', 'blend ratio'],
+  viscosity: ['thickness', 'liquid thickness', 'fluid viscosity'],
+  syrupResistance: ['walker house', 'honey', 'syrups', 'molasses', 'honey maple molasses'],
+  syrupTransmission: ['maple syrup', 'maple grade'],
   weather: ['forecast', 'local forecast', 'weather preset', 'weather storms', 'precipitation', 'hail', 'rain', 'snow', 'blizzard'],
   wind: ['wind gusts', 'wind'],
   shapeA: ['lfo', 'low frequency oscillator'],
@@ -337,7 +353,11 @@ const index = fields.filter(key => !legacyColorKey(key)).map((key) => {
   const label = normalize(settingLabel(key))
   const options = isChoice(key) ? choices[key][1].join(' ') : ''
   const qualified = searchPaths(key).map((path) => normalize(path) + ' ' + label)
-  const text = normalize([...qualified, key, synonyms[key], ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
+  const section = growroomKeys.some(field => field === key) ? 'world vegetation hemp' :
+    key.startsWith('dye') && key !== 'dyeMask' ? 'fluid dye flow prints' :
+    key.startsWith('frame') ? 'motion camera starting view' :
+    qualified.some(path => path.startsWith('apps gr1ph4nd')) ? 'motion camera travel grip hand griphand' : ''
+  const text = normalize([...qualified, section, key, synonyms[key], ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
   return { key, label, qualified, text }
 })
 

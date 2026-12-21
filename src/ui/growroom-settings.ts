@@ -1,0 +1,18 @@
+import type { Settings } from '../sim/settings'
+import type { Field } from './fields'
+
+export const canopy = ['hemp', 'hempHeight', 'hempLeaf'] as const
+export const details = ['hempWidth', 'hempFlower', 'hempResin', 'hempFiber', 'hempTint'] as const
+export const banks = ['shrubs', 'grass', 'foreground', 'plantVariation', 'rootShade'] as const
+export const growroomKeys = [
+  'foliage', 'hempForm', ...canopy, ...details, 'plantLayout', ...banks,
+] as const satisfies readonly Field[]
+
+// Search and the controls agree on prerequisites. Keep the sheen control
+// mounted while automation moves the clusters through zero.
+export function detailGate(key: Field, s: Settings) {
+  if (s.hempForm === 'Classic fans' && details.some(item => item === key))
+    return { focus: 'hempForm', hint: 'Choose a different Hemp appearance to edit leaf and flower details.' } as const
+  if (key === 'hempResin' && !s.hempFlower && !s.routes.hempFlower)
+    return { focus: 'hempFlower', hint: 'Raise Flower fullness above zero to show trichome sheen.' } as const
+}

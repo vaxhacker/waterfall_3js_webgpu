@@ -24,6 +24,7 @@ export const apps = {
   infinity: 'infinity-looper',
   agate: 'rhythm-studio',
   orrery: 'orrery-studio',
+  growroom: 'growroom-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',
   birds: 'aviary-studio',
@@ -45,6 +46,10 @@ export const apps = {
   city: 'city-studio',
   sankyoku: 'sankyoku-studio',
   resort: 'resort-studio',
+  liquid: 'liquid-mixer',
+  walker: 'walker-house',
+  chroma: 'chroma-flow',
+  grip: 'grip-hand',
   droplets: 'droplet-studio',
 }
 

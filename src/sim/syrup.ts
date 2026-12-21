@@ -117,7 +117,7 @@ export const syrup = defineDials({
   syrupScatter: [1.4, 'Bubble size bias', .1, 5, .05, '',
     'Favor small bubbles at higher values. A low bias makes a run of similarly sized beads.'],
   syrupPearls: [.67, 'Fine bubbles', 0, 2, .01, '×',
-    'Overlay smaller clusters between trapped bubbles. They fade as their size falls below a pixel.'],
+    'Add fine bubbles between larger lenses. At a distance their combined area scatters light through the syrup.'],
   syrupLens: [.87, 'Bubble reflections', 0, 3, .01, '×',
     'Brighten the small reflected world in each air pocket. The dark band at its edge follows the liquid’s refractive index.'],
   syrupSpray: [

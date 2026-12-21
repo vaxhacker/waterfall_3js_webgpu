@@ -74,6 +74,10 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    window.model={Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   import {CameraRig} from './src/sim/camera'
+   import {DyeFlow} from './src/sim/dye-flow'
+   import {CascadeTransit} from './src/sim/cascade'
+   Object.assign(window.model, {CameraRig,DyeFlow,CascadeTransit})
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
    Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
@@ -319,6 +323,8 @@ try {
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
+  await (await import('./growroom-device.mjs')).checkGrowroom(page)
+  await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
   await (await import('./forecast-device.mjs')).checkForecast(page, browser, outputFiles[0].text)
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
@@ -343,6 +349,7 @@ try {
   await (await import('./saver-device.mjs')).checkSaver(page)
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
+  await (await import('./liquid-device.mjs')).checkLiquids(page)
   await (await import('./darkroom-device.mjs')).checkDarkroom(page)
   await (await import('./lens-device.mjs')).checkLens(page)
   await (await import('./bash-device.mjs')).checkBashDevice(page)
@@ -750,6 +757,16 @@ try {
             issues.push('LFO ' + rack.channel)
         }
       }
+      if (app === 'chroma' || app === 'grip') {
+        const device = view.shadowRoot.querySelector('chroma-flow, grip-hand')
+        const tabs = device.shadowRoot.querySelector('studio-tabs')
+        await tabs.updateComplete
+        for (const tab of tabs.shadowRoot.querySelectorAll('[role="tab"]')) {
+          tab.click()
+          await device.updateComplete
+          await collect(view.shadowRoot)
+        }
+      }
       if (app === 'designer') {
         const device = view.shadowRoot.querySelector('waterfall-designer')
         for (const tab of device.shadowRoot.querySelectorAll('[role="tab"]')) {
@@ -941,7 +958,9 @@ try {
   await chooser('Window theme').selectOption('Aero glass')
   await page.evaluate(() => document.querySelector('instrument-view')?.remove())
   await button('Motion').click()
-  await chooser('Camera path').selectOption('Drift')
+  assert.equal(await inspector.getByRole('button', { name: /GR1PH4ND/ }).count(), 0)
+  await button('Fluid').click()
+  assert.equal(await inspector.getByRole('button', { name: /Chroma Flow|Liquid Love|Walker House/ }).count(), 0)
   await button('Render').click()
   assert.equal(await inspector.getByRole('button', { name: 'Glitch & bash' }).count(), 0)
   assert.equal(await inspector.getByRole('button', { name: 'Bash image' }).count(), 0)

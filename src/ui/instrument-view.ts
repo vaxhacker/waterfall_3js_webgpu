@@ -13,7 +13,14 @@ import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import './droplets'
 import './sensor-studio'
+import './growroom'
+import './liquid-mixer'
+import './walker-house'
 import './local-forecast'
+import './dye'
+import './grip-hand'
+import type { CameraRig } from '../sim/camera'
+import type { DyeFlow } from '../sim/dye-flow'
 import './orrery'
 import './interface-studio'
 import './break-editor'
@@ -90,8 +97,13 @@ const elements = {
   field: literal`field-recorder`,
   apollo: literal`apollo-studio`,
   crickets: literal`mushikago-studio`,
+  liquid: literal`liquid-mixer`,
+  walker: literal`walker-house`,
   droplets: literal`droplet-studio`,
   sensor: literal`sensor-studio`,
+  growroom: literal`growroom-studio`,
+  chroma: literal`chroma-flow`,
+  grip: literal`grip-hand`,
   forecast: literal`local-forecast`,
   drums: literal`break-editor`,
   infinity: literal`infinity-looper`,
@@ -114,6 +126,9 @@ export class InstrumentView extends AudioPanel {
     audio: { attribute: false },
     playing: { type: Boolean },
     audible: { type: Boolean },
+    rig: { attribute: false },
+    dye: { attribute: false },
+    traceRevision: { attribute: false },
     readTime: { attribute: false },
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
@@ -131,6 +146,9 @@ export class InstrumentView extends AudioPanel {
   declare audio: FallsAudio
   declare playing: boolean
   declare audible: boolean
+  declare rig?: CameraRig
+  declare dye?: DyeFlow
+  declare traceRevision?: number
   declare readTime: () => number
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
@@ -180,11 +198,16 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const tag = elements[this.app]
-    if (this.app === 'lfo' || this.app === 'droplets') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
+    if (this.app === 'chroma') return html`<chroma-flow .settings=${this.base ?? this.settings}
+      .live=${this.standalone ? this.settings : undefined} .dye=${this.dye} .traceRevision=${this.traceRevision}
+      .running=${this.playing} .pins=${this.pins}></chroma-flow>`
+    if (this.app === 'grip') return html`<grip-hand .settings=${this.base ?? this.settings}
+      .live=${this.standalone ? this.settings : undefined} .rig=${this.rig} .pins=${this.pins}></grip-hand>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .airMotion=${this.airMotion} .pins=${this.pins}></local-forecast>`

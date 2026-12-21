@@ -3,109 +3,163 @@ import { dyePatch, dyeRamp, dyeRecipes, loadPigments, pigments, type Pigment } f
 import { riverVelocity } from '../sim/discharge'
 import { fallTime } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
-import { emit, SettingsPanel } from './fields'
+import type { DyeFlow } from '../sim/dye-flow'
+import { chromaKeys } from './motion-layout'
+import { icon } from './icons'
+import { revealSetting } from './reveal'
+import { emit, SettingsPanel, type Field } from './fields'
 import './preset-picker'
-import './settings-details'
-import controlStack from './styles/control-stack.css'
+import './studio-tabs'
+import './dye-print'
 import dyeStyles from './styles/dye.css'
 
-export type DyeAction = 'fill' | 'pick' | 'dose' | 'clear' | 'undo' | 'photo' | { pigment: Pigment }
+export type DyeAction = 'fill' | 'pick' | 'dose' | 'clear' | 'undo' | { pigment: Pigment }
 const recipes = [
   { name: 'Kingfisher', patch: dyeRecipes.Kingfisher, description: 'Continuous turquoise, amber and green over the lip. Enables the river.' },
   { name: 'Madder', patch: dyeRecipes.Madder, description: 'Release warm pulses into the river and watch each arrival. Enables the river.' },
-  { name: 'Porcelain', patch: dyeRecipes.Porcelain, description: 'Spread cobalt and gold across a pale ground. Enables the river. Try Print view after a few seconds.' },
+  { name: 'Porcelain', patch: dyeRecipes.Porcelain, description: 'Spread cobalt and gold across a pale ground. Enables the river.' },
 ]
+const keepMask = ['dyeMask'] as const
+const tabs = [
+  { id: 'Flow', help: 'Set dye concentration, dispersion and print finish.' },
+  { id: 'Source', help: 'Place the outlets and adjust sweep, pulse timing and lead-in.' },
+  { id: 'Pigments', help: 'Adjust hue, saturation and lightness across all three pigments.' },
+] as const
+type View = typeof tabs[number]['id']
+const sources = ['dyeStation', 'dyeAcross', 'dyeSweep', 'dyePeriod', 'dyeSplit', 'dyeLead', 'dyeInterval', 'dyeDuration'] as const
+const depends = [...chromaKeys, 'riverEnabled', 'riverLength', 'riverWidth', 'riverLinked', 'riverVelocity',
+  'riverSpeed', 'fallDirection', 'flow', 'freeze', 'gravity'] as const
+const changed = (a?: Settings, b?: Settings) => depends.some(key => a?.[key] !== b?.[key])
+
 function reading(s: Settings) {
-  if (!s.riverEnabled) return 'Choose a recipe or River view to open the river.'
-  if (!s.dyeEnabled) return 'Dye is off. Your last trace is saved.'
-  if (s.dyeHold) return 'Print held. Change pigments, frame the pool or open Photo.'
-  if (s.freeze === 100) return 'Frozen solid. Lower Frozen fraction to move the dye.'
-  if (s.fallDirection < 0) return s.riverLinked ? 'Reverse flow carries dye upstream.' : 'The jet is travelling back up to the lip.'
+  if (!s.riverEnabled) return 'River off'
+  if (!s.dyeEnabled) return 'Dye off'
+  if (s.dyeHold) return 'Print held'
+  if (s.freeze >= 100) return 'Frozen solid'
+  if (s.fallDirection < 0) return s.riverLinked ? 'Upstream flow' : 'Reverse fall'
   const v = riverVelocity(s)
-  if (!s.flow || !s.fallDirection || !v) return 'Still water. Check the channel speed, flow and fall direction.'
+  if (!s.flow || !s.fallDirection || !v) return 'Still water'
+  if (!s.dyeDose) return 'Dose at zero'
   const trip = s.dyeStation * s.riverLength / (100 * v) + fallTime(s) / s.fallDirection
-  return `First arrival ≈ ${trip.toFixed(1)} s · bends and bank drag add time`
+  return `Arrival ≈ ${trip.toFixed(1)} s`
 }
 
-class DyeControls extends SettingsPanel {
-  static override styles = [...super.styles, controlStack, dyeStyles]
+export class ChromaFlow extends SettingsPanel {
+  static override styles = [...super.styles, dyeStyles]
+  static override properties = {
+    live: { attribute: false, hasChanged: changed },
+    dye: { attribute: false },
+    traceRevision: { attribute: false },
+    running: { type: Boolean },
+    page: { state: true },
+  }
+  declare live?: Settings
+  declare dye?: DyeFlow
+  declare traceRevision?: number
+  declare running?: boolean
+  declare private page: View
 
+  constructor() {
+    super()
+    this.page = 'Flow'
+  }
+  async reveal(key: Field) {
+    if (!chromaKeys.some(k => k === key)) return false
+    if (!['dyeEnabled', 'dyeHold', 'dyeFeed'].includes(key)) {
+      this.page = sources.some(k => k === key) ? 'Source' :
+        /(?:Hue|Saturation|Lightness)$/.test(key) ? 'Pigments' : 'Flow'
+    }
+    await this.updateComplete
+    return revealSetting(this, key)
+  }
   private command(action: DyeAction) {
     emit(this, 'dye-action', action)
   }
-  private view(pool: boolean) {
-    this.tune({
-      path: 'Manual', inverted: false, roll: 0,
-      ...(pool ? {
-        frameRadius: 2.8, frameX: -.3, frameY: .15, frameZ: 2.55, frameYaw: 1, framePitch: 88, focus: 2.8, aperture: 0,
-      } : {
-        riverEnabled: true, frameRadius: 10, frameX: -.72, frameY: 6.48,
-        frameZ: -3.26 - .23 * this.settings.riverLength, frameYaw: 12, framePitch: 61,
-      }),
-    })
+  private panel(s: Settings) {
+    if (this.page === 'Source') {
+      const auto = s.dyeFeed !== 'Manual'
+      const canFill = s.dyeLead && s.riverEnabled && s.dyeEnabled && auto && s.dyeDose && s.freeze < 100
+      return html`<section class="source">
+        <div>${this.sliders('dyeStation', 'dyeAcross', 'dyeSplit')}</div>
+        <div>${this.sliders('dyeSweep', 'dyePeriod', 'dyeLead')}</div>
+        <div>
+          <div ?data-idle=${s.dyeFeed !== 'Pulse'}>${this.slider('dyeInterval')}</div>
+          ${this.slider('dyeDuration')}
+          <button type="button" ?disabled=${!canFill} @click=${() => this.command('fill')}
+            aria-description="Use the dye lead-in to replace the trace with a continuous or pulsed feed. Undo clear restores the previous print.">Fill now</button>
+        </div></section>`
+    }
+    if (this.page === 'Pigments') return html`<section class="hsl">
+      ${pigments.map(id => html`<div>${this.sliders(`dye${id}Hue`, `dye${id}Saturation`, `dye${id}Lightness`)}</div>`)}
+      <button type="button" @click=${() => this.tune(loadPigments(s))}
+        aria-description="Copy the first, middle and last active K0LORS palette stops to A, B and C.">Use K0LORS palette</button>
+    </section>`
+    return html`<section class="mix">
+      <div class="rotors">${this.dial('dyeDose', 'Dose')}${this.dial('dyeWidth', 'Width')}
+        ${this.dial('dyeMix', 'Mixing')}${this.dial('dyeStir', 'Eddies')}${this.dial('dyeDecay', 'Half-life')}</div>
+      <div>${this.sliders('dyeVeins', 'dyeOpacity', 'dyePaper')}</div>
+    </section>`
   }
   protected override render() {
-    const s = this.settings
-    const ramp = dyeRamp(s)
+    const s = this.live ?? this.settings
+    const ramp = dyeRamp(this.settings)
     const dose = s.dyeEnabled && s.riverEnabled && !s.dyeHold && s.freeze < 100 && !!s.dyeDose
-    return html`
-      ${this.control('dyeEnabled')}
-      <preset-picker .recipes=${recipes} .settings=${s} subject="Dye recipes"></preset-picker>
-      <small class="reading">${reading(s)}</small>
-      <div class="row">
-        <button type="button" aria-description="Enable the upstream river and aim the manual camera at the source."
-          @click=${() => this.view(false)}>River view</button>
-        <button type="button" aria-description="Use Probe on the upstream river to set the source and release a pulse."
-          ?disabled=${!s.riverEnabled || s.dyeHold} @click=${() => this.command('pick')}>Pick source</button>
-      </div>
-      ${this.control('dyeFeed')}
-      <div class="spools">
-        <button type="button" aria-description="Send one pulse at the source, adding to any open feed up to 3×. When paused, the first drop stays in place."
-          ?disabled=${!dose} @click=${() => this.command('dose')}>Dose now</button>
-        <button type="button" aria-description="Wash out every pigment and reset the feed clock. Automatic feed starts again on the next step."
-          @click=${() => this.command('clear')}>Clear dye</button>
-        <button type="button" aria-description="Restore the pigment positions and feed clock from before the last clear."
-          @click=${() => this.command('undo')}>Undo clear</button>
-      </div>
-      ${this.sliders('dyeDose', 'dyeWidth', 'dyeMix', 'dyeStir', 'dyeDecay')}
-      <settings-details heading="Source & timing">
-        ${this.slider('dyeLead')}
-        <button type="button" aria-description="Replace the current trace with the selected dye lead-in. Undo clear brings back the previous trace."
-          ?disabled=${!s.dyeLead || !s.riverEnabled || !s.dyeEnabled || s.dyeFeed==='Manual' || !s.dyeDose || s.freeze>=100}
-          @click=${()=>this.command('fill')}>Fill now</button>
-        ${this.sliders('dyeStation', 'dyeAcross', 'dyeSweep', 'dyePeriod', 'dyeSplit', 'dyeInterval', 'dyeDuration')}
-      </settings-details>
-      <div class="spools" role="group" aria-label="Three dye pigments">
-        ${pigments.map((id, i) => html`<label>
-          <input type="color" aria-description="Set this pigment in the source, the existing trace and the held print."
-            aria-label=${`Pigment ${id}`} .value=${ramp[2 * i]}
-            @input=${(e: Event) => this.tune(dyePatch(id, (e.currentTarget as HTMLInputElement).value))}>
-          ${id} <output>${ramp[2 * i]}</output>
-        </label>`)}
-      </div>
-      <settings-details heading="Pigment colors">
-        <small>Click a color with Probe or drag a line to sample all three pigments.</small>
-        <div class="spools">
-          ${pigments.map(id => html`<button type="button"
-            aria-description="Pick pigment ${id} from the scene. Drag to take all three colors from a line."
-            @click=${() => this.command({ pigment: id })}>Probe ${id}</button>`)}
+    const open = !s.riverEnabled && !s.dyeEnabled
+    return html`<article class="ink">
+      <header>
+        <h1>Chroma <span>Flow</span></h1>
+        <preset-picker instant compact .recipes=${recipes} .preserve=${keepMask}
+          .settings=${this.settings} subject="Dye + river"></preset-picker>
+        <div class="toggle-row">
+          <button class="toggle with-switch" type="button" data-setting="dyeEnabled"
+            aria-label="Dye tracers" aria-pressed=${s.dyeEnabled}
+            aria-description=${open ? 'Turn on dye tracers and the upstream river.' : 'Bypass dye without losing your current print.'}
+            @click=${() => this.tune(open ? { dyeEnabled: true, riverEnabled: true } : { dyeEnabled: !s.dyeEnabled })}>
+            ${open ? 'Dye + river' : 'Dye tracers'}<span class="switch"></span>
+          </button>${this.pin('dyeEnabled', 'Dye tracers')}
         </div>
-        ${pigments.map(id => this.sliders(`dye${id}Hue`, `dye${id}Saturation`, `dye${id}Lightness`))}
-      </settings-details>
-      ${this.control('dyeHold')}
-      <div class="row">
-        <button type="button" aria-description="Look down at the pool from 2.8 metres with Lens blur at zero. Use the wheel to zoom."
-          @click=${() => this.view(true)}>Print view</button>
-        <button type="button" aria-description="Open Photo to export this view with the scene and dye positions embedded in the PNG."
-          @click=${() => this.command('photo')}>Photo</button>
+        ${this.control('dyeHold')}
+      </header>
+      <div class="body">
+        <div class="work">
+          <dye-print .settings=${this.settings} .live=${s} .dye=${this.dye}
+            .running=${this.running} .traceRevision=${this.traceRevision}></dye-print>
+          <div class="deck">
+            ${this.control('dyeFeed')}
+            <button type="button" class="release" ?disabled=${!dose} @click=${() => this.command('dose')}
+              aria-description="Release a pulse. A live feed adds its dose up to 3×. When paused, the first drop stays in place.">Dose now</button>
+            ${s.dyeEnabled && !s.riverEnabled
+              ? html`<button type="button" @click=${() => this.tune({riverEnabled: true})}
+                aria-description="Restore the upstream river so the enabled dye can flow again.">Enable river</button>`
+              : html`<button type="button" ?disabled=${!s.riverEnabled || s.dyeHold} @click=${() => this.command('pick')}
+                aria-description="Pick the dye source on the upstream river with Probe and release a pulse.">Pick source</button>`}
+            <button type="button" @click=${() => this.command('clear')}
+              aria-description="Wash out the dye and reset the feed clock. Automatic feed restarts next step.">Clear dye</button>
+            <button type="button" ?disabled=${!this.dye?.canUndoWash} @click=${() => this.command('undo')}
+              aria-description="Restore pigment positions and feed clock from before the last clear or fill.">Undo clear</button>
+            <output data-tip="Estimated first arrival at the pool. Bends and bank drag add time.">${reading(s)}</output>
+          </div>
+        </div>
+        <section class="colors" aria-label="Three dye pigments">
+          ${pigments.map((id, i) => html`<div class="well">
+            <label style=${`--swatch:${ramp[2 * i]}`}>
+              <input type="color" aria-label=${`Pigment ${id}`} .value=${ramp[2 * i]}
+                aria-description="Set this pigment at the source and throughout the current print."
+                @input=${(e: Event) => this.tune(dyePatch(id, (e.currentTarget as HTMLInputElement).value))}>
+              <b>${id}</b><code>${ramp[2 * i]}</code>
+            </label>
+            ${this.page === 'Pigments' ? html`<button class="probe" type="button" aria-label="Probe ${id}"
+              aria-description="Sample pigment ${id} from the scene. Drag a line for all three colors."
+              @click=${() => this.command({ pigment: id })}>${icon('probe', 18)}</button>` : ''}
+          </div>`)}
+        </section>
+        <studio-tabs .tabs=${tabs} .selected=${this.page} label="Dye controls"
+          @change-view=${(e: CustomEvent<View>) => { this.page = e.detail }}>
+          <i slot="artwork" aria-hidden="true" style=${`background:linear-gradient(90deg in srgb-linear,${ramp.join(',')})`}></i>
+          ${this.panel(s)}
+        </studio-tabs>
       </div>
-      ${this.sliders('dyeVeins', 'dyeOpacity', 'dyePaper')}
-      <settings-details heading="Palette colors">
-        <i class="ramp" style=${`background:linear-gradient(90deg in srgb-linear,${ramp.join(',')})`}></i>
-        <button type="button" class="replay" aria-description="Use the first, middle and last active palette colors for pigments A, B and C."
-          @click=${() => this.tune(loadPigments(s))}>Use Color palette</button>
-      </settings-details>
-    `
+    </article>`
   }
 }
-customElements.define('dye-controls', DyeControls)
+customElements.define('chroma-flow', ChromaFlow)

@@ -11,6 +11,8 @@ export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
+import { liquidSwatches } from './liquid-swatches'
+import samples from './styles/selection-swatches.css'
 import selectStyles from './styles/select.css'
 import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
@@ -123,9 +125,12 @@ export class FlowSelect extends LitElement {
   declare field: SettingKey<string>
   declare value: string
   declare options: readonly string[]
-  static override styles = [focusStyles, selectStyles]
+  static override styles = [focusStyles, selectStyles, samples]
+  private get swatches() {
+    return this.field === 'liquid' || this.field === 'liquidB' ? liquidSwatches : undefined
+  }
   private readonly option = (o: string) =>
-    html`<option value=${o} .selected=${o === this.value}>${(this.field === 'liquid' || this.field === 'liquidB') && o === 'Liquid metal' ? 'Mercury · Liquid metal' : o}</option>`
+    html`<option value=${o} .selected=${o === this.value} style=${this.swatches?.[o] ?? nothing}>${(this.field === 'liquid' || this.field === 'liquidB') && o === 'Liquid metal' ? 'Mercury · Liquid metal' : o}</option>`
   private choices() {
     if (this.field !== 'theme') return this.options.map(this.option)
     const groups = new Map<string, string[]>()
@@ -145,8 +150,8 @@ export class FlowSelect extends LitElement {
         <label data-tip=${advice[this.field]} for="v">${this.label}</label><slot></slot>
       </div>
       <div class="input" data-tip=${advice[this.field]}>
-        ${this.field === 'liquid' ? icon('droplet', 18) : ''}
-        <select
+        ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[this.value]}></span>` : nothing}
+        <select ?data-swatches=${!!this.swatches}
           id="v"
           aria-label=${this.label}
           aria-description=${advice[this.field]}

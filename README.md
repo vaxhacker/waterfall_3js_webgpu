@@ -17,7 +17,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 **Running on a smaller GPU?** Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a lighter scene or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
-[Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](docs/reviews/WINDOWS-18.md) · [Scene comparisons](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
+[Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](docs/reviews/WINDOWS-18.md) · [Scene comparisons](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
 **Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/reviews/RIVERIA-18.md) and try *Palm Springs ’86* under the same fall.
 
@@ -121,7 +121,7 @@ Open **Apps → [K0LORS](docs/COLOR.md)** or press **G**. Under **Materials**, c
 
 [![K0LORS material swatches, strength, brightness, saturation, hue and color plane](docs/studio/kolors.webp)](docs/COLOR.md)
 
-Try a moving pigment instead with [dye in the river](docs/DYE.md). A material edit colors the entire selected surface. Dye travels with the current.
+In **Apps → Chroma Flow**, release [dye in the river](docs/DYE.md). A material edit colors the entire selected surface. Dye travels with the current.
 
 ## Follow a drop
 
@@ -152,7 +152,7 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 
 [![Four connected columns of amber, maple syrup over the rim, honey strands and a single dark molasses thread](renders/Sugar-house.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl)
 
-[Play Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) or start with [Maple After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy). Change temperature, stretch, sheen and landing coils, then try the same pour with [honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vfmdk9) or [molasses](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xu5r64). The [syrup notes](docs/SYRUP.md) explain the optical and viscosity references. **Fluid → Liquid mixer** blends any two of 17 materials.
+[Play Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) or start with [Maple After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy). Open **Apps → Walker House** to change temperature, stretch, sheen and landing coils, then try the same pour with [honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vfmdk9) or [molasses](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xu5r64). The [syrup notes](docs/SYRUP.md) explain the optical and viscosity references. **Apps → Liquid Love** blends any two of 17 materials.
 
 ## Perform a scene
 

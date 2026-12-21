@@ -1,12 +1,16 @@
 # Dye and flow prints
 
-Open [Before the Plunge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p0cm88) and choose **Fluid › Dye & flow prints › Kingfisher**. Watch the blue, amber and turquoise cross the lip together. At the foot of the fall the outer threads can travel in different directions.
+Open [Before the Plunge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p0cm88) and choose **Apps › Chroma Flow › Kingfisher**. Watch the blue, amber and turquoise cross the lip together. At the foot of the fall the outer threads can travel in different directions.
 
 ![Three colors crossing a mossy river, pouring over the lip and turning in the pool](dye/travel.webp)
 
+![Chroma Flow with three pigments, a live pulse and controls for each pigment](studio/chroma-20.webp)
+
+The crosshair marks the source. Drag it in the trace or use **Pick source** in the scene. **Study** means the trace is an example. **Live** shows the simulation’s current pigment rows. **Hold print** freezes those rows.
+
 ## Follow one pulse
 
-1. Choose **River view** to open the channel and frame it from above. Set **Dye feed** to **Manual** and choose **Clear dye**.
+1. In **Chroma Flow** set **Dye feed** to **Manual** and choose **Clear dye**. To see the channel from above, open **Apps › GR1PH4ND** and choose **River view**. The shot leaves the river and lens settings alone.
 2. Pause with Space. Choose **Pick source** and click on the upper river. You can also aim with the arrow keys and press Enter. A drop appears at the picked point. Escape cancels the pick.
 3. Resume with Space. The rest of the dose enters the current over **Pulse duration**. Press **Dose now** to repeat it. **Source upstream** measures from the lip to the head of the river. **Source across** measures from the center out to either bank.
 4. For a second way to start, press P and pin a point on the upper river. Choose **Drop dye here**. This starts Manual when dye is off and preserves an active feed.
@@ -23,7 +27,7 @@ The three recipes enable the river and replace the dye controls. They keep the e
 
 ## Start with a river full of ink
 
-Open [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl). Set **Source & timing › Dye lead-in** between zero and eight seconds. **Fill now** replaces the current trace. **Undo clear** brings the previous one back.
+Open [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl). In **Chroma Flow**, set **Source › Dye lead-in** between zero and eight seconds. **Fill now** replaces the current trace. **Undo clear** brings the previous one back.
 
 The lead-in runs a short private copy of the transport clock. Waterfall time, camera and percussion stay put. It works for **Pulse** and **Continuous** feeds, including a held opening. Old arrivals stay silent and the first live pulse can still trigger a key. Clearing a print and saving the empty scene will keep the river clear on restore. For the full instrument see [Living Score](LIVING-SCORE.md).
 
@@ -33,7 +37,7 @@ The lead-in runs a short private copy of the transport clock. Waterfall time, ca
 
 Choose **Hold print** to stop the pigment, its feed and decay while the rest of the scene moves. You can still edit the swatches, **Dye opacity**, **Marble veins** and **Paper finish**. A higher paper setting replaces reflections with a warm matte ground. Set **Marble veins** to zero to see smooth concentration changes.
 
-**Print view** aims the manual camera down at the pool from 2.8 m, focuses there and sets **Lens blur** to zero. Zoom or move the camera to crop. Rocks, leaves, mist and spray remain part of the scene. Use Space to freeze the whole picture. **Photo** opens the existing studio. Choose a 3840 px long edge and **Frozen** shutter for a 4K still. Reopen the exported PNG to recover its scene, pigments and clock. Scene JSON and scene links retain the active field too. Use JSON if a large scene exceeds the link budget.
+**Apps › GR1PH4ND › Print view** aims the manual camera down at the pool from 2.8 m. For sharp detail across the frame, set **Lens blur** to zero in **Apps › LENS**. Zoom or move the camera to crop. Rocks, leaves, mist and spray remain part of the scene. Use Space to freeze the whole picture. **Photo** opens the existing studio. Choose a 3840 px long edge and **Frozen** shutter for a 4K still. Reopen the exported PNG to recover its scene, pigments and clock. Scene JSON and scene links retain the active field too. Use JSON if a large scene exceeds the link budget.
 
 Both pictures are native 1152 × 648 WebGPU views at High quality. To try the first framing, use Kingfisher with **Dye width** 0.94 m, **Dye dose** 1.26×, **Source sweep** 21%, **Sweep period** 3.7 s and **Dye opacity** 92%. The manual camera looks at (−0.72, 3, −2.15) from 15.5 m, with 17° yaw and 48° pitch.
 
@@ -41,9 +45,8 @@ For the print, start with [Hidden Sanctuary](https://vaxhacker.github.io/waterfa
 
 ## Color and sound
 
-- Click any pigment swatch, or open **Pigment colors** for hue, saturation and lightness. **Probe A**, **Probe B** and **Probe C** sample a single color. Drag a line to take A, B and C from the start, middle and end of that line. Probe uses the selected Display or Scene source and sample area.
-- **Color & zones › Send to Color** installs a five-stop ramp with linear-light midpoints between the pigments. **Keep sends** preserves the zone assignments. Picking a single zone replaces the palette sends. Undo that transfer in Color. **Use Color palette** imports the outer and middle active stops into the pigments.
-- **Mask dyed** and **Mask clear** set **Dye opacity** and **Paper finish** to zero and use the trace as a stencil. Try changing the brightness of **Pool & river** or **Waterfall** in Color. A positive **Dye mask** favors stained water. A negative value favors the clear water. Zero removes this stencil. Raise **Dye opacity** to see the pigments again. The stencil multiplies Color's height, wetness and speed selection on these water surfaces. Probe and effect sends keep all seven material weights.
+- Click any pigment swatch, or open **Pigments** for hue, saturation and lightness. **Probe A**, **Probe B** and **Probe C** sample a single color. Drag a line to take A, B and C from the start, middle and end of that line. Probe uses the selected Display or Scene source and sample area.
+- On **Pigments**, **Use K0LORS palette** copies the first, middle and last active palette colors into A, B and C. Changing the pigments later leaves that palette intact.
 - Map a beat to **Dye dose** or a slow oscillator to **Source across**. For the return path, choose the **Pigment** scene signal to follow arrivals or its trigger to play an accent at a pulse head. The first filament of each dose can fire once, subject to the scene threshold and cooldown. These signals use simulation time and need no microphone. Hold, bypass and solid ice silence the pickup.
 
 ## Travel and mixing

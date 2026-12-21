@@ -55,6 +55,9 @@ const shapes: Record<Variety, Shape> = {
   },
 }
 
+// Reuse the same silhouettes in the Growroom illustrations.
+export { shapes as hempShapes }
+
 export function hempUniforms(s: Settings) {
   if (s.hempForm === 'Classic fans') return [0, 0, 0, 0, 1, 1, 1, 0]
   const { leaf, plum, frost } = shapes[s.hempForm]

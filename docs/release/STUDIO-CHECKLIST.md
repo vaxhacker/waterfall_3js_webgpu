@@ -4,6 +4,16 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Preview 20 · in review
+
+- [x] [Liquid Love and Walker House](../reviews/WATER-20.md) blend and shape liquid without a separate material state. Check 17 × 17 combinations, the A and B endpoints, marbling and the syrup view with plain water selected.
+- [x] Compare 22 frames at a fixed camera and time. Preserve scattered light from unresolved syrup bubbles. Sweep 221,400 WebGPU samples and compare with numerical integration. Confirm Air at zero removes both bubble populations.
+- [x] [Chroma Flow](../DYE.md) has 28 pigment and print controls. **GR1PH4ND** has 25 camera controls. Keep camera, dye, river and lens changes independent. Reset shot restores the starting view in the comparison fixture.
+- [x] [Growroom](../reviews/WATER-20.md#growroom) previews the banks and a magnified specimen. Check all 16 settings, the toggle and locked details. Move existing search paths, test 6,852 controls and 6,704 mappings.
+- [x] TypeScript, production build, catalog and error-level lint passed. All 34 new code and test files checked at warning level. Node passed 511, 455 and 87 cases, with two GPU-only skips. Software Dawn passed 22 of 22 suites.
+- [x] Chrome passed the full interface run, 328 toolbar layouts and the compact WebGPU controls run, including camera, landscape, and stick changes. Phone checks use viewport emulation.
+- [ ] Confirm the hosted files and version.
+
 ## Preview 19 · published
 
 - [x] [Sens0R](../audio/SENSOR.md) owns the ten independent signals, contacts and the continuous Water pickup. Check Rain → Spray with another route present, the phone layout, external capture replacement and the shared input detector.
@@ -26,7 +36,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Remaining work by release
 
-- **1.4 studio devices** · Liquid Love, Walker House, GR1PH4ND, Chroma Flow, Growroom, SCENE.EXE, JUL1A FRACTER, Beamz and ALT4R. Keep current controls accessible until each replacement is verified.
+- **1.4 studio devices** · SCENE.EXE, JUL1A FRACTER, Beamz and ALT4R. Keep current controls accessible until each replacement is verified.
 - **1.4 environment and capture** · [Flood Memory and the waterline](ROADMAP.md), two original architecture studies and continued hardware checks.
 - **1.5** · Evolving fronts, envelope followers, branching history and a tour timeline.
 - **1.6** · Streaming and social capture. The [schedule](ROADMAP.md) keeps the later releases separate.
@@ -199,8 +209,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Make Probe movable and keep it within reach when the viewport changes. Reuse window motion and verify dragging in Chrome.
 
 - [x] Waterfall Designer leads Apps. Live shape, lip, flight, direction, flow envelope, laminar jet, sputter and atomizer share the scene settings. Keep Droplets independent.
-- [ ] App nicknames only. Preserve search by plain language and source names. GR1PH4ND for fluid motion. Walker House for syrups. Chroma Flow for dropping color or liquid into the current and tracing it.
-- [ ] Growroom for vegetation. Cannabis greenhouse styling, visible leaf response, foliage, growth and canopy placement.
+- [x] App nicknames only. Preserve search by plain language and source names. GR1PH4ND for camera motion. Liquid Love and Waterfall Designer control fluid motion. Walker House for syrups. Chroma Flow for dropping color or liquid into the current and tracing it.
+- [x] Growroom for vegetation. Greenhouse styling, visible leaf response, foliage and planting pattern. Growth and vine controls stay in World.
 - [x] Spectrascope. Waterfall and forest styling, selectable real audio views and sources. Avoid synthetic activity when stopped or silent.
 - [x] Stronger visual identity for SKYYB0X1000.
 - [x] Live toolbar indicators for Input, Mixer and Color. Use the existing signals only. Respect reduced motion and inactive windows.
@@ -221,7 +231,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [ ] Measure frame pacing, activation, slider input latency, rack scrolling and scene changes. Rerun independently of other browser work.
 - [ ] Riveria. Preserve the camera. Review waterline, tile scale, deck, caustics, reflections and the seams with liminal, industrial and outdoor spaces. Restyle the pool editor as a 1980s pool advertisement.
-- [ ] Liquid Love. One fluid designer for existing liquids, blends and their physical response. Explore a 1970s soul sleeve and a live pour.
+- [x] [Liquid Love](../reviews/WATER-20.md#liquid-love). One window for existing liquids, blends and their physical response, with a 1970s soul sleeve and a live pour.
 - [ ] Stronger photographic Darkroom faceplate. Check film, exposure, stock, grain and lens settings in the scene.
 - [ ] Check Orrery activation in manual scenes. Keep the current planet in frame when switching to orbits where feasible. Proposed Planetary Study combines the views.
 - [x] Compact mixer. Strips alone or strips and rack. Match each vertical strip to the foldable horizontal version in Apps.

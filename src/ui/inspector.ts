@@ -2,7 +2,6 @@ import { materialSends } from './zone-sends'
 import { WindowMotion } from './window-motion'
 import './control-path'
 import './pressure'
-import './liquid-mixer'
 import './scene-recipe'
 import './parameter-bank'
 import './wet-patterns'
@@ -18,7 +17,6 @@ import { machineBank } from './machines'
 import { printBank } from './printmaking'
 import { maskBank } from './mask'
 import { neonBank } from './neon'
-import { syrupBank } from './syrup'
 import { pineBank } from './evergreen'
 import { airBank } from './airjet'
 import { orbitBank } from './orbits'
@@ -36,7 +34,6 @@ import { veilBank } from './veil'
 import { stationControlsFor } from './station'
 import { stationRoof } from '../sim/station'
 import { waterfrontBank } from './waterfront'
-import { framingKeys } from '../sim/framing'
 import inspectorStyles from './styles/inspector.css'
 import { steamKeys } from '../sim/steam'
 import './motes'
@@ -48,7 +45,6 @@ import './color'
 import './optics'
 import './pour'
 import './river'
-import './dye'
 import './skipping'
 import './sidechain'
 import { fluorescentBank, lampBanks } from './lighting'
@@ -70,7 +66,7 @@ const tabHelp = {
   Quick: 'Edit this scene’s non-default settings and mapped controls in one list.',
   Fluid: 'Shape the falls, adjust the current and ripples, or trace the flow with dye. Set up pouring and skipping stones here.',
   World: 'Set the landscape, sky, plants, animals and lights. Find Wet patterns and branching vines here.',
-  Motion: 'Choose a camera path and animate the plants, leaves and waves.',
+  Motion: 'Set the simulation rate, air currents, foliage motion and wave patterns.',
   Sound: 'Use audio or water to move sliders. Open Mixer to hear and adjust the instruments, EQ and reverb.',
   Render: 'Adjust print effects, lens flare and quality.',
 }
@@ -248,32 +244,19 @@ export class FlowInspector extends SettingsPanel {
         <small>Generate and balance the sounds you hear.</small>
       `
     if (this.tab === 'Motion')
-      return html` ${this.control('path')}
-        ${this.sliders('timeScale', 'intro', 'settle', 'breath', 'breathPeriod')}
-        <button class="replay" @click=${() => emit(this, 'replay', null)}>Replay entrance</button>
-        ${this.group('Starting view', () => html`<small>Set a view distance above zero to frame the opening shot.</small>${this.sliders(...framingKeys)}`)}
-        ${this.group('Camera travel', () => html`
-          ${this.sliders('drift', 'panArc', 'tiltArc', 'rollArc', 'push', 'crane', 'smoothing', 'zoomRise', 'bankGuard', 'bankSpace', 'bankLookahead', 'roll')}
-          ${this.control('bars')}${this.control('inverted')}
-          <small>Fly with WASD and Q / E. Shift boosts speed. R resets the camera.</small>
-        `)}
+      return html`
+        ${this.slider('timeScale')}
         ${this.group('Wind & fog machines', () => html`<parameter-bank .bank=${airBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Heat shimmer', () => this.sliders('shimmerAir', 'shimmerRate', 'shimmerSize', 'shimmerLine'))}
         ${this.group('Plant movement', () => this.sliders('sway', 'bearing', 'windScale', 'flutter', 'hempFlex', 'grassFlex', 'fernFlex'))}
         ${this.group('Leaf shower', () => this.sliders('leafFall', 'leafSize', 'leafSpeed', 'leafLift', 'leafCurl', 'twirl', 'swirl', 'leafSpread', 'leafDepth', 'leafClusters', 'leafGold', 'autumn'))}
-        ${this.group('Experimental math', () => html`${this.control('pattern')}${this.sliders('pi', 'folds', 'rate', 'frequency', 'amplitude', 'chaos')}<button class="replay" @click=${() => this.tune({ pi: Math.PI })}>Restore π</button>`)}
-        <small
-          >Reduced motion on your device disables automatic sway. Drift arc and pitch affect the Drift
-          path.</small
-        >`
+        ${this.group('Experimental math', () => html`${this.control('pattern')}${this.sliders('pi', 'folds', 'rate', 'frequency', 'amplitude', 'chaos')}<button class="replay" @click=${() => this.tune({ pi: Math.PI })}>Restore π</button>`)}`
     if (this.tab === 'Fluid')
       return html`
         ${this.control('liquid')}
         ${this.settings.liquid === 'Magma' ? this.sliders('magmaHeat', 'crust') : this.settings.liquid === 'Kool-Aid' ? this.sliders('sugar') : ''}
-        ${this.group('Liquid mixer', () => html`<liquid-mixer .settings=${this.settings} .pins=${this.pins}></liquid-mixer>`)}
         ${this.group('Whirlpool', () => html`<preset-picker .recipes=${whirlRecipes} .settings=${this.settings} subject="whirlpool"></preset-picker>${this.sliders('whirlSpeed', 'whirlRadius', 'whirlX', 'whirlZ', 'whirlDraw', 'whirlDepth', 'whirlFoam', 'whirlArms')}`)}
         ${this.group('Upstream river', () => html`<river-controls .settings=${this.settings} .pins=${this.pins}></river-controls>`)}
-        ${this.group('Dye & flow prints', () => html`<dye-controls .settings=${this.settings} .pins=${this.pins}></dye-controls>`)}
         ${this.group('Pour nozzle', () => html`<pour-controls inline .settings=${this.settings} .pins=${this.pins}></pour-controls>`)}
         ${this.group('Splash patterns', () => html`<splash-controls inline .settings=${this.settings} .pins=${this.pins}></splash-controls>`)}
         ${this.group('Rock skipping', () => html`<skip-controls inline .settings=${this.settings} .pins=${this.pins}></skip-controls>`)}
@@ -284,12 +267,11 @@ export class FlowInspector extends SettingsPanel {
             ${this.sliders('ripple', 'rippleSize', 'rippleRate', 'rippleDecay', 'rippleBands', 'rippleSharp', 'rippleDrift', 'rippleSkew', 'rippleEcho', 'rippleTwist', 'rippleFoam', 'rippleGlint','rippleScatter')}
           `,
         )}
-        ${this.sliders('fluidity', 'viscosity', 'tension', 'vibrance')}
+        ${this.sliders('fluidity', 'vibrance')}
         ${this.group('Boiling & mud', () => html`<small>Heat above the boiling point to activate vents. Ice suppresses boiling.</small><button class="replay" @click=${() => this.tune({ temperature: this.settings.boilingPoint + 15, freeze: 0 })}>Bring to boil</button>${this.sliders('temperature', 'boilingPoint', 'ventCount', 'ventSpread', 'ventZ', 'bubble', 'boilRate', 'boilKick', 'vapor', 'clay', 'mineral')}`)}
         ${this.group('Hydrodynamics', () => this.sliders('turbulence', 'plunge', 'chop', 'eddies', 'gravity', 'damping'))}
         ${this.group('Effluent', () => html`<parameter-bank .bank=${effluentBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Sand grains', () => html`${this.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => this.tune(withLiquid('Sand'))}>Switch to sand</button>` : ''}${this.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}`)}
-        ${this.group('Honey, maple & molasses', () => html`<parameter-bank .bank=${syrupBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Suspended spheres', () => html`<parameter-bank .bank=${sphereBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Mercury', () => html`<parameter-bank .bank=${mercuryBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Oil & glue', () => html`<small>Choose a finish to switch to oil. Stretch narrows both oil and glue as they fall.</small><preset-picker .recipes=${oilRecipes} .base=${oilBase} .settings=${this.settings} subject="liquid and oil finish"></preset-picker>${this.sliders('filmNm', 'oilShine', 'slickScale', 'slickRate', 'slickCurl', 'slickBreak', 'slickEdge', 'slickBands', 'slickRough', 'slickMirror', 'necking', 'resinBubbles')}`)}
@@ -314,7 +296,7 @@ export class FlowInspector extends SettingsPanel {
           <button class="replay" @click=${() => emit(this, 'open-instrument', 'droplets')}
             title="Edit size distribution, shape and motion in a separate window">Open Droplets ↗</button>`)}
         ${this.group('Stones & balls', () => html`${this.control('ball')}${this.sliders('radius', 'dropHeight', 'bounce', 'force', 'spin', 'wake', 'skipMist', 'buoyancy')}`)}
-        ${this.group('Advanced physics', () => this.sliders('travel', 'waveK', 'phase', 'harmonic', 'ior', 'density', 'absorption'))}
+        ${this.group('Advanced physics', () => this.sliders('travel', 'waveK', 'phase', 'harmonic'))}
       `
     if (this.tab === 'World')
       return html`
@@ -369,21 +351,6 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Ice waterfall', () => this.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency'))}
         ${this.group('Steam & cooling', () => html`${this.sliders('steam', ...steamKeys)}`)}
         ${this.group('Campfire & steam', () => html`<fire-controls .settings=${this.settings} .pins=${this.pins}></fire-controls>`)}
-        ${this.group('Vegetation & hemp', () => html`
-          ${this.control('foliage')}${this.control('plantLayout')}
-          ${this.sliders('plantVariation', 'rootShade', 'shrubs', 'grass', 'foreground', 'hemp')}
-          ${this.control('hempForm')}
-          <small>${!this.settings.foliage
-            ? 'Turn on bank vegetation to see hemp.'
-            : this.settings.hemp === 0
-              ? 'Raise Hemp density to see plants on the banks.'
-              : 'Appearance changes only hemp on the banks. Height and spread scale the selected shape.'}</small>
-          ${this.sliders('hempHeight', 'hempLeaf')}
-          ${this.settings.hempForm === 'Classic fans'
-            ? html`<small>Choose a detailed appearance for the five controls below.</small>`
-            : nothing}
-          ${this.sliders('hempWidth', 'hempFlower', 'hempResin', 'hempFiber', 'hempTint')}
-        `)}
         ${this.group('Light in mist', () => html`<preset-picker .recipes=${beamRecipes} .settings=${this.settings} subject="lamp mist"></preset-picker>${this.sliders('lampMist', 'lampReach', 'lampScatter', 'lampTexture', 'lampFlare')}`)}
         ${lampBanks.map((bank) => this.group(bank.title, () => html`
           <light-placement .lamp=${bank.id} .settings=${this.settings}></light-placement>

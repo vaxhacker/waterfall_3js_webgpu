@@ -1,0 +1,65 @@
+.liquid-drop, select[data-swatches] option[style]::before, select[data-swatches][style]::before {
+  content: '';
+  pointer-events: none;
+  width: 27px;
+  flex: 0 0 27px;
+  height: 20px;
+  border-radius: 47% 54% 49% 51% / 58% 58% 44% 46%;
+  background:
+    radial-gradient(ellipse 21% 13% at 31% 21%, #fff 15%, transparent 95%),
+    radial-gradient(ellipse 44% 28% at 57% 79%, #fff7, transparent),
+    radial-gradient(ellipse closest-side, transparent 36%, #210a0e75 87%, #fff8),
+    linear-gradient(112deg, var(--pour-a) 0 var(--pour-stop), var(--pour-b) var(--pour-stop));
+  box-shadow: 0 1px 2px #050812a0, inset 0 0 0 1px #ffffff9e;
+}
+.liquid-drop { position: absolute; left: 8px; z-index: 1; }
+.liquid-drop + select { padding-left: 42px; }
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  select[data-swatches], select[data-swatches]::picker(select) { appearance: base-select; }
+  select[data-swatches] {
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  select[data-swatches]::picker-icon { margin-left: auto; }
+  .liquid-drop + select::picker-icon { display: none; }
+  select[data-swatches]::picker(select) {
+    min-width: min(100vw - 10px, max(anchor-size(width), 236px));
+    max-height: min(58dvh, 460px);
+    margin-block: 3px;
+    color-scheme: dark;
+    background: #211317;
+    border: 1px solid #c08058;
+    border-radius: 7px;
+    box-shadow: 0 8px 21px #0c050b85;
+    padding: 4px;
+    scrollbar-width: thin;
+  }
+  select[data-swatches] option:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font: 530 14px/1.2 system-ui, sans-serif;
+    min-height: 34px;
+    background: transparent;
+    color: #fff3d8;
+    border-radius: 4px;
+    padding: 4px 7px;
+    cursor: pointer;
+  }
+  select[data-swatches] option:disabled { color: #cebda8; cursor: default; }
+  select[data-swatches] option:checked { background: #4a2621; color: #ffdb85; }
+  select[data-swatches] option:is(:hover, :focus-visible):enabled {
+    background: #723521;
+    outline: 1px solid #fece91;
+    outline-offset: -1px;
+    color: white;
+  }
+  select[data-swatches] option::checkmark { order: 1; margin-left: auto; }
+  @media (pointer: coarse) {
+    select[data-swatches] option:not([hidden]) { min-height: 44px; }
+  }
+}

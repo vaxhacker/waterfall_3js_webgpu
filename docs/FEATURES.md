@@ -16,7 +16,7 @@ Checked features are implemented. The notes identify the model used and the rema
 ## Release 1.3
 
 - [x] [Foam and water contact](WHITEWATER.md) carries both bubble coverage and liquid fraction through the current. Drainage, replenishment, film thickness, fine bubbles, impact ripples and raft sorting are independently adjustable. The submerged stream loses its air boundary progressively. A local depth estimate restores the water path behind the thinning jet.
-- [x] **Motion → Camera travel** can lift an orbit above the bank, keep the subject distance fixed and anticipate turns. Hidden Sanctuary enables it. The [height field](../src/sim/terrain.ts) covers solid banks and rocks. It cannot model overhangs or the gap between leaves.
+- [x] **Apps → GR1PH4ND** can lift an orbit above the bank, keep the subject distance fixed and anticipate turns. Hidden Sanctuary enables it. The [height field](../src/sim/terrain.ts) covers solid banks and rocks. It cannot model overhangs or the gap between leaves.
 - [x] [Match cuts and camera moves](MATCH-CUTS.md) align two moving landmarks in Tours and manual A/B. Beat cues have a deadline.
 - [x] [Color](COLOR.md) adds hue bands, a palette, scope, mask view and zone sends. A/B can send light from the second world through the first world's liquid or show the second scene on selected materials.
 - [x] [The Rain Camera](rain-camera.md) introduces eight slow scenes and five synthesized figures.
@@ -59,8 +59,9 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Release 1.1
 
-- [x] **[Scenes and tours](CATALOG.md)**. The index has 430 scenes and 60 tours with 419 cues. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
+- [x] **[Scenes and tours](CATALOG.md)**. The index lists each scene and the timing and cue count of each tour. Stable short IDs open either. The scene recipe tests rebuild each preset and cue from settings and routes. The [guide](GUIDE.md) covers UI paths and keyboard controls.
 - [x] **[Whitewater](../src/gpu/cataract.wgsl)**. Rolled crests, refracted background, grazing reflections, air pockets, shear, downstream breakup, spray at the toe and rafts of foam share the discharge and surface controls. A separate transparent pass preserves the waterline. [View the three angles](../renders/River-to-pool.webp).
+- [x] **[Five studio windows](reviews/WATER-20.md)**. Liquid Love blends materials. Walker House shapes viscous threads. Chroma Flow traces dye. GR1PH4ND moves the camera. Growroom changes the plants along the bank.
 - [x] **[17 materials](../src/sim/liquids.ts)**. Check all 289 mixer combinations. [Sugar House](SYRUP.md) adds transmission, temperature, folding, gloss and coiling. Oil, magma, flowing sand and effluent use distinct shading and response models.
 - [x] **[Fire and snow](../renders/Fire-in-snow.webp)**. A separate flame pass, snow melt and integrated motion clocks keep sparks and wind moving smoothly. A stronger gust changes velocity without restarting the weather. Fan, fog machine, barrel fires and steam all have inspector controls.
 - [x] **[Illustrated scenes](reviews/ART-DIRECTION.md)**. Includes 80s cartoon, a continuous Anime cel-to-digital control, DOS adventure, ink separation, scratchboard, monochrome, oils, studio CGI, [early-web 3D](../renders/Wire.webp), old desktop themes and [classic screensavers](../renders/Idle-time.webp). [Julia After Rain](../renders/Julia.webp) uses the equation controls with the demo selector off.
@@ -113,7 +114,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Parameter help** covers every setting, with hover and focus tips and accessible descriptions for the controls.
 - [x] **Time scale modulation** uses a separate LFO clock to avoid slowing the oscillator with its own output. Pause and step act on both clocks.
 
-- [x] **430 scenes across 61 categories** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default. 333 scenes start in the highest material mode.
+- [x] **[Scene collections](CATALOG.md#scenes)** in a wide, searchable gallery with a watch note for each title and an independent, animated WebGPU preview on desktop hover or keyboard focus. Hidden Sanctuary opens by default.
 - [x] Set hold, fade-out and fade-in on each stop of a named tour. Stops can contain the full scene, including edits, or refer to a preset.
 - [x] **Parameter morphs** animate sliders and lighting with simultaneous or staggered easing. Viscosity, density and ISO use logarithmic interpolation. Landscape dimensions and categorical settings switch at the handoff.
 - [x] **Four LFOs** have independently routable targets, six waveforms including Hold and Smooth random, phase, depth, tempo sync, self-routing and cross-routing with a one-control-step delay. Each channel includes attack, decay, sustain level and duration, release, retrigger and looping. The LFO clock is saved in scene snapshots.

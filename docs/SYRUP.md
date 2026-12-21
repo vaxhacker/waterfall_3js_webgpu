@@ -1,6 +1,10 @@
 # Sugar House
 
-Play [Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) for four real-time pours. In **Fluid → Honey, maple & molasses**, the four maple recipes hold the bath at 20 °C so you can compare colours. Each recipe resets Liquid B share to zero. To blend, set up the first liquid and then raise the share in **Liquid mixer**.
+Play [Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) for four real-time pours. In **Apps → Walker House**, the four maple recipes hold the bath at 20 °C so you can compare colours. Each recipe resets Liquid B share to zero. To blend, set up the first liquid and then raise the share in **Apps → Liquid Love**.
+
+![Walker House with Maple ribbon and the temperature, optics and landing controls](studio/walker-20.webp)
+
+With plain water in the scene, Walker House shows a maple sample labeled **Preview only**. Choose a syrup preset to change the waterfall. The bottom row contains shared settings, so adjusting viscosity or splash can change the current liquid even with no syrup in the scene.
 
 ## Colour and sheen
 
@@ -14,6 +18,10 @@ Play [Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) f
 | Very Dark | Below 25% | 16% |
 
 The renderer converts that reference to optical depth with `−ln(T)`. It approximates red and blue absorption and shortens the optical path for a waterfall-sized scene. **Candy gloss** controls highlights. **Backlight** brings out thin edges. In either photorealistic style, enable tracing at Medium or High quality to see the terrain bend through the falling syrup. Screen-space refraction uses a fallback beyond the frame.
+
+## Air in the strand
+
+Raise **Air** and inspect the strand close up. **Radius** sets the largest pocket, **Size bias** shifts the distribution and **Fine bubbles** adds a second population. Each resolved lens has a reflected rim. As the view pulls back, the [area estimate](reviews/WATER-20.md#what-happens-to-the-small-bubbles) takes over. Set Air to zero to remove both.
 
 ## Motion and limits
 

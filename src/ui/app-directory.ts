@@ -32,10 +32,30 @@ const entries = {
     'swimming pools basin mosaic baths industrial',
     'M2 16q3-3 6 0t6 0t6 0M2 21q3-3 6 0t6 0t6 0M6 13V5a3 3 0 0 1 6 0m2 8V5a3 3 0 1 1 6 0M6 8h8M6 12h8',
   ],
+  liquid: [
+    'liquid mixer blend mixing water oil ratio marbling viscosity density fluidity refraction surface tension',
+    'M12 21S2 15 2 8.7a5.3 5.3 0 0 1 10-2.5 5.3 5.3 0 0 1 10 2.5C22 15 12 21 12 21ZM3 11q3-3 9 0t9 0M8 8h.2',
+  ],
+  walker: [
+    'syrup syrups maple honey molasses treacle pouring thermal drag transmission bubbles coils',
+    'M7 2h10l-2 5H9ZM9 7q0 4-3 7m9-7q0 4 3 7M12 8v8m-3-2c-9 3 15 4 6 0M6 17c-11 6 23 6 12 0',
+  ],
+  chroma: [
+    'dye tracer tracers flow prints pigment ink marbling stream pulse river source print',
+    'M12 2C9 7 4 11 4 15a8 8 0 0 0 16 0c0-4-5-8-8-13ZM5 12q3-3 7 0t7 0M4 16q3-3 8 0t8 0M7 20q2-3 6-1t6 0',
+  ],
+  grip: [
+    'grip hand griphand camera motion path travel framing entrance drift orbit crane dolly roll starting view',
+    'M2 6h13v9H2zM15 9l6-3v9l-6-3M8 15v3l-4 4m4-4 4 4M4 3h8M1 10h4',
+  ],
   droplets: ['spray drops water shape', 'M13 2C10 7 5 12 5 15a7 7 0 0 0 14 0c0-4-4-7-6-13ZM8 15q0 3 3 4'],
   orrery: [
     'planet sun moon tide sky orbit',
     'M6 9a7 7 0 1 1 5 10M4 16C-5 20 9 8 17 6s6 2-3 7S1 20 2 17M6 5h.1',
+  ],
+  growroom: [
+    'vegetation greenhouse foliage plants hemp fan leaf leaves grass shrubs forest garden cannabis bank',
+    'M12 22v-5M12 17Q3 20 1 13q5 0 8 2Q3 10 4 5q6 4 7 9Q8 6 12 1q4 5 1 13 1-5 7-9 1 5-5 10 3-2 8-2-2 7-11 4Z',
   ],
   forecast: [
     'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning',
@@ -123,11 +143,12 @@ const entries = {
 
 const columns = [
   [
-    ['Scene', ['designer', 'droplets', 'resort', 'orrery', 'forecast', 'skybox', 'hall']],
-    ['Image', ['color', 'lens', 'textures', 'darkroom', 'philter', 'bash', 'saver']],
-    ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
+    ['Water', ['designer', 'liquid', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Scene', ['growroom', 'orrery', 'forecast', 'skybox', 'hall']],
+    ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter', 'bash', 'saver']],
   ],
   [
+    ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
     ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier']],
   ],

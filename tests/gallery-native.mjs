@@ -38,6 +38,7 @@ async function bundle() {
       export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
       export { reliefZoom } from './src/sim/reliefs'
       export { stocks } from './src/sim/settings'
+      export { blends, syrups } from './src/ui/liquid-programs'
       export { darkroomPrograms } from './src/sim/darkroom-programs'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -299,6 +300,15 @@ async function review(m, device, indices, variations) {
     usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
   })
   try {
+    if (process.argv.includes('--liquid-samples')) {
+      const pairs = await import('./liquid-frames.mjs')
+      const scene = { ...m.preset(0), quality, routes: {} }
+      const report = await pairs.compareLiquids(m, (label, patch, reference) =>
+        expose(m, device, renderer, output, readback, m.applyPatch(scene, patch), label, reference),
+      )
+      await writeFile(join(dir, 'liquids.json'), JSON.stringify(report, null, 2))
+      return
+    }
     if (process.argv.includes('--film-samples')) {
       const scene = { ...m.preset(indices[0] ?? 0), quality }
       for (const [i, stock] of m.stocks.entries()) {

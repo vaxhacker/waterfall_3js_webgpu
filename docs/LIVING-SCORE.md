@@ -22,7 +22,7 @@ The first shot uses the splash of the waterfall to wake up a colony of cells on 
 
 ## Make a new exchange
 
-1. Start in **Fluid → Dye & flow prints**. Pick **Madder**. Open **Source & timing** and keep **Pulse duration** shorter than **Pulse interval**. Leave room between colors for the follower to fall.
+1. Start in **Apps → Chroma Flow**. Pick **Madder**. Open **Source** and keep **Pulse duration** shorter than **Pulse interval**. Leave room between colors for the follower to fall.
 2. Under **Mixer → Water → Granular synth**, turn up the grains. Click the waveform beside a slider and choose the pink connection. Pick **Pigment level** for a continuous signal. Change its amount to a negative number to make the effect fall as more color arrives.
 3. Pick **Pigment trigger** on a second slider to get a short accent instead. An arrival at the pool starts the accent. A higher **Dye lead-in** can open a scene with a stream already in the air. The lead-in never replays old trigger events.
 4. To hear a plucked note, give **Synth level** a positive trigger amount. Under **Sound → Audio input & sidechain → Scene followers & triggers** adjust **Scene threshold**, **Retrigger delay** and **Trigger decay**.

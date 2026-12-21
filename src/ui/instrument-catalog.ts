@@ -25,7 +25,10 @@ import { grainKeys } from '../sim/grain-studies'
 import { chantControls } from '../sim/chant-score'
 import { aviaryKeys } from '../sim/aviary'
 import { sensorKeys } from './sensor-layout'
+import { detailGate, growroomKeys } from './growroom-settings'
+import { chromaKeys, gripKeys } from './motion-layout'
 import { forecastKeys } from '../sim/regional-weather'
+import { liquidKeys, walkerKeys } from './liquid-programs'
 import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
@@ -43,7 +46,7 @@ import type { Bus } from '../sim/strip-catalog'
 
 export interface InstrumentSpec {
   title: string
-  group: 'Water' | 'Sky' | 'Video' | 'Sound' | 'Interface' | 'Modulation'
+  group: 'Water' | 'Sky' | 'World' | 'Video' | 'Sound' | 'Interface' | 'Modulation'
   bus?: Bus
   voice?: VoiceId
   monitor?: MonitoredVoice
@@ -66,6 +69,9 @@ export const instruments = {
   spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
+  growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
+  chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
+  grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
   forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
   skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
   saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
@@ -90,6 +96,8 @@ export const instruments = {
   field: { title: 'Field recorder', group: 'Sound', bus: 'Field', keys: ['audioField', ...Object.keys(fieldDials.controls)] },
   apollo: { title: 'APOLLO', group: 'Sound', bus: 'Field', voice: 'Apollo', keys: Object.keys(apollo.controls) },
   crickets: { title: 'Mushikago', group: 'Sound', bus: 'Crickets', keys: mushikagoKeys },
+  liquid: { title: 'Liquid Love', group: 'Water', keys: liquidKeys },
+  walker: { title: 'Walker House', group: 'Water', keys: walkerKeys },
   droplets: { title: 'Droplets', group: 'Water', keys: dropletKeys },
   resort: { title: 'Riveria', group: 'Water', keys: resortKeys },
   drums: {title:'Rivet',group:'Sound',bus:'Drums',keys:drumKeys},
@@ -158,6 +166,10 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
   if (key === 'filterStrength' && s.opticalFilter === 'None')
     return { focus: 'opticalFilter', hint: 'Choose an optical filter to adjust its strength.' }
   if (instrumentFor(key, s) === 'textures' && key !== 'look') return textureEntry(key as Parameter, s)
+  if (instrumentFor(key) === 'growroom') {
+    const gate = detailGate(key, s)
+    if (gate) return gate
+  }
   const sky = skyboxEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {

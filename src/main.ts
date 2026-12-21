@@ -58,6 +58,7 @@ import { cueChooser, tourHold, tourLoop } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { cache } from 'lit/directives/cache.js'
 import { Lab } from './lab'
+import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
 import { defaults, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
@@ -300,7 +301,6 @@ export class CascadeLab extends LitElement {
   }
   private dyeAction = (event: CustomEvent<DyeAction>) => {
     const { lab } = this
-    if (event.detail === 'photo') return this.takePhoto()
     if (event.detail === 'pick' || typeof event.detail === 'object') {
       if (this.probing) this.unpin()
       else this.toggleProbe()
@@ -1027,11 +1027,13 @@ export class CascadeLab extends LitElement {
     if(id === 'widget') return this.score.widgetPreview()
     if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
       .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
+    // The material preview applies the blend once, after modulation.
+    const source = id === 'liquid' || id === 'walker' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
       .airMotion=${id === 'forecast' ? lab.sim.airMotion : undefined}
-      .readTargetDistance=${this.readTargetDistance} .settings=${lab.live} .base=${this.editable}></instrument-view>`
+      .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
   }
 
   private appMenu(live: Settings) {
@@ -1069,6 +1071,8 @@ export class CascadeLab extends LitElement {
       if (motor && await motor.reveal(field)) return
       const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
       if (designer && await designer.reveal(field)) return
+      const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand>('chroma-flow, grip-hand')
+      if (device && await device.reveal(field)) return
       const { focus, hint } = instrumentEntry(field, this.lab.settings)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
       const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
@@ -1268,7 +1272,10 @@ export class CascadeLab extends LitElement {
     if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
       this.lab.camera.arrival = 0
     this.setEdited(retune(base, next, this.lab.sim.signalTime, this.lab.chain))
-    if (patch.path) this.lab.camera.clock = 0
+    if (patch.path) {
+      this.lab.camera.auto = false
+      this.lab.camera.clock = 0
+    }
     if (
       framingKeys.some((k) => patch[k] !== undefined) ||
       patch.region ||
@@ -2132,7 +2139,6 @@ export class CascadeLab extends LitElement {
                         @map-lfo=${this.mapLFO}
                         @route-amount=${this.routeAmount}
                         @tune=${this.change}
-                        @dye-action=${this.dyeAction}
                         @upstream=${() => {
                           this.setEdited(
                             applyPatch(this.editable, {
@@ -2144,10 +2150,6 @@ export class CascadeLab extends LitElement {
                           this.lab.camera.frame(this.editable)
                           this.lab.camera.arrival = this.editable.settle
                           this.updateLayout()
-                        }}
-                        @replay=${() => {
-                          this.lab.camera.arrival = 0
-                          this.lab.invalidate()
                         }}
                         @minimize=${this.togglePanel}
                         >${lab.crossfader ? html`<span slot="heading">Editing ${lab.crossfader.side}</span>` : nothing}</flow-inspector
@@ -2234,8 +2236,19 @@ export class CascadeLab extends LitElement {
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
                       .airMotion=${id === 'forecast' ? lab.sim.airMotion : undefined}
+                      .rig=${id === 'grip' ? lab.camera : undefined} .dye=${id === 'chroma' ? sim.dye : undefined}
+                      .traceRevision=${id !== 'chroma' ? undefined :
+                        sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
+                          ? sim.dye.revision : Number(sim.dye.canUndoWash)}
+                      @dye-action=${this.dyeAction} @replay=${() => {
+                        lab.camera.arrival = 0
+                        lab.invalidate()
+                      }}
+                      @reset-shot=${() => this.change(new CustomEvent('tune', {
+                        detail: shotSettings(preset(lab.crossfader?.active.index ?? this.index)),
+                      }))}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
-                      .settings=${separate ? editFrame() : live} .base=${this.editable} @open-section=${this.sectionFromInstrument}
+                      .settings=${separate || id === 'liquid' || id === 'walker' ? editFrame() : live} .base=${this.editable} @open-section=${this.sectionFromInstrument}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </instrument-view>

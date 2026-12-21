@@ -2,6 +2,14 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.20 · Five ways to shape a shot
+
+- Open Liquid Love to blend two materials. Walker House adds syrup presets, landing coils and a close view of the pour. Distant bubbles keep their soft glow as individual lenses get smaller than a pixel.
+- Chroma Flow tracks dye from the river to the pool. Drag the source or pick it in the scene. The Pigments page keeps its eyedroppers beside the three colors.
+- GR1PH4ND groups camera travel, framing and sway. Drag the plan or profile and restore the scene’s camera with Reset shot. Lens settings stay put.
+- Growroom previews the banks, leaf shape and tone. The sample stays visible while vegetation is off.
+- Apps groups the six water tools together. Search still understands the original Simulation names.
+
 ## 1.4.0-preview.19 · Sens0R, film and replay sound
 
 - Apps → Sens0R shows ten live scene signals. Map a level or hit to a control and see its actual response. Input keeps the microphone, tab, file and mixer connections.

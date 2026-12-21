@@ -79,6 +79,7 @@ export async function checkLauncher(root, page, apps) {
     ['autofocus', 'lens'],
     ['weather storms', 'forecast'],
     ['environmental sensor', 'sensor'],
+    ['vegetation', 'growroom'],
     ['steel pan', 'steel'],
     ['ambient chord', 'drone'],
   ]) {

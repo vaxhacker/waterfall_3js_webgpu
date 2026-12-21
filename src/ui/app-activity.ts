@@ -1,4 +1,5 @@
 import { sceneMask } from '../sim/scene-signals'
+import { syrupShare } from '../sim/syrup'
 import { displayActive } from '../sim/philter'
 import { html, nothing } from 'lit'
 import { activeFilter, activeProfile } from '../sim/lens-profiles'
@@ -77,9 +78,14 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'saver': return !s.saverBypass && hasSaver(s) ? 'Screensaver layers' : ''
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'designer': return s.flow ? 'Water flow' : ''
+    case 'liquid': return s.liquidMix >= 100 ? s.liquidB : s.liquidMix ? s.liquid + ' + ' + s.liquidB : s.liquid
+    case 'walker': return syrupShare(s) > 0 ? 'Syrup' : ''
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
+    case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
     case 'forecast': return s.weather !== 'Clear' && s.rain ? s.weather : s.lightning ? 'Lightning' : ''
     case 'skybox': return s.backdrop === 'Landscape' ? '' : s.backdrop
+    case 'chroma': return s.dyeEnabled && s.riverEnabled ? s.dyeHold ? 'Held print' : 'Dye' : ''
+    case 'grip': return s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''
     case 'lens': return activeProfile(s) !== 'Original' || activeFilter(s) !== 'None' || s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
     case 'textures': return s.look
     case 'darkroom':

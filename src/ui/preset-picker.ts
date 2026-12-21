@@ -3,6 +3,7 @@ import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { presetHint } from './parameter-help'
+import samples from './styles/selection-swatches.css'
 import styles from './styles/preset-picker.css'
 
 export type Recipe<T extends object = Settings> = {
@@ -38,6 +39,7 @@ function asList<T extends object>(recipes: Recipes<T>): readonly Recipe<T>[] {
 export class PresetPicker<T extends object = Settings> extends LitElement {
   static override properties = {
     recipes: { attribute: false },
+    swatches: { attribute: false },
     base: { attribute: false },
     preserve: { attribute: false },
     settings: { attribute: false },
@@ -47,7 +49,8 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     compact: { type: Boolean, reflect: true },
     instant: { type: Boolean, reflect: true },
   }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, styles, samples]
+  declare swatches?: Readonly<Record<string, string>>
   declare recipes: Recipes<T>
   declare base?: Partial<T>
   declare preserve?: readonly (keyof T)[]
@@ -114,11 +117,12 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
     const options = (items: Recipe<T>[]) =>
       items.map(
         (item) => html`<option .value=${item.name} .selected=${chosen === item}
-      title=${item.description ?? nothing}>${item.name}</option>`,
+      style=${this.swatches?.[item.name] ?? nothing} title=${item.description ?? nothing}>${item.name}</option>`,
       )
     return html`<div class="picker">
       <label for="choice">${label}</label>
-      <select id="choice" aria-label=${label} aria-description=${explain}
+      <select id="choice" ?data-swatches=${!!this.swatches} style=${chosen && this.swatches?.[chosen.name] || nothing}
+        aria-label=${label} aria-description=${explain}
         data-tip=${help}
         @keydown=${(e: KeyboardEvent) => {
           if (e.key === 'Escape' && this.pending) {

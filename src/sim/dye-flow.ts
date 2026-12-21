@@ -88,6 +88,9 @@ export class DyeFlow {
     this.started = true
     this.previous = previous
   }
+  get canUndoWash() {
+    return !!this.previous
+  }
   undoWash() {
     if (!this.previous) return false
     this.restore(this.previous)
@@ -110,9 +113,12 @@ export class DyeFlow {
     return s.dyeFeed === 'Continuous' || (s.dyeFeed === 'Pulse' && this.pulse * s.dyeInterval < s.dyeDuration)
   }
 
+  get sourceMark() {
+    return Math.sin(tau * this.sweep)
+  }
   private release(s: Settings, joined: boolean) {
     const d = (s.riverLength * s.dyeStation) / 100
-    const mark = Math.sin(tau * this.sweep)
+    const mark = this.sourceMark
     const u = bank((s.dyeAcross + mark * s.dyeSweep) / 100)
     const width = stationWidth(s, d)
     const spacing = (0.39 * s.dyeWidth * s.dyeSplit) / (100 * width)

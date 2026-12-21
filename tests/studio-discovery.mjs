@@ -7,7 +7,6 @@ export async function checkStudioDiscovery(page, panel) {
   const button = (name) => panel.getByRole('button', { name, exact: true })
   for (const [query, tab, role, name] of [
     ['branches', 'World', 'slider', 'Branching density'],
-    ['flow prints', 'Fluid', 'button', 'Dye tracers'],
     ['wet patterns', 'World', 'slider', 'Wet patterns'],
   ]) {
     await find.fill(query)
@@ -18,6 +17,15 @@ export async function checkStudioDiscovery(page, panel) {
     await target.waitFor()
     assert.ok(await focused(target), query)
     if (query === 'branches') await target.press('End')
+  }
+  for (const [query, app, label, field] of [
+    ['flow prints', 'Chroma Flow', 'Dye tracers', 'dyeEnabled'],
+    ['camera travel', 'GR1PH4ND', 'Camera path', 'path'],
+  ]) {
+    await panel.evaluate(el => el.addEventListener('open-apps', e => { el.opened = e.detail }, { once: true }))
+    await find.fill(query)
+    await button(`Apps › ${app} · ${label}`).press('Enter')
+    assert.equal(await panel.evaluate(el => el.opened), field)
   }
   await find.fill('branches')
   assert.equal(await panel.getByRole('slider', { name: 'Branching density' }).inputValue(), '1')

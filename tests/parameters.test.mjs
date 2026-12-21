@@ -71,8 +71,12 @@ test('camera and focus searches resolve to LENS', () => {
   }
 })
 
-test('the local hemp appearance and its material controls resolve through World search', () => {
+test('the local hemp appearance and its material controls resolve through Growroom', () => {
   for (const [query, key] of [
+    ['Growroom', 'foliage'],
+    ['Vegetation & hemp', 'foliage'],
+    ['greenhouse', 'foliage'],
+    ['Planting pattern', 'plantLayout'],
     ['low screen of green', 'hempForm'],
     ['Northern Lights', 'hempForm'],
     ['cannabis buds', 'hempFlower'],
@@ -82,7 +86,7 @@ test('the local hemp appearance and its material controls resolve through World 
     ['hemp tint', 'hempTint'],
   ]) {
     assert.ok(searchSettings(query).slice(0, 3).includes(key), query)
-    assert.deepEqual(searchPaths(key), ['World › Vegetation & hemp'])
+    assert.deepEqual(searchPaths(key), ['Apps › Growroom'])
   }
 })
 

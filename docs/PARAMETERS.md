@@ -55,9 +55,9 @@ The Mixer owns source levels, panning, reverb sends, EQ, instruments and tempo. 
 
 | Area | Place to edit |
 | --- | --- |
-| Focal length, field of view, sensor, aperture and focus | Render → Lens & bokeh |
-| Close focusing and stacking | Render → Lens & bokeh → Macro lens |
-| Camera path, roll and speed | Motion → Camera travel |
+| Focal length, field of view, sensor, aperture and focus | Apps → LENS |
+| Close focusing and stacking | Apps → LENS → Macro lens |
+| Camera path, roll and speed | Apps → GR1PH4ND |
 | Leaf fall, curl, size, swirl and autumn color | Motion → Leaf shower |
 | Light through leaves | Render → Translucency & glow |
 

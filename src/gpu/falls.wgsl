@@ -1003,10 +1003,19 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
       color+=g.coiling.w*(glass*(.014+.98*fres)+spec+(.071+.92*swirl)*shine*skyTint());
       // Two advected classes of gas bubbles. The fine class shares the
       // concentration field but samples a different slice of the fluid.
-      if(g.sugar.y>0.&&airPixel<.66){
-        color=trappedGas(color,v,candy,hue,trapped,airPixel,1.);
-        if(g.syrupCells.z>0.&&airPixel<.193){
-          color=trappedGas(color,v,candy,hue,trapped*3.43+vec2f(3.8,18.25),airPixel*3.43,g.syrupCells.z);
+      if(g.sugar.y>0.){
+        // Beyond the lens limit keep the integrated scatter. The existing
+        // filtered environment and strand lighting avoid new texture taps.
+        let air=airCoverage(airPixel,g.sugar.y,g.syrupCells.y,g.syrupCells.z);
+        let tint=mix(vec3f(1.,.71,.22),sqrt(max(vec3f(0.),hue)),.64);
+        let scatter=glass*.33+lightColor()*(.12+.24*lit)*visibility;
+        let bead=.48*color+.085*hue+g.syrupCells.w*tint*scatter;
+        color=mix(color,bead,air);
+        if(airPixel<.66){
+          color=trappedGas(color,v,candy,hue,trapped,airPixel,1.);
+          if(g.syrupCells.z>0.&&airPixel<.193){
+            color=trappedGas(color,v,candy,hue,trapped*3.43+vec2f(3.8,18.25),airPixel*3.43,g.syrupCells.z);
+          }
         }
       }
     }
