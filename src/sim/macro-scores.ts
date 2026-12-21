@@ -523,4 +523,11 @@ export const scores: Readonly<Record<string, Score>> = {
   'Too Big to Notice Us': ['A wing goes under', 2, 3, 1, -5, 4, 6, 7, 8],
   'The Oldest Jellyfish': ['Slow umbrellas', 3, 2, 4, 1, 5, -6, 7, 8],
   'Air, With Morning in It': ['The fog lets go', -1, 2, 3, 6, 4, -5, 7, 8],
+
+  // A House Without a Roof
+  'The Low Ceiling of Morning': ['Shadow on the ceiling', 1, 3, -2, 4, 5, -6, 7, 8],
+  'Compass and Straightedge': ['Points on a circle', 1, 2, -6, 5, 4, -7, 3, 8],
+  'The Gate Keeps Its Appointment': ['Red at the wrong hour', 2, -1, 3, -5, 4, 7, 6, -8],
+  'The Other Half of the Arch': ['Ring from two halves', 1, -3, 2, 5, -7, 6, -4, 8],
+  'Fan Vault, Unfinished': ['Stone waits for stone', 3, 1, -4, 2, 6, -5, 7, 8],
 }
