@@ -429,7 +429,7 @@ export const scenes = [
   night(
     'No Clocks Downstairs',
     'Basement floor · Mirror ball',
-    'A red curtain flares on two and four behind a mirror ball. The acid line takes eight bars to open.',
+    'A red curtain flares on two and four, and the mirror ball answers on one and three. The acid line takes eight bars to open.',
     'Falls',
     {
       theme: 'Graphite',
@@ -573,11 +573,16 @@ export const scenes = [
       frameRadius: 9.3,
       fov: 57,
 
-      // Channel B moves the sub from A to D and back. Channel C ducks it
-      // under each kick with the acid and the choir. Channel D opens the
-      // filter over eight bars. The curtain flares on the backbeat, with a
-      // curve steep enough to skip the ghost notes. The ball answers
-      // every kick. Both stay below three flashes a second.
+      // Channel A lights the ball on one and three. The curtain flares on
+      // two and four, with a curve steep enough to skip the ghost notes, so
+      // each stays below three flashes a second. Channel B moves the sub
+      // from A to D and back. Channel C ducks it under each kick with the
+      // acid and the choir. Channel D opens the filter over eight bars.
+      shapeA: 'Saw',
+      syncA: true,
+      divisionA: 2,
+      phaseA: 0,
+      depthA: 100,
       shapeB: 'Square',
       syncB: true,
       divisionB: 32,
@@ -592,10 +597,10 @@ export const scenes = [
       divisionD: 32,
       phaseD: 0,
       depthD: 100,
-      routes: { audioCarrierHz: 2, audioMixCarrierDry: 4, audioMixSynthDry: 4, audioMixChoirDry: 4, audioSynthTone: 8, audioSynthPeak: 8, rimPower: 16, sheetBeam: 16, orbLight: 4 },
+      routes: { audioCarrierHz: 2, audioMixCarrierDry: 4, audioMixSynthDry: 4, audioMixChoirDry: 4, audioSynthTone: 8, audioSynthPeak: 8, rimPower: 16, sheetBeam: 16, orbLight: 1 },
       routeAmounts: {
         audioCarrierHz: { 2: -1 }, audioMixCarrierDry: { 4: 1 }, audioMixSynthDry: { 4: 1 }, audioMixChoirDry: { 4: 1 }, audioSynthTone: { 8: 1 }, audioSynthPeak: { 8: 1 },
-        rimPower: { 16: 1 }, sheetBeam: { 16: 1 }, orbLight: { 4: -1 },
+        rimPower: { 16: 1 }, sheetBeam: { 16: 1 }, orbLight: { 1: -1 },
       },
       routeRanges: {
         audioCarrierHz: { 2: { min: 55, max: 73.4, scale: 1, curve: 1 } },
@@ -606,7 +611,7 @@ export const scenes = [
         audioSynthPeak: { 8: { min: 8, max: 14, scale: 1, curve: 1 } },
         rimPower: { 16: { min: 24, max: 104, scale: 2, curve: 2.4 } },
         sheetBeam: { 16: { min: 0.9, max: 2.5, scale: 2, curve: 2.4 } },
-        orbLight: { 4: { min: 1.8, max: 4, scale: 1, curve: 2 } },
+        orbLight: { 1: { min: 1.8, max: 4, scale: 1, curve: 2 } },
       },
       chainLanes: { rimPower: 31, sheetBeam: 31 },
 
@@ -1096,7 +1101,7 @@ export const scenes = [
 const [sodium, station, basement, pier, train] = scenes.map((scene) => scene.name) as [string, string, string, string, string]
 // The basement keeps its pump and its lights when the acid stays open.
 const openAcid = {
-  audioCarrierHz: 2, audioMixCarrierDry: 4, audioMixSynthDry: 4, audioMixChoirDry: 4, rimPower: 16, sheetBeam: 16, orbLight: 4,
+  audioCarrierHz: 2, audioMixCarrierDry: 4, audioMixSynthDry: 4, audioMixChoirDry: 4, rimPower: 16, sheetBeam: 16, orbLight: 1,
 }
 const move = { target: 'View', strength: 0, across: 0, push: 0, yaw: 0, tilt: 0, ease: 80, start: 0, finish: 100 } as const
 
