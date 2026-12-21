@@ -748,7 +748,8 @@ export const cues: ReelCue[] = [
   // The fall holds still while the sky behind it is replaced.
   shoots(vault, { mode: 'Cut', hold: 5 * bar, in: 0, out: 0, cutZoom: 14, cutFlash: 22, cutRelease: 0.9 },
     move('View', { push: 16, tilt: 5, yaw: 6 }), { audioChant: 0, audioRing1Pulses: 1, audioRing2Pulses: 0 }),
-  shoots(vault, cascade(7 * bar, 2 * bar, 22, 14), move('Lip', { push: 26, yaw: -16, strength: 34 }),
+  // The cut's punch takes 0.9 s of this shot's first bar.
+  shoots(vault, cascade(7 * bar - 0.9, 2 * bar, 22, 14), move('Lip', { push: 26, yaw: -16, strength: 34 }),
     { frameRadius: 15, frameY: 4, framePitch: -27, fov: 80 }),
 
   // Morning again, with everyone singing. It stops where the first shot began.

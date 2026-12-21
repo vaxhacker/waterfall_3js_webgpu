@@ -677,7 +677,7 @@ const byHand = (worksGate: number) => ({ worksGate, routes: {}, routeAmounts: {}
 
 // Every change lands on a bar line. A cut starts the next scene at once and
 // its tail runs over it, so the hold after a cut is one tail short.
-const tail = 0.8
+const tail = 0.7
 const cut = (hold: number, cutZoom: number): SlideOptions => ({
   mode: 'Cut',
   hold,
