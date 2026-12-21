@@ -193,6 +193,16 @@ export async function checkRack(page) {
     assert.deepEqual(await order(), ['Source', 'EQ', 'Tape'])
     await mixer.locator('.chain-title').click()
     assert.equal(await mixer.locator('.editor').count(), 0)
+    for (const [key, face] of [
+      ['audioMixBirdsMid', 'eq-studio'], ['audioFxBirdsGlueMix', 'master-compressor'],
+      ['audioTapeAHeadBypass', 'tape-studio'], ['audioConverterBits', 'converter-device'],
+    ]) {
+      const original = await state()
+      assert.ok(await mixer.evaluate((el, field) => el.reveal(field), key))
+      await picker.locator(`app-preview ${face}`).waitFor()
+      assert.deepEqual(await state(), original)
+      await picker.getByRole('combobox').press('Escape')
+    }
     assert.ok(await mixer.evaluate((el) => el.reveal('audioFxBirdsReverbMix')))
     await picker.locator('app-preview reverb-device').waitFor()
     assert.equal(await insert.count(), 0)
@@ -249,6 +259,10 @@ export async function checkRack(page) {
     await strip('Falls').locator('.owner').click()
     assert.deepEqual(await order(), ['Source', 'EQ', 'Tape'])
     await page.screenshot({ path: '.cache/strip-chain.png' })
+    const levels = () => mixer.evaluate(({ base: s }) => [s.audioRoar, s.audioSpray, s.audioDrops])
+    const original = await levels()
+    await strip('Falls').getByRole('switch', { name: 'Falls source' }).click()
+    assert.deepEqual(await levels(), [0, 0, 0])
     const app = bench.locator(':scope > instrument-view')
     await bench.evaluate((el) => {
       el.firstElementChild.style.display = 'none'
@@ -257,6 +271,9 @@ export async function checkRack(page) {
     })
     const fold = app.getByRole('button', { name: /Falls · Channel/ })
     const bar = app.locator('mix-strip')
+    await bar.locator('[data-setting=audioMixFallsPan]').press('ArrowUp')
+    await bar.getByRole('switch', { name: 'Falls source' }).click()
+    assert.deepEqual(await levels(), original, 'the linked strip restores the authored levels')
     assert.equal(await fold.getAttribute('aria-expanded'), 'true')
     assert.ok(await bar.isVisible())
     assert.equal(await app.locator('falls-studio + .routing + mix-strip + rack-device').count(), 1)

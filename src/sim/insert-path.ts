@@ -9,7 +9,7 @@ import { masterConverter } from './converter'
 import { converter, converterKeys, type ConverterDesign } from './converter-design'
 import type { EffectChains, RackEffect } from './effect-chains'
 import type { AreaResponse } from './environmental-acoustics'
-import { createEqualizer, outputEQDefaults } from './equalizer'
+import { bands, createEqualizer, eqKey, filterChoices, hasGain, outputEQDefaults } from './equalizer'
 import { glue } from './glue-design'
 import {
   deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
@@ -69,7 +69,9 @@ export function insertPath(
   // Master tone lives on the deck, upstream of the split Master rack.
   const tone = id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
   let end: AudioNode = tone?.output ?? entry ?? source
-  const eq = order.includes('EQ') ? createEqualizer(ctx, 'audio') : undefined
+  const readEQ = order.includes('EQ') ? reader(eqFields, outputEQDefaults, keys) : undefined
+  let deferred: InsertFrame | undefined
+  const eq = readEQ && createEqualizer(ctx, 'audio', () => deferred && readEQ(deferred))
   let deck: ReturnType<typeof tapeStage> | undefined
   let bypass: GainNode | undefined
   let compressor: ReturnType<typeof glueInsert> | undefined
@@ -109,7 +111,24 @@ export function insertPath(
   if (end !== output) connect(alignment?.output ?? end, output)
   output.connect(destination)
 
-  const readEQ = eq && reader(eqFields, outputEQDefaults, keys)
+  // A legacy strip can contain a flat EQ without an explicit rack entry.
+  // Frequency, Q and on/off have no effect with unity gain. Probe only
+  // fields that can wake a flat stereo path, even on a reused live frame.
+  const shapes = eq ? bands.map(({ id }) => ({
+    gain: keys[eqKey('audio', `${id}Gain`)],
+    type: keys[eqKey('audio', `${id}Type`)],
+  })) : []
+  function needsEQ(s: InsertFrame) {
+    if (first || eq?.processing || eq?.observed) return true
+    if ((s[keys.audioEqBypass] ?? 0) >= 0.5 || s[keys.audioEqMix] === 0) return false
+    if (s[keys.audioEqMode] || s[keys.audioEqTrim] || s[keys.audioEqLowCut] ||
+        (s[keys.audioEqHighCut] ?? 20000) < 20000) return true
+    for (const band of shapes) {
+      const shape = filterChoices[Math.round(s[band.type] ?? 0)]
+      if (!shape || s[band.gain] || !hasGain(shape[1])) return true
+    }
+    return false
+  }
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
   const readTape = deck && (aux
     ? reader(headKeys.map(name => tapeKey(id, name)), tape.defaults)
@@ -164,7 +183,10 @@ export function insertPath(
     parallel = feed
     alignment?.move(ctx.audioWorklet ? wait ?? 0 : 0)
     tone?.update(s)
-    if (eq && readEQ) eq.update(readEQ(s))
+    if (eq && readEQ) {
+      deferred = needsEQ(s) ? undefined : s
+      if (!deferred) eq.update(readEQ(s))
+    }
     if (hole && readHole) {
       const before = hole.ready
       // Master comes after the deck fader. Its note pads must still obey

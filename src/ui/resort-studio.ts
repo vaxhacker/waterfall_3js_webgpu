@@ -1,7 +1,7 @@
-import { html, nothing } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import type { VideoFeed } from '../gpu/video-monitor'
-import { resortPlan, type ResortKey, type ResortPlan } from '../sim/resort'
+import { resortKeys, resortLadders, resortPlan, type ResortKey, type ResortPlan } from '../sim/resort'
 import { resortPrograms } from '../sim/resort-programs'
 import { controls, type Settings } from '../sim/settings'
 import { InstrumentPanel } from './instrument-panel'
@@ -25,6 +25,10 @@ const blocks = [
   ['Shared water', water],
 ] as const satisfies readonly (readonly [string, readonly Key[]])[]
 
+const liveKeys = [...resortKeys, ...water, 'hardFloor', 'hallBays', 'hallBypass', 'hallWidth', 'hallLength',
+  'hallDeck', 'hallRails', 'hallBeam', 'cityBasin', 'outfallCount', 'citySluice', 'cityChannel', 'stoneGateway', 'riverEnabled', 'region',
+] as const
+
 const presetTip = 'Turn on the pool and replace its design. Keep the gallery, camera, sound, shared water and mappings.'
 const powerTip = 'Build or remove the pool, including its deck, lighting and tint. Keeps the design and all shared water settings.'
 const metres = (distance: number) => `${Number(distance.toFixed(2))} m`
@@ -43,6 +47,9 @@ function constraint(key: Key, s: Settings, p: ResortPlan) {
     case 'resortDeck':
       if (p.deck < s.resortDeck) return `Fits ${metres(p.deck)}`
       break
+    case 'resortCoping':
+      if (p.coping < s.resortCoping) return `Fits ${metres(p.coping)}`
+      break
     case 'resortGrate':
       if (p.grate < s.resortGrate) return `Fits ${metres(p.grate)}`
       break
@@ -53,9 +60,11 @@ function constraint(key: Key, s: Settings, p: ResortPlan) {
       if (p.indoor || p.channel || s.riverEnabled || s.region === 'Power station') return 'Existing intake'
       if (s.resortWeir <= p.edge) return 'Flush rim'
       break
-    case 'resortLadders':
-      if (p.leftLadders + p.rightLadders < s.resortLadders) return `Fits ${p.leftLadders + p.rightLadders}`
+    case 'resortLadders': {
+      const count = resortLadders(s, p, -1).count + resortLadders(s, p, 1).count
+      if (count < s.resortLadders) return `Fits ${count}`
       break
+    }
     case 'resortShades':
       if (p.indoor) return 'Outdoors only'
       if (s.resortRail) return 'Lower guard to 0'
@@ -109,6 +118,16 @@ export class ResortStudio extends InstrumentPanel {
     this.monitor()
     super.disconnectedCallback()
   }
+  // Camera frames arrive through the existing feed. A live change to
+  // another instrument should not lay out the entire control rack again.
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    if (changed.size === 1 && changed.has('live')) {
+      const previous = changed.get('live')
+      const current = this.live
+      if (previous && current && liveKeys.every(key => previous[key] === current[key])) return false
+    }
+    return super.shouldUpdate(changed)
+  }
   protected override updated() {
     this.monitor()
   }
@@ -140,11 +159,9 @@ export class ResortStudio extends InstrumentPanel {
     const s = this.live ?? this.settings
     const p = resortPlan(s)
     const camera = s.resortEnabled && !!this.watchVideo
+    const placement = p.indoor ? 'Gallery' : p.channel ? 'Channel' : 'Open air'
     const status = s.hardFloor ? 'Hard floor replaces standing water'
-      : !s.resortEnabled ? 'Pool off · Design only'
-      : p.indoor ? 'Fitted to gallery'
-      : p.channel ? 'Fitted to channel'
-      : 'Open air'
+      : s.resortEnabled ? placement : `${placement} plan`
     const poolColor = `hsl(${s.resortWaterHue} 84% 64%)`
     const lamp = `hsl(${s.resortLampHue} 88% 72%)`
     return html`<div class="brochure" style=${`--water: ${poolColor}; --lamp: ${lamp};
@@ -156,7 +173,7 @@ export class ResortStudio extends InstrumentPanel {
       <header>
         <preset-picker instant compact subject="Pool" .settings=${this.settings}
           .recipes=${resortPrograms} .hint=${presetTip}></preset-picker>
-        <small>${s.resortEnabled ? 'Presets keep your camera and shared water.' : 'Choosing a preset turns the pool on.'}</small>
+        <small>${s.resortEnabled ? 'Presets keep the camera and water settings.' : 'Choosing a preset turns the pool on.'}</small>
         <div class="power">
           <device-power field="resortEnabled" label="Pool" accessible="Swimming pool"
             .enabled=${this.settings.resortEnabled} .hint=${powerTip}
@@ -168,7 +185,7 @@ export class ResortStudio extends InstrumentPanel {
         <figure>
           <img src=${postcard} alt="Palm Springs ’86 pool design with striped parasols" ?hidden=${camera} />
           <canvas width="640" height="360" role="img" aria-label="Scene camera" ?hidden=${!camera}></canvas>
-          <figcaption ?data-camera=${camera}>${camera ? 'Scene camera' : 'Palm Springs ’86'}</figcaption>
+          <figcaption ?hidden=${camera}>Palm Springs ’86</figcaption>
         </figure>
         <div class="dimensions">
           <div class="summary">
@@ -176,7 +193,7 @@ export class ResortStudio extends InstrumentPanel {
             <span>${status}</span>
           </div>
           <div class="depth" role="img" aria-label=${`Depth ${metres(s.depth)} to ${metres(s.depth - p.rise)}`} data-tip="Floor depth beneath the waterfall and at the shallow end. The drawing follows the floor rise.">
-            ${floorProfile(s.depth, p.rise)}
+            ${floorProfile(s, p)}
             <span>${metres(s.depth)}</span><b>Depth</b><span>${metres(s.depth - p.rise)}</span>
           </div>
         </div>
@@ -187,8 +204,8 @@ export class ResortStudio extends InstrumentPanel {
       <div class="rack" role="region" aria-label="Pool controls" tabindex="0">
         ${repeat(blocks, ([name]) => name, ([name, keys], i) => html`
           <section aria-label=${name}>
-            <h3>${poolBadge(i)}${name}<span aria-hidden="true">0${i + 1}</span></h3>
-            ${keys === water ? html`<p>These scene controls stay active with the pool off. Pool presets keep them unchanged.</p>` : nothing}
+            <h3>${poolBadge(i)}${name}</h3>
+            ${keys === water ? html`<p>These controls also affect the scene when the pool is off.</p>` : nothing}
             <div class="controls">
               ${repeat(keys, key => key, key => this.field(key, s, p))}
             </div>

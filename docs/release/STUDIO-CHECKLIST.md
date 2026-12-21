@@ -4,7 +4,26 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Preview 18 · in review
+
+- [x] [Local Forecast](../REGIONAL-WEATHER.md). Move the existing weather controls to a shared panel. Verify 14 regional settings, precipitation response, keyboard and touch, 39 theme and width combinations, and 210 unchanged simulation readbacks.
+- [x] [Riveria](../reviews/RIVERIA-18.md). Fit the pool, preserve the bank and test with Liminal Spaces. Verify 192 combinations and height samples. Compare camera clearance in Orchid Gate and Flood Control Room.
+- [x] [Measure sound processing](../reviews/STRIPS-18.md) with idle sources, meters, muted tracks, channel tone, returns and an active EQ.
+- [x] [Measure Apps and Mixer performance](../reviews/WINDOWS-18.md) on translucent themes, including partial overlap, foreground changes and bright backgrounds.
+- [x] Project lint at error level, TypeScript, catalog and package build passed. Node passed 504, 448 and 87 checks. Two GPU-only cases skipped in Node. The full WebGPU rerun on software Dawn passed 20/20 after an earlier native process abort. The rock-impact suite also passed three isolated runs.
+- [x] Chrome passed 125 audio checks, the compact WebGPU controls, the window benchmark, 328 toolbar layouts and an interface sweep of 6,851 controls and 6,703 mappings. Physical device testing remains open.
+- [ ] Check the public manifest, version and hosted files after upload.
+
+## Remaining work by release
+
+- **1.4 studio devices** · Sens0R, film stocks and wet/dry, the fluid and vegetation devices, SCENE.EXE, JUL1A FRACTER, Beamz and ALT4R. Keep current controls accessible until each replacement is verified.
+- **1.4 environment and capture** · [Flood Memory and the waterline](ROADMAP.md), two original architecture studies, recorded sound in supported replay exports and continued hardware checks.
+- **1.5** · Evolving fronts, envelope followers, branching history and a tour timeline.
+- **1.6** · Streaming and social capture. The [schedule](ROADMAP.md) keeps the later releases separate.
+
 ## Preview 17 · published
+
+[Review of 149 historical checklist entries](../reviews/COVERAGE-17.md). Source and measurement checks identified 51 completed requests, 80 partial results, nine missing and nine postponed. Counts include repeated requests.
 
 - [x] Complete the [459-scene review](../reviews/CATALOG-14.md). Compare the [final three groups](../reviews/PREVIEW-17.md), line up both breaks in ∞, and retest level changes around Plum Receiver.
 - [x] Show [EQ](../audio/EQ.md) on demand. Test a clean rack, explicit insert and removal, legacy gain and existing modulation on all 24 strips.
@@ -81,10 +100,10 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Add LENS interchangeable optical profiles and filters with bypass.
 - [x] Separate PHiLTER from Glitch & Bash. Illustrate choices in Textures and across devices where it helps compare results.
 - [ ] Measure menu placement, control reach, contrast, scrolling and live preview cost. Include Atari ST, narrow and high DPI layouts.
-- [ ] Check Riveria and Liminal Spaces in combination. Protect scenery outside the footprint and preserve shared water.
+- [x] Check Riveria and Liminal Spaces in combination. Protect scenery outside the footprint and preserve shared water.
 - [x] Add four stereo water clips to Field recorder with independent loop markers and fades. Preserve the original Flowing water and the sample in Grains.
 - [x] Refine Droplets and Steel pan.
-- [ ] Fit current weather controls into a dedicated forecast app. Keep changing weather fronts in 1.5.
+- [x] Fit current weather controls into a dedicated forecast app. Keep changing weather fronts in 1.5.
 
 ## Preview 13 · playtest
 
@@ -123,29 +142,29 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Show camera lens profiles, distortion and physical filter choices in LENS with an optical bypass and safe framing reset.
 - [x] Add DITT0, one local text note per scene. Keep the editor bound to the loaded scene.
 - [ ] Measure window and app overhead. Check the Widget preview, Windows themes, Orrery, rack resizing and Droplets drag targets.
-- [ ] Give Brïn Éo long phrases that carry between scenes. Expand field recordings, revisit Steel Pan, and check the sound of every remaining catalog entry.
+- [x] Give Brïn Éo long phrases that carry between scenes. Expand field recordings, revisit Steel Pan, and check the sound of every remaining catalog entry.
 - [ ] Build the local forecast view with pressure, fronts, long weather cycles and fictional city names.
 - [ ] Share tags across apps, tours and scenes. Keep new processors searchable.
 
 ## Current 1.4 preview review
 
 - [x] Орбита in Apps under System. Move tempo, swing and tuning off Master. Master keeps sound processing. Show BPM as a reading.
-- [ ] Return A Echo. A compact tape delay head panel in the style of PSP Audioware, with a live timing view.
-- [ ] Return B Reverb. 1980s Lexicon-style cream remote, red LED register, tactile fader bank. Check with live impulses and tails.
+- [x] Return A Echo. A compact tape delay head panel in the style of PSP Audioware, with a live timing view.
+- [x] Return B Reverb. 1980s Lexicon-style cream remote, red LED register, tactile fader bank. Check with live impulses and tails.
 - [ ] Inspect every dropdown for meaningful previews. Reuse choices, hover and keyboard previews, commit only by selection.
 
 
-- [ ] Publish the tested preview, verify the Pages version and check the fresh and returning paths.
+- [x] Publish the tested preview, verify the Pages version and check the fresh and returning paths.
 - [x] Performance opens on graphics, with tests separate. Honor manual choices, recover from a slow start and recognize faster desktops.
 - [x] Put the loop pattern and selectable range directly on A/B. Preserve travel, delay, direction, tight ranges and round trips.
 - [x] Audio engines accept distinct effect chains in source strips, returns and Master. The final limiter stays last.
 - [x] Click a strip to see its rack. Add, remove and reorder effects. One shared graphic EQ in the chain, with Mid/Side. Remove the EQ button from each strip.
 - [x] Share the rack with Apps, with a collapsible horizontal strip and a compact mixer. Keep one digital meter per strip.
-- [ ] Clock and Tuning with Soviet space program Nixies, a Dangerous Music style mastering limiter with calibrated reduction and four Eurorack LFO panels with linked scopes.
-- [ ] Textures with an early Reaktor panel, live material preview and useful controls for each mode.
+- [x] Clock and Tuning with Soviet space program Nixies, a Dangerous Music style mastering limiter with calibrated reduction and four Eurorack LFO panels with linked scopes.
+- [x] Textures with an early Reaktor panel, live material preview and useful controls for each mode.
 - [x] Droplets. Label the four direct shape handles, double-click each to reset, show their current values, link dials to the loupe, make inactive controls visibly dormant. Passed Chrome interaction checks and 39 layout combinations.
-- [ ] K0LORS in Apps, adjacent Mixer and Input, and desktop display settings checked against live windows.
-- [ ] Match manual positions when starting the Orrery. Check dual suns, independent moons, reef and lunar scenes.
+- [x] K0LORS in Apps, adjacent Mixer and Input, and desktop display settings checked against live windows.
+- [x] Match manual positions when starting the Orrery. Check dual suns, independent moons, reef and lunar scenes.
 - [ ] LENS focus modes, Growroom foliage, pond frogs, rock contact stability, laminar flow and spray shaping.
 - [ ] Check music pulse drift, long-frame recovery and pause/resume. Finish remaining scene reviews.
 
@@ -161,66 +180,66 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] Dedicated frog review. Check anatomy, eyes, skin, landing pose and contact with pads and water.
 
 - [ ] Measure the new windows, Apps launcher and device editors at desktop, laptop, short and narrow sizes. Publish visual comparisons, bounds, control spacing, movement and focus checks.
-- [ ] Keep the live Apps preview unframed. Scale the device to the available space without changing aspect ratio, moving the directory, duplicating audio or stealing focus.
+- [x] Keep the live Apps preview unframed. Scale the device to the available space without changing aspect ratio, moving the directory, duplicating audio or stealing focus.
 - [ ] Style UI Settings as a desktop Display panel. Compare every theme to the actual title bars, menus, fields and controls.
 - [ ] Check musical phrasing over time. Preserve swing, offbeats, polymeter and free ambient textures. Adjust competing attacks and unintended drift without snapping everything to a grid.
 - [x] [Regional weather](../REGIONAL-WEATHER.md). Fourteen editable presets in eight fictional places. Checked that camera, sound and other non-weather settings survive on all 455 scenes.
 - [ ] Sens0R for scene signals and environmental modulation. Keep Input focused on external source, level, processing and testing.
-- [ ] Add a magnifier beside the bottom tools. Follow or pin a location and adjust size, zoom, sampling and guides without moving the camera.
+- [x] Add a magnifier beside the bottom tools. Follow or pin a location and adjust size, zoom, sampling and guides without moving the camera.
 - [x] Make Probe movable and keep it within reach when the viewport changes. Reuse window motion and verify dragging in Chrome.
 
-- [ ] Waterfall Designer leads Apps. Live shape, lip, flight, direction, flow envelope, laminar jet, sputter and atomizer share the scene settings. Keep Droplets independent.
+- [x] Waterfall Designer leads Apps. Live shape, lip, flight, direction, flow envelope, laminar jet, sputter and atomizer share the scene settings. Keep Droplets independent.
 - [ ] App nicknames only. Preserve search by plain language and source names. GR1PH4ND for fluid motion. Walker House for syrups. Chroma Flow for dropping color or liquid into the current and tracing it.
 - [ ] Growroom for vegetation. Cannabis greenhouse styling, visible leaf response, foliage, growth and canopy placement.
-- [ ] Spectrascope. Waterfall and forest styling, selectable real audio views and sources. Avoid synthetic activity when stopped or silent.
-- [ ] Stronger visual identity for SKYYB0X1000.
+- [x] Spectrascope. Waterfall and forest styling, selectable real audio views and sources. Avoid synthetic activity when stopped or silent.
+- [x] Stronger visual identity for SKYYB0X1000.
 - [x] Live toolbar indicators for Input, Mixer and Color. Use the existing signals only. Respect reduced motion and inactive windows.
 - [ ] Remove inline tutorials, transient messages and duplicate navigation from devices. Keep values, actionable failures, keyboard labels and hover help.
 - [ ] Distinguish a played strike from accent amount. Map sidechain and LFO attacks on Didgeridoo, Steel Pan and Sankyoku. Audit similar performance controls.
-- [ ] The Dreaming Reef. Manual sky controls work before picking an orbit. Engaging orbital motion keeps the visible disc in frame.
+- [x] The Dreaming Reef. Manual sky controls work before picking an orbit. Engaging orbital motion keeps the visible disc in frame.
 
 - [ ] Darkroom. Whole-chain Film Wet/Dry, ILFORD DELTA 400 and 3200, extended-red and experimental color stocks. Preserve older stock indices.
 - [ ] SCENE.EXE for demoscene compositing and JUL1A FRACTER for the separate Julia field. Keep material targeting and modulation.
 - [ ] A single editor for each setting. Pare down Simulation as Apps gain their own editors. Preserve Quick, pins, routes and search.
-- [ ] App directory. Hover or keyboard preview shows one current instrument in a fixed space. Never launch or change sound from a preview.
+- [x] App directory. Hover or keyboard preview shows one current instrument in a fixed space. Never launch or change sound from a preview.
 
 - [ ] Beamz. Key light, celestial shafts and fixture haze with live source angles. Orrery owns orbital positions.
 - [ ] ALT4R. Etching, inlay, glow and sigil shapes, stone and foundation. Verify water and plant exclusion under changed geometry.
-- [ ] Designer wireframe camera and hover section with measured width, speed and depth independent of the camera filming the scene.
-- [ ] UI Settings. Glass, typography, classic desktops and tooltips. Verify the full theme matrix.
-- [ ] Expand SKYYB0X1000 with haze, digital skies, cloud, halo and celestial effects in addition to panorama controls.
+- [x] Designer wireframe camera and hover section with measured width, speed and depth independent of the camera filming the scene.
+- [x] UI Settings. Glass, typography, classic desktops and tooltips. Verify the full theme matrix.
+- [x] Expand SKYYB0X1000 with haze, digital skies, cloud, halo and celestial effects in addition to panorama controls.
 
 - [ ] Measure frame pacing, activation, slider input latency, rack scrolling and scene changes. Rerun independently of other browser work.
 - [ ] Riveria. Preserve the camera. Review waterline, tile scale, deck, caustics, reflections and the seams with liminal, industrial and outdoor spaces. Restyle the pool editor as a 1980s pool advertisement.
 - [ ] Liquid Love. One fluid designer for existing liquids, blends and their physical response. Explore a 1970s soul sleeve and a live pour.
 - [ ] Stronger photographic Darkroom faceplate. Check film, exposure, stock, grain and lens settings in the scene.
 - [ ] Check Orrery activation in manual scenes. Keep the current planet in frame when switching to orbits where feasible. Proposed Planetary Study combines the views.
-- [ ] Compact mixer. Strips alone or strips and rack. Match each vertical strip to the foldable horizontal version in Apps.
+- [x] Compact mixer. Strips alone or strips and rack. Match each vertical strip to the foldable horizontal version in Apps.
 
-- [ ] Shared insert rack in Mixer and Apps. Anchor each instrument, Echo and Reverb at the input. Add and remove individual processors. Make dragging change real DSP order. Keep the Master safety limiter last.
-- [ ] Use horizontal channel strips in Apps and vertical strips in Mixer, with the same Lit controls, processor components and channel data.
-- [ ] Compare Sankyoku to acoustic performances, tune each voice and validate presets. Run a separate review for full sound programs and the music in every visual preset.
+- [x] Shared insert rack in Mixer and Apps. Anchor each instrument, Echo and Reverb at the input. Add and remove individual processors. Make dragging change real DSP order. Keep the Master safety limiter last.
+- [x] Use horizontal channel strips in Apps and vertical strips in Mixer, with the same Lit controls, processor components and channel data.
+- [x] Compare Sankyoku to acoustic performances, tune each voice and validate presets. Run a separate review for full sound programs and the music in every visual preset.
 
 - [ ] One reverb path through Return B. Retire the old Room sends, migrate saved scenes, links, mappings, tours and factory balances, and measure dry output with B muted.
 - [ ] Share one Lit EQ graph, strip thumbnail and band editor across sources, returns and Master. Keep the live display visible at laptop heights. Measure the audible cut and redraw.
-- [ ] Give EQ and Echo original studio hardware finishes after the PSP Audioware study. Use the same gestures for related controls.
-- [ ] Reverb as a 1980s remote with small faders. Glue as a mastering compressor. Clock and tuning as a Soviet Nixie clock.
-- [ ] Give Field Recorder visible loop endpoints, draggable region, forward, reverse and alternating playback, attack, release and seam crossfade. Playback stays opt-in.
-- [ ] Tiny Acid. Model the physical controls on the Behringer TD‑3 family. Keep the existing generative sound, tactile tuning, cutoff, resonance, envelope, decay, accent and pattern controls.
-- [ ] Divine Moment of Truth. Psychedelic optical geometry that responds to the actual carrier and modulation. Preserve controls and routes.
+- [x] Give EQ and Echo original studio hardware finishes after the PSP Audioware study. Use the same gestures for related controls.
+- [x] Reverb as a 1980s remote with small faders. Glue as a mastering compressor. Clock and tuning as a Soviet Nixie clock.
+- [x] Give Field Recorder visible loop endpoints, draggable region, forward, reverse and alternating playback, attack, release and seam crossfade. Playback stays opt-in.
+- [x] Tiny Acid. Model the physical controls on the Behringer TD‑3 family. Keep the existing generative sound, tactile tuning, cutoff, resonance, envelope, decay, accent and pattern controls.
+- [x] Divine Moment of Truth. Psychedelic optical geometry that responds to the actual carrier and modulation. Preserve controls and routes.
 - [ ] SP1R1TB0X. An original occult field receiver with a functional scan scale and live interference display. Verify on its own and in Mixer.
-- [ ] Fire. Show a live signal-driven flame in the instrument.
+- [x] Fire. Show a live signal-driven flame in the instrument.
 - [ ] K0LORS. **Remove the Mask page, range masks, coverage controls, percentage groups, and copy/paste shortcuts from editing.** Preserve old scenes safely. One material at a time. Wax crayon palette with custom color, immediate feedback and stable restore.
 - [ ] Verify rendered pixels for Water, Sky and isolated material restoration. Check palette, EQ, touch and all themes independently.
-- [ ] Shared graphical Equalizer. Remove the Parametric label and any duplicate EQ selectors. One high-resolution live graph in the rack for every strip including Master. Direct bands, solo, Mid/Side, a compact preset menu, active signal and trim.
+- [x] Shared graphical Equalizer. Remove the Parametric label and any duplicate EQ selectors. One high-resolution live graph in the rack for every strip including Master. Direct bands, solo, Mid/Side, a compact preset menu, active signal and trim.
 - [ ] Previews in Add effect and useful visual dropdowns. Hover and key navigation must never make changes, start playback, or enable audio. Keep ordinary technical selectors simple.
 - [ ] Design previews for Shape, Profile, Waterfall, Ribbons, Direction and Nozzle. Use the sheet model, measurement lines and live wireframe. Commit only an explicit choice.
-- [ ] R and Reset view in LENS restore scene framing, optics and focus. Shift+R gives a wide view even in a macro scene. Preserve non-camera edits and modulations.
+- [x] R and Reset view in LENS restore scene framing, optics and focus. Shift+R gives a wide view even in a macro scene. Preserve non-camera edits and modulations.
 - [x] Display the same package version in the initial loader, upgraded loader and Help. Verified before and after application startup in Chrome.
-- [ ] Plum Receiver. Rebalance and review fresh audio and the handoff from Pocketful of Sun through to Maple After Rain.
+- [x] Plum Receiver. Rebalance and review fresh audio and the handoff from Pocketful of Sun through to Maple After Rain.
 
 - [ ] Audit quiet, blocked and ineffective controls across audio, simulation and rendering. Record evidence and gaps per subsystem.
-- [ ] Laminar jets, breakup depth, intermittent flow and shaped spray with shared travel time and gravity.
+- [x] Laminar jets, breakup depth, intermittent flow and shaped spray with shared travel time and gravity.
 
 ### Playtest priorities
 
@@ -230,12 +249,12 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Give both launch steps the same [moving waterfall](../../renders/Launch.webp) and show real loading progress. Check slow connections, no WebGPU, reduced motion, narrow phones, a cold first load and entry into a tour.
 - [x] Put a searchable Apps directory beside Mixer. One selection opens or focuses a device without changing sound or scene state.
 - [x] Add [Sankyoku](../audio/SANKYOKU.md), a classical Japanese ensemble with editable polyrhythms, its own instrument window and channel. Keep the shared tempo, routing and global mute.
-- [ ] Dress the mixer as an early 1980s recording console. Preserve sends, master strip, channel inserts, keyboard access, themes and compact layout.
-- [ ] Give the equalizer an original mastering faceplate while retaining the spectrum, bands, Mid/Side, solo and direct manipulation.
+- [x] Dress the mixer as an early 1980s recording console. Preserve sends, master strip, channel inserts, keyboard access, themes and compact layout.
+- [x] Give the equalizer an original mastering faceplate while retaining the spectrum, bands, Mid/Side, solo and direct manipulation.
 - [x] Give A/B Mix a repeating crossfade with endpoint delays, ping-pong, restart and programmable motion patterns, with a draggable start and end and immediate hand control.
 - [ ] Review the factory against real power station photography, improve its integration and fix the distant ladder shimmer.
 - [x] Check all Into K-Space cues for static, harshness and breakup and verify the new mixes.
-- [ ] Research documented museum textures, original scale, source credits and material options for ruins.
+- [x] Research documented museum textures, original scale, source credits and material options for ruins.
 - [x] Verify favorites after reloading and updating, and clarify the distinction between a favorite and a score.
 
 The launch check covered 1,228 startup and error layouts. The Apps check covered 328 toolbar layouts and dismissal without touching the canvas. Chrome repeated a saved 0.1% loop range, reopened the A/B link, and restored a renamed favorite on a fresh load. See [low-end timings](../reviews/LOW-GPU.md) and [scene evidence](../reviews/CATALOG-14.md).
@@ -249,7 +268,7 @@ The launch check covered 1,228 startup and error layouts. The Apps check covered
 - [x] Check the right edge of Before the Plunge for a leaf caught in the landing zone.
 - [x] Fit the liquid-metal landing in Mirror Test to each ribbon and the water surface. The [GPU test](../../tests/mercury-impact.test.mjs) resolved 2, 3, 4 and 5 pressure peaks and checked freeze, zero flow, both liquid slots and the switch back to water.
 - [x] Replace thin caps at Temple of Tides with supported stonework.
-- [ ] Add adjustable climbing wildflowers to ruins.
+- [x] Add adjustable climbing wildflowers to ruins.
 - [x] Give the pond editable lilies, blossoms, frogs and pond scum. Check fireflies in the same shot.
 - [x] Add a swimming pool device with a 1980s pool brochure design. Include liminal pools, industrial basins, finish, lighting and water controls. Check collision and appearance in each.
 
@@ -257,7 +276,7 @@ The launch check covered 1,228 startup and error layouts. The Apps check covered
 
 [Per-scene checklist](../reviews/CATALOG-14.md) · 459 scenes in 66 collections. All twelve groups have a sound and picture review. See [the final pass](../reviews/PREVIEW-17.md) for before-and-after frames, transition levels and test instructions.
 
-- [ ] Compare opening frames, musical roles, continuity, peaks and unnecessary noise. Record changes and reasons to preserve a scene.
+- [x] Compare opening frames, musical roles, continuity, peaks and unnecessary noise. Record changes and reasons to preserve a scene.
 - [ ] Verify every changed recipe and replay the tour handoffs. Compare the final list against the live catalog so no scene can silently disappear.
 - [x] Rename the scene and tour to **300% Electronica**. Preserve old scene, tour and custom cue links.
 - [x] Rendered **Black Mass** and **Altar of Ice** with the upright star.
@@ -266,7 +285,7 @@ The launch check covered 1,228 startup and error layouts. The Apps check covered
 ### Screen effects, mobile and Drop
 
 - [x] Add water-led transitions to the normal transition controls. Verify the shader against real wet and dry pixels, both with and without an active filter, and preserve exact endpoints.
-- [ ] Offer the new morph recipes in tours and verify them from the quick picker.
+- [x] Offer the new morph recipes in tours and verify them from the quick picker.
 - [x] Use compact material maps on small touch screens. Verify Chrome at 390 × 844 with touch zoom, rotation and all 12 opening layers loaded over HTTP.
 - [ ] Check a physical Android phone and iPhone for frame time, temperature and memory pressure.
 - [x] Provide direct tour file download and import alongside existing JSON text transfer.
@@ -348,7 +367,7 @@ The studio uses the same approach for water, color and sound. Open a named instr
 - [ ] Compare against higher-density scan data at the same world scale. Measure shimmer in motion.
 - [x] [VST history and contemporary practice, Reaktor, Max and Absynth](../../reports/VST%20instrument%20design%20through%20time.md).
 - [ ] Review all instrument layouts against working gestures and sound feedback.
-- [ ] Glue lookahead dropdown with Off, 1 ms and 10 ms. Verify phase alignment, timing, self and external detectors, latency changes and resilient bypass. Show real audio latency and health in Performance where supported.
+- [x] Glue lookahead dropdown with Off, 1 ms and 10 ms. Verify phase alignment, timing, self and external detectors, latency changes and resilient bypass. Show real audio latency and health in Performance where supported.
 
 - [x] **SKYYB0X1000.** A separate visual instrument with a wide, live view of the active sky. Draw on the view from a stadium suite. Use direct controls for horizon, light, upper atmosphere and sky type, with a visible connection to each change. Preserve the shared scene and avoid adding a second set of sky settings.
 
@@ -390,18 +409,18 @@ The studio uses the same approach for water, color and sound. Open a named instr
 
 ### Instruments and routing
 
-- [ ] Put the destination and labeled parallel sends on the source strip. Expose independent returns and pinned Master with meters and vertical levels. Preserve mute, solo, monitoring and levels during selection and device changes.
+- [x] Put the destination and labeled parallel sends on the source strip. Expose independent returns and pinned Master with meters and vertical levels. Preserve mute, solo, monitoring and levels during selection and device changes.
 - [ ] Show power, owner, preset dropdown and active controls directly on each device. Avoid duplicate parameter rows. Put A–D and SC under the knob. Support keyboard, touch, errors and clear bypass states.
-- [ ] Audio EQ with sharp live spectrum, editable bands, M/S, solo, scale, adaptive Q and scoped presets. Keep input EQ and output EQ distinct. Place the detector source on Glue. Keep speed, warble, hiss, distortion and pre/post tube processing on Tape.
+- [x] Audio EQ with sharp live spectrum, editable bands, M/S, solo, scale, adaptive Q and scoped presets. Keep input EQ and output EQ distinct. Place the detector source on Glue. Keep speed, warble, hiss, distortion and pre/post tube processing on Tape.
 - [x] Complete the [21-product D16 research pass](../../reports/D16%20plugins%20for%20WaterfallSim.md).
 - [ ] Integrate the original in-app devices. Cover D16’s current catalog, early digital conversion, asymmetric tube shaping and a 16-line multi-tap sequencer. Independent delay sends and feedback controls must remain safe under modulation.
 - [ ] ’80s room device with impulse spaces and tails. Expressive Chant vowel control. Keep the Euclidean rings and add a playable velocity pattern, compact acid voice, granular sound and probability sequence ideas. Verify clock, edits, scene recall and sound output.
-- [ ] Distinct Input workspace. Connect mic or a shared audio tab, test before routing, identify clipping or silence, show pre-compression and level, edit EQ, use music-friendly follower presets, disconnect cleanly.
+- [x] Distinct Input workspace. Connect mic or a shared audio tab, test before routing, identify clipping or silence, show pre-compression and level, edit EQ, use music-friendly follower presets, disconnect cleanly.
 - [ ] Verify shared-element morphs including the lip and sound transitions. Report any outstanding quality or performance limits. Keep old links and current presets usable.
 
 ### Worlds and art
 
-- [ ] Separate lunar sky cycle, light, reflections, eclipses and tidal controls from the low-gravity lunar waterfall, vacuum, vapor and freezing model. Document the approximation and verify independent operation.
+- [x] Separate lunar sky cycle, light, reflections, eclipses and tidal controls from the low-gravity lunar waterfall, vacuum, vapor and freezing model. Document the approximation and verify independent operation.
 - [x] Integrate authored hemp and other plant variations and six new scenes. Check the [score review](../audio/SCORE-13.md) for the 436 scene sound pass.
 - [x] Integrate the [solid floor model](../HARD-FLOOR.md) with water, drainage and impacts.
 - [ ] Verify the integrated controls for both systems and review all openings, including sound and transitions, after the strip changes.
@@ -414,17 +433,17 @@ The studio uses the same approach for water, color and sound. Open a named instr
 
 - [ ] Consolidate shared Lit components and scoped CSS. Use typed patches and idiomatic strict TypeScript. Test that presets and routing are recoverable from public controls. Add regression cases for changing themes, resizing, focus and slow devices.
 - [ ] Rerun the usability and parity audit and an independent defect pass. Include the release checklist, docs, screenshots and measured limits. Keep study findings separate from a real user session.
-- [ ] Preserve deferred scope. The streaming and timeline requests were research. Slit scan and time stop remain deferred. Global multi-path undo is also deferred.
+- [x] Preserve deferred scope. The streaming and timeline requests were research. Slit scan and time stop remain deferred. Global multi-path undo is also deferred.
 
 ### Additional work in the local review
 
 - [ ] **Instrument recall.** Source, processor and water instruments apply the selected preset immediately. Verify one atomic edit per selection and no unrelated audio power or level changes. Keep broad sound and scene transactions distinct.
 - [x] **Return navigation.** Select an instrument, visit Return A or B, then reselect its strip. Restore that instrument and its scroll position without touching its settings.
-- [ ] **Signal chain.** Fixed Return A echo, Return B reverb and a master output with EQ, Glue, Tape and limiting. Individual bypass and parallel compression. Preserve old projects and reject doubled dry paths.
+- [x] **Signal chain.** Anchor Return A echo, Return B reverb and final limiting. Keep EQ, Glue and Tape as movable inserts. Individual bypass and parallel compression. Preserve old projects and reject doubled dry paths.
 - [ ] **Instrument art and interaction.** All 20 source strips. Birds as a tropical aviary. Crickets with a Japanese listening cage. Euclidean beats with lapis, agate and pearl inlays on slate and a dedicated visual review. Grains as an industrial instrument with its current features. Reverb as a 1980s rack. Give the other sources distinct, legible controls. Keep Apps and Mixer on the same state.
-- [ ] **Automatic quality.** Aim for the highest sustainable quality at actual canvas size. Do not override saved limits. Test recovery from a stall, slow devices, laptop ceilings and device changes.
+- [x] **Automatic quality.** Aim for the highest sustainable quality at actual canvas size. Do not override saved limits. Test recovery from a stall, slow devices, laptop ceilings and device changes.
 
-- [ ] **Color.** Apply a preset on selection. Keep the plot stable, show live measurements and support custom color picking in the same view. Verify broad and material-specific changes against pixels.
+- [x] **Color.** Apply a preset on selection. Keep the plot stable, show live measurements and support custom color picking in the same view. Verify broad and material-specific changes against pixels.
 
 - [x] **Floating liquid forms.** [Compare reflected surfaces](../reviews/FALLING-LIGHT.md) and verify contacts and drips through all 13 twist settings. Keep the camera and picking path through the opening.
 - [x] **Mechanical orrery.** [Test orbital motion](../reviews/ORRERY.md), inclination, time direction, conjunction, eclipse, illumination and tide against the controls available to every scene.
@@ -450,7 +469,7 @@ The public version is [1.3.0](https://github.com/vaxhacker/waterfall_3js_webgpu/
 ### Sound and recording
 
 - [x] Model per-channel device keys and wire the signal path. Pass the existing 59 audio checks.
-- [ ] Deliver linked strips with source power, mute, solo, pan, sends, returns, level and pinned Master. Keep instrument, return and output changes local.
+- [x] Deliver linked strips with source power, mute, solo, pan, sends, returns, level and pinned Master. Keep instrument, return and output changes local.
 - [ ] Use one EQ, Glue and Tape editor per selected owner. Verify two-curve M/S, detector, band audition, processing order, high resolution and low overhead.
 - [ ] Validate the Input workflow, preview and routing against music. Meter the source independently and explain silence.
 - [ ] Keep generated sound in compatible video and replay exports. Check decoded output and keep external capture private.
@@ -460,7 +479,7 @@ The public version is [1.3.0](https://github.com/vaxhacker/waterfall_3js_webgpu/
 - [ ] Review all existing scenes for composition, sound, transitions and consistency. Verify the new scenes too. Keep controls public and reproducible.
 - [ ] Judge water and vegetation comparisons, contact, whitewater and shimmer. Record realism priorities and rendering limits.
 - [x] Add separately controllable plant shapes, flowers, materials and hemp forests with new original presets.
-- [ ] Distinguish checkered water from a hard surface. Verify impact spray, pooling, drainage, hard contact and buoyancy together.
+- [x] Distinguish checkered water from a hard surface. Verify impact spray, pooling, drainage, hard contact and buoyancy together.
 - [ ] Run lint, strict TypeScript, unit, browser, GPU and audio tests. Inspect screens at narrow and wide widths. Report limitations and remaining issues.
 - [ ] Publish tested changes to main and Pages. Confirm the public build ID and every file in the build manifest.
 
@@ -545,7 +564,7 @@ Every scene needs a visible source of water, a plausible path, an impact and a r
 
 ## Second preset pass
 
-- [ ] Audit every shot for weak openings, recycled compositions, misplaced props, poor water contact and redundant effects.
+- [x] Audit every shot for weak openings, recycled compositions, misplaced props, poor water contact and redundant effects.
 - [ ] Play all eight macros on every preset separately and in combinations. Replace generic mappings with deliberate gestures.
 
 ## Photo

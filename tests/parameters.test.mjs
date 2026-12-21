@@ -49,6 +49,20 @@ test('every control has a useful hint and can be found by its visible name and s
   }
 })
 
+test('regional weather and its former section names resolve to Local Forecast', () => {
+  for (const [query, key] of [
+    ['Weather & storms', 'weather'], ['Hail', 'weather'], ['Weather preset', 'weather'],
+    ['Wind & gusts', 'wind'], ['Side drift', 'slant'], ['Weather intensity', 'rain'],
+    ['Weather mist drift', 'mistDrift'], ['Gust period', 'gustPeriod'], ['Lightning', 'lightning'],
+    ['Wetness', 'wetness'], ['Snow fluffiness', 'fluff'],
+  ]) {
+    assert.equal(searchSettings(query)[0], key, query)
+    assert.deepEqual(searchPaths(key), ['Apps › Local Forecast'])
+  }
+  assert.deepEqual(searchPaths('boltType'), ['World › Lightning'])
+  assert.deepEqual(searchPaths('veil'), ['Apps › Textures'])
+})
+
 test('camera and focus searches resolve to LENS', () => {
   for (const [query, key] of [['camera lens', 'lensMm'], ['autofocus', 'followFocus'],
     ['manual focus', 'focus'], ['pick once', 'focus'], ['depth of field', 'aperture'], ['iris blades', 'blades']]) {
@@ -119,7 +133,7 @@ test('search explains the river link when a control is hidden by the current mod
 
 test('sections preview controls and presets identify settings, units and scope', () => {
   assert.match(sectionHint('Input EQ', 'details'), /Playback/)
-  assert.match(sectionHint('Wind & gusts', 'group'), /[Ww]ind|[Gg]ust/)
+  assert.match(sectionHint('Plant movement', 'group'), /Wind sway|Hemp bend/)
   const hint = presetHint({ chainCompress: true, chainCompRatio: 8, chainCompThreshold: -32 })
   assert.match(hint, /Compress external input on/)
   assert.match(hint, /Compression ratio 8:1/)

@@ -529,6 +529,7 @@ export const hallRecipes = {
   },
   'Open baths': {
     hallBays: 6,
+    hallWidth: 5.72,
     hallDeck: -0.21,
     hallCeiling: 0.19,
     hallSlats: 4,

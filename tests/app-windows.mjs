@@ -23,6 +23,7 @@ export const apps = {
   infinity: 'infinity-looper',
   agate: 'rhythm-studio',
   orrery: 'orrery-studio',
+  forecast: 'local-forecast',
   skybox: 'skybox-studio',
   birds: 'aviary-studio',
   crickets: 'mushikago-studio',

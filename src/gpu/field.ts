@@ -8,8 +8,9 @@ import { formation } from './outcrops'
 import geometry from '../materials/field.bin'
 import { PIT } from '../sim/hearth'
 import { foundryTerrain } from '../sim/foundry'
-import { hallTerrain, excavated } from '../sim/liminal'
-import { resortTerrain } from '../sim/resort'
+import { hallTerrain } from '../sim/liminal'
+import { poolSite } from './pool-site'
+import { poolAxis, resortTerrain } from '../sim/resort'
 import { machineTerrain, machineExcavated } from '../sim/machines'
 import { maskTerrain } from '../sim/mask'
 import { terraceTerrain } from '../sim/terraces'
@@ -40,8 +41,7 @@ export const fieldKey = (s: Settings) =>
     ['Multnomah', 'Latourell'].includes(s.waterfallShape) ? s.waterfallShape : '',
     s.altar,
     ...foundryTerrain.map((key) => s[key]),
-    s.hallBypass,
-    ...hallTerrain.map((key) => s[key]),
+    !s.hallBypass && s.hallBays ? hallTerrain.map((key) => s[key]).join(',') : '',
     s.resortEnabled ? resortTerrain.map((key) => s[key]).join(',') : '',
     ...machineTerrain.map((key) => s[key]),
     ...maskTerrain.map((key) => s[key]),
@@ -123,8 +123,22 @@ export async function loadScans() {
 type Point = [number, number, number]
 const unit = (n: number): Point => [n, n, n]
 
+const bounds = new WeakMap<Scans, ReturnType<typeof scanBoxes>>()
+function localBoxes(scans: Scans) {
+  let boxes = bounds.get(scans)
+  if (!boxes) {
+    boxes = scanBoxes(scans)
+    bounds.set(scans, boxes)
+  }
+  return boxes
+}
+
 export function populate(s: Settings, terrain: Terrain) {
-  const { meshes, vertices, indices } = fieldScans()
+  const scans = fieldScans()
+  const { meshes, vertices, indices } = scans
+  const siteBounds = poolSite(s)
+  const cutBank = s.cityBasin > 0 || s.citySluice > 0 || machineExcavated(s)
+  const rockBounds = siteBounds && !cutBank && localBoxes(scans)
   const groups = meshes.map(() => [] as number[])
   const cave = s.region === 'Cavern'
   const meadow = [
@@ -155,7 +169,14 @@ export function populate(s: Settings, terrain: Terrain) {
     solid = true,
     density = 0,
   ) {
-    if ((s.cityBasin > 0 || s.citySluice > 0 || s.resortEnabled || excavated(s) || machineExcavated(s)) && id < 5) return
+    if (cutBank && id < 5) return
+    if (siteBounds && !s.foliage && id >= 5) {
+      // Preserve the seed for interleaved rocks without uploading leaves
+      // that the active site cannot draw.
+      random()
+      random()
+      return
+    }
     if (s.oreForge && id < 5 && forgePit(s.oreForge, pos[0], pos[2])) return
     if (shapeRocks && id < 5 && pos[2] > -3.8 && s.region !== 'Cavern') {
       scale = [scale[0] * s.rockWidth, scale[1] * s.rockHeight, scale[2] * s.rockWidth]
@@ -166,6 +187,16 @@ export function populate(s: Settings, terrain: Terrain) {
       .makeRotationFromEuler(new Euler(pitch, yaw, roll, 'YXZ'))
       .scale(v.fromArray(scale))
       .setPosition(...pos)
+    // A scan is a single indexed instance. Only remove those whose
+    // transformed bounds meet the cut. Consume both random values even
+    // when omitted so later placements remain on the original bank.
+    const shade = 0.74 + random() * 0.45
+    const phase = random() * 6.28
+    if (id < 5 && siteBounds && rockBounds) {
+      const box = rockBounds.get(mesh.start)!.clone().applyMatrix4(matrix)
+      if (box.max.x > poolAxis - siteBounds.width && box.min.x < poolAxis + siteBounds.width &&
+          box.max.z > siteBounds.start && box.min.z < siteBounds.end) return
+    }
     const m = matrix.elements
     const layer = id === 0 ? 3 : id < 5 ? 5 : id < 7 ? 7 : id < 9 ? 8 : 9
     groups[id]!.push(
@@ -183,8 +214,8 @@ export function populate(s: Settings, terrain: Terrain) {
       m[14],
       layer,
       density,
-      0.74 + random() * 0.45,
-      random() * 6.28,
+      shade,
+      phase,
     )
     if (layer > 5 || !solid) return
     for (let i = 0; i < mesh.count; i++)
@@ -274,7 +305,7 @@ export function populate(s: Settings, terrain: Terrain) {
         const bank = side * (2.98 + i * 0.23) - 0.6
         const x = spread(bank, z)
         place(2, [x, -0.24, z], unit(0.94), i * 2.21)
-        const site = plantSite(terrain, x, z, 'fern', s, 17)
+        const site = plantSite(terrain, x, z, 'fern', s, 17, undefined, siteBounds)
         if (site)
           place(
             5,
@@ -296,7 +327,7 @@ export function populate(s: Settings, terrain: Terrain) {
       const width = s.plantLayout === 'Waterside' ? 1.6 : 2.11
       const x = spread(-0.61 + sign * (inner + random() * width), z)
       const bush = i % 5 === 0
-      const site = plantSite(terrain, x, z, bush ? 'shrub' : 'fern', s, 5)
+      const site = plantSite(terrain, x, z, bush ? 'shrub' : 'fern', s, 5, undefined, siteBounds)
       if (!site) continue
       const id = bush ? 7 + (i % 2) : i % 4 === 0 ? 9 : 5 + Math.floor(random() * 2)
       const r =
@@ -317,7 +348,7 @@ export function populate(s: Settings, terrain: Terrain) {
       for (let i = 0; i < 15; i++) {
         const z = random() * 9 - 5.3
         const x = spread(side * (4.62 + random() * 1.32) - 0.75, z)
-        const site = plantSite(terrain, x, z, 'shrub', s, 9)
+        const site = plantSite(terrain, x, z, 'shrub', s, 9, undefined, siteBounds)
         if (!site) continue
         place(
           7 + (i % 2),
@@ -354,7 +385,7 @@ export function uploadScans(device: GPUDevice) {
   // use 16 bits if every vertex fits and the write is four-byte aligned.
   const narrow = scans.vertices.length / 8 <= 65536 && scans.indices.length % 2 === 0
   const indexFormat: GPUIndexFormat = narrow ? 'uint16' : 'uint32'
-  const boxes = scanBoxes(scans)
+  const boxes = localBoxes(scans)
   const createReflection = () => {
     const { data, ranges } = reflectionRocks(scans, boxes)
     return { indices: upload(data, GPUBufferUsage.INDEX), ranges }

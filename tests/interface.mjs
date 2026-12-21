@@ -317,6 +317,7 @@ try {
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
+  await (await import('./forecast-device.mjs')).checkForecast(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)

@@ -33,6 +33,10 @@ const entries = {
     'planet sun moon tide sky orbit',
     'M6 9a7 7 0 1 1 5 10M4 16C-5 20 9 8 17 6s6 2-3 7S1 20 2 17M6 5h.1',
   ],
+  forecast: [
+    'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning',
+    'M6 16a4 4 0 0 1 0-8 6 6 0 0 1 11.8 1A3.5 3.5 0 0 1 18 16H6ZM9 18l-1 3m5-3-1 3m5-3-1 3',
+  ],
   skybox: ['sky landscape sunset galaxy', 'M2 5h20v14H2zM2 15l6-5 5 5 4-3 5 4M16 8.5a1 1 0 1 1 0 .1'],
   hall: ['architecture rooms liminal hallway', 'M3 21V3h18v18M3 3l6 5h6l6-5M3 21l6-5h6l6 5M9 8v8m6-8v8'],
   saver: ['screensaver flying toasters bubbles', 'M2 4h20v13H2zM8 21h8m-4-4v4M7 10l2-2 2 2-2 2zM14 13l3-4'],
@@ -115,7 +119,7 @@ const entries = {
 
 const columns = [
   [
-    ['Scene', ['designer', 'droplets', 'resort', 'orrery', 'skybox', 'hall']],
+    ['Scene', ['designer', 'droplets', 'resort', 'orrery', 'forecast', 'skybox', 'hall']],
     ['Image', ['color', 'lens', 'textures', 'darkroom', 'philter', 'bash', 'saver']],
     ['Rhythm', ['lfo', 'drums', 'infinity', 'agate', 'tekher']],
   ],

@@ -1,5 +1,22 @@
 import type { Settings } from './settings'
 
+/** The GPU overlay budget. This is the whole field, including particles
+ * outside the camera frustum. */
+export function precipitationCount(s: Settings) {
+  const count = s.weather === 'Clear' ? 0 : s.weather === 'Drizzle' ? 2400 : s.weather === 'Blizzard' ? 28000 : 12500
+  return Math.floor((count * s.rain) / 100)
+}
+
+export function precipitationDrift(s: Settings) {
+  return s.slant + (s.weather === 'Blizzard' || s.weather === 'Sideways rain' ? 6 : 0)
+}
+
+/** Reference vertical velocity in weatherVS, before the per-particle factor. */
+export function precipitationSpeed(s: Settings) {
+  const base = s.weather === 'Clear' ? 0 : s.weather === 'Snow' || s.weather === 'Blizzard' ? 1.28 : 8.7
+  return base * s.fallSpeed * Math.sqrt(s.gravity / 9.81)
+}
+
 /** Expected impacts on the pool during this step. The scene sensor and
  * the contact generator use the very same rain budget. */
 export function rainStrikes(s: Settings, dt: number) {

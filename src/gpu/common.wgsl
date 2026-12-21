@@ -241,6 +241,7 @@ struct Globals {
   resortLines:vec4f, // lane count, depth marks, coping height and width
   resortLamps:vec4f, // lamp radiance RGB, pairs
   resortWater:vec4f, // volume RGB, amount
+  resortShape:vec4f, // corner radius, lamp pitch, bezel radius, slope length per metre
   clearJet:vec4f, valve:vec4f, nozzle:vec4f, jetCone:vec4f,
   museum:vec4f, // carving strength, wet patina, raking light, ready layers
   lensPlane:vec4f, // optical centre and squared distance scale in full-film coordinates
@@ -1040,8 +1041,10 @@ fn checkerShadow(p:vec2f)->f32{
 // Lighting stays constant-cost when the length or fixture count changes.
 fn resortLampDelta(p:vec3f)->vec3f{
   let run=g.resort.y+3.26;
-  let spacing=run/max(1.,g.resortLamps.w);
-  let z=(clamp(floor((p.z+3.26)/spacing),0.,max(0.,g.resortLamps.w-1.))+.5)*spacing;
+  let start=g.resortShape.x;
+  let spacing=g.resortShape.y;
+  let slot=clamp(floor((p.z+3.26-start)/spacing),0.,g.resortLamps.w-1.);
+  let z=start+(slot+.5)*spacing;
   let depth=g.resort.z-g.resort.w*z/run;
   return vec3f(g.resort.x-abs(p.x+.72),p.y+min(.42,depth*.51),p.z+3.26-z);
 }

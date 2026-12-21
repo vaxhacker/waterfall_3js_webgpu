@@ -12,6 +12,7 @@ import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import './droplets'
+import './local-forecast'
 import './orrery'
 import './interface-studio'
 import './break-editor'
@@ -44,6 +45,7 @@ import './designer'
 import './clock-studio'
 import './lfo'
 import './spectra-scope'
+import type { AirMotion } from '../sim/air-motion'
 import type { DesignTransit } from './designer-flow'
 import './grain-studio'
 import './steel-pan'
@@ -88,6 +90,7 @@ const elements = {
   apollo: literal`apollo-studio`,
   crickets: literal`mushikago-studio`,
   droplets: literal`droplet-studio`,
+  forecast: literal`local-forecast`,
   drums: literal`break-editor`,
   infinity: literal`infinity-looper`,
   agate: literal`rhythm-studio`,
@@ -112,6 +115,7 @@ export class InstrumentView extends AudioPanel {
     readTime: { attribute: false },
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
+    airMotion: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
   }
@@ -127,6 +131,7 @@ export class InstrumentView extends AudioPanel {
   declare readTime: () => number
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
+  declare airMotion?: AirMotion
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
 
@@ -148,8 +153,8 @@ export class InstrumentView extends AudioPanel {
     if (this.playing && this.audible && voice)
       this.audio?.playVoice(voice, event.detail.note, event.detail.velocity)
   }
-  protected override get audioOnly() {
-    return !!this.spec.bus
+  protected override get audioView() {
+    return this.spec.bus
   }
   protected override render() {
     const track=this.spec.bus
@@ -174,6 +179,9 @@ export class InstrumentView extends AudioPanel {
     const tag = elements[this.app]
     if (this.app === 'lfo' || this.app === 'droplets') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
+    if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
+      .airMotion=${this.airMotion} .pins=${this.pins}></local-forecast>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`

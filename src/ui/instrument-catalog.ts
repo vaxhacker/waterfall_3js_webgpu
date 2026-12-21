@@ -24,6 +24,7 @@ import { mushikagoKeys } from '../sim/mushikago'
 import { grainKeys } from '../sim/grain-studies'
 import { chantControls } from '../sim/chant-score'
 import { aviaryKeys } from '../sim/aviary'
+import { forecastKeys } from '../sim/regional-weather'
 import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
@@ -63,6 +64,7 @@ export const instruments = {
   spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
+  forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
   skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
   saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
   hall: { title: 'Liminal Spaces', group: 'Video', keys: hallKeys },

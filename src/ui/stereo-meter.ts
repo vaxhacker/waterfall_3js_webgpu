@@ -37,7 +37,7 @@ export class StereoMeter extends LitElement {
   }
   protected override updated() {
     this.rails = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.rail'))
-    this.readout = this.vertical ? null : this.renderRoot.querySelector<HTMLElement>('.db')
+    this.readout = this.vertical || this.hasAttribute('compact') ? null : this.renderRoot.querySelector<HTMLElement>('.db')
     this.holds.fill(floor)
     this.previous = 0
     if (!this.reader) this.tick(performance.now())
@@ -59,10 +59,14 @@ export class StereoMeter extends LitElement {
       } else if (now >= this.until[i]) this.holds[i] = Math.max(level, this.holds[i] - 21 * elapsed)
       // Most desk channels are silent. Skip identical DOM writes between samples.
       if (!first && level === this.levels[i] && held === this.holds[i]) continue
+      if (first || held !== this.holds[i]) rail.style.setProperty('--hold', `${100 - percent(this.holds[i])}%`)
+      if (!first && level === this.levels[i]) continue
       rail.style.setProperty('--empty', `${100 - percent(level)}%`)
-      rail.style.setProperty('--hold', `${100 - percent(this.holds[i])}%`)
-      rail.setAttribute('aria-valuenow', level.toFixed(1))
-      rail.setAttribute('aria-valuetext', level <= floor ? 'Silent' : `${level.toFixed(1)} dBFS`)
+      const value = level.toFixed(1)
+      if (first || value !== this.levels[i].toFixed(1) || level === floor || this.levels[i] === floor) {
+        rail.setAttribute('aria-valuenow', value)
+        rail.setAttribute('aria-valuetext', level <= floor ? 'Silent' : `${value} dBFS`)
+      }
       this.levels[i] = level
     }
     const peak = Math.max(this.holds[0], this.holds[1])

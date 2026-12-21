@@ -15,7 +15,7 @@ import { mixerAddress, type Editor } from './mixer-address'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
 import { rackOrder } from '../sim/rack-edit'
-import type { RackEffect } from '../sim/effect-chains'
+import { availableEffects, type RackEffect } from '../sim/effect-chains'
 import { soundPrograms } from './mix-programs'
 import './audio'
 import './preset-picker'
@@ -60,11 +60,25 @@ export class SoundMixer extends AudioPanel {
   private readonly folded = new Set<string>()
   private readonly scrollByTrack = new Map<TrackId,number>()
   private selectionId=0
-  private readonly bankSize = new ResizeObserver(([entry]) => {
-    if (!entry || this.width === entry.contentRect.width) return
-    this.width = entry.contentRect.width
-    this.revealStrip()
+  private readonly bankSize = new ResizeObserver(entries => {
+    const entry = entries.find(entry => entry.target === this)
+    if (entry && this.width !== entry.contentRect.width) {
+      this.width = entry.contentRect.width
+      this.revealStrip()
+    }
+    // The painted console is opaque even when the rest of the rack is glass.
+    const bank = this.renderRoot.querySelector('.console')
+    if (bank) emit(this, 'opaque-area', bank.getBoundingClientRect())
   })
+
+  private observeBank() {
+    this.bankSize.observe(this)
+    for (const part of this.renderRoot.querySelectorAll('header, .console')) this.bankSize.observe(part)
+  }
+
+  protected override firstUpdated() {
+    this.observeBank()
+  }
 
   constructor(){
     super()
@@ -77,7 +91,7 @@ export class SoundMixer extends AudioPanel {
     super.connectedCallback()
     emit(this,'get-audio',(audio:FallsAudio)=>{this.audio=audio})
     this.addEventListener('tune',this.beforeEdit)
-    this.bankSize.observe(this)
+    if (this.hasUpdated) this.observeBank()
   }
 
   override disconnectedCallback(){
@@ -161,6 +175,15 @@ export class SoundMixer extends AudioPanel {
     const hit=mixerAddress(field)
     if(!hit)return false
     await this.show(hit.track,hit.device)
+    if (this.track !== hit.track) return false
+    // Searching a missing insert opens its silent preview. Only choosing
+    // it from Add effect can change the saved order or the signal path.
+    const effect = availableEffects(hit.track).find(device => device === hit.device)
+    if (effect && !this.renderRoot.querySelector(`rack-device[data-device="${effect}"]`)) {
+      const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
+        ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
+      return picker?.previewChoice(effect) ?? false
+    }
     if (hit.device === 'Source') {
       const source = this.renderRoot.querySelector<import('./audio').SoundStudio>('sound-studio')
       source?.inspect(field)
@@ -168,21 +191,11 @@ export class SoundMixer extends AudioPanel {
     }
     const eq=this.renderRoot.querySelector<import('./equalizer').Equalizer>('eq-studio')
     if(eq){await eq.updateComplete;eq.selectBand(field)}
-    if (hit.device === 'BLKH0LE' && !this.renderRoot.querySelector('blkhole-device')) {
-      const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
-        ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
-      return picker?.previewChoice('BLKH0LE') ?? false
-    }
     if (hit.device === 'Reverb' || hit.device === 'ReturnReverb') {
       const room = this.renderRoot.querySelector<import('./reverb-device').ReverbDevice>(
         `rack-device[data-device="${hit.device}"] reverb-device`,
       )
-      if (!room) {
-        // A search result must never add a device to a clean strip.
-        const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
-          ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
-        return picker?.previewChoice('Reverb') ?? false
-      }
+      if (!room) return false
       await room.updateComplete
       room.inspect(field)
     }

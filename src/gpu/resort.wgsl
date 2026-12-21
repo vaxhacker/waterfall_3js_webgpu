@@ -7,11 +7,12 @@ fn resortDigit(uv:vec2f,index:u32)->f32{
 }
 fn resortPlate(p:vec3f,px:f32)->vec2f{
   let run=g.resort.y+3.26;
-  let repeat=run/max(1.,round(run/3.4));
-  let station=(floor((p.z+3.26)/repeat)+.5)*repeat;
-  let scale=min(.034,g.resortLines.w*.13);
-  let at=(p.z+3.26-station)*sign(p.x+.72);
-  let across=abs(p.x+.72)-g.resort.x-g.resortLines.w*.49;
+  let straight=run-2.*g.resortShape.x;
+  let repeat=straight/max(1.,round(straight/3.4));
+  let station=g.resortShape.x+(floor((p.z+3.26-g.resortShape.x)/repeat)+.5)*repeat;
+  let scale=min(.034,g.resortLines.w*.12);
+  let at=(station-p.z-3.26)*sign(p.x+.72);
+  let across=abs(p.x+.72)-g.resort.x-min(.18,g.resortLines.w*.48);
   let edge=max(abs(at)-scale*6.1,abs(across)-scale*3.75);
   let plate=g.resortLines.y*(1.-smoothstep(-px,px,edge));
   if(plate<=0.){return vec2f(0.);}
@@ -22,6 +23,24 @@ fn resortPlate(p:vec3f,px:f32)->vec2f{
   return vec2f(plate,mix(ink,.25,smoothstep(.38,.92,px/scale)));
 }
 
+// Shallow refracted light on the wet lining. Distort the ridges with
+// the same analytic wave slopes used by the water and its shoreline.
+// The separate focused-light pass adds its own spectral highlights.
+fn poolLight(p:vec3f,px:f32)->f32{
+  let amount=g.river.y*openWater()*(1.-smoothstep(.045,.22,px));
+  if(amount<=0.){return 1.;}
+  let bed=p.xz+p.y*(.36*g.sun.xz+vec2f(.14,.17));
+  let flow=poolSwell(bed).yz;
+  let q=bed*6.3+flow*(2.1-.42*p.y);
+  let curl=sin(q.yx*.81+sin(q*.41));
+  let trace=abs(sin(q+curl*1.34)+.6*curl.yx);
+  let d=min(trace.x,trace.y);
+  let w=.092+min(.44,px*4.2);
+  let beam=(1.-smoothstep(.0,w,d))*(.092/w);
+  let attenuation=smoothstep(.0,.26,-p.y)/(1.+p.y*p.y*.068);
+  return 1.+amount*attenuation*(beam*.79-.047);
+}
+
 fn resortMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,footprint:f32)->FoundrySurface{
   let px=max(.0003,footprint);
   let span=g.resort.y+3.26;
@@ -29,10 +48,25 @@ fn resortMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,footprint:f32)->FoundrySurf
   let run=p.z+3.26;
   let inside=abs(abscissa)<=g.resort.x+.001&&run>=0.&&run<=span;
   let side=abs(n.x)>abs(n.z);
-  let upper=abs(n.y)>.79;
-  let u=select(vec3f(1.,0.,0.),vec3f(0.,0.,1.),side&&!upper);
-  let b=select(vec3f(0.,1.,0.),vec3f(0.,0.,1.),upper);
-  let uv=vec2f(dot(p,u),dot(p,b));
+  let slope=finish==114&&n.y>.01&&n.z<0.;
+  let upper=abs(n.y)>.79||slope;
+  var u=select(vec3f(1.,0.,0.),vec3f(0.,0.,1.),side&&!upper);
+  var b=select(vec3f(0.,1.,0.),vec3f(0.,0.,1.),upper);
+  var uv=vec2f(dot(p,u),dot(p,b));
+  let radius=g.resortShape.x;
+  // Lay courses in metres along the sloping bed and around each fillet.
+  if(slope){
+    b=vec3f(0.,-n.z,n.y);
+    uv=vec2f(abscissa,run*g.resortShape.w);
+  }else if(finish==114&&!upper&&inside){
+    let turn=radius-min(run,span-run);
+    let across=radius+abs(abscissa)-g.resort.x;
+    if(turn>0.&&across>0.&&abs(n.x*n.z)>.001){
+      let along=radius*atan2(turn,across);
+      uv.x=select(radius-along,span-radius+along,run>span*.5);
+      u=vec3f(n.z,0.,-n.x)*sign(abscissa);
+    }else if(side){uv.x=run;}
+  }
   let cement=g.resortTile.w;
   let wear=g.resortGlaze.w;
   let trim=g.resortTrim.rgb;
@@ -78,19 +112,35 @@ fn resortMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,footprint:f32)->FoundrySurf
     let lip=finish==115;
     let pitch=select(g.resortTile.x,max(.55,2.*g.resortTile.x),deck);
     var tiled=uv/pitch;
-    if(lip){tiled=vec2f(.5,(p.z+3.26)/.67);}
+    if(lip){
+      let across=abs(abscissa)-g.resort.x+radius;
+      let nearEnd=run-span+radius;
+      var distance=run;
+      if(nearEnd>0.){
+        let offset=span-radius;
+        distance=offset+radius*1.5707963-across;
+        if(across>0.){distance=offset+radius*atan2(nearEnd,across);}
+      }else if(run<radius&&across>0.){
+        distance=radius*(1.-atan2(radius-run,across));
+      }
+      tiled=vec2f(.5,distance/.67);
+    }
     let cell=fract(tiled)-.5;
     let d=.5-abs(cell);
-    let width=clamp(px/pitch,.002,1.);
+    let width=clamp(px/select(pitch,.67,lip),.002,1.);
     let joint=select(.5*g.resortTile.y,.008,lip);
     let fade=1.-smoothstep(.127,.54,width);
-    let fill=mix(1.-4.*joint,smoothstep(joint-.52*width,joint+.52*width,min(d.x,d.y)),fade);
-    let edge=sign(cell)*(1.-smoothstep(vec2f(joint),vec2f(joint+.045),d))*fade;
+    // Integrate a narrow mortar seam across a pixel. A subpixel joint
+    // cannot darken half a tile just because it passes through its centre.
+    let gap=clamp((joint+.5*width-d)/width,vec2f(0.),vec2f(min(1.,2.*joint/width)));
+    let cover=1.-mix(vec2f(2.*joint),gap,fade);
+    let fill=select(cover.x*cover.y,cover.y,lip);
+    let edge=sign(cell)*(1.-smoothstep(vec2f(joint),vec2f(joint+.045),d))*fade*min(1.,.058/width);
     normal=normalize(n+.17*(u*edge.x+b*edge.y));
     let tile=noise(floor(tiled)*3.714);
     let variation=.91+.18*mix(.5,tile,fade);
     let sand=vec3f(.342,.326,.287)*(.73+.31*streak+.22*grit)*variation;
-    let porcelain=select(g.resortGlaze.rgb,vec3f(.87,.753,.606),deck||lip)*variation;
+    let porcelain=select(g.resortGlaze.rgb,vec3f(.806,.704,.561),deck||lip)*variation;
     var glaze=porcelain*select(.74,.96,lip);
     if(finish==114&&inside){
       if(!upper&&g.resortTrim.w>0.){
@@ -115,16 +165,24 @@ fn resortMaterial(p:vec3f,n:vec3f,v:vec3f,finish:i32,footprint:f32)->FoundrySurf
         let warmth=.097/(.19+d2);
         glow=g.resortLamps.rgb*glaze*warmth;
         if(side&&!upper){
-          let bezel=1.-smoothstep(.17-px,.17+px,sqrt(d2));
-          let lens=1.-smoothstep(.121-px,.121+px,sqrt(d2));
-          glaze=mix(glaze,vec3f(.108,.139,.144),bezel);
+          let r=g.resortShape.z;
+          let distance=sqrt(d2);
+          let bezel=1.-smoothstep(r-px,r+px,distance);
+          let lens=1.-smoothstep(.71*r-px,.71*r+px,distance);
+          let rimLight=1.-smoothstep(.044*r,.11*r+px,abs(distance-.83*r));
+          glaze=mix(glaze,vec3f(.108,.139,.144)+.54*rimLight,bezel);
           glow+=g.resortLamps.rgb*(lens*3.48+bezel*.029);
         }
       }
     }
     let grout=vec3f(.126,.135,.127)*(.68+.31*streak);
     pigment=mix(grout,mix(glaze,sand,cement),fill);
-    if(lip&&upper&&run>0.&&run<span&&g.resortLines.y>0.){
+    if(finish==114&&inside&&p.y<0.){
+      let light=poolLight(p,px);
+      pigment*=light;
+      glow*=mix(1.,light,.41);
+    }
+    if(lip&&upper&&run>radius&&run<span-radius&&g.resortLines.y>0.){
       let plate=resortPlate(p,px);
       pigment=mix(pigment,mix(vec3f(.92,.93,.88),vec3f(.012,.035,.044),plate.y),plate.x);
     }

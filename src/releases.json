@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.4.0-preview.18",
+    "title": "Local Forecast and Riveria",
+    "changes": [
+      "Apps → Local Forecast puts 14 regional weather presets, wind, visibility, storms and precipitation beside a live skyline.",
+      "Apps and Mixer skip unneeded backdrop work and meter reads behind other windows. Partly visible controls stay live.",
+      "Drone and Brïn Éo now remember their shared levels when restored from either window. Unused meters and resting voices release audio nodes.",
+      "Riveria fits pools into the banks and leaves space for the waterfall. Ladders, stairs, coping and lights follow the basin."
+    ]
+  },
+  {
     "version": "1.4.0-preview.17",
     "title": "Shape a drop and play the pan",
     "changes": [

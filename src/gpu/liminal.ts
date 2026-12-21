@@ -116,7 +116,7 @@ function headworks(s: Settings, tri: Triangle, wing: number, preview: boolean) {
 }
 
 export function poolHall(s: Settings, tri: Triangle, preview = false) {
-  const pool = s.resortEnabled ? resortPool(s, tri, preview) : undefined
+  if (s.resortEnabled) resortPool(s, tri, preview)
   if (s.hallBypass || !s.hallBays) return
   const { face, block } = masonry(tri)
   const bays = Math.round(s.hallBays),
@@ -254,12 +254,11 @@ export function poolHall(s: Settings, tri: Triangle, preview = false) {
         }
       }
     }
-    for (let j = 0; j < s.hallRails; j++) {
+    if (!s.resortEnabled) for (let j = 0; j < s.hallRails; j++) {
       if ((j % 2 ? 1 : -1) !== side) continue
       const z = start + span * (0.53 + Math.floor(j / 2))
       if (z > end - 0.56) break
-      if (pool && z > pool.end - 0.56) break
-      swimLadder(tri, side, z, pool?.half ?? width, pool?.edge ?? deck, preview, !!pool)
+      swimLadder(tri, side, z, width, deck, preview, -s.depth + 0.014)
     }
   }
   for (let i = 0; i <= bays; i++) {

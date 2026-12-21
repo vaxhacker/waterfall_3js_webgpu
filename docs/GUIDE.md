@@ -625,17 +625,18 @@ For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/wat
 | Fluid → Liquid | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |
 | World → Vegetation & hemp | Switch to **Silver Meadow** for windblown grass, then vary shrub density, hemp height, leaf spread, autumn color and wind sway. |
-| World → Weather & storms | Try **Jade Monsoon**, switch the weather to hail or snow, adjust side drift and particle size, then use **Ice waterfall** to freeze the curtain. Some storm presets use flashes. Set Lightning to 0% to disable them. |
+| Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
+| Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |
 | Render → Texture mode | Choose Retro, Medieval, Film, Photorealistic or Ultra photorealistic. Texture mode and wave mesh detail are independent. |
 | Motion → Camera travel | Choose Drift, Crane, Dolly or Orbit. Tune speed, roll and cinematic bars. **Clear banks** raises the camera above foreground rock. **Bank clearance** sets the extra height and **Orbit lookahead** starts the lift before a turn. Set the path to Manual to stop it. |
 | Render → Lens & bokeh | Set the focal length, sensor size, field of view, f-stop and focus. Macro shots follow the lens rail even with **Clear banks** on. |
 | Live math → Waves → Tune waves | Change wave number, phase, harmonics, modulation, damping and travel. The plot shows four directional swells. The grid separately simulates the impact waves. |
-| Motion → Wind & gusts | Set the wind bearing, gust period, bending and leaf flutter. Use Leaf shower to vary the shape, movement and color of drifting leaves. |
+| Motion → Plant movement | Set the bearing, wind response and flutter of the plants. Change crosswind and gust period in **Apps → Local Forecast**. |
 | Fluid → Pool & shoreline | Change the span, bank spacing and depth. Tune reflections, clarity, current, foam and caustics. Turn on [Hard floor](HARD-FLOOR.md) to pour onto a solid surface, deepen the low spots or close the drains and let the water rise. |
 | Fluid → Boiling & mud | Click Bring to boil. Adjust bubble size, vent distribution, kick and vapor. Cooling to the boiling point or fully freezing the cascade stops the vents. |
 | World → Planets & moons | Raise a body's angular radius from zero and adjust its position, surface, phase and orbit. |
-| World → Lightning | Choose Forked, Chain, Sheet, Florida or Crawler. Increase Lightning to see strikes and tune afterglow, position and branching. |
+| World → Lightning | Choose Forked, Chain, Sheet, Florida or Crawler. Tune afterglow, position and branching. **Apps → Local Forecast → Lightning** sets the intensity of the flashes. |
 
 ## Print a frozen frame
 

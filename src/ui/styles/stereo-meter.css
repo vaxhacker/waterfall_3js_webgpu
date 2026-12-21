@@ -37,10 +37,9 @@
 }
 .hold {
   position: absolute;
-  inset-block: 0;
-  right: var(--hold, 100%);
-  width: 2px;
-  background: #f7ffff;
+  inset: 0;
+  transform: translateX(calc(0% - var(--hold, 100%)));
+  background: linear-gradient(#f7ffff 0 0) right / 2px 100% no-repeat;
   z-index: 1;
 }
 .db {
@@ -107,11 +106,8 @@
   background: repeating-linear-gradient(to top, transparent 0 3px, #0b1111bb 3px 4px);
 }
 :host([vertical]) .hold {
-  top: var(--hold, 100%);
-  left: 0;
-  width: 100%;
-  height: 2px;
-  background: #fffad9;
+  transform: translateY(var(--hold, 100%));
+  background: linear-gradient(#fffad9 0 0) top / 100% 2px no-repeat;
 }
 @media (forced-colors: active) {
   :host([vertical]) { forced-color-adjust: none; }

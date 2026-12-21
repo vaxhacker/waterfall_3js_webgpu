@@ -28,7 +28,7 @@ header {
   border-radius: 8px 8px 0 0;
 }
 header b, b.length { color: var(--aqua); font-weight: 600; }
-header span:nth-child(2) { color: #e2f2fa; }
+.meter, .reference { color: #e2f2fa; }
 .meter { font: 600 12px/1 var(--desk-font); }
 .meter b { color: var(--brass); font: bold 13px/1 ui-monospace, monospace; padding-left: 5px; }
 .glass-bed {
@@ -152,6 +152,8 @@ canvas, .leaders {
 }
 .handle[aria-orientation="vertical"] i { inset: 7px 4px 7px auto; width: 2px; height: auto; }
 .handle[aria-orientation="vertical"] i::before { left: 50%; top: var(--position); }
+.handle:focus-visible { outline: none; }
+.handle:focus-visible span { outline: 2px solid var(--aqua); outline-offset: 1px; }
 .handle[data-active] { --accent: var(--brass); }
 .handle[data-active] span {
   color: #ffead3;
@@ -164,8 +166,6 @@ canvas, .leaders {
   box-shadow: inset 0 2px 3px #271608,0 0 9px #eb9b4e36;
 }
 .handle:is(:hover, :active) { background: transparent; }
-.handle:focus-visible { outline: none; }
-.handle:focus-visible span { outline: 2px solid var(--aqua); outline-offset: 1px; }
 .readout { font-size: 11px; border-block: 1px solid #b5d7ec29; background: #89d1ff0c; }
 .scale {
   display: grid;
@@ -198,7 +198,7 @@ canvas, .leaders {
 .series button:focus-visible { outline-offset: 0; }
 .series button[data-active] { border-bottom: 2px solid var(--brass); }
 footer { font-size: 11px; }
-footer span:nth-child(2) { color: var(--aqua); }
+footer .status { color: var(--aqua); }
 @container (width < 300px) {
   header, footer, .readout { padding-inline: 7px; font-size: 11px; }
   .series { margin-inline: 3px; }

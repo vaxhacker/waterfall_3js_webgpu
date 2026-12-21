@@ -1,4 +1,6 @@
 import { html, svg } from 'lit'
+import type { ResortPlan } from '../sim/resort'
+import type { Settings } from '../sim/settings'
 
 // A brush signature drawn as paths, with the same silhouette for the two
 // slightly offset layers of ink. Does not depend on the system's script fonts.
@@ -164,14 +166,30 @@ export function poolBadge(index: number) {
     stroke-linejoin="round" stroke-linecap="round" fill="none"><path d=${badges[index]}/></svg>`
 }
 
-/** Draw the relative depths along the unstepped middle of the pool.
- * The labels carry the measurements. No geometry or video work is needed. */
-export function floorProfile(depth: number, rise: number) {
-  const floor = 28 - 22 * rise / depth
-  return svg`<svg aria-hidden="true" class="profile" viewBox="0 0 145 33" fill="none">
-    <path fill="var(--profile)" d=${`M6 6H139V${floor}L6 28Z`}/>
-    <path d="M7 7H138M18 12H51M62 12H75M35 17H48" stroke="#fffded" stroke-width="1.5"/>
-    <path d=${`M1 3H5V29L140 ${floor + 1}V3H144`} stroke="#145a5c" stroke-width="2"/>
-    <path d="M6 6H139" stroke="#187878" stroke-width="1.4"/>
+// Section through the pool, with the actual rise, light spacing and stair
+// run. Keep the labels in HTML so precise values remain readable at 245 px.
+export function floorProfile(s: Settings, p: ResortPlan) {
+  const scale = Math.min(24 / s.depth, 31 / (s.depth + p.edge))
+  const water = 34 - s.depth * scale
+  const floor = 34 - p.rise * scale
+  const stations = Math.round(s.resortLamps)
+  const room = 1 - 2 * p.radius / p.length
+  const stairs = Math.round(s.resortSteps)
+  const tread = p.stepRun * 152 / p.length / Math.max(1, stairs)
+  const rise = Math.min(0.235, (p.edge + s.depth - p.rise) / (stairs + 1)) * scale
+  const edge = water - p.edge * scale
+  return svg`<svg aria-hidden="true" class="profile" viewBox="0 0 168 39" fill="none">
+    <path fill="var(--profile)" d=${`M8 ${water}H160V${floor}L8 34Z`}/>
+    <path d=${`M12 ${water + 1.9}H39m8 0H65m7 0H76`} stroke="#fffefa" stroke-width="1.5"/>
+    <path d=${`M8 ${water}H160`} stroke="#0d797f" stroke-width="1.25"/>
+    ${Array.from({ length: stations }, (_, i) => {
+      const at = p.radius / p.length + (i + 0.5) * room / stations
+      return svg`<circle cx=${8 + at * 152} cy=${water + scale * Math.min(0.42, 0.51 * (s.depth - p.rise * at))}
+        r="1.6" stroke="#235960" stroke-width=".7" fill="var(--lamp)" fill-opacity="var(--lit)"/>`
+    })}
+    ${stairs ? svg`<path d=${`M160 ${edge}${`v${rise}h${-tread}`.repeat(stairs)}V${floor + (34 - floor) * p.stepRun / p.length}L160 ${floor}Z`}
+      fill="#fff6dc" stroke="#205355" stroke-width="1.15"/>` : ''}
+    <path d=${`M1 ${edge}H8V34L160 ${floor}V${edge}H167`} stroke="#084b51" stroke-width="2.5"/>
+    <path d=${`M1 ${edge - 1.5}H10M158 ${edge - 1.5}H167`} stroke="var(--stripe)" stroke-width="2.5"/>
   </svg>`
 }

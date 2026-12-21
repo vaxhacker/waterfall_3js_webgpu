@@ -154,8 +154,108 @@ export async function checkAnalogRender(page, source) {
       for(let i=0;i<5;i++) runs.push(await cost(mode))
       timings[mode]=runs.sort((a,b)=>a.ms-b.ms)[2]
     }
-    return {error,flat,silence,level,curves,masterGain,timings,live}
+    // Watch native resources through real clock changes, including a
+    // quick zero crossing, a channel mute and a longer rest. No speaker.
+    const ctx = new OfflineAudioContext(2, 3 * 32000, 32000)
+    let started = 0, stopped = 0
+    const oscillator = ctx.createOscillator.bind(ctx)
+    ctx.createOscillator = () => {
+      const node = oscillator()
+      started++
+      node.addEventListener('ended', () => stopped++, { once: true })
+      return node
+    }
+    const studio = new SoundMixer(ctx)
+    const off = { ...defaults, audioResponse: 0, audioTapeALevel: -60, audioTapeBLevel: -60 }
+    for (const bus of mixerBuses) for (const key of bus.sources) off[key] = 0
+    const on = { ...off, audioPad: 45, audioNoise: 35 }
+    const update = s => studio.update(1, 1, s, ctx.currentTime)
+    update(off)
+    await studio.ready
+    const cold = started
+    function monitor(context, engine) {
+      const split = context.createChannelSplitter.bind(context)
+      const connected = new Set()
+      context.createChannelSplitter = (...args) => {
+        const node = split(...args)
+        const disconnect = node.disconnect.bind(node)
+        connected.add(node)
+        node.disconnect = (...ports) => {
+          connected.delete(node)
+          disconnect(...ports)
+        }
+        return node
+      }
+      try {
+        for (const track of tracks) {
+          engine.meterLevels(track)
+          engine.meterLevels(track)
+        }
+      } finally {
+        context.createChannelSplitter = split
+      }
+      return () => connected.size
+    }
+    const offlineTaps = monitor(ctx, studio)
+    const visible = offlineTaps()
+    const actions = [.1, .4, .52, .73, .98, 1.2, 2.2].map(time => ctx.suspend(time))
+    const output = ctx.startRendering()
+    const counts = []
+    for (const patch of [on, off, on, { ...on, audioMixDroneMute: 1, audioMixMetalMute: 1 }, on, off, on]) {
+      await actions.shift()
+      update(patch)
+      counts.push(started - cold)
+      await ctx.resume()
+    }
+    const pcm = (await output).getChannelData(0)
+    const quiet = peak(pcm.subarray(0, 3100))
+    const sounding = peak(pcm.subarray(80000, 90000))
+    // The offline graph has to retain the final block for readers like
+    // APOLLO, even when rendering took more than the live meter deadline.
+    const retained = offlineTaps()
+    studio.close()
+    const released = offlineTaps()
+
+    // Exercise the actual live lifetime on a real clock with no destination
+    // connection. If all windows close, no further update drives cleanup.
+    const realtime = new AudioContext()
+    const desk = new SoundMixer(realtime)
+    let online, hidden
+    try {
+      await realtime.resume()
+      desk.update(1, 1, off, realtime.currentTime)
+      await desk.ready
+      const realtimeTaps = monitor(realtime, desk)
+      online = realtimeTaps()
+      await new Promise((resolve, reject) => {
+        const end = realtime.createConstantSource()
+        const timeout = setTimeout(() => reject(Error('Live meter clock did not advance')), 10000)
+        end.onended = () => {
+          clearTimeout(timeout)
+          resolve()
+        }
+        end.start()
+        end.stop(realtime.currentTime + 1.6)
+      })
+      hidden = realtimeTaps()
+    } finally {
+      desk.close()
+      await realtime.close()
+    }
+    const lifetime = { cold, counts, stopped, visible, retained, released, online, hidden, quiet, sounding }
+    return {error,flat,silence,level,curves,masterGain,timings,live,lifetime}
   },source)
+  const { counts, stopped, visible, retained, released, online, hidden, quiet, sounding } = report.lifetime
+  assert.ok(counts[0] > 0 && counts.slice(0, 6).every(n => n === counts[0]))
+  assert.equal(counts[6], counts[0] * 2)
+  assert.ok(stopped >= counts[0])
+  assert.equal(visible, 24)
+  assert.equal(retained, 24)
+  assert.equal(released, 0)
+  assert.equal(online, 24)
+  assert.equal(hidden, 0)
+  assert.equal(quiet, 0)
+  assert.ok(sounding > 0.01)
   assert.ok(report.error<.01,JSON.stringify(report))
   assert.equal(report.flat,0)
   assert.ok(report.live.error<1e-6&&report.live.step<.005&&report.live.boost>4.5,JSON.stringify(report.live))

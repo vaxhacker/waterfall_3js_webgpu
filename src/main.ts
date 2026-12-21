@@ -1028,6 +1028,7 @@ export class CascadeLab extends LitElement {
     return html`<instrument-view .app=${id} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
+      .airMotion=${id === 'forecast' ? lab.sim.airMotion : undefined}
       .readTargetDistance=${this.readTargetDistance} .settings=${lab.live} .base=${this.editable}></instrument-view>`
   }
 
@@ -2216,6 +2217,7 @@ export class CascadeLab extends LitElement {
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
+                      .airMotion=${id === 'forecast' ? lab.sim.airMotion : undefined}
                       .readTargetDistance=${this.readTargetDistance} @pick-lens=${this.beginLensPick} @reset-view=${(e:CustomEvent<boolean>) => this.home(e.detail)}
                       .settings=${separate ? editFrame() : live} .base=${this.editable} @open-section=${this.sectionFromInstrument}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}

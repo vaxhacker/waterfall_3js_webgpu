@@ -162,7 +162,12 @@ try {
   await menu.dialog.locator('[data-app=agate]').hover()
   await menu.dialog.locator('app-preview rhythm-studio').waitFor()
   await measure('Apps Agate preview')
+  await page.screenshot({ path: '.cache/live-directory.png' })
   await measure('Forced preview tick', menu.dialog.locator('app-preview'))
+  await animateCanvas(app)
+  await measure('Apps over moving canvas')
+  await stopCanvas(app)
+  if (!process.argv.includes('--baseline')) await checkSharedTap(menu)
   await menu.dialog.locator('[data-app=agate]').click()
   await measure('Agate')
   const shell = app.locator('studio-window#agate')
@@ -210,12 +215,20 @@ try {
   await mixer.locator('eq-studio').waitFor({ state: 'attached' })
   await page.mouse.move(2, 2)
   await measure('Three + Mixer Master')
+  await shell.evaluate((pane) => { pane.style.left = '20px' })
+  await measure('One exposed edge')
+  if (!process.argv.includes('--baseline')) await checkExposedMeters(app, shell)
+  await shell.evaluate((pane) => pane.style.removeProperty('left'))
+  await mixer.locator('eq-studio').evaluate((eq) => eq.revealPlot())
+  await measure('Master EQ plot')
+  await page.screenshot({ path: '.cache/live-master-eq.png' })
+  await mixer.evaluate((el) => { el.shadowRoot.querySelector('.editor').scrollTop = 0 })
   if (!process.argv.includes('--baseline')) await movingStack(app, measure)
   // Isolate composition. This override is diagnostic and lasts one row.
   const glass = (value) =>
     app.evaluate((el, value) => {
       for (const win of el.shadowRoot.querySelectorAll('studio-window'))
-        win.shadowRoot.querySelector('.glass').style.backdropFilter = value
+        for (const glass of win.shadowRoot.querySelectorAll('.glass,.edge,.bands i')) glass.style.backdropFilter = value
     }, value)
   await glass('none')
   await measure('Stack without backdrop filter')
@@ -225,6 +238,15 @@ try {
     el.requestUpdate()
   })
   await measure('Three + Mixer audio routes')
+  await app.evaluate((el) => {
+    el.lab.settings = { ...el.lab.settings, audioTapeMix: 50, routes: { audioEqAGain: 1, audioGlueThreshold: 1, audioTapeMix: 1 } }
+    el.requestUpdate()
+  })
+  await measure('Master insert routes')
+  await app.evaluate((el) => {
+    el.lab.settings = { ...el.lab.settings, routes: { wind: 1, audioSynthTone: 1, audioMixRingsPan: 1 } }
+    el.requestUpdate()
+  })
   assert.ok(rows['Three + Mixer audio routes'].reads > 0)
   await page.screenshot({ path: '.cache/studio-stack.png' })
   await app.evaluate((el) => {
@@ -246,7 +268,8 @@ try {
       await new Promise(requestAnimationFrame)
       const panels = [...el.shadowRoot.querySelectorAll('studio-window')]
       const top = panels.find((pane) => pane.hasAttribute('front')) ?? panels.at(-1)
-      return getComputedStyle(top.shadowRoot.querySelector('.glass')).backdropFilter
+      const active = [...top.shadowRoot.querySelectorAll('.edge,.bands i,.glass')].find(el => el.offsetWidth)
+      return getComputedStyle(active).backdropFilter
     }, detail)
   for (const [blur, opacity] of [
     [44, 76],
@@ -270,8 +293,15 @@ try {
     }
     assert.ok(rows['Three + Mixer audio routes'].sliders <= 1)
     assert.ok(rows['Three + Mixer audio routes'].strips > 0)
+    assert.equal(series['Master insert routes'].commits['instrument-view'] ?? 0, 0)
+    assert.equal(series['Three + Mixer audio routes'].commits['break-editor'] ?? 0, 0)
+    for (const tag of ['eq-studio', 'master-compressor', 'tape-studio']) {
+      assert.equal(series['Three + Mixer audio routes'].commits[tag] ?? 0, 0, 'Unrelated route updated ' + tag)
+      assert.equal(series['Master insert routes'].commits[tag], 1, 'Missing routed ' + tag)
+    }
     stack = await checkStack(app, page, appearance)
     opaque = await checkGlass(app, page, appearance)
+    stack.menu = await checkMenuGlass(app, page, menu)
   } else await app.evaluate((el) => el.lab.audio.close())
   assert.deepEqual(errors, [])
   await writeFile(
@@ -389,12 +419,14 @@ async function comparePixels(app, test, old) {
         inside = 0,
         total = 0,
         squared = 0,
-        max = 0
+        max = 0,
+        peak = 0
       for (let i = 0; i < a.data.length; i += 4) {
         const x = (i / 4) % a.width,
           y = Math.floor(i / 4 / a.width)
         const delta = Math.max(...[0, 1, 2].map((k) => Math.abs(a.data[i + k] - b.data[i + k])))
         if (delta) changed++
+        peak = Math.max(peak, delta)
         for (let k = i; k < i + 3; k++) squared += (a.data[k] - b.data[k]) ** 2
         if (x >= 20 && x < a.width - 20 && y >= 20 && y < a.height - 20) {
           total++
@@ -403,7 +435,7 @@ async function comparePixels(app, test, old) {
         }
       }
       const pixels = a.width * a.height
-      return { pixels, changed, inside, total, max, rmse: Math.sqrt(squared / (3 * pixels)) }
+      return { pixels, changed, inside, total, max, peak, rmse: Math.sqrt(squared / (3 * pixels)) }
     },
     [test, old],
   )
@@ -424,6 +456,19 @@ async function referenceStack(app, reference) {
 }
 
 async function movingStack(app, measure) {
+  await animateCanvas(app)
+  const covered = app.locator('studio-window[covered]')
+  assert.equal(await covered.count(), 3)
+  await referenceStack(app, true)
+  await measure('Moving canvas reference')
+  assert.equal(await covered.count(), 0)
+  await referenceStack(app, false)
+  await measure('Moving canvas')
+  assert.equal(await covered.count(), 3)
+  await stopCanvas(app)
+}
+
+async function animateCanvas(app) {
   await app.evaluate((el) => {
     const { canvas } = el
     canvas.width = 1440
@@ -438,14 +483,9 @@ async function movingStack(app, measure) {
     }
     el.moving = requestAnimationFrame(draw)
   })
-  const covered = app.locator('studio-window[covered]')
-  assert.equal(await covered.count(), 3)
-  await referenceStack(app, true)
-  await measure('Moving canvas reference')
-  assert.equal(await covered.count(), 0)
-  await referenceStack(app, false)
-  await measure('Moving canvas')
-  assert.equal(await covered.count(), 3)
+}
+
+async function stopCanvas(app) {
   await app.evaluate((el) => {
     cancelAnimationFrame(el.moving)
     el.canvas.getContext('2d').clearRect(0, 0, el.canvas.width, el.canvas.height)
@@ -476,20 +516,51 @@ async function checkStack(app, page, appearance) {
   assert.deepEqual(await covered(), behind)
   const mixer = app.locator('studio-window#mixer')
   const agate = app.locator('studio-window#agate')
-  const filter = (pane) => pane.evaluate((win) => getComputedStyle(win.shadowRoot.querySelector('.glass')).backdropFilter)
+  const filter = (pane) => pane.evaluate((win) => {
+    const glass = [...win.shadowRoot.querySelectorAll('.edge,.bands i,.glass')].find(el => el.offsetWidth)
+    return getComputedStyle(glass).backdropFilter
+  })
   assert.match(await filter(mixer), /^blur\(21px\) saturate\(/)
   assert.equal(await filter(agate), 'none')
   const capture = async (path) => (await page.screenshot({ path, animations: 'disabled' })).toString('base64')
+  const bands = mixer.locator('.bands')
+  const area = await bands.evaluate((node) => {
+    const rect = node.getRootNode().host
+    let samples = 0
+    for (const filter of node.children) {
+      if (!getComputedStyle(filter).backdropFilter.startsWith('blur(21px)')) throw Error('Changed blur radius')
+      samples += filter.offsetWidth * filter.offsetHeight
+    }
+    return samples / (rect.offsetWidth * rect.offsetHeight)
+  })
+  assert.ok(area > 0.5 && area < 0.8, 'Expected a clear area behind the console, got ' + area)
+  const strips = await capture('.cache/bands-frozen.png')
+  await bands.evaluate((node) => { node.hidden = true })
+  const bankReference = await capture('.cache/bands-reference.png')
+  await bands.evaluate((node) => { node.hidden = false })
+  const bankPixels = await comparePixels(app, strips, bankReference)
+  console.log('Mixer glass area and pixels', area, bankPixels)
+  assert.ok(bankPixels.rmse < 1, 'Unexpected change at the edge of the Mixer console')
   const test = await capture('.cache/stack-frozen.png')
   await referenceStack(app, true)
   const old = await capture('.cache/stack-reference.png')
   await referenceStack(app, false)
   const report = await comparePixels(app, test, old)
   console.log('Stack pixels', report)
+  report.bands = { area, ...bankPixels }
   assert.ok(report.rmse < 1, 'Unexpected change through glass')
   await agate.evaluate((pane) => { pane.style.left = '20px' })
   assert.deepEqual(await covered(), ['drums', 'synth'])
   assert.match(await filter(agate), /^blur\(21px\) saturate\(/)
+  const edge = agate.locator('.edge')
+  assert.ok(await edge.isVisible())
+  const exposed = await capture('.cache/edge-frozen.png')
+  await edge.evaluate((node) => { node.hidden = true })
+  const full = await capture('.cache/edge-reference.png')
+  const pixels = await comparePixels(app, exposed, full)
+  console.log('Exposed glass pixels', pixels)
+  report.edge = pixels
+  assert.ok(pixels.rmse < 1, 'Unexpected change through exposed glass')
   await agate.evaluate((pane) => pane.style.removeProperty('left'))
   await mixer.evaluate((pane) => { pane.folded = true })
   assert.deepEqual(await covered(), ['agate', 'synth'])
@@ -502,7 +573,34 @@ async function checkStack(app, page, appearance) {
   await appearance({ glassBlur: 21 })
   assert.deepEqual(await covered(), behind)
   await app.evaluate(async (el) => el.openInstrument('agate'))
-  assert.deepEqual(await covered(), ['drums', 'synth'])
+  const behindAgate = await covered()
+  // The Rivet rack can extend below Agate. Keep the part that protrudes live.
+  const rivet = app.locator('studio-window#drums')
+  const [a, b] = await Promise.all([agate.boundingBox(), rivet.boundingBox()])
+  const enclosed = a.x <= b.x && a.y <= b.y && a.x + a.width >= b.x + b.width && a.y + a.height >= b.y + b.height
+  console.log('Agate and Rivet', a, b)
+  assert.deepEqual(behindAgate, enclosed ? ['drums', 'synth'] : ['synth'])
+  if (!enclosed) assert.match(await filter(rivet), /^blur\(21px\) saturate\(/)
+  await app.evaluate((el) => el.showStudio('mixer'))
+  report.resized = []
+  for (const [width, height, fixed] of [
+    [1024, 820, true], [390, 844, false], [1000, 640, false], [1440, 900, true],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await covered()
+    assert.match(await filter(mixer), /^blur\(21px\) saturate\(/)
+    const parts = mixer.locator('.bands i:visible')
+    assert.equal(await parts.count(), fixed ? 4 : 0, 'Mixer glass at ' + width + ' × ' + height)
+    if (!fixed) continue
+    const split = await capture('.cache/resize-' + width + '-split.png')
+    await bands.evaluate((node) => { node.hidden = true })
+    const resizedReference = await capture('.cache/resize-' + width + '-full.png')
+    await bands.evaluate((node) => { node.hidden = false })
+    const resized = await comparePixels(app, split, resizedReference)
+    console.log('Resized glass', width, resized)
+    report.resized.push({ width, height, ...resized })
+    assert.ok(resized.rmse < 1, 'Mixer glass after resize')
+  }
   await app.evaluate((el) => {
     el.apps = new Set(['drums'])
     el.mixerOpen = false
@@ -511,4 +609,124 @@ async function checkStack(app, page, appearance) {
   assert.deepEqual(await covered(), [])
   assert.match(await filter(app.locator('studio-window#drums')), /^blur\(21px\) saturate\(/)
   return report
+}
+
+// The three app entries sharing Drone should read one stereo tap on each
+// refresh. Inspect the menu in isolation without changing the active mix.
+async function checkSharedTap(menu) {
+  await menu.host.evaluate(async (host) => {
+    const audio = host.audio
+    const original = audio.scopeTap
+    const scene = host.settings
+    let taps = 0
+    let first = true
+    try {
+      audio.scopeTap = (id) => {
+        if (id === 'Drone' && first) {
+          taps++
+          queueMicrotask(() => { first = false })
+        }
+        return original(id)
+      }
+      host.settings = { ...scene, audioPad: 20, audioBrin: 20, audioCity: 20 }
+      await host.updateComplete
+      const rows = Array.from(host.shadowRoot.querySelectorAll('[data-meter=Drone]'))
+      if (rows.length !== 3) throw Error('Expected three instruments on Drone')
+      const end = performance.now() + 3000
+      while (taps === 0 && performance.now() < end) await new Promise(requestAnimationFrame)
+      const left = rows[0].style.getPropertyValue('--l')
+      if (taps !== 1 || !rows.every((row) => row.style.getPropertyValue('--l') === left))
+        throw Error('Drone meter taps ' + taps)
+    } finally {
+      host.settings = scene
+      audio.scopeTap = original
+    }
+  })
+}
+
+async function checkExposedMeters(app, shell) {
+  const rings = shell.locator('pulse-rings')
+  const before = await rings.elementHandle()
+  const shown = () => rings.evaluate((el) => el.meter.shown)
+  const next = () => app.evaluate(async () => {
+    for (let i = 0; i < 4; i++) await new Promise(requestAnimationFrame)
+  })
+  // Leave the rightmost 12px exposed. The ring display at the left is
+  // covered, and must wake when the same panel is brought to the front.
+  await shell.evaluate((el) => {
+    const right = el.parentNode.querySelector('studio-window#mixer').getBoundingClientRect().right
+    el.style.left = right - el.offsetWidth + 12 + 'px'
+  })
+  await next()
+  assert.equal(await shown(), false)
+  await app.evaluate((el) => el.openInstrument('agate'))
+  await next()
+  assert.equal(await shown(), true)
+  assert.equal(await before.evaluate((node) => node.isConnected), true)
+  await app.evaluate((el) => el.showStudio('mixer'))
+  await next()
+  assert.equal(await shown(), false)
+  // Return focus to the same state for the EQ and moving canvas probes.
+  await app.evaluate((el) => el.shadowRoot.activeElement?.shadowRoot?.activeElement?.blur())
+}
+
+// The nearly opaque launcher still shows the tinted, live canvas and
+// has the same type rendering while scrolling through previews.
+async function checkMenuGlass(app, page, menu) {
+  await app.evaluate(async (el) => {
+    el.apps = new Set()
+    el.mixerOpen = false
+    el.lab.sim.paused = true
+    el.lab.audio.close()
+    el.requestUpdate()
+    await el.updateComplete
+  })
+  const setGlass = async (opacity) => {
+    await app.evaluate(async (el, opacity) => {
+      el.change(new CustomEvent('tune', { detail: { glassOpacity: opacity, glassBlur: 21 } }))
+      await el.updateComplete
+    }, opacity)
+    return menu.dialog.evaluate((el) => getComputedStyle(el).backdropFilter)
+  }
+  await menu.trigger.click()
+  await menu.dialog.locator('[data-app=agate]').hover()
+  const preview = menu.dialog.locator('app-preview rhythm-studio')
+  await preview.waitFor()
+  const face = await preview.elementHandle()
+  await page.mouse.move(2, 2)
+  await menu.search.evaluate((el) => el.blur())
+  assert.equal(await setGlass(75), 'none')
+  const bounds = await menu.dialog.boundingBox()
+  assert.match(await setGlass(74), /^blur\(21px\) saturate\(/)
+  assert.deepEqual(await menu.dialog.boundingBox(), bounds)
+  assert.equal(await setGlass(76), 'none')
+  assert.ok(await face.evaluate((el) => el.isConnected))
+  assert.deepEqual(await menu.dialog.boundingBox(), bounds)
+  const results = []
+  for (const [name, background] of [
+    ['sun', 'linear-gradient(48deg,#fff,#ff0,#f0f,#0ff)'],
+    ['lines', 'repeating-linear-gradient(36deg,#18d 0 15px,#fd5 15px 30px)'],
+    ['contrast', 'repeating-linear-gradient(135deg,black 0 22px,white 22px 44px)'],
+  ]) {
+    await app.evaluate((el, bg) => { el.canvas.style.background = bg }, background)
+    const shot = async (filter, tag) => {
+      await menu.dialog.evaluate((el, filter) => { el.style.backdropFilter = filter }, filter)
+      return (await menu.dialog.screenshot({
+        path: '.cache/menu-' + name + '-' + tag + '.png', animations: 'disabled',
+      })).toString('base64')
+    }
+    const test = await shot('', 'current')
+    const ref = await shot('blur(21px) saturate(125%)', 'reference')
+    const pixels = await comparePixels(app, test, ref)
+    console.log('Apps', name, pixels)
+    assert.ok(pixels.rmse < 1.5 && pixels.max <= 5 && pixels.peak <= 50, 'Unexpected change in Apps text or preview')
+    results.push({ name, ...pixels })
+  }
+  await menu.dialog.evaluate((el) => el.style.removeProperty('backdrop-filter'))
+  await menu.dialog.locator('[data-app=synth]').hover()
+  await menu.dialog.locator('app-preview synth-studio').waitFor()
+  assert.deepEqual(await menu.dialog.boundingBox(), bounds)
+  await page.keyboard.press('Escape')
+  await menu.dialog.waitFor({ state: 'hidden' })
+  return results
 }

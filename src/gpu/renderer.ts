@@ -53,6 +53,7 @@ import { textureUniforms } from '../sim/textures'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
+import { precipitationCount } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
@@ -2724,9 +2725,7 @@ export class Renderer {
     // storing and reloading both attachments between effects.
     const drops = bodyCount - solidCount
     const leaves = s.foliage && s.leafFall > 0
-    const particles =
-      s.weather === 'Clear' ? 0 : s.weather === 'Drizzle' ? 2400 : s.weather === 'Blizzard' ? 28000 : 12500
-    const rain = Math.floor((particles * s.rain) / 100)
+    const rain = precipitationCount(s)
     if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || clouds.length) {
       const pass = cmd.beginRenderPass({
         colorAttachments: sceneColors(rt.color),

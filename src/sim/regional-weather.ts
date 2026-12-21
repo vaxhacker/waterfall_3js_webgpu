@@ -11,6 +11,14 @@ type RegionalWeather = {
   patch: Shower & Air & Visibility & Pick<Settings, 'lightning'>
 }
 
+// The regional patches also preserve their existing ground haze adjustment
+// for the fantasy texture. Its editor stays with that material.
+export const forecastKeys = [
+  'weather', 'rain', 'slant', 'fallSpeed', 'flakes', 'fluff',
+  'wind', 'gust', 'gustPeriod', 'breeze', 'mistDrift',
+  'mist', 'haze', 'wetness', 'lightning',
+] as const satisfies readonly (keyof RegionalWeather['patch'])[]
+
 const precipitation = (
   weather: Shower['weather'],
   rain: number,

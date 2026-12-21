@@ -218,6 +218,58 @@ test('two-bar synth scores stay inside their cycle and carrier sway remains symm
   }
 })
 
+test('live meters share taps and expire on audio time, offline meters hold their last block until close', () => {
+  const timers = new Set()
+  const live = new Set()
+  const tap = () => ({
+    connect(node) { live.add(node) },
+    disconnect(node) { assert.ok(live.delete(node), 'tap released once') },
+  })
+  const ctx = {
+    currentTime: 0,
+    sampleRate: 48000,
+    createChannelSplitter: () => ({ connect() {}, disconnect() {} }),
+    createAnalyser: () => ({ getFloatTimeDomainData(samples) { samples.fill(0.5) } }),
+    createConstantSource: () => ({
+      start() { timers.add(this) },
+      stop(at) {
+        if (at === undefined) timers.delete(this)
+        this.end = at
+      },
+    }),
+  }
+  const advance = (to) => {
+    ctx.currentTime = to
+    for (const timer of [...timers]) if (timer.end <= to) {
+      timers.delete(timer)
+      timer.onended?.()
+    }
+  }
+  const bank = model.meterBank(ctx)
+  const a = tap(), b = tap()
+  const first = bank.get(a)
+  bank.get(b)
+  assert.equal(timers.size, 1)
+  advance(0.6)
+  assert.equal(bank.get(a), first)
+  advance(0.75)
+  assert.equal(live.size, 1)
+  assert.equal(timers.size, 1)
+  advance(1.5)
+  assert.equal(live.size + timers.size, 0)
+  assert.notEqual(bank.get(a), first)
+  bank.clear()
+  assert.equal(live.size + timers.size, 0)
+
+  const offline = model.meterBank(Object.assign(ctx, { startRendering() {} }))
+  const held = offline.get(a)
+  advance(90)
+  assert.equal(offline.get(a), held)
+  assert.deepEqual(held.peaks(), [0.5, 0.5])
+  offline.clear()
+  assert.equal(live.size + timers.size, 0)
+})
+
 test('mixer defaults preserve the full stereo mix and every source belongs to a single strip', () => {
   const sources = mixerBuses.flatMap(({ sources }) => sources)
   assert.equal(sources.length, new Set(sources).size)

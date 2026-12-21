@@ -11,6 +11,46 @@
 }
 /* A completely covered window still contributes its face, tint and rim.
    The overlying sheet applies the glass to the entire stack in one pass. */
+.edge,
+.bands i {
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
+}
+.edge { border-radius: var(--radius); }
+.bands { display: none; }
+/* Extend each live strip under the console to keep the blur continuous
+   right up to the opaque edge. The tint and shadow remain a single face. */
+@media (height >= 790px) and (width >= 740px) {
+  :host(:not([covered], [folded])) .edge[hidden] + .bands:not([hidden]) {
+    display: contents;
+    --pad: max(10px, 1.75 * var(--blur));
+    --top: calc(var(--before) + var(--pad));
+    --bottom: calc(var(--after) + var(--pad));
+    --width: calc(var(--side) + var(--pad));
+  }
+  .bands i:first-child {
+    inset: 0 0 auto;
+    height: var(--top);
+    border-radius: var(--radius) var(--radius) 0 0;
+  }
+  .bands i:nth-child(2) {
+    inset: auto 0 0;
+    height: var(--bottom);
+    border-radius: 0 0 var(--radius) var(--radius);
+  }
+  .bands i:nth-child(3), .bands i:last-child {
+    inset: var(--top) auto var(--bottom) 0;
+    width: var(--width);
+  }
+  .bands i:last-child { left: auto; right: 0; }
+  :host(:not([folded])) .bands:not([hidden]) + section.glass { backdrop-filter: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .edge, .bands i { backdrop-filter: none; }
+}
+.edge:not([hidden]) ~ section.glass,
 :host([covered]) section.glass {
   backdrop-filter: none;
 }

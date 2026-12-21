@@ -1,4 +1,3 @@
-import { regionalWeather } from '../sim/regional-weather'
 import { materialSends } from './zone-sends'
 import { WindowMotion } from './window-motion'
 import './control-path'
@@ -70,8 +69,8 @@ const tabs = ['Quick', 'Fluid', 'World', 'Motion', 'Sound', 'Render'] as const
 const tabHelp = {
   Quick: 'Edit this scene’s non-default settings and mapped controls in one list.',
   Fluid: 'Shape the falls, adjust the current and ripples, or trace the flow with dye. Set up pouring and skipping stones here.',
-  World: 'Set the landscape, sky, weather, plants, animals and lights. Find Wet patterns and branching vines here.',
-  Motion: 'Choose a camera path and animate the wind, leaves and waves.',
+  World: 'Set the landscape, sky, plants, animals and lights. Find Wet patterns and branching vines here.',
+  Motion: 'Choose a camera path and animate the plants, leaves and waves.',
   Sound: 'Use audio or water to move sliders. Open Mixer to hear and adjust the instruments, EQ and reverb.',
   Render: 'Adjust print effects, lens flare and quality.',
 }
@@ -260,10 +259,8 @@ export class FlowInspector extends SettingsPanel {
         `)}
         ${this.group('Wind & fog machines', () => html`<parameter-bank .bank=${airBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Heat shimmer', () => this.sliders('shimmerAir', 'shimmerRate', 'shimmerSize', 'shimmerLine'))}
-        ${this.group('Wind & gusts', () => this.sliders('wind', 'sway', 'breeze', 'bearing', 'gust', 'gustPeriod', 'windScale', 'flutter'))}
-        ${this.group('Plant movement', () => this.sliders('hempFlex', 'grassFlex', 'fernFlex'))}
+        ${this.group('Plant movement', () => this.sliders('sway', 'bearing', 'windScale', 'flutter', 'hempFlex', 'grassFlex', 'fernFlex'))}
         ${this.group('Leaf shower', () => this.sliders('leafFall', 'leafSize', 'leafSpeed', 'leafLift', 'leafCurl', 'twirl', 'swirl', 'leafSpread', 'leafDepth', 'leafClusters', 'leafGold', 'autumn'))}
-        ${this.group('Water & mist', () => this.sliders('eddies', 'mistDrift'))}
         ${this.group('Experimental math', () => html`${this.control('pattern')}${this.sliders('pi', 'folds', 'rate', 'frequency', 'amplitude', 'chaos')}<button class="replay" @click=${() => this.tune({ pi: Math.PI })}>Restore π</button>`)}
         <small
           >Reduced motion on your device disables automatic sway. Drift arc and pitch affect the Drift
@@ -289,7 +286,7 @@ export class FlowInspector extends SettingsPanel {
         )}
         ${this.sliders('fluidity', 'viscosity', 'tension', 'vibrance')}
         ${this.group('Boiling & mud', () => html`<small>Heat above the boiling point to activate vents. Ice suppresses boiling.</small><button class="replay" @click=${() => this.tune({ temperature: this.settings.boilingPoint + 15, freeze: 0 })}>Bring to boil</button>${this.sliders('temperature', 'boilingPoint', 'ventCount', 'ventSpread', 'ventZ', 'bubble', 'boilRate', 'boilKick', 'vapor', 'clay', 'mineral')}`)}
-        ${this.group('Hydrodynamics', () => this.sliders('turbulence', 'plunge', 'chop', 'gravity', 'damping'))}
+        ${this.group('Hydrodynamics', () => this.sliders('turbulence', 'plunge', 'chop', 'eddies', 'gravity', 'damping'))}
         ${this.group('Effluent', () => html`<parameter-bank .bank=${effluentBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Sand grains', () => html`${this.settings.liquid !== 'Sand' ? html`<button class="replay" @click=${() => this.tune(withLiquid('Sand'))}>Switch to sand</button>` : ''}${this.sliders('sandGrain', 'sandWet', 'sandGlint', 'sandRidges', 'sandRelease')}`)}
         ${this.group('Honey, maple & molasses', () => html`<parameter-bank .bank=${syrupBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
@@ -328,7 +325,7 @@ export class FlowInspector extends SettingsPanel {
         ${this.group('Distant terrain', () => html`${this.control('horizonStyle')}${this.sliders('horizonHeight', 'horizonDepth', 'horizonDistance', 'horizonRoughness', 'horizonTurn')}`)}
         ${this.control('bed')}${this.control('space')}
         ${!['Gorge', 'Orbit'].includes(this.settings.space) ? this.sliders('warp') : ''}
-        ${this.sliders('gravity', 'wind')}
+        ${this.slider('gravity')}
         ${this.group('Industrial surfaces', () => html`<parameter-bank .bank=${millBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Landmarks', () => html`
           ${this.sliders('monumentHeight', 'monumentSpacing', 'tiers', 'courseHeight', 'ruinWear', 'monumentGold', 'caveHeight')}
@@ -368,13 +365,7 @@ export class FlowInspector extends SettingsPanel {
         )}
         ${this.group('Altar & bats', () => html`${this.control('altar')}${this.sliders('sigil', 'bats', 'batSize', 'batSpeed')}`)}
         ${this.group('Macaw flock', () => html`${this.control('birdDetail')}${this.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}`)}
-        ${this.group('Lightning', () => html`<small>Includes bright flashes. Set intensity to zero to disable.</small>${this.control('boltType')}${this.sliders('lightning', 'boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}`)}
-        ${this.group('Weather & storms', () => html`
-          <preset-picker subject="Weather" instant .settings=${this.settings} .recipes=${regionalWeather}
-            hint="Change precipitation, wind, mist and wetness. Lightning starts off."></preset-picker>
-          ${this.control('weather')}
-          ${this.sliders('rain', 'slant', 'fallSpeed', 'flakes', 'fluff', 'mist', 'wetness')}
-        `)}
+        ${this.group('Lightning', () => html`<small>Bright flashes. Local Forecast sets the intensity.</small>${this.control('boltType')}${this.sliders('boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}`)}
         ${this.group('Ice waterfall', () => this.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency'))}
         ${this.group('Steam & cooling', () => html`${this.sliders('steam', ...steamKeys)}`)}
         ${this.group('Campfire & steam', () => html`<fire-controls .settings=${this.settings} .pins=${this.pins}></fire-controls>`)}
@@ -402,7 +393,7 @@ export class FlowInspector extends SettingsPanel {
           <parameter-bank .bank=${fluorescentBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>
         `)}
         ${this.slider('penumbra')}
-        ${this.group('Celestial light', () => this.sliders('starlight', 'ambient', 'shadowFloor', 'haze'))}
+        ${this.group('Celestial light', () => this.sliders('starlight', 'ambient', 'shadowFloor'))}
       `
     return html`
       ${this.group('Monochrome & ink', () => html`<parameter-bank .bank=${printBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}

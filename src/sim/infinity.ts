@@ -1,7 +1,7 @@
 import type { audioNodes } from './audio-nodes'
 import type { PulseClock } from './pulse-clock'
 import { loopCut, printRate } from './infinity-cut'
-import { infinity, loopIndex, loopRate } from './infinity-design'
+import { type infinity, loopIndex, loopRate } from './infinity-design'
 
 type Design = typeof infinity.defaults
 type Meter = Design & { audioTempo: number; audioSwing: number }

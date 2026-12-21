@@ -1,6 +1,6 @@
 import { isInstrument } from './instrument-catalog'
 import { appIcon } from './app-activity'
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { emit } from './fields'
 import { foundation } from './foundation'
 import { icon } from './icons'
@@ -44,9 +44,27 @@ export class StudioWindow extends LitElement {
     this.motion.focus()
   }
 
+  // Only the tall mixer has a fixed console. When the window itself
+  // scrolls, keep the single sheet over the entire frame.
+  private opaqueArea(event: CustomEvent<DOMRect>) {
+    const bands = this.renderRoot.querySelector<HTMLElement>('.bands')
+    if (!bands) return
+    const area = event.detail
+    const frame = this.getBoundingClientRect()
+    const content = event.currentTarget as HTMLElement
+    bands.hidden = area.width < 500 || area.height < 300 || content.scrollHeight > content.clientHeight ||
+      area.top < frame.top || area.bottom > frame.bottom
+    if (bands.hidden) return
+    bands.style.setProperty('--before', Math.ceil(area.top - frame.top) + 'px')
+    bands.style.setProperty('--after', Math.ceil(frame.bottom - area.bottom) + 'px')
+    bands.style.setProperty('--side', Math.ceil(Math.max(area.left - frame.left, frame.right - area.right)) + 'px')
+  }
+
   protected override render() {
     const heading = this.heading
-    return html`<section class="glass" role="region" aria-label=${heading}>
+    return html`<div class="edge" aria-hidden="true" hidden></div>
+    ${this.id === 'mixer' ? html`<div class="bands" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>` : nothing}
+    <section class="glass" role="region" aria-label=${heading}>
       <header @dblclick=${this.motion.toggle}>
         <h2>
           ${this.motion.handle(heading, html`<slot name="wordmark">${isInstrument(this.id) ? appIcon(this.id, 16) : null}${heading}</slot><small>${this.subtitle}</small>`)}
@@ -57,7 +75,7 @@ export class StudioWindow extends LitElement {
           ${icon('close', 17)}
         </button>
       </header>
-      <div id="content" ?hidden=${this.folded}><slot></slot></div>
+      <div id="content" ?hidden=${this.folded} @opaque-area=${this.opaqueArea}><slot></slot></div>
     </section>`
   }
 }

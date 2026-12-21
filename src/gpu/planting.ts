@@ -1,5 +1,6 @@
 import { PIT } from '../sim/hearth'
-import { poolAxis, poolHead, resortPlan } from '../sim/resort'
+import { poolAxis, poolHead } from '../sim/resort'
+import { poolSite } from './pool-site'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
@@ -54,9 +55,9 @@ export function plantSite(
   s?: Settings,
   attempts = 1,
   avoid?: Pick<Site, 'x' | 'z'>[],
+  bounds = s && poolSite(s),
 ) {
   const footprint = Math.max(terrain.spacing, radius[species])
-  const pool = s?.resortEnabled ? resortPlan(s) : undefined
   const wet = species === 'fern' || species === 'fungus' || species === 'grass'
   const limit = siteLimit[species]
   const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 : 0.31
@@ -68,10 +69,22 @@ export function plantSite(
     const px = x + u[0] * step,
       pz = z + u[1] * step
     const y = terrain.at(px, pz)
-    if (pool && pz > poolHead - 0.7 && pz < pool.end + pool.deck &&
-        Math.abs(px - poolAxis) < pool.half + (species === 'palm' ? pool.deck * 0.66 : pool.deck)) continue
     if (y < 0.054 || y > limit) continue
     const foot = terrain.samplePosition(px, pz)
+    if (bounds && foot.z > bounds.start - footprint && foot.z < bounds.end + footprint &&
+        Math.abs(foot.x - poolAxis) < bounds.width + footprint) {
+      // Landscape palms can stand along the outdoor terrace's outer
+      // strip. Never seed a trunk through a chair, rail or gallery floor.
+      const p = bounds.pool
+      if (species !== 'palm' || !p || p.indoor || p.deck < 2.8 || s?.resortRail ||
+          foot.z < poolHead + p.service + 0.5 || foot.z > p.end - 0.5 ||
+          Math.abs(foot.x - poolAxis) < p.half + p.deck * 0.7) continue
+      const seats = foot.x > poolAxis ? Math.floor(p.seats / 2) : Math.ceil(p.seats / 2)
+      if (seats) {
+        const spacing = (p.length - p.service) / seats
+        if (Math.abs(((foot.z - poolHead - p.service) / spacing) % 1 - 0.5) * spacing < 1.56) continue
+      }
+    }
     if (s?.fire && Math.hypot(foot.x - PIT.x, foot.z - PIT.z) < (species === 'palm' ? 2.9 : 1.84)) continue
     if (s?.altar && Math.abs(foot.x + 0.52) < 2.19 && Math.abs(foot.z - 3.14) < 1.66) continue
     if (avoid?.some((p) => (p.x - foot.x) ** 2 + (p.z - foot.z) ** 2 < clearance ** 2)) continue
@@ -130,6 +143,7 @@ export function riverGround(x: number, z: number) {
 
 export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array) {
   const used: Site[] = []
+  const bounds = poolSite(s)
   for (let i = 0; i < 32; i++) {
     const sign = i % 2 ? 1 : -1
     const palm = i < 16
@@ -149,6 +163,7 @@ export function rootedPatches(s: Settings, terrain: Terrain, data: Float32Array)
         s,
         25,
         used,
+        bounds,
       )
     }
     if (site) used.push(site)

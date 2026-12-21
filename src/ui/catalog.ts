@@ -196,6 +196,21 @@ function colorTerms(key: string) {
   return 'color master grade'
 }
 const synonyms: Partial<Record<Field, string>> = {
+  weather: 'world weather storms preset forecast precipitation rain snow hail blizzard showers',
+  rain: 'weather storms rainfall precipitation intensity downpour',
+  slant: 'weather storms precipitation drift rain snow',
+  fallSpeed: 'weather storms precipitation fall speed rain snow',
+  flakes: 'weather storms precipitation particle size rain snow hail',
+  fluff: 'weather storms precipitation snow fluffiness snowflake softness',
+  wind: 'weather storms wind gusts shared air currents',
+  gust: 'weather wind gusts',
+  gustPeriod: 'weather wind gusts',
+  breeze: 'weather wind gusts sway speed',
+  mistDrift: 'weather water mist wind drift',
+  mist: 'weather storms fog',
+  haze: 'weather celestial light haze',
+  wetness: 'weather storms damp wet stone',
+  lightning: 'weather storm flashes bolt brightness',
   sun: 'sky sunlight azimuth lens flare spray rainbows sun azimuth',
   elevation: 'sky sunlight lens flare spray rainbows',
   followFocus: 'autofocus automatic focus af tracking target lock follow waterfall',
@@ -313,6 +328,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   dyeEnabled: ['dye', 'dye and flow prints', 'dye flow prints', 'flow prints'],
+  weather: ['forecast', 'local forecast', 'weather preset', 'weather storms', 'precipitation', 'hail', 'rain', 'snow', 'blizzard'],
+  wind: ['wind gusts', 'wind'],
   shapeA: ['lfo', 'low frequency oscillator'],
 }
 const index = fields.filter(key => !legacyColorKey(key)).map((key) => {

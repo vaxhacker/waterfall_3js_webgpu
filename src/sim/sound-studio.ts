@@ -7,7 +7,7 @@ import { createVoiceRack, voiceBuilders } from './voice-rack'
 import { createInfinity, infinityEntry } from './infinity'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
-import { audioNodes, noiseBuffer } from './audio-nodes'
+import { atAudioTime, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
 import { fieldLibrary } from './field-library'
@@ -96,6 +96,51 @@ export function soundLibrary(ctx: BaseAudioContext) {
   const rooms = new Map<number, Promise<AudioBuffer>>()
   return { read, gorge, noise, start, recording, fields, rooms, backwards, voices: voiceBuilders(),
     close() { fields.close(); pending.abort() } }
+}
+
+type Sources = ReturnType<typeof audioNodes>
+type Bank = { tune(s: AudioDesign, set: Sources['set']): void; detach(): void }
+
+// A channel mute leaves the part running. Only zero source level can
+// retire its oscillators. Keep the fader and clock outside the bank, and
+// give short rests and automation crossings time to resume in phase.
+function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) {
+  let live: { nodes: Sources; bank: Bank } | undefined
+  let cold = true
+  let cancel: (() => void) | undefined
+  function release() {
+    cancel = undefined
+    live?.bank.detach()
+    live?.nodes.stop()
+    live = undefined
+  }
+  return {
+    update(s: AudioDesign, level: number) {
+      const initial = cold
+      cold = false
+      if (!level) {
+        if (live) {
+          live.bank.tune(s, live.nodes.set)
+          cancel ??= atAudioTime(ctx, ctx.currentTime + 0.5, release)
+        }
+        return
+      }
+      cancel?.()
+      cancel = undefined
+      const fresh = !live
+      if (!live) {
+        const nodes = audioNodes(ctx)
+        live = { nodes, bank: build(nodes) }
+      }
+      // At a cold re-entry take the current tuning immediately. Preserve
+      // the original opening glide on the first render of a cue.
+      live.bank.tune(s, fresh && !initial ? live.nodes.initialize : live.nodes.set)
+    },
+    close() {
+      cancel?.()
+      release()
+    },
+  }
 }
 
 export function createStudio(
@@ -211,31 +256,59 @@ export function createStudio(
   })
 
   const metal = gain(0)
-  const ring = gain(0)
-  const carrier = oscillator(620, 'triangle')
-  const resonance = filter('bandpass', metalCenter)
-  resonance.Q.value = metalDials.defaults.audioMetalFocus
-  const sweep = oscillator(metalDials.defaults.audioMetalRate)
-  const sweepDepth = gain(metalDials.defaults.audioMetalDepth)
-  sweep.connect(sweepDepth).connect(resonance.frequency)
-  oscillator(3.31).connect(gain(84)).connect(carrier.frequency)
-  carrier.connect(ring.gain)
-  wind.connect(resonance).connect(ring).connect(metal).connect(inputs.Metal)
+  metal.connect(inputs.Metal)
+  const metalBank = oscillatorBank(ctx, ({ oscillator, gain, filter }) => {
+    const ring = gain(0)
+    const carrier = oscillator(620, 'triangle')
+    const resonance = filter('bandpass', metalCenter)
+    resonance.Q.value = metalDials.defaults.audioMetalFocus
+    const sweep = oscillator(metalDials.defaults.audioMetalRate)
+    const sweepDepth = gain(metalDials.defaults.audioMetalDepth)
+    sweep.connect(sweepDepth).connect(resonance.frequency)
+    oscillator(3.31).connect(gain(84)).connect(carrier.frequency)
+    carrier.connect(ring.gain)
+    wind.connect(resonance).connect(ring).connect(metal)
+    return {
+      tune(s, adjust) {
+        adjust(carrier.frequency, s.audioMetalRatio * s.audioRoot)
+        adjust(resonance.Q, s.audioMetalFocus)
+        adjust(sweep.frequency, s.audioMetalRate)
+        adjust(sweepDepth.gain, s.audioMetalDepth)
+      },
+      detach() {
+        wind.disconnect(resonance)
+        ring.disconnect()
+      },
+    }
+  })
 
   // Slowly overlapping voices breathe at incommensurate rates. Two adjacent
   // fundamentals beat against one another as the detune control opens.
   const pad = gain(0)
   const padEntry = new BarEntry(pad.gain, timeline)
   pad.connect(inputs.Drone)
-  const voices = [1, 1, 1.5, 2, 2.25, 3.75].map((ratio, i) => {
-    const o = oscillator(110 * ratio, i === 2 ? 'triangle' : 'sine')
-    const motion = oscillator(0.02)
-    const envelope = gain(0.55)
-    motion.connect(gain(0.44)).connect(envelope.gain)
-    o.connect(envelope)
-      .connect(pan((i % 2 ? 1 : -1) * (0.22 + i * 0.12)))
-      .connect(pad)
-    return { o, motion, ratio }
+  const padBank = oscillatorBank(ctx, ({ oscillator, gain, pan }) => {
+    const voices = [1, 1, 1.5, 2, 2.25, 3.75].map((ratio, i) => {
+      const o = oscillator(110 * ratio, i === 2 ? 'triangle' : 'sine')
+      const motion = oscillator(0.02)
+      const envelope = gain(0.55)
+      motion.connect(gain(0.44)).connect(envelope.gain)
+      const position = pan((i % 2 ? 1 : -1) * (0.22 + i * 0.12))
+      o.connect(envelope).connect(position).connect(pad)
+      return { o, motion, ratio, position }
+    })
+    return {
+      tune(s, adjust) {
+        voices.forEach(({ o, motion, ratio }, i) => {
+          adjust(o.frequency, ratio * s.audioRoot, 0.12)
+          adjust(o.detune, (i % 2 ? -1 : 1) * s.audioDetune * (1 - i * 0.12))
+          adjust(motion.frequency, (1 + Math.sqrt(i + 1) * 0.7) / s.audioDrift)
+        })
+      },
+      detach() {
+        for (const { position } of voices) position.disconnect()
+      },
+    }
   })
 
   const drums = gain(0)
@@ -436,17 +509,10 @@ export function createStudio(
     waterPlayer.update(s)
     set(field.gain, s.audioField * 0.01)
     grains.update(s)
+    padBank.update(s, s.audioPad)
     padEntry.update(s.audioPad * 0.0016, s.audioPadEnter, ctx.currentTime)
-    voices.forEach(({ o, motion, ratio }, i) => {
-      set(o.frequency, ratio * s.audioRoot, 0.12)
-      set(o.detune, (i % 2 ? -1 : 1) * s.audioDetune * (1 - i * 0.12))
-      set(motion.frequency, (1 + Math.sqrt(i + 1) * 0.7) / s.audioDrift)
-    })
+    metalBank.update(s, s.audioNoise)
     set(metal.gain, s.audioNoise * 0.037 * (0.67 + 0.0033 * s.audioNoise))
-    set(carrier.frequency, s.audioMetalRatio * s.audioRoot)
-    set(resonance.Q, s.audioMetalFocus)
-    set(sweep.frequency, s.audioMetalRate)
-    set(sweepDepth.gain, s.audioMetalDepth)
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
     hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot)
@@ -462,6 +528,8 @@ export function createStudio(
     carrierPair?.stop()
     waterPlayer.close()
     instruments.close()
+    padBank.close()
+    metalBank.close()
     nodes.stop()
     grains.close()
     mixer.close()

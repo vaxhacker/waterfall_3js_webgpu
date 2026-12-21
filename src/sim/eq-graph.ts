@@ -1,4 +1,4 @@
-import { audioNodes, stereoAnalysers } from './audio-nodes'
+import { atAudioTime, audioNodes, stereoAnalysers } from './audio-nodes'
 import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from './equalizer'
 
 type Plan = ReturnType<typeof eqPlan>
@@ -192,7 +192,9 @@ export interface EQScope {
 
 // Own the entire wet branch. The permanent, unity dry wire is the only
 // signal path when flat or bypassed. An input instance feeds detection only.
-export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) {
+export function createEqualizer<B extends EQBus>(
+  ctx: BaseAudioContext, bus: B, deferred?: () => Tuning<B> | undefined,
+) {
   const { gain, set } = audioNodes(ctx)
   const input = gain(1)
   const output = gain(1)
@@ -205,6 +207,21 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
   const keys = Object.keys(bus === 'audio' ? outputEQDefaults : inputEQDefaults) as (keyof Tuning<B>)[]
   const snapshot = new Float64Array(keys.length)
   const retiring: { at: number; path: ReturnType<typeof wetPath> }[] = []
+  let release: (() => void) | undefined
+  function collect() {
+    let next = retiring[0]
+    while (next && next.at <= ctx.currentTime) {
+      next.path.disconnect()
+      retiring.shift()
+      next = retiring[0]
+    }
+    if (next && !release) {
+      release = atAudioTime(ctx, next.at, () => {
+        release = undefined
+        collect()
+      })
+    }
+  }
   let opened = -1
   let active: ReturnType<typeof wetPath> | undefined
   let latest: Tuning<B> | undefined
@@ -214,7 +231,7 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
   function update(s: Tuning<B>, force = false) {
     if (closed) return
     const now = ctx.currentTime
-    while (retiring.length && retiring[0]!.at <= now) retiring.shift()!.path.disconnect()
+    if (retiring.length) collect()
     const first = !latest || now === 0
     latest = s
     // Modulation reuses a frame object. Compare values without allocating
@@ -229,10 +246,10 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
     }
     if (!changed) return
     const plan = eqPlan(bus, s, solo)
-    processing = Math.abs(plan.dry + plan.wet - 1) > 1e-8 || !!(plan.wet &&
-      (plan.common.length || plan.lanes[0].filters.length || plan.lanes[1].filters.length ||
-        (plan.mode && (plan.lanes[0].level !== 1 || plan.lanes[1].level !== 1))))
-    const process = plan.wet && (plan.mode || plan.common.length || plan.lanes[0].filters.length)
+    // Choosing a lane view alone must not allocate a stereo matrix.
+    const process = !!(plan.wet && (plan.common.length ||
+      plan.lanes.some(lane => lane.filters.length || (plan.mode && lane.level !== 1))))
+    processing = process || Math.abs(plan.dry + plan.wet - 1) > 1e-8
     if (active && (!process || !active.matches(plan))) {
       // A suspended clock can still receive edits. Discard an unplayed
       // replacement instead of queuing more fades at the same time.
@@ -240,6 +257,8 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
       else {
         set(active.level, 0, 0.004)
         retiring.push({ path: active, at: now + 0.064 })
+        // The last edit may be followed by no further updates.
+        collect()
       }
       active = undefined
     }
@@ -266,17 +285,25 @@ export function createEqualizer<B extends EQBus>(ctx: BaseAudioContext, bus: B) 
     monitor(next) {
       if (closed || solo === next) return
       solo = next
-      if (latest) update(latest, true)
+      // Audition can make an otherwise inaudible frequency or Q audible.
+      // Pull a skipped flat frame before opening the solo path.
+      const current = deferred?.() ?? latest
+      if (current) update(current, true)
     },
   }
   function disconnect() {
     if (closed) return
     closed = true
+    release?.()
     for (const reader of readers) reader.close()
     for (const { path } of retiring) path.disconnect()
     retiring.length = 0
     active?.disconnect()
     for (const node of [input, direct, output]) node.disconnect()
   }
-  return { input, output, update, scope, disconnect, get processing() { return processing } }
+  return {
+    input, output, update, scope, disconnect,
+    get processing() { return processing },
+    get observed() { return !!(solo || readers.size) },
+  }
 }

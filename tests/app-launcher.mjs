@@ -77,6 +77,7 @@ export async function checkLauncher(root, page, apps) {
     ['eurorack', 'lfo'],
     ['grain film', 'darkroom'],
     ['autofocus', 'lens'],
+    ['weather storms', 'forecast'],
     ['steel pan', 'steel'],
     ['ambient chord', 'drone'],
   ]) {

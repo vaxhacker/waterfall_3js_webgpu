@@ -68,3 +68,23 @@ test('every scene accepts a regional weather change without a camera, theme, sou
     }
   }
 })
+
+test('the station reads the rendered weather field and the current motion rates', () => {
+  assert.deepEqual([...m.forecastKeys].sort(), weather.filter(k => k !== 'veil').sort())
+  for (const mode of m.weatherTypes) {
+    const s = { ...m.defaults, weather: mode, rain: 63, slant: -3, gravity: 9.81 / 4, fallSpeed: 2 }
+    const snow = mode === 'Snow' || mode === 'Blizzard'
+    const count = mode === 'Clear' ? 0 : mode === 'Blizzard' ? 28000 : mode === 'Drizzle' ? 2400 : 12500
+    const drift = mode === 'Blizzard' || mode === 'Sideways rain' ? 3 : -3
+    assert.equal(m.precipitationCount(s), Math.floor(count * .63))
+    assert.equal(m.precipitationCount({ ...s, rain: 0 }), 0)
+    assert.equal(m.precipitationDrift(s), drift)
+    assert.equal(m.precipitationSpeed(s), mode === 'Clear' ? 0 : snow ? 1.28 : 8.7)
+    const air = new m.Simulation().airMotion
+    air.advance(s, 30, 0, 0)
+    air.advance({ ...s, slant: 1, fallSpeed: 1 }, .5, 0, 0)
+    const [x, y] = air.snapshot()
+    assert.equal(x, 30 * drift + .5 * (drift + 4))
+    assert.equal(y, 30.25)
+  }
+})

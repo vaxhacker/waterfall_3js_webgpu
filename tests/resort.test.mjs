@@ -14,10 +14,13 @@ const { outputFiles } = await build({
       export { validateSettings } from './src/sim/config'
       export { assignable } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
-      export { fieldKey } from './src/gpu/field'
+      export { hallPrograms } from './src/sim/hall-programs'
+      export { skyService } from './src/sim/foundry'
+      export { poolSite } from './src/gpu/pool-site'
+      export { fieldKey, populate } from './src/gpu/field'
       export { poolHall } from './src/gpu/liminal'
       export { Terrain } from './src/sim/terrain'
-      export { landscape } from './src/gpu/landscape'
+      export { landscape, groundPlants } from './src/gpu/landscape'
       export { identify } from './src/gpu/probe'
     `,
   },
@@ -157,4 +160,133 @@ test('local pool triangle budget stays bounded at both ends of each dial', () =>
     assert.deepEqual(full.terrain.heights, draft.terrain.heights)
     assert.ok(m.resortUniforms(s).every(Number.isFinite))
   }
+})
+
+function scene(name) {
+  const index = m.presets.findIndex(preset => preset.name === name)
+  assert.notEqual(index, -1)
+  return m.preset(index)
+}
+
+function grounded(s) {
+  const { vertices, solidCount, architecture, roots } = m.landscape(s, true)
+  const terrain = new m.Terrain(vertices, solidCount, s.basin, s.depth)
+  const scans = m.populate(s, terrain)
+  const data = m.groundPlants(vertices, roots, terrain, s)
+  return { terrain, data, roots, scans, architecture }
+}
+
+test('each overlay can leave the other intact and both switches restore the same banks and scans', () => {
+  const base = scene('Hidden Sanctuary')
+  const gallery = { ...base, ...m.hallPrograms['Pool rooms'] }
+  const resort = { ...base, ...resortPrograms['Coral cabanas'] }
+  const both = { ...resort, ...m.hallPrograms['Pool rooms'] }
+  const bytes = data => Buffer.from(data.buffer, data.byteOffset, data.byteLength)
+  for (const [original, bypass] of [
+    [gallery, { ...both, resortEnabled: false }],
+    [resort, { ...both, hallBypass: true }],
+    [base, { ...both, hallBypass: true, resortEnabled: false }],
+  ]) {
+    assert.equal(m.fieldKey(original), m.fieldKey(bypass))
+    const a = grounded(original), b = grounded(bypass)
+    assert.ok(bytes(a.data).equals(bytes(b.data)))
+    assert.ok(bytes(a.terrain.heights).equals(bytes(b.terrain.heights)))
+    assert.ok(bytes(a.scans.values).equals(bytes(b.scans.values)))
+    assert.deepEqual(a.scans.draws, b.scans.draws)
+  }
+})
+
+test('Riveria clears the fitted site and preserves the banks beyond the deck', () => {
+  const base = scene('Hidden Sanctuary')
+  const s = { ...base, ...resortPrograms['Thermal spring'] }
+  const site = m.poolSite(s)
+  const before = grounded(base)
+  const after = grounded(s)
+  let untouched = 0, compared = 0
+  const t = after.terrain
+  for (let i = 0; i < t.heights.length; i++) {
+    const x = (i % 256 - 128) * t.spacing
+    const z = Math.floor(i / 256) * t.spacing - 12
+    if (Math.abs(x - poolAxis) < site.width + 3 || z < 0 || z > site.end - 1) continue
+    if (before.terrain.heights[i] <= 0) continue
+    compared++
+    if (before.terrain.heights[i] === t.heights[i]) untouched++
+  }
+  assert.ok(compared > 1000 && untouched > 0.97 * compared, `${untouched} / ${compared} dry bank samples`)
+  for (const settings of [s, { ...s, ...m.hallPrograms['Pool rooms'] }]) {
+    const bounds = m.poolSite(settings)
+    const { data, roots, architecture, scans } = settings === s ? after : grounded(settings)
+    const clear = (x, z) => Math.abs(x - poolAxis) >= bounds.width - 0.001 ||
+      z <= bounds.start + 0.001 || z >= bounds.end - 0.001
+    for (let i = 0; i < architecture.start * 8; i += 8) {
+      if (data[i + 6] === 0 && data[i + 1] > 0) assert.ok(clear(data[i], data[i + 2]))
+    }
+    for (const root of roots) assert.ok(clear(root.x, root.z))
+    for (const draw of scans.draws.filter(draw => draw.plant)) {
+      for (let j = draw.first; j < draw.first + draw.instances; j++)
+        assert.ok(clear(scans.values[16 * j + 3], scans.values[16 * j + 11]))
+    }
+  }
+})
+
+test('gate feet, station piers and gallery columns leave the sloping swim lane clear', () => {
+  for (const title of ['Orchid Gate', 'Flood Control Room', 'A Room for Noon', 'The Other End',
+    'The Cobalt Works', 'Cloud Customs', 'Reservoir of Air']) {
+    const s = { ...scene(title), ...resortPrograms['Midnight at the Sands'] }
+    const p = resortPlan(s)
+    const { terrain } = grounded(s)
+    const stride = terrain.spacing * 2
+    let samples = 0
+    for (let z = poolHead + p.radius + 0.2; z < p.end - Math.max(p.stepRun, p.radius) - 0.2; z += stride) {
+      for (let x = poolAxis - p.half + 0.2; x < poolAxis + p.half - 0.2; x += stride) {
+        const at = terrain.samplePosition(x, z)
+        const bed = -s.depth + p.rise * (at.z - poolHead) / p.length
+        assert.ok(Math.abs(terrain.at(x, z) - bed) < 0.002, `${title} at ${x}, ${z}`)
+        samples++
+      }
+    }
+    assert.ok(samples > 100, title)
+    if (p.channel) assert.ok(p.half + p.deck < s.cityChannel)
+    if (s.cityBasin) {
+      assert.ok(p.end + p.apron < m.skyService(s, 0)[0])
+      const wide = { ...s, resortWidth: 20, resortRadius: 0 }
+      const span = resortPlan(wide).half
+      assert.ok(span < s.cityOpenSpan / 2 - 0.28)
+      const bed = grounded(wide).terrain
+      for (const side of [-1, 1]) assert.ok(bed.at(poolAxis + side * (span - 0.2), poolHead + 0.3) < 0)
+    }
+    if (p.indoor) assert.ok(p.end + p.apron < poolHead + s.hallLength * s.hallBays + 0.65)
+  }
+})
+
+test('rounded wall, lamp pitch, gallery shoes and stair clearance follow the same fitted plan', () => {
+  for (const panel of [{}, ...Object.values(m.hallPrograms)]) {
+    for (const program of Object.values(resortPrograms)) {
+      const s = { ...defaults, ...panel, ...program, resortRadius: 4, resortLadders: 8, resortLamps: 18 }
+      const p = resortPlan(s)
+      const [radius, spacing, bezel, stretch] = m.resortUniforms(s).slice(-4)
+      assert.equal(radius, p.radius)
+      assert.ok(2 * bezel < spacing)
+      assert.ok(Math.abs(2 * radius + spacing * s.resortLamps - p.length) < 1e-6)
+      assert.ok(Math.abs(stretch * p.length - Math.hypot(p.length, p.rise)) < 1e-6)
+      assert.equal(m.insideResort(s, poolAxis + p.half - 0.05, poolHead + 0.05), false)
+      assert.equal(m.insideResort(s, poolAxis, poolHead + 0.05), true)
+      for (const side of [-1, 1]) {
+        const { places } = m.resortLadders(s, p, side)
+        for (const [i, d] of places.entries()) {
+          assert.ok(d > radius + 0.4 && d < p.length - radius - 0.4)
+          if (side > 0) assert.ok(d < p.length - p.stepRun - 0.4)
+          if (p.indoor && p.half + 0.45 > s.hallWidth + 0.18 - s.hallBeam * 0.5) {
+            assert.ok(Math.abs(d - Math.round(d / s.hallLength) * s.hallLength) > s.hallBeam * 0.5 + 0.49)
+          }
+          for (const other of places.slice(i + 1)) assert.ok(Math.abs(d - other) >= 1.03)
+        }
+      }
+    }
+  }
+  const s = { ...pool, resortSteps: 10, resortRadius: 4, resortLadders: 8, resortShades: 10,
+    resortLength: 51, resortWidth: 20, basin: 60 }
+  const full = shell(s)
+  assert.ok(full.vertices.length / 24 < 8500)
+  assert.deepEqual(full.terrain.heights, shell(s, true).terrain.heights)
 })

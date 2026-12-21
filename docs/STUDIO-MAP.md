@@ -47,10 +47,11 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Owner | Job |
 | --- | --- |
 | Simulation → Quick | Edit the current scene’s most relevant parameters. The same values drive their full editors. |
-| Simulation → World → [Weather & storms](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
+| Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
 | Apps → Droplets | Inspect drop shape, size distribution, stretch and motion. These controls also affect the shared water simulation. |
 | Apps → SKYYB0X1000 | Drag the sky in the live monitor or place the light. The view uses the same sun and panorama as the water. |
 | Apps → [Darkroom](VIDEO.md#darkroom) | Load a film stock or print preset, expose the camera and shape grain and halation against the live image. |
+| Apps → [Riveria](reviews/RIVERIA-18.md) | Fit a swimming pool, deck, lamps and intake around the fall. Pool power restores the natural banks when off. |
 | Apps → [Liminal Spaces](VIDEO.md#liminal-spaces) | Preview a walk through the architecture, set the lighting or inspect the actual scene camera. |
 | Apps → [Screensavers](VIDEO.md#screensavers) | Switch the entire effect off, choose one program, or mix layers. The other scene settings stay put. |
 | Apps → [Glitch & Bash](VIDEO.md#glitch--bash) | Use the joystick and T-bar to break up the picture. Turn Distortion off to bypass the damage. |

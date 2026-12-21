@@ -265,8 +265,8 @@ export async function checkDroplets(page, browser, bundle) {
           for (const label of glass.querySelectorAll('.handle span')) {
             const rect = label.getBoundingClientRect()
             if (glass.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2) !== label.parentNode)
-              failures.push([theme, width, label.innerText, 'dead label'])
-            if (rect.left < frame.left || rect.right > frame.right) failures.push([theme,width,label.innerText])
+              failures.push([theme, width, label.textContent, 'dead label'])
+            if (rect.left < frame.left || rect.right > frame.right) failures.push([theme,width,label.textContent])
           }
           for (const item of [el, ...el.shadowRoot.querySelectorAll('drop-loupe, section, flow-slider, header, preset-picker')])
             if (item.scrollWidth > item.clientWidth + 1)

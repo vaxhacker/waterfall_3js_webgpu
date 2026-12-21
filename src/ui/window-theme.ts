@@ -171,6 +171,9 @@ export function windowTokens(s: Settings) {
     // Even blur(0) plus saturation captures the scene behind every window.
     // The desktop and glass backgrounds both cover it at 100% opacity.
     'window-filter': s.glassBlur > 0 && s.glassOpacity < 100 ? 'blur(var(--blur)) saturate(125%)' : 'none',
+    // The Apps list adds a 245/255 backing beneath the tint. Desktop
+    // paper is solid. Keep the filter if more than 1% can show through.
+    'launcher-filter': desktop || (1 - s.glassOpacity / 100) * (10 / 255) <= 0.01 ? 'none' : 'var(--window-filter)',
     'tip-filter': s.glassBlur > 0 ? 'blur(var(--blur)) saturate(125%)' : 'none',
     'overlay-filter': s.glassBlur > 0 ? 'blur(4px)' : 'none',
     radius: s.roundness + 'px',

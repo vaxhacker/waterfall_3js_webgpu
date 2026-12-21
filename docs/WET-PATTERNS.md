@@ -1,6 +1,6 @@
 # Wet patterns
 
-Open **World → Wet patterns** on the waterfall. Choose **Dividing cells** and watch the damp stone beside the pool for a few seconds. In **World → Weather & storms** try **Drizzle** with rain at 45% to carry the pattern up the rock. **Fine outlines**, **Lava channels** and **Off** also change only the picture.
+Open **World → Wet patterns** on the waterfall. Choose **Dividing cells** and watch the damp stone beside the pool for a few seconds. In **Apps → Local Forecast** try **Drizzle** with rain at 45% to carry the pattern up the rock. **Fine outlines**, **Lava channels** and **Off** also change only the picture.
 
 ![Wet stone next to the waterfall. Tide lace grows turquoise cells, Orchid ink traces purple outlines and Kiln glaze fills in the pattern with orange](media/chemical-film.webp)
 

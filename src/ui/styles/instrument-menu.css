@@ -27,12 +27,19 @@
   overflow: hidden;
   font: inherit;
   color: var(--desk-face, #f2f9fb);
+  /* windowTokens uses this backing alpha to choose the launcher filter. */
   background-color: var(--desk-panel-color, #0b181ef5);
+  backdrop-filter: var(--launcher-filter, var(--window-filter, blur(var(--blur)) saturate(125%)));
   box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);
   border-radius: var(--desk-corner, min(18px, var(--radius)));
   container-type: inline-size;
 }
+@media (prefers-reduced-transparency: reduce) {
+  #launcher { backdrop-filter: none; }
+}
 #launcher:popover-open {
+  /* Keep text and preview rasterization stable across the 99% threshold. */
+  will-change: backdrop-filter;
   display: flex;
   flex-direction: column;
 }

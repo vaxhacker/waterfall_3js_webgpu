@@ -1,3 +1,4 @@
+import { precipitationDrift } from './weather-input'
 import { fireDynamics } from './environment'
 import type { Settings } from './settings'
 
@@ -37,9 +38,8 @@ export class AirMotion {
     if (dt <= 0) return
     this.started = true
     const p = this.phase
-    const storm = s.weather === 'Blizzard' || s.weather === 'Sideways rain'
     const travel = dt * s.fallSpeed * Math.sqrt(s.gravity / 9.81)
-    p[0] = p[0]! + dt * (s.slant + (storm ? 6 : 0))
+    p[0] = p[0]! + dt * precipitationDrift(s)
     p[1] = p[1]! + travel
     p[2] = p[2]! + dt * (s.wind + 0.65)
     p[3] = p[3]! + travel * s.leafSpeed

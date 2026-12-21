@@ -16,8 +16,8 @@ import { terraceArchitecture } from './terraces'
 import { forgePit } from '../sim/forge'
 import { foundryArchitecture } from './foundry'
 import { machineExcavated } from '../sim/machines'
-import { excavated } from '../sim/liminal'
-import { poolAxis, poolHead, resortPlan } from '../sim/resort'
+import { poolAxis } from '../sim/resort'
+import { buriedBank, fitBank, poolSite } from './pool-site'
 import { poolHall } from './liminal'
 import { machineSculpture } from './machines'
 import type { Finish } from './architecture'
@@ -48,6 +48,7 @@ function outletCrown(x: number, y: number, z: number) {
 
 export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain, s?: Settings) {
   const stalks: Root[] = []
+  const siteBounds = s && poolSite(s)
   const free = s && !s.riverEnabled && s.region !== 'Power station'
   let removed = 0,
     kept = 0,
@@ -56,8 +57,8 @@ export function groundPlants(data: Float32Array, roots: Root[], terrain: Terrain
     const kind = Math.floor(data[root.start + 6]!)
     const species = kind === 10 ? 'hemp' : kind === 11 ? 'bamboo' : 'grass'
     const site = species === 'grass'
-      ? plantSite(terrain, root.x, root.z, species, s)
-      : plantSite(terrain, root.x, root.z, species, s, 25, stalks)
+      ? plantSite(terrain, root.x, root.z, species, s, 1, undefined, siteBounds)
+      : plantSite(terrain, root.x, root.z, species, s, 25, stalks, siteBounds)
     // Compact rejected blades out of the upload, including the shadow
     // pass. Preserve geometry between clumps and leave solid offsets intact.
     if (removed) data.copyWithin(cursor - removed, cursor, site ? root.end : root.start)
@@ -193,8 +194,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
-  const resort = s.resortEnabled ? resortPlan(s) : undefined
-  const cutBank = channel || !!resort || excavated(s) || machineExcavated(s)
+  const site = poolSite(s)
+  const resort = site?.pool
+  const cutBank = channel || machineExcavated(s)
+  const scaleAt = (z: number) => bankScale(s.opening, s.bankStart, z)
   const forgeSize = s.oreForge
   const details = preview ? [0, 1, 2, 3] : [1, 2, 4, 7]
   const deformed: Vertex[] = []
@@ -278,6 +281,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     const shade = (0.56 + 0.72 * rand()) * (support === 'sill' || support === 'abutment' ? -1 : 1)
     // Still consume the random stream for any upstream rocks that follow.
     if (cutBank && !onRiver) return
+    const local = site && !onRiver
+    if (local && buriedBank(site, x, z, rx, ry, rz, tilt, scaleAt)) return
     // The forge is cut into the banks. Keep the river shelf and lip
     // supports but clear loose stone from the wheel pit and furnace.
     if (forgeSize && !onRiver && forgePit(forgeSize, x, z)) return
@@ -343,6 +348,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         p[2] += (edge - p[2]) * t
       }
     }
+    if (local && !fitBank(site, deformed, points.length, scaleAt)) return
     reserve(indices.length * 8)
     const material = onRiver && mat === 0 ? 0.01 : mat
     const tint = onRiver ? -shade : shade
@@ -356,23 +362,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   tri([-40, -s.depth, -40], [40, -s.depth, 54], [40, -s.depth, -40], 0, 1, up)
   // Close the simulation perimeter with sloping ground and a distant ridge.
   const phase = variant * Math.PI * (3 - Math.sqrt(5))
-  // The rear arcades can extend past the natural bank. Leave a shoulder
-  // beyond the outer walls so coarse preview triangles clear the floor too.
-  const rearCut = excavated(s) && s.hallPassages > 0
-  const galleryWidth = s.hallWidth + 2.5 + s.hallLength * s.hallAisles
   function ridge(angle: number, j: number): Vertex {
     const rx = s.basin * 0.5 * (0.73 + j * 0.064) + Math.max(0, j - 6) ** 1.34
     const x = Math.sin(angle) * rx,
       z = Math.cos(angle) * rx + (s.basin - 24) * 0.5
-    if (resort && Math.abs(x - poolAxis) < resort.half + resort.deck + 1.2 &&
-        z > poolHead - 1 && z < resort.end + resort.deck + 1.2)
-      return [x, -s.depth - 0.02, z]
-    if (
-      rearCut &&
-      Math.abs(x + 0.72) < galleryWidth + 4 &&
-      z > -3.26 - Math.max(15, s.hallLength * s.hallPassages) - 4 &&
-      z < -3.26 + s.hallLength * s.hallBays + 4
-    )
+    if (site && Math.abs(x - poolAxis) < site.width + 1.2 &&
+        z > site.start - 1.2 && z < site.end + 1.2)
       return [x, -s.depth - 0.02, z]
     const fold =
       Math.sin(0.43 * x + 0.19 * z + phase) +
@@ -559,9 +554,12 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       }
     }
   }
-  placeTerrain(s, tri, preview)
-  outcrops(s, tri, preview)
-  cavern(s, tri, preview)
+  // The fixed cavern, bridge and cliff assemblies occupy the intake.
+  if (!site && !cutBank) {
+    placeTerrain(s, tri, preview)
+    outcrops(s, tri, preview)
+    cavern(s, tri, preview)
+  }
   if (area === 3) {
     for (let i = 0; i < 95; i++) {
       const u = (i / 94) * Math.PI
@@ -911,9 +909,9 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
       face(edge(0, lip), edge(1, lip), edge(2, lip), edge(3, lip), carving, 0.97)
     }
   }
+  // Monuments and sheltered altars are rigid assemblies inside the cut.
+  if (site) cursor = rigidStart
   const rigidEnd = cursor
-  // Cut back natural banks for a freestanding pool hall. Keep the
-  // distant ridgeline, main channel and all independently placed objects.
   // The suspended hull closes its own floor. Leave sky beneath the rim.
   if (cutBank) cursor = s.cityBasin > 0 ? 0 : bankStart
   // Build one continuous valley with a closed cliff face and sloping
@@ -1061,7 +1059,15 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
         u = rand() * TAU
       const start = cursor
       const root: Vertex = [x + rand() * 0.4, y, z + rand() * 0.4]
-      blade(root, u, 0.095 + rand() * 0.23, h, 0.009 + rand() * 0.011, 8 + chance, shade, 0.42)
+      const length = 0.095 + rand() * 0.23, width = 0.009 + rand() * 0.011
+      const at = bankPosition(s, root[0], root[2])
+      if (site && Math.abs(at - poolAxis) < site.width && root[2] > site.start && root[2] < site.end) {
+        // The head draws seven groups of three random values. Advance
+        // them without tessellating a tuft which cannot take root.
+        if (j % 8 === 0) for (let k = 0; k < 21; k++) rand()
+        continue
+      }
+      blade(root, u, length, h, width, 8 + chance, shade, 0.42)
       if (j % 8 === 0) {
         const r: Vertex = [root[0] + 0.17 * Math.cos(u), y + h, root[2] + 0.17 * Math.sin(u)]
         blade(root, u, 0.17, h, 0.009, 8 + chance, shade)
@@ -1093,17 +1099,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
           }
         }
       }
-      {
-        const x = root[0],
-          z = root[2]
-        roots.push({
-          x: bankPosition(s, x, z),
-          y,
-          z,
-          start,
-          end: cursor,
-        })
-      }
+      roots.push({ x: at, y, z: root[2], start, end: cursor })
     }
   }
   if (area === 5) {
@@ -1151,6 +1147,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
           : sign * (3.27 + rand() * 0.92) - 0.51
       const x = bankPosition(s, raw, z)
       if (s.fire && Math.hypot(x - PIT.x, z - PIT.z) < 2) continue
+      // A stalk may move up to three rings to find a supporting face.
+      // Each colony has its own seed, so buried stalks can stop here.
+      const reach = Math.max(0.16, s.basin / 256) * 4.23
+      if (site && Math.abs(x - poolAxis) < site.width - reach &&
+          z > site.start + reach && z < site.end - reach) continue
       const y = i < 4 ? 0.43 : 0.04 + rand() * 0.51
       const mat = 10 + (i < 4 ? i * 0.11 + 0.02 : patchDensity(rand(), x, z, s.plantLayout))
       const h = i < 4 ? 1.55 + rand() * 0.35 : 0.92 + rand() * 0.89

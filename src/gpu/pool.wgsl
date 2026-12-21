@@ -575,7 +575,11 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let dist=liquidPath(p,end,dir,water,seen);
   let fraction=stirred(p.xz+.23*micro);
   var tint=mix(g.tint.rgb,g.ingredient.rgb,fraction);
-  let swimming=g.resort.x>0. && abs(p.x+.72)<g.resort.x && p.z>=-3.26 && p.z<=g.resort.y;
+  var swimming=g.resort.x>0. && abs(p.x+.72)<g.resort.x && p.z>=-3.26 && p.z<=g.resort.y;
+  if(swimming&&g.resortShape.x>0.){
+    let corner=max(vec2f(0.),g.resortShape.x+vec2f(abs(p.x+.72)-g.resort.x,max(-3.26-p.z,p.z-g.resort.y)));
+    swimming=dot(corner,corner)<=g.resortShape.x*g.resortShape.x;
+  }
   if(swimming){
     tint=mix(tint,g.resortWater.rgb*.71,g.resortWater.w*water);
   }

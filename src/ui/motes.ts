@@ -50,7 +50,7 @@ export class MoteControls extends SettingsPanel {
         ${this.sliders('impactMist', 'mistRise', 'mistFan', 'mistLife', 'mistTwist', 'mistSize', 'mistAspect', 'mistSoftness', 'mistOpacity')}
       </settings-details>
       <settings-details heading="Shared air currents">
-        ${this.sliders('wind', 'moteWind', 'moteTurbulence', 'moteSeed')}
+        ${this.sliders('moteWind', 'moteTurbulence', 'moteSeed')}
       </settings-details>
       <button
         class="replay"

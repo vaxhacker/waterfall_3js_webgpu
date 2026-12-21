@@ -1,5 +1,7 @@
 # Channel mixer review for 1.4
 
+[Preview 18 channel strip behavior and measured costs](../reviews/STRIPS-18.md)
+
 **A soloed Chant reached the Master. Muting Chant silenced both meters and kept the voice level. Turning Falls Dry all the way down left its Tape A return audible.** Those results came from the real Web Audio graph after operating the mixer in Chrome.
 
 ## What changed after the review

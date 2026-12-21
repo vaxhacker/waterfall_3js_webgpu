@@ -45,8 +45,32 @@ export async function checkResort(page) {
     await panel.getByRole('heading', { name: 'Riveria', exact: true }).waitFor()
     const position = () => panel.locator('figure').boundingBox()
     const before = await position()
+    // Meter and motion updates elsewhere in the studio must not render
+    // the rack again. A changed fit or a modulated pool dial must.
+    const edits = await panel.evaluate(async view => {
+      const original = view.live
+      let renders = 0
+      const hook = { hostUpdated() { renders++ } }
+      view.addController(hook)
+      const change = async patch => {
+        view.live = { ...view.live, ...patch }
+        await view.updateComplete
+        return renders
+      }
+      const unrelated = await change({ audioPad: 59 })
+      const fit = await change({ hallWidth: 4.1 })
+      const color = await change({ resortLampHue: 242 })
+      const live = view.shadowRoot.querySelector('.knob:nth-child(3) output').textContent
+      view.removeController(hook)
+      view.live = original
+      await view.updateComplete
+      return { unrelated, fit, color, live }
+    })
+    assert.deepEqual(edits, { unrelated: 0, fit: 1, color: 2, live: 'Live 242°' })
     const depth = panel.locator('.depth')
     const oldDepth = await depth.getAttribute('aria-label')
+    assert.equal(await depth.locator('circle').count(), await get('resortLamps'))
+    assert.ok(await panel.locator('figcaption').isVisible())
     const fields = await panel.locator('flow-slider').evaluateAll(nodes => nodes.map(n => n.param))
     assert.equal(new Set(fields).size, fields.length)
     const owned = ['resortEnabled', ...fields.filter(name => name.startsWith('resort'))].sort()
@@ -73,6 +97,8 @@ export async function checkResort(page) {
     await preset.selectOption('Swim club')
     await panel.getByText('Fits 7 m', { exact: true }).waitFor()
     assert.notEqual(await depth.getAttribute('aria-label'), oldDepth)
+    assert.equal(await depth.locator('circle').count(), await get('resortLamps'))
+    assert.ok(await panel.locator('figcaption').isHidden())
     assert.deepEqual(await position(), before, 'Camera and postcard retain the same geometry')
     assert.equal(await panel.locator('canvas').evaluate(c => c === document.querySelector('#resort-test').picture), true)
     const width = slider('Swim width')
@@ -93,6 +119,7 @@ export async function checkResort(page) {
     assert.equal(await get('resortGrout'), 0.15)
     await slider('Clarity').press('ArrowRight')
     assert.equal(await get('clearWater'), 1.35)
+    const fitted = await host.evaluate(el => el.base)
     await power.press('Space')
     assert.equal(await power.getAttribute('aria-checked'), 'false')
     assert.deepEqual(await host.evaluate(el => el.writes.at(-1)), { resortEnabled: false })
@@ -101,7 +128,9 @@ export async function checkResort(page) {
     assert.equal(await get('clearWater'), 1.35)
     const count = await writes()
     for (const w of [900, 650, 390, 270, 245]) {
+      await page.setViewportSize({ width: w, height: 820 })
       await host.evaluate((el, size) => {
+        el.scrollTop = 0
         el.style.width = `${size}px`
         el.theme(size === 650 || size === 270 ? 'Amiga Workbench' : 'Lagoon')
       }, w)
@@ -110,8 +139,24 @@ export async function checkResort(page) {
         return nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.className)
       })
       assert.deepEqual(result, [], `${w} px`)
+      const size = await panel.evaluate(el => {
+        const rack = el.shadowRoot.querySelector('.rack')
+        return { rack: rack.clientHeight, content: rack.scrollHeight, scrolling: getComputedStyle(rack).overflowY }
+      })
+      if (w <= 390) {
+        assert.equal(size.scrolling, 'visible')
+        assert.ok(size.content <= size.rack + 1)
+        const last = panel.locator('flow-slider').last()
+        await last.scrollIntoViewIfNeeded()
+        const bounds = await last.boundingBox()
+        assert.ok(bounds.y > 0 && bounds.y + bounds.height <= 821, `${w} px last control`)
+      } else {
+        assert.equal(size.scrolling, 'auto')
+        assert.ok(size.content > size.rack)
+      }
     }
     assert.equal(await writes(), count)
+    await page.setViewportSize({ width: 1090, height: 820 })
     await host.evaluate(el => {
       el.style.width = '900px'
       el.scrollTop = 0
@@ -119,6 +164,7 @@ export async function checkResort(page) {
     await power.click()
     await page.waitForFunction(() => document.querySelector('#resort-test').start === 2)
     assert.equal(await get('resortGrout'), 0.15)
+    assert.deepEqual(await host.evaluate(el => el.base), fitted)
     assert.equal(await host.evaluate(el => { el.remove(); return el.stop }), 2)
   } finally {
     await host.evaluateAll(nodes => nodes.forEach(el => { el.remove() }))

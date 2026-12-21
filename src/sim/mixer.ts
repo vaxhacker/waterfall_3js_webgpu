@@ -1,4 +1,4 @@
-import { delayBank, immediate, mixTiming, type MixTiming } from './audio-timing'
+import { atAudioTime, delayBank, immediate, mixTiming, type MixTiming } from './audio-timing'
 import { type audioNodes, peakReader } from './audio-nodes'
 import type { EffectChains } from './effect-chains'
 import type { TonePoint } from './equalizer'
@@ -223,6 +223,44 @@ export const busAudible = (s: MixerSettings, id: Bus, solo = anySolo(s), monitor
 export const busGain = (db: number) => (db <= -60 ? 0 : 10 ** (db / 20))
 export const noSignal = [0, 0] as const
 
+// Each visible meter samples its tap many times a second. Share its two
+// analysers across views. One audio-clock deadline per bank retires taps
+// whose last client has gone away, even without another UI update.
+export function meterBank(ctx: BaseAudioContext) {
+  const readers = new Map<AudioNode, { reader: ReturnType<typeof peakReader>; until: number }>()
+  let cancel: (() => void) | undefined
+  function sweep() {
+    const now = ctx.currentTime
+    for (const [tap, entry] of readers) {
+      if (now < entry.until) continue
+      entry.reader.disconnect()
+      readers.delete(tap)
+    }
+    cancel = readers.size ? atAudioTime(ctx, now + 0.75, sweep) : undefined
+  }
+  return {
+    get(tap: AudioNode) {
+      const until = ctx.currentTime + 0.75
+      let entry = readers.get(tap)
+      if (!entry) {
+        entry = { reader: peakReader(ctx, tap), until }
+        readers.set(tap, entry)
+        // Offline consumers read the final block after startRendering() resolves.
+        // They can't poll during the render. clear() releases their taps on close.
+        if (!('startRendering' in ctx)) cancel ??= atAudioTime(ctx, until, sweep)
+      }
+      entry.until = until
+      return entry.reader
+    },
+    clear() {
+      cancel?.()
+      cancel = undefined
+      for (const entry of readers.values()) entry.reader.disconnect()
+      readers.clear()
+    },
+  }
+}
+
 export function createMixer(
   nodes: ReturnType<typeof audioNodes>,
   direct: AudioNode,
@@ -238,17 +276,9 @@ export function createMixer(
     taps.TapeA = tape.a.output
     taps.TapeB = tape.b.output
   }
-  const readers = new Map<MeterId, ReturnType<typeof peakReader>>()
-  function readerFor(id: MeterId) {
-    let read = readers.get(id)
-    if (!read) {
-      read = peakReader(ctx, taps[id])
-      readers.set(id, read)
-    }
-    return read
-  }
-  const meterLevels: MeterReader = (id) => (taps[id] ? readerFor(id).peaks() : noSignal)
-  const spectrum: SpectrumReader = (id, values) => !!taps[id] && readerFor(id).spectrum(values)
+  const meters = meterBank(ctx)
+  const meterLevels: MeterReader = (id) => taps[id] ? meters.get(taps[id]).peaks() : noSignal
+  const spectrum: SpectrumReader = (id, values) => !!taps[id] && meters.get(taps[id]).spectrum(values)
 
   // Align the dry mix to the return inserts with one shared delay.
   const drySum = gain(1)
@@ -346,9 +376,11 @@ export function createMixer(
       tape?.b.insert.align(plan.returns)
     },
     silence() {
+      meters.clear()
       for (const strip of strips) strip.insert.silence()
     },
     close(){
+      meters.clear()
       for(const strip of strips)strip.insert.close()
       dryTime.close()
     },

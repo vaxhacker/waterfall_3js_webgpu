@@ -33,7 +33,7 @@ Start each from a fresh **Hidden Sanctuary**, High quality, 1× time, no input c
 
 1. Under **Mixer → Water → Granular synth**, set Grain level 40%, Live waterfall 100%, Capture history 1,000 ms, Grain length 180 ms and Grains per second 6. Set Sample position, Grain scatter, Reverse grains, Tuned grains and Burst mix to 0%. Set Transpose to 0 st. Use Grain attack 50% and Grain plateau 0%.
 2. Let the live buffer fill. For an obvious contrast, move Fine spray from high to low during capture. Set **Freeze capture** to 1. The water keeps moving. Check that the grain display says **Frozen**.
-3. Set **World → Weather & storms** to Rain, Fall speed 1× and Lightning 0%. Map **Rain level → Sample position +100%**. Move weather Intensity through 0%, 50% and 100%, pausing at each value. Old, middle and recent material should pass under the grain window. The source determines whether those slices sound distinct.
+3. Set **Apps → Local Forecast** to Rain, Fall speed 1× and Lightning 0%. Map **Rain level → Sample position +100%**. Move weather Intensity through 0%, 50% and 100%, pausing at each value. Old, middle and recent material should pass under the grain window. The source determines whether those slices sound distinct.
 4. Shrink Capture history to 180 ms. The position can still move while every grain reads the whole buffer. Restore 1,000 ms and roll the capture again. A saved freeze primes a fresh buffer on load. It does not carry the captured samples. See [Live grains](GRAINS.md).
 
 ### 3. Grow a phrase

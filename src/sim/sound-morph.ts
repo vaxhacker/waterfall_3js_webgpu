@@ -17,7 +17,7 @@ import { riverFlow } from './discharge'
 import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
 import type { SpaceLibrary } from './reverb-insert'
 import { hasMacroRoute } from './macro-dials'
-import { type Bus, noSignal, peakReader, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
+import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
 import type { SoundScene } from './soundscape'
@@ -166,7 +166,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private releaseAt = 0
   private cancelRelease: (() => void) | undefined
   private passage: Passage | undefined
-  private master: ReturnType<typeof peakReader> | undefined
+  private readonly meters: ReturnType<typeof meterBank>
   private quiet = true
   private route = masterRoute(masterEffects)
   private idle: (() => void) | undefined
@@ -179,6 +179,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
   ) {
+    this.meters = meterBank(ctx)
     this.library = soundLibrary(ctx)
     this.fade = fader(ctx, this.library, key)
     // Both sides of a transition hear the same momentary solo request.
@@ -255,14 +256,12 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly meterLevels: MeterReader = (id) => {
     if (this.quiet) return noSignal
     if (id !== 'Master') return this.lead?.meterLevels(id) ?? noSignal
-    this.master ??= peakReader(this.ctx, this.output)
-    return this.master.peaks()
+    return this.meters.get(this.output).peaks()
   }
   readonly spectrum: SpectrumReader = (id, bins) => {
     if (this.quiet) return false
     if (id !== 'Master') return this.lead?.spectrum(id, bins) ?? false
-    this.master ??= peakReader(this.ctx, this.output)
-    return this.master.spectrum(bins)
+    return this.meters.get(this.output).spectrum(bins)
   }
   // The audible Master includes both cues. Individual taps follow the
   // leading cue in exactly the same way as their channel meters.
@@ -437,6 +436,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.endMonitor()
     if (this.quiet) return
     this.quiet = true
+    this.meters.clear()
     this.view.refresh()
     this.fade.master.scope.monitor()
     // Fade the downstream reverb history as the two cue gains close.
@@ -452,6 +452,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   retire() {
     this.quiet = true
+    this.meters.clear()
     this.view.refresh()
     this.eqSolo = undefined
     this.endMonitor()

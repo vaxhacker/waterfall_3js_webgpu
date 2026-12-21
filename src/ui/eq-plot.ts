@@ -3,6 +3,7 @@ import { hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '../sim/e
 import type { MeterId, SpectrumReader } from '../sim/mixer'
 import { emit } from './fields'
 import { shareSpectrum, SignalTraces } from './signal-traces'
+import { watchMeter } from './window-stack'
 import style from './styles/eq-plot.css'
 
 export const plotFrequencies = Array.from({ length: 721 }, (_, i) => 20 * 1000 ** (i / 720))
@@ -58,7 +59,7 @@ class EqPlot extends LitElement {
   private pointer: Drag | undefined
   private timer: number | undefined
   private visible = false
-  private observer: IntersectionObserver | undefined
+  private unwatch: (() => void) | undefined
   private reader: ReturnType<EQScope['open']> | undefined
   private traces: SignalTraces | undefined
   private readonly bins = new Float32Array(512)
@@ -67,15 +68,15 @@ class EqPlot extends LitElement {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   override connectedCallback() {
     super.connectedCallback()
-    this.observer ??= new IntersectionObserver((entries) => {
-      this.visible = !!entries.at(-1)?.isIntersecting
+    this.unwatch = watchMeter(this, visible => {
+      this.visible = visible
       this.follow()
     })
-    this.observer.observe(this)
     document.addEventListener('visibilitychange', this.follow)
   }
   override disconnectedCallback() {
-    this.observer?.disconnect()
+    this.unwatch?.()
+    this.unwatch = undefined
     document.removeEventListener('visibilitychange', this.follow)
     this.pointer = undefined
     this.visible = false

@@ -1,3 +1,4 @@
+import { precipitationSpeed } from './weather-input'
 import { orreryAt } from './orrery'
 import { companionAt, parhelionAzimuth } from './suns'
 import { effectiveCurve, grayResponse, highlightChroma } from './print-curve'
@@ -594,9 +595,7 @@ export function equations(
   weather(
     'Precipitation speed scale',
     'v₀ · speed · √(g / 9.81)',
-    (s.weather === 'Clear' ? 0 : ['Snow', 'Blizzard'].includes(s.weather) ? 1.28 : 8.7) *
-      s.fallSpeed *
-      Math.sqrt(s.gravity / 9.81),
+    precipitationSpeed(s),
     'm/s',
   )
   weather('Strike position', 'x₀ + spread · sin(21.8 i)', strike.x, 'm')

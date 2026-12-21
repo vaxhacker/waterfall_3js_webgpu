@@ -11,7 +11,7 @@ export const menuMeter = (id: MeterId) =>
   html`<span aria-hidden="true" class="menu-meter" data-meter=${id}></span>`
 
 const extent = (level: number) => Math.min(100, Math.max(0, Math.round(25 + 8 * Math.log10(level)) * 4))
-type Reading = ReturnType<typeof peakReader> & { tap: AudioNode; el: HTMLElement; left: number; right: number }
+type Reading = ReturnType<typeof peakReader> & { tap: AudioNode; left: number; right: number }
 
 /** One slow, visibility-gated refresh for the open menu. Read the existing
  * dry taps directly. No FFT, settings writes, audio start or output route.
@@ -20,7 +20,8 @@ export class MenuMeters {
   private readonly clock: VisibleMeter
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   // Multiple app rows may monitor one strip. Keep each tap stable across refreshes.
-  private readonly readings = new Map<HTMLElement, Reading>()
+  private readonly readings = new Map<MeterId, Reading>()
+  private rows = new Set<HTMLElement>()
   private next = 0
 
   constructor(
@@ -44,14 +45,15 @@ export class MenuMeters {
     this.next = requestAnimationFrame(() => this.clock.hostUpdated())
   }
 
-  private remove(id: HTMLElement, reading: Reading) {
-    reading.disconnect()
-    reading.el.style.removeProperty('--l')
-    reading.el.style.removeProperty('--r')
-    this.readings.delete(id)
+  private reset(row: HTMLElement) {
+    row.style.removeProperty('--l')
+    row.style.removeProperty('--r')
   }
   private clear() {
-    for (const [id, reading] of this.readings) this.remove(id, reading)
+    for (const reader of this.readings.values()) reader.disconnect()
+    for (const row of this.rows) this.reset(row)
+    this.readings.clear()
+    this.rows.clear()
   }
   private update() {
     this.clock.hostUpdated()
@@ -59,30 +61,38 @@ export class MenuMeters {
     if (audio?.state !== 'running' || this.reduced.matches) return
     const s = this.host.settings
     const solo = s && anySolo(s)
-    const seen = new Set<HTMLElement>()
+    const seen = new Set<MeterId>()
+    const next = new Set<HTMLElement>()
     for (const el of this.host.renderRoot.querySelectorAll<HTMLElement>('[data-meter]')) {
       const id = el.dataset.meter as MeterId
-      if (sourceStatus(s, id, solo)) continue
-      const tap = audio.scopeTap(id)
-      if (!tap) continue
-      seen.add(el)
-      let reading = this.readings.get(el)
-      if (reading && reading.tap !== tap) {
-        this.remove(el, reading)
-        reading = undefined
+      let reading = this.readings.get(id)
+      if (!seen.has(id)) {
+        if (sourceStatus(s, id, solo)) continue
+        const tap = audio.scopeTap(id)
+        if (!tap) continue
+        if (reading?.tap !== tap) {
+          reading?.disconnect()
+          reading = { ...peakReader(tap.context, tap), tap, left: 0, right: 0 }
+          this.readings.set(id, reading)
+        }
+        const [l, r] = reading.peaks()
+        reading.left = Math.max(extent(l), reading.left - 12)
+        reading.right = Math.max(extent(r), reading.right - 12)
+        seen.add(id)
       }
-      if (!reading) {
-        reading = { ...peakReader(tap.context, tap), tap, el, left: 0, right: 0 }
-        this.readings.set(el, reading)
-      }
-      const [l, r] = reading.peaks()
-      const left = Math.max(extent(l), reading.left - 12)
-      const right = Math.max(extent(r), reading.right - 12)
-      if (reading.left !== left) el.style.setProperty('--l', `${left}%`)
-      if (reading.right !== right) el.style.setProperty('--r', `${right}%`)
-      reading.left = left
-      reading.right = right
+      if (!reading) continue
+      next.add(el)
+      // An analyser may yield silence until its first complete block.
+      // Leave an idle row at the CSS default until there is a level.
+      const left = reading.left + '%', right = reading.right + '%'
+      if ((el.style.getPropertyValue('--l') || '0%') !== left) el.style.setProperty('--l', left)
+      if ((el.style.getPropertyValue('--r') || '0%') !== right) el.style.setProperty('--r', right)
     }
-    for (const [id, reading] of this.readings) if (!seen.has(id)) this.remove(id, reading)
+    for (const [id, reading] of this.readings) if (!seen.has(id)) {
+      reading.disconnect()
+      this.readings.delete(id)
+    }
+    for (const row of this.rows) if (!next.has(row)) this.reset(row)
+    this.rows = next
   }
 }

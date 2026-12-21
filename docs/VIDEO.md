@@ -67,6 +67,8 @@ The small screens use the same final camera frame as the stage. Folding the wind
 
 ## Liminal Spaces
 
+For a swimming pool beneath the fall, try [Riveria with the gallery](reviews/RIVERIA-18.md). Each has its own switch.
+
 ![Inside the Flooded lobby, with controls on the pool, lights and fog](media/liminal.png)
 
 Choose **Apps → Liminal Spaces → Gallery preset → Flooded lobby**. Drag **Width** on the image to move the banks of the pool. Pull **Tubes** up and watch reflections stretch down the water. **Haze** changes the visibility of distant pillars.

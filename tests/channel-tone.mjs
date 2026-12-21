@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 // 820 Hz tone must receive both the +5 dB bell and the width multiplier.
 export async function checkChannelTone(page, source, strips) {
   const rates = [32000, 44100, 48000]
-  const report = await page.evaluate(async ({ source, rates }) => {
+  const { results: report, heard } = await page.evaluate(async ({ source, rates }) => {
     const { channelPoints, toneCurve, mixKey, mixerDefaults, mixerBuses, audioNodes, createMixer } =
       await import('data:text/javascript;base64,' + btoa(unescape(encodeURIComponent(source))))
     const frequencies = [60, 820, 8200]
@@ -99,8 +99,55 @@ export async function checkChannelTone(page, source, strips) {
         results.push({ id, rate, error, flatError, splitError, height })
       }
     }
-    return results
+    // An edit to a flat band can skip its full EQ update. Solo can still
+    // arrive before the next mixer frame, including after a bypass edit.
+    async function audition(bypass) {
+      const ctx = new OfflineAudioContext(2, 19200, 48000)
+      let matrices = 0, filters = 0
+      const split = ctx.createChannelSplitter.bind(ctx)
+      ctx.createChannelSplitter = (...args) => { matrices++; return split(...args) }
+      const create = ctx.createBiquadFilter.bind(ctx)
+      ctx.createBiquadFilter = () => {
+        filters++
+        const node = create()
+        const disconnect = node.disconnect.bind(node)
+        node.disconnect = () => { filters--; disconnect() }
+        return node
+      }
+      const mixer = createMixer(audioNodes(ctx), ctx.destination, ctx.createGain(), ctx.destination)
+      const s = { ...mixerDefaults, audioMixFallsMidHz: 900, audioMixFallsMid: 0 }
+      const tone = ctx.createOscillator()
+      tone.frequency.value = bypass ? 4800 : 5100
+      tone.connect(mixer.inputs.Falls)
+      tone.start()
+      mixer.update({ ...s, audioFxFallsEqMode: 1 })
+      mixer.update({ ...s, audioFxFallsEqMode: 2 })
+      mixer.update(s)
+      s.audioMixFallsMidHz = 5100
+      s.audioMixFallsBypass = +bypass
+      mixer.update(s)
+      mixer.insert('Falls').scope.monitor({ lane: 0, band: 2 })
+      const at = ctx.suspend(0.2)
+      const rendering = ctx.startRendering()
+      await at
+      const active = filters
+      s.audioMixFallsBypass = 1
+      mixer.update(s)
+      await ctx.resume()
+      const pcm = (await rendering).getChannelData(0)
+      const rms = Math.sqrt(pcm.subarray(4800, 9600).reduce((sum, x) => sum + x * x, 0) / 4800)
+      const idle = filters
+      mixer.close()
+      return { rms, matrices, active, idle }
+    }
+    return { results, heard: [await audition(false), await audition(true)] }
   }, { source, rates })
+  for (const [index, { rms, matrices, active, idle }] of heard.entries()) {
+    assert.ok(Math.abs(rms - Math.SQRT1_2) < 0.001, String(rms))
+    assert.equal(matrices, 0, 'flat lane views need no splitter')
+    assert.equal(active, index ? 0 : 1)
+    assert.equal(idle, 0, 'bypass must release the filter without another mixer frame')
+  }
   assert.deepEqual(
     report.map(({ rate, id }) => [rate, id]),
     rates.flatMap((rate) => strips.map(({ id }) => [rate, id])),

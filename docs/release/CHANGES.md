@@ -2,6 +2,13 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.18 · Local Forecast and Riveria
+
+- Apps → Local Forecast puts 14 regional weather presets, wind, visibility, storms and precipitation beside a live skyline.
+- Apps and Mixer skip unneeded backdrop work and meter reads behind other windows. Partly visible controls stay live.
+- Drone and Brïn Éo now remember their shared levels when restored from either window. Unused meters and resting voices release audio nodes.
+- Riveria fits pools into the banks and leaves space for the waterfall. Ladders, stairs, coping and lights follow the basin.
+
 ## 1.4.0-preview.17 · Shape a drop and play the pan
 
 - Grab the label or handle in Droplets. The four grips stay still while the bead changes shape. Tap the arrows to step or press Escape to cancel a drag.

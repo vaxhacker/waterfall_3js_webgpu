@@ -1,3 +1,4 @@
+import { requiredElements } from './required-element'
 import { html, svg, LitElement, type PropertyValues } from 'lit'
 import { beadShape, dropSample, shapeAt } from '../sim/drop-profile'
 import { dropletKeys } from '../sim/drop-programs'
@@ -114,11 +115,7 @@ class DropLoupe extends LitElement {
     this.requestUpdate()
   }
   protected override firstUpdated() {
-    const element = <T extends Element = HTMLElement>(selector: string) => {
-      const node = this.renderRoot.querySelector<T>(selector)
-      if (!node) throw new Error(`Missing droplet control ${selector}`)
-      return node
-    }
+    const element = requiredElements(this.renderRoot)
     this.glass = element('.glass-bed')
     this.series = element('.series')
     this.length = element('.length')
@@ -129,7 +126,12 @@ class DropLoupe extends LitElement {
     // the paddles stay under the pointer through the oscillation cycle.
     for (const key of handles) {
       const group = element<SVGGElement>(`[data-joint="${key}"]`)
-      this.leaders.set(key, { thread: group.querySelector('line')!, point: group.querySelector('circle')!, x: 0, y: 0 })
+      this.leaders.set(key, {
+        thread: element<SVGLineElement>('line', group),
+        point: element<SVGCircleElement>('circle', group),
+        x: 0,
+        y: 0,
+      })
     }
   }
   protected override willUpdate(changes: PropertyValues) {
@@ -352,7 +354,7 @@ class DropLoupe extends LitElement {
       <header>
         <b>${names[this.selected]}</b>
         ${active ? html`<span class="meter">${controls[active][0]} <b>${Number(this.settings[active].toFixed(3))}${controls[active][4]}</b></span>` : html`
-          <span data-tip="Sample radius after Scale, before stretching.">R ${samples[this.selected]}</span>
+          <span class="reference" data-tip="Sample radius after Scale, before stretching.">R ${samples[this.selected]}</span>
           <span data-tip="Reference profile at 5 metres per second, before source scaling and lens effects.">5 m/s ↓</span>
         `}
       </header>
@@ -384,7 +386,7 @@ class DropLoupe extends LitElement {
             @click=${() => { this.selected = i }}></button>`
         })}
       </div>
-      <footer><span>${samples[0]}</span><span>${status}</span><span>${samples.at(-1)}</span></footer>
+      <footer><span>${samples[0]}</span><span class="status">${status}</span><span>${samples.at(-1)}</span></footer>
     `
   }
 }

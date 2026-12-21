@@ -20,6 +20,19 @@ const returns = ['Pan'] as const
 const sourceFields = [...feeds, 'Dry', 'Solo', 'Mute'] as const
 const returnFields = [...returns, 'Level', 'Solo', 'Mute'] as const
 
+// Linked windows edit the same authored settings object. Keep the last
+// power-off levels with that object, outside the serialised scene, so a
+// different window can restore all sources on a shared bus.
+const parked = new WeakMap<Settings, Map<Bus, Partial<Settings>>>()
+function remember(base: Settings, id: Bus, levels: Partial<Settings>) {
+  let bank = parked.get(base)
+  if (!bank) {
+    bank = new Map()
+    parked.set(base, bank)
+  }
+  bank.set(id, levels)
+}
+
 /** Selection is always silent. A source level, a channel mute and the
  * listener's playback switch act independently. No route leads back to
  * the same return. */
@@ -49,9 +62,14 @@ export class MixStrip extends SettingsPanel {
       if(!this.horizontal) emit(this, 'select-track', this.track)
     })
   }
-  private previous:Partial<Settings>|undefined
-  protected override willUpdate(changed:PropertyValues<this>){
-    if(changed.has('track')||changed.has('scene'))this.previous=undefined
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('track') || changed.has('scene')) return
+    const old = this.base ? changed.get('base') : changed.get('settings')
+    const strip = this.strip
+    if (!old || !strip) return
+    const levels = parked.get(old)?.get(strip.id)
+    const base = this.base ?? this.settings
+    if (levels && !strip.sources.some(key => base[key] > 0)) remember(base, strip.id, levels)
   }
   private get strip(){
     return this.track==='Master'||isReturn(this.track)?undefined:strips.get(this.track)
@@ -77,13 +95,11 @@ export class MixStrip extends SettingsPanel {
   }
   private sourcePower(strip:Strip,enabled:boolean){
     const keys=strip.sources
-    if(!enabled){
-      // A source can follow an oscillator or scene trigger. Save the
-      // authored levels so restoring power cannot bake a passing peak in.
-      const base = this.base ?? this.settings
-      this.previous=Object.fromEntries(keys.map(key=>[key,base[key]]))
-      this.tune(Object.fromEntries(keys.map(key=>[key,0])))
-    }else this.tune(this.previous??{[keys[0]]:20})
+    const base = this.base ?? this.settings
+    if (!enabled) {
+      remember(base, strip.id, Object.fromEntries(keys.map(key => [key, base[key]])))
+      this.tune(Object.fromEntries(keys.map(key => [key, 0])))
+    } else this.tune(parked.get(base)?.get(strip.id) ?? { [keys[0]]: 20 })
   }
   protected override shouldUpdate(changed:PropertyValues<this>) {
     // A meter samples the deck independently. Only rebuild this strip

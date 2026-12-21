@@ -65,7 +65,7 @@ class WetControls extends SettingsPanel {
     const active = auditions.active(base)
     const listening = sceneMask(base) & patternBit
     return html`
-      <small>Grow spots and veins on wet stone. Add rain in Weather &amp; storms to carry them up the cliff.</small>
+      <small>Grow spots and veins on wet stone. Add rain in Local Forecast to carry them up the cliff.</small>
       <preset-picker subject="Wet patterns · picture only"
         .recipes=${pictures} .settings=${base} @recipe-applied=${this.reset}></preset-picker>
       <div class="pair">
@@ -75,7 +75,7 @@ class WetControls extends SettingsPanel {
           data-tip="Move to the next starting layout. All other controls stay put.">Next seed</button>
       </div>
       ${s.patternMix && !s.wetness
-        ? html`<small>The stone is dry. Raise Wetness in Weather &amp; storms to reveal growth.</small>` : nothing}
+        ? html`<small>The stone is dry. Raise Wetness in Local Forecast to reveal growth.</small>` : nothing}
       <settings-details heading="Pattern music">
         <small>Apply a picture, instruments and links together. Keep your existing pink routes and the Master audio switch.</small>
         <preset-picker subject="Pattern music" .recipes=${performances} .settings=${base}

@@ -127,3 +127,21 @@ export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {
   }
   return buffer
 }
+
+// Retire on the audio clock, even when animation updates stop or an
+// offline render runs faster than wall time. This marker has no output
+// connection. Cancellation also releases any closures held by the event.
+export function atAudioTime(ctx: BaseAudioContext, at: number, action: () => void) {
+  const marker = ctx.createConstantSource()
+  marker.onended = () => {
+    marker.onended = null
+    action()
+  }
+  marker.start()
+  marker.stop(at)
+  return () => {
+    if (!marker.onended) return
+    marker.onended = null
+    marker.stop()
+  }
+}
