@@ -1,14 +1,12 @@
 import { html, LitElement, svg } from 'lit'
 import { macroKeys } from '../sim/macro-dials'
 import { mixerBuses, type SpectrumReader } from '../sim/mixer'
-import type { ScopeReader } from '../gpu/color-scope'
 import { VisibleMeter } from './visible-meter'
 import type { Settings } from '../sim/settings'
 import { emit } from './fields'
 import { foundation } from './foundation'
 import launchStyles from './styles/studio-launch.css'
 
-const fallbackColors = ['#444c59', '#607885', '#8aaabb', '#c2d2db', '#ecf5f9']
 const idleShape = [4, 9, 5, 14, 9, 6, 3]
 const labels = {
   simulation: [
@@ -17,11 +15,6 @@ const labels = {
     'Show or hide Simulation. Drag its title to move it. Double-click to fold or expand. Press Home on the title to dock.',
   ],
   macros: ['Macros', 'K', 'Move several settings with one of eight editable faders or play Macro Sessions.'],
-  color: [
-    'Color',
-    'G',
-    'Edit eight hue bands, a palette and the print curve. Use zones and masks to target materials.',
-  ],
   input: [
     'Input',
     'O',
@@ -40,7 +33,6 @@ export class StudioLaunch extends LitElement {
     kind: {},
     spectrum: { attribute: false },
     inputSignal: { attribute: false },
-    scope: { attribute: false },
     settings: { attribute: false },
     expanded: { type: Boolean },
   }
@@ -50,12 +42,8 @@ export class StudioLaunch extends LitElement {
   declare kind: keyof typeof labels
   declare spectrum?: SpectrumReader
   declare inputSignal?: () => number
-  declare scope?: ScopeReader
-  private swatches: readonly string[] = fallbackColors
   private readonly bins = new Float32Array(7)
   private readonly motion = matchMedia('(prefers-reduced-motion: reduce)')
-  private retrieving = false
-  private retry = 0
   private readonly redraw = () => this.requestUpdate()
   private strength = 0
   // Reuse the active detector and the silent test. Reading these values neither
@@ -82,12 +70,6 @@ export class StudioLaunch extends LitElement {
       this.requestUpdate()
     },
   )
-  private readonly colors = new VisibleMeter(
-    this,
-    325,
-    () => this.kind === 'color' && !!this.scope && !this.motion.matches,
-    () => void this.readSwatches(),
-  )
   override connectedCallback() {
     super.connectedCallback()
     this.motion.addEventListener('change', this.redraw)
@@ -95,29 +77,6 @@ export class StudioLaunch extends LitElement {
   override disconnectedCallback() {
     this.motion.removeEventListener('change', this.redraw)
     super.disconnectedCallback()
-  }
-  // Use the same small GPU histogram as Color. Slow reads can't accumulate
-  // or trigger a top-level update, and the render loop never waits on us.
-  private async readSwatches() {
-    if (!this.scope || this.retrieving || performance.now() < this.retry) return
-    this.retrieving = true
-    const read = this.scope
-    try {
-      const sample = await read()
-      if (
-        sample?.samples &&
-        read === this.scope &&
-        this.colors.shown &&
-        sample.swatches.some((v, i) => v !== this.swatches[i])
-      ) {
-        this.swatches = sample.swatches
-        this.requestUpdate()
-      }
-    } catch {
-      this.retry = performance.now() + 5000
-    } finally {
-      this.retrieving = false
-    }
   }
   private symbol() {
     const s = this.settings
@@ -134,13 +93,6 @@ export class StudioLaunch extends LitElement {
         <path d="M3 3h4m5 0h13M3 8.5h13m5 0h4M3 14h7m5 0h10"/>
         <circle cx="9.5" cy="3" r="2"/><circle cx="18.5" cy="8.5" r="2"/><circle cx="12.5" cy="14" r="2"/>
       </g>`
-    }
-    if (this.kind === 'color') {
-      const shades = this.scope && !this.motion.matches ? this.swatches : fallbackColors
-      return shades.map(
-        (value, i) => svg`<rect class="ink" x=${0.6 + i * 5.4} y=${2.2 + Math.abs(i - 2) * 0.95}
-        width="4.7" height=${12.6 - Math.abs(i - 2) * 1.9} rx="1.25" fill=${value} stroke="currentColor" stroke-opacity=".52" stroke-width=".48"/>`,
-      )
     }
     if (this.kind === 'mixer') {
       const live = !!this.spectrum && !this.motion.matches && this.meter.shown
@@ -159,12 +111,10 @@ export class StudioLaunch extends LitElement {
   private get active() {
     if (this.motion.matches) return false
     if (this.kind === 'input') return !!this.inputSignal && this.incoming.shown
-    if (this.kind === 'color') return !!this.scope && this.colors.shown && this.swatches !== fallbackColors
     return this.kind === 'mixer' && !!this.spectrum && this.meter.shown
   }
   private indicator() {
     if (!this.active) return ''
-    if (this.kind === 'color') return `--studio-light:${this.swatches[3]};--studio-power:.75`
     return `--studio-light:${this.kind === 'input' ? '#9effa8' : '#76dfff'};--studio-power:${this.strength}`
   }
   protected override render() {

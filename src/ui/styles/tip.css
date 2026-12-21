@@ -16,7 +16,8 @@
       hsl(var(--tint, 194 44%) 13% / var(--tip-opacity)),
       hsl(var(--tint, 194 44%) 6% / var(--tip-opacity))
     );
-  background: var(--desk-select, var(--tip-panel));
+  --tip-paper: color-mix(in srgb, var(--desk-select) calc(var(--tip-opacity) * 100%), transparent);
+  background: var(--tip-paper, var(--tip-panel));
   backdrop-filter: blur(var(--blur, 14px)) saturate(125%);
   color: var(--desk-face, #f3fafa);
   border: 1px solid hsl(var(--tint, 194 44%) 92% / var(--rim, 0.2));

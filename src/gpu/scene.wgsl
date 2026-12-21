@@ -120,6 +120,20 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     let sample=windSample(at,bend,fract(v.kind.x)*5.);
     p+=sample.xyz*amount;
     *speed=sample.w*abs(amount);
+    // Independent tip torsion. Weight goes to zero at the petiole, and
+    // folded edges have the same phase in the mirror and sun cameras.
+    if(kind==10. && g.hemp.x>0. && g.flex.x>0.){
+      let code=u32(v.kind.y);
+      let side=(code>>16u)&3u;
+      if(code<8388608u && side!=3u){
+        let u=f32(code>>18u)/24.;
+        let rate=g.breeze.x*g.cycle.x*9.7;
+        let phase=g.eye.w*rate+f32((code>>10u)&63u)*.612+2.1*u;
+        let wave=.007*g.flex.x*g.forest.w*amount*bend*u*u*(.77+.23*f32(side));
+        p.y+=wave*sin(phase);
+        *speed+=abs(rate*wave*cos(phase));
+      }
+    }
   }
   // Remove entire weathered facing stones together in every pass. The
   // continuous backing course remains in place behind each lost block.
@@ -226,18 +240,27 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       if(code>=8388608u){
         let part=(code>>21u)&3u;
         let offset=bractOffset(code);
-        normal=normalize(vec3f(offset.x,.007+offset.y*.17,offset.z));
+        normal=normalize(vec3f(offset.x,.004+offset.y*.17,offset.z));
         // Keep the full rest position. The stems stand less than a metre
         // from the root, so each part fits its own interval on the Z axis.
         local=vec3f(dir.xy,dir.z-4.*f32(max(part,1u)));
-        shade=select(.65,1.04,part!=0u);
+        shade=select(.67,1.02,part!=0u);
+        if(part==3u){
+          local=sugarLocal(code);
+          normal=normalize(vec3f(offset.x,.09,offset.z));
+          shade=.73+.28*local.x;
+        }
       }else{
         shade=f32(code&31u)/24.;
         if(stem){
           let axis=hempAxis(code);
           normal=vec3f(axis.x,.014,axis.y);
           local.y=dot(axis,vec2f(.78,.62));
-        }else{local.z=shade;}
+        }else{
+          local=fanLocal(code);
+          normal=fanNormal(code,local.x);
+          shade=.85+.16*local.x+.23*(local.z-.5)*g.living.z;
+        }
       }
     }
     shade*=exp(-1.03*g.living.y*(1.-smoothstep(.0,.36,h)));
@@ -488,12 +511,20 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let atStation=!terrace&&g.style.w==12.&&(kind==4||kind==6)&&p.z<0.;
   let finish=i32(round(v.kind.y));
   let fixture=atStation;
-  let eye=select(g.eye.xyz,g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.),fixture||(kind>=20&&kind<=23));
+  let eye=select(g.eye.xyz,g.eye.xyz*vec3f(1.,1.-2.*g.detail.z,1.),fixture||(kind>=20&&kind<=23)||(kind==10&&g.hemp.x>0.));
   let view=normalize(eye-p);
   let plant=kind==1 || kind==2 || kind==3 || kind>=7;
   let ribbon=kind>=8&&kind<=11&&(g.style.x==3.||g.style.x==4.);
   let hemp=kind==10&&g.hemp.x>0.;
   let flower=hemp&&v.local.z< -2.5;
+  let fan=hemp&&v.local.z>=0.&&g.living.w>0.;
+  var fanScan=vec4f(.5);
+  var leafLod=0.;
+  if(fan){
+    leafLod=fanLod(ds,dt,g.sampling.x);
+    fanScan=textureSampleLevel(fanMaps,linear,fanUV(v.local,leafLod),0,leafLod);
+    if(fanScan.a<fanThreshold(leafLod)){discard;}
+  }
   let part=round(-.25*v.local.z);
   let blade=kind==21||kind==22;
   let bark=kind==20||kind==23;
@@ -501,10 +532,20 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   let uv=vec2f(p.x+p.z*0.72,p.y+p.z*0.58-p.x*0.16);
   var fine=.5;
   var blotch=.5;
-  if(flower){
+  var skin=vec3f(0.);
+  let bloom=flower&&g.living.w>0.&&ribbon&&part==1.;
+  if(bloom){
+    let pos=vec3f(v.local.xy,v.local.z+4.);
+    skin=bractTile(pos,sheet,footprint);
+    fine=skin.r;
+    blotch=bractGrain(pos*73.);
+  }else if(flower){
     let pos=vec3f(v.local.xy,v.local.z+4.*part);
     fine=mix(.5,bractGrain(pos*662.),1.-smoothstep(.0007,.0038,footprint));
     blotch=.66*bractGrain(pos*218.)+.34*bractGrain(pos*71.);
+  }else if(fan){
+    fine=fanScan.r;
+    blotch=.45+.11*v.local.x;
   }else if(ribbon){
     // Keep pigmentation attached while a leaf bends. The third component
     // identifies the stalk or carries the individual blade's variation.
@@ -528,6 +569,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   var rough=mix(0.8,0.17,wet);
   var metallic=0.;
   var resin=0.;
+  var translucence=1.;
   if(plant){
     color=select(vec3f(0.056,0.135,0.035),vec3f(0.074,0.145,0.016),kind==3);
     if(kind==7){
@@ -557,11 +599,32 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       let facet=sheet*inverseSqrt(max(1e-20,dot(sheet,sheet)));
       let face=select(facet,-facet,dot(facet,view)<0.);
       let bumps=vec3f(fine-.5,blotch-.5,.49-.7*fine-.3*blotch);
-      n=normalize(mix(n,face,select(.11,.54,part==3.))+.58*bumps);
-      let tint=flowerPigment(part,fine,blotch,footprint,ribbon);
+      let away=select(face,-face,dot(face,n)<0.);
+      n=normalize(mix(n,away,select(.16,.085,part==2.))+.42*bumps);
+      var tint=vec4f(0.);
+      if(bloom){
+        tint=bloomPigment(skin,blotch);
+        translucence=.26;
+      }else{
+        tint=flowerPigment(part,fine,blotch,footprint,ribbon);
+      }
       color=tint.rgb;
       resin=tint.w;
       rough=.55-.21*resin-.15*wet;
+    }else if(fan&&ribbon){
+      let w=across*inverseSqrt(max(1e-20,dot(across,across)))*sign(ds.x*dt.y-ds.y*dt.x);
+      let facet=sheet*inverseSqrt(max(1e-20,dot(sheet,sheet)));
+      let leaf=fanSurface(v.local,fanScan,n,w,facet,view,wet,leafLod);
+      n=leaf.n;
+      color=leaf.pigment;
+      rough=leaf.rough;
+      translucence=leaf.translucence;
+      if(v.local.z>2.){
+        let clear=1.-smoothstep(1.8,5.7,leafLod);
+        let grains=noise(v.local.xy*vec2f(91.,17.));
+        resin=sat((.054+clear*.41*smoothstep(.67,.89,grains))*(1.-v.local.x)*g.hemp.y*g.hemp.z);
+        color=mix(color,vec3f(.52,.48,.3),resin);
+      }
     }else if(ribbon){
       let span=max(abs(ds),abs(dt))*g.sampling.x;
       color=bankPigment(v.local,kind,span,fine,blotch);
@@ -784,7 +847,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     stationEmission=surface.glow;
   }
   var livingGlow=vec3f(0.);
-  var wetHeight=0.;
+  var wetHeight=select(0.,.0019*(skin.r+.34*skin.b),bloom);
   if((kind==0||kind==4||kind==6)&&(!atStation||finish<4||finish==5)){
     let garden=colonize(p,n,view,wet,footprint,kind!=0,color,rough);
     color=garden.base;
@@ -813,7 +876,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       n=detail.normal;
     }
   }
-  if(g.wetPigments.w>0.){n=wetNormal(p,n,wetHeight);}
+  if(g.wetPigments.w>0.||g.living.w>0.){n=wetNormal(p,n,wetHeight);}
   if(kind==15){livingGlow=g.ivy.w*leafPigment(g.ivy.z)*(.39+.51*fine);}
   if(kind==22){livingGlow=g.ivy.w*color*smoothstep(.13,.46,v.local.x)*.73;}
   let l=shadow(p+select(normalize(v.normal),n,blade||ribbon)*mix(.019,.005,g.stability.w))*(1.-.41*cap.y*g.detail.w);
@@ -850,12 +913,20 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   }
   if(plant&&!bark){
     let diffuseSky=skyTint()*(select(.19,.237,ribbon)+.17*sat(n.y*.5+.5))*g.ambient.x;
-    let sunlit=lightColor()*l*(.26*sat(dot(n,g.sun.xyz))+leafGlint(n,view));
+    let sunlit=lightColor()*l*(.26*sat(dot(n,g.sun.xyz))+translucence*leafGlint(n,view));
     let leaf=color*select(max(.14,v.kind.y),1.,ribbon)*(diffuseSky+sunlit);
     lit=mix(lit+lightColor()*color*leafGlint(n,view)*l,leaf,select(.12,.79,g.style.x==3.||g.style.x==4.));
+    if(fan&&ribbon){
+      let sheen=pow(sat(dot(n,normalize(view+g.sun.xyz))),mix(49.,12.,sat(rough)));
+      lit+=lightColor()*l*sheen*(.016+.009*wet)*(1.-smoothstep(4.,7.,leafLod));
+      lit+=skyTint()*(.002+.016*rim)*g.ambient.x;
+    }
+    if(bloom){
+      lit+=color*(.044*g.ambient.x+lightColor()*.027*sat(-dot(n,g.sun.xyz)));
+    }
     if(resin>0.){
       let gloss=pow(sat(dot(n,normalize(view+g.sun.xyz))),mix(78.,19.,smoothstep(.001,.01,footprint)));
-      lit+=lightColor()*l*resin*(.19*gloss+.045*rim);
+      lit+=lightColor()*l*resin*(.158*gloss+.024*rim);
     }
     if(g.style.x>=3. && ((kind>=7 && kind<=11)||blade)){
       let dew=pow(sat(dot(n,normalize(view+g.sun.xyz))),48.)*l*wet;

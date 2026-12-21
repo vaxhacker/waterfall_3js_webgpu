@@ -1,8 +1,21 @@
 import { instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
 
+export type AppId = InstrumentId | 'color'
+export const appDirectory = {...instruments, color: { title: 'K0LORS', group: 'Image' }}
+const appIds: readonly AppId[] = [...instrumentIds, 'color']
+
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
+  color:['kolors color colors colour grading palette tints hue eq materials mask tone curves', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
+  designer: [
+    'waterfall designer shape ribbons flow laminar spray lip direction nozzle burst sputter pulse trigger',
+    'M2 4h15l4 4v12M3 8h12l2 2v9M3 12h7l3 2v5M2 19h8M9 4v8m5-8v4M3 4v8',
+  ],
+  spectra: [
+    'signal analyzer audio spectrum visualizer visualiser sound waveform spectrogram waterfall frequency stereo phase levels',
+    'M2 12v3M5 8v10M9 3v18M13 6v13M17 11v4M21 9v9',
+  ],
   interface:['window theme glass appearance desktop user interface opacity font lettering tooltips amiga windows macintosh','M2 4h20v16H2zM2 9h20M5 6.5h1m2 0h1m-3 6h11m-11 4h11M9 11v3m4 1v3'],
   resort: [
     'swimming pools basin mosaic baths industrial',
@@ -66,12 +79,12 @@ const entries = {
     'water waterfall spray roar splash',
     'M2 5h9q6 0 6 6v6M2 9h8q3 0 3 4v3M4 13h5v3m-6 4q3-3 6-1t6 0 6 0',
   ],
-} satisfies Record<InstrumentId, [string, string]>
+} satisfies Record<AppId, [string, string]>
 
 const columns = [
   [
-    ['Scene', ['droplets', 'resort', 'orrery', 'skybox', 'hall']],
-    ['Image', ['darkroom', 'bash', 'saver']],
+    ['Scene', ['designer', 'droplets', 'resort', 'orrery', 'skybox', 'hall']],
+    ['Image', ['color','darkroom', 'bash', 'saver']],
     ['Rhythm', ['drums', 'agate', 'tekher']],
   ],
   [
@@ -80,12 +93,12 @@ const columns = [
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field']],
-    ['Sound design', ['grains', 'metal', 'spirit']],
+    ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
     ['System',['interface']],
   ],
-] satisfies [string, InstrumentId[]][][]
+] satisfies [string, AppId[]][][]
 
-export const appGlyph = (id: InstrumentId) => entries[id][1]
+export const appGlyph = (id: AppId) => entries[id][1]
 const normalize = (s: string) =>
   s
     .toLowerCase()
@@ -94,9 +107,9 @@ const normalize = (s: string) =>
     .replace(/[^\p{L}\d]+/gu, ' ')
     .trim()
 const text = new Map(
-  instrumentIds.map((id) => [
+  appIds.map((id) => [
     id,
-    normalize([instruments[id].title, instruments[id].group, id, entries[id][0]].join(' ')),
+    normalize([appDirectory[id].title, appDirectory[id].group, id, entries[id][0]].join(' ')),
   ]),
 )
 

@@ -239,6 +239,7 @@ struct Globals {
   resortLines:vec4f, // lane count, depth marks, coping height and width
   resortLamps:vec4f, // lamp radiance RGB, pairs
   resortWater:vec4f, // volume RGB, amount
+  clearJet:vec4f, valve:vec4f, nozzle:vec4f, jetCone:vec4f,
   museum:vec4f, // carving strength, wet patina, raking light, ready layers
   photoUV:vec4f, // film UV to pass UV, scale then bias
   sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1)
@@ -514,7 +515,15 @@ fn flowPulse(t:f32)->f32{
   let length=g.timing.x+g.timing.y+g.timing.z;
   let u=fract(t/length)*length;
   let k=min(u/g.timing.x,(length-u)/g.timing.z);
-  return mix(1.,smoothstep(0.,1.,k),g.timing.w);
+  let pulse=mix(1.,smoothstep(0.,1.,k),g.timing.w);
+  if(g.valve.x<=0.){return pulse;}
+  // Symmetric about zero. Delay a cohort at its departure time, including
+  // the negative time convention used by the falling sheet.
+  let x=t*g.valve.y;
+  let a=x+g.valve.w*(.183*sin(1.17*x)+.136*sin(3.09*x));
+  let duty=g.valve.z;
+  let edge=min(.046,.48*min(duty,1.-duty));
+  return pulse*(1.-g.valve.x*smoothstep(-edge,edge,abs(a-floor(a+.5))-.5*duty));
 }
 // Wien approximation at 650, 550 and 450 nm, normalized to red.
 // Keeping radiance separate lets the camera meter the incandescent core.

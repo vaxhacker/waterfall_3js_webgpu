@@ -105,7 +105,7 @@ export const sceneryAdvice: Record<keyof typeof sceneryDefaults, string> = {
   bloomScatter: 'Spread the light from bright surfaces across a larger area of the lens.',
   biolumeFalloff: 'Concentrate the glow around the luminous parts of living organisms.',
 }
-export function sceneryUniforms(s: Settings) {
+export function sceneryUniforms(s: Settings, hempScan = false) {
   return [
     horizonStyles.indexOf(s.horizonStyle),
     s.horizonHeight,
@@ -126,6 +126,6 @@ export function sceneryUniforms(s: Settings) {
     s.biolumeFalloff,
     s.rootShade,
     s.plantVariation,
-    0,
+    +hempScan,
   ]
 }

@@ -569,6 +569,8 @@ async function testMixer(page, context) {
         import { validateSettings } from './src/sim/config'
         import { editMapping } from './src/sim/modulation'
         import { FallsAudio } from './src/sim/sound'
+        import { availableEffects } from './src/sim/effect-chains'
+        import { channelIds } from './src/sim/insert-design'
         const audio = new FallsAudio()
         const frame = document.createElement('studio-window')
         frame.id = 'mixer'
@@ -580,7 +582,8 @@ async function testMixer(page, context) {
         studio.addEventListener('get-audio', e => e.detail(audio))
         const saved = sessionStorage.getItem('console')
         studio.base = studio.settings = saved ? validateSettings(JSON.parse(saved)) :
-          { ...defaults, audioLevel: 23, birds: 0 }
+          { ...defaults, audioLevel: 23, birds: 0,
+            effectChains:Object.fromEntries([...channelIds,'Master'].map(id=>[id, availableEffects(id)])) }
         studio.writes = []
         function update() {
           audio.update(14, 4, studio.paused, studio.settings)
@@ -652,16 +655,16 @@ async function testMixer(page, context) {
   const visit = async (id, device) => {
     const before = await writes()
     editor = row(device)
-    if(device==='EQ') await strip(id).locator('strip-eq button').click()
-    else {
-      if(await strip(id).locator('.owner').getAttribute('aria-pressed')!=='true')
-        await strip(id).locator('.owner').click()
-      await editor.evaluate(el=>el.scrollIntoView({block:'start'}))
-    }
+    if(await strip(id).locator('.owner').getAttribute('aria-pressed')!=='true')
+      await strip(id).locator('.owner').click()
+    await editor.waitFor()
+    if(await editor.evaluate(el=>el.folded)) await editor.locator('header h3').first().dblclick()
+    await editor.evaluate(el=>el.scrollIntoView({block:'start'}))
+    if (device==='EQ') await editor.locator('eq-studio').evaluate(el=>el.revealPlot())
     assert.equal(await strip(id).locator('.owner').getAttribute('aria-pressed'), 'true')
     assert.equal(await editor.evaluate(el=>el.children.length),1)
     assert.ok(await editor.isVisible())
-    assert.equal(await writes(), before, 'Navigation must never write settings')
+    assert.equal(await writes(), before, 'Navigation must never write settings · '+id+' '+device+' '+JSON.stringify(await mixer.evaluate(el=>el.writes.at(-1)??null)).slice(0,80))
   }
   const exact = async (label, value, key = 'Enter') => {
     const trigger={ name:'Edit value · ' + label,exact:true }
@@ -676,16 +679,8 @@ async function testMixer(page, context) {
     const label = subject + ' preset'
     await select(label, { label: name })
     const commit = button('Apply ' + label)
-    if(subject==='Sound'){
-      assert.equal(await writes(), before, 'Browsing ' + name)
-      assert.ok(await commit.isEnabled(), name + ' must be available')
-      assert.ok((await commit.getAttribute('aria-description')).includes(name), 'Preview ' + name)
-      await commit.click()
-      assert.ok(await commit.isDisabled(), 'Applying the current preset must be a no-op')
-    }else{
-      assert.equal(await commit.count(),0,'Devices recall presets directly')
-      await select(label,{label:name})
-    }
+    assert.equal(await commit.count(),0,'Devices recall presets directly')
+    await select(label,{label:name})
     assert.equal(await writes(), before + 1, 'Atomic application of ' + name)
     assert.equal(await menu(label).inputValue(), name)
   }
@@ -749,13 +744,13 @@ async function testMixer(page, context) {
     await click('Select Chant channel')
     assert.equal(await editor.getAttribute('aria-label'),'Chant · Equalizer')
     assert.equal(await menu('Device').count()+await menu('Channel').count(),0)
-    assert.equal(await mixer.locator('strip-eq button').count(),mixerBuses.length+3)
+    assert.equal(await mixer.locator('strip-eq').count(),0)
     assert.equal(await writes(), 0)
     assert.equal(await mixer.evaluate((el) => el.audioState), 'off')
     await layout()
   })
 
-  await journey('Rack folds and scroll stay local and a strip EQ always opens its device', async () => {
+  await journey('Rack folds and scroll stay local and expanding an EQ reveals the graph', async () => {
     const painted = () => page.evaluate(() => new Promise(resolve =>
       requestAnimationFrame(() => requestAnimationFrame(resolve))))
     await visit('Chant', 'EQ')
@@ -1030,9 +1025,9 @@ async function testMixer(page, context) {
     assert.equal(await read('audioEqSideCGain'), 5)
     await click('Undo EQ edit')
     await sameSettings(custom)
-    await select('Sound preset', { label: 'Dawn canopy' })
+    await menu('Sound preset').focus()
     await menu('Sound preset').press('Escape')
-    assert.ok(await button('Apply Sound preset').isDisabled())
+    assert.equal(await button('Apply Sound preset').count(), 0)
     await sameSettings(custom)
     await apply('Sound', 'Dawn canopy')
     const after = await settings()

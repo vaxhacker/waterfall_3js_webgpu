@@ -80,7 +80,7 @@ export async function checkEqPanel(page) {
         }
       },
     }
-    desk.settings = { ...defaults, audioLevel: 28 }
+    desk.settings = { ...defaults, audioLevel: 28, effectChains:{Master:['EQ']} }
     audio.update(desk.settings)
     desk.audioState = 'running'
     root.addEventListener('get-chain', (e) => e.detail(chain))
@@ -106,7 +106,9 @@ export async function checkEqPanel(page) {
   const watch = (count) => page.waitForFunction((n) => window.eqCheck.readers === n, count)
   const solo = () => page.evaluate(() => window.eqCheck.solo)
   const panel = page.locator('studio-window sound-mixer')
-  await panel.getByRole('button',{name:'Open Master equalizer',exact:true}).click()
+  await panel.locator('mix-strip[track=Master] .owner').click()
+  if(!await panel.locator('eq-studio').count()) await panel.locator('rack-add select').selectOption('EQ')
+  await eq.evaluate(el=>el.revealPlot())
   const bank = eq.getByRole('combobox', { name: 'Master EQ preset' })
   const pick=(name, value)=>eq.getByRole('combobox',{name,exact:true}).selectOption(value)
   const preset=async label=>{

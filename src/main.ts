@@ -73,6 +73,7 @@ import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
 import './ui/instrument-menu'
+import {appDirectory, type AppId} from './ui/app-directory'
 import { instrumentEntry, instrumentFor, instruments, isInstrument, type InstrumentId } from './ui/instrument-catalog'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -115,7 +116,7 @@ const help = [
   ['Scene macros', 'K'],
   ['Channel mixer', 'L'],
   ['Input and sidechain', 'O'],
-  ['Color EQ, palette, tone and zones', 'G'],
+  ['K0LORS · color EQ, palette, tone and zones', 'G'],
   ['Probe · pin or drag a ramp', 'P'],
   ['Photo · up to 16K', 'Shift P'],
   ['Quick PNG', 'C'],
@@ -235,6 +236,7 @@ export class CascadeLab extends LitElement {
   private foreground: StudioId | InstrumentId = 'macros'
   private apps = new Set<InstrumentId>()
   private readonly readSimTime = () => this.lab.sim.time
+  private readonly readTransit = () => this.lab.sim.transit
   private pinned = false
   private pinnedScene = -1
   private pinning = false
@@ -1088,17 +1090,26 @@ export class CascadeLab extends LitElement {
     return Math.min(1, Math.max(signal.level, Math.sqrt(signal.input) * .72))
   }
 
-  private readonly previewInstrument = (id: InstrumentId) => {
+  private readonly previewInstrument = (id: AppId) => {
     const lab=this.lab
+    if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
+      .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
     return html`<instrument-view .app=${id} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
-      .audible=${lab.audio.state==='running'} .readTime=${this.readSimTime}
+      .audible=${lab.audio.state==='running'} .readTime=${this.readSimTime} .readTransit=${this.readTransit}
       .settings=${lab.live} .base=${this.editable}></instrument-view>`
   }
 
   private appMenu() {
-    return html`<instrument-menu .open=${this.apps} .preview=${this.previewInstrument}
-      @open-instrument=${(e: CustomEvent<InstrumentId>) => this.openInstrument(e.detail)}></instrument-menu>`
+    return html`<instrument-menu .open=${this.apps} .colorOpen=${this.colorOpen}
+      .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
+      @open-instrument=${(e: CustomEvent<AppId>) => {
+        if (e.detail === 'color') {
+          this.menu(null)
+          this.hiddenUI = false
+          void this.showColor()
+        } else void this.openInstrument(e.detail)
+      }}></instrument-menu>`
   }
   private async openInstrument(id: InstrumentId, field?: Field) {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
@@ -1112,6 +1123,9 @@ export class CascadeLab extends LitElement {
     await panel?.expand()
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
+      await view.updateComplete
+      const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
+      if (designer && await designer.reveal(field)) return
       const { focus, hint } = instrumentEntry(field, this.lab.settings)
       if (await revealSetting(view, focus) && hint) this.hint(hint)
     }
@@ -1154,7 +1168,7 @@ export class CascadeLab extends LitElement {
     void this.updateComplete.then(() => {
       const active = this.renderRoot.querySelector<StudioWindow>('#'+this.foreground)
       if (active) return active.focusHandle()
-      if (isInstrument(id)) return this.renderRoot.querySelector<HTMLElement>(small() ? '.mobile-help' : 'instrument-menu')?.focus({ preventScroll: true })
+      if (isInstrument(id) || id==='color') return this.renderRoot.querySelector<HTMLElement>(small() ? '.mobile-help' : 'instrument-menu')?.focus({ preventScroll: true })
       const panel = this.renderRoot.querySelector('studio-launch[kind='+id+']')
       const key = { input: 'O', macros: 'K', mixer: 'L', color: 'G' }[id]
       const target = panel?.shadowRoot?.querySelector<HTMLElement>(`[aria-keyshortcuts="${key}"]`)
@@ -1701,13 +1715,11 @@ export class CascadeLab extends LitElement {
         ${action(enabled ? 'sound' : 'mute', enabled ? 'Mute waterfall' : this.lab.chain.mode === 'Mic' ? 'Disconnect mic and enable waterfall audio' : 'Enable waterfall audio', this.sound)}
         ${this.presenting ? nothing : html`<studio-launch kind="simulation" .settings=${live} .expanded=${this.panel}
           @toggle-window=${this.togglePanel}></studio-launch>`}
-        ${this.presenting ? nothing : html`<studio-launch kind="color" .scope=${this.lab.ready?this.lab.readColorScope:undefined} .expanded=${this.colorOpen}
-          @toggle-window=${this.toggleColor}></studio-launch>`}
         ${this.presenting ? nothing : html`<studio-launch kind="mixer" .spectrum=${this.lab.audio.state==='running' && !this.lab.sim.paused ? this.lab.audio.spectrum : undefined} .expanded=${this.mixerOpen}
           @toggle-window=${this.toggleMixer}></studio-launch>`}
-        ${this.presenting ? nothing : this.appMenu()}
         ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
           @toggle-window=${this.toggleInput}></studio-launch>`}
+        ${this.presenting ? nothing : this.appMenu()}
         <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
@@ -2170,11 +2182,12 @@ export class CascadeLab extends LitElement {
                     : nothing
                 )}
                 ${
-                  this.colorOpen && !this.presenting ? html`<studio-window id="color" heading="Color"
+                  this.colorOpen && !this.presenting ? html`<studio-window id="color" .heading=${appDirectory.color.title}
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'color'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleColor}
                       ?hidden=${!!this.popup || !!this.colorPicking}>
+                    <kolors-mark slot="wordmark"></kolors-mark>
                     <color-console .base=${this.editable} .sceneKey=${lab.crossfader ? lab.crossfader.side + ':' + lab.crossfader.active.index : this.index}
                       .settings=${lab.crossfader ? modulate(this.editable, sim.signalTime, lab.chain) : live}
                       .reader=${lab.readColorScope} .inkReader=${lab.readInk} .inspectGrade=${lab.previewGrade}
@@ -2242,10 +2255,10 @@ export class CascadeLab extends LitElement {
                     id=${id} class="instrument" .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${!!this.popup}>
-                    <instrument-view .app=${id} .audio=${lab.audio} .playing=${!sim.paused}
+                    <instrument-view standalone .app=${id} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
-                      .audible=${lab.audio.state === 'running'} .readTime=${this.readSimTime}
+                      .audible=${lab.audio.state === 'running'} .readTime=${this.readSimTime} .readTransit=${this.readTransit}
                       .settings=${instrumentSettings} .base=${this.editable} @open-section=${this.sectionFromInstrument}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>

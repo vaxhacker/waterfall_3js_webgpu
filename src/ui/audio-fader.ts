@@ -29,9 +29,10 @@ export class AudioFader extends LitElement {
     master: {type:Boolean},
     strip: { attribute: false },
     returnId: {},
-    mode: { reflect: true },
+    horizontal: {type:Boolean, reflect:true}, mode: { reflect: true },
     value: { type: Number },
   }
+  declare horizontal?:boolean
   declare master?: boolean
   declare strip?: Strip
   declare returnId?: TapeReturn
@@ -80,6 +81,10 @@ export class AudioFader extends LitElement {
           @lostpointercapture=${() => this.drag.end()} />
         </div>`
     }
+    if (this.horizontal) return html`<input type="range" data-setting=${this.key}
+      min=${min} max=${max} step=${step} .value=${String(this.value)}
+      aria-label=${label} aria-valuetext=${decibels} @input=${input} @dblclick=${reset} />
+      <precise-value .param=${this.key} .value=${this.value} .label=${label} .text=${text}></precise-value>`
     return html`
       <div class="track" style=${`--interval:${100 * (this.master ? 25 : 12) / (max - min)}%`}>
         <div class="marks" ?data-percent=${this.master} aria-hidden="true">
@@ -91,8 +96,8 @@ export class AudioFader extends LitElement {
         <input
           type="range" data-setting=${this.key} min=${min} max=${max} step=${step} .value=${String(this.value)}
           aria-label=${label} aria-orientation="vertical" aria-valuetext=${decibels}
-          aria-description=${this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return and its room send.'
-            : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves all three sends unchanged.'}
+          aria-description=${this.master ? 'Master volume for playback and recording. Double-click to reset.' : this.returnId ? 'Set the wet return level. Double-click for −9 dB. Home silences the return.'
+            : 'Set the direct sound. Double-click for 0 dB. Home turns it off and leaves both sends unchanged.'}
           @input=${input} @dblclick=${reset} />
       </div>
       <precise-value .param=${this.key} .value=${this.value} .label=${label} .text=${text}></precise-value>`

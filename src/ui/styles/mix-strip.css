@@ -4,18 +4,16 @@
   --index: #ee8b43;
   --aqua: #ffe7ac;
   --accent: #b3ecc7;
-  --meter-height: clamp(45px, 5.5dvh, 61px);
   --feed-height: clamp(27px, 1.8dvh + 13px, 34px);
   --fader-length: clamp(77px, 17dvh - 56px, 158px);
   --gap: 3px;
 
+  cursor:pointer;
   display: grid;
   container-type: inline-size;
   grid-template:
-    "bridge" var(--meter-height)
     "name" 25px
     "power" 25px
-    "curve" 28px
     "sends" calc(3 * var(--feed-height))
     "status" 15px
     "level" auto
@@ -30,7 +28,6 @@
   color: #f6f1e2;
   background:
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='90' height='90'%3E%3Cfilter id='grain'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath filter='url(%23grain)' opacity='.13' d='M0 0h90v90H0z'/%3E%3C/svg%3E"),
-    linear-gradient(#221e1a, #272420 calc(5px + var(--meter-height)), transparent calc(8px + var(--meter-height))),
     linear-gradient(150deg, #fff1, transparent 38%, #0001 65%, #09060130),
     var(--panel);
   border-left: 1px solid #eee7d54f;
@@ -90,14 +87,6 @@
   color: var(--label);
   text-shadow: 0 1px 1px #181310;
 }
-strip-eq {
-  grid-area: curve;
-  --desk-field-bg: linear-gradient(158deg, #222e28, #101914 45%);
-  --desk-field-ink: var(--accent);
-  --desk-corner: 2px;
-  border-radius: 2px;
-  box-shadow: 0 1px #fff2, 0 -1px #151312;
-}
 .feeds {
   grid-area: sends;
   display: grid;
@@ -124,7 +113,7 @@ strip-eq {
   text-shadow: 0 1px 1px #0008;
 }
 .level { grid-area: level; padding-right: 20px; }
-stereo-meter { grid-column: 1; grid-row: bridge-start / level-end; }
+stereo-meter { grid-area: level; }
 strong, .gates { grid-area: switches; }
 .gates { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .gates button {
@@ -160,10 +149,35 @@ strong, .gates { grid-area: switches; }
   :host { --gap: 2px; }
 }
 @media (790px <= height <= 850px) and (min-width: 740px) {
-  :host { --gap: 1px; --meter-height: 44px; --feed-height: 25px; padding-top: 3px; }
+  :host { --gap: 1px; --feed-height: 25px; padding-top: 3px; }
 }
 @media (forced-colors: active) {
   :host([selected]) { outline: 2px solid Highlight; outline-offset: -2px; }
   .gates button::before { background: ButtonText; }
   .gates button[aria-pressed=true]::before { background: Highlight; }
+}
+
+:host([horizontal]) {
+  grid-template:
+    "power sends level switches" minmax(28px, auto)
+    "status sends meter switches" minmax(20px, auto)
+    / minmax(72px, .75fr) minmax(200px, 2fr) minmax(136px, 2.2fr) minmax(102px, 1fr);
+  gap: 3px 10px;
+  padding: 7px;
+  border-radius: 4px;
+  cursor: auto;
+}
+:host([horizontal])::after { display:none; }
+:host([horizontal]) .level { padding:0; }
+:host([horizontal]) stereo-meter { grid-area:meter; }
+:host([horizontal]) .feeds { grid-template: auto / repeat(3,minmax(0,1fr)); gap:4px; }
+:host([horizontal]) .gates { grid-template-columns: 1fr; }
+@container studio-chain (max-width: 614px) {
+  :host([horizontal]) {
+    grid-template:
+      "power status" 27px
+      "sends sends" auto
+      "level switches" auto
+      "meter switches" auto / minmax(0, 1fr) 85px;
+  }
 }

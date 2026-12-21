@@ -27,7 +27,8 @@ button:focus-visible {
 input {
   box-sizing:border-box;
   width: var(--input-width, 10ch);
-  background: #0006;
+  background: var(--desk-field-bg, #0006);
+  color: var(--desk-field-ink, var(--aqua));
   border-color: var(--aqua);
 }
 input:invalid {

@@ -641,7 +641,7 @@ export class ColorConsole extends SettingsPanel {
     <footer>
       <div class="global" data-page=${this.page}>
         ${this.actions()}
-        <div class="strength">${mix ? this.slider('gradeMix','Overall strength') : nothing}</div>
+        <div class="strength" ?inert=${!mix}>${this.page === 'Tints' ? nothing : this.slider('gradeMix','Overall strength')}</div>
       </div>
       <span role="status" class="announce">${this.notice}</span>
     </footer>`

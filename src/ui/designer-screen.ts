@@ -1,0 +1,298 @@
+import { html, LitElement, type PropertyValues } from 'lit'
+import { repeat } from 'lit/directives/repeat.js'
+import { controls, defaults, type Settings } from '../sim/settings'
+import { dialText } from './designer-dial'
+import { designSurface, type DesignTransit } from './designer-flow'
+import { DesignerNavigation } from './designer-navigation'
+import { fit } from './designer-view'
+import { icon } from './icons'
+import { drawDesigner } from './designer-glass'
+import type { DesignerBank, DesignerDial } from './designer-programs'
+import { emit } from './events'
+import { VisibleMeter } from './visible-meter'
+import styles from './styles/designer-screen.css'
+
+const navigate =
+  'Hover or touch and hold to sample a cross-section. Drag to orbit. Shift-drag to pan. Scroll to zoom or pinch and move with two fingers. Arrow keys orbit, Shift with arrows pans, + and − zoom. F fits. Home or double-click resets only this view.'
+
+type Grip = readonly [key: DesignerDial, label: string, vertical?: DesignerDial]
+const grips: Record<DesignerBank, readonly Grip[]> = {
+  Shape: [
+    ['lip', 'Lip'],
+    ['fallWaist', 'Waist', 'fallFocus'],
+    ['fallFlare', 'Landing'],
+  ],
+  Ribbons: [
+    ['fallBands', 'Ribbons'],
+    ['fallGap', 'Gap'],
+    ['fallPleat', 'Pleat'],
+  ],
+  Path: [
+    ['fallWave', 'S-curve'],
+    ['fallBend', 'Bend', 'fallArch'],
+    ['fallTwist', 'Twist'],
+  ],
+  Pulse: [
+    ['attack', 'Attack'],
+    ['pulse', 'Depth'],
+    ['decay', 'Decay'],
+  ],
+  Nozzle: [
+    ['laminar', 'Laminar'],
+    ['sputter', 'Sputter'],
+    ['sputterHz', 'Rate'],
+  ],
+  Spray: [
+    ['jetSpray', 'Spray'],
+    ['jetAim', 'Aim', 'jetLift'],
+    ['jetCone', 'Fan'],
+  ],
+}
+
+type Drag = {
+  target: HTMLElement
+  id: number
+  x: number
+  y: number
+  across: number
+  up: number
+  grip: Grip
+  width: number
+  height: number
+  reverse: boolean
+  start: Partial<Settings>
+}
+
+function clamp(key: DesignerDial, value: number) {
+  const [, lo, hi] = controls[key]
+  return Math.min(hi, Math.max(lo, value))
+}
+function snap(key: DesignerDial, value: number) {
+  const [, lo, , step] = controls[key]
+  return Number((lo + Math.round((value - lo) / step) * step).toFixed(4))
+}
+function extent(key: DesignerDial) {
+  const [, lo, hi] = controls[key]
+  return hi - lo
+}
+
+/** Only this child repaints on transport ticks. Grip coordinates are
+ * authored values, so an oscillator never pulls them under a finger. */
+export class DesignerScreen extends LitElement {
+  static override properties = {
+    settings: { attribute: false },
+    live: { attribute: false },
+    bank: {},
+    running: { type: Boolean },
+    readTime: { attribute: false },
+    readTransit: { attribute: false },
+  }
+  static override styles = styles
+  declare settings: Settings
+  declare live: Settings
+  declare bank: DesignerBank
+  declare running?: boolean
+  declare readTime?: () => number
+  declare readTransit?: () => DesignTransit | undefined
+  private drag?: Drag
+  private width = 0
+  private height = 0
+  private frame = 0
+  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly motion = () => this.requestUpdate()
+  private readonly meter = new VisibleMeter(
+    this,
+    40,
+    () => !!this.running && !this.reduced.matches,
+    () => this.schedule(),
+  )
+  private readonly view = new DesignerNavigation(
+    () => this.schedule(),
+    (camera) =>
+      fit(
+        designSurface(this.live, this.readTime?.() ?? 0, this.readTransit?.()),
+        this.width,
+        this.height,
+        camera,
+        this.bank === 'Spray',
+      ),
+  )
+  private readonly sizing = new ResizeObserver((entries) => {
+    const rect = entries[0]?.contentRect
+    if (!rect) return
+    this.width = rect.width
+    this.height = rect.height
+    this.schedule()
+  })
+  override connectedCallback() {
+    super.connectedCallback()
+    this.reduced.addEventListener('change', this.motion)
+    this.sizing.observe(this)
+  }
+  override disconnectedCallback() {
+    this.finish()
+    this.reduced.removeEventListener('change', this.motion)
+    this.view.clear()
+    this.sizing.disconnect()
+    cancelAnimationFrame(this.frame)
+    this.frame = 0
+    super.disconnectedCallback()
+  }
+  protected override updated(changes: PropertyValues<this>) {
+    if (changes.has('bank')) this.finish()
+    // The meter owns playback refresh. A fresh frame of automation alone
+    // should never start a second animation loop or unfreeze reduced motion.
+    if (this.running && changes.size === 1 && changes.has('live')) return
+    this.schedule()
+  }
+  private schedule() {
+    if (!this.frame && this.isConnected)
+      this.frame = requestAnimationFrame(() => {
+        this.frame = 0
+        const canvas = this.renderRoot.querySelector('canvas')
+        const ctx = canvas?.getContext('2d')
+        if (!canvas || !ctx || !this.width || !this.height || document.hidden) return
+        const ratio = Math.min(2, Math.max(1.35, devicePixelRatio))
+        const w = Math.round(this.width * ratio),
+          h = Math.round(this.height * ratio)
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w
+          canvas.height = h
+        } else if (!this.meter.shown && this.running) return
+        ctx.setTransform(w / this.width, 0, 0, h / this.height, 0, 0)
+        const probe = drawDesigner(
+          ctx,
+          this.live,
+          this.bank,
+          this.width,
+          this.height,
+          this.view.camera,
+          this.readTime?.() ?? 0,
+          this.readTransit?.(),
+          this.view.probe,
+        )
+        canvas.toggleAttribute('data-probing', !!probe)
+      })
+  }
+
+  private begin(e: PointerEvent, grip: Grip, reverse: boolean) {
+    if (this.drag || e.button !== 0 || !e.isPrimary) return
+    e.preventDefault()
+    const [key, , yKey] = grip
+    const target = e.currentTarget as HTMLElement
+    target.focus({ preventScroll: true })
+    target.setPointerCapture(e.pointerId)
+    const start: Partial<Settings> = { [key]: this.settings[key] }
+    if (yKey) start[yKey] = this.settings[yKey]
+    this.drag = {
+      target,
+      id: e.pointerId,
+      grip,
+      x: e.clientX,
+      y: e.clientY,
+      reverse,
+      start,
+      across: this.settings[key],
+      up: yKey ? this.settings[yKey] : 0,
+      width: Math.max(1, this.width * 0.14),
+      height: Math.max(1, this.height * 0.7),
+    }
+    window.addEventListener('blur', this.finish)
+  }
+  private move(e: PointerEvent) {
+    const d = this.drag
+    if (!d || e.pointerId !== d.id) return
+    const [key, , yKey] = d.grip
+    const dx = (e.clientX - d.x) * (d.reverse ? -1 : 1)
+    const dy = (e.clientY - d.y) * (yKey === 'fallFocus' ? 1 : -1)
+    d.x = e.clientX
+    d.y = e.clientY
+    const factor = e.shiftKey ? 0.12 : 1
+    const patch: Partial<Settings> = {}
+    if (dx || (!yKey && dy)) {
+      d.across = clamp(key, d.across + ((dx + (yKey ? 0 : dy)) / d.width) * extent(key) * factor)
+      patch[key] = snap(key, d.across)
+    }
+    if (yKey && dy) {
+      d.up = clamp(yKey, d.up + (dy / d.height) * (yKey === 'fallFocus' ? 100 : extent(yKey)) * factor)
+      patch[yKey] = snap(yKey, d.up)
+    }
+    this.edit(patch)
+  }
+  private readonly finish = (e?: Event) => {
+    const d = this.drag
+    if (!d || (e instanceof PointerEvent && d.id !== e.pointerId)) return
+    delete this.drag
+    window.removeEventListener('blur', this.finish)
+    if (d.target.hasPointerCapture(d.id)) d.target.releasePointerCapture(d.id)
+    if (e?.type === 'pointercancel' || e?.type === 'keydown') this.edit(d.start)
+  }
+  private edit(patch: Partial<Settings>) {
+    if ((Object.keys(patch) as DesignerDial[]).some((key) => patch[key] !== this.settings[key]))
+      emit(this, 'tune', patch)
+  }
+  private keyboard(e: KeyboardEvent, grip: Grip) {
+    if (e.key === 'Escape' && this.drag) this.finish(e)
+    else {
+      const [key, , yKey] = grip
+      const vertical = e.key === 'ArrowUp' || e.key === 'ArrowDown'
+      const target = vertical && yKey ? yKey : key
+      const sign = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : -1
+      if (e.key === 'Home' || e.key === 'End') this.edit({ [key]: controls[key][e.key === 'Home' ? 1 : 2] })
+      else if (vertical || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        const step = sign * (target === 'fallFocus' ? -1 : 1) * controls[target][3] * (e.shiftKey ? 10 : 1)
+        this.edit({ [target]: snap(target, clamp(target, this.settings[target] + step)) })
+      } else return
+    }
+    e.preventDefault()
+    e.stopPropagation()
+  }
+
+  private handle(grip: Grip, index: number) {
+    const [key, label, yKey] = grip
+    const s = this.settings
+    const [name, min, max] = controls[key]
+    const left = index === 1
+    const width = key === 'fallWaist'
+    const amount = (s[key] - min) / (max - min)
+    const x = left ? (width ? 40 - amount * 14 : 26 + amount * 14) : 60 + amount * 14
+    const y = left ? (width ? 15 + 0.7 * s.fallFocus : 50) : index === 0 ? 15 : 85
+    const readout = dialText(key, s[key]) + (yKey ? ` · ${controls[yKey][0]} ${dialText(yKey, s[yKey])}` : '')
+    const help =
+      'Drag horizontally for ' +
+      name.toLowerCase() +
+      (yKey ? ` and vertically for ${controls[yKey][0].toLowerCase()}` : '') +
+      '. Arrow keys adjust. Shift slows a drag. Double-click to reset.'
+    return html`<div role="slider" aria-label=${`${name} handle`} aria-description=${help} data-tip=${help}
+      tabindex="0" class=${left ? 'left' : 'right'} style=${`left:${x}%;top:${y}%`}
+      aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${s[key]} aria-valuetext=${readout}
+      @focus=${() => emit(this, 'design-focus', key)}
+      @pointerdown=${(e: PointerEvent) => this.begin(e, grip, width)}
+      @pointermove=${this.move} @pointerup=${this.finish} @blur=${this.finish}
+      @pointercancel=${this.finish} @lostpointercapture=${this.finish}
+      @keydown=${(e: KeyboardEvent) => this.keyboard(e, grip)}
+      @dblclick=${() => this.edit({ [key]: defaults[key], ...(yKey ? { [yKey]: defaults[yKey] } : {}) })}>
+      <i aria-hidden="true" class=${yKey ? 'xy' : ''}></i><span>${label}</span>
+    </div>`
+  }
+  protected override render() {
+    const view = this.view
+    return html`<canvas role="group" tabindex="0" aria-label=${`${this.live.waterfallShape} waterfall projection`}
+      aria-describedby="guide" aria-keyshortcuts="ArrowRight ArrowLeft ArrowUp ArrowDown Home f"
+      @pointerdown=${view.down} @pointermove=${view.move} @pointerleave=${view.leave}
+      @pointerup=${view.release} @lostpointercapture=${view.release} @pointercancel=${view.release}
+      @blur=${view.clear} @wheel=${view.wheel} @keydown=${view.keyboard}
+      @contextmenu=${(event: Event) => event.preventDefault()} @dblclick=${view.reset}></canvas>
+      <div id="guide" class="guide">${navigate}</div>
+      <aside>
+        <button type="button" aria-label="Fit waterfall" aria-description="Frame the falling sheet at this angle. Press F on the wireframe." @click=${view.fit}>${icon('expand', 15)}</button>
+        <button type="button" aria-label="Reset wireframe view" aria-description=${navigate} @click=${view.reset}>${icon('reset', 15)}</button>
+      </aside>
+      ${repeat(
+        grips[this.bank],
+        ([key]) => key,
+        (grip, index) => this.handle(grip, index),
+      )}`
+  }
+}
+customElements.define('designer-screen', DesignerScreen)

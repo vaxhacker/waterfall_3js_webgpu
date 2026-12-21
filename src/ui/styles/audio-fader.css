@@ -226,3 +226,6 @@
   .track input { appearance: auto; }
   .dial { forced-color-adjust: none; background-color: #303030; border-radius: 50%; }
 }
+
+:host([horizontal][mode=Dry]) { grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+:host([horizontal]) > input { width:100%; min-width:0; accent-color:var(--aqua); margin:0; }

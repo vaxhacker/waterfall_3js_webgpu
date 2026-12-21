@@ -227,7 +227,7 @@ export class Lab {
     return this.budget.limits.hdr && this.canExtend && this.highRange.matches
   }
   get hdrMessage() {
-    if (!this.budget.limits.hdr) return 'HDR is disabled in Performance → Device limits.'
+    if (!this.budget.limits.hdr) return 'HDR is disabled in Performance → Graphics.'
     if (!this.canExtend) return 'SDR output. This browser does not expose extended WebGPU tone mapping.'
     if (!this.highRange.matches) return 'SDR output. This window needs a display with HDR enabled.'
     return this.hdrActive ? 'Switch to SDR output' : 'Extend highlights on this HDR display'

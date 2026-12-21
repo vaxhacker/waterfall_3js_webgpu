@@ -3,6 +3,7 @@ import { horizons, type Settings } from '../sim/settings'
 import { materialSides, type MaterialSide } from '../sim/texture-budget'
 import { compactGalaxy, compactLayers, galaxy, layers } from './material-files'
 import starter from '../materials/start.webp'
+import fan from '../materials/hemp/fan.webp'
 
 export function atlas(device: GPUDevice, side: MaterialSide = 2048) {
   return device.createTexture({
@@ -21,6 +22,10 @@ export function atlas(device: GPUDevice, side: MaterialSide = 2048) {
 // Public-domain JPEGs remain separate from the landscape preview. Only a
 // matching structure needs an image, even in the self-contained edition.
 export const reliefFiles = reliefOrder.map((name) => `museum/${reliefSources[name][0]}`)
+export { fan as hempMap }
+const hempWidth = 1024, hempHeight = 256
+const hempIndex = layers.length + reliefFiles.length
+
 function reliefURL(index: number) {
   const file = reliefFiles[index]
   if (!file) throw Error('Invalid museum layer')
@@ -251,8 +256,42 @@ export class MaterialStream {
     }
     return this.reliefMaps
   }
+  private hempMaps?: GPUTexture
+  hempView?: GPUTextureView
+  // The scan and the flower relief have separate mip chains. Both arrive
+  // in one small file, only for scenes that actually use detailed plants.
+  private hempTarget() {
+    this.hempMaps ??= this.device.createTexture({
+      label: 'Hemp leaf and bract relief',
+      size: [hempWidth, hempHeight, 2],
+      format: 'rgba8unorm',
+      mipLevelCount: 11,
+      usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING |
+        GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+    })
+    return this.hempMaps
+  }
+  private async loadHemp() {
+    const source = await decode(fan)
+    try {
+      if (this.stopped) return
+      if (source.width !== hempWidth || source.height !== hempHeight * 2) throw Error('Unexpected hemp sheet size')
+      const texture = this.hempTarget()
+      const { width, height } = texture
+      for (let z = 0; z < 2; z++) {
+        this.device.queue.copyExternalImageToTexture(
+          { source, origin: [0, height * z] }, { texture, origin: [0, 0, z] }, [width, height],
+        )
+      }
+      this.mipmaps(0, 2, 0, texture)
+      this.hempView = texture.createView()
+    } finally {
+      source.close()
+    }
+  }
   request(s: Settings) {
     // Share the pending queue, decode budget, retry and still-export barrier.
+    if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') this.want(hempIndex)
     const requested = reliefMask(s)
     for (let mask = requested, i = 0; mask; mask >>= 1, i++)
       if (mask & 1) this.want(layers.length + i)
@@ -298,34 +337,40 @@ export class MaterialStream {
       })
     }
   }
+  private async loadLayer(index: number) {
+    const source = this.compact ? compactLayers : layers
+    const relief = index >= layers.length
+    const layer = relief ? index - layers.length : index
+    const side = relief ? this.reliefSide : this.texture.width
+    const extent = relief ? side * reliefZoom(layer) : side
+    const offset = (extent - side) / 2
+    const image = await decode(relief ? reliefURL(layer) : source[index]!, extent)
+    try {
+      if (this.stopped) return
+      const texture = relief ? this.reliefTarget() : this.texture
+      this.device.queue.copyExternalImageToTexture(
+        { source: image, origin: [offset, offset] },
+        { texture, origin: [0, 0, layer] },
+        [side, side],
+      )
+      this.mipmaps(layer, 1, 0, texture)
+      if (relief) this.reliefReady |= 1 << layer
+      else this.mask |= 1 << layer
+    } finally {
+      image.close()
+    }
+  }
   private async step(index: number) {
     try {
-      const source = this.compact ? compactLayers : layers
-      const relief = index >= layers.length
-      const layer = relief ? index - layers.length : index
-      const side = relief ? this.reliefSide : this.texture.width
-      const extent = relief ? side * reliefZoom(layer) : side
-      const offset = (extent - side) / 2
-      const image = await decode(relief ? reliefURL(layer) : source[index]!, extent)
-      try {
-        if (this.stopped) return
-        const texture = relief ? this.reliefTarget() : this.texture
-        this.device.queue.copyExternalImageToTexture(
-          { source: image, origin: [offset, offset] },
-          { texture, origin: [0, 0, layer] },
-          [side, side],
-        )
-        this.mipmaps(layer, 1, 0, texture)
-        if (relief) this.reliefReady |= 1 << layer
-        else this.mask |= 1 << layer
-      } finally {
-        image.close()
-      }
+      if (index === hempIndex) await this.loadHemp()
+      else await this.loadLayer(index)
       await this.device.queue.onSubmittedWorkDone()
       if (this.stopped) return
     } catch (error) {
       if (!this.stopped) {
-        console.warn(index >= layers.length ? 'Keeping plain masonry' : 'Keeping preview texture', index, error)
+        const fallback = index === hempIndex ? 'Keeping procedural hemp' :
+          index >= layers.length ? 'Keeping plain masonry' : 'Keeping preview texture'
+        console.warn(fallback, index, error)
         if (!this.failed.has(index)) {
           this.failed.add(index)
           this.pending.add(index)
@@ -346,6 +391,7 @@ export class MaterialStream {
     this.stopped = true
     this.panorama?.destroy()
     this.reliefMaps?.destroy()
+    this.hempMaps?.destroy()
   }
 }
 

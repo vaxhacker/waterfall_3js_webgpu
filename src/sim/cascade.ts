@@ -1,3 +1,4 @@
+import { sputterValve } from './nozzle'
 import type { Settings } from './settings'
 
 export const cascadeDefaults = {
@@ -34,7 +35,7 @@ export function envelope(time: number, s: Settings) {
   const u =
     ((time % (s.attack + s.hold + s.decay)) + (s.attack + s.hold + s.decay)) % (s.attack + s.hold + s.decay)
   const ramp = Math.min(1, u / s.attack, (s.attack + s.hold + s.decay - u) / s.decay)
-  return 1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))
+  return (1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))) * sputterValve(time, s)
 }
 
 export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[] }

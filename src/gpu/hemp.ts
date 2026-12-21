@@ -25,17 +25,17 @@ type Shape = {
 const shapes: Record<Variety, Shape> = {
   'Regular hemp': {
     height: 1.55, scatter: 0.83, start: 0.2, reach: 0.32, branches: 4, crown: 0.62,
-    width: 0.028, length: 0.35, flower: 0.15, radius: 0.052,
+    width: 0.031, length: 0.35, flower: 0.15, radius: 0.052,
     leaf: [0.95, 1.04, 1.03], plum: 0, frost: 0.61,
   },
   'Low screen of green': {
     height: 0.68, scatter: 0.08, start: 0.26, reach: 0.55, branches: 6, crown: 0.97,
-    width: 0.03, length: 0.31, flower: 0.16, radius: 0.066,
+    width: 0.031, length: 0.31, flower: 0.16, radius: 0.066,
     leaf: [0.87, 1.03, 0.8], plum: 0.04, frost: 0.82,
   },
   'Tall stand': {
     height: 2.77, scatter: 0.95, start: 0.38, reach: 0.26, branches: 4, crown: 0.65,
-    width: 0.026, length: 0.41, flower: 0.22, radius: 0.058,
+    width: 0.03, length: 0.41, flower: 0.22, radius: 0.058,
     leaf: [1.23, 1.05, 0.85], plum: 0, frost: 0.72,
   },
   'Northern Lights': {
@@ -50,7 +50,7 @@ const shapes: Record<Variety, Shape> = {
   },
   Sativa: {
     height: 1.98, scatter: 0.73, start: 0.22, reach: 0.34, branches: 5, crown: 0.56,
-    width: 0.022, length: 0.43, flower: 0.285, radius: 0.058,
+    width: 0.026, length: 0.43, flower: 0.285, radius: 0.058,
     leaf: [1.29, 1.08, 0.85], plum: 0.035, frost: 0.88,
   },
 }
@@ -94,79 +94,102 @@ function flower(
     finish[2] = encode(c, edge)
     tri(a, b, c, mat, finish)
   }
-  const centre = (t: number) => step(tip, angle, radius * t * t * 0.24, t * height)
-  const span = (t: number) => radius * Math.sin(Math.PI * t) ** 0.52 * (0.99 - t * 0.5 + 0.1 * Math.sin(11 * t + angle))
-  // A closed, slightly leaning core keeps the folds joined when backlit.
-  const sides = preview ? 4 : central ? 6 : 5
-  const layers = preview ? 3 : central ? 6 : 5
+  // Staggered rings of swollen and recessed bracts form a single, closed
+  // surface. Silhouettes and filament bases stay connected at every size.
+  const length = height * (0.995 + 0.063 * Math.cos(3 * angle))
+  const centre = (t: number) => step(tip, angle + 0.49 * Math.sin(t * 8.1 + angle), radius * t * t * 0.31, t * length)
+  const sides = preview ? (central ? 6 : 4) : central ? 12 : 6
+  const layers = preview ? 5 : central ? 15 : 8
   let last: Point[] = []
+  let shades: number[] = []
   for (let i = 0; i <= layers; i++) {
     const t = i / layers
     const pos = centre(t)
-    const band = span(t)
+    const band = radius * Math.sin(Math.PI * t) ** 0.4 *
+      (1.02 - 0.51 * t + 0.082 * Math.sin(18 * t + angle) + 0.025 * Math.sin(32 * t - angle))
     const ring: Point[] = []
+    const raised: number[] = []
     for (let j = 0; j < sides; j++) {
-      const theta = angle + j * turn / sides + t
-      ring.push(step(pos, theta, band * (1 + 0.13 * Math.sin(3 * theta + i)), 0))
+      const a = angle + turn * (j + 0.36 * i + 0.136 * Math.sin(i * 4.72 + j * 1.92)) / sides
+      const curl = 0.099 * Math.cos(1.98 * a + 8 * t) + 0.076 * Math.sin(a * 3.34 + i * 1.13)
+      const shoulder = (i + 2 * j) % 3 === 0
+      const rise = (0.24 * Math.sin(7.1 * a + i) + (shoulder ? 0.15 : -0.04)) * length / layers
+      const p = i === 0 || i === layers ? pos : step(pos, a, band * ((shoulder ? 1.126 : 0.96) + curl), rise)
+      ring.push(p)
+      raised.push(i === layers ? 1 : +(i > 0 && (shoulder || curl > 0.13)))
+      if (shoulder && !preview && i > 1 && i < layers) {
+        const reach = (0.018 + 0.096 * radius) * (1.11 - 0.27 * t)
+        filament(p, a, reach, 1)
+        if (central && j < 3 && i % 2 === 0) filament(p, a, reach * 0.78, -1)
+      }
     }
     if (i) for (let j = 0; j < sides; j++) {
       const k = (j + 1) % sides
-      if (i > 1) face(last[j]!, last[k]!, ring[j]!, 0, 1, 0)
-      if (i < layers) face(ring[j]!, last[k]!, ring[k]!, 0, 1, 0)
+      if (i > 1) face(last[j]!, last[k]!, ring[j]!, shades[j], shades[k], raised[j])
+      if (i < layers) face(last[k]!, ring[k]!, ring[j]!, shades[k], raised[k], raised[j])
     }
     last = ring
+    shades = raised
   }
-  const count = preview ? (central ? 8 : 5) : central ? 29 : 14
+
+  // Three parity bits give the little sugar leaves a station and side.
+  // Rounding to the nearest matching offset retains their branch anchor
+  // to within 4.2 mm per axis at minimum fullness. All corners of a shared
+  // edge use the same code, so live movement cannot split the seam.
+  function leafCorner(p: Point, station: number, side: number) {
+    const near = (v: number, bit: number) => 2 * Math.round((v - bit) * 0.5) + bit
+    const x = near(64 + (p[0] - tip[0]) * 288, side)
+    const y = near(35 + (p[1] - tip[1]) * 240, station >> 1)
+    const z = near(64 + (p[2] - tip[2]) * 288, station & 1)
+    return (7 << 21) | (x << 14) | (y << 7) | z
+  }
+  function smallLeaf(root: Point, a: number, t: number) {
+    const l = (0.148 + 0.026 * Math.sin(2.6 * a)) * (1 - t * 0.5)
+    const rise = -0.06 + 0.33 * Math.cos(2.45 * a) + 0.79 * t
+    const roll = 0.12 * Math.sin(a * 6.1)
+    const angle = a + 0.3 * Math.sin(4 * a)
+    const arc = (u: number) => step(root, a + (angle - a) * u, l * u, l * (rise + 0.48 * (1 - u)) * u)
+    const end = arc(1)
+    const one = arc(preview ? 0.5 : 1 / 3)
+    const left = step(one, a - 1.57, 0.158 * l, -l * roll)
+    const right = step(one, a + 1.57, 0.158 * l, l * roll)
+    const base = leafCorner(root, 0, 0)
+    const b = leafCorner(left, 1, 0), c = leafCorner(right, 1, 1)
+    const point = leafCorner(end, 3, 0)
+    tri(root, left, right, mat, [base, b, c])
+    if (preview) tri(left, end, right, mat, [b, point, c])
+    else {
+      const two = arc(2 / 3)
+      const x = step(two, angle - 1.57, 0.131 * l, -0.34 * l * roll)
+      const y = step(two, angle + 1.57, 0.131 * l, 0.34 * l * roll)
+      const d = leafCorner(x, 2, 0), e = leafCorner(y, 2, 1)
+      tri(left, x, right, mat, [b, d, c])
+      tri(right, x, y, mat, [c, d, e])
+      tri(x, end, y, mat, [d, point, e])
+    }
+  }
+  function filament(fold: Point, a: number, scale: number, hand: number) {
+    const theta = a + hand * (0.74 + 0.42 * Math.sin(2.3 * a))
+    const length = scale * (0.82 + 0.36 * Math.sin(a * 6.13 + hand))
+    const bend = 0.4 * Math.cos(2.9 * a)
+    const p = step(fold, theta, length * 0.39, length * 0.48)
+    const q = step(p, theta + hand * 0.36, length * 0.34, length * (0.34 + 0.53 * bend))
+    const end = step(q, theta + hand * 0.81, length * 0.29, length * (0.17 + bend))
+    const side = theta + Math.PI / 2
+    const start = step(fold, side, 0.00191, 0)
+    const b = step(p, side, 0.00157, 0)
+    const c = step(q, side + hand * 0.36, 0.00109, 0.00031)
+    face(fold, start, b, 2)
+    face(fold, b, p, 2)
+    face(p, b, c, 2)
+    face(p, c, q, 2)
+    face(q, c, end, 2)
+  }
+  const count = preview ? 3 : central ? 22 : 7
   for (let i = 0; i < count; i++) {
-    const a = angle + spiral * i + 0.19 * Math.sin(9.1 * i)
-    const t = (i + 0.5) / count
-    const level = 0.015 + t * 0.825
-    const r = span(level + 0.09) * (1 + 0.16 * Math.sin(5.3 * a))
-    const h = height * (0.23 - 0.068 * t) * (1 + 0.14 * Math.sin(2.7 * a))
-    const root = step(centre(level), a, r * 0.47, 0)
-    const middle = step(root, a, r * 0.33, h * 0.48)
-    const left = step(middle, a - 1.76, r * 0.45, 0)
-    const right = step(middle, a + 1.77, r * 0.43, h * 0.08)
-    const fold = step(root, a, r * 0.63, h * 0.58)
-    const end = step(root, a + 0.13, r * 0.48, h)
-    face(root, left, fold, 0, 0, 1)
-    face(root, fold, right, 0, 1, 0)
-    face(left, end, fold, 0, 1)
-    face(fold, end, right, 1, 1, 0)
-    // Darker narrow leaves emerge between the folds, with long lower
-    // leaves and short inward-curled ones toward the tip.
-    if (i % (central ? 3 : 2) === 0 && t < 0.85) {
-      const len = (1 - t * 0.57) * (0.137 + 0.013 * Math.sin(2.6 * a))
-      const bend = -0.05 + 0.58 * Math.cos(2.45 * a) + 0.57 * t
-      const base = step(root, a, r * 0.34, 0)
-      const mid = step(base, a, len * 0.38, len * (0.17 + 0.49 * bend))
-      const l = step(mid, a - 1.57, len * 0.16, -len * 0.07)
-      const b = step(mid, a + 1.57, len * 0.16, len * 0.117)
-      const point = step(base, a + 0.22, len, len * bend)
-      face(root, l, b, 3)
-      if (preview) face(l, point, b, 3)
-      else {
-        const nose = step(mid, a + 0.13, len * 0.29, len * bend * 0.19)
-        const c = step(nose, a - 1.57, len * 0.093, 0)
-        const d = step(nose, a + 1.57, len * 0.089, len * 0.058)
-        face(l, c, b, 3)
-        face(b, c, d, 3)
-        face(c, point, d, 3)
-      }
-    }
-    if (preview || i % 4 === 1) continue
-    // Amber threads emerge in asymmetric pairs with individually curled tips.
-    for (let j = 0; j <= i % 2; j++) {
-      const curl = j ? 1 : -1
-      const u = a + curl * (0.71 + 0.57 * Math.sin(a * 2))
-      const elbow = step(fold, u, r * 0.2, h * (j ? 0.34 : 0.21))
-      const point = step(elbow, u + curl * 1.13, r * 0.22, h * (j ? 0.09 : 0.21))
-      const outer = step(fold, u + 1.37, 0.0029, 0)
-      const inner = step(elbow, u + 1.37, 0.0022, 0)
-      face(fold, outer, inner, 2)
-      face(fold, inner, elbow, 2)
-      face(elbow, inner, point, 2)
-    }
+    const a = angle + spiral * i + 0.19 * Math.sin(7.1 * i + angle)
+    const t = (i + 0.3) * 0.912 / count
+    smallLeaf(centre(t), a, t)
   }
 }
 
@@ -209,21 +232,25 @@ export function hempPlant(
   // Each fan shares a petiole and a low, folded palm. Opposing leaves
   // spread in the fan's plane instead of stacking along the same axis.
   function fan(base: Point, a: number, t: number, side: boolean) {
-    const length = shape.length * (1.21 - 0.36 * t) * (side ? 0.88 : t > 0.83 ? 0.72 : 1) * (1 + 0.08 * Math.sin(a * 2.46))
+    const length = shape.length * (1.21 - 0.32 * t) * (side ? 0.91 : t > 0.83 ? 0.83 : 1) * (1 + 0.08 * Math.sin(a * 2.46))
     const reach = length * (0.57 + 0.08 * Math.cos(a * 4.1))
-    const lift = (0.19 + 0.1 * t) * reach
+    const lift = (0.16 + 0.16 * t + 0.18 * Math.sin(a * 3.21)) * reach
     const palm = step(base, a, reach, lift)
-    const blades = preview && t >= 0.6 ? 1 : preview || side || t >= 0.61 ? 2 : 3
-    const incline = (screen ? -0.16 : -0.47) + 0.43 * t + 0.15 * Math.sin(9.5 * a)
-    const lean = 0.36 * Math.sin(2 * a)
+    const narrow = form === 'Sativa' || form === 'Tall stand'
+    const blades = preview && t >= 0.6 ? 1 : preview || side ? 2 : narrow && t < 0.67 ? 4 : 3
+    const incline = (screen ? -0.23 : -0.44) + 0.48 * t + 0.16 * Math.sin(9.5 * a)
+    const lean = 0.29 * Math.sin(2 * a)
+    const spread = 0.402 + 1.51 * shape.width / shape.length
     stalk([base, palm], 0.0049, 3, a)
     for (let k = -blades; k <= blades; k++) {
-      const ratio = 1 - 0.198 * Math.abs(k)
+      const fraction = Math.abs(k) / blades
+      const ratio = (1 - 0.63 * fraction ** 1.49) * (1 + 0.034 * Math.sin(13 * a + k * 3.9))
       const l = length * ratio
-      const turn = k * (0.48 + 0.024 * Math.sin(3.1 * k + a))
-      const segments = preview || (side && t >= 0.6) ? 4 : side ? 6 : t >= 0.45 ? 8 : 12
-      blade(palm, a + turn, l, l * (incline + lean * Math.sin(turn)), shape.width * ratio * (side || t >= 0.83 ? 0.85 : 1),
-        mat, 0.78 + 0.19 * Math.sin(a * 2 + k * 3) + 0.14 * t, 0.67 * l, segments, true)
+      const turn = k * (spread + 0.051 * fraction + 0.018 * Math.sin(k + a))
+      const segments = preview || side || fraction === 1 ? 4 : k === 0 ? 8 : 6
+      const pitch = incline * Math.cos(turn) + lean * Math.sin(turn) - 0.11 * fraction
+      const width = shape.width * ratio ** 0.79 * (side || t >= 0.83 ? 0.82 : 1)
+      blade(palm, a + turn, l, l * pitch, width, mat, 1, 0.6 * l, segments, true)
     }
   }
 
@@ -247,17 +274,18 @@ export function hempPlant(
     const length = shape.reach * (1 + 0.18 * Math.sin(a * 2.72)) * (screen ? 1 : 1 - 0.4 * t)
     const level = shape.crown + (1 - shape.crown) * t + (rand() - 0.5) * 0.09
     const lift = root[1] + height * level - base[1]
-    const joints = [
+    const joints: [Point, Point, Point, Point] = [
       base,
       step(base, a, length * 0.49, lift * 0.21),
       step(base, a + 0.07, length * 0.85, lift * 0.59),
       step(base, a + 0.12, length, lift),
     ]
     stalk(joints, 0.008, 3)
-    if (!preview && i % 2 === 0) fan(joints[1]!, a - 0.57, 0.44, true)
-    if (!preview) fan(joints[2]!, a + 0.49, 0.66, true)
-    fan(joints[3]!, a - 0.28, 0.86, true)
+    if (!preview && (i % 2 === 0 || shape.branches < 6)) fan(joints[1], a - 0.57, 0.44, true)
+    if (!preview && shape.branches === 4) fan(joints[2], a + 2.13, 0.64, true)
+    if (!preview) fan(joints[2], a + 0.49, 0.66, true)
+    fan(joints[3], a - 0.28, 0.86, true)
     const size = screen ? 0.96 : 0.7 + 0.18 * t
-    flower(joints[3]!, mat, shape.flower * size, shape.radius * size, a, false, preview, tri)
+    flower(joints[3], mat, shape.flower * size, shape.radius * size, a, false, preview, tri)
   }
 }

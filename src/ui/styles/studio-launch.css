@@ -51,15 +51,6 @@ kbd {
   :host([kind='mixer']) svg {display:block;width:19px;}
   :host([kind='mixer']) span {display:none;}
 }
-@media (max-width: 1440px) {
-  :host([kind='color']) kbd {display:none;}
-}
-@media (max-width: 1520px) {
-  :host([kind='color']) button { width: 34px; padding: 0; }
-  :host([kind='color']) svg {display:block;width:22px;}
-  :host([kind='color']) span {display:none;}
-}
-
 @media (max-width: 1600px) {
   :host([kind='simulation']) kbd {display:none;}
 }
@@ -69,7 +60,6 @@ kbd {
   :host([kind='simulation']) span {display:none;}
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ink { transition: fill 260ms linear; }
   .level { transition: height 50ms linear, y 50ms linear; }
 }
 @media (max-width: 1210px) {
@@ -91,7 +81,7 @@ kbd {
   :host([kind]) svg { width: 16px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  :host(:is([kind='input'],[kind='color'],[kind='mixer'])) button {
+  :host(:is([kind='input'],[kind='mixer'])) button {
     position: relative;
   }
   button[style*='--studio-light']::after {

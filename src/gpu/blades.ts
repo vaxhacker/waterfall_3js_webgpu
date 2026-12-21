@@ -4,7 +4,7 @@ import type { Finish, Point, Triangle } from './architecture'
 // left edge, midrib, right edge or stalk. A station is in twenty-fourths of
 // the length, shared by all blade profiles and both levels of detail.
 // The sign still identifies the upstream strip for riverBank().
-const profiles: { breadth: number; left: number; right: number }[][] = []
+const profiles: { breadth: number; envelope: number; left: number; right: number }[][] = []
 const inverseLength = 1 / Math.hypot(0.45, 0.85)
 function profile(segments: number) {
   profiles[segments] ??= Array.from({ length: segments }, (_, i) => {
@@ -12,7 +12,10 @@ function profile(segments: number) {
     const t = (i + 1) / segments
     const edge = Math.round(24 * t) << 18
     const breadth = tip ? 0 : Math.sin(Math.PI * t) ** 0.74 * (segments > 4 && i % 2 ? 0.78 : 1)
-    return { breadth, left: edge, right: edge + ((tip ? 1 : 2) << 16) }
+    // This smooth envelope contains the teeth of the scanned leaflet.
+    // Keep its coordinates in sync with fanLocal in the vertex shader.
+    const envelope = tip ? 0 : Math.min(1, 0.092 * (1 - t) + 1.07 * Math.sin(Math.PI * t))
+    return { breadth, envelope, left: edge, right: edge + ((tip ? 1 : 2) << 16) }
   })
   return profiles[segments]
 }
@@ -34,10 +37,10 @@ export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
       d = Math.sin(angle)
     const narrow = mat < 10
     const stalk = mat >= 10 && mat < 11 && segments === 3
-    const twist = c * 0.56 - d * 0.29
+    const twist = detailed ? c * 0.38 - d * 0.23 : c * 0.56 - d * 0.29
     const point = (t: number, side: number): Point => {
       const run = length * t * (narrow ? 0.39 + 0.61 * t : 1)
-      const w = side * width
+      const w = side * width + (detailed ? 0.033 * length * (c - d) * t * t : 0)
       return [
         root[0] + run * c - d * w,
         root[1] + rise * t + droop * t * (1 - t) + w * twist * t,
@@ -49,11 +52,12 @@ export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
     const n: Point = [c * 0.45 * inverseLength, 0.85 * inverseLength, d * 0.45 * inverseLength]
     // Detailed hemp can widen each leaflet independently in the vertex
     // shader. Fit the turn (6 bits), half-width in 2 mm units (5 bits)
-    // and tone (5 bits) into the existing low word. The tip stays fixed.
+    // and pitch (5 bits) into the existing low word. Smooth normals can
+    // then track the same parabolic bend, even on four-section previews.
     const tone = detailed
-      ? ((Math.round(angle * (32 / Math.PI)) & 63) << 10) + Math.round(shade * 24)
+      ? ((Math.round(angle * (32 / Math.PI)) & 63) << 10) + Math.max(1, Math.min(31, Math.round(16 + 15 * rise / length)))
       : Math.round(shade * 32768)
-    const span = stalk ? 0.84 : narrow ? 0.52 : 0.12
+    const span = detailed ? 0.092 : stalk ? 0.84 : narrow ? 0.52 : 0.12
     const outline = profile(segments)
     let left = point(0, -span),
       right = point(0, span)
@@ -61,8 +65,8 @@ export function bankBlades(tri: Triangle<Finish>, preview: boolean) {
       b = a + (2 << 16)
     for (let j = 0; j < segments; j++) {
       const t = (j + 1) / segments
-      const { breadth: spanAt, left: l, right: r } = outline[j]!
-      const breadth = detailed && segments > 4 && j % 2 ? spanAt * 0.83 : spanAt
+      const { breadth: spanAt, envelope, left: l, right: r } = outline[j]!
+      const breadth = detailed ? envelope : spanAt
       const nextRight = point(t, breadth)
       finish[0] = a
       finish[1] = b

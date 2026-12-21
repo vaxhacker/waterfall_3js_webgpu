@@ -81,6 +81,7 @@ export async function crossfaderTest(page) {
   const cancelTo = await app.evaluate((el) => el.originalScene)
   await button('Performance').click()
   const meter = page.locator('score-panel')
+  await meter.getByRole('tab', { name: 'Benchmark' }).click()
   await meter.getByLabel('Test resolution').selectOption('Quick check')
   await button('Run test').click()
   await button('Cancel run').click()
@@ -122,11 +123,13 @@ export async function crossfaderTest(page) {
     sends.locator('flow-slider').evaluateAll((sliders) =>
       sliders.filter((slider) => slider.param.startsWith('sendReveal')).map((slider) => slider.label),
     )
-  async function applyLevels(label) {
-    const before = await state()
-    await sends.getByRole('combobox', { name: 'Second scene material levels' }).selectOption({ label })
-    assert.deepEqual(await state(), before, `Browsing ${label} changed the mix before Apply`)
-    await sends.getByRole('button', { name: 'Apply Second scene material operation' }).click()
+  async function soloMaterial(only) {
+    for (const label of await materialSliders()) {
+      const fader = sends.getByRole('slider',{name:label,exact:true})
+      const wanted = only ? label === only : water.includes(label)
+      if(await fader.inputValue()!==(wanted?'100':'0')) await fader.press(wanted?'End':'Home')
+    }
+    await frame()
   }
   await mode.selectOption('through')
   await frame()
@@ -135,7 +138,7 @@ export async function crossfaderTest(page) {
   assert.equal((await state()).flow, original)
   const water = ['Pool & river', 'Waterfall', 'Spray & drops']
   assert.deepEqual(await materialSliders(), water)
-  await applyLevels('Only Waterfall')
+  await soloMaterial('Waterfall')
   await frame()
   const curtain = await state()
   assert.deepEqual([curtain.pool, curtain.waterfall, curtain.sky], [0, 100, 0])
@@ -145,24 +148,31 @@ export async function crossfaderTest(page) {
   await page.screenshot({ path: '.cache/crossfader-glass.png' })
   await mode.selectOption('zones')
   assert.deepEqual(await materialSliders(), ['Sky', 'Stone & structures', 'Vegetation', ...water, 'Props & wildlife'])
-  await applyLevels('Only Sky')
+  await soloMaterial('Sky')
   await frame()
   const sky = await state()
   assert.deepEqual([sky.pool, sky.waterfall, sky.sky], [0, 0, 100])
   assert.equal(sky.coverage, 'zones')
   assert.equal(sky.side, 'B')
   assert.equal(await sends.getByRole('slider', { name: 'Second scene refraction', exact: true }).count(), 0)
-  await applyLevels('Reset levels and optics')
+  await soloMaterial()
+  await mode.selectOption('through')
+  await sends.getByRole('slider',{name:'Second scene refraction',exact:true}).evaluate(el=>{
+    el.value='100'
+    el.dispatchEvent(new Event('input',{bubbles:true}))
+  })
   await frame()
   const reset = await state()
   assert.deepEqual([reset.pool, reset.waterfall, reset.sky], [100, 100, 0])
   assert.equal(await app.evaluate(({ lab }) => lab.settings.revealBend), 100)
-  console.log('Physical glass, material solo, reset and camera ownership passed')
+  console.log('Physical glass, direct surface levels, refraction and camera ownership passed')
   await mode.selectOption('Cascade morph')
   await fader.locator('morph-controls summary').click()
   await fader.getByLabel('Warp', { exact: true }).press('End')
   await fader.getByLabel('Sweep duration').press('Home')
   const pattern=fader.getByRole('combobox',{name:'Loop pattern'})
+  await page.keyboard.press('Escape')
+  assert.equal(await fader.locator('aside').count(),0)
   await pattern.selectOption('Ping-pong')
   const region=fader.locator('span-slider')
   const verify=async (from,to)=>{
@@ -214,7 +224,6 @@ export async function crossfaderTest(page) {
   await pattern.selectOption('Double back')
   await verify(499,500)
   await page.screenshot({ path: '.cache/crossfader-options.png' })
-  await page.keyboard.press('Escape')
   await button('Start loop').click()
   assert.equal((await state()).running, true)
   const p=await app.evaluate(({lab})=>lab.crossfader.position)

@@ -1,60 +1,93 @@
 import { html, nothing } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { desktopFor } from '../sim/desktops'
+import { palette, type Settings } from '../sim/settings'
+import { advice } from './advice'
 import { SettingsPanel } from './fields'
+import { icon } from './icons'
+import './studio-window'
+import './tip'
+import fields from './styles/select.css'
 import styles from './styles/interface-studio.css'
 
-/** The sample inherits the live window tokens, including period chrome.
- * It has no fake controls or separate theme state. */
 export class InterfaceStudio extends SettingsPanel {
-  static override styles = [...super.styles, styles]
+  static override styles = [...super.styles, fields, styles]
+  static override properties = { base: { attribute: false } }
+  declare base?: Settings
+
+  constructor() {
+    super()
+    this.compactSliders = true
+  }
+
+  // The sample is a real window over the app's poster. Only its contents
+  // are illustrative. Never remount a working control to replay the reveal.
+  private monitor() {
+    const s = this.settings
+    return html`<div class="monitor" inert aria-hidden="true">
+      <div class="screen">
+        ${keyed(s.theme + ' ' + (this.base ?? s).desktopOpen, html`
+          <studio-window heading="Sample">
+            <div class="sample">
+              <input readonly value="Aa Bb 123" aria-label="Sample text">
+              <button class="command" type="button">OK</button>
+            </div>
+          </studio-window>`)}
+        <tip-surface .heading=${'Text size'} .message=${advice.tipSize}
+          style=${`--tip-width:${s.tipWidth}px;--tip-opacity:${s.tipOpacity/100};--tip-size:${s.tipSize}px`}
+        ></tip-surface>
+      </div>
+      <span class="lamp"></span>
+    </div>`
+  }
+
   protected override render() {
     const s = this.settings
     const desktop = desktopFor(s.theme)
-    return html`
-      <div class="layout">
-        <section class="looks">
-          <div class="display" aria-hidden="true">
-            <div class="horizon"></div>
-            ${keyed(
-              s.theme + ' ' + s.desktopOpen,
-              html`
-              <div class="window glass">
-                <header><h2>${s.theme}</h2></header>
-                <figure>
-                  <svg viewBox="0 0 100 46" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
-                    <path d="M3 5h33q16 0 16 14v10M4 9h32q11 0 11 9v18M14 13h20q7 0 7 7v12M37 35h-9m27-5c6-8 7-5 9-7m-53 15h24q5 0 7 3h12q0-5 6-5h33m-32 6h18"/>
-                    <circle fill="currentColor" cx="78" cy="12" r="7"/>
-                  </svg>
-                </figure>
-                <div class="company">WaterfallSim</div>
-              </div>
-            `,
-            )}
+    // A moving LFO changes the live color but does not edit the stored palette.
+    const base = this.base ?? s
+    const original = palette(base.theme)
+    const custom = (Object.keys(original) as (keyof typeof original)[])
+      .some(key => original[key] !== base[key])
+    return html`<div class="layout">
+      <section class="display" aria-labelledby="display">
+        <div class="heading">
+          <h3 id="display">Display</h3>
+          <span>${custom ? 'Custom' : desktop?.group ?? 'Glass'}</span>
+        </div>
+        ${this.monitor()}
+        ${this.control('theme')}${this.control('lettering')}
+      </section>
+      <div class="controls">
+        <section aria-labelledby="windows">
+          <div class="heading">
+            <h3 id="windows">Appearance</h3>
+            <button type="button" class="command" ?disabled=${!custom}
+              aria-description=${'Restore the eight window settings for ' + base.theme + '. Keep text, effects and tooltips.'}
+              @click=${() => this.tune(original)}>${icon('reset',14)} Restore palette</button>
           </div>
-          ${this.control('theme')}${this.control('lettering')}
-          ${
-            desktop
-              ? html`<h3>${desktop.group}</h3>
-            <div class="dials">
-              ${this.dial('desktopRelief', 'Bevel')}
-              ${desktop.stripes ? this.dial('desktopStripe', 'Stripes') : nothing}
-              ${this.dial('desktopOpen', 'Open')}
-              ${this.dial('desktopShade', 'Contrast')}
-            </div>`
-              : nothing
-          }
-        </section>
-        <section>
-          <h3>Windows</h3>
-          ${this.sliders('glassTint', 'accentHue', 'glassOpacity', 'glassBlur', 'glassSaturation', 'glassShine', 'glassBorder', 'roundness')}
-          <h3>Tooltips</h3>
-          <div class="dials">
-            ${this.dial('tipDelay', 'Wait')}${this.dial('tipOpacity', 'Opacity')}
-            ${this.dial('tipSize', 'Type')}${this.dial('tipWidth', 'Width')}
+          <div class="pair colors" style=${'--hue:' + s.glassTint}>
+            ${this.sliders('glassTint','accentHue','glassSaturation','glassOpacity',
+              'glassShine','glassBorder','glassBlur','roundness')}
           </div>
         </section>
-      </div>`
+        <section class="tips" aria-labelledby="tips">
+          <h3 id="tips">Tooltips</h3>
+          <div class="pair">
+            ${this.slider('tipDelay','Delay')}${this.slider('tipSize','Text size')}
+            ${this.slider('tipOpacity','Opacity')}${this.slider('tipWidth','Width')}
+          </div>
+        </section>
+      </div>
+      ${desktop ? html`<section class="effects" aria-labelledby="effects">
+        <h3 id="effects">Desktop effects</h3>
+        <div class="pair">
+          ${this.slider('desktopShade','Contrast')}${this.slider('desktopRelief','Bevel')}
+          ${this.slider('desktopOpen','Open time')}
+          ${desktop.stripes ? this.slider('desktopStripe','Line pitch') : nothing}
+        </div>
+      </section>` : nothing}
+    </div>`
   }
 }
 customElements.define('interface-studio', InterfaceStudio)

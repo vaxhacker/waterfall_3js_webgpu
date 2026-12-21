@@ -209,3 +209,11 @@ rack-device + rack-device { margin-block-start: 12px; }
   .editor { min-height: 224px; overscroll-behavior-y: auto; }
   .editor:has(eq-studio[expanded]) { min-height: calc(clamp(260px, 37vh, 410px) + 112px); }
 }
+
+.chain-title {
+  padding: 4px 6px;
+  background:transparent;
+  font: 600 var(--ui-label)/1.2 system-ui;
+  min-height:31px;
+}
+.rack { gap: 6px; }

@@ -1,17 +1,17 @@
 import { html, LitElement, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import type { InstrumentId } from './instrument-catalog'
+import type { AppId } from './app-directory'
 import { VisibleMeter } from './visible-meter'
 import previewStyles from './styles/app-preview.css'
 
-export type AppPreviewRenderer = (id: InstrumentId) => TemplateResult
+export type AppPreviewRenderer = (id: AppId) => TemplateResult
 
 /** One passive instance of the real faceplate. Rendering is local to this
  * element so focus, scroll position and keyboard navigation stay untouched. */
 export class AppPreview extends LitElement {
   static override styles = [previewStyles]
   static override properties = { app: {}, preview: { attribute: false } }
-  declare app: InstrumentId
+  declare app: AppId
   declare preview: AppPreviewRenderer
   private readonly fit = new ResizeObserver(() => this.resize())
   constructor() {

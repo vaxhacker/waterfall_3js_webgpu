@@ -2,8 +2,9 @@ import { LitElement, html, nothing } from 'lit'
 import { ifDefined } from 'lit/directives/if-defined.js'
 import { type AppPreviewRenderer } from './app-preview'
 import './app-preview'
-import { appGlyph, findApps } from './app-directory'
-import { instruments, type InstrumentId } from './instrument-catalog'
+import { appDirectory, appGlyph, findApps, type AppId } from './app-directory'
+import type { ScopeReader } from '../gpu/color-scope'
+import './kolors-mark'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
@@ -13,6 +14,8 @@ import styles from './styles/instrument-menu.css'
 export class InstrumentMenu extends LitElement {
   static override properties = {
     open: { attribute: false },
+    scope: { attribute: false },
+    colorOpen: { type: Boolean },
     preview: { attribute: false },
     shown: { state: true },
     expanded: { type: Boolean, reflect: true },
@@ -20,17 +23,19 @@ export class InstrumentMenu extends LitElement {
     query: { state: true },
   }
   static override styles = [...foundation, styles]
-  declare open?: ReadonlySet<InstrumentId>
+  declare scope?: ScopeReader
+  declare colorOpen?: boolean
+  declare open?: ReadonlySet<AppId>
   declare private expanded: boolean
   declare private current: number
   declare private query: string
   declare preview?: AppPreviewRenderer
-  declare private shown: InstrumentId | undefined
+  declare private shown: AppId | undefined
   private previewDelay = 0
   private readonly canPreview = matchMedia('(hover: hover) and (min-height: 411px)')
   private results = findApps()
 
-  private peek(id?: InstrumentId) {
+  private peek(id?: AppId) {
     clearTimeout(this.previewDelay)
     if (!id || !this.preview || !this.expanded || !this.canPreview.matches) {
       this.shown = undefined
@@ -120,7 +125,7 @@ export class InstrumentMenu extends LitElement {
     this.listen(false)
     this.focus({ preventScroll: true })
   }
-  private choose(id: InstrumentId) {
+  private choose(id: AppId) {
     this.dismiss()
     emit(this, 'open-instrument', id)
   }
@@ -160,16 +165,16 @@ export class InstrumentMenu extends LitElement {
     this.peek(ids[this.current])
     this.renderRoot.querySelector(`#app-${ids[this.current]}`)?.scrollIntoView({ block: 'nearest' })
   }
-  private row(id: InstrumentId) {
+  private row(id: AppId) {
     const active = this.results.ids[this.current] === id
-    const shown = this.open?.has(id)
+    const shown = id==='color' ? this.colorOpen : this.open?.has(id)
     return html`<div role="option" id="app-${id}" data-app=${id} aria-selected=${active}
       @pointerenter=${(e: PointerEvent) => {
         if (e.pointerType !== 'touch') this.peek(id)
       }}
       @mousedown=${(event: MouseEvent) => event.preventDefault()} @click=${() => this.choose(id)}>
       <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65"><path d=${appGlyph(id)} /></svg>
-      <span>${instruments[id].title}</span>${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
+      ${id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>` : html`<span>${appDirectory[id].title}</span>`}${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
     </div>`
   }
   private directory() {

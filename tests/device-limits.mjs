@@ -7,15 +7,15 @@ export async function checkDeviceLimits(page) {
   assert.equal(await app.locator('.stats').evaluate(el=>el.matches('button,[role=button],a,[tabindex]')),false)
   const meter = page.locator('score-panel')
   const limits = meter.locator('device-limits')
+  const view = name => meter.getByRole('tab', { name, exact: true }).click()
   const profiles = limits.getByRole('combobox', { name: 'Performance profile' })
   const selectProfile = name => profiles.selectOption({label:name})
   const recheck = limits.getByRole('button',{name:'Recheck', exact:true})
   const positions = () => limits.evaluate((element) => {
     const root = element.shadowRoot
     const frame = element.getRootNode()
-    return [frame.querySelector('dialog'), root.querySelector('select'), root.querySelector('summary'),
-      ...root.querySelectorAll('.choices select'), frame.querySelector('audio-status'),
-      frame.querySelector('select')].map(control => {
+    return [frame.querySelector('dialog'), frame.querySelector('studio-tabs'),
+      ...root.querySelectorAll('select,input')].map(control => {
       const {x,y,width,height}=control.getBoundingClientRect()
       return {x,y,width,height}
     })
@@ -50,6 +50,7 @@ export async function checkDeviceLimits(page) {
   const open = async () => {
     await launch.click()
     await limits.waitFor()
+    assert.equal(await meter.getByRole('button', { name: 'Run test' }).count(), 0)
   }
   const close = async () => meter.getByRole('button', { name: 'Close performance' }).click()
   await open()
@@ -91,12 +92,14 @@ export async function checkDeviceLimits(page) {
   console.log('Every profile keeps the dialog and its controls stationary')
   await check([1280, 'Low'], 'Laptop')
   assert.equal(await option('Frame cap').inputValue(), '30')
+  await view('Benchmark')
   assert.equal(await meter.getByLabel('Test resolution').inputValue(), 'Quick check')
   assert.equal(await meter.getByLabel('Test resolution').locator('option:disabled').count(), 2)
+  await view('Graphics')
   await option('Resolution cap').selectOption('640')
   assert.equal(await profiles.inputValue(), 'Custom')
   await option('Frame cap').selectOption('24')
-  assert.equal(await option('Quality lock').inputValue(), '24')
+  assert.equal(await option('Target FPS').inputValue(), '24')
   assert.equal(await option('Render scale').inputValue(), '100')
   const sharpness = option('Reconstruction sharpness')
   assert.equal(await sharpness.isEnabled(), false)
@@ -104,7 +107,6 @@ export async function checkDeviceLimits(page) {
   assert.equal(await sharpness.isEnabled(), true)
   await sharpness.press('End')
   assert.equal(await sharpness.inputValue(), '100')
-  await limits.locator('details summary').click()
   await limits.getByLabel('Shadows').uncheck()
   await meter.locator('dialog').screenshot({ path: '.cache/device-budget.png' })
   await close()
@@ -190,7 +192,9 @@ export async function checkDeviceLimits(page) {
   await selectProfile('Unrestricted')
   assert.ok(!page.url().includes('lite'))
   assert.equal(await option('Render scale').inputValue(), '100')
+  await view('Benchmark')
   assert.equal(await meter.getByLabel('Test resolution').locator('option:disabled').count(), 0)
+  await view('Graphics')
   await selectProfile('Auto fit')
   assert.equal(await profiles.inputValue(), 'Auto fit')
   assert.equal(await app.evaluate(() => localStorage.getItem('cascade.device.v1')), null)

@@ -7,6 +7,7 @@ import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
 import { lensDefaults, lensControls } from './lens'
 import { mixtureDefaults, mixtureControls } from './liquid-mix'
+import { nozzle } from './nozzle'
 import { cascadeDefaults, cascadeControls } from './cascade'
 import { reliefs } from './reliefs'
 import { terraces } from './terraces'
@@ -348,6 +349,7 @@ export const motionDefaults = {
   ...veil.defaults,
   ...sandDefaults,
   ...cascadeDefaults,
+  ...nozzle.defaults,
   ...mixtureDefaults,
   ...lensDefaults,
   ...splashDefaults,
@@ -780,6 +782,7 @@ export const controls = {
   ...veil.controls,
   ...sandControls,
   ...cascadeControls,
+  ...nozzle.controls,
   ...mixtureControls,
   ...lensControls,
   ...splashControls,
@@ -1188,6 +1191,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     theme: (typeof themes)[number]
     orreryEnabled: boolean
     orrerySolar: boolean
+    orreryPhaseLock: boolean
     bashBypass: boolean
     saverBypass: boolean
     hallBypass: boolean

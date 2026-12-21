@@ -40,12 +40,8 @@ export async function checkEqAudio({ mixer, visit, power, click, slider, select,
   await output.click()
   for (const track of ['Falls', 'Master']) {
     await visit(track, 'EQ')
-    const mini = mixer.locator('mix-strip[track=' + track + '] strip-eq canvas')
-    await mini.waitFor()
-    assert.equal(await mixer.locator('strip-eq canvas').count(), 1)
-    assert.ok(await visiblePlot(eq), track + ' EQ shortcut must reveal the whole plot')
+    assert.ok(await visiblePlot(eq), track + ' EQ rack must reveal the whole plot')
     assert.ok(await changingTrace(eq.locator('eq-plot canvas')), track + ' EQ traces should move')
-    assert.ok(await changingTrace(mini), track + ' strip should mirror the spectrum')
   }
   await click('Expand EQ graph')
   assert.ok(await visiblePlot(eq), 'Expanded graph must fit in the rack')

@@ -1,81 +1,73 @@
-// Original interface treatments with period-inspired color and chrome.
-// The eight glass values have the same order as every user palette.
+// Glass values have the same order as every user palette. The paper
+// lightness is separate so a blue title bar can sit above a warm dialog.
 type Glass = readonly [number, number, number, number, number, number, number, number]
-type Edge = 'mono' | 'flat' | 'raised' | 'etched' | 'pill' | 'glass' | 'slate'
+type Chrome =
+  | 'workbench' | 'gem' | 'geos' | 'motif'
+  | 'win1' | 'win2' | 'win3' | 'classic' | 'luna' | 'aero' | 'metro' | 'fluent'
+  | 'system' | 'platinum' | 'aqua' | 'brushed' | 'dark'
 type Era = 'Early desktops' | 'Windows' | 'Macintosh'
-const desktop = (group: Era, glass: Glass, edge: Edge, bar: string, ink: string, stripes = false) => ({
-  group,
-  glass,
-  edge,
-  bar,
-  ink,
-  stripes,
-})
+
+const desktop = (
+  group: Era, glass: Glass, chrome: Chrome, paper: number, bar: string, ink: string, stripes = false,
+) => ({ group, glass, chrome, paper, bar, ink, stripes })
 const early = desktop.bind(null, 'Early desktops')
 const win = desktop.bind(null, 'Windows')
 const mac = desktop.bind(null, 'Macintosh')
-const black = '#121218',
-  white = '#fff'
+const black = '#000'
+const white = '#fff'
+const navy = '#000080'
+const silver = [220, 240, 0, 0, 100, 100, 0, 0] as const
+const monochrome = [210, 215, 0, 0, 100, 100, 0, 0] as const
+const platinum = 'linear-gradient(#efefef,#d9d9d9 3px,#ccc 90%,#aaa)'
+const aqua = 'linear-gradient(#fff,#e6e6e6 55%,#c8c8c8)'
+const gleam = 'linear-gradient(115deg,#fff5,transparent 26%,#fff6 26.1%,transparent 54%,#fff3 54.2%,transparent)'
 export const desktops = {
-  'Amiga Workbench': early([215, 33, 91, 27, 100, 98, 0, 0], 'raised', '#f4faff', '#053691', true),
-  'Atari ST': early([184, 154, 11, 11, 100, 97, 0, 0], 'mono', '#eeeede', black, true),
-  'GEOS 64': early([245, 56, 44, 0, 100, 100, 0, 0], 'mono', '#e2dfff', '#251747', true),
-  'PC/GEOS': early([176, 47, 51, 21, 83, 95, 0, 2], 'raised', '#1c8390 0%,#065763 52%,#084549', white, true),
-  'Windows 1.0': win([221, 47, 87, 0, 100, 100, 0, 0], 'flat', '#e5edff', '#001054'),
-  'Windows 2.0': win([239, 176, 66, 0, 100, 100, 0, 0], 'flat', '#010190', white, true),
-  'Windows 3.0': win([236, 60, 11, 0, 100, 100, 0, 0], 'raised', '#05068a', white),
-  'Windows 3.1': win([231, 189, 25, 0, 100, 100, 0, 0], 'raised', '#00006f', white),
-  'Windows 3.11': win([225, 240, 0, 0, 100, 100, 0, 0], 'raised', '#000080', white),
-  'Windows 3.11 Rainy Day': win([202, 215, 24, 8, 100, 100, 0, 0], 'raised', '#224a62', white),
-  'Windows 3.11 Hot Dog': win([49, 1, 99, 0, 100, 100, 0, 0], 'raised', '#9c0000', '#ffff48'),
-  'Windows 3.11 Ocean': win([174, 189, 31, 12, 100, 100, 0, 0], 'raised', '#005b61', white),
-  'Windows NT 3.51': win([183, 180, 24, 10, 100, 100, 0, 0], 'raised', '#015759', white),
-  'Windows 95': win([189, 184, 15, 2, 100, 100, 0, 0], 'raised', '#000080', white),
-  'Windows NT 4.0': win([211, 169, 17, 0, 100, 100, 0, 0], 'raised', '#141875', white),
-  'Windows 98': win([201, 199, 13, 6, 100, 100, 0, 0], 'raised', '#000080,#2064b0 72%,#73b9da', white),
-  'Windows 2000': win([228, 207, 16, 9, 98, 99, 0, 0], 'etched', '#082468,#5987c3', white),
-  'Windows Me': win([196, 85, 23, 18, 100, 98, 0, 1], 'etched', '#07549a,#1689ab', white),
+  'Amiga Workbench': early([210, 33, 100, 0, 100, 100, 0, 0], 'workbench', 33, white, '#0055aa', true),
+  'Atari ST': early([150, 140, 0, 0, 100, 100, 0, 0], 'gem', 100, white, black, true),
+  'GEOS 64': early([238, 235, 0, 0, 100, 100, 0, 0], 'geos', 99, '#fdfdfd', black, true),
+  'PC/GEOS': early([185, 187, 7, 0, 100, 100, 0, 0], 'motif', 78, '#00676b', white, true),
+  'Windows 1.0': win([186, 235, 0, 0, 100, 100, 0, 0], 'win1', 100, '#0000aa', white),
+  'Windows 2.0': win([227, 240, 0, 0, 100, 100, 0, 0], 'win2', 100, black, white),
+  'Windows 3.0': win(silver, 'win3', 76, '#000080', white),
+  'Windows 3.1': win(silver, 'win3', 75, navy, white),
+  'Windows 3.11': win(silver, 'win3', 75, navy, white),
+  'Windows 3.11 Rainy Day': win([204, 215, 24, 0, 100, 100, 0, 0], 'win3', 75, '#40566d', white),
+  'Windows 3.11 Hot Dog': win([60, 0, 100, 0, 100, 100, 0, 0], 'win3', 56, '#a00000', '#ffff00'),
+  'Windows 3.11 Ocean': win([180, 189, 31, 0, 100, 100, 0, 0], 'win3', 76, '#005b61', white),
+  'Windows NT 3.51': win([182, 186, 11, 0, 100, 100, 0, 0], 'win3', 76, '#004f58', white),
+  'Windows 95': win(silver, 'classic', 75, navy, white),
+  'Windows NT 4.0': win(silver, 'classic', 75, navy, white),
+  'Windows 98': win(silver, 'classic', 75, 'linear-gradient(90deg,#000080,#1084d0)', white),
+  'Windows 2000': win([45, 224, 9, 0, 100, 100, 0, 0], 'classic', 83, 'linear-gradient(90deg,#0a246a,#a6caf0)', white),
+  'Windows Me': win([44, 211, 7, 0, 100, 100, 0, 0], 'classic', 81, 'linear-gradient(90deg,#000080,#168ac8)', white),
   'Windows XP': win(
-    [220, 87, 65, 32, 81, 96, 0, 8],
-    'pill',
-    '#5092ff,#0959dc 24%,#0646c6 85%,#003baf',
-    white,
+    [51, 219, 34, 0, 100, 100, 0, 8], 'luna', 89,
+    'linear-gradient(#0055e5,#599dff 6%,#1b70f5 15%,#0058e7 43%,#0758e5 86%,#003cad)', white,
   ),
   'Windows XP Olive': win(
-    [83, 44, 36, 27, 91, 96, 0, 8],
-    'pill',
-    '#b9c090,#616b22 32%,#536222 88%,#758142',
-    white,
+    [64, 80, 24, 0, 100, 100, 0, 8], 'luna', 89,
+    'linear-gradient(#768543,#c5ce9a 6%,#889454 16%,#626d2b 50%,#798442 90%,#4b5d23)', white,
   ),
   'Windows Vista': win(
-    [193, 192, 49, 88, 84, 65, 18, 9],
-    'glass',
-    '#d2faff9c,#544f582f 48%,#00172c7a 52%,#6ec0dc70',
-    white,
+    [194, 209, 36, 42, 91, 81, 16, 8], 'aero', 90,
+    gleam + ',linear-gradient(#c6f6ff7a,#5384a644 48%,#1427424d 50%,#7acbfe61)', '#091b31',
   ),
   'Windows 7': win(
-    [208, 191, 64, 77, 88, 64, 17, 8],
-    'glass',
-    '#afdfff,#eef5fd 48%,#9fcefa 52%,#97d5ff',
-    '#072746',
+    [210, 207, 45, 45, 95, 84, 14, 7], 'aero', 92,
+    gleam + ',linear-gradient(#daf4ff77,#73b9ec97)', '#091627',
   ),
-  'Windows 8': win([211, 193, 41, 0, 33, 97, 0, 0], 'slate', '#2587b7', white),
-  'Windows 10': win([212, 201, 18, 4, 33, 94, 4, 0], 'slate', '#0965a0', white),
-  'Windows 11': win([228, 210, 30, 17, 24, 88, 24, 9], 'slate', '#263247,#1c2945', white),
-  'Mac System 1': mac([209, 210, 0, 0, 100, 100, 0, 0], 'mono', white, black, true),
-  'Mac System 6': mac([218, 48, 3, 0, 100, 100, 0, 1], 'mono', '#f6f6f2', black, true),
-  'Mac System 7': mac([218, 222, 6, 4, 100, 100, 0, 3], 'etched', '#dddde4', black, true),
-  'Mac OS 8': mac([255, 252, 9, 9, 100, 100, 0, 4], 'etched', '#e9e7e2,#a7a6b2', black, true),
-  'Mac OS 9 Platinum': mac([234, 238, 7, 14, 100, 100, 0, 5], 'etched', '#f6f8ff,#bcbec1', black, true),
-  'Mac OS X Aqua': mac(
-    [214, 201, 29, 67, 95, 92, 9, 11],
-    'pill',
-    '#ffffff,#c1daf7 52%,#d8e8fa',
-    '#183357',
-    true,
-  ),
-  'Mac OS X Brushed': mac([210, 212, 8, 34, 85, 96, 1, 10], 'raised', '#f4f4f4,#a1a1a4', '#111316'),
-  'macOS Dark': mac([230, 211, 14, 17, 32, 77, 25, 13], 'slate', '#424248,#303039', white),
+  'Windows 8': win([210, 202, 0, 0, 48, 100, 0, 0], 'metro', 94, '#74b6e6', black),
+  'Windows 10': win([213, 207, 0, 0, 25, 100, 0, 0], 'fluent', 97, white, black),
+  'Windows 11': win([231, 199, 20, 6, 18, 94, 28, 9], 'fluent', 18, '#272a36', white),
+  'Mac System 1': mac(monochrome, 'system', 100, white, black, true),
+  'Mac System 6': mac(monochrome, 'system', 100, white, black, true),
+  'Mac System 7': mac([226, 226, 3, 0, 100, 100, 0, 0], 'system', 92, '#ddd', black, true),
+  'Mac OS 8': mac([235, 240, 0, 0, 100, 100, 0, 0], 'platinum', 87, platinum, black, true),
+  'Mac OS 9 Platinum': mac([234, 238, 0, 0, 100, 100, 0, 0], 'platinum', 87, platinum, black, true),
+  'Mac OS X Aqua': mac([215, 213, 12, 12, 95, 98, 5, 10], 'aqua', 96, aqua, '#121516', true),
+  'Mac OS X Brushed': mac([215, 214, 1, 16, 87, 100, 0, 9], 'brushed', 77,
+    'linear-gradient(#ededed8c,transparent)', '#111'),
+  'macOS Dark': mac([237, 210, 6, 5, 25, 91, 23, 12], 'dark', 17, 'linear-gradient(#424246,#37373b)', white),
 } as const
 export type DesktopName = keyof typeof desktops
 export type Desktop = (typeof desktops)[DesktopName]

@@ -98,6 +98,7 @@ import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import { neonUniforms } from '../sim/neon'
 import growthShader from './growth.wgsl'
+import hempShader from './hemp.wgsl'
 import { bareBranches, BranchDraw } from './branch-draw'
 import scenery from './scenery.wgsl'
 import { whirlUniforms } from '../sim/whirlpool'
@@ -284,6 +285,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
   const bankPhase = layoutFor(device, [
     { binding: 0, visibility: F, buffer: {} },
     { ...atlas, binding: 14 },
+    { ...atlas, binding: 15 },
   ])
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4)])
   const rays = layoutFor(device, [storage(0), storage(5)])
@@ -319,7 +321,7 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     })
   const env = shader(
       'Landscape',
-      channel + landingShader + foamState + scenery + growthShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + scene,
+      channel + landingShader + foamState + scenery + growthShader + hempShader + station + waterfrontShader + terraceShader + reliefShader + millShader + glacier + resortShader + scene,
     ),
     drops = shader(
       'Cascade',
@@ -500,6 +502,12 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
   const effects = {
     shadow: () => shadowDescriptor(false),
     scanShadow: () => shadowDescriptor(true),
+    hempShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Hemp sun shadow',
+      vertex: { module: env, entryPoint: 'hempSun', buffers: [geo] },
+      fragment: { module: env, entryPoint: 'fanCutout', targets: [] },
+    }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -554,6 +562,9 @@ function makePipelines(device: GPUDevice, format: GPUTextureFormat) {
     },
     get shutter() {
       return effect('shutter')
+    },
+    get hempShadow() {
+      return effect('hempShadow')
     },
     get scanShadow() {
       return effect('scanShadow')
@@ -741,6 +752,7 @@ class RenderAssets {
   private readonly bankFlags: GPUBuffer[]
   readonly bankPasses: GPUBindGroup[] = []
   private bankMaps?: GPUTextureView
+  private fanMaps?: GPUTextureView
   private readonly blackCube:GPUTexture
   readonly fallbackCube:GPUTextureView
   constructor(
@@ -755,13 +767,18 @@ class RenderAssets {
     this.props = new PropPass(this.pipelines.prop, (data) =>
       this.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
   }
-  bindBanks(maps: GPUTextureView) {
-    if (this.bankMaps === maps) return
+  bindBanks(maps: GPUTextureView, fans = maps) {
+    if (this.bankMaps === maps && this.fanMaps === fans) return
+    this.fanMaps = fans
     this.bankMaps = maps
     for (const [i, buffer] of this.bankFlags.entries())
       this.bankPasses[i] = this.device.createBindGroup({
         layout: this.pipelines.bankPhase,
-        entries: [{ binding: 0, resource: { buffer } }, { binding: 14, resource: maps }],
+        entries: [
+          { binding: 0, resource: { buffer } },
+          { binding: 14, resource: maps },
+          { binding: 15, resource: fans },
+        ],
       })
   }
   upload(data: Float32Array | Uint16Array | Uint32Array, usage: GPUBufferUsageFlags) {
@@ -839,6 +856,7 @@ export class Renderer {
   private floor?: GPUBuffer
   private readonly shared: GPUBindingResource[]
   private sunGroup?: GPUBindGroup
+  private fanSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   private counts: number[]
@@ -998,6 +1016,7 @@ export class Renderer {
     if (!edit && s.shadows) {
       p.warm('shadow')
       p.warm('scanShadow')
+      if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
     }
     if (s.orbCount >= 0.5) {
       p.warm('sphere', shaped)
@@ -1587,7 +1606,8 @@ export class Renderer {
     stream?.request(s)
     const atlas = stream?.view ?? this.view(this.maps)
     const galaxy = stream?.galaxyView ?? this.view(this.noise)
-    this.assets.bindBanks(stream?.reliefView ?? atlas)
+    const fans = s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans' ? stream?.hempView : undefined
+    this.assets.bindBanks(stream?.reliefView ?? atlas, stream?.hempView)
     const reliefLayers = reliefMask(s) & (stream?.reliefReady ?? 0)
     const destination = mix?.image ?? rt.glow
     if (
@@ -2061,7 +2081,7 @@ export class Renderer {
         s.iceScatter,
         s.iceGlaze,
         ...transitionUniforms(mix?.shape ?? effect?.shape, effect?.mode),
-        ...sceneryUniforms(s),
+        ...sceneryUniforms(s, !!fans),
         ...sim.riverWakes.data,
         ...whirlUniforms(s),
         ...sandUniforms(s),
@@ -2134,6 +2154,10 @@ export class Renderer {
         s.shimmerAir / 1080, s.shimmerRate, s.shimmerSize, s.shimmerLine,
         ...habitat,
         ...resortUniforms(s),
+        s.laminar / 100, s.laminarReach / 100, s.laminarRipple / 100, s.jetSpray / 100,
+        s.sputter / 100, s.sputterHz, s.sputterDuty / 100, s.sputterDrift / 100,
+        Math.sqrt(s.jetRelease / 100), s.jetSpeed, s.jetAim * Math.PI / 180, s.jetLift * Math.PI / 180,
+        Math.cos(s.jetCone * Math.PI / 180), s.jetAspect / 100, (s.jetRim / 100) ** 2, 0,
         s.museumRelief / 100, s.museumPatina / 100, s.museumRake / 100, reliefLayers,
         scaleX,
         scaleY,
@@ -2181,6 +2205,7 @@ export class Renderer {
       s.shadows &&
       [
         stream?.detailed,
+        !!fans,
         reliefLayers,
         s.cityBasin ? cityService.join() : '',
         s.foliageFilter,
@@ -2296,7 +2321,25 @@ export class Renderer {
         { texture: fixed.texture }, { texture: this.shadow }, [this.shadow.width, this.shadow.height],
       )
       const pass = beginDepth(this.shadow, fixed ? 'load' : 'clear')
-      this.bankVertices(pass, count, density, this.drawGaps(pass, fixed?.spans))
+      let start = this.drawGaps(pass, fixed?.spans)
+      // Keep all the rocks on the depth-only pipeline. Switch only at the
+      // first fan. Any vines or shoots after the fans remain opaque.
+      const firstFan = this.hemp[0]?.first
+      if (fans && firstFan !== undefined && firstFan < count) {
+        if (start < firstFan) pass.draw(firstFan - start, 1, start)
+        start = firstFan
+        this.fanSun ??= device.createBindGroup({
+          layout: p.hempShadow.getBindGroupLayout(0),
+          entries: [
+            { binding: 0, resource: { buffer: this.uniforms[0]! } },
+            { binding: 2, resource: this.shared[1]! },
+            { binding: 7, resource: fans },
+          ],
+        })
+        pass.setPipeline(p.hempShadow)
+        pass.setBindGroup(0, this.fanSun)
+      }
+      this.bankVertices(pass, count, density, start)
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
       pass.end()
@@ -2358,14 +2401,19 @@ export class Renderer {
       flowing && s.freeze < 100 && s.maskScale > 0 && s.maskDrips > 0 &&
       Math.round(s.maskFangs) > 0 && s.wetness > 0 && shareOf(s, 'Water') > 0
     const sprayCount = s.freeze < 100 && s.spray > 0 && flowing ? [2600, 8500, 24000][q]! : 0
+    const jets = flowing && s.freeze < 100 ? Math.round([720, 2450, 7200][q]! * s.jetSpray / 100) : 0
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
-      if (!sprayCount && !drips) return
+      if (!sprayCount && !drips && !jets) return
       pass.setPipeline(variant(p.spray))
       // sprayVS reserves separate instance ranges for spray, bubbles
       // and four pairs of drops. Keep both views on the same IDs.
       if (sprayCount) pass.draw(6, mirror ? Math.floor(0.4 * sprayCount) : sprayCount)
       if (!mirror && sprayCount && s.bubbleRadius > 0) pass.draw(6, sprayCount, 0, 32768)
       if (drips) pass.draw(6, 8, 0, 65536)
+      if (jets) {
+        pass.draw(6, mirror ? Math.ceil(0.4 * jets) : jets, 0, 65544)
+        if (!mirror && s.bubbleRadius > 0) pass.draw(6, jets, 0, 98312)
+      }
     }
     const hearth = s.fire || sim.hearth.state !== 'Ready'
     const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100

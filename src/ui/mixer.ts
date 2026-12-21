@@ -9,7 +9,10 @@ import type { FallsAudio } from '../sim/sound'
 import { emit, SettingsPanel, type Field } from './fields'
 import { PinController } from './pins'
 import { revealSetting } from './reveal'
-import { editors, mixerAddress, type Editor } from './mixer-address'
+import { mixerAddress, type Editor } from './mixer-address'
+import { EffectRack } from './effect-rack'
+import { rackOrder } from '../sim/rack-edit'
+import type { RackEffect } from '../sim/effect-chains'
 import { soundPrograms } from './mix-programs'
 import './audio'
 import './preset-picker'
@@ -36,7 +39,7 @@ export class SoundMixer extends SettingsPanel {
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
     sampleRate: { type: Number },
     scene: {attribute:false}, base:{attribute:false},
-    track: {state:true}, mapping:{state:true}, restore:{state:true},
+    short: {state:true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin]
   declare reader?: MeterReader
@@ -48,6 +51,8 @@ export class SoundMixer extends SettingsPanel {
   declare private track: TrackId
   declare private mapping: Parameter
   declare private restore: Partial<Settings> | undefined
+  private readonly effects = new EffectRack(this)
+  declare private short?: boolean
   private audio?:FallsAudio
   private width = 0
   private readonly folded = new Set<string>()
@@ -125,7 +130,11 @@ export class SoundMixer extends SettingsPanel {
     const changing=track!==this.track
     if(changing && current) this.scrollByTrack.set(this.track,current.scrollTop)
     this.track=track
-    if(device) this.fold(device,false)
+    this.short=false
+    if(device) {
+      if (device==='EQ' || device==='Glue' || device==='Tape' || device==='Converter') this.effects.open(track,device)
+      else this.fold(device,false)
+    }
     const request=++this.selectionId
     await this.updateComplete
     // The children render at different depths. Wait until the whole rack has committed.
@@ -172,7 +181,9 @@ export class SoundMixer extends SettingsPanel {
     const id=this.track
     if(id==='Master')return
     const effects=Object.fromEntries(Object.entries(insertDefaults).filter(([k])=>insertOwners.get(k)?.id===id))
-    this.utility({...effects,...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
+    const effectChains = { ...(this.base??this.settings).effectChains }
+    delete effectChains[id]
+    this.utility({effectChains,...effects,...(isReturn(id)?{...resetTape(id),...resetReturn(id)}:resetStrip(id))})
   }
   private utilities(){
     const id=this.track
@@ -193,7 +204,7 @@ export class SoundMixer extends SettingsPanel {
     const solo=anySolo(s)||s.audioTapeASolo>=.5||s.audioTapeBSolo>=.5
     const muted=mixerBuses.some(({id})=>s[mixKey(id,'Mute')]>=.5)||s.audioTapeAMute>=.5||s.audioTapeBMute>=.5
     return html`<header>
-      <preset-picker compact subject="Sound" .recipes=${soundPrograms} .settings=${this.base??s}></preset-picker>
+      <preset-picker instant compact subject="Sound" .recipes=${soundPrograms} .settings=${this.base??s}></preset-picker>
       <div class="actions">
         ${this.restore?html`<button type="button" @click=${()=>{if(this.restore)this.tune(this.restore);this.restore=undefined}}>Undo change</button>`:nothing}
         <button type="button" class="solo" ?disabled=${!solo}
@@ -235,14 +246,9 @@ export class SoundMixer extends SettingsPanel {
         ${id==='Master'?this.transport():nothing}
     </mix-strip>`
   }
-  private editor(device:Editor){
+  private editor(device:Exclude<Editor,RackEffect>){
     const track=this.track,s=this.settings,enabled=this.audioState==='running',running=enabled&&!this.paused
     switch(device){
-      case 'EQ':return html`<eq-studio bus="audio" floating .settings=${s} .track=${track}
-        .pins=${this.pins} .sampleRate=${this.sampleRate} .running=${running}></eq-studio>`
-      case 'Glue':return html`<master-compressor .track=${track} .settings=${s} .running=${running} .pins=${this.pins}></master-compressor>`
-      case 'Tape':return html`<tape-studio .settings=${s} .track=${track} .pins=${this.pins} .running=${running}></tape-studio>`
-      case 'Converter':return html`<converter-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}></converter-device>`
       case 'Echo':return html`<echo-device .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
         @echo-stroke=${(event:CustomEvent<Partial<Settings>>)=>{this.restore=event.detail}}></echo-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
@@ -252,22 +258,26 @@ export class SoundMixer extends SettingsPanel {
         .enabled=${enabled} .paused=${this.paused} .audio=${this.audio}></sound-studio>`
     }
   }
-  private rack(){
+  private fixed(device:Exclude<Editor,RackEffect>, number:number) {
     const name=trackName(this.track)
-    return editors(this.track).map((device,index)=>{
-      const title=device==='Source'?name:titles[device]
-      const folded=this.folded.has(this.track+device)
-      return html`<rack-device role="region" data-device=${device}
-        aria-label=${name+' · '+titles[device]} .heading=${title} .number=${index+1} .folded=${folded}
-        @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
-        ${this.editor(device)}
-      </rack-device>`
-    })
+    const title=device==='Source'?name:titles[device]
+    const folded=this.folded.has(this.track+device)
+    return html`<rack-device role="region" data-device=${device}
+      aria-label=${name+' · '+titles[device]} .heading=${title} .number=${number} .folded=${folded}
+      @fold-device=${(e:CustomEvent<boolean>)=>this.fold(device,e.detail)}>
+      ${this.editor(device)}
+    </rack-device>`
+  }
+  private rack() {
+    const id = this.track
+    const first = id==='Master' ? 'Sound' : id==='TapeA' ? 'Echo' : id==='TapeB' ? 'Reverb' : 'Source'
+    return html`${this.fixed(first,1)}
+      ${this.effects.render(id, this.audioState==='running' && !this.paused, this.sampleRate)}
+      ${id==='Master' ? this.fixed('Limiter',rackOrder(this.base??this.settings,id).length + 2) : nothing}`
   }
   protected override render(){
     return html`${this.header()}
       <div class="console" @select-track=${(e:CustomEvent<TrackId>)=>this.show(e.detail)}
-        @focus-eq=${(e:CustomEvent<TrackId>)=>this.show(e.detail,'EQ')}
         @focus-mix=${(e:CustomEvent<Parameter>)=>{this.mapping=e.detail}}>
         <div class="channels">
           <div class="generators">${mixerBuses.map(({id},i)=>this.strip(id,i))}</div>
@@ -276,13 +286,15 @@ export class SoundMixer extends SettingsPanel {
         ${this.strip('Master')}
       </div>
       <div class="rack">
-        <strong>${trackName(this.track)}</strong>
-        <span>Signal chain</span>
-        ${this.utilities()}
+        <button class="chain-title" aria-expanded=${!this.short} aria-controls="devices"
+          title=${this.short?'Show devices':'Strips only'} @click=${()=>{this.short=!this.short}}>
+          <span aria-hidden="true">${this.short?'▸':'▾'}</span> ${trackName(this.track)} · Signal chain
+        </button>
+        ${this.short ? nothing : html`${this.effects.add(this.track)}${this.utilities()}`}
       </div>
-      <section class="editor" aria-label=${trackName(this.track)+' signal chain'}>
+      ${this.short ? nothing : html`<section id="devices" class="editor" aria-label=${trackName(this.track)+' signal chain'}>
         ${keyed(this.track,this.rack())}
-      </section>`
+      </section>`}`
   }
 }
 customElements.define('sound-mixer',SoundMixer)

@@ -14,6 +14,7 @@ import { frameTargets } from '../sim/performance'
 import { detail } from '../sim/settings'
 import { emit } from './fields'
 import { foundation } from './foundation'
+import controls from './styles/performance-controls.css'
 import style from './styles/device-limits.css'
 
 const edgeLabels = {
@@ -29,10 +30,10 @@ const edgeLabels = {
 }
 const effects = { hdr: 'HDR', trace: 'Ray tracing', shadows: 'Shadows', ao: 'Ambient occlusion' }
 const hints = {
-  'Ultra light': 'For older computers. Rebuild a 360p picture at up to 24 FPS with sky and water effects on a small budget.',
-  'Detail 30': 'Keep High water detail and shadows. Rebuild up to 1080p from a 67% render at up to 30 FPS.',
-  Battery: 'Up to 540p, Low detail, 24 FPS. Turns off shadows, HDR, ray tracing and ambient occlusion.',
-  Laptop: 'Up to 720p, Low detail, 30 FPS. Keeps shadows and skips three expensive effects.',
+  'Ultra light': '360p at up to 24 FPS. Draw fewer pixels on older computers.',
+  'Detail 30': 'High detail and shadows at 30 FPS with 67% render scale.',
+  Battery: 'Save power with Low detail, up to 540p and 24 FPS.',
+  Laptop: 'Up to 720p and 30 FPS with shadows and Low detail.',
   Balanced: 'Up to 1080p, High detail, 60 FPS and SDR.',
   Unrestricted: 'Use the scene settings and remove all device caps.',
 }
@@ -51,7 +52,7 @@ export class DeviceLimitsPanel extends LitElement {
     temporary: { type: Boolean },
     locked: { type: Boolean },
   }
-  static override styles = [...foundation, style]
+  static override styles = [...foundation, controls, style]
   declare limits: DeviceLimits
   declare actual?: string
   declare automatic: boolean
@@ -108,63 +109,119 @@ export class DeviceLimitsPanel extends LitElement {
     return 'Saved on this device'
   }
 
+  private profile() {
+    const current = this.automatic ? 'Auto fit' : profileName(this.limits)
+    const hint =
+      current === 'Auto fit'
+        ? 'Adjusts to measured frame times. Editing a limit turns off Auto fit.'
+        : current === 'Custom'
+          ? 'Your limits apply to all scenes and tours on this device.'
+          : hints[current]
+    return html`<div class="profile">
+      <div class="heading">
+        <label for="profile">Performance profile</label>
+        <small>${this.policy}</small>
+      </div>
+      <select id="profile" aria-label="Performance profile" aria-description=${hint}
+        title=${hint} @change=${this.chooseProfile}>
+        <option .selected=${current === 'Auto fit'}>Auto fit</option>
+        ${profileNames.map((name) => html`<option title=${hints[name]} .selected=${name === current}>${name}</option>`)}
+        <option disabled .selected=${current === 'Custom'}>Custom</option>
+      </select>
+      <div class="policy">
+        ${
+          this.automatic
+            ? html`<button class="command" type="button" @click=${this.autoFit}
+          title="Measure again from the opening quality.">Recheck</button>`
+            : nothing
+        }
+        ${
+          this.temporary || this.automatic
+            ? html`<button class="command" type="button" @click=${() => this.apply(this.limits)}
+          title="Stop adapting and save these limits for every scene on this device.">Keep these limits</button>`
+            : html`<small>${hint}</small>`
+        }
+      </div>
+    </div>`
+  }
+
+  private scaling() {
+    const { renderScale, sharpness } = this.limits
+    const native = renderScale === 100
+    return html`<section class="scaling" aria-label="Image scaling">
+      <div class="picture" aria-hidden="true" style=${'--size:' + renderScale + '%'}></div>
+      ${this.choice(
+        'renderScale',
+        'Render scale',
+        'Lower percentages draw fewer pixels, then rebuild the picture at the output size. Screenshots retain full detail.',
+        renderScales,
+        (value) => (value === 100 ? 'Native (100%)' : value + '%'),
+      )}
+      <label class="sharpness" title=${
+        native
+          ? 'Available below 100% render scale.'
+          : 'Sharpen reconstructed edges. Reduce this if the spray looks grainy.'
+      }>
+        <span>Sharpness <b>${native ? 'Off' : sharpness + '%'}</b></span>
+        <input aria-label="Reconstruction sharpness" type="range" min="0" max="100" step="1"
+          .value=${String(sharpness)} ?disabled=${native}
+          @input=${(e: Event) => this.apply({ sharpness: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+      </label>
+      <div class="output">
+        <span>${Math.round(renderScale ** 2 / 100)}% of output pixels</span>
+        <span>${this.actual}</span>
+      </div>
+    </section>`
+  }
+
   protected override render() {
     const limits = this.limits
-    const current = this.automatic ? 'Auto fit' : profileName(limits)
-    const hint = current === 'Auto fit'
-      ? 'Start sharp and adapt to measured frame times. Edit any limit to switch to manual control.'
-      : current === 'Custom' ? 'Your limits apply across scenes, tours and A/B mixes.' : hints[current]
-    return html`<fieldset ?disabled=${this.locked}>
-      <legend>Device limits</legend>
-      <span class="actual">${this.actual}</span>
-      <div class="profile">
-        <label title=${hint}>Performance profile
-          <select aria-label="Performance profile" aria-description=${hint} @change=${this.chooseProfile}>
-            <option .selected=${current === 'Auto fit'}>Auto fit</option>
-            ${profileNames.map((name) => html`<option title=${hints[name]} .selected=${name === current}>${name}</option>`)}
-            <option disabled .selected=${current === 'Custom'}>Custom</option>
-          </select>
-        </label>
-        ${this.automatic ? html`<button type="button" @click=${this.autoFit}
-          title="Measure again from the opening quality.">Recheck</button>` : nothing}
-      </div>
-      <div class="policy">
-        <small>${this.policy}</small>
-        ${this.temporary || this.automatic ? html`<button type="button" @click=${() => this.apply(limits)}
-          title="Use these limits for every scene and tour on this device.">Keep these limits</button>` : nothing}
-      </div>
-      ${this.software ? html`<small class="software">Software rendering detected. Check browser hardware acceleration.</small>` : nothing}
-      <div class="choices">
-        ${this.choice('edge', 'Resolution cap', 'Limit the longest edge in pixels. The image always fits the shape of your window.', maxEdges, (n) => (n ? edgeLabels[n] + ' · ' + n : edgeLabels[n]))}
-        ${this.choice('quality', 'Quality cap', 'Keep lower scene settings. Higher settings are limited to this detail level.', detail, (s) => (s === 'Ultra' ? 'No cap' : s))}
-        ${this.choice('fps', 'Frame cap', 'Limit new frames to save power. Actual speed depends on the display and the scene.', frameCaps, formatRate)}
+    return html`<fieldset ?disabled=${this.locked} aria-label="Device limits">
+      ${this.profile()}
+      <section class="limits" aria-label="Quality and frame rate">
         ${this.choice(
-          'target',
-          'Quality lock',
-          'Aim for this frame rate by adapting Auto resolution and the second view in a morph. The frame cap always wins.',
-          frameTargets.filter((hz) => !limits.fps || hz <= limits.fps),
+          'edge',
+          'Resolution cap',
+          'Limit the longest edge in pixels while keeping the window shape.',
+          maxEdges,
+          (n) => (n ? edgeLabels[n] + ' · ' + n : edgeLabels[n]),
+        )}
+        ${this.choice(
+          'quality',
+          'Quality cap',
+          'Allow detail up to this level. Scenes can still use a lower setting.',
+          detail,
+          (s) => (s === 'Ultra' ? 'No cap' : s),
+        )}
+        ${this.choice(
+          'fps',
+          'Frame cap',
+          'Limit new frames to save power. Actual speed depends on your display and the scene.',
+          frameCaps,
           formatRate,
         )}
         ${this.choice(
-          'renderScale',
-          'Render scale',
-          'Draw the world at a lower resolution and rebuild edges at the output size. Native skips this pass. Screenshots keep their full detail.',
-          renderScales,
-          (value) => (value === 100 ? 'Native' : `${value}% · ${Math.round(value ** 2 / 100)}% pixels`),
+          'target',
+          'Target FPS',
+          'Adapt Auto resolution and the second view in a blend to aim for this rate. The frame cap sets the maximum.',
+          frameTargets.filter((hz) => !limits.fps || hz <= limits.fps),
+          formatRate,
         )}
-        <label title="Add local contrast after reconstruction. Reduce it if the spray looks grainy.">
-          <span>Sharpness ${limits.renderScale === 100 ? '' : limits.sharpness + '%'}</span>
-          <input aria-label="Reconstruction sharpness" type="range" min="0" max="100" step="1"
-            .value=${String(limits.sharpness)} ?disabled=${limits.renderScale === 100}
-            @input=${(e: Event) => this.apply({ sharpness: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
-        </label>
-      </div>
-      <details>
-        <summary>Allowed effects</summary>
-        <div class="choices">
-          ${optionalPasses.map((key) => html`<label><input type="checkbox" .checked=${limits[key]} @change=${(e: Event) => this.apply({ [key]: (e.currentTarget as HTMLInputElement).checked })}/>${effects[key]}</label>`)}
+      </section>
+      ${this.scaling()}
+      <section aria-labelledby="effects">
+        <h3 id="effects">Allowed effects</h3>
+        <div class="effects">
+          ${optionalPasses.map(
+            (key) => html`<label>
+            <input type="checkbox" .checked=${limits[key]}
+              @change=${(e: Event) => this.apply({ [key]: (e.currentTarget as HTMLInputElement).checked })}>
+            ${effects[key]}
+          </label>`,
+          )}
         </div>
-      </details>
+      </section>
+      ${this.software ? html`<small>Software rendering detected. Check browser hardware acceleration.</small>` : nothing}
     </fieldset>`
   }
 }

@@ -29,6 +29,11 @@ select {
   background: transparent;
   border: 0;
 }
+/* Native menus can open outside the glass. Always pair ink and paper. */
+:where(optgroup, option) {
+  color: var(--desk-field-ink, #f3ffff);
+  background: var(--desk-field-bg, hsl(var(--tint, 186 37%) 11%));
+}
 button {
   display: inline-flex;
   align-items: center;
@@ -120,7 +125,7 @@ button:disabled {
 }
 @media (prefers-reduced-transparency: reduce) {
   .glass {
-    background: hsl(var(--tint) 9%);
+    background: var(--desk-paper, hsl(var(--tint) 9%));
     backdrop-filter: none;
   }
 }

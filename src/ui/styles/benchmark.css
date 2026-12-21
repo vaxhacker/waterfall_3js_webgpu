@@ -1,53 +1,70 @@
 :host {
   display: contents;
+}
+.glass {
   --gap-color: #ffad9e;
   --queue-color: #fbd680;
 }
+@container style(--desk-style: light) {
+  .glass { --gap-color: #760b08; --queue-color: #5c3800; }
+}
 dialog {
-  width: min(414px, 96vw);
-  max-height: 94dvh;
+  width: min(628px, 100vw - 20px);
+  height: min(526px, 100dvh - 24px);
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
   font-size: var(--ui-label);
   font-variant-numeric: tabular-nums;
+}
+dialog[open]:not(.run) { display: flex; flex-direction: column; }
+dialog > header {
+  flex: none;
+  min-height: 44px;
+  padding: 6px 10px 2px 19px;
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+studio-tabs {
+  flex: 1;
+  padding: 3px 9px 8px 18px;
+}
+studio-tabs > * {
+  padding-inline: 1px 5px;
 }
 dialog.run {
   margin: auto auto 3vh;
   width: min(475px, 94vw);
+  max-height: 91dvh;
+  height: auto;
+  padding: 14px;
+  overflow: auto;
 }
-dialog.run::backdrop {
-  background: transparent;
-}
-article {
+dialog.run::backdrop { background: transparent; }
+.progress, .monitor, .course, .diagnostics, .results, .readings {
   display: grid;
-  gap: 13px;
+  gap: 10px;
   grid-template-columns: minmax(0, 1fr);
 }
-label,
-.metrics,
-.row,
-.monitor header,
-.monitor footer {
+.metrics, .row, .tools, .monitor header, .monitor footer {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px 8px;
   flex-wrap: wrap;
   justify-content: space-between;
 }
 .metrics {
   color: var(--aqua);
   font-size: var(--ui-label);
+  font-weight: 600;
 }
-.readings {
-  display: grid;
-  gap: 6px;
+.readings, small {
   font-size: var(--ui-detail);
   overflow-wrap: anywhere;
 }
-.blocked {
-  color: var(--queue-color);
-}
-.gap {
-  color: var(--gap-color);
-}
+.readings { gap: 6px; }
+.blocked { color: var(--queue-color); }
+.gap { color: var(--gap-color); }
 .monitor {
   --lift: 110px;
   position: fixed;
@@ -59,7 +76,6 @@ label,
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  gap: 9px;
   padding: 10px 14px 14px;
   font-variant-numeric: tabular-nums;
   font-size: var(--ui-detail);
@@ -68,50 +84,86 @@ label,
   font-weight: 600;
   font-size: var(--ui-label);
 }
+.results button { justify-self: start; }
+.monitor header span { flex: 1; }
+.monitor footer button { flex: auto; }
 small {
-  font-size: var(--ui-detail);
-  line-height: 1.52;
+  display: block;
+  line-height: 1.45;
   color: var(--ui-muted);
 }
 output {
-  font-size: 26px;
+  font-size: 21px;
   color: var(--aqua);
   font-weight: 600;
-}
-select,
-footer button,
-.download {
-  border: 1px solid #ffffff35;
-  border-radius: 8px;
-  padding: 9px;
-  background: #10283188;
-  color: inherit;
-}
-footer button:first-child {
-  background: var(--aqua);
-  color: var(--ui-on-accent);
-  font-weight: 650;
-}
-.monitor footer button {
-  flex: auto;
 }
 flow-progress {
   width: 100%;
   height: 5px;
 }
-
+.course { gap: 14px; }
+.course > .row, .setup {
+  padding-bottom: 14px;
+  border-bottom: var(--ui-stroke);
+}
+.setup, .start {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, .82fr) minmax(0, 1fr);
+  gap: 8px 18px;
+}
+.setup label { display: grid; gap: 5px; }
+.setup small { margin-top: 4px; }
+ol {
+  margin: 0;
+  padding: 6px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  justify-content: space-between;
+  list-style-position: inside;
+}
+li::marker { color: var(--aqua); font-weight: 650; }
+.start {
+  grid-template-columns: minmax(0, 1fr) auto;
+  border-top: var(--ui-stroke);
+  padding-top: 16px;
+}
+.start .command {
+  min-width: 130px;
+  min-height: 40px;
+  border: 0;
+  color: var(--desk-pick-text, var(--ui-on-accent));
+  background: var(--desk-pick, var(--aqua));
+  font-weight: 650;
+}
+.start .command:enabled:hover { outline-color: currentColor; outline-offset: -4px; }
+.results {
+  border-bottom: var(--ui-stroke);
+  padding-bottom: 14px;
+  gap: 7px;
+}
+.diagnostics {
+  gap: 7px;
+}
+.tools small { flex: 1; }
+@container (max-width: 450px) {
+  .setup, .start { grid-template-columns: minmax(0, 1fr); }
+  .start .command { justify-self: end; }
+  ol { display: grid; padding: 0; }
+  .tools small { flex-basis: 100%; }
+}
+@media (max-width: 540px) {
+  dialog { height: calc(100dvh - 24px); }
+  studio-tabs { padding: 3px 5px 6px 10px; }
+  studio-tabs > * { padding-right: 0; }
+}
 @media (min-width: 811px) and (max-width: 1310px) and (min-height: 551px) {
-  .monitor {
-    --lift: 184px;
-  }
+  .monitor { --lift: 184px; }
 }
 @media (max-height: 550px) {
-  .monitor {
-    --lift: 8px;
-  }
+  .monitor { --lift: 8px; }
 }
-
-.course {
-  border-top: var(--ui-stroke);
-  padding-top: 12px;
+@media (max-height: 440px) {
+  dialog > header { min-height: 36px; padding-block: 0; }
 }

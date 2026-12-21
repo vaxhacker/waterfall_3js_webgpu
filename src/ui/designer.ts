@@ -1,159 +1,264 @@
-import { directionRecipes, cascadeDefaults } from '../sim/cascade'
-import './preset-picker'
-import { css, html, svg } from 'lit'
+import { html, svg } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { repeat } from 'lit/directives/repeat.js'
+import { directionRecipes, envelope } from '../sim/cascade'
+import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designer'
+import { nozzle, sputterValve } from '../sim/nozzle'
+import { controls, type Settings } from '../sim/settings'
+import { dialText, type DesignerDial } from './designer-dial'
+import type { DesignTransit } from './designer-flow'
 import {
-  designerDefaults,
-  designerUniforms,
-  ribbonRecipes,
-  waterfallShapes,
-  type WaterfallShape,
-} from '../sim/designer'
-import { SettingsPanel } from './fields'
+  designerBanks,
+  designerKeys,
+  mainDials,
+  nozzlePrograms,
+  waterfallPrograms,
+  type DesignerBank,
+  type DesignerDial as Dial,
+} from './designer-programs'
+import './company-seal'
+import './designer-screen'
+import { SettingsPanel, emit } from './fields'
+import { icon } from './icons'
+import { matchesRecipe } from './preset-picker'
+import styles from './styles/designer.css'
 
-const descriptions: Record<WaterfallShape, string> = {
-  Natural: 'Free fall with separate side jets and a gently widening base.',
-  Veil: 'A broad, fine sheet with shallow folds across its face.',
-  Horsetail: 'A narrow stream that pulls back toward the cliff.',
-  'Split fan': 'Two spreading wings with an open centre.',
-  Curtain: 'Parallel ribbons with deep folds and even spacing.',
-  Corkscrew: 'Twin ribbons wrap through one full turn.',
-  Hourglass: 'The sheet pinches to a narrow waist and opens again.',
-  Serpentine: 'A winding stream with two opposing bends.',
-  Bell: 'A forward arch that flares out just above the pool.',
-  Horseshoe: 'A curved rim sweeps around a deep, misty plunge pool.',
-  Victoria: 'Rock breaks divide a wide wall of water into uneven curtains.',
-  Multnomah: 'A tall first plunge feeds a lower cascade beneath an arched bridge.',
-  Latourell: 'A slender jet leaps clear of a wall of basalt columns.',
+export { designerKeys }
+const banks = Object.keys(designerBanks) as DesignerBank[]
+const groups = {
+  Waterfall: {
+    recipes: waterfallPrograms,
+    tip: 'Recall the complete design, including the nozzle and flow. Camera, liquid, lighting and modulation stay as they are.',
+  },
+  Ribbons: {
+    recipes: ribbonRecipes,
+    tip: 'Set ribbon spacing and texture. Even clears irregular edges while preserving the current split.',
+  },
+  Nozzle: {
+    recipes: nozzlePrograms,
+    tip: 'Set clear flow, sputter and spray together. Keeps the shape and ribbon spacing.',
+  },
+  Direction: {
+    recipes: directionRecipes,
+    tip: 'Reverse, hold or resume the fall. The linked river follows.',
+  },
+}
+type Group = keyof typeof groups
+const shapeHint = 'Choose the starting profile of the sheet. Keeps the current width, twist and other adjustments.'
+const descriptions: Record<DesignerBank, string> = {
+  Shape: 'Change the lip, waist and landing widths.',
+  Ribbons: 'Split the sheet and sculpt the spaces between the streams.',
+  Path: 'Bend, bow or twist the sheet in flight.',
+  Pulse: 'Shape each surge with attack, sustain and decay.',
+  Nozzle: 'Smooth the jet or break the feed into timed bursts.',
+  Spray: 'Place and steer the spray cone.',
 }
 
-// Small front elevations sampled from the same profiles as the shader.
-const smooth = (value: number) => {
-  const x = Math.max(0, Math.min(1, value))
-  return x * x * (3 - 2 * x)
+function dependency(key: Dial, s: Settings, bands: number, gap: number) {
+  if (key === 'laminarReach' || key === 'laminarRipple') return !s.laminar ? 'Laminar 0%' : ''
+  if (key === 'sputterHz' || key === 'sputterDuty' || key === 'sputterDrift') return !s.sputter ? 'Sputter 0%' : ''
+  if (key.startsWith('jet') && key !== 'jetSpray') return !s.jetSpray ? 'Spray 0%' : ''
+  if (key === 'attack' || key === 'hold' || key === 'decay') return !s.pulse ? 'Depth 0%' : ''
+  if (key === 'fallGap' && bands === 1) return '1 ribbon'
+  if (!gap && ['fallIrregularity', 'fallNotch', 'fallFray', 'fallTrickle'].includes(key)) return 'Gap closed'
+  if (key === 'fallNotch' && !s.fallIrregularity && !s.fallTrickle) return 'Even'
+  return ''
 }
-function sketch(shape: WaterfallShape) {
-  if (shape === 'Horseshoe')
-    return svg`<svg aria-hidden="true" viewBox="0 0 64 37" fill="none" stroke="currentColor">
-    <path d="M6 16C6 0 58 0 58 16M6 33C6 20 58 20 58 33" />
-    ${Array.from({ length: 17 }, (_, i) => {
-      const a = (Math.PI * i) / 16
-      return svg`<path d=${`M${32 - 26 * Math.cos(a)} ${16 - 12 * Math.sin(a)}v17`} />`
-    })}
-  </svg>`
-  if (shape === 'Multnomah')
-    return svg`<svg aria-hidden="true" viewBox="0 0 64 37" fill="none" stroke="currentColor">
-    <path d="M28 1Q33 12 27 24M31 1V24M34 1V24M36 1Q32 11 38 24M22 24H42M29 24L24 34M31 24L30 34M33 24V34M36 24L40 34M17 35H47" />
-    <path d="M8 18H56M9 24Q32 12 55 24" stroke-width="2" />
-  </svg>`
-  const [, width, waist, focus, bands, gap, turns, , , , wave] = designerUniforms({
-    ...designerDefaults,
-    waterfallShape: shape,
-  })
-  const count = bands * Math.ceil(12 / bands)
-  const strands = Array.from({ length: count }, (_, i) => {
-    const u = (i + 0.5) / count
-    const centre = (Math.floor(u * bands) + 0.5) / bands
-    return Array.from({ length: 21 }, (_, row) => {
-      const h = row / 20
-      const spread = 1 + (waist - 1) * smooth(h / focus) + (width - waist) * smooth((h - focus) / (1 - focus))
-      const lane = u - 0.5 + (centre - u) * gap * smooth(h * 4)
-      const span = shape === 'Victoria' ? 49 : shape === 'Latourell' ? 12 : 27
-      const x =
-        32 + 6 * wave * Math.sin(2 * Math.PI * h) + span * lane * spread * Math.cos(2 * Math.PI * turns * h)
-      return `${x.toFixed(1)},${2 + row * 1.5}`
-    }).join(' ')
-  })
-  return svg`<svg aria-hidden="true" viewBox="0 0 64 37" fill="none" stroke="currentColor" stroke-linecap="round">
-    <path d="M13 34h38m-33 2h9m4 0h13" opacity=".45"></path>
-    ${strands.map((points, i) => svg`<polyline points=${points} opacity=${i % 3 === 1 ? 0.45 : 0.92}></polyline>`)}
-  </svg>`
+
+// The gold trace is the timing at full depth. Cyan is the actual valve
+// or combined signal. Keep the timing legible when a depth crosses zero.
+function cycleTrace(s: Settings, valve: boolean) {
+  const seconds = valve ? Math.max(2, 1 / s.sputterHz) : s.attack + s.hold + s.decay
+  const ghost = valve
+    ? {
+        ...nozzle.defaults,
+        sputter: 100,
+        sputterHz: s.sputterHz,
+        sputterDuty: s.sputterDuty,
+        sputterDrift: s.sputterDrift,
+      }
+    : undefined
+  const envelopeShape = ghost ? undefined : { ...s, pulse: 100, sputter: 0 }
+  const shape = (time: number) => (envelopeShape ? envelope(time, envelopeShape) : sputterValve(time, ghost ?? s))
+  const current = (time: number) => (valve ? sputterValve(time, s) : envelope(time, s))
+  const trace = (signal: (t: number) => number) =>
+    Array.from({ length: 161 }, (_, i) => `${i},${(22 - 19 * signal((i * seconds) / 160)).toFixed(1)}`).join(' ')
+  const label = valve ? 'Sputter valve' : 'Pulse envelope'
+  const help = `Gold shows timing at full depth. Cyan shows the ${valve ? 'valve opening.' : 'combined pulse and valve opening.'}`
+  return html`<div class="cycle" data-tip=${help}>
+    ${svg`<svg role="img" aria-label=${label} viewBox="0 0 160 26" preserveAspectRatio="none">
+      <path d="M0 3H160M0 12.5H160M0 22H160M0 0V26M40 0V26M80 0V26M120 0V26M160 0V26"/>
+      <polyline points=${trace(shape)}/><polyline points=${trace(current)}/>
+    </svg>`}<span>${seconds.toFixed(2)} s</span>
+  </div>`
 }
-const tiles = waterfallShapes.map((shape) => ({ shape, sketch: sketch(shape) }))
 
 export class WaterfallDesigner extends SettingsPanel {
-  static override styles = [
-    ...super.styles,
-    css`
-      :host {
-        display: grid;
-        gap: 12px;
-        min-width: 0;
-      }
-      .shapes {
-        display: grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-        gap: 5px;
-      }
-      .shapes button:nth-last-child(-n + 4) {
-        grid-column: span 3;
-      }
-      .shapes button {
-        grid-column: span 2;
-        display: grid;
-        justify-items: center;
-        gap: 3px;
-        font-size: 11px;
-        padding: 7px 1px 6px;
-        border: 1px solid #d6fff824;
-        background: linear-gradient(150deg, #81ded70d, #000c161f);
-      }
-      .shapes svg {
-        height: 34px;
-        color: #9ecfcf;
-      }
-      .shapes button:hover,
-      .shapes button[aria-pressed='true'] {
-        border-color: var(--aqua);
-        background: #61eec91c;
-      }
-      .shapes button[aria-pressed='true'] svg {
-        color: var(--aqua);
-        filter: drop-shadow(0 0 4px #87ffee70);
-      }
-      h4 {
-        font-size: 12px;
-        font-weight: 600;
-        margin: 0;
-        padding-top: 12px;
-        border-top: 1px solid #ffffff21;
-      }
-      h4 small {
-        float: right;
-        color: var(--aqua);
-      }
-    `,
-  ]
+  static override properties = {
+    live: { attribute: false },
+    running: { type: Boolean },
+    readTime: { attribute: false },
+    readTransit: { attribute: false },
+    bank: { state: true },
+    selected: { state: true },
+  }
+  static override styles = [...super.styles, styles]
+  declare live?: Settings
+  declare running?: boolean
+  declare readTime?: () => number
+  declare readTransit?: () => DesignTransit | undefined
+  declare private bank: DesignerBank
+  declare private selected: Dial
+
+  constructor() {
+    super()
+    this.bank = 'Shape'
+    this.selected = 'flow'
+  }
+
+  /** Search and keyboard navigation share a single ownership map. */
+  async reveal(key: string) {
+    if (!designerKeys.some((id) => id === key)) return false
+    const bank = banks.find((name) => designerBanks[name].some((field) => field === key))
+    if (bank) this.bank = bank
+    await this.updateComplete
+    const dial = Array.from(this.renderRoot.querySelectorAll<DesignerDial>('designer-dial')).find(
+      (el) => el.param === key,
+    )
+    if (dial) await dial.updateComplete
+    const target =
+      dial?.shadowRoot?.querySelector('input') ??
+      this.renderRoot.querySelector<HTMLSelectElement>('select[data-setting="waterfallShape"]')
+    if (!target || (!dial && key !== 'waterfallShape')) return false
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    target.focus({ preventScroll: true })
+    await this.updateComplete
+    return true
+  }
+
+  private preset(group: Group) {
+    const { recipes, tip } = groups[group]
+    const items = Object.entries<Partial<Settings>>(recipes)
+    const current = items.find(([, patch]) => matchesRecipe(this.settings, patch))?.[0]
+    return html`<label class="selector">
+      <span>${group}</span>
+      <select aria-label=${`${group} preset`} aria-description=${tip} data-tip=${tip}
+        @change=${(e: Event) => {
+          const name = (e.currentTarget as HTMLSelectElement).value
+          const patch = items.find(([id]) => id === name)?.[1]
+          if (!patch || matchesRecipe(this.settings, patch)) return
+          this.tune({ ...patch })
+          emit(this, 'recipe-applied', name)
+        }}>
+        <option value="" ?hidden=${!!current} disabled .selected=${!current}>Custom</option>
+        ${items.map(([name]) => html`<option .selected=${name === current}>${name}</option>`)}
+      </select>${icon('down', 15)}
+    </label>`
+  }
+
+  private shape() {
+    return html`<label class="selector">
+      <span>Profile</span>
+      <select aria-label="Waterfall shape" data-setting="waterfallShape" aria-description=${shapeHint} data-tip=${shapeHint}
+        @change=${(e: Event) => {
+          const waterfallShape = waterfallShapes[(e.currentTarget as HTMLSelectElement).selectedIndex]
+          if (waterfallShape && waterfallShape !== this.settings.waterfallShape) this.tune({ waterfallShape })
+        }}>
+        ${waterfallShapes.map((name) => html`<option .selected=${this.settings.waterfallShape === name}>${name}</option>`)}
+      </select>${icon('down', 15)}
+    </label>`
+  }
+
+  private choose(bank: DesignerBank) {
+    if (this.bank === bank) return
+    this.bank = bank
+    this.selected = designerBanks[bank][0]
+  }
+  private async turn(event: KeyboardEvent) {
+    const index = banks.indexOf(this.bank)
+    const next =
+      event.key === 'Home'
+        ? 0
+        : event.key === 'End'
+          ? banks.length - 1
+          : event.key === 'ArrowRight'
+            ? index + 1
+            : event.key === 'ArrowLeft'
+              ? index - 1
+              : undefined
+    if (next === undefined) return
+    event.stopPropagation()
+    event.preventDefault()
+    this.choose(banks[(next + banks.length) % banks.length] ?? this.bank)
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus({ preventScroll: true })
+  }
   protected override render() {
-    const s = this.settings
-    const count = designerUniforms(s)[4]
-    return html`
-      <preset-picker .recipes=${directionRecipes} .settings=${s} subject="flow direction"></preset-picker>
-      ${this.sliders('fallDirection', 'fallSpread', 'fallSmoothing', 'fallDelay', 'fallFlutter')}
-      <div class="shapes" role="group" data-setting="waterfallShape" aria-label="Waterfall shape">
-        ${tiles.map(
-          ({ shape, sketch }) =>
-            html`<button
-              aria-pressed=${s.waterfallShape === shape}
-              aria-description=${descriptions[shape]}
-              data-tip=${descriptions[shape]}
-              @click=${() => this.tune({ waterfallShape: shape })}
-            >
-              ${sketch}${shape}
-            </button>`,
+    const s = this.settings,
+      live = this.live ?? s
+    const [, , , , count, gap] = designerUniforms(live)
+    const selected = this.selected
+    const text = controls[selected][0]
+    const dial = (key: Dial, large = false) => html`<designer-dial ?large=${large}
+      .param=${key} .value=${s[key]} .live=${live[key]} .count=${count}
+      .mapped=${!!s.routes[key]} .selected=${selected === key}
+      .inactive=${dependency(key, live, count, gap) || null}
+      @focusin=${() => {
+        this.selected = key
+      }}></designer-dial>`
+    const keys = designerBanks[this.bank]
+    return html`<article aria-label="Waterfall designer">
+      <header>
+        <company-seal></company-seal>
+        ${guard([s], () => [this.preset('Waterfall'), this.shape(), this.preset('Ribbons'), this.preset('Nozzle')])}
+      </header>
+      <section class="main" aria-label="Waterfall">
+        ${dial(mainDials[0], true)}${dial(mainDials[1], true)}
+        <designer-screen .bank=${this.bank} .settings=${s} .live=${live} .running=${this.running}
+          .readTime=${this.readTime} .readTransit=${this.readTransit}
+          @design-focus=${(event: CustomEvent<Dial>) => {
+            this.selected = event.detail
+          }}></designer-screen>
+        ${dial(mainDials[2], true)}${dial(mainDials[3], true)}
+      </section>
+      <nav role="tablist" aria-label="Waterfall controls" @keydown=${this.turn}>
+        ${banks.map(
+          (name) => html`<button type="button" role="tab" aria-selected=${name === this.bank}
+          id=${`bank-${name}`} aria-description=${descriptions[name]} aria-controls="bank"
+          tabindex=${name === this.bank ? 0 : -1}
+          @click=${() => this.choose(name)}>${name}</button>`,
         )}
-      </div>
-      <small>${descriptions[s.waterfallShape]} Slider adjustments carry across shapes.</small>
-      ${this.sliders('fallStrength', 'fallFlare', 'fallWaist', 'fallFocus')}
-      <h4>Ribbons <small>${s.fallBands ? '' : 'Auto · '}${count}</small></h4>
-      <preset-picker .recipes=${ribbonRecipes} .settings=${s} subject="ribbon spacing"></preset-picker>
-      ${this.sliders('fallBands', 'fallGap', 'fallPleat', 'fallGather')}
-      ${this.sliders('fallIrregularity', 'fallNotch', 'fallFray', 'fallTrickle')}
-      <h4>Flight path</h4>
-      ${this.sliders('fallTwist', 'fallBend', 'fallArch', 'fallWave')}
-      <button class="replay" @click=${() => this.tune({ ...designerDefaults, ...cascadeDefaults })}>
-        Reset waterfall design
-      </button>
-    `
+      </nav>
+      <section id="bank" role="tabpanel" aria-labelledby=${`bank-${this.bank}`} style=${`--count:${keys.length}`}>
+        ${repeat(
+          keys,
+          (key) => key,
+          (key) => dial(key),
+        )}
+      </section>
+      <footer>
+        <div class="routing">
+          <strong>${text}</strong>
+          <output aria-live="off">${dependency(selected, live, count, gap) || (s[selected] === live[selected] ? '' : '→ ') + dialText(selected, live[selected])}</output>
+          ${this.routing(selected, text)}
+        </div>
+        ${guard(
+          [
+            this.bank === 'Nozzle',
+            live.attack,
+            live.hold,
+            live.decay,
+            live.pulse,
+            live.sputter,
+            live.sputterHz,
+            live.sputterDuty,
+            live.sputterDrift,
+          ],
+          () => cycleTrace(live, this.bank === 'Nozzle'),
+        )}
+        ${guard([s.fallDirection], () => this.preset('Direction'))}
+      </footer>
+    </article>`
   }
 }
 customElements.define('waterfall-designer', WaterfallDesigner)

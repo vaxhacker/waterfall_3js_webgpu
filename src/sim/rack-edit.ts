@@ -1,0 +1,76 @@
+import { availableEffects, type RackEffect } from './effect-chains'
+import { deviceKeys, eqFields, isReturn, type TrackId } from './insert-design'
+import { outputEQDefaults } from './equalizer'
+import type { Settings } from './settings'
+
+export type InsertEdit = { add: RackEffect } | { remove: RackEffect } | { move: RackEffect; to: number }
+
+function tapePower(id: TrackId) {
+  return isReturn(id) ? (`audio${id}HeadBypass` as const) : deviceKeys(id).audioTapeBypass
+}
+
+/** Legacy scenes have every processor wired, most at unity or bypassed.
+ * Expose existing processing without editing the scene just by looking at it.
+ * Use the base settings, so a modulation crossing zero cannot move a device. */
+export function rackOrder(s: Settings, id: TrackId): readonly RackEffect[] {
+  const saved = s.effectChains?.[id]
+  if (saved) return saved
+  const keys = deviceKeys(id)
+  const routed = (key: keyof Settings) => !!s.routes?.[key as keyof Settings['routes']]
+  return availableEffects(id).filter((effect) => {
+    switch (effect) {
+      case 'Tape':
+        return s[tapePower(id)] < 0.5 || routed(tapePower(id))
+      case 'Converter':
+        return s.audioConverterBypass < 0.5 || routed('audioConverterBypass')
+      case 'Glue':
+        return s[keys.audioGlueMix] > 0 || routed(keys.audioGlueMix)
+      case 'EQ':
+        return eqFields.some((key) => s[keys[key]] !== outputEQDefaults[key] || routed(keys[key]))
+    }
+    return false
+  })
+}
+
+/** One atomic settings patch per gesture. Removing a module leaves its
+ * tuning available for reinsertion. The source and limiter have no slots. */
+export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Settings> | undefined {
+  const next = [...rackOrder(s, id)]
+  const patch: Partial<Settings> = {}
+  if ('add' in edit) {
+    const effect = edit.add
+    if (!availableEffects(id).includes(effect) || next.includes(effect)) return
+    next.push(effect)
+    const keys = deviceKeys(id)
+    switch (effect) {
+      case 'EQ':
+        patch[keys.audioEqBypass] = 0
+        if (!s[keys.audioEqMix]) patch[keys.audioEqMix] = 100
+        break
+      case 'Glue':
+        patch[keys.audioGlueBypass] = 0
+        if (!s[keys.audioGlueMix]) patch[keys.audioGlueMix] = 100
+        break
+      case 'Tape':
+        patch[tapePower(id)] = 0
+        if (!isReturn(id) && !s[keys.audioTapeMix]) patch[keys.audioTapeMix] = 100
+        break
+      case 'Converter':
+        patch.audioConverterBypass = 0
+        if (!s.audioConverterMix) patch.audioConverterMix = 100
+        break
+    }
+  } else if ('remove' in edit) {
+    const index = next.indexOf(edit.remove)
+    if (index < 0) return
+    next.splice(index, 1)
+  } else {
+    const from = next.indexOf(edit.move)
+    const to = edit.to
+    if (from < 0 || !Number.isInteger(to) || to < 0 || to >= next.length || from === to) return
+    next.splice(from, 1)
+    next.splice(to, 0, edit.move)
+  }
+  patch.effectChains = { ...s.effectChains, [id]: next }
+  return patch
+}

@@ -1,4 +1,5 @@
 import type { Field } from './fields'
+import { designerKeys } from './designer-programs'
 import type { Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
@@ -8,7 +9,7 @@ import { appearanceKeys } from './window-theme'
 import { orreryDefaults } from '../sim/orrery'
 import { rhythmControls } from '../sim/rhythm'
 import { drumDials, drumKeys } from '../sim/break-score'
-import { skyboxKeys } from '../sim/skybox-programs'
+import { skyboxEntry, skyboxKeys } from '../sim/skybox-programs'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
 import { resortKeys } from '../sim/resort'
@@ -42,6 +43,8 @@ export interface InstrumentSpec {
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
 export const instruments = {
+  designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
+  spectra: { title: 'SPECTRASCOPE', group: 'Sound', keys: [] },
   interface: { title: 'UI Settings', group: 'Interface', keys: appearanceKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: Object.keys(orreryDefaults) },
   skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
@@ -108,6 +111,8 @@ export const instrumentOn = (bus: Bus) => sources.get(bus)
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  const sky = skyboxEntry(key, s)
+  if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {
     return { focus: 'filter', hint: 'Choose a video format to edit strength and pixel size.' }
   }

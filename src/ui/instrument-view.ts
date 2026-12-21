@@ -4,6 +4,10 @@ import type { Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { FallsAudio } from '../sim/sound'
+import { EffectRack } from './effect-rack'
+import { trackName } from '../sim/insert-design'
+import './mix-strip'
+import rackStyles from './styles/app-rack.css'
 import { SettingsPanel } from './fields'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
@@ -29,6 +33,9 @@ import './mushikago'
 import './field-recorder'
 import './chant-studio'
 import './synth-studio'
+import './designer'
+import './spectra-scope'
+import type { DesignTransit } from './designer-flow'
 import './grain-studio'
 import './steel-pan'
 import './didgeridoo'
@@ -39,6 +46,8 @@ import './sankyoku'
 import './carrier-studio'
 
 const elements = {
+  designer: literal`waterfall-designer`,
+  spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
   skybox: literal`skybox-studio`,
@@ -75,21 +84,27 @@ const elements = {
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends SettingsPanel {
   static override properties: PropertyDeclarations = {
-    app: {},
+    standalone: {type:Boolean}, showStrip:{state:true}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
     playing: { type: Boolean },
     audible: { type: Boolean },
     readTime: { attribute: false },
+    readTransit: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
   }
+  static override styles = [...super.styles,rackStyles]
+  private readonly effects = new EffectRack(this)
+  declare standalone?: boolean
+  declare private showStrip?: boolean
   declare app: InstrumentId
   declare base?: Settings
   declare audio: FallsAudio
   declare playing: boolean
   declare audible: boolean
   declare readTime: () => number
+  declare readTransit?: () => DesignTransit
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
 
@@ -111,7 +126,30 @@ export class InstrumentView extends SettingsPanel {
       this.audio?.playVoice(voice, event.detail.note, event.detail.velocity)
   }
   protected override render() {
+    const track=this.spec.bus
+    if(!this.standalone || !track) return this.instrument()
+    return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
+      <div class="routing">
+        <button type="button" aria-controls="strip" aria-expanded=${!!this.showStrip}
+          @click=${()=>this.showStrip=!this.showStrip}>
+          <span aria-hidden="true">${this.showStrip?'▾':'▸'}</span> ${trackName(track)} · Channel
+        </button>
+        ${this.effects.add(track)}
+      </div>
+      <mix-strip horizontal id="strip" ?hidden=${!this.showStrip} .settings=${this.settings} .base=${this.base}
+        .track=${track} .reader=${this.showStrip && this.audible ? this.audio?.meterLevels : undefined}
+        .playback=${this.audible} .paused=${!this.playing}></mix-strip>
+      ${this.instrument()}
+      ${this.effects.render(track, this.playing && this.audible, this.audio?.sampleRate)}
+    </section>`
+  }
+  private instrument() {
     const tag = elements[this.app]
+    if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
+      .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
+    if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
+      .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`

@@ -134,6 +134,25 @@ export async function checkSkyboxBrowser(page) {
     console.log('Captured', name)
   }
   await shell.screenshot({ path: '.cache/skybox-instrument.png' })
+  const bank = app.getByLabel('Control bank', { exact: true })
+  const select = async (subject, name) => {
+    const before = await revision()
+    await app.getByLabel(`${subject} preset`, { exact: true }).selectOption(name)
+    await settle(before)
+    await dismissTip()
+  }
+  await select('Sky', 'Scoreboard')
+  await bank.selectOption('digital')
+  await shell.screenshot({ path: '.cache/skybox-terminal.png' })
+  await select('Sky', 'Polar night')
+  await bank.selectOption('suns')
+  await select('Suns', 'Triple system')
+  await select('Ice', 'Diamond dust')
+  await bank.selectOption('ice')
+  await shell.screenshot({ path: '.cache/skybox-companions.png' })
+  await bank.selectOption('second')
+  await shell.screenshot({ path: '.cache/skybox-suns.png' })
+  await bank.selectOption('source')
   for (const width of [650, 390, 270]) {
     await app.evaluate((el, w) => {
       el.style.width = `${w}px`

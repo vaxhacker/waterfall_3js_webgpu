@@ -1,0 +1,24 @@
+.app-chain {
+  container: studio-chain / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.routing {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.routing button {
+  background: transparent;
+  font-size: var(--ui-label);
+  font-weight: 600;
+}
+.routing span {
+  color: var(--aqua);
+}
+mix-strip[hidden] {
+  display: none;
+}

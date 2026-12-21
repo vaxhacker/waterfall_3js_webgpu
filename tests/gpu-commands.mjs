@@ -38,6 +38,8 @@ const { outputFiles } = await build({
       'sim/macro-dials',
       'sim/effect-chains',
       'sim/nozzle',
+      'sim/regional-weather',
+      'sim/weather-input',
       'sim/macros',
       'sim/macro-variations',
       'gpu/renderer',
@@ -103,8 +105,6 @@ const { outputFiles } = await build({
       'sim/share',
       'sim/equations',
       'sim/recipe',
-      'sim/regional-weather',
-      'sim/weather-input',
       'sim/modulation',
       'ui/water-light',
     ]

@@ -23,7 +23,7 @@ const { outputFiles } = await build({
    import './src/ui/inspector'
    import './src/ui/mixer'
    import {mixerPath,editors} from './src/ui/mixer-address'
-   import {deviceKeys} from './src/sim/insert-design'
+   import {channelIds,deviceKeys} from './src/sim/insert-design'
    import {instrumentIds,instruments} from './src/ui/instrument-catalog'
    import './src/ui/color-console'
    import './src/ui/studio-window'
@@ -68,7 +68,7 @@ const { outputFiles } = await build({
    import {presets} from './src/sim/settings'
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
-   window.model={revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -285,6 +285,7 @@ try {
     ),
   )
   await (await import('./light-panel.mjs')).checkLightPanel(page)
+  await (await import('./rack-ui.mjs')).checkRack(page)
   await (await import('./reverb-device.mjs')).checkReverbDevice(page)
   await (await import('./return-devices.mjs')).checkReturnDevices(page)
   await (await import('./converter-device.mjs')).checkConverter(page)
@@ -299,6 +300,8 @@ try {
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./droplets-device.mjs')).checkDroplets(page)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
+  await (await import('./designer-device.mjs')).checkDesigner(page)
+  await (await import('./spectra-device.mjs')).checkSpectra(page)
   await (await import('./skybox-device.mjs')).checkSkyboxDevice(page)
   await (await import('./aviary-device.mjs')).checkAviary(page)
   await (await import('./mushikago-device.mjs')).checkMushikago(page)
@@ -543,6 +546,10 @@ try {
     input.remove()
     const mixer=document.createElement('sound-mixer')
     mixer.settings={...inspector.settings,audioWander:10,audioArea:30}
+    // This pass enumerates every effect, including those absent from the first preset.
+    const allEffects = Object.fromEntries(['Master', ...window.model.channelIds].map(track=>[track, window.model.editors(track).filter(d =>
+        ['EQ','Tape','Glue','Converter'].includes(d))]))
+    mixer.settings.effectChains = allEffects
     document.body.append(mixer)
     await mixer.updateComplete
     const consoleRoot=mixer.shadowRoot
@@ -593,6 +600,34 @@ try {
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
+      if (app === 'interface') {
+        // The desktop-only effects include line pitch on striped title bars.
+        const saved = inspector.settings
+        view.settings = { ...saved, ...window.model.palette('Amiga Workbench') }
+        inspector.settings = view.settings
+        await view.updateComplete
+        await collect(view.shadowRoot)
+        inspector.settings = saved
+      }
+      if (app === 'designer') {
+        const device = view.shadowRoot.querySelector('waterfall-designer')
+        for (const tab of device.shadowRoot.querySelectorAll('[role="tab"]')) {
+          tab.click()
+          await device.updateComplete
+          await collect(view.shadowRoot)
+          for (const dial of device.shadowRoot.querySelectorAll('designer-dial')) {
+            await dial.updateComplete
+            const control = dial.shadowRoot.querySelector('input')
+            control.focus({preventScroll:true})
+            await device.updateComplete
+            const routes = device.shadowRoot.querySelector('parameter-routes')
+            await routes.updateComplete
+            if (routes.param === control.dataset.setting && routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5) {
+              mapped.add(routes.param)
+            }
+          }
+        }
+      }
       if (app === 'bash') {
         // Format controls appear once a video format is selected.
         view.settings = { ...inspector.settings, look: 'Photorealistic', filter: 'CRT' }

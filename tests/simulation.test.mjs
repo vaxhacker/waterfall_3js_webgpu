@@ -1,4 +1,6 @@
 import './weather-regions.test.mjs'
+import './designer.test.mjs'
+import './spectra.test.mjs'
 import './carrier.test.mjs'
 import './chant.test.mjs'
 import './synth.test.mjs'

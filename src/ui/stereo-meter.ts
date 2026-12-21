@@ -1,6 +1,4 @@
 import meterStyles from './styles/stereo-meter.css'
-import bridgeStyles from './styles/peak-dial.css'
-import { peakAngle, peakDial } from './peak-dial'
 import { html, LitElement, nothing } from 'lit'
 import type { MeterId, MeterReader } from '../sim/mixer'
 import { VisibleMeter } from './visible-meter'
@@ -25,7 +23,6 @@ export class StereoMeter extends LitElement {
   declare reader?: MeterReader
   declare graduated?: boolean
   declare vertical?: boolean
-  private needle: SVGPathElement | null = null
   private previous = 0
   private levels: [number, number] = [floor, floor]
   private holds: [number, number] = [floor, floor]
@@ -33,7 +30,7 @@ export class StereoMeter extends LitElement {
   private rails: HTMLElement[] = []
   private readout: HTMLElement | null = null
 
-  static override styles = [meterStyles, bridgeStyles]
+  static override styles = [meterStyles]
   constructor() {
     super()
     new VisibleMeter(this, 33, () => !!this.reader, () => this.tick(performance.now()))
@@ -41,7 +38,6 @@ export class StereoMeter extends LitElement {
   protected override updated() {
     this.rails = Array.from(this.renderRoot.querySelectorAll<HTMLElement>('.rail'))
     this.readout = this.vertical ? null : this.renderRoot.querySelector<HTMLElement>('.db')
-    this.needle = this.renderRoot.querySelector<SVGPathElement>('.needle')
     this.holds.fill(floor)
     this.previous = 0
     if (!this.reader) this.tick(performance.now())
@@ -51,7 +47,6 @@ export class StereoMeter extends LitElement {
     const elapsed = first ? 5 : (now - this.previous) / 1000
     this.previous = now
     const signal = this.reader?.(this.bus)
-    const last = Math.max(this.levels[0], this.levels[1])
     for (const i of channels) {
       const rail = this.rails[i]
       if (!rail) continue
@@ -70,9 +65,6 @@ export class StereoMeter extends LitElement {
       rail.setAttribute('aria-valuetext', level <= floor ? 'Silent' : `${level.toFixed(1)} dBFS`)
       this.levels[i] = level
     }
-    const level = Math.max(this.levels[0], this.levels[1])
-    if (this.needle && (first || level !== last))
-      this.needle.style.transform = `rotate(${peakAngle(level)}deg)`
     const peak = Math.max(this.holds[0], this.holds[1])
     if (this.readout) {
       const text = peak <= floor ? '−∞' : peak.toFixed(1)
@@ -81,7 +73,7 @@ export class StereoMeter extends LitElement {
     }
   }
   protected override render() {
-    return html`${this.vertical ? html`<div class="dial" ?data-lit=${!!this.reader}>${peakDial}</div>` : nothing}
+    return html`
       <div class="rows">
         ${['left', 'right'].map(
           (side) => html`
@@ -98,7 +90,7 @@ export class StereoMeter extends LitElement {
           `,
         )}
       </div>
-      <span class="db" aria-hidden="true">−∞</span>
+      ${this.vertical ? nothing : html`<span class="db" aria-hidden="true">−∞</span>`}
       ${this.graduated ? scale : nothing}`
   }
 }

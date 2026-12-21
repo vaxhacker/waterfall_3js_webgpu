@@ -91,6 +91,7 @@ button:disabled {
 color-measurements { flex: none; }
 .global[data-page="Tints"] .strength { display: none; }
 .strength { min-width: 0; min-height: 40px; }
+.strength[inert] { visibility: hidden; }
 .preview[slot="preview"] { background: var(--desk-surface, #10202c); }
 @container (width < 700px) {
   .global {

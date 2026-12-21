@@ -79,6 +79,50 @@ export class SceneCrossfader extends LitElement {
       <span><strong>${name}</strong>${icon('up', 14)}</span>
     </button>`
   }
+  private loops() {
+    const mix = this.mix
+    return html`<div class="loop-strip" ?data-loop=${mix.loop}>
+      <label class="pattern">Loop
+        <select aria-label="Loop pattern" title="Repeat a selected portion of the mix. Press Play in the A/B strip to begin."
+          @change=${(e: Event) => {
+            const value = (e.currentTarget as HTMLSelectElement).value
+            const pattern = sweepPatterns.find((v) => v === value)
+            if (pattern) mix.sweep = { ...mix.sweep, pattern }
+            mix.loop = pattern !== undefined
+            this.changed()
+          }}>
+          <option value="" .selected=${!mix.loop}>Off · one pass</option>
+          ${sweepPatterns.map((pattern) => html`<option value=${pattern} .selected=${mix.loop && mix.sweep.pattern === pattern}>${loopNames[pattern]}</option>`)}
+        </select>
+      </label>
+      ${
+        mix.loop
+          ? html`<span-slider label="Loop" .position=${mix.position} .from=${mix.sweep.from} .to=${mix.sweep.to}
+        @span-change=${(event: CustomEvent<Span>) => {
+          mix.sweep = { ...mix.sweep, ...event.detail }
+          this.changed()
+        }}
+      ></span-slider>
+      <div class="delay">
+        ${rangeField({
+          label: 'Delay',
+          name: 'Loop delay',
+          value: mix.sweep.delay,
+          min: 0,
+          max: 30,
+          step: 0.1,
+          unit: 's',
+          tip: 'Hold the last frame of each pass before restarting or reversing. Water and sound keep moving.',
+          change: (delay) => {
+            mix.sweep = { ...mix.sweep, delay }
+            this.changed()
+          },
+        })}
+      </div>`
+          : nothing
+      }
+    </div>`
+  }
   private options() {
     const mix = this.mix
     return html`<aside class="glass" aria-label="Mix settings">
@@ -139,45 +183,6 @@ export class SceneCrossfader extends LitElement {
           },
         })}
       </div>
-      <label class="row">Loop
-        <select aria-label="Loop pattern" title="Repeat a selected portion of the mix. Press Play in the A/B strip to begin."
-          @change=${(e: Event) => {
-            const value = (e.currentTarget as HTMLSelectElement).value
-            const pattern = sweepPatterns.find((v) => v === value)
-            if (pattern) mix.sweep = { ...mix.sweep, pattern }
-            mix.loop = pattern !== undefined
-            this.changed()
-          }}>
-          <option value="" .selected=${!mix.loop}>Off · one pass</option>
-          ${sweepPatterns.map((pattern) => html`<option value=${pattern} .selected=${mix.loop && mix.sweep.pattern === pattern}>${loopNames[pattern]}</option>`)}
-        </select>
-      </label>
-      ${
-        mix.loop
-          ? html`<span-slider label="Loop" .position=${mix.position} .from=${mix.sweep.from} .to=${mix.sweep.to}
-        @span-change=${(event: CustomEvent<Span>) => {
-          mix.sweep = { ...mix.sweep, ...event.detail }
-          this.changed()
-        }}
-      ></span-slider>
-      <div class="row">
-        ${rangeField({
-          label: 'Delay',
-          name: 'Loop delay',
-          value: mix.sweep.delay,
-          min: 0,
-          max: 30,
-          step: 0.1,
-          unit: 's',
-          tip: 'Hold the last frame of each pass before restarting or reversing. Water and sound keep moving.',
-          change: (delay) => {
-            mix.sweep = { ...mix.sweep, delay }
-            this.changed()
-          },
-        })}
-      </div>`
-          : nothing
-      }
       ${
         mix.coverage
           ? html`<p>${mix.side} holds the camera. Move toward ${opposite(mix.side)} to reveal it.
@@ -283,6 +288,7 @@ export class SceneCrossfader extends LitElement {
           Keep mix
         </button>
       </footer>
+      ${this.loops()}
       ${this.expanded ? this.options() : this.notice ? html`<div class="notice" role="status">${this.notice}</div>` : nothing}
     </section>`
   }

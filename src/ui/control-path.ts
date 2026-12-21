@@ -13,8 +13,9 @@ export class ControlPath extends LitElement {
   declare path?: string
   declare link?: boolean
   protected override render() {
-    const path = this.path ?? (this.field ? pathFor(this.field) : '')
-    const [panel] = path.split(' › ')
+    const source = this.path ?? (this.field ? pathFor(this.field) : '')
+    const path = source.replace(/^Color\b/, 'Apps › K0LORS')
+    const [panel] = source.split(' › ')
     const destination = panel === 'Input' || panel === 'Mixer' || panel === 'Color' || panel === 'Macros' || panel === 'Apps'
       ? panel.toLowerCase()
       : this.link || inspectorGroup(path) ? 'section' : undefined

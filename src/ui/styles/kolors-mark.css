@@ -1,0 +1,33 @@
+:host {
+  display: inline-grid;
+  grid-template-rows: 1fr 2px;
+  gap: 2px;
+  vertical-align: middle;
+  padding: 0.19em 0.35em 0.15em;
+  background: #11141c;
+  color: #f6e3ae;
+  font: italic 900 1.02em/1 Arial, sans-serif;
+  letter-spacing: 0.065em;
+  border-radius: 2px;
+  text-shadow: none;
+}
+@supports (background-clip: text) {
+  span {
+    color: transparent;
+    padding-inline-end: 0.1em;
+    background: linear-gradient(105deg, #ff7582 3%, #ffad5f 20%, #fbee77 38%, #6deabd 56%, #56d4ff 70%, #e29bff 93%);
+    background-clip: text;
+  }
+}
+i {
+  display: flex;
+  gap: 1px;
+  overflow: hidden;
+}
+b { flex: 1; background-color: var(--sample); }
+@media (prefers-reduced-motion:no-preference) {
+  b { transition: background-color 250ms linear; }
+}
+@media (forced-colors:active) {
+  span { background:none; color:CanvasText; }
+}

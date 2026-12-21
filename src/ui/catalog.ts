@@ -186,6 +186,8 @@ function colorTerms(key: string) {
   return key === 'gradeMix' || key === 'gradeBypass' ? 'color master grade' : 'color mask'
 }
 const synonyms: Partial<Record<Field, string>> = {
+  sun: 'sky sunlight azimuth lens flare spray rainbows sun azimuth',
+  elevation: 'sky sunlight lens flare spray rainbows',
   sundogs: 'double sun dogs mock suns parhelia parhelion ice crystals',
   sunBPower: 'double sun binary twin stars companion star',
   sunBTrack: 'orrery sidereal motion binary companion drift',

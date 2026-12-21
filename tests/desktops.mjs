@@ -11,12 +11,18 @@ function luminance(color) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b
 }
 
+// A selected button may have light text on dark fill or the reverse.
+function contrastRatio(foreground,background) {
+  const ratio = (luminance(foreground) + 0.05) / (luminance(background) + 0.05)
+  return Math.max(ratio,1/ratio)
+}
+
 export async function verifyDesktops(page) {
   await mkdir('.cache/desktop', { recursive: true })
   const button = (name) => page.getByRole('button', { name, exact: true })
   const { launcher } = await import('./app-launcher.mjs')
   await launcher(page.locator('cascade-lab')).choose('interface')
-  const field = page.getByLabel('Window theme', { exact: true })
+  const field = page.locator('studio-window#interface').getByLabel('Window theme', { exact: true })
   const groups = await field.locator('optgroup').evaluateAll((list) => list.map((x) => x.label))
   assert.deepEqual(groups, ['Glass', 'Early desktops', 'Windows', 'Macintosh'])
   const themes = await field.locator('optgroup:not(:first-child) option').allTextContents()
@@ -70,9 +76,8 @@ export async function verifyDesktops(page) {
         const style = getComputedStyle(el)
         return [style.color, style.backgroundColor]
       })
-      const contrastRatio = (luminance(background) + 0.05) / (luminance(foreground) + 0.05)
-      assert.ok(Math.max(contrastRatio, 1 / contrastRatio) >= 4.5, theme + ' macro button')
-      const contrast = (luminance(view.text) + 0.05) / (luminance(view.fill) + 0.05)
+      assert.ok(contrastRatio(foreground,background) >= 4.5, theme + ' macro button')
+      const contrast = contrastRatio(view.text,view.fill)
       assert.ok(contrast >= 4.5, `${theme} selected tab contrast ${contrast.toFixed(2)}`)
     }
     seen.add(view.bar)

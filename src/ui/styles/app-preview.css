@@ -25,3 +25,11 @@
 instrument-view {
   display: block;
 }
+
+/* K0LORS is a flex-based editor with a bounded scrollable work area. */
+.device:has(color-console) {
+  inline-size: 752px;
+}
+color-console {
+  block-size: 604px;
+}

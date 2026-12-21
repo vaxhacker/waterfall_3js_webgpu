@@ -52,7 +52,6 @@ import './splash'
 import './color'
 import './optics'
 import './texture'
-import './designer'
 import './pour'
 import './river'
 import './dye'
@@ -288,9 +287,7 @@ export class FlowInspector extends SettingsPanel {
       return html`
         ${this.control('liquid')}
         ${this.settings.liquid === 'Magma' ? this.sliders('magmaHeat', 'crust') : this.settings.liquid === 'Kool-Aid' ? this.sliders('sugar') : ''}
-        ${this.sliders('flow')}
         ${this.group('Liquid mixer', () => html`<liquid-mixer .settings=${this.settings} .pins=${this.pins}></liquid-mixer>`)}
-        ${this.group('Waterfall designer', () => html`<waterfall-designer .settings=${this.settings} .pins=${this.pins}></waterfall-designer>`)}
         ${this.group('Whirlpool', () => html`<preset-picker .recipes=${whirlRecipes} .settings=${this.settings} subject="whirlpool"></preset-picker>${this.sliders('whirlSpeed', 'whirlRadius', 'whirlX', 'whirlZ', 'whirlDraw', 'whirlDepth', 'whirlFoam', 'whirlArms')}`)}
         ${this.group('Upstream river', () => html`<river-controls .settings=${this.settings} .pins=${this.pins}></river-controls>`)}
         ${this.group('Dye & flow prints', () => html`<dye-controls .settings=${this.settings} .pins=${this.pins}></dye-controls>`)}
@@ -321,15 +318,6 @@ export class FlowInspector extends SettingsPanel {
           ` : this.slider('depth')}
           ${this.sliders('basin', 'opening', 'bankStart', 'swell', 'current', 'glass', 'clearWater', 'caustics', 'shoreFoam', 'normal', 'reflection')}
         `)}
-        ${this.group(
-          'Lip & envelope',
-          () =>
-            html`${this.sliders('lip', 'reach', 'breakup', 'pulse', 'attack', 'hold', 'decay')}
-              <small
-                >Raise envelope depth for a stronger pulse. At 100% the cascade cycles from zero to full
-                flow.</small
-              >`,
-        )}
         ${this.group('Pressure & flight', () => html`<flight-pressure .settings=${this.settings} .pins=${this.pins}></flight-pressure>`)}
         ${this.group('Falling water', () => html`<parameter-bank .bank=${nappeBank} .settings=${this.settings} .pins=${this.pins}></parameter-bank>`)}
         ${this.group('Water light & rainbows', () => html`
@@ -491,7 +479,7 @@ export class FlowInspector extends SettingsPanel {
             type="search"
             aria-label="Search settings"
             placeholder="Search settings"
-            aria-description="Search by name, section or option across Simulation, Color, Macros, Mixer and Input. Follow a path marked ↗ to jump there. Escape clears search."
+            aria-description="Search by name, section or option across Simulation, Apps, Macros, Mixer and Input. Follow a path marked ↗ to jump there. Escape clears search."
             .value=${this.query}
             @input=${(e: Event) => this.search((e.target as HTMLInputElement).value)}
             @keydown=${(e: KeyboardEvent) => {

@@ -1,0 +1,76 @@
+/* A menu sits over a moving image. Give the list and the closed field the
+   same opaque paper and ink even when the surrounding window is clear. */
+:host {
+  --field-fill: var(--desk-field-bg, hsl(var(--tint, 186 37%) 11%));
+  --field-ink: var(--desk-field-ink, #f3ffff);
+  --field-rule: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+select, button.command {
+  min-width: 0;
+  min-height: 36px;
+  font: inherit;
+  font-size: var(--ui-label);
+  color: var(--field-ink);
+  border: var(--field-rule);
+  border-radius: var(--ui-radius);
+  padding: 6px 10px;
+}
+select {
+  background: var(--field-fill);
+  box-shadow: var(--desk-field, inset 0 1px 3px #0003);
+  width: 100%;
+  text-overflow: ellipsis;
+}
+option {
+  background: var(--field-fill);
+  color: var(--field-ink);
+}
+option:disabled {
+  color: color-mix(in srgb, var(--field-ink) 65%, var(--field-fill));
+}
+select:enabled:is(:focus-visible,:hover) { border-color: var(--aqua); }
+button.command {
+  background: var(--desk-button-surface, #ffffff0a);
+  box-shadow: var(--desk-bevel, none);
+  color: var(--desk-field-ink, inherit);
+  font-weight: 550;
+  gap: 6px;
+}
+button.command:disabled { opacity: .72; }
+button.command:enabled:hover {
+  border-color: var(--aqua);
+  outline: 1px solid var(--aqua);
+  outline-offset: -2px;
+}
+button.command:enabled:active { box-shadow: var(--desk-field, inset 0 2px 4px #0004); }
+@media (pointer: fine) {
+  @supports (appearance: base-select) {
+    select, select::picker(select) { appearance: base-select; }
+    select { align-items: center; }
+    select::picker(select) {
+      color: var(--field-ink);
+      background: var(--field-fill);
+      box-shadow: 0 4px 16px #030d1744;
+      border: var(--field-rule);
+      border-radius: var(--ui-radius);
+      padding: 3px;
+      scrollbar-width: thin;
+      overscroll-behavior: contain;
+    }
+    option {
+      min-height: 31px;
+      border-radius: var(--desk-corner, 6px);
+      padding: 5px 10px 5px 6px;
+      cursor: pointer;
+    }
+    option:disabled { cursor: default; }
+    option:enabled:is(:hover,:focus) {
+      background: var(--desk-pick, var(--aqua));
+      color: var(--desk-pick-text, var(--ui-on-accent));
+      outline: 0;
+    }
+  }
+}
+@media (forced-colors: active) {
+  option:enabled:is(:hover,:focus) { outline: 1px solid Highlight; }
+}

@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict'
+
+/** The dedicated Designer has one map strip for the selected destination.
+ * Probe, fit, camera movement and navigation never change scene state. */
+export async function checkDesigner(page) {
+  const viewport = page.viewportSize()
+  const host = page.locator('#designer-test')
+  const settle = () =>
+    page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+        ),
+    )
+  await page.setViewportSize({ width: 1180, height: 840 })
+  await page.evaluate(() => {
+    const el = document.createElement('waterfall-designer')
+    el.id = 'designer-test'
+    el.style.cssText =
+      'position:fixed;top:6px;left:6px;width:min(904px,100vw - 12px);max-height:100dvh;overflow:auto;z-index:999'
+    const { defaults, applyPatch } = window.model
+    el.settings = { ...defaults, flow: 11, wind: 0.25, routes: { lip: 2 } }
+    el.pins = []
+    el.readTime = () => 1.8
+    el.changes = []
+    el.maps = []
+    el.addEventListener('tune', ({ detail }) => {
+      el.changes.push(detail)
+      el.settings = applyPatch(el.settings, detail)
+    })
+    el.addEventListener('map-lfo', ({ detail }) => el.maps.push(detail))
+    document.body.append(el)
+  })
+  const control = (role, name) => host.getByRole(role, { name, exact: true })
+  const preset = (name) => control('combobox', `${name} preset`)
+  const dial = (key) => host.locator(`designer-dial input[data-setting="${key}"]`)
+  const read = (key) => host.evaluate((el, key) => el.settings[key], key)
+  const writes = () => host.evaluate((el) => el.changes.length)
+  const canvas = host.locator('designer-screen canvas')
+  const image = async () => {
+    await settle()
+    return canvas.evaluate((node) => {
+      const pixels = node.getContext('2d').getImageData(0, 0, node.width, node.height).data
+      let code = 0
+      for (let i = 0; i < pixels.length; i += 17) code = (31 * code + pixels[i]) >>> 0
+      return code
+    })
+  }
+  const center = async (target) => {
+    const { x, y, width, height } = await target.boundingBox()
+    return [x + width / 2, y + height / 2]
+  }
+  try {
+    await settle()
+    assert.equal(await host.locator('button:has-text("Apply")').count(), 0)
+    const view = await image()
+    const [x, y] = await center(canvas)
+    await page.mouse.move(x, y)
+    assert.notEqual(await image(), view, 'probe changes pixels')
+    assert.notEqual(await canvas.getAttribute('data-probing'), null)
+    await page.mouse.move(1, 1)
+    assert.equal(await image(), view, 'probe clears')
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 96, y - 18, { steps: 7 })
+    await page.mouse.up()
+    await page.mouse.move(1, 1)
+    const rotated = await image()
+    assert.notEqual(rotated, view, 'orbit')
+    await canvas.press('Shift+ArrowDown')
+    const panned = await image()
+    assert.notEqual(panned, rotated, 'pan')
+    await canvas.press('=')
+    assert.notEqual(await image(), panned, 'zoom')
+    await control('button', 'Fit waterfall').click()
+    assert.notEqual(await image(), rotated, 'fit')
+    await control('button', 'Reset wireframe view').click()
+    await canvas.focus()
+    assert.equal(await image(), view, 'home')
+    await canvas.press('ArrowLeft')
+    await page.mouse.dblclick(x + 125, y + 30)
+    await page.mouse.move(1, 1)
+    assert.equal(await image(), view, 'double-click reset')
+    assert.equal(await writes(), 0)
+
+    // Change live inputs without moving the authored dial or editing it.
+    const initial = await dial('flow').boundingBox()
+    await host.evaluate((el) => {
+      el.live = { ...el.settings, flow: 2.8, fallTwist: 160 }
+    })
+    assert.notEqual(await image(), view)
+    assert.equal(await dial('flow').inputValue(), '11')
+    assert.match(await dial('flow').getAttribute('aria-valuetext'), /Live 2.8/)
+    await host.evaluate((el) => {
+      el.live = undefined
+    })
+    assert.equal(await image(), view)
+    const all = await host.evaluate(async (el) => {
+      const keys = new Set()
+      for (const tab of el.shadowRoot.querySelectorAll('[role=tab]')) {
+        tab.click()
+        await el.updateComplete
+        for (const dial of el.shadowRoot.querySelectorAll('designer-dial')) {
+          const key = dial.param
+          if (!(await el.reveal(key))) throw Error(`Missing control ${key}`)
+          const input = dial.shadowRoot.querySelector('input')
+          if (!input.matches(':focus') || !input.ariaLabel || !input.getAttribute('aria-description'))
+            throw Error(`Focus ${key}`)
+          const route = el.shadowRoot.querySelector('parameter-routes')
+          await route.updateComplete
+          if (route.param !== key || route.shadowRoot.querySelectorAll('.channels button[data-bit]').length !== 5)
+            throw Error(`Mapping target ${key}`)
+          keys.add(key)
+        }
+      }
+      if (!(await el.reveal('waterfallShape'))) throw Error('Missing profile')
+      return keys.size
+    })
+    assert.equal(all, 44)
+    assert.equal(await writes(), 0, 'search and navigation only')
+    assert.deepEqual(await dial('flow').boundingBox(), initial)
+
+    for (const group of ['Waterfall', 'Nozzle', 'Ribbons', 'Direction']) {
+      const field = preset(group)
+      const names = await field.locator('option:not([disabled])').allTextContents()
+      for (const name of names) {
+        if ((await field.inputValue()) === name) continue
+        const count = await writes()
+        await field.selectOption({ label: name })
+        assert.equal(await field.inputValue(), name)
+        assert.equal(await writes(), count + 1, `${group} / ${name}`)
+        await field.selectOption({ label: name })
+        assert.equal(await writes(), count + 1, 'repeated preset')
+      }
+    }
+    assert.equal(await read('wind'), 0.25)
+    assert.deepEqual(await read('routes'), { lip: 2 })
+    await preset('Waterfall').selectOption({ label: 'Natural' })
+    await control('tab', 'Shape').click()
+    await control('tab', 'Shape').press('ArrowRight')
+    assert.equal(await control('tab', 'Ribbons').getAttribute('aria-selected'), 'true')
+    await control('tab', 'Ribbons').press('Home')
+    await dial('lip').press('ArrowRight')
+    assert.equal(await read('lip'), 1.06)
+    const sidechain = control('button', 'Sidechain · Lip width')
+    await sidechain.press('ArrowDown')
+    const popover = control('group', 'Sidechain mapping · Lip width')
+    await popover.waitFor({ state: 'visible' })
+    const box = await popover.boundingBox()
+    assert.ok(box.y >= 0 && box.y + box.height <= page.viewportSize().height, 'SC editor fits the viewport')
+    await page.keyboard.press('Escape')
+    await sidechain.click()
+    assert.deepEqual(await host.evaluate((el) => el.maps.at(-1)), { key: 'lip', bit: 16 })
+    const exact = control('textbox', 'Exact value · Lip width')
+    await control('button', 'Edit value · Lip width').click()
+    await exact.fill('1.235')
+    await exact.press('Enter')
+    assert.equal(await read('lip'), 1.235)
+    assert.equal(await preset('Waterfall').inputValue(), '')
+    await control('button', 'Edit value · Lip width').click()
+    await exact.fill('.93')
+    await exact.press('Escape')
+    assert.equal(await read('lip'), 1.235)
+    await dial('lip').dblclick()
+    assert.equal(await read('lip'), 1.05)
+    const [fx, fy] = await center(dial('flow'))
+    await page.mouse.move(fx, fy)
+    await page.mouse.down()
+    const before = await image()
+    await page.mouse.move(fx, fy - 22, { steps: 4 })
+    const intermediate = await image()
+    await page.mouse.move(fx, fy - 48, { steps: 5 })
+    assert.notEqual(intermediate, before)
+    assert.notEqual(await image(), intermediate, 'water redraws during the drag')
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('flow'), 10.5)
+    assert.deepEqual(await dial('flow').boundingBox(), initial)
+
+    const handle = control('slider', 'Waist width handle')
+    const [wx, wy] = await center(handle)
+    await page.mouse.move(wx, wy)
+    await page.mouse.down()
+    await page.mouse.move(wx - 14, wy + 25, { steps: 5 })
+    assert.ok((await read('fallWaist')) > 1)
+    assert.ok((await read('fallFocus')) > 45)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await read('fallWaist'), 1)
+    assert.equal(await read('fallFocus'), 45)
+    await handle.press('ArrowDown')
+    assert.equal(await read('fallFocus'), 46)
+
+    for (const [width, height] of [
+      [1160, 560],
+      [658, 720],
+      [390, 820],
+      [320, 714],
+      [282, 630],
+    ]) {
+      await page.setViewportSize({ width, height })
+      const sizes = await host.evaluate(async (el) => {
+        const sizes = []
+        for (const tab of el.shadowRoot.querySelectorAll('[role=tab]')) {
+          tab.click()
+          await el.updateComplete
+          const chrome = el.shadowRoot.querySelector('designer-screen').getBoundingClientRect()
+          const bank = el.shadowRoot.querySelector('#bank').getBoundingClientRect()
+          if (el.scrollWidth > el.clientWidth + 1) throw Error(`horizontal overflow at ${innerWidth}`)
+          sizes.push([chrome.width, chrome.height, chrome.top, bank.top])
+        }
+        return sizes
+      })
+      for (const size of sizes) assert.deepEqual(size, sizes[0], `stable glass at ${width}`)
+    }
+  } finally {
+    await host.evaluate((el) => el.remove())
+    if (viewport) await page.setViewportSize(viewport)
+  }
+}

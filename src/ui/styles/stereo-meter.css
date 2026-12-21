@@ -75,3 +75,44 @@
 :host([compact]) .rail {
   height: 4px;
 }
+
+:host([vertical]) {
+  grid-template-columns: minmax(0,1fr);
+  align-self: stretch;
+  pointer-events: none;
+}
+:host([vertical]) .rows {
+  align-self: start;
+  justify-self: end;
+  display: flex;
+  gap: 2px;
+  height: var(--fader-length);
+  padding: 2px;
+  background: #0a0e0e;
+  border-radius: 2px;
+  box-sizing: border-box;
+  box-shadow: 0 1px 0 #fff3, 0 -1px 0 #141517;
+}
+:host([vertical]) .rail {
+  width: 5px;
+  height: auto;
+  border-radius: 0;
+  background: linear-gradient(to top, #1b3127 72%, #392d19 72% 91%, #3d1d17 91%);
+}
+:host([vertical]) .rail::before {
+  background: linear-gradient(to top, #3eb078, #85ff99 72%, #ffcf57 72% 86%, #ff9836 86% 91%, #ff4423 91%);
+  clip-path: inset(var(--empty, 100%) 0 0 0);
+}
+:host([vertical]) .rail::after {
+  background: repeating-linear-gradient(to top, transparent 0 3px, #0b1111bb 3px 4px);
+}
+:host([vertical]) .hold {
+  top: var(--hold, 100%);
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: #fffad9;
+}
+@media (forced-colors: active) {
+  :host([vertical]) { forced-color-adjust: none; }
+}

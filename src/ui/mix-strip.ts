@@ -1,4 +1,4 @@
-import { html, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyValues } from 'lit'
 import { busAudible, mixKey, mixerBuses, type Bus, type MeterReader, type Strip } from '../sim/mixer'
 import { isReturn, trackName, type TrackId } from '../sim/insert-design'
 import { auxKey, type TapeReturn } from '../sim/tape-design'
@@ -6,7 +6,6 @@ import type { Parameter, Settings } from '../sim/settings'
 import { returnStatus } from './return-status'
 import { emit, SettingsPanel } from './fields'
 import type { AudioFader } from './audio-fader'
-import './strip-eq'
 import './audio-fader'
 import './stereo-meter'
 import './device-power'
@@ -22,10 +21,11 @@ const returns = ['Pan'] as const
  * the same return. */
 export class MixStrip extends SettingsPanel {
   static override properties = {
-    track: { reflect:true }, selected: { type: Boolean, reflect: true },
+    horizontal: {type:Boolean,reflect:true}, track: { reflect:true }, selected: { type: Boolean, reflect: true },
     reader: { attribute: false }, scene:{attribute:false}, base:{attribute:false},
     sampleRate:{type:Number}, playback:{type:Boolean}, paused:{type:Boolean},
   }
+  declare horizontal?:boolean
   declare track: TrackId
   declare sampleRate?: number
   declare selected?: boolean
@@ -35,6 +35,16 @@ export class MixStrip extends SettingsPanel {
   declare scene?:unknown
   declare base?: Settings
   static override styles = [...super.styles, styles]
+  constructor() {
+    super()
+    this.addEventListener('click', event => {
+      for (const item of event.composedPath()) {
+        if (item === this) break
+        if (item instanceof Element && item.matches('button, input, select, a, audio-fader, device-power, [role="slider"]')) return
+      }
+      if(!this.horizontal) emit(this, 'select-track', this.track)
+    })
+  }
   private previous:Partial<Settings>|undefined
   protected override willUpdate(changed:PropertyValues<this>){
     if(changed.has('track')||changed.has('scene'))this.previous=undefined
@@ -57,7 +67,7 @@ export class MixStrip extends SettingsPanel {
     const id=this.track
     const field=id==='Master'?'audioLevel':isReturn(id)?
       auxKey(id,mode==='Pan'?mode:'Level'):mixKey(id,mode)
-    return html`<audio-fader mode=${mode} .master=${id==='Master'}
+    return html`<audio-fader .horizontal=${!!this.horizontal} mode=${mode} .master=${id==='Master'}
       .strip=${this.strip} .returnId=${isReturn(id)?id:undefined} .value=${this.settings[field]}
       @focusin=${(e:FocusEvent)=>this.route((e.currentTarget as AudioFader).key)}></audio-fader>`
   }
@@ -88,21 +98,20 @@ export class MixStrip extends SettingsPanel {
     const id=this.track, name=trackName(id), strip=this.strip
     const base = this.base ?? this.settings
     const on=strip?.sources.some(k=>base[k]>0)
-    return html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
+    return html`${this.horizontal ? nothing : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
-        @click=${()=>emit(this,'select-track',id)}>${name}</button>
+        @click=${()=>emit(this,'select-track',id)}>${name}</button>`}
       <div class="head">${strip?html`<device-power console label="Source" .accessible=${name+' source'}
         .enabled=${on} .hint=${on?'Turn off this sound generator. Keeps the channel settings.'
           :'Restore the source levels or start at 20%. Master audio, mute and solo stay unchanged.'}
         @power-change=${(e:CustomEvent<boolean>)=>this.sourcePower(strip,e.detail)}></device-power>`:
         id==='Master'?html`<slot name="transport"></slot>`:html`<span class="return">${id==='TapeA'?'Echo':'Reverb'}</span>`}
       </div>
-      <strip-eq .live=${!!this.selected && this.playback && !this.paused} .track=${id} .sampleRate=${this.sampleRate} .settings=${this.settings}></strip-eq>
       <div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
         (strip?feeds:returns).map(mode=>this.fader(mode))}</div>
       <span class="status">${this.reason()}</span>
       <div class="level">${this.fader('Dry')}</div>
-      <stereo-meter compact vertical .reader=${this.reader} .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
+      <stereo-meter compact ?vertical=${!this.horizontal} .reader=${this.reader} .bus=${id} .label=${strip?name+' dry':name}></stereo-meter>
       ${id==='Master'?html`<strong>Output</strong>`:html`<div class="gates">${this.gate(id,'Mute')}${this.gate(id,'Solo')}</div>`}
     `
   }

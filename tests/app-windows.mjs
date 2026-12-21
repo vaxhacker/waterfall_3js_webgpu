@@ -2,6 +2,8 @@ import { launcher, checkLauncher } from './app-launcher.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
+  designer:'waterfall-designer',
+  spectra:'spectra-scope',
   interface: 'interface-studio',
   metal: 'metal-studio',
   drone: 'drone-studio',

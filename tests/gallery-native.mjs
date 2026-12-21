@@ -35,7 +35,7 @@ async function bundle() {
     stdin: {
       resolveDir: process.cwd(),
       contents: `
-      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles } from './src/gpu/materials'
+      export { atlas, layers, streams, galaxy, MaterialStream, reliefFiles, hempMap } from './src/gpu/materials'
       export { reliefZoom } from './src/sim/reliefs'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -109,6 +109,15 @@ async function materials(m, device, side = 2048) {
     )
   }
   source.mipmaps(0, layers.length, 0)
+  const fan = source.hempTarget()
+  device.queue.writeTexture(
+    { texture: fan },
+    await pixels(m.hempMap, fan.width, fan.height * 2),
+    { bytesPerRow: fan.width * 4, rowsPerImage: fan.height },
+    [fan.width, fan.height, 2],
+  )
+  source.mipmaps(0, 2, 0, fan)
+  source.hempView = fan.createView()
   const reliefs = source.reliefTarget()
   const tile = source.reliefSide
   for (const [i, path] of m.reliefFiles.entries()) {
@@ -329,6 +338,7 @@ async function review(m, device, indices, variations) {
     readback.destroy()
     output.destroy()
     renderer.destroy()
+    m.streams.get(atlas).stop()
     atlas.destroy()
     sky.destroy()
   }

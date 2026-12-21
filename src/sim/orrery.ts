@@ -243,12 +243,14 @@ export const orrery = defineDials({
 export const orrerySwitches = {
   orreryEnabled: 'Orrery',
   orrerySolar: 'Solar orbit',
+  orreryPhaseLock: 'Manual phases',
 }
-export const orreryDefaults = { orreryEnabled: false, orrerySolar: false, ...orrery.defaults }
+export const orreryDefaults = { orreryEnabled: false, orrerySolar: false, orreryPhaseLock: false, ...orrery.defaults }
 export const orreryAdvice = {
   ...orrery.advice,
   orreryEnabled:
     'Drive the Sun, Moon, planet and pool tide from the model. Off restores manual disc positions, sizes and phases.',
+  orreryPhaseLock: 'Keep the lighting angles from the manual sky as the discs move. Switch off for phases and lunar shadows calculated from the Sun.',
   orrerySolar:
     'Orbit the planet around the Sun and observe it from a moving world. Off uses a nearby companion orbit around the observer.',
 }
@@ -407,8 +409,59 @@ function companion(axis: Axis, light: Axis, radius: number, gain: number) {
   return { ...body, light, phase, bounce }
 }
 
+// Manual sky and orbital sky share azimuth (clockwise from -Z) and altitude.
+// Matching the shot has an analytic solution. Place the observer on the
+// equator at equinox, then project each disc onto the inverse observer basis.
+// A circular polar orbit can pass through any unit vector, including a pole.
+function skyAxis(azimuth:number, elevation:number): Axis {
+  const a = azimuth * rad, h = elevation * rad
+  return [Math.sin(a)*Math.cos(h),Math.sin(h),-Math.cos(a)*Math.cos(h)]
+}
+function discPhase(phase:number, latitude:number) {
+  return .5+.5*Math.cos(phase*rad)*Math.cos(latitude*rad)
+}
+
+export function manualSky(s: Settings, seconds:number) {
+  const star=apparent(skyAxis(s.sun,s.elevation),s.sunRadius*.015/rad)
+  const moon=apparent(skyAxis(s.moonX+s.moonSpeed*seconds,s.moonY),s.moon)
+  const planet=apparent(skyAxis(s.longitude+s.orbitSpeed*seconds,s.latitude),s.planet)
+  return {
+    star, moon:{...moon,phase:discPhase(s.moonPhase,s.worldSunHeight)},
+    planet:{...planet,phase:discPhase(s.planetPhase,s.worldSunHeight)},
+    meridian:star.azimuth, day:0, hidden:0, eclipse:0, tide:0
+  }
+}
+
+export function matchCurrentSky(s: Settings, seconds:number): Orrery {
+  const {star,moon,planet} = manualSky(s,seconds)
+  const clock = s.orreryRate || orreryDefaults.orreryRate
+  const day = s.orreryDay+seconds*clock
+  const patch = {
+    ...orreryDefaults, orreryEnabled:true, orreryPhaseLock:true, orreryDay:s.orreryDay,
+    orreryRate:clock, orreryTilt:s.orreryTilt, orrerySpin:s.orrerySpin, orreryYear:s.orreryYear,
+    orreryMoonPeriod:s.orreryMoonPeriod, orreryPlanetPeriod:s.orreryPlanetPeriod,
+    orreryLatitude:0, orreryBearing:wrapDegrees(star.azimuth-90),
+    orrerySeason:advance(0,-day/s.orreryYear),
+    orreryHour:advance(star.altitude-90,-day*s.orrerySpin),
+    orrerySun:clamp(star.radius,.01,9)
+  }
+  const {horizontal} = observer(patch,day)
+  const x=horizontal([1,0,0]), y=horizontal([0,1,0]), z=horizontal([0,0,1])
+  for (const body of ['Planet','Moon'] as const) {
+    const {axis,radius} = body==='Planet'?planet:moon
+    const angle = Math.asin(clamp(dot(axis,z)))/rad
+    patch[`orrery${body}Radius`] = radius
+    patch[`orrery${body}Ecc`] = 0
+    patch[`orrery${body}Peri`] = 0
+    patch[`orrery${body}Node`] = Math.atan2(dot(axis,y),dot(axis,x))/rad
+    patch[`orrery${body}Inclination`] = 90
+    patch[`orrery${body}Mean`] = advance(angle,-day/patch[`orrery${body}Period`])
+  }
+  return patch
+}
+
 export function orreryAt(
-  s: Orrery & Pick<Settings, 'hardFloor' | 'sunlight' | 'moonLight' | 'planetLight' | 'worldPower'>,
+  s: Orrery & Pick<Settings, 'hardFloor' | 'sunlight' | 'moonLight' | 'planetLight' | 'worldPower' | 'moonPhase' | 'planetPhase' | 'worldSunHeight'>,
   seconds: number,
 ) {
   const day = s.orreryDay + seconds * s.orreryRate
@@ -443,7 +496,15 @@ export function orreryAt(
     planetGap,
     separation(moon.axis, planet.axis) / rad,
   )
-  const shadow = radiusAt(s.orreryShadow, m.distance, 80)
+  // An artist-lit disc keeps the phase that was visible at the handoff.
+  // Angular sizes, motion, solar occultation and tides still follow the clock.
+  if (s.orreryPhaseLock) {
+    moon.phase=discPhase(s.moonPhase,s.worldSunHeight)
+    planet.phase=discPhase(s.planetPhase,s.worldSunHeight)
+    moon.bounce=s.moonLight * Math.sin(moon.radius*rad)**2 * moon.phase * horizon(moon)
+    planet.bounce=s.planetLight * s.worldPower * Math.sin(planet.radius*rad)**2 * planet.phase * horizon(planet)
+  }
+  const shadow = s.orreryPhaseLock ? 0 : radiusAt(s.orreryShadow, m.distance, 80)
   const lunarGap = 180 - solarGap
   // Disc-average bounce uses the umbra plus half the penumbra in area.
   // The fragment shader resolves the moving penumbra on the actual face.
@@ -528,9 +589,9 @@ export function orreryUniforms(s: Settings, frame?: OrreryFrame) {
     s.sunlight,
     frame.daylight,
     frame.tide,
-    ...frame.planet.light,
+    ...(s.orreryPhaseLock ? [0,0,0] : frame.planet.light),
     +frame.behindSun,
-    ...frame.moon.light,
+    ...(s.orreryPhaseLock ? [0,0,0] : frame.moon.light),
     frame.shadow * rad,
   ]
 }

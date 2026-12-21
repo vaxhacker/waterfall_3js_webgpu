@@ -50,17 +50,21 @@ export async function checkSkyboxDevice(page) {
     assert.ok(await light.isVisible())
     assert.ok(await plane.isVisible())
     assert.equal(await screen.locator('[data-mode]').textContent(), 'Offline')
-    assert.equal(await host.locator('flow-slider').count(), 14)
-    assert.equal(await host.locator('flow-slider button[data-bit]').count(), 70)
+    assert.equal(await host.locator('flow-slider').count(), 19)
+    assert.equal(await host.locator('flow-slider button[data-bit]').count(), 95)
     for (const width of [902, 810, 755, 665, 650, 490, 390, 320, 270, 245]) {
       await page.setViewportSize({ width, height: 800 })
       if (width === 650) await host.evaluate((el) => el.theme('Aero glass'))
+      if (width === 390 && await page.evaluate(() => navigator.maxTouchPoints > 0)) {
+        await button('Pin Intensity').tap()
+        assert.deepEqual(await host.evaluate(el => el.signals.splice(0)), [['pin-setting', 'sunlight']])
+      }
       await host.screenshot({ path: `.cache/sky-ui-${width}.png` })
       const result = await host.evaluate((el) => {
         const items = [
           el,
           ...el.shadowRoot.querySelectorAll(
-            '.console,section,header,sky-screen,flow-slider,.bank,flow-select',
+            '.console,section,header,sky-screen,.rack,.row,flow-slider,.bank,flow-select,preset-picker',
           ),
         ]
         const issues = items
@@ -187,44 +191,128 @@ export async function checkSkyboxDevice(page) {
     await host.getByText('→ 2.32°/s', { exact: true }).waitFor()
     assert.equal(await read('skyDrift'), 1.335)
     await host.evaluate((el) => (el.live = undefined))
+    const bank = host.getByLabel('Control bank', { exact: true })
+    const sliders = () => host.locator('flow-slider').evaluateAll(list => list.map(slider => slider.param))
+    const choose = (name, value) => host.getByLabel(`${name} preset`, { exact: true }).selectOption(value)
+    const panel = screen.locator('.picture')
+    const before = await panel.boundingBox()
+    const jump = async (value) => {
+      const count = await writes()
+      await bank.selectOption(value)
+      assert.equal(await bank.inputValue(), value)
+      assert.deepEqual(await panel.boundingBox(), before)
+      assert.equal(await writes(), count)
+    }
     await picker.selectOption('Scoreboard')
     assert.equal((await read('routes')).skyDrift, 31)
-    assert.equal(await host.locator('.extra flow-slider').count(), 7)
-    const digital = await host.locator('flow-slider').evaluateAll((list) => list.map((el) => el.param))
-    assert.equal(new Set(digital).size, digital.length)
+    assert.equal((await sliders()).filter(k => k.startsWith('code')).length, 12)
+    await jump('digital')
+    await bank.press('Tab')
+    assert.equal(await host.locator('flow-slider:focus-within').evaluate(el => el.param), 'codeGlow')
+    await host.screenshot({ path: '.cache/sky-ui-terminal.png' })
+    await host.getByRole('slider', { name: 'Glow', exact: true }).press('Home')
+    assert.equal((await sliders()).filter(k => k.startsWith('code')).length, 2)
+    await undo.click()
+    assert.equal((await sliders()).filter(k => k.startsWith('code')).length, 12)
     await skybox.selectOption('ASCII sky')
-    assert.equal(await host.locator('.extra flow-slider').count(), 6)
+    assert.equal((await sliders()).filter(k => k.startsWith('code')).length, 11)
     await skybox.selectOption('Red eclipse')
-    assert.equal(await host.locator('.extra flow-slider').count(), 5)
+    assert.equal(await host.locator('.stars flow-slider').count(), 5)
+    await jump('stars')
     await host.evaluate((el) => {
-      el.settings = { ...el.settings, orreryEnabled: true }
+      el.settings = { ...el.settings, orreryEnabled: true, sunRadius: 2.3 }
     })
-    assert.equal(await host.locator('.extra flow-slider').count(), 4)
+    assert.equal(await host.locator('.stars flow-slider').count(), 4)
     assert.equal(await light.count(), 0)
-    const position = [await read('sun'), await read('elevation')]
+    for (const key of ['orreryBearing', 'orreryHour', 'orrerySun']) assert.ok((await sliders()).includes(key))
+    const sunKeys = ['sun', 'elevation', 'sunRadius', 'orreryEnabled', 'orrerySun', 'eclipse']
+    const position = await Promise.all(sunKeys.map(read))
     await picker.selectOption('High noon')
-    assert.deepEqual([await read('sun'), await read('elevation')], position)
-    assert.equal(await read('orreryEnabled'), true)
+    assert.deepEqual(await Promise.all(sunKeys.map(read)), position)
+    await jump('suns')
+    await choose('Suns', 'Triple system')
+    assert.ok((await sliders()).includes('sunCTrack'))
+    await host.evaluate((el) => {
+      el.settings = { ...el.settings, sunCTrack: 1 }
+    })
+    assert.equal(await host.getByLabel('Place third sun').count(), 0)
     await host.evaluate((el) => {
       el.settings = { ...el.settings, orreryEnabled: false }
     })
-    for (const name of await picker
-      .locator('option')
-      .evaluateAll((list) => list.map((el) => el.value).filter(Boolean))) {
+    assert.ok(!(await sliders()).includes('sunCTrack'))
+    const c = host.getByLabel('Place third sun', { exact: true })
+    const location = await c.boundingBox()
+    const bearing = await read('sunCAzimuth')
+    const altitude = await read('sunCAlt')
+    const px = location.x + location.width * .5
+    const py = location.y + location.height * .5
+    await page.mouse.move(px, py)
+    await page.mouse.down()
+    await page.mouse.move(px + before.width / 12, py - before.height / 6, { steps: 6 })
+    await page.mouse.up()
+    assert.equal(await read('sunCAzimuth'), bearing + 30)
+    assert.equal(await read('sunCAlt'), altitude + 18)
+    await undo.click()
+    assert.equal(await read('sunCAzimuth'), bearing)
+    assert.equal(await read('sunCAlt'), altitude)
+    await c.press('Shift+ArrowRight')
+    assert.equal(await read('sunCAzimuth'), bearing + .1)
+    await undo.click()
+    await jump('second')
+    await host.screenshot({ path: '.cache/sky-ui-suns.png' })
+    await jump('ice')
+    await choose('Ice', 'Diamond dust')
+    assert.ok((await sliders()).includes('parhelion'))
+    await host.screenshot({ path: '.cache/sky-ui-ice.png' })
+    await choose('Ice', 'Clear air')
+    assert.ok(!(await sliders()).includes('parhelion'))
+    await undo.click()
+    assert.ok((await sliders()).includes('parhelion'))
+    await jump('image')
+    const haze = host.getByRole('slider', { name: 'Haze', exact: true })
+    await choose('Haze', 'Clear horizon')
+    const anchor = await haze.boundingBox()
+    await haze.press('ArrowUp')
+    await haze.press('ArrowUp')
+    assert.deepEqual(await haze.boundingBox(), anchor)
+    assert.ok((await sliders()).includes('hazeClouds'))
+    await host.evaluate(el => { el.live = { ...el.settings, aerialHaze: 0, skyPower: 1.74 } })
+    assert.ok((await sliders()).includes('hazeClouds'))
+    assert.equal(await screen.locator('[data-channel=skyPower]').getAttribute('aria-valuenow'), '1.74')
+    await host.evaluate(el => { el.live = undefined })
+    await choose('Haze', 'Frost')
+    await choose('Digital sky', 'Cold boot')
+    assert.equal(await read('backdrop'), 'Matrix rain')
+    assert.equal(await read('codeSpeed'), -.55)
+    assert.equal(await read('hazeHue'), 210)
+    const all = await page.evaluate(() => window.model.instruments.skybox.keys)
+    const reached = new Set()
+    for (const backdrop of ['Matrix rain', 'Red eclipse']) {
+      for (const orreryEnabled of [false, true]) {
+        await host.evaluate((el, patch) => { el.settings = { ...el.settings, ...patch } }, { backdrop, orreryEnabled })
+        const controls = await sliders()
+        assert.equal(new Set(controls).size, controls.length)
+        const focused = await host.evaluate(async (el, keys) => {
+          const hits = []
+          for (const key of keys) {
+            const found = await window.model.revealSetting(el, key)
+            const root = el.shadowRoot.activeElement
+            if (found && (root?.param === key || root?.field === key)) hits.push(key)
+          }
+          return hits
+        }, ['backdrop', 'sky', ...controls])
+        for (const key of focused) reached.add(key)
+      }
+    }
+    assert.deepEqual(all.filter(k => !reached.has(k)), [])
+    await host.evaluate(el => { el.settings = { ...el.settings, orreryEnabled: false } })
+    for (const name of await picker.locator('option').evaluateAll(list => list.map(el => el.value).filter(Boolean))) {
       await picker.selectOption(name)
       assert.equal(await picker.inputValue(), name)
+      assert.deepEqual(await panel.boundingBox(), before)
     }
-    const expected = await host.evaluate((el) => [
-      ...[...el.shadowRoot.querySelectorAll('flow-slider')]
-        .filter((n) => !n.closest('.extra'))
-        .map((n) => n.param),
-      ...[...el.shadowRoot.querySelectorAll('flow-select')].map((n) => n.field),
-    ])
     for (const patch of await host.evaluate((el) => el.writes))
-      assert.ok(
-        Object.keys(patch).every((k) => expected.includes(k)),
-        'Sky edited an unlisted setting',
-      )
+      assert.ok(Object.keys(patch).every(k => all.includes(k)), 'Sky edited an unlisted setting')
     assert.ok(await host.evaluate((el) => !el.signals.some(([type]) => type.endsWith('audio'))))
     console.log('Skybox gestures, presets, undo, responsive layout, routing, pins and Orrery passed')
   } finally {
@@ -235,6 +323,8 @@ export async function checkSkyboxDevice(page) {
   const search = inspector.getByLabel('Search settings', { exact: true })
   await search.fill('SKYYB0X1000')
   const sky = await page.evaluate(() => window.model.instruments.skybox)
+  const more = inspector.getByRole('button', { name: 'Show more settings' })
+  while (await more.count()) await more.click()
   const keys = await inspector.locator('control-path').evaluateAll((list) => list.map((el) => el.field))
   assert.equal(keys[0], 'backdrop')
   assert.deepEqual(keys.slice().sort(), sky.keys.slice().sort())
@@ -251,6 +341,6 @@ export async function checkSkyboxDevice(page) {
   await jump.click()
   assert.equal(await inspector.evaluate((el) => el.testDestination), 'backdrop')
   await search.fill('Sun azimuth')
-  await inspector.getByRole('button', { name: 'World › Sky & sunlight · Sun azimuth', exact: true }).waitFor()
+  await inspector.getByRole('button', { name: 'Apps › SKYYB0X1000 · Sun azimuth', exact: true }).waitFor()
   await search.press('Escape')
 }

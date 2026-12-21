@@ -261,7 +261,7 @@ test('Equilibrium tide reaches two bulges and springs exceed neaps independently
 
 test('Every dial validates, has one owner and can reproduce each program without touching other fields', () => {
   const keys = Object.keys(m.orreryDefaults).sort()
-  assert.equal(keys.length, 28)
+  assert.equal(keys.length, 29)
   assert.deepEqual([...m.instruments.orrery.keys].sort(), keys)
   const legacy = { ...m.defaults }
   for (const key of keys) {

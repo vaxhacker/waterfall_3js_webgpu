@@ -35,7 +35,7 @@ export class StudioWindow extends LitElement {
     return html`<section class="glass" role="region" aria-label=${heading}>
       <header @dblclick=${this.motion.toggle}>
         <h2>
-          ${this.motion.handle(heading, html`${heading}<small>${this.subtitle}</small>`)}
+          ${this.motion.handle(heading, html`<slot name="wordmark">${heading}</slot><small>${this.subtitle}</small>`)}
         </h2>
         ${this.motion.foldControl(heading, 'content')}
         <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."

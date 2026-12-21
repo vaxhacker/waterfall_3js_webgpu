@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
-import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { deviceForAudit, globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
 
 const garden = m.preset(m.sceneIndex('Hemp Garden'))
 const forms = ['Regular hemp', 'Low screen of green', 'Tall stand', 'Northern Lights', 'Indica', 'Sativa']
@@ -44,6 +45,38 @@ test('Hemp Forest keeps its pitch as birds give way to keys, paired glass and ev
   assert.ok(dusk.audioCrickets && !dusk.audioCalls)
 })
 
+// Include the packed offsets in the position. Matching only the rest
+// positions can miss cracks that open up as fullness changes.
+function checkFlowers(vertices, { first, end }, miniature) {
+  const edges = new Map(), folds = new Set(), threads = []
+  const key = (i) => [vertices[i], vertices[i + 1], vertices[i + 2], vertices[i + 7] & 0x1fffff].join(',')
+  for (let i = first * 8; i < end * 8; i += 24) {
+    const part = vertices[i + 7] >> 21
+    if (part < 4 || part === 7) continue
+    const face = [key(i), key(i + 8), key(i + 16)]
+    if (part === 6) {
+      threads.push(face)
+      continue
+    }
+    for (const [j, a] of face.entries()) {
+      const b = face[(j + 1) % 3]
+      folds.add(a)
+      assert.notEqual(a, b)
+      const edge = a < b ? `${a}/${b}` : `${b}/${a}`
+      edges.set(edge, (edges.get(edge) ?? 0) + 1)
+    }
+  }
+  assert.ok(edges.size > 0)
+  for (const count of edges.values()) assert.equal(count, 2, 'Every edge of a bract joins two faces')
+  assert.equal(threads.length === 0, miniature)
+  // Filaments run from the bract outwards. Each triangle must share a
+  // position with the closed surface or a previous filament triangle.
+  for (const face of threads) {
+    assert.ok(face.some((corner) => folds.has(corner)))
+    for (const corner of face) folds.add(corner)
+  }
+}
+
 test('each canopy keeps the same sites, density runs and root anchors within the Classic triangle budget', () => {
   const key = m.fieldKey(garden)
   for (const miniature of [true, false]) {
@@ -56,6 +89,7 @@ test('each canopy keeps the same sites, density runs and root anchors within the
       assert.equal(m.fieldKey(s), m.fieldKey({ ...s, hemp: 0, hempWidth: 1.3, hempFlower: 16, hempResin: 2,
         hempTint: 98, hempFiber: 0, hempFlex: 0.1, hempHeight: 2, hempLeaf: 1.3 }))
       const { vertices: v, hemp, solidCount, withoutHemp } = m.landscapes.read(s, miniature)
+      checkFlowers(v, hemp[0], miniature)
       assert.equal(solidCount, original.solidCount)
       assert.equal(withoutHemp, original.withoutHemp)
       assert.ok(v.byteLength <= original.vertices.byteLength, hempForm)
@@ -131,4 +165,101 @@ test('live flower and width controls update shadows, while tint, fibers and tric
     maps.destroy()
   }
   assert.equal(device.log.live, 0)
+})
+
+test('the leaf sheet is compact, has alpha and identifies its CC0 source', async () => {
+  const file = 'src/materials/hemp/fan.webp'
+  const data = await readFile(file)
+  assert.ok(data.byteLength < 160 * 1024)
+  assert.equal(data.toString('ascii', 8, 16), 'WEBPVP8X')
+  assert.ok(data[20] & 0x10)
+  assert.deepEqual([1 + data.readUIntLE(24, 3), 1 + data.readUIntLE(27, 3)], [1024, 512])
+  const notices = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  assert.ok(notices.includes(file))
+  assert.ok(notices.includes('https://commons.wikimedia.org/wiki/File:Hemp_Leaf_High_Resolution.jpg'))
+})
+
+test('the optional scan loads once, shares its mips and casts a cutout shadow only on detailed forms', async (t) => {
+  const decoded = [], uploads = []
+  const browser = {
+    window: { setTimeout },
+    Image: class {
+      async decode() {
+        decoded.push(this.src)
+      }
+    },
+    createImageBitmap: async (_image, options) => {
+      assert.equal(options.premultiplyAlpha, 'none')
+      return { width: options.resizeWidth ?? 1024, height: options.resizeHeight ?? 512, close() {} }
+    },
+  }
+  for (const [name, value] of Object.entries(browser)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name)
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original)
+      else delete globalThis[name]
+    })
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+  }
+  const gpu = deviceForAudit()
+  gpu.pushErrorScope = () => {}
+  gpu.popErrorScope = async () => null
+  gpu.queue.onSubmittedWorkDone = async () => {}
+  gpu.queue.copyExternalImageToTexture = (source, dest, size) => uploads.push([source.origin, dest.origin, size])
+  const maps = await m.loadRock(gpu, () => {}, 512)
+  const stream = m.streamedMaps(maps)
+  const settle = () => stream.settle(new AbortController().signal)
+  const s = { ...garden, backdrop: m.horizons[0], quality: 'Low', planet: 0, moon: 0, orreryEnabled: false,
+    shadows: true, sway: 0, hemp: 100, hempForm: 'Indica' }
+  const sim = new m.Simulation()
+  const rig = new m.CameraRig()
+  rig.frame(s)
+  rig.update(16 / 9, s.fov, 0, s)
+  const output = gpu.createTexture({ size: [640, 360], format: 'rgba8unorm' })
+  const renderer = new m.Renderer(gpu, output.format, maps, s)
+  try {
+    stream.request({ ...s, hemp: 0 })
+    stream.request({ ...s, foliage: false })
+    stream.request({ ...s, hempForm: 'Classic fans' })
+    await settle()
+    assert.equal(stream.hempView, undefined)
+    assert.equal(decoded.length, 13) // preview plus the twelve terrain layers
+    decoded.length = uploads.length = gpu.log.dispatches.length = 0
+    const draw = (changes) => {
+      Object.assign(s, changes)
+      gpu.log.draws.length = gpu.log.uniforms.length = 0
+      renderer.render(output, rig, sim, s, 0)
+      const uniforms = gpu.log.uniforms.find((u) => u.length === globalsLength)
+      const shadow = gpu.log.draws.filter(([vs]) => vs === 'hempSun')
+      for (const [, fs, count, , first] of shadow) {
+        assert.equal(fs, 'fanCutout')
+        assert.ok(count > 0 && first >= renderer.hemp[0].first)
+      }
+      return [readGlobal(uniforms, 'living')[3], shadow.length > 0]
+    }
+    assert.deepEqual(draw({}), [0, false])
+    stream.request(s)
+    await settle()
+    const scan = stream.hempView.texture
+    assert.deepEqual(scan.size, [1024, 256, 2])
+    assert.equal(scan.mipLevelCount, 11)
+    assert.deepEqual(uploads, [[[0, 0], [0, 0, 0], [1024, 256]], [[0, 256], [0, 0, 1], [1024, 256]]])
+    const mips = gpu.log.dispatches.filter(([pass]) => pass === 'mip')
+    assert.equal(mips.length, 10)
+    assert.deepEqual(mips.at(-1).slice(1), [1, 1, 2])
+    assert.deepEqual(draw({}), [1, true])
+    assert.deepEqual(draw({ hempTint: 75, hempResin: 0 }), [1, false])
+    assert.deepEqual(draw({ hempWidth: 1.44 }), [1, true])
+    assert.deepEqual(draw({ hemp: 0 }), [0, false])
+    assert.deepEqual(draw({ hemp: 32 }), [1, true])
+    await settle()
+    assert.equal(decoded.length, 1)
+    assert.equal(renderer.assets.bankPasses[0].entries.find((entry) => entry.binding === 15).resource.texture, scan)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    stream.stop()
+    maps.destroy()
+  }
+  assert.equal(gpu.log.live, 0)
 })

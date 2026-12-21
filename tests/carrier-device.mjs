@@ -137,7 +137,7 @@ export async function checkCarrier(page) {
     assert.equal(await preset.inputValue(), 'Pure carrier')
     assert.equal(await count(), 0)
     const names = (await preset.locator('option').allTextContents()).slice(1)
-    assert.equal(names.length, 5)
+    assert.equal(names.length, 7)
     // The default tone already matches Pure carrier at level zero.
     await dial('Spread').press('ArrowLeft')
     for (const name of names) {

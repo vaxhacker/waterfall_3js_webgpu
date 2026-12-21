@@ -11,15 +11,16 @@
   position: relative;
   margin-top: 9px;
 }
-select {
+select, input[readonly] {
   appearance: none;
   border: 1px solid #ffffff21;
   border-radius: var(--desk-corner, 9px);
-  box-shadow: var(--desk-bevel, none);
+  box-shadow: var(--desk-field, none);
   background: var(--desk-field-bg, linear-gradient(#ffffff0d, #ffffff0d));
   color: var(--desk-field-ink, #f5fffc);
   cursor: pointer;
   padding: 0 32px 0 12px;
+  min-width: 0;
   width: 100%;
   height: 40px;
   font: inherit;
@@ -28,21 +29,56 @@ select {
 }
 optgroup,
 option {
-  background: var(--desk-field-bg, hsl(var(--tint) 11%));
+  color: var(--desk-field-ink, #f5fffc);
+  background: var(--desk-field-bg, hsl(var(--tint, 194 44%) 11%));
 }
 select:hover {
   background: var(--desk-field-bg, #ffffff18);
 }
-svg {
+.input svg {
   position: absolute;
   pointer-events: none;
   right: 12px;
   color: var(--desk-field-ink, inherit);
 }
-svg:first-child {
+.input svg:first-child {
   left: 12px;
   color: var(--aqua);
 }
-svg + select {
+.input svg + select {
   padding-left: 40px;
+}
+
+/* The arrow stays part of the one native select, including its hit area. */
+@container style(--control-scheme: light) or style(--control-scheme: dark) {
+  .input svg:last-child {
+    box-sizing: border-box;
+    right: 3px;
+    width: 29px;
+    height: 34px;
+    padding: 5px;
+    stroke-width: 2.5;
+    background: var(--desk-button-surface);
+    box-shadow: var(--desk-bevel);
+    border-radius: var(--desk-round);
+  }
+}
+@container style(--control-chrome: win1) or style(--control-chrome: win2) or
+           style(--control-chrome: win3) or style(--control-chrome: classic) or style(--control-chrome: motif) {
+  .input svg:last-child { background: var(--desk-paper); }
+  .input svg:last-child path { d: path('M4 8h16l-8 9Z'); stroke: none; fill: currentColor; }
+}
+@container style(--control-chrome: luna) {
+  .input svg:last-child {
+    color: #132e6e;
+    background: linear-gradient(130deg,#eef4fc,#abc7f4);
+    box-shadow: inset 0 0 0 1px #a0bde9;
+  }
+}
+@container style(--control-chrome: aqua) or style(--control-chrome: brushed) {
+  .input svg:last-child {
+    border-radius: 0 5px 5px 0;
+    color: #061731;
+    background: linear-gradient(#97c9ff,#eafaff 14%,#7ab5fb 47%,#3586ea 50%,#a1e0ff);
+  }
 }

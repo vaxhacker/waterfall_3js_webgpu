@@ -1,0 +1,205 @@
+import assert from 'node:assert/strict'
+import { build } from 'esbuild'
+
+// Measure an exact FFT line through the shipped analyser, including the
+// polarity case that disappears with a simple Web Audio mono downmix.
+async function checkCalibration(page) {
+  const {outputFiles} = await build({
+    entryPoints:['src/sim/spectra.ts'], bundle:true, write:false, target:'es2022', format:'esm',
+  })
+  const source = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+  const results = await page.evaluate(async source => {
+    const { openSpectra } = await import(source)
+    const results = []
+    for (const rate of [32000, 44100, 48000, 96000]) {
+      const ctx = new OfflineAudioContext(2, Math.round(rate * .5), rate)
+      const tap = ctx.createChannelMerger(2)
+      const tone = ctx.createOscillator()
+      tone.frequency.value = rate / 64
+      for (const ear of [0, 1]) {
+        const gain = ctx.createGain()
+        gain.gain.value = ear ? -.5 : .5
+        tone.connect(gain).connect(tap, 0, ear)
+      }
+      tap.connect(ctx.destination)
+      const reader = openSpectra(tap)
+      tone.start()
+      const output = await ctx.startRendering()
+      reader.read()
+      const frame = reader.frame
+      const { peak, rms, correlation } = frame.levels
+      results.push({ rate, peak, rms, correlation, strongest: frame.strongest,
+        out: Math.abs(output.getChannelData(0)[16]),
+        l: Math.max(...frame.l), r: Math.max(...frame.r), nyquist: frame.l.at(-1) })
+      reader.close()
+      reader.close()
+    }
+    return results
+  }, source)
+  for (const {rate, peak, rms, correlation, strongest, out, l, r, nyquist} of results) {
+    assert.equal(strongest, rate / 64)
+    assert.ok(Math.abs(out - .5) < .001 && Math.abs(peak - .5) < .001)
+    assert.ok(Math.abs(rms - Math.SQRT1_2 / 2) < .004)
+    assert.ok(Math.abs(correlation + 1) < .001)
+    assert.ok(Math.abs(l + 6.02) < .04 && Math.abs(r + 6.02) < .04)
+    if (rate === 32000) assert.equal(nyquist, -Infinity)
+  }
+  console.log('FFT level, peak, RMS, polarity, Nyquist and pass-through verified at four sample rates')
+}
+
+export async function checkSpectra(page, { artwork = false } = {}) {
+  await checkCalibration(page)
+  const host = page.locator('#spectra-test')
+  const source = host.getByRole('combobox', { name: 'Source', exact: true })
+  const view = host.getByRole('combobox', { name: 'View', exact: true })
+  const palette = host.getByRole('combobox', { name: 'Palette', exact: true })
+  const hold = host.getByRole('button', { name: 'Hold', exact: true })
+  const image = () => host.locator('.trace').evaluate(el => el.toDataURL())
+  const shot = async name => {
+    if (artwork) await host.screenshot({ path: '.cache/spectra-' + name + '.png' })
+  }
+  const signal = () => page.locator('#spectra-test[signal]').waitFor({ timeout: 3000 })
+  const water = '**/audio/water.wav'
+  const file = route => route.fulfill({ path: 'public/audio/water.wav', contentType: 'audio/wav' })
+  await page.route(water, file)
+  const oldSize = page.viewportSize()
+  const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
+  try {
+    await page.setViewportSize({width:1050,height:800})
+    await page.emulateMedia({reducedMotion:'no-preference'})
+    await page.evaluate(() => {
+      const el = document.createElement('spectra-scope')
+      const { defaults, updateWindowStyle, palette } = window.model
+      el.id = 'spectra-test'
+      el.style.cssText = 'position:fixed;inset:0 auto auto 0;width:902px;z-index:1000'
+      updateWindowStyle(el.style, { ...defaults, ...palette('Lagoon'), theme:'Lagoon' })
+      el.settings = { ...defaults, audioRoar: 48, audioSpray: 34, audioField: 45, audioBeat: 56,
+        audioCalls: 24, audioPad: 24, audioHammer: 0, audioBells: 34, audioLevel: 65 }
+      el.reads = 0
+      el.writes = []
+      el.audio = {state:'running',scopeTap(id) {el.reads++; return el.studio.scopeTap(id)}}
+      el.playing = true
+      el.audible = false
+      for (const name of ['tune','toggle-audio','get-audio','instrument-note','open-input','recipe-applied'])
+        el.addEventListener(name, () => el.writes.push(name))
+      document.body.append(el)
+    })
+    await host.locator('.trace').waitFor()
+    await shot('idle')
+    assert.ok(await hold.isDisabled())
+    await source.selectOption('Falls')
+    await view.selectOption('Ridges')
+    await page.waitForTimeout(130)
+    assert.equal(await host.evaluate(el => el.reads), 0)
+    await source.selectOption('Master')
+    await view.selectOption('Waterfall')
+    await source.click()
+    await page.keyboard.press('Escape')
+    await host.evaluate(async el => {
+      // Exercise the actual mixer, while keeping the test output silent.
+      const ctx = new AudioContext({sampleRate:48000})
+      el.ctx = ctx
+      const sink = ctx.createGain()
+      sink.gain.value = 0
+      sink.connect(ctx.destination)
+      el.studio = window.model.createStudio(ctx, sink)
+      el.studio.update(18, 0, el.settings, 0)
+      await ctx.resume()
+      await el.studio.ready
+      el.audible = true
+    })
+    await signal()
+    await page.waitForTimeout(artwork ? 4200 : 300)
+    await hold.click()
+    await page.mouse.move(1000,720)
+    await shot('wide')
+    const frozen = await image()
+    await page.waitForTimeout(140)
+    assert.equal(await image(), frozen)
+    const chart = host.getByRole('slider')
+    await chart.press('ArrowRight')
+    assert.equal(await chart.getAttribute('aria-valuenow'), '51')
+    assert.match(await chart.getAttribute('aria-valuetext'), /Hz.+dB/)
+    await shot('probe')
+    await chart.press('Escape')
+    await chart.blur()
+    assert.equal(await image(), frozen)
+    const box = await hold.boundingBox()
+    const all = await view.locator('option').evaluateAll(list => list.map(el => el.value))
+    assert.equal(all.length, 11)
+    for (const name of all) {
+      await view.selectOption(name)
+      await shot(name.replace(/[^a-z]/gi,''))
+      assert.deepEqual(await hold.boundingBox(), box)
+    }
+    await view.selectOption('Waterfall')
+    assert.equal(await image(), frozen)
+    const width = size => host.evaluate((el, w) => {el.style.width = w + 'px'}, size)
+    for (const w of [650,390,270,245]) {
+      await width(w)
+      await page.waitForTimeout(70)
+      await shot('narrow-' + w)
+      if (w === 245 && artwork) {
+        for (const name of all) {
+          await view.selectOption(name)
+          await shot('phone-' + name.replace(/[^a-z]/gi,''))
+        }
+        await view.selectOption('Waterfall')
+      }
+      assert.ok(await host.evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    }
+    await width(902)
+    await host.evaluate(el => {
+      const { defaults, updateWindowStyle, palette } = window.model
+      updateWindowStyle(el.style, { ...defaults, ...palette('Lagoon'), theme:'Lagoon' })
+      el.style.setProperty('--desk-style','light')
+      el.style.setProperty('--silver-ink','#000')
+      el.style.setProperty('--aqua','#0b334e')
+    })
+    await palette.selectOption('Firefall')
+    await page.waitForTimeout(80)
+    await shot('firefall')
+    assert.notEqual(await image(), frozen)
+    await source.selectOption('Steel')
+    assert.equal(await hold.getAttribute('aria-pressed'), 'false')
+    await page.waitForTimeout(160)
+    assert.equal(await host.evaluate(el => el.hasAttribute('signal')), false)
+    await source.selectOption('Falls')
+    await signal()
+    await host.evaluate(el => {el.style.display = 'none'})
+    await page.waitForTimeout(120)
+    const polls = await host.evaluate(el => el.reads)
+    await page.waitForTimeout(120)
+    assert.equal(await host.evaluate(el => el.reads), polls)
+    await host.evaluate(el => {el.style.display = 'block'})
+    await signal()
+    await host.evaluate(el => {
+      el.settings = {...el.settings, audioMixFallsMute:1}
+      el.studio.update(18, 0, el.settings, 0)
+    })
+    await page.locator('#spectra-test[signal]').waitFor({state:'detached',timeout:3000})
+    assert.match(await host.locator('.state').textContent(), /Muted/i)
+    assert.ok(await hold.isDisabled())
+    await source.selectOption('Master')
+    await signal()
+    await page.emulateMedia({reducedMotion:'reduce'})
+    await signal()
+    const before = await host.evaluate(el => el.reads)
+    await page.waitForTimeout(330)
+    const after = await host.evaluate(el => el.reads)
+    assert.ok(after > before && after - before <= 3)
+    await hold.click()
+    await host.evaluate(el => {el.playing = false})
+    assert.deepEqual(await host.evaluate(el => [el.writes, el.hasAttribute('signal')]), [[],false])
+    console.log('Spectrascope live mix, eleven views, local palettes, freeze, silent source, layout and visibility passed')
+  } finally {
+    if (await host.count()) await host.evaluate(async el => {
+      el.remove()
+      el.studio?.close()
+      if(el.ctx) await el.ctx.close()
+    })
+    await page.unroute(water,file)
+    await page.setViewportSize(oldSize)
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
+  }
+}

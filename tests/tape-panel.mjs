@@ -31,7 +31,7 @@ export async function checkTapePanel(page) {
     window.tapeCheck = state
     state.theme('Lagoon')
     desk.audioState = 'running'
-    desk.settings = { ...defaults, audioPad: 21, audioLevel: 44 }
+    desk.settings = { ...defaults, audioPad: 21, audioLevel: 44, effectChains: { Master:['Tape','EQ'], TapeA:['Tape','EQ'], TapeB:['Tape','EQ'] } }
     desk.reader = audio.meterLevels
     audio.update(desk.settings)
     root.addEventListener('get-audio', (e) => e.detail({ tapeMeter: rack.read, insert: audio.insert }))
@@ -58,8 +58,7 @@ export async function checkTapePanel(page) {
   const use = async (preset,label,name) => {
     await preset.getByRole('combobox',{name,exact:true}).selectOption({label})
     const confirm=preset.getByRole('button',{name:'Apply '+name})
-    if(name==='Sound preset')await confirm.click()
-    else assert.equal(await confirm.count(),0)
+    assert.equal(await confirm.count(),0)
   }
   const track=id=>mixer.locator('mix-strip[track="'+id+'"]')
   const setSend = async (id, key, value) => {

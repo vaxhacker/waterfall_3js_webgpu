@@ -617,7 +617,7 @@ async function checkLiveMaterial(page, app, desk, settle) {
 export async function checkColorWindow(page) {
   const app = page.locator('cascade-lab')
   const panel = app.locator('flow-inspector')
-  const launch = app.locator('studio-launch[kind=color] button')
+  const launch = app.locator('.utilities instrument-menu .trigger')
   const win = app.locator('studio-window#color')
   const desk = win.locator('color-console')
   const meter = desk.locator('color-scope')
@@ -635,6 +635,7 @@ export async function checkColorWindow(page) {
   // A software adapter can spend tens of seconds compiling the first
   // optional probe and grade shaders. Later samples use the normal cache.
   await launch.click()
+  await app.locator('.utilities [data-app=color]').click()
   await desk.getByRole('combobox',{name:'Material',exact:true}).waitFor()
   await desk.locator('color-measurements .live').waitFor()
   await page.mouse.move(1000, 480)
@@ -642,7 +643,7 @@ export async function checkColorWindow(page) {
   await checkLiveMaterial(page, app, desk, settle)
   await pageButton('Color EQ').click()
   await meter.getByRole('img', { name: /Scene hue distribution/ }).waitFor()
-  assert.equal(await launch.getAttribute('aria-expanded'), 'true')
+  assert.equal(await launch.getAttribute('aria-expanded'), 'false')
   const before = await meter.evaluate((el) => el.reading.hues.join())
   assert.equal(await meter.evaluate((el) => el.reading.samples), 192 * 112)
   await desk.getByLabel('Color EQ preset').selectOption({ label: 'Copper & teal' })
@@ -738,7 +739,7 @@ export async function checkColorWindow(page) {
   await settle()
   assert.equal(await app.evaluate((root) => root.lab.gradePreview?.kind), 'zone')
   assert.equal(await app.evaluate((root) => root.lab.renderer.sampledGrade), undefined)
-  await button('Fold Color').click()
+  await button('Fold K0LORS').click()
   await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.gradePreview)
   await settle()
   const plain = await copyWithoutClipboard(app)
@@ -749,7 +750,7 @@ export async function checkColorWindow(page) {
   const search = panel.getByLabel('Search settings')
   await search.fill('band 6 hue shift')
   await panel
-    .getByRole('button', { name: /Color › Color EQ › Band 6/ })
+    .getByRole('button', { name: /Apps › K0LORS › Color EQ › Band 6/ })
     .first()
     .click()
   const slider = desk.getByRole('slider', { name: 'Hue shift', exact: true })
@@ -790,7 +791,7 @@ export async function checkColorWindow(page) {
   await page.waitForFunction(()=>!document.querySelector('cascade-lab').lab.gradePreview)
   await button('Reset Color').click()
   assert.deepEqual(await values('gradeFloor', 'eq5Shift', 'paletteAmount', 'zoneSkyBlend'), [-8, 0, 0, 100])
-  await button('Close Color').click()
+  await button('Close K0LORS').click()
   await win.waitFor({ state: 'detached' })
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.keyboard.press('g')

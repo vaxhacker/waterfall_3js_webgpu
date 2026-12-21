@@ -2,6 +2,7 @@ import { beadShape } from '../sim/drop-profile'
 import { suspension } from '../sim/suspended'
 import { lensAdvice } from '../sim/lens'
 import { mixtureAdvice } from '../sim/liquid-mix'
+import { nozzle } from '../sim/nozzle'
 import { cascadeAdvice } from '../sim/cascade'
 import { frameAdvice } from '../sim/framing'
 import { illuminationAdvice } from '../sim/illumination'
@@ -165,6 +166,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...effectAdvice,
   ...opticsAdvice,
   ...cascadeAdvice,
+  ...nozzle.advice,
   ...mixtureAdvice,
   ...lensAdvice,
   ...textureAdvice,

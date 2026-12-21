@@ -22,6 +22,7 @@ import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
 import { mixtureDefaults } from './liquid-mix'
+import { nozzle } from './nozzle'
 import { cascadeDefaults } from './cascade'
 import { reliefs } from './reliefs'
 import { terraces } from './terraces'
@@ -163,6 +164,7 @@ export const lockGroups = {
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
+    ...keys(nozzle.defaults),
     'flow',
     'lip',
     'reach',

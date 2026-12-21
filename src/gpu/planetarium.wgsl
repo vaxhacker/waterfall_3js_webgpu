@@ -423,7 +423,7 @@ fn planetDisc(dir:vec3f,body:vec4f,phase:f32,primary:bool,pixel:f32,bg:vec3f)->v
   let coverage=1.-smoothstep(1.-aa,1.+aa,r);
   let sunHeight=g.worldShape.y;
   var sun=vec3f(sin(phase)*cos(sunHeight),sin(sunHeight),cos(phase)*cos(sunHeight));
-  if(g.orrery.x>0.){
+  if(g.orrery.x>0. && dot(g.planetSun.xyz,g.planetSun.xyz)>.5){
     sun=globeRay(local,select(g.moonSun.xyz,g.planetSun.xyz,primary));
   }
   let power=select(1.,g.worldLight.x,primary);

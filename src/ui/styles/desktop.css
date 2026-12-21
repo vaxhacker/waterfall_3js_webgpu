@@ -1,84 +1,294 @@
-/* Desktop treatments inherit the same panel contrast, radius, tint and focus
-   controls as glass. Title ornaments occupy empty room only. */
+/* The sample in Display uses a real studio-window. Keep the caption
+   treatment here so it also reaches Simulation and the other dialogs. */
 .glass > header:has(> h2) {
   background: var(--desk-bar, transparent);
   color: var(--desk-head-ink, inherit);
   box-shadow: var(--desk-head-fill, none);
 }
+.glass > header > h2 {
+  font-weight: var(--desk-title-weight, 600);
+  font-size: var(--desk-title-size, 17px);
+}
 .glass > header > h2 svg,
-.glass > header > b {
+.glass > header > b,
+.glass > header > .muted {
   color: var(--desk-head-ink, var(--aqua));
 }
-.glass > header > h2:after {
-  content: '';
-  min-width: 0;
-  flex: 1;
-  height: var(--desk-stripe-height, 0);
-  background: var(--desk-stripe, none);
-}
-.glass > header:has(> h2) button:hover {
-  color: var(--desk-ink, white);
-  background-color: var(--desk-text, var(--ui-hover));
-}
-button.square {
+.glass button.square {
+  background-image: var(--desk-control, none);
+  color: var(--silver-ink, inherit);
   box-shadow: var(--desk-button, none);
 }
-button.square:enabled:active,
-.glass button:enabled:active {
-  box-shadow: var(--desk-field, none);
-}
-@media (prefers-reduced-motion: no-preference) {
-  :is(section, dialog[open], aside).glass {
-    /* Keep one animation name for the lifetime of a window. Switching
-       from glass to a desktop must not launch the reveal a second time. */
-    animation: var(--desk-open, window-reveal 0ms steps(4, end));
-  }
-  @keyframes window-reveal {
-    from {
-      clip-path: inset(44% 48%);
-    }
-    60% {
-      clip-path: inset(0% 22%);
-    }
-    to {
-      clip-path: inset(0);
-    }
-  }
-}
-
-.glass header h2 {
-  font-weight: var(--desk-title-weight, 600);
-}
 :where(.glass) button:is(.square, [aria-pressed], [role='tab']) {
-  background-image: var(--desk-highlight, none);
   border-radius: var(--desk-round, var(--ui-radius));
 }
-:where(.glass) button:is(.square, [role='tab']):not(:disabled):active {
-  background-image: none;
-}
+.glass button.square:enabled:active,
 :where(.glass) button[aria-pressed='true'] {
   box-shadow: var(--desk-field, none);
 }
-.glass > header > .muted {
-  color: var(--desk-head-ink, var(--ui-muted));
+
+/* Restrict period field details to stock editors. Independent instruments
+   keep their own tracks, dropdown arrows and thumb geometry. */
+:host(flow-inspector) .glass,
+:host(studio-window:not(.instrument)) .glass { --control-chrome: var(--desk-chrome); --control-scheme: var(--desk-style); }
+
+/* The visual gadgets can be small. The hit targets remain full size.
+   The inherited chrome property also works across Lit shadow roots. */
+@container style(--desk-style: dark) or style(--desk-style: light) {
+  .glass > header:has(> h2) {
+    --gadget: var(--desk-button-surface);
+    --gadget-shadow: var(--desk-bevel);
+    --gadget-ink: var(--desk-field-ink);
+    padding: 2px 4px;
+    gap: 1px;
+  }
+  .glass > header:has(.handle) { min-height: 42px; }
+  .glass > header > h2 {
+    min-width: 0;
+    letter-spacing: 0;
+    padding-inline: 4px;
+  }
+  .glass > header .handle { min-width: 0; gap: 6px; overflow: hidden; }
+  .glass > header .handle small { flex-shrink: 1; opacity: 1; }
+  .glass > header .grip { display: none; }
+  .glass > header .muted { display: contents; }
+  .glass > header:has(h2) button.square {
+    position: relative;
+    width: 32px;
+    height: 34px;
+    color: var(--gadget-ink);
+    background: none;
+    box-shadow: none;
+    border-radius: 0;
+  }
+  .glass > header:has(h2) button.square::before {
+    content: '';
+    position: absolute;
+    inset: var(--gadget-inset, 5px 1px);
+    box-shadow: var(--gadget-shadow);
+    background: var(--gadget);
+    border-radius: var(--gadget-radius, 0);
+  }
+  .glass > header:has(h2) button.square > svg {
+    position: relative;
+    stroke-width: 3;
+  }
+  .glass > header:has(h2) button.square:hover::before {
+    filter: brightness(1.2);
+    outline: 1px solid currentColor;
+  }
+  .glass > header:has(h2) button.square:active::before {
+    filter: brightness(.8);
+    box-shadow: var(--desk-field);
+  }
+  .glass > header:has(h2) :focus-visible {
+    outline: 2px solid var(--desk-head-ink);
+    outline-offset: -2px;
+  }
 }
-.glass > header > .muted button.square {
-  color: var(--desk-field-ink, inherit);
-  background: var(--desk-button-surface, transparent);
-  box-shadow: var(--desk-bevel, none);
+
+@container style(--desk-chrome: workbench) or style(--desk-chrome: geos) or
+           style(--desk-chrome: gem) or style(--desk-chrome: motif) or
+           style(--desk-chrome: win1) or style(--desk-chrome: win2) or
+           style(--desk-chrome: win3) or style(--desk-chrome: system) or
+           style(--desk-chrome: platinum) or style(--desk-chrome: metro) {
+  .glass > header button.square:not([aria-expanded]) { order: -1; }
+  .glass > header .handle { justify-content: center; }
+  .glass > header .handle::before,
+  .glass > header .handle::after {
+    content: '';
+    flex: 1;
+    min-width: 0;
+    height: var(--desk-stripe-height);
+    background: var(--desk-stripe);
+  }
 }
-.glass > header > .muted button.square:hover {
-  color: var(--desk-ink, white);
-  background: var(--desk-text, var(--ui-hover));
+
+/* Windows 1 has a system box. In 2 the system menu uses a dash
+   and the minimize glyph is a full arrow. 3.x uses just the head. */
+@container style(--desk-chrome: win1) or style(--desk-chrome: win2) or style(--desk-chrome: win3) or
+           style(--desk-chrome: motif) {
+  .glass > header:has(h2) {
+    --gadget-inset: 2px 0;
+    --gadget: var(--desk-paper);
+    --gadget-ink: #000;
+    padding-inline: 1px;
+  }
+  .glass > header button.square svg { visibility: hidden; }
+  .glass > header button.square::after {
+    content: '';
+    position: absolute;
+    width: 16px;
+    height: 4px;
+    background: currentColor;
+  }
+  .glass > header button.square[aria-expanded]::after {
+    width: 14px;
+    height: 9px;
+    clip-path: polygon(0 0,100% 0,50% 100%);
+  }
+  .glass > header button.square[aria-expanded='false']::after { transform: rotate(180deg); }
 }
-.glass button.square {
-  background-image: var(--desk-control, var(--desk-highlight, none));
-  color: var(--silver-ink, inherit);
-  box-shadow: var(--desk-motion, var(--desk-button, none));
+@container style(--desk-chrome: win1) {
+  .glass > header:has(h2) { --gadget: #fffd67; }
+  .glass > header button.square:not([aria-expanded])::after {
+    height: 12px;
+    border: 2px solid;
+    border-top-width: 4px;
+    background: none;
+  }
 }
-.glass > header > .muted button.square:active {
-  box-shadow: var(--desk-field, none);
+@container style(--desk-chrome: win2) {
+  .glass > header button.square[aria-expanded]::after {
+    height: 16px;
+    clip-path: polygon(32% 0,68% 0,68% 50%,100% 50%,50% 100%,0 50%,32% 50%);
+  }
 }
-.glass header h2 {
-  font-size: var(--desk-title-size, 17px);
+
+@container style(--desk-chrome: workbench) or style(--desk-chrome: geos) or
+           style(--desk-chrome: gem) or style(--desk-chrome: system) or style(--desk-chrome: platinum) {
+  .glass > header:has(h2) {
+    --gadget-ink: var(--desk-head-ink);
+    --gadget-shadow: inset 0 0 0 2px currentColor;
+    --gadget-inset: 8px 7px;
+  }
+  .glass > header button.square:not([aria-expanded]) svg { visibility: hidden; }
+  .glass > header button.square:not([aria-expanded]):is(:hover, :focus-visible) svg { visibility: visible; }
+}
+@container style(--desk-chrome: workbench) {
+  .glass > header:has(h2) {
+    --gadget-inset: 5px 1px;
+    --gadget: #fff;
+    --gadget-shadow: inset 0 0 0 2px #0055aa, inset 0 0 0 5px white, inset 0 0 0 8px #0055aa;
+  }
+  .glass > header .handle::before { display: none; }
+  .glass > header button.square[aria-expanded] { --gadget-shadow: inset 0 0 0 2px #0055aa; }
+}
+@container style(--desk-chrome: platinum) {
+  .glass > header:has(h2) {
+    --gadget: linear-gradient(135deg,#aaa,#fff);
+    --gadget-shadow: 1px 1px white, -1px -1px #555, inset 0 0 0 1px #222;
+  }
+}
+
+/* Use the product's mark where the classic Windows caption has an
+   application icon. The entire title remains the drag handle. */
+@container style(--desk-chrome: classic) or style(--desk-chrome: luna) or
+           style(--desk-chrome: aero) or style(--desk-chrome: fluent) {
+  .glass > header .grip {
+    display: block;
+    width: 18px;
+    height: 18px;
+    opacity: 1;
+    background: var(--desk-badge) center/contain no-repeat;
+  }
+}
+@container style(--desk-chrome: classic) {
+  .glass > header:has(h2) {
+    --gadget: var(--desk-paper);
+    --gadget-inset: 6px 2px;
+    margin: 2px 2px 0;
+    min-height: 40px;
+    padding-inline: 3px;
+  }
+  .glass > header button.square[aria-expanded='true'] svg { transform: translateY(5px); }
+}
+@container style(--desk-chrome: luna) {
+  .glass:has(> header h2) { border-radius: var(--radius) var(--radius) min(2px,var(--radius)) min(2px,var(--radius)); }
+  .glass > header:has(h2) {
+    --gadget: linear-gradient(145deg,#fffd,#fff4 18%,transparent 58%,#0002);
+    --gadget-shadow: inset 0 0 0 1.5px white,inset 0 0 0 2.5px #0003,1px 1px 2px #0004;
+    --gadget-radius: 5px;
+    --gadget-inset: 3px 2px;
+    --gadget-ink: white;
+  }
+  .glass > header button.square:not([aria-expanded]) {
+    --gadget: linear-gradient(135deg,#ffb093,#ef704d 16%,#df3716 65%,#b42a0b);
+  }
+  .glass > header button.square[aria-expanded='true'] svg { transform: translateY(5px); }
+}
+@container style(--desk-chrome: aero) {
+  .glass > header:has(h2) {
+    --gadget: linear-gradient(#ffffffc7,#ffffff78 47%,#38628966 49%,#cdedff80);
+    --gadget-shadow: 0 0 0 1px #33414cbb, inset 0 0 0 1px #fff9;
+    --gadget-inset: 0 0 10px;
+    --gadget-radius: 0 0 0 5px;
+    --gadget-ink: #071423;
+    padding: 0 8px;
+  }
+  .glass > header button.square {
+    align-self: flex-start;
+    padding-bottom: 10px;
+  }
+  .glass > header:has(h2) button.square:not([aria-expanded]) {
+    width: 46px;
+    --gadget-ink: white;
+    --gadget-radius: 0 0 5px 0;
+    --gadget: linear-gradient(#f6b49c,#d77c62 47%,#ac3821 49%,#e9865d);
+  }
+}
+@container style(--desk-chrome: metro) or style(--desk-chrome: fluent) {
+  .glass > header:has(h2) {
+    --gadget: transparent;
+    --gadget-shadow: none;
+    --gadget-ink: currentColor;
+    --gadget-inset: 0;
+    --gadget-radius: 0;
+  }
+  .glass > header:has(h2) button.square:last-child { order: 0; }
+  .glass > header:has(h2) button.square svg { stroke-width: 1.5; }
+  .glass > header:has(h2) button.square:not([aria-expanded]):hover {
+    --gadget: #c42b1c;
+    color: white;
+  }
+}
+@container style(--desk-chrome: metro) {
+  .glass > header:has(h2) button.square:not([aria-expanded]) { --gadget: #b3372b; color: white; }
+}
+
+/* Mac OS X uses the two lights that correspond to real window actions. */
+@container style(--desk-chrome: aqua) or style(--desk-chrome: brushed) or style(--desk-chrome: dark) {
+  .glass > header:has(h2) {
+    --gadget: radial-gradient(ellipse at 50% 12%,#fff9,transparent 45%),linear-gradient(#c68a12,#ffc23b 59%,#ffed85);
+    --gadget-inset: 9px 5px;
+    --gadget-radius: 50%;
+    --gadget-shadow: inset 0 0 0 1px #0004,0 1px 0 #fff6;
+    --gadget-ink: #461708;
+  }
+  .glass > header .handle {
+    justify-content: center;
+    padding-right: clamp(0px, 100% - 225px, 50px);
+  }
+  .glass > header:has(h2) button.square {
+    order: -1;
+    width: 26px;
+  }
+  .glass > header:has(h2) button.square:not([aria-expanded]) {
+    order: -2;
+    --gadget: radial-gradient(ellipse at 50% 12%,#fff9,transparent 45%),linear-gradient(#c22c22,#ff514a 59%,#ffaba8);
+  }
+  .glass > header button.square svg { width: 14px; visibility: hidden; }
+  .glass > header:has(button.square:is(:hover,:focus-visible)) button.square svg { visibility: visible; }
+}
+@container style(--desk-chrome: dark) {
+  .glass > header:has(h2) {
+    --gadget: #ffbd2e;
+    --gadget-shadow: none;
+  }
+  .glass > header:has(h2) button.square:not([aria-expanded]) { --gadget: #ff5f57; }
+}
+@media (forced-colors: active) {
+  .glass > header button.square svg { visibility: visible; }
+  .glass > header button.square::after { display:none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(section, dialog[open], aside).glass {
+    /* Keep one animation name so a palette change never reopens a window. */
+    animation: var(--desk-open, window-reveal 0ms steps(4, end));
+  }
+  @keyframes window-reveal {
+    from { clip-path: inset(44% 48%); }
+    60% { clip-path: inset(0% 22%); }
+    to { clip-path: inset(0); }
+  }
 }
