@@ -4,6 +4,14 @@
 
 The two layouts below are proposals. This revision changes names, help and search. Scene browsing, tab names, saved scenes, URLs and pin identifiers stay intact.
 
+## Watershed
+
+**Watershed** (Y) opens beside Simulation and shows every setting in one window. It has four views. **This scene** is what Quick shows. **Changed** lists what differs from the scene as it loaded, with the old value and a way back. **Favorites** are the same pins as in Simulation. **All** is a tree with the real controls inside its open folders, at the full width of the window. On a phone the tree shows one folder at a time.
+
+Add your own tags with the button beside any setting, then search or filter by them. Tags stay in this browser and are kept by setting key, so moving a setting to another folder does not lose them. The tree follows the generated setting locations. An effect that is not in its mixer chain takes one row, and opening a folder never changes the scene.
+
+`node tests/watershed.mjs` compares each folder of the Simulation panel with its place in Watershed, and fails if a control, button, note or picture is missing there.
+
 ## Why “Audio input & sidechain”
 
 “Audio visualizer” describes a result you can get from the six music scenes. The same panel also responds to a microphone, a file, the generated mix or water moving in silence. A sidechain uses that signal to move connected sliders. Mixer controls what you hear.
