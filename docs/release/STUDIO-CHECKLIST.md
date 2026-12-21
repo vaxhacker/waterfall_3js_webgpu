@@ -4,13 +4,13 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
-## Preview 21 · in review
+## Preview 21 · published
 
 - [x] [Beamz](../reviews/LIGHT-21.md). Check aim, position, glow, celestial shafts and fixture circuits for 78 settings. Compare Moon off and new moon plus six fixture looks.
 - [x] [ALT4R](../reviews/LIGHT-21.md#alt4r). Turn the preview without changing the shot, vary 11 controls and compare 184 reference readbacks across seven scenes.
 - [x] [SCENE.EXE and JUL1A FRACTER](../reviews/LIGHT-21.md#sceneexe). Preserve material sends. Compare 37 frames at one time, both bypasses, zero mixes and all 18 programs.
 - [x] Verify 1,068 Node passes, two GPU skips, 22 native WebGPU passes, 6,859 controls, 6,711 mappings and 328 toolbar layouts. Compact controls and startup passed. After one native crash during rock impact, the test now waits for completion and releases its resources. Eight isolated reruns and the complete native suite passed on software rendering. The cause of the crash remains unconfirmed.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 0c0bbb9](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0c0bbb9) on [Pages 72bdbbe](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/72bdbbe). The public URL served Preview 21, build `edb78e6331f526d0`. All 98 hosted files matched the release byte for byte.
 
 ## Preview 20 · published
 
