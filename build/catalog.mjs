@@ -2,6 +2,7 @@
 // A generated index keeps the static GitHub catalog independent of WebGPU.
 import { build } from 'esbuild'
 import { brand } from './identity.mjs'
+import { sceneReview } from './scene-review.mjs'
 import { macroGuide } from './macro-guide.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
@@ -100,6 +101,7 @@ if (process.argv.includes('--check')) {
   if ((await readFile('docs/CATALOG.md', 'utf8')) !== text)
     throw new Error('The catalog changed. Run npm run catalog.')
 } else await writeFile('docs/CATALOG.md', text)
+await sceneReview({ sceneCatalog, presetURL, tours, cell }, process.argv.includes('--check'))
 await macroGuide(
   { sceneCatalog, preset, presetURL, cell, macros, macroVariations, controls },
   process.argv.includes('--check'),

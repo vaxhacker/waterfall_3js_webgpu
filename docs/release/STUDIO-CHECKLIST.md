@@ -6,6 +6,12 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Next in testing
 
+- [ ] **Macro presets.** Replace the Variations editor, locks and pads with a single scene-specific preset list. Show a bar for each fader. Recall positions on selection and preserve custom names, ranges, routes and earlier saves. Group the picture and musical controls when the scene calls for it.
+- [ ] **One final Astra Max pass per scene.** Use the [complete scene queue](../reviews/SCENE-FINAL.md) for each opening, motion, water, lighting, sound design, at least six macro presets, tags, performance and tour joins. Keep the earlier gallery sign-off separate.
+- [ ] **Stacked windows.** Profile the moving stage with several Apps open. Compare the glass and the readable displays, including lower-end graphics, before accepting a speed gain.
+- [ ] **Tour Editor.** Open a wide editor for the selected tour. Check dragging, trimming continuous morphs, exports and the handoff back to playback. Keep the playback menu small.
+- [ ] **A/B and sound.** Put pass time beside the loop controls. Verify live retiming, FireSound, return levels, BLKH0LE tails and APOLLO through the full chain.
+
 - [ ] **Mixer and Apps.** Keep only names, levels, meters, mute and solo in the source bank. Mute and solo show the same state in both views. Keep Master pinned. Put the same linked strip immediately after the source in both chains, with Source on/off, level, pan, tone and A Echo and B Reverb sends. Keep EQ an optional effect. Verify linked edits, routing and recall.
 - [ ] **Liquid Love.** Show the ingredients, proportions and moving film in the graphic. Let dragging change the same controls as the dials. Check pure oil, marbling, the pool and color changes in the actual render.
 - [ ] **Local Forecast.** Schedule storm patterns on scene time. Use the real waterfall in the display. Check ground, heat, water, plants, sound, sensors, camera coverage, pausing and continuity on reload.
