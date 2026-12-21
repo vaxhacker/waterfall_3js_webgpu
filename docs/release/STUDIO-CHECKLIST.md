@@ -14,13 +14,13 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **Orrery and Sens0R.** Detail the dial at full resolution while freeing space around it. Show what each live sensor measures and what that signal changes.
 - [ ] **Landscape and instruments.** Review the ice, rock contacts, canopy, frogs and station from multiple angles. Check the hit controls on didgeridoo, steel pan and Sankyoku with LFOs, sidechain and Sens0R.
 
-## Preview 23 · in review
+## Preview 23 · published
 
 - [x] [Waterline](../reviews/WATERLINE-23.md) in GR1PH4ND. Verify the nine dials, both switches, camera shuffle lock, save, restore, reduced motion and the listener.
 - [x] Check every scene across 930,000 camera positions. Check 45 scanned cobbles and 1,212 underwater sightlines through the cliff at three depths.
 - [x] Check 6,150 incident angle and index combinations on WebGPU. Compare 44 native frames in Hidden Sanctuary and The Fourteenth Mark. Verify the film dries, zero mix and bypass restore identical pixels.
 - [x] Verify the assembled camera build and its example links. All three shots loaded in Chrome. At Low, restoring the reach of the underwater rays brought the full stone arch back into view. The complete rerun passed all 24 native GPU suites after a process crash in the rock contact suite. Three isolated repeats passed.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 56662b0](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/56662b0) on [Pages acf361b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/acf361b). The public URL served Preview 23, build `30d123bbef6dd448`. All 98 hosted files matched the release byte for byte.
 
 ## Preview 22 · published
 
