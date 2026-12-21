@@ -91,6 +91,76 @@ test('the visible clock cannot lead scheduled audio or jump backward on an overd
   assert.equal(time.at(3), undefined)
 })
 
+test('late callbacks skip expired attacks without dragging the rest of the score', () => {
+  const clock = new m.PulseClock()
+  const hits = []
+  const advance = now => clock.schedule(now, now + 0.148, 0.125, 24, point => hits.push(point))
+  clock.resume(0.008)
+  advance(0)
+  advance(0.42)
+  advance(0.46)
+  assert.deepEqual(hits.map(p => p.step), [0, 1, 4])
+  near(hits[2].swung, 0.508)
+  near(clock.at(0.42), 3.296)
+  assert.equal(clock.stepAt(0.42), 3)
+  assert.equal(clock.stepAt(0.52), 4)
+  advance(3600)
+  assert.deepEqual(hits.slice(3).map(p => p.step), [28800, 28801])
+  near(hits[3].swung, 3600.008)
+  near(hits[4].swung, 3600.163)
+})
+
+test('a late odd sixteenth can still play its swung part after the grain onset', () => {
+  const clock = new m.PulseClock()
+  const hits = []
+  clock.resume(0.008)
+  for (const t of [0, 0.16, 0.392]) clock.schedule(t, t + 0.148, 0.125, 24, p => hits.push(p))
+  assert.deepEqual(hits.map(p => p.step), [0, 1, 2, 3, 4])
+  near(hits[3].time, 0.383)
+  near(hits[3].swung, 0.413)
+  near(hits[4].time, 0.508)
+  assert.equal(clock.stepAt(0.40), 2)
+  assert.equal(clock.stepAt(0.42), 3)
+})
+
+test('tempo and swing edits respect the end of a scheduled slide or roll', () => {
+  const clock = new m.PulseClock()
+  const hits = []
+  const play = p => hits.push(p)
+  clock.resume(0.008)
+  clock.schedule(0, 0.148, 0.375, 50, play)
+  for (let i = 1; i <= 20; i++) clock.schedule(i / 25, i / 25 + 0.148, 0.075, 0, play)
+  // A four-stroke roll at 40 BPM extends past the new 200 BPM offbeat.
+  near(hits[1].swung, 0.5705)
+  near(hits[2].swung, 0.758)
+  near(hits[3].swung, 0.833)
+  near(clock.at(0.7955), 2.5)
+  for (const [i, hit] of hits.slice(0, -1).entries()) {
+    const span = hit.seconds * (1 + (i % 2 ? -1 : 1) * hit.swing / 100)
+    near(hit.swung + span, hits[i + 1].swung)
+  }
+})
+
+test('resuming keeps queued steps and excludes paused time from a long interruption', () => {
+  const clock = new m.PulseClock()
+  const hits = []
+  const advance = t => clock.schedule(t, t + 0.148, 0.125, 24, p => hits.push(p))
+  clock.resume(0.008)
+  advance(0)
+  assert.deepEqual(clock.resume(0.12, 0.128).map(p => p.step), [1])
+  advance(0.12)
+  assert.equal(clock.stepAt(0.12), 0)
+  assert.equal(clock.stepAt(0.20), 1)
+  near(clock.at(0.12), 0.896)
+  assert.deepEqual(clock.resume(60, 60.008), [])
+  advance(60)
+  assert.deepEqual(hits.map(p => p.step), [0, 1, 2, 3, 4])
+  near(hits[3].time, 60.008)
+  near(hits[3].swung, 60.038)
+  assert.equal(clock.stepAt(60.02), -1)
+  assert.equal(clock.stepAt(60.04), 3)
+})
+
 test('sixteenth bursts and visual routes agree on every onset, roll, pitch and rest, with muted clock fallback', () => {
   for (const [audioGrainFigure, { steps }] of m.grainFigures.entries()) {
     for (const audioGrainStride of [1, 2, 3, 8]) for (const audioGrainRoll of [1, 2, 3]) {
@@ -160,6 +230,25 @@ function render(rate, seconds, program, input, freeze = () => false, history = 4
   }
   return { left, right, x, meter: river.meter() }
 }
+
+test('paused live grains keep the next burst without replaying a recently missed one', () => {
+  const river = m.grainKernel(32000)
+  const water = new Float32Array(128).fill(1)
+  const output = new Float32Array(128)
+  function block(frame) {
+    output.fill(0)
+    river.process(frame, water, water, output, new Float32Array(128), false, 400)
+  }
+  for (let i = 0; i < 3200; i += 128) block(i)
+  // Pause for 80 ms. One attack is 1 ms past and one 2 ms ahead.
+  const next = 3200 + 2560
+  for (const frame of [next - 32, next + 64])
+    river.schedule({ frame, length: 256, speed: 1, position: 0, pan: 0, level: 1, rise: 0.5, hold: 0, hz: 0, q: 18, key: 0 })
+  river.pause()
+  block(next)
+  assert.equal(peak(output.subarray(0, 64)), 0)
+  assert.ok(peak(output.subarray(64)) > 0.3)
+})
 
 test('reverse reads the identical transposed frame range, including the oldest sample after a stereo ring wrap', () => {
   for (const rate of [32000, 44100, 48000, 96000]) for (const speed of [0.25, 1, 4]) {

@@ -6,7 +6,7 @@ import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
 import type { KeyReader } from './bus-glue'
 import type { EdgeReader } from './scene-sensors'
-import { type Bus, noSignal, type MeterReader, type SpectrumReader } from './mixer'
+import { type Bus, noSignal, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { SoundScene } from './soundscape'
 import type { AreaResponse } from './environmental-acoustics'
 import { SoundMixer, type Listen } from './sound-morph'
@@ -39,6 +39,7 @@ export class FallsAudio {
     this.state === 'running' && this.studio ? this.studio.meterLevels(id) : noSignal
   readonly spectrum: SpectrumReader = (id, bins) =>
     this.state === 'running' && !!this.studio?.spectrum(id, bins)
+  readonly scopeTap = (id: MeterId) => this.state === 'running' ? this.studio?.scopeTap(id) : undefined
   readonly ping = (test:EchoTest) => this.state === 'running' && !!this.studio?.ping(test)
   readonly monitor = (id: Bus) =>
     this.state === 'running' && this.studio ? this.studio.monitor(id) : undefined

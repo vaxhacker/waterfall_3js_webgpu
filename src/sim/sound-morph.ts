@@ -15,7 +15,7 @@ import type { Crossfader } from './crossfader'
 import { riverFlow } from './discharge'
 import { areaResponse, type AreaResponse } from './environmental-acoustics'
 import { hasMacroRoute } from './macro-dials'
-import { type Bus, noSignal, peakReader, type MeterReader, type SpectrumReader } from './mixer'
+import { type Bus, noSignal, peakReader, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
 import type { SoundScene } from './soundscape'
@@ -253,6 +253,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (id !== 'Master') return this.lead?.spectrum(id, bins) ?? false
     this.master ??= peakReader(this.ctx, this.output)
     return this.master.spectrum(bins)
+  }
+  // The audible Master includes both cues. Individual taps follow the
+  // leading cue in exactly the same way as their channel meters.
+  scopeTap(id: MeterId) {
+    if (!this.quiet) return id === 'Master' ? this.output : this.lead?.scopeTap(id)
   }
   ping(test:EchoTest) {
     return !this.quiet && !!this.lead?.ping(test)

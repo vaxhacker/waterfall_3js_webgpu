@@ -22,6 +22,16 @@ const hintKey = 'cascade.fit.v2'
 const hintLife = 7 * 86400_000
 export const startStep = 5
 
+/** Use the coarse adapter label already provided by WebGPU, if present.
+ * Never query another API for identifying information. These are opening
+ * budgets only. Real frame times can always move in either direction. */
+export function openingStep(label: string): number {
+  if (/\b(?:mobile|laptop|notebook|integrated)\b/i.test(label)) return startStep
+  if (/\b(?:RTX\s*(?:[45]0[89]0|3090)|RX\s*(?:7900|9070))\b/i.test(label)) return 7
+  if (/\b(?:nvidia|geforce|radeon rx|arc a[57]\d\d)\b/i.test(label)) return 6
+  return startStep
+}
+
 export function readFitHint(now = Date.now()): number | undefined {
   try {
     const value = JSON.parse(localStorage.getItem(hintKey) ?? 'null')
@@ -80,15 +90,19 @@ export class AutoFit {
     readonly software: boolean,
     hint?: number,
     handheld = false,
+    label = '',
   ) {
     // Start with full High detail on phones. Avoid promoting the output
     // beyond 1080p just because a quiet scene briefly ran at 120 Hz.
     this.ceiling = software ? 1 : handheld ? startStep : fitSteps.length - 1
-    // Even previously fast machines can now be on battery or a different GPU.
-    this.step = Math.min(
-      this.ceiling,
-      hint !== undefined && Number.isInteger(hint) && hint >= 0 ? Math.min(hint, startStep) : startStep,
-    )
+    const opening = handheld ? startStep : openingStep(label)
+    // A fast measured result should survive reloads. On a discrete adapter
+    // retry at least one rung higher if an earlier slow scene saved a low
+    // estimate. Scene caps and explicitly saved profiles are handled upstream.
+    const valid = hint !== undefined && Number.isInteger(hint) && hint >= 0 && hint < fitSteps.length
+    const remembered = valid ? hint : opening
+    const desktop = opening > startStep
+    this.step = Math.min(this.ceiling, desktop ? Math.max(opening - 1, remembered) : remembered)
   }
   get level() {
     return this.step

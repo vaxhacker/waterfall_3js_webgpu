@@ -4,6 +4,22 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+## Current 1.4 preview review
+
+- [ ] Publish the tested preview, verify the Pages version and check the fresh and returning paths.
+- [ ] Performance opens on graphics, with tests separate. Honor manual choices, recover from a slow start and recognize faster desktops.
+- [ ] Put the loop pattern and selectable range directly on A/B. Preserve travel, delay, direction, tight ranges and round trips.
+- [x] Audio engines accept distinct effect chains in source strips, returns and Master. The final limiter stays last.
+- [ ] Click a strip to see its rack. Add, remove and reorder effects. One shared graphic EQ in the chain, with Mid/Side. Remove the EQ button from each strip.
+- [ ] Share the rack with Apps, with a collapsible horizontal strip and a compact mixer. Keep one digital meter per strip.
+- [ ] Clock and Tuning with Soviet space program Nixies, a Dangerous Music style mastering limiter with calibrated reduction and four Eurorack LFO panels with linked scopes.
+- [ ] Textures with an early Reaktor panel, live material preview and useful controls for each mode.
+- [ ] Review Droplets using direct manipulation, immediate scale feedback and contextual visibility.
+- [ ] K0LORS in Apps, adjacent Mixer and Input, and desktop display settings checked against live windows.
+- [ ] Match manual positions when starting the Orrery. Check dual suns, independent moons, reef and lunar scenes.
+- [ ] LENS focus modes, Growroom foliage, pond frogs, rock contact stability, laminar flow and spray shaping.
+- [ ] Check music pulse drift, long-frame recovery and pause/resume. Finish remaining scene reviews.
+
 ## Local 1.4 work
 
 **Public 1.3.0 remains live.** Preview 8 has 455 scenes, 65 collections and 64 tours. The working build adds the new source instruments, a Master converter, an optional multitap engine on Return A and an independent air pressure model for falling water. Publication is tracked below.

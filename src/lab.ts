@@ -80,7 +80,7 @@ export class Lab {
   recheck() {
     if(this.recordSize) return
     this.stopLiteStart()
-    this.fit = new AutoFit(this.pacer.software, undefined, this.handheld)
+    this.fit = new AutoFit(this.pacer.software, undefined, this.handheld, this.adapterLabel)
     try {
       localStorage.removeItem(deviceLimitsKey)
       this.limitsSaved=true
@@ -464,7 +464,7 @@ export class Lab {
       .filter(Boolean)
       .join(' · ')
     if (!this.liteStart && !saved) {
-      this.fit = new AutoFit(this.pacer.software, readFitHint(), this.handheld)
+      this.fit = new AutoFit(this.pacer.software, readFitHint(), this.handheld, label)
       this.budgetFor(this.fit.limits)
     }
     this.onLoading(3, 'Loading terrain and textures')

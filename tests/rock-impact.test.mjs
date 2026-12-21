@@ -317,3 +317,30 @@ if (process.env.CASCADE_DAWN) test('the GPU seats both side jets on stone and re
     device.destroy()
   }
 })
+
+test('pulsing flow changes pressure without crossing rock lanes in Last Light and Wind Through Reeds', () => {
+  for (const index of [12, 27]) {
+    const ctx = setup({ ...m.preset(index), quality: 'High' })
+    const { s, renderer, sim } = ctx
+    try {
+      draw(ctx, s)
+      const { impact, terrain } = renderer
+      impact.update(s, terrain, sim.transit, 5)
+      const path = impact.trace.slice()
+      const first = impact.land.slice()
+      const powers = new Set()
+      for (let frame = 0; frame < 720; frame++) {
+        impact.update(s, terrain, sim.transit, 5 + frame / 60)
+        assert.deepEqual(impact.trace, path)
+        for (let offset = 0; offset < first.length; offset += 4) {
+          assert.equal(impact.land[offset + 2], first[offset + 2])
+        }
+        powers.add(impact.land[3])
+      }
+      assert.ok(first[2] > 0, 'The water must touch the bank')
+      assert.ok(powers.size > 1, 'Pressure must follow the live flow')
+    } finally {
+      cleanup(ctx)
+    }
+  }
+})

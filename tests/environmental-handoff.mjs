@@ -157,6 +157,7 @@ export async function checkHandoff(page) {
   assert.ok(step < floor * 0.16, 'no isolated sample jump')
   await checkScenes(page)
   await checkRecovery(page)
+  await checkOffbeat(page)
   await checkDucking(page)
 }
 
@@ -277,6 +278,56 @@ async function checkScenes(page) {
   assert.ok(report.treblePeak < -31, 'First World.wrl handoffs keep treble bursts under control')
   assert.equal(report.convolvers, 8, 'only endpoint rooms rendered')
   assert.equal(report.decodes, 2, 'one recording and one measured impulse loaded')
+}
+
+// Pause twice inside lookahead. The second pause lands less than one
+// Tekher fade before the offbeat, so a double and a dropout are both audible.
+async function checkOffbeat(page) {
+  const ids = ['Steel', 'Rings', 'Tekher']
+  const [steady, resumed] = await page.evaluate(async (ids) => {
+    const { createStudio, preset } = window.mixes
+    const s = {
+      ...preset(0), audioTempo: 120, audioSwing: 24,
+      audioSteel: 30, audioSteelHits: 16, audioSteelRing: 0.2,
+      audioEuclid: 38, audioRing1Voice: 7, audioRing1Pulses: 16, audioRing1Steps: 16,
+      audioRing1Level: 85, audioRing2Level: 0, audioRing3Level: 0, audioHumanize: 0,
+      audioTekher: 35, audioTekherA: 1, audioTekherB: 7, audioTekherGate: 100,
+      audioTekherRoll: 0, audioTekherFeedback: 0, audioTekherDecay: 40,
+    }
+    const rate = 32000
+    async function render(stops) {
+      const ctx = new OfflineAudioContext(ids.length, rate / 4, rate)
+      const studio = createStudio(ctx, ctx.createGain())
+      const channels = ctx.createChannelMerger(ids.length)
+      channels.connect(ctx.destination)
+      for (const [i, id] of ids.entries()) {
+        const mono = ctx.createGain()
+        mono.channelCountMode = 'explicit'
+        mono.channelCount = 1
+        studio.inputs[id].connect(mono).connect(channels, 0, i)
+      }
+      try {
+        await studio.ready
+        studio.update(17, 1, s, 0)
+        const events = stops.map((t, i) => ctx.suspend(t).then(() => {
+          if (i % 2) studio.update(17, 1, s, t)
+          else studio.silence()
+          return ctx.resume()
+        }))
+        const [pcm] = await Promise.all([ctx.startRendering(), ...events])
+        const start = rate * (0.008 + 0.125 * 1.24)
+        return ids.map((_, i) => pcm.getChannelData(i).subarray(start, start + rate * 0.04)
+          .reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0))
+      } finally {
+        studio.close()
+      }
+    }
+    return [await render([]), await render([0.08, 0.12, 0.144, 0.152])]
+  }, ids)
+  for (const [i, id] of ids.entries()) {
+    const ratio = resumed[i] / steady[i]
+    assert.ok(steady[i] > 0.01 && ratio > 0.7 && ratio < 1.2, id + ' single offbeat through a quick pause')
+  }
 }
 
 async function checkRecovery(page) {

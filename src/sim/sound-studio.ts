@@ -284,8 +284,11 @@ export function createStudio(
   let wildlife: ReturnType<typeof wildlifeVoices> | undefined
   let fire: ReturnType<typeof createFire> | undefined
   let soundscape: ReturnType<typeof createSoundscape> | undefined
-  function pulse(step: number, time: number, tick: number) {
-    const s = design
+  function pulseDesign(swing: number) {
+    return swing === design.audioSwing ? design : { ...design, audioSwing: swing }
+  }
+  function pulse(step: number, time: number, tick: number, swing: number) {
+    const s = pulseDesign(swing)
     const j = step % 16
     instruments.pulse(s, step, time, tick)
     if (s.audioEuclid) percussion.pulse(s, step, time)
@@ -309,19 +312,8 @@ export function createStudio(
 
   // Schedule on the audio clock, independently of GPU frame rate. Skip
   // missing intervals after a background tab wakes instead of playing a burst.
-  let nextTick = 0,
-    nextDrop = 0,
-    step = 0
+  let nextDrop = 0
   let timer: number | undefined
-  // A short history covers both the 140 ms lookahead and swing at 200 BPM.
-  // The UI reads the sounding step, never the most recently scheduled one.
-  const tickTimes: number[] = []
-  function readStep() {
-    if (timer === undefined) return -1
-    for (let i = tickTimes.length - 1; i >= 0; i--)
-      if (tickTimes[i]! <= ctx.currentTime) return step - tickTimes.length + i
-    return -1
-  }
   function schedule(clock = ctx.currentTime) {
     const now = clock + 0.008
     const horizon = now + 0.14
@@ -332,17 +324,17 @@ export function createStudio(
     fire?.schedule(s, now, horizon)
     chant?.schedule(s, now, horizon)
     instruments.schedule(s, now, horizon)
-    nextTick = Math.max(nextTick, now)
-    while (nextTick < horizon) {
-      const time = nextTick + (step % 2 ? (tick * s.audioSwing) / 100 : 0)
-      grains.pulse(s, step, nextTick, tick)
-      timeline.remember(step,nextTick,tick)
-      pulse(step, time, tick)
-      tickTimes.push(time)
-      if (tickTimes.length > 5) tickTimes.shift()
-      nextTick += tick
-      step++
+    if (timer === undefined) {
+      // The voice rack cancels queued strikes on pause. Other strips keep
+      // their scheduled nodes, so only restore the rack's future attacks.
+      for (const p of timeline.resume(clock, now))
+        instruments.pulse(pulseDesign(p.swing), p.step, p.swung, p.seconds)
     }
+    timeline.schedule(clock, horizon, tick, s.audioSwing, ({ step, time, seconds, swing, swung }) => {
+      // The straight pulse can be past while a swung attack is still due.
+      if (time >= clock) grains.pulse(s, step, time, seconds)
+      pulse(step, swung, seconds, swing)
+    })
     nextDrop = Math.max(nextDrop, now)
     while (s.audioDrops && nextDrop < horizon) {
       const f = 470 + Math.random() ** 2 * 2100
@@ -374,8 +366,6 @@ export function createStudio(
     }
     clearInterval(timer)
     timer = undefined
-    tickTimes.length = 0
-    timeline.clear()
     set(output.gain, 0, 0.018)
   }
   function update(
@@ -490,11 +480,12 @@ export function createStudio(
     output,
     silence,
     close,
-    readStep,
-    readTick: () => timeline.at(ctx.currentTime),
+    readStep: () => timer === undefined ? -1 : timeline.stepAt(ctx.currentTime),
+    readTick: () => timer === undefined ? undefined : timeline.at(ctx.currentTime),
     meterLevels,
     eqScope: master.scope,
     spectrum: mixer.spectrum,
+    scopeTap: mixer.scopeTap,
     monitor: mixer.monitor,
     ping: ping.play,
   }

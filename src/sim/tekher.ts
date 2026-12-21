@@ -25,7 +25,7 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
   const send = gain(0)
   high.connect(low).connect(cross)
   swap.connect(send).connect(mix)
-  const active = new Set<AudioBufferSourceNode>()
+  const active = new Map<AudioBufferSourceNode, number>()
   const history: { time: number; point: readonly [number, number] }[] = []
   let delay: DelayNode | undefined
   let running = false
@@ -38,7 +38,10 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     clear = true
     set(level.gain, 0, 0.003)
     set(send.gain, 0, 0.003)
-    for (const source of active) source.stop(ctx.currentTime + 0.024)
+    // A quick resume can restore the same future strike. Fade only
+    // sounding buffers, and cancel queued ones before their first frame.
+    const now = ctx.currentTime
+    for (const [source, at] of active) source.stop(at >= now ? now : now + 0.024)
     history.length = 0
   }
   function update(s: AudioDesign) {
@@ -84,7 +87,7 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     source.buffer = buffer
     const pan = nodes.pan(tone.pan)
     source.connect(pan).connect(mix)
-    active.add(source)
+    active.set(source, when)
     source.onended = () => {
       active.delete(source)
       source.disconnect()
@@ -114,7 +117,7 @@ export const createTekher: VoiceBuilder = (nodes, destination) => {
     if (closed) return
     silence()
     closed = true
-    for (const source of active) {
+    for (const source of active.keys()) {
       source.onended = null
       source.disconnect()
     }

@@ -1,10 +1,55 @@
-/** Scheduled times run ahead of the listener. Expose only the fraction
- * of the note actually being heard, even during fast tempo changes. */
+type Pulse = { step: number; time: number; seconds: number; swing: number; swung: number }
+
+/** A deck shares one straight clock with the grains and one swung start
+ * for the other players. Keep just enough history to cover lookahead. */
 export class PulseClock {
-  private readonly beats: { step: number; time: number; seconds: number }[] = []
-  remember(step: number, time: number, seconds: number) {
-    this.beats.push({ step, time, seconds })
+  private readonly beats: Pulse[] = []
+  private next = 0
+  private index = 0
+  private seconds = 0
+  private swing = 0
+
+  // An explicit pause freezes the score. A quick restart can still have
+  // queued notes, so keep their timestamps until their interval expires.
+  resume(clock: number, start = clock) {
+    if (this.seconds && this.next >= clock) return this.beats.filter(point => point.swung >= clock)
+    this.next = start
+    this.seconds = 0
+    this.clear()
+    return []
+  }
+
+  schedule(clock: number, horizon: number, tick: number, swing: number, play: (point: Pulse) => void) {
+    while (this.next < horizon) {
+      // A slide, roll or ensemble note can already extend all the way
+      // to the second swung attack. Finish that pair before a tempo edit.
+      if (!this.seconds || this.index % 2 === 0) {
+        this.seconds = tick
+        this.swing = swing
+      }
+      if (this.index % 2 === 0 && this.next < clock) {
+        // A late callback must not move the downbeat. Skip whole elapsed
+        // pairs in one jump, then check the remaining attacks individually.
+        const skipped = 2 * Math.floor((clock - this.next) / (2 * tick))
+        this.next += skipped * tick
+        this.index += skipped
+      }
+      const point = this.remember(this.index, this.next, this.seconds, this.swing)
+      if (point.swung >= clock) play(point)
+      this.next += this.seconds
+      this.index++
+    }
+  }
+
+  remember(step: number, time: number, seconds: number, swing = 0) {
+    const swung = time + (step % 2 ? seconds * swing / 100 : 0)
+    const point = { step, time, seconds, swing, swung }
+    this.beats.push(point)
     if (this.beats.length > 6) this.beats.shift()
+    return point
+  }
+  stepAt(time: number) {
+    return this.beats.findLast(point => point.swung <= time)?.step ?? -1
   }
   at(time: number) {
     for (let i = this.beats.length - 1; i >= 0; i--) {

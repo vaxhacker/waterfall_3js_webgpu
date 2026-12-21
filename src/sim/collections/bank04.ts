@@ -998,7 +998,7 @@ export const bank04 = {
     fov: 63,
     audioCarrierWidth: 61,
     audioPanMotion: 77,
-    audioRing1Rotation: 2,
+    audioRing1Rotation: 0,
     audioRing3Pulses: 5,
     audioRing3Rotation: 4,
     audioRhythmDecay: 0.95,

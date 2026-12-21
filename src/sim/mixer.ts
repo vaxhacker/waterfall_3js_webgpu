@@ -333,6 +333,7 @@ export function createMixer(
     processors.set('TapeB',tape.b.insert)
   }
   return { inputs, update, monitor, meterLevels, spectrum,
+    scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},

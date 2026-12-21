@@ -38,6 +38,7 @@ export function grainKernel(rate: number) {
   }))
   let written = 0, history = Math.round(4 * rate)
   let freezeAt = Infinity
+  let paused = false
 
   function schedule(note: LiveGrain) {
     // Bursts and free grains arrive from different loops in the same
@@ -93,7 +94,9 @@ export function grainKernel(rate: number) {
   }
 
   function pause() {
-    pending.length = 0
+    // The recording keeps its scheduled starts through a quick pause.
+    // Keep future live notes too, and drop only those that elapsed.
+    paused = true
     for (let i = 0; i < voices.length; i++) voices[i]!.length = 0
   }
 
@@ -120,9 +123,11 @@ export function grainKernel(rate: number) {
     }
     written += count
 
+    const earliest = paused ? frame : frame - 0.05 * rate
+    paused = false
     while (pending.length && pending[pending.length - 1]!.frame < frame + block) {
       const note = pending.pop()!
-      if (note.frame < frame - 0.05 * rate || (note.key && note.key !== held)) continue
+      if (note.frame < earliest || (note.key && note.key !== held)) continue
       const delay = Math.max(0, note.frame - frame)
       strike(note, delay, begin + Math.min(count, delay), history)
     }

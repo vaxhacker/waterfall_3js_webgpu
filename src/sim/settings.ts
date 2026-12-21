@@ -2345,7 +2345,7 @@ const sources: Preset[] = [
       frameX: -0.5,
       frameY: 2.93,
       frameZ: -1.6,
-      focus: 11.4,
+      focus: 14.6,
       lensMm: 35,
       waterfallShape: 'Horsetail',
       fallGather: 94,

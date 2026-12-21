@@ -56,12 +56,18 @@ export class RockImpact {
     if (!fraction) return
     const flight = fallTime(s)
     const reach = jetReach(s) * (1 - .48 * Math.sqrt(s.freeze / 100))
-    const at = (t: number) => {
+    // A pulse gates the stream, but the wet route over a ledge is set by
+    // discharge averaged over that cycle. Otherwise a tiny change flips
+    // between neighbouring facets and teleports a whole waterfall strand.
+    // Each smoothstep ramp integrates to half its duration. The pressure
+    // profile still carries valve, LFO and user flow changes down the jet.
+    const mean = 1 - .005 * s.pulse * (s.attack+s.decay)/(s.attack+s.hold+s.decay)
+    const discharge = (t: number) => {
       const cell = Math.min(31, t * 15)
       const a = Math.floor(cell)
       const q = a > 15 ? transit.runoff[a - 16]! : transit.profile[a]!
       const r = a > 14 ? transit.runoff[Math.min(a - 15, 15)]! : transit.profile[a + 1]!
-      return mix(s.flow, mix(q, r, cell - a), s.fallDelay) * envelope(seconds - t * flight, s)
+      return mix(s.flow, mix(q, r, cell - a), s.fallDelay)
     }
 
     for (let jet = 0; jet < upper.length; jet++) {
@@ -73,7 +79,7 @@ export class RockImpact {
       const count = 26
       for (let row = 0; row <= count; row++) {
         const t = .35 + row * .025
-        const flow = Math.sqrt(at(t) / 10.5)
+        const flow = Math.sqrt(discharge(t) * mean / 10.5)
         const h = t * t
         const span = width * s.lip * mix(.13 + .87 * flow, 1, s.freeze / 100) * (.94 + h * s.fallSpread)
         const scale = Math.min(2.5, 1 + (shape[2] - 1) * smooth(0, shape[3], h)
@@ -130,7 +136,7 @@ export class RockImpact {
           * smooth(.46, .85, y) * (1 - smooth(3.65, 4, y)) : 0
         if (!cover) continue
         const delay = this.drain(face, this.hits[m]!, y, this.hits[m + 2]!, hit,
-          lane / (lanes - 1) - .5, Math.sqrt(at(hit) / 10.5), i)
+          lane / (lanes - 1) - .5, Math.sqrt(discharge(hit) * mean / 10.5), i)
         if (!delay) continue
         this.trace[i + 7] = cover
         // Trapezoid weights, including both sides of a partially wet jet.
@@ -139,7 +145,8 @@ export class RockImpact {
         x += w * this.trace[end]!
         z += w * this.trace[end + 2]!
         captured += w
-        power += w * Math.sqrt(y / height) * at(1 + delay) / 10.5
+        const travel = 1 + delay
+        power += w * Math.sqrt(y / height) * discharge(travel) * envelope(seconds - travel*flight,s) / 10.5
       }
       if (captured > 0) {
         this.active = true

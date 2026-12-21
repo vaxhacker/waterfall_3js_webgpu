@@ -269,7 +269,7 @@ test('Auto fit keeps tuning local and explicit Unrestricted overrides automatic 
       assert.equal(readFitHint(now + 10), i)
       assert.equal(readFitHint(now - 10), undefined)
       assert.equal(readFitHint(now + 8 * 86400_000), undefined)
-      assert.ok(new AutoFit(false, i).limits.edge <= 1920)
+      assert.equal(new AutoFit(false, i).level, i)
       const { fit, draw } = exerciseFit(true, i)
       draw(25, 120)
       assert.ok(fit.limits.edge <= 960)
@@ -343,5 +343,24 @@ test('Auto starts at native High, keeps detailed water at 30, then rescues susta
     assert.equal(fit.limits.renderScale, 67)
     assert.equal(fit.limits.edge, 640)
     assert.equal(fit.limits.shadows, false)
+  }
+})
+
+test('Auto fit honors proven capability and known fast GPUs without bypassing rescue or handheld limits', () => {
+  for (const label of ['NVIDIA GeForce RTX 4090', 'RTX 5080', 'AMD Radeon RX 7900 XTX']) {
+    const fit = new AutoFit(false, undefined, false, label)
+    assert.equal(fit.limits.edge, 3840, label)
+    assert.equal(fit.limits.quality, 'Ultra')
+    for (let now = 0; now < 20_000; now += 100) fit.sample(now, 95)
+    assert.ok(fit.limits.edge <= 960)
+    assert.equal(new AutoFit(false, 1, false, label).limits.edge, 2560)
+    assert.equal(new AutoFit(true, 7, false, label).limits.edge, 960)
+    assert.equal(new AutoFit(false, 7, true, label).limits.edge, 1920)
+  }
+  assert.equal(new AutoFit(false, undefined, false, 'nvidia ada').limits.edge, 2560)
+  for (const label of ['NVIDIA GeForce RTX 4090 Laptop GPU', 'Intel Integrated', '']) {
+    assert.equal(new AutoFit(false, undefined, false, label).limits.edge, 1920)
+    assert.equal(new AutoFit(false, 7, false, label).limits.edge, 3840)
+    assert.equal(new AutoFit(false, 0, false, label).limits.edge, 640)
   }
 })

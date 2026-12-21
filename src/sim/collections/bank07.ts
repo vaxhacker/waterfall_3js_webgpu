@@ -480,6 +480,8 @@ export const bank07 = {
     audioGrainRise: 65,
   },
   'Sunset in Misprint': {
+    audioRing1Rotation: 0,
+    audioRing2Level: 68,
     skyPower: 0.34,
     tintSkyAmount: 18,
     tintSkyHue: 28,
