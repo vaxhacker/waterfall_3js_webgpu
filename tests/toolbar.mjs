@@ -33,6 +33,7 @@ const result = await build({
   write: false,
   target: 'es2022',
 })
+const toolsOnly = process.argv.includes('--tools')
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await mkdir('.cache', { recursive: true })
@@ -138,17 +139,21 @@ try {
     sheet.textContent = '.loading{display:none}'
     el.shadowRoot.append(sheet)
   })
-  await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
-  await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
-  await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
-  await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
-  await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
-  if (process.env.WATERFALL_APP_LAYOUTS === '1') {
-    await (await import('./preview-layout.mjs')).auditPreviews(fixture, page)
+  if (!toolsOnly) {
+    await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
+    await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
+    await (await import('./display-appearance.mjs')).checkDisplay(fixture,page)
+    await (await import('./performance-panel.mjs')).checkPerformancePanel(fixture,page)
+    await (await import('./input-window.mjs')).checkInputWindow(fixture,page)
   }
-  await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
+  const { auditPreviews } = await import('./preview-layout.mjs')
+  const tools = ['orbit', 'pour', 'splash', 'skip', 'drop', 'loupe', 'speed']
+  await auditPreviews(fixture, page, process.env.WATERFALL_APP_LAYOUTS === '1'
+    ? undefined
+    : { samples: [[1280, 720, tools], [820, 560, tools]] })
+  if (!toolsOnly) await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
   await (await import('./tool-pullouts.mjs')).checkToolPullouts(fixture, page)
-  await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
+  if (!toolsOnly) await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
   console.log(JSON.stringify(failures))
   assert.deepEqual(issues, [])
   assert.equal(failures.length, 0)

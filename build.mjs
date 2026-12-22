@@ -199,7 +199,10 @@ if (balanceTest) {
     await import('./tests/environmental.test.mjs')
   } else if (test && process.argv.includes('--artwork')) await import('./build/artwork.mjs')
   else if (test && process.argv.includes('--window-performance')) await import('./tests/studio-window-performance.mjs')
-  else if (test && process.argv.includes('--toolbar')) await import('./tests/toolbar.mjs')
+  else if (test && process.argv.includes('--tools')) {
+    await import('./tests/toolbar.mjs')
+    await import('./tests/loupe-browser.mjs')
+  } else if (test && process.argv.includes('--toolbar')) await import('./tests/toolbar.mjs')
   else if (test && process.argv.includes('--switch'))
     await import('./tests/scene-switch-browser.mjs')
   else if (test && process.argv.includes('--loop-transfer'))

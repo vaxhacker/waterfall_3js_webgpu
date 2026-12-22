@@ -1,6 +1,7 @@
 // Run with node tests/loupe-browser.mjs. A real presentation texture keeps
 // these checks independent of the terrain and material compilation path.
 import { strict as assert } from 'node:assert'
+import { launcher } from './app-launcher.mjs'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
@@ -37,7 +38,7 @@ try {
   const origin = 'https://cascade.test/'
   async function setup(width, height, touch = false) {
     const page = await browser.newPage({ viewport: {width,height}, hasTouch: touch, deviceScaleFactor:touch ? 2 : 1 })
-    page.setDefaultTimeout(7000)
+    page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 7000)
     page.on('pageerror', e => { console.log(e.message); errors.push(e.message) })
     page.on('console', m => {
       if (m.type() === 'error') console.log(m.text().slice(0,190))
@@ -188,6 +189,17 @@ try {
   assert.equal(await panel.count(),0)
   await app.locator('.dock .tool').first().click()
   assert.equal(await active(),0)
+  const apps = launcher(app)
+  for (let i = 0; i < 2; i++) {
+    await apps.choose('loupe')
+    await panel.waitFor()
+    assert.equal(await glass.count(), 1)
+    assert.equal(await active(), 1)
+  }
+  await app.locator('#loupe').getByRole('button', { name: 'Close Loupe' }).click()
+  assert.equal(await glass.count(), 1)
+  await button.click()
+  assert.equal(await active(), 0)
   await app.evaluate(async el => {
     el.panel = true
     el.requestUpdate()

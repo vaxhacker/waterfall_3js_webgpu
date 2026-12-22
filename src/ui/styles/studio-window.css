@@ -163,15 +163,15 @@ small {
 }
 /* Step new editors down the left edge so earlier title bars stay reachable. */
 :host(.instrument[tool]) {
-  --window-width: 386px;
+  --window-width: min(656px, 100vw - 32px - var(--tool-slot, 0) * 14px);
   --tool-top: calc(clamp(72px, 12vh, 108px) + var(--tool-slot, 0) * 34px);
-  --window-height: min(590px, 100dvh - var(--tool-top) - 104px);
+  --window-height: min(474px, 100dvh - var(--tool-top) - 104px);
   top: var(--tool-top);
   left: calc(clamp(8px, 1vw, 20px) + var(--tool-slot, 0) * 14px);
 }
 @media (max-width: 810px), (max-height: 550px) {
   :host(.instrument[tool]) {
-    --window-width: min(386px, 100vw - 16px);
+    --window-width: min(656px, 100vw - 16px);
     --window-height: min(510px, 50dvh);
     top: calc(100dvh - var(--window-height) - 90px);
     left: 8px;
@@ -179,7 +179,7 @@ small {
 }
 @media (max-height: 550px) and (orientation: landscape) {
   :host(.instrument[tool]) {
-    --window-width: min(360px, 53vw);
+    --window-width: min(638px, 100vw - 16px);
     top: 8px;
     --window-height: calc(100dvh - 91px);
   }

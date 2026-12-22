@@ -41,7 +41,7 @@ import './ui/studio-launch'
 import './ui/settings-explorer'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
-import { isToolApp, toolIds } from './ui/tool-catalog'
+import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
 import { bindWorks } from './sim/headworks'
 import { hasMixture } from './sim/liquid-mix'
 import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
@@ -1103,6 +1103,7 @@ export class CascadeLab extends LitElement {
           this.hiddenUI = false
           void this.showColor()
         } else if (e.detail === 'mixer' || e.detail === 'input') void this.showStudio(e.detail)
+        else if (isToolApp(e.detail)) this.editTool(e.detail)
         else void this.openInstrument(e.detail)
       }}></instrument-menu>`
   }
@@ -1448,6 +1449,12 @@ export class CascadeLab extends LitElement {
     this.magnifying = true
     this.menu(null)
     this.focusLoupe()
+  }
+  private editTool(id: ToolApp) {
+    const tool = toolForApp(id)
+    if (tool) return this.tool(tool, 'hold')
+    if (id === 'loupe' && !this.magnifying) this.toggleLoupe()
+    void this.openInstrument(id)
   }
   private tool(tool: Tool, gesture: 'tap' | 'hold' | 'shortcut' = 'shortcut') {
     this.stopLoupe()
@@ -1902,10 +1909,7 @@ export class CascadeLab extends LitElement {
       <div class="tool-pair">
         <button class="tool" aria-label="Loupe · Magnifying glass" aria-keyshortcuts="7" data-editor="loupe"
           aria-pressed=${this.magnifying}
-          ${holdAction(() => {
-            if (!this.magnifying) this.toggleLoupe()
-            void this.openInstrument('loupe')
-          })}
+          ${holdAction(() => this.editTool('loupe'))}
           @click=${() => this.toggleLoupe()}
           title="Loupe (7) · Hold or press ↓ to edit. Click the image to pin, drag to move, wheel to zoom.">
           ${icon('loupe', 22)}Loupe

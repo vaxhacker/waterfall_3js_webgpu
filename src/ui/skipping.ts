@@ -31,7 +31,7 @@ export class SkipControls extends ToolControls {
     return html`<tool-face instrument="Skip" heading="Skip stones" .inline=${this.inline}>
       ${this.trace('skip')}
       ${this.inline ? nothing : this.toolDials('skipRadius', 'spin', 'skipEnglish')}
-      <skip-stone-picker .shape=${s.skipShape} .color=${s.skipColor}>
+      <skip-stone-picker slot=${this.inline ? nothing : 'primary'} .shape=${s.skipShape} .color=${s.skipColor}>
         <span slot="shape">${this.pin('skipShape', 'Rock shape')}</span>
         <span slot="color">${this.pin('skipColor', 'Rock color')}</span>
       </skip-stone-picker>

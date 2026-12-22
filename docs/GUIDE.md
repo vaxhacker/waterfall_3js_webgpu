@@ -603,7 +603,7 @@ For a subtle fractal, leave the demoscene effect off. Open **Render → Julia se
 
 ## Throw, pour and skip
 
-Tap **Skip** and drag across the pool to throw a stone. Hold **Skip** to select it and open its editor. Choose **Apps → Skip** to adjust the stone while you keep using a different tool. The same gestures work for Orbit, Pour, Splash, Drop and Loupe. A tap on Loupe toggles magnification.
+Tap **Skip** and drag across the pool to throw a stone. Hold **Skip** to select it and open its editor. Choosing **Apps → Tools → Skip** also selects Skip and opens its editor. Closing the editor leaves the tool active. The same gestures work for Orbit, Pour, Splash, Drop and Loupe. A tap on Loupe toggles magnification.
 
 With a tool focused, press **↓** or **Shift+Enter** to open its editor. Windows stay open when you touch the water or switch tools. Drag a title bar to move a window, double-click to fold it or click **×** to close it.
 

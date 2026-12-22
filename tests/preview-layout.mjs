@@ -74,6 +74,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
       reports.push({ width, height, drift, ...data })
       if (
         [
+          'skip', 'pour', 'loupe',
           'agate',
           'designer',
           'skybox',

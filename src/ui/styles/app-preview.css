@@ -26,9 +26,9 @@ instrument-view {
   display: block;
 }
 
-/* The compact tool windows have one column in the live workspace. */
+/* Match the 656px tool shell minus the border and content padding. */
 .device[compact] {
-  inline-size: 376px;
+  inline-size: 646px;
 }
 
 /* K0LORS is a flex-based editor with a bounded scrollable work area. */

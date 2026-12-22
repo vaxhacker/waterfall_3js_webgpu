@@ -70,6 +70,25 @@ section {
   box-shadow: inset 0 1px #fff7, inset 1px 0 #fff2, inset 0 -3px #0208115c,
     0 0 0 1px #ffffff42, 0 8px 20px #020a1577;
 }
-slot[name="scope"] { display: contents; }
+/* Only the standalone face splits. Inline controls keep the inspector's
+   order, and the inert Apps preview measures the same grid as a window. */
+:host(:not([inline])) { container-type: inline-size; }
+.primary, .controls {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: inherit;
+}
+slot { display: contents; }
+
+@container (min-width: 594px) {
+  .face {
+    grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
+    align-items: start;
+    column-gap: 15px;
+  }
+  .controls { align-self: center; }
+}
 ::slotted(*) { min-width: 0; }
 ::slotted(small) { color: var(--ui-muted); }

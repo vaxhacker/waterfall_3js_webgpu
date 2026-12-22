@@ -100,7 +100,7 @@ export async function checkToolPullouts(app, page) {
   await launcher(app).choose('skip')
   assert.equal(await skip.locator('skip-controls').isVisible(), true)
   assert.equal(await skip.count(), 1)
-  assert.equal(await button('Pour').getAttribute('aria-pressed'), 'true')
+  assert.equal(await button('Skip').getAttribute('aria-pressed'), 'true')
   const raised = await skip.boundingBox()
   assert.ok(Math.abs(raised.x - moved.x) <= .5 && Math.abs(raised.y - moved.y) <= .5,
     'window position survives titlebar folding within one device pixel')
@@ -154,13 +154,15 @@ export async function checkToolPullouts(app, page) {
   await close('Skip','skip')
   assert.deepEqual(await pour.boundingBox(), stacked)
   await close('Pour','pour')
-  for (const [,id] of instruments) {
+  for (const [name,id] of instruments) {
     const key = id === 'object' ? 'drop' : id
     const before = await app.evaluate(el => el.lab.tool)
     await launcher(app).choose(key)
-    assert.equal(await app.evaluate(el => el.lab.tool), before)
+    const selected = id === 'speed' ? before : name
+    assert.equal(await app.evaluate(el => el.lab.tool), selected, 'Apps selects ' + name)
     assert.equal(await windowFor(id).count(),1)
     await windowFor(id).getByRole('button',{name:/^Close /}).first().click()
+    assert.equal(await app.evaluate(el => el.lab.tool), selected, 'Closing keeps ' + name)
   }
   for (const [width, height] of [
     [1320, 810],
@@ -176,6 +178,11 @@ export async function checkToolPullouts(app, page) {
       const body = panel.locator('tool-face section')
       await body.waitFor()
       const b = await panel.boundingBox()
+      if (width >= 720) {
+        assert.ok(b.width >= 600 && b.width > b.height, name + ' should be wide at ' + width)
+        const columns = await body.evaluate(el => [...el.children].map(c => c.getBoundingClientRect().left))
+        assert.ok(columns[1] > columns[0] + 240, name + ' split layout at ' + width)
+      }
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width + 0.5, name + ' clipped at ' + width)
       const bar = await dock.boundingBox()
       assert.ok(b.y + b.height < bar.y)
