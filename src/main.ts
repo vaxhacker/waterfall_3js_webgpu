@@ -534,25 +534,30 @@ export class CascadeLab extends LitElement {
     const player = this.tour
     if (!player) return
     const { position, tour } = player
-    if (direction === 1 && player.next && !this.lab.sim.paused) {
-      if (player.departing || this.track.active) {
+    const back = direction === -1 && this.ahead > 0
+    if (!this.lab.sim.paused && (back || (direction === 1 && player.next))) {
+      if (back) this.skip(-1)
+      else if (player.departing || this.track.active) {
         // A cold destination already owns the worker before its first
         // frame. Keep that request and the displayed cue together.
-        this.ahead++
-        if (this.track.active) this.track.hurry()
-        const { cues, loop } = tour
-        const after = position + 1 + this.ahead
-        const cue = cues[loop ? after % cues.length : after]
-        if (cue && this.track.active) landscapes.request(this.tourSound(cue))
+        if (player.later(2 + this.ahead)) this.skip(1)
+        this.track.hurry()
       } else this.leaveFor(position + 1)
       this.requestUpdate()
       return
     }
-    const dest = position + direction
+    // While paused, a press cuts. Count the presses that were still waiting.
+    const dest = position + this.ahead + (back ? 0 : direction)
     this.jumpToCue(tour.loop ? (dest + tour.cues.length) % tour.cues.length : dest)
   }
-  /** Presses of Next still to honor once the running transition lands. */
+  /** Presses of Next still to honor once the running transition lands, and
+   * whether the landscape they lead to has been requested. */
   private ahead = 0
+  private requested = false
+  private skip(by: 1 | -1) {
+    this.ahead += by
+    this.requested = false
+  }
   /** Travel from the scene on screen to a later cue, passing over any between. */
   private leaveFor(position: number) {
     const player = this.tour
@@ -837,9 +842,8 @@ export class CascadeLab extends LitElement {
     }
     // An immediate exit has no dwell in which to build its destination.
     // Use the preceding transition, including the wrap of a looping tour.
-    if (this.tour && !this.track.active && next?.hold === 0) {
-      const { tour, position } = this.tour
-      const after = tour.cues[tour.loop ? (position + 2) % tour.cues.length : position + 2]
+    if (this.tour && !this.track.active && next?.hold === 0 && !this.ahead) {
+      const after = this.tour.later(2)
       if (after) landscapes.prefetch(this.tourSound(after))
     }
     const frame = this.track.advance(
@@ -855,11 +859,20 @@ export class CascadeLab extends LitElement {
         : undefined,
     )
     if (!frame) return
-    if (this.ahead && !frame.complete) this.track.hurry()
     this.lab.index = frame.index
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings
     this.lab.stage.transition(frame)
+    const passed = !frame.complete && this.ahead && this.tour?.later(1 + this.ahead)
+    if (passed) {
+      this.track.hurry()
+      // Build the scene the presses lead to while this one lands. A phone
+      // caches one landscape, so wait until this transition has used its own.
+      if (!this.requested && (isBlend(frame.mode) || frame.incoming)) {
+        this.requested = true
+        landscapes.request(this.tourSound(passed))
+      }
+    }
     let onward: number | undefined
     if (frame.complete) {
       this.inputScene = {}
