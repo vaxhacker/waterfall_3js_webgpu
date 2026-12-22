@@ -1,0 +1,13 @@
+:host { display: block; min-width: 0; }
+.figure { position: relative; overflow: clip; border: 1px solid #40525a; }
+svg { display: block; width: 100%; }
+[data-dry] svg { filter: grayscale(.7) opacity(.6); }
+.note {
+  position: absolute;
+  translate: -50% -50%;
+  font: italic 14px/1.1 Georgia, "Times New Roman", serif;
+  color: #16272d;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.note[data-pale] { color: #fff; }

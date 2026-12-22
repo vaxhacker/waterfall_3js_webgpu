@@ -1,0 +1,75 @@
+:host { display: block; min-width: 0; container-type: inline-size; }
+article {
+  --ink: #1d2327;
+  --navy: #163f63;
+  --rule: #a9aa9b;
+  --desk-font: Arial, Helvetica, sans-serif;
+  --desk-face: var(--ink);
+  --desk-paper: #fdfcf6;
+  --desk-mid: #4c5a61;
+  --desk-style: light;
+  --desk-field-bg: #fff;
+  --desk-field-ink: var(--ink);
+  --desk-track: 4px;
+  --desk-corner: 1px;
+  --desk-round: 2px;
+  --desk-highlight: linear-gradient(#163f6330, #163f6330);
+  --desk-button-surface: #e9e7da;
+  --desk-control: none;
+  --control-chrome: river;
+  --control-scheme: light;
+  --ui-muted: #4c5a61;
+  --ui-label: 13px;
+  --ui-detail: 12px;
+  --ui-stroke: 1px solid var(--rule);
+  --ui-radius: 2px;
+  --ui-hover: #dfe6e2;
+  --silver-ink: var(--ink);
+  --aqua: #0b4fa8;
+  --gold: #b3261a;
+  color-scheme: light;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  padding: 12px clamp(10px, 2.2cqi, 18px) 16px;
+  font: 13px/1.4 var(--desk-font);
+  letter-spacing: normal;
+  color: var(--ink);
+  background: #fdfcf6;
+}
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; border-bottom: 2px solid var(--navy); padding-bottom: 7px; }
+h1 { flex: 1; margin: 0; font: 700 26px/1.05 Georgia, "Times New Roman", serif; color: var(--navy); white-space: nowrap; }
+.feed { display: flex; align-items: center; }
+.feed > button[aria-pressed], .view {
+  min-height: 34px;
+  padding: 4px 11px;
+  border: var(--ui-stroke);
+  border-radius: 0;
+  font: inherit;
+  color: var(--ink);
+  background: var(--desk-button-surface);
+  cursor: pointer;
+}
+.feed > button[aria-pressed] + button[aria-pressed] { border-left: 0; }
+.feed > button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.view:disabled { opacity: .5; cursor: default; }
+p { margin: 0; }
+.reading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 14px; font-variant-numeric: tabular-nums; }
+.reading small { color: var(--ui-muted); font-size: 12px; }
+figure { margin: 0; }
+figcaption { padding-top: 3px; font: 14px/1.35 Georgia, "Times New Roman", serif; }
+figcaption b { color: var(--navy); margin-right: 3px; }
+.sliders, .link { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 20px; }
+.link { grid-template-columns: repeat(2, minmax(0, 1fr)); border-block: 1px solid var(--rule); padding-block: 10px; }
+section { display: grid; align-content: start; gap: 9px; min-width: 0; }
+dl { display: grid; gap: 2px; margin: 0; }
+dl div { display: grid; grid-template-columns: 5.6em 4.8em minmax(0, 1fr); align-items: center; }
+dt, dd { margin: 0; font-variant-numeric: tabular-nums; }
+@container (width < 500px) {
+  article { gap: 7px; padding-top: 8px; }
+  /* The window bar already names the app, and the falls need the room. */
+  h1 { position: absolute; clip-path: inset(50%); }
+  .sliders, .link { grid-template-columns: minmax(0, 1fr); }
+}
+[aria-pressed="false"] .switch { background: #7d8a8f; }
+[aria-pressed="true"] .switch::before { background: #fff; }

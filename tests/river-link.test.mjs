@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { defaults } from './src/sim/settings'
+      export { riverProfiles, riverFlow, riverVelocity, riverSurface } from './src/sim/environment'
+      export { riverSupply } from './src/sim/inflow'
+      export { Simulation } from './src/sim/dynamics'
+      export { bindWorks } from './src/sim/headworks'
+      export { modulate } from './src/sim/modulation'
+      export { unlinkRiver } from './src/sim/river-link'
+    `,
+    resolveDir: process.cwd(),
+  },
+  bundle: true, target: 'es2022', write: false, loader: { '.bin': 'binary' }, platform: 'node', format: 'esm',
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const scene = (patch) => ({ ...m.defaults, riverEnabled: true, riverLinked: true, ...patch })
+const unlink = (s, patch = {}) => ({ ...s, ...m.unlinkRiver(s, { riverLinked: false, ...patch }) })
+const close = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} vs ${b}`)
+const same = (a, b) => {
+  close(m.riverFlow(a), m.riverFlow(b))
+  close(m.riverVelocity(a), m.riverVelocity(b))
+  assert.deepEqual(m.riverSurface(a), m.riverSurface(b))
+}
+
+test('unlinking keeps the flow, speed and surface of every river recipe', () => {
+  for (const profile of Object.values(m.riverProfiles)) {
+    const s = scene(profile)
+    same(unlink(s), s)
+  }
+})
+
+test('zero inflow stays empty and still, and frozen water thaws to the same river', () => {
+  const dry = unlink(scene({ flow: 0 }))
+  assert.equal(m.riverFlow(dry), 0)
+  assert.equal(m.riverVelocity(dry), 0)
+  const s = scene({ freeze: 100 }), frozen = unlink(s)
+  same(frozen, s)
+  same({ ...frozen, freeze: 0 }, { ...s, freeze: 0 })
+})
+
+test('a river running backwards stands still, and the falls keep their flow', () => {
+  const s = scene({ fallDirection: -1 }), next = unlink(s)
+  assert.ok(m.riverVelocity(s) < 0)
+  assert.equal(m.riverVelocity(next), 0)
+  close(m.riverFlow(next), m.riverFlow(s))
+})
+
+test('the gate stays downstream: closed or moving, supply and release are unchanged', () => {
+  for (const worksGate of [0, .61]) {
+    const s = scene({ worksEnabled: true, worksDivider: false, worksSpill: 0, worksGate })
+    const sim = new m.Simulation()
+    for (let i = 0; i < 30; i++) sim.advance(.1, s)
+    const next = { ...s, ...m.unlinkRiver(s, { riverLinked: false }, sim.works) }
+    close(next.flow, m.riverSupply(s))
+    close(m.riverSupply(next), m.riverSupply(s))
+    same(m.bindWorks({ ...next }, sim.works), m.bindWorks({ ...s }, sim.works))
+  }
+})
+
+test('edits made at the same moment win, and a passing LFO value is not kept', () => {
+  const next = unlink(scene({}), { flow: 3, riverChop: 2, riverWidth: 6 })
+  assert.deepEqual([next.flow, next.riverChop, next.riverWidth], [3, 2, 6])
+  const s = scene({ flow: 9, routes: { flow: 1, riverSpeed: 1 }, depthA: 100, rateA: 1 })
+  const patch = m.unlinkRiver(s, { riverLinked: false })
+  assert.ok([.1, .2, .3, .7].some((t) => Math.abs(m.modulate(s, t).flow - s.flow) > .1))
+  close(patch.flow, m.riverSupply({ ...s, routes: {} }))
+  assert.equal(patch.routes, undefined)
+})
+
+test('other edits, relinking and unlinked or dry scenes pass through untouched', () => {
+  for (const [s, patch] of [
+    [scene({}), { flow: 3 }], [scene({ riverLinked: false }), { riverLinked: true }],
+    [scene({ riverLinked: false }), { riverLinked: false }], [scene({ riverEnabled: false }), { riverLinked: false }],
+  ]) assert.equal(m.unlinkRiver(s, patch), patch)
+})

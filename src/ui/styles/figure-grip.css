@@ -1,0 +1,47 @@
+:host { position: absolute; width: 0; height: 0; z-index: 1; }
+:host(:hover), :host(:focus-within) { z-index: 2; }
+div {
+  position: absolute;
+  inset: -17px auto auto -17px;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+:host([axis="x"]) div { cursor: ew-resize; }
+svg { width: 23px; height: 23px; overflow: visible; }
+circle { fill: #fffdf4; stroke: #b3261a; stroke-width: 2; }
+path { fill: none; stroke: #b3261a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+div:is(:hover, :active) circle { fill: #b3261a; }
+div:is(:hover, :active) path { stroke: #fffdf4; }
+span {
+  position: absolute;
+  left: 32px;
+  top: 8px;
+  padding: 1px 5px;
+  white-space: nowrap;
+  font: 13px/1.35 var(--desk-font, sans-serif);
+  color: #1d2327;
+  background: #fffdf4e6;
+  pointer-events: none;
+}
+:host([data-side="left"]) span { left: auto; right: 32px; }
+:host([data-side="below"]) span { left: 50%; top: 31px; translate: -50%; }
+:host([data-side="above"]) span { left: 50%; top: auto; bottom: 31px; translate: -50%; }
+b, i { font-variant-numeric: tabular-nums; }
+i { margin-left: 6px; color: #0b4fa8; }
+@media (pointer: coarse) {
+  div { inset: -22px auto auto -22px; width: 44px; height: 44px; }
+  span { left: 36px; top: 13px; }
+  :host([data-side="left"]) span { right: 36px; }
+  :host([data-side="below"]) span { top: 35px; }
+  :host([data-side="above"]) span { bottom: 35px; }
+}
+@media (forced-colors: active) {
+  circle { fill: Canvas; stroke: CanvasText; }
+  path { stroke: CanvasText; }
+}

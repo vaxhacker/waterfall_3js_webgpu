@@ -1,0 +1,92 @@
+import { html, LitElement } from 'lit'
+import { controls, defaults, type Parameter } from '../sim/settings'
+import { emit } from './events'
+import focus from './styles/focus.css'
+import styles from './styles/figure-grip.css'
+
+/** One part of an illustration that can be taken hold of. Place it with left
+ * and top inside a positioned figure. `span` is how far the setting would
+ * move over the figure's whole width or height, negative when it falls. */
+export class FigureGrip extends LitElement {
+  static override properties = {
+    param: {}, label: {}, hint: {}, value: { type: Number }, live: { type: Number }, span: { type: Number }, axis: { reflect: true },
+  }
+  static override styles = [focus, styles]
+  declare param: Parameter
+  declare label: string
+  declare hint: string
+  declare value: number
+  /** What automation makes of the value right now. */
+  declare live?: number
+  declare span: number
+  declare axis: 'x' | 'y'
+  private held: { id: number; from: number; value: number; span: number } | undefined
+
+  private set(raw: number) {
+    const [, min, max, step] = controls[this.param]
+    const digits = String(step).split('.')[1]?.length ?? 0
+    const value = Number(Math.min(max, Math.max(min, raw)).toFixed(digits))
+    if (value !== this.value) emit(this, 'tune', { [this.param]: value })
+  }
+  private at(e: PointerEvent) { return this.axis === 'x' ? e.clientX : e.clientY }
+  private down = (e: PointerEvent) => {
+    if (e.button || !e.isPrimary) return
+    e.preventDefault()
+    const target = e.currentTarget as HTMLElement
+    target.focus({ preventScroll: true })
+    target.setPointerCapture(e.pointerId)
+    this.held = { id: e.pointerId, from: this.at(e), value: this.value, span: this.span }
+  }
+  private move = (e: PointerEvent) => {
+    const { held } = this
+    const box = this.offsetParent?.getBoundingClientRect()
+    if (held?.id !== e.pointerId || !box) return
+    const moved = this.at(e) - held.from
+    // A press without a drag keeps an exact typed value.
+    if (moved || this.value !== held.value)
+      this.set(held.value + moved / (this.axis === 'x' ? box.width : box.height) * held.span)
+  }
+  private up = (e: PointerEvent) => {
+    if (this.held?.id === e.pointerId) this.held = undefined
+  }
+  private key = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const { held } = this
+    if (e.key === 'Escape') {
+      if (!held) return
+      this.held = undefined
+      emit(this, 'tune', { [this.param]: held.value })
+    } else {
+      const [, min, max, step] = controls[this.param]
+      // Arrows push the drawn part the way they point.
+      const across = Number(e.key === 'ArrowRight') - Number(e.key === 'ArrowLeft')
+      const down = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp')
+      const way = (this.axis === 'x' ? across || -down : down || -across) * Math.sign(this.span)
+      if (way) this.set(this.value + way * step * (e.shiftKey ? 10 : 1))
+      else if (e.key === 'Home') this.set(min)
+      else if (e.key === 'End') this.set(max)
+      else return
+    }
+    e.preventDefault()
+    e.stopPropagation()
+  }
+  protected override render() {
+    const [, min, max, step, unit] = controls[this.param]
+    const digits = String(step).split('.')[1]?.length ?? 0
+    const text = `${this.value.toFixed(digits)} ${unit}`.trim()
+    const now = this.live?.toFixed(digits)
+    const moved = now !== undefined && now !== this.value.toFixed(digits)
+    const help = `${this.hint} Arrow keys adjust it, Shift takes larger steps. Double-click to reset.`
+    return html`<div role="slider" tabindex="0" aria-label=${this.label} aria-description=${help} data-tip=${help}
+      aria-orientation=${this.axis === 'x' ? 'horizontal' : 'vertical'}
+      aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.value} aria-valuetext=${text}
+      @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up}
+      @pointercancel=${this.up} @lostpointercapture=${this.up} @keydown=${this.key}
+      @dblclick=${() => this.set(defaults[this.param])}>
+      <svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="9.5"/>
+        <path transform=${this.axis === 'x' ? 'rotate(90)' : ''} d="M0-6.5V6.5M-3-3.5 0-6.5 3-3.5M-3 3.5 0 6.5 3 3.5"/></svg>
+      <span>${this.label} <b>${text}</b>${moved ? html`<i>now ${now}</i>` : null}</span>
+    </div>`
+  }
+}
+customElements.define('figure-grip', FigureGrip)
