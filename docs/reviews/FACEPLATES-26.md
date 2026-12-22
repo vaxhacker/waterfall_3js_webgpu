@@ -43,8 +43,8 @@ The visual pass opened all 56 Apps in the preview menu and checked the additiona
 | ![Rainstick with valley falls](studio-26/rainmaker.png) | ![Glacial valley with aurora](studio-26/drone.png) |
 | Sankyoku · gold thread above the score | Riveria · a terrace behind the pool |
 | ![Sankyoku lacquer scene](studio-26/sankyoku.png) | ![Riveria pool and resort](studio-26/resort.png) |
-| 2815 · a neon sign above the diner | SCENE.EXE · a wireframe drop in the sunset |
-| ![Neon reflected on wet asphalt](studio-26/city.png) | ![SCENE.EXE sunset badge](studio-26/demo.png) |
+| 2815 · neon over the avenue, current view | SCENE.EXE · a wireframe drop in the sunset |
+| ![The rooftop waterfall behind a car crossing wet asphalt](../studio/city-playing.webp) | ![SCENE.EXE sunset badge](studio-26/demo.png) |
 
 | Reviewed panels | Decision |
 | --- | --- |
