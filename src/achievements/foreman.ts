@@ -12,8 +12,8 @@ export const lines = {
   going: ['Keep it flowing!', 'Good numbers!', 'I like this trend!', 'Right on schedule!', 'Steady stream!', "Now we're moving!"],
   close: ['Almost there!', 'So close!', 'Top it off!', 'Home stretch!', 'Watch that line!'],
   full: ['Nice job!', 'Right on the line!', 'Well done!', 'We did it!', "That's quality!", 'Textbook!'],
-  empty: ["Let's get started!", 'One box to check!', 'Tick that box!', "It's on my list!", 'Any day now!', 'Big day ahead!'],
-  checked: ['Nice job!', 'Check!', 'Well done!', 'We did it!', 'Box ticked!', 'By the book!'],
+  empty: ["Let's get started!", 'One box to check!', 'Check that box!', "It's on my list!", 'Any day now!', 'Big day ahead!'],
+  checked: ['Nice job!', 'Check!', 'Well done!', 'We did it!', 'Box checked!', 'By the book!'],
   grand: ['Wow!', 'Outstanding!', 'Record quarter!', 'Zero defects!', 'Call head office!', 'Frame that one!'],
   secret: ['No comment!', 'What box?', "That's classified!", 'Ask me later!', 'My lips are sealed!'],
 } as const satisfies Record<string, readonly string[]>
