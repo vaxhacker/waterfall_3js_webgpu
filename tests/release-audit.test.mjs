@@ -379,6 +379,78 @@ test('an unavailable tour after an update still recovers the edited scene', () =
   assert.equal(shell.slideshow, undefined)
 })
 
+// Follow every frame the app would show and report the largest step in one
+// interpolated dial, so a cut in the middle of a morph cannot hide.
+function watchMorph(shell, lab, key, frames, dt = 1 / 60) {
+  const cleared = lab.clear
+  let cuts = 0
+  let step = 0
+  lab.clear = (...args) => { cuts++; return cleared.apply(lab, args) }
+  const seen = [lab.index]
+  for (let i = 0; i < frames; i++) {
+    const before = lab.settings[key]
+    shell.advanceTour(dt)
+    step = Math.max(step, Math.abs(lab.settings[key] - before))
+    if (seen.at(-1) !== lab.index) seen.push(lab.index)
+  }
+  lab.clear = cleared
+  return { cuts, step, seen }
+}
+
+test('Next during a tour morph lands it early and flows on without a cut', () => {
+  const { shell, lab } = controller()
+  lab.stage.transition = lab.stage.prepare = () => {}
+  const cues = m.presets.slice(0, 5).map(({ name }) => ({ scene: name, mode: 'Soft morph', hold: 30, out: 4, in: 4 }))
+  shell.tour = new m.TourPlayer({ name: 'Rehearsal', loop: false, cues })
+  lab.index = 0
+  lab.settings = m.preset(0)
+  shell.stepCue(1)
+  const early = watchMorph(shell, lab, 'flow', 60)
+  assert.ok(shell.track.active && !early.cuts)
+  // Two more presses pass over the third scene.
+  shell.stepCue(1)
+  shell.stepCue(1)
+  const landing = watchMorph(shell, lab, 'flow', 60)
+  assert.equal(landing.cuts, 0, 'the running morph is never thrown away')
+  assert.deepEqual(landing.seen, [0, 1], 'it lands on the scene it was heading for')
+  assert.equal(shell.tour.next.scene, m.presets[3].name)
+  assert.ok(shell.tour.departing)
+  const rest = watchMorph(shell, lab, 'flow', 8 * 60 + 5)
+  assert.deepEqual([rest.cuts, rest.seen], [0, [1, 3]])
+  assert.equal(shell.tour.position, 3)
+  assert.equal(shell.tour.departing, false, 'the presses are used up')
+  const range = Math.max(...[0, 1, 3].map((i) => m.preset(i).flow)) - Math.min(...[0, 1, 3].map((i) => m.preset(i).flow))
+  assert.ok(landing.step <= range * 0.08, `largest step ${landing.step} of ${range}`)
+})
+
+test('Next at the end of a tour lands on the last scene and stops there', () => {
+  const { shell, lab } = controller()
+  lab.stage.transition = lab.stage.prepare = () => {}
+  const cues = m.presets.slice(0, 2).map(({ name }) => ({ scene: name, mode: 'Soft morph', hold: 30, out: 4, in: 4 }))
+  shell.tour = new m.TourPlayer({ name: 'Short', loop: false, cues })
+  shell.stepCue(1)
+  watchMorph(shell, lab, 'flow', 30)
+  for (let i = 0; i < 4; i++) shell.stepCue(1)
+  const end = watchMorph(shell, lab, 'flow', 90)
+  assert.deepEqual([end.cuts, lab.index, shell.tour.position, shell.tour.departing], [0, 1, 1, false])
+})
+
+test('Next during a scene morph continues from where the morph is heading', () => {
+  const { shell, lab } = controller()
+  lab.stage.transition = lab.stage.prepare = () => {}
+  lab.index = 0
+  lab.settings = m.preset(0)
+  shell.morphTo(6, { mode: 'Soft morph', hold: 0, out: 3, in: 3 })
+  watchMorph(shell, lab, 'flow', 45)
+  assert.ok(shell.track.active)
+  shell.stepScene(1)
+  const landing = watchMorph(shell, lab, 'flow', 60)
+  assert.deepEqual([landing.cuts, landing.seen], [0, [0, 6]])
+  assert.equal(shell.destination, 7)
+  const rest = watchMorph(shell, lab, 'flow', 6 * 60 + 5)
+  assert.deepEqual([rest.cuts, rest.seen, shell.destination], [0, [6, 7], null])
+})
+
 test('a release reload waits for a paused fade to finish and saves the arriving cue', () => {
   const { shell, lab } = controller()
   const cues = m.presets
