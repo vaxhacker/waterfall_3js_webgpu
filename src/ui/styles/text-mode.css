@@ -1,5 +1,6 @@
 /* Sixteen colors and one typeface, for an app with a text-mode face. The
-   shared elements inside it read the same tokens as on any other window. */
+   shared elements inside it read the same tokens as on any other window.
+   The window around it and the notices keep the theme from UI settings. */
 :host {
   --text-blue: #0000aa;
   --text-gray: #c6c6c6;
