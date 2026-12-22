@@ -12,6 +12,7 @@ import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
 import { presetIndex, presetPatch, readTourPatch, validateSettings } from './config'
+import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 
@@ -58,10 +59,13 @@ export function cue(
 function shot(c: Cue, settings: Partial<Settings>, feather = 80, warp = 18, swirl = 0): Cue {
   const index = sceneIndex(c.scene)
   if (index < 0) throw Error(`Missing tour scene ${c.scene}`)
+  const resolved = once(() => Object.assign(preset(index), { intro: 0 }, settings))
   return {
     ...c,
     ...(c.mode.endsWith('morph') ? { feather, warp, swirl } : {}),
-    settings: Object.assign(preset(index), { intro: 0 }, settings),
+    get settings() {
+      return resolved()
+    },
   }
 }
 
@@ -76,11 +80,11 @@ function locationShot(
 ): Cue {
   const c = cue(scene, seconds - transition, mode, transition / 2, transition / 2)
   const cascade = mode === 'Cascade morph'
-  return {
-    ...shot(c, camera, cascade ? 84 : 96, cascade ? 12 : 4),
+  // Assign to the shot. A spread would read its settings.
+  return Object.assign(shot(c, camera, cascade ? 84 : 96, cascade ? 12 : 4), {
     ...(mode.endsWith('morph') ? { waveRate: 0.35 } : {}),
     keepVolume: true,
-  }
+  })
 }
 
 // The current cue controls the exit. These six variations share a clock
@@ -94,13 +98,9 @@ function spiral(
   swirl: number,
   seconds: number,
 ): Cue {
-  const base = preset(sceneIndex(name))
-  return {
-    ...cue(name, 0, swirl < 0 ? 'Soft morph' : 'Cascade morph', seconds * 0.5, seconds * 0.5),
-    feather: 82,
-    warp: 44,
-    swirl,
-    settings: {
+  const resolved = once(() => {
+    const base = preset(sceneIndex(name))
+    return {
       ...base,
       detailGain: 0.8,
       detailLayers: 6,
@@ -112,6 +112,15 @@ function spiral(
       rateB: 0.037,
       depthB: 2,
       routes: { ...base.routes, juliaZoom: 2 },
+    }
+  })
+  return {
+    ...cue(name, 0, swirl < 0 ? 'Soft morph' : 'Cascade morph', seconds * 0.5, seconds * 0.5),
+    feather: 82,
+    warp: 44,
+    swirl,
+    get settings() {
+      return resolved()
     },
   }
 }
@@ -122,15 +131,14 @@ const overrides = new WeakMap<Cue, Partial<Settings>>()
 function withOverrides(cue: Cue, patch: Partial<Settings>, directed: boolean): Cue {
   const index = sceneIndex(cue.scene)
   if (index < 0) throw Error(`Missing tour scene ${cue.scene}`)
-  let resolved: Settings | undefined
+  const resolved = once(() => {
+    const settings = Object.assign(preset(index), patch)
+    return directed ? tidyRoutes(settings) : settings
+  })
   const result = {
     ...cue,
     get settings() {
-      if (!resolved) {
-        const settings = Object.assign(preset(index), patch)
-        resolved = directed ? tidyRoutes(settings) : settings
-      }
-      return resolved
+      return resolved()
     },
   }
   overrides.set(result, patch)
@@ -633,8 +641,11 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
 // An imported or user-authored cue can still specify its own volume.
 export const tours: Tour[] = programs.map((tour) => ({
   ...tour,
-  cues: tour.cues.map(({ patch, ...c }) => {
-    c.keepVolume = true
+  cues: tour.cues.map((source) => {
+    // Taking a cue apart would read its settings.
+    source.keepVolume = true
+    if (!('patch' in source)) return source
+    const { patch, ...c } = source
     return patch ? withOverrides(c, patch, true) : c
   }),
 }))

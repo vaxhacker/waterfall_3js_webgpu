@@ -171,3 +171,37 @@ test('an oversized mobile worker result reaches the renderer once without regene
     else globalThis.Worker = original
   }
 })
+
+test('no phone, tablet or software adapter starts compiling before the app asks', async () => {
+  const saved = ['navigator', 'screen', 'matchMedia', 'waterfallOpening'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  const set = (key, value) => Object.defineProperty(globalThis, key, { value, configurable: true, writable: true })
+  const phone = { userAgent: 'Mobile/iPhone', platform: 'iPhone', maxTouchPoints: 5 }
+  const tablet = { userAgent: 'Macintosh; Intel Mac OS X', platform: 'MacIntel', maxTouchPoints: 5 }
+  const android = { userAgent: 'Mobile/Android', platform: 'Linux armv8l', maxTouchPoints: 5 }
+  const desktop = { userAgent: 'Windows NT', platform: 'Win32', maxTouchPoints: 0 }
+  try {
+    for (const [client, info, width, height, coarse, expected] of [
+      [phone, {}, 390, 844, true, 0],
+      [tablet, {}, 1366, 1024, false, 0],
+      [android, {}, 412, 915, true, 0],
+      [desktop, { description: 'SwiftShader' }, 1920, 1080, false, 0],
+      [desktop, {}, 1920, 1080, false, 1],
+    ]) {
+      set('navigator', client)
+      set('screen', { width, height })
+      set('matchMedia', (query) => ({ matches: query.includes('coarse') ? coarse : !coarse }))
+      set('waterfallOpening', { graphics: Promise.resolve({ adapter: { info }, device: {} }) })
+      let started = 0
+      m.startPipelines(() => {
+        started++
+      })
+      await m.takePipelines()
+      assert.equal(started, expected, client.userAgent + ' ' + JSON.stringify(info))
+    }
+  } finally {
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete globalThis[key]
+    }
+  }
+})

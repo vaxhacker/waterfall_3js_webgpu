@@ -61,11 +61,12 @@ if (balanceTest) {
   const [site, offline, bootstrap] = await Promise.all([
     build({
       ...options,
+      entryPoints: { app: 'src/main.ts', 'first-pipelines': 'src/first-pipelines.ts' },
       loader: { ...options.loader, '.bin': 'file' },
       metafile: true,
       outfile: undefined,
       outdir: destination,
-      entryNames: 'app-[hash]',
+      entryNames: '[name]-[hash]',
       format: 'esm',
       splitting: true,
       chunkNames: '[name]-[hash]',
@@ -95,13 +96,16 @@ if (balanceTest) {
   const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
   const starter = outputs.find((file) => file.startsWith('assets/start-'))
   const geometry = outputs.find((file) => file.startsWith('assets/field-'))
-  if (!script || !starter || !geometry) throw Error('Missing startup assets')
+  const pipelines = outputs.find((file) => file.startsWith('first-pipelines-'))
+  if (!script || !pipelines || !starter || !geometry) throw Error('Missing startup assets')
   // The main script and its static dependencies start together. An app
   // reached only through import() stays out of the initial download.
-  const preloads = site.metafile.outputs[`${destination}/${script}`].imports
-    .filter(({ kind }) => kind === 'import-statement')
-    .map(({ path }) => `<link rel="modulepreload" href="${path.slice(destination.length + 1)}">`)
-    .join('')
+  // Shaders come first, because compiling them takes longest.
+  const imports = [pipelines, script].flatMap((file) =>
+    site.metafile.outputs[`${destination}/${file}`].imports
+      .filter(({ kind }) => kind === 'import-statement')
+      .map(({ path }) => path.slice(destination.length + 1)))
+  const preloads = [...new Set(imports)].map((file) => `<link rel="modulepreload" href="${file}">`).join('')
   const marker = '<script defer src="app.js"></script>'
   const audio = Object.fromEntries(
     await Promise.all(
@@ -159,7 +163,7 @@ if (balanceTest) {
     'dist/index.html',
     siteHTML.replace(
       marker,
-      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="image" href="${starter}">${preloads}<script type="module" src="${script}"></script><script>${opening}</script>`,
+      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="image" href="${starter}">${preloads}<script type="module" async fetchpriority="high" src="${pipelines}"></script><script type="module" src="${script}"></script><script>${opening}</script>`,
     ),
   )
   await writeFile(

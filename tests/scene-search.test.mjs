@@ -54,19 +54,19 @@ test('sparse startup views read the same settings as all editable scenes', () =>
     assert.deepEqual(materializeFrame(view), full, scene.name)
     assert.notEqual(view.routes, full.routes)
     assert.equal(Object.getPrototypeOf(full), Object.prototype)
-    assert.equal(sceneCatalog[i].liquid, full.liquid)
-    assert.equal(sceneCatalog[i].gravity, full.gravity)
+    assert.equal(sceneCatalog()[i].liquid, full.liquid)
+    assert.equal(sceneCatalog()[i].gravity, full.gravity)
   }
 })
 
-const names = (query) => sceneCatalog.filter(sceneFilter(query)).map(({ name }) => name)
+const names = (query) => sceneCatalog().filter(sceneFilter(query)).map(({ name }) => name)
 const shows = (query) => searchTours(tours, query).map(({ name }) => name)
 
 test('every preset has searchable labels and resolves by title without changing its gallery ID', () => {
-  assert.equal(sceneCatalog.length, presets.length)
+  assert.equal(sceneCatalog().length, presets.length)
   const titles = new Set(presets.map(({ name }) => name))
   for (const key of Object.keys(sceneTags)) assert.ok(titles.has(key), key)
-  for (const [index, scene] of sceneCatalog.entries()) {
+  for (const [index, scene] of sceneCatalog().entries()) {
     assert.equal(scene.name, presets[index].name)
     assert.ok(scene.tags.length > 0, scene.name)
     assert.deepEqual(names(scene.name), [scene.name])
@@ -177,7 +177,7 @@ test('saved tours match real cue overrides and require combined tags on a single
   assert.deepEqual(searchTours([saved], '#fire'), [saved])
   assert.deepEqual(searchTours([saved], '#fire #Julia'), [])
   assert.deepEqual(searchTours([saved], 'FSOL'), [])
-  assert.equal(sceneFilter('#julia')(sceneCatalog[0]), false)
+  assert.equal(sceneFilter('#julia')(sceneCatalog()[0]), false)
 })
 
 test('growth tags distinguish live foliage from dormant controls', () => {
@@ -243,17 +243,17 @@ test('preset tags follow active controls and omit dormant planet, weather and li
 })
 
 test('filter rows allow alternatives, intersect each other and keep all other rows in the counts', () => {
-  const material = sceneSections.find((g) => g.title === 'Material')
-  const keys = new Set(sceneSections.flatMap((g) => g.options.map((o) => o.key)))
+  const material = sceneSections().find((g) => g.title === 'Material')
+  const keys = new Set(sceneSections().flatMap((g) => g.options.map((o) => o.key)))
   assert.equal(
     keys.size,
-    sceneSections.reduce((n, g) => n + g.options.length, 0),
+    sceneSections().reduce((n, g) => n + g.options.length, 0),
   )
   assert.ok(keys.size >= 90)
   assert.ok(material.options.some((o) => o.key === '#spheres'))
   for (const key of keys)
     assert.ok(
-      sceneCatalog.some((s) => s.hashtags.has(key)),
+      sceneCatalog().some((s) => s.hashtags.has(key)),
       key,
     )
   const selected = new Set(['#spheres', '#mercury', '#night', '#sunset', '#drone'])
@@ -262,14 +262,14 @@ test('filter rows allow alternatives, intersect each other and keep all other ro
     [['#spheres', '#mercury'], ['#night', '#sunset'], ['#drone']].every(
       (row, i) => except === i || row.some((k) => s.hashtags.has(k)),
     )
-  const candidates = sceneCatalog.filter(sceneFilter('a'))
+  const candidates = sceneCatalog().filter(sceneFilter('a'))
   assert.deepEqual(
     candidates.filter(dry.matches).map((s) => s.name),
     candidates.filter((s) => match(s, -1)).map((s) => s.name),
   )
   const count = dry.counts(candidates)
   for (const [i, title] of ['Material', 'Light', 'Sound'].entries()) {
-    for (const { key } of sceneSections.find((g) => g.title === title).options)
+    for (const { key } of sceneSections().find((g) => g.title === title).options)
       assert.equal(count.get(key), candidates.filter((s) => match(s, i) && s.hashtags.has(key)).length, key)
   }
   const empty = sceneFacets(new Set()).counts([])
@@ -286,7 +286,7 @@ test('all scene suggestions have real shared reasons, finite scores and stable t
     ['First Draw', '#maple-syrup'],
     ['Rain on the Desktop', '#screensaver'],
   ])
-  for (const scene of sceneCatalog) {
+  for (const scene of sceneCatalog()) {
     const result = similarScenes(scene.index)
     assert.equal(result.length, 24)
     assert.equal(new Set(result.map((r) => r.scene.index)).size, result.length)
@@ -322,7 +322,7 @@ test('sphere search finds real active drops and the short tour', () => {
   assert.ok(names('#spheres').length >= 8)
   assert.deepEqual(
     names('#spheres'),
-    sceneCatalog.filter((s) => preset(s.index).orbCount >= 0.5).map((s) => s.name),
+    sceneCatalog().filter((s) => preset(s.index).orbCount >= 0.5).map((s) => s.name),
   )
   assert.ok(shows('#spheres').includes('Weightless Records'))
 })

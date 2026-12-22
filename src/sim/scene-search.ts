@@ -348,8 +348,7 @@ export function sceneEntry({ name, description, tags }: SceneInfo, s: Settings) 
   return searchEntry(name, labels, `${description} ${note(name)}`)
 }
 
-// Build the index once. Moving between previews never re-evaluates a preset.
-export const sceneCatalog = presets.map((scene, index) => {
+function describe(scene: (typeof presets)[number], index: number) {
   const { name, description, tags } = scene
   const s = presetView(index)
   return {
@@ -364,11 +363,26 @@ export const sceneCatalog = presets.map((scene, index) => {
     flow: Number(riverFlow(s).toFixed(2)),
     lightning: s.lightning,
   }
-})
-export type Scene = (typeof sceneCatalog)[number]
+}
+export type Scene = ReturnType<typeof describe>
+
+const catalog: Scene[] = []
+/** Index one more scene, until none are left. Idle moments after start use this. */
+export function indexNextScene() {
+  const scene = presets[catalog.length]
+  if (scene) catalog.push(describe(scene, catalog.length))
+  return catalog.length < presets.length
+}
+
+/** Build the index once, when a library first asks. Moving between previews
+ * never re-evaluates a preset. */
+export function sceneCatalog(): readonly Scene[] {
+  while (indexNextScene());
+  return catalog
+}
 
 export function sceneFilter(query: string): (scene: Scene) => boolean {
   const { words, matches } = searchQuery(query)
-  const title = words && sceneCatalog.some((scene) => scene.title === words)
+  const title = words && sceneCatalog().some((scene) => scene.title === words)
   return (scene) => (!title || scene.title === words) && matches(scene)
 }

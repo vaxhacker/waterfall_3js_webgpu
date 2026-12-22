@@ -1,7 +1,10 @@
+import { touchScreen } from '../sim/texture-budget'
 import { appleMobile } from './mobile-start'
+import type { startPlan } from './pipelines'
 
 // The hosted build can acquire its single GPU device while the script is in
 // flight. Offline, dev, and restrictive CSP pages take the same path in Lab.
+type Plan = ReturnType<typeof startPlan>
 interface Graphics {
   adapter: GPUAdapter
   device: GPUDevice
@@ -9,6 +12,7 @@ interface Graphics {
 interface Pending {
   graphics?: Promise<Graphics>
   terrain?: Worker
+  pipelines?: Promise<Plan | undefined>
 }
 type Page = typeof globalThis & { waterfallOpening?: Pending }
 
@@ -85,4 +89,33 @@ export function takeTerrainWorker() {
   const worker = early?.terrain
   if (worker) delete early.terrain
   return worker
+}
+
+/** Software adapters compile and draw on the processor, one thing at a time. */
+export function softwareAdapter({ info }: GPUAdapter) {
+  const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
+  return !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
+}
+
+export const handheldScreen = () => appleMobile() ||
+  touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
+    matchMedia('(hover: hover)').matches)
+
+/** Compiling shaders is most of a first visit, and needs only the graphics
+ * device. Begin before the app has arrived, unless it already took over.
+ * Phones and tablets compile later and one at a time, within their memory. */
+export function startPipelines(start: (device: GPUDevice) => Plan) {
+  const early = (globalThis as Page).waterfallOpening
+  if (!early?.graphics || handheldScreen()) return
+  early.pipelines = early.graphics.then(
+    ({ adapter, device }) => softwareAdapter(adapter) ? undefined : start(device),
+    () => undefined,
+  )
+}
+
+export function takePipelines() {
+  const early = (globalThis as Page).waterfallOpening
+  const plan = early?.pipelines
+  if (plan) delete early.pipelines
+  return plan
 }

@@ -32,7 +32,7 @@ const {
   macros,
   macroPresets,
   controls,
-  sceneCatalog,
+  sceneCatalog: getSceneCatalog,
   tourDuration,
   tours,
   playSite,
@@ -41,6 +41,7 @@ const {
   preset,
   note,
 } = await import(moduleUrl)
+const sceneCatalog = getSceneCatalog()
 
 function cell(value) {
   return String(value).replaceAll('|', '&#124;').replaceAll('\n', ' ').trim()

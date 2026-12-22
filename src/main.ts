@@ -89,6 +89,8 @@ import type { SensorStudio } from './ui/sensor-studio'
 import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
+import { prepareBehindOpening } from './ui/behind-opening'
+import { handheldScreen } from './gpu/first-device'
 import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
 import type { SceneVisit } from './ui/encascada/scene-visit'
@@ -947,6 +949,8 @@ export class CascadeLab extends LitElement {
     this.lab.onStats = () => {
       if (!revealed && this.lab.ready) {
         revealed = true
+        // Phones and tablets keep the opening's memory for the first picture.
+        if (handheldScreen()) prepareBehindOpening()
         void launch?.reveal(!this.lab.pacer.software)
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
@@ -975,6 +979,7 @@ export class CascadeLab extends LitElement {
       if (this.isConnected) await this.lab.start(this.canvas)
     }
     void startup().catch((error) => this.lab.onError(String(error)))
+    if (!handheldScreen()) prepareBehindOpening()
     window.addEventListener('keydown', this.key)
     window.addEventListener('keyup', this.release)
     window.addEventListener('blur', this.clearKeys)

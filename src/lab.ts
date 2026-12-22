@@ -1,6 +1,6 @@
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
-import { takeGraphics } from './gpu/first-device'
+import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { diveAudio } from './sim/dive-audio'
 import { Crossfader } from './sim/crossfader'
@@ -32,7 +32,7 @@ import type { PhotoProof } from './sim/photo-proof'
 import { renderPhoto } from './gpu/photo'
 import { FrameCapture } from './ui/snapshot'
 import { Vector3 } from 'three'
-import { materialSide, touchScreen } from './sim/texture-budget'
+import { materialSide } from './sim/texture-budget'
 import { loadRock, streamedMaps } from './gpu/materials'
 import { SpatialDisplay } from './gpu/reconstruction'
 import { Renderer } from './gpu/renderer'
@@ -476,8 +476,7 @@ export class Lab {
     const recover = this.opening?.begin()
     const saved = loadLimits()
     this.budget.halfReflections = loadHalfReflections()
-    this.handheld = this.compact || touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
-      matchMedia('(hover: hover)').matches)
+    this.handheld = handheldScreen()
     const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
     this.liteStart = lite !== null
     if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted, lite))
@@ -514,7 +513,7 @@ export class Lab {
     this.canExtend = !!context.getConfiguration?.()?.toneMapping
     const info = adapter.info
     const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
-    this.pacer.software = !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
+    this.pacer.software = softwareAdapter(adapter)
     this.adapterLabel = [this.pacer.software ? 'Software adapter' : 'WebGPU', label]
       .filter(Boolean)
       .join(' · ')
@@ -533,6 +532,8 @@ export class Lab {
       if (first && !this.disposed && !this.failed) this.onLoading(4, label)
       first = false
     }
+    // A phone or tablet keeps one step after another, to stay within its memory.
+    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, await takePipelines())
     const [maps, opening, createRenderer] = await Promise.all([
       loadRock(device, () => this.invalidate(), textureSize).then((atlas) => {
         waitingFor('Loading terrain')
@@ -544,7 +545,7 @@ export class Lab {
       }),
       // Software adapters serialize pipeline compilation and texture uploads.
       // Put the initial atlas first so its copies cannot block on compilation.
-      this.pacer.software || this.compact ? undefined : Renderer.prepare(device, format),
+      this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format),
     ])
     this.maps = maps
     if (this.disposed || this.failed) return
@@ -553,7 +554,7 @@ export class Lab {
     if (this.disposed || this.failed) return
     // On iOS, finish the atlas upload before compiling one pipeline at a
     // time. Do not overlap ten Metal compilations and the terrain build.
-    let create = createRenderer
+    let create = overlap ?? createRenderer
     if (this.compact) {
       await device.queue.onSubmittedWorkDone()
       if (this.disposed || this.failed) return
@@ -562,7 +563,9 @@ export class Lab {
       if (this.disposed || this.failed) return
     }
     create ??= Renderer.begin(device, format)
-    this.stage.attach(create(maps, this.budget.render(this.settings)))
+    const renderer = await create(maps, this.budget.render(this.settings))
+    if (this.disposed || this.failed) return renderer.destroy()
+    this.stage.attach(renderer)
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)

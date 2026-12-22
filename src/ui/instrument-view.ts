@@ -1,4 +1,3 @@
-import './altar'
 import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -13,73 +12,11 @@ import { trackName } from '../sim/insert-design'
 import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
-import './droplets'
-import './sensor-studio'
-import './growroom'
-import './liquid-mixer'
-import './walker-house'
-import './local-forecast'
-import './dye'
-import './grip-hand'
 import type { CameraRig } from '../sim/camera'
 import type { DyeFlow } from '../sim/dye-flow'
-import './beamz'
 import type { BeamClock } from './beam-stage'
-import './orrery'
-import './suno'
-import './interface-studio'
-import './break-editor'
-import './infinity'
-import './rhythm'
-import './skybox'
-import './saver-studio'
-import './hall-studio'
-import './resort-studio'
-import './lens-controls'
-import './darkroom-studio'
-import './texture'
-import './philter'
-import './scene-exe'
-import './julia-fracter'
-import './bash'
-import './metal-studio'
-import './drone-studio'
-import './brin-studio'
-import './city-studio'
-import './choir-studio'
-import './bells-studio'
-import './falls-studio'
-import './fire-studio'
-import './campfire'
-import './aviary'
-import './mushikago'
-import './field-recorder'
-import './apollo-studio'
-import './scripture-studio'
-import './chant-studio'
-import './synth-studio'
-import './designer'
-import './headworks'
-import './caldera'
-import './gallium'
-import './clock-studio'
-import './lfo'
-import './spectra-scope'
 import type { DesignTransit } from './designer-flow'
-import './grain-studio'
-import './steel-pan'
-import './didgeridoo'
-import './spirit'
-import './tekher'
-import './rainmaker'
-import './sankyoku'
-import './carrier-studio'
-import './ditto'
-import './transport-controls'
-import './pour'
-import './splash'
-import './skipping'
-import './objects'
+import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
 
 const elements = {
@@ -173,6 +110,7 @@ export class InstrumentView extends AudioPanel {
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
     renderer: { attribute: false },
+    missing: { state: true },
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
@@ -196,10 +134,30 @@ export class InstrumentView extends AudioPanel {
   declare watchVideo?: VideoFeed
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
+  private declare missing: boolean
 
   constructor() {
     super()
     new PinController(this)
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    if (studiosReady()) return
+    this.missing = false
+    loadStudios().then(
+      () => this.requestUpdate(),
+      () => {
+        this.missing = true
+      },
+    )
+  }
+  /** Whoever opens a window at one of its controls waits for the editor too. */
+  protected override async getUpdateComplete() {
+    const settled = await super.getUpdateComplete()
+    if (studiosReady() || this.missing || !this.isConnected) return settled
+    await loadStudios().catch(() => {})
+    return super.getUpdateComplete()
   }
 
   private get spec(): InstrumentSpec {
@@ -218,6 +176,9 @@ export class InstrumentView extends AudioPanel {
     return this.spec.bus
   }
   protected override render() {
+    if (!studiosReady()) return this.missing
+      ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
+      : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
     if(!this.standalone || !track) return this.instrument()
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>

@@ -211,11 +211,14 @@ export async function transferTest(root = 'dist', mbps = 24) {
       assert.ok(!requests.some(r => r.path.includes('encascada-book-')), 'the book must not download at startup')
     }
     assert.equal(await page.evaluate(() => !!customElements.get('encascada-book')), false)
+    const { checkInstrumentLoading, checkSlowInstruments } = await import('./instrument-loading.mjs')
+    await checkInstrumentLoading(page)
     const { checkBookWindow, checkBookOffline } = await import('./encascada-window.mjs')
     await checkBookWindow(page)
     assert.equal(requests.filter(r => r.path.includes('encascada-book-')).length, 1)
     assert.deepEqual(errors, [])
     await page.close()
+    await checkSlowInstruments(browser, url)
     await checkBookOffline(browser, pathToFileURL(`${root}/offline.html`).href)
   } finally {
     await browser.close()

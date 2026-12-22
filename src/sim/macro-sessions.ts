@@ -1,3 +1,4 @@
+import { once } from './once'
 import { isMacro, macroKeys, type MacroKey } from './macro-dials'
 import { applyPatch } from './recipe'
 import { modulate, retune, type ChainSignal } from './modulation'
@@ -46,19 +47,12 @@ const mix = new Map([
 function performance([scene, lead, reply, hold, depth, echo, phase, rate, answer]: Part, order: number): Cue {
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error('Unknown macro tour scene ' + scene)
-  const s = preset(index)
+  const cascade = [1, 5, 7, 10, 11].includes(order)
   // This arrangement only needs two free oscillators. It leaves the original
   // audio, motion, sidechain and A/B modulation in the hands of the scene.
-  const cascade = [1, 5, 7, 10, 11].includes(order)
-  return {
-    scene,
-    hold,
-    mode: cascade ? 'Cascade morph' : 'Soft morph',
-    out: cascade ? 1.5 : 1.2,
-    in: cascade ? 1.8 : 1.4,
-    feather: cascade ? 84 : 97,
-    warp: cascade ? 11 : 3,
-    settings: {
+  const resolved = once((): Settings => {
+    const s = preset(index)
+    return {
       ...s,
       intro: 0,
       audioEqTrim: mix.get(scene) ?? s.audioEqTrim,
@@ -87,6 +81,18 @@ function performance([scene, lead, reply, hold, depth, echo, phase, rate, answer
       holdD: hold - 3,
       releaseC: 2.3,
       releaseD: 1.8,
+    }
+  })
+  return {
+    scene,
+    hold,
+    mode: cascade ? 'Cascade morph' : 'Soft morph',
+    out: cascade ? 1.5 : 1.2,
+    in: cascade ? 1.8 : 1.4,
+    feather: cascade ? 84 : 97,
+    warp: cascade ? 11 : 3,
+    get settings() {
+      return resolved()
     },
   }
 }

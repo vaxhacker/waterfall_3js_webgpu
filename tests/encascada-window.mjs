@@ -143,6 +143,8 @@ export async function checkBookOffline(browser, url) {
     })
     assert.ok(!await app.evaluate(el => el.error))
     await sizeBook(page, app, 1280, 800)
+    await app.evaluate(el => el.openInstrument('orrery'))
+    await app.locator('#orrery instrument-view orrery-studio').waitFor()
     await app.evaluate(el => el.openInstrument('encascada'))
     const box = app.locator('studio-window#encascada')
     const book = box.locator('encascada-book')
