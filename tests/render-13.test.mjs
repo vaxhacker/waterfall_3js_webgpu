@@ -217,6 +217,47 @@ test('disabled reflections need one texel and never keep highlights from another
   }
 })
 
+test('half reflections shrink only the live Ultra image and follow resizes, device limits and photos', () => {
+  const state = setup({ quality: 'Ultra', reflection: 100, liquid: 'Water', liquidMix: 0, model: 'Physical' })
+  const { renderer, device, s, rig, sim } = state
+  const partner = renderer.partner(s)
+  const draw = (width, height, patch = {}, camera = rig, view = renderer) => {
+    const frame = device.createTexture({ size: [width, height], format: 'rgba8unorm' })
+    view.render(frame, camera, sim, { ...s, ...patch }, 0)
+    frame.destroy()
+    const { mirror, mirrorZ } = view.images
+    assert.deepEqual([mirrorZ.width, mirrorZ.height], [mirror.width, mirror.height])
+    return [mirror.width, mirror.height]
+  }
+  try {
+    assert.deepEqual(draw(1920, 1080), [1920, 1080], 'full size unless the viewer asks')
+    const full = renderer.images
+    renderer.halfReflections = true
+    assert.deepEqual(draw(1920, 1080), [960, 540])
+    assert.ok(full.mirror.disposed && full.mirrorZ.disposed)
+    assert.equal(renderer.images.color, full.color, 'the other targets stay')
+    assert.deepEqual(draw(1920, 1080, {}, rig, partner), [960, 540], 'the arriving scene agrees')
+    assert.deepEqual(draw(1281, 721), [641, 361])
+    for (const quality of ['High', 'Low']) {
+      const half = draw(1920, 1080, { quality })
+      renderer.halfReflections = false
+      assert.deepEqual(draw(1920, 1080, { quality }), half, quality)
+      renderer.halfReflections = true
+    }
+    assert.deepEqual(draw(15360, 8640), [3840, 2160])
+    assert.deepEqual(draw(1920, 1080, { reflection: 0 }), [1, 1])
+    const plan = m.photoPlan(1920, 1080, { edge: 0, samples: 1, budget: 'Normal' })
+    const photo = rig.exposure(plan, m.photoSample(plan, 0, 0))
+    assert.deepEqual(draw(plan.passWidth, plan.passHeight, {}, photo), [plan.passWidth, plan.passHeight])
+    assert.deepEqual(draw(plan.passWidth, plan.passHeight), [plan.passWidth, plan.passHeight].map((n) => Math.ceil(n / 2)))
+    renderer.halfReflections = false
+    assert.deepEqual(draw(1920, 1080), [1920, 1080])
+  } finally {
+    partner.destroy()
+    close(state)
+  }
+})
+
 test('sky and post reuse one group per view or level and leave four fragment texture slots free', () => {
   const state = setup({ maskBloom: 83, gradeFloor: 1, bloom: 55, shutter: 0.3, patternMix: 80,
     riverEnabled: true, dyeEnabled: true, dyePaper: 50 })

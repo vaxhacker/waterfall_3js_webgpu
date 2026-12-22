@@ -806,6 +806,8 @@ On a 16∶9 display, **Detail 30** can shade 1286 × 724 pixels and reconstruct 
 
 For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%, the scene shades about 45% of the output pixels. A display pass rebuilds edges across the complete image, including both views during a transition. Lit controls keep their normal resolution. Lower sharpness if fine spray sparkles. Choose **Native** to skip reconstruction. A benchmark score at 1080p or 4K requires native rendering.
 
+**Ultra pool reflections** starts at **Full size**. **Half size (faster)** saves graphics time on Ultra, but fine reflected detail such as grass and leaves looks softer. High and Low already draw smaller reflections and do not change. Photos, screenshots, fixed-size recordings and scored tests always use full size. The choice is saved on this device, apart from the profile. Auto fit and the profiles leave it alone, and scene links never carry it.
+
 The panel shows the actual size next to the effective quality. **Render** keeps the requested scene settings, so you can edit and share a 4K scene from a smaller screen. Quick PNG and video use the local cap. [Photo](#print-a-frozen-frame) has a separate size and GPU budget. Finish recording before changing it. Only benchmarks that fit within the limits are offered. **Quick check** stays available for an unscored run.
 
 ## Startup and frame budget
@@ -844,7 +846,7 @@ Shutter history requires one additional 8-byte-per-pixel texture, around 63 MiB 
 | --- | ---: | ---: | ---: | --- |
 | Low | 128² | 44 | 2,600 | One third per axis |
 | High | 256² | 88 | 8,500 | Half per axis |
-| Ultra | 512² | 152 | 24,000 | Full up to a 3,840 px long edge |
+| Ultra | 512² | 152 | 24,000 | Full up to a 3,840 px long edge. [Half is optional](#device-limits) |
 
 The app requests a high-performance adapter. Auto uses the device pixel ratio, except on Low where it caps the long edge at 1100 pixels. Under sustained load Auto can lower internal resolution to recover frame time and recovers gradually. Fixed resolutions and captures bypass this adjustment. A live morph uses a second renderer with an incoming image capped at 1920 pixels on its long edge until the handoff. High is the normal starting point. Fallback software adapters start on Low. Changing mesh detail rebuilds the wave field. User interaction supports up to 4,096 additional bodies.
 
