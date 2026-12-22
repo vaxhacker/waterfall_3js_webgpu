@@ -1,11 +1,18 @@
 /* A knob in a square of its own. The panel around it provides the colours of
-   the print and of the light. */
+   the print and of the light. A plain window has none, so it lends its own. */
 :host {
+  --mark: var(--panel-mark, currentColor);
+  --lamp: var(--panel-lamp, var(--aqua));
+  --edge: var(--panel-lip, #0000);
   position: relative;
   display: block;
   flex: none;
   width: 76px;
   height: 76px;
+}
+/* A light desktop has a dark accent, which would be no light at all here. */
+@supports (color: oklch(from red l c h)) {
+  :host { --lamp: var(--panel-lamp, oklch(from var(--aqua) max(l, .8) c h)); }
 }
 canvas, svg {
   position: absolute;
@@ -18,22 +25,22 @@ path { fill: none; }
 
 /* Lamps behind a smoked ring. Dark ones stay visible, and a lit one spills
    its colour onto the foot of the knob. */
-.off { stroke: color-mix(in srgb, var(--panel-lamp) 24%, #101112); stroke-width: 2.5; }
-.lit { stroke: var(--panel-lamp); stroke-width: 2.5; }
-.core { stroke: color-mix(in srgb, var(--panel-lamp) 30%, #fff); stroke-width: 1.1; }
-.glow { stroke: var(--panel-lamp); stroke-width: 4.5; opacity: .62; filter: blur(2.6px); mix-blend-mode: screen; }
+.off { stroke: color-mix(in srgb, var(--lamp) 24%, #101112); stroke-width: 2.5; }
+.lit { stroke: var(--lamp); stroke-width: 2.5; }
+.core { stroke: color-mix(in srgb, var(--lamp) 30%, #fff); stroke-width: 1.1; }
+.glow { stroke: var(--lamp); stroke-width: 4.5; opacity: .62; filter: blur(2.6px); mix-blend-mode: screen; }
 
 /* Print, with the light edge that a cut leaves on its lower side. */
-.tick { stroke: var(--panel-mark); stroke-width: 1; }
+.tick { stroke: var(--mark); stroke-width: 1; }
 .long { stroke-width: 1.3; }
-.home { stroke: var(--panel-mark, currentColor); stroke-width: 2; }
+.home { stroke: var(--mark); stroke-width: 2; }
 .cut .home { stroke: inherit; }
 .cut { translate: 0 .8px; stroke: var(--panel-cut-light, #0000); }
 
 /* A value arc in a channel. */
 .groove { stroke: #07090d; stroke-width: 4.4; }
-.lip { translate: 0 1px; stroke: var(--panel-lip); stroke-width: 4.6; }
-.arc { stroke: var(--panel-lamp); stroke-width: 2.4; }
+.lip { translate: 0 1px; stroke: var(--edge); stroke-width: 4.6; }
+.arc { stroke: var(--lamp); stroke-width: 2.4; }
 
 .pointer { stroke: var(--pointer, #f4f5f5); }
 :host([kind='Machined knob']) { --pointer: #191714; }

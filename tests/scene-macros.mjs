@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict'
+import { programBar } from './program-bar.mjs'
+
+const keep = 'Keep this setup for this scene', recall = 'Bring back the kept setup'
 
 export async function exerciseMacros(inspector) {
   const setting = (key) => inspector.evaluate((panel, id) => panel.settings[id], key)
@@ -25,13 +28,13 @@ export async function exerciseMacros(inspector) {
   assert.ok(count >= 8 && count <= 12)
   const values = () => inspector.evaluate((panel, length) =>
     Array.from({length}, (_, i) => panel.settings['macro'+(i+1)]), count)
-  const picker = rack.getByRole('combobox', {name: 'Macro preset'})
-  const menu = rack.locator('macro-preset-picker')
+  const presets = programBar(rack, 'Macro preset')
+  const { list: picker, rows } = presets
   assert.equal(await rack.locator('.pads, performance-pad, details').count(), 0)
   const start = await picker.boundingBox()
   await picker.click()
-  const rows = menu.getByRole('option')
-  assert.equal(await rows.count(), 8)
+  assert.equal(await rows.count(), 9)
+  assert.equal(await rows.first().getAttribute('aria-label'), 'Centered')
   const second = rows.nth(1)
   const levels = await second.locator('svg').evaluate(el => Array.from(el.querySelectorAll('g'),
     bar => Math.round((Number(bar.lastElementChild.getAttribute('height')) - 1) / .23 * 10) / 10))
@@ -44,20 +47,42 @@ export async function exerciseMacros(inspector) {
   await second.click()
   assert.deepEqual(await values(), levels)
   assert.deepEqual(await picker.boundingBox(), start)
-  await button('Save macro preset').click()
-  const field = menu.getByLabel('Macro preset name')
-  await field.fill('Sunrise')
-  await field.press('Enter')
-  assert.deepEqual((await setting('macroLibrary')).takes[0], {name:'Sunrise',positions:levels})
-  await button('Center all').click()
+  // The keys at the ends of the name step through the same list and go round.
+  await button('Previous macro preset').click()
   assert.deepEqual(await values(), Array(count).fill(50))
-  await picker.click()
-  await rows.last().click()
+  await button('Previous macro preset').click()
+  assert.notDeepEqual(await values(), Array(count).fill(50))
+  await button('Next macro preset').click()
+  assert.deepEqual(await values(), Array(count).fill(50))
+  await button('Next macro preset').click()
   assert.deepEqual(await values(), levels)
-  await button('Save macro preset').click()
-  await button('Delete Sunrise').click()
+  // A name is typed in the display. Escape leaves everything as it was.
+  await presets.pick('Save these positions as…')
+  await presets.field.fill('Never kept')
+  await presets.field.press('Escape')
   assert.equal((await setting('macroLibrary')).takes.length, 0)
-  await button('Center all').click()
+  assert.ok(await picker.evaluate(el => el.matches(':focus')))
+  await presets.pick('Save these positions as…')
+  await presets.field.fill('Sunrise')
+  await presets.field.press('Enter')
+  assert.deepEqual((await setting('macroLibrary')).takes[0], {name:'Sunrise',positions:levels})
+  await presets.load('Centered')
+  assert.deepEqual(await values(), Array(count).fill(50))
+  await presets.load('Sunrise')
+  assert.deepEqual(await values(), levels)
+  // Moving a control edits the preset that is loaded, and it can be replaced.
+  assert.equal(await presets.offers('Replace “Sunrise”'), false)
+  await rack.getByRole('slider', { name: 'Discharge', exact: true }).press('End')
+  await presets.pick('Replace “Sunrise”')
+  assert.equal((await setting('macroLibrary')).takes[0].positions[0], 100)
+  await presets.pick('Rename “Sunrise”…')
+  assert.equal(await presets.field.inputValue(), 'Sunrise')
+  await presets.field.fill('Dawn')
+  await presets.field.press('Enter')
+  assert.deepEqual((await setting('macroLibrary')).takes.map(({ name }) => name), ['Dawn'])
+  await presets.pick('Delete “Dawn”')
+  assert.equal((await setting('macroLibrary')).takes.length, 0)
+  await presets.load('Centered')
   assert.deepEqual(await values(), Array(count).fill(50))
   // Multiple input events in a single render turn must compose rather
   // than resetting the other seven sliders to an old rendered value.
@@ -71,13 +96,13 @@ export async function exerciseMacros(inspector) {
     }
   })
   for (let i = 0; i < count; i++) assert.equal(await setting(`macro${i + 1}`), 70 + i)
-  await button('Center all').click()
+  await presets.load('Centered')
   assert.equal(await setting('flow'), before.flow)
   const fader = rack.getByRole('slider', { name: 'Discharge', exact: true })
   await fader.press('End')
   assert.ok((await setting('flow')) > before.flow)
   assert.ok((await setting('lip')) > before.lip)
-  await button('Center all').click()
+  await presets.load('Centered')
   assert.equal(await setting('flow'), before.flow)
   await button('Edit macro 1 · Discharge').click()
   const name = rack.getByLabel('Name', { exact: true })
@@ -152,21 +177,22 @@ export async function exerciseMacros(inspector) {
     second.addEventListener('tune', ({ detail }) => panel.dispatchEvent(new CustomEvent('tune', { detail })))
     document.body.append(second)
   })
-  const otherButton = (name) => mirror.getByRole('button', { name, exact: true })
-  assert.ok(await otherButton('Recall setup').isDisabled())
-  await button('Store setup').click()
-  await button('Center all').click()
-  await otherButton('Recall setup').click()
+  const others = programBar(mirror, 'Macro preset')
+  assert.equal(await others.offers(recall), false)
+  await presets.pick(keep)
+  assert.match(await presets.notice.innerText(), /Setup kept/)
+  await presets.load('Centered')
+  await others.pick(recall)
   assert.equal(await setting('flow'), 5.5)
   assert.equal(await setting('macro1'), 100)
-  await otherButton('Center all').click()
+  await others.load('Centered')
   await mirror.evaluate((el) => {
     el.base = el.settings = document.querySelector('flow-inspector').settings
   })
-  await otherButton('Store setup').click()
+  await others.pick(keep)
   await mirror.evaluate((el) => el.remove())
   await flood.press('Home')
-  await button('Recall setup').click()
+  await presets.pick(recall)
   assert.equal(await setting('macro1'), 50)
   const savedMap = await setting('macroMap')
   for (const field of ['name', 'range']) {
@@ -226,7 +252,7 @@ export async function exerciseMacros(inspector) {
   assert.equal(await shred.count(), 1)
   await shred.press('End')
   assert.ok((await setting('flow')) > held)
-  await button('Recall setup').click()
+  await presets.pick(recall)
   assert.equal(await setting('flow'), before.flow)
   await button('Edit value · Flood tide').click()
   const exact = rack.getByLabel('Exact value · Flood tide')
@@ -238,15 +264,16 @@ export async function exerciseMacros(inspector) {
   await inspector.evaluate((panel) => {
     panel.scene = 'A different scene'
   })
-  assert.ok(await button('Recall setup').isDisabled())
+  assert.equal(await presets.offers(recall), false)
   assert.equal(await exact.count(), 0)
   assert.equal(await setting('macro1'), 43.125)
   await inspector.evaluate((panel) => {
     panel.scene = undefined
   })
-  await button('Recall setup').click()
+  await presets.pick(recall)
   assert.equal(await setting('macro1'), 50)
-  await button('Store setup').evaluate((el) => {
+  await presets.menu.click()
+  await presets.row(keep).evaluate((el) => {
     const save = Storage.prototype.setItem
     try {
       Storage.prototype.setItem = () => {
@@ -257,21 +284,20 @@ export async function exerciseMacros(inspector) {
       Storage.prototype.setItem = save
     }
   })
-  const notice = rack.locator('small[role=status]')
-  assert.match(await notice.innerText(), /Storage unavailable/)
+  assert.match(await presets.notice.innerText(), /Storage unavailable/)
   await inspector.evaluate(() => {
     const key = 'cascade.macros.v1.current'
     localStorage.setItem(key, '{')
     window.dispatchEvent(new StorageEvent('storage', { key }))
   })
-  await button('Recall setup').click()
-  assert.match(await notice.innerText(), /could not be loaded/)
+  await presets.pick(recall)
+  assert.match(await presets.notice.innerText(), /could not be loaded/)
   assert.deepEqual(await setting('macroMap'), savedMap)
   await inspector.evaluate(() => {
     localStorage.removeItem('cascade.macros.v1.current')
     window.dispatchEvent(new StorageEvent('storage'))
   })
-  assert.ok(await button('Recall setup').isDisabled())
+  assert.equal(await presets.offers(recall), false)
   await inspector.evaluate(()=>window.closeRack())
   const sidebar = name => inspector.getByRole('button',{name,exact:true})
   const find = inspector.getByLabel('Search settings')

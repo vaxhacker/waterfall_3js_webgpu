@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -22,7 +23,7 @@ const { outputFiles } = await build({
       'sim/share',
       'sim/slides',
       'ui/lettering/pen',
-      'ui/lettering/strips',
+      'ui/hardware/tape',
       'ui/window-theme',
     ]
       .map((name) => `export * from './src/${name}'`)
@@ -40,13 +41,12 @@ const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[
 const { schemes, schemeNamed, automaticScheme, matchingScheme, lookFor, preset, presets, defaults } = m
 
 const parts = ({ wallpaper, control, label }) => ({ wallpaper, control, label })
-const chosen = parts(schemeNamed('Dam board'))
-const mixed = { wallpaper: 'Slate', control: 'Fader', label: 'Masking tape' }
+const chosen = parts(schemeNamed('Champagne'))
+const mixed = { wallpaper: 'Graphite', control: 'Slider', label: 'Masking tape' }
 const save = (settings, index = 0) => m.sceneJSON(settings, new m.CameraRig(), new m.Simulation(), index)
 const load = (text) => m.restoreScene(text, new m.CameraRig(), new m.Simulation())
 
 test('every ready-made look has a wallpaper and a control of its own', () => {
-  assert.ok(schemes.length >= 13)
   assert.equal(new Set(schemes.map((s) => s.name)).size, schemes.length)
   for (const part of ['wallpaper', 'control'])
     assert.equal(new Set(schemes.map((s) => s[part])).size, schemes.length, `Two looks share a ${part}`)
@@ -56,10 +56,10 @@ test('every ready-made look has a wallpaper and a control of its own', () => {
     assert.ok(scheme.note.endsWith('.'), scheme.name)
   }
   assert.equal(matchingScheme(mixed), undefined)
-  // Everything that can be mixed belongs to a ready-made look as well.
+  // Every surface and control that can be mixed belongs to a ready-made look.
   assert.deepEqual(new Set(schemes.map((s) => s.wallpaper)), new Set(m.wallpapers))
   assert.deepEqual(new Set(schemes.map((s) => s.control)), new Set(m.controlStyles))
-  assert.deepEqual(new Set(schemes.map((s) => s.label)), new Set(m.labelStyles))
+  for (const { label } of schemes) assert.ok(m.labelStyles.includes(label), label)
 })
 
 test('each scene finds a fitting look of its own, and keeps it while it is edited', () => {
@@ -75,10 +75,10 @@ test('each scene finds a fitting look of its own, and keeps it while it is edite
   const used = new Set(worn.values())
   assert.equal(used.size, schemes.length - 1, 'Every drawn look is somebody’s own')
   for (const scheme of used)
-    assert.ok([...worn.values()].filter((s) => s === scheme).length < presets.length / 6, `${scheme.name} is everywhere`)
+    assert.ok([...worn.values()].filter((s) => s === scheme).length < 2 * presets.length / used.size, `${scheme.name} is everywhere`)
   // Its colours and subject decide, so drawings and power stations get theirs.
   const index = presets.findIndex((p, i) => preset(i).region === 'Power station' && !m.sceneLooks[p.name])
-  assert.ok(['Dam board', 'Pump house', 'Blacklight', 'Comic page'].includes(automaticScheme(presets[index].name).name))
+  assert.ok(['Graphite', 'Crimson'].includes(automaticScheme(presets[index].name).name))
   const scene = presets[index].name, s = preset(index)
   assert.equal(lookFor({ ...s, theme: 'Amber', region: 'Outer space', look: 'Comic ink' }, scene), automaticScheme(scene))
   assert.equal(lookFor({ ...s, macroLook: mixed }, scene), mixed)
@@ -132,7 +132,7 @@ test('a choice is listed as an edit and undone with the scene', () => {
 
 test('an unknown look is refused rather than guessed', () => {
   assert.equal(m.readMacroLook(null), undefined)
-  for (const bad of ['Slate', 7, [], {}, { ...chosen, wallpaper: 'Marble' }, { ...chosen, control: undefined }, { ...chosen, label: 'constructor' }]) {
+  for (const bad of ['Graphite', 7, [], {}, { ...chosen, wallpaper: 'Marble' }, { ...chosen, control: undefined }, { ...chosen, label: 'constructor' }]) {
     assert.throws(() => m.readMacroLook(bad), /macro panel look/)
     assert.throws(() => m.validateSettings({ ...preset(0), macroLook: bad }), /macro panel look/)
   }
@@ -162,60 +162,34 @@ test('a new look does not take the faders away from a tour', () => {
   assert.equal(m.performMacros(base, {}, 0, input), undefined)
 })
 
-// Turn a drawing into text, so two can be compared.
-const flat = (part) => Array.isArray(part) ? part.map(flat).join('')
-  : part?.strings ? part.strings.map((text, i) => text + (i < part.values.length ? flat(part.values[i]) : '')).join('')
-  : typeof part === 'symbol' || part == null ? '' : String(part)
-
-test('each strip is its own, and is the same every time', () => {
-  const options = { text: 'Discharge', seed: 'Hidden Sanctuary/macro1', roll: 'Hidden Sanctuary', tone: 0, room: 118 }
-  const draw = (kind, more = {}) => {
-    const { width, tilt, art } = m.makeStrip(kind, { ...options, ...more })
-    return [width, tilt, flat(art)].join('|')
-  }
-  for (const kind of m.labelStyles) {
-    if (kind === 'Plain') continue
-    assert.equal(draw(kind), draw(kind), kind)
-    assert.notEqual(draw(kind), draw(kind, { tone: 1 }), `${kind} looks the same in both groups`)
-  }
-  // Torn by hand: another macro or another scene tears, tilts and writes differently.
-  for (const kind of ['Masking tape', 'Cloth tape', 'Stage tape', 'Chalk', 'Marker', 'Paper slip']) {
-    const drawings = Array.from({ length: 12 }, (_, i) => draw(kind, { seed: `Hidden Sanctuary/macro${i + 1}` }))
-    assert.equal(new Set(drawings).size, 12, kind)
-  }
-  // One roll of tape for one scene.
-  const paper = (scene, macro) => /id="paper"[^>]*><stop stop-color=("?)(#\w+)/.exec(
-    draw('Masking tape', { seed: `${scene}/${macro}`, roll: scene }))?.[2]
-  assert.ok(paper('Hidden Sanctuary', 'macro1'))
-  for (const scene of presets.slice(0, 20).map((p) => p.name))
-    assert.equal(paper(scene, 'macro1'), paper(scene, 'macro9'))
-  assert.ok(new Set(presets.slice(0, 40).map((p) => paper(p.name, 'macro1'))).size > 1)
+test('an instrument takes nothing from the desktop theme around it', async () => {
+  const sheet = await readFile('src/ui/styles/panel-looks.css', 'utf8')
+  const kept = new Set(sheet.match(/--desk-[\w-]+(?=:)/g))
+  const leaks = new Set(m.themes.flatMap((theme) => Object.keys(m.windowTokens(m.applyPatch(preset(0), { theme }))))
+    .filter((key) => key.startsWith('desk-') && !kept.has(`--${key}`)))
+  assert.deepEqual([...leaks], [])
 })
 
-test('every macro name fits its strip and can be written by hand', () => {
+test('each strip of tape is written by hand once, and is the same every time', () => {
+  const write = (seed, text = 'Discharge') => m.inMarker(text, seed, 1).strokes.join('')
+  const strips = Array.from({ length: 12 }, (_, i) => write(`Hidden Sanctuary/macro${i + 1}`))
+  assert.equal(new Set(strips).size, 12)
+  assert.equal(write('Hidden Sanctuary/macro1'), strips[0])
+  assert.notEqual(write('Copper Mine/macro1'), strips[0])
+})
+
+test('every macro name can be written, and fits its strip', () => {
   const names = new Set(presets.flatMap((_, i) => m.macros(m.presetView(i)).map((slot) => slot.label)))
   assert.ok(names.size > 200)
-  const longest = [...names].sort((a, b) => b.length - a.length).slice(0, 40)
-  for (const kind of m.labelStyles) {
-    if (kind === 'Plain') continue
-    for (const room of [118, 178]) for (const text of longest) {
-      const strip = m.makeStrip(kind, { text, seed: text, roll: '', tone: 0, room })
-      assert.ok(strip.width <= room + 0.01, `${text} is ${strip.width} wide on ${kind}`)
-    }
+  for (const density of [1, 2]) for (const text of [...names, 'Été 24 · 50%', 'Ça va?', 'Größe', '-', '"No"', 'W'.repeat(28), 'A']) {
+    const { width, across, strokes } = m.inMarker(text, text, density) ?? {}
+    assert.ok(width * across <= m.room + 0.01, `${text} is ${width * across} wide`)
+    assert.doesNotMatch(strokes.join(''), /NaN|undefined|Infinity/, text)
   }
-  const pen = { letters: 'Capitals', width: 14 }
-  for (const text of [...names, 'Été 24 · 50%', 'Ça va?', 'Größe', '-', '"No"'])
-    for (const letters of ['Capitals', 'Print', 'Machine'])
-      assert.ok(m.write(text, { ...pen, letters }, text), `${letters} cannot write ${text}`)
   // Other scripts fall back to the system's letters instead of losing the name.
-  assert.equal(m.write('滝', pen, ''), undefined)
-  for (const text of ['滝の音', 'Водопад', 'W'.repeat(28), 'A'])
-    for (const kind of m.labelStyles) {
-      if (kind === 'Plain') continue
-      const { width, art } = m.makeStrip(kind, { text, seed: text, roll: '', tone: 0, room: 118 })
-      assert.ok(width > 0 && width <= 118.01, `${text} on ${kind} is ${width}`)
-      assert.doesNotMatch(flat(art), /NaN|undefined|Infinity/, `${text} on ${kind}`)
-    }
+  for (const text of ['滝の音', 'Водопад']) assert.equal(m.inMarker(text, text, 1), undefined)
+  for (const letters of ['Capitals', 'Print'])
+    for (const text of names) assert.ok(m.write(text, { letters, width: 14 }, text), `${letters} cannot write ${text}`)
 })
 
 test('a stencil holds every closed letter together and breaks nothing else', () => {

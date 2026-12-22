@@ -26,6 +26,8 @@
   --desk-select: var(--panel-slot); --desk-field: inset 0 1px 2px #000c, 0 1px 0 var(--panel-lip);
   --desk-field-bg: var(--panel-slot); --desk-field-ink: var(--panel-slot-ink); --desk-head-ink: var(--panel-ink);
   --desk-head-fill: initial; --desk-title-size: initial; --desk-title-weight: initial; --desk-track: initial; --desk-thumb: initial;
+  --desk-workstation: initial; --desk-name: initial; --desk-badge: initial; --desk-stripe: initial;
+  --desk-stripe-height: initial; --desk-open: initial;
   --silver-ink: var(--panel-ink); --title-shadow: none; --display: var(--panel-type); --caps: normal;
   --radius: 5px;
 }

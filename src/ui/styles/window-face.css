@@ -56,3 +56,6 @@
   button.square:active::before { filter: brightness(.82); }
   #content { padding: 0; border-top: 0; }
 }
+@media (forced-colors: active) {
+  :host([face]:not([face='Plain'])) section.glass::before { display: none; }
+}

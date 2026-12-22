@@ -17,7 +17,9 @@ const drift = (seed: number, x: number) => {
 
 /** A felt marker in a steady hand: block capitals of one height and weight. */
 const marker: Pen = { letters: 'Machine', width: 16.5, flat: 0.82, hold: 62, wander: 0.45, pool: 0.05, set: 1, track: 26, slant: 2.5 }
-const capital = 9.2, room = 100
+const capital = 9.2
+/** The most a name may take of the tape's length. */
+export const room = 100
 
 /** Crepe paper tape: two clean long edges, torn ends, a hairline of thickness
  * and streaks across it as fine as the screen can show. One seed always gives
@@ -68,6 +70,19 @@ function strip(seed: string, density: number, tilt: number) {
   return picture
 }
 
+/** A name in marker, with the scale that fits it on the tape. A long one is
+ * written narrower, not smaller. Nothing when a letter is missing. */
+export function inMarker(text: string, seed: string, density: number) {
+  const scale = capital / 100
+  // Thin strokes turn grey on a coarse screen, so press a little harder there.
+  const pen = { ...marker, width: marker.width + 3 * Math.max(0, 2 - density) }
+  let writing = write(text, pen, seed)
+  if (!writing) return
+  const excess = writing.width * scale / room
+  if (excess > 1) writing = write(text, { ...pen, set: pen.set! / excess * 0.97, track: 18 }, seed)!
+  return { ...writing, across: scale * Math.min(1, room / (writing.width * scale)), down: scale }
+}
+
 /** Tape with a name on it, or the bare tape when a letter is missing from the
  * alphabet, so that the caller can set the name in type. */
 export function drawTape(canvas: HTMLCanvasElement, text: string, seed: string, density: number) {
@@ -78,20 +93,13 @@ export function drawTape(canvas: HTMLCanvasElement, text: string, seed: string, 
   canvas.height = picture.height
   const context = canvas.getContext('2d')!
   context.putImageData(picture, 0, 0)
-  const scale = capital / 100
-  // Thin strokes turn grey on a coarse screen, so press a little harder there.
-  const pen = { ...marker, width: marker.width + 3 * Math.max(0, 2 - density) }
-  let writing = write(text, pen, seed)
-  if (!writing) return false
-  // A long name is written narrower, not smaller.
-  const excess = writing.width * scale / room
-  if (excess > 1) writing = write(text, { ...pen, set: pen.set! / excess * 0.97, track: 18 }, seed)!
-  const fit = Math.min(1, room / (writing.width * scale))
+  const name = inMarker(text, seed, density)
+  if (!name) return false
   context.setTransform(density, 0, 0, density, picture.width / 2, picture.height / 2)
   context.rotate(tilt + (random() - 0.5) * 0.008)
-  context.scale(scale * fit, scale)
-  context.translate(-writing.width / 2 + (random() - 0.5) * 20, -50)
+  context.scale(name.across, name.down)
+  context.translate(-name.width / 2 + (random() - 0.5) * 20, -50)
   context.fillStyle = '#1b1c20'
-  for (const stroke of writing.strokes) context.fill(new Path2D(stroke))
+  for (const stroke of name.strokes) context.fill(new Path2D(stroke))
   return true
 }

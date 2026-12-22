@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { programBar } from './program-bar.mjs'
 
 export async function checkSessions(page) {
   page.setDefaultTimeout(30000)
@@ -55,16 +56,15 @@ export async function checkSessions(page) {
   await button('Tour', rack).waitFor()
   const stopped = await now()
   assert.deepEqual(stopped.slice(2), [0, 0, undefined])
-  const presets = rack.getByRole('combobox', { name: 'Macro preset' })
-  const rows = rack.locator('macro-preset-picker').getByRole('option')
+  const { list: presets, rows } = programBar(rack, 'Macro preset')
   await presets.click()
-  assert.equal(await rows.count(), 8)
-  await rows.first().hover()
+  assert.equal(await rows.count(), 9)
+  await rows.nth(1).hover()
   assert.deepEqual(await now(), stopped)
   await presets.press('Escape')
   assert.deepEqual(await now(), stopped)
   await presets.click()
-  await rows.first().click()
+  await rows.nth(1).click()
   assert.notDeepEqual((await now()).slice(0,2), stopped.slice(0,2))
   assert.deepEqual((await now()).slice(2), stopped.slice(2))
   await button('Tour', rack).click()

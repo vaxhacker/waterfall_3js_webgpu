@@ -35,6 +35,8 @@ export type Field = SettingKey<number | string | boolean>
 export interface SliderDress {
   control: ControlStyle
   label: LabelStyle
+  /** Set into a panel that lends its material. A plain window keeps its own slider. */
+  inlaid: boolean
   /** Names the scene and the control, so its tape is always the same strip. */
   seed: string
 }
@@ -65,7 +67,7 @@ export class FlowSlider extends ParameterRoutes {
     if (!changed.has('dress')) return
     const { dress } = this
     if (dress) {
-      this.setAttribute('dressed', isKnob(dress.control) ? 'knob' : 'slider')
+      this.setAttribute('dressed', isKnob(dress.control) ? 'knob' : dress.inlaid ? 'slider' : 'name')
       this.setAttribute('lettering', dress.label)
     } else for (const name of ['dressed', 'lettering']) this.removeAttribute(name)
   }

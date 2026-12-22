@@ -44,7 +44,8 @@ section {
   background: var(--desk-select, #0002);
 }
 label {
-  display: flex;
+  display: grid;
+  grid-template-columns: 3.9em minmax(0, 1fr);
   align-items: center;
   gap: 9px;
   margin-bottom: 4px;
@@ -169,6 +170,7 @@ panel-surface:not([kind='Plain']) .group section {
   border: 0;
   box-shadow: inset 0 1px 3px #000c, 0 1px 0 var(--panel-lip);
 }
+panel-surface[data-shape='slider']:not([kind='Plain']) .group section { margin-inline: 0; }
 /* A position without a control: its name, a blanked hole and what to do. */
 [data-shape='knob'] .assign {
   display: grid;
@@ -218,3 +220,11 @@ panel-surface:not([kind='Plain']) .group section {
 [data-shape='knob'] .assign[aria-expanded='true'] > svg { color: var(--panel-lamp, var(--aqua)); }
 .assign > svg { display: none; }
 [data-shape='knob'] .assign > svg { display: block; }
+
+/* The lamp's colour can be too close to the metal, so focus takes the ink of
+   what it surrounds. */
+panel-surface:not([kind='Plain']) :is(.pin, .assign):focus-visible { outline-color: var(--panel-ink); }
+/* Without the drawings every control is a slider with its name in words. */
+@media (forced-colors: active) {
+  panel-surface[data-shape='knob'] .group { grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); column-gap: 20px; }
+}

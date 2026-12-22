@@ -63,11 +63,12 @@ export class SceneMacros extends SettingsPanel {
    * so keep the same objects until the look or the scene changes. */
   private dresses: SliderDress[] = []
   private dressed = ''
-  private dress({ control, label }: MacroLook, count: number) {
-    const key = [this.scene, control, label, count].join('/')
+  private dress({ wallpaper, control, label }: MacroLook, count: number) {
+    const key = [this.scene, wallpaper, control, label, count].join('/')
     if (key !== this.dressed) {
       this.dressed = key
-      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, seed: `${this.scene}/${name}` }))
+      const inlaid = wallpaper !== 'Plain'
+      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, inlaid, seed: `${this.scene}/${name}` }))
     }
     return this.dresses
   }
