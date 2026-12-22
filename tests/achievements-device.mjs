@@ -83,11 +83,10 @@ async function browsing(page) {
   assert.equal(await chosen.getAttribute('data-id'), (await ids())[0])
   assert.equal(await view.locator('tag-chips, tag-editor, filter-list').count(), 0, 'nothing to tag')
 
-  // Goals with steps say how far along they are, and the header adds up litres.
+  // Goals with steps say how far along they are.
   await read('stones-25')
   const steps = card.getByRole('progressbar')
   assert.equal(await steps.getAttribute('aria-valuetext'), '0 of 25')
-  assert.ok(Number(await view.getByRole('progressbar', { name: 'Water collected' }).getAttribute('aria-valuenow')) > 0)
 
   // A category shows how far along it is, and filters.
   const stones = view.getByRole('tab', { name: /^Stones, 1 of / })

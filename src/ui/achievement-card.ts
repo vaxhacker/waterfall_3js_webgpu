@@ -46,7 +46,7 @@ export class AchievementCard extends LitElement {
         <div class="scene">
           <water-beaker .label=${`Progress on ${title}`} .max=${hidden ? 1 : goal} .value=${hidden ? 0 : done} .marks=${hidden ? 1 : goal}
             .description=${hidden ? 'Secret' : unlocked ? 'Full' : `${done} of ${goal}`}></water-beaker>
-          <clip-art-foreman .pleased=${!!unlocked}></clip-art-foreman>
+          <clip-art-foreman></clip-art-foreman>
           <strong>${hidden ? 'Fill it to here' : unlocked ? 'Full!' : goal > 1 ? `${done.toLocaleString('en')} of ${goal.toLocaleString('en')}` : 'Fill it to here'}</strong>
         </div>
       </div>

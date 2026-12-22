@@ -14,7 +14,6 @@ import './falls-banner'
 import './pixel-icon'
 import { PointerLight } from './pointer-light'
 import './warp-title'
-import './water-beaker'
 import warp from './styles/warp.css'
 import styles from './styles/achievements-browser.css'
 
@@ -70,10 +69,8 @@ export class AchievementsBrowser extends LitElement {
     const unlocked = achievements.filter((item) => progress.unlockedAt(item))
     const collected = unlocked.reduce((sum, { size }) => sum + sizes[size], 0)
     return html`<header><falls-banner><warp-title text="Waterfall Co. Achievements"></warp-title></falls-banner>
-      <water-beaker pouring label="Water collected" .max=${capacity} .value=${collected} .marks=${10}
-        .description=${`${litres(collected)} of ${litres(capacity)} litres`}></water-beaker>
       <div><strong>${unlocked.length} of ${achievements.length} unlocked</strong>
-        <small>${litres(collected)} L collected</small><small>${litres(capacity)} L to fill it</small></div></header>`
+        <small>${litres(collected)} of ${litres(capacity)} L collected</small></div></header>`
   }
   private record(item: Achievement): ListRecord {
     const { progress } = this.watched

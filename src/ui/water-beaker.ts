@@ -8,7 +8,7 @@ import styles from './styles/water-beaker.css'
 export class WaterBeaker extends LitElement {
   static override properties = {
     label: {}, max: { type: Number }, value: { type: Number }, description: {},
-    marks: { type: Number }, pouring: { type: Boolean },
+    marks: { type: Number },
   }
   static override styles = styles
   declare label: string
@@ -18,8 +18,6 @@ export class WaterBeaker extends LitElement {
   declare description: string
   /** How many equal parts the scale has. */
   declare marks: number
-  /** Water runs in from a ledge at the top left. */
-  declare pouring: boolean
   private level = 0
   private at = 0
   private readonly picture = new MovingPicture(this, (pen, width, height, t) => this.paint(pen, width, height, t))
@@ -30,7 +28,6 @@ export class WaterBeaker extends LitElement {
     this.max = 1
     this.value = 0
     this.marks = 4
-    this.pouring = false
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -49,11 +46,10 @@ export class WaterBeaker extends LitElement {
     const passed = Math.min(0.1, Math.max(0, t - this.at))
     this.at = t
     this.level = this.picture.still ? share : this.level + (share - this.level) * (1 - Math.exp(-passed * 2.6))
-    const head = this.pouring ? height * 0.2 : 2
-    const left = this.pouring ? 11 : 4, right = width - 5, base = height - 4
-    const brim = head + 5, room = base - brim - 4
+    const left = 4, right = width - 5, base = height - 4
+    const brim = 7, room = base - brim - 4
     const top = base - (share > 0 ? Math.max(3, this.level * room) : 0)
-    const slosh = (x: number) => top + (Math.sin(x * 0.21 + t * 2.6) + Math.sin(x * 0.13 - t * 1.7)) * (this.pouring ? 0.9 : 0.5)
+    const slosh = (x: number) => top + (Math.sin(x * 0.21 + t * 2.6) + Math.sin(x * 0.13 - t * 1.7)) * 0.7
     const inside = () => {
       pen.beginPath()
       pen.moveTo(left, brim)
@@ -66,29 +62,6 @@ export class WaterBeaker extends LitElement {
     inside()
     pen.fillStyle = '#d8ecff24'
     pen.fill()
-    if (this.pouring) {
-      const fall = pen.createLinearGradient(0, 0, 0, top)
-      fall.addColorStop(0, '#d9f6ff')
-      fall.addColorStop(1, '#7fd6ff')
-      pen.strokeStyle = fall
-      pen.lineCap = 'round'
-      pen.lineWidth = 4
-      pen.beginPath()
-      pen.moveTo(4, 5)
-      pen.quadraticCurveTo(left + 8, 4, left + 10, brim + 3)
-      pen.lineTo(left + 10, share > 0 ? top + 1 : base - 1)
-      pen.stroke()
-      pen.lineWidth = 1
-      pen.strokeStyle = '#ffffffd0'
-      pen.setLineDash([5, 6])
-      pen.lineDashOffset = -t * 46
-      pen.stroke()
-      pen.setLineDash([])
-      pen.fillStyle = '#2c437f'
-      pen.beginPath()
-      for (const [x, y] of [[0, 7], [7, 7], [9, 10], [5, 15], [3, 24], [0, 27]] as const) pen.lineTo(x, y)
-      pen.fill()
-    }
     if (share > 0) {
       pen.save()
       inside()

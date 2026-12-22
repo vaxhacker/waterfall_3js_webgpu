@@ -1,18 +1,11 @@
 import { html, LitElement } from 'lit'
 import styles from './styles/clip-art-foreman.css'
 
-/** A man with a cigar who points up and to the left, in the manner of office
- * clip art. `pleased` raises his hat. Decorative: say in text what he is
+/** A man with a cigar who holds a pointer up and to the left, in the manner of office
+ * clip art. Decorative: say in text what he is
  * pointing at. */
 export class ClipArtForeman extends LitElement {
-  static override properties = { pleased: { type: Boolean, reflect: true } }
   static override styles = styles
-  declare pleased: boolean
-
-  constructor() {
-    super()
-    this.pleased = false
-  }
   protected override render() {
     return html`<svg viewBox="0 0 160 190" aria-hidden="true">
       <ellipse class="ground" cx="104" cy="184" rx="50" ry="5"/>
@@ -30,8 +23,10 @@ export class ClipArtForeman extends LitElement {
       <path class="ink tie" d="m92 80 7 5 8-6 2 9-9-2-8 4Z"/>
       <path class="ink sleeve" d="M86 80c-11 0-20-5-28-14L43 51l-11 11c11 13 23 27 40 36 8 3 16-1 19-8Z"/>
       <path class="ink cuff" d="m45 47-16 16 6 6 16-16Z"/>
-      <path class="ink skin" d="M40 49c-3-6-9-9-14-8L11 27c-3-3-8 1-5 5l11 14c-2 7 4 14 12 14Z"/>
-      <path class="line" d="m17 46 6-4M20 52l6-4M25 57l5-4"/>
+      <path class="stick" d="M50 63 4 17"/><path class="stick tip" d="m9 22-6-6"/>
+      <path class="ink skin" d="M43 44c-4-4-10-4-13-1-5 1-8 5-7 9-2 4 0 9 4 10 2 4 8 5 11 2l11-10c1-4-2-8-6-10Z"/>
+      <path class="line" d="M30 43c1 3 3 5 6 6M24 51c2 3 5 5 8 5M27 61c2 0 4-1 6-3"/>
+      <path class="ink skin" d="M44 45c-4-1-8 1-10 5-2 3 1 6 4 4l7-4Z"/>
       <path class="ink skin" d="M80 40c-3 6-4 10-3 15-9-4-16 1-14 8 2 6 9 7 14 4-1 10 7 19 21 19 15 0 26-9 27-23 7 0 9-12 1-14-1-6-3-9-5-12Z"/>
       <path class="line" d="M122 53c3-1 5 1 4 5M83 78c7 5 20 5 28-1"/>
       <path class="hair" d="M116 38c1 6 2 11 6 14l4-3c-1-5-2-9-4-12Z"/>

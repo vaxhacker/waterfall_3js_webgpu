@@ -6,7 +6,7 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 
 - Lore appears once an achievement is unlocked. Until then the card shows what to do and how far along you are.
 - A locked secret shows only its size. Search and the tabs do not give it away.
-- Each one is worth some litres of water: Drip 5 for a start, Stream 15, Torrent 40, Cataract 100 for mastery. The beaker at the top fills with what you have collected.
+- Each one is worth some litres of water: Drip 5 for a start, Stream 15, Torrent 40, Cataract 100 for mastery.
 - Only what you do yourself counts. Tours, modulation and a scene that throws its own stones do not. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
 - Progress stays in this browser. It is not in scenes, links or exports. Start over at the bottom of the window.
 

@@ -92,16 +92,16 @@ svg {
 .smoke path:nth-child(3) {
   transform: translate(3px, -35px) scale(0.98);
 }
-.hat {
-  transform-origin: 124px 38px;
+.stick {
+  fill: none;
+  stroke: #111;
+  stroke-width: 3.2;
+  stroke-linecap: round;
 }
-:host([pleased]) .hat {
-  transform: translateY(-7px) rotate(10deg);
+.tip {
+  stroke: #c4242f;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .hat {
-    transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
-  }
   .smoke path {
     animation: puff 3.6s linear infinite;
   }

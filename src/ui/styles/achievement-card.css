@@ -8,8 +8,9 @@ article {
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0 16px;
   grid-auto-rows: max-content;
+  position: relative;
   min-height: 100%;
-  padding: 3px 5px 5px;
+  padding: 3px 5px 190px;
 }
 pixel-icon {
   width: 96px;
@@ -40,17 +41,16 @@ p {
   font-size: 16px;
   line-height: 1.45;
 }
-/* A slip of yellow paper laid on the page. */
 blockquote {
-  padding: 12px 15px;
-  color: #2b2719;
-  background: linear-gradient(170deg, #fffbdc, #f7eeb4);
-  border: 1px solid #b8ab6c;
-  box-shadow: 2px 3px 4px #0004;
-  font: italic 16px/1.5 Georgia, 'Times New Roman', serif;
+  color: var(--ui-muted);
+  font: italic 15px/1.5 Georgia, 'Times New Roman', serif;
 }
 /* He stands beside the beaker with his finger at its top mark. */
-.scene {
+/* Always in the same place, however long the text is. */
+.text > .scene {
+  position: absolute;
+  inset: auto 5px 5px;
+  margin: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: end;
@@ -58,12 +58,12 @@ blockquote {
 }
 .scene water-beaker {
   grid-area: 1 / 1;
-  width: 96px;
-  height: 126px;
+  width: 112px;
+  height: 150px;
 }
 .scene clip-art-foreman {
   grid-area: 1 / 2;
-  width: min(122px, 100%);
+  width: min(148px, 100%);
   margin-left: 3px;
 }
 /* A paper label on the glass. */
@@ -72,13 +72,13 @@ blockquote {
   grid-area: 1 / 1;
   align-self: center;
   justify-self: center;
-  max-width: 74px;
-  margin-top: 34px;
+  max-width: 88px;
+  margin-top: 40px;
   padding: 3px 7px;
   background: #fffdf0;
   border: 1px solid #8a8053;
   box-shadow: 1px 2px 2px #0005;
-  font-size: 14px;
+  font-size: 15px;
   font-variant-numeric: tabular-nums;
   line-height: 1.15;
   text-align: center;
