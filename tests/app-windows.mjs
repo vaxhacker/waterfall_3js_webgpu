@@ -27,6 +27,7 @@ export const apps = {
   beamz: 'beamz-studio',
   orrery: 'orrery-studio',
   suno: 'suno-studio',
+  moonbeamz: 'moonbeamz-studio',
   growroom: 'growroom-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',

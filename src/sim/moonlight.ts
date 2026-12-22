@@ -4,6 +4,7 @@ import { orbitalIrradiance } from './lighting'
 import { liquidState, shareOf } from './liquid-mix'
 import { manualSky, orreryAt, type Axis } from './orrery'
 import { sprayAngle } from './water-light'
+import { planetTypes } from './setting-options'
 import type { Parameter, Settings } from './settings'
 
 // Trims for light the renderer already takes from the Orrery moon. Every
@@ -62,6 +63,14 @@ export function moonTone(warmth: number): Axis {
   const far: Axis = warmth < 0 ? [.6, .88, 1.3] : [1.3, .92, .52]
   const t = Math.min(1, Math.abs(warmth))
   return [1 + (far[0] - 1) * t, 1 + (far[1] - 1) * t, 1 + (far[2] - 1) * t]
+}
+
+/** The color a moon reflects before that trim, from its surface. The same
+ * split as common.wgsl:satelliteTint. */
+export function moonColor(s: Pick<Settings, 'moonType' | 'moonWarmth'>): Axis {
+  const type = planetTypes.indexOf(s.moonType), warm = type === 0 || type === 2 || type >= 6 && type <= 10
+  const body: Axis = warm ? [1, .65, .37] : [.53, .74, 1], tone = moonTone(s.moonWarmth)
+  return [body[0] * tone[0], body[1] * tone[1], body[2] * tone[2]]
 }
 
 export function moonlightUniforms(s: Settings, gain: number) {
@@ -214,7 +223,7 @@ type Program = Partial<Pick<Settings, MoonbeamKey>>
 const plain = { ...moonlight.defaults, moonShafts: 0 }
 /** Trims only. None of them moves the moon or changes the water. */
 export const moonbeamPrograms = {
-  'As it was': plain,
+  'Plain moonlight': plain,
   'Silver shafts': { ...plain, moonShafts: 130, moonBeamWidth: 1.35, moonBeamReach: 1.4, moonGlint: 1.6, moonCorona: .4 },
   'Through the canopy': { ...plain, moonShafts: 165, moonBeamWidth: .62, moonBeamSoftness: .55, moonBeamReach: 1.25, moonBeamMist: .6 },
   'Mist lantern': { ...plain, moonShafts: 80, moonBeamWidth: 2.1, moonBeamSoftness: 2, moonBeamMist: 2.4, moonCorona: .9 },

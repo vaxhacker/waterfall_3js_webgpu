@@ -104,6 +104,10 @@ const entries = {
     'suno sun solar sunlight lighting shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion',
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
   ],
+  moonbeamz: [
+    'moonbeams moonlight moonbow lunar optics silver glint reflection moonlit mist corona night telescope',
+    'M13 2a8 8 0 1 0 6 12A7 7 0 0 1 13 2ZM15 15l5 7M11 17l2 5M6 16l-2 6',
+  ],
   orrery: [
     'planet solar sun moon tide sky orbit position elevation bearing size radius eclipse moonlight antikythera',
     'M6 9a7 7 0 1 1 5 10M4 16C-5 20 9 8 17 6s6 2-3 7S1 20 2 17M6 5h.1',
@@ -215,7 +219,7 @@ const entries = {
 const columns = [
   [
     ['Water', ['designer', 'headworks', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
+    ['Scene', ['growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],

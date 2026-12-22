@@ -58,7 +58,7 @@ export async function checkOrrery(page) {
     const params = () => host.locator('flow-slider').evaluateAll(el=>el.map(d=>d.param))
     const all = [
       ['Sun', 'sun', 'elevation', 'sunRadius'],
-      ['Moon', 'moonX', 'moonY', 'moonPhase', 'moonShafts'],
+      ['Moon', 'moonX', 'moonY', 'moonPhase', 'moonClearance'],
       ['Planet', 'longitude', 'latitude', 'planet'],
       ['Clouds & rings', 'rings', 'stormEye', 'limbHue'],
       ['Extra suns', 'sunBAzimuth', 'sunCAzimuth'], ['Great moon', 'lunarAzimuth'],

@@ -519,7 +519,8 @@ async function everySettingIsReachable(page) {
   })
   assert.deepEqual(result.lost, [])
   assert.equal(result.edits, 0, 'looking around changed the scene')
-  assert.ok(result.all >= 1171, `${result.all} settings live in the Simulation panel`)
+  // The moonbow slider moved from Water light & rainbows to Moonbeamz.
+  assert.ok(result.all >= 1170, `${result.all} settings live in the Simulation panel`)
   return result
 }
 

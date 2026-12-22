@@ -83,6 +83,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
       return lamps ? lamps === 1 ? '1 lamp' : `${lamps} lamps` : ''
     }
     case 'suno': return s.sunlight ? s.sky : ''
+    case 'moonbeamz': return (s.orreryEnabled ? s.orreryMoonRadius : s.moon) && s.moonLight ? s.moonShafts ? 'Moon beams' : 'Moonlight' : ''
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'

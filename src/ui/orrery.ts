@@ -13,12 +13,13 @@ import { SettingsPanel, type Field } from './fields'
 import './orrery-compass'
 import './orrery-discs'
 import './studio-tabs'
+import './control-path'
 import './preset-picker'
 import styles from './styles/orrery.css'
 
 const tabs = [
   { id: 'sun', label: 'Sun', help: 'Place the main sun and size its disc. SunO))) controls the light.' },
-  { id: 'moon', label: 'Moon', help: 'Position the moon, set its light and follow its phase.' },
+  { id: 'moon', label: 'Moon', help: 'Position the moon and follow its phase. Moonbeamz controls the light.' },
   { id: 'planet', label: 'Planet', help: 'Set the planet’s position, rotation, surface and light.' },
   { id: 'weather', label: 'Clouds & rings', help: 'Model the planet’s atmosphere, storms and rings.' },
   { id: 'suns', label: 'Extra suns', help: 'Place and color the second and third suns.' },
@@ -170,7 +171,7 @@ export class OrreryStudio extends SettingsPanel {
         ${this.orbit ? nothing : this.pair('moonPhase', 'worldSunHeight', 'Lunar phase', 'Sun latitude')}
       `, bodyStates(s).moon.visible ? '' : 'Radius off'),
       this.panel('moonlight', 'Moonlight', html`
-        ${this.pair('moonLight', 'moonShafts', 'Moonlight', 'Moon beams')}
+        <control-path field="moonLight" link></control-path>
         ${this.rails(['craters', 'moonClearance'])}
         ${this.orbit ? html`
           <h3>Phase</h3>

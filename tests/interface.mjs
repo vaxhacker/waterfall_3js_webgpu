@@ -80,7 +80,8 @@ const { outputFiles } = await build({
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
    import {CascadeTransit} from './src/sim/cascade'
-   Object.assign(window.model, {CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
+   import {orreryPrograms} from './src/sim/orrery-programs'
+   Object.assign(window.model, {orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
    Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
@@ -341,6 +342,7 @@ try {
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
+  await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
   await (await import('./encascada-motion.mjs')).checkDiagramsInMotion(browser, outputFiles[0].text)

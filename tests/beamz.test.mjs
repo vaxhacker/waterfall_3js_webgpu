@@ -10,8 +10,9 @@ test('Beamz owns installed fixtures, SunO))) owns sunlight, Orrery owns celestia
     assert.equal(m.instrumentEntry(key, m.defaults).focus, key)
     assert.ok(m.assignable(key), key)
   }
-  for (const key of ['moon', 'moonLight', 'sun', 'elevation', 'sunRadius', 'moonShafts'])
+  for (const key of ['moon', 'sun', 'elevation', 'sunRadius'])
     assert.equal(m.instrumentFor(key), 'orrery', key)
+  for (const key of ['moonLight', 'moonShafts']) assert.equal(m.instrumentFor(key), 'moonbeamz', key)
   for (const key of ['sky', 'sunlight', 'shafts', 'shadows', 'shadowFloor', 'ambient', 'starlight', 'penumbra'])
     assert.equal(m.instrumentFor(key), 'suno', key)
   assert.equal(m.instrumentFor('backdrop'), 'skybox')
