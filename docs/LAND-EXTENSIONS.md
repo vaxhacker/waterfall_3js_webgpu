@@ -17,7 +17,7 @@ At a [camera distance of 37 m](../src/sim/camera.ts#L185-L247), the four corner 
 | 48° | −30.4 to +29.0 m | −18.7 to +14.3 m |
 | 95° | −75.0 to +73.6 m | −43.8 to +37.1 m |
 
-These bounds assume a flat plane at pool level, before terrain occlusion. The default [33 m pool](../src/sim/settings.ts#L641-L644) covers [x = ±16.5 m and z = −12 to +21 m](../src/gpu/renderer.ts#L1230-L1231). The [floor and radial hills](../src/gpu/landscape.ts#L265-L319) already surround it. The hills use 27 samples along each of 336 spokes at full detail. Three optional [projected mountain ranges](../src/gpu/scenery.wgsl#L1-L23) supply the skyline.
+These bounds assume a flat plane at pool level, before terrain occlusion. The default [33 m pool](../src/sim/settings.ts) covers [x = ±16.5 m and z = −12 to +21 m](../src/gpu/renderer.ts#L1230-L1231). The [floor and radial hills](../src/gpu/landscape.ts#L265-L319) already surround it. The hills use 27 samples along each of 336 spokes at full detail. Three optional [projected mountain ranges](../src/gpu/scenery.wgsl#L1-L23) supply the skyline.
 
 **Reach** sets the length of the designed valley. Beyond it, continue coarse ground across the corners and side slopes to meet the skyline. Use the combined view of the main and reflected cameras, with extra room for panning. Fade each end into the side hills so the opposite bank stays put when only one end is active.
 
@@ -41,7 +41,7 @@ Fit bends and splits between the banks. Preview structural edits while dragging.
 
 ### Plateau
 
-The [active river](../src/sim/settings.ts#L825-L838) runs 4–20 m. Its [support strip](../src/gpu/landscape.ts#L778-L821) reaches 26 m, but the [center drops away](../src/gpu/planting.ts#L113-L124) after 22 m and the [source mound](../src/gpu/channel.wgsl#L103-L119) closes the stream near its head. Carry the high ground across that drop and stitch any longer reach to the strip’s last row.
+The [active river](../src/sim/settings.ts) runs 4–20 m. Its [support strip](../src/gpu/landscape.ts#L778-L821) reaches 26 m, but the [center drops away](../src/gpu/planting.ts#L113-L124) after 22 m and the [source mound](../src/gpu/channel.wgsl#L103-L119) closes the stream near its head. Carry the high ground across that drop and stitch any longer reach to the strip’s last row.
 
 With Plateau water enabled, open the mound and join the water at d = L. Reuse the [terminal surface](../src/gpu/falls.wgsl#L178-L188), width, tangent and wave phase before bending outward. Match the [CPU river profile](../src/sim/channel.ts#L117-L161) to that join. Keep the lip’s 10 cm draft, shaped crest and [linked or independent flow](../src/sim/environment.ts#L51-L61). With the river off, build dry ground behind the short feeder and link to [Upstream river](../src/ui/river.ts#L20-L28).
 
@@ -53,9 +53,9 @@ For a wet exit, carve through the widened banks, rocks, scanned instances and ev
 
 ### Shoreline and interaction
 
-Stitch ground edges without overlapping faces. Hide distant water ends behind bends. The bed raster stops at row 255, one cell short of the rendered pool edge. At that edge [Terrain.at](../src/sim/terrain.ts#L66-L77) returns its −2.4 m fallback. Continue the last valid bank profile into a separate outer height sampler. Anchor roots to that ground. Use local water depth for shallow color, wet soil, foam and submerged foliage.
+Stitch ground edges without overlapping faces. Hide distant water ends behind bends. The bed raster stops at row 255, one cell short of the rendered pool edge. At that edge [Terrain.at](../src/sim/terrain.ts#L107-L111) returns its −2.4 m fallback. Continue the last valid bank profile into a separate outer height sampler. Anchor roots to that ground. Use local water depth for shallow color, wet soil, foam and submerged foliage.
 
-Keep the [wave solver](../src/gpu/waves.wgsl#L106-L116) and [picking limits](../src/sim/dynamics.ts#L348-L370) local. Outer water would initially be visual. Let Probe identify it and explain where Drop works. Carry exiting floats around a bend and [retire them](../src/sim/dynamics.ts#L797-L816) only once hidden. Defer distant collisions and wakes.
+Keep the [wave solver](../src/gpu/waves.wgsl#L106-L116) and [picking limits](../src/sim/dynamics.ts#L468-L508) local. Outer water would initially be visual. Let Probe identify it and explain where Drop works. Carry exiting floats around a bend and [retire them](../src/sim/dynamics.ts#L1094-L1107) only once hidden. Defer distant collisions and wakes.
 
 ## Seasonal water
 

@@ -1,6 +1,8 @@
 import { Vector3 } from 'three'
 import type { BranchSite } from './branches'
-import { POOL } from './dynamics'
+
+/** The original width of the pool in metres. Its back edge stays at -POOL / 2 when it grows. */
+export const POOL = 24
 
 const N = 256
 // Local projection towards the viewer and up the cliff at 45 degrees.
