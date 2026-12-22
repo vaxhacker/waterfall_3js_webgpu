@@ -28,8 +28,8 @@ Every grip in the picture has a dial below it. Focus a grip and use the arrow ke
 | Moonlit mist | How strongly the cloud of spray around the falls catches the beams. |
 | Beam width | A few broad shafts or many narrow ones. |
 | Beam softness | The blur between a shaft and the dark gap beside it. |
-| Moon beam reach | How far the shafts carry across the picture. |
-| Moon beam shadow | How much ridges, trees and falling water block them. |
+| Reach | How far the shafts carry across the picture. |
+| Shadow depth | How much ridges, trees and falling water block them. |
 
 The lamps under the picture say whether each effect reaches the scene. An amber lamp has a value but cannot appear, and names the reason. Press a lamp to go to its dial.
 
@@ -62,7 +62,7 @@ There is no second light engine. `src/sim/moonlight.ts` reads the shared Orrery 
 
 At their defaults the new dials reproduce the constants that were in the shaders. Six matched 960 × 540 frames, three of them with moon beams on, are byte-identical before and after the change. The glow and the ring fade with the beams as the moon wanes, sets or enters the shadow.
 
-On an RTX 4090 at 1920 × 1080, the median GPU time for *Moon Crossing the Spray* with the moon in view was 5.77 ms before the change and 5.83 ms after it, one step of the timer. With beams, mist, glow and ring all on it was 5.77 ms. There is no new render pass. Slower graphics hardware was not measured.
+On an RTX 4090 at 1920 × 1080, *Moon Crossing the Spray* with the moon in view was timed in five alternating runs of the old and new code on a busy machine. The middle run’s median GPU time was 5.70 ms before and 5.77 ms after, with or without beams, and 5.77 ms with beams, mist, glow and ring all on. The difference is one step of the timer and smaller than the spread between runs. There is no new render pass. Slower graphics hardware was not measured.
 
 Not included:
 
