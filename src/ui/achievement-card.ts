@@ -1,4 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { categoryHue, sizes, type Achievement } from '../achievements/catalog'
 import { lineFor, moodOf, type Mood } from '../achievements/foreman'
 import { foundation } from './foundation'
@@ -63,16 +64,17 @@ export class AchievementCard extends LitElement {
     if (!item) return nothing
     const hidden = !!item.secret && !unlocked
     const title = hidden ? 'Secret' : item.title
+    // Each one has a note of its own, so a long text never begins halfway.
     return html`<article aria-label=${title}>
       <header>
         <pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>
         <div><h3>${title}</h3>
           <small>${hidden ? '' : `${item.category} · `}${item.size} · ${sizes[item.size]} L</small></div>
       </header>
-      <desk-note .heading=${unlocked ? `Unlocked ${date.format(unlocked)}` : hidden ? 'Not for circulation' : 'To do'}>
+      ${keyed(item.id, html`<desk-note .heading=${unlocked ? `Unlocked ${date.format(unlocked)}` : hidden ? 'Not for circulation' : 'To do'}>
         <p>${hidden ? 'Nobody will say what this one is for.' : item.task}</p>
         ${unlocked ? html`<blockquote>${item.lore}</blockquote>` : nothing}
-      </desk-note>
+      </desk-note>`)}
       ${this.scene(title, hidden)}
     </article>`
   }

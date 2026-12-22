@@ -229,6 +229,14 @@ async function browsing(page, still) {
     if (height === 736) assert.deepEqual(all('noteCut'), [], `the note scrolls at ${size}`)
     // On a small laptop the longest lore may, but nothing that is still to do.
     if (height === 615) assert.deepEqual([locked.noteCut, unlocked.noteCut.length < 12], [[], true], `too little fits on the note at ${size}`)
+    if (height === 540) {
+      // A long text scrolls here, and the next one begins at its top.
+      const sheet = view.locator('achievement-card desk-note .page'), open = (id) => view.locator(`record-list li[data-id="${id}"]`).click()
+      await open('transits')
+      assert.ok(await sheet.evaluate((el) => { el.scrollTop = 999; return el.scrollTop }) > 0)
+      await open('gate')
+      assert.equal(await sheet.evaluate((el) => el.scrollTop), 0, 'the next text begins halfway')
+    }
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}-${height}.png` })
     await page.evaluate(() => window.progress.startOver())
   }

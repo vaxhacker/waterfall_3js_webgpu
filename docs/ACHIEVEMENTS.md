@@ -27,7 +27,7 @@ Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, t
 
 ## The foreman
 
-He and the beaker have one place in the window and never leave it, whatever the text. A pose changes only his free arm and his face. The end of his pointer is on the top line of the beaker.
+He and the beaker have one place in the window and never leave it, whatever the text. In a low or narrow window both are smaller. A pose changes only his free arm and his face. The end of his pointer is on the top line of the beaker.
 
 What he says is picked by the achievement's place in the catalog, not at random, so a page says the same thing each time it is opened. Add a line to [the list](../src/achievements/foreman.ts) and the tests check that it can be lettered and fits. There are letters, spaces and `! ? ' - . ,` but no digits yet.
 
