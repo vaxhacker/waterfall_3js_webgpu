@@ -51,7 +51,6 @@ async function browsing(page) {
   assert.equal(await card.getByText(lore).count(), 0)
   await read('dry')
   assert.equal(await card.getByRole('heading').textContent(), 'Secret')
-  assert.equal(await card.locator('tag-chips, .edit').count(), 0)
   await page.evaluate(() => { window.progress.did('skip'); window.progress.did('dry') })
   await card.getByRole('heading', { name: 'Who Turned That Off?' }).waitFor()
   await read('first-skip')
@@ -81,20 +80,11 @@ async function browsing(page) {
   await search.press('Escape')
   assert.equal(await rows.count(), total)
 
-  // A chip filters by its tag.
-  await read('skips-10')
-  await card.getByRole('button', { name: 'Show achievements tagged skill' }).click()
-  assert.ok((await items(await ids())).every(({ tags }) => tags.includes('skill')))
-  assert.equal(await list.evaluate((el) => el.getRootNode().activeElement === el), true, 'focus stays in the window')
-  const clear = view.getByRole('button', { name: 'Clear filters' })
-  const place = () => list.evaluate((el) => JSON.stringify(el.getRootNode().host.parentElement.getBoundingClientRect()))
-  const before = await place()
-  await clear.click()
-  await view.getByRole('button', { name: /^lamps, / }).click()
-  assert.equal(await place(), before, 'filters never move the list')
-  assert.ok((await items(await ids())).every(({ tags }) => tags.includes('lamps')))
-  await clear.click()
-  assert.equal(await clear.isDisabled(), true)
+  // Down goes from the search to the list, and nothing moves on the way.
+  await search.press('ArrowDown')
+  await page.keyboard.press('Home')
+  assert.equal(await chosen.getAttribute('data-id'), (await ids())[0])
+  assert.equal(await view.locator('tag-chips, tag-editor, filter-list').count(), 0, 'nothing to tag')
 
   // A category shows how far along it is, and filters.
   const stones = view.getByRole('tab', { name: /^Stones, 1 of / })
@@ -103,17 +93,6 @@ async function browsing(page) {
   assert.ok((await items(await ids())).every(({ category }) => category === 'Stones'))
   await stones.press('Home')
   assert.equal(await rows.count(), total)
-
-  // A person's own tag: add and filter.
-  await read('skips-10')
-  await card.getByRole('button', { name: /^Edit your tags/ }).click()
-  await page.keyboard.type('Someday')
-  await page.keyboard.press('Enter')
-  await page.keyboard.press('Escape')
-  assert.equal(await view.locator('tag-editor').count(), 0)
-  await view.getByRole('group', { name: 'Your tags' }).getByRole('button', { name: /^Someday/ }).click()
-  assert.deepEqual(await ids(), ['skips-10'])
-  await clear.click()
 
   await view.getByLabel('Sort achievements').selectOption('newest')
   assert.deepEqual((await ids()).slice(0, 2).sort(), ['dry', 'first-skip'])
@@ -128,7 +107,6 @@ async function browsing(page) {
   await over.click()
   await over.click()
   await view.getByText(`0 of ${total} unlocked`).waitFor()
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage['cascade.achievement-tags.v1'])['skips-10'][0]), 'Someday')
 
   for (const width of [900, 480, 300]) {
     await view.evaluate((el, size) => { el.parentElement.style.width = `${size}px` }, width)
@@ -188,7 +166,7 @@ export async function checkAchievements(browser) {
     await context.close()
   }
   assert.deepEqual(errors, [])
-  console.log('Achievements: search, tags, secrets, start over, three widths and notices with and without motion passed')
+  console.log('Achievements: search, tabs, secrets, start over, three widths and notices with and without motion passed')
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

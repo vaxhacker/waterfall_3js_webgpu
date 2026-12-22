@@ -49,7 +49,7 @@ export async function checkAchievementsWindow(page) {
     el.achievements.progress.quiet = true
     el.renderRoot.querySelector('toast-stack').clear()
   })
-  await w.getByRole('button', { name: 'Close Achievements' }).click()
+  await w.getByRole('button', { name: 'Close ACHIEV~1.EXE' }).click()
   await w.waitFor({ state: 'detached' })
   await page.keyboard.press('1')
 }

@@ -7,59 +7,31 @@ export const orders = {
 } as const
 export type Order = keyof typeof orders
 
-export const states = ['Unlocked', 'Started', 'Locked', 'Secret'] as const
-type State = (typeof states)[number]
-
-/** Every tag the achievements bring, in order. */
-export const builtInTags = [...new Set(achievements.flatMap(({ tags }) => tags))].sort()
-
-/** One achievement as the filters and the search see it. */
+/** One achievement as the search sees it. */
 interface Row {
   readonly item: Achievement
-  /** Filter keys, such as `tag:water`, by group. */
-  readonly keys: Readonly<Record<Group, readonly string[]>>
+  readonly hidden: boolean
   readonly entry: ReturnType<typeof searchEntry>
 }
-const groups = ['category', 'state', 'tag', 'size', 'own'] as const
-export type Group = (typeof groups)[number]
-export const filterKey = (group: Group, name: string) => `${group}:${name.toLowerCase()}`
-
-const state = (item: Achievement, progress: AchievementProgress): State =>
-  progress.unlockedAt(item) ? 'Unlocked' : item.secret ? 'Secret' : progress.steps(item).done ? 'Started' : 'Locked'
 
 /** What a locked secret is about stays out of the search, its tags included. */
-export function row(item: Achievement, progress: AchievementProgress, own: readonly string[]): Row {
-  const now = state(item, progress)
-  const hidden = now === 'Secret'
-  const tags = hidden ? [] : item.tags
-  const mine = hidden ? [] : own
+export function row(item: Achievement, progress: AchievementProgress): Row {
+  const unlocked = !!progress.unlockedAt(item)
+  const hidden = !!item.secret && !unlocked
+  const state = unlocked ? 'unlocked' : progress.steps(item).done ? 'started' : 'locked'
   return {
-    item,
-    keys: {
-      category: hidden ? [] : [filterKey('category', item.category)],
-      state: [filterKey('state', now)], size: [filterKey('size', item.size)],
-      tag: tags.map((tag) => filterKey('tag', tag)), own: mine.map((tag) => filterKey('own', tag)),
-    },
+    item, hidden,
     entry: hidden ? searchEntry('Secret', ['secret', item.size])
-      : searchEntry(item.title, [item.category, ...tags, ...mine, item.size, now], now === 'Unlocked' ? `${item.task} ${item.lore}` : item.task),
+      : searchEntry(item.title, [item.category, ...item.tags, item.size, state], unlocked ? `${item.task} ${item.lore}` : item.task),
   }
 }
 
-/** The achievements that match, and how many each filter would show. A filter
- * matches any choice within its group and every group with a choice. */
-export function find(rows: readonly Row[], query: string, picked: ReadonlySet<string>) {
+/** The achievements that match, in one category or, without one, in all.
+ * A locked secret is only among all of them. */
+export function find(rows: readonly Row[], query: string, category = '') {
   const { matches } = searchQuery(query)
-  const active = groups.filter((group) => [...picked].some((key) => key.startsWith(`${group}:`)))
-  const counts = new Map<string, number>()
-  const found: Achievement[] = []
-  for (const { item, keys, entry } of rows) {
-    if (!matches(entry)) continue
-    const misses = active.filter((group) => !keys[group].some((key) => picked.has(key)))
-    if (!misses.length) found.push(item)
-    for (const group of groups)
-      if (misses.every((miss) => miss === group)) for (const key of keys[group]) counts.set(key, (counts.get(key) ?? 0) + 1)
-  }
-  return { found, counts }
+  return rows.filter(({ item, hidden, entry }) => (!category || (!hidden && item.category === category)) && matches(entry))
+    .map(({ item }) => item)
 }
 
 export function sorted(items: readonly Achievement[], order: Order, progress: AchievementProgress) {

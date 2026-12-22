@@ -9,7 +9,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css) and [disclosures](settings-details.css) |
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
-| Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [medal](achievement-medal.css), [record list](record-list.css), [filter list](filter-list.css), [notebook](divider-notebook.css), [etched group](etched-group.css), [bent title](warp-title.css), [Warp colors](warp.css), [notice](achievement-notice.css) and the [stack of notices](toast-stack.css) |
+| Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [medal](achievement-medal.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [Warp colors](warp.css), [notice](achievement-notice.css) and the [stack of notices](toast-stack.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 
 ## Add a settings panel

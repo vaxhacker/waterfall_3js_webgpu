@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/achievements/catalog'
       export { AchievementProgress, progressKey, target } from './src/achievements/progress'
-      export { builtInTags, filterKey, find, row, sorted, tallies } from './src/achievements/search'
+      export { find, row, sorted, tallies } from './src/achievements/search'
       export { AchievementWatch } from './src/achievements/watch'
       export { crafts, choices, gateHolds } from './src/achievements/crafts'
       export { tourCraft } from './src/achievements/tour-craft'
@@ -21,13 +21,12 @@ const { outputFiles } = await build({
       export { macros, makeTarget } from './src/sim/macros'
       export { macroKeys } from './src/sim/macro-dials'
       export { assignable, modulate, oscillator } from './src/sim/modulation'
-      export { warp } from './src/ui/lettering'
+      export { bulge, spread } from './src/ui/lettering'
       export { sceneSensors } from './src/sim/scene-detectors'
       export { Vector3 } from 'three'
       export { appDirectory } from './src/ui/app-directory'
       export { balls, controls, defaults, presets, regions, preset } from './src/sim/settings'
       export { tours } from './src/sim/tours'
-      export { SettingTags } from './src/ui/setting-tags'
     `,
     resolveDir: process.cwd(),
   },
@@ -176,12 +175,11 @@ test('starting over keeps only the choice about notices', () => {
   assert.deepEqual(earned, ['first-splash', 'first-splash'])
 })
 
-const rows = (progress, own = () => []) => achievements.map((one) => m.row(one, progress, own(one.id)))
-const search = (progress, query, picked = [], own) => m.find(rows(progress, own), query, new Set(picked))
+const search = (progress, query, category) => m.find(achievements.map((one) => m.row(one, progress)), query, category)
 
 test('search reads titles, tasks and tags, and lore only once it is unlocked', () => {
   const { progress } = open()
-  const ids = (query) => search(progress, query).found.map(({ id }) => id)
+  const ids = (query) => search(progress, query).map(({ id }) => id)
   assert.deepEqual(ids('flat rock'), ['first-skip'])
   assert.ok(ids('#skill').includes('skips-10'))
   assert.deepEqual(ids('beach'), [])
@@ -192,36 +190,22 @@ test('search reads titles, tasks and tags, and lore only once it is unlocked', (
 test('a locked secret gives nothing away', () => {
   const { progress } = open()
   for (const secret of achievements.filter((one) => one.secret)) {
-    const { entry, keys } = m.row(secret, progress, ['mine'])
+    const { entry } = m.row(secret, progress)
     assert.equal(entry.title, 'secret')
-    assert.deepEqual([...keys.tag, ...keys.own], [])
-    assert.ok(!search(progress, secret.title).found.includes(secret), secret.id)
+    assert.ok(!search(progress, secret.title).includes(secret), secret.id)
+    assert.ok(!search(progress, '', secret.category).includes(secret), 'its tab gives it away')
   }
   const close = m.sorted(achievements, 'closest', progress)
   assert.ok(close.slice(0, 20).every((one) => !one.secret))
 })
 
-test('filters match any choice in a group, all groups, and count what they would show', () => {
+test('a category and a search narrow the list together', () => {
   const { progress } = open()
-  progress.did('splash')
-  const water = m.filterKey('category', 'Water'), stones = m.filterKey('category', 'Stones')
-  const unlocked = m.filterKey('state', 'Unlocked'), mine = m.filterKey('own', 'Later')
-  assert.deepEqual(search(progress, '', [water, stones, unlocked]).found.map(({ id }) => id), ['first-splash'])
-  const { counts } = search(progress, '', [water, unlocked])
-  assert.equal(counts.get(water), 1)
-  assert.ok(counts.get(m.filterKey('state', 'Locked')) > 1, 'another state would show the other water achievements')
-  const own = (id) => (id === 'skips-10' ? ['Later'] : [])
-  assert.deepEqual(search(progress, '', [mine], own).found.map(({ id }) => id), ['skips-10'])
-})
-
-test('tags on achievements and settings are kept apart', () => {
-  const storage = memory()
-  const settings = new m.SettingTags(() => storage)
-  const mine = new m.SettingTags(() => storage, 'cascade.achievement-tags.v1')
-  mine.add('skips-10', 'Later')
-  settings.receive(null)
-  assert.deepEqual(settings.all(), [])
-  assert.deepEqual(mine.of('skips-10'), ['Later'])
+  assert.equal(search(progress, '').length, achievements.length)
+  const stones = search(progress, '', 'Stones')
+  assert.ok(stones.length > 3 && stones.every(({ category }) => category === 'Stones'))
+  assert.deepEqual(search(progress, 'flat rock', 'Stones').map(({ id }) => id), ['first-skip'])
+  assert.deepEqual(search(progress, 'flat rock', 'Water'), [])
 })
 
 const quiet = { time: 0, input: false, sound: false, works: { active: false, head: 1, supply: 0, release: 0 } }
@@ -462,16 +446,18 @@ test('the other modulation goals measure what they say', () => {
   assert.equal(craft('macroRider', wire(owned, m.macroKeys[0], 8)), 1)
 })
 
-test('the title bends smoothly, keeps its order and its high point follows', () => {
-  const widths = Array(21).fill(20)
-  const flat = m.warp(widths, 0), bent = m.warp(widths, 1), left = m.warp(widths, 1, -0.5)
-  assert.ok(flat.every(({ height, lean }) => height === flat[0].height && lean === 0))
-  const highest = (letters) => letters.reduce((best, { height }, i) => height > letters[best].height ? i : best, 0)
-  assert.equal(highest(bent), 10)
-  assert.equal(highest(left), 5)
-  for (const letters of [bent, left]) for (const [i, { x, height }] of letters.entries()) {
-    assert.equal(x, i * 20)
-    assert.ok(height > 0.8 && height < 2)
-    assert.ok(!i || Math.abs(height - letters[i - 1].height) < 0.3, 'no letter jumps')
+test('the title bulges in one smooth curve, and its fullest point can move', () => {
+  const columns = 400
+  for (const [bend, peak, fullest] of [[1, 0, 200], [1, -0.5, 100], [1, 0.5, 300]]) {
+    const line = Array.from({ length: columns + 1 }, (_, i) => m.bulge(i / columns, bend, peak))
+    const tall = line.map(({ top, bottom }) => bottom - top)
+    assert.equal(tall.indexOf(Math.max(...tall)), fullest)
+    assert.ok(Math.abs(tall[0] - 1) < 1e-9 && Math.abs(tall.at(-1) - 1) < 1e-9)
+    assert.ok(line.every(({ top }, i) => !i || Math.abs(top - line[i - 1].top) < 0.012), 'no steps')
+    const edges = m.spread(columns, bend, peak), widths = edges.slice(1).map((edge, i) => edge - edges[i])
+    assert.ok(widths.every((width) => width > 0), 'letters keep their order')
+    assert.ok(Math.abs(edges.at(-1) - 1) < 1e-9)
+    assert.ok(widths[fullest] < widths[0], 'tall letters are wide as well')
   }
+  assert.ok([0, 0.3, 1].every((u) => m.bulge(u, 0).top === 0 && m.bulge(u, 0).bottom === 1 || Object.is(m.bulge(u, 0).top, -0)))
 })

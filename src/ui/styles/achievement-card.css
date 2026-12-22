@@ -5,12 +5,12 @@
 article {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 12px;
+  gap: 0 16px;
   padding: 3px 5px 5px;
   outline: none;
 }
 achievement-medal {
-  width: 72px;
+  width: 96px;
 }
 .text {
   display: contents;
@@ -20,43 +20,32 @@ header {
   flex-direction: column;
   align-items: start;
   justify-content: center;
-  gap: 8px;
+  gap: 3px;
 }
 h3 {
-  margin: 0;
-  font-size: 17px;
+  margin: 0 0 3px;
+  font-size: 21px;
   font-weight: 700;
   line-height: 1.2;
   overflow-wrap: anywhere;
   text-shadow: 0 1px #fff;
 }
-.edit {
-  min-height: 25px;
-  padding: 0 12px;
-  background: linear-gradient(#e6e6e6, #c8c8c8);
-  border-radius: 2px;
-  box-shadow: var(--desk-bevel, none);
-  font-size: var(--ui-detail);
-}
-.edit:active {
-  box-shadow: var(--desk-field, none);
-}
 .text > :not(header) {
   grid-column: 1 / -1;
-  margin: 10px 0 0;
+  margin: 16px 0 0;
 }
 p {
-  font-size: 14px;
-  line-height: 1.4;
+  font-size: 16px;
+  line-height: 1.45;
 }
 /* A slip of yellow paper laid on the page. */
 blockquote {
-  padding: 9px 12px;
+  padding: 12px 15px;
   color: #2b2719;
   background: linear-gradient(170deg, #fffbdc, #f7eeb4);
   border: 1px solid #b8ab6c;
   box-shadow: 2px 3px 4px #0004;
-  font: italic 14px/1.45 Georgia, 'Times New Roman', serif;
+  font: italic 16px/1.5 Georgia, 'Times New Roman', serif;
 }
 .steps {
   display: flex;
@@ -75,9 +64,4 @@ small {
   color: var(--ui-muted);
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
-}
-@media (pointer: coarse) {
-  .edit {
-    min-height: 38px;
-  }
 }

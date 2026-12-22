@@ -15,7 +15,7 @@ header {
   align-items: center;
   justify-content: space-between;
   gap: 8px 20px;
-  padding: 6px 16px 5px;
+  padding: 0 16px 0 12px;
   overflow: hidden;
   color: #fff;
   background:
@@ -24,9 +24,9 @@ header {
     linear-gradient(100deg, #0a1550, #1c44b8 42%, #0d2277 78%, #070d38);
   box-shadow: inset 0 1px #ffffff4d, inset 0 -1px #000, 0 1px #fff, 0 3px 6px #0005;
 }
-warp-title {
-  flex: 0 1 480px;
-  height: 72px;
+falls-banner {
+  flex: 0 1 600px;
+  height: 90px;
 }
 header div {
   display: grid;
@@ -59,7 +59,6 @@ search-field {
   border: 0;
 }
 select,
-.tools button,
 footer button {
   min-width: 0;
   min-height: 30px;
@@ -70,17 +69,13 @@ footer button {
   box-shadow: var(--warp-key);
   font-size: var(--ui-label);
 }
-:is(.tools, footer) button:hover:enabled {
+footer button:hover:enabled {
   background: linear-gradient(#f6f6f6, #d4d4d4);
 }
-:is(.tools, footer) button:active:enabled {
+footer button:active:enabled {
   box-shadow: var(--warp-key-down);
 }
-.tools button:disabled {
-  color: #6b6c75;
-  text-shadow: 1px 1px #fff;
-}
-:is(select, .tools button, footer button):focus-visible {
+:is(select, footer button):focus-visible {
   outline: 1px dotted #000;
   outline-offset: -5px;
 }
@@ -90,11 +85,10 @@ divider-notebook {
 .spread {
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: 18px;
   height: 100%;
 }
-.index,
-.reader {
+.index {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -111,15 +105,11 @@ divider-notebook {
 record-list {
   flex: 1 1 0;
 }
-.details {
-  flex: 1.95 1 0;
-}
-.filters {
-  flex: 1 1 0;
-}
-tag-editor {
-  display: block;
-  padding: 4px 5px 12px;
+.reader {
+  min-width: 0;
+  padding: 14px 6px 6px;
+  overflow: auto;
+  scrollbar-width: thin;
 }
 .empty {
   flex: 1;
@@ -156,9 +146,9 @@ footer small {
     flex-wrap: wrap;
     padding: 4px 12px 8px;
   }
-  warp-title {
+  falls-banner {
     flex-basis: 100%;
-    height: 50px;
+    height: 78px;
   }
   header div {
     flex: 1;
@@ -189,10 +179,6 @@ footer small {
     flex: none;
     height: 230px;
   }
-  .details,
-  .filters {
-    flex: none;
-  }
   footer small:not(.leaving) {
     display: none;
   }
@@ -202,7 +188,6 @@ footer small {
     font-size: 16px;
   }
   footer button,
-  .tools button,
   select {
     min-height: 40px;
   }
