@@ -6,12 +6,13 @@ import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
 import { musicTour } from './music-tour'
 import { dubTour } from './dub-tour'
-import { reels } from './reels'
+import { reels, type ReelCue } from './reels'
+import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
-import { presetIndex, validateSettings } from './config'
-import { initialClock, presets, preset, type Settings } from './settings'
+import { presetIndex, presetPatch, readTourPatch, validateSettings } from './config'
+import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 
 export interface Cue extends SlideOptions {
@@ -114,7 +115,35 @@ function spiral(
     },
   }
 }
-const programs: Tour[] = [
+
+// Keep catalog and saved cues small. Search reads through the preset's
+// prototype. Only playback, editing or full JSON export needs a flat copy.
+const overrides = new WeakMap<Cue, Partial<Settings>>()
+function withOverrides(cue: Cue, patch: Partial<Settings>, directed: boolean): Cue {
+  const index = sceneIndex(cue.scene)
+  if (index < 0) throw Error(`Missing tour scene ${cue.scene}`)
+  let resolved: Settings | undefined
+  const result = {
+    ...cue,
+    get settings() {
+      if (!resolved) {
+        const settings = Object.assign(preset(index), patch)
+        resolved = directed ? tidyRoutes(settings) : settings
+      }
+      return resolved
+    },
+  }
+  overrides.set(result, patch)
+  return result
+}
+
+export function cueView(c: Cue) {
+  const patch = overrides.get(c)
+  return patch ? Object.assign(presetView(sceneIndex(c.scene)), patch) : c.settings
+}
+
+type ProgramCue = Cue & Pick<ReelCue, 'patch'>
+const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   {
     name: 'Opening night',
     loop: true,
@@ -588,10 +617,10 @@ const programs: Tour[] = [
       }),
     ],
   },
-  ...reels.map(({ name, scenes }) => ({
+  ...reels.map(({ name, scenes, cues }) => ({
     name,
     loop: true,
-    cues: scenes.map(({ name, exit }) => ({
+    cues: cues ?? scenes.map(({ name, exit }) => ({
       scene: name,
       keepVolume: true,
       ...exit,
@@ -604,11 +633,17 @@ const programs: Tour[] = [
 // An imported or user-authored cue can still specify its own volume.
 export const tours: Tour[] = programs.map((tour) => ({
   ...tour,
-  cues: tour.cues.map((c) => ({ ...c, keepVolume: true })),
+  cues: tour.cues.map(({ patch, ...c }) => {
+    c.keepVolume = true
+    return patch ? withOverrides(c, patch, true) : c
+  }),
 }))
 
 export function parseTour(source: string): Tour {
-  const data: unknown = JSON.parse(source)
+  return validateTour(JSON.parse(source))
+}
+
+function validateTour(data: unknown, compact = false): Tour {
   if (
     !data ||
     typeof data !== 'object' ||
@@ -627,6 +662,8 @@ export function parseTour(source: string): Tour {
     const c = item as Cue
     if (
       !c ||
+      typeof c !== 'object' ||
+      (compact ? 'settings' in c : 'patch' in c) ||
       sceneIndex(c.scene) < 0 ||
       typeof c.mode !== 'string' ||
       (c.wait !== undefined && typeof c.wait !== 'boolean') ||
@@ -641,7 +678,7 @@ export function parseTour(source: string): Tour {
       Math.max(c.out, c.in) > 10
     )
       throw Error(`Check the scene, transition and timing on cue ${i + 1}.`)
-    return {
+    const stop: Cue = {
       ...cue(presets[sceneIndex(c.scene)]!.name, c.hold, c.mode, c.out, c.in),
       ...(c.shot !== undefined ? { shot: readShot(c.shot) } : {}),
       ...(c.accentWindow !== undefined ? { accentWindow: c.accentWindow } : {}),
@@ -650,6 +687,7 @@ export function parseTour(source: string): Tour {
       ...readShape(c),
       ...(c.settings !== undefined ? { settings: validateSettings(c.settings) } : {}),
     }
+    return compact && 'patch' in c ? withOverrides(stop, readTourPatch(c.patch), false) : stop
   })
   return { name: data.name.trim(), loop: data.loop, cues, ...('openMacros' in data && data.openMacros ? {openMacros:true} : {}) }
 }
@@ -658,21 +696,63 @@ export function parseTour(source: string): Tour {
 export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
   if (a.name !== b.name || a.loop !== b.loop || a.cues.length !== b.cues.length) return false
-  const normalized = (t: Tour) => JSON.stringify(parseTour(JSON.stringify(t)))
+  if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
+  const normalized = (t: Tour) => JSON.stringify(validateTour(t))
   return normalized(a) === normalized(b)
+}
+
+export function compactTour({ cues, ...tour }: Tour) {
+  return {
+    ...tour,
+    cues: cues.map(({ settings, ...cue }) =>
+      settings ? { ...cue, patch: presetPatch(sceneIndex(cue.scene), settings) } : cue,
+    ),
+  }
+}
+
+// Use a distinct field for compact stops. An older app will preserve the
+// unknown record instead of opening it as a tour with its overrides stripped.
+function readEntry(entry: unknown) {
+  if (entry && typeof entry === 'object' && 'shots' in entry) {
+    if (!('format' in entry) || entry.format !== 2 || 'cues' in entry) throw Error('Unknown saved tour')
+    return validateTour({ ...entry, cues: entry.shots }, true)
+  }
+  return validateTour(entry)
 }
 
 // Preserve entries from other versions, even when one of their scenes
 // no longer exists. Never overwrite a damaged collection with an empty one.
-export function tourShelf(source: string | null) {
+function shelfEntries(source: string | null): unknown[] {
   const entries: unknown = JSON.parse(source ?? '[]')
   if (!Array.isArray(entries))
     throw Error('Saved tours could not be read. Copy the tour JSON to keep this edit.')
+  return entries
+}
+
+// Leave unrelated saves byte-for-byte equivalent, including older full
+// snapshots that should not begin tracking a changed preset on upgrade.
+export function saveTour(source: string | null, tour: Tour) {
+  const stored = shelfEntries(source).filter(entry => {
+    if (!entry || typeof entry !== 'object' || !('name' in entry) ||
+        typeof entry.name !== 'string' || entry.name.trim() !== tour.name) return true
+    try {
+      readEntry(entry)
+      return false
+    } catch {
+      return true
+    }
+  })
+  if (!tour.cues.some(cue => 'settings' in cue)) return JSON.stringify([tour, ...stored])
+  const { cues, ...header } = compactTour(tour)
+  return JSON.stringify([{ ...header, format: 2, shots: cues }, ...stored])
+}
+
+export function tourShelf(source: string | null) {
   const tours: Tour[] = []
   const unavailable: unknown[] = []
-  for (const entry of entries) {
+  for (const entry of shelfEntries(source)) {
     try {
-      tours.push(parseTour(JSON.stringify(entry)))
+      tours.push(readEntry(entry))
     } catch {
       unavailable.push(entry)
     }

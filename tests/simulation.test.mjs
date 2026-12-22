@@ -22,7 +22,7 @@ const { outputFiles } = await build({
     export * from './src/gpu/cache'
     export * from './src/sim/sky'
     export * from './src/sim/splash'
-    export { adjustFlight, axes, spraySample, skipProfile, descent } from './src/ui/tool-flight'
+    export { adjustFlight, axes, sameFlight, spraySample, skipProfile, descent } from './src/ui/tool-flight'
     export * from './src/sim/life'
     export * from './src/sim/ripples'
     export { laneSettings } from './src/sim/rhythm'
@@ -41,6 +41,7 @@ const { outputFiles } = await build({
     export * from './src/ui/advice'
     export * from './src/sim/dynamics'
     export * from './src/sim/modulation'
+    export { editRack, rackOrder } from './src/sim/rack-edit'
     export * from './src/sim/gallery'
     export * from './src/sim/thermal'
     export * from './src/sim/equations'
@@ -83,6 +84,8 @@ const {
   readMacros,
   applyPatch,
   editMapping,
+  editRack,
+  rackOrder,
   menuChoices,
   switches,
   searchSettings,
@@ -96,7 +99,7 @@ const {
   frameStats,
   constellations,
   splashRecipes,
-  adjustFlight, axes, spraySample, skipProfile, descent,
+  adjustFlight, axes, sameFlight, spraySample, skipProfile, descent,
   skyUniforms,
   lifeUniforms,
   habitats,
@@ -1581,6 +1584,16 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       const slots = target.macroMap.map(({ label }) => ({ label, targets: [] }))
       state = applyPatch(state, { macroMap: readMacros(slots) })
     }
+    // Build each customized rack with the mixer's own add and remove edits, then
+    // return any control that adding a device switched on to the scene's value.
+    for (const [id, order] of Object.entries(target.effectChains)) {
+      const edits = [...rackOrder(state, id).map((remove) => ({ remove })), ...order.map((add) => ({ add }))]
+      for (const edit of edits) {
+        const { effectChains, ...switched } = editRack(state, id, edit)
+        state = { ...state, effectChains }
+        for (const key of Object.keys(switched)) state = applyPatch(state, { [key]: target[key] })
+      }
+    }
     for (const key of sceneRecipe(target)) {
       assert.ok(!legacyColorKey(key), name + ' needs a hidden color setting ' + key)
       const value = target[key],
@@ -1780,6 +1793,29 @@ test('signed waterfall transport integrates cycles, reverses linked currents and
   assert.equal(feed.profile[15], 5)
   for (let i = 0; i < 500; i++) feed.advance(down, STEP, 20, 1)
   close(feed.profile[15], 20, 0.001)
+})
+
+test('stationary plots ignore unrelated LFOs but follow every sampled physics input', () => {
+  for (const [kind, fields] of Object.entries(axes)) {
+    assert.ok(sameFlight(kind, s, { ...s, wind: s.wind + 1 }))
+    for (const key of ['gravity', ...fields]) assert.ok(!sameFlight(kind, s, { ...s, [key]: s[key] + 1 }))
+  }
+  assert.ok(!sameFlight('objects', s, { ...s, ball: 'Rubber duck' }))
+  for (const kind of ['pour', 'splash', 'skip']) {
+    const sample = (settings) => kind === 'skip' ? skipProfile(settings) : spraySample(settings, kind === 'pour')
+    const base = { ...s, nozzle: 'Fountain', liquid: 'Honey', viscosity: 8500, spray: 100, syrupHeat: 1 }
+    const keys = new Set()
+    sample(new Proxy(base, { get(obj, key) {
+      keys.add(key)
+      return obj[key]
+    } }))
+    for (const key of keys) {
+      if (typeof base[key] !== 'number' || !controls[key]) continue
+      const [, min, max] = controls[key]
+      const changed = { ...base, [key]: base[key] === min ? max : min }
+      if (sameFlight(kind, base, changed)) assert.deepEqual(sample(changed), sample(base), kind + ' ignores ' + key)
+    }
+  }
 })
 
 test('flight displays follow the first live emission without advancing the simulation', () => {

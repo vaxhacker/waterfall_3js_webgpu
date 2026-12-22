@@ -1,6 +1,7 @@
 import { html, LitElement, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import type { AppId } from './app-directory'
+import { isToolApp } from './tool-catalog'
 import { VisibleMeter } from './visible-meter'
 import previewStyles from './styles/app-preview.css'
 
@@ -54,7 +55,7 @@ export class AppPreview<T extends string = AppId> extends LitElement {
   }
   protected override render() {
     return html`<div class="screen" inert>
-      <div class="device">${keyed(this.app, this.preview(this.app))}</div>
+      <div class="device" ?compact=${isToolApp(this.app)}>${keyed(this.app, this.preview(this.app))}</div>
     </div>`
   }
 }

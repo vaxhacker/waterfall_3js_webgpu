@@ -37,6 +37,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await mkdir('.cache', { recursive: true })
   await (await import('./launch-browser.mjs')).checkLaunch(browser)
+  await (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
   const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
   // The background run shares a small CPU set. Capturing overlapping
   // instrument windows also composites their translucent glass and the scene.
@@ -147,6 +148,7 @@ try {
   }
   await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
   await (await import('./tool-pullouts.mjs')).checkToolPullouts(fixture, page)
+  await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
   console.log(JSON.stringify(failures))
   assert.deepEqual(issues, [])
   assert.equal(failures.length, 0)

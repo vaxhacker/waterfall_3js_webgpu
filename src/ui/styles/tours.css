@@ -154,6 +154,7 @@ header { gap: 8px; }
 .append, .arrange { gap: 2px; flex: none; }
 .append button { color: var(--selection); }
 .cue {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0,1fr) minmax(0,.94fr) minmax(0,1.16fr);
   gap: 5px;
@@ -173,6 +174,21 @@ section {
   scrollbar-width: thin;
   scrollbar-color: #657383 transparent;
 }
+/* The first grid cell stays in place during a drag. Even if the editor
+   covers the main canvas, the frame stays visible immediately below the ruler. */
+.monitor {
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #070d15;
+  border: var(--ui-stroke);
+  pointer-events: none;
+}
+.cue:has(.monitor:not([hidden])) > .shot { visibility: hidden; }
 .shot { overflow: hidden; }
 .timing { display: flex; flex-direction: column; gap: 6px; }
 .timing > * { flex: none; }
@@ -286,6 +302,8 @@ button:active:enabled { box-shadow: var(--sunken); }
   .meta { font-size: 11px; }
   .cue { grid-template-columns: minmax(0,1fr); }
   .timing { grid-row: 1; }
+  .cue:has(.monitor:not([hidden])) > .shot { visibility: visible; }
+  .cue:has(.monitor:not([hidden])) > .timing { visibility: hidden; }
   .shape { grid-column: auto; }
   .placement { grid-template-columns: auto minmax(0,1fr); gap: 4px; }
   .scene-name { grid-column: auto; font-size: 12px; }

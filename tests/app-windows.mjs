@@ -59,6 +59,14 @@ export const apps = {
   walker: 'walker-house',
   chroma: 'chroma-flow',
   grip: 'grip-hand',
+  campfire: 'campfire-studio',
+  orbit: 'orbit-controls',
+  skip: 'skip-controls',
+  splash: 'splash-controls',
+  pour: 'pour-controls',
+  drop: 'object-controls',
+  loupe: 'loupe-controls',
+  speed: 'speed-controls',
   droplets: 'droplet-studio',
 }
 
@@ -115,7 +123,7 @@ export async function checkAppWindows(fixture, page) {
   }
   assert.deepEqual(await state(), initial)
   const mobile = launcher(fixture)
-  for (const [width, target, icon] of [[320, 34, 34], [375, 40, 40]]) {
+  for (const [width, target, icon] of [[320, 36, 36], [375, 44, 44]]) {
     await page.setViewportSize({ width, height: 680 })
     await mobile.trigger.locator('waterfall-orb svg').waitFor()
     const touch = await mobile.trigger.boundingBox()
@@ -133,4 +141,39 @@ export async function checkAppWindows(fixture, page) {
   )
   await fixture.locator('#steel').getByRole('button', {name:/^Close /}).first().click()
   await fixture.locator('#steel').waitFor({state:'detached'})
+}
+
+// Exercise the real event path through the window and back to the simulator.
+// A scene fire and a sound source can be used independently.
+export async function checkCampfireWindow(fixture) {
+  const menu = launcher(fixture)
+  const state = () => fixture.evaluate(({ lab }) => [lab.settings.fire, lab.sim.quench.out, lab.audio.enabled])
+  const before = await state()
+  assert.deepEqual(before.slice(0, 2), [false, false])
+  await menu.trigger.click()
+  const results = () => menu.dialog.getByRole('option').evaluateAll(rows => rows.map(el => el.dataset.app))
+  await menu.search.fill('#fire #audio')
+  assert.deepEqual(await results(), ['fire'])
+  await menu.search.fill('#fire #light')
+  assert.deepEqual(await results(), ['campfire'])
+  await menu.search.press('Enter')
+  const shell = fixture.locator('studio-window#campfire')
+  const panel = shell.locator('campfire-studio')
+  const power = panel.getByRole('switch', {name: 'Campfire'})
+  await power.waitFor()
+  assert.deepEqual(await state(), before)
+  await power.click()
+  await panel.locator('[data-state="Burning"]').waitFor()
+  assert.deepEqual(await state(), [true, false, before[2]])
+  await panel.getByRole('button', {name: 'Douse fire'}).click()
+  await panel.locator('[data-state="Doused"]').waitFor()
+  assert.deepEqual(await state(), [true, true, before[2]])
+  await panel.getByRole('button', {name: 'Relight', exact: true}).click()
+  await panel.locator('[data-state="Burning"]').waitFor()
+  assert.deepEqual(await state(), [true, false, before[2]])
+  await power.click()
+  assert.deepEqual(await state(), before)
+  await shell.getByRole('button', {name: 'Close Campfire'}).click()
+  await shell.waitFor({state:'detached'})
+  console.log('Campfire in Apps · keywords, lighting, quenching and relighting the same fire passed')
 }

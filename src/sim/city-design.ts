@@ -42,7 +42,7 @@ export const cityPresets = [
     audioCityTraffic: 6, audioCitySpeed: 31, audioCityDistance: 9, audioCityEngines: 88,
     audioCitySpray: 42, audioCitySirens: 0, audioCityChords: 36, audioCityDetune: 2.5, audioCityTone: 37,
   }),
-  preset('Last train home', 'Glass and steel above a distant highway. Wide, softly beating chords.', {
+  preset('Midnight highway', 'Glass and steel above a distant highway. Wide, softly beating chords.', {
     audioCityTraffic: 17, audioCitySpeed: 83, audioCityDistance: 55, audioCityEngines: 48,
     audioCitySkyline: 64, audioCitySirens: 47, audioCityChords: 74, audioCityDetune: 9,
     audioCityTone: 45, audioCityWidth: 97,

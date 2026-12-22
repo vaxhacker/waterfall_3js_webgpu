@@ -1,3 +1,4 @@
+import { favoriteButton, favoritesOnly, keywordButton, loadStars, toggleStar } from './library-controls'
 import './link-button'
 import './tag-filters'
 import discovery from './styles/discovery.css'
@@ -27,7 +28,6 @@ import {
   sceneCatalog as scenes,
   sceneFilter,
   searchTags,
-  tagKey,
   toggleTag,
   type Scene,
 } from '../sim/scene-search'
@@ -37,14 +37,6 @@ import { icon } from './icons'
 
 const all = 'All scenes'
 const storageKey = 'cascade.scene-stars.v1'
-function readStars() {
-  try {
-    return savedSceneNames(localStorage.getItem(storageKey))
-  } catch {
-    return new Set<string>()
-  }
-}
-
 interface BrowserPlace {
   group: string
   query: string
@@ -157,7 +149,7 @@ export class PresetBrowser extends LitElement {
     this.query = ''
     this.filters = false
     this.tags = new Set()
-    this.stars = readStars()
+    this.stars = loadStars(storageKey, savedSceneNames)
     this.starred = false
     this.seed = -1
   }
@@ -262,12 +254,7 @@ export class PresetBrowser extends LitElement {
   }
   private toggleStar(i: number) {
     const name = scenes[i]!.name
-    this.stars = toggleChoice(this.stars, name)
-    try {
-      localStorage.setItem(storageKey, JSON.stringify([...this.stars]))
-    } catch {
-      /* Private windows can still use a temporary collection. */
-    }
+    this.stars = toggleStar(storageKey, this.stars, name)
     if (this.starred) {
       this.release()
       this.inspected = -1
@@ -308,15 +295,7 @@ export class PresetBrowser extends LitElement {
       ?.focus({ preventScroll: true })
   }
   private tagButton(label: string, active: Set<string>) {
-    const key = tagKey(label)
-    return html`<button
-      class="tag"
-      aria-label=${`Filter by ${label}`}
-      aria-pressed=${active.has(key)}
-      @click=${() => this.filter(this.group, toggleTag(this.query, label))}
-    >
-      ${key}
-    </button>`
+    return keywordButton(label, active, () => this.filter(this.group, toggleTag(this.query, label)))
   }
   private hold = 0
   private origin: [number, number] | undefined
@@ -441,8 +420,7 @@ export class PresetBrowser extends LitElement {
       </button>
       <div class="picks">
         <button class="similar" aria-label=${`Find scenes similar to ${scene.name}`} title="Find similar scenes across the library">${icon('similar', 16)}</button>
-        <button class="favorite" aria-label=${`Favorite ${scene.name}`} aria-pressed=${favorite}
-          title=${favorite ? 'Remove from favorites' : 'Save in favorites on this device'}>${icon('star', 15)}</button>
+        ${favoriteButton(scene.name, favorite)}
       </div>
       <div class="actions">${this.actions(scene)}</div>
     </div>`
@@ -533,14 +511,10 @@ export class PresetBrowser extends LitElement {
           }} title="Choose any in each group. Combine groups to narrow the results.">
           ${icon('sliders', 14)}Filters${this.tags.size ? ` · ${this.tags.size}` : nothing}
         </button>
-        <button class="tag saved" aria-label="Favorites only" aria-pressed=${this.starred}
-          title="Show favorites saved on this device"
-          @click=${() => {
-            this.starred = !this.starred
-            this.filter(this.group, this.query)
-          }}>
-          ${icon('star', 14)}${this.stars.size || nothing}
-        </button>
+        ${favoritesOnly(this.starred, this.stars.size, () => {
+          this.starred = !this.starred
+          this.filter(this.group, this.query)
+        })}
         ${
           this.tags.size
             ? sceneSections

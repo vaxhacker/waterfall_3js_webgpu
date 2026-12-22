@@ -2,7 +2,7 @@
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) &nbsp;·&nbsp; [Browse 465 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) &nbsp;·&nbsp; [Browse 513 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>
@@ -14,6 +14,16 @@
 **Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit. The loop above comes from the running simulation. [Open the full still](renders/Sanctuary.webp) or [inspect the whole gallery](renders/Gallery.webp).
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+
+[**Ten new tours · Preview 33**](docs/reviews/DIRECTED-33.md) · Open [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) and drag the **Tour Editor** ruler across **00:58**. Watch the mirror ball turn into a lighthouse. Drag back to see how the two lights line up.
+
+| [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) | [Under New Management](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=59vohy) | [A House Without a Roof](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=udcpr) |
+| --- | --- | --- |
+| ![An amber waterfall in a rainy city](docs/reviews/studio-33/canal.webp) | ![Macaws fly through a stone court](docs/reviews/studio-33/macaws.webp) | ![A striped planet fills the sky above the falls](docs/reviews/studio-33/ceiling.webp) |
+
+[**Campfire and the field guide · Preview 32**](docs/reviews/FIELD-GUIDE-32.md) · Open the waterfall orb beside **Input**. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
+
+[![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/reviews/studio-32/campfire.webp)](docs/reviews/FIELD-GUIDE-32.md#make-a-fire)
 
 [**Morpheus · Preview 31**](docs/reviews/MORPHEUS-31.md) · Scrub a transition in **Tour Editor** or drag the flight displays in **Pour**, **Splash**, **Skip** and **Drop**. Try the [same pool with the falls off and on](docs/reviews/MORPHEUS-31.md#one-pool-two-flows).
 
@@ -57,7 +67,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 ## A minute at the falls
 
-1. Press **F** or open **Tours** to browse [66 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+1. Press **F** or open **Tours** to browse [76 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.

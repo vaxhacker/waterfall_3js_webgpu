@@ -90,14 +90,32 @@ export async function checkDroplets(page, browser, bundle) {
     assert.ok(await pixels() !== original)
     await loupe.getByRole('button', { name: /Inspect Median/ }).click()
     assert.ok(await pixels() === original)
-    // Only the secondary tension changes between these two frames.
-    // An unmodulated, paused loupe must still update the measured length.
+    // A wind sample can skip both renders. The secondary liquid's surface
+    // tension changes the measured length even with the clock stopped.
     await host.evaluate(el => {
       el.live = { ...el.settings, liquidMix: 0, liquidC: 'Liquid metal', mixDoseC: 100, metalTension: 485 }
     })
     await idle()
     const metal = parseFloat(await loupe.locator('.length').innerText())
-    await host.evaluate(el => { el.live = { ...el.live, metalTension: 1 } })
+    const updates = await host.evaluate(async el => {
+      const lens = el.shadowRoot.querySelector('drop-loupe')
+      let commits = 0
+      const hook = { hostUpdated() { commits++ } }
+      el.addController(hook)
+      lens.addController(hook)
+      const base = el.live
+      el.live = window.model.modulate({ ...base, routes: { wind: 1 } }, 1)
+      await el.updateComplete
+      await lens.updateComplete
+      const wind = commits
+      el.live = { ...el.live, metalTension: 1 }
+      await el.updateComplete
+      await lens.updateComplete
+      el.removeController(hook)
+      lens.removeController(hook)
+      return { changed: base.wind !== el.live.wind, wind, tension: commits - wind }
+    })
+    assert.deepEqual(updates, { changed: true, wind: 0, tension: 2 })
     await idle()
     assert.ok(parseFloat(await loupe.locator('.length').innerText()) > metal)
     await host.evaluate(el => { el.live = undefined })
@@ -251,7 +269,16 @@ export async function checkDroplets(page, browser, bundle) {
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await host.evaluate(el => { el.style.display = 'none' })
     await idle()
+    const hidden = await host.evaluate(el => {
+      el.live = window.model.modulate({ ...el.settings, routes: { dropAspect: 1 } }, 1)
+      return el.reads
+    })
+    await idle()
+    assert.equal(await host.evaluate(el => el.reads), hidden)
     await host.evaluate(el => { el.style.display = ''; el.running = false })
+    await page.waitForFunction(n => document.getElementById('droplet-test').reads > n, hidden)
+    assert.ok(await loupe.evaluate(el => el.live.dropAspect > el.settings.dropAspect))
+    await host.evaluate(el => { el.live = undefined })
     await picker.selectOption('Falls')
     await host.evaluate(el => { el.settings = window.model.applyPatch(el.settings, { liquid: 'Honey' }) })
     await loupe.getByText(/22\.99 mm/).waitFor()
@@ -368,8 +395,12 @@ async function checkDropletTouch(browser, bundle) {
     await page.touchscreen.tap(waist.x + 7, waist.y + waist.height / 2)
     assert.equal(await read(), start + 1)
     await touch('touchStart', [await at('dropTaper')])
+    // CDP acknowledges cancellation before the page dispatches
+    // pointercancel. Observe both sides of capture on busy renderers.
+    const dragging = glass.locator('[data-dragging]')
+    await dragging.waitFor({ state: 'attached', timeout: 2000 })
     await touch('touchCancel', [])
-    assert.equal(await glass.locator('[data-dragging]').count(), 0)
+    await dragging.waitFor({ state: 'detached', timeout: 2000 })
     assert.equal(await page.evaluate(() => scrollY), 0)
     assert.deepEqual(errors, [])
   } finally {

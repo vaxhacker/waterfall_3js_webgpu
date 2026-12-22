@@ -16,7 +16,11 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 [![The waterfall orb beside Input on the toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
 
-Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Escape closes the menu. Opening an app brings its window forward without changing your scene.
+Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
+
+Use the **star beside an app** to save it here. The star beside the search box shows just your favorites. With the search box focused, arrow to an app and press **Alt+S** to star it. Favorites on this browser stay separate from scene favorites and shared scenes. Escape clears a search, then the favorites filter, then closes Apps.
+
+Try **#fire #light** to find Campfire, **#fire #audio** for FireSound or **#water #stone** for Skip. Each tag is exact. Plain words such as **rock spin** can match multiple keywords.
 
 Try [**Gallium** or **Caldera**](reviews/MATERIAL-29.md). An edit or a preset starts the selected material if it is absent. The percentage by the preset shows how much of your blend it occupies. Switching it off replaces its active inlets with water. Closing the window keeps your liquid.
 
@@ -255,12 +259,12 @@ The links above open the first shots. Choose a tour by name in **Choose a tour**
 
 For a moving blend, select the outgoing cue and set its transition to **Soft morph** or **Cascade morph**. **Morpheus** recalls a shape immediately. Drag the plot to move the editor playhead, then choose **Play tour** to play from there. **Balance** sets where the two halves meet. Choosing a shape keeps the cue timing, lens delay and other cues intact.
 
-Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. Click the time ruler to play from that moment, even partway through a transition. Drag to audition on release. Use the arrow keys on the ruler and press Enter to play. **Pause tour** and **Resume tour** keep your place in the editor. The toolbar stop control ends playback. Try [After dark](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=13q8gm3).
+Select a show in **Tours** and choose **Edit tour**, or open **Apps → Tour Editor**. Click the time ruler to play from that moment, even partway through a transition. Drag along the ruler to preview the shot in the main window and inside the editor. Try the [lighthouse cut](reviews/DIRECTED-33.md#try-the-match-cut). The camera and transition follow your finger in either direction. Let go to continue from there, or press Escape to cancel. Dragging while paused leaves the shot paused. Audio goes quiet during the drag. Release to hear the new mix if playback and sound were on. The preview uses the scene clocks and starts with fresh waves and objects. Use the arrow keys on the ruler and press Enter to play. **Pause tour** and **Resume tour** keep your place in the editor. The toolbar stop control ends playback. Try [After dark](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=13q8gm3).
 
 1. Select **New** and give your tour a name. The first cue starts with the current preset. Add a **+ Scene** for each additional stop, then select the scene name to open the same scene library used on the main screen. **Use in cue** replaces that scene in the draft. Escape returns without changes. Use the arrows to reorder cues and × to remove one.
 2. **+ Current settings** adds a snapshot of your tuned scene, including lens settings, interface theme and LFO routes. Each cue starts with a fresh camera frame and physics state. Resolution, HDR and quality follow the playback device.
 3. Give each scene a hold time and a transition to the next scene. **Out** and **In** control the two halves of a morph. Turn off **Loop** to finish on the last scene.
-4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue includes the changes you captured.
+4. **Save** keeps the named tour in this browser. Saving with the same name updates it. To capture a second custom scene, save, close the editor, tune the scene, reopen the saved tour and append another snapshot. **JSON → Download JSON** writes a portable file. On a different device use **Edit tour → JSON → Open JSON** and select that file. It opens a draft. Choose **Save** to keep it on that device. For text transfer, **Copy JSON**, paste into the text area and choose **Import tour**. A named scene cue uses the local catalog entry. A **Current settings** cue in browser storage keeps your changes relative to the named scene. An update to the underlying preset can change inherited settings. For a permanent record of custom settings, download the JSON file. Older full browser snapshots stay intact until you replace them.
 
 ![A timeline of proportional holds with striped outgoing transitions](studio/timeline-25.png)
 
@@ -593,12 +597,16 @@ For a subtle fractal, leave the demoscene effect off. Open **Render → Julia se
 
 ## Throw, pour and skip
 
-Choose a tool along the bottom to select it and open its controls. Select it again to fold the panel. Your first gesture on the water uses the tool. **1–5** select Orbit, Pour, Splash, Skip and Drop directly. **7** toggles the Loupe. Pause and Step act immediately.
+Tap **Skip** and drag across the pool to throw a stone. Hold **Skip** to select it and open its editor. Choose **Apps → Skip** to adjust the stone while you keep using a different tool. The same gestures work for Orbit, Pour, Splash, Drop and Loupe. A tap on Loupe toggles magnification.
+
+With a tool focused, press **↓** or **Shift+Enter** to open its editor. Windows stay open when you touch the water or switch tools. Drag a title bar to move a window, double-click to fold it or click **×** to close it.
+
+**1–5** select Orbit, Pour, Splash, Skip and Drop directly. **7** toggles the Loupe. Pause and Step act immediately.
 
 [The four launch displays](reviews/MORPHEUS-31.md#play-the-water) respond to dragging and arrow keys. The labels below each plot name the horizontal and vertical controls. Tool presets take effect as soon as you choose them.
 
 - Open **Splash** and choose a pattern. Dial up the spray arc and spiral twist, then add radial jets. Tune the wake separately using the ripple controls in **Fluid**.
-- **Pour** opens the nozzle panel. Try Lotus with **Continuous pour**. Drag the source, switch to Orbit and watch from the side. Adjust tilt, heading, jets, spread, radius, breakup, height, speed, spin and pulse. **Stop pour** shuts off a latched jet.
+- Hold **Pour** to open the nozzle panel. Try Lotus with **Continuous pour**. Drag the source, switch to Orbit and watch from the side. Adjust tilt, heading, jets, spread, radius, breakup, height, speed, spin and pulse. **Stop pour** shuts off a latched jet.
 - **Drop** opens **Objects**. Pick a stick, door, crate, basketball, tennis ball, beach ball or material. Click to release or flick to throw. Gravity and liquid density affect the entire scene. Boxes use approximate contact bounds.
 - **Fluid → Rock skipping** has five throw recipes. Still pond launches a single low stone on a timer. Try Counterpoint for crossing paths, then Prism storm for shifting rings. Adjust the interval, timing jitter, grouping, arc, spread and glow. Pause also stops the schedule.
 
@@ -650,7 +658,7 @@ Open [The Oath Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g7x5b
 
 [![Fire on snow-covered rocks under a cold blue waterfall](../renders/Fire-in-snow.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dro0xz)
 
-For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dro0xz). Adjust the flame and warming light in **World → Campfire & steam**. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
+For a firelight study, open [A Fire in the Snow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1dro0xz). Open [Apps → Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire) or **World → Campfire & steam**. Both edit the same fire. Drag the flame to change height and draft. Snow fades near the flame. Pour directly into the fire to watch combustion fall and steam take over.
 
 **Apps → Screensavers** brings back the spirit of [early desktop screensavers](https://vintageapple.org/macbooks/pdf/Macintosh_Hard_Disk_Management_1992.pdf#page=190) with original animated props. Search **After Dark** or start the **Midnight desktop** tour.
 

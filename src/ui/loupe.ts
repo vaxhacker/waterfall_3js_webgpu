@@ -4,11 +4,11 @@ import type { VideoFeed } from '../gpu/video-monitor'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
-import './tool-popover'
+import './tool-face'
 import styles from './styles/loupe.css'
 import sliders from './styles/slider.css'
 import settings from './styles/loupe-controls.css'
-import position from './styles/tool-position.css'
+import position from './styles/tool-dials.css'
 
 export interface LoupeSettings {
   zoom: number
@@ -34,9 +34,6 @@ class LoupeControls extends LitElement {
   static override properties = { options: { attribute: false } }
   declare options: LoupeSettings
 
-  protected override firstUpdated() {
-    this.renderRoot.querySelector<HTMLElement>('.segments')?.focus({ preventScroll: true })
-  }
 
   private change(patch: Partial<LoupeSettings>) {
     emit(this, 'loupe-change', patch)
@@ -69,7 +66,7 @@ class LoupeControls extends LitElement {
       Freeze: 'Hold one frame inside the loupe. Pan and zoom without pausing the scene.',
       Split: 'Keep the reference on the left and watch live changes on the right. Choose Live for a new reference.',
     }
-    return html`<tool-popover instrument="loupe" heading="Magnifying glass" close-label="Close magnifier settings">
+    return html`<tool-face instrument="loupe" heading="Magnifying glass">
       <div slot="scope" class="optics" aria-hidden="true">
         <svg viewBox="0 0 312 53">
           <defs>
@@ -110,7 +107,7 @@ class LoupeControls extends LitElement {
           ${this.toggle('pixels', 'Pixels', 'Show individual source pixels. Off blends neighboring samples smoothly.')}
         </div>
       </div>
-    </tool-popover>`
+    </tool-face>`
   }
 }
 customElements.define('loupe-controls', LoupeControls)
@@ -146,10 +143,11 @@ type Drag = { id: number; start: Point; origin: Point; relative: boolean; moved:
 export class SceneLoupe extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
-    options: { attribute: false }, obstacles: { attribute: false }, watchVideo: { attribute: false }, editing: { type: Boolean },
+    options: { attribute: false }, windows: { attribute: false }, obstacles: { attribute: false }, watchVideo: { attribute: false }, editing: { type: Boolean },
   }
   declare options: LoupeSettings
   declare watchVideo?: VideoFeed
+  declare windows?: ReadonlySet<string>
   declare editing: boolean
   declare obstacles?: () => NodeListOf<Element>
   private spaces: Rect[] = []
@@ -163,6 +161,13 @@ export class SceneLoupe extends LitElement {
   private center = { x: 0, y: 0 }
   private drag?: Drag
   private readonly resize = new ResizeObserver(() => this.measure())
+  private reflow = 0
+  private readonly moving = new MutationObserver(() => {
+    this.reflow ||= requestAnimationFrame(() => {
+      this.reflow = 0
+      this.measure()
+    })
+  })
   private release: (() => void) | undefined
   private connected: VideoFeed | undefined
   private pending = 0
@@ -192,6 +197,9 @@ export class SceneLoupe extends LitElement {
   }
   override disconnectedCallback() {
     this.resize.disconnect()
+    this.moving.disconnect()
+    cancelAnimationFrame(this.reflow)
+    this.reflow = 0
     this.release?.()
     this.connected = this.release = undefined
     cancelAnimationFrame(this.pending)
@@ -211,10 +219,16 @@ export class SceneLoupe extends LitElement {
       const canvas = this.renderRoot.querySelector('canvas')
       if (canvas) this.release = this.watchVideo?.(canvas, this.source)
     }
-    if (changed.has('editing') || changed.has('obstacles')) {
+    if (changed.has('editing') || changed.has('windows') || changed.has('obstacles')) {
       this.resize.disconnect()
+      this.moving.disconnect()
       this.resize.observe(this)
-      this.obstacles?.().forEach(el => { this.resize.observe(el) })
+      this.obstacles?.().forEach(el => {
+        this.resize.observe(el)
+        if (el.localName === 'studio-window') {
+          this.moving.observe(el, { attributes: true, attributeFilter: ['style'] })
+        }
+      })
       this.measure()
     } else if (changed.has('options') || !this.size) this.measure()
   }
@@ -294,7 +308,6 @@ export class SceneLoupe extends LitElement {
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     this.focusAim()
     if (!relative) this.aim(start)
-    if (this.editing) emit(this, 'loupe-dismiss', null)
   }
   /** Keep sampling sky under the toolbar without taking its clicks. */
   followSky(e: PointerEvent) {

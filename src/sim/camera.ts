@@ -205,11 +205,14 @@ export class CameraRig {
     this.panMotion.y += y
   }
 
-  advance(dt: number, s: Settings, keys: Set<string>) {
-    this.arrival += dt
+  advance(dt: number, s: Settings, keys: Set<string>, holdShot = false) {
+    // Pausing the director holds authored drift and dive. Hand movement
+    // and an explicitly requested orbit still use the display clock.
+    const held = holdShot && !this.auto
+    if (!held) this.arrival += dt
     if (this.auto) this.arrival = Math.max(this.arrival, s.settle)
     if (this.auto) this.yaw += dt * s.drift
-    if (s.path !== 'Manual' && !this.auto) this.clock += dt * s.drift
+    if (!held && s.path !== 'Manual' && !this.auto) this.clock += dt * s.drift
     const k = s.smoothing > 0 ? 1 - Math.exp(-dt / s.smoothing) : 1
     const moving = this.pending.lengthSq() + this.panMotion.lengthSq() > 0.001
     if (moving || keys.size) this.arrival = Math.max(this.arrival, s.settle)
@@ -233,6 +236,7 @@ export class CameraRig {
         )
         .clampScalar(-20, 20)
     }
+    if (held) return moving || keys.size > 0
     const sway = !this.reducedMotion && (s.breath > 0 || (s.intro > 0 && this.arrival <= s.settle + dt))
     const diving = s.diveEnabled && this.dive.advance(dt, s, this.reducedMotion)
     return diving || sway || moving || keys.size > 0 || this.auto || s.path !== 'Manual'

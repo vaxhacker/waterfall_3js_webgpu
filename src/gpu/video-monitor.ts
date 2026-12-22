@@ -4,11 +4,12 @@ import { InstrumentDisplay } from './instrument-display'
 export type VideoFeed = (canvas: HTMLCanvasElement, loupe?: LoupeFeed) => () => void
 
 // The input has already gone through the camera, grade, sensor and film.
-// Fit it inside the scope without cropping ultra-wide or portrait frames.
-const shader = `
+// Wide scopes letterbox internally. A responsive viewfinder keeps the
+// texture's own aspect ratio so CSS can fit it to the panel in one step.
+const shader = (shape: 'wide' | 'source') => `
 @fragment fn fragment(p:Point)->@location(0) vec4f {
   let size=vec2f(textureDimensions(picture));
-  let aspect=(size.x/size.y)*(9./16.);
+  let aspect=${shape === 'wide' ? '(size.x/size.y)*(9./16.)' : '1.'};
   let scale=max(vec2f(1.),vec2f(1./aspect,aspect));
   let uv=(p.uv-.5)*scale+.5;
   if(any(uv<vec2f(0.)) || any(uv>vec2f(1.))){return vec4f(.008,.011,.014,1.);}
@@ -20,14 +21,21 @@ export class VideoMonitor {
   private readonly display: InstrumentDisplay
   private last = -Infinity
   private failed = false
-  constructor(canvas: HTMLCanvasElement) {
-    this.display = new InstrumentDisplay(canvas, 'Stage video', shader)
+  deferred = false
+  constructor(canvas: HTMLCanvasElement, private readonly shape: 'wide' | 'source' = 'wide') {
+    this.display = new InstrumentDisplay(canvas, 'Stage video', shader(shape))
   }
   paint(device: GPUDevice, texture: GPUTexture, force: boolean) {
-    if (this.failed || (!force && performance.now() - this.last < 1000/24)) return
+    if (this.failed) return
+    this.deferred = !force && performance.now() - this.last < 1000 / 24
+    if (this.deferred) return
     try {
-      this.display.draw(device, texture, 640, 360, false)
+      const scale = this.shape === 'source' ? 640 / Math.max(texture.width, texture.height) : 0
+      const width = scale ? Math.max(1, Math.round(texture.width * scale)) : 640
+      const height = scale ? Math.max(1, Math.round(texture.height * scale)) : 360
+      this.display.draw(device, texture, width, height, false)
       this.last = performance.now()
+      return true
     } catch {
       this.failed = true
       this.close()
@@ -35,5 +43,8 @@ export class VideoMonitor {
   }
   close() {
     this.display.close()
+    // Reopening after a fold or a visibility change needs a fresh canvas.
+    this.last = -Infinity
+    this.deferred = false
   }
 }

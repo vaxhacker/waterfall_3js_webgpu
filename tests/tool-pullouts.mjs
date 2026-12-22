@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { launcher } from './app-launcher.mjs'
 
 const instruments = [
   ['Orbit', 'orbit', 'frameYaw', 'framePitch'],
@@ -16,14 +17,21 @@ export async function checkToolPullouts(app, page) {
   const button = (name) => dock.getByRole('button', { name, exact: true })
   const state = (keys) => app.evaluate((el, keys) => keys.map((key) => el.lab.settings[key]), keys)
   const start = await page.viewportSize()
-  const shape = async (name) => button(name).getAttribute('aria-expanded')
+  const windowFor = (id) => app.locator('studio-window#' + (id === 'object' ? 'drop' : id))
+  const show = (name) => name === 'Time scale' ? button(name).click() : button(name).press('ArrowDown')
+  const close = (name,id) => windowFor(id).getByRole('button', {name:'Close ' + name, exact:true}).click()
   await page.setViewportSize({ width: 1320, height: 810 })
   for (const [name, id, x, y] of instruments) {
-    const panel = dock.locator(id + '-controls')
-    await button(name).click()
-    assert.equal(await shape(name), 'true')
-    assert.equal(await dock.locator('tool-popover').count(), 1)
-    await panel.locator('header').waitFor()
+    const win = windowFor(id)
+    const panel = win.locator(id + '-controls')
+    if (x) {
+      await button(name).click()
+      assert.equal(await win.count(),0, name + ' tap did not open a window')
+      assert.equal(await button(name).getAttribute('aria-pressed'),'true')
+      await button(name).click({delay:560})
+    } else await show(name)
+    await win.locator('header').first().waitFor()
+    assert.equal(await panel.locator('tool-face').count(), 1)
     if (x) {
       assert.equal(await panel.locator('flow-slider[rotary]').count(), 3)
       const scope = panel.locator('canvas')
@@ -43,12 +51,8 @@ export async function checkToolPullouts(app, page) {
       const fine = await state([x, y])
       assert.ok(fine[0] < after[0] && fine[1] === after[1], name + ' keyboard step ' + fine)
       await page.waitForFunction(
-        ([appTag, tag, old]) => {
-          const panel = document.querySelector(appTag).shadowRoot.querySelector(tag)
-          const pad = panel.shadowRoot.querySelector('tool-trace,shot-scope')
-          return pad.shadowRoot.querySelector('canvas').toDataURL() !== old
-        },
-        [await app.evaluate((el) => el.localName), id + '-controls', image],
+        ([pad, old]) => pad.toDataURL() !== old,
+        [await scope.elementHandle(), image],
       )
     }
     if (id === 'pour' || id === 'splash') {
@@ -68,16 +72,96 @@ export async function checkToolPullouts(app, page) {
     if (id === 'speed') {
       await panel.getByRole('button', { name: '0.25×' }).click()
       assert.deepEqual(await state(['timeScale']), [0.25])
-      assert.equal(await panel.count(), 0)
-      await button(name).click()
+      assert.equal(await panel.count(), 1)
     }
-    await panel.screenshot({ path: '.cache/tool-' + id + '.png' })
-    await panel.locator('header').getByRole('button').click()
-    assert.equal(await shape(name), 'false')
-    assert.equal(await panel.count(), 0)
+    await win.screenshot({ path: '.cache/tool-' + id + '.png' })
+    await close(name,id)
+    assert.equal(await win.count(), 0)
     if (id !== 'speed') assert.equal(await button(name).getAttribute('aria-pressed'), 'true')
   }
 
+  await button('Splash').click()
+  const skip = windowFor('skip')
+  await button('Skip').click({delay:560})
+  assert.equal(await button('Skip').getAttribute('aria-pressed'), 'true')
+  const handle = skip.locator('header h2').first()
+  const at = await handle.boundingBox()
+  const box = await skip.boundingBox()
+  await page.mouse.move(at.x+25,at.y+12)
+  await page.mouse.down()
+  await page.mouse.move(at.x+135,at.y+18,{steps:6})
+  await page.mouse.up()
+  const moved = await skip.boundingBox()
+  assert.ok(moved.x > box.x+80)
+  await button('Pour').click()
+  assert.equal(await skip.isVisible(), true)
+  await handle.dblclick()
+  assert.equal(await skip.locator('skip-controls').isVisible(), false)
+  await launcher(app).choose('skip')
+  assert.equal(await skip.locator('skip-controls').isVisible(), true)
+  assert.equal(await skip.count(), 1)
+  assert.equal(await button('Pour').getAttribute('aria-pressed'), 'true')
+  const raised = await skip.boundingBox()
+  assert.ok(Math.abs(raised.x - moved.x) <= .5 && Math.abs(raised.y - moved.y) <= .5,
+    'window position survives titlebar folding within one device pixel')
+  await close('Skip','skip')
+  await button('Splash').click()
+  const stone = await button('Skip').boundingBox()
+  const center = { x: stone.x + stone.width / 2, y: stone.y + stone.height / 2 }
+  const noSelection = async () => {
+    assert.equal(await skip.count(), 0)
+    assert.equal(await button('Splash').getAttribute('aria-pressed'), 'true')
+    assert.equal(await dock.locator('[data-holding]').count(), 0)
+  }
+  // A drag across the dock, an interrupted hold or an OS cancellation
+  // must not select a different tool when the contact ends.
+  await page.mouse.move(center.x, center.y)
+  await page.mouse.down()
+  await page.mouse.move(center.x + stone.width, center.y)
+  await page.mouse.up()
+  await noSelection()
+  await page.mouse.move(center.x, center.y)
+  await page.mouse.down()
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  await noSelection()
+  const client = await page.context().newCDPSession(page)
+  const touch = (type, ...touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints })
+  try {
+    await touch('touchStart', center)
+    await touch('touchCancel')
+    await noSelection()
+    await touch('touchStart', center)
+    await touch('touchEnd')
+    await dock.locator('[data-editor="skip"][aria-pressed="true"]').waitFor()
+    assert.equal(await skip.count(), 0)
+    await button('Splash').click()
+    await touch('touchStart', center)
+    await skip.waitFor({ timeout: 5000 })
+    await touch('touchEnd')
+    assert.equal(await button('Skip').getAttribute('aria-pressed'), 'true')
+    assert.equal(await skip.count(), 1)
+  } finally {
+    await client.detach()
+  }
+
+  await button('Pour').press('Shift+Enter')
+  const pour = windowFor('pour')
+  await pour.waitFor()
+  const stacked = await pour.boundingBox()
+  assert.ok(stacked.y >= (await skip.boundingBox()).y + 28, 'new tools leave earlier title bars exposed')
+  await skip.locator('header h2').first().click()
+  await close('Skip','skip')
+  assert.deepEqual(await pour.boundingBox(), stacked)
+  await close('Pour','pour')
+  for (const [,id] of instruments) {
+    const key = id === 'object' ? 'drop' : id
+    const before = await app.evaluate(el => el.lab.tool)
+    await launcher(app).choose(key)
+    assert.equal(await app.evaluate(el => el.lab.tool), before)
+    assert.equal(await windowFor(id).count(),1)
+    await windowFor(id).getByRole('button',{name:/^Close /}).first().click()
+  }
   for (const [width, height] of [
     [1320, 810],
     [820, 607],
@@ -87,10 +171,11 @@ export async function checkToolPullouts(app, page) {
   ]) {
     await page.setViewportSize({ width, height })
     for (const [name, id] of instruments) {
-      await button(name).click()
-      const panel = dock.locator(id + '-controls')
-      const body = panel.locator('tool-popover section')
-      const b = await body.boundingBox()
+      await show(name)
+      const panel = windowFor(id)
+      const body = panel.locator('tool-face section')
+      await body.waitFor()
+      const b = await panel.boundingBox()
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.width <= width + 0.5, name + ' clipped at ' + width)
       const bar = await dock.boundingBox()
       assert.ok(b.y + b.height < bar.y)
@@ -98,10 +183,10 @@ export async function checkToolPullouts(app, page) {
       const overflow = await body.evaluate((el) => el.scrollWidth - el.clientWidth)
       assert.ok(overflow <= 1, name + ' overflow ' + overflow + ' at ' + width)
       if (width === 320 && name === 'Pour') await page.screenshot({ path: '.cache/tool-phone.png' })
-      await button(name).click()
-      assert.equal(await shape(name), 'false')
+      await close(name,id)
+      assert.equal(await panel.count(), 0)
     }
   }
   await page.setViewportSize(start)
-  console.log('Tool pullouts · drag, keyboard, immediate patterns, object changes, speed and 30 layouts passed')
+  console.log('Tool editors · tap, hold, touch, cancellation, stacking, reuse, folding, drag, keyboard, immediate patterns, object changes, speed and 30 layouts passed')
 }

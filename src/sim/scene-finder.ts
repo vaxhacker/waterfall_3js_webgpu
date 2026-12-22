@@ -1,3 +1,5 @@
+import { savedChoices } from './library-choices'
+export { toggleChoice } from './library-choices'
 import { previousTitles } from './config'
 import { sceneCatalog, tagKey, type Scene } from './scene-search'
 
@@ -123,12 +125,6 @@ export const sceneSections: readonly Category[] = Object.entries(columns).map(([
   options: labels.map((name) => ({ name, key: tagKey(name) })).filter((item) => frequencies.has(item.key)),
 }))
 
-export function toggleChoice(selected: FilterPicks, key: string) {
-  const next = new Set(selected)
-  if (!next.delete(key)) next.add(key)
-  return next
-}
-
 export function selectedRows(selected: FilterPicks) {
   return sceneSections.map(({ options }) => options.filter((o) => selected.has(o.key)).map((o) => o.key))
 }
@@ -242,19 +238,6 @@ export function similarScenes(index: number): readonly RelatedScene[] {
 }
 
 export function savedSceneNames(data: string | null) {
-  const saved = new Set<string>()
-  try {
-    const items: unknown = JSON.parse(data ?? '[]')
-    if (Array.isArray(items)) {
-      const names = new Set(sceneCatalog.map((s) => s.name))
-      for (const item of items) {
-        if (typeof item !== 'string') continue
-        const title = previousTitles.get(item) ?? item
-        if (names.has(title)) saved.add(title)
-      }
-    }
-  } catch {
-    /* An interrupted write leaves an empty local collection. */
-  }
-  return saved
+  const titles = new Set(sceneCatalog.map((s) => s.name))
+  return savedChoices(data, titles, previousTitles)
 }

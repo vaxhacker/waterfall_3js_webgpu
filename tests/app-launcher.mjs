@@ -52,8 +52,8 @@ async function checkLauncherFinishes(host) {
   // Catch a shared tile style overriding the real desktop palettes.
   assert.equal(new Set(results.slice(0, 4).map(row => row[5])).size, 4)
   for (const [finish, viewport, width, height, same, , markWidth, markHeight] of results) {
-    assert.deepEqual([width, height], [48, 48])
-    assert.equal(markWidth, finish === 'glass' ? 48 : 45)
+    assert.deepEqual([width, height], [56, 56])
+    assert.equal(markWidth, finish === 'glass' ? 56 : 53)
     assert.equal(markHeight, markWidth)
     assert.equal(viewport, finish === 'glass' ? '0 0 96 96' : '0 0 20 20')
     assert.ok(same && width === results[0][2] && height === results[0][3])
@@ -96,6 +96,7 @@ export async function checkLauncher(root, page, apps) {
   await search.fill('SunO)))')
   const solar = dialog.getByRole('option', { name: 'SunO)))', exact: true })
   await solar.hover()
+  assert.equal(await solar.locator('.app-icon + suno-mark').count(), 1)
   assert.equal(await solar.getByRole('img', { name: 'SunO)))' }).count(), 1)
   assert.equal(await solar.locator('suno-mark .echo path').count(), 3)
   await preview.locator('suno-studio suno-mark[faceplate]').waitFor({ state: 'visible' })
@@ -119,6 +120,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await preview.locator('instrument-view').count(), 1)
   await page.screenshot({ path: '.cache/apps-directory.png' })
   assert.equal(await state(),before)
+  await checkAppFavorites(root, page)
   await search.fill('antikythera')
   await search.fill('eclipse')
   await search.fill('')
@@ -204,4 +206,134 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await state(),before)
   assert.equal(await root.evaluate(e => !!e.tour),false)
   console.log('Apps search, aliases, open marker, focus, wrap, Escape, keyboard launch and detached tour draft passed')
+}
+
+async function checkAppFavorites(root, page) {
+  const { host, dialog, search } = launcher(root)
+  const star = (title) => dialog.getByRole('button', { name: 'Favorite ' + title, exact: true })
+  const only = dialog.getByRole('button', { name: 'Favorites only' })
+  const results = () => dialog.getByRole('option').evaluateAll((rows) => rows.map((el) => el.dataset.app))
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('waterfallsim.app-stars.v1')))
+  const sceneBefore = await page.evaluate(() => localStorage.getItem('cascade.scene-stars.v1'))
+  const caption = dialog.locator('app-caption')
+  const initial = await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.apps], el.lab.audio.enabled])
+  const frame = await dialog.boundingBox()
+  const favorites = (await results()).filter(id => id === 'agate' || id === 'skip')
+  await caption.getByText('Agate', { exact: true }).waitFor()
+  assert.equal(await caption.locator('button.tag').count(), 3)
+  assert.match(await caption.locator('.lore').textContent(), /stones/)
+  await caption.getByRole('button', { name: 'Filter by euclidean' }).click()
+  assert.equal(await search.inputValue(), '#euclidean')
+  assert.deepEqual(await results(), ['agate'])
+  await star('Agate').click()
+  assert.deepEqual(await saved(), ['agate'])
+  await search.fill('skip')
+  await search.press('Alt+s')
+  assert.equal(await star('Skip').getAttribute('aria-pressed'), 'true')
+  await search.fill('')
+  await only.click()
+  assert.deepEqual(await results(), favorites)
+  await search.fill('#stone')
+  assert.deepEqual(await results(), ['skip'])
+  await search.fill('no app here')
+  assert.equal((await results()).length, 0)
+  assert.deepEqual(await dialog.boundingBox(), frame)
+  // Moving into the caption while a newly filtered row settles should
+  // neither cancel its first preview nor swap the tags under the pointer.
+  await search.fill('#stone')
+  const face = dialog.locator('.preview')
+  await face.dispatchEvent('pointerenter', {pointerType: 'mouse'})
+  await caption.getByText('Skip', {exact:true}).waitFor()
+  await search.press('Escape')
+  await dialog.evaluate(async el => {
+    const row = el.querySelector('[data-app=agate]').closest('.entry')
+    row.dispatchEvent(new PointerEvent('pointerenter', {pointerType:'mouse'}))
+    el.querySelector('.preview').dispatchEvent(new PointerEvent('pointerenter', {pointerType:'mouse'}))
+    await new Promise(resolve => setTimeout(resolve, 180))
+  })
+  await caption.getByText('Skip', {exact:true}).waitFor()
+  assert.deepEqual(await results(), favorites)
+  assert.deepEqual(await saved(), ['agate','skip'])
+
+  // New component, same storage. No storage events or full page reload necessary.
+  const restored = await host.evaluate(async (el) => {
+    const fresh = document.createElement(el.localName)
+    return [...fresh.stars]
+  })
+  assert.deepEqual(restored, ['agate','skip'])
+  await star('Agate').click()
+  await star('Skip').click()
+  assert.deepEqual(await results(), [])
+  assert.deepEqual(await saved(), [])
+  assert.equal(await dialog.isVisible(), true)
+  assert.equal(await page.evaluate(() => localStorage.getItem('cascade.scene-stars.v1')), sceneBefore)
+  await only.click()
+  assert.ok((await results()).length > 60)
+  assert.deepEqual(await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.apps], el.lab.audio.enabled]), initial)
+  assert.equal(await search.evaluate(el => el.matches(':focus')), true)
+  console.log('Apps favorites, persistence, keyboard, keywords, lore and stable empty state passed')
+}
+
+export async function checkTouchLauncher(browser, script) {
+  const page = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    deviceScaleFactor: 2,
+  })
+  try {
+    const url = 'https://cascade.test/'
+    await page.route(url, route => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><toolbar-fixture></toolbar-fixture>',
+    }))
+    await page.goto(url)
+    await page.addScriptTag({ content: script })
+    const { trigger, host, dialog, search } = launcher(page.locator('toolbar-fixture'))
+    const favorite = dialog.getByRole('button', { name: 'Favorite Campfire', exact: true })
+    const saved = dialog.getByRole('button', { name: 'Favorites only' })
+    const keyboardClosed = async () => {
+      assert.equal(await search.evaluate(el => el.matches(':focus')), false)
+      assert.equal(await dialog.locator('app-preview').count(), 0)
+    }
+    await trigger.tap()
+    await dialog.waitFor()
+    await keyboardClosed()
+    await favorite.tap()
+    await keyboardClosed()
+    assert.equal(await favorite.getAttribute('aria-pressed'), 'true')
+    await saved.tap()
+    await keyboardClosed()
+    assert.equal(await dialog.getByRole('option').count(), 1)
+    for (const [width, height] of [[320, 680], [844, 390], [390, 844]]) {
+      await page.setViewportSize({ width, height })
+      await dialog.evaluate(async () => {
+        await new Promise(requestAnimationFrame)
+        await new Promise(requestAnimationFrame)
+      })
+      const box = await dialog.boundingBox()
+      assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height,
+        JSON.stringify({ width, height, box }))
+      const hit = await favorite.boundingBox()
+      assert.ok(hit.width >= 40 && hit.height >= 40, JSON.stringify(hit))
+      await keyboardClosed()
+    }
+    await search.tap()
+    assert.ok(await search.evaluate(el => el.matches(':focus')))
+    await search.fill('#light')
+    await favorite.tap()
+    await keyboardClosed()
+    assert.equal(await dialog.getByRole('option').count(), 0)
+    await dialog.press('Escape')
+    await dialog.press('Escape')
+    await dialog.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    await trigger.press('ArrowDown')
+    await search.waitFor()
+    assert.ok(await search.evaluate(el => el.matches(':focus')))
+    assert.equal(await host.evaluate(el => el.stars.size), 0)
+    console.log('Touch Apps · no forced keyboard, favorites, both orientations, tap to search and keyboard launch passed')
+  } finally {
+    await page.close()
+  }
 }

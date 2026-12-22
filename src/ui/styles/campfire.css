@@ -1,0 +1,434 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+article {
+  --cream: #fff1ca;
+  --brass: #f9c570;
+  --cloth: #28433a;
+  --night: #112b25;
+  --seam: #e0bf736b;
+  --desk-font: "Segoe UI", Arial, sans-serif;
+  --desk-face: var(--cream);
+  --desk-mid: #c7c9a5;
+  --desk-paper: var(--night);
+  --desk-style: dark;
+  --desk-field-bg: #0d251f;
+  --desk-field-ink: var(--cream);
+  --desk-ruler: 1px solid #cfbc865e;
+  --desk-track: 5px;
+  --desk-corner: 5px;
+  --desk-thumb: 17px;
+  --desk-round: 3px;
+  --desk-bevel: inset 0 1px 1px #fff6, inset 0 -1px 1px #0004;
+  --desk-highlight: repeating-linear-gradient(90deg, transparent 0 7px, #0b180e6b 7px 8px);
+  --desk-field: inset 0 1px 3px #0008;
+  --desk-control: linear-gradient(#fff1bc, #df9756);
+  --desk-button-surface: linear-gradient(#374e40, #223a31);
+  --desk-pick: linear-gradient(#ffb354, #e9813a);
+  --desk-pick-text: #251713;
+  --control-chrome: campfire;
+  --control-scheme: dark;
+  --ui-stroke: var(--desk-ruler);
+  --ui-radius: 5px;
+  --ui-hover: #ffffff1c;
+  --silver-ink: var(--cream);
+  --aqua: var(--brass);
+  --value-size: 12px;
+  --value-pad: 2px 1px;
+  --pad: clamp(10px, 1.88cqi, 17px);
+  --gap: clamp(8px, 1.15cqi, 11px);
+
+  position: relative;
+  margin-inline: auto;
+  max-width: 900px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.74fr) minmax(250px, 1fr);
+  grid-template-areas:
+    "header header"
+    "print dials"
+    "axes dials"
+    "data actions"
+    "banks banks";
+  gap: var(--gap) calc(var(--gap) + 4px);
+  padding: calc(var(--pad) - 6px) var(--pad) var(--pad);
+  background:
+    repeating-linear-gradient(45deg, #dce99507 0 1px, #0d211603 1px 3px),
+    repeating-linear-gradient(135deg, #10190f1f 0 1px, transparent 1px 3px),
+    linear-gradient(120deg, #344f3f, var(--cloth) 48%, #203932);
+  border-radius: 13px;
+  box-shadow: inset 0 0 0 1px #061d17, inset 0 2px 3px #fff5, inset 0 -4px 3px #050c0ac9;
+  font: 14px/1.25 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+  color: var(--cream);
+  color-scheme: dark;
+}
+article::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  border-radius: 9px;
+  border: 1px dashed var(--seam);
+}
+header, .recipes, .power, .actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header {
+  grid-area: header;
+  gap: var(--gap);
+  justify-content: space-between;
+}
+h1 {
+  margin: 0;
+  flex: 0 1 36%;
+}
+h1 svg {
+  display: block;
+  width: 100%;
+  max-width: 268px;
+  filter: drop-shadow(0 2px 0 #0a1813);
+}
+.recipes { flex: 1; max-width: 346px; container-type: inline-size; }
+preset-picker { flex: 1; }
+preset-picker::part(label) {
+  color: var(--cream);
+  font-weight: 600;
+  letter-spacing: .03em;
+}
+preset-picker::part(select) {
+  box-shadow: var(--desk-field);
+  font-size: 14px;
+}
+.reset, .actions button {
+  color: var(--cream);
+  border: 1px solid #101b16;
+  box-shadow: var(--desk-bevel), 0 1px 2px #0c160fe0;
+  background: var(--desk-button-surface);
+  min-height: 32px;
+  font: 600 13px/1 var(--desk-font);
+  transition: none;
+}
+.reset { width: 32px; flex: none; }
+device-power {
+  --desk-button-surface: #172b23;
+  --desk-ruler: 1px solid #e4ca81a8;
+  font-weight: 650;
+  border-radius: 5px;
+  box-shadow: 0 1px 2px #0f180caa;
+}
+.print {
+  grid-area: print;
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  overflow: hidden;
+  min-height: 195px;
+  border-radius: 7px;
+  box-shadow:
+    0 0 0 3px var(--night), 0 0 0 4px var(--seam),
+    0 4px 3px #ffdc891c;
+}
+.print:active { cursor: grabbing; }
+.print svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+}
+.print span {
+  position: absolute;
+  padding: 4px 8px;
+  background: #101f1ae6;
+  border: 1px solid #eacf825e;
+  border-radius: 4px;
+  font: 600 12px/1.2 var(--desk-font);
+}
+.status {
+  top: 8px;
+  left: 8px;
+  text-transform: uppercase;
+  letter-spacing: .09em;
+}
+.status[data-state=Burning] { color: #ffb361; }
+.status[data-state=Doused] { color: #9be4e2; }
+.gesture { right: 8px; bottom: 8px; }
+.axes {
+  grid-area: axes;
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-self: start;
+  padding-top: 3px;
+}
+.dials {
+  --knob: clamp(60px, 7.65cqi, 70px);
+  --ring: #f9bc63;
+  grid-area: dials;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-items: center;
+  padding: 10px 4px 7px;
+  gap: 11px 2px;
+  border: 1px solid #0c1f18;
+  border-radius: 8px;
+  background:
+    linear-gradient(transparent 8%, var(--seam) 50%, transparent 92%) center / 1px 100% no-repeat,
+    linear-gradient(90deg, transparent, var(--seam) 50%, transparent) center / 100% 1px no-repeat,
+    linear-gradient(135deg, #34503e, #132c25 74%);
+  box-shadow: inset 0 1px 2px #ffffbb42, inset 0 -1px 1px #0006, 0 2px 3px #0b1f19a8;
+}
+flow-slider, flow-select { min-width: 0; }
+flow-slider::part(label) { font-weight: 600; }
+flow-slider::part(sockets) { gap: 2px; }
+flow-slider::part(socket) { min-width: 22px; min-height: 23px; }
+flow-slider::part(socket):hover { border-color: var(--cream); }
+flow-slider::part(connected) { background: var(--signal); color: #18211a; }
+.dials flow-slider { row-gap: 2px; }
+.dials flow-slider:nth-child(1) { --ring: #a7d3ae; }
+.dials flow-slider:nth-child(3) { --ring: #ff8048; }
+.dials flow-slider::part(wheel) {
+  background: repeating-conic-gradient(#231c14 0 1deg, #ffd693 1.3deg 2.6deg, #88623c 3deg 4.5deg);
+  box-shadow: 0 0 0 2px #0c1e17, 0 4px 6px 2px #020800b5;
+}
+.dials flow-slider::part(wheel)::before {
+  background:
+    radial-gradient(circle at 45% 32%, #ffe39b22, transparent 78%),
+    radial-gradient(circle, #222a23 0 46%, #273a2d 47% 55%, #14221a 57% 63%, #906231 65%, #f4c77d 68%);
+  box-shadow: inset 0 2px 1px #fff6, 0 2px 3px #060905;
+}
+.dials flow-slider::part(wheel)::after {
+  background: linear-gradient(#fffde9, var(--ring)) center 4% / 4px 33% no-repeat;
+}
+.dials flow-slider::part(knob) { box-shadow: inset 0 2px 1px #fff3; }
+.dials flow-slider::part(sockets) {
+  background: #09140e66;
+  border-radius: 4px;
+  width: min(100% - 6px, 144px);
+  gap: 0;
+}
+.dials flow-slider::part(socket) {
+  flex-basis: 27px;
+  height: 24px;
+}
+.dials .pin { z-index: 1; }
+dl {
+  grid-area: data;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  align-items: center;
+  margin: 0;
+  padding: 6px 0;
+  text-align: center;
+  background: var(--night);
+  border-radius: 5px;
+  box-shadow: var(--desk-field), 0 1px #fff2;
+}
+dl > div + div { border-left: 1px dashed var(--seam); }
+dt { font-size: 12px; color: #ced3a9; }
+dd { margin: 1px 0 0; color: var(--brass); font: 600 14px/1.25 ui-monospace, monospace; }
+.actions { grid-area: actions; gap: var(--gap); }
+.actions button {
+  flex: 1;
+  min-height: 38px;
+  background: linear-gradient(#386860, #1b4341);
+}
+.actions button + button { background: linear-gradient(#a1522e,#843c26); }
+.actions button:disabled { opacity: .65; }
+.reset:hover, .actions button:enabled:hover { border-color: var(--brass); }
+.reset:active, .actions button:enabled:active { box-shadow: var(--desk-field); }
+.banks {
+  grid-area: banks;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0,1fr));
+  gap: 6px;
+}
+details { display: contents; }
+details::details-content, .bank {
+  grid-column: 1 / -1;
+  order: 1;
+}
+details:not([open])::details-content { display: none; }
+summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  gap: 6px;
+  min-height: 34px;
+  font-weight: 600;
+  font-size: 13px;
+  background: #182e22b0;
+  border-radius: 5px;
+  border: 1px solid #e4d8ab3d;
+  cursor: pointer;
+}
+summary:hover { border-color: var(--seam); }
+.banks summary svg { color: var(--brass); }
+details[open] summary { color: var(--brass); background: var(--night); }
+details[open] summary svg { transform: rotate(180deg); }
+.bank {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(232px, 100%), 1fr));
+  gap: 12px 24px;
+  padding: 14px;
+  background: #142c24a8;
+  border-radius: 5px;
+}
+@container (width < 288px) {
+  preset-picker::part(label) { display: none; }
+  preset-picker::part(select) { grid-column: 1 / -1; }
+}
+@container (width < 810px) {
+  .axes flow-slider::part(sockets) { flex-wrap: wrap; justify-content: center; }
+  .axes flow-slider::part(label) { font-size: 12px; }
+}
+@container (width < 678px) {
+  article {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "header" "print" "axes" "data" "actions" "dials" "banks";
+  }
+  .print { min-height: 0; aspect-ratio: 640 / 296; }
+  .axes flow-slider::part(label) { font-size: 13px; }
+  .dials { grid-template-columns: repeat(4, minmax(0,1fr)); background: var(--night); }
+  .actions button { min-height: 33px; }
+  .banks { grid-template-columns: repeat(3, minmax(0,1fr)); }
+}
+@container (500px <= width < 678px) {
+  article {
+    grid-template-columns: minmax(0, 1fr) 212px;
+    grid-template-areas:
+      "header header"
+      "print axes"
+      "data actions"
+      "dials dials"
+      "banks banks";
+  }
+  .axes { grid-template-columns: minmax(0, 1fr); align-self: center; }
+  .axes flow-slider::part(label) { font-size: 12px; }
+  .print { aspect-ratio: auto; min-height: clamp(132px, 25cqi, 166px); }
+  .banks { grid-template-columns: repeat(6, minmax(0,1fr)); }
+  summary { gap: 3px; }
+}
+@container (width < 500px) {
+  article { padding-top: 9px; }
+  article::before { inset: 4px; }
+  header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 5px 8px;
+  }
+  .recipes {
+    max-width: none;
+    width: 100%;
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin-bottom: 5px;
+  }
+  h1 svg { max-width: 226px; }
+  .banks { gap: 4px; }
+  summary { gap: 3px; }
+  .bank { padding-inline: 6px; }
+}
+@container (width < 488px) {
+  .dials { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .dials flow-slider { width: min(100%, 176px); justify-self: center; }
+  .axes flow-slider::part(label) { font-size: 12px; }
+  .print span { padding: 3px 5px; font-size: 11px; }
+  dd { font-size: 12px; }
+}
+@container (286px <= width < 488px) {
+  .dials { gap: 8px 12px; }
+  .dials flow-slider { grid-template-columns: 65px minmax(0,1fr) 26px; }
+  .dials flow-slider::part(knob) { grid-column: 1; }
+  .dials flow-slider::part(sockets) {
+    grid-area: 2 / 2 / 3 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, 24px);
+    justify-self: end;
+    width: 72px;
+    row-gap: 2px;
+  }
+  .dials flow-slider::part(socket) { width: 24px; }
+}
+@container (width < 392px) or (500px <= width < 620px) {
+  .gesture { right: 6px; bottom: auto; top: 6px; }
+  .status { left: 6px; top: 6px; }
+  .print span { padding: 3px 5px; font-size: 11px; }
+}
+@container (width < 320px) {
+  .power { gap: 1px; }
+  .axes { grid-template-columns: minmax(0,1fr); }
+  .banks { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .print { aspect-ratio: 2.2; width: 100%; min-height: 112px; }
+  .bank flow-slider::part(sockets) { flex-wrap: wrap; }
+  dd { font-size: 11px; }
+  dt { font-size: 11px; }
+}
+@container (width < 286px) {
+  .dials { --knob: 55px; padding-inline: 0; }
+  .dials flow-slider::part(sockets) { width: 100%; }
+}
+@container (286px <= width < 334px) {
+  .dials { --knob: 48px; padding-inline: 0; gap: 4px; }
+  .dials flow-slider { grid-template-columns: 50px minmax(0,1fr) 26px; }
+}
+@container (320px <= width < 390px) {
+  .axes { --value-size: 11px; --input-width: 7ch; }
+  .axes .pin { width: 22px; }
+  .axes flow-slider::part(label) { max-width: 58px; line-height: 15px; }
+}
+@media (height < 900px) {
+  @container (286px <= width < 488px) {
+    article { --gap: 6px; }
+    .dials { --knob: clamp(48px, 15cqi, 54px); padding-block: 4px; gap: 5px clamp(4px, 1.2cqi, 12px); }
+    .dials flow-slider { row-gap: 0; }
+    .dials flow-slider::part(label) { line-height: 16px; }
+    .print { aspect-ratio: 2.34; }
+    .axes { padding-top: 0; }
+    dl { padding-block: 3px; }
+    summary { min-height: 32px; }
+  }
+}
+@media (height < 600px) {
+  @container (width >= 500px) {
+    article {
+      --gap: 7px;
+      --pad: 12px;
+      padding-top: 8px;
+    }
+    h1 svg { max-width: 190px; }
+    .dials { --knob: 52px; padding-block: 5px; gap: 7px 2px; }
+    .dials flow-slider { row-gap: 0; }
+    dl { padding-block: 3px; }
+  }
+  @container (width >= 678px) {
+    .print { min-height: 164px; }
+  }
+}
+@media (height < 430px) {
+  @container (width >= 500px) {
+    article { --gap: 6px; }
+    h1 svg { max-width: 164px; }
+    .dials { --knob: 48px; padding-block: 3px; }
+    .dials flow-slider::part(label) { line-height: 16px; }
+    .actions button { min-height: 32px; }
+  }
+  @container (width >= 710px) {
+    dl > div { display: flex; align-items: center; gap: 7px; justify-content: center; }
+    dd { font-size: 12px; }
+  }
+}
+@media (forced-colors: active) {
+  article { background: Canvas; }
+  .print svg { forced-color-adjust: none; }
+  .axes flow-slider::part(track), .bank flow-slider::part(track) { appearance: auto; }
+  flow-slider::part(connected) { color: HighlightText; background: Highlight; forced-color-adjust: none; }
+  .actions button:disabled { color: GrayText; opacity: 1; }
+}

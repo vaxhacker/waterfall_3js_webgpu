@@ -47,6 +47,7 @@ import './choir-studio'
 import './bells-studio'
 import './falls-studio'
 import './fire-studio'
+import './campfire'
 import './aviary'
 import './mushikago'
 import './field-recorder'
@@ -73,8 +74,21 @@ import './carrier-studio'
 import './ditto'
 import './encascada/encascada-book'
 import type { Preview } from './browser'
+import './transport-controls'
+import './pour'
+import './splash'
+import './skipping'
+import './objects'
+import { loupeDefaults, type LoupeSettings } from './loupe'
 
 const elements = {
+  orbit: literal`orbit-controls`,
+  pour: literal`pour-controls`,
+  splash: literal`splash-controls`,
+  skip: literal`skip-controls`,
+  drop: literal`object-controls`,
+  loupe: literal`loupe-controls`,
+  speed: literal`speed-controls`,
   lfo: literal`lfo-rack`,
   encascada: literal`encascada-book`,
   ditto: literal`ditto-editor`,
@@ -98,6 +112,7 @@ const elements = {
   demo: literal`scene-exe`,
   julia: literal`julia-fracter`,
   bash: literal`bash-studio`,
+  campfire: literal`campfire-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
   drone: literal`drone-studio`,
@@ -140,9 +155,11 @@ const elements = {
  * audio deck and keep running when a window closes or a view is folded. */
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
+    loupe: { attribute: false },
     owner: {attribute:false}, sceneName: {}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
+    doused: { type: Boolean },
     playing: { type: Boolean },
     audible: { type: Boolean },
     rig: { attribute: false },
@@ -163,8 +180,10 @@ export class InstrumentView extends AudioPanel {
   declare standalone?: boolean
   declare app: InstrumentId
   declare audio: FallsAudio
+  declare doused?: boolean
   declare playing: boolean
   declare audible: boolean
+  declare loupe?: LoupeSettings
   declare rig?: CameraRig
   declare dye?: DyeFlow
   declare traceRevision?: number
@@ -211,6 +230,8 @@ export class InstrumentView extends AudioPanel {
   }
   private instrument() {
     const tag = elements[this.app]
+    if (this.app === 'loupe') return html`<loupe-controls .options=${this.loupe ?? loupeDefaults}></loupe-controls>`
+    if (this.spec.group === 'Tools') return html`<${tag} .settings=${this.settings} .pins=${this.pins} .rig=${this.rig}></${tag}>`
     if (this.app === 'lfo' || this.app === 'droplets' || this.app === 'altar' || this.app === 'growroom' || this.app === 'liquid' || this.app === 'walker') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .pins=${this.pins}></${tag}>`
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
@@ -225,6 +246,8 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .running=${this.standalone && this.playing} .readTime=${this.readTime}
       .rig=${this.rig} .readTransit=${this.readTransit} .watchVideo=${this.watchVideo}
       .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
+    if (this.app === 'campfire') return html`<campfire-studio .settings=${this.base ?? this.settings}
+      .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`

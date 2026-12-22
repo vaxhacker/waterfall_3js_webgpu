@@ -8,6 +8,7 @@ import { headworksKeys } from '../sim/headworks-design'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
+import { campfireKeys } from './campfire-design'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
@@ -50,9 +51,11 @@ import { synthControls } from '../sim/sequencer'
 import type { MonitoredVoice, VoiceId } from '../sim/voice'
 import type { Bus } from '../sim/strip-catalog'
 
+import { toolApps } from './tool-catalog'
+
 export interface InstrumentSpec {
   title: string
-  group: 'Water' | 'Sky' | 'World' | 'Video' | 'Sound' | 'Interface' | 'Modulation'
+  group: 'Tools' | 'Water' | 'Sky' | 'World' | 'Video' | 'Sound' | 'Interface' | 'Modulation'
   bus?: Bus
   voice?: VoiceId
   monitor?: MonitoredVoice
@@ -62,6 +65,7 @@ export interface InstrumentSpec {
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
 export const instruments = {
+  ...toolApps,
   encascada: { title: 'Encascada', group: 'Interface', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},
   orbita:{title:'Орбита',group:'Interface',keys:['audioTempo','audioSwing','audioRoot']},
@@ -95,6 +99,7 @@ export const instruments = {
   demo: { title: 'SCENE.EXE', group: 'Video', keys: demoKeys },
   julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
+  campfire: { title: 'Campfire', group: 'World', keys: campfireKeys },
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },

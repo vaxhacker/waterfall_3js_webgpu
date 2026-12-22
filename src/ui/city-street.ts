@@ -64,8 +64,8 @@ function lamp(p: Pen, x: number, y: number, arm: number, color: string) {
   polygon(p, color + '0e', light - w, y + 2, light + w, y + 2, light + 13 * w, curb, light - 13 * w, curb)
 }
 
-// A stepped spillway in the hotel garden. Draw it before the railway
-// and the street reflection so both have the same perspective and occlusion.
+// A stepped spillway in the hotel garden. Draw it before the storefronts
+// and the street reflection so the water catches the same lights.
 function skyGarden(p: Pen) {
   const sample = (i: number, salt: number) => draw(2815, i, 481 + salt)
   p.save()
@@ -213,22 +213,6 @@ export function paintStreet(canvas: HTMLCanvasElement) {
     bloom(p, x + 2, 150, 9, 5, x > 350 ? amber : rose)
   }
 
-  // The elevated line and lit platforms recede behind the shops.
-  polygon(p, ink, 105, 80, 486, 110, 490, 114, 105, 96)
-  polygon(p, '#9470ed', 105, 81, 486, 110, 490, 111, 105, 83)
-  for (let i = 0; i < 8; i++) {
-    const x = 121 + i * 45
-    const y = 82 + (x - 105) * 0.079
-    box(p, ink, x, y, 8 - i * 0.76, curb - y)
-    box(p, rose, x, y, 0.64, curb - y)
-  }
-  for (let i = 0; i < 27; i++) {
-    const x = 237 + i * 5
-    const y = 82 + (x - 105) * 0.079
-    box(p, '#1a1642', x, y - 8, 5, 7)
-    if (i % 7) box(p, '#fedbaf', x, y - 6, 3.5, 3)
-  }
-  bloom(p, 312, 97, 104, 10, '#ff9670', 0.32)
   for (const side of [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       const w = 15 + i * 19

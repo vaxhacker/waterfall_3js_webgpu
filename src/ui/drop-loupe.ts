@@ -36,7 +36,7 @@ type Leader = {
   y: number
 }
 const seeds = [.22, .81, .11, .5, .94, .67, .34]
-const opticalFields = [...dropletKeys, 'liquid', 'liquidB', 'liquidC', 'liquidD', 'mixDoseC', 'mixDoseD', 'liquidMix', 'mixBias',
+export const opticalFields = [...dropletKeys, 'liquid', 'liquidB', 'liquidC', 'liquidD', 'mixDoseC', 'mixDoseD', 'liquidMix', 'mixBias',
   'mixSurface', 'ior', 'absorption', 'tension', 'metalTension'] as const
 const names = ['Fine', '17%', '33%', 'Median', '67%', '83%', 'Coarse']
 const quantile = (index: number) => index / (seeds.length - 1)

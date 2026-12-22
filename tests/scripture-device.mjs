@@ -397,7 +397,9 @@ async function checkLauncher(page) {
   try {
     await launcher.locator('.trigger').click()
     const option = launcher.locator('[data-app=scripture]')
-    assert.equal(await option.evaluate(n=>n.previousElementSibling.dataset.app),'apollo')
+    const soundscape = launcher.getByRole('group', { name: 'Soundscape', exact: true })
+    const ids = await soundscape.getByRole('option').evaluateAll(rows => rows.map(row => row.dataset.app))
+    assert.equal(ids[ids.indexOf('scripture') - 1], 'apollo')
     assert.equal(await option.getAttribute('data-on'),null)
     await launcher.evaluate(el=>{el.settings={...el.settings,audioScripture:50}})
     assert.equal(await option.getAttribute('data-on'),'')

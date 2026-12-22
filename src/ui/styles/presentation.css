@@ -103,3 +103,6 @@
     padding-inline: 3px;
   }
 }
+@media (max-width: 329px) {
+  .scene.cues { padding-inline: 1px; }
+}

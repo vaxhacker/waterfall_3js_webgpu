@@ -6,7 +6,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | --- | --- |
 | Layout of the main app | [Shell composition](../style.ts), [stage](stage.css), [toolbar](toolbar.css), [transport](transport.css), [overlays](overlays.css) and [layout breakpoints](layout.css) |
 | Glass, control defaults, type and keyboard focus | [Foundation](../foundation.ts), [base](base.css) and [focus](focus.css) |
-| Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool popovers](tool-popover.css), [preset menus](preset-picker.css), [route lists](route-list.css) and [disclosures](settings-details.css) |
+| Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css) and [disclosures](settings-details.css) |
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 
@@ -36,7 +36,7 @@ customElements.define('current-controls', CurrentControls)
 ```
 
 - [PresetPicker](../preset-picker.ts) accepts a named patch map or a list of `{ name, patch, description }` entries. `base` supplies defaults. `preserve` lists settings to keep at their current values, such as nozzle position or volume. Browsing previews the edit and Escape cancels. Only Apply emits a composed `tune` event with the resulting patch, then `recipe-applied` with the name. Preserved keys stay out of the patch entirely. Keep any scoped reset visibly separate.
-- [SettingsDetails](../settings-details.ts) slots controls into native disclosures. The panel still owns the controls and receives their events. For a panel that can also open above the dock, extend [ToolControls](../tool-popover.ts) and wrap the fields in `<tool-popover>` as in [Pour](../pour.ts).
+- [SettingsDetails](../settings-details.ts) slots controls into native disclosures. The panel still owns the controls and receives their events. For a tool that also runs inside [StudioWindow](../studio-window.ts), extend [ToolControls](../tool-face.ts) and wrap the fields in `<tool-face>` as in [Pour](../pour.ts). The window owns positioning, scrolling, folding and closing.
 - [RouteList](../route-list.ts) shows LFO connections by default. Set `sidechain` for audio connections and pass `amounts` to display signed percentages. Each removal emits `map-lfo` with the same key and bit as the slider.
 
 For a plain `LitElement`, start with `...foundation`. For a small isolated field, import only the focus rules and its local sheet. Use [FlowAction](../action.ts) for labeled toolbar icons. The component owns the native button, its pressed state, accessible description and help text. The parent supplies the action.

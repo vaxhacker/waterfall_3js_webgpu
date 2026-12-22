@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 465** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 513** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -693,3 +693,81 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 463 · [A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g421vt) · 1 tour — Pending
 - [ ] 464 · [The Missing Astronomer](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jch3mc) · 1 tour — Pending
 - [ ] 465 · [Winter Orrery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xtq3c9) · 1 tour — Pending
+
+### One Heat
+
+- [ ] 466 · [Silver Before Breakfast](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17009he) · 1 tour — Pending
+- [ ] 467 · [Where the Pennies Went](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wh2jrl) · 1 tour — Pending
+- [ ] 468 · [Nine Tons on the One](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=nsuvid) · 1 tour — Pending
+- [ ] 469 · [The Mountain Clears Its Throat](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=h5m2ah) · 1 tour — Pending
+- [ ] 470 · [The Blue Part of the Flame](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=u6q7ky) · 1 tour — Pending
+
+### Please Stand By
+
+- [ ] 471 · [We Interrupt This River](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e02m7c) · 1 tour — Pending
+- [ ] 472 · [Low Battery, High Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p2b1mv) · 1 tour — Pending
+- [ ] 473 · [The Sysop Breaks In](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10pd1sp) · 1 tour — Pending
+- [ ] 474 · [Postcard, Second Printing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12hha9u) · 1 tour — Pending
+- [ ] 475 · [Nine Hours per Frame](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1knxufk) · 1 tour — Pending
+
+### Under New Management
+
+- [ ] 476 · [No Lifeguard on Duty](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14ljo4m) · 1 tour — Pending
+- [ ] 477 · [A Quorum of Frogs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1s85vh) · 1 tour — Pending
+- [ ] 478 · [Macaws Hold Court](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g3lmfp) · 1 tour — Pending
+- [ ] 479 · [Autumn Takes the Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1waxngm) · 1 tour — Pending
+- [ ] 480 · [The Grid Came Back Green](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=zuu2e6) · 1 tour — Pending
+
+### Between Two Seconds
+
+- [ ] 481 · [The Thaw Hasn’t Decided](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3qveuj) · 1 tour — Pending
+- [ ] 482 · [The Only Warm Thing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fig31b) · 1 tour — Pending
+- [ ] 483 · [One Thousandth of a Second](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=5rtsp) · 1 tour — Pending
+- [ ] 484 · [Turn the Glass Over](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=oy4ku5) · 1 tour — Pending
+- [ ] 485 · [What the Ice Was Keeping](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fbarlt) · 1 tour — Pending
+
+### The Weather Takes a Bow
+
+- [ ] 486 · [The Glass Is Falling](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1d85iyv) · 1 tour — Pending
+- [ ] 487 · [The Field Leans In](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hkbge0) · 1 tour — Pending
+- [ ] 488 · [Thunder on Three](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=opg69m) ⚡ · 1 tour — Pending
+- [ ] 489 · [The Second Arch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11gng2w) · 1 tour — Pending
+- [ ] 490 · [Sky Left on the Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xlumft) · 1 tour — Pending
+
+### Everything Under the Boat
+
+- [ ] 491 · [A Boat on Nothing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=173vq4i) · 1 tour — Pending
+- [ ] 492 · [High Water on Lamp Street](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1tazq1q) · 1 tour — Pending
+- [ ] 493 · [Too Big to Notice Us](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=151s3f4) · 1 tour — Pending
+- [ ] 494 · [The Oldest Jellyfish](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ve82f9) · 1 tour — Pending
+- [ ] 495 · [Air, With Morning in It](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2s6zvf) · 1 tour — Pending
+
+### A House Without a Roof
+
+- [ ] 496 · [The Low Ceiling of Morning](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17r8n3u) · 1 tour — Pending
+- [ ] 497 · [Compass and Straightedge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qxxaih) · 1 tour — Pending
+- [ ] 498 · [The Gate Keeps Its Appointment](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=y8y1ty) · 1 tour — Pending
+- [ ] 499 · [The Other Half of the Arch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=juum9h) · 1 tour — Pending
+- [ ] 500 · [Fan Vault, Unfinished](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=r0waur) · 1 tour — Pending
+
+### The Water Clocks In
+
+- [ ] 501 · [Flood by Appointment](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hfhnvh) · 1 tour — Pending
+- [ ] 502 · [Swimming Lessons for Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7y93tk) · 1 tour — Pending
+- [ ] 503 · [The Wheel Strikes Twelve](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19z080t) · 1 tour — Pending
+- [ ] 504 · [Each Skip a Lantern](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11pyzqs) · 1 tour — Pending
+- [ ] 505 · [Overtime at the Outfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=s9pszt) · 1 tour — Pending
+
+### Colourfast
+
+- [ ] 506 · [One Red Stitch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11x8vdh) · 1 tour — Pending
+- [ ] 507 · [Endpapers for a Flood](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1b7k4yd) · 1 tour — Pending
+- [ ] 508 · [Rinse Until Blue](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1pdk5i) · 1 tour — Pending
+- [ ] 509 · [Ribbon Candy, Still Warm](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rqa3o7) · 1 tour — Pending
+- [ ] 510 · [Halftone Holiday](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wkh9qo) · 1 tour — Pending
+
+### Last Call at the Pier
+
+- [ ] 511 · [Sodium Over the Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15feknb) · 1 tour — Pending
+- [ ] 512 · [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) · 1 tour — Pending
+- [ ] 513 · [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) · 1 tour — Pending

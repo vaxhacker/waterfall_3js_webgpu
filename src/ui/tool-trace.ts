@@ -1,8 +1,9 @@
+import type { PropertyValues } from 'lit'
 import { type Settings, controls } from '../sim/settings'
 import { skipTurn, stoneProfiles, stoneTints } from '../sim/stone'
 import { dropSwatch } from './drop-swatch'
 import { MotionPad } from './motion-pad'
-import { adjustFlight, axes, descent, type Flight, skipProfile, spraySample } from './tool-flight'
+import { adjustFlight, axes, descent, type Flight, sameFlight, skipProfile, spraySample } from './tool-flight'
 
 type Pen = CanvasRenderingContext2D
 const tau = 2 * Math.PI
@@ -294,6 +295,13 @@ class ToolTrace extends MotionPad {
     const reference =
       this.kind === 'skip' ? 'Flat water with no obstacles.' : 'Gravity only, before wind and contact.'
     return `Drag sideways for ${controls[x][0].toLowerCase()}, up for ${controls[y][0].toLowerCase()}. ${reference}`
+  }
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    if (this.hasUpdated && changed.size === 1 && changed.has('settings')) {
+      const before = changed.get('settings')
+      if (before && sameFlight(this.kind, before, this.settings)) return false
+    }
+    return true
   }
   protected watch() {
     return false

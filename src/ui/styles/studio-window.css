@@ -92,6 +92,13 @@ small {
   scrollbar-color: var(--ui-muted) transparent;
   container-type: inline-size;
 }
+:host(.instrument) #content {
+  padding: 6px;
+}
+:host(.instrument[tool]) #content {
+  padding: 4px;
+}
+
 :host(#mixer) {
   --window-width: min(1120px, 100vw - var(--desk-reserve, 0px) - 16px);
   top: clamp(8px, 100dvh - 1130px, 80px);
@@ -154,6 +161,29 @@ small {
   left: clamp(8px, (100vw - var(--window-width)) / 2, 20vw);
   --window-height: min(100dvh - 16px, max(654px, 100dvh - 108px));
 }
+/* Step new editors down the left edge so earlier title bars stay reachable. */
+:host(.instrument[tool]) {
+  --window-width: 386px;
+  --tool-top: calc(clamp(72px, 12vh, 108px) + var(--tool-slot, 0) * 34px);
+  --window-height: min(590px, 100dvh - var(--tool-top) - 104px);
+  top: var(--tool-top);
+  left: calc(clamp(8px, 1vw, 20px) + var(--tool-slot, 0) * 14px);
+}
+@media (max-width: 810px), (max-height: 550px) {
+  :host(.instrument[tool]) {
+    --window-width: min(386px, 100vw - 16px);
+    --window-height: min(510px, 50dvh);
+    top: calc(100dvh - var(--window-height) - 90px);
+    left: 8px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  :host(.instrument[tool]) {
+    --window-width: min(360px, 53vw);
+    top: 8px;
+    --window-height: calc(100dvh - 91px);
+  }
+}
 :host(#designer) {
   --window-width: 990px;
 }
@@ -171,9 +201,6 @@ small {
     --works-top: clamp(26dvh, 100dvh - 535px, 34dvh);
     left: 8px;
   }
-}
-:host(.instrument) #content {
-  padding: 6px;
 }
 /* Encascada has a page that scrolls inside a fixed frame. */
 :host(#encascada) {

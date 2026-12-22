@@ -68,26 +68,14 @@ i::before {
   .switches {grid-template-columns:1fr}
 }
 
-@media(min-width:661px) {
-  :host(:not([inline])) {left:auto;right:0;transform:none}
-}
 @media(max-height:700px) {
   :host {
     --popup-gap:6px;
     --popup-pad:10px;
-    --popup-height:max(92px,calc(100dvh - 174px));
   }
   .dials,.switches {row-gap:0}
   button {min-height:30px}
   input {height:26px}
-}
-@media(max-height:415px) and (min-width:490px) {
-  :host(:not([inline])) {
-    right:0;
-    left:auto;
-    transform:none;
-    width:min(330px,60vw);
-  }
 }
 
 @media(max-height:398px) and (min-width:620px) {

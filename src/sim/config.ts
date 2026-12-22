@@ -238,13 +238,29 @@ export function validateSettings(input: unknown): Settings {
   }
   inheritGate(o, values)
   inheritStrips(o, values)
+  return validateFields(o, Object.keys(defaults)) as Settings
+}
+
+// Browser tour saves are relative to a validated catalog scene. Check every
+// override without reconstructing thousands of unchanged fields on menu open.
+export function readTourPatch(patch: unknown): Partial<Settings> {
+  const { $mix, ...values } = record(patch)
+  if ($mix !== 1) throw Error('Unsupported tour settings')
+  const clean = activeFields(migrateRoom(values))
+  const keys = Object.keys(clean)
+  if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
+  return validateFields(clean, keys)
+}
+
+function validateFields(o: Record<string, unknown>, keys: string[]): Partial<Settings> {
   // Both historical looks map to opposite ends of the same continuous finish.
   if (o.look === 'Anime cel' || o.look === 'Modern anime') {
     o.celEra = o.look === 'Anime cel' ? 0 : 100
+    if (!keys.includes('celEra')) keys.push('celEra')
     o.look = 'Anime'
   }
   const result: Record<string, unknown> = {}
-  for (const key of Object.keys(defaults)) {
+  for (const key of keys) {
     const value = o[key]
     if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
@@ -315,7 +331,7 @@ export function validateSettings(input: unknown): Settings {
       result[key] = value
     }
   }
-  return result as Settings
+  return result as Partial<Settings>
 }
 
 export function randomScene(current: Settings, options: Shuffle, random = Math.random) {
@@ -328,7 +344,12 @@ export function presetPatch(index: number, settings: Settings): Partial<Settings
   const original = preset(index)
   const values = Object.fromEntries(
     (Object.keys(settings) as (keyof Settings)[])
-      .filter((k) => (k === 'hardFloor' && original.hardFloor) || JSON.stringify(settings[k]) !== JSON.stringify(original[k]))
+      .filter((k) => {
+        if (k === 'hardFloor' && original.hardFloor) return true
+        const value = settings[k]
+        if (value === original[k]) return false
+        return typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(original[k])
+      })
       .map((k) => [k, settings[k]]),
   )
   // The absence of a child key used to mean "share its parent's mix".

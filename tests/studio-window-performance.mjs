@@ -1,4 +1,5 @@
 // npm run play -- --test --background --window-performance
+// Append --tool-windows to measure the dock and stacked tools with an advancing transit.
 // Append --source-windows for the complete linked audio journey without GPU scene rendering.
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -23,8 +24,13 @@ const bundle = await build({
     import { defaults } from './src/sim/settings'
     import { advanceLive } from './src/sim/modulation'
     import { riverFlow } from './src/sim/environment'
+    import { fallTime } from './src/sim/nappe'
     class WindowFixture extends CascadeLab {
       static element = LitElement
+      advanceTransport(dt) {
+        const { live, sim } = this.lab
+        sim.transit.advance(live, dt, riverFlow(live), fallTime(live), sim.time)
+      }
       firstUpdated() {
         this.canvas = this.shadowRoot.querySelector('canvas')
         this.panel = false
@@ -183,6 +189,7 @@ async function run() {
         if (i === 0) initial = el.meterReads
         lab.sim.signalTime += 1 / 30
         lab.sim.time += 1 / 30
+        if (el.moving) el.advanceTransport(1 / 30)
         lab.audio.update(4, 12, false, lab.live, lab.sim.time)
         const t = performance.now()
         target.requestUpdate()
@@ -211,6 +218,43 @@ async function run() {
     rows[name] = row
     series[name] = { ...times, commits }
     console.log(name, JSON.stringify(row))
+  }
+  if (process.argv.includes('--tool-windows')) {
+    await app.evaluate((el) => {
+      el.moving = true
+      el.lab.sim.paused = false
+    })
+    await measure('No panels')
+    const skip = app.locator('.dock').getByRole('button', { name: 'Skip', exact: true })
+    await skip.click()
+    await measure('After tap')
+    await skip.press('ArrowDown')
+    await app.locator('skip-controls').waitFor()
+    await measure('Skip editor')
+    await app.evaluate((el) => {
+      el.toggleStudio('skip')
+      el.tool('Orbit')
+    })
+    await app.evaluate((el) => el.openInstrument('designer'))
+    await measure('Designer')
+    await app.evaluate((el) => el.openInstrument('droplets'))
+    await app.evaluate((el) => el.openInstrument('suno'))
+    await measure('Three windows')
+    await app.evaluate((el) => el.toggleStudio('mixer'))
+    await measure('Three + Mixer')
+    await app.evaluate((el) => {
+      for (const id of ['suno', 'droplets', 'designer']) el.toggleStudio(id)
+    })
+    await measure('Mixer')
+    await app.evaluate((el) => el.openInstrument('demo'))
+    await measure('SCENE.EXE + Mixer')
+    await app.evaluate((el) => {
+      for (const id of ['demo', 'mixer']) el.toggleStudio(id)
+    })
+    await measure('After close')
+    assert.deepEqual(errors, [])
+    await writeFile('.cache/tool-windows.json', JSON.stringify({ renderer, compositing, series, rows, errors }))
+    return
   }
   await measure('No panels')
   await menu.trigger.click()

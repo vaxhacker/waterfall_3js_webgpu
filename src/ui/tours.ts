@@ -3,6 +3,7 @@ import { beginCopy } from './clipboard'
 import './link-button'
 import { cache } from 'lit/directives/cache.js'
 import { guard } from 'lit/directives/guard.js'
+import { createRef, ref } from 'lit/directives/ref.js'
 import toursStyles from './styles/tours.css'
 import { foundation } from './foundation'
 import { timecode, type SelectCue, type MoveCue } from './tour-sequence'
@@ -11,6 +12,7 @@ import actions from './styles/tour-actions.css'
 import './cue-rhythm'
 import './shot-controls'
 import type { ShotMove } from '../sim/shot'
+import type { TourPosition } from '../sim/tour-scrub'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { emit } from './fields'
 import { icon } from './icons'
@@ -21,6 +23,7 @@ import {
   parseTour,
   sameTour,
   tourShelf,
+  saveTour,
   tours,
   type Cue,
   type Tour,
@@ -92,7 +95,7 @@ export function savedTours(): Tour[] {
   }
 }
 type Run = 'play-tour' | 'present-tour'
-export type PlayTourAt = SelectCue & { tour: Tour }
+export type PlayTourAt = TourPosition & { paused?: boolean }
 type Transport = 'pause' | 'resume'
 export function tourActions(tour: Tour, loop: () => void, run: (action: Run) => void, transport?: Transport) {
   const pause = transport === 'pause'
@@ -134,6 +137,7 @@ type Revision = { tour: Tour, source: Tour | undefined, index: number, offset: n
  * custom captured settings. Only explicit load and play cross the boundary. */
 export class TourEditor extends LitElement {
   static override properties = {
+    scrub: { attribute: false },
     draft: { state: true }, activeCue: { state: true }, offset: { state: true },
     message: { state: true }, json: { state: true }, index: { type: Number },
     settings: { attribute: false }, player: { attribute: false }, playing: { type: Boolean },
@@ -141,6 +145,8 @@ export class TourEditor extends LitElement {
   }
   static override styles = [...foundation, actions, toursStyles]
   declare draft: Tour
+  declare scrub?: (sample?: TourPosition, monitor?: HTMLCanvasElement) => void
+  private readonly monitor = createRef<HTMLCanvasElement>()
   declare activeCue: number
   declare private offset: number
   declare private message: string
@@ -331,7 +337,10 @@ export class TourEditor extends LitElement {
     this.updateDraft({ cues: [...this.draft.cues, item] })
     this.select({ index: this.draft.cues.length - 1, offset: 0 })
   }
-  private run = (mode: Run | 'save', marker?: SelectCue) => {
+  private readonly previewAt = (marker?: SelectCue) => {
+    this.scrub?.(marker && { tour: this.draft, ...marker }, this.monitor.value)
+  }
+  private run = (mode: Run | 'save', marker?: SelectCue & { dragged?: boolean }) => {
     try {
       const transport = this.transport
       if (mode === 'play-tour' && !marker && transport) {
@@ -339,25 +348,28 @@ export class TourEditor extends LitElement {
         emit(this, 'tour-playback', transport)
         return
       }
-      const tour = parseTour(JSON.stringify(this.draft))
+      // A linked player already owns this exact validated draft. Do not
+      // serialize megabytes of settings on every seek within one edit.
+      const tour = this.linkedPlayer?.tour ?? parseTour(JSON.stringify(this.draft))
       if (mode !== 'save') {
         if (marker) {
           const interval = this.timing.intervals[marker.index]
           if (!interval || !Number.isFinite(marker.offset)) throw Error('Select a time in this tour.')
           this.select({ index: interval.index, offset: limit(marker.offset, 0, interval.end - interval.start) })
         }
-        this.linked = this.player && sameTour(tour, this.player.tour) ? this.player.tour : tour
+        this.linked = tour
         this.linkedDraft = this.draft
         if (mode === 'present-tour') emit(this, mode, tour)
         else {
           this.inspecting = false
-          emit<PlayTourAt>(this, 'play-tour-at', { tour, index: this.activeCue, offset: this.offset })
+          const paused = marker?.dragged && (this.paused || !this.player || this.player.held)
+          emit<PlayTourAt>(this, 'play-tour-at', {
+            tour, index: this.activeCue, offset: this.offset, ...(paused ? { paused: true } : {}),
+          })
         }
         return
       }
-      const shelf = tourShelf(localStorage.getItem(storageKey))
-      const next = [tour, ...shelf.tours.filter((t) => t.name !== tour.name)]
-      localStorage.setItem(storageKey, JSON.stringify([...next, ...shelf.unavailable]))
+      localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), tour))
       this.saved = this.draft
       this.message = `Saved “${tour.name}” in this browser.`
     } catch (error) {
@@ -462,6 +474,7 @@ export class TourEditor extends LitElement {
     const opacity = fade && showExit && Number.isFinite(phase) ? fadeVisibility(fade, entering, phase) : 1
     const balance = item.mode !== 'Cut' && after && join > 0
     return html`<div class="cue">
+      ${this.preview ? nothing : html`<canvas ${ref(this.monitor)} hidden aria-hidden="true" class="monitor"></canvas>`}
       <section class="shot">
         <shot-controls .cue=${i} .move=${item.shot} .hold=${item.hold}
           @edit-shot=${({detail}: CustomEvent<ShotMove | null>) => {
@@ -594,7 +607,7 @@ export class TourEditor extends LitElement {
         </label>
       </div>
       ${cache(this.json === null ? html`
-        <tour-sequence .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
+        <tour-sequence .previewAt=${this.previewAt} .timing=${this.timing} .active=${this.activeCue} .offset=${this.offset}
           .preview=${this.preview} .playing=${this.playing && !this.paused}
           .player=${this.linkedPlayer} .inspecting=${this.inspecting}
           @play-cue=${({detail}: CustomEvent<SelectCue>) => this.run('play-tour', detail)}
