@@ -207,20 +207,6 @@ small {
   --window-width: min(860px, 100vw - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 18vw);
 }
-/* The title bar belongs to the text screen below it. */
-:host(#achievements) section.glass {
-  --silver-ink: #fff;
-  --aqua: #ffff55;
-  --ui-muted: #c6c6c6;
-  --ui-radius: 0;
-  background: #0000aa;
-  border: 1px solid #c6c6c6;
-  border-radius: 0;
-  font-family: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', Menlo, monospace;
-}
-:host(#achievements) #content {
-  border-top: 0;
-}
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
