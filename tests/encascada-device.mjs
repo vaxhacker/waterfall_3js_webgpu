@@ -127,6 +127,10 @@ export async function checkEncascada(page) {
     const target = await page.evaluate(title => window.model.presets.findIndex(p => p.name === title), scene)
     await bow.getByRole('button', { name: scene, exact: true }).click()
     assert.deepEqual(await requests(), [['visit-scene', { index: target, elevation: Number(await sun.inputValue()) }]])
+    await sun.press('Home')
+    assert.equal(Number(await sun.inputValue()), 0, 'the diagram can put the sun on the horizon')
+    await bow.getByRole('button', { name: scene, exact: true }).click()
+    assert.deepEqual(await requests(), [['visit-scene', { index: target, elevation: 4 }]], 'a loaded scene uses the simulator minimum')
 
     await checkScreens(page, book, key, heading)
     await checkModels(page, book, open)

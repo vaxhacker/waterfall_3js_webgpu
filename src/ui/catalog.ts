@@ -395,6 +395,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   tubeMotion: ['fluorescent circuits', 'circuit'],
   sheetBeam: ['backlit water', 'backlighting'],
   sunlight: ['suno', 'sunlight', 'sun light', 'solar lighting'],
+  sun: ['sun bearing'],
+  elevation: ['sun height', 'height of the sun'],
   shafts: ['sun beams', 'sun shafts', 'god rays'],
   moonShafts: ['moon shafts', 'lunar beams'],
   orreryEnabled: ['orrery', 'antikythera', 'eclipse', 'planetary mechanics'],

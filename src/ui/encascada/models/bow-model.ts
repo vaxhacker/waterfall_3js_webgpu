@@ -1,5 +1,6 @@
 import { html, mathml } from 'lit'
 import { bowOffset, bowRadius, bowTop, returnAngle, spectrum } from '../../../encyclopedia/models/bow'
+import { controls } from '../../../sim/settings'
 import { visitScene } from '../scene-visit'
 import { BenchModel, type Note } from '../../reference/bench-model'
 import type { Ink } from '../../reference/brush'
@@ -68,6 +69,7 @@ export class BowModel extends BenchModel {
     const tall = plateHeight(size)
     const down = ([x, y]: readonly [number, number]) => [x, y + size.margin] as const
     const top = bowTop(sun)
+    const sceneSun = Math.max(controls.elevation[1], sun)
     const rad = Math.PI / 180
     const along = (angle: number, reach: number) => down([eye[0] + reach * Math.cos(angle * rad), eye[1] - reach * Math.sin(angle * rad)])
     const [cx, cy] = opposite(sun)
@@ -122,7 +124,7 @@ export class BowModel extends BenchModel {
           ]}></value-list>
         </group-box>
         <group-box label="See it on the set">
-          ${scenes.map(({ name, note }) => html`<tool-key icon="scene" label=${name} hint=${`${note}. Loads the scene with the sun at ${Math.max(4, sun)}°`} @click=${() => visitScene(this, name, Math.max(4, sun))}></tool-key>`)}
+          ${scenes.map(({ name, note }) => html`<tool-key icon="scene" label=${name} hint=${`${note}. Loads the scene with the sun at ${sceneSun}°`} @click=${() => visitScene(this, name, sceneSun)}></tool-key>`)}
         </group-box>
         <p class="formula">
           <math display="block"><mtext>top</mtext><mo>=</mo><mn>${primary.toFixed(1)}</mn><mo>°</mo><mo>−</mo><mi>s</mi></math>
