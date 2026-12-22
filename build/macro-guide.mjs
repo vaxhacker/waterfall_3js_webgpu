@@ -69,6 +69,7 @@ export async function macroGuide(
       /[\d,]+ scenes have [\d,]+ macro slots linking to [\d,]+ different/,
       `${count} scenes have ${format(faders)} macro slots linking to ${format(new Set(targets).size)} different`,
     )
+    .replace(/each of the [\d,]+ picture faders/, `each of the ${format(count * 8)} picture faders`)
     .replace(/each of the [\d,]+ links/, `each of the ${format(targets.length)} links`)
     .replace(/gives [\d,]+ control states/, `gives ${format(combinations)} control states`)
     .replace(/compare all [\d,]+ sets of positions/, `compare all ${format(count * 8)} sets of positions`)

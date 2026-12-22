@@ -16,7 +16,12 @@ export async function checkEditorPlayback(page) {
     paused:lab.sim.paused, audio:lab.audio.enabled,
   }))
   const playAt = async seconds => {
-    const width = await ruler.evaluate(input=>input.getBoundingClientRect().width / input.max)
+    // Wait for the editor's first ResizeObserver callback before converting
+    // seconds to pixels. Click itself waits for stability after this read.
+    const width = await ruler.evaluate(async input => {
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+      return input.getBoundingClientRect().width / input.max
+    })
     await ruler.click({position:{x:width * seconds,y:7}})
     await transport('Pause tour').waitFor()
     assert.equal(await window.evaluate(el=>!!el.folded),false)
@@ -53,11 +58,60 @@ export async function checkEditorPlayback(page) {
   await editor.evaluate(el=>{ el.savedPlayer = el.player })
   await page.screenshot({path:'.cache/tour-at-marker.png'})
   assert.deepEqual(await read(),here)
+  // The main WebGPU canvas, not a separate timeline thumbnail, follows
+  // the pointer before mouseup. The original paused shot survives Escape.
+  const point = async seconds => {
+    const box = await ruler.boundingBox()
+    return [box.x + (box.width * seconds) / Number(await ruler.getAttribute('max')), box.y + 7]
+  }
+  const dragTo = async (seconds, cue) => {
+    await page.mouse.move(...await point(seconds))
+    await page.waitForFunction(([scene, time]) => {
+      const cursor = document.querySelector('cascade-lab').lab.scrub
+      return cursor && !cursor.pending && cursor.showing?.scene === scene &&
+        Math.abs(cursor.stage.sim.signalTime - time) < .09
+    }, [cue, seconds - (cue === 'Victoria Falls' ? 0 : 8.35)])
+    return host.evaluate(({lab}) => {
+      const s = lab.scrub.stage
+      return { radius:s.camera.radius, yaw:s.camera.yaw, blend:s.blending, other:s.arriving?.sim.signalTime }
+    })
+  }
+  await page.mouse.move(...await point(1))
+  await page.mouse.down()
+  const start = await dragTo(1.75, 'Victoria Falls')
+  const monitor = editor.locator('canvas.monitor')
+  await monitor.waitFor()
+  const viewfinder = await monitor.boundingBox()
+  const panel = await editor.locator('section.shot').boundingBox()
+  for (const k of ['width', 'height', 'x', 'y'])
+    assert.ok(Math.abs(viewfinder[k] - panel[k]) < 1, JSON.stringify({viewfinder, panel}))
+  const size = await monitor.evaluate(c => [c.width, c.height])
+  const aspect = await host.evaluate(el => el.canvas.width / el.canvas.height)
+  assert.equal(Math.max(...size), 640)
+  assert.ok(Math.abs(size[0] / size[1] - aspect) < .01, JSON.stringify({size, aspect}))
+  await page.screenshot({path:'.cache/tour-drag-start.png'})
+  const finish = await dragTo(5.5, 'Victoria Falls')
+  assert.ok(finish.radius < start.radius && finish.yaw > start.yaw)
+  const join = await dragTo(7.2, 'Victoria Falls')
+  assert.ok(join.blend && Math.abs(join.other - 1.2) < .09, JSON.stringify(join))
+  assert.ok(!(await dragTo(10.8, 'Blue Until Morning')).blend)
+  await page.screenshot({path:'.cache/tour-drag-next.png'})
+  assert.deepEqual(await dragTo(1.75,'Victoria Falls'),start)
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  assert.ok(await host.evaluate(({lab}) => !lab.scrub))
+  assert.ok(await monitor.isHidden())
+  assert.deepEqual(await read(),here)
+  assert.ok(await editor.evaluate(el=>el.player === el.savedPlayer))
   await transport('Resume tour').click()
   await transport('Pause tour').waitFor()
   assert.ok(await editor.evaluate(el=>el.player === el.savedPlayer))
   assert.ok((await read()).seconds >= here.seconds)
-  await playAt(6.3)
+  await page.mouse.move(...await point(1.5))
+  await page.mouse.down()
+  await dragTo(6.3, 'Victoria Falls')
+  await page.mouse.up()
+  await transport('Pause tour').waitFor()
   const exit = await read()
   assert.ok(exit.leaving && exit.progress > 0 && exit.progress < 1,JSON.stringify(exit))
   await playAt(10.8)
@@ -66,6 +120,21 @@ export async function checkEditorPlayback(page) {
   assert.equal(next.scene,'Blue Until Morning')
   assert.equal(next.paused,false)
   assert.equal(next.audio,false)
+  await transport('Pause tour').click()
+  await transport('Resume tour').waitFor()
+  await page.mouse.move(...await point(10.5))
+  await page.mouse.down()
+  await dragTo(6.7,'Victoria Falls')
+  await page.mouse.up()
+  await transport('Resume tour').waitFor()
+  const paused = await read()
+  assert.ok(paused.paused && paused.leaving && paused.index === 0 && !paused.audio, JSON.stringify(paused))
+  assert.ok(await host.evaluate(({lab}) => !lab.scrub && lab.stage.blending))
+  assert.ok(await monitor.isHidden())
+  await page.screenshot({path:'.cache/tour-drag-commit.png'})
+  assert.deepEqual(await read(), paused)
+  await transport('Resume tour').click()
+  await transport('Pause tour').waitFor()
   await button('Close Tour Editor').click()
   await button('Stop tour').click()
   await button('Choose a tour').waitFor()

@@ -8,6 +8,8 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/tours'
       export * from './src/sim/tour-timing'
+      export * from './src/sim/tour-scrub'
+      export { reels } from './src/sim/reels'
       export * from './src/sim/shot'
       export { inOneBreath } from './src/sim/in-one-breath'
       export { CameraRig } from './src/sim/camera'
@@ -32,6 +34,7 @@ const { outputFiles } = await build({
 })
 const {
   shots, ShotPath, waterMark, CameraRig, inOneBreath,
+  positionShot, TourCursor, reels,
   sessionPresets,
   dubNotes,
   cue,
@@ -39,6 +42,7 @@ const {
   parseTour,
   atTime, tourTiming, trimHold, splitJoin,
   tourShelf,
+  saveTour, cueView, compactTour, sameTour,
   preset,
   lanes,
   laneSettings,
@@ -84,6 +88,61 @@ test('Last Call at the Pier stays on the waterfront and lands every cut on a bar
     assert.equal(cueSettings(cue, preset(0)).tempo, 128)
     assert.ok(Math.abs((end - release) / bar - Math.round(end / bar)) < 1e-8)
   }
+})
+
+test('all directed tours fit in a single shelf and reopen with every camera and sound control intact', () => {
+  const titles = new Set(reels.filter(reel => reel.cues).map(reel => reel.name))
+  const directed = tours.filter(t => titles.has(t.name))
+  assert.ok(directed.length >= 10)
+  let saved = null
+  for (const t of directed) {
+    for (const c of t.cues) {
+      const summary = cueView(c)
+      if (!summary) continue
+      assert.equal(summary.lightning, c.settings.lightning)
+      assert.deepEqual(summary.routes, c.settings.routes)
+    }
+    saved = saveTour(saved, parseTour(JSON.stringify(t)))
+  }
+  assert.ok(saved.length < 128 * 1024)
+  const { tours: loaded, unavailable } = tourShelf(saved)
+  assert.deepEqual(unavailable, [])
+  assert.equal(loaded.length, directed.length)
+  for (const [i, t] of directed.entries()) {
+    const copy = loaded.at(-1 - i)
+    assert.deepEqual(structuredClone(copy), parseTour(JSON.stringify(t)))
+    assert.deepEqual(parseTour(JSON.stringify(copy)), structuredClone(copy))
+  }
+})
+
+test('saving a captured scene keeps unrelated, legacy and unreadable entries intact', () => {
+  const base = example.cues[0]
+  const settings = { ...preset(sceneIndex(base.scene)), flow: 2.137, hardFloor: true, audioLevel: 22 }
+  const tour = { ...example, openMacros: true, cues: [{ ...base, settings }] }
+  const legacy = { ...tour, name: 'Existing capture' }
+  const future = { name: tour.name, format: 3, shots: [] }
+  const initial = JSON.stringify([legacy, null, future, example])
+  const saved = saveTour(initial, tour)
+  assert.equal(JSON.parse(saved)[0].format, 2)
+  assert.deepEqual(JSON.parse(saved).slice(1), [legacy, null, future])
+  const { tours: loaded, unavailable } = tourShelf(saved)
+  assert.deepEqual(unavailable, [null, future])
+  assert.equal(loaded.length, 2)
+  assert.ok(sameTour(loaded[0], tour))
+  assert.deepEqual(loaded[0].cues[0].settings, settings)
+  assert.deepEqual(compactTour(loaded[0]), compactTour(tour))
+  assert.equal(saveTour(saved, tour), saved)
+  assert.throws(() => saveTour('{', tour))
+  assert.throws(() => saveTour('{}', tour))
+  const shots = compactTour(tour).cues
+  const invalid = [
+    { ...shots[0], patch: { $mix: 77 } },
+    { ...shots[0], patch: { $mix: 1, unknown: true } },
+    { ...shots[0], patch: { $mix: 1, flow: -999 } },
+    { ...shots[0], patch: { $mix: 1, routes: { unknown: 1 } } },
+    { ...shots[0], settings },
+  ].map(shot => ({ name: tour.name, loop: false, format: 2, shots: [shot] }))
+  assert.deepEqual(tourShelf(JSON.stringify(invalid)), { tours: [], unavailable: invalid })
 })
 
 test('manual presentation holds animated scenes and plays the programmed exit on advance', () => {
@@ -601,6 +660,71 @@ test('playhead addresses any hold or transition without reapplying elapsed time'
     assert.equal(player.position, 1)
     assert.equal(player.held, true, 'the next programmed wait survives a jump')
   }
+})
+
+test('the cursor samples every exit in both directions on the playback clock', () => {
+  const display = { ...preset(0), audioLevel: 14, quality: 'Low' }
+  const cursor = new TourCursor(display)
+  for (const mode of Object.keys(transitions)) {
+    const first = { ...example.cues[0], mode, keepVolume: true, ...(mode === 'Cut' ? { cutZoom: 12, cutRelease: .45 } : {}) }
+    const tour = { ...example, cues: [first, ...example.cues.slice(1)] }
+    const duration = transitionDuration(first)
+    const at = fraction => cursor.sample({ tour, index: 0, offset: first.hold + fraction * duration })
+    assert.equal(at(-.25).frame, undefined)
+    assert.equal(at(.75).base.audioLevel, 14)
+    assert.equal(at(.75).frame.target.quality, 'Low')
+    const before = at(.25)
+    const after = at(.75)
+    const playback = new TourPlayer(tour)
+    playback.playAt(0, after.offset)
+    const shot = new SlideTrack().advance(playback.tick(0), sceneIndex(first.scene), after.base,
+      { ...first, hold: 0 }, sceneIndex(playback.next.scene), cueSettings(playback.next, display))
+    assert.deepEqual(after.frame, shot, mode)
+    assert.deepEqual(at(.25), before, `reverse ${mode}`)
+    assert.ok(at(1).frame.complete, mode)
+  }
+  const at = (tour, offset) => cursor.sample({ tour, index: 2, offset })
+  assert.equal(at(example, 3).frame, undefined)
+  assert.equal(at({ ...example, loop: true }, 3).frame.progress, 0)
+  assert.ok(!at(example, NaN) && !at(example, -1))
+})
+
+test('revisiting a marker restores shot, water travel, camera, LFO and partner clocks', () => {
+  const world = () => ({ camera: new CameraRig(), sim: {}, arriving: null })
+  const stage = { ...world(), arriving: world() }
+  const path = new ShotPath()
+  const tour = structuredClone(inOneBreath)
+  const source = tour.cues[0]
+  source.settings = { ...preset(sceneIndex(source.scene)), drift: .5, timeScale: .25, path: 'Drift' }
+  const cursor = new TourCursor(preset(0))
+  const sample = offset => {
+    const { cue, base, frame } = cursor.sample({ tour, index: 0, offset })
+    positionShot(stage, path, cue, base, offset, frame)
+    const { camera, sim } = stage
+    return { radius: camera.radius, angle: camera.yaw, target: camera.target.toArray(),
+      clock: camera.clock, arrival: camera.arrival, ...sim }
+  }
+  const point = sample(1)
+  const later = sample(5)
+  assert.ok(later.radius < point.radius)
+  assert.equal(later.clock, 2.5)
+  assert.equal(later.time, 1.25)
+  assert.equal(later.signalTime, 5)
+  assert.equal(later.arrival, 5)
+  const rig = stage.camera
+  assert.equal(rig.advance(.1, source.settings, new Set(), true), false)
+  assert.equal(rig.arrival, 5)
+  assert.equal(rig.clock, 2.5)
+  assert.equal(rig.advance(.1, source.settings, new Set(['a']), true), true)
+  assert.equal(rig.clock, 2.5)
+  sample(7)
+  assert.equal(stage.arriving.sim.signalTime, 1)
+  assert.equal(stage.arriving.camera.arrival, 1)
+  assert.deepEqual(sample(1), point)
+  source.mode = 'Fade'
+  assert.ok(Math.abs(sample(7.4).signalTime - .25) < 1e-8)
+  stage.camera.reducedMotion = true
+  assert.equal(sample(1).radius, sample(5).radius)
 })
 
 test('a bad ruler event never interrupts the current shot, and wrap belongs to looping tours only', () => {

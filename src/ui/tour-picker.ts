@@ -1,7 +1,7 @@
 import type { Preview } from './browser'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
+import { cueView, sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
 import { searchTours } from '../sim/tour-search'
 import { presets } from '../sim/settings'
 import { emit } from './fields'
@@ -35,14 +35,14 @@ export class TourPreview extends LitElement {
     if (!canvas || !opener || !this.renderer) return
     delete canvas.dataset.time
     const index = sceneIndex(opener.scene)
-    const edited = opener.settings
+    const edited = cueView(opener)
     if (index < 0 || document.hidden || this.motion.matches ||
         (edited ?? presets[index]?.options)?.lightning) return
     // Only one active preview. Fast pointer movement, muted flashes and
     // reduced motion stay on the existing thumbnail without a GPU start.
     this.delay = window.setTimeout(() => {
       if (!this.isConnected) return
-      this.stop = this.renderer?.(canvas,index,undefined,undefined,edited)
+      this.stop = this.renderer?.(canvas,index,undefined,undefined,opener.settings)
     }, 200)
   }
   override connectedCallback() {
@@ -62,8 +62,8 @@ export class TourPreview extends LitElement {
   }
   protected override render() {
     const { cues, name } = this.tour
-    const frames = cues.flatMap(({ scene, settings }, i) =>
-      i < 2 || i >= cues.length - 2 ? [{ scene, i, edited: !!settings }] : [],
+    const frames = cues.flatMap(({ scene }, i) =>
+      i < 2 || i >= cues.length - 2 ? [{ scene, i }] : [],
     )
     return html`<header>
         <strong title=${name || 'Untitled tour'}>${name || 'Untitled tour'}</strong>
@@ -84,7 +84,7 @@ export class TourPreview extends LitElement {
         <span class="timing" aria-hidden="true">
           ${cues.slice(0, 36).map(cue => html`<i style=${'flex:' + Math.max(0.5,cue.hold+cue.out+cue.in)}></i>`)}
         </span>
-        ${cues.some((c) => (c.settings ?? presets[sceneIndex(c.scene)]?.options)?.lightning) ? html`<span class="warning">Flashes</span>` : nothing}
+        ${cues.some((c) => (cueView(c) ?? presets[sceneIndex(c.scene)]?.options)?.lightning) ? html`<span class="warning">Flashes</span>` : nothing}
       </footer>`
   }
 }

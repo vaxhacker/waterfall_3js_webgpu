@@ -4,6 +4,7 @@ import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
 import { focusPatch } from './sim/close-focus'
 import { ShotPath } from './sim/shot'
+import { positionShot } from './sim/tour-scrub'
 import { Crossfader, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import './ui/studio-glass'
@@ -477,9 +478,9 @@ export class CascadeLab extends LitElement {
     this.lab.settings = target
     this.lab.clear()
     if (offset !== undefined) {
-      this.advanceShot(player.current, 0, player.elapsedHold)
-      this.lab.camera.arrival = Math.min(player.elapsedHold, target.settle)
-      if (player.next && offset >= player.current.hold) this.advanceTour(0)
+      const cue = player.current
+      const frame = player.next && offset >= cue.hold ? this.advanceTour(0, true) : undefined
+      positionShot(this.lab.stage, this.shotPath, cue, target, offset, frame)
     }
     this.requestUpdate()
   }
@@ -664,7 +665,7 @@ export class CascadeLab extends LitElement {
     if (shot && hold > 0)
       this.shotPath.advance(this.lab.camera, this.lab.settings, shot, start / hold, end / hold)
   }
-  private advanceTour = (dt: number) => {
+  private advanceTour = (dt: number, seeking = false) => {
     const mix = this.lab.crossfader
     if (mix) {
       if (!this.lab.stage.scrubbing) {
@@ -684,7 +685,7 @@ export class CascadeLab extends LitElement {
     if (
       (!this.tour && this.destination === null) ||
       this.popup ||
-      this.lab.sim.paused ||
+      (!seeking && this.lab.sim.paused) ||
       document.hidden || this.imagePreview.opened ||
       this.studio.shadowRoot?.querySelector('dialog[open]')
     ) {
@@ -785,6 +786,7 @@ export class CascadeLab extends LitElement {
     if (frame.swap) this.lab.invalidate()
     present(this.canvas, frame)
     this.requestUpdate()
+    return frame
   }
   private canvas!: HTMLCanvasElement
   private readonly updateLayout = () => {
@@ -880,6 +882,7 @@ export class CascadeLab extends LitElement {
       return cue && cueSettings(cue, this.lab.settings)
     }
     this.lab.beforeRender = this.advanceTour
+    this.lab.isTour = () => !!this.tour
     this.lab.onProbeReset = (reason) => {
       if (!this.probing) return
       const point = this.probe?.reset()
@@ -1238,9 +1241,9 @@ export class CascadeLab extends LitElement {
     if (!Number.isInteger(index) || !tour.cues[index] || !Number.isFinite(offset)) return
     this.resetTrack()
     this.presenting = false
-    this.lab.sim.paused = false
     this.tour = new TourPlayer(tour)
     this.jumpToCue(index, offset)
+    this.lab.sim.paused = !!detail.paused
     this.updateLayout()
   }
   private draftPlayback = ({ detail }: CustomEvent<'pause' | 'resume'>) => {
@@ -2137,7 +2140,7 @@ export class CascadeLab extends LitElement {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'timeline'}
           @dismiss=${() => this.toggleStudio('timeline')} ?hidden=${cover}
           @present-tour=${(event: CustomEvent<Tour>) => this.playTour(event.detail, true)}>
-          <tour-editor .settings=${lab.settings} .index=${this.index} .player=${this.tour} .paused=${sim.paused}
+          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .paused=${sim.paused}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>

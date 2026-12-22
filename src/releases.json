@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.0-preview.33",
+    "title": "Directed tours",
+    "changes": [
+      "Drag the Tour Editor ruler to see the camera, falls and transition move in the main view. Escape cancels. Releasing a paused shot keeps it paused.",
+      "Explore 48 new scenes and ten tours. Follow the outgoing tide in Everything Under the Boat or trace a night on the waterfront in Last Call at the Pier.",
+      "Custom shots open on demand. Browser saves store the changed settings for each scene. Download JSON keeps a portable copy with full custom settings."
+    ]
+  },
+  {
     "version": "1.4.0-preview.32",
     "title": "Campfire and the field guide",
     "changes": [

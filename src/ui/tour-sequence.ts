@@ -36,10 +36,11 @@ type Grab = {
 export type SelectCue = { index: number, offset: number }
 export type MoveCue = { from: number, to: number }
 
-/** Exits belong to the scene on their left. Dragging the ruler previews
- * time locally. Only a completed seek can launch a scene. */
+/** Exits belong to the scene on their left. A pointer drag previews
+ * the draft while the transport stays intact until release. */
 export class TourSequence extends LitElement {
   static override properties = {
+    previewAt: { attribute: false },
     timing: { attribute: false }, active: { type: Number }, offset: { type: Number },
     player: { attribute: false }, playing: { type: Boolean }, preview: { type: Boolean },
     inspecting: { type: Boolean },
@@ -49,6 +50,7 @@ export class TourSequence extends LitElement {
   declare timing: TourTiming
   declare active: number
   declare offset: number
+  declare previewAt?: (marker?: SelectCue) => void
   declare player?: TourPlayer
   declare playing?: boolean
   declare preview?: boolean
@@ -229,8 +231,10 @@ export class TourSequence extends LitElement {
     const r = this.frame.getBoundingClientRect()
     if (e.clientX > r.right) this.frame.scrollLeft += e.clientX - r.right
     else if (e.clientX < r.left) this.frame.scrollLeft -= r.left - e.clientX
-    if (g.action === 'seek') this.scrub(e.clientX)
-    else if (g.action === 'trim') {
+    if (g.action === 'seek') {
+      this.scrub(e.clientX)
+      this.previewAt?.(this.marker)
+    } else if (g.action === 'trim') {
       const delta = e.clientX - g.x + this.frame.scrollLeft - g.scroll
       emit(this, 'trim-cue', trimHold(g.item.cue, g.item.cue.hold + delta / g.scale))
     } else {
@@ -246,9 +250,10 @@ export class TourSequence extends LitElement {
     window.removeEventListener('blur', this.cancel)
     if (g.target.hasPointerCapture(g.pointer)) g.target.releasePointerCapture(g.pointer)
     if (g.action === 'seek') {
+      if (g.moved) this.previewAt?.()
       if (!cancel && e) {
         this.scrub(e.clientX)
-        emit<SelectCue>(this, 'play-cue', this.marker)
+        emit(this, 'play-cue', { ...this.marker, dragged: g.moved })
       } else {
         this.frame.scrollLeft = g.scroll
         this.syncLive()
@@ -350,8 +355,8 @@ export class TourSequence extends LitElement {
         <div class="channel" style=${`width:${this.pixels}px;--tick:${scale(this.pixels, this.length) * this.pixels / this.length}px`}>
           <div class="ruler" aria-hidden="true">${this.tickMarks()}</div>
           <input aria-label="Tour playhead" aria-keyshortcuts="Enter" type="range" min="0" max=${total} step="any"
-            aria-description="Click or drag to play from the ruler. Arrows move by a tenth of a second. Press Enter to play."
-            data-tip="Click to play here. Drag to choose a time, then release to play. Esc cancels."
+            aria-description="Click to play. Drag to scrub. Escape cancels the drag. Arrows move by a tenth of a second. Enter plays."
+            data-tip="Click to play here. Drag to see the shot. Release keeps pause or playback. Esc cancels."
             @pointerdown=${(e: PointerEvent) => this.start(e, item, 'seek')}
             @touchstart=${(e: TouchEvent) => e.preventDefault()}
             @input=${(e: Event) => this.seek(hundredths((e.currentTarget as HTMLInputElement).valueAsNumber))}>

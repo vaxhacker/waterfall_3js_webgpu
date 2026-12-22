@@ -1,5 +1,5 @@
 import { sceneCatalog, sceneEntry, searchEntry, searchQuery } from './scene-search'
-import { tours, type Tour } from './tours'
+import { cueView, tours, type Tour } from './tours'
 
 const byName = new Map(sceneCatalog.map((scene) => [scene.name, scene]))
 
@@ -74,7 +74,9 @@ const inspirations = new Map([
 function indexTour(tour: Tour) {
   const aliases = tours.includes(tour) ? inspirations.get(tour.name) : undefined
   const heading = searchEntry(tour.name, aliases ?? [])
-  const shots = tour.cues.map(({ scene, settings }) => {
+  const shots = tour.cues.map(cue => {
+    const { scene } = cue
+    const settings = cueView(cue)
     const source = byName.get(scene)
     if (!source) return searchEntry(scene, [])
     return settings ? sceneEntry(source, settings) : source

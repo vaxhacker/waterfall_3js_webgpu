@@ -12,6 +12,8 @@ Open **Apps → SCRIPTURE**. Enable sound, pick **Sweet wine** and bring up **Le
 
 ![The printed verse and diagonal letter path illuminate the same word](../reviews/studio-28/scripture.webp)
 
+**Land two words on the beat.** Set the clock to 100 BPM in 4/4 and choose **Sweet wine**, **Once**, pitch **0 st**, and **Start delay 0.6 s**. Start the scene on a bar line. Listen for *wine* at about 2.40 seconds and *melt* at 4.79 seconds. Those are the next two downbeats, with the reader's original pause intact. Let the echoes decay before bringing in another reading. This is a manual timing recipe. **Continuous** schedules its pauses in seconds.
+
 **Passages · 4–6 s** selects 24 intact takes at the original speed. **All** includes the shorter lines too. Changing pitch changes the duration.
 
 | Goal | Playback | Timing |
