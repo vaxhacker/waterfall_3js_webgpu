@@ -32,6 +32,7 @@ const symbols = {
   mute: 'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
   open: 'M7 17 17 7M9 7h8v8',
   tag: 'M3 4v7l10 10 8-8L11 3H4a1 1 0 0 0-1 1ZM7.6 7.6h.02',
+  folder: 'M3 5h6l2 3h10v11H3z',
   copy: 'M8 8h12v13H8zM16 5V3H4v13h1',
   copyImage: 'M7 3h14v14H7zM17 20H3V7M7 14l5-5 4 4 2-2 3 3M16.7 6.5a.7.7 0 1 0 1.4 0 .7.7 0 1 0-1.4 0',
   repeat: 'M17 2l4 4-4 4M21 6H7a4 4 0 0 0-4 4v2M7 22l-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-2',

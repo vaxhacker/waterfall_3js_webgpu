@@ -1,7 +1,8 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { emit, focusWindow } from './events'
+import { emit } from './events'
 import { foundation } from './foundation'
+import { GrowingList } from './growing-list'
 import { icon } from './icons'
 import treeStyles from './styles/tree-view.css'
 
@@ -9,14 +10,13 @@ export interface TreeNode {
   /** Unique in the tree. Also the name of the slot for this node's body. */
   readonly id: string
   readonly label: string
-  /** Quiet text at the end of the row, such as a state. */
-  readonly note?: string
-  readonly count?: number
+  /** Quiet text after the label, such as a state. */
+  readonly note?: string | undefined
+  readonly count?: number | undefined
   /** The node has a body, supplied by the owner in the slot named `id`. */
-  readonly filled?: boolean
-  readonly children?: readonly TreeNode[]
+  readonly filled?: boolean | undefined
+  readonly children?: readonly TreeNode[] | undefined
 }
-const opens = (node: TreeNode) => !!node.filled || !!node.children?.length
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /** The nodes from the top down to `id`, or nothing if it is not there. */
@@ -35,15 +35,23 @@ export function openBodies<T extends TreeNode>(nodes: readonly T[], expanded: Re
     : [])
 }
 
-/** A tree of folders with room for real content inside each open one.
+interface Row {
+  readonly node: TreeNode
+  /** The row it sits under. */
+  readonly parent: string
+}
+
+/** A tree with any number of levels. Only rows in open branches exist, and a
+ * very long tree is built as it scrolls.
  *
- * The owner keeps the state. Set `expanded` when `toggle-node` arrives. Set
- * `paged` on a small screen to show one level at a time. Then `current` names
- * the open folder, '' is the top, and the tree asks to move with `enter-node`.
- * Rows without a body or children report `choose-node`.
+ * The owner keeps the state. Set `expanded` when `toggle-node` arrives.
+ *
+ * There are two ways to use it. By default a click opens a row, and a node
+ * with `filled` has room under it for real content. With `picks`, a click or
+ * Enter chooses the row, for an owner that shows its content elsewhere. Only
+ * the arrow, a double click or the arrow keys open it. Set `selected` then.
  *
  * @fires toggle-node {id, open}
- * @fires enter-node id
  * @fires choose-node id
  */
 export class TreeView extends LitElement {
@@ -51,91 +59,86 @@ export class TreeView extends LitElement {
     nodes: { attribute: false },
     expanded: { attribute: false },
     label: {},
-    paged: { type: Boolean, reflect: true },
-    current: {},
+    picks: { type: Boolean, reflect: true },
+    selected: {},
     symbol: { attribute: false },
+    detail: { attribute: false },
     active: { state: true },
   }
   static override styles = [...foundation, treeStyles]
   declare nodes: readonly TreeNode[]
   declare expanded: ReadonlySet<string>
-  /** Names the tree for assistive technology, and the top level when paged. */
+  /** Names the tree for assistive technology. */
   declare label: string
-  declare paged: boolean
-  declare current: string
+  declare picks: boolean
+  declare selected: string
   /** Draws an icon for a row. */
   declare symbol?: (node: TreeNode) => unknown
+  /** Draws what belongs at the end of a row. It is read after the name. For
+   * a value that changes often, return an element that updates itself. */
+  declare detail?: (node: TreeNode, open: boolean) => unknown
   declare private active: string
-  /** The level this element asked to move away from. */
-  private left: string | undefined
+  private readonly growing = new GrowingList(this, 90)
   private typed = ''
   private typedAt = 0
+  private focused = false
 
   constructor() {
     super()
     this.nodes = []
     this.expanded = new Set()
-    this.label = ''
-    this.paged = false
-    this.current = ''
-    this.active = ''
+    this.label = this.selected = this.active = ''
+    this.picks = false
   }
 
-  private get trail() {
-    return this.paged && this.current ? treeTrail(this.nodes, this.current) : []
+  private opens({ filled, children }: TreeNode) {
+    return !!children?.length || (!this.picks && !!filled)
   }
-  private get top() {
-    return this.trail.at(-1)?.children ?? (this.trail.length ? [] : this.nodes)
-  }
-  /** Rows on screen from top to bottom, each with the row it sits under. */
-  private rows(nodes = this.top, parent = ''): { node: TreeNode; parent: string }[] {
-    return nodes.flatMap((node) => [
-      { node, parent },
-      ...(!this.paged && node.children && this.expanded.has(node.id) ? this.rows(node.children, node.id) : []),
-    ])
+  /** Rows in open branches from top to bottom. */
+  private rows(nodes = this.nodes, parent = '', found: Row[] = []) {
+    for (const node of nodes) {
+      found.push({ node, parent })
+      if (node.children && this.expanded.has(node.id)) this.rows(node.children, node.id, found)
+    }
+    return found
   }
   private item(id: string) {
     return this.renderRoot.querySelector<HTMLElement>(`[role=treeitem][data-id="${CSS.escape(id)}"]`)
   }
 
-  /** Move keyboard focus to a row that is on screen. */
-  async focusNode(id: string) {
+  /** Scroll to a row in an open branch. It becomes the way in with Tab. */
+  async showNode(id: string, block: ScrollLogicalPosition = 'nearest') {
+    const at = this.rows().findIndex(({ node }) => node.id === id)
+    if (at < 0) return
     this.active = id
+    this.growing.reach(at)
     await this.updateComplete
     const item = this.item(id)
+    item?.querySelector('.row')?.scrollIntoView({ block })
+    return item ?? undefined
+  }
+  /** Move keyboard focus to a row in an open branch. */
+  async focusNode(id: string, block?: ScrollLogicalPosition) {
+    const item = await this.showNode(id, block)
     item?.focus({ preventScroll: true })
-    item?.querySelector('.row')?.scrollIntoView({ block: 'nearest' })
     return !!item
   }
   override focus(options?: FocusOptions) {
-    this.renderRoot.querySelector<HTMLElement>('[role=treeitem][tabindex="0"], .back')?.focus(options)
+    this.renderRoot.querySelector<HTMLElement>('[role=treeitem][tabindex="0"]')?.focus(options)
   }
 
-  private enter(id: string) {
-    this.left = this.current
-    emit(this, 'enter-node', id)
-  }
-  protected override updated(changed: PropertyValues<this>) {
-    if (!changed.has('current') || this.left === undefined) return
-    const { left } = this
-    this.left = undefined
-    // Going back lands on the folder just left. Going in, on the way back.
-    if (this.rows().some(({ node }) => node.id === left)) return void this.focusNode(left)
-    const back = this.renderRoot.querySelector<HTMLElement>('.back')
-    if (!back) return
-    back.scrollIntoView({ block: 'nearest' })
-    // Nobody pointed at it, so its hint must not cover the folder.
-    focusWindow(back)
+  private toggle(node: TreeNode) {
+    this.active = node.id
+    if (this.opens(node)) emit(this, 'toggle-node', { id: node.id, open: !this.expanded.has(node.id) })
   }
   private activate(node: TreeNode) {
     this.active = node.id
-    if (!opens(node)) return emit(this, 'choose-node', node.id)
-    if (this.paged) return this.enter(node.id)
-    const open = !this.expanded.has(node.id)
-    emit(this, 'toggle-node', { id: node.id, open })
-    // Bring the start of a new body into view, but never move a row that is
-    // already placed well. Bodies render after this element does.
-    if (open) void this.updateComplete.then(() => requestAnimationFrame(() => this.item(node.id)?.scrollIntoView({ block: 'nearest' })))
+    if (this.picks || !this.opens(node)) emit(this, 'choose-node', node.id)
+    else this.toggle(node)
+  }
+  private press(event: Event, node: TreeNode) {
+    if ((event.target as Element).closest('.twist') && this.opens(node)) this.toggle(node)
+    else this.activate(node)
   }
 
   private keys(e: KeyboardEvent) {
@@ -148,7 +151,7 @@ export class TreeView extends LitElement {
     const row = rows[at]
     if (!row) return
     const { node, parent } = row
-    const open = !this.paged && this.expanded.has(node.id)
+    const open = this.opens(node) && this.expanded.has(node.id)
     const go = (next: TreeNode | undefined) => void (next && this.focusNode(next.id))
     if (e.key === 'ArrowDown') go(rows[at + 1]?.node)
     else if (e.key === 'ArrowUp') go(rows[at - 1]?.node)
@@ -156,15 +159,13 @@ export class TreeView extends LitElement {
     else if (e.key === 'End') go(rows.at(-1)?.node)
     else if (e.key === 'ArrowRight') {
       if (open) go(node.children?.[0])
-      else if (opens(node)) this.activate(node)
+      else this.toggle(node)
     } else if (e.key === 'ArrowLeft') {
-      if (open) this.activate(node)
+      if (open) this.toggle(node)
       else if (parent) void this.focusNode(parent)
-      else if (this.trail.length) this.enter(this.trail.at(-2)?.id ?? '')
     } else if (e.key === '*') {
-      if (this.paged) return
       for (const other of rows)
-        if (other.parent === parent && opens(other.node) && !this.expanded.has(other.node.id))
+        if (other.parent === parent && this.opens(other.node) && !this.expanded.has(other.node.id))
           emit(this, 'toggle-node', { id: other.node.id, open: true })
     } else if (e.key === 'Enter' || (e.key === ' ' && !this.typing(e))) this.activate(node)
     else if (e.key.length === 1 && (/[\p{L}\p{N}]/u.test(e.key) || e.key === ' ')) go(this.typeahead(e, rows.map((r) => r.node), at))
@@ -186,49 +187,50 @@ export class TreeView extends LitElement {
     return [...nodes.slice(from), ...nodes.slice(0, from)].find(({ label }) => fold(label).startsWith(text))
   }
 
-  protected override willUpdate() {
+  protected override willUpdate(changed: PropertyValues<this>) {
+    this.focused = !!this.shadowRoot?.activeElement
     // One row is always the way in with Tab. If it went away, use the folder
     // that closed over it, or the first row.
     const rows = this.rows()
-    if (rows.some(({ node }) => node.id === this.active)) return
-    this.active = treeTrail(this.nodes, this.active).reverse().find(({ id }) => rows.some(({ node }) => node.id === id))?.id ?? rows[0]?.node.id ?? ''
+    const shown = (id: string | undefined) => !!id && rows.some(({ node }) => node.id === id)
+    if (changed.has('selected') && !this.focused && shown(this.selected)) this.active = this.selected
+    if (shown(this.active)) return
+    const above = this.active ? treeTrail<TreeNode>(changed.get('nodes') ?? this.nodes, this.active) : []
+    this.active = above.reverse().find(({ id }) => shown(id))?.id ?? rows[0]?.node.id ?? ''
   }
-  private branch(nodes: readonly TreeNode[], level: number, path: string): unknown {
-    return repeat(nodes, ({ id }) => id, (node, i) => {
+  protected override updated() {
+    // Its row closed or went away. The keyboard must not fall to the page.
+    if (this.focused && !this.shadowRoot?.activeElement) this.focus({ preventScroll: true })
+  }
+  private branch(nodes: readonly TreeNode[], level: number, path: string, built: ReadonlySet<TreeNode>): unknown {
+    return repeat(nodes.filter((node) => built.has(node)), ({ id }) => id, (node, i) => {
       const { id, label, note, count, filled, children } = node
-      const folder = opens(node)
-      const open = folder && !this.paged && this.expanded.has(id)
+      const folder = this.opens(node)
+      const open = folder && this.expanded.has(id)
+      // A place in the tree, so it stays unique if a label is there twice.
       const key = `${path}-${i}`
-      return html`<li role="treeitem" data-id=${id} aria-labelledby=${key} aria-level=${level}
-          aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
-          tabindex=${id === this.active ? 0 : -1}>
-        <div class="row" style=${`--level:${this.paged ? 0 : level - 1}`} @click=${() => this.activate(node)}>
+      const detail = this.detail?.(node, open)
+      return html`<li role="treeitem" data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
+          aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
+          aria-selected=${this.picks ? id === this.selected : nothing} tabindex=${id === this.active ? 0 : -1}>
+        <div class="row" @click=${(e: Event) => this.press(e, node)}
+          @dblclick=${(e: Event) => { if (this.picks && !(e.target as Element).closest('.twist')) this.toggle(node) }}>
           <span class="twist">${folder ? icon('right', 14) : nothing}</span>${this.symbol?.(node) ?? nothing}
-          <span class="label" id=${key}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>
+          <span class="label" id=${key} title=${this.picks ? label : nothing}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>
+          ${detail ? html`<span class="detail" id=${`${key}-more`}>${detail}</span>` : nothing}
           ${count !== undefined ? html`<small class="count" aria-hidden="true">${count}</small>` : nothing}
         </div>
-        ${open && filled ? this.body(node) : nothing}
-        ${open && children?.length ? html`<ul role="group">${this.branch(children, level + 1, key)}</ul>` : nothing}
+        ${open && filled && !this.picks ? html`<div class="body" @focusin=${() => (this.active = id)}><slot name=${id}></slot></div>` : nothing}
+        ${open && children?.length ? html`<ul role="group">${this.branch(children, level + 1, key, built)}</ul>` : nothing}
       </li>`
     })
   }
-  private body({ id }: TreeNode) {
-    // Shift+Tab out of a body returns to the row that owns it.
-    return html`<div class="body" @focusin=${() => { if (!this.paged) this.active = id }}><slot name=${id}></slot></div>`
-  }
   protected override render() {
-    const { trail, top } = this
-    const here = trail.at(-1)
-    return html`
-      ${here ? html`<div class="place">
-        <button type="button" class="back" @click=${() => this.enter(trail.at(-2)?.id ?? '')}
-          aria-label=${`Back to ${trail.at(-2)?.label ?? this.label}`}>${icon('left', 16)}<span>${trail.at(-2)?.label ?? this.label}</span></button>
-        <strong>${here.label}</strong>
-      </div>
-      ${here.filled ? this.body(here) : nothing}` : nothing}
-      ${top.length ? html`<ul role="tree" aria-label=${here?.label ?? this.label} @keydown=${this.keys}>
-        ${this.branch(top, trail.length + 1, 'n')}
-      </ul>` : nothing}`
+    if (!this.nodes.length) return nothing
+    const built = new Set(this.growing.visible(this.rows()).map(({ node }) => node))
+    return html`<ul role="tree" aria-label=${this.label} @keydown=${this.keys}>
+      ${this.branch(this.nodes, 1, 'n', built)}
+    </ul>${this.growing.tail()}`
   }
 }
 customElements.define('tree-view', TreeView)

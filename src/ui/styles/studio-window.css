@@ -267,9 +267,15 @@ small {
   padding: 10px 8px 8px 14px;
 }
 ::slotted(settings-explorer) { flex: 1; min-height: 0; }
-/* Room for the details beside the settings, and still for the falls. */
-@media (width >= 1180px) {
-  :host(#explorer) { --window-width: 700px; }
+/* The tree and its settings, then the details as well, and still the falls. */
+@media (width >= 1024px) {
+  :host(#explorer) { --window-width: 580px; }
+}
+@media (width >= 1360px) {
+  :host(#explorer) { --window-width: 800px; }
+}
+@media (width >= 1700px) {
+  :host(#explorer) { --window-width: 940px; }
 }
 @media (width <= 810px), (height <= 550px) {
   :host(#explorer) { top: 58px; left: 8px; }

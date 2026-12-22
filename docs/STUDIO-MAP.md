@@ -8,7 +8,7 @@ Open **Apps** from the waterfall orb or pixel tile beside Input, on desktop or p
 
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
-Press **Y** to open [Explorer](PARAMETERS.md#explorer). Search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
+Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
 
 **Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Simulation. The Loupe controls affect only the inspection view.
 

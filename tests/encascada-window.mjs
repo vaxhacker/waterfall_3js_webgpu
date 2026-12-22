@@ -120,7 +120,7 @@ export async function checkBookWindow(page) {
   await explorer.locator('setting-row flow-slider input[type=range]').first().press('ArrowRight')
   assert.equal(await app.evaluate(el => el.editable.elevation), elevation + 1)
   await query.fill('')
-  await explorer.getByRole('tab', { name: 'Changed 1', exact: true }).click()
+  await explorer.locator('[data-id="~changed"] > .row').click()
   await explorer.getByRole('button', { name: 'Reset all' }).click()
   assert.equal(await scene(), beforeEdit, 'reset restores the angle chosen in the diagram')
   console.log('Article focus, animation, fold, scene load, search and Explorer reset passed')

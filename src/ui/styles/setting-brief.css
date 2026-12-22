@@ -1,0 +1,36 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  font-weight: 400;
+}
+.mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  color: var(--aqua);
+  font-variant-numeric: tabular-nums;
+}
+i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+output {
+  overflow: hidden;
+  max-width: 11em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@media (forced-colors: active) {
+  i {
+    background: CanvasText;
+  }
+}
