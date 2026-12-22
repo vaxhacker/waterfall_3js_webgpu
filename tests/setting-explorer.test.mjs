@@ -24,6 +24,7 @@ const { outputFiles } = await build({
       export { folderTrail, placeOf, SettingTree } from './src/ui/setting-tree'
       export { cleanTag, SettingTags, tagLength } from './src/ui/setting-tags'
       export { LoadedScenes } from './src/ui/loaded-scenes'
+      export { KeepFocus } from './src/ui/keep-focus'
       export { openBodies, treeTrail } from './src/ui/tree-view'
       export { ExplorerTree, fieldsIn, foldersIn, pruned, tagId, trailTo } from './src/ui/explorer-nodes'
       export { settingLabel } from './src/ui/catalog'
@@ -417,4 +418,33 @@ test('recovering a snapshot only falls back to the preset for a missing owner', 
   assert.deepEqual(m.sceneChanges(loaded.of(restored, edit), edit), ['flow'])
   loaded.carry(restored, withoutOriginal)
   assert.equal(loaded.of(withoutOriginal, edit).flow, preset(0).flow, 'older snapshots can fall back to deck A')
+})
+
+test('reopening Explorer within a frame leaves a single focus check and closing cancels it', (t) => {
+  const frames = new Map()
+  let id = 0
+  const stubs = {
+    Element: EventTarget,
+    requestAnimationFrame: (fn) => { frames.set(++id, fn); return id },
+    cancelAnimationFrame: (key) => frames.delete(key),
+  }
+  for (const [name, value] of Object.entries(stubs)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name)
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original)
+      else delete globalThis[name]
+    })
+    globalThis[name] = value
+  }
+  const host = Object.assign(new EventTarget(), { addController() {} })
+  const focus = new m.KeepFocus(host, () => assert.fail('closed window tried to take focus'))
+  for (let i = 0; i < 2; ++i) {
+    focus.hostConnected()
+    host.dispatchEvent(new Event('focusin'))
+    focus.hostUpdated()
+    focus.hostUpdated()
+    assert.equal(frames.size, 1)
+    focus.hostDisconnected()
+    assert.equal(frames.size, 0)
+  }
 })

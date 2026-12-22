@@ -9,6 +9,7 @@ const frames = 3
 export class KeepFocus implements ReactiveController {
   private last: Element | undefined
   private left = 0
+  private frame: number | undefined
 
   constructor(private readonly host: LitElement, private readonly hold: () => void) {
     host.addController(this)
@@ -20,10 +21,11 @@ export class KeepFocus implements ReactiveController {
   // Nested controls can redraw a little after their owner.
   private readonly watch = () => {
     if (!this.last) return
-    if (!this.left) requestAnimationFrame(this.check)
+    if (this.frame === undefined) this.frame = requestAnimationFrame(this.check)
     this.left = frames
   }
   private readonly check = () => {
+    this.frame = undefined
     const { last, host } = this
     if (!last || !host.isConnected) {
       this.left = 0
@@ -35,7 +37,7 @@ export class KeepFocus implements ReactiveController {
     } else if (!last.isConnected || last.matches(':disabled') || !last.checkVisibility()) {
       if (host.checkVisibility()) this.hold()
     } else if (this.left === 1) this.last = undefined
-    if (--this.left > 0) requestAnimationFrame(this.check)
+    if (--this.left > 0 && this.frame === undefined) this.frame = requestAnimationFrame(this.check)
   }
   hostConnected() {
     this.host.addEventListener('focusin', this.note)
@@ -45,6 +47,8 @@ export class KeepFocus implements ReactiveController {
     this.watch()
   }
   hostDisconnected() {
+    if (this.frame !== undefined) cancelAnimationFrame(this.frame)
+    this.frame = undefined
     this.last = undefined
     this.left = 0
     this.host.removeEventListener('focusin', this.note)
