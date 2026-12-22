@@ -1,0 +1,44 @@
+:host {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+section {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 11px 5px 5px;
+  border: 1px solid #85858b;
+  border-radius: 2px;
+  box-shadow:
+    1px 1px #fff,
+    inset 1px 1px #fff;
+}
+h3 {
+  position: absolute;
+  top: -9px;
+  left: 9px;
+  max-width: calc(100% - 18px);
+  margin: 0;
+  padding: 0 5px;
+  overflow: hidden;
+  color: #10218c;
+  background: linear-gradient(transparent 7px, #e4e4e4 7px 11px, transparent 11px);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  text-shadow: 0 1px #fff;
+  white-space: nowrap;
+}
+div {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8a8c95 #cfcfcf;
+}

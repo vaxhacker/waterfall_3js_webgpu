@@ -5,7 +5,11 @@ import { ProgressController } from '../achievements/progress'
 import { builtInTags, filterKey, find, orders, row, sorted, states, tallies, type Order } from '../achievements/search'
 import type { AchievementCard } from './achievement-card'
 import './achievement-card'
-import './category-shelf'
+import './achievement-medal'
+import { appGlyph } from './app-directory'
+import './divider-notebook'
+import './progress'
+import './etched-group'
 import { foundation } from './foundation'
 import type { ListRecord, RecordList } from './record-list'
 import './record-list'
@@ -14,9 +18,10 @@ import './search-field'
 import { achievementTags, TagController, tagLength } from './setting-tags'
 import type { TagEditor } from './tag-editor'
 import './tag-editor'
-import './tag-filters'
-import './text-pane'
-import textMode from './styles/text-mode.css'
+import './filter-list'
+import { PointerLight } from './pointer-light'
+import './warp-title'
+import warp from './styles/warp.css'
 import styles from './styles/achievements-browser.css'
 
 const noun = ['achievement', 'achievements'] as const
@@ -37,19 +42,17 @@ export class AchievementsBrowser extends LitElement {
     query: { state: true },
     picked: { state: true },
     order: { state: true },
-    filtering: { state: true },
     selected: { state: true },
     tagging: { state: true },
     leaving: { state: true },
   }
-  static override styles = [...foundation, textMode, styles]
+  static override styles = [...foundation, warp, styles]
   /** A still picture for the Apps menu. */
   declare preview: boolean
   declare private query: string
   /** Filter keys, as in filterKey. */
   declare private picked: ReadonlySet<string>
   declare private order: Order
-  declare private filtering: boolean
   /** The id of the achievement being read. */
   declare private selected: string
   declare private tagging: Achievement | undefined
@@ -60,7 +63,8 @@ export class AchievementsBrowser extends LitElement {
 
   constructor() {
     super()
-    this.preview = this.leaving = this.filtering = false
+    new PointerLight(this)
+    this.preview = this.leaving = false
     this.selected = achievements[0]?.id ?? ''
     this.query = ''
     this.picked = new Set()
@@ -84,6 +88,23 @@ export class AchievementsBrowser extends LitElement {
     this.renderRoot.querySelector<SearchField>('search-field')?.focus(options)
   }
 
+  private get chapter() {
+    return categories.find((name) => this.picked.has(filterKey('category', name))) ?? ''
+  }
+  /** One category at a time, like a page in a notebook. */
+  private open(name: string) {
+    const picked = new Set([...this.picked].filter((key) => !key.startsWith('category:')))
+    if (name) picked.add(filterKey('category', name))
+    this.picked = picked
+  }
+  private get dividers() {
+    const chapters = tallies(this.watched.progress)
+    const sum = (key: 'done' | 'total') => chapters.reduce((all, chapter) => all + chapter[key], 0)
+    return [{ name: '', done: sum('done'), total: sum('total') }, ...chapters].map(({ name, done, total }, i) => ({
+      id: name, name: name || 'All', note: `${done}/${total}`, spoken: `${done} of ${total}`,
+      ...(i && { hue: (170 + i * 30) % 360 }),
+    }))
+  }
   private toggle(key: string) {
     const picked = new Set(this.picked)
     if (!picked.delete(key)) picked.add(key)
@@ -111,8 +132,10 @@ export class AchievementsBrowser extends LitElement {
     const { progress } = this.watched
     const unlocked = achievements.filter((item) => progress.unlockedAt(item))
     const collected = unlocked.reduce((sum, { size }) => sum + sizes[size], 0)
-    return html`<header><strong>${unlocked.length} of ${achievements.length} unlocked</strong>
-      <small>${litres(collected)} of ${litres(capacity)} L collected</small></header>`
+    return html`<header><warp-title text="Waterfall Co. Achievements"></warp-title>
+      <div><strong>${unlocked.length} of ${achievements.length} unlocked</strong>
+        <flow-progress label="Achievements unlocked" .max=${achievements.length} .value=${unlocked.length}></flow-progress>
+        <small>${litres(collected)} of ${litres(capacity)} L collected</small></div></header>`
   }
   private record(item: Achievement): ListRecord {
     const { progress } = this.watched
@@ -121,7 +144,8 @@ export class AchievementsBrowser extends LitElement {
     const hidden = !!item.secret && !unlocked
     return {
       id: item.id, name: hidden ? 'Secret' : item.title, dim: !unlocked,
-      mark: unlocked ? '√' : hidden ? '?' : '·', state: unlocked ? 'unlocked' : 'locked',
+      mark: html`<achievement-medal style="width:26px" .art=${appGlyph(item.art)} .size=${item.size} ?locked=${!unlocked} .secret=${hidden}></achievement-medal>`,
+      state: unlocked ? 'unlocked' : 'locked',
       facts: [unlocked || hidden || goal === 1 ? '' : `${litres(done)}/${litres(goal)}`, `${sizes[item.size]} L`],
     }
   }
@@ -133,25 +157,25 @@ export class AchievementsBrowser extends LitElement {
     return html`<achievement-card data-id=${id} .item=${item} .unlocked=${progress.unlockedAt(item)}
       .done=${done} .goal=${goal} .tags=${this.tagged.tags.of(id)}></achievement-card>`
   }
-  private tools(counts: ReadonlyMap<string, number>) {
+  private get filters() {
     const own = this.tagged.tags.all().map(({ name }) => ({ name, key: filterKey('own', name) }))
-    const picked = [...this.picked].filter((key) => key.startsWith('own:') && !own.some((tag) => tag.key === key))
     // A tag can lose its last achievement while it is a filter. Leave a way
     // to turn that filter off.
-    const yours = [...own, ...picked.map((key) => ({ key, name: key.slice(4) }))]
-    return html`<div class="tools"><div>
-        <search-field label="Search achievements" .value=${this.query}
-          hint="Search names, tasks, tags and the lore you have unlocked. Escape clears."
-          @search-change=${(e: CustomEvent<string>) => (this.query = e.detail)}></search-field>
-        <select aria-label="Sort achievements" @change=${(e: Event) => (this.order = (e.currentTarget as HTMLSelectElement).value as Order)}>
-          ${Object.entries(orders).map(([id, name]) => html`<option value=${id} ?selected=${id === this.order}>${name}</option>`)}
-        </select>
-        <button type="button" aria-expanded=${this.filtering} @click=${() => (this.filtering = !this.filtering)}>Filter${this.picked.size ? ` (${this.picked.size})` : ''}</button>
-      </div>
-      ${this.filtering ? html`<tag-filters .noun=${noun} .sections=${yours.length ? [...fixed, { title: 'Your tags', options: yours }] : fixed}
-        .selected=${this.picked} .counts=${counts}
-        @toggle-tag=${(e: CustomEvent<string>) => this.toggle(e.detail)}
-        @clear-tags=${() => (this.picked = new Set())}></tag-filters>` : nothing}${this.tagEditor()}</div>`
+    const lost = [...this.picked].filter((key) => key.startsWith('own:') && !own.some((tag) => tag.key === key))
+    const yours = [...own, ...lost.map((key) => ({ key, name: key.slice(4) }))]
+    return yours.length ? [{ title: 'Your tags', options: yours }, ...fixed] : fixed
+  }
+  // Every control here stays in place, whatever is chosen.
+  private tools() {
+    return html`<div class="tools">
+      <search-field label="Search achievements" .value=${this.query}
+        hint="Search names, tasks, tags and the lore you have unlocked. Escape clears."
+        @search-change=${(e: CustomEvent<string>) => (this.query = e.detail)}></search-field>
+      <select aria-label="Sort achievements" @change=${(e: Event) => (this.order = (e.currentTarget as HTMLSelectElement).value as Order)}>
+        ${Object.entries(orders).map(([id, name]) => html`<option value=${id} ?selected=${id === this.order}>${name}</option>`)}
+      </select>
+      <button type="button" ?disabled=${![...this.picked].some((key) => !key.startsWith('category:'))} @click=${() => (this.picked = new Set([...this.picked].filter((key) => key.startsWith('category:'))))}>Clear filters</button>
+    </div>`
   }
   private tagEditor() {
     const { tagging } = this
@@ -183,20 +207,25 @@ export class AchievementsBrowser extends LitElement {
     // Keep reading the same one while it is in the list.
     const selected = items.some(({ id }) => id === this.selected) ? this.selected : items[0]?.id ?? ''
     const narrowed = !!this.query.trim() || this.picked.size > 0
-    return html`${this.summary()}${this.tools(counts)}
-      <main @pick-tag=${(e: CustomEvent<string>) => this.pick(e.detail)} @edit-tags=${(e: CustomEvent<string>) => void this.edit(e.detail)}>
-        <text-pane class="categories" heading="Categories">
-          <category-shelf label="Filter by category" .tallies=${tallies(progress)}
-            .selected=${new Set(categories.filter((name) => this.picked.has(filterKey('category', name))))}
-            @toggle-category=${(e: CustomEvent<string>) => this.toggle(filterKey('category', e.detail))}></category-shelf>
-        </text-pane>
-        <text-pane class="list" heading=${narrowed ? `${found.length} ${noun[found.length === 1 ? 0 : 1]}` : 'Achievements'}>
-          ${items.length ? html`<record-list label="Achievements" .records=${items.map((item) => this.record(item))} .selected=${selected}
-            @select-record=${(e: CustomEvent<string>) => (this.selected = e.detail)}></record-list>`
-            : html`<p class="empty" role="status">No achievements found. Try fewer filters or another word.</p>`}
-        </text-pane>
-        <text-pane class="details" heading="Details">${this.details(selected)}</text-pane>
-      </main>
+    return html`${this.summary()}${this.tools()}
+      <divider-notebook label="Categories" .dividers=${this.dividers} .selected=${this.chapter}
+        @change-divider=${(e: CustomEvent<string>) => this.open(e.detail)}
+        @pick-tag=${(e: CustomEvent<string>) => this.pick(e.detail)} @edit-tags=${(e: CustomEvent<string>) => void this.edit(e.detail)}>
+        <div class="spread">
+          <div class="index"><h3>${narrowed ? `${found.length} ${noun[found.length === 1 ? 0 : 1]}` : 'Every achievement'}</h3>
+            ${items.length ? html`<record-list label="Achievements" .records=${items.map((item) => this.record(item))} .selected=${selected}
+              @select-record=${(e: CustomEvent<string>) => (this.selected = e.detail)}></record-list>`
+              : html`<p class="empty" role="status">No achievements found. Try fewer filters or another word.</p>`}
+          </div>
+          <div class="reader">
+            <etched-group class="details" heading="Details">${this.tagEditor()}${this.details(selected)}</etched-group>
+            <etched-group class="filters" heading="Filters">
+              <filter-list .sections=${this.filters} .selected=${this.picked} .counts=${counts}
+                @toggle-tag=${(e: CustomEvent<string>) => this.toggle(e.detail)}></filter-list>
+            </etched-group>
+          </div>
+        </div>
+      </divider-notebook>
       ${this.options()}`
   }
 }

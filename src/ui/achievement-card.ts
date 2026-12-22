@@ -1,10 +1,9 @@
 import { html, LitElement, nothing } from 'lit'
 import { sizes, type Achievement } from '../achievements/catalog'
-import { appGlyph } from './app-directory'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { action } from './shared'
 import './achievement-medal'
+import { appGlyph } from './app-directory'
 import './progress'
 import './tag-chips'
 import styles from './styles/achievement-card.css'
@@ -44,7 +43,7 @@ export class AchievementCard extends LitElement {
     this.renderRoot.querySelector('article')?.focus(options)
   }
   focusTags() {
-    this.renderRoot.querySelector<HTMLElement>('.square')?.focus()
+    this.renderRoot.querySelector<HTMLElement>('.edit')?.focus()
   }
   protected override render() {
     const { item, unlocked, done, goal } = this
@@ -54,7 +53,8 @@ export class AchievementCard extends LitElement {
     return html`<article tabindex="-1" aria-label=${title} ?data-locked=${!unlocked}>
       <achievement-medal .art=${appGlyph(item.art)} .size=${item.size} ?locked=${!unlocked} .secret=${hidden}></achievement-medal>
       <div class="text">
-        <header><h3>${title}</h3>${hidden ? nothing : action('tag', `Edit your tags for ${title}`, () => emit(this, 'edit-tags', item.id), 14)}</header>
+        <header><h3>${title}</h3>${hidden ? nothing : html`<button type="button" class="edit" aria-label=${`Edit your tags for ${title}`}
+          @click=${() => emit(this, 'edit-tags', item.id)}>Tags…</button>`}</header>
         <p>${hidden ? 'Nobody will say what this one is for.' : item.task}</p>
         ${unlocked ? html`<blockquote>${item.lore}</blockquote>` : nothing}
         ${!unlocked && !hidden && goal > 1 ? html`<div class="steps">

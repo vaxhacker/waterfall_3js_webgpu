@@ -204,8 +204,8 @@ small {
 }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
-  --window-width: min(860px, 100vw - 16px);
-  left: clamp(8px, (100vw - var(--window-width)) / 2, 18vw);
+  --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
+  left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);

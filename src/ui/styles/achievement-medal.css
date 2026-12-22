@@ -1,5 +1,7 @@
+/* Struck metal: a light that follows the pointer where one is given. */
 :host {
   --metal: var(--medal-drip, #7fb4c4);
+  position: relative;
   display: block;
   flex: none;
   width: 56px;
@@ -13,6 +15,20 @@
 }
 :host([size='Cataract']) {
   --metal: var(--medal-cataract, #f0bd55);
+}
+:host(:not([locked])) svg {
+  filter: drop-shadow(0 1px 0 color-mix(in srgb, var(--metal) 45%, black)) drop-shadow(0 2px 2px #0007);
+}
+:host(:not([locked]))::after {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at var(--light-x, 30%) var(--light-y, 16%), #ffffffe0, #fff5 22%, transparent 48%),
+    linear-gradient(150deg, #fff6, transparent 40% 62%, #0007);
+  mix-blend-mode: soft-light;
+  pointer-events: none;
 }
 svg {
   display: block;

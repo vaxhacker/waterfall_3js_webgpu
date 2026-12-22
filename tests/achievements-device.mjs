@@ -51,7 +51,7 @@ async function browsing(page) {
   assert.equal(await card.getByText(lore).count(), 0)
   await read('dry')
   assert.equal(await card.getByRole('heading').textContent(), 'Secret')
-  assert.equal(await card.locator('tag-chips, .square').count(), 0)
+  assert.equal(await card.locator('tag-chips, .edit').count(), 0)
   await page.evaluate(() => { window.progress.did('skip'); window.progress.did('dry') })
   await card.getByRole('heading', { name: 'Who Turned That Off?' }).waitFor()
   await read('first-skip')
@@ -70,7 +70,7 @@ async function browsing(page) {
   assert.ok(await chosen.evaluate((el) => {
     const { top, bottom } = el.getBoundingClientRect()
     const pane = el.getRootNode().host.getBoundingClientRect()
-    return top >= 0 && bottom <= innerHeight && top >= pane.top - 1
+    return top >= pane.top - 1 && bottom <= pane.bottom + 1
   }))
 
   await search.fill('flat rock')
@@ -86,15 +86,22 @@ async function browsing(page) {
   await card.getByRole('button', { name: 'Show achievements tagged skill' }).click()
   assert.ok((await items(await ids())).every(({ tags }) => tags.includes('skill')))
   assert.equal(await list.evaluate((el) => el.getRootNode().activeElement === el), true, 'focus stays in the window')
-  await view.getByRole('button', { name: 'Filter (1)' }).click()
-  await view.getByRole('button', { name: 'Clear', exact: true }).click()
+  const clear = view.getByRole('button', { name: 'Clear filters' })
+  const place = () => list.evaluate((el) => JSON.stringify(el.getRootNode().host.parentElement.getBoundingClientRect()))
+  const before = await place()
+  await clear.click()
+  await view.getByRole('button', { name: /^lamps, / }).click()
+  assert.equal(await place(), before, 'filters never move the list')
+  assert.ok((await items(await ids())).every(({ tags }) => tags.includes('lamps')))
+  await clear.click()
+  assert.equal(await clear.isDisabled(), true)
 
   // A category shows how far along it is, and filters.
-  const stones = view.getByRole('button', { name: /^Stones, 1 of / })
+  const stones = view.getByRole('tab', { name: /^Stones, 1 of / })
   await stones.click()
-  assert.equal(await stones.getAttribute('aria-pressed'), 'true')
+  assert.equal(await stones.getAttribute('aria-selected'), 'true')
   assert.ok((await items(await ids())).every(({ category }) => category === 'Stones'))
-  await stones.click()
+  await stones.press('Home')
   assert.equal(await rows.count(), total)
 
   // A person's own tag: add and filter.
@@ -104,11 +111,9 @@ async function browsing(page) {
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
   assert.equal(await view.locator('tag-editor').count(), 0)
-  await view.getByRole('tab', { name: /^Your tags/ }).click()
-  await view.getByRole('tabpanel').getByRole('button', { name: /^Someday/ }).click()
+  await view.getByRole('group', { name: 'Your tags' }).getByRole('button', { name: /^Someday/ }).click()
   assert.deepEqual(await ids(), ['skips-10'])
-  await view.getByRole('button', { name: 'Clear', exact: true }).click()
-  await view.getByRole('button', { name: 'Filter', exact: true }).click()
+  await clear.click()
 
   await view.getByLabel('Sort achievements').selectOption('newest')
   assert.deepEqual((await ids()).slice(0, 2).sort(), ['dry', 'first-skip'])

@@ -41,7 +41,7 @@ export async function themeTest() {
       const panel = document.querySelector('flow-inspector')
       const style = document.querySelector('main').style
       const frame = () => new Promise(requestAnimationFrame)
-      const workstations = ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX']
+      const workstations = ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp']
       const themes = [
         'Lagoon',
         'Windows 3.11',

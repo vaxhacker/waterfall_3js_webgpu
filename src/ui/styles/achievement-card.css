@@ -3,53 +3,60 @@
   min-width: 0;
 }
 article {
-  display: flex;
-  align-items: start;
-  gap: 12px;
-  height: 100%;
-  padding: 12px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0 12px;
+  padding: 3px 5px 5px;
+  outline: none;
+}
+achievement-medal {
+  width: 72px;
 }
 .text {
-  display: flex;
-  flex: 1;
-  align-self: stretch;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+  display: contents;
 }
 header {
   display: flex;
+  flex-direction: column;
   align-items: start;
-  gap: 6px;
+  justify-content: center;
+  gap: 8px;
 }
 h3 {
-  flex: 1;
-  min-width: 0;
   margin: 0;
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 1.25;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
   overflow-wrap: anywhere;
+  text-shadow: 0 1px #fff;
 }
-header .square {
-  width: 26px;
-  height: 26px;
-  margin: -4px -5px -4px 0;
-  color: var(--ui-muted);
+.edit {
+  min-height: 25px;
+  padding: 0 12px;
+  background: linear-gradient(#e6e6e6, #c8c8c8);
+  border-radius: 2px;
+  box-shadow: var(--desk-bevel, none);
+  font-size: var(--ui-detail);
 }
-p,
-blockquote {
-  margin: 0;
-  font-size: var(--ui-label);
+.edit:active {
+  box-shadow: var(--desk-field, none);
+}
+.text > :not(header) {
+  grid-column: 1 / -1;
+  margin: 10px 0 0;
 }
 p {
-  color: var(--ui-muted);
+  font-size: 14px;
+  line-height: 1.4;
 }
+/* A slip of yellow paper laid on the page. */
 blockquote {
-  padding-left: 9px;
-  border-left: 2px solid var(--aqua);
-  font-style: italic;
-  line-height: 1.45;
+  padding: 9px 12px;
+  color: #2b2719;
+  background: linear-gradient(170deg, #fffbdc, #f7eeb4);
+  border: 1px solid #b8ab6c;
+  box-shadow: 2px 3px 4px #0004;
+  font: italic 14px/1.45 Georgia, 'Times New Roman', serif;
 }
 .steps {
   display: flex;
@@ -58,19 +65,19 @@ blockquote {
 }
 flow-progress {
   flex: 1;
+  height: 17px;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: var(--desk-motion, none);
+  --aqua: linear-gradient(#8ea2f2, #3550cf 45%, #1c2f9f);
 }
 small {
   color: var(--ui-muted);
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
 }
-.facts {
-  margin-top: auto;
-}
 @media (pointer: coarse) {
-  header .square {
-    width: 40px;
-    height: 40px;
-    margin: -10px -9px -8px 0;
+  .edit {
+    min-height: 38px;
   }
 }

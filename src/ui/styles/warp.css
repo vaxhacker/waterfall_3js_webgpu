@@ -1,0 +1,39 @@
+/* Gray plastic, navy and white paper, for an app with a mid-nineties face.
+   The shared elements inside it read the same tokens as on any other window.
+   The window around it and the notices keep the theme from UI settings. */
+:host {
+  --warp-paper: #cccccc;
+  --warp-navy: #10218c;
+  --warp-key: 0 0 0 1px #2b2c33, inset 1px 1px #fff, inset 2px 2px #f1f1f1, inset -1px -1px #6f7078, inset -2px -2px #a3a4aa, 0 2px 3px 1px #0004;
+  --warp-key-down: 0 0 0 1px #2b2c33, inset 2px 2px 3px #0007, inset -1px -1px #fff;
+  --warp-well: inset 1px 1px #6f7078, inset 2px 2px 3px #0004, 1px 1px #fff;
+  --desk-chrome: warp;
+  --desk-name: 'OS/2 Warp';
+  --desk-font: Arial;
+  --silver-ink: #14151c;
+  --aqua: var(--warp-navy);
+  --desk-color: var(--warp-navy);
+  --desk-text: #3d3f49;
+  --desk-face: #14151c;
+  --desk-mid: #4c4e59;
+  --desk-inverse: #ffffff;
+  --desk-ruler: 1px solid #85858b;
+  --desk-corner: 2px;
+  --desk-select: #ffffff;
+  --desk-field-bg: #ffffff;
+  --desk-field-ink: #14151c;
+  --desk-field: var(--warp-key-down);
+  --desk-motion: var(--warp-well);
+  --desk-bevel: var(--warp-key);
+  --desk-button: none;
+  --desk-control: none;
+  --desk-style: light;
+  --ui-muted: #464853;
+  --ui-on-accent: #ffffff;
+  --ui-hover: #10218c1c;
+  --ui-stroke: 1px solid #85858b;
+  --ui-label: 13px;
+  color: #14151c;
+  color-scheme: light;
+  letter-spacing: 0;
+}

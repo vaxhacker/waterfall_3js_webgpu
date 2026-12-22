@@ -21,6 +21,7 @@ const { outputFiles } = await build({
       export { macros, makeTarget } from './src/sim/macros'
       export { macroKeys } from './src/sim/macro-dials'
       export { assignable, modulate, oscillator } from './src/sim/modulation'
+      export { warp } from './src/ui/lettering'
       export { sceneSensors } from './src/sim/scene-detectors'
       export { Vector3 } from 'three'
       export { appDirectory } from './src/ui/app-directory'
@@ -459,4 +460,18 @@ test('the other modulation goals measure what they say', () => {
   const owned = { ...deep, macroMap: m.macros(m.defaults).map((one, i) => i ? one : { ...one, targets: [...one.targets, ...spare.map((key) => m.makeTarget(m.defaults, m.macroKeys[0], key))] }) }
   assert.equal(craft('macroRider', owned), 0)
   assert.equal(craft('macroRider', wire(owned, m.macroKeys[0], 8)), 1)
+})
+
+test('the title bends smoothly, keeps its order and its high point follows', () => {
+  const widths = Array(21).fill(20)
+  const flat = m.warp(widths, 0), bent = m.warp(widths, 1), left = m.warp(widths, 1, -0.5)
+  assert.ok(flat.every(({ height, lean }) => height === flat[0].height && lean === 0))
+  const highest = (letters) => letters.reduce((best, { height }, i) => height > letters[best].height ? i : best, 0)
+  assert.equal(highest(bent), 10)
+  assert.equal(highest(left), 5)
+  for (const letters of [bent, left]) for (const [i, { x, height }] of letters.entries()) {
+    assert.equal(x, i * 20)
+    assert.ok(height > 0.8 && height < 2)
+    assert.ok(!i || Math.abs(height - letters[i - 1].height) < 0.3, 'no letter jumps')
+  }
 })

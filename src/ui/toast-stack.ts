@@ -2,6 +2,7 @@ import { html, LitElement, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
 import { foundation } from './foundation'
+import { PointerLight } from './pointer-light'
 import { action } from './shared'
 import styles from './styles/toast-stack.css'
 
@@ -31,6 +32,7 @@ export class ToastStack extends LitElement {
 
   constructor() {
     super()
+    new PointerLight(this)
     this.held = false
     this.label = 'Notices'
     this.waiting = []

@@ -1,4 +1,4 @@
-import { html, LitElement, type PropertyValues } from 'lit'
+import { html, LitElement, type PropertyValues, type TemplateResult } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -7,8 +7,9 @@ import styles from './styles/record-list.css'
 export interface ListRecord {
   readonly id: string
   readonly name: string
-  /** One character before the name, and what it means. */
-  readonly mark: string
+  /** A small picture before the name. */
+  readonly mark: TemplateResult
+  /** What the picture and the dimming mean, in a word. */
   readonly state: string
   /** Short facts in columns after the name. */
   readonly facts: readonly string[]

@@ -10,7 +10,7 @@
   min-width: 0;
 }
 achievement-medal {
-  width: 48px;
+  width: 54px;
 }
 small {
   color: var(--aqua);
@@ -33,5 +33,11 @@ span > span {
     from {
       transform: rotate(-70deg) scale(0.3);
     }
+  }
+}
+/* Text mode has no pictures, so the notice goes without one there. */
+@container style(--desk-chrome: dos) {
+  achievement-medal {
+    display: none;
   }
 }

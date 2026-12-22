@@ -12,6 +12,7 @@ section {
   align-items: start;
   overflow: hidden;
   pointer-events: auto;
+  filter: drop-shadow(0 8px 14px #0008);
 }
 .open {
   flex: 1;
@@ -43,6 +44,21 @@ i {
 @media (prefers-reduced-motion: no-preference) {
   section {
     animation: arrive 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  /* One pass of light as it lands. */
+  section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 40%, #ffffff59 50%, transparent 60%);
+    transform: translateX(-100%);
+    animation: gleam 0.9s 0.35s ease-out;
+    pointer-events: none;
+  }
+  @keyframes gleam {
+    to {
+      transform: translateX(100%);
+    }
   }
   @keyframes arrive {
     from {
