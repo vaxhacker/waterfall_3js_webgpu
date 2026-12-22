@@ -171,7 +171,7 @@ export async function checkChant(page) {
   try {
     assert.equal(await count(), 0)
     assert.match(await status.innerText(), /off or paused/)
-    assert.equal(await panel.getByRole('slider').count(), 14)
+    assert.equal(await panel.getByRole('slider').count(), 15)
     for (const source of ['LFO A', 'LFO B', 'LFO C', 'LFO D', 'Sidechain'])
       assert.equal(await panel.getByRole('button', { name: new RegExp(`^${source} · `) }).count(), 15)
     await panel.evaluate(el => { el.running = true })
