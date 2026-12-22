@@ -238,6 +238,22 @@ function studio(run) {
 }
 const numbers = Object.keys(m.controls).filter((key) => typeof m.defaults[key] === 'number' && key in m.defaults)
 
+test('a stick counts once when it goes from the fire to the river still glowing', () => {
+  studio(({ watch, got }) => {
+    const river = { atFire: false, state: 'Floating' }
+    watch.warm({ atFire: true, heat: 0.4, state: 'Heating' })
+    watch.warm({ ...river, heat: 0.4 })
+    assert.equal(got('quench'), false, 'it never glowed')
+    watch.warm({ atFire: true, heat: 0.8, state: 'Heating' })
+    watch.warm({ atFire: false, heat: 0.1, state: 'Ready' })
+    watch.warm({ ...river, heat: 0.1 })
+    assert.equal(got('quench'), false, 'it went out on the bank')
+    watch.warm({ atFire: true, heat: 0.8, state: 'Heating' })
+    watch.warm({ ...river, heat: 0.7 })
+    assert.ok(got('quench'))
+  })
+})
+
 test('the last steps of a scene load are not work by hand', () => {
   studio(({ watch, progress, done }) => {
     watch.tuned({ flow: 0, elevation: 57 }, m.defaults, undefined)

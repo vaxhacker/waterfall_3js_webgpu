@@ -178,10 +178,6 @@ export class CascadeLab extends LitElement {
       live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
     }
   })
-  private async snapshot(clipboard = false) {
-    const message = await this.lab.snapshot(clipboard)
-    if (/^PNG (saved|copied)/.test(message)) this.achievements.pictured(this.lab.live)
-  }
   private get index() {
     return this.lab.index
   }
@@ -330,7 +326,6 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private probing = false
-  private stickGlowing = false
   private reading: Reading | undefined
   private lastMark: Reading['world']
   private toggleProbe = () => {
@@ -1080,12 +1075,7 @@ export class CascadeLab extends LitElement {
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
       this.achievements.follow(this.lab.live)
-      const { hearth } = this.lab.sim
-      if (hearth.atFire && hearth.heat >= 0.5) this.stickGlowing = true
-      else if (hearth.state === 'Floating') {
-        if (this.stickGlowing) this.achievements.did('quench')
-        this.stickGlowing = false
-      } else if (hearth.heat < 0.2) this.stickGlowing = false
+      this.achievements.warm(this.lab.sim.hearth)
       this.requestUpdate()
     }
     this.lab.onLoading = (step, label) => {
@@ -1095,6 +1085,7 @@ export class CascadeLab extends LitElement {
       }
     }
     this.lab.onPlay = (play, live, stone) => this.achievements.played(play, live, stone)
+    this.lab.onPicture = (live) => this.achievements.pictured(live)
     this.lab.needsLiveReadout = () => this.math
     this.lab.onNotice = (message) => this.hint(message)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
@@ -1704,7 +1695,7 @@ export class CascadeLab extends LitElement {
           (target instanceof HTMLElement && target.isContentEditable) ||
           (command && document.getSelection()?.isCollapsed === false)) return
       e.preventDefault()
-      if (!e.repeat) void this.snapshot(true)
+      if (!e.repeat) void this.lab.snapshot(true)
       return
     }
     if (command) return
@@ -1877,7 +1868,7 @@ export class CascadeLab extends LitElement {
         if (!e.repeat) this.showMath()
         break
       case 'c':
-        if (!e.repeat && !e.shiftKey) void this.snapshot()
+        if (!e.repeat && !e.shiftKey) void this.lab.snapshot()
         break
       case '.':
         this.lab.step()
@@ -2005,7 +1996,7 @@ export class CascadeLab extends LitElement {
         ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
           @toggle-window=${this.toggleExplorer}></studio-launch>`}
         ${this.presenting ? nothing : this.appMenu(live)}
-        <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => void this.snapshot(true))}</span>
+        <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
         ${

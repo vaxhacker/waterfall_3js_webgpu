@@ -136,8 +136,11 @@ export const crafts = {
   macroRider(now, start) {
     if (!now.macroMap.length) return 0
     const before = macros(start).map(({ targets }) => new Set(targets.map(({ key }) => key)))
-    return macros(now).filter(({ targets }, i) => busy(now).some(([, bit]) => amountOf(now, macroKeys[i]!, bit)) &&
-      targets.filter(({ key }) => !before[i]?.has(key)).length >= 8).length
+    return macros(now).filter(({ targets }, i) => {
+      const knob = macroKeys[i]
+      return knob && busy(now).some(([, bit]) => amountOf(now, knob, bit)) &&
+        targets.filter(({ key }) => !before[i]?.has(key)).length >= 8
+    }).length
   },
   /** Kinds of thing in the scene that move a setting. */
   senses: added((s) => new Set(routed(s).filter((key) => amountOf(s, key, sidechain))

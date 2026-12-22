@@ -204,6 +204,8 @@ export class Lab {
   onCopyBlocked = (_file: File) => {}
   /** A pointer has splashed, poured, thrown or dropped something. */
   onPlay = (_play: Play, _live: Settings, _stone?: Body) => {}
+  /** Someone saved or copied the frame, with the settings in it. */
+  onPicture: (live: Settings) => void = () => {}
   private exporting = false
   private photoOpen = false
   private exposure: AbortController | undefined
@@ -850,6 +852,7 @@ export class Lab {
       if (!this.disposed) this.onCopyBlocked(file)
     })
     this.exporting = false
+    if (request.delivered) this.onPicture(this.live)
     if (!this.disposed) this.onNotice(message)
     return message
   }

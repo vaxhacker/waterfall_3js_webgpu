@@ -1,3 +1,4 @@
+import type { Hearth } from '../sim/hearth'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Settings } from '../sim/settings'
 import type { Tour } from '../sim/tours'
@@ -40,6 +41,7 @@ export class AchievementWatch implements ReactiveController {
   private timer = 0
   private untouched = 0
   private held = new Set<Deed>()
+  private glowing = false
   private measuring = 0
   /** What recipes have set since each scene loaded. */
   private readonly given = new WeakMap<Settings, Partial<Settings>>()
@@ -62,6 +64,7 @@ export class AchievementWatch implements ReactiveController {
     if (this.round === this.progress.round) return
     this.round = this.progress.round
     this.held.clear()
+    this.glowing = false
     this.stone = undefined
     this.untouched = 0
     const work = this.work()
@@ -151,6 +154,16 @@ export class AchievementWatch implements ReactiveController {
       stone.good = true
       this.progress.did('good-stone', this.round)
     }
+  }
+  /** Follow the stick. It counts when it goes from the fire to the river while
+   * it still glows. */
+  warm({ atFire, heat, state }: Pick<Hearth, 'atFire' | 'heat' | 'state'>) {
+    this.syncRound()
+    if (atFire && heat >= 0.5) this.glowing = true
+    else if (state === 'Floating') {
+      if (this.glowing) this.did('quench')
+      this.glowing = false
+    } else if (heat < 0.2) this.glowing = false
   }
   tuned(patch: Partial<Settings>, base: Settings, loaded: Settings | undefined) {
     this.syncRound()
