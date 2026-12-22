@@ -87,6 +87,17 @@ const blend: GPUBlendState = {
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
   return device.createBindGroupLayout({ entries })
 }
+type Effect = 'shadow' | 'scanShadow' | 'glisten' | 'leafEdges' | 'weather' | 'rayLight'
+/** The sun reaches every scene. The rest belongs to the scene of a plain visit. */
+export const commonEffects: readonly Effect[] = ['shadow', 'scanShadow']
+export const openingEffects: readonly Effect[] = ['glisten', ...commonEffects, 'weather', 'leafEdges', 'rayLight']
+
+/** Begin the shared passes, then whatever the opening scene is known to add. */
+export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects) {
+  const plan = pipelinePlan(device, format)
+  return { library: plan.library, shared: plan.prepare(false, effects) }
+}
+
 export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const F = GPUShaderStage.FRAGMENT,
     V = GPUShaderStage.VERTEX
@@ -539,7 +550,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       for (const pass of passes) built[pass] = variants.create(core[pass])
       return Object.assign(library, built)
     },
-    async prepare(serial = false) {
+    /** The browser compiles in this order, a few at a time. Put the scene's own
+     * effects behind the water, which takes longest. Serial compiles one shared
+     * pass after another and nothing else, for a phone's memory. */
+    async prepare(serial = false, first: readonly Effect[] = []) {
       if (!device.createRenderPipelineAsync) return this.now()
       const build = async (pass: Pass) => {
         const spec = core[pass]
@@ -556,7 +570,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       }
       if (serial) {
         for (const pass of passes) await build(pass)
-      } else await Promise.all(passes.map(build))
+      } else await Promise.all(passes.map((pass, i) => {
+        if (i === 2) for (const key of first) warm(key, effects[key])
+        return build(pass)
+      }))
       return Object.assign(library, built)
     },
   }

@@ -40,7 +40,7 @@ import { precipitationCount, surfaceWater } from '../sim/weather-input'
 import { riverVelocity, riverSurface, riverFlow, focalLength, focusDistance, weatherFrame } from '../sim/environment'
 import { fixtureData, galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
-import { pipelinePlan } from './pipelines'
+import { pipelinePlan, startPlan } from './pipelines'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
@@ -385,16 +385,15 @@ export class Renderer {
   }
   // With memory to spare, build the scene and compile the effects only it uses
   // while the shared passes compile. The first frame then has nothing to wait for.
-  static overlap(device: GPUDevice, format: GPUTextureFormat) {
-    const plan = pipelinePlan(device, format)
-    const shared = plan.prepare()
+  static overlap(device: GPUDevice, format: GPUTextureFormat, plan = startPlan(device, format)) {
+    const { library, shared } = plan
     return async (maps: GPUTexture, settings: Settings) => {
-      const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, plan.library))
+      const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, library))
       // Zone masks are variants of the finished passes.
       if (coverageUniforms(settings)[0]) await shared
       if ('createRenderPipelineAsync' in device) renderer.warm(settings, false)
       await shared
-      await plan.library.settled()
+      await library.settled()
       return renderer
     }
   }
