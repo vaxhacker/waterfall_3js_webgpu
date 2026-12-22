@@ -120,7 +120,7 @@ export async function themeTest() {
     assert.deepEqual(errors, [])
     assert.equal(result.restarts, 0, 'Changing theme restarted the open window animation')
     assert.equal(result.revealed, true)
-    assert.equal(Object.keys(result.bevels).length, 6)
+    assert.equal(Object.keys(result.bevels).length, 7)
     for (const [name, counts] of Object.entries(result.bevels))
       assert.deepEqual(counts, { shadows: 5, sizes: 1 }, name)
 
