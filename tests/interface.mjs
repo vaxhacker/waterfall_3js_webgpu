@@ -849,7 +849,14 @@ try {
           for (const tab of tabs.shadowRoot.querySelectorAll('[role="tab"]')) {
             tab.click()
             await device.updateComplete
-            await collect(view.shadowRoot)
+            // Each body brings its own controls.
+            const table = device.shadowRoot.querySelector('sky-table')
+            await table.updateComplete
+            for (const body of table.shadowRoot.querySelectorAll('button[data-body]')) {
+              body.click()
+              await device.updateComplete
+              await collect(view.shadowRoot)
+            }
           }
         }
       }

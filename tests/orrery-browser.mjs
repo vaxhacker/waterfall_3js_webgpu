@@ -19,17 +19,19 @@ export async function checkOrreryBrowser(page) {
     }))
   const initial = await state()
   await open()
-  await app.locator('orrery-compass svg').waitFor()
+  await app.locator('orrery-dial svg').waitFor()
   assert.deepEqual(await state(), initial)
   await shell.screenshot({ path: '.cache/orrery-window.png' })
   assert.equal(await shell.getAttribute('front'), '')
   const inspector = root.locator('flow-inspector')
-  for (const [tab,target] of [
-    ['Moon', '.moon'], ['Planet','.planet'], ['Clouds & rings','.rings'],
-    ['Extra suns','[data-body="B"]'], ['Extra suns','[data-body="C"]'], ['Great moon','[data-body="lunar"]'],
-  ]) {
-    await app.getByRole('tab', { name: tab, exact: true }).click()
-    await app.locator(target).first().waitFor({state:'visible'})
+  for (const view of ['Observatory', 'Clock', 'Orbit']) {
+    await app.getByRole('tab', { name: view, exact: true }).click()
+    for (const id of ['moon', 'planet', 'B', 'C', 'lunar', 'sun']) {
+      await app.locator(`sky-table button[data-body="${id}"]`).click()
+      if (view === 'Orbit') await app.locator(`section[data-body="${id}"]`).waitFor({ state: 'visible' })
+    }
+    // The window reads the real camera, so the frame is drawn on the sky.
+    if (view === 'Observatory') await app.locator('orrery-horizon .frame').waitFor({ state: 'attached' })
   }
   assert.deepEqual(await state(), initial)
   if (!await inspector.isVisible()) await root.getByRole('button',{name:'Simulation',exact:true}).click()
@@ -47,7 +49,8 @@ export async function checkOrreryBrowser(page) {
   assert.deepEqual(await state(), initial)
   await app.getByLabel('Orbit preset', { exact: true }).selectOption('Ring of fire')
   assert.equal(await button('Apply Orbit preset').count(), 0)
-  await app.getByText(/Solar eclipse 71\.4%/).waitFor()
+  await app.getByRole('tab', { name: 'Clock', exact: true }).click()
+  await app.getByText('Solar eclipse, 71.4% covered').waitFor()
   const changed = await state()
   assert.equal(changed.sound, initial.sound)
   assert.equal(changed.paused, initial.paused)

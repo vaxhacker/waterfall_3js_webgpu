@@ -1,41 +1,42 @@
-import { html, nothing, type TemplateResult } from 'lit'
+import { html, nothing, type PropertyValues, type TemplateResult } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { bearings, bodyFor, bodyStates, leadBody, orreryKeys, type Body } from './sky-bodies'
 import { sunRecipes, suns } from '../sim/suns'
-import { placementPrograms, skyboxEntry } from '../sim/skybox-programs'
+import { placementPrograms } from '../sim/skybox-programs'
 import { planetarium, planetariumRecipes } from '../sim/planetarium'
+import type { CameraRig } from '../sim/camera'
+import { emit } from './events'
+import type { Field } from './fields'
 import { revealSetting } from './reveal'
 import { alignMoon, matchCurrentSky } from '../sim/orrery'
 import { orreryPrograms } from '../sim/orrery-programs'
-import { controls, type Parameter, type Settings } from '../sim/settings'
-import { SettingsPanel, type Field } from './fields'
-import './orrery-compass'
+import type { Settings } from '../sim/settings'
+import { skyAt, skyMoves, type Sky } from '../sim/sky-state'
+import './orrery-clock'
+import './orrery-dial'
 import './orrery-discs'
+import './orrery-horizon'
+import { SkyPanel } from './sky-panel'
+import './sky-table'
+import './settings-details'
 import './studio-tabs'
 import './preset-picker'
 import styles from './styles/orrery.css'
 
-const tabs = [
-  { id: 'sun', label: 'Sun', help: 'Place the main sun and size its disc. SunO))) controls the light.' },
-  { id: 'moon', label: 'Moon', help: 'Position the moon, set its light and follow its phase.' },
-  { id: 'planet', label: 'Planet', help: 'Set the planet’s position, rotation, surface and light.' },
-  { id: 'weather', label: 'Clouds & rings', help: 'Model the planet’s atmosphere, storms and rings.' },
-  { id: 'suns', label: 'Extra suns', help: 'Place and color the second and third suns.' },
-  { id: 'lunar', label: 'Great moon', help: 'Place the independent large moon and light its surface.' },
+const views = [
+  { id: 'orbit', label: 'Orbit', help: 'See the bodies from above and move one along its path.' },
+  { id: 'observatory', label: 'Observatory', help: 'Look at the whole sky from the pool, including what the camera and the ground hide.' },
+  { id: 'clock', label: 'Clock', help: 'Run, reverse, hold or wind celestial time and find the next event.' },
 ] as const
-type Page = typeof tabs[number]['id']
+type View = typeof views[number]['id']
 type Side = TemplateResult
-type Layout = readonly [Side, Side]
 
-const clock = [
-  ['orreryDay', 'Day offset'], ['orreryRate', 'Clock rate'], ['orreryHour', 'Meridian'], ['orrerySpin', 'Spin'],
-  ['orreryLatitude', 'Latitude'], ['orreryBearing', 'North'], ['orreryTilt', 'Axial tilt'], ['orrerySeason', 'Season'],
-] as const
+/** Where each orbital control lives. Everything else belongs to a body. */
+const observerKeys = ['orreryLatitude', 'orreryBearing', 'orreryHour', 'orreryTilt'] as const
+const clockKeys: readonly Field[] = ['orreryRate', 'orreryDay', 'orrerySpin', 'orreryTide']
 const clouds = ['limbPower', 'limbHue', 'limbWidth', 'limbSunset', 'cloudCover', 'cloudHue', 'cloudSpeed', 'cloudScale', 'zonalBands'] as const
 const rings = ['rings', 'ringTilt', 'ringPitch', 'ringSpan', 'ringHue', 'ringShade'] as const
 const storms = ['stormEye', 'stormLongitude', 'stormLatitude'] as const
-const weather = new Set<Field>([...clouds, ...rings, ...storms])
 const omitAir = ['aerialHaze', 'hazeHue', 'hazeAltitude', 'hazeClouds'] as const
 const equivalents: Partial<Record<Field, Field>> = {
   planet: 'orreryPlanetRadius', moon: 'orreryMoonRadius', sunRadius: 'orrerySun', sun: 'orreryBearing',
@@ -51,68 +52,75 @@ const orbitalPlanets = Object.entries(planetariumRecipes).map(([name, spec]) => 
   return { name, patch: { ...surface, orreryPlanetRadius: planet } }
 })
 
-export class OrreryStudio extends SettingsPanel {
+const names: Readonly<Record<Body, string>> = { sun: 'Sun', moon: 'Moon', planet: 'Planet', B: 'Sun B', C: 'Sun C', lunar: 'Great moon' }
+
+/** Say what a change of motion did to the visible sky. */
+function report(before: Sky, after: Sky) {
+  const moves = skyMoves(before, after).map(({ id, degrees, size }) => degrees > .05
+    ? `${names[id]} moved ${degrees < 10 ? degrees.toFixed(1) : degrees.toFixed(0)}°`
+    : `${names[id]} is ${Math.abs(size).toFixed(1)}° ${size > 0 ? 'wider' : 'narrower'}`)
+  const { orbit } = after
+  if (!orbit) return `Back to the hand-placed sky. ${moves.length ? moves.join(', ') : 'Nothing moved'}.`
+  // By hand the Sun shines whatever covers it. In orbit it can be eclipsed.
+  const shade = orbit.daylight < .995 && after.bodies.sun.on ? ` The orbits now let ${(orbit.daylight * 100).toFixed(0)}% of the sunlight through.` : ''
+  return `Orbits engaged. ${moves.length ? moves.join(', ') + '.' : 'Every body is where you left it.'}${shade}`
+}
+type Notice = { text: string, patch: Partial<Settings>, undo: Partial<Settings> }
+const same = (a: unknown, b: unknown) => a === b || typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) < 1e-5
+
+export class OrreryStudio extends SkyPanel {
   static override properties = {
-    running: { type: Boolean }, readTime: { attribute: false }, live: { attribute: false },
-    page: { state: true }, star: { state: true },
+    ...super.properties, rig: { attribute: false },
+    view: { state: true }, body: { state: true }, notice: { state: true },
   }
   static override styles = [...super.styles, styles]
-  declare running?: boolean
-  declare readTime?: () => number
-  declare live?: Settings
-  declare private page: Page
-  declare private star: 'B' | 'C'
+  /** The scene camera, to mark its frame on the sky. */
+  declare rig?: CameraRig | undefined
+  declare private view: View
+  declare private body: Body
+  declare private notice: Notice | undefined
 
   constructor() {
     super()
-    this.page = 'sun'
-    this.star = 'B'
-    this.compactSliders = true
+    this.view = 'orbit'
+    this.body = 'sun'
   }
   private get orbit() { return this.settings.orreryEnabled }
   private get phases() { return !this.orbit || this.settings.orreryPhaseLock }
-  private get target(): Body {
-    return this.page === 'weather' ? 'planet' : this.page === 'suns' ? this.star : this.page
-  }
 
-  private selectBody(id: Body) {
-    if (id === 'B' || id === 'C') {
-      this.page = 'suns'
-      this.star = id
-    } else this.page = id
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (!this.hasUpdated) this.body = leadBody(this.settings)
+    if (!changed.has('settings')) return
+    // A later edit, preset or scene took over. Going back now would mix the two.
+    const s = this.settings, made = Object.entries(this.notice?.patch ?? {}) as [keyof Settings, unknown][]
+    if (made.some(([key, value]) => !same(s[key], value))) this.notice = undefined
   }
-  protected override willUpdate() {
-    if (!this.hasUpdated) this.selectBody(leadBody(this.settings))
+  /** Turn to the view and body that hold a control, without an edit. */
+  private turnTo(field: Field) {
+    if ((observerKeys as readonly Field[]).includes(field)) this.view = 'observatory'
+    else if (clockKeys.includes(field)) this.view = 'clock'
+    else if (field !== 'orreryEnabled') {
+      if (this.view === 'clock') this.view = 'orbit'
+      const body = bodyFor(field) ?? (['worldSunHeight', 'orreryPhaseLock', 'orreryShadow'].includes(field) ? 'moon'
+        : field === 'orrerySeason' ? 'sun' : undefined)
+      if (body) this.body = body
+    }
   }
   async reveal(field: Field) {
     if (!orreryKeys.includes(field)) return false
-    const body = bodyFor(field)
-    if (weather.has(field)) this.page = 'weather'
-    else if (field === 'worldSunHeight' || field === 'orreryPhaseLock' ||
-      (!this.phases && equivalents[field] === 'orreryPhaseLock')) this.page = 'moon'
-    else if (body) this.selectBody(body)
-    await this.updateComplete
-    if (await revealSetting(this, field)) return true
-    return revealSetting(this, this.orbit ? equivalents[field] ?? 'orreryEnabled' : 'orreryEnabled')
+    // In orbit a hand-set position has a stand-in. By hand, every orbital
+    // dial waits behind the switch that engages the orbits.
+    const waits = !this.orbit && field.startsWith('orrery')
+    const target = waits ? 'orreryEnabled' : field
+    for (const key of [target, this.orbit ? equivalents[field] : undefined, 'orreryEnabled'] as const) {
+      if (!key) continue
+      this.turnTo(key)
+      await this.updateComplete
+      if (await revealSetting(this, key)) return true
+    }
+    return false
   }
 
-  private knob(key: Parameter, label: string = controls[key][0], rotary = false) {
-    const s = this.live ?? this.settings
-    const [name, , , , unit] = controls[key]
-    const mapped = this.settings.routes[key] || s[key] !== this.settings[key]
-    const value = Number(s[key].toFixed(5)) + unit
-    const hint = skyboxEntry(key, s)?.hint
-    return html`<div class=${rotary ? 'dial' : 'rail'} ?data-idle=${!!hint}>
-      ${this.slider(key, label, undefined, rotary)}
-      ${mapped ? html`<output aria-live="off" data-tip=${name + ' · live ' + value}>→ ${value}</output>` : nothing}
-    </div>`
-  }
-  private rails(keys: readonly Parameter[]) {
-    return repeat(keys, key => key, key => this.knob(key))
-  }
-  private pair(a: Parameter, b: Parameter, first: string, second: string) {
-    return html`<div class="pair">${this.knob(a, first, true)}${this.knob(b, second, true)}</div>`
-  }
   private place(body: 'moon' | 'planet') {
     const moon = body === 'moon'
     const title = moon ? 'Moon' : 'Planet'
@@ -123,7 +131,7 @@ export class OrreryStudio extends SettingsPanel {
       ${this.knob(`orrery${title}Inclination`, 'Inclination')}
       ${this.knob(`orrery${title}Node`, 'Ascending node')}
       ${this.knob(`orrery${title}Peri`, 'Periapsis')}
-      ${moon ? this.knob('orreryTide', 'Pool tide') : this.toggle('Solar orbit', 'orrerySolar', { text: true })}`
+      ${moon ? nothing : this.toggle('Solar orbit', 'orrerySolar', { text: true })}`
     return html`
       ${this.pair(bearings[body], moon ? 'moonY' : 'latitude', 'Azimuth', 'Altitude')}
       ${this.knob(body, title + ' radius')}
@@ -135,23 +143,27 @@ export class OrreryStudio extends SettingsPanel {
       ${contents}
     </section>`
   }
+  private get placed() { return this.orbit ? 'Orbit' : 'Place' }
+  private link(app: 'suno' | 'skybox', text: string) {
+    return html`<button type="button" class="link" @click=${() => emit(this, 'open-instrument', app)}>${text}</button>`
+  }
 
-  private solar(): Layout {
-    const s = this.live ?? this.settings
-    return [
-      this.panel('sun', 'Sun position', html`
-        ${this.orbit ? this.pair('orrerySun', 'orreryYear', 'Sun radius', 'Year length') :
+  private solar(): Side {
+    const s = this.shown
+    return html`
+      ${this.panel('sun', this.placed, html`
+        ${this.orbit ? html`${this.pair('orrerySun', 'orrerySeason', 'Sun radius', 'Season')}${this.knob('orreryYear', 'Year length')}` :
           html`${this.pair('sun', 'elevation', 'Sun bearing', 'Sun height')}${this.knob('sunRadius', 'Sun radius')}`}
-      `, s.sunlight ? '' : 'Light off'),
-      this.panel('sizes', 'Angular radii', html`
+        ${this.link('suno', 'Sunlight and halo in SunO)))')}
+      `, s.sunlight ? '' : 'Light off')}
+      ${this.panel('sizes', 'Sizes compared', html`
         <orrery-discs .settings=${s} .readTime=${this.readTime} .running=${this.running}></orrery-discs>
-      `),
-    ]
+      `)}`
   }
 
   private align(elongation: number) {
-    const s = this.live ?? this.settings
-    const patch = alignMoon(s, this.readTime?.() ?? 0, elongation)
+    const s = this.shown
+    const patch = alignMoon(s, this.seconds, elongation)
     const same = (key: keyof typeof patch) => Math.abs(s[key] - patch[key]) < 1e-10
     if (!s.orreryPhaseLock && same('orreryMoonMean') && same('orreryMoonNode')) return
     this.tune({ ...patch, orreryPhaseLock: false })
@@ -159,160 +171,190 @@ export class OrreryStudio extends SettingsPanel {
   private alignButton(label: string, elongation: number, target: string) {
     const help = 'Set the Moon’s angle and ascending node to ' + target + '. Use orbital phases and keep the clock speed.'
     return html`<button type="button" aria-description=${help} data-tip=${help}
-      ?disabled=${!(this.live ?? this.settings).orreryMoonRadius} @click=${() => this.align(elongation)}>${label}</button>`
+      ?disabled=${!this.shown.orreryMoonRadius} @click=${() => this.align(elongation)}>${label}</button>`
   }
-  private moon(): Layout {
-    const s = this.live ?? this.settings
-    return [
-      this.panel('moon', 'Moon', html`
-        ${this.control('moonType')}
+  private moon(): Side {
+    const s = this.shown
+    return html`
+      ${this.panel('moon', this.placed, html`
         ${this.place('moon')}
         ${this.orbit ? nothing : this.pair('moonPhase', 'worldSunHeight', 'Lunar phase', 'Sun latitude')}
-      `, bodyStates(s).moon.visible ? '' : 'Radius off'),
-      this.panel('moonlight', 'Moonlight', html`
+      `, bodyStates(s).moon.visible ? '' : 'Radius off')}
+      ${this.panel('moonlight', 'Face', html`
+        ${this.control('moonType')}
         ${this.pair('moonLight', 'moonShafts', 'Moonlight', 'Moon beams')}
         ${this.rails(['craters', 'moonClearance'])}
         ${this.orbit ? html`
           <h3>Phase</h3>
           ${this.toggle('Manual phases', 'orreryPhaseLock', { text: true })}
           ${this.phases ? this.rails(['moonPhase', 'worldSunHeight']) : this.knob('orreryShadow', 'Host shadow')}
-          <div class="align">
+          <div class="align" role="group" aria-label="Move the Moon to a phase"><span>Move Moon to</span>
             ${this.alignButton('New', 0, 'the Sun for a possible eclipse')}
             ${this.alignButton('Half', 90, 'first quarter')}
             ${this.alignButton('Full', 180, 'opposition for a possible lunar eclipse')}
           </div>` : nothing}
-      `, bodyStates(s).moon.visible ? '' : 'Moon hidden'),
-    ]
+      `, bodyStates(s).moon.visible ? '' : 'Moon hidden')}`
   }
-  private planet(): Layout {
-    const s = this.live ?? this.settings
-    return [
-      this.panel('planet', 'Planet', html`
-        ${this.control('planetType')}
+  private planet(): Side {
+    const s = this.shown
+    return html`
+      ${this.panel('planet', this.placed, html`
         ${this.place('planet')}
         ${this.phases ? this.knob('planetPhase', 'Planet phase') : nothing}
         ${this.orbit ? nothing : this.pair('rotation', 'worldFlattening', 'Rotation', 'Flattening')}
-      `, bodyStates(s).planet.visible ? '' : 'Radius off'),
-      this.panel('surface', 'Surface', html`
+      `, bodyStates(s).planet.visible ? '' : 'Radius off')}
+      ${this.panel('surface', 'Surface', html`
+        ${this.control('planetType')}
         ${this.rails(['worldPower', 'planetLight', 'worldHue', 'worldTint', 'worldNight'])}
         ${this.orbit ? html`${this.knob('rotation', 'Globe rotation')}${this.knob('worldFlattening')}` : nothing}
-        <h3>Globe</h3>
-        ${this.rails(['earthLongitude', 'earthTilt', 'earthClouds', 'earthLights'])}
-      `),
-    ]
+      `)}
+      <div class="more">
+        <settings-details heading="Globe">${this.rails(['earthLongitude', 'earthTilt', 'earthClouds', 'earthLights'])}</settings-details>
+        <settings-details heading="Atmosphere">${this.rails(clouds.slice(0, 4))}</settings-details>
+        <settings-details heading="Clouds">${this.rails(clouds.slice(4))}</settings-details>
+        <settings-details heading="Rings">${this.rails(rings)}</settings-details>
+        <settings-details heading="Cyclone">${this.rails(storms)}</settings-details>
+      </div>`
   }
-  private weather(): Layout {
-    return [
-      this.panel('clouds', 'Atmosphere', html`
-        ${this.rails(clouds.slice(0, 4))}
-        <h3>Clouds</h3>
-        ${this.rails(clouds.slice(4))}
-      `),
-      this.panel('rings', 'Rings', html`
-        ${this.rails(rings)}
-        <h3>Cyclone</h3>
-        ${this.rails(storms)}
-      `),
-    ]
+  private companion(id: 'B' | 'C'): Side {
+    const s = this.shown
+    return html`
+      ${this.panel(id, this.placed, html`
+        ${this.pair(bearings[id], `sun${id}Alt`, 'Azimuth', 'Altitude')}
+        ${this.knob(`sun${id}Size`, 'Radius')}
+        ${this.orbit ? this.knob(`sun${id}Track`, 'Tracking') : nothing}
+      `, s[`sun${id}Power`] ? '' : 'Light off')}
+      ${this.panel('light', 'Light', html`
+        ${this.pair(`sun${id}Power`, `sun${id}Spill`, 'Brightness', 'Sunlight')}
+        ${this.knob(`sun${id}Halo`, 'Corona')}
+        ${this.knob(`sun${id}Tint`, 'Saturation')}
+        ${this.knob(`sun${id}Hue`, 'Hue')}
+      `)}`
   }
-  private companion(id: 'B' | 'C') {
-    const s = this.live ?? this.settings
-    return this.panel(id, 'Sun ' + id, html`
-      ${this.pair(bearings[id], `sun${id}Alt`, 'Azimuth', 'Altitude')}
-      ${this.knob(`sun${id}Power`, 'Brightness')}
-      ${this.knob(`sun${id}Size`, 'Radius')}
-      ${this.knob(`sun${id}Halo`, 'Corona')}
-      ${this.knob(`sun${id}Spill`, 'Sunlight')}
-      ${this.knob(`sun${id}Tint`, 'Saturation')}
-      ${this.knob(`sun${id}Hue`, 'Hue')}
-      ${this.orbit ? this.knob(`sun${id}Track`, 'Tracking') : nothing}
-    `, s[`sun${id}Power`] ? '' : 'Light off')
-  }
-  private lunar(): Layout {
-    const s = this.live ?? this.settings
-    return [
-      this.panel('lunar', 'Great moon', html`
+  private lunar(): Side {
+    const s = this.shown
+    return html`
+      ${this.panel('lunar', this.placed, html`
         ${this.pair('lunarAzimuth', 'lunarElevation', 'Azimuth', 'Altitude')}
         ${this.knob('lunarRadius', 'Radius')}
         ${this.orbit ? this.knob('orreryLunarTrack', 'Tracking') : nothing}
         ${this.pair('lunarPhase', 'lunarRoll', 'Phase', 'Rotation')}
         ${this.knob('lunarRelief')}
-      `, s.lunarRadius ? '' : 'Radius off'),
-      this.panel('glow', 'Moonlight', html`
+      `, s.lunarRadius ? '' : 'Radius off')}
+      ${this.panel('glow', 'Moonlight', html`
         ${this.pair('lunarPower', 'lunarHalo', 'Radiance', 'Corona')}
         ${this.pair('lunarHue', 'lunarAsh', 'Hue', 'Earthshine')}
         ${this.knob('lunarCloud')}
         ${this.knob('lunarSpill', 'Light on falls')}
-      `),
-    ]
+      `)}`
   }
 
-  private layout(): Layout {
-    switch (this.page) {
+  private controlsFor(body: Body): Side {
+    switch (body) {
       case 'sun': return this.solar()
       case 'moon': return this.moon()
       case 'planet': return this.planet()
-      case 'weather': return this.weather()
-      case 'suns': return [this.companion('B'), this.companion('C')]
       case 'lunar': return this.lunar()
+      default: return this.companion(body)
     }
   }
   private presets() {
-    switch (this.page) {
+    switch (this.body) {
       case 'sun': return this.orbit ? nothing : html`<preset-picker instant compact subject="Position"
         .settings=${this.settings} .recipes=${placementPrograms}
         hint="Set only the bearing, altitude and size of the main sun."></preset-picker>`
-      case 'planet':
-      case 'weather': return html`<preset-picker instant compact subject="Planetarium" .settings=${this.settings}
+      case 'planet': return html`<preset-picker instant compact subject="Planetarium" .settings=${this.settings}
         .recipes=${this.orbit ? orbitalPlanets : planetariumRecipes} .preserve=${omitAir}
         .base=${planetarium.defaults}></preset-picker>`
-      case 'suns': return html`<preset-picker instant compact subject="Suns" .settings=${this.settings}
+      case 'B':
+      case 'C': return html`<preset-picker instant compact subject="Suns" .settings=${this.settings}
         .recipes=${sunRecipes} .base=${suns.defaults}></preset-picker>`
       default: return nothing
     }
   }
-  private changeMode(orbit: boolean) {
+
+  private engage(orbit: boolean) {
     if (orbit === this.orbit) return
-    this.tune(orbit ? matchCurrentSky(this.settings, this.readTime?.() ?? 0) : { orreryEnabled: false })
+    const s = this.settings, seconds = this.seconds
+    const patch: Partial<Settings> = orbit ? matchCurrentSky(s, seconds) : { orreryEnabled: false }
+    const undo = Object.fromEntries(Object.keys(patch).map(key => [key, s[key as keyof Settings]])) as Partial<Settings>
+    this.notice = { patch, undo, text: report(skyAt(s, seconds), skyAt({ ...s, ...patch }, seconds)) }
+    this.tune(patch)
   }
   private motionSwitch() {
     return html`<div class="motion" role="radiogroup" aria-label="Motion">
       ${[false, true].map(enabled => html`<label>
         <input type="radio" name="motion" data-setting="orreryEnabled"
-          aria-label=${enabled ? 'Orbit' : 'Manual'}
-          aria-description=${enabled ? 'Match current positions and advance the orbital clock.' : 'Restore hand-placed positions.'}
+          aria-label=${enabled ? 'In orbit' : 'Placed by hand'}
+          aria-description=${enabled ? 'Engage the orbits from the positions you see now.' : 'Return every body to its hand-placed position.'}
           .checked=${enabled === this.orbit}
-          @change=${() => this.changeMode(enabled)}>
-        <span>${enabled ? 'Orbit' : 'Manual'}</span>
+          @change=${() => this.engage(enabled)}>
+        <span>${enabled ? 'In orbit' : 'By hand'}</span>
       </label>`)}
     </div>`
   }
+  /** One line says who moves the sky. After a change of motion it says
+   * what that did, with a way back. The line keeps its height. */
+  private state() {
+    const s = this.shown, { notice } = this
+    const drifts = [s.moon && s.moonSpeed ? 'Moon' : '', s.planet && s.orbitSpeed ? 'planet' : ''].filter(Boolean).join(' and ')
+    const [title, text] = !s.orreryEnabled ? ['Hand-placed', drifts ? `The ${drifts} drift${drifts.includes(' and ') ? '' : 's'} at a set speed.` : 'Every body stays where you put it.']
+      : !s.orreryRate ? ['Held', 'The orbits are engaged and time is held.']
+      : !this.running ? ['Waiting', 'The orbits run again when the waterfall does.']
+      : [s.orreryRate > 0 ? 'Running' : 'Reversing', `Celestial time runs ${s.orreryRate > 0 ? 'forward' : 'backward'}.`]
+    return html`<p class="state" ?data-orbit=${s.orreryEnabled} role="status"><b>${title}</b><span>${notice?.text ?? text}</span>
+      ${notice ? html`<button type="button" class="link" @click=${() => {
+        this.notice = undefined
+        this.tune(notice.undo)
+      }}>Undo</button>` : nothing}</p>`
+  }
+  private caption() {
+    const s = this.shown
+    if (this.view === 'observatory') return html`0° is behind the falls. ${this.rig ? 'The pale outline is the camera’s frame. ' : ''}Cliffs and cloud can still hide a body.
+      ${this.orbit ? 'The dotted line is its path over one turn of the sky.' : ''}`
+    if (this.view === 'clock') return this.orbit ? 'The blue hand crosses 24 hours in one model day. Drag the ring to wind time either way.' : 'The clock starts when the orbits are engaged.'
+    if (!this.orbit) return 'Seen from above, schematic. 0° is behind the falls. Distance from the center has no meaning.'
+    const tilt = this.body === 'moon' ? s.orreryMoonInclination : this.body === 'planet' ? s.orreryPlanetInclination : 0
+    const slope = Math.min(tilt, 180 - tilt)
+    return `Schematic, not to scale.${tilt ? ' ◆ ascending node ● nearest point.' : ' Seen from above.'}${
+      slope > 20 ? ` This path tilts ${slope.toFixed(0)}°, so bodies aligned here may not align in the sky.` : ''}`
+  }
+  private stage() {
+    const s = this.shown
+    const camera = this.rig?.camera
+    return html`<main @select-body=${(event: CustomEvent<Body>) => { this.body = event.detail }}>
+      ${this.view === 'observatory'
+        ? html`<orrery-horizon .settings=${s} .base=${this.settings} .selected=${this.body} .camera=${camera}
+            .readTime=${this.readTime} .running=${this.running}></orrery-horizon>`
+        : html`<orrery-dial .settings=${s} .base=${this.settings} .selected=${this.body} .clock=${this.view === 'clock'}
+            .readTime=${this.readTime} .running=${this.running}></orrery-dial>`}
+      <p class="caption">${this.caption()}</p>
+      <sky-table .settings=${s} .selected=${this.body} .camera=${camera} .readTime=${this.readTime} .running=${this.running}></sky-table>
+    </main>`
+  }
+  private side() {
+    if (this.view === 'clock') return html`<orrery-clock .settings=${this.settings} .live=${this.live} .pins=${this.pins}
+      .running=${this.running} .readTime=${this.readTime} @engage-orbits=${() => this.engage(true)}></orrery-clock>`
+    return html`
+      ${this.view === 'observatory' && this.orbit ? html`<section class="observer" aria-label="Observer"><h3>Where you stand</h3>
+        <div class="four">${this.knob('orreryLatitude', 'Latitude', true)}${this.knob('orreryBearing', 'North', true)}
+          ${this.knob('orreryHour', 'Meridian', true)}${this.knob('orreryTilt', 'Axial tilt', true)}</div></section>` : nothing}
+      <div class="subject"><h2>${names[this.body]}</h2><div class="program">${this.presets()}</div></div>
+      ${keyed(this.body, html`<div class="sections">${this.controlsFor(this.body)}</div>`)}`
+  }
 
   protected override render() {
-    const [left, right] = this.layout()
-    const s = this.live ?? this.settings
     return html`<div class="instrument">
       <header>
-        <div class="title"><small>Antikythera</small><strong>Orrery</strong></div>
+        <div class="title"><small>Astronomical clock</small><strong>Orrery</strong></div>
         ${this.motionSwitch()}
         <preset-picker instant compact subject="Orbit" .settings=${this.settings} .recipes=${orreryPrograms}></preset-picker>
-        <div class="program">${this.presets()}</div>
+        ${this.state()}
       </header>
-      <studio-tabs label="Celestial controls" .tabs=${tabs} .selected=${this.page}
-        @change-view=${(e: CustomEvent<Page>) => { this.page = e.detail }}>
-        <div class="work">
-          ${keyed(this.page, left)}
-          <main>
-            <orrery-compass .settings=${s} .base=${this.settings} .selected=${this.target}
-              @select-body=${(event: CustomEvent<Body>) => this.selectBody(event.detail)}
-              .readTime=${this.readTime} .running=${this.running}></orrery-compass>
-          </main>
-          ${keyed(this.page, right)}
-        </div>
+      <studio-tabs label="Views" .tabs=${views} .selected=${this.view}
+        @change-view=${(e: CustomEvent<View>) => { this.view = e.detail }}>
+        <div class="work">${this.stage()}<div class="side">${this.side()}</div></div>
       </studio-tabs>
-      ${this.orbit ? html`<footer aria-label="Time and observer">
-        ${clock.map(([key, label]) => this.knob(key, label, true))}
-      </footer>` : nothing}
     </div>`
   }
 }

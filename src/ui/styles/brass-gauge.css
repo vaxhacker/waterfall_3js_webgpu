@@ -1,0 +1,6 @@
+:host { display: block; min-width: 0; }
+div { display: grid; grid-template-columns: 1fr auto; column-gap: 6px; align-items: baseline; font: 12px/1.35 var(--desk-font, system-ui), sans-serif; }
+svg { grid-column: 1 / -1; width: 100%; max-width: 168px; justify-self: center; display: block; }
+text { font: 500 9.5px Didot, 'Bodoni 72', Georgia, serif; text-anchor: middle; fill: #2a211a; }
+strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (forced-colors: active) { div { border: 1px solid CanvasText; } }
