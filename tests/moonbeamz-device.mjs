@@ -193,6 +193,7 @@ export async function checkMoonbeamz(page) {
       })
       assert.deepEqual(issues, [], 'overflow at ' + width)
     }
+    console.log('Moonbeamz sky states, grips, lamps, presets, links, modulation and layout passed')
   } finally {
     await view.evaluate(el => el.remove())
     await page.setViewportSize(size)
