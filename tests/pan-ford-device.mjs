@@ -53,6 +53,9 @@ export async function checkPanFord(page) {
 
     // A first preset makes a silent instrument audible, a second keeps its level.
     const picker = host.getByRole('combobox', { name: 'PAN•FORD preset' })
+    await picker.selectOption('Slow ford')
+    assert.ok(await read('audioPanFord') > 0, 'the values a new scene starts with can be chosen')
+    await host.evaluate(el => { el.settings = { ...el.settings, audioPanFord: 0 } })
     await picker.selectOption('Low water dub')
     const level = await read('audioPanFord')
     assert.ok(level > 0)

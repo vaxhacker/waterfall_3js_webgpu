@@ -3,6 +3,7 @@ import { figures, panFord, panFordPresets, tails } from '../sim/pan-ford-design'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { monitorStatus } from './monitor-status'
+import { matchesRecipe } from './preset-picker'
 import { StrikePanel } from './strike-panel'
 import './choice-rail'
 import './ford-glass'
@@ -10,10 +11,12 @@ import './knob-bay'
 import styles from './styles/pan-ford.css'
 
 // A preset describes a sound, not how loud it sits in this scene. Only a
-// silent instrument is raised, so the first choice can be heard.
+// silent instrument is raised, so the first choice can be heard. A new scene
+// already holds the first preset's values: do not call that chosen while silent.
 const audible = 36
 const recipes = panFordPresets.map(({ patch, ...preset }) => ({
   ...preset, patch,
+  matches: (s: Settings) => s.audioPanFord > 0 && matchesRecipe(s, patch),
   resolve: (s: Settings) => s.audioPanFord > 0 ? patch : { ...patch, audioPanFord: audible },
 }))
 const intervals = figures.map(({ name }) => name)
