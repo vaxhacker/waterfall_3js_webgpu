@@ -1,0 +1,29 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+preset-picker {
+  display: block;
+  margin-bottom: 8px;
+}
+/* Stays in view while the sliders scroll beneath it. */
+curtain-section {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: clamp(160px, 36dvh, 320px);
+  margin-bottom: 12px;
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+footer button {
+  min-height: 36px;
+  padding: 5px 12px;
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  curtain-section { height: clamp(150px, 23dvh, 220px); }
+}

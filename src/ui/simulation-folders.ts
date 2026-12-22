@@ -31,7 +31,7 @@ import { veilBank } from './veil'
 import { webBank } from './vr-world'
 import { bowReading, lightBank } from './water-light'
 import { waterfrontBank } from './waterfront'
-import { sprayBank } from './whitewater'
+import { whitewaterFolder } from './whitewater'
 import { materialSends } from './zone-sends'
 import './branch-score'
 import './fire'
@@ -119,7 +119,7 @@ export abstract class SimulationPanel extends SettingsPanel {
       { title: 'Pressure & flight', body: (p) => html`<flight-pressure .settings=${p.settings} .pins=${p.pins}></flight-pressure>` },
       { title: 'Falling water', body: (p) => p.bank(nappeBank) },
       { title: 'Water light & rainbows', body: (p) => p.bank(lightBank, html`<small slot="bow-angle">${bowReading(p.settings)}</small>`) },
-      { title: 'Whitewater', body: (p) => p.bank(sprayBank) },
+      { title: 'Whitewater', body: (p) => whitewaterFolder.map((spec) => p.bank(spec)) },
       { title: 'Spray & droplets', body: (p) => html`
         ${p.sliders('splashSize', 'crown', 'foam', 'spray', 'discharge')}
         <button class="replay" @click=${() => emit(p, 'open-instrument', 'droplets')}
