@@ -34,9 +34,46 @@ search-field {
 tag-shelf {
   flex: none;
 }
+.panes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+.panes[data-wide] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 40%);
+  gap: 14px;
+}
 studio-tabs {
   flex: 1;
   --tab-basis: auto;
+}
+aside {
+  position: relative;
+  flex: none;
+  max-height: 46%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
+  padding: 10px 6px 8px 2px;
+  border-top: var(--ui-stroke);
+}
+.panes[data-wide] aside {
+  max-height: none;
+  padding: 4px 6px 8px 14px;
+  border-top: 0;
+  border-left: var(--ui-stroke);
+}
+.shut {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  float: right;
+  width: 28px;
+  min-height: 28px;
 }
 .view {
   display: grid;
