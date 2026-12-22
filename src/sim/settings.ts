@@ -9,6 +9,7 @@ import { carryForecast, cycleDefaults, schedule } from './forecast-cycle'
 import { diveDefaults, diveDials } from './dive-design'
 import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
+import { moonlight } from './moonlight'
 import { lensDefaults, lensControls, type lensProfiles, type opticalFilters } from './lens'
 import { mixtureDefaults, mixtureControls } from './liquid-mix'
 import { nozzle } from './nozzle'
@@ -144,6 +145,7 @@ export const motionDefaults = {
   ...oilDefaults,
   ...skyDefaults,
   ...illuminationDefaults,
+  ...moonlight.defaults,
   ...cycleDefaults,
   ...diveDefaults,
   ...frameDefaults,
@@ -591,6 +593,7 @@ export const controls = {
   ...oilControls,
   ...skyControls,
   ...illuminationControls,
+  ...moonlight.controls,
   ...schedule.controls,
   ...diveDials.controls,
   ...frameControls,
