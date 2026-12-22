@@ -315,3 +315,38 @@ test('each problem with GitHub has its own plain message', async () => {
   const broken = new Response(new ReadableStream({ pull: controller => controller.error(new Error('gone')) }))
   await fails(() => read(broken), /could not be reached/)
 })
+
+test('pack export enforces the same tour, combined stop and file limits as Open', async () => {
+  const one = { ...custom(), cues: [custom().cues[0]] }
+  const buildPack = tours => m.packText({ tours, favorites: [] })
+  const hundred = Array.from({ length: 100 }, (_, i) => ({ ...one, name: 'Trip ' + i }))
+  assert.equal(m.readDocument(buildPack(hundred)).tours.length, 100)
+  await fails(() => buildPack([...hundred, one]), /100 tours/)
+  const thousand = { ...one, cues: Array(1000).fill(one.cues[0]) }
+  const valid = buildPack([thousand, thousand])
+  assert.equal(m.readDocument(valid).tours.length, 2)
+  await fails(() => buildPack([thousand, thousand, one]), /2000 stops/)
+  await fails(() => buildPack([{ ...one, cues: Array(2001).fill(one.cues[0]) }]), /2000 stops/)
+  await fails(() => m.packText({ tours: [], favorites: ['雪'.repeat(Math.ceil(m.maxDocument / 3))] }), /8 MB/)
+})
+
+test('a saved tour and its compact Gist both fit the reader, including UTF-8 bytes', async () => {
+  const tour = m.parseTour(JSON.stringify(custom()))
+  const credit = { title: 'After rain', by: 'Ada' }
+  const large = { ...tour, cues: Array(2001).fill(tour.cues[0]) }
+  for (const format of ['file', 'gist']) {
+    const text = m.tourText(tour, credit, format)
+    assert.equal(m.readDocument(text).by, 'Ada')
+    assert.ok(m.sameTour(m.readDocument(text).tours[0], tour))
+    await fails(() => m.tourText(large, credit, format), /2000 stops/)
+  }
+  const padding = '水'.repeat(Math.ceil(m.maxDocument / 3))
+  await fails(() => m.sceneText(JSON.stringify({ notes: padding })), /8 MB/)
+  await fails(() => m.tourText({ ...tour, name: padding }, credit, 'file'), /8 MB/)
+  const edited = tour.cues[1]
+  const count = Math.ceil(m.maxDocument / JSON.stringify(edited, null, 2).length)
+  const long = { ...tour, cues: Array(count).fill(edited) }
+  const compact = m.tourText(long, credit, 'file')
+  assert.equal(JSON.parse(compact).shots.length, count)
+  assert.ok(m.sameTour(m.readDocument(compact).tours[0], long))
+})

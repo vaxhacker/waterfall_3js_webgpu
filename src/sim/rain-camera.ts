@@ -102,6 +102,7 @@ export const rainCamera: ReelScene[] = [
     options: {
       ...camera,
       ...rainMix.milkweed,
+      rockSpray: 1,
       theme: 'Canopy',
       glassTint: 142,
       accentHue: 54,

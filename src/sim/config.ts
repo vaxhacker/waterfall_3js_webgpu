@@ -30,6 +30,7 @@ import { dyeFeeds } from './dye'
 import { waterfallShapes } from './designer'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
+import { laterDefaults } from './rock-spray'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -214,7 +215,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...laterDefaults, ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -234,7 +235,7 @@ export function validateSettings(input: unknown): Settings {
     filmBypass: defaults.filmBypass,
     ...palace.defaults,
     ...lava.defaults, ...ingredientDials.defaults,
-    ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...returnPower(values), ...values,
+    ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...laterDefaults, ...returnPower(values), ...values,
   }
   inheritGate(o, values)
   inheritStrips(o, values)
@@ -246,7 +247,8 @@ export function validateSettings(input: unknown): Settings {
 export function readTourPatch(patch: unknown): Partial<Settings> {
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
-  const clean = activeFields(migrateRoom(values))
+  // A stop saved before its scene gained a new setting keeps the look it had.
+  const clean = { ...laterDefaults, ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
@@ -338,6 +340,21 @@ export function randomScene(current: Settings, options: Shuffle, random = Math.r
   return generateScene(current, options, choices, random)
 }
 
+const isLater = (key: string): key is keyof typeof laterDefaults => Object.hasOwn(laterDefaults, key)
+
+/** Whether settings read from a link or file differ from their scene. */
+export function differsFromPreset(index: number, settings: Settings) {
+  const { $mix, lfoClock, ...changes } = presetPatch(index, settings)
+  const original = preset(index)
+  return Object.keys(changes).some((key) => !isLater(key)) ||
+    Object.keys(laterDefaults).some((key) => isLater(key) && settings[key] !== original[key])
+}
+
+/** For JSON.stringify. Leaves out later settings that are off, so files made
+ * before them keep their bytes. */
+export const skipUnused = (key: string, value: unknown) =>
+  isLater(key) && value === laterDefaults[key] ? undefined : value
+
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
 export function presetPatch(index: number, settings: Settings): Partial<Settings> & { $mix: 1 } {
@@ -347,6 +364,7 @@ export function presetPatch(index: number, settings: Settings): Partial<Settings
       .filter((k) => {
         if (k === 'hardFloor' && original.hardFloor) return true
         const value = settings[k]
+        if (isLater(k)) return value !== laterDefaults[k]
         if (value === original[k]) return false
         return typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(original[k])
       })
@@ -423,7 +441,7 @@ export function sceneJSON(
         wet: h.wet,
       },
     },
-  })
+  }, skipUnused)
 }
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))

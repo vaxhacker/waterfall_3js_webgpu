@@ -154,7 +154,7 @@ export class InputMeter extends LitElement {
         <span>${test ? 'Spray preview' : 'Envelope · 2.6 s'}</span>
       </div>
       ${this.passive ? nothing : html`<span class="status">${status}</span>`}
-      ${this.bands && !idle ? html`<chain-meters .chain=${bands}
+      ${this.bands && !idle && (!this.passive || source.lanes) ? html`<chain-meters .chain=${bands}
         .adsr=${!!s.chainAdsr}></chain-meters>` : nothing}
     </div>`
   }

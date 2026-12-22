@@ -1,5 +1,5 @@
 import { CameraRig } from './camera'
-import { presetPatch, restoreScene } from './config'
+import { differsFromPreset, restoreScene, skipUnused } from './config'
 import { Crossfader } from './crossfader'
 import { Simulation } from './dynamics'
 import { savedSceneNames } from './scene-finder'
@@ -59,8 +59,7 @@ function readScene(data: Fields): SharedScene {
   const { index, settings } = restoreScene(json, new CameraRig(), new Simulation())
   // Lab restores the mix separately, so check it here before anyone agrees.
   if (data.crossfader !== undefined) Crossfader.restore(data.crossfader)
-  const { $mix, lfoClock, ...changes } = presetPatch(index, settings)
-  return { json, index, changed: Object.keys(changes).length > 0, flashes: settings.lightning > 0 }
+  return { json, index, changed: differsFromPreset(index, settings), flashes: settings.lightning > 0 }
 }
 
 function readTour(data: unknown): Tour {
@@ -122,7 +121,7 @@ function readPack(data: Fields): SharedDocument {
 
 /** Read any shared text. Everything passes the checks that files pass. */
 export function readDocument(text: string): SharedDocument {
-  if (text.length > maxDocument) throw tooLarge()
+  if (!fitsDocument(text)) throw tooLarge()
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -145,12 +144,27 @@ export function prettyScene(scene: Fields) {
   const physics = isFields(scene.physics) ? scene.physics : {}
   return JSON.stringify(scene, null, Array.isArray(physics.bodies) && physics.bodies.length > 100 ? 0 : 2)
 }
+// Each UTF-16 code unit costs at most three UTF-8 bytes. Only measure
+// borderline documents so small clipboard exports need no extra buffer.
+function fitsDocument(text: string) {
+  return text.length * 3 <= maxDocument || (text.length <= maxDocument && new Blob([text]).size <= maxDocument)
+}
+function checkedText(text: string) {
+  if (!fitsDocument(text)) throw tooLarge()
+  return text
+}
 export function sceneText(json: string, credit: Credit = {}) {
   const { title: _title, by: _by, ...scene }: Fields = JSON.parse(json)
-  return prettyScene({ ...credit, ...scene })
+  return checkedText(prettyScene({ ...credit, ...scene }))
 }
-export function tourText(tour: Tour, credit: Credit = {}) {
-  return JSON.stringify({ ...credit, ...tourEntry(tour) }, null, 2)
+export function tourText(tour: Tour, credit: Credit = {}, format: 'gist' | 'file' = 'gist') {
+  if (tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
+  // Prefer the full Tour Editor format when saving a file.
+  if (format === 'file') {
+    const full = JSON.stringify({ ...credit, ...tour }, skipUnused, 2)
+    if (fitsDocument(full)) return full
+  }
+  return checkedText(JSON.stringify({ ...credit, ...tourEntry(tour) }, null, 2))
 }
 export interface PackContents {
   scene?: string
@@ -158,7 +172,13 @@ export interface PackContents {
   favorites: readonly string[]
 }
 export function packText({ scene, tours, favorites }: PackContents, credit: Credit = {}) {
-  return JSON.stringify(
+  // Open can recover a partially readable pack from elsewhere. Exports from
+  // this app must always fit in full, including every selected tour.
+  if (tours.length > maxTours)
+    throw new SharingError('Choose at most ' + maxTours + ' tours per pack.')
+  if (tours.reduce((stops, tour) => stops + tour.cues.length, 0) > maxStops)
+    throw new SharingError('Choose at most ' + maxStops + ' stops across all tours in the pack.')
+  const text = JSON.stringify(
     {
       pack: 1,
       ...credit,
@@ -169,6 +189,7 @@ export function packText({ scene, tours, favorites }: PackContents, credit: Cred
     null,
     2,
   )
+  return checkedText(text)
 }
 
 /** A name for the file, offered to the person who has to type it on GitHub. */

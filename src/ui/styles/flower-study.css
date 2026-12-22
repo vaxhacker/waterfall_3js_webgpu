@@ -1,0 +1,22 @@
+/* The pot stands on the lower edge. Its size and the soil line in
+   growroom-study.ts belong together. */
+:host {
+  display: block;
+  position: relative;
+  container-type: size;
+  pointer-events: none;
+}
+canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+clay-pot {
+  position: absolute;
+  inset: auto auto 0 50%;
+  width: 33cqb;
+  transform: translateX(-50%);
+}

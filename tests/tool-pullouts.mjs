@@ -21,6 +21,19 @@ export async function checkToolPullouts(app, page) {
   const show = (name) => name === 'Time scale' ? button(name).click() : button(name).press('ArrowDown')
   const close = (name,id) => windowFor(id).getByRole('button', {name:'Close ' + name, exact:true}).click()
   await page.setViewportSize({ width: 1320, height: 810 })
+  // A transition owns these styles while the toolbar updates the cursor.
+  const surface = app.locator('canvas[tabindex="0"]').first()
+  await surface.evaluate(el => {
+    el.style.opacity = '0.6'
+    el.style.clipPath = 'circle(25%)'
+  })
+  await button('Pour').click()
+  assert.deepEqual(await surface.evaluate(el => [el.style.opacity, el.style.clipPath]), ['0.6', 'circle(25%)'])
+  await surface.evaluate(el => {
+    el.style.opacity = ''
+    el.style.clipPath = ''
+  })
+  await button('Orbit').click()
   for (const [name, id, x, y] of instruments) {
     const win = windowFor(id)
     const panel = win.locator(id + '-controls')
@@ -28,6 +41,8 @@ export async function checkToolPullouts(app, page) {
       await button(name).click()
       assert.equal(await win.count(),0, name + ' tap did not open a window')
       assert.equal(await button(name).getAttribute('aria-pressed'),'true')
+      const pointer = await app.locator('canvas[tabindex="0"]').first().evaluate((el) => getComputedStyle(el).cursor)
+      assert.match(pointer, name === 'Orbit' ? /^grab$/ : /^url\(/, name + ' has a mouse pointer of its own')
       await button(name).click({delay:560})
     } else await show(name)
     await win.locator('header').first().waitFor()

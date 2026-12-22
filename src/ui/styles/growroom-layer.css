@@ -1,0 +1,17 @@
+/* A drawn layer that fills the box it stands in. */
+:host {
+  display: block;
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* While the window changes size, the last picture is cropped, never stretched. */
+  object-fit: cover;
+}

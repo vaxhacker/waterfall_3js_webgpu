@@ -1218,6 +1218,13 @@ export class Lab {
     }
     this.invalidate()
   }
+  /** Drop every gesture in progress. The Probe takes over the canvas, so
+   * the release of a finger that is already down never reaches `up`. */
+  letGo() {
+    this.pointers.clear()
+    this.sim.pourAt = null
+    delete this.drag
+  }
   up = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId)
     if (

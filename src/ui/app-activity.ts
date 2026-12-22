@@ -9,12 +9,13 @@ import { activeFilter, activeProfile } from '../sim/lens-profiles'
 import { colorTargets } from '../sim/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
 import { hasSaver } from '../sim/saver-programs'
-import { textureIds, type Settings } from '../sim/settings'
+import { textureIds, type Parameter, type Settings } from '../sim/settings'
 import { bandEnabled, bands, zones } from '../sim/zones'
 import { sendKey } from '../sim/zone-effects'
 import { appDirectory, appGlyph, type AppId } from './app-directory'
 import type { Field } from './fields'
 import { returnStatus } from './return-status'
+import { sensorRoute } from './sensor-layout'
 import { mixerAddress } from './mixer-address'
 import { instrumentFor, instrumentOn } from './instrument-catalog'
 
@@ -119,7 +120,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
       return !s.bashBypass && s.glitch && zones.some(z => s[sendKey('glitch', z)]) ? 'Distortion' : ''
     case 'color': return grading(s)
     case 'sensor': return sceneMask(s) ? 'Scene routing' : ''
-    case 'input': return Object.values(s.routes).some(mask => (mask ?? 0) & 16) ? 'Sidechain routing' : ''
+    case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''
     case 'lfo': return Object.values(s.routes).some(mask => (mask ?? 0) & 15) ? 'LFO routing' : ''
     default: return ''
   }

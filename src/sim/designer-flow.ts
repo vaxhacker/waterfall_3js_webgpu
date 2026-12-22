@@ -1,11 +1,11 @@
-import { transportWeight } from '../sim/transit-tube'
-import { envelope, type CascadeTransit } from '../sim/cascade'
-import { sheetWind, airLoad, dragTravel } from '../sim/decompression'
-import { designerUniforms, dividerUniforms } from '../sim/designer'
-import { riverFlow } from '../sim/discharge'
-import { fallTime, jetReach, jetSection, LIP } from '../sim/nappe'
-import { clearCore, sprayDirection } from '../sim/nozzle'
-import type { Settings } from '../sim/settings'
+import { transportWeight } from './transit-tube'
+import { envelope, type CascadeTransit } from './cascade'
+import { sheetWind, airLoad, dragTravel } from './decompression'
+import { designerUniforms, dividerUniforms } from './designer'
+import { riverFlow } from './discharge'
+import { fallTime, jetReach, jetSection, LIP } from './nappe'
+import { clearCore, sprayDirection } from './nozzle'
+import type { Settings } from './settings'
 
 export type DesignTransit = Pick<CascadeTransit, 'seconds' | 'cycles' | 'profile'>
 const tau = 2 * Math.PI

@@ -1,0 +1,73 @@
+:host {
+  display: block;
+  position: relative;
+  container: bench / size;
+  overflow: clip;
+  pointer-events: none;
+}
+/* Limewashed bricks in the lamp's light, and a plank to stand things on. */
+.wall {
+  --bench: 13cqb;
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#0000 calc(100% - var(--bench)), #e0ad69 calc(100% - var(--bench)) calc(101% - var(--bench)), #a06c37 calc(101.4% - var(--bench)), #5b3818 98%, #2a170a),
+    radial-gradient(64cqi 84cqb at 68% 26%, #ffd98d70, #ffd98d1c 56%, #0000),
+    linear-gradient(90deg, #04191766, #0000 9%),
+    linear-gradient(#0000 86%, #0008 87%),
+    repeating-linear-gradient(#0000 0 6.4cqb, #0b2b27 6.4cqb 7.1cqb),
+    repeating-linear-gradient(90deg, #0000 0 10.6cqb, #0b2b2799 10.6cqb 11.3cqb) 0 0 / 100% 14.2cqb,
+    linear-gradient(#24584c, #1b463e 60%, #143630);
+}
+hemp-sign {
+  position: absolute;
+  inset: 6cqb auto auto 4cqi;
+  width: 47cqi;
+}
+.shelf {
+  position: absolute;
+  inset: 0 auto auto 3cqi;
+  top: 34cqb;
+  width: 41cqi;
+  height: 24cqb;
+  display: flex;
+  align-items: end;
+  justify-content: space-evenly;
+  border-bottom: 2cqb solid #8a5b2d;
+  border-image: linear-gradient(#d9a563, #6a431e) 1;
+  filter: drop-shadow(0 1cqb 1.2cqb #0008);
+}
+.shelf hash-jar { width: 15.5cqb; }
+.shelf hemp-sack { width: 18.5cqb; }
+stencil-crate {
+  position: absolute;
+  inset: auto auto 5cqb 4cqi;
+  width: min(41cqi, 50cqb);
+}
+flower-study {
+  position: absolute;
+  inset: 8cqb -12cqi 4cqb auto;
+  width: 84cqi;
+}
+grow-lamp {
+  position: absolute;
+  inset: -3cqb 30cqi auto auto;
+  width: 19cqb;
+  transform: translateX(50%);
+}
+grower-tag {
+  position: absolute;
+  inset: auto 2.5cqi 3.4cqb auto;
+  width: 25cqi;
+  rotate: -6deg;
+  filter: drop-shadow(0 1px 2px #000a);
+}
+/* A narrow bench keeps the plant, its tag and a small sign. */
+@container bench (width < 230px) {
+  .shelf,
+  stencil-crate,
+  grow-lamp { display: none; }
+  hemp-sign { inset: 4cqb auto auto 4cqi; width: 54cqi; }
+  flower-study { inset: 4cqb -32cqi 4cqb auto; width: 126cqi; }
+  grower-tag { width: 42cqi; inset: auto auto 3.4cqb 5cqi; rotate: -4deg; }
+}

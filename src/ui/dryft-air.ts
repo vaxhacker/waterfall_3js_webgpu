@@ -3,7 +3,7 @@ import { type Family, MoteAir } from '../sim/mote-air'
 import { moteSources } from '../sim/motes'
 import { readLayers } from '../sim/mote-layers'
 import type { Settings } from '../sim/settings'
-import { designSurface, type DesignTransit } from './designer-flow'
+import { designSurface, type DesignTransit } from '../sim/designer-flow'
 
 /** What DRYFT reads from the running scene. Nothing is written back. */
 export interface AirSource {

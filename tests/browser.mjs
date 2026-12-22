@@ -550,7 +550,7 @@ export async function smokeTest(url) {
       // on software WebGPU. Wait for the real clock to move before skipping it.
       await page.waitForFunction(() => document.querySelector('cascade-lab').tour?.elapsedHold > 0.05)
       await button('Next cue').click()
-      // Second press lands immediately on the destination, even if a full
+      // A second press lands within a few frames, even if a full
       // software-rendered transition would take minutes.
       if (await page.locator('cascade-lab').evaluate((el) => el.tour?.departing)) await button('Next cue').click()
       await page.locator('.scene span').filter({ hasText: 'Blue Until Morning' }).waitFor()

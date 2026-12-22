@@ -44,7 +44,7 @@ import { pipelinePlan, startPlan } from './pipelines'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
-import { Field, fieldKey, uploadScans } from './field'
+import { bedKey, Field, fieldKey, uploadScans } from './field'
 import { boiling, filmCoefficients, vents, flash } from '../sim/thermal'
 import {
   demos,
@@ -78,6 +78,8 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
+import { canStrikeRock } from '../sim/rock-contact'
+import { RockSpray } from './rock-spray'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -171,7 +173,8 @@ const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.q
 function shadowFrame(s: Settings, time: number, miniature: boolean) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return time
   const plants = s.foliage && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
-  if (!plants && !s.skiff && !(s.tideWheel && s.tideDrive)) return 0
+  const moving = s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
+  if (!plants && !moving) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
 }
 
@@ -326,6 +329,7 @@ export class Renderer {
   private readonly sunScreen = new Vector3()
   private readonly frameData = new Float32Array(4096)
   private readonly impact = new RockImpact()
+  private rockSpray?: RockSpray
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -338,6 +342,7 @@ export class Renderer {
   private uploadQueue?: { vertices: Float32Array; cursor: number } | undefined
   private area: string
   private bareArea: string
+  private bedArea: string
   private readonly bodyData = new Float32Array(MAX_BODIES * 12)
   private readonly bodies: GPUBuffer
   private shadow: GPUTexture
@@ -421,6 +426,7 @@ export class Renderer {
     this.field = new Field(device, assets.scans)
     this.area = fieldKey(settings)
     this.bareArea = settings.foliage ? fieldKey(Object.assign(draftFrame(settings), { foliage: false })) : this.area
+    this.bedArea = bedKey(settings)
     const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
       prepared ?? landscapes.read(settings, this.miniature)
     if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
@@ -539,7 +545,7 @@ export class Renderer {
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
-      LocalReflection.warm(this.device)
+      LocalReflection.warm(this.device, p.inTurn)
     }
     if (s.freeze > 0) p.warm('ice', shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)
@@ -564,8 +570,14 @@ export class Renderer {
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
+    const rocky = falling && !this.miniature && canStrikeRock(s)
+    if (rocky) {
+      p.warm('struckCurtain', shaped)
+      if (s.spray) p.warm('struckSpray', shaped)
+    }
     if (photographic(s)) {
       if (falling && shareOf(s, 'Water') > 0) p.warm('glisten', shaped)
+      if (rocky && shareOf(s, 'Water') > 0) p.warm('struckGlisten', shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         p.warm('leafEdges', shaped)
     }
@@ -697,7 +709,7 @@ export class Renderer {
       sunMap,
       rayView: sunMap ? this.device.createBindGroup({
         layout: p.rayGrid.getBindGroupLayout(0),
-        entries: [...camera, { binding: 13, resource: { buffer: this.floor ?? this.bed } }],
+        entries: [...camera, { binding: 13, resource: { buffer: this.floor ?? this.rockSpray?.buffer ?? this.bed } }],
       }) : undefined,
       rays: sunMap ? this.device.createBindGroup({
         layout: p.rays,
@@ -738,7 +750,7 @@ export class Renderer {
                 world ? this.view(world) : galaxy,
                 patterns?.view ?? galaxy,
                 dye,
-                { buffer: this.floor ?? this.bed },
+                { buffer: this.floor ?? this.rockSpray?.buffer ?? this.bed },
               ])
           groups = {
             bindView,
@@ -813,6 +825,7 @@ export class Renderer {
     this.curtainProbe?.destroy()
     this.history?.destroy()
     this.floor?.destroy()
+    this.rockSpray?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -948,9 +961,10 @@ export class Renderer {
       // A planted mesh already contains the bare prefix. Going the other
       // way can require more vertices, but the water and collision bed stay.
       const bareArea = s.foliage ? fieldKey(Object.assign(draftFrame(s), { foliage: false })) : area
-      const changedBed = bareArea !== this.bareArea
+      const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
       this.area = area
       this.bareArea = bareArea
+      this.bedArea = bedArea
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
@@ -1132,6 +1146,11 @@ export class Renderer {
     const discharge = riverFlow(s)
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
+    if (!this.rockSpray && canStrikeRock(s) && this.terrain.face) {
+      this.rockSpray = new RockSpray(device)
+      delete this.bindings
+    }
+    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
     grid.advance(cmd, sim, s, steps, this.impact.land)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1992,7 +2011,7 @@ export class Renderer {
       : 0
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
-      pass.setPipeline(variant(p.spray))
+      pass.setPipeline(variant(struck ? p.struckSpray : p.spray))
       pass.setIndexBuffer(this.assets.sprite, 'uint16')
       // sprayVS reserves separate instance ranges for spray, bubbles
       // and four pairs of drops. Keep both views on the same IDs.
@@ -2065,7 +2084,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
-          pass.setPipeline(p.curtain)
+          pass.setPipeline(struck ? p.struckCurtain : p.curtain)
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -2155,7 +2174,7 @@ export class Renderer {
           })
           pass.setBindGroup(0, globals[0]!)
         }
-        pass.setPipeline(variant(p.curtain))
+        pass.setPipeline(variant(struck ? p.struckCurtain : p.curtain))
         pass.setBindGroup(1, i ? bindings.curtain : curtain)
         pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
         // Write the river and the main jets to the depth buffer once.
@@ -2173,7 +2192,7 @@ export class Renderer {
         const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
         pass.drawIndexed(m * m * 6, opaque)
         if (layered) {
-          pass.setPipeline(variant(p.glisten))
+          pass.setPipeline(variant(struck ? p.struckGlisten : p.glisten))
           pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
         }
         if (s.freeze > 0) {
