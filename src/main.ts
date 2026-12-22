@@ -85,7 +85,7 @@ import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
 import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
-import type { SceneVisit } from './ui/encascada/encascada-book'
+import type { SceneVisit } from './ui/encascada/scene-visit'
 import { instrumentEntry, instrumentFor, instruments, isInstrument, type InstrumentId } from './ui/instrument-catalog'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -1103,9 +1103,10 @@ export class CascadeLab extends LitElement {
   /** Load a scene that an article asked for, then the settings it named. A
    * phone has room for one or the other, so the window folds. */
   private visitScene = (event: CustomEvent<SceneVisit>) => {
-    const { index, tune } = event.detail
+    const { index, elevation } = event.detail
+    if (!presets[index]) return
     this.load(index)
-    if (tune) this.change(new CustomEvent('tune', { detail: tune }))
+    if (elevation !== undefined) this.change(new CustomEvent('tune', { detail: { elevation } }))
     const book = this.renderRoot.querySelector<StudioWindow>('#encascada')
     if (book && small()) book.folded = true
   }

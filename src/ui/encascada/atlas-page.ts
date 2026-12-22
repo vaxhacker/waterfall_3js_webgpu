@@ -28,7 +28,6 @@ export const continents: readonly MapWord[] = [
   { text: 'NORTH AMERICA', at: [46, -101] }, { text: 'SOUTH AMERICA', at: [-13, -57] }, { text: 'EUROPE', at: [51, 24] }, { text: 'AFRICA', at: [18, 14] },
   { text: 'ASIA', at: [50, 92] }, { text: 'AUSTRALIA', at: [-25, 134] }, { text: 'ANTARCTICA', at: [-81, 60] },
 ]
-const pins = falls.map(({ id, title, at }) => ({ id, name: title, at }))
 const places = [{ id: '', label: 'Whole world' }, ...Object.entries(regions).map(([id, label]) => ({ id, label }))]
 
 /** The falls on a map of the world, and the same falls in a list. */
@@ -38,11 +37,12 @@ export class AtlasPage extends BookPage {
   protected override render() {
     const { region = '', chosen = '' } = this.stop
     const here = falls.filter((fall) => !region || fall.region === region)
+    const pins = here.map(({ id, title, at }) => ({ id, name: title, at }))
     return html`<page-frame icon="atlas" kicker="Where the falls are" heading="Atlas">
       <div class="page">
         <div class="map">
           <world-map
-            label=${`Map with ${pins.length} falls. The list beside it holds the same falls`} .land=${coasts} .pins=${pins} .words=${continents} .chosen=${chosen} .view=${region ? views[region] : wholeWorld}
+            label=${`Map with ${pins.length} ${pins.length === 1 ? 'waterfall' : 'waterfalls'}. The list beside it holds the same falls`} .land=${coasts} .pins=${pins} .words=${continents} .chosen=${chosen} .view=${region ? views[region] : wholeWorld}
             @choose=${(e: CustomEvent<string>) => this.amend({ chosen: e.detail })} @open=${(e: CustomEvent<string>) => emit(this, 'visit', e.detail)}
           ></world-map>
           <div class="keys">

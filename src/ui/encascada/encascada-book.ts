@@ -1,7 +1,6 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { subjects } from '../../encyclopedia/entry'
 import { entries, entryOf, titleOf } from '../../encyclopedia/index'
-import { sceneIndex } from '../../sim/tours'
 import type { Preview } from '../browser'
 import { emit } from '../events'
 import { period } from '../reference/period'
@@ -9,6 +8,7 @@ import { hintOf } from '../reference/status-line'
 import { Trail } from '../reference/trail'
 import styles from '../styles/encascada-book.css'
 import { homeOf } from './benches'
+import { visitScene } from './scene-visit'
 import type { BookPage } from './book-page'
 import { sizes, type OptionsPanel, type Preferences } from './options-panel'
 import { screens, type Screen, type Stop } from './stops'
@@ -27,12 +27,6 @@ import '../reference/dither-stage'
 import '../reference/history-buttons'
 import '../reference/status-line'
 import '../reference/tool-key'
-
-/** What to load on the set, and settings to change once it is there. */
-export interface SceneVisit {
-  index: number
-  tune?: Record<string, number>
-}
 
 // A closed window leaves nothing running, but the reader's place stays here
 // until the simulator itself is closed.
@@ -64,6 +58,9 @@ export class EncascadaBook extends LitElement {
     this.hint = ''
     this.stop = trail.current
     this.preferences = preferences
+    // Maps and charts handle unmodified arrows. Book history gets first
+    // refusal on Alt+Left/Right even when a chart has the keyboard.
+    this.addEventListener('keydown', this.historyKey, { capture: true })
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
@@ -98,12 +95,11 @@ export class EncascadaBook extends LitElement {
   }
   /** Open an article, or pass a scene, an app or a control to the simulator. */
   private readonly visit = (event: CustomEvent<string>) => {
-    const [, kind, name = ''] = /^(?:(scene|app|control|diagram):)?(.*)$/.exec(event.detail)!
-    if (kind === 'scene') {
-      const [title, tune] = name.split('?')
-      const index = sceneIndex(title!)
-      if (index >= 0) emit(this, 'visit-scene', { index, ...(tune && { tune: Object.fromEntries([...new URLSearchParams(tune)].map(([key, value]) => [key, Number(value)])) }) } satisfies SceneVisit)
-    } else if (kind === 'app') emit(this, 'open-instrument', name)
+    const at = event.detail.indexOf(':')
+    const kind = at < 0 ? '' : event.detail.slice(0, at)
+    const name = event.detail.slice(at + 1)
+    if (kind === 'scene') visitScene(this, name)
+    else if (kind === 'app') emit(this, 'open-instrument', name)
     else if (kind === 'control') emit(this, 'open-section', name)
     else {
       const id = kind === 'diagram' ? homeOf(name as Diagram)?.id : name
@@ -124,18 +120,21 @@ export class EncascadaBook extends LitElement {
     await next?.updateComplete
     next?.focus()
   }
-  /** The simulator listens for plain keys everywhere: arrows change the scene
-   * and Copy takes a photograph. Someone reading means neither, so only an
-   * Escape nobody here wanted goes on to close the window. */
-  private readonly key = (event: KeyboardEvent) => {
-    const way = event.altKey && !event.ctrlKey && !event.metaKey ? { ArrowLeft: -1, ArrowRight: 1 }[event.key] : undefined
-    if (way) this.turn(way, true)
-    else if (event.key === 'Escape' && this.options) void this.toggleOptions(false)
-    else {
-      if (event.key !== 'Escape') event.stopPropagation()
-      return
-    }
+  private readonly historyKey = (event: KeyboardEvent) => {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.isComposing || event.defaultPrevented) return
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
+    event.stopPropagation()
+    this.turn(event.key === 'ArrowLeft' ? -1 : 1, true)
+  }
+  /** Keep reading, copying text and working diagrams local. An unhandled
+   * Escape can still close the window. */
+  private readonly key = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
+      if (!this.options) return
+      event.preventDefault()
+      void this.toggleOptions(false)
+    }
     event.stopPropagation()
   }
   protected override updated(changed: PropertyValues) {
@@ -174,7 +173,7 @@ export class EncascadaBook extends LitElement {
     const { stop, preferences: { size } } = this
     const [back, forward] = this.preview ? [] : [trail.behind, trail.ahead]
     return html`<div
-      class="book" style=${`${period};--reading:${sizes[size].scale}`} @pointerover=${this.read} @focusin=${this.read} @pointerleave=${() => (this.hint = '')}
+      class="book" tabindex="-1" style=${`${period};--reading:${sizes[size].scale}`} @pointerover=${this.read} @focusin=${this.read} @pointerleave=${() => (this.hint = '')}
       @visit=${this.visit} @go=${(e: CustomEvent<Stop>) => this.go(e.detail)} @amend=${this.amend} @travel=${this.travel} @keydown=${this.key}
     >
       <title-strip></title-strip>

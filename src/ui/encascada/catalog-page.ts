@@ -43,8 +43,13 @@ export class CatalogPage extends BookPage {
   }
   /** Arrow keys work the list without leaving the box. */
   private readonly key = (event: KeyboardEvent) => {
-    const list = this.renderRoot.querySelector<FindList>('find-list')!
-    if (event.key === 'ArrowDown') list.step(1)
+    if (event.isComposing || event.defaultPrevented) return
+    const list = this.renderRoot.querySelector<FindList>('find-list')
+    if (!list) return
+    if (event.key === 'Escape') {
+      if (this.stop.query) this.narrow({ query: '' })
+      else super.focus()
+    } else if (event.key === 'ArrowDown') list.step(1)
     else if (event.key === 'ArrowUp') list.step(-1)
     else if (event.key === 'Enter') list.enter()
     else return

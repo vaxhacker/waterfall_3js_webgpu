@@ -1,5 +1,5 @@
 import { html } from 'lit'
-import { high, low, middle, regions, sayFigure, type Fall, type Region } from '../../encyclopedia/entry'
+import { high, low, middle, regions, sayFigure, type Region } from '../../encyclopedia/entry'
 import { entryOf, falls } from '../../encyclopedia/index'
 import { emit } from '../events'
 import type { Bar } from '../reference/scale-bars'
@@ -22,9 +22,10 @@ const start: Record<Measure, number> = { height: 1000, width: 3000, flow: 3000 }
 /** Falls with one measure, greatest first. */
 function barsOf(measure: Measure, region: Region | ''): Bar[] {
   const { unit } = measures[measure]
-  const known = falls.filter((fall): fall is Fall & Required<Pick<Fall, Measure>> => fall[measure] !== undefined && (!region || fall.region === region))
-  return known.sort((a, b) => middle(b[measure]) - middle(a[measure])).map((fall) => ({
-    id: fall.id, name: fall.title, low: low(fall[measure]), high: high(fall[measure]), text: sayFigure(fall[measure], unit),
+  const known = falls.flatMap(({ id, title, region: place, [measure]: value }) =>
+    value === undefined || (region && place !== region) ? [] : [{ id, title, value }])
+  return known.sort((a, b) => middle(b.value) - middle(a.value)).map(({ id, title, value }) => ({
+    id, name: title, low: low(value), high: high(value), text: sayFigure(value, unit),
   }))
 }
 /** The slider runs in equal steps of proportion, from 10 to the greatest. */
@@ -43,10 +44,12 @@ export class ScalePage extends BookPage {
     this.moving = false
   }
   protected override render() {
-    const { measure = 'height', region = '', chosen = '' } = this.stop
+    const { measure = 'height', region = '' } = this.stop
     const { unit, label } = measures[measure]
-    const bars = barsOf(measure, region)
-    const most = Math.max(20, ...barsOf(measure, '').map((bar) => bar.high))
+    const all = barsOf(measure, '')
+    const bars = region ? barsOf(measure, region) : all
+    const chosen = bars.find(bar => bar.id === this.stop.chosen)?.id ?? ''
+    const most = Math.max(20, ...all.map((bar) => bar.high))
     const top = this.stop.top ?? start[measure]
     const tall = measure === 'height'
     return html`<page-frame icon="scale" kicker="Falls side by side" heading="To scale">
@@ -57,12 +60,12 @@ export class ScalePage extends BookPage {
             @choose=${(e: CustomEvent<Measure>) => this.amend({ measure: e.detail, top: start[e.detail] })}
           ></option-set>
           <choice-box label="Place" .options=${places} .value=${region} hint="Keeps the falls of one part of the world" @choose=${(e: CustomEvent<Region | ''>) => this.amend({ region: e.detail, chosen: '' })}></choice-box>
-          <track-bar
+          ${bars.length ? html`<track-bar
             label="Top of the chart" .min=${0} .max=${steps} .step=${1} .value=${stepOf(top, most)} text=${`${top.toLocaleString('en-US')} ${unit}`} hint="Stretches the chart to compare small falls, or shrinks it to fit great ones"
             @adjust=${(e: CustomEvent<number>) => this.amend({ top: topAt(e.detail, most) })}
-          ></track-bar>
+          ></track-bar>` : ''}
         </div>
-        <scale-bars
+        ${bars.length ? html`<scale-bars
           .label=${`${label} of falls, greatest first`} .bars=${bars} .chosen=${chosen} .top=${top} .unit=${unit} .running=${tall && this.moving}
           .paint=${tall ? paintCliff : paintBlock} .ground=${tall ? paintGorge : undefined}
           @choose=${(e: CustomEvent<string>) => this.amend({ chosen: e.detail })} @open=${(e: CustomEvent<string>) => emit(this, 'visit', e.detail)}
@@ -71,7 +74,7 @@ export class ScalePage extends BookPage {
           <entry-card wide .entry=${entryOf(chosen)} .empty=${tall
             ? 'Pick a fall. The water comes down each cliff in the time it would take with no air in the way. Pale rock at the top marks what sources disagree about.'
             : 'Pick a fall. A paler part marks what sources disagree about, or a range over the year.'}></entry-card>
-        </div>
+        </div>` : html`<p class="empty" role="status">${region && regions[region]} · No ${label.toLowerCase()} measurements available.</p>`}
       </div>
     </page-frame>`
   }
