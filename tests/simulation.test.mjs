@@ -41,6 +41,7 @@ const { outputFiles } = await build({
     export * from './src/ui/advice'
     export * from './src/sim/dynamics'
     export * from './src/sim/modulation'
+    export { editRack, rackOrder } from './src/sim/rack-edit'
     export * from './src/sim/gallery'
     export * from './src/sim/thermal'
     export * from './src/sim/equations'
@@ -83,6 +84,8 @@ const {
   readMacros,
   applyPatch,
   editMapping,
+  editRack,
+  rackOrder,
   menuChoices,
   switches,
   searchSettings,
@@ -1580,6 +1583,16 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
     if (target.macroMap.length) {
       const slots = target.macroMap.map(({ label }) => ({ label, targets: [] }))
       state = applyPatch(state, { macroMap: readMacros(slots) })
+    }
+    // Build each customized rack with the mixer's own add and remove edits, then
+    // return any control that adding a device switched on to the scene's value.
+    for (const [id, order] of Object.entries(target.effectChains)) {
+      const edits = [...rackOrder(state, id).map((remove) => ({ remove })), ...order.map((add) => ({ add }))]
+      for (const edit of edits) {
+        const { effectChains, ...switched } = editRack(state, id, edit)
+        state = { ...state, effectChains }
+        for (const key of Object.keys(switched)) state = applyPatch(state, { [key]: target[key] })
+      }
     }
     for (const key of sceneRecipe(target)) {
       assert.ok(!legacyColorKey(key), name + ' needs a hidden color setting ' + key)

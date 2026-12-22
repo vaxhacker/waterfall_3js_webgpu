@@ -22,7 +22,7 @@ Follow the [studio checklist](STUDIO-CHECKLIST.md) for feature decisions, the [s
 - [x] Download and reopen a tour file in Chrome. Keep the previous draft if parsing fails.
 - [ ] Verify all 69 Apps and [26 mixer sources](../../src/sim/strip-catalog.ts) on the final candidate. Compare a fresh mix with a saved mix from the [twenty-source version](https://github.com/vaxhacker/waterfall_3js_webgpu/blob/50035ae4056356ac66137eddebe8962a93cb595b/src/sim/strip-catalog.ts). Check the older mix separately after migration.
 - [ ] Verify all instrument windows and the twenty mixer sources, including the path back from Return A.
-- [ ] Check all 465 catalog entries, 66 tours, parameter paths, tags, links and setting visibility.
+- [ ] Check all 515 catalog entries, 76 tours, parameter paths, tags, links and setting visibility.
 - [ ] Assemble the final builds. Run TypeScript, lint, production build, core suite, native WebGPU, browser audio, window, editor, input and export checks.
 - [ ] Run independent final reviews of visuals, sound and playability. Retest fixes against the assembled build.
 - [x] Publish [preview 13 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/43a2888) and [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/37f5bd0). Verify the public version, entry page, JavaScript and terrain worker.

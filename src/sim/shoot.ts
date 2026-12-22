@@ -7,6 +7,30 @@ import type { SlideOptions } from './slides'
 // A shot resolves to the same flat control values as a hand-built scene.
 // Only timing and transitions belong to the player.
 type Patch = Partial<Settings>
+
+/** Save connections the way the editor does. A mapped range always states its
+ * strength, and a connection a shot switches off leaves nothing behind. */
+export function tidyRoutes<T extends Patch>(s: T): T {
+  if (!s.routes) return s
+  const routes: Partial<Record<string, number>> = s.routes
+  const live = <V>(bank: object | undefined) => {
+    const kept: Record<string, Record<string, V>> = {}
+    for (const [key, slots] of Object.entries(bank ?? {})) {
+      const on = Object.entries<V>(slots).filter(([bit]) => (routes[key] ?? 0) & Number(bit))
+      if (on.length) kept[key] = Object.fromEntries(on)
+    }
+    return kept
+  }
+  const routeRanges = live(s.routeRanges)
+  const routeAmounts = live<number>(s.routeAmounts)
+  for (const [key, slots] of Object.entries(routeRanges))
+    for (const bit of Object.keys(slots)) routeAmounts[key] = { [bit]: 1, ...routeAmounts[key] }
+  const chainLanes = Object.fromEntries(
+    Object.entries(s.chainLanes ?? {}).filter(([key]) => (routes[key] ?? 0) & 16),
+  )
+  return { ...s, routeRanges, routeAmounts, chainLanes }
+}
+
 export function shoot(base: Patch, tags: string[]) {
   return (
     name: string,
@@ -24,7 +48,7 @@ export function shoot(base: Patch, tags: string[]) {
       note,
       tags: [...tags, ...labels],
       exit,
-      options: {
+      options: tidyRoutes({
         ...audioPresets[sound],
         tempo: audioPresets[sound].audioTempo,
         ...withLiquid(material),
@@ -39,7 +63,7 @@ export function shoot(base: Patch, tags: string[]) {
         aperture: 0,
         ...base,
         ...patch,
-      },
+      }),
     }
   }
 }

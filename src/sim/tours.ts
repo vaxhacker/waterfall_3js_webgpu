@@ -6,7 +6,8 @@ import { environments } from './ambient-tour'
 import { macroTour } from './macro-sessions'
 import { musicTour } from './music-tour'
 import { dubTour } from './dub-tour'
-import { reels } from './reels'
+import { reels, type ReelCue } from './reels'
+import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
@@ -113,6 +114,11 @@ function spiral(
       routes: { ...base.routes, juliaZoom: 2 },
     },
   }
+}
+function directed({ patch, ...c }: ReelCue): Cue {
+  const index = sceneIndex(c.scene)
+  if (index < 0) throw Error(`Missing tour scene ${c.scene}`)
+  return { ...c, ...(patch ? { settings: tidyRoutes(Object.assign(preset(index), patch)) } : {}) }
 }
 const programs: Tour[] = [
   {
@@ -588,10 +594,10 @@ const programs: Tour[] = [
       }),
     ],
   },
-  ...reels.map(({ name, scenes }) => ({
+  ...reels.map(({ name, scenes, cues }) => ({
     name,
     loop: true,
-    cues: scenes.map(({ name, exit }) => ({
+    cues: cues?.map(directed) ?? scenes.map(({ name, exit }) => ({
       scene: name,
       keepVolume: true,
       ...exit,
