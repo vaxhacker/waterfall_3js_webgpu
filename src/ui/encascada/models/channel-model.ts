@@ -77,8 +77,8 @@ export class ChannelModel extends BenchModel {
             { label: 'Edge of the cube', value: `${edge.toFixed(1)} m` },
             { label: 'Critical depth', value: `${criticalDepth(depth * speed).toFixed(2)} m` },
             { label: 'Depth at the edge', value: `${Math.min(depth, brinkDepth(depth * speed)).toFixed(2)} m` },
+            { label: 'Speed against its waves (Froude number)', value: wave.toFixed(2) },
           ]}></value-list>
-          <meter-bar label="Froude number" .max=${2} .limit=${1} .value=${wave} text=${`${wave.toFixed(2)}`} limit-name="Faster than its own waves past here"></meter-bar>
         </group-box>
         <p class="formula">
           <math display="block"><mi>Q</mi><mo>=</mo><mi>w</mi><mi>d</mi><mi>v</mi></math>

@@ -1,4 +1,4 @@
-// Mean flow in each month at three gauges, cubic metres a second.
+// Mean flow in each month at three gauges, cubic meters a second.
 
 export interface River {
   id: string

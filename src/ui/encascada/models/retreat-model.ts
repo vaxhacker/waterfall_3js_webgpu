@@ -135,17 +135,7 @@ export class RetreatModel extends BenchModel {
           ]}
           @adjust=${(e: CustomEvent<number>) => this.seek(e.detail)}
           @play=${(e: CustomEvent<boolean>) => (this.playing = e.detail)}
-        ></play-strip>
-        <step-wizard
-          label="Stages of one loss"
-          loop
-          .steps=${list.map(({ name }) => name)}
-          .current=${stage}
-          @step=${(e: CustomEvent<number>) => {
-            const { from, to } = list[e.detail]!
-            this.go(from + (to - from) * 0.55)
-          }}
-        ></step-wizard>`,
+        ></play-strip>`,
       controls: html`<option-set
           label="Account"
           .value=${account}
@@ -154,6 +144,15 @@ export class RetreatModel extends BenchModel {
             { id: 'blocks', label: 'As surveyed: small blocks', hint: 'Small blocks leave a shallow notch, as Hayakawa and Matsukura argue' },
           ]}
           @choose=${(e: CustomEvent<Account>) => (this.account = e.detail)}
+        ></option-set>
+        <option-set
+          label="Stage"
+          .value=${list[stage]!.name}
+          .options=${list.map(({ name }) => ({ id: name, label: name, hint: 'Goes to this stage of the next loss' }))}
+          @choose=${(e: CustomEvent<string>) => {
+            const { from, to } = list.find(({ name }) => name === e.detail)!
+            this.go(from + (to - from) * 0.55)
+          }}
         ></option-set>
         <group-box label="Rock">
           <track-bar
@@ -178,9 +177,9 @@ export class RetreatModel extends BenchModel {
           ></track-bar>
         </group-box>
         <group-box label="Now">
-          <meter-bar label="Pull along the top of the cap" .max=${5} .limit=${strength} .value=${stress} text=${`${stress.toFixed(2)} MPa`} limit-name="The rock parts here"></meter-bar>
           <value-list .readings=${[
             { label: 'Overhang', value: `${cliff.overhang.toFixed(1)} m` },
+            { label: 'Pull along its top', value: `${stress.toFixed(2)} MPa` },
             { label: 'Gorge cut so far', value: `${(view.cut / 1000).toFixed(2)} km` },
             { label: 'Mean retreat', value: `${retreatRate(this.age).toFixed(2)} m a year` },
           ]}></value-list>

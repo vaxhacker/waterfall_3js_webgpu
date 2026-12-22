@@ -64,14 +64,14 @@ export function paintChannel(c: Ink, view: ChannelView, time: number) {
   c.fill(rim)
 
   // Water leaves the edge at its brink depth.
-  const perMetre = depth * speed
-  const lip = Math.min(depth, brinkDepth(perMetre))
-  const out = brinkSpeed(perMetre)
+  const perMeter = depth * speed
+  const lip = Math.min(depth, brinkDepth(perMeter))
+  const out = brinkSpeed(perMeter)
   const drop = 210 / scale
   curtainSheet(c, {
     front: (t) => at(-out * Math.sqrt((2 * t * drop) / 9.81), lip - depth - t * drop),
     across: [wide * scale * lean[0], -wide * scale * lean[1]],
-    metres: drop,
+    meters: drop,
     time,
     copies: Math.max(1, Math.min(4, Math.round((wide * scale) / 130))),
   })

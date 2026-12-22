@@ -1,5 +1,5 @@
 // How a fall moves upstream, with Niagara's Horseshoe Falls as the worked
-// case. Lengths are metres, stresses megapascals, ages years before 1950.
+// case. Lengths are meters, stresses megapascals, ages years before 1950.
 //
 // The cap is treated as one unbroken beam fixed at the back of the notch,
 // which is how Hayakawa and Matsukura tested the textbook account. Joints,
@@ -22,7 +22,7 @@ export const breakingOverhang = (cap: number, strength: number) => Math.sqrt((ca
 export interface Waypoint {
   /** Radiocarbon years before 1950. */
   age: number
-  /** Kilometres from the escarpment, measured along the gorge. */
+  /** Kilometers from the escarpment, measured along the gorge. */
   km: number
   name: string
 }
@@ -42,13 +42,13 @@ function span(age: number) {
   while (i < gorge.length - 2 && age < gorge[i + 1]!.age) i++
   return [gorge[i]!, gorge[i + 1]!] as const
 }
-/** Metres of gorge cut by a given age. */
+/** Meters of gorge cut by a given age. */
 export function gorgeLength(age: number) {
   const [older, newer] = span(age)
   const part = (older.age - age) / (older.age - newer.age)
   return 1000 * (older.km + (newer.km - older.km) * Math.min(1, Math.max(0, part)))
 }
-/** Mean retreat between the waypoints around an age, metres a year. */
+/** Mean retreat between the waypoints around an age, meters a year. */
 export function retreatRate(age: number) {
   const [older, newer] = span(age)
   return (1000 * (newer.km - older.km)) / (older.age - newer.age)

@@ -24,7 +24,7 @@ const sutherland: Fall = {
     {
       title: 'Climber and lake',
       text: [
-        'Donald Sutherland and John Mackay were the first Europeans to see the falls, on 10 November 1880. For a time people believed they were the highest in the world. In 1888 the government paid for a track to them from Milford Sound and sent a party to measure them. That was the start of the Milford Track. Two years later the surveyor William Quill climbed up beside the falls, and the lake is named for him.',
+        'Donald Sutherland and John Mackay were the first Europeans to see the falls, on 10 November 1880. For a time people believed they were the highest in the world. In 1888 the government paid for a track to them from Milford Sound and sent a party to measure them. That was the start of the Milford Track. The lake is named for William Quill, who climbed the wall beside the falls.',
       ],
     },
     {
@@ -60,7 +60,6 @@ const sutherland: Fall = {
     { title: 'Reimagining Piopiotahi (Te Karaka)', publisher: 'Te Rūnanga o Ngāi Tahu', url: 'https://ngaitahu.iwi.nz/opportunities-and-resources/publications/te-karaka/reimagining-piopiotahi/' },
     { title: 'Haerenga: Three weeks in Te Rua o te Moko (Te Karaka)', publisher: 'Te Rūnanga o Ngāi Tahu', url: 'https://ngaitahu.iwi.nz/opportunities-and-resources/publications/te-karaka/haerengathree-weeks-te-rua-o-te-moko/' },
     { title: 'A Milford Track walk', publisher: 'Otago Daily Times', url: 'https://www.odt.co.nz/news/a-milford-track-walk-r2u7x7ex' },
-    { title: 'Sutherland Falls (photograph caption in Te Ara – the Encyclopedia of New Zealand, read through DigitalNZ\'s public record API)', publisher: 'Manatū Taonga, Ministry for Culture and Heritage', url: 'https://api.digitalnz.org/v3/records.json?text=Quill+Sutherland&per_page=15' },
   ],
 }
 

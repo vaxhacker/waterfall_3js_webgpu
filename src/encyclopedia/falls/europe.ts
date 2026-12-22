@@ -293,7 +293,7 @@ const plitvice: Fall = {
     {
       title: 'Dams that grow',
       text: [
-        'The water is loaded with dissolved limestone. Where it splashes over an edge it lets some go, and moss, algae and bacteria hold the new stone in place. This is [travertine](travertine), and here it grows by around a centimeter a year. The barriers now growing are about 6,000 to 7,000 years old.',
+        'The water is loaded with dissolved limestone. Where it splashes over an edge it lets some go, and moss, algae and bacteria hold the new stone in place. This is [travertine](travertine), and here it grows by around a centimeter a year. The barriers now growing are about 6,000 to 7,000 years old. Floods also break them. A study in 2021 found that lately they have lost more than they gained.',
         'A survey found 44 kinds of moss on the barriers. Palustriella commutata is the commonest of the builders.',
       ],
     },
@@ -307,7 +307,7 @@ const plitvice: Fall = {
       title: 'Names and people',
       text: [
         'In a legend the park retells, a Black Queen answered prayers for rain and filled the lakes.',
-        'Plitvice became Croatia’s first national park on 8 April 1949 and joined the World Heritage List in 1979. On 31 March 1991 a clash here between Croatian police and Serb paramilitaries killed officer Josip Jović, who was 22. It was among the first deaths of the war. The site was on the list of heritage in danger from 1992 to 1997.',
+        'Plitvice became Croatia’s first national park on 8 April 1949 and joined the World Heritage List in 1979. On 31 March 1991 Croatian police fought police of the self-declared Serb Krajina here. One man on each side was killed. Croatia remembers its officer, Josip Jović, as the first policeman to die in the war. The site was on the list of heritage in danger from 1992 to 1997.',
       ],
     },
     {
@@ -327,8 +327,10 @@ const plitvice: Fall = {
     { title: 'General information', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/about-the-park/general-information/' },
     { title: 'Age and growth of the tufa barriers', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/natural-and-cultural-heritage/natural-heritage/tufa/age-and-growth-of-the-tufa-barriers/' },
     { title: 'The wonderful world of freshwater mosses', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/the-wonderful-world-of-freshwater-mosses/' },
+    { title: 'Hydrological System of the Plitvice Lakes: Trends and Changes in Water Levels, Inflows, and Losses (Radišić et al., 2021)', publisher: 'Hydrology (MDPI); University of Rijeka and Plitvice Lakes National Park authors', url: 'https://www.mdpi.com/2306-5338/8/4/174' },
     { title: 'Plitvice Lakes National Park (World Heritage open data)', publisher: 'UNESCO World Heritage Centre', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D98&limit=1' },
     { title: 'Plitvice Lakes National Park (World Heritage datasheet)', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/plitvice-lakes-national-park/' },
+    { title: 'Prosecutor v. Milan Martić, Trial Judgement (IT-95-11-T, 12 June 2007)', publisher: 'International Criminal Tribunal for the former Yugoslavia', url: 'https://www.icty.org/x/cases/martic/tjug/en/070612.pdf' },
     { title: 'In memoriam: Josip Jović', publisher: 'Ministry of the Interior of the Republic of Croatia', url: 'https://mup.gov.hr/vijesti/in-memoriam-josip-jovic-prvi-poginuli-hrvatski-redarstvenik-u-domovinskome-ratu/36043' },
     { title: 'Inscription on the List of World Heritage in Danger: Plitvice Lakes National Park (1992 decision)', publisher: 'ECOLEX (FAO, IUCN, UNEP)', url: 'https://www.ecolex.org/details/decision/inscription-on-the-list-of-world-heritage-in-danger-plitvice-lakes-national-park-croatia-republic-of-a5993ce3-966a-421e-9066-3a427ac433ec/' },
     { title: 'SOC: Plitvice Lakes National Park (1997 decision)', publisher: 'ECOLEX (FAO, IUCN, UNEP)', url: 'https://www.ecolex.org/details/decision/soc-plitvice-lakes-national-park-croatia-8901987f-8124-4871-a1db-000aa62a57e4/' },

@@ -19,10 +19,10 @@ export const sunAt = (sun: number): Point => [eye[0] - 148 * Math.cos(sun * rad)
 const toward = (angle: number, reach: number): Point => [eye[0] + reach * Math.cos(angle * rad), eye[1] - reach * Math.sin(angle * rad)]
 
 function sunDisc(c: Ink, [x, y]: Point, r: number) {
-  const glow = c.createRadialGradient(x, y, 0, x, y, r * 4)
-  for (const [at, color] of [[0, '#fffdf0'], [0.22, '#fff0a0'], [0.27, '#ffd24ab0'], [1, '#ffd24a00']] as const) glow.addColorStop(at, color)
+  const glow = c.createRadialGradient(x, y, 0, x, y, r * 2)
+  for (const [at, color] of [[0, '#fffdf0'], [0.44, '#fff3b8'], [0.52, '#fff0c070'], [1, '#fff0c000']] as const) glow.addColorStop(at, color)
   c.fillStyle = glow
-  c.fillRect(x - r * 4, y - r * 4, r * 8, r * 8)
+  c.fillRect(x - r * 2, y - r * 2, r * 4, r * 4)
 }
 
 export function paintBowSide(c: Ink, sun: number, spray: number, time: number) {
@@ -47,7 +47,7 @@ export function paintBowSide(c: Ink, sun: number, spray: number, time: number) {
   c.fillStyle = fade(c, [545, 0], [width, 0], [[0, '#0b1a243d'], [1, '#0b1a2499']])
   c.fill(far)
   stream(c, [[552, lip - 5], [width, lip - 13], [width, lip - 5], [556, lip + 3]], time, 30, 0.5, 1)
-  curtainSheet(c, { front: (t) => [552 - 26 * Math.sqrt(t), lip - 4 + t * (352 - lip)], across: [15, 2], metres: 60, time, strips: 60 })
+  curtainSheet(c, { front: (t) => [552 - 26 * Math.sqrt(t), lip - 4 + t * (352 - lip)], across: [15, 2], meters: 60, time, strips: 60 })
   mist(c, { x: 484, y: 360, spread: 92, rise: 350 * spray, size: 48, time, amount: 0.56, count: 90, drift: -44 })
   mist(c, { x: 520, y: 356, spread: 44, rise: 46, size: 26, time, amount: 1, count: 26 })
 
@@ -56,10 +56,10 @@ export function paintBowSide(c: Ink, sun: number, spray: number, time: number) {
   c.save()
   c.lineCap = 'round'
   const slope = Math.tan(sun * rad)
-  for (let i = -3; i < 9; i++) {
-    const y = eye[1] - 148 * slope + i * 40
-    c.strokeStyle = '#fff2a066'
-    c.lineWidth = 1.2
+  for (let i = -2; i < 5; i++) {
+    const y = eye[1] - 148 * slope + i * 80
+    c.strokeStyle = '#fff8d84d'
+    c.lineWidth = 1
     c.stroke(line([[20, y], [width, y + (width - 20) * slope]]))
   }
   // Color comes back only from where drops hang. Elsewhere the cone is a
@@ -92,7 +92,7 @@ export function paintBowSide(c: Ink, sun: number, spray: number, time: number) {
   if (l) {
     l.scale(density, density)
     cone(l)
-    c.globalAlpha = 0.24
+    c.globalAlpha = 0.16
     c.drawImage(lit, 0, 0, width, height)
     l.globalCompositeOperation = 'destination-in'
     const cloudTop = 352 - spray * 330
@@ -100,7 +100,7 @@ export function paintBowSide(c: Ink, sun: number, spray: number, time: number) {
     l.fillRect(0, 0, width, height)
     l.fillStyle = fade(l, [300, 0], [570, 0], [[0, '#0000'], [0.35, '#000'], [0.85, '#000'], [1, '#0000']])
     l.fillRect(0, 0, width, height)
-    c.globalAlpha = 1
+    c.globalAlpha = 0.8
     c.drawImage(lit, 0, 0, width, height)
   }
   c.globalAlpha = 1
@@ -172,7 +172,7 @@ export function paintBowView(c: Ink, sun: number, spray: number, time: number) {
   c.fill(wall)
   for (let i = 0; i < 148; i++) {
     const u = i / 148
-    fallingStrip(c, { x: 178 + u * 296, width: 2.7, top: lip + Math.sin(u * 19) * 1.2, bottom: 366, lean: (u - 0.5) * 26, metres: 55, time, column: u * 3 })
+    fallingStrip(c, { x: 178 + u * 296, width: 2.7, top: lip + Math.sin(u * 19) * 1.2, bottom: 366, lean: (u - 0.5) * 26, meters: 55, time, column: u * 3 })
   }
   c.fillStyle = fade(c, [178, 0], [474, 0], [[0, '#06303b80'], [0.4, '#0000'], [0.7, '#0000'], [1, '#06303b80']])
   c.fillRect(160, lip, 330, 200)
@@ -198,11 +198,11 @@ export function paintBowView(c: Ink, sun: number, spray: number, time: number) {
     const stop = (radius: number, color: string) => ring.addColorStop(clamp(radius / (end + 6)), color)
     stop(inner * 0.55, '#ffffff14')
     stop(inner - 5, '#ffffff30')
-    ink(1).reverse().forEach(({ color, radius }) => stop(radius * perDegree, color + 'e8'))
+    ink(1).reverse().forEach(({ color, radius }) => stop(radius * perDegree, color + 'b0'))
     stop(outer + 3, '#ff4a3200')
     stop(outer + 6, '#02101c4d')
     stop(gap - 5, '#02101c4d')
-    ink(2).forEach(({ color, radius }) => stop(radius * perDegree, color + '66'))
+    ink(2).forEach(({ color, radius }) => stop(radius * perDegree, color + '4d'))
     stop(end + 5, '#a45cff00')
     s.fillStyle = ring
     s.beginPath()
@@ -287,7 +287,7 @@ export function paintDrop(c: Ink, view: DropView) {
   for (let k = 1; k < 25; k++) path(k / 25, '3d', 1)
   c.save()
   c.shadowColor = view.color
-  c.shadowBlur = 14
+  c.shadowBlur = 5
   path(view.offset, 'ff', 3.4)
   c.restore()
   c.strokeStyle = '#ffffffb8'

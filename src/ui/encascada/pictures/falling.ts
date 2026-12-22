@@ -60,7 +60,7 @@ export function paintFalling(c: Ink, { height, drop, time }: FallingView, second
   curtainSheet(c, {
     front: (t) => [226 + out * Math.sqrt(t), top - 2 + t * (foot - top + 2)],
     across: [40, 5],
-    metres: height,
+    meters: height,
     time: seconds,
   })
 

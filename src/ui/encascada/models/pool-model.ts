@@ -18,21 +18,21 @@ const sayStone = (meters: number) => meters < 1 ? `${(meters * 100).toFixed(0)} 
 
 /** The hole under a fall, and how deep the falling water can reach. */
 export class PoolModel extends BenchModel {
-  static override properties = { height: { state: true }, perMetre: { state: true }, depth: { state: true } }
+  static override properties = { height: { state: true }, perMeter: { state: true }, depth: { state: true } }
   declare private height: number
-  declare private perMetre: number
+  declare private perMeter: number
   declare private depth: number
 
   constructor() {
     super()
     this.height = 51
-    this.perMetre = 3.7
+    this.perMeter = 3.7
     this.depth = 14
   }
   protected override render() {
-    const { height, perMetre, depth } = this
-    const { entry, thickness, core, bed, stone } = pool(height, perMetre, depth)
-    const view = { height, perMetre, depth, stone }
+    const { height, perMeter, depth } = this
+    const { entry, thickness, core, bed, stone } = pool(height, perMeter, depth)
+    const view = { height, perMeter, depth, stone }
     const spot = place(view)
     const tall = plateHeight(size)
     const top = size.margin + spot.surface
@@ -61,8 +61,8 @@ export class PoolModel extends BenchModel {
       controls: html`<group-box label="The fall">
           <track-bar label="Height" .min=${Math.log(3)} .max=${Math.log(500)} .step=${0.01} .value=${Math.log(height)} .ticks=${[3, 10, 30, 100, 300].map((at) => ({ at: Math.log(at), label: String(at) }))}
             text=${`${height.toFixed(height < 10 ? 1 : 0)} m`} hint="From the lip to the pool" @adjust=${(e: CustomEvent<number>) => (this.height = Math.exp(e.detail))}></track-bar>
-          <track-bar label="Flow per meter of width" .min=${0.1} .max=${12} .step=${0.1} .value=${perMetre}
-            text=${`${perMetre.toFixed(1)} m³/s`} hint="Horseshoe Falls carries about 3.7 in the daytime in summer" @adjust=${(e: CustomEvent<number>) => (this.perMetre = e.detail)}></track-bar>
+          <track-bar label="Flow per meter of width" .min=${0.1} .max=${12} .step=${0.1} .value=${perMeter}
+            text=${`${perMeter.toFixed(1)} m³/s`} hint="Horseshoe Falls carries about 3.7 in the daytime in summer" @adjust=${(e: CustomEvent<number>) => (this.perMeter = e.detail)}></track-bar>
         </group-box>
         <group-box label="The pool">
           <track-bar label="Depth" .min=${1} .max=${60} .step=${0.5} .value=${depth} text=${`${depth.toFixed(1)} m`} hint="From the surface to the bed under the fall" @adjust=${(e: CustomEvent<number>) => (this.depth = e.detail)}></track-bar>
@@ -77,7 +77,7 @@ export class PoolModel extends BenchModel {
         <p class="formula">
           <math display="block"><mi>v</mi><mo>=</mo><msub><mi>v</mi><mn>0</mn></msub><msqrt><mfrac><mrow><mn>5.2</mn><mi>b</mi></mrow><mi>x</mi></mfrac></msqrt></math>
           ${entry.toFixed(1)} × √(5.2 × ${thickness.toFixed(3)} ÷ ${depth.toFixed(1)}) = <b>${bed.toFixed(1)} m/s</b><br />
-          A bed of half-meter stones would hold at about ${restingDepth(height, perMetre, 0.5).toFixed(0)} m.
+          A bed of half-meter stones would hold at about ${restingDepth(height, perMeter, 0.5).toFixed(0)} m.
         </p>`,
       plot: html`<graph-plot
         label="Speed of the jet as it goes down" x-name="Meters below the surface" .xs=${depths} .top=${ceiling} .at=${Math.round((40 * depth) / 60)}

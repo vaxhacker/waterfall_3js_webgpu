@@ -83,12 +83,12 @@ const puffs = once(() => [601, 607, 613, 617].map((seed) => {
  * stretch and speed up on the way down as they do in free fall. */
 export function curtainSheet(
   c: Ink,
-  { front, across, metres, time, alpha = 1, copies = 1, strips = 84 }: {
+  { front, across, meters, time, alpha = 1, copies = 1, strips = 84 }: {
     /** The near edge at 0–1 of the way down. */
     front: (t: number) => Point
     /** From the near edge to the far edge. */
     across: Point
-    metres: number
+    meters: number
     time: number
     alpha?: number
     copies?: number
@@ -103,8 +103,8 @@ export function curtainSheet(
     const next = (i + 1) / strips
     const [x0, y0] = front(t)
     const [x1, y1] = front(next)
-    const fallen = Math.sqrt((2 * t * metres) / gravity)
-    const later = Math.sqrt((2 * next * metres) / gravity)
+    const fallen = Math.sqrt((2 * t * meters) / gravity)
+    const later = Math.sqrt((2 * next * meters) / gravity)
     // The pattern is laid out by seconds since the lip, so it joins from one
     // strip to the next and slides down as time runs.
     const from = ((((fallen - time) * rate) % 256) + 256) % 256
@@ -133,14 +133,14 @@ export function curtainSheet(
  * follow any brink. */
 export function fallingStrip(
   c: Ink,
-  { x, width, top, bottom, lean = 0, metres, time, column }: {
+  { x, width, top, bottom, lean = 0, meters, time, column }: {
     x: number
     width: number
     top: number
     bottom: number
     /** How far the foot stands to the side of the lip. */
     lean?: number
-    metres: number
+    meters: number
     time: number
     /** Which strand of the pattern, 0–1 and repeating. */
     column: number
@@ -153,8 +153,8 @@ export function fallingStrip(
   for (let i = 0; i < parts; i++) {
     const t = i / parts
     const next = (i + 1) / parts
-    const fallen = Math.sqrt((2 * t * metres) / gravity)
-    const later = Math.sqrt((2 * next * metres) / gravity)
+    const fallen = Math.sqrt((2 * t * meters) / gravity)
+    const later = Math.sqrt((2 * next * meters) / gravity)
     const at = ((((fallen - time) * rate) % 256) + 256) % 256
     const tall = Math.max(0.5, Math.min(250, (later - fallen) * rate))
     const y = top + (bottom - top) * t

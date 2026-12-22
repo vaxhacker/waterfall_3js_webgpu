@@ -98,7 +98,7 @@ export function paintYear(c: Ink, { share, month }: YearView, time: number) {
     if (wet < 0.03) continue
     covered += wet
     c.globalAlpha = 0.22 + 0.78 * wet
-    fallingStrip(c, { x: from + u * span, width: span / count + 0.7, top: lip + sill * 2.4 - 1, bottom: pool + 3, lean: (u - 0.5) * 20, metres: 23, time, column: u * 3.1 })
+    fallingStrip(c, { x: from + u * span, width: span / count + 0.7, top: lip + sill * 2.4 - 1, bottom: pool + 3, lean: (u - 0.5) * 20, meters: 23, time, column: u * 3.1 })
   }
   c.globalAlpha = 1
   const part = covered / count

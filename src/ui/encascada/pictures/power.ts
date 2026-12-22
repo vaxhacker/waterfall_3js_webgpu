@@ -47,7 +47,7 @@ export function paintPower(c: Ink, view: PowerView, time: number) {
     const kept = Math.abs(u - 0.5) * 2 < 0.25 + 0.75 * Math.min(1, left * 1.6)
     if (!kept) continue
     c.globalAlpha = Math.min(1, 0.25 + left * 1.1)
-    fallingStrip(c, { x: 78 + u * 114, width: 2.7, top: lip, bottom: pool + 4, lean: (u - 0.5) * 16, metres: 50, time, column: u * 1.4 })
+    fallingStrip(c, { x: 78 + u * 114, width: 2.7, top: lip, bottom: pool + 4, lean: (u - 0.5) * 16, meters: 50, time, column: u * 1.4 })
   }
   c.globalAlpha = 1
   const basin = stream(c, [[0, pool], [330, pool], [330, pool + 12], [0, pool + 12]], time, 18, 0.6, 0)

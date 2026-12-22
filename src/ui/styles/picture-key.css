@@ -17,7 +17,7 @@ button {
 }
 button:active { box-shadow: var(--desk-field); }
 canvas { display: block; width: 100%; aspect-ratio: 3 / 2; box-shadow: 0 0 0 1px #000, 1px 1px 0 1px #fff; }
-b { display: block; font: 700 15px/1.2 "Times New Roman", Times, "Liberation Serif", serif; color: #000060; }
+b { display: block; font: 700 13px/1.25 Arial, Helvetica, sans-serif; color: #000060; }
 small { display: block; margin-top: 2px; font-size: 12px; }
 button:hover b { text-decoration: underline; }
 :host([tall]) button { grid-template-columns: minmax(0, 1fr); align-content: start; gap: 6px; }

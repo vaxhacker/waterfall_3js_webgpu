@@ -15,7 +15,7 @@ import '../reference/pixel-icon'
 import '../reference/tool-key'
 
 export const subjectIcons = {
-  falls: 'home', water: 'water', rock: 'rock', life: 'life', people: 'people', set: 'scene',
+  falls: 'falls', water: 'water', rock: 'rock', life: 'life', people: 'people', set: 'scene',
 } as const satisfies Record<Entry['subject'], IconName>
 
 /** One article: outline, title, text, the picture column, and what to read
@@ -113,12 +113,12 @@ function factsOf(fall: Fall): Fact[] {
   const facts: (Fact | undefined)[] = [
     { label: 'Place', value: fall.place, note: regions[fall.region] },
     { label: 'River', value: fall.river },
-    { label: 'Height', value: sayLength(fall.height), ...(notes.height && { note: notes.height }) },
+    fall.height === undefined ? undefined : { label: 'Height', value: sayLength(fall.height), ...(notes.height && { note: notes.height }) },
     fall.drop === undefined ? undefined : { label: 'Longest drop', value: sayLength(fall.drop), ...(notes.drop && { note: notes.drop }) },
     fall.width === undefined ? undefined : { label: 'Width', value: sayLength(fall.width), ...(notes.width && { note: notes.width }) },
     fall.flow === undefined ? undefined : { label: 'Flow', value: sayFlow(fall.flow), ...(notes.flow && { note: notes.flow }) },
     { label: 'Kind', value: fall.kind },
-    { label: 'Rock', value: fall.rock },
+    fall.rock === undefined ? undefined : { label: 'Rock', value: fall.rock },
     fall.names ? { label: 'Names', value: fall.names } : undefined,
   ]
   return facts.filter((fact) => fact !== undefined)

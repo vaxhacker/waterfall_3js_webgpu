@@ -1,5 +1,5 @@
-// Water in free fall, with and without air. Metres, seconds and metres a
-// second, except that drop sizes are millimetres as rain gauges give them.
+// Water in free fall, with and without air. Meters, seconds and meters a
+// second, except that drop sizes are millimeters as rain gauges give them.
 
 export const gravity = 9.81
 const waterDensity = 1000

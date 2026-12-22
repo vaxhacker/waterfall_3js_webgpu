@@ -122,7 +122,7 @@ export function tallFall(c: Ink, w: number, h: number, time = 3) {
     // Thin torn strands hang off both sides of the main sheet.
     c.globalAlpha = Math.min(1, (0.5 - Math.abs(u)) * 7 + 0.25) * (0.7 + 0.3 * rough(i / columns, 0.7, 9, 2, 2))
     const from = lip + 2 + u * u * h * 0.05
-    fallingStrip(c, { x: x + u * 2 * half * 0.8, width: wide + 0.7, top: from, bottom: foot + 2, lean: u * half * 1.1, metres: 60, time: time + rough(i / columns, 0.2, 14, 2, 2) * 1.2, column: i / columns })
+    fallingStrip(c, { x: x + u * 2 * half * 0.8, width: wide + 0.7, top: from, bottom: foot + 2, lean: u * half * 1.1, meters: 60, time: time + rough(i / columns, 0.2, 14, 2, 2) * 1.2, column: i / columns })
   }
   c.globalAlpha = 1
   for (const [side, base, seed] of [[-1, 0.52, 7], [1, 0.46, 13], [-1, 0.74, 19], [1, 0.7, 29]] as const) {
@@ -166,7 +166,7 @@ export function broadFall(c: Ink, w: number, h: number, time = 3) {
   for (let i = 0; i < count; i++) {
     const u = i / count
     const top = brink(u)
-    fallingStrip(c, { x: u * w, width: w / count + 0.8, top, bottom: foot(u), lean: (u - 0.5) * -h * 0.05, metres: 40, time, column: u * 4 })
+    fallingStrip(c, { x: u * w, width: w / count + 0.8, top, bottom: foot(u), lean: (u - 0.5) * -h * 0.05, meters: 40, time, column: u * 4 })
   }
   // Shade follows the curve: the far wall is bright and the wings turn away.
   const sheet = shape([

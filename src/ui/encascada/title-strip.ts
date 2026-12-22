@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import styles from '../styles/title-strip.css'
-import { paintMasthead, wordmark } from './pictures/masthead'
+import { paintMasthead, strapline, wordmark } from './pictures/masthead'
 
 /** The painted heading of the encyclopedia. Drawn once for each size. */
 export class TitleStrip extends LitElement {
@@ -30,7 +30,7 @@ export class TitleStrip extends LitElement {
     paintMasthead(c, width, height)
   }
   protected override render() {
-    return html`<canvas role="img" aria-label=${`${wordmark}. The illustrated encyclopedia of waterfalls`}></canvas>`
+    return html`<canvas role="img" aria-label=${`${wordmark}. ${strapline}`}></canvas>`
   }
 }
 customElements.define('title-strip', TitleStrip)

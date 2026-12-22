@@ -5,7 +5,7 @@ import { rock, type Rock } from '../rocks'
 import { curtainSheet, deep, mist, stream } from '../water'
 
 export interface RetreatView {
-  /** Metres of gorge cut so far. */
+  /** Meters of gorge cut so far. */
   cut: number
   cap: number
   strength: number
@@ -19,7 +19,7 @@ const lean = [0.62, 0.34] as const
 const water = 288
 const shale = niagara.shale
 
-/** Beds under the pool, from USGS Bulletin 2086, metres thick. */
+/** Beds under the pool, from USGS Bulletin 2086, meters thick. */
 const under: readonly (readonly [name: Rock, thick: number])[] = [['lime', 9], ['red', 18], ['shale', 8], ['sand', 7], ['red', 60]]
 
 /** Keep the lip still while the notch grows, then glide to the new one. */
@@ -168,7 +168,7 @@ export function paintRetreat(c: Ink, view: RetreatView, time: number) {
   curtainSheet(c, {
     front: (t) => at(lip - throwOut(t * (top + 1)), top + 1 - t * (top + 1)),
     across: [-river * lean[0], -river * lean[1]],
-    metres: top,
+    meters: top,
     time,
   })
 

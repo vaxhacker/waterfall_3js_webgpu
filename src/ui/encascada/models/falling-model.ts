@@ -93,7 +93,7 @@ export class FallingModel extends BenchModel {
           <track-bar
             label="Size of the piece" .min=${Math.log(0.3)} .max=${Math.log(2000)} .step=${0.02} .value=${Math.log(drop)}
             .ticks=${[{ at: Math.log(0.5), label: 'Mist' }, { at: Math.log(largestDrop), label: 'Largest drop' }, { at: Math.log(500), label: 'Torn sheet' }]}
-            text=${saySize(drop)} hint="Still air lets a drop grow to about 6 mm. Anything larger is a clump that is still breaking up"
+            text=${saySize(drop)} hint="The model takes 6 mm as the largest drop that lasts. Anything larger is a clump that is still breaking up"
             @adjust=${(e: CustomEvent<number>) => this.set({ drop: Math.exp(e.detail) })}
           ></track-bar>
         </group-box>

@@ -13,18 +13,18 @@ const strike = 214
 
 export interface PoolView {
   height: number
-  perMetre: number
+  perMeter: number
   depth: number
   /** Largest stone the water can shift at the bed, m. */
   stone: number
 }
 /** Pixels to a meter, so any pool fills the same part of the plate. */
 export const poolScale = (depth: number) => 206 / Math.max(depth, 1.2)
-export function place({ perMetre, height, depth }: PoolView) {
+export function place({ perMeter, height, depth }: PoolView) {
   const scale = poolScale(depth)
   // A thin sheet is drawn no finer than this, so that it can be seen.
-  const thick = Math.max(10, Math.min(64, sheetThickness(perMetre, height) * scale))
-  const core = Math.min(depth * 1.04, coreDepth(sheetThickness(perMetre, height)))
+  const thick = Math.max(10, Math.min(64, sheetThickness(perMeter, height) * scale))
+  const core = Math.min(depth * 1.04, coreDepth(sheetThickness(perMeter, height)))
   return { scale, thick, core: core * scale, strike, surface, bed: surface + depth * scale }
 }
 /** Level of the bed across the picture. It is deepest under the jet, a
@@ -90,7 +90,7 @@ export function paintPool(c: Ink, view: PoolView, time: number) {
 
   curtainSheet(c, {
     front: (t) => [strike - thick / 2 - (1 - t) ** 2 * 62, surface - 131 + t * 133],
-    across: [thick, 0], metres: view.height * 0.6, time, strips: 60,
+    across: [thick, 0], meters: view.height * 0.6, time, strips: 60,
   })
   mist(c, { x: strike, y: surface + 5, spread: 40 + thick, rise: 34, size: 20, time, amount: 1.1, count: 34 })
   mist(c, { x: strike + 30, y: surface - 8, spread: 80, rise: 84, size: 30, time: time * 0.6, amount: 0.4, count: 18, drift: 50 })
