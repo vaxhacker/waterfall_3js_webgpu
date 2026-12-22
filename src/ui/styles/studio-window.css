@@ -202,6 +202,21 @@ small {
     left: 8px;
   }
 }
+/* Keep the falls in view beside the ice, or above it on a phone. */
+:host(#icicle) {
+  --window-width: min(42vw, 620px);
+  --ice-top: clamp(8px, 100dvh - 800px, 72px);
+  --window-height: calc(100dvh - var(--ice-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--ice-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#icicle) {
+    --window-width: 100vw;
+    --ice-top: clamp(26dvh, 100dvh - 535px, 34dvh);
+    left: 8px;
+  }
+}
 /* Encascada has a page that scrolls inside a fixed frame. */
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);

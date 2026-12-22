@@ -1,0 +1,50 @@
+:host {
+  display: block;
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 640 / 340;
+  overflow: hidden;
+  user-select: none;
+  --book-paper: #0c1c27;
+  --book-ink: var(--asked);
+  --book-accent: var(--asked);
+}
+svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.marks { pointer-events: none; }
+/* Take hold of the ice around a grip, not only the grip. */
+[data-grip="freeze"] { --reach-y: min(25cqi, 150px); }
+[data-grip="icicles"] { --reach-x: min(20cqi, 120px); }
+.sheet, .run, .solid { fill: none; }
+.sheet { stroke: #4f9fba; stroke-width: 9; }
+.run { stroke: #e2f6fb; stroke-width: 1.7; }
+.solid { stroke: #b7dcea; stroke-width: 9; }
+.row path { stroke: #0e3a52; stroke-opacity: .5; stroke-width: .7; stroke-linejoin: round; }
+.crack { fill: none; stroke: #f5fdff; stroke-width: 1; }
+.floe > path:first-child { fill: #a9d2e2; stroke: #e7f7fc; stroke-width: 1.5; }
+.frost { fill: #eef8fc; }
+.drip { fill: #d8f3fb; }
+:host([running]) .run path { animation: fall 1.4s linear infinite; }
+:host([running]) .drip { animation: drip 1.5s ease-in infinite; }
+@keyframes fall { from { stroke-dashoffset: 240; } to { stroke-dashoffset: 0; } }
+@keyframes drip { 0%, 35% { transform: none; opacity: 1; } 100% { transform: translateY(60px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  :host([running]) :is(.run path, .drip) { animation: none; }
+}
+.edge, .tips, .caliper { fill: none; stroke: var(--asked); stroke-width: 1.7; }
+.edge, .tips { stroke-dasharray: 6 5; }
+.stored { opacity: .5; }
+.tag, .state {
+  position: absolute;
+  padding: 2px 6px;
+  border-radius: 3px;
+  background: #081620e0;
+  color: var(--asked);
+  font: 600 13px/1.25 var(--desk-font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.frozen { bottom: 3%; transform: translateX(-50%); }
+.length { left: 1.5%; transform: translateY(-50%); }
+.radius { right: 1.5%; top: 24%; }
+.state { right: 1.5%; top: 3%; color: #eaf6fb; }
