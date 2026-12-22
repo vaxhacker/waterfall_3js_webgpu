@@ -480,6 +480,24 @@ test('a desktop opening draws its first frame without building a pipeline in it'
   assert.deepEqual(late, {})
 })
 
+test('a plain visit compiles exactly what the first scene uses, before the app arrives', async () => {
+  const compiled = async (effects) => {
+    const device = deviceForAudit()
+    const create = device.createRenderPipelineAsync
+    const labels = []
+    device.createRenderPipelineAsync = (spec) => {
+      labels.push(spec.label)
+      return create(spec)
+    }
+    const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const plan = m.startPlan(device, 'bgra8unorm', effects)
+    const renderer = await m.Renderer.overlap(device, 'bgra8unorm', plan)(maps, m.preset(0))
+    renderer.destroy()
+    return labels.sort()
+  }
+  assert.deepEqual(await compiled(m.openingEffects), await compiled([]))
+})
+
 test('opening retries only rejected passes and supports devices without asynchronous compilation', async () => {
   for (const available of [true, false]) {
     const device = deviceForAudit()

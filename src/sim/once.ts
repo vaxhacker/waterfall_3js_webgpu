@@ -2,5 +2,8 @@
  * catalogs hold hundreds of scenes and tours. Start should not build them all. */
 export function once<T>(make: () => T): () => T {
   let made: { value: T } | undefined
-  return () => (made ??= { value: make() }).value
+  return () => {
+    made ??= { value: make() }
+    return made.value
+  }
 }
