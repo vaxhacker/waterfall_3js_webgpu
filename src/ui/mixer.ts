@@ -12,7 +12,10 @@ import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { FallsAudio } from '../sim/sound'
 import { emit, type Field } from './fields'
 import { PinController } from './pins'
+import { settingLabel } from './catalog'
+import { effectNames } from './rack-add'
 import { revealSetting } from './reveal'
+import { spotlight } from './setting-spotlight'
 import { mixerAddress, type Editor } from './mixer-address'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
@@ -244,7 +247,9 @@ export class SoundMixer extends AudioPanel {
     if (effect && !this.renderRoot.querySelector(`rack-device[data-device="${effect}"]`)) {
       const picker = this.renderRoot.querySelector('rack-add')?.shadowRoot
         ?.querySelector<import('./face-picker').FacePicker<RackEffect>>('face-picker')
-      return picker?.previewChoice(effect) ?? false
+      if (!picker?.previewChoice(effect)) return false
+      spotlight(picker)
+      return `Add ${effectNames[effect]} to ${trackName(hit.track)} to set ${settingLabel(field)}.`
     }
     if (hit.device === 'Source') {
       const source = this.renderRoot.querySelector<import('./audio').SoundStudio>('sound-studio')
@@ -262,7 +267,9 @@ export class SoundMixer extends AudioPanel {
     }
     const echo=this.renderRoot.querySelector<import('./echo-device').EchoDevice>('echo-device')
     if(echo){await echo.updateComplete;echo.inspect(field)}
-    return revealSetting(this,field)
+    const found = await revealSetting(this,field)
+    const gate = found ? undefined : eq?.gate(field)
+    return gate && await revealSetting(this,gate.focus) ? gate.hint : found
   }
 
   private resetSwitches(field:'Solo'|'Mute'){

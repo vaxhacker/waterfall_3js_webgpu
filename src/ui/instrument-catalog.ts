@@ -193,6 +193,12 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
     return { focus: 'viscosity', hint: 'Caldera uses the base liquid’s viscosity. Use Magma in a secondary inlet to edit its viscosity separately.' }
   if (key === 'worksCrest' && !s.worksSpill && !s.routes.worksSpill)
     return { focus: 'worksSpill', hint: 'Raise Spillway width to set the crest.' }
+  if (key === 'dropHertz' && !s.dropPulse && !s.routes.dropPulse)
+    return { focus: 'dropPulse', hint: 'Raise Pulse to set its rate.' }
+  if (key === 'stretch' && !s.variance && !s.routes.variance)
+    return { focus: 'variance', hint: 'Raise Variation to stretch the drops.' }
+  if (key === 'dropBias' && s.dropMin === s.dropMax && !s.routes.dropMin && !s.routes.dropMax)
+    return { focus: 'dropMin', hint: 'Set two different radii to use Size bias.' }
   const reason = scriptureTimingIdle(key, s)
   if (reason) return { focus: 'audioScriptureMode', hint: reason }
   if (delayDials.includes(key)) {
@@ -211,7 +217,7 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
   }
   if (key === 'lensZoom' && activeProfile(s) !== zoomProfile)
     return { focus: 'lensProfile', hint: 'Fit the 80–200 mm Tele zoom to use the zoom ring.' }
-  if (key === 'lensMm' && activeProfile(s) === zoomProfile) return { focus: 'lensZoom' }
+  if (key === 'lensMm' && activeProfile(s) === zoomProfile) return { focus: 'lensZoom', hint: 'The zoom ring sets the focal length of this lens.' }
   if (key === 'lensCharacter' && s.lensProfile === 'Original')
     return { focus: 'lensProfile', hint: 'Choose a lens profile to adjust its character.' }
   if ((key === 'gradStops' || key === 'gradPosition' || key === 'gradSoftness') && s.opticalFilter !== 'Graduated ND')

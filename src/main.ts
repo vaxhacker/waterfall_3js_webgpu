@@ -1,4 +1,5 @@
 import { toolPointer } from './ui/tool-pointer'
+import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
@@ -38,9 +39,12 @@ import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
 import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
+import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes } from './ui/loaded-scenes'
-import { revealSetting } from './ui/reveal'
+import { revealSetting, type Landing } from './ui/reveal'
+import { appFor } from './ui/setting-place'
+import { explain, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
 import { AchievementWatch } from './achievements/watch'
@@ -142,6 +146,7 @@ const help = [
   ['Show equations', 'M'],
   ['Simulation settings', 'N'],
   ['Explorer · every setting, tags and changes', 'Y'],
+  ['Open the setting on an Explorer row', 'Shift Enter'],
   ['Scene macros', 'K'],
   ['Channel mixer', 'L'],
   ['Input and sidechain', 'O'],
@@ -980,6 +985,8 @@ export class CascadeLab extends LitElement {
   constructor() {
     super()
     // A route editor in any window should name the connected input's lanes.
+    this.addEventListener('open-simulation', e => void this.sectionFromInstrument(e as CustomEvent<Field>))
+    this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
     this.addEventListener('tour-saved', (e) => this.achievements.toured((e as CustomEvent<Tour>).detail))
     this.addEventListener('get-chain', (e) => {
@@ -1126,6 +1133,7 @@ export class CascadeLab extends LitElement {
   }
   private hint(message: string) {
     this.message = message
+    explain(message)
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
       this.message = ''
@@ -1260,9 +1268,11 @@ export class CascadeLab extends LitElement {
     if (view && field) {
       await view.updateComplete
       const sensor = view.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
-      if (sensor && await sensor.reveal(field)) return
+      const sensed = await sensor?.reveal(field)
+      if (sensed) return this.landed(field, sensed)
       const motor = view.shadowRoot?.querySelector<import('./ui/orrery').OrreryStudio>('orrery-studio')
-      if (motor && await motor.reveal(field)) return
+      const turned = await motor?.reveal(field)
+      if (turned) return this.landed(field, turned)
       const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
       if (designer && await designer.reveal(field)) return
       const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand>('chroma-flow, grip-hand')
@@ -1278,6 +1288,7 @@ export class CascadeLab extends LitElement {
       if (!view.isConnected || !studiosReady()) return
       if (!found) this.missed(field)
       else if (hint) this.hint(hint)
+      else this.landed(field, found)
     }
   }
   /** Use the same scene load as the library. Include any selected sun height
@@ -1290,9 +1301,24 @@ export class CascadeLab extends LitElement {
     const book = this.renderRoot.querySelector<StudioWindow>('#encascada')
     if (book && small()) book.folded = true
   }
+  /** Blending is a choice about the scene. Without a mix, show its button. */
+  private async openSecondScene(field: Field) {
+    if (this.lab.crossfader && this.mixCollapsed) this.openMix()
+    await this.updateComplete
+    if (this.fader && await revealSetting(this.fader, field)) return
+    const button = this.renderRoot.querySelector<HTMLElement>('.mix-launch')
+    if (button) spotlight(button)
+    if (button) focusWindow(button)
+    this.hint(this.lab.crossfader ? 'Choose Through water or Material zones in A/B to set this.' : 'Start an A/B mix to set this.')
+  }
   /** A jump that ends at an open window without its control says so. */
   private missed(field: Field) {
     this.hint(`${settingLabel(field)} has no control on show in this window right now.`)
+  }
+  /** So does one that ends on a stand-in, or on a control that is idle. */
+  private landed(field: Field, found: Landing | undefined) {
+    if (!found) this.missed(field)
+    else if (typeof found === 'string') this.hint(found)
   }
   private async sectionFromInstrument(event: CustomEvent<Field>) {
     if (!this.panel) this.togglePanel()
@@ -1300,10 +1326,11 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
     await this.updateComplete
     const panel = this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')
-    await panel?.openSection(event)
+    const hint = await panel?.openSection(event)
+    if (hint) this.hint(hint)
   }
   private instrumentFromSearch(event: CustomEvent<Field>) {
-    const id = instrumentFor(event.detail, this.editable)
+    const id = appFor(event.detail, this.editable)
     if (id) void this.openInstrument(id, event.detail)
   }
   private remainingWindow(): StudioId | InstrumentId {
@@ -1362,14 +1389,8 @@ export class CascadeLab extends LitElement {
       return
     }
     const panel = await this.showStudio('input')
-    await panel?.querySelector<SideChain>('side-chain')?.reveal(destination)
-  }
-  private async openSimulationField(event: CustomEvent<Field>) {
-    if (!this.panel) this.togglePanel()
-    this.panelFront = true
-    this.requestUpdate()
-    await this.updateComplete
-    await this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')?.openSection(event)
+    const found = await panel?.querySelector<SideChain>('side-chain')?.reveal(destination)
+    if (typeof destination === 'string') this.landed(destination, found)
   }
   private toggleMixer = () => this.toggleStudio('mixer')
   private toggleColor = () => this.toggleStudio('color')
@@ -1421,16 +1442,19 @@ export class CascadeLab extends LitElement {
   }
   private openColor = async (event: CustomEvent<Field | null>) => {
     const editor = await this.showColor()
-    if (event.detail && !await editor?.reveal(event.detail)) this.missed(event.detail)
+    if (event.detail) this.landed(event.detail, await editor?.reveal(event.detail))
   }
   private openMixer = async (event: CustomEvent<Field | null>) => {
     const panel = await this.showStudio('mixer')
-    if (event.detail && !await panel?.querySelector<SoundMixer>('sound-mixer')?.reveal(event.detail)) this.missed(event.detail)
+    if (event.detail) this.landed(event.detail, await panel?.querySelector<SoundMixer>('sound-mixer')?.reveal(event.detail))
   }
   private openMacros = async (event: CustomEvent<Field | null>) => {
     const panel = await this.showStudio('macros')
     const rack = panel?.querySelector<LitElement>('scene-macros')
-    if (rack && event.detail && !await revealSetting(rack, event.detail)) this.missed(event.detail)
+    if (!rack || !event.detail) return
+    const found = await revealSetting(rack, event.detail)
+    if (!found && unassignedMacro(this.editable, event.detail)) this.hint(`This scene does not use ${settingLabel(event.detail)}.`)
+    else this.landed(event.detail, found)
   }
   private async showMath(e?: MouseEvent) {
     this.math = !this.math
@@ -2433,7 +2457,7 @@ export class CascadeLab extends LitElement {
                       .settings=${lab.crossfader ? editFrame() : live}
                       @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
                       @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
-                      @open-section=${this.openSimulationField} @open-macros=${this.openMacros}
+                      @open-section=${this.sectionFromInstrument} @open-macros=${this.openMacros}
                       @open-mixer=${this.openMixer} @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
                     </side-chain>
                   </studio-window>` : nothing)}

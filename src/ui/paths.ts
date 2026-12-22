@@ -27,6 +27,15 @@ export function pathFor(key: Field) {
   return primary[key] ?? index.get(key)?.replace('Color › Zones', 'Color › Materials') ?? 'Simulation'
 }
 
+const windows = ['Input', 'Mixer', 'Color', 'Macros', 'Apps']
+/** The window a path leads to, as the end of its open event: open-mixer. */
+export function pathWindow(path: string) {
+  const [panel = ''] = path.split(' › ')
+  return windows.includes(panel) ? panel.toLowerCase() as 'input' | 'mixer' | 'color' | 'macros' | 'apps' : undefined
+}
+/** The app a setting belongs to, as its window names itself. */
+export const appPath = (path: string) => path.replace(/^Color\b/, 'Apps › K0LORS')
+
 // Linking the river swaps four upstream controls. A search must never
 // change the scene to make a control available.
 export function inspectorPath(key: Field, linked: boolean) {

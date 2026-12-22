@@ -1,4 +1,3 @@
-import { worksRunning } from '../sim/headworks-design'
 import { unassignedMacro } from '../sim/macros'
 import { missingInsert, searchRows } from './setting-availability'
 import { WindowMotion } from './window-motion'
@@ -20,6 +19,7 @@ import { SimulationPanel } from './simulation-folders'
 import { emit, type Field } from './fields'
 import { icon } from './icons'
 import { action } from './shared'
+import { simulationEntry } from './simulation-entry'
 
 const tabs = ['Quick', 'Fluid', 'World', 'Motion', 'Sound', 'Render'] as const
 const tabHelp = {
@@ -117,10 +117,11 @@ export class FlowInspector extends SimulationPanel {
     this.search()
     this.renderRoot.querySelector('input')?.focus()
   }
-  async openSection(event: CustomEvent<Field>) {
+  /** Show a setting. If another one hides it, show that one, and return what
+   * to say about it. */
+  async openSection(event: CustomEvent<Field>): Promise<string | undefined> {
     const requested = event.detail
-    const field = requested.startsWith('flood') && !worksRunning(this.settings) && !this.settings.floodEnabled && !this.settings.hardFloor
-      ? 'floodEnabled' : requested
+    const { focus: field, hint } = simulationEntry(requested, this.base ?? this.settings)
     const path = inspectorPath(field, this.settings.riverLinked)
     const group = inspectorGroup(path)
     const tab = group?.tab ?? tabs.find(name => name === path)
@@ -130,13 +131,15 @@ export class FlowInspector extends SimulationPanel {
       this.tab = tab
       this.expanded = group?.group ?? ''
       await this.updateComplete
-      if (await revealSetting(this, field)) return
+      if (await revealSetting(this, field)) return hint
     }
     // A conditional group can omit a slider in the current material.
     // Search exposes that control without enabling any scene effects.
     this.search(settingLabel(field))
     await this.updateComplete
-    if (!await revealSetting(this, field)) this.renderRoot.querySelector('input')?.focus()
+    if (await revealSetting(this, field)) return hint
+    this.renderRoot.querySelector('input')?.focus()
+    return `${settingLabel(requested)} has no control on show in this scene right now.`
   }
   private renderResults() {
     const searching = !!this.query.trim()

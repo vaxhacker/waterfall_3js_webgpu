@@ -47,8 +47,7 @@ export class SettingRow extends SettingsPanel {
   declare field: Field
   /** Where the setting lives. */
   declare path: string
-  /** The row is already in that place. Offer its window as a button, and
-   * leave out the line that names the path. */
+  /** The row is already in that place. Leave out the line that names it. */
   declare located: boolean
   /** Something right above already shows the name. It stays the control's
    * name for assistive technology. */
@@ -75,7 +74,7 @@ export class SettingRow extends SettingsPanel {
   }
   protected override pin(field: Field, label: string) {
     return html`<span class="beside"><setting-marks .field=${field} .label=${label} .tags=${this.tags}
-      .path=${this.located ? this.path : undefined}></setting-marks>${super.pin(field, label)}</span>`
+></setting-marks>${super.pin(field, label)}</span>`
   }
   private readonly reset = () => {
     // This button goes away with the change. Keep the keyboard on the row.

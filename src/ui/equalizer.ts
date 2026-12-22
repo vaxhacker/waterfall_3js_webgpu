@@ -289,6 +289,13 @@ export class Equalizer extends SettingsPanel {
       return
     }
   }
+  /** The choice that brings back a control this shape or mode leaves out. */
+  gate(field: string) {
+    const { at } = this.book
+    if (field === at('Width')) return { focus: at('Mode'), hint: 'Choose Mid/Side to set its width.' }
+    const id = bandID(this.lane, bands[this.selected]!.id)
+    return field === at(`${id}Q`) ? { focus: at(`${id}Type`), hint: 'A shelf has no Q. Choose a bell, notch, band-pass or cut to set it.' } : undefined
+  }
   private exchange(swap: boolean) {
     const patch: Patch = {}
     const base = this.base

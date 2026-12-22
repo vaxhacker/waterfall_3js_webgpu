@@ -1,9 +1,37 @@
 import type { LitElement } from 'lit'
+import { settingLabel } from './catalog'
+import { focusWindow } from './events'
 import type { Field, FlowSlider, FlowSelect } from './fields'
+import { spotlight } from './setting-spotlight'
+
+/** How a jump ended: on the control, or not at all. Words say what stands in
+ * for the control, or keeps it idle, and what to do about it. */
+export type Landing = boolean | string
+
+const others = '[data-setting], flow-slider, flow-select'
+/** The control someone sees around an input: its dial, name and readout. */
+function wholeControl(found: HTMLElement, field: Field): HTMLElement {
+  const item = found.closest<HTMLElement>(`[data-setting="${field}"]`) ?? found
+  const root = item.getRootNode()
+  if (root instanceof ShadowRoot) {
+    const { param, key, field: named } = root.host as HTMLElement & { param?: string; key?: string; field?: string }
+    if (param === field || key === field || named === field) return root.host as HTMLElement
+  }
+  let whole = item
+  const { width } = item.getBoundingClientRect()
+  for (let up = item.parentElement; up && !up.matches('section, details, fieldset, form'); up = up.parentElement) {
+    const box = up.getBoundingClientRect()
+    if (box.height > 180 || box.width > Math.max(260, width * 1.6)) break
+    if ([...up.querySelectorAll(others)].some((el) => el !== item && !item.contains(el))) break
+    whole = up
+  }
+  return whole
+}
 
 /** Follow a setting through a panel's nested Lit controls. This is only
- * used on an explicit jump from search, never in the render loop. */
-export async function revealSetting(panel: LitElement, field: Field) {
+ * used on an explicit jump, never in the render loop. The control gets the
+ * keyboard and a ring around it. */
+export async function revealSetting(panel: LitElement, field: Field): Promise<Landing> {
   type Native = HTMLButtonElement | HTMLSelectElement | HTMLInputElement
   const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
   const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | Native | undefined> => {
@@ -55,7 +83,11 @@ export async function revealSetting(panel: LitElement, field: Field) {
   if (!(native(slider))) await slider.updateComplete
   if (!slider.isConnected) return false
   slider.scrollIntoView({ block: 'center', inline: 'nearest' })
-  const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input, select')
-  target?.focus({ preventScroll: true })
-  return true
+  const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input:enabled, select:enabled') ??
+    slider.shadowRoot?.querySelector<HTMLElement>('button:enabled')
+  // Its tooltip would cover the control. It comes back on the next move.
+  if (target) focusWindow(target)
+  spotlight(native(slider) ? wholeControl(slider, field) : slider)
+  const idle = 'idleHint' in slider ? slider.idleHint : undefined
+  return idle ? `${settingLabel(field)} is idle here · ${idle}.` : true
 }

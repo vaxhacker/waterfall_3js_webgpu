@@ -5,6 +5,7 @@ import { bearings, bodyFor, bodyStates, leadBody, orreryKeys, type Body } from '
 import { sunRecipes, suns } from '../sim/suns'
 import { placementPrograms, skyboxEntry } from '../sim/skybox-programs'
 import { planetarium, planetariumRecipes } from '../sim/planetarium'
+import { settingLabel } from './catalog'
 import { revealSetting } from './reveal'
 import { alignMoon, matchCurrentSky } from '../sim/orrery'
 import { orreryPrograms } from '../sim/orrery-programs'
@@ -93,7 +94,9 @@ export class OrreryStudio extends SettingsPanel {
     else if (body) this.selectBody(body)
     await this.updateComplete
     if (await revealSetting(this, field)) return true
-    return revealSetting(this, this.orbit ? equivalents[field] ?? 'orreryEnabled' : 'orreryEnabled')
+    const other = this.orbit ? equivalents[field] : undefined
+    if (!await revealSetting(this, other ?? 'orreryEnabled')) return false
+    return other ? `In Orbit, ${settingLabel(other)} sets this.` : `Choose ${this.orbit ? 'Manual' : 'Orbit'} to set ${settingLabel(field)}.`
   }
 
   private knob(key: Parameter, label: string = controls[key][0], rotary = false) {

@@ -1,0 +1,62 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
+
+const { outputFiles } = await build({
+  plugins: [litStyles],
+  stdin: {
+    contents: `
+      export { appFor, settingPlace } from './src/ui/setting-place'
+      export { otherLocations, settingLocations } from './src/ui/setting-locations'
+      export { instruments } from './src/ui/instrument-catalog'
+      export { mixerAddress } from './src/ui/mixer-address'
+      export { legacyColorKey } from './src/sim/material-edits'
+      export { isField } from './src/ui/catalog'
+      export { defaults } from './src/sim/settings'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.webp': 'dataurl' },
+  platform: 'node',
+  bundle: true,
+  format: 'esm',
+  write: false,
+  target: 'es2022',
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const keys = Object.keys(m.defaults).filter((key) => m.isField(key) && !m.legacyColorKey(key))
+
+// The locations are generated from the controls each window draws. A setting
+// that is missing there has nothing for a jump to show.
+const drawn = new Map(keys.map((key) => [key, [...(m.otherLocations[key] ?? [])]]))
+for (const [path, list] of Object.entries(m.settingLocations)) for (const key of list.split(' ')) drawn.get(key)?.push(path)
+
+test('every setting has a control in the window a jump opens', () => {
+  const windows = {
+    apps: ({ name }) => [`Apps › ${name}`],
+    color: () => ['Color'],
+    input: () => ['Input'],
+    macros: () => ['Macros'],
+    mix: () => ['A/B'],
+    simulation: () => ['Fluid', 'World', 'Motion', 'Render'],
+  }
+  const lost = keys.filter((key) => {
+    const place = m.settingPlace(key)
+    // The mixer builds its strips and effects from the same address.
+    if (place.window === 'mixer') return !m.mixerAddress(key)
+    // K0LORS mirrors the flame tints, which Campfire owns.
+    if (/^tintFire/.test(key)) return place.app !== 'campfire'
+    const roots = windows[place.window](place)
+    return !drawn.get(key).some((path) => roots.some((root) => path === root || path.startsWith(`${root} › `)))
+  })
+  assert.deepEqual(lost, [], 'give these a control, or correct their owner. Then run npm run play -- --test --interface --write-paths')
+  assert.ok(keys.length > 8000, `${keys.length} settings`)
+})
+
+test('an app that only borrows a control still opens for it, after the owner', () => {
+  assert.deepEqual(m.settingPlace('pourX'), { window: 'apps', name: 'Pour', app: 'pour' })
+  assert.equal(m.appFor('flow'), 'designer')
+  assert.equal(m.settingPlace('whirlSpeed').window, 'simulation')
+  assert.equal(m.settingPlace('rasterLines', { ...m.defaults, filter: 'CRT' }).app, 'philter')
+})

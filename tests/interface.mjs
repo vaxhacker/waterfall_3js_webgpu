@@ -108,6 +108,7 @@ try {
   await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
   await (await import('./explorer.mjs')).checkExplorer(browser)
   await (await import('./achievements-device.mjs')).checkAchievements(browser)
+  await (await import('./setting-jumps.mjs')).checkSettingJumps(browser)
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))
@@ -242,7 +243,7 @@ try {
   const paths = await inspector
     .locator('control-path')
     .evaluateAll((items) =>
-      Object.fromEntries(items.map((item) => [item.field, item.shadowRoot.textContent.trim()])),
+      Object.fromEntries(items.map((item) => [item.field, item.shadowRoot.querySelector('setting-jump').shadowRoot.textContent.trim()])),
     )
   assert.match(paths.audioTempo, /Apps › Орбита/)
   assert.match(paths.tempo, /Apps › LFO Studio/)

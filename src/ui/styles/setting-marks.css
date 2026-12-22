@@ -4,6 +4,10 @@
   gap: 1px;
   margin-block: -3px;
 }
+/* A panel with a larger button for the same jump leaves this one out. */
+setting-jump {
+  display: var(--jump-mark, inline-flex);
+}
 /* The same size and ink as the pin that follows. */
 button {
   width: 26px;
