@@ -81,6 +81,10 @@ Choose **Twenty falls** to visit them in sequence. Look for the spreading lip at
 
 [Iguazú Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1udr0ch) · [Angel Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=149levc) · [Yosemite Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=428prm) · [Kaieteur Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mqyd0t) · [Skógafoss](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ux221d) · [Dettifoss](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=k8grb0) · [Seljalandsfoss](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=76pq9l) · [Gullfoss](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=120jtyc) · [Plitvice Lakes](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=zkiw4l) · [Havasu Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1tb1aqt) · [Bản Giốc–Detian Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dmomk) · [Jog Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=byxf31) · [Tugela Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rsrxo7) · [Sutherland Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gfys59) · [Rhine Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wmns4l) · [Shoshone Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hfzvea)
 
+### Read about them
+
+Open **Apps → [Encascada](ENCASCADA.md)** for an article on each of these places, 45 more waterfalls and the physics, rock and wildlife behind them. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
+
 ## Impossible atlas
 
 What if the Colorado River spilled over a canyon rim? What would rain carve into Mars? Open **What if?** in the scene library or play **Impossible atlas**. These eight invented waterfalls use recognizable places as starting points. They are fictional scenes at simulator scale.

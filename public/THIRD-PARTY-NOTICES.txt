@@ -117,6 +117,10 @@ NASA image by Reto Stöckli, processed into a smaller WebP texture.
 https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
 https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x5400x2700.jpg
 
+Coastlines in Encascada
+Natural Earth land outlines, public domain, simplified and rounded.
+https://www.naturalearthdata.com/
+
 Sky panoramas
 Downsampled from the tonemapped JPG editions by Poly Haven, CC0.
 sky0.webp  https://polyhaven.com/a/alps_field
