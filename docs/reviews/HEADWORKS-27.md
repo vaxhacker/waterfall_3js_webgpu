@@ -56,9 +56,9 @@ The two keycaps on **∞** switch between Slipstream and Night Swim. The 32-step
 
 ![The infinity break looper with two keys and the running waveform](studio-27/infinity-900.png)
 
-In **2815**, water falls from the rooftop garden, passes behind the elevated line and reflects on the wet road. The background is painted once. The traffic stays on its own moving layer.
+In **2815**, water falls from the rooftop garden into the avenue and reflects on the wet road. The background is painted once. The traffic stays on its own moving layer.
 
-![Stepped waterfall on the avenue in 2815](studio-27/city-playing.png)
+![Current 2815 view with a stepped waterfall on the avenue](../studio/city-playing.webp)
 
 The Mixer reuses the Waterfall Co. seal from Credits. The brass plate shrinks to the seal and finally disappears if space runs out. The tape, meters and faders keep their positions.
 

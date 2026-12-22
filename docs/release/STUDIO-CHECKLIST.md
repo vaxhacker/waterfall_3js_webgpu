@@ -6,7 +6,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 [Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
 
-## Preview 33 · in review
+## Preview 33 · published
 
 - [x] Merge the new directed tours. Remove both railway scenes, their four stops and macros, and the elevated line from 2815. Keep the canal, club and lighthouse on a 128 BPM loop.
 - [x] Check the catalog and links for all 513 scenes and 76 tours. Exercise all ten additions in the Tour Editor.
@@ -15,7 +15,10 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Drag the Tour Editor ruler to see the actual shot and transition. Check reverse motion, held scenes, pause, resume, cancellation and keyboard access.
 - [x] Check the mirrored frame inside the editor, including cleanup on release and Escape.
 - [x] Render the ten new audio sequences at their written pace. [Measure all 104 transitions](../reviews/DIRECTED-33.md#listening-check).
-- [ ] Confirm the hosted files and version.
+- [x] Update the [2815 screen](../audio/2815.md) across the guide and earlier reviews. Verify the three waterfront shots in the browser at 55, 58 and 61 seconds.
+- [x] **Release checks.** 611 studio, 585 world and 91 simulation checks passed, plus 27 native WebGPU suites. Chrome passed the Lit interface run, browser save and reopen, and Tour Editor playback, dragging and cancellation.
+- [x] Retire 46 old scripts from Pages, keeping Preview 32 available through the home page cache interval. All 46 former URLs returned HTTP 404.
+- [x] Verified [source f13bdac](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/f13bdac) on [Pages a30a6c2](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/a30a6c2). The public URL served Preview 33, build `a5eab6e1c043d47a`. All 144 hosted files matched the release byte for byte.
 
 ## Proposed
 

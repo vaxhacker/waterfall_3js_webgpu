@@ -12,10 +12,12 @@
 
 ### Try the match cut
 
-1. Open **Tour Editor**. Pause the tour, then drag the time ruler slowly between **00:56** and **01:01**. The camera and the blend follow your hand. Move back to see how the two lights line up.
+1. Open **Tours → Edit tour**. Pause the tour and select clip **04**. Drag the time ruler from **00:55** to **01:01**. Watch the mirror ball line up with the lighthouse in the main view and the editor. The settings stay on the selected clip during the drag.
 2. Release to hold the shot. Press **Escape** during a drag to return to the original frame. A drag during playback resumes at the new time. A click starts playback at that spot.
-3. Select the fourth clip. The camera, match points and exit timing are editable. Try an earlier handoff, then drag across the cut again.
+3. Select clip **04** again. The camera, match points and exit timing are editable. Try an earlier handoff, then drag across the cut again.
 4. Give your edit a new name and **Save**. Use **JSON → Download JSON** to take the custom settings to another browser.
+
+![At 00:58 the Tour Editor monitor shows the lighthouse shining through the mirror ball. The orange playhead sits inside the striped transition after clip 04.](studio-33/scrub.webp)
 
 While you drag, the picture follows the shot clocks and sound goes quiet. Tossed stones, wakes, live microphone input and already playing notes have their own histories. A seek starts a fresh simulation at the selected point. Sound stays off until you enable it.
 
