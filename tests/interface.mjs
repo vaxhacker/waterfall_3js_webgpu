@@ -1533,7 +1533,8 @@ try {
   await slides.getByRole('button', { name: '+ Current settings', exact: true }).click()
   await slides.evaluate((el) => el.addEventListener('play-tour-at', (e) => (window.played = e.detail.tour)))
   await slides.getByRole('button', { name: 'Play tour', exact: true }).click()
-  const tour = await page.evaluate(() => window.played)
+  // As a file holds it: a scene that picks its own panel look leaves that out.
+  const tour = JSON.parse(await page.evaluate(() => JSON.stringify(window.played)))
   assert.equal(tour.cues[0].scene, 'Black Mass')
   assert.equal(tour.cues[0].hold, 2.5)
   const first = tour.cues[0]
