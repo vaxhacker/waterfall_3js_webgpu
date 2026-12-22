@@ -35,7 +35,8 @@ const byHand = 4
 /** Turns what a person does in the app into progress. The app calls it from
  * its own commands, so tours, morphs and automation never count. */
 export class AchievementWatch implements ReactiveController {
-  readonly progress = achievementProgress()
+  private round: number
+  private baseline: { loaded: Settings; settings: Settings } | undefined
   private timer = 0
   private untouched = 0
   private held = new Set<Deed>()
@@ -51,8 +52,21 @@ export class AchievementWatch implements ReactiveController {
     private readonly running: () => boolean,
     /** Nothing while a tour or a morph is changing the scene. */
     private readonly work: () => Work | undefined = () => undefined,
+    readonly progress = achievementProgress(),
   ) {
+    this.round = progress.round
     host.addController(this)
+  }
+  /** Retire in-flight work without changing the scene or restarting the simulation. */
+  private syncRound() {
+    if (this.round === this.progress.round) return
+    this.round = this.progress.round
+    this.held.clear()
+    this.stone = undefined
+    this.untouched = 0
+    const work = this.work()
+    this.level = { seconds: 0, time: work?.live.time ?? 0 }
+    this.baseline = work && { loaded: work.loaded, settings: { ...work.now } }
   }
   private readonly receive = ({ key }: StorageEvent) => this.progress.receive(key)
   private readonly touch = () => (this.untouched = 0)
@@ -63,12 +77,14 @@ export class AchievementWatch implements ReactiveController {
     }
     const now = new Date()
     this.progress.did('minute')
+    this.syncRound()
     this.progress.collect('day', [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-'))
     if (now.getHours() < 4) this.once('late')
     if (++this.untouched >= quietMinutes) this.once('still')
   }
   /** Compare the scene with how it was given. */
   readonly measure = () => {
+    this.syncRound()
     const work = document.hidden ? undefined : this.work()
     if (!work) {
       this.level.seconds = 0
@@ -76,13 +92,14 @@ export class AchievementWatch implements ReactiveController {
     }
     const { now, loaded, live } = work
     const start = { ...loaded, ...this.given.get(loaded) }
-    for (const name of craftNames) this.progress.reach(name, crafts[name](now, start, live))
+    const baseline = this.baseline?.loaded === loaded ? this.baseline.settings : start
+    for (const name of craftNames) this.progress.reach(name, crafts[name](now, baseline, live), this.round)
     // Slow motion and a pause must not make holding the level easier, and
     // neither must fast motion.
     const passed = Math.min(1, Math.max(0, live.time - this.level.time))
     const seconds = gateHolds(now, start, live) ? this.level.seconds + passed : 0
     this.level = { seconds, time: live.time }
-    this.progress.reach('gateSeconds', Math.floor(seconds))
+    this.progress.reach('gateSeconds', Math.floor(seconds), this.round)
   }
   hostConnected() {
     this.timer = window.setInterval(this.tick, minute)
@@ -110,6 +127,7 @@ export class AchievementWatch implements ReactiveController {
   }
   played(play: Play, live: Settings, body?: Body) {
     if (play === 'splash' || play === 'skip') this.did(play)
+    this.syncRound()
     if (play === 'skip') this.stone = body && { body, low: live.gravity, high: live.gravity, good: false }
     if (play === 'drop') {
       this.progress.collect('object', live.ball)
@@ -120,21 +138,24 @@ export class AchievementWatch implements ReactiveController {
   /** Follow the last stone. It keeps the range of gravity it flew through, so
    * a change halfway doesn't make a hard throw easy. */
   follow({ gravity }: Settings) {
+    this.syncRound()
     const { stone } = this
     if (!stone) return
     const { skips } = stone.body
     stone.low = Math.min(stone.low, gravity)
     stone.high = Math.max(stone.high, gravity)
-    this.progress.reach('skips', skips)
-    if (stone.high <= moonGravity) this.progress.reach('moonSkips', skips)
-    if (stone.low >= heavyGravity) this.progress.reach('heavySkips', skips)
+    this.progress.reach('skips', skips, this.round)
+    if (stone.high <= moonGravity) this.progress.reach('moonSkips', skips, this.round)
+    if (stone.low >= heavyGravity) this.progress.reach('heavySkips', skips, this.round)
     if (skips >= goodStone && !stone.good) {
       stone.good = true
-      this.did('good-stone')
+      this.progress.did('good-stone', this.round)
     }
   }
   tuned(patch: Partial<Settings>, base: Settings, loaded: Settings) {
+    this.syncRound()
     if (choices(base, patch) > byHand) {
+      if (this.baseline?.loaded === loaded) Object.assign(this.baseline.settings, patch)
       this.given.set(loaded, { ...this.given.get(loaded), ...patch })
       return
     }

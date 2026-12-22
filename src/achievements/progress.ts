@@ -4,13 +4,15 @@ import { achievements, deeds, feats, shelves, type Achievement, type Deed, type 
 export const progressKey = 'cascade.achievements.v1'
 
 interface Saved {
+  /** Start over separates new work from timers and throws still running in other tabs. */
+  round: number
   counts: Partial<Record<Deed, number>>
   sets: Partial<Record<Shelf, readonly string[]>>
   best: Partial<Record<Feat, number>>
   /** When each achievement was unlocked, in milliseconds, by id. */
   unlocked: Record<string, number>
 }
-const nothingYet = (): Saved => ({ counts: {}, sets: {}, best: {}, unlocked: {} })
+const nothingYet = (round = 0): Saved => ({ round, counts: {}, sets: {}, best: {}, unlocked: {} })
 
 // Nothing needs more names than its largest goal. Stop there, so that the
 // record of settings can't grow to the size of the settings.
@@ -36,6 +38,8 @@ function parse(text: string | null): Saved {
   } catch {
     return saved
   }
+  const round = amount(data.round)
+  if (Number.isSafeInteger(round)) saved.round = round
   const tallies = record(data.counts), sets = record(data.sets), best = record(data.best)
   for (const deed of deeds) if (amount(tallies[deed])) saved.counts[deed] = Math.floor(amount(tallies[deed]))
   for (const feat of feats) if (amount(best[feat])) saved.best[feat] = amount(best[feat])
@@ -79,9 +83,20 @@ export class AchievementProgress extends EventTarget {
       return undefined
     }
   }
-  private write(edit: (saved: Saved) => boolean) {
+  get round() {
+    return this.saved.round
+  }
+  private write(edit: (saved: Saved) => boolean, round?: number) {
     // Another tab can have saved since the last event. Edit its latest copy.
     const saved = (this.stored && this.read()) || this.saved
+    // A storage event can arrive after the next frame of a pre-reset throw.
+    if (round !== undefined && round !== saved.round) {
+      if (this.round !== saved.round) {
+        this.saved = saved
+        this.dispatchEvent(new Event('change'))
+      }
+      return
+    }
     if (!edit(saved)) return
     // Unlocking one can complete another that counts them.
     for (let more = true; more;) {
@@ -110,11 +125,11 @@ export class AchievementProgress extends EventTarget {
     this.dispatchEvent(new Event('change'))
   }
 
-  did(deed: Deed) {
+  did(deed: Deed, round?: number) {
     this.write(({ counts }) => {
       counts[deed] = (counts[deed] ?? 0) + 1
       return true
-    })
+    }, round)
   }
   collect(shelf: Shelf, ...names: readonly string[]) {
     const fresh = (saved: Saved) => {
@@ -129,13 +144,13 @@ export class AchievementProgress extends EventTarget {
       return added.length > 0
     })
   }
-  reach(feat: Feat, value: number) {
+  reach(feat: Feat, value: number, round?: number) {
     if (value <= (this.saved.best[feat] ?? 0)) return
     this.write(({ best }) => {
       if (value <= (best[feat] ?? 0)) return false
       best[feat] = value
       return true
-    })
+    }, round)
   }
 
   /** When it was unlocked, or nothing. */
@@ -150,7 +165,7 @@ export class AchievementProgress extends EventTarget {
   /** Forget everything. */
   startOver() {
     this.write((saved) => {
-      Object.assign(saved, nothingYet())
+      Object.assign(saved, nothingYet(saved.round + 1))
       return true
     })
   }

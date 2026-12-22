@@ -220,7 +220,7 @@ function studio(run) {
   globalThis.document = { hidden: false }
   try {
     const at = { now: m.defaults, loaded: m.defaults, live: loud }
-    const watch = new m.AchievementWatch({ addController() {} }, () => true, () => at)
+    const watch = new m.AchievementWatch({ addController() {} }, () => true, () => at, open(globalThis.localStorage).progress)
     const { progress } = watch
     const edit = (patch) => {
       watch.tuned(patch, at.now, at.loaded)
@@ -258,6 +258,120 @@ test('the watch rewards what a hand did, and not what a recipe or the scene brou
     const s = m.preset(i)
     for (const name of names) assert.equal(m.crafts[name](s, s, loud), 0, `${m.presets[i].name} ${name}`)
   }
+})
+
+test('Start over releases both slider extremes in the same window', () => {
+  studio(({ edit, progress, got }) => {
+    for (let n = 0; n < 3; n++) {
+      edit({ flow: 1, freeze: 0 })
+      edit({ flow: 0, freeze: 100 })
+      assert.ok(got('dry') && got('all-ice'))
+      progress.startOver()
+      assert.ok(!got('dry') && !got('all-ice'))
+    }
+  })
+})
+
+test('Start over retires the last stone even if it keeps skipping', () => {
+  studio(({ watch, at, progress, got, done }) => {
+    const stone = { skips: 10 }
+    watch.played('skip', at.now, stone)
+    watch.follow(at.now)
+    assert.ok(got('skips-10'))
+    progress.startOver()
+    stone.skips = 16
+    watch.follow(at.now)
+    assert.equal(done('skips-10'), 0)
+    assert.equal(done('stones-25'), 0)
+    watch.played('skip', at.now, { skips: 12 })
+    watch.follow(at.now)
+    assert.ok(got('skips-10'))
+    assert.equal(done('stones-25'), 1)
+  })
+})
+
+test('ordinary saves from another tab leave a throw in flight', () => {
+  studio(({ watch, at, progress, got }) => {
+    const other = open(globalThis.localStorage).progress
+    const stone = { skips: 9 }
+    watch.played('skip', at.now, stone)
+    watch.follow(at.now)
+    other.did('splash')
+    progress.receive(progressKey)
+    stone.skips++
+    watch.follow(at.now)
+    assert.ok(got('skips-10') && got('first-splash'))
+  })
+})
+
+test('a reset in another tab retires a throw without discarding fresh progress', () => {
+  studio(({ watch, at, edit, progress, got, done }) => {
+    const other = open(globalThis.localStorage).progress
+    const stone = { skips: 9 }
+    edit({ flow: 0 })
+    watch.played('skip', at.now, stone)
+    watch.follow(at.now)
+    other.startOver()
+    other.did('splash')
+    progress.receive(progressKey)
+    stone.skips = 12
+    watch.follow(at.now)
+    assert.ok(got('first-splash'))
+    assert.equal(done('skips-10'), 0)
+    edit({ flow: 1 })
+    edit({ flow: 0 })
+    assert.ok(got('dry'))
+    other.receive(progressKey)
+    assert.ok(other.unlockedAt(item('dry')))
+  })
+})
+
+test('a stone cannot write through another tab’s reset before the storage event arrives', () => {
+  studio(({ watch, at, done }) => {
+    const other = open(globalThis.localStorage).progress
+    const moon = { ...at.now, gravity: 1.62 }
+    const stone = { skips: 7 }
+    watch.played('skip', moon, stone)
+    watch.follow(moon)
+    other.startOver()
+    stone.skips = 12
+    watch.follow(moon)
+    other.receive(progressKey)
+    for (const id of ['skips-10', 'stones-25', 'moon-skips']) {
+      assert.equal(other.steps(item(id)).done, 0, id)
+      assert.equal(done(id), 0, id)
+    }
+  })
+})
+
+test('Start over clears partial timers and counts only new scene edits', () => {
+  studio(({ at, watch, progress, edit, got, done }) => {
+    const works = { active: true, head: 1, supply: 18, release: 18 }
+    edit({ worksEnabled: true, flow: 18 })
+    for (let time = 1; time <= 29; time++) {
+      at.live = { ...loud, time, works }
+      watch.measure()
+    }
+    assert.equal(done('gate'), 29)
+    for (let minute = 0; minute < 4; minute++) watch.tick()
+    const scene = at.now
+    progress.startOver()
+    watch.tick()
+    watch.measure()
+    assert.equal(done('gate'), 0)
+    assert.equal(done('changes-50'), 0)
+    assert.equal(got('still'), false)
+    assert.equal(at.now, scene)
+    edit({ flow: 19 })
+    assert.equal(done('changes-50'), 1)
+    for (let time = 30; time < 60; time++) {
+      at.live = { ...loud, time, works }
+      watch.measure()
+    }
+    assert.ok(got('gate'))
+    for (let minute = 0; minute < 4; minute++) watch.tick()
+    assert.ok(got('still'))
+  })
 })
 
 test('crafts can all be finished one choice at a time', () => {
