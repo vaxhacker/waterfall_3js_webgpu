@@ -56,7 +56,7 @@ Keep the preview and old layer indices stable. Create a shared cache keyed by so
 
 ## Damp stone should outlast the moving sheen
 
-A convincing contact has three distinct scales. At the default 33 m span the 256² terrain and High wave grids sample every **12.9 cm**. Ultra waves sample every **6.45 cm** but still query that 256² bed. A 2K stone tile covering 3 m has **1.46 mm** base texels. The grid can place a splash. A reconstructed contact and a filtered material have to supply the narrow join and the pores ([terrain](../src/sim/terrain.ts#L5), [wave bed](../src/gpu/waves.wgsl#L21), [quality settings](../docs/PERFORMANCE.md#getting-high-to-run-smoothly), [tile mapping](../src/gpu/scene.wgsl#L589)).
+A convincing contact has three distinct scales. At the default 33 m span the 256² terrain and High wave grids sample every **12.9 cm**. Ultra waves sample every **6.45 cm** but still query that 256² bed. A 2K stone tile covering 3 m has **1.46 mm** base texels. The grid can place a splash. A reconstructed contact and a filtered material have to supply the narrow join and the pores ([terrain](../src/sim/terrain.ts#L7), [wave bed](../src/gpu/waves.wgsl#L21), [quality settings](../docs/PERFORMANCE.md#getting-high-to-run-smoothly), [tile mapping](../src/gpu/scene.wgsl#L589)).
 
 ### Give the two rock shaders the same waterline
 

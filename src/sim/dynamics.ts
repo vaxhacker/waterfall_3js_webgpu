@@ -30,7 +30,8 @@ import { burstVelocity, burstCohesion } from './splash'
 import { rainStrikes, riverFlow, riverVelocity, weatherFrame } from './environment'
 import { liquidFraction, snowing } from './weather-input'
 import { type Ray, Vector3 } from 'three'
-import type { Terrain } from './terrain'
+import { POOL, type Terrain } from './terrain'
+export { POOL } from './terrain'
 import { defaults, draftFrame, type Settings } from './settings'
 import { vents } from './thermal'
 import { Hearth, PIT } from './hearth'
@@ -41,7 +42,6 @@ import { skipLift, skipSpin, skipTurn, stoneAtRelease, stoneProfiles, type Stone
 export const STEP = 1 / 120
 export const MAX_BODIES = 4096
 export const MAX_IMPACTS = 32
-export const POOL = 24
 
 export function fresnel(ior: number) {
   return ((ior - 1) / (ior + 1)) ** 2
