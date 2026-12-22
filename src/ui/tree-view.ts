@@ -35,6 +35,12 @@ export function openBodies<T extends TreeNode>(nodes: readonly T[], expanded: Re
     : [])
 }
 
+/** A row and how far below the top of the scrolled area it is. */
+export interface TreeAnchor {
+  readonly id: string
+  readonly top: number
+}
+
 interface Row {
   readonly node: TreeNode
   /** The row it sits under. */
@@ -125,6 +131,28 @@ export class TreeView extends LitElement {
   }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector<HTMLElement>('[role=treeitem][tabindex="0"]')?.focus(options)
+  }
+
+  /** The first row at least half in sight, to come back to after the rows have changed. */
+  anchor(area: Element): TreeAnchor | undefined {
+    const { top } = area.getBoundingClientRect()
+    for (const row of this.renderRoot.querySelectorAll('.row')) {
+      const box = row.getBoundingClientRect()
+      const id = row.closest<HTMLElement>('[role=treeitem]')?.dataset.id
+      if (id !== undefined && box.top + box.height / 2 > top) return { id, top: box.top - top }
+    }
+    return
+  }
+  /** Scroll a row back to where it was. */
+  async restore(area: Element, { id, top }: TreeAnchor) {
+    const at = this.rows().findIndex(({ node }) => node.id === id)
+    if (at < 0) return
+    this.growing.reach(at)
+    await this.updateComplete
+    // Bodies above the row draw themselves after it.
+    await new Promise(requestAnimationFrame)
+    const row = this.item(id)?.querySelector('.row')
+    if (row) area.scrollTop += row.getBoundingClientRect().top - area.getBoundingClientRect().top - top
   }
 
   private toggle(node: TreeNode) {

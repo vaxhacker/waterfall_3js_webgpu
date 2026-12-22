@@ -32,6 +32,7 @@ export interface TagBranch {
   readonly keys: readonly Field[]
 }
 
+const none: ReadonlySet<Field> = new Set()
 const below = ' › '
 const leafId = (parent: string, key: Field) => `${parent}#${key}`
 /** Tags are free text. Nothing in one may look like a step down the tree. */
@@ -106,8 +107,9 @@ interface Draft {
   keys: Field[]
   children: Map<string, Draft>
 }
-/** Settings from anywhere, under the folders they live in. */
-function placed(id: string, label: string, keys: readonly Field[], folders: readonly Folder[], scene: Settings): ExplorerNode {
+/** Settings from anywhere, under the folders they live in. Rows in `held` only
+ * wait for someone to let go of them, so no number includes them. */
+function placed(id: string, label: string, keys: readonly Field[], folders: readonly Folder[], scene: Settings, held?: ReadonlySet<Field>): ExplorerNode {
   const root: Draft = { id, label, keys: [], children: new Map() }
   for (const key of keys) {
     let at = root
@@ -123,7 +125,8 @@ function placed(id: string, label: string, keys: readonly Field[], folders: read
   }
   const node = (draft: Draft): ExplorerNode => {
     const children = [...draft.keys.map((key) => leaf(draft.id, key, nameOf(scene, key, shortLabel))), ...[...draft.children.values()].map(node)]
-    return { id: draft.id, label: draft.label, children, count: children.reduce((n, child) => n + (child.count ?? 1), 0),
+    const count = children.reduce((n, { count, field }) => n + (count ?? (field && held?.has(field) ? 0 : 1)), 0)
+    return { id: draft.id, label: draft.label, children, count,
       ...(draft.folder && { folder: draft.folder }) }
   }
   return node(root)
@@ -136,6 +139,8 @@ export interface ExplorerInput {
   readonly base: Settings
   readonly scene: readonly Field[]
   readonly changed: readonly Field[]
+  /** Settings in `changed` that are back at their loaded values. */
+  readonly restored?: ReadonlySet<Field>
   readonly favorites: readonly Field[]
   readonly tags: readonly TagBranch[]
   /** Give each folder a row with all its controls, for a view that has no
@@ -170,13 +175,13 @@ export class ExplorerTree {
     this.made.set(id, { from, node })
     return node
   }
-  nodes({ base, scene, changed, favorites, tags, whole }: ExplorerInput): readonly ExplorerNode[] {
+  nodes({ base, scene, changed, restored = none, favorites, tags, whole }: ExplorerInput): readonly ExplorerNode[] {
     const folders = this.folders(base)
     // Folders are new objects when a macro or an effect comes or goes.
     const named = folders.find(({ id }) => id === 'Macros')
     const next = [
       this.keep(branches.scene, [folders, ...scene], () => placed(branches.scene, 'This scene', scene, folders, base)),
-      this.keep(branches.changed, [folders, ...changed], () => placed(branches.changed, 'Changed', changed, folders, base)),
+      this.keep(branches.changed, [folders, ...changed, '', ...restored], () => placed(branches.changed, 'Changed', changed, folders, base, restored)),
       this.keep(branches.favorites, [named, ...favorites], () => listed(branches.favorites, 'Favorites', favorites, base)),
       this.keep(branches.tags, [named, ...tags.flatMap(({ name, keys }) => [name, ...keys])], () => ({
         id: branches.tags, label: 'Tags', count: tags.length, children: tags.map(({ name, keys }) => listed(tagId(name), name, keys, base)),
