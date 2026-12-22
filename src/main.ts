@@ -324,6 +324,7 @@ export class CascadeLab extends LitElement {
     this.probing = !this.probing
     if (this.probing) {
       this.stopLoupe()
+      this.lab.letGo()
       let focused = document.activeElement
       while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement
       this.probeReturn = focused instanceof HTMLElement && focused !== document.body ? focused : this.canvas
@@ -1731,23 +1732,23 @@ export class CascadeLab extends LitElement {
         if (!e.repeat) this.flip()
         break
       case 'x':
-        this.open('shuffle')
+        if (!e.repeat) this.open('shuffle')
         break
       case 'j':
-        this.open('json')
+        if (!e.repeat) this.open('json')
         break
       case ' ':
         if (target instanceof HTMLButtonElement && target.matches(':focus-visible')) return
         if (!e.repeat) this.pause()
         break
       case 'b':
-        this.bullet()
+        if (!e.repeat) this.bullet()
         break
       case 'r':
-        this.home(e.shiftKey)
+        if (!e.repeat) this.home(e.shiftKey)
         break
       case 'h':
-        this.hide()
+        if (!e.repeat) this.hide()
         break
       case 'n':
         if (!e.repeat && !this.presenting) this.togglePanel()
@@ -1768,7 +1769,7 @@ export class CascadeLab extends LitElement {
         if (!e.repeat && !this.presenting) this.toggleMacros()
         break
       case 'm':
-        this.showMath()
+        if (!e.repeat) this.showMath()
         break
       case 'c':
         if (!e.repeat && !e.shiftKey) void this.lab.snapshot()
@@ -1778,13 +1779,13 @@ export class CascadeLab extends LitElement {
         this.requestUpdate()
         break
       case '[':
-        this.load(this.index - 1)
+        if (!e.repeat) this.load(this.index - 1)
         break
       case ']':
-        this.load(this.index + 1)
+        if (!e.repeat) this.load(this.index + 1)
         break
       case '?':
-        this.menu('help')
+        if (!e.repeat) this.menu('help')
         break
       default:
         return
@@ -2322,7 +2323,7 @@ export class CascadeLab extends LitElement {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'input'}
                     .subtitle=${lab.crossfader ? 'Editing ' + lab.crossfader.side + ' · Mix ' + Math.round(100 * lab.crossfader.position) + '% B'
                       : presets[this.index]?.name}
-                    @dismiss=${this.toggleInput}>
+                    @dismiss=${this.toggleInput} ?hidden=${cover}>
                     <side-chain .owner=${lab.crossfader?.active ?? this.inputScene}
                       .paused=${sim.paused} .playing=${lab.audio.enabled}
                       .settings=${lab.crossfader ? editFrame() : live}
