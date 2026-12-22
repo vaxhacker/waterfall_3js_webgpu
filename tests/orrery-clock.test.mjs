@@ -156,7 +156,12 @@ test('Events jump to what the sky then shows, in both directions', () => {
       if (kind === 'eclipse') assert.ok(orbit.hidden > 0 || orbit.eclipse > 0)
     }
   }
-  assert.ok(m.findEvent(program('Titan clock'), 'meeting', 0, 1).name === 'Planet meets Sun')
+  const titan = program('Titan clock')
+  assert.equal(m.findEvent(titan, 'meeting', 0, 1).name, 'Planet meets Sun')
+  // A steep path never brings them together, and the name says so.
+  const steep = m.findEvent({ ...titan, orreryPlanetInclination: 90, orreryPlanetNode: titan.orrerySeason + 60 }, 'meeting', 0, 1)
+  assert.ok(steep.gap > 15)
+  assert.equal(steep.name, 'Planet nearest Sun')
 })
 
 test('Moon phases are named from both the lit part and the direction of change', () => {

@@ -104,7 +104,7 @@ export class OrreryClock extends SkyPanel {
     const level = signed(tide * 100) + ' cm'
     return html`<section class="time" aria-label="Celestial clock"><h3>Celestial clock</h3>
         <div class="count"><numeral-wheel .value=${day} label="Celestial day" unit="days" digits="3" decimals="2"></numeral-wheel>
-          <span>Day<small>${pace(this.running ? s.orreryRate : 0)}</small></span></div>
+          <span>Day<small>${this.running || !s.orreryRate ? pace(s.orreryRate) : 'Waits for the water'}</small></span></div>
         <div class="keys" role="group" aria-label="Celestial transport">
           ${key('reverse', 'Run backward', icon('M16 1 7 7l9 6Z'), () => this.set(-last), state === 'reverse')}
           ${key('hold', 'Hold the sky', icon('M8 1h3v12H8ZM13 1h3v12h-3Z'), () => this.set(0), state === 'hold')}

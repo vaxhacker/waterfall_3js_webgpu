@@ -144,7 +144,7 @@ export function findEvent(s: Settings, kind: SkyEventKind, from: number, directi
     const step = Math.min(withMoon ? s.orreryMoonPeriod : s.orreryYear, s.orreryPlanetPeriod, s.orreryYear) / samples
     const found = turningPoints(near('planet', withMoon ? 'moon' : 'sun'), from, direction, step).next().value
     if (!found) return
-    return { kind, ...found, name: withMoon ? 'Moon meets planet' : 'Planet meets Sun', detail: `${found.gap.toFixed(1)}° apart` }
+    return { kind, ...found, name: `${withMoon ? 'Moon' : 'Planet'} ${found.gap < 15 ? 'meets' : 'nearest'} ${withMoon ? 'planet' : 'Sun'}`, detail: `${found.gap.toFixed(1)}° apart` }
   }
   // Only a passage close enough for the discs or the shadow to touch can
   // be an eclipse. Alternate the two searches in order of time.
