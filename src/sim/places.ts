@@ -1091,6 +1091,7 @@ export const worldCircuit: Place[] = [
     {
       ...forest,
       ...view(268, 15.3, 51, -8, -1.7, [-0.99, 3.76, -1.48]),
+      rockSpray: 1,
       skyRise: -0.03,
       waterfallShape: 'Split fan',
       region: 'Bamboo grove',
@@ -1146,6 +1147,7 @@ export const worldCircuit: Place[] = [
     {
       ...forest,
       ...view(753, 13.7, 42, 10, 3.8, [-1.39, 3.06, -1.46]),
+      rockSpray: 1,
       skyRise: -0.07,
       horizonHeight: 1.69,
       skyYaw: 84,
@@ -1693,6 +1695,7 @@ export const impossiblePlaces = [
     {
       ...redwall,
       ...view(923, 13.4, 49, 3, 6.5, [-1.11, 2.36, -0.46]),
+      rockSpray: 1,
       bankStart: 0.2,
       waterfallShape: 'Curtain',
       fallBands: 7,

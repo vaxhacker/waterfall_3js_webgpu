@@ -434,6 +434,8 @@ async function checkRetreat(page, book, open) {
 async function checkQuickBack(page, book, open) {
   await open('victoria')
   await open('niagara')
+  // A new page settles at its top one frame after it opens.
+  await page.waitForFunction(() => !document.querySelector('#book-test').settling)
   await book.evaluate(async (el) => { el.page.place = 600; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))) })
   assert.equal(await book.evaluate((el) => el.page.place), 600)
   await open('retreat')

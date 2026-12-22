@@ -41,9 +41,21 @@ export class CoveragePipelines {
   private readonly mattes = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
   private readonly pending = [new WeakSet<GPURenderPipeline>(), new WeakSet<GPURenderPipeline>()]
   private readonly queued = new Set<Promise<unknown>>()
+  private turn: Promise<unknown> | undefined
   constructor(private readonly device: GPUDevice) {}
+  /** From here on, compile one pipeline after another, for a phone's memory. */
+  takeTurns() {
+    this.turn ??= Promise.resolve()
+  }
+  /** Start at once, or on a phone when the compilation before has finished. */
+  inTurn<T>(start: () => Promise<T>) {
+    if (!this.turn) return start()
+    const job = this.turn.then(start)
+    this.turn = job.catch(() => {})
+    return job
+  }
   compile(d: GPURenderPipelineDescriptor) {
-    const job = this.device.createRenderPipelineAsync(d)
+    const job = this.inTurn(() => this.device.createRenderPipelineAsync(d))
     this.queue(job)
     return job
   }

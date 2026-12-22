@@ -48,6 +48,7 @@ import { waterLight } from './water-light'
 import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
+import { rockSpray } from './rock-spray'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -188,6 +189,7 @@ export const motionDefaults = {
   macroLibrary: emptyLibrary,
   ...whitewater.defaults,
   ...nappe.defaults,
+  ...rockSpray.defaults,
   ...flightControls.defaults,
   ...dyeDefaults,
   ...waterLight.defaults,
@@ -632,6 +634,7 @@ export const controls = {
   ...sceneMasters.controls,
   ...whitewater.controls,
   ...nappe.controls,
+  ...rockSpray.controls,
   ...flightControls.controls,
   ...dye.controls,
   ...waterLight.controls,
@@ -1496,6 +1499,7 @@ const sources: Preset[] = [
     options: {
       ...soundBeds.storm,
       ...habitat('Fern canopy', 512, 47),
+      rockSpray: 1,
       audioCrickets: 12,
       audioSongGap: 7.4,
       audioEarly: 12,
@@ -2678,6 +2682,7 @@ const sources: Preset[] = [
     description: 'Foreground · Soft focus',
     options: {
       ...habitat('Fern canopy', 995, 16),
+      rockSpray: 1,
       audioRoom: 1,
       audioTapeBLevel: -2.7,
       audioSpray: 37,

@@ -91,6 +91,128 @@ test('Apple mobile compiles the same render passes sequentially and identifies s
   await assert.rejects(m.Renderer.prepare(device, 'bgra8unorm', true), /could not compile .+Bad pipeline/)
 })
 
+test('Apple mobile keeps compiling one shader at a time when a tour adds effects', async () => {
+  const { cues } = m.tours.find(({ name }) => name === 'Please Stand By')
+  const busy = m.cueSettings(cues.find(({ scene }) => scene === 'We Interrupt This River'), m.preset(0))
+  async function record(serial) {
+    const device = deviceForAudit()
+    const create = await m.Renderer.prepare(device, 'bgra8unorm', serial)
+    const renderer = create(m.atlas(device, 512), m.preset(0))
+    const compile = device.createRenderPipelineAsync
+    const labels = []
+    let pending = 0
+    let peak = 0
+    device.createRenderPipelineAsync = async spec => {
+      labels.push(spec.label)
+      peak = Math.max(peak, ++pending)
+      const result = await compile(spec)
+      pending--
+      return result
+    }
+    renderer.prefetch(busy)
+    await renderer.p.settled()
+    await new Promise(resolve => setTimeout(resolve))
+    assert.equal(pending, 0)
+    return { peak, labels: labels.sort() }
+  }
+  const desktop = await record(false)
+  const phone = await record(true)
+  assert.ok(desktop.peak > 3)
+  assert.equal(phone.peak, 1)
+  assert.deepEqual(phone.labels, desktop.labels)
+})
+
+function textureBytes({ size: [x, y, layers = 1], format, mipLevelCount = 1, sampleCount = 1 }) {
+  const bpp = { rgba8unorm: 4, bgra8unorm: 4, depth32float: 4, rgba16float: 8 }[format]
+  assert.ok(bpp, format)
+  let bytes = 0
+  for (let i = 0; i < mipLevelCount; i++) bytes += Math.max(1, x >> i) * Math.max(1, y >> i) * layers * bpp * sampleCount
+  return bytes
+}
+
+/** Requested bytes that have not been destroyed, and the most at any moment. */
+function trackMemory(device) {
+  const memory = { live: 0, peak: 0 }
+  const track = (bytes, item) => {
+    memory.live += bytes
+    memory.peak = Math.max(memory.peak, memory.live)
+    const { destroy } = item
+    item.destroy = function () {
+      if (!this.disposed) memory.live -= bytes
+      destroy.call(this)
+    }
+    return item
+  }
+  const { createBuffer, createTexture } = device
+  device.createBuffer = spec => track(spec.size, createBuffer.call(device, spec))
+  device.createTexture = spec => track(textureBytes(spec), createTexture.call(device, spec))
+  return memory
+}
+
+for (const mode of ['Soft morph', 'Fade']) {
+  test(`a phone gets the next stop of a tour ready during the hold, within the memory of a ${mode}`, async () => {
+    // The page picks the rules of its terrain cache when it loads.
+    const cache = m.landscapes
+    const { compact, limit } = cache
+    const { Worker } = globalThis
+    Object.assign(cache, { compact: true, limit: 48 * 1024 ** 2 })
+    cache.worker.build = async (s, miniature, small) => m.prepare(s, miniature, undefined, small)
+    globalThis.Worker = class {}
+    const device = deviceForAudit()
+    const memory = trackMemory(device)
+    const stage = new m.Stage()
+    const maps = m.atlas(device, 512)
+    const target = device.createTexture({ size: [444, 960], format: 'bgra8unorm' })
+    try {
+      const { limits } = new m.AutoFit(false, undefined, true, 'Apple', true)
+      stage.budget.limits = limits
+      const [from, to] = m.tours[0].cues.map(cue => m.cueSettings(cue, m.preset(0)))
+      const create = await m.Renderer.prepare(device, target.format, true)
+      stage.attach(create(maps, stage.budget.render(from)))
+      stage.camera.frame(from)
+      const draw = settings => {
+        stage.camera.update(444 / 960, settings.fov, 0, settings)
+        stage.draw(target, settings, 0, 1 / 60, 0)
+      }
+      draw(from)
+      const alone = memory.live
+      memory.peak = alone
+      for (let i = 0; i < 12; i++) {
+        stage.prepare(to, m.isBlend(mode), 6, 1 / 60, from)
+        await new Promise(resolve => setTimeout(resolve))
+      }
+      draw(from)
+      // Nothing is left to build when the transition begins. A morph has its
+      // second world. A fade has the terrain, and still only one world.
+      assert.equal(!!stage.arriving, m.isBlend(mode))
+      const held = memory.peak
+      if (!m.isBlend(mode)) {
+        assert.ok(cache.has(to))
+        assert.equal(held, alone)
+      }
+      memory.peak = memory.live
+      const track = new m.SlideTrack()
+      let frame
+      do {
+        frame = track.advance(0.25, 0, from, { ...m.defaultSlides, mode, hold: 0, out: 1, in: 1 }, 1, to)
+        stage.transition(frame)
+        draw(frame.settings)
+      } while (!frame.complete)
+      assert.ok(held <= memory.peak, `${held} in the hold, ${memory.peak} in the transition`)
+    } finally {
+      stage.destroy()
+      maps.destroy()
+      target.destroy()
+      delete cache.worker.build
+      cache.cache.clear()
+      Object.assign(cache, { compact, limit, bytes: 0 })
+      if (Worker === undefined) delete globalThis.Worker
+      else globalThis.Worker = Worker
+    }
+    assert.equal(memory.live, 0)
+  })
+}
+
 // Count descriptor bytes, including mip chains and layers. The test excludes
 // driver allocations, shader compilation, CPU scratch and compositor memory.
 test('first-frame renderer requests stay under 85 MiB on iPhone and iPad', () => {
@@ -113,12 +235,7 @@ test('first-frame renderer requests stay under 85 MiB on iPhone and iPad', () =>
     }
     const texture = device.createTexture
     device.createTexture = spec => {
-      const [x, y, layers = 1] = spec.size
-      const bpp = { rgba8unorm: 4, bgra8unorm: 4, depth32float: 4, rgba16float: 8 }[spec.format]
-      assert.ok(bpp, spec.format)
-      for (let i = 0; i < (spec.mipLevelCount ?? 1); i++) {
-        bytes += Math.max(1, x >> i) * Math.max(1, y >> i) * layers * bpp * (spec.sampleCount ?? 1)
-      }
+      bytes += textureBytes(spec)
       return texture.call(device, spec)
     }
     const maps = m.atlas(device, 512)

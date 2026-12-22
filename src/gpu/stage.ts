@@ -71,12 +71,16 @@ export class Stage {
     if (this.planned !== target) {
       this.cancel()
       this.planned = target
-      landscapes.prefetch(target)
+      // The next stop of a tour is chosen, not guessed. Phones build it too.
+      landscapes.prefetch(target, true)
       this.renderer.prefetch(this.budget.render(target))
       if (blending && source && waterReveal) this.renderer.prepareWaterReveal(this.budget.render(source))
     }
     if (!this.incoming) {
       if (!landscapes.has(target)) return
+      // A cut or fade swaps the world in place. On a phone, hold a second
+      // one only for a morph, which draws both.
+      if (landscapes.compact && !blending) return
       this.arrival(target, true).renderer!.warm(this.budget.render(target), blending)
       // Interpolating from no vines or a dry mud flat can change the
       // outgoing mesh too. Give the actual destination first priority.

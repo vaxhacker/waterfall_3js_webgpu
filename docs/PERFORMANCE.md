@@ -47,6 +47,8 @@ The separate timing run used Dawn and Mesa llvmpipe with two CPU threads at 768 
 
 The first frame requests the standard WebGPU limits, waits for terrain and texture work and compiles the core render pipelines one at a time. The renderer keeps at most one frame in flight until the first completion, then at most two. An interrupted start leaves a marker in this tab for five minutes. Reload during that time to try Ultra light without overwriting the saved profile. A completed frame clears the marker. Blocking tab storage disables this recovery path. The simulator itself does not reload after a graphics failure.
 
+In a tour, the hold builds the next scene's terrain in the worker and compiles its shaders, still one at a time. Before a morph it also creates the second world, which the morph draws anyway. A cut or fade swaps the terrain in place and keeps one world. In eight tour changes at 960 pixels, the iPhone's resource requests reached 110.5 MiB in the hold and 119.5 MiB in the morph. The morph peaks at the same figure without preparation.
+
 Other touch screens start at High with a 1920-pixel long edge ceiling, unless a lower measured level or software renderer applies. A narrow desktop window keeps its desktop maps. Manual limits apply immediately. On these devices, reopen the page to switch texture sets.
 
 | Material choice | Per layer | 24-layer RGBA atlas incl. mipmaps | Optional galaxy |

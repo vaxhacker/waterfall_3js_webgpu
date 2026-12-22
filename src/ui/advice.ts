@@ -45,6 +45,7 @@ import { waterLight } from '../sim/water-light'
 import { dyeAdvice } from '../sim/dye'
 import { flightControls } from '../sim/decompression'
 import { nappe } from '../sim/nappe'
+import { rockSpray } from '../sim/rock-spray'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
 import { sandAdvice } from '../sim/sand'
@@ -159,6 +160,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...sceneMasters.advice,
   ...whitewater.advice,
   ...nappe.advice,
+  ...rockSpray.advice,
   ...flightControls.advice,
   ...dyeAdvice,
   ...waterLight.advice,

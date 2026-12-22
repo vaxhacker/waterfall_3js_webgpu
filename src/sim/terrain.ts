@@ -8,8 +8,8 @@ const N = 256
 // Local projection towards the viewer and up the cliff at 45 degrees.
 // Both a crown and a vertical wall are single-valued in (x, z-y). Keep
 // its pitch independent of the basin size, even on the widest terrain.
-const FACE = 160
-const pitch = .05
+export const FACE = 160
+export const pitch = .05
 const left = -5
 const back = -7
 

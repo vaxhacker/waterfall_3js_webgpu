@@ -230,3 +230,12 @@ input::-moz-range-thumb {
     }
   }
 }
+/* System colors take the paint off the track and the thumb. Draw both with them. */
+@media (forced-colors: active) {
+  input {
+    --track: linear-gradient(90deg, Highlight var(--fill), GrayText var(--fill));
+    forced-color-adjust: none;
+  }
+  input::-webkit-slider-thumb { background: ButtonText; box-shadow: none; }
+  input::-moz-range-thumb { background: ButtonText; border: 0; }
+}

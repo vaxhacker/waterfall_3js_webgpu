@@ -846,8 +846,14 @@ export class TourPlayer {
   get current() {
     return this.tour.cues[this.index]!
   }
+  /** The cue a number of steps from here. A tour that ends has none past its last. */
+  later(steps: number): Cue | undefined {
+    const { cues, loop } = this.tour
+    const place = this.index + steps
+    return cues[loop ? place % cues.length : place]
+  }
   get next() {
-    return this.tour.cues[this.index + 1] ?? (this.tour.loop || this.wrapping ? this.tour.cues[0] : undefined)
+    return this.later(1) ?? (this.wrapping ? this.tour.cues[0] : undefined)
   }
   get held() {
     return this.manual || this.waiting

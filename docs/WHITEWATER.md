@@ -28,6 +28,14 @@ The [film shader](../src/gpu/foam-detail.wgsl) starts with rounded pockets of di
 
 A submerged stream can transmit light well beyond the visible end of its air boundary. The [pool shader](../src/gpu/pool.wgsl) fades from the visible jet to an estimated path through the basin. It reserves capillary rims for solid objects. The depth estimate uses a plane at the selected basin depth where the opaque buffer cannot see the floor.
 
+## Water on rock
+
+Open **Jog Falls** and set **Fluid → Whitewater → Rebound spray → Rock spray** to zero. The falls pass behind the boulders as if they weren't there. Turn it back up and the water breaks on the stone, runs down over it and throws mist from the hit. Seven scenes start with it on. Everywhere else it starts at zero.
+
+[The search](../src/sim/rock-contact.ts) follows 33 paths down the main curtain until each meets the rock. Stone that stands more than half a meter above the hit is a wall beside the water, so nothing lands on it. [The shader](../src/gpu/rock-spray.wgsl) lays the sheet over a slightly rounded copy of the rock and moves some of the pool's droplets up to the hit. The number of droplets stays the same.
+
+Scenes with a hard floor, a river or the shapes of Niagara, Victoria, Multnomah and Latourell don't use it. Neither do scenes whose rock is only a miniature.
+
 ## Bounds and tests
 
 This is a height-field model with two transported quantities and procedural films. It cannot track every three-dimensional bubble, simulate gas compression or conserve the volume of an overturning wave. [Cummings and Chanson’s planar jet study](https://staff.civil.uq.edu.au/h.chanson/reprints/ichem99.pdf) informed the separation of entry and bubble formation. [Guided Bubbles and Wet Foam](https://alexey.stomakhin.com/research/siggraph2022_whitewater.pdf) informed the visual distinction between wet pockets and draining films.
