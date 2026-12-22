@@ -18,6 +18,12 @@ export async function checkAchievementsWindow(page) {
   await page.mouse.click(box.x + box.width * 0.48, box.y + box.height * 0.55)
   assert.equal(await unlocked('first-splash'), true)
 
+  // A picture counts once it is saved.
+  assert.equal(await unlocked('picture'), false)
+  const [download] = await Promise.all([page.waitForEvent('download'), app.evaluate((el) => el.lab.snapshot())])
+  assert.match(download.suggestedFilename(), /\.png$/)
+  assert.equal(await unlocked('picture'), true)
+
   const before = await scene()
   await app.evaluate((el) => el.openInstrument('achievements'))
   const row = w.getByRole('option', { name: /^Getting Your Feet Wet, unlocked/ })
