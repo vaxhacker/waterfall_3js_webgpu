@@ -70,7 +70,7 @@ export class FallingModel extends BenchModel {
         .paint=${(ink: Ink, seconds: number) => paintFalling(ink, { height, drop, time }, seconds)}
         label=${`A cliff ${height.toFixed(0)} meters high with two timed falls, one without air and one with it.`}
       ></figure-canvas>`,
-      overlay: html`<span slot="over" class="print" style=${`top:${(100 * (plateHeight(size) - 24)) / plateHeight(size)}%`}>Distance fallen, in meters. Each ball is one flash of a camera.</span>`,
+      overlay: html`<span slot="over" class="print" style=${`top:${(100 * (plateHeight(size) - 24)) / plateHeight(size)}%`}>Meters fallen. Each ball is one flash.</span>`,
       strip: html`<play-strip
         label="Time" .text=${`${time.toFixed(2)} s`} hint="Runs both falls forward or back" run-hint="Lets both go and runs in real time"
         .playing=${this.playing} .min=${0} .max=${whole} .step=${0.01} .jump=${flash(height)} .value=${time}

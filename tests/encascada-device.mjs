@@ -374,5 +374,9 @@ async function checkPhone(page, book, open) {
   for (const id of ['kaieteur', ...Object.values(models)]) {
     await open(id)
     await fits(id)
+    const note = book.locator('plate-frame .print')
+    if (!(await note.count())) continue
+    const [{ y, height }, caption] = [await note.boundingBox(), await book.locator('plate-frame [slot="caption"]').boundingBox()]
+    assert.ok(y + height <= caption.y + 1, `${id}: the words under the picture run into its caption`)
   }
 }
