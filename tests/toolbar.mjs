@@ -139,6 +139,15 @@ try {
     sheet.textContent = '.loading{display:none}'
     el.shadowRoot.append(sheet)
   })
+  await (await import('./volume-panel.mjs')).checkVolumePanel(page, page.locator('.utilities .volume'),
+    () => fixture.evaluate(el => el.editable.audioLevel),
+    () => page.screenshot({ path: '.cache/volume-panel.png' }))
+  await page.setViewportSize({ width: 390, height: 780 })
+  await fixture.evaluate(el => { el.panel = false; el.help(); return el.updateComplete })
+  await (await import('./volume-panel.mjs')).checkVolumePanel(page, page.locator('.mobile-options .volume'),
+    () => fixture.evaluate(el => el.editable.audioLevel))
+  await fixture.evaluate(el => { el.popup = null; el.panel = true; el.requestUpdate(); return el.updateComplete })
+  await page.setViewportSize({ width: 1420, height: 810 })
   if (!toolsOnly) {
     await (await import('./motion-window.mjs')).checkMotionWindow(fixture, page)
     await (await import('./desktop-ink.mjs')).inspectDesktopInk(fixture, page)
