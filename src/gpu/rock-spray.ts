@@ -9,6 +9,8 @@ export class RockSpray {
   readonly buffer: GPUBuffer
   private readonly contact = new RockContact()
   private uploaded = 0
+  private uploadedFace: Terrain['face']
+  private strength = 0
   constructor(private readonly device: GPUDevice) {
     this.buffer = device.createBuffer({
       label: 'Rock under the falls',
@@ -20,11 +22,20 @@ export class RockSpray {
   update(s: Settings, terrain: Terrain, transit: CascadeTransit) {
     const { contact } = this
     contact.update(s, terrain, transit)
-    if (contact.active && contact.revision !== this.uploaded) {
-      this.device.queue.writeBuffer(this.buffer, 0, contact.data)
-      this.uploaded = contact.revision
+    if (!contact.active) return false
+    // The drape changes only with the terrain. Flow changes the contact
+    // table and an LFO on strength changes just the header's first float.
+    const { data, drape, revision } = contact
+    const count = this.uploadedFace !== terrain.face ? data.length
+      : this.uploaded !== revision ? data.length - drape.length
+      : this.strength !== s.rockSpray ? 1 : 0
+    if (count) {
+      this.device.queue.writeBuffer(this.buffer, 0, data, 0, count)
+      this.uploadedFace = terrain.face
+      this.uploaded = revision
+      this.strength = s.rockSpray
     }
-    return contact.active
+    return true
   }
   destroy() {
     this.buffer.destroy()

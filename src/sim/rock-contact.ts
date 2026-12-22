@@ -37,7 +37,7 @@ export class RockContact {
   readonly runs = this.data.subarray(runsAt, drapeAt)
   readonly drape = this.data.subarray(drapeAt)
   active = false
-  /** Counts changes, so the renderer uploads only new contacts. */
+  /** Counts geometry changes. Spray strength alone only changes the first float. */
   revision = 0
   private readonly inputs = new Float64Array(44)
   private face: Float32Array | undefined
@@ -49,9 +49,9 @@ export class RockContact {
       this.active = false
       return
     }
+    this.data[0] = s.rockSpray
     if (this.changed(s, face, transit)) {
       this.revision++
-      this.data[0] = s.rockSpray
       this.found = this.find(s, terrain, face, transit)
     }
     this.active = this.found
@@ -59,7 +59,7 @@ export class RockContact {
 
   private changed(s: Settings, face: Float32Array, transit: CascadeTransit) {
     const now = [
-      s.rockSpray, s.lip, s.fallSpread, s.fallFlare, s.fallDelay, s.freeze, sheetWind(s), jetReach(s), riverFlow(s),
+      s.lip, s.fallSpread, s.fallFlare, s.fallDelay, s.freeze, sheetWind(s), jetReach(s), riverFlow(s),
       shareOf(s, 'Water'), transportWeight(s), ...designerUniforms(s), ...transit.profile.subarray(1),
     ]
     let same = face === this.face
@@ -155,7 +155,9 @@ export class RockContact {
     }
     for (let k = 0; k < runs.length; k += 4) {
       runs[k + 2] = +(runs[k]! < 0)
-      runs[k] = Math.max(0, runs[k]!)
+      // Leveling can reach a dry lane beside a wall. Fade its displacement
+      // with contact so the curtain never runs out across empty space.
+      runs[k] = Math.max(0, runs[k]!) * smooth(0, .5, lanes[k + 1]!)
     }
   }
 

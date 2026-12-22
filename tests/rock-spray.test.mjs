@@ -7,6 +7,7 @@ import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { RockSpray } from './src/gpu/rock-spray'
       export { contactLanes, RockContact } from './src/sim/rock-contact'
       export { readDocument } from './src/sim/shared-document'
       export { settingLocations } from './src/ui/setting-locations'
@@ -16,7 +17,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { contactLanes, RockContact, readDocument, settingLocations } = await import(
+const { contactLanes, RockContact, RockSpray, readDocument, settingLocations } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 // Every scene that strikes rock: its highest hit in meters and how many lanes land.
@@ -56,12 +57,49 @@ test('the seven scenes strike the rocks that stand under their falls', () => {
     assert.ok(Math.abs(found.length - count) <= 1, `${name} lands ${found.length} lanes`)
     assert.ok(Math.abs(Math.max(...found.map((l) => l.y)) - top) < .08, `${name} ${Math.max(...found.map((l) => l.y))}`)
     assert.ok(contact.data.every(Number.isFinite), name)
+    for (let k = 0; k < contact.lanes.length; k += 4) {
+      if (!contact.lanes[k + 1]) assert.equal(contact.runs[k], 0, name + ' dry lane ' + k / 4)
+    }
     again.update({ ...s }, terrain, falling)
     assert.deepEqual(again.data, contact.data, name + ' repeats')
     // Looking again with nothing changed is not a new contact.
     contact.update(s, terrain, falling)
     assert.equal(contact.revision, 1)
   }
+})
+
+test('modulating spray leaves terrain and contacts in place, including across bypass', () => {
+  const { s, terrain, transit } = water('Jog Falls')
+  const falling = transit(s.flow), contact = new RockContact()
+  contact.update(s, terrain, falling)
+  const changed = { ...s, rockSpray: .375 }
+  contact.update(changed, terrain, falling)
+  assert.equal(contact.data[0], changed.rockSpray)
+  assert.equal(contact.revision, 1)
+  const writes = [], copy = new Float32Array(contact.data.length)
+  const gpu = new RockSpray({
+    createBuffer: () => ({ destroy() {} }),
+    queue: { writeBuffer(_, start, data, offset = 0, count = data.length - offset) {
+      copy.set(data.subarray(offset, offset + count), start / data.BYTES_PER_ELEMENT)
+      writes.push(count * data.BYTES_PER_ELEMENT)
+    } },
+  })
+  const draw = (settings, ground = terrain) => {
+    contact.update(settings, ground, falling)
+    assert.equal(gpu.update(settings, ground, falling), contact.active)
+    if (contact.active) assert.deepEqual(copy, contact.data)
+  }
+  draw(s)
+  draw(s)
+  draw({ ...s, rockSpray: 0 })
+  draw(changed)
+  const narrower = { ...changed, lip: s.lip - .01 }
+  draw(narrower)
+  const other = Object.assign(Object.create(terrain), { face: terrain.face.slice() })
+  other.face[0] += .04
+  draw(narrower, other)
+  gpu.destroy()
+  assert.deepEqual(writes, [contact.data.byteLength, 4, contact.drape.byteOffset, contact.data.byteLength])
 })
 
 test('one percent of flow never moves the spray by more than a small step', () => {

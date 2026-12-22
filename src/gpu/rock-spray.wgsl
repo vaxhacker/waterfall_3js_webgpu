@@ -62,6 +62,7 @@ fn rockSlope(x:f32,d:f32)->vec3f {
 fn rockDrape(p:vec3f,x:f32,fall:f32,layer:f32)->vec3f {
   if(fall<.18){return p;}
   let hit=rockHit(x);
+  if(hit.cover<=0.){return p;}
   let amount=min(1.,rockAmount());
   let past=sat((fall-hit.t)/max(.02,1.-hit.t));
   var q=p;
@@ -81,7 +82,9 @@ fn rockNear(p:vec3f)->f32 {
 // Light the draped sheet by the rounded rock instead of its own triangles.
 fn rockNormal(r:Ribbon,own:vec3f)->vec3f {
   if(r.source.x>.5||r.coords.z<.18){return own;}
-  let near=rockNear(r.world)*min(1.,rockAmount());
+  let cover=rockHit(r.coords.x).cover;
+  if(cover<=0.){return own;}
+  let near=rockNear(r.world)*min(1.,rockAmount())*smoothstep(0.,.5,cover);
   if(near<=0.){return own;}
   let flat=own*inverseSqrt(max(1e-16,dot(own,own)));
   let round=rockSlope(r.world.x,r.world.z-r.world.y);
