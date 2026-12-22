@@ -4,6 +4,8 @@
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
+[Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
+
 ## Proposed
 
 - [ ] [**Drift**](../REVIEW-IDEAS.md#drift-particle-instrument-proposal) (working title). Move the existing Particles & fog controls into one instrument. Mix layer amounts directly. Place ground fog and shape landing mist on a cross-section. Show when fire-dependent layers are inactive. Keep precipitation in Weather and liquid spray in Droplets. Preserve saved settings, modulation and search.
@@ -11,11 +13,28 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Next in testing
 
+- [ ] **Final build.** Repeat the [release checks](RELEASE-CHECKLIST.md) on the assembled 1.4 candidate. Exercise the 69 Apps, 26 mixer sources, returns and master, including opening an instrument again from Return A.
+
 - [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record [sustained playback measurements](../reviews/PLAYBACK-30.md) and what still needs Mac hardware.
 
 - [ ] **Stacked windows.** Compare physical laptop, phone and desktop GPUs under the same waterfall, camera path, scene resolution and sound settings. Measure both stacking orders, clips while moving windows and audio continuity. [What the software test covers](../reviews/MIX-25.md#browser-measurements).
-- [ ] **One final Astra Max pass per scene.** Use the [465 individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
+- [ ] **One final Astra Max pass per scene.** Use the [individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
+
+## Preview 32 · in review
+
+[Field guide and screenshots](../reviews/FIELD-GUIDE-32.md) · All 69 previews measured at four screen sizes.
+
+- [x] **Apps discovery.** Reuse the scene library’s favorites controls and keyword handling. Keep the saved collections independent. Write short usage notes, fictional Waterfall Co. lore and three tags per app. Verify search by title, tags and keywords, keyboard starring and persistence in a new instance.
+- [x] **Launcher size.** Enlarge the glass orb to 56 px on desktop and scale the workstation and phone versions. Check the open list, live previews and captions at desktop and tablet widths.
+- [x] **Campfire.** Use the same fire, heat, sparks, smoke and quenching state as Simulation. Keep the separate FireSound channel. Check presets, direct drag, route controls, relighting and small screens.
+- [x] **Tap and hold.** Tap Skip to use it. Hold to select it and open its controls. Open it from Apps to keep the current tool. Check dragging, folding, relaunching and Loupe handoff.
+- [x] **SunO))).** Restore the leading app icon alongside the smiling sun and three arcs.
+- [x] **Preview cadence.** Check continuous motion, pause, step, resize, the last camera edit and reopening a monitor.
+- [x] **Overlapping windows.** Check the shared glass with Simulation, SCENE.EXE and Mixer. Check both stacking orders, folding, restoring, clearing the sampling layer and keeping exposed meters live.
+- [x] **Performance.** Compare [four runs in both orders](../reviews/FIELD-GUIDE-32.md#window-cost) with the same clock, wind and sound. Designer used 64–67% less main-thread time. The four-window median changed in opposite directions across runs.
+- [x] **Release checks.** 605 studio, 585 world and 91 simulation tests passed. The 27 native WebGPU suites passed across separate runs. After an intermittent failure in the native photo test, we retained its Dawn instance and adapter through shutdown and checked twelve fresh runs. Chrome covered 328 toolbar layouts, 51 themes, 30 tool layouts, 35 Performance menus and 276 previews. The actions, settings, window and catalog checks, TypeScript, production build and documentation checks passed. Lint reported 1,474 existing warnings. GPU checks used software rendering.
+- [ ] Confirm the hosted files and version.
 
 ## Preview 31 · published
 
@@ -169,7 +188,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Remaining work by release
 
-- **1.4 environment and capture** · [Flood Memory and the waterline](ROADMAP.md), two original architecture studies and continued hardware checks.
+- **1.4** · [Flood Memory](../reviews/FLOOD-22.md), [the waterline](../reviews/WATERLINE-23.md) and the two architecture studies have shipped in previews. The [remaining checks](#next-in-testing) cover the final build, sound, device performance, scenes and tours.
 - **1.5** · Evolving fronts, envelope followers, branching history and automation for the tour timeline.
 - **1.6** · Streaming and social capture. The [schedule](ROADMAP.md) keeps the later releases separate.
 

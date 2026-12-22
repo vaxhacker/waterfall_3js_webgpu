@@ -150,6 +150,7 @@ export async function checkStudioGlass(source) {
     await place('')
     await app.evaluate(el => el.shadowRoot.querySelector('#sample').remove())
 
+    await checkInspectorGlass(app, page, expectFeed)
     const timing = await pairedWindows(app)
     console.log('SCENE.EXE over Mixer, shared glass and FPS', timing.map(({ shared, fps }) => [shared, fps]))
     await expectFeed(1)
@@ -213,6 +214,13 @@ export async function checkStudioGlass(source) {
       for (const win of el.shadowRoot.querySelectorAll('studio-window')) win.folded = true
     })
     await expectFeed(0, false)
+    await app.evaluate(async el => {
+      el.panel = true
+      el.requestUpdate()
+      await el.updateComplete
+      await new Promise(requestAnimationFrame)
+    })
+    assert.equal(await app.evaluate(el => !!el.lab.glass), false, 'folded windows cannot start an inspector-only pass')
     await app.evaluate(el => {
       el.apps = new Set()
       el.mixerOpen = false
@@ -275,4 +283,45 @@ async function pairedWindows(app) {
     await el.updateComplete
     return passes
   })
+}
+
+async function checkInspectorGlass(app, page, expectFeed) {
+  const change = values => app.evaluate(async (el, values) => {
+    Object.assign(el, values)
+    el.requestUpdate()
+    await el.updateComplete
+    await new Promise(requestAnimationFrame)
+    await new Promise(requestAnimationFrame)
+  }, values)
+  const inspector = app.locator('flow-inspector')
+  const glass = app.locator('studio-glass')
+  await app.evaluate(el => { el.initialSurface = el.lab.glass })
+  await change({ panel: true, panelFront: false })
+  await expectFeed(1)
+  assert.equal(await inspector.locator('section.glass').evaluate(el => getComputedStyle(el).backdropFilter), 'none')
+  assert.equal(await app.evaluate(el => el.initialSurface === el.lab.glass), true)
+  assert.match(await glass.evaluate(el => el.style.clipPath), /^path\(/)
+  const layer = el => Number(getComputedStyle(el).zIndex)
+  const demo = app.locator('studio-window#demo')
+  assert.ok(await inspector.evaluate(layer) < await demo.evaluate(layer))
+  await page.screenshot({ path: '.cache/stack-inspector-back.png' })
+  await change({ panelFront: true })
+  assert.ok(await inspector.evaluate(layer) > await demo.evaluate(layer))
+  await page.screenshot({ path: '.cache/stack-inspector-front.png' })
+
+  await change({ probing: true, colorPicking: 'dye' })
+  await app.locator('scene-probe[sampling]').waitFor()
+  assert.ok(await inspector.isHidden())
+  assert.ok(await demo.isHidden())
+  assert.ok(await glass.isHidden())
+  assert.equal(await app.evaluate(el => !!el.lab.glass), false)
+  await change({ probing: false, colorPicking: undefined })
+  await expectFeed(1)
+  assert.ok(await inspector.isVisible())
+  assert.ok(await demo.isVisible())
+  assert.ok(await glass.isVisible())
+  await change({ panel: false, panelFront: false })
+  await expectFeed(1)
+  assert.match(await glass.evaluate(el => el.style.clipPath), /^inset\(/)
+  console.log('Simulation shares the studio surface and picking clears the entire backdrop')
 }

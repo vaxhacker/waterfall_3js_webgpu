@@ -424,10 +424,15 @@ test('A/B exposures retain the poses, wave grids, motion history and both simula
 })
 
 if (process.env.CASCADE_DAWN)
-  test('WebGPU averages linear light at full precision before exporting the photo', async () => {
+  test('WebGPU averages linear light at full precision before exporting the photo', async (t) => {
     const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
     const gpu = create([])
-    const device = await (await gpu.requestAdapter()).requestDevice()
+    const adapter = await gpu.requestAdapter()
+    const device = await adapter.requestDevice()
+    // The Node binding can collect its native instance between shutter passes.
+    // Hold both owners until the device has finished shutting down.
+    const owners = [gpu, adapter]
+    t.after(() => { owners.length = 0 })
     const names = ['GPUTextureUsage', 'GPUBufferUsage', 'GPUMapMode']
     const previous = names.map((name) => globalThis[name])
     for (const key of names) globalThis[key] = globals[key]
@@ -484,10 +489,18 @@ if (process.env.CASCADE_DAWN)
         }
       }
     } finally {
-      device.destroy()
       names.forEach((name, i) => {
         globalThis[name] = previous[i]
       })
+      // The last mapped image can be readable before Dawn has retired the
+      // queue. Keep the binding alive through the device-loss callback.
+      try {
+        await device.queue.onSubmittedWorkDone()
+      } finally {
+        const lost = device.lost
+        device.destroy()
+        await lost
+      }
     }
   })
 

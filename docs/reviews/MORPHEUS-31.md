@@ -18,7 +18,7 @@ A final cue in a non-looping tour has no destination. Its scope says **Exit off*
 
 ## Play the water
 
-Select a bottom tool to open its instrument. Turn the dials or drag the graph. Close the panel to keep the tool ready, or go straight to the water. Numbers select tools without opening a panel.
+From Preview 32, hold a bottom tool to select it and open its instrument. A tap selects it. Turn the dials or drag the graph. Close the panel to keep the tool ready, or go straight to the water. Numbers select tools without opening a panel.
 
 | Tool | Across the graph | Up the graph | What to try |
 | --- | --- | --- | --- |

@@ -3,13 +3,13 @@ import type { CameraRig } from '../sim/camera'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
 import { framing } from './shot-scope'
-import { ToolControls } from './tool-popover'
+import { ToolControls } from './tool-face'
 import transport from './styles/transport-controls.css'
 
 class OrbitControls extends ToolControls {
   static override properties = { rig: { attribute: false } }
   static override styles = [...super.styles, transport]
-  declare rig: CameraRig
+  declare rig?: CameraRig
 
   // An orbit may have moved since the last camera edit. The first gesture
   // starts at the current camera, including its pan and zoom.
@@ -21,12 +21,12 @@ class OrbitControls extends ToolControls {
     this.tune({ ...framing(this.settings, this.rig), ...e.detail })
   }
   protected override render() {
-    return html`<tool-popover instrument="Orbit" heading="Orbit" close-label="Close orbit settings">
+    return html`<tool-face instrument="Orbit" heading="Orbit">
       <shot-scope slot="scope" .settings=${this.settings} .rig=${this.rig}></shot-scope>
       <div @tune=${this.position}>${this.toolDials('frameYaw', 'framePitch', 'frameRadius')}</div>
       ${this.slider('smoothing')}
       <button class="replay" @click=${() => emit(this, 'reset-orbit', null)}>Recenter camera</button>
-    </tool-popover>`
+    </tool-face>`
   }
 }
 customElements.define('orbit-controls', OrbitControls)
@@ -36,11 +36,10 @@ class SpeedControls extends ToolControls {
   static override styles = [...super.styles, transport]
   private choose(timeScale: number) {
     this.tune({ timeScale })
-    emit(this, 'dismiss', null)
   }
   protected override render() {
     const rate = this.settings.timeScale
-    return html`<tool-popover instrument="step" heading="Time scale" close-label="Close speed settings">
+    return html`<tool-face instrument="step" heading="Time scale">
       <div slot="scope" class="exposure" aria-hidden="true">
         <svg viewBox="0 0 300 62">
           <defs>
@@ -70,7 +69,7 @@ class SpeedControls extends ToolControls {
           @click=${() => this.choose(speed)}>${speed}×</button>`,
         )}
       </div>
-    </tool-popover>`
+    </tool-face>`
   }
 }
 customElements.define('speed-controls', SpeedControls)

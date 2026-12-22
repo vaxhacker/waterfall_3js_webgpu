@@ -20,11 +20,14 @@ export class VideoMonitor {
   private readonly display: InstrumentDisplay
   private last = -Infinity
   private failed = false
+  deferred = false
   constructor(canvas: HTMLCanvasElement) {
     this.display = new InstrumentDisplay(canvas, 'Stage video', shader)
   }
   paint(device: GPUDevice, texture: GPUTexture, force: boolean) {
-    if (this.failed || (!force && performance.now() - this.last < 1000/24)) return
+    if (this.failed) return
+    this.deferred = !force && performance.now() - this.last < 1000 / 24
+    if (this.deferred) return
     try {
       this.display.draw(device, texture, 640, 360, false)
       this.last = performance.now()
@@ -35,5 +38,8 @@ export class VideoMonitor {
   }
   close() {
     this.display.close()
+    // Reopening after a fold or a visibility change needs a fresh canvas.
+    this.last = -Infinity
+    this.deferred = false
   }
 }

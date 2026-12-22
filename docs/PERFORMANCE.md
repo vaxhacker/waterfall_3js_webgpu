@@ -8,6 +8,8 @@ Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) f
 
 ## Open windows
 
+[Preview 32 window measurements](reviews/FIELD-GUIDE-32.md#window-cost) separate main-thread work from the intervals between frames. Waterfall Designer can draw its moving sheet on a worker. Sky, glass and video monitors pace their own updates during edits. A paused camera gets one last refresh at rest.
+
 The [studio benchmark](reviews/WINDOWS-18.md) tests the Apps preview, mixer, EQ and individual instruments separately from the water renderer. The Apps preview with a moving background went from 50.1 to 16.7 ms at the 95th percentile in software Chrome. The EQ and heavy glass blur still cost more. For a slower machine, lowering blur or folding an unused window preserves the scene settings.
 
 ## Audio under load

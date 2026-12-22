@@ -7,7 +7,6 @@ import { foundation } from './foundation'
 import { icon } from './icons'
 import styles from './styles/studio-window.css'
 
-import { watchStack } from './window-stack'
 import { WindowMotion } from './window-motion'
 
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
@@ -24,15 +23,18 @@ export class StudioWindow extends LitElement {
   declare folded: boolean
   private readonly motion = new WindowMotion(this)
 
-  private leaveStack: (() => void) | undefined
-  override connectedCallback() {
-    super.connectedCallback()
-    this.leaveStack = watchStack(this)
-  }
-  override disconnectedCallback() {
-    this.leaveStack?.()
-    this.leaveStack = undefined
-    super.disconnectedCallback()
+  protected override firstUpdated() {
+    // Allocate once. Closing an earlier editor must never move the rest,
+    // including a window currently being dragged or folded.
+    if (!this.hasAttribute('tool') || !this.parentNode) return
+    const used = new Set<number>()
+    for (const sibling of this.parentNode.querySelectorAll<StudioWindow>('studio-window[tool]')) {
+      const slot = sibling.style.getPropertyValue('--tool-slot')
+      if (slot) used.add(Number(slot))
+    }
+    let slot = 0
+    while (used.has(slot)) slot++
+    this.style.setProperty('--tool-slot', String(slot))
   }
 
   async expand() {
@@ -70,9 +72,9 @@ export class StudioWindow extends LitElement {
     <section class="glass" role="region" aria-label=${heading}>
       <header @dblclick=${this.motion.toggle}>
         <h2>
-          ${this.motion.handle(heading, html`<slot name="wordmark">${this.id === 'suno'
-            ? html`<suno-mark></suno-mark>`
-            : html`${isInstrument(this.id) ? appIcon(this.id, 16) : null}${heading}`}</slot><small>${this.subtitle}</small>`)}
+          ${this.motion.handle(heading, html`<slot name="wordmark">
+            ${isInstrument(this.id) ? appIcon(this.id, 16) : null}
+            ${this.id === 'suno' ? html`<suno-mark></suno-mark>` : heading}</slot><small>${this.subtitle}</small>`)}
         </h2>
         ${this.motion.foldControl(heading, 'content')}
         <button class="square" aria-label="Close ${heading}" aria-description="Close the window and keep the current settings."

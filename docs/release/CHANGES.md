@@ -2,6 +2,13 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.32 · Campfire and the field guide
+
+- Open Apps from the larger waterfall. Search by keyword, star favorites on this device and hover over an app for a live preview and a Waterfall Co. story.
+- Campfire edits the fire in your scene. Drag the flames to change height and draft. FireSound still controls the crackle you hear.
+- Tap Skip to use it. Hold to select Skip and open its editor. Apps → Skip opens it without changing tools. Tool windows stay open while you work.
+- Waterfall Designer can draw moving water on a worker. Sky, glass and video previews keep their own refresh limits during live edits.
+
 ## 1.4.0-preview.31 · Morpheus
 
 - Set a Soft morph or Cascade morph in the Tour Editor and scrub its handoff inside Morpheus. Each transition keeps its own shape and timing.

@@ -1,13 +1,13 @@
 import { html } from 'lit'
 import { nozzles, pourDefaults, pourRecipes } from '../sim/pour'
 import './preset-picker'
-import { ToolControls } from './tool-popover'
+import { ToolControls } from './tool-face'
 
 const position = ['pourLocked', 'pourX', 'pourZ'] as const
 
 export class PourControls extends ToolControls {
   protected override render() {
-    return html`<tool-popover instrument="Pour" heading="Pour nozzle" close-label="Close pour settings" .inline=${this.inline}>
+    return html`<tool-face instrument="Pour" heading="Pour nozzle" .inline=${this.inline}>
       ${this.trace('pour')}
       <preset-picker ?instant=${!this.inline}
         subject="Pour patterns"
@@ -24,7 +24,7 @@ export class PourControls extends ToolControls {
       <button class="replay" @click=${() => this.tune({ ...pourDefaults, discharge: 1 })}>
         Reset nozzle
       </button>
-    </tool-popover>`
+    </tool-face>`
   }
 }
 customElements.define('pour-controls', PourControls)

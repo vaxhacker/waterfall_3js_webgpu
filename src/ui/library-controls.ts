@@ -1,0 +1,45 @@
+import { html, nothing } from 'lit'
+import { toggleChoice } from '../sim/library-choices'
+import { tagKey } from '../sim/library-search'
+import { icon } from './icons'
+
+/** The storage key and validation belong to each catalog. A failed read or
+ * a read-only browser must never prevent the local controls from working. */
+export function loadStars<Id extends string>(key: string, decode: (data: string | null) => Set<Id>) {
+  try {
+    return decode(localStorage.getItem(key))
+  } catch {
+    return new Set<Id>()
+  }
+}
+
+export function toggleStar<Id extends string>(key: string, saved: ReadonlySet<Id>, id: Id) {
+  const next = toggleChoice(saved, id)
+  try {
+    localStorage.setItem(key, JSON.stringify([...next]))
+  } catch {
+    // Keep the temporary set until the document closes.
+  }
+  return next
+}
+
+// Native buttons stay in the library's own shadow root. Scene tiles delegate
+// clicks to the gallery, while the Apps directory receives a local callback.
+export function favoriteButton(name: string, saved: boolean, click?: (event: MouseEvent) => void, tabIndex = 0) {
+  return html`<button type="button" class="favorite" tabindex=${tabIndex} aria-label=${'Favorite ' + name} aria-pressed=${saved}
+    title=${saved ? 'Remove from favorites' : 'Save in favorites on this device'}
+    @click=${click}>${icon('star', 15)}</button>`
+}
+
+export function favoritesOnly(starred: boolean, count: number, toggle: (event: MouseEvent) => void) {
+  return html`<button type="button" class="tag saved" aria-label="Favorites only" aria-pressed=${starred}
+    title="Show favorites saved on this device" @click=${toggle}>
+    ${icon('star', 14)}${count || nothing}
+  </button>`
+}
+
+export function keywordButton(label: string, active: ReadonlySet<string>, choose: () => void) {
+  const key = tagKey(label)
+  return html`<button type="button" class="tag" aria-label=${'Filter by ' + label}
+    aria-pressed=${active.has(key)} @click=${choose}>${key}</button>`
+}

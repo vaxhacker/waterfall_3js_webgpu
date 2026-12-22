@@ -1,132 +1,43 @@
-import { LIP } from '../sim/nappe'
-import type { Settings } from '../sim/settings'
+import { riverFlow } from '../sim/discharge'
+import { fallTime, LIP } from '../sim/nappe'
+import { copySettings, type Settings } from '../sim/settings'
+import { transportWeight } from '../sim/transit-tube'
 import { designSurface, fract, type DesignTransit } from './designer-flow'
 import { filaments } from './designer-filaments'
-import type { DesignerBank } from './designer-programs'
-import { grid, measurements, type Probe } from './designer-survey'
-import { projection, limit, type Camera, type Projection, type Surface, type Pixel } from './designer-view'
+import { paintSheet, projectSheet } from './designer-sheet'
+import { designerKeys, type DesignerBank } from './designer-programs'
+import type { DesignerRaster } from './designer-raster'
+import { grid, measurements } from './designer-survey'
+import { projection, type Camera, type Projection, type Surface, type Pixel } from './designer-view'
 
 const tau = 2 * Math.PI
 const seed = (index: number) => fract(Math.sin(751.3 * index + 0.185) * 43758.545)
 type Painter = CanvasRenderingContext2D
 type Project = Projection['project']
 
-function sheet(ctx: Painter, surface: Surface, view: Projection, pointer?: Pixel) {
-  const { width, height, scale, floorAspect, project } = view
-  let probe: Probe | undefined
-  const count = width < 370 ? 80 : 128
-  const steps = width < 370 ? 32 : 42
-  const rows = Array.from({ length: steps + 1 }, (_, j) => surface.station(j / steps))
-  const glints = new Path2D(),
-    drops = new Path2D(),
-    rings = new Path2D(),
-    crest = new Path2D()
-  // Cross-sections share the projected filament points. Missing points
-  // break the line at a gap so open ribbons stay visibly separate.
-  const slices = Array.from({ length: Math.floor(steps / 3) }, () => ({ path: new Path2D(), last: -2 }))
-  const t = surface.cycles
-  const glow = Math.max(0.5, Math.min(1.5, Math.sqrt(surface.lip.unitFlow / 2.5)))
-  const wires = filaments(ctx, width, height, glow)
-  for (let slot = surface.side ? 4 : 0; slot >= 0; slot--) {
-    const size = slot === 0 ? count : Math.round(count * 0.13)
-    let joined = false
-    for (let i = 0; i <= size; i++) {
-      const index = slot * count + i
-      const trace = surface.filament(i / size - 0.5, slot)
-      const random = seed(index),
-        phase = seed(1333 + index)
-      const path = wires.group(slot || random < 0.48 ? 0 : random < 0.86 ? 1 : 2)
-      let wet = false,
-        x = 0,
-        y = 0
-      let j = -1
-      for (const row of rows) {
-        j++
-        const point = trace(row)
-        const visible = point.cover > 0.07 + 0.71 * phase
-        if (visible) {
-          const p = project(point)
-          if (!slot && j > 0 && !(j % 3)) {
-            const section = slices[j / 3 - 1]
-            if (section) {
-              if (section.last === i - 1) section.path.lineTo(p.x, p.y)
-              else section.path.moveTo(p.x, p.y)
-              section.last = i
-            }
-          }
-          // Find the nearest projected wet segment, not a screen-space
-          // row. The same local station stays selectable through a twist.
-          if (pointer && wet) {
-            const dx = p.x - x,
-              dy = p.y - y
-            const u = limit(((pointer.x - x) * dx + (pointer.y - y) * dy) / (dx * dx + dy * dy || 1), 0, 1)
-            const distance = (pointer.x - x - u * dx) ** 2 + (pointer.y - y - u * dy) ** 2
-            if (distance < (probe?.distance ?? 18 ** 2))
-              probe = { lane: i / size - 0.5, t: row.t + (u - 1) / steps, slot, distance }
-          }
-          if (!row.t) {
-            if (joined) crest.lineTo(p.x, p.y)
-            else crest.moveTo(p.x, p.y)
-            joined = true
-            // Headwater strands join the lip tangentially.
-            const from = project({ ...point, z: point.z - 1.42, y: point.y + 0.07 })
-            path.moveTo(from.x, from.y)
-            path.lineTo(p.x, p.y)
-          } else if (!wet) path.moveTo(p.x, p.y)
-          if (wet) {
-            path.lineTo(p.x, p.y)
-            const wave = fract(3 * (row.t - t) + phase)
-            if (wave < 0.075 && random > 0.21) {
-              glints.moveTo(x, y)
-              glints.lineTo(p.x, p.y)
-            }
-            if (row.wobble > 0.01 && random < 0.35 && wave < 0.3) {
-              const x1 = p.x + width * row.wobble * (phase - 0.5) * 0.21
-              drops.moveTo(x1, p.y)
-              drops.lineTo(x1 + (p.x - x) * 0.27, p.y + (p.y - y) * 0.28)
-            }
-          }
-          if (row.t === 1) {
-            const foam = fract(phase + t * 0.83)
-            const radius = (0.028 + foam * 0.82) * scale * (1 - row.clear * 0.77)
-            rings.moveTo(p.x + radius, p.y)
-            rings.ellipse(p.x, p.y, radius, radius * floorAspect, 0, 0, tau)
-            const height = (1 - foam) * foam * 66 * row.speed * (1 - row.clear * 0.7)
-            drops.moveTo(p.x + (phase - 0.5) * height, p.y - height)
-            drops.lineTo(p.x + (phase - 0.5) * height + 0.15, p.y - height + 0.78)
-          }
-          x = p.x
-          y = p.y
-        } else if (!row.t) joined = false
-        else if (wet) path.end()
-        wet = visible
-      }
-      if (wet) path.end()
-    }
-  }
-  const beam = (path: Path2D, ink: string, size: number, alpha: number) => {
-    ctx.strokeStyle = ink
-    ctx.globalAlpha = Math.min(1, alpha)
-    ctx.lineWidth = size
-    ctx.stroke(path)
-  }
-  // putImageData replaces pixels, so lay the filaments down first.
-  // Survey lines and highlights then add to them at full resolution.
-  wires.paint(ctx)
-  ctx.globalCompositeOperation = 'lighter'
-  grid(ctx, view)
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  for (const { path, last } of slices) if (last >= 0) beam(path, '#acfff7', 0.78, 0.43)
-  beam(rings, '#229de9', 4, 0.024)
-  beam(rings, '#4ef7ed', 0.74, 0.17)
-  beam(crest, '#39ebff', 6, 0.12)
-  beam(crest, '#adffef', 1.3, 0.91)
-  beam(drops, '#a5e9ff', 0.89, 0.66)
-  beam(glints, '#d7fffe', 1, 0.65)
-  ctx.globalAlpha = 1
-  ctx.globalCompositeOperation = 'source-over'
-  return probe
+// The simulation can hold the water still while its clock, audio and
+// unrelated controls continue to advance. Compare the physical inputs
+// because both the live controls and transit strip change in place.
+export function designerFrame(
+  s: Settings,
+  bank: DesignerBank,
+  width: number,
+  height: number,
+  camera: Camera,
+  time: number,
+  transit?: DesignTransit,
+  pointer?: Pixel,
+) {
+  return [
+    width, height, camera.yaw, camera.pitch, camera.x, camera.y, camera.zoom, pointer?.x, pointer?.y,
+    bank === 'Spray', ...designerKeys.map(key => s[key]),
+    s.region, s.riverEnabled, s.sideJets, s.freeze, s.wind, s.gasPressure, s.gravity,
+    s.jetDrag, s.jetLaunch, s.jetAir, s.density, s.tension, s.viscosity,
+    // Use the resolved discharge and flight for linked rivers, gates and
+    // temperature-dependent syrups. A transit owns both clocks when present.
+    riverFlow(s), fallTime(s), transportWeight(s),
+    transit?.seconds ?? time * s.fallDirection, transit?.cycles, ...(transit?.profile ?? []),
+  ]
 }
 
 /** The gold wire cone remains adjustable with the valve closed. Actual
@@ -181,14 +92,35 @@ export function drawDesigner(
   time: number,
   transit?: DesignTransit,
   pointer?: Pixel,
+  raster?: DesignerRaster,
 ) {
+  // Freeze the inputs needed for the survey at presentation time. The
+  // simulation may already have advanced when the image comes back.
+  if (raster) {
+    s = copySettings(s)
+    if (transit) transit = { seconds: transit.seconds, cycles: transit.cycles, profile: transit.profile.slice() }
+  }
   const surface = designSurface(s, time, transit)
   const view = projection(width, height, camera)
-  ctx.clearRect(0, 0, width, height)
-  ctx.save()
-  const probe = sheet(ctx, surface, view, pointer)
-  jet(ctx, s, surface, view.project, bank === 'Spray')
-  measurements(ctx, s, view, camera, surface, probe)
-  ctx.restore()
+  const { sheet, probe } = projectSheet(surface, view, pointer)
+  const present = (image?: ImageBitmap) => {
+    ctx.save()
+    if (image) {
+      ctx.resetTransform()
+      ctx.globalCompositeOperation = 'copy'
+      ctx.drawImage(image, 0, 0)
+    } else paintSheet(ctx, sheet, filaments)
+    ctx.restore()
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    grid(ctx, view, camera)
+    ctx.globalCompositeOperation = 'source-over'
+    ctx.lineCap = 'round'
+    ctx.lineJoin = 'round'
+    jet(ctx, s, surface, view.project, bank === 'Spray')
+    measurements(ctx, s, view, camera, surface, probe)
+    ctx.restore()
+  }
+  if (!raster?.submit(sheet, ctx.canvas, present)) present()
   return probe
 }

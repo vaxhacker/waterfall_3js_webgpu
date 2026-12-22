@@ -1,3 +1,7 @@
+import { savedChoices } from '../sim/library-choices'
+import { searchEntry, searchQuery } from '../sim/library-search'
+import { appNotes } from './app-notes'
+import { toolAppIds, toolGlyphs } from './tool-catalog'
 import { instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
 
 export type AppId = InstrumentId | 'color' | 'widget' | 'timeline'
@@ -7,6 +11,13 @@ const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget', 'timeline
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
+  orbit: ['camera position angle zoom framing', toolGlyphs.Orbit],
+  pour: ['nozzle jet fountain stream', toolGlyphs.Pour],
+  splash: ['burst toss spray wave', toolGlyphs.Splash],
+  skip: ['stone rock spin english skim', toolGlyphs.Skip],
+  drop: ['object ball duck stick toss release', toolGlyphs.Drop],
+  loupe: ['magnifying glass magnifier pixel pin zoom', toolGlyphs.loupe],
+  speed: ['simulation speed slow motion time rate', toolGlyphs.step],
   timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   ditto: ['ditto notepad notes comment text editor write document preset', 'M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5'],
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
@@ -167,8 +178,12 @@ const entries = {
   grains: ['granular synthesis particles sample', 'M2 12h.5M6 8v8m4-13v18m4-14v10m4-8v6m3-3h.5'],
   birds: ['chirps macaw calls parrots', 'M3 16q5 0 8-7 2-6 7-3l4 2-4 1q0 10-11 10H3l4-3m7-4-4 3m6-8h.1'],
   crickets: ['insects field calls nocturnal', 'M4 18 8 8l8 9-5-3H5m7 0 6-6 4 3m-4-3 2-5M6 4l13 13m-8-2-2 5'],
+  campfire: [
+    'camp campfire scouting scout bonfire wood campsite visual fireplace embers warmth flames relight douse quench sparks smoke steam',
+    'M3 21l18-5M3 16l18 5M12 2C13 7 8 7 8 11c-1-1-2-2-2-4-3 5 0 8 6 8s8-5 4-10c0 3-1 4-2 4 0-3-1-5-2-7Z',
+  ],
   fire: [
-    'flame embers logs combustion',
+    'firesound crackle audio flame embers logs combustion',
     'M11 2q2 6-4 10l-1-4Q-2 20 12 22q12-1 7-14l-2 3q0-6-6-9Zm0 19q-3-4 2-7 3 5-1 7',
   ],
   metal: ['industrial noise steel impacts', 'M5 4h14l-4 5v6l4 5H5l4-5V9zM9 9h6m-6 6h6'],
@@ -181,8 +196,12 @@ const entries = {
 const columns = [
   [
     ['Water', ['designer', 'headworks', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
+    ['Scene', ['growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
+  ],
+  [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
+    ['Video', ['timeline', 'bash', 'demo', 'julia', 'saver']],
+    ['Tools', toolAppIds],
   ],
   [
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
@@ -192,37 +211,37 @@ const columns = [
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
-    ['Video', ['timeline', 'bash', 'demo', 'julia', 'saver']],
     ['System',['orbita','widget','ditto','interface']],
   ],
 ] satisfies [string, AppId[]][][]
 
 export const appGlyph = (id: AppId) => entries[id][1]
-const normalize = (s: string) =>
-  s
-    .toLowerCase()
-    .replaceAll('∞','infinity')
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
-    .replace(/[^\p{L}\d]+/gu, ' ')
-    .trim()
-const text = new Map(
-  appIds.map((id) => [
-    id,
-    normalize([appDirectory[id].title, appDirectory[id].group, id, entries[id][0]].join(' ')),
-  ]),
-)
+export function savedApps(data: string | null) {
+  return savedChoices(data, new Set(appIds))
+}
 
-export function findApps(query = '') {
-  const terms = normalize(query).split(' ').filter(Boolean)
+// Share exact #tags, word prefixes and spelling normalization with scenes.
+// Include the published group names even when editor ownership differs.
+const index = new Map(columns.flatMap(column => column.flatMap(([group, ids]) =>
+  ids.map(id => {
+    const { title, group: family } = appDirectory[id]
+    const { tags, use } = appNotes[id]
+    return [id, searchEntry(title, [family, group, ...tags], [id, entries[id][0], use].join(' '))] as const
+  }))))
+
+export function findApps(query = '', favorites?: ReadonlySet<AppId>) {
+  const { words, matches } = searchQuery(query)
+  const exact = words && appIds.some(id => index.get(id)?.title === words)
   const groups = columns
     .map((column) =>
       column
         .map(([label, ids]) => ({
           label,
-          ids: ids.filter((id) =>
-            terms.every((term) => text.get(id)?.includes(term) || label.toLowerCase().includes(term)),
-          ),
+          ids: ids.filter((id) => {
+            if (favorites && !favorites.has(id)) return false
+            const item = index.get(id)
+            return !!item && (!exact || item.title === words) && matches(item)
+          }),
         }))
         .filter((group) => group.ids.length),
     )

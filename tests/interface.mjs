@@ -361,6 +361,7 @@ try {
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
+  await (await import('./campfire-device.mjs')).checkCampfire(page)
   await (await import('./liquid-device.mjs')).checkLiquids(page, browser, outputFiles[0].text)
   await (await import('./altar-device.mjs')).checkAltar(page)
   await (await import('./post-device.mjs')).checkPost(page)
@@ -748,7 +749,7 @@ try {
     mixer.remove()
     for (const app of window.model.instrumentIds) {
       const view = document.createElement('instrument-view')
-      Object.assign(view, { app, settings: inspector.settings, playing: false, audible: false })
+      Object.assign(view, { app, standalone: app === 'campfire', settings: inspector.settings, playing: false, audible: false })
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)

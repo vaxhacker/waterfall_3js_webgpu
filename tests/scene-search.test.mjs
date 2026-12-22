@@ -6,6 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/scene-search'
+      export { appDirectory, findApps, savedApps } from './src/ui/app-directory'
+      export { appNotes } from './src/ui/app-notes'
       export * from './src/sim/scene-finder'
       export { searchTours } from './src/sim/tour-search'
       export { tours } from './src/sim/tours'
@@ -21,6 +23,7 @@ const { outputFiles } = await build({
   write: false,
 })
 const {
+  appDirectory, findApps, savedApps, appNotes,
   preset,
   presets,
   defaults,
@@ -322,4 +325,40 @@ test('sphere search finds real active drops and the short tour', () => {
     sceneCatalog.filter((s) => preset(s.index).orbCount >= 0.5).map((s) => s.name),
   )
   assert.ok(shows('#spheres').includes('Weightless Records'))
+})
+
+test('all Apps have a field guide entry, a unique stable identity and three searchable keywords', () => {
+  const { ids } = findApps()
+  const names = Object.keys(appDirectory)
+  assert.deepEqual(ids.toSorted(), names.toSorted())
+  assert.deepEqual(Object.keys(appNotes).sort(), names.toSorted())
+  assert.equal(new Set(ids.map(id => appNotes[id].lore)).size, ids.length)
+  for (const id of ids) {
+    const name = appDirectory[id].title
+    const { tags, use, lore } = appNotes[id]
+    assert.equal(new Set(tags).size, 3, name)
+    assert.ok(use.length > 24 && use.length < 100 && lore.length > 20 && lore.length < 100, name)
+    assert.deepEqual(findApps(name).ids, [id], name)
+    for (const tag of tags) assert.ok(findApps('#' + tag).ids.includes(id), id + ' ' + tag)
+  }
+})
+
+test('Apps and scenes share exact hashtags, accent folding and multiword searches', () => {
+  assert.deepEqual(findApps('brin eo #audio').ids, ['brin'])
+  assert.deepEqual(findApps('#fire #audio').ids, ['fire'])
+  assert.deepEqual(findApps('#light #fire').ids, ['campfire'])
+  assert.deepEqual(findApps('#water #stone').ids, ['skip'])
+  assert.deepEqual(findApps('spin #tool').ids, ['skip'])
+  assert.deepEqual(findApps('fire #fir').ids, [])
+  assert.deepEqual(findApps('∞').ids, ['infinity'])
+  assert.deepEqual(findApps('slow motion #tool').ids, ['speed'])
+})
+
+test('Apps favorites keep catalog order, ignore invalid ids, and narrow every keyword search', () => {
+  for (const raw of [null, '', 'broken', '{}', '[1,null,true,{},"unknown","constructor","__proto__"]'])
+    assert.equal(savedApps(raw).size, 0)
+  const saved = savedApps('["skip","fire","skip","designer","missing"]')
+  assert.deepEqual(findApps('', saved).ids, ['designer','skip','fire'])
+  assert.deepEqual(findApps('#water', saved).ids, ['designer','skip'])
+  assert.deepEqual(findApps('#water', new Set()).ids, [])
 })

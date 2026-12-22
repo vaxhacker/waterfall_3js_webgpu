@@ -33,6 +33,13 @@ function exposed(box: DOMRect, above: Layer[], pad: number) {
   return { top, right, bottom, left }
 }
 
+// CSS puts Simulation just above the scene sample, or above the other
+// windows when the user brings it forward. Preserve DOM order for ties.
+function level(el: HTMLElement) {
+  const front = el.hasAttribute('front')
+  return el.localName === 'flow-inspector' ? (front ? 7 : 4) : (front ? 6 : 5)
+}
+
 function desk(root: ShadowRoot) {
   const windows = new Set<HTMLElement>()
   let frame = 0
@@ -56,16 +63,19 @@ function desk(root: ShadowRoot) {
         // stacking level the last sibling wins, regardless of opening order.
         const layers = Array.from(root.children)
           .filter((el): el is HTMLElement => el instanceof HTMLElement && windows.has(el) && !el.hidden)
-          .map(el => ({ el, box: el.getBoundingClientRect(), front: Number(el.hasAttribute('front')) }))
+          .map(el => ({ el, box: el.getBoundingClientRect(), level: level(el) }))
           .filter(({ box }) => box.width > 0 && box.height > 0)
-          .sort((a, b) => a.front - b.front)
+          .sort((a, b) => a.level - b.level)
         const radius = Math.ceil(Number.parseFloat(style.getPropertyValue('--radius')) || 0)
         const width = innerWidth, height = innerHeight
         if (share) {
-          softness = blur
-          corner = radius
-          for (const { el, box } of layers) {
-            if (!el.hasAttribute('folded')) boxes.push(box)
+          const open = layers.filter(({ el }) => !el.hasAttribute('folded'))
+          // Simulation alone keeps native glass. When an app already
+          // samples the scene, extend the same pass to the inspector.
+          if (open.some(({ el }) => el.localName === 'studio-window')) {
+            softness = blur
+            corner = radius
+            for (const { box } of open) boxes.push(box)
           }
         }
         if (mask) for (const [i, { el, box }] of layers.entries()) {
@@ -122,7 +132,8 @@ function desk(root: ShadowRoot) {
     resize.disconnect()
     change.disconnect()
     window.removeEventListener('resize', queue)
-    if (!windows.size || (windows.size < 2 && !frost)) {
+    const inspectorOnly = windows.size === 1 && windows.values().next().value?.localName === 'flow-inspector'
+    if (!windows.size || inspectorOnly || (windows.size < 2 && !frost)) {
       cancelAnimationFrame(frame)
       update()
       if (!windows.size && !frost) desks.delete(root)

@@ -38,9 +38,14 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         const bounds = outer.getBoundingClientRect()
         const room = fit.getBoundingClientRect()
         const css = getComputedStyle(fit)
+        const caption = el.parentElement.querySelector('app-caption')
+        const body = caption.getBoundingClientRect()
         const pair = (r) => (r ? [Math.round(r.width), Math.round(r.height)] : [0, 0])
         return {
           app: el.app,
+          caption: caption.app,
+          captionOverlap: room.bottom - body.top,
+          overflow: [caption.scrollWidth - caption.clientWidth, caption.scrollHeight - caption.clientHeight],
           layout: [outer.offsetWidth, outer.offsetHeight],
           area: pair(room),
           ui: pair(bounds),
@@ -84,6 +89,8 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
         await page.screenshot({ path: `.cache/preview-${width}-${id}.png` })
       if (validate) {
         assert.equal(data.app, id)
+        assert.equal(data.caption, id)
+        assert.ok(data.captionOverlap <= 0 && data.overflow.every(n => n <= 1), JSON.stringify(data))
         assert.ok(
           data.edge >= -1 &&
             data.coverage >= 0.985 &&

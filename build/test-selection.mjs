@@ -47,6 +47,7 @@ export function checkTestSelection(args) {
   }
   const sourceGraph = suite === '--window-performance' && journey === '--source-windows'
   if (!runSmoke && !isBalance && !sourceGraph && journey) throw Error(`Cannot run ${journey} with ${suite}`)
+  if (suite === '--window-performance' && !journey) allow('--tool-windows')
   if (suite === '--quality') allow('--baseline', '--gallery', '--pan', '--timed', '--small')
   if (suite === '--tour-performance') allow('--prewarm')
   if (suite === '--startup') {

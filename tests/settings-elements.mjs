@@ -46,7 +46,7 @@ export async function checkSettingsElements(page) {
   try {
     const pour = fixture.locator('pour-controls')
     const splash = fixture.locator('splash-controls')
-    assert.equal(await splash.locator('tool-popover header').count(), 0)
+    assert.equal(await splash.locator('tool-face header').count(), 0)
     const bank = el=>el.locator('preset-picker').first()
     const choice=el=>bank(el).locator('select')
     async function use(el,label) {
@@ -67,8 +67,8 @@ export async function checkSettingsElements(page) {
     await pour.evaluate(el=>el.settings={...el.settings,pourX:-4})
     assert.equal(await choice(pour).inputValue(),'Lotus')
     assert.equal(await bank(pour).getByRole('button',{name:/^Apply /}).count(),0)
-    await button('Close pour settings').press('Enter')
-    assert.equal((await event()).type,'dismiss')
+    // The shared studio window owns dismissal. A face never draws a second close button.
+    assert.equal(await pour.getByRole('button',{name:/^Close /}).count(),0)
     await use(splash,'Lotus')
     assert.equal((await event()).detail.burstJets,12)
     const layers=fixture.locator('mote-controls')
@@ -102,7 +102,7 @@ export async function checkSettingsElements(page) {
     const skip = fixture.locator('skip-controls')
     const shapes = skip.getByRole('group', { name: 'Rock shape' })
     const colors = skip.getByRole('group', { name: 'Rock color' })
-    assert.equal(await skip.locator('tool-popover header').count(), 0)
+    assert.equal(await skip.locator('tool-face header').count(), 0)
     assert.equal(await shapes.locator('button svg').count(), 6)
     assert.equal(await colors.locator('button i').count(), 8)
     assert.ok(await skip.evaluate((el) => el.scrollWidth <= el.clientWidth))

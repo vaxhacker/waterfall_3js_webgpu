@@ -6,7 +6,7 @@ import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
 import './settings-details'
 import './skip-stone'
-import { ToolControls } from './tool-popover'
+import { ToolControls } from './tool-face'
 import controlStack from './styles/control-stack.css'
 import skipStyles from './styles/skipping.css'
 
@@ -28,7 +28,7 @@ export class SkipControls extends ToolControls {
   protected override render() {
     const s = this.settings
     const active = patterns.find(({ patch }) => matchesRecipe(s, patch))
-    return html`<tool-popover instrument="Skip" heading="Skip stones" close-label="Close skip settings" .inline=${this.inline}>
+    return html`<tool-face instrument="Skip" heading="Skip stones" .inline=${this.inline}>
       ${this.trace('skip')}
       ${this.inline ? nothing : this.toolDials('skipRadius', 'spin', 'skipEnglish')}
       <skip-stone-picker .shape=${s.skipShape} .color=${s.skipColor}>
@@ -93,7 +93,7 @@ export class SkipControls extends ToolControls {
         <small>Raise the glow to light up impacts, even when throwing by hand.</small>
         ${this.sliders('skipGlow', 'skipHue', 'skipCycle', 'skipBands')}
       </settings-details>
-    </tool-popover>`
+    </tool-face>`
   }
 }
 customElements.define('skip-controls', SkipControls)

@@ -92,6 +92,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
+    case 'campfire': return s.fire ? 'Campfire' : ''
     case 'forecast': return s.weather !== 'Clear' && s.rain ? s.weather : s.lightning ? 'Lightning' : ''
     case 'skybox': return s.backdrop === 'Landscape' ? '' : s.backdrop
     case 'chroma': return s.dyeEnabled && s.riverEnabled ? s.dyeHold ? 'Held print' : 'Dye' : ''

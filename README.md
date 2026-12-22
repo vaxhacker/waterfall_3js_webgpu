@@ -15,6 +15,10 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[**Campfire and the field guide · Preview 32**](docs/reviews/FIELD-GUIDE-32.md) · Open the waterfall orb beside **Input**. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
+
+[![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/reviews/studio-32/campfire.webp)](docs/reviews/FIELD-GUIDE-32.md#make-a-fire)
+
 [**Morpheus · Preview 31**](docs/reviews/MORPHEUS-31.md) · Scrub a transition in **Tour Editor** or drag the flight displays in **Pour**, **Splash**, **Skip** and **Drop**. Try the [same pool with the falls off and on](docs/reviews/MORPHEUS-31.md#one-pool-two-flows).
 
 | Scrub a Cascade morph | Shape the nozzle |

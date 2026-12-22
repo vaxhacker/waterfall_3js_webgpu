@@ -7,7 +7,8 @@ import { designSurface, type DesignTransit } from './designer-flow'
 import { DesignerNavigation } from './designer-navigation'
 import { fit } from './designer-view'
 import { icon } from './icons'
-import { drawDesigner } from './designer-glass'
+import { designerFrame, drawDesigner } from './designer-glass'
+import { DesignerRaster } from './designer-raster'
 import type { DesignerBank, DesignerDial } from './designer-programs'
 import { emit } from './events'
 import { VisibleMeter } from './visible-meter'
@@ -101,13 +102,26 @@ export class DesignerScreen extends LitElement {
   private width = 0
   private height = 0
   private frame = 0
+  private painted: ReturnType<typeof designerFrame> | undefined
+  private direct = false
+  private readonly repaint = () => {
+    this.painted = undefined
+    this.schedule()
+  }
+  private readonly raster = new DesignerRaster(this.repaint)
+  private readonly release = () => {
+    if (this.raster.cancel()) this.painted = undefined
+    this.raster.close()
+  }
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)')
   private readonly motion = () => this.requestUpdate()
+  private readonly tick = () => this.schedule(true)
   private readonly meter = new VisibleMeter(
     this,
     40,
     () => !!this.running && !this.reduced.matches,
-    () => this.schedule(),
+    this.tick,
+    this.release,
   )
   private readonly view = new DesignerNavigation(
     () => this.schedule(),
@@ -137,8 +151,10 @@ export class DesignerScreen extends LitElement {
     this.reduced.removeEventListener('change', this.motion)
     this.view.clear()
     this.sizing.disconnect()
+    this.release()
     cancelAnimationFrame(this.frame)
     this.frame = 0
+    this.painted = undefined
     super.disconnectedCallback()
   }
   protected override updated(changes: PropertyValues<this>) {
@@ -148,10 +164,18 @@ export class DesignerScreen extends LitElement {
     if (this.running && changes.size === 1 && changes.has('live')) return
     this.schedule()
   }
-  private schedule() {
+  private schedule(animation = false) {
+    if (!animation) {
+      // Input always wins, including when a meter tick already queued RAF.
+      this.direct = true
+      if (this.raster.cancel()) this.painted = undefined
+    }
     if (!this.frame && this.isConnected)
       this.frame = requestAnimationFrame(() => {
         this.frame = 0
+        const direct = this.direct
+        this.direct = false
+        if (!direct && this.raster.defer(this.tick)) return
         const canvas = this.renderRoot.querySelector('canvas')
         // The filament layer writes pixels directly. Keep this 2D canvas
         // CPU-backed so software GPU drivers avoid a transfer for each path.
@@ -166,13 +190,12 @@ export class DesignerScreen extends LitElement {
         if (canvas.width !== w || canvas.height !== h) {
           canvas.width = w
           canvas.height = h
+          this.painted = undefined
         } else if (!this.meter.shown && this.running) return
-        ctx.setTransform(w / this.width, 0, 0, h / this.height, 0, 0)
         // Retain in-flight water for geometry-only choices. A new source
         // or direction needs its own feed, never the scene's previous one.
         const patch = this.preview?.patch
-        const probe = drawDesigner(
-          ctx,
+        const args = [
           patch ? { ...this.live, ...patch } : this.live,
           this.bank,
           this.width,
@@ -181,7 +204,15 @@ export class DesignerScreen extends LitElement {
           this.readTime?.() ?? 0,
           patch?.fallDirection !== undefined || patch?.flow !== undefined ? undefined : this.readTransit?.(),
           this.view.probe,
-        )
+        ] as const
+        const frame = designerFrame(...args)
+        const previous = this.painted
+        if (previous && previous.length === frame.length && previous.every((value, i) => value === frame[i])) return
+        ctx.setTransform(w / this.width, 0, 0, h / this.height, 0, 0)
+        const animate = !direct && previous && !this.preview && this.width >= 460 &&
+          this.meter.shown && this.running && !this.reduced.matches && this.raster.available
+        const probe = drawDesigner(ctx, ...args, animate ? this.raster : undefined)
+        this.painted = frame
         canvas.toggleAttribute('data-probing', !!probe)
       })
   }
@@ -292,6 +323,7 @@ export class DesignerScreen extends LitElement {
       aria-describedby="guide" aria-keyshortcuts="ArrowRight ArrowLeft ArrowUp ArrowDown Home f"
       @pointerdown=${view.down} @pointermove=${view.move} @pointerleave=${view.leave}
       @pointerup=${view.release} @lostpointercapture=${view.release} @pointercancel=${view.release}
+      @contextrestored=${this.repaint}
       @blur=${view.clear} @wheel=${view.wheel} @keydown=${view.keyboard}
       @contextmenu=${(event: Event) => event.preventDefault()} @dblclick=${view.reset}></canvas>
       <div id="guide" class="guide">${navigate}</div>

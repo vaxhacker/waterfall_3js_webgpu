@@ -1,7 +1,9 @@
+import { toolGlyphs } from './tool-catalog'
 import { html, svg } from 'lit'
 import emblem from '../../public/icon.svg' with { type: 'text' }
 
 const symbols = {
+  ...toolGlyphs,
   clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM12 6v6l4 2',
   layers: 'M2 8l10-5 10 5-10 5ZM2 12l10 5 10-5M2 16l10 5 10-5',
   star: 'M12 2 15 8.4 22 9.3 16.9 14.2 18.2 21 12 17.7 5.8 21 7.1 14.2 2 9.3 9 8.4Z',
@@ -13,7 +15,6 @@ const symbols = {
   video: 'M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2M16 10l6-4v12l-6-4M6 9h3',
   probe: 'M4 15l10-10 5 5L9 20H4zM12 4l8 8M15 6l3-3a2 2 0 0 1 3 3l-3 3M3 21l2-2',
   gallery: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
-  loupe: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5M7 10.5h7M10.5 7v7',
   search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
   pin: 'M14 3l7 7M15 4l-7 5-3 1 9 9 1-3 5-7M9.5 14.5 3 21',
   slideshow: 'M3 4h18v14H3zM9 8l6 3-6 3zM12 19v3M8 22h8',
@@ -43,13 +44,6 @@ const symbols = {
   reset: 'M3 4v6h6M3.5 9a9 9 0 1 1 1 9',
   close: 'M6 6l12 12M18 6 6 18',
   droplet: 'M12 2C10 6 5 10 5 14a7 7 0 1 0 14 0c0-4-5-8-7-12ZM8.5 14a3.5 3.5 0 0 0 3 3.5',
-  Orbit:
-    'M2 11c0-5 20-5 20 1 0 4-10 5-16 3.5M2 11l3-3M2 11l3 2M9 18C7 12 8 2 12 2c4 0 5 13 3 18M9 18l-2-1m2 1 1-2M13 20a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
-  Pour: 'M3 11l9-9 7 7-9 9a2 2 0 0 1-3 0l-4-4a2 2 0 0 1 0-3ZM3 11h13M4 3l7 7M20 13c-1 2-2.5 3.4-2.5 5a2.5 2.5 0 1 0 5 0c0-1.6-1.5-3-2.5-5Z',
-  Splash: 'M3 19q9 2 18 0M7 16 3 9l6 3 3-7 3 7 6-3-4 7M5 5l1 1m12 0 1-1m-7-3v.4',
-  Skip: 'M2 10Q6 2 10 13q4-7 7 1M3 17q3 2 6 0t6 0 6 0M17 13q1-3 5-2 0 3-5 3Z',
-  Drop: 'M12 2l8 4-8 4-8-4 8-4Zm-8 4v7l8 4 8-4V6m-8 4v7M2 20q2-2 5 0t5 0 5 0 5 0',
-  step: 'M5 5v14l10-7L5 5Zm14 0v14',
   play: 'M7 4v16l13-8Z',
   pause: 'M8.5 5.5v13M15.5 5.5v13',
   check: 'M4 12l5 5L20 6',

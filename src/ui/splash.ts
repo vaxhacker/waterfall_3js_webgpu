@@ -2,11 +2,11 @@ import { html } from 'lit'
 import { splashDefaults, splashRecipes } from '../sim/splash'
 import { emit } from './fields'
 import './preset-picker'
-import { ToolControls } from './tool-popover'
+import { ToolControls } from './tool-face'
 
 class SplashControls extends ToolControls {
   protected override render() {
-    return html`<tool-popover instrument="Splash" heading="Splash" close-label="Close splash settings" .inline=${this.inline}>
+    return html`<tool-face instrument="Splash" heading="Splash" .inline=${this.inline}>
       ${this.trace('splash')}
       <preset-picker ?instant=${!this.inline}
         subject="Splash patterns"
@@ -19,7 +19,7 @@ class SplashControls extends ToolControls {
       <button class="replay" @click=${() => emit(this, 'test-splash', null)}>Test burst</button>
       ${this.sliders('burstDrops', 'burstRing', 'burstArc', 'burstYaw', 'burstSpin', 'burstJets', 'burstNoise', 'burstWake', 'burstRadius', 'burstToss', 'spray', 'splashSize', 'crown')}
       <button class="replay" @click=${() => this.tune({ ...splashDefaults })}>Reset pattern</button>
-    </tool-popover>`
+    </tool-face>`
   }
 }
 customElements.define('splash-controls', SplashControls)

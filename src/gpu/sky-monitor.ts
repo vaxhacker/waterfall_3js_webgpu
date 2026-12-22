@@ -35,6 +35,7 @@ export class SkyMonitor {
   private heading = 0
   private last = -Infinity
   private failed = false
+  deferred = false
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -43,6 +44,7 @@ export class SkyMonitor {
 
   paint(device: GPUDevice, texture: GPUTexture, frame: SkyFrame, force: boolean) {
     if (this.failed) return
+    this.deferred = false
     if (this.source === texture && this.frame === frame) {
       if (this.revision === frame.revision) {
         if (this.heading !== frame.heading) {
@@ -51,7 +53,8 @@ export class SkyMonitor {
         }
         return
       }
-      if (!force && performance.now() - this.last < 42) return
+      this.deferred = !force && performance.now() - this.last < 42
+      if (this.deferred) return
     }
     try {
       this.display.draw(device, texture, texture.width, Math.round((texture.width * skySpan) / 360), true)
@@ -72,6 +75,7 @@ export class SkyMonitor {
 
   close() {
     this.display.close()
+    this.deferred = false
     delete this.source
     delete this.frame
   }
