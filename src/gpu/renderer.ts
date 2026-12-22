@@ -44,7 +44,7 @@ import { pipelinePlan, startPlan } from './pipelines'
 import { DEPTH, FLOAT } from './vertex-layouts'
 import { PropPass, sceneProps, type SceneProp } from './props'
 import { bankFill, BankView, fixedBanks } from './bank-visibility'
-import { Field, fieldKey, uploadScans } from './field'
+import { bedKey, Field, fieldKey, uploadScans } from './field'
 import { boiling, filmCoefficients, vents, flash } from '../sim/thermal'
 import {
   demos,
@@ -338,6 +338,7 @@ export class Renderer {
   private uploadQueue?: { vertices: Float32Array; cursor: number } | undefined
   private area: string
   private bareArea: string
+  private bedArea: string
   private readonly bodyData = new Float32Array(MAX_BODIES * 12)
   private readonly bodies: GPUBuffer
   private shadow: GPUTexture
@@ -421,6 +422,7 @@ export class Renderer {
     this.field = new Field(device, assets.scans)
     this.area = fieldKey(settings)
     this.bareArea = settings.foliage ? fieldKey(Object.assign(draftFrame(settings), { foliage: false })) : this.area
+    this.bedArea = bedKey(settings)
     const { vertices, solidCount, withoutHemp, hemp, terrain, field, architecture } =
       prepared ?? landscapes.read(settings, this.miniature)
     if (this.miniature && !prepared) this.previewVertices = new Float32Array(vertices.buffer)
@@ -948,9 +950,10 @@ export class Renderer {
       // A planted mesh already contains the bare prefix. Going the other
       // way can require more vertices, but the water and collision bed stay.
       const bareArea = s.foliage ? fieldKey(Object.assign(draftFrame(s), { foliage: false })) : area
-      const changedBed = bareArea !== this.bareArea
+      const bedArea = bedKey(s), changedBed = bedArea !== this.bedArea
       this.area = area
       this.bareArea = bareArea
+      this.bedArea = bedArea
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp

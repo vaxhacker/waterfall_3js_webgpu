@@ -95,6 +95,7 @@ import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
 import type { SceneVisit } from './ui/encascada/scene-visit'
 import { instrumentEntry, instrumentFor, instruments, isInstrument, type InstrumentId } from './ui/instrument-catalog'
+import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
 import { PictureCache, ScenePictures, type PictureRequest } from './ui/scene-pictures'
@@ -1446,6 +1447,8 @@ export class CascadeLab extends LitElement {
     if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
       this.lab.camera.arrival = 0
     this.setEdited(retuneEdit(base, next, this.lab.sim.signalTime, this.lab.chain))
+    // The worker plants the new bank. The page stays awake and the picture holds until it is ready.
+    if (replants(patch) && !this.lab.crossfader) this.lab.prepareSwitch(this.editable)
     if (patch.path) {
       this.lab.camera.auto = false
       this.lab.camera.clock = 0

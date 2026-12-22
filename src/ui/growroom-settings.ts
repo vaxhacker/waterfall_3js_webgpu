@@ -8,6 +8,9 @@ export const growroomKeys = [
   'foliage', 'hempForm', ...canopy, ...details, 'plantLayout', ...banks,
 ] as const satisfies readonly Field[]
 
+/** These choices plant the bank anew. That takes the better part of a second. */
+export const replants = (patch: Partial<Settings>) => 'hempForm' in patch || 'plantLayout' in patch || !!patch.foliage
+
 // Search and the controls agree on prerequisites. Keep the sheen control
 // mounted while automation moves the clusters through zero.
 export function detailGate(key: Field, s: Settings) {
