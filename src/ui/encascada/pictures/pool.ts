@@ -19,7 +19,7 @@ export interface PoolView {
   stone: number
 }
 /** Pixels to a meter, so any pool fills the same part of the plate. */
-export const poolScale = (depth: number) => 206 / Math.max(depth, 1.2)
+const poolScale = (depth: number) => 206 / Math.max(depth, 1.2)
 export function place({ perMeter, height, depth }: PoolView) {
   const scale = poolScale(depth)
   // A thin sheet is drawn no finer than this, so that it can be seen.

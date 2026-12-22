@@ -95,7 +95,6 @@ test('the bow stands where rainbows stand', () => {
 })
 
 test('basalt columns follow the speed of their cracks', () => {
-  near(columns.columnWidth(columns.crackSpeed(0.6)), 0.6, 1e-9)
   near(columns.columnWidth(10) / columns.columnWidth(20), 2, 1e-9)
   // Goehring and others: 0.3 ± 0.2 times the diffusivity.
   near(columns.columnWidth(10), (0.3 * 6.5e-7 * 365.25 * 86400) / 10, 1e-9)
@@ -107,7 +106,7 @@ test('power agrees with the plants that turn it into current', () => {
   near(power.megawatts(churchill.flow, churchill.head, 0.9), 3830, 0.005)
   assert.match(deep('hydropower'), /3,830 MW/)
   near(power.megawatts(niagara.flow, niagara.head, 0.9), 4700, 0.005)
-  near(power.flowFor(churchill.rated, churchill.head, 0.9), 1968, 0.005)
+  near(power.megawatts(1968, churchill.head, 0.9), churchill.rated, 0.005)
   assert.deepEqual([10, 100, 900].map(power.turbineFor), ['Kaplan', 'Francis', 'Pelton'])
 })
 

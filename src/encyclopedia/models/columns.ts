@@ -9,7 +9,5 @@ const year = 365.25 * 86400
 
 /** Mean width in meters for cracks that advance at a speed in meters a year. */
 export const columnWidth = (speed: number, pe: number = peclet.mean) => (pe * diffusivity * year) / speed
-/** Speed that would leave columns of a width. */
-export const crackSpeed = (width: number, pe: number = peclet.mean) => (pe * diffusivity * year) / width
 /** Years for the cracks to pass through a thickness of lava. */
 export const yearsThrough = (thickness: number, speed: number) => thickness / speed

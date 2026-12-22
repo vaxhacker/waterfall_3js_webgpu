@@ -22,7 +22,7 @@ export interface MapView {
   zoom: number
 }
 export const wholeWorld: MapView = { at: [0, 10], zoom: 1 }
-export const mostZoom = 9
+const mostZoom = 9
 
 let coast: Path2D | undefined
 /** Outlines on the map's own grid, joined once for every map on the page. */

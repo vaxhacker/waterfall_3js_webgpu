@@ -6,7 +6,7 @@
 // the curve of the crest and the weight of the river are left out.
 
 /** Weight of the dolostone per unit volume, MN/m³ (Barlow 2002). */
-export const unitWeight = 0.025
+const unitWeight = 0.025
 /** Rock standing above the pool at Horseshoe Falls today, m. */
 export const niagara = { cap: 30, shale: 21, crest: 762, greatestNotch: 10 } as const
 /** Range of tensile strength for a mass of jointed dolostone 30 m thick. */
@@ -58,7 +58,7 @@ export function retreatRate(age: number) {
  * loses single blocks and never grows a long notch. */
 export type Account = 'beam' | 'blocks'
 export const rows = 5
-export const blockWidth = 5
+const blockWidth = 5
 /** The deepest notch reported under the falls is 10 m, so this one runs
  * from 5 to 10. */
 const smallestNotch = 5
