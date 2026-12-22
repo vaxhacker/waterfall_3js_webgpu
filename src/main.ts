@@ -511,6 +511,8 @@ export class CascadeLab extends LitElement {
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
     this.upcoming = undefined
+    this.waitingForMorph = undefined
+    this.ahead = 0
     present(this.canvas)
     this.lab.index = sceneIndex(player.current.scene)
     this.inputScene = {}
@@ -529,13 +531,36 @@ export class CascadeLab extends LitElement {
     const player = this.tour
     if (!player) return
     const { position, tour } = player
-    if (direction === 1 && player.next && !player.departing && !this.lab.sim.paused) {
-      player.depart()
+    if (direction === 1 && player.next && !this.lab.sim.paused) {
+      if (this.track.active) {
+        // Only two worlds can be on screen. Land this one, then move on.
+        this.ahead++
+        this.track.hurry()
+        const { cues, loop } = tour
+        const after = position + 1 + this.ahead
+        const cue = cues[loop ? after % cues.length : after]
+        if (cue) landscapes.request(this.tourSound(cue))
+      } else this.leaveFor(position + (player.departing ? 2 : 1))
       this.requestUpdate()
       return
     }
     const dest = position + direction
     this.jumpToCue(tour.loop ? (dest + tour.cues.length) % tour.cues.length : dest)
+  }
+  /** Presses of Next still to honor once the running transition lands. */
+  private ahead = 0
+  /** Travel from the scene on screen to a later cue, passing over any between. */
+  private leaveFor(position: number) {
+    const player = this.tour
+    if (!player) return
+    const { cues, loop } = player.tour
+    const target = loop ? position % cues.length : Math.min(position, cues.length - 1)
+    if (target === player.position && !player.departing) return
+    const before = (target + cues.length - 1) % cues.length
+    if (before !== player.position) player.seek(before)
+    player.depart()
+    // The world on screen keeps running while its successor is built.
+    this.waitingForMorph = landscapes.request(this.tourSound(cues[target]!))
   }
   private loopTour = () => {
     const player = this.tour
@@ -651,6 +676,18 @@ export class CascadeLab extends LitElement {
     if (this.mixSide !== mix.side || replace) this.requestUpdate()
     this.mixSide = mix.side
   }
+  /** Step through the scenes, from the one a morph is heading for. */
+  private stepScene(direction: -1 | 1) {
+    if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction)
+    const { length } = presets
+    const target = ((this.afterMorph ?? this.destination) + direction + length) % length
+    if (!this.track.active) return this.morphTo(target, this.manualOptions)
+    this.afterMorph = target
+    this.track.hurry()
+    landscapes.request(preset(target, this.lab.settings))
+    this.requestUpdate()
+  }
+  private afterMorph: number | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
   private morphTo(index: number, options?: SlideOptions) {
@@ -686,6 +723,8 @@ export class CascadeLab extends LitElement {
     }
     this.manualOptions = undefined
     this.waitingForMorph = undefined
+    this.afterMorph = undefined
+    this.ahead = 0
     this.destination = null
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
@@ -737,8 +776,8 @@ export class CascadeLab extends LitElement {
       return
     }
     const manual = this.destination !== null
-    // Keep the outgoing world running while a cold manual destination loads.
-    if (manual && this.waitingForMorph?.()) return
+    // Keep the outgoing world running while a cold destination loads.
+    if (this.waitingForMorph?.()) return
     this.waitingForMorph = undefined
     const next = this.tour?.next
     const elapsed = Math.min(dt, 0.2)
@@ -816,6 +855,7 @@ export class CascadeLab extends LitElement {
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings
     this.lab.stage.transition(frame)
+    let onward: number | undefined
     if (frame.complete) {
       this.inputScene = {}
       this.destination = null
@@ -825,10 +865,14 @@ export class CascadeLab extends LitElement {
         // The first fraction of this hold can fall inside the callback
         // that completed the previous transition.
         this.advanceShot(this.tour.current, 0, this.tour.elapsedHold)
-      }
+        if (this.ahead) this.leaveFor(this.tour.position + this.ahead)
+        this.ahead = 0
+      } else onward = this.afterMorph
+      this.afterMorph = undefined
     }
     if (frame.swap) this.lab.invalidate()
     present(this.canvas, frame)
+    if (onward !== undefined && onward !== frame.index) this.morphTo(onward, this.manualOptions)
     this.requestUpdate()
     return frame
   }
@@ -1779,10 +1823,10 @@ export class CascadeLab extends LitElement {
         this.requestUpdate()
         break
       case '[':
-        if (!e.repeat) this.load(this.index - 1)
+        if (!e.repeat) this.stepScene(-1)
         break
       case ']':
-        if (!e.repeat) this.load(this.index + 1)
+        if (!e.repeat) this.stepScene(1)
         break
       case '?':
         if (!e.repeat) this.menu('help')
@@ -1836,14 +1880,14 @@ export class CascadeLab extends LitElement {
                   <button
                     class="square"
                     aria-label="Next cue"
-                    title="Next cue (→) · Press again to skip the transition"
+                    title="Next cue (→) · Press again to move on sooner"
                     ?disabled=${!tour.next}
                     @click=${() => this.stepCue(1)}
                   >
                     ${icon('right', 17)}
                   </button>
                 `
-              : html`${action('left', 'Previous preset', () => this.load(this.index - 1), 17)}
+              : html`${action('left', 'Previous preset', () => this.stepScene(-1), 17)}
                   <button
                     class="scene"
                     aria-expanded=${this.popup === 'presets'}
@@ -1853,7 +1897,7 @@ export class CascadeLab extends LitElement {
                     ><small>${String(this.index + 1).padStart(2, '0')} / ${presets.length}</small
                     >${icon(this.popup === 'presets' ? 'up' : 'down', 15)}
                   </button>
-                  ${action('right', 'Next preset', () => this.load(this.index + 1), 17)}`
+                  ${action('right', 'Next preset', () => this.stepScene(1), 17)}`
           }
           ${
             !tour
