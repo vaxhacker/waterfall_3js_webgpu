@@ -28,6 +28,7 @@ import type { TagEditor } from './tag-editor'
 import './scene-recipe'
 import './simulation-folders'
 import './search-field'
+import './setting-about'
 import './setting-list'
 import './setting-marks'
 import './settings-folders'
@@ -43,6 +44,23 @@ const changeList = new Intl.ListFormat('en')
 const counted = (n: number) => `${n} ${noun[n === 1 ? 0 : 1]}`
 const differs = (a: Settings, b: Settings) => a !== b && (Object.keys(b) as (keyof Settings)[]).some((key) => a[key] !== b[key])
 const sameList = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((v, i) => v === b[i])
+
+const paneWidth = 620
+
+/** The setting a click or focus landed on, with whether it was its name. */
+function settingAt(event: Event) {
+  let named = false
+  for (const at of event.composedPath()) {
+    if (at === event.currentTarget) return
+    if (!(at instanceof HTMLElement)) continue
+    if (at.localName === 'label') named = true
+    const { param, field } = at as HTMLElement & { param?: string; field?: string }
+    const key = at.localName === 'flow-slider' ? param
+      : at.localName === 'flow-select' || at.localName === 'setting-row' ? field : at.dataset.setting
+    if (key && known(key)) return { key, named }
+  }
+  return
+}
 
 /** Every setting in one place: search and tags over four views. It arranges
  * other elements and turns their events into edits. The controls themselves
@@ -62,6 +80,9 @@ export class SettingsExplorer extends SettingsPanel {
     picked: { state: true },
     filtering: { state: true },
     tagging: { state: true },
+    chosen: { state: true },
+    wide: { state: true },
+    opened: { state: true },
   }
   static override styles = [...super.styles, styles]
   /** Authored values of the side being edited. `settings` adds automation. */
@@ -77,6 +98,15 @@ export class SettingsExplorer extends SettingsPanel {
   declare private picked: ReadonlySet<string>
   declare private filtering: boolean
   declare private tagging: Field | undefined
+  /** The setting the details are about. */
+  declare private chosen: Field | undefined
+  /** There is room for the details beside the settings. */
+  declare private wide: boolean
+  /** Without that room, the details open under them on request. */
+  declare private opened: boolean
+  private readonly size = new ResizeObserver(([entry]) => {
+    if (entry) this.wide = entry.contentRect.width >= paneWidth
+  })
 
   private readonly tagged = new TagController(this)
   private readonly beside = new ControlMarks(this, (field, label) => html`<setting-marks .field=${field} .label=${label}
@@ -99,12 +129,21 @@ export class SettingsExplorer extends SettingsPanel {
     this.view = 'scene'
     this.query = ''
     this.picked = new Set()
-    this.filtering = this.paused = false
+    this.filtering = this.paused = this.wide = this.opened = false
     // Let controls handle arrows first. No arrow in this window, including
     // the tag shelf and editor outside the tabs, should change the scene.
     this.addEventListener('keydown', (event) => {
       if (event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) event.stopPropagation()
     })
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.size.observe(this)
+  }
+  override disconnectedCallback() {
+    this.size.disconnect()
+    super.disconnectedCallback()
   }
 
   /** It supplies the marks, and has no pins of its own to put them beside. */
@@ -119,7 +158,7 @@ export class SettingsExplorer extends SettingsPanel {
   protected override shouldUpdate(changed: PropertyValues<this>) {
     if (this.frameOnly(changed)) {
       const live = this.list ? this.view !== 'changed' || !!this.query.trim() : this.view === 'all'
-      if (!live) return false
+      if (!live && !this.detailed) return false
     }
     return super.shouldUpdate(changed)
   }
@@ -157,6 +196,35 @@ export class SettingsExplorer extends SettingsPanel {
     this.drawnChanges = this.changes
     this.drawnTags = this.tagged.tags.entries
     this.beside.refresh()
+  }
+
+  /** The setting whose details show, unless a macro has lost its targets. */
+  private get detailed() {
+    const { chosen } = this
+    return chosen && (this.wide || this.opened) && !unassignedMacro(this.base, chosen) ? chosen : undefined
+  }
+  // The pane beside the list follows the control in use. It has a size of
+  // its own, so nothing moves. Under the list only a pressed name opens it.
+  private readonly follow = (event: Event) => {
+    const found = settingAt(event)
+    if (!found || (!this.wide && !(found.named && event.type === 'click'))) return
+    this.opened = true
+    this.chosen = found.key
+  }
+  private async choose(field: Field) {
+    this.chosen = field
+    await this.reveal(field)
+    this.chosen = field
+  }
+  private details() {
+    const { detailed: field, wide } = this
+    if (!field && !wide) return nothing
+    return html`<aside aria-label="About this setting" tabindex="-1">
+      ${wide ? nothing : html`<button class="shut" aria-label="Close details" @click=${() => { this.opened = false; this.holdFocus() }}>${icon('close', 14)}</button>`}
+      ${field ? keyed(field, html`<setting-about .field=${field} .settings=${this.settings} .base=${this.base} .origin=${this.origin}
+        .pins=${this.pins} .tags=${this.tagged.tags.of(field)} .change=${this.changes.get(field)}></setting-about>`)
+        : html`<small>Choose a setting to see what it does and what moves it.</small>`}
+    </aside>`
   }
 
   private compare() {
@@ -314,15 +382,19 @@ export class SettingsExplorer extends SettingsPanel {
           @click=${() => (this.filtering = !this.filtering)}>${icon('tag', 15)} Tags${picked.size ? html`<b>${picked.size}</b>` : nothing}</button>
       </div>
       ${this.filtering ? this.shelf() : nothing}
-      <studio-tabs scrollable label="Settings to show" .tabs=${this.tabs}
-        .selected=${this.query.trim() ? 'all' : this.view} .reselect=${!!this.query.trim()}
-        @change-view=${(e: CustomEvent<ExplorerView>) => this.show(e.detail)}
+      <div class="panes" ?data-wide=${this.wide}
         @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.reveal(e.detail) }}
         @reset-setting=${this.resetOne}
         @edit-tags=${this.editTags}
+        @choose-setting=${(e: CustomEvent<Field>) => void this.choose(e.detail)}
         @pick-tag=${(e: CustomEvent<string>) => { this.holdFocus(); this.filtering = true; this.pick(e.detail) }}>
+      <studio-tabs scrollable label="Settings to show" .tabs=${this.tabs}
+        .selected=${this.query.trim() ? 'all' : this.view} .reselect=${!!this.query.trim()}
+        @change-view=${(e: CustomEvent<ExplorerView>) => this.show(e.detail)}
+        @focusin=${this.follow} @click=${this.follow}>
         <div class="view">${cache(this.content())}</div>
       </studio-tabs>
+      ${this.details()}</div>
       ${tagging ? keyed(tagging, html`<tag-editor .subject=${this.opener?.label || settingLabel(tagging)} .tags=${tags.of(tagging)} .limit=${tagLength}
         .known=${tags.all().map(({ name }) => name)}
         @add-tag=${(e: CustomEvent<string>) => tags.add(tagging, e.detail)}

@@ -61,6 +61,7 @@ const bundle = async () => (await build({
         el.style.cssText='position:fixed;inset:0 auto 0 0;width:min(380px,100vw)'
         return drive(el,settings)
       }
+      window.explorer=()=>document.querySelector('settings-explorer')
       window.folders=el=>el.shadowRoot.querySelector('settings-folders')
       // The control with focus, through every shadow root.
       window.focused=()=>{let at=document.activeElement;const path=[];while(at){path.push(at);at=at.shadowRoot?.activeElement}return path}
@@ -888,6 +889,64 @@ async function onPhones(browser, code, errors) {
   }
 }
 
+// The third pane, wide beside the settings and narrow under them.
+async function details(browser, code, errors) {
+  const page = await open(browser, code, errors, { viewport: { width: 1000, height: 900 } })
+  await page.evaluate(() => {
+    const base = model.preset(0)
+    const [slot] = model.macros(base).filter(({ targets }) => targets.some(({ key }) => key === 'flow'))
+    const el = explore({ ...base, routes: { ...base.routes, flow: 1 | 16 }, routeAmounts: { ...base.routeAmounts, flow: { 1: 0.4, 16: -0.25 } },
+      routeRanges: { ...base.routeRanges, flow: { 1: { min: 4, max: 9, scale: 1, curve: 1 } } }, chainLanes: { ...base.chainLanes, flow: 1 } })
+    el.style.width = '700px'
+    window.slot = slot?.label
+  })
+  const x = page.locator('settings-explorer')
+  const pane = x.locator('aside')
+  const about = pane.locator('setting-about')
+  await pane.getByText('Choose a setting').waitFor()
+  await x.evaluate((el) => el.reveal('flow'))
+  await about.getByRole('heading', { name: await page.evaluate(() => model.settingLabel('flow')), exact: true }).waitFor()
+  const movers = await about.locator('.mover').allTextContents()
+  const macros = await page.evaluate(() => model.macros(explorer().base).filter(({ targets }) => targets.some(({ key }) => key === 'flow')).length)
+  assert.equal(movers.length, 2 + macros, 'both sources and every macro are listed')
+  assert.match(movers[0], /LFO A.*Hz · \+40%, from 4.* to 9/s)
+  assert.match(movers[1], /Sidechain.*Bass.*-25%/s)
+  // A source opens its amount in place, and an edit lands on the setting.
+  await about.locator('.mover').first().click()
+  const amount = about.getByRole('slider', { name: /^LFO A amount/ })
+  await amount.fill('70')
+  await page.waitForFunction(() => explorer().base.routeAmounts.flow[1] === 0.7)
+  await amount.press('Escape')
+  assert.match(await about.locator('.mover').first().textContent(), /\+70%/)
+  // Changing the value offers the way back, and that keeps the pane.
+  await page.evaluate(() => explorer().dispatchEvent(new CustomEvent('tune', { detail: { flow: 3 } })))
+  await about.locator('.back').click()
+  await page.waitForFunction(() => explorer().base.flow === explorer().origin.flow)
+  assert.equal(await about.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
+  await shoot(page, 'wide')
+  // A neighbor becomes the subject and gets the keyboard.
+  const near = about.locator('.near').last().getByRole('button').first()
+  const name = await near.getAttribute('aria-label')
+  await near.click()
+  await about.getByRole('heading', { name, exact: true }).waitFor()
+  await page.waitForFunction(() => focused().some((el) => el.localName === 'settings-folders' || el.localName === 'setting-list'))
+  // Narrow: using a control opens nothing. Its name does.
+  await x.evaluate((el) => (el.style.width = '380px'))
+  await x.evaluate(async (el) => { el.opened = false; await settle(el) })
+  await pane.waitFor({ state: 'detached' })
+  const slider = x.locator('studio-tabs flow-slider').first()
+  await slider.locator('input[type=range]').press('ArrowRight')
+  assert.equal(await pane.count(), 0, 'moving a slider leaves the layout alone')
+  await slider.locator('label').click()
+  await about.waitFor()
+  assert.equal(await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
+  await shoot(page, 'narrow')
+  await pane.getByRole('button', { name: 'Close details' }).click()
+  await pane.waitFor({ state: 'detached' })
+  await page.close()
+}
+const shoot = (page, name) => process.env.PICTURES && page.screenshot({ path: `${process.env.PICTURES}/${name}.png` })
+
 export async function checkExplorer(browser) {
   const code = await bundle()
   const errors = []
@@ -904,6 +963,7 @@ export async function checkExplorer(browser) {
   const items = await nothingIsMissing(page)
   const { all, open: direct, conditional } = await everySettingIsReachable(page)
   await page.close()
+  await details(browser, code, errors)
   await onPhones(browser, code, errors)
   assert.deepEqual(errors, [])
   console.log(`Explorer: ${all} Simulation settings reachable, ${direct} in folders and ${conditional} by jump. Items per state ${items.join(', ')}`)
@@ -911,5 +971,11 @@ export async function checkExplorer(browser) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
-  try { await checkExplorer(browser) } finally { await browser.close() }
+  try {
+    if (process.argv.includes('--details')) {
+      const errors = []
+      await details(browser, await bundle(), errors)
+      assert.deepEqual(errors, [])
+    } else await checkExplorer(browser)
+  } finally { await browser.close() }
 }

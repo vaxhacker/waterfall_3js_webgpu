@@ -267,6 +267,10 @@ small {
   padding: 10px 8px 8px 14px;
 }
 ::slotted(settings-explorer) { flex: 1; min-height: 0; }
+/* Room for the details beside the settings, and still for the falls. */
+@media (width >= 1180px) {
+  :host(#explorer) { --window-width: 700px; }
+}
 @media (width <= 810px), (height <= 550px) {
   :host(#explorer) { top: 58px; left: 8px; }
   :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 66px); }

@@ -1,0 +1,116 @@
+:host {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Still the slider's name for assistive technology. */
+flow-slider::part(label) {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+h3:focus {
+  outline: none;
+}
+h4 {
+  margin: 8px 0 0;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  font-weight: 600;
+}
+p {
+  margin: 0;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 3px 10px;
+  margin: 4px 0 0;
+  font-size: var(--ui-detail);
+}
+dt {
+  color: var(--ui-muted);
+}
+dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 1px 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: var(--ui-stroke);
+  border-left: 3px solid var(--signal);
+  text-align: left;
+}
+.mover b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mover small {
+  grid-row: 2;
+  color: var(--ui-muted);
+  font-variant-numeric: tabular-nums;
+}
+.mover svg {
+  grid-area: 1 / 2 / 3 / 3;
+}
+.back {
+  justify-self: start;
+  gap: 6px;
+  min-height: 30px;
+  padding-inline: 10px;
+  border: var(--ui-stroke);
+  color: var(--aqua);
+}
+.near {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.near button {
+  min-height: 26px;
+  padding: 2px 8px;
+  border: var(--ui-stroke);
+  font-size: var(--ui-detail);
+}
+.near small {
+  color: var(--ui-muted);
+}
+@media (pointer: coarse) {
+  .near button,
+  .back {
+    min-height: 40px;
+  }
+}
