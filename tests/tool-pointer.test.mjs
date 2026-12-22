@@ -18,7 +18,7 @@ test('every tool has its own mouse pointer, at rest and pressed', () => {
       seen.add(pointer)
       if (tool === 'Orbit') continue
       const [, art, x, y] = pointer.match(/url\("data:image\/svg\+xml,([^"]+)"\) (\d+) (\d+), crosshair$/)
-      assert.match(decodeURIComponent(art), /^<svg [^>]*width="32" height="32"[^]*<\/svg>$/)
+      assert.match(decodeURIComponent(art), /^<svg [^>]*width="32" height="32".*<\/svg>$/s)
       assert.ok(+x < 32 && +y < 32)
     }
   }
