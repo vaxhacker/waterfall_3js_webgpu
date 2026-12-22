@@ -545,4 +545,6 @@ export const scores: Readonly<Record<string, Score>> = {
   'Sodium Over the Cut': ['Behind three walls', 1, 4, -6, 2, 3, 5, -7, 8],
   'No Clocks Downstairs': ['Hands off the lights', 1, 5, -4, 2, 3, 6, -7, 8],
   'The Pier Keeps Time': ['One turn a bar', 1, 3, -4, 2, 6, 5, -8, 7],
+  'Slack Tide': ['Before the boom', 1, 4, -6, 2, 5, 3, -8, 7],
+  'The Far Bank': ['What the water kept', 2, 6, -4, 1, 3, 5, -7, 8],
 }
