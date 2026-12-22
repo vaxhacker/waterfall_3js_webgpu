@@ -6,6 +6,8 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Release 1.4 previews
 
+- [x] [Explorer](PARAMETERS.md#explorer). Press **Y** to search settings, edit a favorite, filter by tags, or compare values with the loaded scene. [Try a reset with a rainbow](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene).
+
 - [x] [Campfire and the field guide](reviews/FIELD-GUIDE-32.md). Search 70 apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
 
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Look up 65 real falls by name, place, map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.

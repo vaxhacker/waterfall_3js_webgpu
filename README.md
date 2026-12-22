@@ -15,6 +15,10 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[**Explorer and Encascada · Preview 34**](docs/ENCASCADA.md#move-the-sun-from-the-book-to-the-scene) · Open **Apps → Encascada** and find **The bow in the spray**. Lower the sun, load **The Sun at Your Back**, then press **Y** to find the same control in [Explorer](docs/PARAMETERS.md#explorer). **Changed** shows what you moved and lets you reset it.
+
+[![Encascada shows how a sun 12 degrees above the horizon casts a rainbow in waterfall spray](docs/reviews/studio-34/rainbow.png)](docs/ENCASCADA.md#move-the-sun-from-the-book-to-the-scene)
+
 [**Ten new tours · Preview 33**](docs/reviews/DIRECTED-33.md) · Open [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) and drag the **Tour Editor** ruler across **00:58**. Watch the mirror ball turn into a lighthouse. Drag back to see how the two lights line up.
 
 | [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) | [Under New Management](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=59vohy) | [A House Without a Roof](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=udcpr) |
@@ -211,7 +215,7 @@ Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js
 [![The A/B fader below two live falls with the editing panel on the right](renders/Crossfader.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=5bwk7j)
 
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
-- **Search for a setting** in Simulation. Results show the path. Pin favorites or click a numeric readout to type an exact value.
+- **Search for a setting** in Simulation or press **Y** for [Explorer](docs/PARAMETERS.md#explorer). Results show the path. Pin favorites or click a numeric readout to type an exact value.
 - **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Input** for a playing tab, a microphone, a local track or water impacts.
 - **For very quiet input try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm [replay with stereo sound](docs/reviews/REPLAY-19.md) with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.

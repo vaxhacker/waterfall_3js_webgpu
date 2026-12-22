@@ -6,6 +6,18 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 [Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
 
+## Preview 34 · Explorer and Encascada
+
+- [x] Rename the settings window to [Explorer](../PARAMETERS.md#explorer). Check all 1,171 Simulation settings in Chrome. The folders show 1,119 directly and 52 open the relevant editor.
+- [x] Check tag removal in two tabs, keyboard focus on window controls and article text, inactive effect previews, A/B comparisons and resets after changing a macro mapping.
+- [x] Check all 513 scenes. Each of the 5,621 assigned macro faders changed at least one setting and could be reset. This checks the values. It does not rate how the changes look or sound.
+- [x] Exercise [Encascada](../ENCASCADA.md) at 320 px and on desktop. Check the atlas filters, missing measurements, article links, reading history, eight diagrams and the handoff to Explorer.
+- [x] Include the book in the offline build and defer the 176,886-byte compressed module on the web. Compared with Explorer alone, initial application JavaScript grew by 8,328 bytes. Both measurements use the release scripts compressed with Node gzip and exclude the unchanged terrain worker.
+- [x] Check all 589 catalog links, 344 toolbar layouts and 27 separate Dawn suites.
+- [x] Pass 645 studio, 585 world and 91 simulation tests. Run the window checks through the Mixer, macros and color panels, including the narrow layout.
+- [x] In Chrome with software WebGPU and a 24 Mbps network profile, load the site cold and again from cache. Open the book, animate Kaieteur Falls, open both libraries, fold the window and restore a sun angle from Explorer. The book downloaded once.
+- [ ] Verify the public build and record the file checks.
+
 ## Preview 33 · published
 
 - [x] Merge the new directed tours. Remove both railway scenes, their four stops and macros, and the elevated line from 2815. Keep the canal, club and lighthouse on a 128 BPM loop.
@@ -29,7 +41,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Next in testing
 
-- [ ] **Final build.** Repeat the [release checks](RELEASE-CHECKLIST.md) on the assembled 1.4 candidate. Exercise the 69 Apps, 26 mixer sources, returns and master, including opening an instrument again from Return A.
+- [ ] **Final build.** Repeat the [release checks](RELEASE-CHECKLIST.md) on the assembled 1.4 candidate. Exercise the 70 Apps, 26 mixer sources, returns and master, including opening an instrument again from Return A.
 
 - [ ] **MacBook Safari playback.** Check the choppy sound reported after a few minutes in several scenes. Separate graph silence, output underruns, missed notes and display stalls. Record [sustained playback measurements](../reviews/PLAYBACK-30.md) and what still needs Mac hardware.
 

@@ -38,6 +38,17 @@ The picture beside an article is the scene itself, drawn by the simulator while 
 
 All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what the scene keeps of the real place and what it leaves out.
 
+## Move the sun from the book to the scene
+
+1. In **Find**, type **The bow in the spray** and open the article. Drag the sun down to **12°**. Watch the top of the rainbow rise to about **30°**. The diagram leaves your current scene alone.
+2. Under **See it on the set**, choose **The Sun at Your Back**. This loads the scene at **12°**. The diagram goes down to the horizon. The simulator’s lowest setting is **4°**.
+3. Close the book and press **Y** for [Explorer](PARAMETERS.md#explorer). Search for **Height of the sun**. **Sun elevation** reads **12°**. Drag it to **24°**. Try changing **Flow rate** too.
+4. Clear the search and select **Changed**. Use **Reset** beside Sun elevation to put the sun back at **12°** and keep your new flow. **Reset all** restores both values.
+
+| Find the control by its name in the diagram | Compare both edits with the loaded scene |
+| --- | --- |
+| ![Explorer finds Sun elevation at 12 degrees under Apps and Orrery](reviews/studio-34/height.png) | ![Changed shows flow rate and sun elevation with original values and separate resets](reviews/studio-34/changed.png) |
+
 ## Where the facts come from
 
 Every article lists its sources, with links. Most are parks, geological surveys, water agencies, heritage registers and journals. Two or more publishers stand behind each article.

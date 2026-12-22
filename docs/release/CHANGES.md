@@ -2,6 +2,13 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.34 · Explorer and Encascada
+
+- Press Y to open Explorer. Search settings, tag favorites and use Changed to compare an edit with the loaded scene. Reset one setting or the whole scene.
+- Open Apps → Encascada for 65 waterfalls, 18 articles on how falls work and eight interactive diagrams. Play a scene inside an article or choose Load scene to put it on the main screen.
+- Explorer lists only macros that move something in this scene. Press K to connect an empty slot with Assign slider…
+- The web edition downloads the book on demand. The offline edition includes it.
+
 ## 1.4.0-preview.33 · Directed tours
 
 - Drag the Tour Editor ruler to see the camera, falls and transition move in the main view. Escape cancels. Releasing a paused shot keeps it paused.

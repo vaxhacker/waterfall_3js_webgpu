@@ -176,7 +176,7 @@ Take hold of any fader to drive it for the rest of that shot. The other faders k
 
 To make your own version, assign an LFO or sidechain to a macro, then choose **Tours → Edit tour → + Current settings**. Enable **Open Macros on play** and save your tour. Macro Sessions uses LFO C and D with two different rates and envelope attacks. The assigned letters, amounts and target settings remain editable.
 
-Select **Macros** beside **Tours** or press **K**. Drag the title bar to move the window and use the dash to fold it. Each scene opens with eight faders that can move picture and sound together. **Music** adds up to four more for the parts playing in that scene. Sound stays off until you enable it. **Center all** returns every position to 50%.
+Select **Macros** beside **Tours** or press **K**. Drag the title bar to move the window and use the dash to fold it. Each scene has eight macro slots for picture and sound. Connected slots have faders. Use **Assign slider…** to connect an empty slot to a setting. **Music** adds up to four more for the parts playing in that scene. Sound stays off until you enable it. **Center all** returns every position to 50%.
 
 ![Scene and Music faders for Hidden Sanctuary](../renders/Scene-macros.png)
 
@@ -316,6 +316,8 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 ## A smaller simulation panel
 
 ![Six Quick settings, search and pinned Favorites](../renders/Quick.webp)
+
+Press **Y** for [Explorer](PARAMETERS.md#explorer). **This scene** shows the same controls as Quick. **All** includes the rest. Pin a setting to share it with Simulation or add your own tags. **Changed** compares the current values with the scene you loaded.
 
 **Simulation → Quick** lists the settings that make this scene different, including mapped controls. Search by setting name or option across every tab. Pin the controls you use to keep them in **Favorites** across scenes. Each advanced group opens on demand. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 

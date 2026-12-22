@@ -11,6 +11,7 @@
 | Put on a show | [Tour builder](GUIDE.md#build-a-tour) · [Scene macros](GUIDE.md#scene-macros) · [Mix two scenes](GUIDE.md#mix-two-scenes-by-hand) · [Match cuts](MATCH-CUTS.md) |
 | Make music | [Sound](GUIDE.md#score-a-scene) · [Instrument windows](STUDIO-MAP.md) · [Mixer](GUIDE.md#mix-the-channels) · [Audio input](audio/INPUT.md) |
 | Animate a setting | [Modulation](GUIDE.md#move-a-slider-automatically) · [Impact and audio routing](GUIDE.md#route-audio-and-water-impacts) |
+| Find a setting or reset an edit | [Explorer](PARAMETERS.md#explorer) · [Try the rainbow example](ENCASCADA.md#move-the-sun-from-the-book-to-the-scene) |
 | Read about waterfalls | [Encascada](ENCASCADA.md) · [World falls](GUIDE.md#world-falls) |
 | Share a result | [URLs, images and video](GUIDE.md#save-and-remix) · [All controls](GUIDE.md#controls) |
 

@@ -8,6 +8,8 @@ Open **Apps** from the waterfall orb or pixel tile beside Input, on desktop or p
 
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
+Press **Y** to open [Explorer](PARAMETERS.md#explorer). Search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
+
 **Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Simulation. The Loupe controls affect only the inspection view.
 
 **Morpheus** lives inside **Apps → Tour Editor**. Choose a cue and either morph transition. Shape presets affect the selected exit. Scrubbing changes where playback begins. [See the controls](reviews/MORPHEUS-31.md).
@@ -16,6 +18,8 @@ Open **Apps** from the waterfall orb or pixel tile beside Input, on desktop or p
 
 | Interaction | What happens |
 | --- | --- |
+| Open an article or drag a diagram in Encascada | Edits stay inside the book. **Load scene** or a named scene under **See it on the set** replaces the current scene. |
+| Reset one item in Explorer | Restores that setting and keeps the other edits. |
 | Open Apps, select a strip or unfold an editor | Changes the view. Audio stays as you left it. |
 | Turn Source on or off | Restores or silences the generator levels on that strip. On a new silent channel, the first level starts at 20%. |
 | Mute | Silences that strip and its sends. The source keeps its levels. |

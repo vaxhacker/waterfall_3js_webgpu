@@ -1,5 +1,15 @@
 [
   {
+    "version": "1.4.0-preview.34",
+    "title": "Explorer and Encascada",
+    "changes": [
+      "Press Y to open Explorer. Search settings, tag favorites and use Changed to compare an edit with the loaded scene. Reset one setting or the whole scene.",
+      "Open Apps → Encascada for 65 waterfalls, 18 articles on how falls work and eight interactive diagrams. Play a scene inside an article or choose Load scene to put it on the main screen.",
+      "Explorer lists only macros that move something in this scene. Press K to connect an empty slot with Assign slider…",
+      "The web edition downloads the book on demand. The offline edition includes it."
+    ]
+  },
+  {
     "version": "1.4.0-preview.33",
     "title": "Directed tours",
     "changes": [
