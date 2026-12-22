@@ -10,7 +10,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 - [x] Compare the first-frame resource requests for a phone, a tablet with and without a pointer, and an unchanged desktop.
 - [x] Reduce iOS and iPadOS startup pressure before the first frame. Protect the reader’s settings across a failed start, and test graphics errors and recovery.
-- [ ] Exercise WebGPU, touch and orientation changes on simulated small screens. Record the hardware limits of the test.
+- [x] Check touch, rotation and WebGPU startup on simulated phone and tablet screens. See the [measurements and hardware limits](../PERFORMANCE.md#reproducing-the-mobile-checks).
 - [ ] Check a physical iPhone and iPad with the reported two-load GPU failure.
 - [x] Put Encascada in **Educational**, Tour Editor in **Editors** and the clock in **Timekeeping**. Preserve app IDs, favorites and search.
 - [ ] Run the release checks and verify public files.

@@ -65,7 +65,25 @@ Opening **Hidden Sanctuary** with Auto fit and no saved limits gave the followin
 | iPad, 1366 × 1024 at 2× | 293.8 MiB | 77.6 MiB |
 | Same iPad with a primary fine pointer | 677.8 MiB | 77.6 MiB |
 
-`node tests/mobile-start.test.mjs` checks the mobile budget, recovery state, launch sequencing and device detection. `node tests/texture-budget.test.mjs` checks dimensions, memory fallback and automatic quality behavior. `npm run play -- --test --background --smoke-only --phone` exercised a 390 × 844 touch viewport at device scale 2 in Chrome with WebGPU on SwiftShader. It checked the twelve compact requests, eleven mip levels, a two-finger pinch, pointer release and both screen orientations. Physical phone GPU speed and battery life still require device measurements.
+### Reproducing the mobile checks
+
+- `node tests/mobile-start.test.mjs` checks the Apple mobile budget, recovery state, launch order and device detection. `node tests/texture-budget.test.mjs` checks texture sizes, allocation fallback and automatic quality.
+- `npm run play -- --test --smoke-only --phone` exercises touch and a desktop-style tablet in Chrome with SwiftShader. The 390 × 844 screen at scale 2 loaded twelve compact layers with ten mip levels. Pinch zoom, pointer release, opening Caldera and Gallium, and both screen orientations passed.
+- The 1366 × 1024 tablet test reports a Mac user agent, a fine pointer and five touch points. It reached the first frame with a 512-pixel texture atlas, a 960-pixel canvas long edge and no saved override. A physical iPhone and iPad running WebKit still need to confirm launch reliability, sustained speed and battery use.
+
+## Tour scrubbing in Preview 36
+
+Drag the playhead across a cut and back. The renderer holds the most recent complete frame while the terrain worker prepares the next scene. Releasing the playhead restores the playback resolution. Escape cancels the gesture.
+
+The [command tests](../tests/tour-scrub.test.mjs) sample five positions around a cut from Victoria Falls to Blue Until Morning in one gesture. They request terrain twice, reuse both meshes on return, check the two scene clocks during a blend and release the private GPU targets at the end. A second test discards late worker results after cancellation.
+
+| 3840 × 2160 output at 100% render scale | Scene pass | Pixels per scene pass |
+| --- | ---: | ---: |
+| Playback | 3840 × 2160 | 8,294,400 |
+| Desktop drag | 896 × 504 | 451,584 |
+| Apple mobile drag | 640 × 360 | 230,400 |
+
+These are render target sizes in a simulated WebGPU command stream. Actual drag latency also depends on terrain preparation, the number of scenes in the transition and the GPU. A lower device limit still wins. The editor monitor reuses the rendered frame.
 
 ## Tour levels in 1.3
 
