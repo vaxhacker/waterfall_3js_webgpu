@@ -8,6 +8,21 @@ export interface Tick {
   label?: string
 }
 
+export const percentMarks = (...marks: number[]): Tick[] => marks.map((at) => ({ at: at / 100, label: `${at}%` }))
+
+/** Round numbers across a range, for a slider that is given none. */
+export function rangeMarks(min: number, max: number): Tick[] {
+  const rough = (max - min) / 5
+  const tens = 10 ** Math.floor(Math.log10(rough))
+  const gap = [1, 2, 5, 10].map((k) => k * tens).find((k) => k >= rough - 1e-9) ?? 10 * tens
+  const first = Math.ceil(min / gap - 1e-6)
+  const count = Math.floor(max / gap + 1e-6) - first + 1
+  return Array.from({ length: count }, (_, i) => {
+    const at = Number(((first + i) * gap).toPrecision(6))
+    return { at, label: String(at) }
+  })
+}
+
 /** A slider with ticks, and its value in a box beside the name. */
 export class TrackBar extends LitElement {
   static override styles = [focus, styles]
@@ -44,9 +59,10 @@ export class TrackBar extends LitElement {
     this.ticks = []
     this.slim = false
   }
+  private get marks() { return this.ticks.length || this.slim ? this.ticks : rangeMarks(this.min, this.max) }
   protected override render() {
     const at = (value: number) => (value - this.min) / (this.max - this.min)
-    const ticks = this.ticks.length ? this.ticks : Array.from({ length: 11 }, (_, i) => ({ at: this.min + ((this.max - this.min) * i) / 10 }))
+    const ticks = this.marks
     return html`<label for="track">${this.label}</label><output for="track" aria-hidden="true">${this.text}</output>
       <div class="track">
         <input
@@ -67,7 +83,7 @@ export class TrackBar extends LitElement {
       </div>`
   }
   protected override updated() {
-    this.toggleAttribute('named', this.ticks.some(({ label }) => label))
+    this.toggleAttribute('named', this.marks.some(({ label }) => label))
   }
 }
 customElements.define('track-bar', TrackBar)

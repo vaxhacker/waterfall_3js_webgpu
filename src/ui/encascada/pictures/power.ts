@@ -124,7 +124,6 @@ export function paintPower(c: Ink, view: PowerView, time: number) {
   machine(c, turbine, spin, time, share)
   pylons(c, time, share)
   arrow(c, [[330, 84], [300, 86], [262, 88], [226, 94]], 9, '#ffffff', '#46a9c4', 0.35 + 0.6 * left)
-  arrow(c, [[402, 208], [410, 230], [424, 262]], 9, '#ffffff', '#ffb52e', 0.25 + 0.7 * share)
 }
 
 /** The powerhouse, cut open inside the rock. */

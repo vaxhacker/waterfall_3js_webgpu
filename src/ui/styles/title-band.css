@@ -6,4 +6,13 @@ h2 {
   font: 600 clamp(23px, 3cqi, 31px)/1.12 var(--book-serif);
   text-wrap: balance;
 }
+/* One ledge and its fall, from the mark. */
+h2::after {
+  display: block;
+  width: 92px;
+  height: 7px;
+  margin-top: 8px;
+  content: "";
+  background: linear-gradient(#0a2931 0 0) 0 0 / 60px 3px no-repeat, linear-gradient(#c79a45 0 0) 100% 100% / 36px 3px no-repeat;
+}
 h2:focus { outline: none; }

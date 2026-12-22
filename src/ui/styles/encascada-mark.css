@@ -1,0 +1,12 @@
+:host { display: inline-flex; align-items: center; gap: .3em; min-width: 0; font-size: var(--mark, 30px); }
+svg { display: block; flex: none; width: 1em; height: 1em; forced-color-adjust: none; }
+:host([named]) svg { width: 1.62em; height: 1.62em; }
+span { font: 700 1em/1.05 var(--book-serif, Georgia, serif); letter-spacing: -.012em; }
+.strand { fill: none; stroke: #1f97a2; stroke-width: 1.1; stroke-dasharray: 9 6 4 5; opacity: .75; }
+.late { stroke: #fff; stroke-dasharray: 6 8 11 5; opacity: 1; }
+:host([flowing]) .strand { animation: run 1.6s linear infinite; }
+:host([flowing]) .late { animation-duration: 1.15s; }
+@keyframes run { to { stroke-dashoffset: -24; } }
+:host([flowing]) .late { animation-name: run-late; }
+@keyframes run-late { to { stroke-dashoffset: -30; } }
+@media (prefers-reduced-motion: reduce) { :host([flowing]) .strand { animation: none; } }
