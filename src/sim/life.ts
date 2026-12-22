@@ -245,6 +245,7 @@ export const habitats = [
     note: 'Tilt the camera down to follow the gold stripes below the foam.',
     options: {
       ...soundBeds.orbit,
+      rockSpray: 1,
       audioRoar: 31,
       audioRoot: 98,
       audioPad: 24,

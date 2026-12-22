@@ -1,5 +1,5 @@
 import { CameraRig } from './camera'
-import { presetPatch, restoreScene } from './config'
+import { differsFromPreset, restoreScene, skipUnused } from './config'
 import { Crossfader } from './crossfader'
 import { Simulation } from './dynamics'
 import { savedSceneNames } from './scene-finder'
@@ -59,8 +59,7 @@ function readScene(data: Fields): SharedScene {
   const { index, settings } = restoreScene(json, new CameraRig(), new Simulation())
   // Lab restores the mix separately, so check it here before anyone agrees.
   if (data.crossfader !== undefined) Crossfader.restore(data.crossfader)
-  const { $mix, lfoClock, ...changes } = presetPatch(index, settings)
-  return { json, index, changed: Object.keys(changes).length > 0, flashes: settings.lightning > 0 }
+  return { json, index, changed: differsFromPreset(index, settings), flashes: settings.lightning > 0 }
 }
 
 function readTour(data: unknown): Tour {
@@ -162,7 +161,7 @@ export function tourText(tour: Tour, credit: Credit = {}, format: 'gist' | 'file
   if (tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
   // Prefer the full Tour Editor format when saving a file.
   if (format === 'file') {
-    const full = JSON.stringify({ ...credit, ...tour }, null, 2)
+    const full = JSON.stringify({ ...credit, ...tour }, skipUnused, 2)
     if (fitsDocument(full)) return full
   }
   return checkedText(JSON.stringify({ ...credit, ...tourEntry(tour) }, null, 2))

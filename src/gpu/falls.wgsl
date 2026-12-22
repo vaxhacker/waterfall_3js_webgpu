@@ -217,6 +217,20 @@ fn runoffFlow(t:f32)->f32{
   return mix(g.fluid.x,mix(a,g.runoff[i/4u][i%4u],fract(cell)),g.fallMotion.x);
 }
 
+// Where the falls strike rock, rock-spray.wgsl replaces these six functions.
+// As written here they leave the water alone.
+struct RockThrow {
+  p:vec3f, velocity:vec3f, size:vec2f, radius:f32, thread:f32, spin:f32, kind:f32, alpha:f32, t:f32, period:f32,
+}
+fn rockDrape(p:vec3f,x:f32,fall:f32,layer:f32)->vec3f {return p;}
+fn rockNormal(r:Ribbon,own:vec3f)->vec3f {return own;}
+fn rockTear(r:Ribbon,strands:f32,front:f32,clump:f32)->vec3f {return vec3f(0.,1.,1.);}
+fn rockTakes(x:f32,family:f32,haze:bool)->bool {return false;}
+fn rockCatch(x:f32,t:f32)->f32 {return 0.;}
+fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radius:f32,budget:f32)->RockThrow {
+  return RockThrow(vec3f(0.),vec3f(0.),vec2f(0.),radius,0.,0.,0.,0.,0.,1.);
+}
+
 struct SheetPoint {
   p:vec3f,
   clock:f32,
@@ -461,6 +475,7 @@ fn sheetPoint(instance:u32,x:f32,t:f32,history:f32)->SheetPoint{
       deflection=vec2f(time*route.lag,1.-smoothstep(.0,.21,time))*captured;
     }
   }
+  if(slot==0u){p=rockDrape(p,x,fall,layer);}
   return SheetPoint(p,clock,source,deflection,tongue.x);
 }
 
@@ -670,7 +685,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   // The viscous film still moves across the shelf where drop height is zero.
   let syrupTime=select(lane,r.coords.z,r.coords.z>0.)-g.cascadePhase.y;
   let phaseTime=mix(select(r.coords.y,integrated,materialFlow),1.61*syrupTime,g.sugar.w);
-  let faceNormal=cross(dpdx(r.world),dpdy(r.world));
+  let faceNormal=rockNormal(r,cross(dpdx(r.world),dpdy(r.world)));
   let waterPixel=max(length(dpdx(r.world)),length(dpdy(r.world)))*g.sampling.x;
   let uv=vec2f(track*5.+r.layer*36.,phaseTime*1.74);
   let footprint=g.sampling.x*g.striae.z*length(fwidth(uv*vec2f(g.striae.x,.58)));
@@ -847,6 +862,8 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
     let thickness=(.12+.82*fingers)*select(1.,.58,r.layer>.5);
     alpha*=mix(1.,thickness,fan);
   }
+  let struck=rockTear(r,strands,front,clump);
+  alpha*=struck.y;
   if(r.layer>.5){alpha*=1.-smoothstep(.4,1.,g.sugar.w);}
   // Shape gathering can raise opacity after the river blend. Hold back
   // secondary skins through the roll, including those on a short feeder.
@@ -964,6 +981,10 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
         let sheet=cataract(r,v,color,warpUV,footprint,visibility,s,clump,air,entrained,
                            section,faceNormal,speed,thickness,discharge,select(g.tint.rgb,pigment,dosed()));
         color=sheet.color;
+        if(struck.x>0.){
+          let burst=struck.x*sat(g.fx.y*g.whitewater.z)*smoothstep(.06,.7,.5*swirl+.3*strands+.2*bubble);
+          color=mix(color,milk*(.6+.5*turbulence+.34*bubble),burst);
+        }
         if(r.ledge.y>0.){
           let burst=r.ledge.y*sat(g.fx.y*g.whitewater.z)*smoothstep(.11,.83,.5*swirl+.3*strands+.2*bubble);
           color=mix(color,milk*(.58+.53*turbulence+.3*bubble),burst);
@@ -975,7 +996,7 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
           let contact=sat(2.*power)*(1.-smoothstep(.0,.07+rise,p.y-poolStage()));
           let spray=plungeLight(cloud,n,s);
           let surge=sat(.35*tip*power+1.02*contact)*smoothstep(.82,.93,t);
-          let mixture=surge*sat(2.13*g.fx.y*g.whitewater.z);
+          let mixture=struck.z*surge*sat(2.13*g.fx.y*g.whitewater.z);
           let skin=g.bubbleSkin.x*sat(g.bubbleSkin.y);
           let seam=smoothstep(.13,.86,.6*cloud.x+.4*cloud.y+.35*(clump-.5));
           let recess=mix(vec3f(.27,.49,.51),vec3f(1.),.18+.82*seam);
@@ -1251,8 +1272,8 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
   let shift=select(0.,(g.trail.w-g.eye.w)*g.cascadePhase.z,second);
   let cycles=g.cascadePhase.y+shift/g.physics.z;
   let restitution=select(.098+.284*seed.y*seed.y,.094+.131*seed.y,tuft);
-  let period=select(select(select(2.*restitution,1.,falling),.91+.89*seed.y,haze),1.1+seed.w*.57,nozzle);
-  let t=fract(hash(family+66.)+.102*r.y+cycles/period);
+  var period=select(select(select(2.*restitution,1.,falling),.91+.89*seed.y,haze),1.1+seed.w*.57,nozzle);
+  var t=fract(hash(family+66.)+.102*r.y+cycles/period);
   let x=clamp(seed.x-.5+.035*(r.x-.5),-.5,.5);
   var travel=select(select(1.,t,falling),g.nozzle.x,nozzle);
   var impact=vec3f(0.);
@@ -1271,6 +1292,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
       rebound=select(sqrt(route.hit.y/s.z),route.hit.w,high);
     }
   }
+  if(falling&&!nozzle&&lane==0u){capture=rockCatch(x,t);}
   let delay=select(t*period,0.,falling&&!nozzle);
   let released=travel+delay-cycles;
   let pulse=flowPulse(g.cascadePhase.x+shift-(travel+delay)*g.physics.z);
@@ -1291,14 +1313,27 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
   let tangent=g.impactAxis.xy;
   let forward=vec2f(-tangent.y,tangent.x);
   let fine=g.rebound.z;
-  let radius=mix(g.drops.x,g.drops.y,pow(r.z,g.drops.z))*g.droplet.x*
+  var radius=mix(g.drops.x,g.drops.y,pow(r.z,g.drops.z))*g.droplet.x*
              mix(.93,.274+.181*r.w,fine)*(1.+.001*g.fluid.z)*(1.-.34*ingredientShare(2.));
   let budget=select(select(5.9,2.34,g.post.w>0.),1.,g.post.w>1.);
   var velocity=vec3f(0.);
   var size=vec2f(radius);
   var spin=0.;
   var kind=SPRAY_BEAD;
-  if(nozzle){
+  var thread=0.;
+  if(!falling&&lane==0u&&rockTakes(x,family,slot<4u)){
+    let thrown=rockBurst(n,x,r,seed,shift,haze,radius,budget);
+    p=thrown.p;
+    velocity=thrown.velocity;
+    size=thrown.size;
+    radius=thrown.radius;
+    thread=thrown.thread;
+    spin=thrown.spin;
+    kind=thrown.kind;
+    alpha=thrown.alpha;
+    t=thrown.t;
+    period=thrown.period;
+  }else if(nozzle){
     // Detach from the actual sculpted sheet at the instant of release.
     // Free travel then uses the pool spray's gravity, drag and wind.
     let age=delay*g.physics.z;
@@ -1443,13 +1478,14 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
     // of a fast fine drop can be many radii long. The area normalisation
     // below spreads its light over the entire exposure.
     let trail=g.jetAir.w*mix(min(2.16*radius,.00189*speed),min(.036,.0042*speed),openWater());
-    let axes=radius*dropAxes(strain,hash(k+67.2))+vec2f(0.,trail);
+    let axes=radius*dropAxes(strain,hash(k+67.2))+vec2f(0.,trail+thread);
     // Widen a subpixel bead to the pixel filter and pay back the area
     // in opacity. This avoids white single-frame dots as the camera moves.
     let baseSize=sqrt(axes*axes+vec2f(3.27*pixel*pixel));
     let haze=g.stability.x*(1.-smoothstep(.42,2.6,radius/pixel));
     size=sqrt(baseSize*baseSize+vec2f(2.61*haze*pixel*pixel));
-    let coverage=radius*radius/(baseSize.x*baseSize.y);
+    // A thread is a solid sliver, not one bead smeared by the shutter.
+    let coverage=radius*(radius+.6*thread)/(baseSize.x*baseSize.y);
     // Conserve projected area when a pinprick crosses the pixel grid.
     let spread=(baseSize.x*baseSize.y)/(size.x*size.y);
     alpha*=min(.93,pow(coverage,.67)*(.7+.49*r.y)*sqrt(budget))*spread;
