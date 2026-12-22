@@ -289,6 +289,13 @@ test('damaged, foreign and blocked storage are tolerated', () => {
   kept.add('spin', 'one')
   kept.add('gravity', 'two')
   assert.deepEqual([...kept.entries.keys()].sort(), ['flow', 'gravity', 'spin'])
+  // Another tab saves. Its tags join the ones that exist only here.
+  full.data.set('cascade.tags.v1', '{"flow":["old"],"wind":["theirs"]}')
+  kept.receive('cascade.tags.v1')
+  assert.deepEqual([...kept.entries.keys()].sort(), ['flow', 'gravity', 'spin', 'wind'])
+  full.data.clear()
+  kept.receive(null)
+  assert.deepEqual(kept.all(), [])
 })
 
 test('two tabs do not lose each other’s tags', () => {

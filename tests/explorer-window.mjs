@@ -150,6 +150,28 @@ export async function checkExplorerWindow(page) {
     await tab('Changed 1').waitFor()
     assert.deepEqual(await changes(), ['flow'], 'Cancel restores the original edit and reset point')
   }
+  // A performance score sets a mix aside and brings it back as new sides.
+  await app.evaluate((el) => { el.openMix(10); el.requestUpdate() })
+  await edit({ wind: 3.5 })
+  const sides = () => app.evaluate((el) => ['A', 'B'].map((side) => {
+    const slot = el.lab.crossfader.slot(side)
+    const { flow, wind } = el.loadedScenes.of(slot, slot.settings)
+    return [flow, wind]
+  }))
+  const reference = await sides()
+  await app.evaluate(async (el) => {
+    const panel = el.shadowRoot.querySelector('score-panel')
+    panel.previous = el.lab.json()
+    panel.running = true
+    panel.dispatchEvent(new CustomEvent('begin-score'))
+    await el.updateComplete
+    panel.priorAudio = el.lab.audio.enabled
+    panel.reduced = el.lab.camera.reducedMotion
+    panel.stop('Cancelled')
+    await el.updateComplete
+  })
+  assert.deepEqual(await sides(), reference, 'both sides keep the values they started from')
+  await app.evaluate((el) => el.finishMix('cancel'))
   await app.evaluate((el) => el.load(el.lab.index + 1))
   await tab('Changed').waitFor()
 

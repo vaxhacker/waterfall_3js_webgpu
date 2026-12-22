@@ -1,4 +1,5 @@
 import { html } from 'lit'
+import { live } from 'lit/directives/live.js'
 import { contents, places, topics, type Order, type Scope } from '../../encyclopedia/contents'
 import { regions, subjects } from '../../encyclopedia/entry'
 import { entryOf } from '../../encyclopedia/index'
@@ -89,7 +90,7 @@ export class CatalogPage extends BookPage {
       <search-field label="Search articles" .value=${query}
         hint="Searches titles, local names and article text"
         @search-change=${(e: CustomEvent<string>) => this.narrow({ query: e.detail })} @keydown=${this.key}></search-field>
-      <select aria-label="Topic or place" @change=${(e: Event) => this.narrow({ scope: (e.currentTarget as HTMLSelectElement).value as Scope })}>
+      <select aria-label="Topic or place" .value=${live(scope)} @change=${(e: Event) => this.narrow({ scope: (e.currentTarget as HTMLSelectElement).value as Scope })}>
         <option value="" ?selected=${!scope}>Topics &amp; places</option>
         <optgroup label="Topics">
           ${topics.map((id) => html`<option value=${id} ?selected=${id === scope}>${subjects[id].title}</option>`)}
@@ -98,12 +99,12 @@ export class CatalogPage extends BookPage {
           ${places.map((id) => html`<option value=${id} ?selected=${id === scope}>${regions[id]}</option>`)}
         </optgroup>
       </select>
-      <select aria-label="Illustrations" @change=${(e: Event) => this.narrow({ media: (e.currentTarget as HTMLSelectElement).value as Required<Stop>['media'] })}>
+      <select aria-label="Illustrations" .value=${live(media)} @change=${(e: Event) => this.narrow({ media: (e.currentTarget as HTMLSelectElement).value as Required<Stop>['media'] })}>
         <option value="" ?selected=${!media}>All media</option>
         <option value="diagram" ?selected=${media === 'diagram'}>Diagrams</option>
         <option value="scene" ?selected=${media === 'scene'}>Scenes</option>
       </select>
-      <select aria-label="Order" @change=${(e: Event) => this.narrow({ order: (e.currentTarget as HTMLSelectElement).value as Order })}>
+      <select aria-label="Order" .value=${live(order)} @change=${(e: Event) => this.narrow({ order: (e.currentTarget as HTMLSelectElement).value as Order })}>
         <option value="grouped" ?selected=${order === 'grouped'}>${query.trim() ? 'Ranked' : 'Grouped'}</option>
         <option value="alphabetical" ?selected=${order === 'alphabetical'}>A–Z</option>
       </select>

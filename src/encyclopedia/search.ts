@@ -9,7 +9,7 @@ export interface Filters {
 }
 /** Plain small letters with one space between words, so that Mosi-oa-Tunya
  * and mosi oa tunya, or Vøringsfossen and voringsfossen, are the same. */
-export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐðÐ]/g, 'd').replace(/[øØ]/g, 'o').replace(/[ʻʼ'’]/g, '')
+export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐðÐ]/g, 'd').replace(/[øØ]/g, 'o').replace(/[æÆ]/g, 'ae').replace(/[œŒ]/g, 'oe').replace(/ß/g, 'ss').replace(/[ʻʼ'’]/g, '')
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase()
 
 interface Indexed {
@@ -27,7 +27,7 @@ function indexed(entry: Entry): Indexed {
     title: fold(entry.title),
     names: fold(isFall(entry) ? `${entry.names ?? ''} ${entry.river}` : ''),
     place: fold(isFall(entry) ? `${entry.place} ${regions[entry.region]}` : subjects[entry.subject].title),
-    body: fold([entry.summary, ...[...entry.text, ...(entry.technical ?? [])].flatMap(({ title, text }) => [title, ...text.map(plainText)])].join(' ')),
+    body: fold([entry.summary, ...(isFall(entry) ? [entry.kind, entry.rock ?? ''] : []), ...[...entry.text, ...(entry.technical ?? [])].flatMap(({ title, text }) => [title, ...text.map(plainText)])].join(' ')),
   }
   index.set(entry, made)
   return made

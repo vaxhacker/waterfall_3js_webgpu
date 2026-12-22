@@ -115,6 +115,12 @@ export async function checkEncascada(page) {
     await media.selectOption('scene')
     assert.equal(await articles.count(), await page.evaluate(() => window.model.entries.filter(e => e.scenes?.length).length))
     await media.selectOption('')
+    // The menus follow the filters, also when these are cleared for them.
+    await media.selectOption('diagram')
+    await field.fill('zzzz')
+    await book.getByRole('button', { name: 'Clear search and filters' }).click()
+    assert.equal(await articles.count(), count)
+    assert.equal(await media.inputValue(), '')
 
     // Optional A–Z, initials and arrow keys still work without a letter bar.
     await order.selectOption('alphabetical')
@@ -188,6 +194,8 @@ export async function checkEncascada(page) {
     await checkModels(page, book, open)
     assert.deepEqual((await requests()).filter(([type]) => type === 'tune'), [], 'no diagram writes to the scene')
     await checkOptions(book, key)
+    await checkRetreat(page, book, open)
+    await checkQuickBack(page, book, open)
     await checkRest(page, book, open)
     await checkPhone(page, book, open)
   } finally {
@@ -379,6 +387,57 @@ async function checkOptions(book, press) {
   await panel.press('Escape')
   await panel.waitFor({ state: 'detached' })
   assert.ok(await press('Options').evaluate((el) => el.matches(':focus')), 'the panel gives the focus back')
+}
+
+/** The cap at Niagara breaks once for each pull, and the last one it lost
+ * before 1950 can still be looked at and played again. */
+async function checkRetreat(page, book, open) {
+  await open('retreat')
+  const model = book.locator('retreat-model')
+  const settle = () => model.evaluate(async (el) => { await el.updateComplete; await new Promise(requestAnimationFrame) })
+  for (const cap of ['30', '31']) {
+    await model.getByRole('slider', { name: 'Cap thickness' }).fill(cap)
+    await model.getByRole('slider', { name: 'Years' }).fill('6000')
+    await settle()
+    const read = () => model.evaluate((el) => el.elapsed)
+    const depth = () => model.getByRole('slider', { name: 'Depth of the notch' }).inputValue().then(Number)
+    const before = await read()
+    const from = await depth()
+    const { x, y, width, height } = await model.locator('drag-handle .grip').boundingBox()
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    for (let by = 10; by <= 300; by += 10) {
+      await page.mouse.move(x + width / 2 + by, y + height / 2)
+      await settle()
+    }
+    await page.mouse.up()
+    const years = (await read()) - before
+    // The gorge grows 0.24 m a year here, and a slab is about 20 m.
+    assert.ok(years > 0 && years < 86, `one slab goes, not many: ${years} years with a cap of ${cap} m`)
+    assert.ok((await depth()) < from || (await depth()) < 1, 'the notch starts again after the break')
+  }
+  await model.getByRole('slider', { name: 'Years' }).press('End')
+  await model.getByRole('radio', { name: 'Blocks clear' }).check()
+  await settle()
+  assert.ok(await model.getByRole('radio', { name: 'Blocks clear' }).isChecked())
+  await model.getByText('The river clears the blocks.').waitFor()
+  await model.getByRole('slider', { name: 'Years' }).press('End')
+  await model.getByRole('button', { name: 'Play', exact: true }).click()
+  await model.getByRole('button', { name: 'Pause', exact: true }).click()
+  assert.ok((await model.evaluate((el) => el.elapsed)) < 6000, 'Play starts again from the beginning')
+}
+
+/** Two quick steps back leave the page between them where it was. */
+async function checkQuickBack(page, book, open) {
+  await open('victoria')
+  await open('niagara')
+  await book.evaluate(async (el) => { el.page.place = 600; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))) })
+  assert.equal(await book.evaluate((el) => el.page.place), 600)
+  await open('retreat')
+  await book.evaluate(async (el) => { el.turn(-1, true); await el.updateComplete; el.turn(-1, true); await el.updateComplete })
+  await book.getByRole('heading', { level: 2, name: 'Victoria Falls' }).waitFor()
+  await page.keyboard.press('Alt+ArrowRight')
+  await page.waitForFunction(() => Math.abs(document.querySelector('#book-test').page?.place - 600) < 2)
 }
 
 /** Nothing runs in a book that is still, out of view or closed. */

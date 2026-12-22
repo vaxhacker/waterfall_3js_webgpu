@@ -77,6 +77,13 @@ export async function checkBookWindow(page) {
     }, { popup, frame })
     assert.ok(released, `release the preview before ${popup} paints`)
     await app.locator(selector).waitFor()
+    if (popup === 'presets') {
+      // The book stops after the library has begun, and must not take the
+      // stage away from it when its own preview expires.
+      await page.waitForFunction(() => document.querySelector('cascade-lab').lab.previewStage, null, { timeout: 60000 })
+      await page.waitForTimeout(1900)
+      assert.ok(await app.evaluate(el => !!el.lab.previewStage), 'the library keeps its live preview')
+    }
     await app.evaluate(el => el.menu(null))
     await app.locator(selector).waitFor({ state: 'detached' })
     assert.ok(await pageBefore.evaluate(el => el.isConnected), 'keep the same article and reading position')

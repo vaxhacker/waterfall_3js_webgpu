@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { pathWindow } from './control-path'
+import { appPath, pathWindow } from './control-path'
 import { emit, focusWindow } from './events'
 import type { Field } from './fields'
 import { foundation } from './foundation'
@@ -50,7 +50,8 @@ export class SettingMarks extends LitElement {
   protected override render() {
     const { field, label, tags, was, path } = this
     const window = path && pathWindow(path)
-    const owner = path?.split(' › ')[window === 'apps' ? 1 : 0]?.replace(/^Color$/, 'K0LORS')
+    const [panel, app] = path ? appPath(path).split(' › ') : []
+    const owner = panel === 'Apps' ? app : panel
     return html`${window ? html`<button type="button" class="open" aria-label=${`Open ${label} in ${owner}`}
         data-tip=${`Open ${owner} and show this control.`} @click=${() => emit(this, `open-${window}`, field)}>${icon('open', 14)}</button>` : nothing}
       ${was !== undefined ? html`<button type="button" class="reset" aria-label=${`Reset ${label}`}

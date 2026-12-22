@@ -31,7 +31,7 @@ const niagara: Fall = {
     {
       title: 'A fall that moves',
       text: [
-        'A hard cap of dolostone, about 23 m thick, lies on soft shale. The shale wears back, the cap is left hanging, and blocks break away. As the ice sheet withdrew, some 12,000 years ago or a little more, the river began to spill over the Niagara Escarpment near today’s Queenston and Lewiston. Since then the falls have [cut back](retreat) about 11 km and left the Niagara Gorge behind them.',
+        'A hard cap of dolostone, about 30 m thick at Horseshoe Falls, lies on soft shale. The shale wears back, the cap is left hanging, and blocks break away. As the ice sheet withdrew, some 12,000 years ago or a little more, the river began to spill over the Niagara Escarpment near today’s Queenston and Lewiston. Since then the falls have [cut back](retreat) about 11 km and left the Niagara Gorge behind them.',
         'The brink used to move about a meter a year. Now that much of the river is turned aside for power, the International Joint Commission puts it near 10 cm a year.',
       ],
     },

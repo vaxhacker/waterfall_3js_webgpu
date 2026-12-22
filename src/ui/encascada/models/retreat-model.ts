@@ -67,7 +67,18 @@ export class RetreatModel extends BenchModel {
   /** Go to a point in the present cycle, or in the next if it has passed. */
   private go(phase: number) {
     const { bite, phase: now } = cliffAt(this.view.cut, this.cap, this.strength, this.account)
-    this.seek(this.elapsed + ((phase - now + (phase < now ? 1 : 0)) * bite) / retreatRate(this.age))
+    const next = this.elapsed + ((phase - now + (phase < now ? 1 : 0)) * bite) / retreatRate(this.age)
+    // The record ends in 1950. Show the last time it happened before that.
+    this.seek(next > start ? next - bite / retreatRate(this.age) : next)
+  }
+  private readonly play = (event: CustomEvent<boolean>) => {
+    if (event.detail && this.elapsed === start) this.elapsed = 0
+    this.playing = event.detail
+  }
+  /** Set the depth of the notch. At the end of its reach the cap breaks. */
+  private carve(depth: number, now: number, limit: number) {
+    const past = depth >= limit ? limit + 0.001 : depth
+    this.seek(this.elapsed + (past - now) / retreatRate(this.age))
   }
   protected override render() {
     const { view, cap, strength, account } = this
@@ -106,17 +117,17 @@ export class RetreatModel extends BenchModel {
         .at=${down(at(cliff.notch, niagara.shale * 0.36))}
         .along=${[3.1, 0] as const}
         .min=${0}
-        .max=${Math.floor(limit * 10) / 10}
+        .max=${Math.ceil(limit * 10) / 10}
         .step=${0.1}
         .value=${cliff.overhang}
         text=${`${cliff.overhang.toFixed(1)} meters`}
         hint="Drag the back of the notch. The cap breaks at the end of its reach"
-        @adjust=${(e: CustomEvent<number>) => this.seek(this.elapsed + (e.detail - cliff.overhang) / retreatRate(this.age))}
+        @adjust=${(e: CustomEvent<number>) => this.carve(e.detail, cliff.overhang, limit)}
       ></drag-handle>` : html``,
       strip: html`<play-strip
           label="Years"
           .text=${`${era.toLocaleString('en-US')} BP`}
-          hint="Runs through 12,500 years. The marks are dated places along the gorge"
+          hint="Runs through 12,500 years, from the escarpment past Niagara Glen and the Whirlpool to 1950"
           run-hint="Runs time forward, about eight seconds for each loss of rock"
           .playing=${this.playing}
           .min=${0}
@@ -125,10 +136,10 @@ export class RetreatModel extends BenchModel {
           .jump=${1}
           .value=${this.elapsed}
           .ticks=${[
-            { at: 0, label: 'Escarpment' }, { at: start - 9000, label: 'Niagara Glen' }, { at: start - 4500, label: 'Whirlpool' }, { at: start, label: '1950' },
+            { at: 0, label: 'Start' }, { at: start - 10500, label: 'Glen' }, { at: start - 4500, label: 'Whirlpool' }, { at: start, label: '1950' },
           ]}
           @adjust=${(e: CustomEvent<number>) => this.seek(e.detail)}
-          @play=${(e: CustomEvent<boolean>) => (this.playing = e.detail)}
+          @play=${this.play}
         ></play-strip>`,
       controls: html`<option-set
           label="Account"

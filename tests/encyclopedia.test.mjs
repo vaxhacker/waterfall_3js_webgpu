@@ -202,6 +202,11 @@ test('search finds falls by any name, place or word', () => {
     'ban gioc': 'ban-gioc-detian', 'Bản Giốc': 'ban-gioc-detian', patshishetshuanau: 'churchill', 'kayik tuwak': 'kaieteur', 'plunge pool': 'plunge-pool',
     'horseshoe falls': 'niagara', voringsfossen: 'voringsfossen', 'spray bow': 'spray-bow',
   })) assert.equal(first(query), id, query)
+  // The rock and the kind of fall are facts of an article, too.
+  assert.ok(find(entries, 'dolerite').some(({ id }) => id === 'high-force'))
+  assert.ok(find(entries, 'granite').filter(isFall).length >= 5)
+  assert.deepEqual(find(entries, 'Naess').map(({ id }) => id), find(entries, 'Næss').map(({ id }) => id))
+  assert.ok(find(entries, 'Naess').length)
   assert.ok(find(entries, 'canadian falls').some(({ id }) => id === 'shoshone'))
   assert.ok(find(entries, 'Iceland').filter(isFall).length >= 5)
   assert.ok(find(entries, 'basalt', { subject: 'falls' }).every(isFall))

@@ -71,7 +71,10 @@ export class SettingTags extends EventTarget {
   /** Call for each storage event. A null key means everything was cleared. */
   receive(key: string | null) {
     if (key !== null && key !== storageKey) return
-    this.map = this.read() ?? this.map
+    const saved = this.read()
+    // Tags that could not be written exist only here. Add the other tab's
+    // tags to them instead of replacing them.
+    if (saved) this.map = this.stored || key === null ? saved : new Map([...saved, ...this.map])
     this.dispatchEvent(new Event('change'))
   }
 

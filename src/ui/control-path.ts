@@ -13,6 +13,9 @@ export function pathWindow(path: string) {
   return windows.includes(panel) ? panel.toLowerCase() : undefined
 }
 
+/** The app a setting belongs to, as its window names itself. */
+export const appPath = (path: string) => path.replace(/^Color\b/, 'Apps › K0LORS')
+
 /** A lightweight location hint for any control shown away from its panel. */
 export class ControlPath extends LitElement {
   static override properties = { field: {}, path: {}, link: { type: Boolean }, preview: { type: Boolean } }
@@ -23,7 +26,7 @@ export class ControlPath extends LitElement {
   declare preview?: boolean
   protected override render() {
     const source = this.path ?? (this.field ? pathFor(this.field) : '')
-    const path = source.replace(/^Color\b/, 'Apps › K0LORS')
+    const path = appPath(source)
     const [panel] = source.split(' › ')
     const destination = pathWindow(source) ?? (this.link || inspectorGroup(path) ? 'section' : undefined)
     const label = this.field ? settingLabel(this.field) : 'this control'

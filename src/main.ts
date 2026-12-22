@@ -243,6 +243,8 @@ export class CascadeLab extends LitElement {
   private inputOpen = false
   private explorerOpen = false
   private inputScene = {}
+  /** The mix that a performance score set aside. */
+  private scoredMix: Crossfader | undefined
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
   private colorOpen = false
   private timelineOpen = false
@@ -1308,15 +1310,13 @@ export class CascadeLab extends LitElement {
     this.lab.invalidate()
   }
   // Buttons inside the Simulation folders, wherever those are on show.
-  private startDefaults = () => {
-    const { hdr, size, quality } = this.lab.settings
-    this.setEdited({ ...defaults, hdr, size, quality }, true)
-    this.loadedScenes.set(this.sceneOwner, this.editable)
-  }
   private restartRecipe = () => {
     const owner = this.sceneOwner
+    // Restarting halfway through a morph keeps the blend, and the blend is
+    // what later edits compare with.
+    const blend = this.track.active
     this.setEdited({ ...this.editable, lfoClock: defaults.lfoClock }, true)
-    this.loadedScenes.carry(owner, this.sceneOwner)
+    if (!blend) this.loadedScenes.carry(owner, this.sceneOwner)
   }
   private resetPatterns = () => {
     this.lab.sim.patterns.reset()
@@ -2052,6 +2052,7 @@ export class CascadeLab extends LitElement {
         @begin-score=${() => {
           if (lab.crossfader) {
             // Suspend the mix while retaining its cancel snapshot and tray state.
+            this.scoredMix = lab.crossfader
             lab.stage.cancel()
             lab.crossfader = undefined
           } else this.resetTrack()
@@ -2059,6 +2060,13 @@ export class CascadeLab extends LitElement {
           lab.keys.clear()
           this.stopLoupe()
           if (this.probing) this.toggleProbe()
+        }}
+        @end-score=${() => {
+          // The score restores both sides as new ones. They keep their edits,
+          // so they also need the values those edits started from.
+          for (const side of ['A', 'B'] as const)
+            if (this.scoredMix && lab.crossfader) this.loadedScenes.carry(this.scoredMix.slot(side), lab.crossfader.slot(side))
+          this.scoredMix = undefined
         }}
       ></score-panel>
       <photo-studio></photo-studio>
@@ -2212,7 +2220,6 @@ export class CascadeLab extends LitElement {
                         @open-mixer=${this.openMixer}
                         .base=${this.editable}
                         .scene=${presets[this.index]?.name}
-                        @start-defaults=${this.startDefaults}
                         @restart-recipe=${this.restartRecipe}
                         @test-splash=${this.testSplash}
                         @reset-patterns=${this.resetPatterns}
@@ -2240,7 +2247,7 @@ export class CascadeLab extends LitElement {
                       @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
                       @open-instrument=${this.showInstrument}
                       @open-macros=${this.openMacros} @open-mixer=${this.openMixer}
-                      @start-defaults=${this.startDefaults} @restart-recipe=${this.restartRecipe}
+                      @restart-recipe=${this.restartRecipe}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip}
                       @reset-patterns=${this.resetPatterns} @hearth-action=${this.hearthAction}
                       @play-tour=${this.startTour} @upstream=${this.goUpstream}

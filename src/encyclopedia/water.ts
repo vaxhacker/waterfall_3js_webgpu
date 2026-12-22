@@ -104,7 +104,7 @@ const discharge: Entry = {
     {
       title: 'How far out it lands',
       text: [
-        'Water that leaves the lip quickly lands farther from the cliff. By the sums below, water leaving the Horseshoe at its average flow comes down some 15 m out. That is one reason there can be open air [behind a fall](behind-the-fall).',
+        'Water that leaves the lip quickly lands farther from the cliff. By the sums below, water leaving the Horseshoe on a summer day comes down some 15 m out. That is one reason there can be open air [behind a fall](behind-the-fall).',
       ],
     },
   ],
@@ -200,7 +200,7 @@ const plungePool: Entry = {
     {
       title: 'Left out',
       text: [
-        'Real falls arrive broken and full of air, and they slow sooner than a clean jet. The speeds here are upper limits. The laboratory jets were followed to about 100 thicknesses, and these sums go deeper. The diagram begins with a pool 32 m deep under the Horseshoe. That is an assumption and not a sounding.',
+        'Real falls arrive broken and full of air, and they slow sooner than a clean jet. The speeds here are upper limits. The laboratory jets were followed to about 100 thicknesses, and these sums go deeper. The diagram begins with a pool 14 m deep under the Horseshoe. That is an assumption and not a sounding.',
       ],
     },
   ],
