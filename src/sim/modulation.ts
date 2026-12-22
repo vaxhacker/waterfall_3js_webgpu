@@ -242,6 +242,13 @@ export function carryFeedback(surface: Settings, frame: Settings) {
     owners.set(frame, owners.get(surface) ?? surface)
   return frame
 }
+/** The same scene at the listener's own volume. Its mappings and macros
+ * can no longer move the master fader. */
+export function holdVolume(scene: Settings, audioLevel: number) {
+  const { audioLevel: _mapped, ...routes } = scene.routes
+  const macroMap = scene.macroMap.map(macro => ({ ...macro, targets: macro.targets.filter(({ key }) => key !== 'audioLevel') }))
+  return carryFeedback(scene, { ...scene, audioLevel, routes, macroMap })
+}
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))

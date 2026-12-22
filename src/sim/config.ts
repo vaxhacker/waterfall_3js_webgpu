@@ -399,6 +399,12 @@ function keepFlood(settings: Settings, sim: Simulation) {
   return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
 }
 
+// A clock can run past what a file may hold, and the scene could then
+// not be opened again. Save it at the limit.
+const clocks = new Set(['time', 'signalTime', 'clock', 'arrival', 'age', 'steamAge'])
+const saveValue = (key: string, value: unknown) =>
+  clocks.has(key) && typeof value === 'number' ? Math.min(value, 1e6) : skipUnused(key, value)
+
 export function sceneJSON(
   settings: Settings,
   camera: CameraRig,
@@ -459,7 +465,7 @@ export function sceneJSON(
         wet: h.wet,
       },
     },
-  }, skipUnused)
+  }, saveValue)
 }
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))

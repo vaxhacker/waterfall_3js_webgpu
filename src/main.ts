@@ -48,10 +48,11 @@ import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
 import { bindWorks } from './sim/headworks'
 import { hasMixture } from './sim/liquid-mix'
-import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
+import { carryFeedback, holdVolume, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
+import { readCredit } from './sim/shared-document'
 import './ui/link-button'
 import { resumeAfterReload, version, versionLabel } from './ui/release'
 import {
@@ -219,14 +220,26 @@ export class CascadeLab extends LitElement {
   private readonly sharingHost: SharingHost = {
     scene: () => this.lab.json(),
     openScene: json => this.applyShared(json),
-    openTour: tour => this.playTour(tour),
-    session: () => this.session(),
-    restore: session => {
-      this.resetTrack()
-      this.restoreSession(session)
-      this.hint('Back to what you had')
+    openTour: tour => {
+      this.sharedStops.add(tour.cues)
+      this.playTour(tour)
+    },
+    session: () => {
+      const state = this.snapshot()
+      return () => {
+        try {
+          this.restoreSession(state)
+        } catch {
+          this.hint('This scene could not be restored')
+          return false
+        }
+        this.hint('Back to what you had')
+        return true
+      }
     },
   }
+  /** Tours someone else made, by their stops: looping copies the tour. */
+  private readonly sharedStops = new WeakSet<readonly Cue[]>()
   private share() {
     this.popup = null
     this.lab.keys.clear()
@@ -238,10 +251,9 @@ export class CascadeLab extends LitElement {
     this.lab.applyScene(json, () => this.resetTrack())
     // As in a tour, someone else's scene never moves the listener's fader.
     if (audio.enabled) {
-      const keep = (scene: Settings) => carryFeedback(scene, { ...scene, audioLevel })
       const mix = this.lab.crossfader
-      for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) slot.settings = keep(slot.settings)
-      this.lab.settings = keep(this.lab.settings)
+      for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) slot.settings = holdVolume(slot.settings, audioLevel)
+      this.lab.settings = holdVolume(this.lab.settings, audioLevel)
     }
     this.inputScene = {}
     this.menu(null)
@@ -515,7 +527,10 @@ export class CascadeLab extends LitElement {
   private tourSound(cue: Cue) {
     const settings = cueSettings(cue, this.lab.settings)
     // Respect the listener's master fader when scene mixes change.
-    if (this.lab.audio.enabled) settings.audioLevel = this.lab.settings.audioLevel
+    if (!this.lab.audio.enabled) return settings
+    const { audioLevel } = this.lab.settings
+    if (this.tour && this.sharedStops.has(this.tour.tour.cues)) return holdVolume(settings, audioLevel)
+    settings.audioLevel = audioLevel
     return settings
   }
   private jumpToCue = (position: number, offset?: number) => {
@@ -525,6 +540,7 @@ export class CascadeLab extends LitElement {
     this.upcoming = undefined
     this.waitingForMorph = undefined
     this.ahead = 0
+    this.shown = undefined
     present(this.canvas)
     this.lab.index = sceneIndex(player.current.scene)
     this.inputScene = {}
@@ -563,6 +579,8 @@ export class CascadeLab extends LitElement {
    * whether the landscape they lead to has been requested. */
   private ahead = 0
   private requested = false
+  /** The stop on screen while the player already stands on a skipped one. */
+  private shown: { position: number; elapsed: number } | undefined
   private skip(by: 1 | -1) {
     this.ahead += by
     this.requested = false
@@ -575,7 +593,10 @@ export class CascadeLab extends LitElement {
     const target = loop ? position % cues.length : Math.min(position, cues.length - 1)
     if (target === player.position && !player.departing) return
     const before = (target + cues.length - 1) % cues.length
-    if (before !== player.position) player.seek(before)
+    if (before !== player.position) {
+      this.shown ??= { position: player.position, elapsed: player.elapsedHold }
+      player.seek(before)
+    }
     player.depart()
     // The world on screen keeps running while its successor is built.
     this.waitingForMorph = landscapes.request(this.tourSound(cues[target]!))
@@ -743,6 +764,7 @@ export class CascadeLab extends LitElement {
     this.waitingForMorph = undefined
     this.afterMorph = undefined
     this.ahead = 0
+    this.shown = undefined
     this.destination = null
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
@@ -889,6 +911,7 @@ export class CascadeLab extends LitElement {
       this.upcoming = undefined
       if (this.tour) {
         this.tour.advance()
+        this.shown = undefined
         // The first fraction of this hold can fall inside the callback
         // that completed the previous transition.
         this.advanceShot(this.tour.current, 0, this.tour.elapsedHold)
@@ -908,52 +931,60 @@ export class CascadeLab extends LitElement {
     this.lab.invalidate()
     this.requestUpdate()
   }
-  private readLink = async () => {
+  private readLink = async (change?: Event) => {
     const hash = location.hash
     if (this.sharing.follow(hash)) return
     if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
       if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
         const selected = await readTour(hash)
-        if (location.hash === hash && this.isConnected) this.playTour(selected)
+        if (location.hash !== hash || !this.isConnected) return
+        // A link followed later on replaces a scene, so keep the way back.
+        if (change) this.sharing.open({ title: selected.name, tour: selected })
+        else this.sharingHost.openTour(selected)
         return
       }
       const json = await readShare(hash)
       if (location.hash !== hash || !this.isConnected) return
-      this.applyShared(json)
+      if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json })
+      else this.applyShared(json)
     } catch {
       if (location.hash === hash) this.hint('This link is invalid or out of date.')
     }
   }
-  /** After quick presses of Next the player stands on a stop it passed over.
-   * Go back to the one on screen. */
-  private shownCue({ position, tour: { cues } }: TourPlayer) {
-    const steps = cues.findIndex((_, back) => sceneIndex(cues.at(position - back)!.scene) === this.index)
-    return steps < 0 ? position : (position - steps + cues.length) % cues.length
+  private session = () => JSON.stringify({ ...this.snapshot(), loaded: undefined })
+  /** What Reset all compares with, for the scene and both sides of a mix. */
+  private get sceneOwners() {
+    const mix = this.lab.crossfader
+    return [this.inputScene, ...(mix ? [mix.slot('A'), mix.slot('B')] : [])]
   }
-  private session = () => {
+  private snapshot() {
     const { tour } = this
     // Past the middle of a fade the next stop is already on screen.
     const arrived = !!tour?.next && this.track.arriving
-    return JSON.stringify({
+    return {
       scene: this.lab.json(),
       originalScene: this.originalScene,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
       tour: tour?.tour,
-      position: tour && (arrived ? (tour.position + 1) % tour.tour.cues.length : this.shownCue(tour)),
-      elapsed: arrived ? 0 : tour?.elapsedHold,
+      position: tour && (arrived ? (tour.position + 1) % tour.tour.cues.length : this.shown?.position ?? tour.position),
+      elapsed: arrived ? 0 : this.shown?.elapsed ?? tour?.elapsedHold,
       manual: tour?.manual,
       held: arrived ? undefined : tour?.held,
       presenting: this.presenting,
       options: this.options,
-    })
+      loaded: arrived ? [this.lab.settings] : this.loadedScenes.saved(this.sceneOwners),
+    }
   }
-  private restoreSession(snapshot: string) {
-    const state = JSON.parse(snapshot)
-    this.lab.applyScene(state.scene)
+  /** Takes the text kept over an update, or a snapshot from this page. */
+  private restoreSession(snapshot: string | object) {
+    const updated = typeof snapshot === 'string'
+    const state = updated ? JSON.parse(snapshot) : snapshot
+    this.lab.applyScene(state.scene, updated ? undefined : () => this.resetTrack())
     const mix = this.lab.crossfader
     this.inputScene = {}
+    this.loadedScenes.restore(this.sceneOwners, state.loaded)
     if (mix) {
       this.originalScene = typeof state.originalScene === 'string' ? state.originalScene : undefined
       this.mixCollapsed = state.mixCollapsed === true
@@ -964,9 +995,9 @@ export class CascadeLab extends LitElement {
     if (state.options) this.options = state.options
     // Updating from older previews keeps the live scene, but never resumes a
     // retired automatic show. Explicitly chosen named tours can continue.
-    if (state.tour && !state.gallery && !state.welcoming && state.tour.name !== 'Showcase') {
+    if (state.tour && !(updated && (state.gallery || state.welcoming || state.tour.name === 'Showcase'))) {
       try {
-        const player = new TourPlayer(parseTour(JSON.stringify(state.tour)), !!state.manual)
+        const player = new TourPlayer(updated ? parseTour(JSON.stringify(state.tour)) : state.tour, !!state.manual)
         if (!player.seek(state.position ?? 0, state.elapsed) || sceneIndex(player.current.scene) !== this.index)
           throw Error('Unavailable cue')
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()

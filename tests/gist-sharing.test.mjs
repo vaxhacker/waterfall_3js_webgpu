@@ -245,6 +245,25 @@ test('the largest packs are saved at once, and saving them again adds nothing', 
   assert.equal(saved(stop), saved({ ...stop }))
 })
 
+test('the flash warning covers what a morph adds between two quiet scenes', () => {
+  const quiet = m.presets.findIndex((_, i) => !m.sceneFlashes(m.preset(i)))
+  const still = { ...m.preset(quiet), routes: { lightning: 1 }, depthA: 0 }
+  const moving = { ...m.preset(quiet), routes: {}, depthA: 80 }
+  const stop = (settings, mode) => ({ scene: m.presets[quiet].name, hold: 6, mode, out: 1, in: 1, settings })
+  const tour = (loop, ...cues) => m.tourFlashes({ name: 'T', loop, cues })
+  for (const mode of ['Soft morph', 'Cascade morph']) assert.equal(tour(false, stop(still, mode), stop(moving, 'Cut')), true, mode)
+  for (const mode of ['Cut', 'Fade', 'Match']) assert.equal(tour(false, stop(still, mode), stop(moving, 'Cut')), false, mode)
+  assert.equal(tour(false, stop(moving, 'Cut'), stop(still, 'Soft morph')), false, 'the last stop has nowhere to go')
+  assert.equal(tour(true, stop(moving, 'Cut'), stop(still, 'Soft morph')), true, 'unless the tour loops')
+  const json = JSON.parse(scene(quiet))
+  const slot = ({ routes, depthA }) => ({ preset: m.presets[quiet].name, patch: { $mix: 1, routes, depthA } })
+  const mix = (a, b, mode) => m.readDocument(JSON.stringify({ ...json, crossfader: { a: slot(a), b: slot(b), position: 0, swapped: false, mode, shape: {}, seconds: 4, loop: false } })).scene.flashes
+  for (const pair of [[still, moving], [moving, still]]) {
+    assert.equal(mix(...pair, 'Soft morph'), true)
+    assert.equal(mix(...pair, 'Match'), false)
+  }
+})
+
 test('the flash warning covers mixes, mappings and macros', async () => {
   const quiet = m.presets.findIndex((_, i) => !m.sceneFlashes(m.preset(i)))
   const json = JSON.parse(scene(quiet))

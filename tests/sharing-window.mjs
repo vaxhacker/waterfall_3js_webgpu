@@ -20,12 +20,12 @@ export async function sharingFixture() {
         import { CascadeLab } from './src/main'
         import { tours } from './src/sim/tours'
         import { presets } from './src/sim/settings'
-        import { shareURL } from './src/sim/share'
+        import { entryCode, shareURL } from './src/sim/share'
         class SharingFixture extends CascadeLab {
           firstUpdated() { this.canvas = this.renderRoot.querySelector('canvas') }
         }
         customElements.define('sharing-fixture', SharingFixture)
-        window.catalog = { tours, shareURL, names: presets.map(p => p.name) }
+        window.catalog = { tours, entryCode, shareURL, names: presets.map(p => p.name) }
       `,
     },
     loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
@@ -379,6 +379,7 @@ export async function checkSharing(browser, script) {
   assert.deepEqual(small.errors, [])
   await small.context.close()
   await checkWayBack(browser, script, names)
+  await checkSteps(browser, script, names)
   console.log('Sharing window, gist answers, packs, short links and phone sizes passed')
 }
 
@@ -495,6 +496,192 @@ async function checkWayBack(browser, script, names) {
   await t.context.close()
 }
 
+/** Links, long sessions, repeated scenes and mapped volume on the way back.
+ * Each check runs on its own page. Name some to run only those. */
+export async function checkSteps(browser, script, names, only = []) {
+  const mapped = { routes: { audioLevel: 1 }, routeRanges: { audioLevel: { 1: { min: 100, max: 100, scale: 1, curve: 1 } } } }
+  const stop = (index, settings, more) => ({ scene: names[index], hold: 6, mode: 'Cut', out: 0, in: 0, ...more, ...(settings ? { settings } : {}) })
+  const checks = {
+    async 'a direct link'({ open, follow, back, edit, flow, page, shared, link }) {
+      await edit({ flow: 3.21 })
+      await open(shared(4, { flow: 5 }))
+      await edit({ flow: 5.55 })
+      await follow(await link(shared(7, { flow: 6 })))
+      assert.deepEqual(await flow(), [7, 6])
+      await back('Back')
+      assert.deepEqual(await flow(), [4, 5.55])
+      await follow('#t=' + await page.evaluate(() => window.catalog.entryCode(window.catalog.tours[0].name)))
+      await back('Back')
+      assert.deepEqual(await flow(), [4, 5.55])
+      await back('Back to mine')
+      assert.equal((await flow())[1], 3.21)
+      // A link followed first of all leads back as well.
+      await follow(await link(shared(7, { flow: 6 })))
+      await back('Back to mine')
+      assert.equal((await flow())[1], 3.21)
+    },
+    async 'a mapped volume'({ app, open, back, edit, shared }) {
+      await edit({ audioLevel: 10 })
+      await app.evaluate(el => Object.defineProperty(el.lab.audio, 'enabled', { configurable: true, get: () => true }))
+      const heard = () => app.evaluate(el => el.lab.live.audioLevel)
+      const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: 'M' + i, targets: i ? [] : [{ key: 'audioLevel', low: 100, high: 100, home: 100, at: 50, curve: 1 }] }))
+      const slot = { preset: names[7], patch: { $mix: 1, audioLevel: 100, ...mapped } }
+      const mix = { a: slot, b: slot, position: 0.5, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+      const base = await app.evaluate(el => el.lab.settings)
+      for (const text of [
+        shared(7, mapped), shared(7, { routes: { macro1: 1 }, macroMap }), shared(7, mapped, { crossfader: mix }),
+        JSON.stringify({ name: 'Loud', loop: true, cues: [stop(7, { ...base, ...mapped })] }),
+      ]) {
+        await open(text)
+        assert.equal(await heard(), 10, text.slice(0, 60))
+        await back('Back to mine')
+      }
+    },
+    async 'a tour named Showcase'({ app, open, back, shared }) {
+      await app.evaluate((el, tour) => el.playTour(tour), { name: 'Showcase', loop: true, cues: [stop(3), stop(6)] })
+      await open(shared(12))
+      await back('Back to mine')
+      assert.equal(await app.evaluate(el => el.tour?.tour.name), 'Showcase')
+    },
+    async 'clocks at their limit'({ app, open, back, edit, flow, base, shared }) {
+      await edit({ flow: 3.21 })
+      await open(shared(4, {}, { physics: { ...base.physics, signalTime: 1e6, time: 1e6, paused: false }, camera: { ...base.camera, clock: 1e6, arrival: 1e6 } }))
+      await edit({ flow: 5.55 })
+      await app.evaluate(({ lab: { sim, camera } }) => {
+        for (const [clocks, key] of [[sim, 'signalTime'], [sim, 'time'], [camera, 'clock'], [camera, 'arrival']]) clocks[key] += 1
+      })
+      await open(shared(7))
+      await back('Back')
+      assert.deepEqual(await flow(), [4, 5.55])
+      await back('Back to mine')
+      assert.equal((await flow())[1], 3.21)
+    },
+    async 'a step that cannot be restored'({ app, open, back, edit, flow, page, shared }) {
+      await edit({ flow: 3.21 })
+      await open(shared(4))
+      await app.evaluate(el => {
+        el.lab.camera.yaw = 1e9
+      })
+      await open(shared(7))
+      await back('Back')
+      assert.equal((await flow())[1], 3.21, 'the step before it opens instead')
+      assert.equal(await page.locator('go-back button').count(), 0)
+      // Nothing to go to leaves everything as it is, the button included.
+      await app.evaluate(el => {
+        el.lab.camera.yaw = 1e9
+      })
+      await open(shared(7))
+      await back('Back to mine')
+      assert.equal((await flow())[0], 7)
+      assert.equal(await page.locator('go-back button').count(), 2)
+    },
+    async 'copies of one scene'({ app, open, back, shared }) {
+      const base = await app.evaluate(el => el.lab.settings)
+      const cues = [[1, 9], [2, 3], [3, 5], [4, 6]].map(([flow, hold]) => ({ ...stop(3, { ...base, flow }), hold }))
+      await app.evaluate((el, cues) => {
+        el.playTour({ name: 'Copies', loop: true, cues })
+        for (let i = 0; i < 40; i++) el.advanceTour(0.05)
+        el.leaveFor(2)
+      }, cues)
+      await open(shared(12))
+      await back('Back to mine')
+      const now = await app.evaluate(el => [el.tour.position, el.lab.settings.flow, Math.round(el.tour.elapsedHold * 100) / 100])
+      assert.deepEqual(now, [0, 1, 2])
+    },
+    async 'Reset all'({ app, open, back, edit, page, shared }) {
+      const original = () => app.evaluate(async el => {
+        await el.updateComplete
+        return el.loadedScene.flow
+      })
+      await edit({ flow: 3.21 })
+      await open(shared(4, { flow: 5 }))
+      assert.equal(await original(), 5)
+      await edit({ flow: 5.55 })
+      await open(shared(7, { flow: 6 }))
+      await back('Back')
+      assert.equal(await original(), 5)
+      const side = (index, flow) => ({ preset: names[index], patch: { $mix: 1, flow } })
+      await open(shared(4, { flow: 5 }, { crossfader: { a: side(4, 5), b: side(5, 7), position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false } }))
+      assert.equal(await original(), 5)
+      await app.evaluate(el => el.setEdited({ ...el.editable, flow: 5.5 }))
+      await open(shared(7))
+      await back('Back')
+      assert.equal(await original(), 5)
+      await page.locator('go-back').waitFor()
+    },
+    async 'the tour library'({ app, page }) {
+      const base = await app.evaluate(el => el.lab.settings)
+      const quiet = { ...base, lightning: 0 }
+      const show = settings => page.evaluate(async cues => {
+        const preview = document.createElement('tour-preview')
+        let started = 0
+        Object.assign(preview, { tour: { name: 'T', loop: true, cues }, renderer: () => (started++, () => {}) })
+        document.body.append(preview)
+        await preview.updateComplete
+        await new Promise(done => setTimeout(done, 400))
+        const label = !!preview.shadowRoot.querySelector('.warning')
+        preview.remove()
+        return [label, started]
+      }, [stop(3, settings), stop(3, quiet)])
+      assert.deepEqual(await show(quiet), [false, 1])
+      assert.deepEqual(await show({ ...quiet, routes: { lightning: 1 }, depthA: 50 }), [true, 0])
+    },
+    async 'a long tour'({ app, open, back, page, shared }) {
+      const text = JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({ ...stop(3 + i % 2), patch: { $mix: 1, flow: 1 + i / 1000 } })) })
+      await open(text)
+      await page.evaluate(() => {
+        window.longest = 0
+        const write = JSON.stringify
+        JSON.stringify = (...args) => {
+          const text = write(...args)
+          window.longest = Math.max(window.longest, text?.length ?? 0)
+          return text
+        }
+      })
+      await open(shared(7))
+      await back('Back')
+      assert.deepEqual(await app.evaluate(el => [el.tour?.tour.cues.length, el.tour?.tour.cues[1999].settings.flow]), [2000, 2.999])
+      const longest = await page.evaluate(() => window.longest)
+      assert.ok(longest < 1e6, `going back wrote ${longest} characters at once`)
+    },
+  }
+  const failed = []
+  for (const [name, check] of Object.entries(checks)) {
+    if (only.length && !only.includes(name)) continue
+    const t = await openSharing(browser, script, wide)
+    const { app, page, button } = t
+    const base = JSON.parse(await app.evaluate(el => el.lab.json()))
+    const tools = {
+      ...t, base,
+      edit: patch => app.evaluate((el, patch) => el.setEdited({ ...el.editable, ...patch }), patch),
+      flow: () => app.evaluate(el => [el.lab.index, el.lab.settings.flow]),
+      back: name => button(name).click(),
+      shared: (index, settings = {}, more = {}) => JSON.stringify({ ...base, preset: names[index], settings: { ...base.settings, ...settings }, ...more }),
+      link: text => app.evaluate(async (el, text) => new URL(await window.catalog.shareURL(text, location.href)).hash, text),
+      follow: hash => app.evaluate(async (el, hash) => {
+        history.replaceState(null, '', hash)
+        await el.readLink(new HashChangeEvent('hashchange'))
+      }, hash),
+      async open(text) {
+        await button('Share or open').first().click()
+        await page.getByRole('tab', { name: 'Open', exact: true }).click()
+        await t.look(text)
+        await button('Open', page.locator('open-panel')).click()
+        await page.locator('scene-sharing dialog').waitFor({ state: 'hidden' })
+      },
+    }
+    page.setDefaultTimeout(8000)
+    try {
+      await check(tools)
+      assert.deepEqual(t.errors, [])
+    } catch (error) {
+      failed.push(`${name}: ${String(error.message).slice(0, 400)}`)
+    }
+    await t.context.close()
+  }
+  assert.deepEqual(failed, [])
+}
+
 /** The touch plan: 44 px targets, 16 px fields, nothing cut off sideways. */
 async function checkTargets(page, label) {
   const problems = await page.locator('scene-sharing dialog').evaluate(dialog => {
@@ -523,7 +710,14 @@ async function checkTargets(page, label) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try {
-    await checkSharing(browser, await sharingFixture())
+    const script = await sharingFixture()
+    if (process.argv.includes('--steps')) {
+      const t = await openSharing(browser, script, wide)
+      const names = await t.page.evaluate(() => window.catalog.names)
+      await t.context.close()
+      await checkSteps(browser, script, names, process.argv.slice(process.argv.indexOf('--steps') + 1))
+      console.log('Steps back passed')
+    } else await checkSharing(browser, script)
   } finally {
     await browser.close()
   }

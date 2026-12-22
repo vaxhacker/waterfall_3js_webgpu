@@ -25,9 +25,9 @@ export interface SharingHost {
   scene: () => string
   openScene: (json: string) => void
   openTour: (tour: Tour) => void
-  /** Everything needed to come back: scene, mix, and the tour playing. */
-  session: () => string
-  restore: (session: string) => void
+  /** Remembers the scene, mix and tour playing. The function it returns brings
+   * them back, or returns false and leaves everything as it is. */
+  session: () => () => boolean
 }
 
 /** The Share window. It owns the way back; the app only applies scenes. */
@@ -50,7 +50,7 @@ export class SceneSharing extends LitElement {
   /** Counts openings, so the window reads the saved tours afresh. */
   declare private visit: number
   /** The way back, own scene first. Each step keeps the edits made on it. */
-  declare private trail: readonly { session: string; opened: string | undefined }[]
+  declare private trail: readonly { restore: () => boolean; opened: string | undefined }[]
 
   constructor() {
     super()
@@ -92,21 +92,25 @@ export class SceneSharing extends LitElement {
     if (location.hash.startsWith('#gist=')) history.replaceState(null, '', location.pathname + location.search)
   }
   private apply = ({ detail }: CustomEvent<OpenRequest>) => {
-    const before = this.host.session()
-    if ('scene' in detail) this.host.openScene(detail.scene)
-    else this.host.openTour(detail.tour)
-    // Without a notice there is no way back yet, so this one is their own.
-    this.trail = [...(this.opened === undefined ? [] : this.trail), { session: before, opened: this.opened }]
-    this.opened = detail.title || 'the shared scene'
+    this.open(detail)
     this.panel.reset()
     this.dialog.close()
   }
+  /** Opens something shared and keeps the way back. */
+  open(request: OpenRequest) {
+    const restore = this.host.session()
+    if ('scene' in request) this.host.openScene(request.scene)
+    else this.host.openTour(request.tour)
+    // Without a notice there is no way back yet, so this one is their own.
+    this.trail = [...(this.opened === undefined ? [] : this.trail), { restore, opened: this.opened }]
+    this.opened = request.title || 'the shared scene'
+  }
   private goBack = () => {
-    const step = this.trail.at(-1)
-    if (!step) return
-    this.trail = this.trail.slice(0, -1)
-    this.opened = step.opened
-    this.host.restore(step.session)
+    // A step that cannot come back must not block the ones before it.
+    const place = this.trail.findLastIndex(step => step.restore())
+    if (place < 0) return
+    this.opened = this.trail[place]!.opened
+    this.trail = this.trail.slice(0, place)
   }
 
   protected override render() {
