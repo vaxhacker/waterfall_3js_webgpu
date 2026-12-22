@@ -1536,9 +1536,9 @@ export class CascadeLab extends LitElement {
     if (!this.popup && !(target instanceof HTMLInputElement) &&
         !(target instanceof HTMLSelectElement) && !(target instanceof HTMLTextAreaElement) &&
         !(target instanceof HTMLElement && target.isContentEditable) &&
-        !e.composedPath().some((el) => el instanceof HTMLElement &&
+        !path.some((el) => el instanceof HTMLElement &&
           (el === this.studio || el === this.recorder || el === this.replay ||
-           el.matches('scene-probe, [role="slider"], [role="listbox"], [role="tablist"], [role="spinbutton"]')))) {
+           el.matches('studio-window, scene-probe, [role="slider"], [role="listbox"], [role="tablist"], [role="spinbutton"]')))) {
       const key = e.key.toLowerCase()
       if (!this.tour && !this.lab.crossfader && (key === 'arrowleft' || key === 'arrowright')) {
         e.preventDefault()

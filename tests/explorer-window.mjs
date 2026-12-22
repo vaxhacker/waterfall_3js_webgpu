@@ -35,8 +35,13 @@ export async function checkExplorerWindow(page) {
     assert.equal(await index(), start, 'Tags must not switch scenes')
     assert.equal(await app.evaluate((el) => el.editable.flow), 9.5, 'the edit survives navigation in Tags')
   }
+  await w.getByRole('button', { name: 'Close Explorer' }).press('ArrowRight')
+  assert.equal(await index(), start, 'the title bar belongs to the window, too')
   await tab('Changed 1').click()
-  await x.getByText('1 setting changed since').waitFor()
+  await x.getByText('1 setting changed since').click()
+  await page.keyboard.press('ArrowLeft')
+  assert.equal(await index(), start, 'clicking plain text must not send arrow keys to the scene')
+  assert.equal(await app.evaluate((el) => el.editable.flow), 9.5)
   await x.getByRole('button', { name: 'Reset all' }).click()
   await tab('Changed').waitFor()
 
