@@ -34,7 +34,7 @@ export class MacroLookPicker extends LitElement {
     super()
     // Escape closes this sheet. Left alone, it would go on to close the window.
     this.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !this.sheet.matches(':popover-open')) return
+      if (event.key !== 'Escape' || !this.open) return
       event.preventDefault()
       event.stopPropagation()
       this.sheet.hidePopover()
@@ -51,6 +51,7 @@ export class MacroLookPicker extends LitElement {
   private closing() {
     if (this.sheet.contains(this.shadowRoot!.activeElement))
       focusWindow(this.renderRoot.querySelector<HTMLElement>('.trigger')!)
+    this.closed()
   }
   private closed() {
     this.watching?.abort()
@@ -161,13 +162,13 @@ export class MacroLookPicker extends LitElement {
         @beforetoggle=${(event: ToggleEvent) => {
           // The menus inside are popovers of their own.
           if (event.target !== event.currentTarget) return
+          // Closing cannot wait for the toggle event. That comes some time
+          // after the sheet has gone, or never when it is opened again.
           if (event.newState === 'open') this.opening()
           else this.closing()
         }}
         @toggle=${(event: ToggleEvent) => {
-          if (event.target !== event.currentTarget) return
-          if (event.newState === 'open') void this.opened()
-          else this.closed()
+          if (event.target === event.currentTarget && event.newState === 'open') void this.opened()
         }}>
         ${this.open ? html`<header>
             <h2>Panel look</h2><small id="chosen">${look ? name : `Automatic · ${name}`}</small>

@@ -44,9 +44,6 @@ export interface Writing {
    * pen. Overlaps stay separate shapes, so ink can darken where they cross. */
   strokes: string[]
   width: number
-  /** Top and bottom of the ink at the letter's own scale. */
-  top: number
-  bottom: number
 }
 
 type Point = [x: number, y: number]
@@ -70,20 +67,22 @@ function letter(source: string): Letter {
  * alphabet. Callers then set the whole name in the system's own type. */
 function spell(name: string, letters: Pen['letters']) {
   const book = letters === 'Machine' ? machine : hand
-  const cased = letters === 'Print' ? name : name.toUpperCase()
-  const out: { glyph: string; mark?: string }[] = []
-  for (const sign of cased) {
-    for (const plain of aliases[sign] ?? sign) {
-      const [base = '', ...marks] = plain.normalize('NFD')
-      if (base === ' ') {
-        out.push({ glyph: '' })
-        continue
-      }
-      const glyph = book[base]
-      if (glyph === undefined) return
-      const mark = marks.length ? accents[marks[0]!] : undefined
-      if (marks.length && mark === undefined) return
-      out.push(mark ? { glyph, mark } : { glyph })
+  const plain = [...name].map(sign => aliases[sign] ?? sign).join('')
+  const cased = letters === 'Print' ? plain : plain.toUpperCase()
+  const out: { sign: string; glyph: string; mark?: string }[] = []
+  // An accent can arrive joined to its letter or as a sign of its own.
+  for (const [, sign = '', marks = ''] of cased.normalize('NFD').matchAll(/(\P{M}|^)(\p{M}*)/gu)) {
+    if (sign === ' ') {
+      out.push({ sign, glyph: '' })
+      continue
+    }
+    const glyph = book[sign]
+    if (glyph === undefined) return
+    if (!marks) out.push({ sign, glyph })
+    else {
+      const mark = accents[marks]
+      if (mark === undefined) return
+      out.push({ sign, glyph, mark })
     }
   }
   return out
@@ -122,15 +121,16 @@ const thread = (line: Point[]) => 'M' + line.map(p => `${round(p[0])} ${round(p[
 
 /** Give a centre line the width of the tip that drew it. */
 function ink(line: Point[], pen: Pen, random: () => number) {
-  if (pen.even) return thread(line)
   const { width, flat = 1, hold = 35, pool = 0, flick = 1 } = pen
   const tip = hold * Math.PI / 180
   const last = line.length - 1
   const first = line[0]!, end = line[last]!
   const span = line.reduce((sum, p, i) => i ? sum + Math.hypot(p[0] - line[i - 1]![0], p[1] - line[i - 1]![1]) : 0, 0)
+  const x = (first[0] + end[0]) / 2, y = (first[1] + end[1]) / 2
+  // The square ends of a stencil leave nothing of a dot, so it is cut square.
+  if (pen.even) return thread(pen.bridges && span < 5 ? [[x - width / 2, y], [x + width / 2, y]] : line)
   // A dot is a tip set down and lifted.
   if (span < width * 0.7) {
-    const x = (first[0] + end[0]) / 2, y = (first[1] + end[1]) / 2
     const r = width * (0.58 + 0.08 * random())
     return `M${round(x - r)} ${round(y)}a${round(r)} ${round(r)} 0 1 0 ${round(2 * r)} 0a${round(r)} ${round(r)} 0 1 0 ${round(-2 * r)} 0Z`
   }
@@ -167,32 +167,41 @@ function ink(line: Point[], pen: Pen, random: () => number) {
     `Q${round(p[0])} ${round(p[1])} ${middle(p, ring[(i + 1) % ring.length]!)}`).join('') + 'Z'
 }
 
-/** Open a closed shape where a stencil needs a bridge to hold its middle.
- * Only the part of the line below the given height is cut. */
-function bridge(line: Point[], x: number, gap: number, below: number) {
+/** The closed letters a stencil has to hold together, and the heights between
+ * which each may be cut. The peak of an A, the slope of a 4, the arc of a 6
+ * and the tail of a 9 stay in one piece. */
+type Cut = readonly [from: number, to: number]
+const anywhere: Cut = [-Infinity, Infinity]
+const cuts: Readonly<Record<string, Cut>> = {
+  A: [40, Infinity], B: anywhere, D: anywhere, O: anywhere, P: anywhere, Q: anywhere, R: anywhere,
+  Ø: anywhere, 0: anywhere, 4: [50, Infinity], 6: [35, Infinity], 8: anywhere, 9: [-Infinity, 65],
+}
+/** Open a closed shape where a stencil needs a bridge to hold its middle. */
+function bridge(line: Point[], x: number, gap: number, [from, to]: Cut) {
   const pieces: Point[][] = []
+  const left = x - gap, right = x + gap
+  const level = (p: Point) => p[1] >= from && p[1] <= to
   let run: Point[] = []
-  if (line.some(p => p[1] < below)) return [line]
   line.forEach((p, i) => {
     const before = line[i - 1]
     if (before) {
       // Cut at the exact edge of the gap, not at the nearest sample.
-      for (const edge of before[0] < p[0] ? [x - gap, x + gap] : [x + gap, x - gap]) {
-        if ((before[0] - edge) * (p[0] - edge) < 0) {
-          const t = (edge - before[0]) / (p[0] - before[0])
-          const cut: Point = [edge, before[1] + t * (p[1] - before[1])]
-          if (run.length) { run.push(cut); pieces.push(run); run = [] } else run = [cut]
-        }
+      for (const edge of before[0] < p[0] ? [left, right] : [right, left]) {
+        if ((before[0] < edge) === (p[0] < edge)) continue
+        const t = (edge - before[0]) / (p[0] - before[0])
+        const cut: Point = [edge, before[1] + t * (p[1] - before[1])]
+        if (!level(cut)) continue
+        if (run.length) { run.push(cut); pieces.push(run); run = [] } else run = [cut]
       }
     }
-    if (Math.abs(p[0] - x) > gap) run.push(p)
+    if (p[0] < left || p[0] >= right || !level(p)) run.push(p)
   })
   pieces.push(run)
   return pieces.filter(piece => piece.length > 1)
 }
-const closed = new Set('ABDOPQR04689')
-/** An A keeps its peak. Its bar is the stroke that opens. */
-const barAt = 40
+
+/** Small letters that leave room above them, where their marks belong. */
+const short = /[acegijm-suv-z]/
 
 /** Write a name. The seed fixes every accident of the hand. */
 export function write(name: string, pen: Pen, seed: string): Writing | undefined {
@@ -201,11 +210,12 @@ export function write(name: string, pen: Pen, seed: string): Writing | undefined
   const { wander = 0, slant = 0, set = 1, track = pen.letters === 'Machine' ? 24 : 0 } = pen
   const random = dice(seed)
   const swing = (reach: number) => (random() * 2 - 1) * reach * wander
-  const signs = [...(pen.letters === 'Print' ? name : name.toUpperCase())]
   const strokes: string[] = []
   const margin = pen.width / 2
-  let x = margin, top = 0, bottom = 100
-  spelling.forEach(({ glyph, mark }, i) => {
+  // A heavy pen has to keep a mark further from its letter.
+  const clear = Math.max(0, pen.width - 13)
+  let x = margin
+  spelling.forEach(({ sign, glyph, mark }) => {
     if (!glyph) {
       // Words must stay apart when the letters are squeezed together.
       x += ((pen.letters === 'Print' ? 40 : 50) + swing(6)) * (1 + set) / 2 + track * 0.4
@@ -219,24 +229,20 @@ export function write(name: string, pen: Pen, seed: string): Writing | undefined
       const y = 100 - (100 - py) * tall + drop + swing(2.1)
       return [x + px * wide + (100 - y) * lean + swing(2.1), y]
     }
-    const all = mark ? [...lines, ...letter(mark).strokes.map(line =>
-      line.replace(/(-?\d+) (-?\d+)/g, (_, a: string, b: string) =>
-        `${Number(a) + advance / 2} ${Number(b) + (/[a-z]/.test(signs[i] ?? '') ? 40 : 0)}`))] : lines
-    for (const source of all) {
+    const cut = pen.bridges && cuts[sign]
+    // An accent takes the place of the dot on an i.
+    for (const source of mark && /[ij]/.test(sign) ? lines.slice(0, 1) : lines) {
       const line = trace(source, place)
-      const pieces = pen.bridges && closed.has(signs[i] ?? '')
-        ? bridge(line, x + advance * wide / 2, 7, signs[i] === 'A' ? barAt : -Infinity) : [line]
-      for (const piece of pieces) {
-        strokes.push(ink(piece, pen, random))
-        for (const [, y] of piece) {
-          top = Math.min(top, y - margin)
-          bottom = Math.max(bottom, y + margin)
-        }
-      }
+      for (const piece of cut ? bridge(line, x + advance * wide / 2, 7, cut) : [line]) strokes.push(ink(piece, pen, random))
+    }
+    if (mark) {
+      const over = ([px, py]: Point) => place([px + advance / 2,
+        py > 50 ? py + clear : py - clear + (short.test(sign) ? 40 : 0)])
+      for (const source of letter(mark).strokes) strokes.push(ink(trace(source, over), pen, random))
     }
     x += advance * wide + track
   })
-  return { strokes, width: x - track + margin, top, bottom }
+  return { strokes, width: x - track + margin }
 }
 
 /** One quick line under a word, from the same pen. */

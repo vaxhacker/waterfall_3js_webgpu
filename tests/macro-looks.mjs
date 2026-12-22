@@ -280,6 +280,17 @@ async function picker(page, rack) {
   // Closed, it leaves the key to the window again.
   await page.keyboard.press('Escape')
   assert.equal(await page.evaluate(() => window.escaped), 1)
+  // The button explains itself again the moment the sheet goes, however busy
+  // the computer is, and a sheet opened again straight away is complete.
+  assert.deepEqual(await button.evaluate(async (node) => {
+    const root = node.getRootNode(), found = []
+    for (const show of [true, false, true, false]) {
+      root.querySelector('#sheet').togglePopover(show)
+      await root.host.updateComplete
+      found.push([!!window.model.controlHint(node), root.querySelectorAll('[role=option]').length > 1])
+    }
+    return found
+  }), [[false, true], [true, false], [false, true], [true, false]])
   // It opens at the look in use, however far down the list that is.
   await rack.evaluate(() => dress({ wallpaper: 'Capsule', control: 'Selector', label: 'Silkscreen' }))
   await button.click()
