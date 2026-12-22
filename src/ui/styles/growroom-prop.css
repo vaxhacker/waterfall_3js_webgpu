@@ -1,0 +1,11 @@
+/* Shared by the small things that stand in the Growroom. The room sets their width. */
+:host {
+  display: block;
+  pointer-events: none;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}

@@ -148,6 +148,21 @@ function controller() {
   return { shell, lab }
 }
 
+test('planting a new bank goes to the worker, so the page never waits for it', () => {
+  const { shell, lab } = controller()
+  const sent = []
+  lab.prepareSwitch = settings => sent.push([settings.hempForm, settings.plantLayout, settings.foliage])
+  const tune = detail => shell.change({ detail })
+  const { plantLayout } = lab.settings
+  tune({ hemp: 80, hempHeight: 1.4 })
+  assert.deepEqual(sent, [])
+  tune({ hempForm: 'Indica' })
+  tune({ plantLayout: 'Cultivated' })
+  tune({ foliage: false })
+  tune({ foliage: true })
+  assert.deepEqual(sent, [['Indica', plantLayout, true], ['Indica', 'Cultivated', true], ['Indica', 'Cultivated', true]])
+})
+
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
   const edited = { ...m.preset(0), timeScale: 0.375 }
   const scene = m.sceneJSON(edited, new m.CameraRig(), new m.Simulation(), 0)
