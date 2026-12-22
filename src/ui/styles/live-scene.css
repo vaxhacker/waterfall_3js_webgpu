@@ -1,0 +1,13 @@
+:host { display: block; position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: linear-gradient(#2c4c69, #47708a); }
+.wait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 10px;
+  text-align: center;
+  color: #d5e2ec;
+  font: 13px/1.3 Arial, Helvetica, sans-serif;
+}
+scene-thumb, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+canvas:not([data-time]) { visibility: hidden; }

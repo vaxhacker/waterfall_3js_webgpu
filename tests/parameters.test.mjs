@@ -75,6 +75,12 @@ test('ALT4R owns the existing altar and glow along with the engraving controls',
   }
 })
 
+test('Explorer finds the same solar controls by their Encascada and Orrery labels', () => {
+  for (const name of ['Height of the sun', 'Sun height', 'Sun elevation'])
+    assert.equal(searchSettings(name)[0], 'elevation', name)
+  assert.equal(searchSettings('Sun bearing')[0], 'sun')
+})
+
 test('Beamz keeps the old inspector names, lamp prefixes and new direct labels searchable', () => {
   for (const [name, key] of [
     ['Beamz', 'keyPower'], ['World Key light Beam & aim Beam half-angle', 'keyCone'],

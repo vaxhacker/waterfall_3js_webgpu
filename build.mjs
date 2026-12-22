@@ -66,6 +66,9 @@ if (balanceTest) {
       outfile: undefined,
       outdir: destination,
       entryNames: 'app-[hash]',
+      format: 'esm',
+      splitting: true,
+      chunkNames: '[name]-[hash]',
     }),
     build({
       ...options,
@@ -89,10 +92,16 @@ if (balanceTest) {
   const workerName = 'terrain-' + createHash('sha256').update(workerCode).digest('hex').slice(0, 12) + '.js'
   await writeFile(destination + '/' + workerName, workerCode)
   const outputs = Object.keys(site.metafile.outputs).map((file) => file.slice(destination.length + 1))
-  const script = outputs.find((file) => file.endsWith('.js'))
+  const script = outputs.find((file) => file.startsWith('app-') && file.endsWith('.js'))
   const starter = outputs.find((file) => file.startsWith('assets/start-'))
   const geometry = outputs.find((file) => file.startsWith('assets/field-'))
   if (!script || !starter || !geometry) throw Error('Missing startup assets')
+  // The main script and its static dependencies start together. An app
+  // reached only through import() stays out of the initial download.
+  const preloads = site.metafile.outputs[`${destination}/${script}`].imports
+    .filter(({ kind }) => kind === 'import-statement')
+    .map(({ path }) => `<link rel="modulepreload" href="${path.slice(destination.length + 1)}">`)
+    .join('')
   const marker = '<script defer src="app.js"></script>'
   const audio = Object.fromEntries(
     await Promise.all(
@@ -150,7 +159,7 @@ if (balanceTest) {
     'dist/index.html',
     siteHTML.replace(
       marker,
-      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="image" href="${starter}"><script defer src="${script}"></script><script>${opening}</script>`,
+      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="image" href="${starter}">${preloads}<script type="module" src="${script}"></script><script>${opening}</script>`,
     ),
   )
   await writeFile(

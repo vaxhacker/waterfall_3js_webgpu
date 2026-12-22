@@ -1,0 +1,11 @@
+:host { display: block; min-width: 0; min-height: 0; height: 100%; color: #000; font: 12px/1.35 Arial, Helvetica, sans-serif; }
+.page { display: grid; grid-template-rows: auto minmax(230px, 1fr) minmax(74px, auto); gap: 10px; min-width: 0; min-height: 0; padding: 10px; }
+.keys { display: grid; grid-template-columns: auto 160px minmax(180px, 1fr); gap: 16px; align-items: end; }
+.empty { display: grid; place-items: center; margin: 0; background: #fffdf2; box-shadow: var(--desk-field); }
+.card { max-height: 160px; overflow: auto; padding: 10px 12px; background: #fffdf2; box-shadow: var(--desk-field); }
+@container book (max-width: 700px) {
+  .page { grid-template-columns: minmax(0, 1fr); }
+  .keys { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  scale-bars { height: 330px; }
+  .card { max-height: none; }
+}

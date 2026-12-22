@@ -1,0 +1,53 @@
+:host { display: block; pointer-events: none; }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+path { fill: none; stroke: #000; stroke-width: 1px; vector-effect: non-scaling-stroke; }
+/* A pale edge keeps a black line readable over dark rock. */
+.edge { stroke: #ffffffb8; stroke-width: 3px; }
+.chosen path { stroke: #800000; stroke-width: 2px; }
+.chosen .edge { stroke: #fff; stroke-width: 5px; }
+i {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  margin: -2.5px;
+  border-radius: 50%;
+  background: #000;
+  box-shadow: 0 0 0 1px #ffffffc7;
+}
+i.chosen { background: #c00000; box-shadow: 0 0 0 2px #fff; }
+ol { list-style: none; margin: 0; padding: 0; }
+li { position: absolute; width: max-content; transform: translate(-50%, -50%); }
+button {
+  appearance: none;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  font: 700 12px/1.1 Arial, Helvetica, sans-serif;
+  color: #000;
+  background: #fff;
+}
+b { display: none; }
+button:hover { color: #0000c0; }
+button[aria-pressed="true"] { color: #800000; text-decoration: underline; }
+:focus-visible { outline: 1px dotted #000; outline-offset: -1px; }
+/* On a small plate the number is enough; the caption gives the name. */
+@container plate (max-width: 520px) {
+  span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  button { padding: 0; min-width: 24px; justify-content: center; background: none; }
+  b {
+    display: grid;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    font-size: 11px;
+    background: #fff;
+    box-shadow: 0 0 0 1px #000;
+  }
+  button[aria-pressed="true"] b { color: #fff; background: #800000; }
+}

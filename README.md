@@ -80,6 +80,8 @@ Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change
 
 Shape the receiving pool in **Simulation → Fluid → Pool & shoreline**. To calm the surface without turning down the falls, lower **Surface swell** here and **Impact impulse** under **Hydrodynamics**.
 
+Look up a waterfall in **Apps → [Encascada](docs/ENCASCADA.md)**. Its 83 articles cover 65 real falls and how waterfalls form and work. Drag the notch under Niagara until the cap breaks, or lower the sun until a bow stands in the spray. Then load the matching scene.
+
 Keep a note about the shot in **Apps → DITT0**. Each preset has one editable document stored in this browser. Your private text stays out of shared links and exports.
 
 ## Three ways to see the falls

@@ -1,0 +1,673 @@
+import type { Entry } from './entry'
+
+const falling: Entry = {
+  id: 'falling',
+  title: 'Falling water',
+  subject: 'water',
+  summary: 'How long water takes to come down, how hard it lands, and what the air does to it.',
+  text: [
+    {
+      title: 'Faster all the way down',
+      text: [
+        'Every second a falling thing gains another 9.8 m/s. With no air in the way, water off the 51 m [Horseshoe Falls](niagara) would land after 3.2 seconds at 114 km/h. Off [Kaieteur](kaieteur), 226 m high, it would take 6.8 seconds and land at 240. Weight makes no difference. A stone and a river would come down side by side.',
+      ],
+    },
+    {
+      title: 'Then the air pushes back',
+      text: [
+        'The push of the air grows with the square of the speed, and a small drop has little weight for the area it shows to the air. Within a few meters it reaches a steady speed and gains no more. A 1 mm drop settles at about 4 m/s. The largest raindrops reach about 10. Bigger ones flatten in the wind of their own fall and burst.',
+        'So a high, thin fall does not land like a hammer. A 3 mm drop would take 102 seconds to come down the 807 m plunge of [Angel Falls](angel). Without air it would take 13. The [Staubbach](staubbach) breaks into spray, and the wind often carries it away.',
+      ],
+    },
+    {
+      title: 'Why a big river lands hard',
+      text: [
+        'Size is what beats the air. A lump of water 10 cm across could reach nearly 40 m/s if it held together. In a thick sheet the outside breaks up first and takes the wind, and the middle keeps more of its speed. That is how a great river comes to dive into its [plunge pool](plunge-pool).',
+      ],
+    },
+    {
+      title: 'Where the energy goes',
+      text: [
+        'Falling water has to give up its energy at the foot. It goes into churning, [sound](sound) and, in the end, heat. There is little to feel. The water would warm by about a quarter of a degree for every 100 m.',
+        'A turbine gets in first and takes the energy as [electricity](hydropower).',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'With no air',
+      formula: 'free-fall',
+      text: [
+        'The water starts from rest and nothing slows it. For H = 51 m, v = √(2 × 9.81 × 51) = 31.6 m/s and t = √(2 × 51 / 9.81) = 3.2 s. This is the upper limit for water that starts from rest. Mass has canceled out.',
+      ],
+    },
+    {
+      title: 'A single drop',
+      formula: 'drop-speed',
+      text: [
+        'David Atlas and others fitted this curve in 1973 to drops timed in a laboratory in 1949. A 1 mm drop gives 9.65 − 10.3 × e^−0.6 = 4.0 m/s, and a 3 mm drop 7.9. The diagram stops at 6 mm, which is our own limit for a drop that lasts.',
+        'A 3 mm drop is within 5 percent of its steady speed after 7.5 m. From there on height adds time and no speed.',
+      ],
+    },
+    {
+      title: 'A lump of water',
+      formula: 'drag',
+      text: [
+        'Above 6 mm the diagram treats the water as a loose lump with a drag coefficient of 0.75. That value was chosen to meet the drop curve and is not a measurement. A lump 0.1 m across gives √(4 × 1,000 × 9.81 × 0.1 / (3 × 1.2 × 0.75)) = 38 m/s.',
+      ],
+    },
+    {
+      title: 'Left out',
+      text: [
+        'Drops split and join on the way down. A big fall drags air with it, so drops inside it meet less wind than a drop alone. The water leaves the lip with some speed of its own, and thin mountain air holds it back less. Nothing here says when a sheet breaks up. No measured rule was found that fits falls of all sizes.',
+      ],
+    },
+  ],
+  diagram: 'falling',
+  scenes: ['Angel Falls'],
+  see: ['spray', 'plunge-pool', 'measuring', 'angel', 'staubbach'],
+  sources: [
+    { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
+    { title: 'Trickle-down theory: how raindrops form', publisher: 'Scientific American', url: 'https://www.scientificamerican.com/article/raindrop-size-physics/' },
+    { title: 'Raindrop fall velocities from an optical array probe and 2-D video disdrometer', publisher: 'Atmospheric Measurement Techniques', url: 'https://amt.copernicus.org/articles/11/1377/2018/' },
+    { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
+  ],
+}
+
+const discharge: Entry = {
+  id: 'discharge',
+  title: 'How much water',
+  subject: 'water',
+  summary: 'Width, depth and speed make a river’s flow. The edge of a fall changes all three.',
+  text: [
+    {
+      title: 'One second of river',
+      text: [
+        'Flow is the volume of water that goes by in a second. Multiply the width of a river by its depth and its speed. The [Rhine Falls](rhine) are 150 m wide. At the average flow of 366 m³/s the sums below put the water at the edge about 0.6 m deep, moving at 4 m/s.',
+        'Held as a single cube, one second of the Rhine would stand 7.2 m high. One second of the [Niagara River](niagara) would stand 18 m, and the Congo at [Inga](inga) 34.',
+      ],
+    },
+    {
+      title: 'How it is measured',
+      text: [
+        'Nobody can put a bucket under a river. Hydrologists divide the river into strips from bank to bank and measure depth and speed in each. They do that at high water and low. After that a gauge only has to read the height of the surface, and a table turns height into flow.',
+        'Many falls have no gauge near them. Where a figure here comes from another place or a short record, the note beside it says so.',
+      ],
+    },
+    {
+      title: 'What the edge does',
+      text: [
+        'A river that is about to go over an edge speeds up and gets thinner. There is nothing downstream to hold it. At the lip it runs at about seven tenths of the depth it had a little way back.',
+        'Where the banks squeeze a river it must run deeper or faster, or both. The Nile goes through a gap 6 to 8 m wide at [Murchison Falls](murchison).',
+      ],
+    },
+    {
+      title: 'How far out it lands',
+      text: [
+        'Water that leaves the lip quickly lands farther from the cliff. By the sums below, water leaving the Horseshoe at its average flow comes down some 15 m out. That is one reason there can be open air [behind a fall](behind-the-fall).',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Flow',
+      formula: 'discharge',
+      text: [
+        'For the Rhine Falls 150 m × 0.61 m × 4.0 m/s = 366 m³/s. The bed is taken as a plain rectangle and the depth and speed as averages. They come from the rule under the next heading and were not measured.',
+      ],
+    },
+    {
+      title: 'Depth at the edge',
+      formula: 'critical-depth',
+      text: [
+        'A calm river passes through one particular depth just before a free edge, where its flow carries the least energy. Hunter Rouse measured the depth at the edge itself in the 1930s and found 0.715 of that.',
+        'Take 90 percent of the daytime treaty flow over the 670 m crest of the Horseshoe: q = 0.90 × 2,832 / 670 = 3.80 m²/s. Then the critical depth is (3.80² / 9.81)^⅓ = 1.14 m, the edge depth 0.81 m and the speed there 4.7 m/s.',
+      ],
+    },
+    {
+      title: 'Where it lands',
+      formula: 'reach',
+      text: [
+        'Leaving level at 4.7 m/s from 51 m up, the water travels 4.7 × 3.2 = 15 m outward. For the mean flow of [Victoria Falls](victoria) the same steps give an edge 0.26 m deep, 2.6 m/s and about 12 m.',
+      ],
+    },
+    {
+      title: 'Left out',
+      text: [
+        'Real edges are rough, curved and broken by rocks, so the depth changes from meter to meter. A steep river that already outruns its own waves does not pass through the critical depth at the lip. The speed is taken as level, with no air drag on the way down.',
+      ],
+    },
+  ],
+  diagram: 'channel',
+  scenes: ['Rhine Falls', 'Clear Over the Lip', 'Flood Stage'],
+  see: ['seasons', 'hydropower', 'plunge-pool', 'rhine', 'inga'],
+  sources: [
+    { title: 'How streamflow is measured', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/special-topics/water-science-school/science/how-streamflow-measured' },
+    { title: 'Hydraulics: flow measurement by free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit10/10_2.pdf' },
+    { title: 'The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
+    { title: 'Rheinfall', publisher: 'Gemeinde Neuhausen am Rheinfall', url: 'https://neuhausen.ch/rheinfall' },
+    { title: 'Abfluss Rhein - Neuhausen, Flurlingerbrücke 2288 (Jahrestabelle 2020)', publisher: 'Bundesamt für Umwelt (Swiss Federal Office for the Environment)', url: 'https://www.hydrodaten.admin.ch/documents/Jahrestabellen/2288Q_20.pdf' },
+    { title: 'Glacial and Engineering Geology Aspects of the Niagara Falls and Gorge (1982 field guide)', publisher: 'New York State Geological Association', url: 'https://www.nysga-online.org/wp-content/uploads/2019/06/NYSGA-1982-B2-Glacial-And-Engineering-Geology-Aspects-Of-The-Niagara-Falls-And-Gorge.pdf' },
+    { title: 'Assessment of source regions of the Zambezi River (2025)', publisher: 'Hydrology and Earth System Sciences (Copernicus)', url: 'https://hess.copernicus.org/articles/29/4557/2025/' },
+    { title: 'Murchison Falls National Park', publisher: 'Uganda Wildlife Authority', url: 'https://ugandawildlife.org/national-parks/murchison-falls-national-park/' },
+  ],
+}
+
+const plungePool: Entry = {
+  id: 'plunge-pool',
+  title: 'Plunge pools',
+  subject: 'water',
+  summary: 'The hole a waterfall digs for itself, and the water that keeps it clear.',
+  text: [
+    {
+      title: 'A pit under the water',
+      text: [
+        'At the foot of many falls the rock is scooped out into a pool much deeper than the river that leaves it. The water strikes hard enough to break the bed and roll the pieces about. Stones that stay in the pit grind it deeper.',
+        'At the [Horseshoe Falls](niagara) nobody has measured the bottom well. In 1890 the geologist G. K. Gilbert guessed at more than 60 m, which is deeper than the drop above it. The pool under [Nachi](nachi) is about 10 m deep.',
+      ],
+    },
+    {
+      title: 'Down, along and up again',
+      text: [
+        'The sheet dives in, drags the pool water along with it and slows. It turns along the bed and rises away from the cliff in a boil. Some of the water runs back along the surface toward the fall and goes round again.',
+        'The rising water is thick with [bubbles](white-water). It looks solid and white and is lighter than the calm water beyond.',
+      ],
+    },
+    {
+      title: 'The deeper, the gentler',
+      text: [
+        'The jet loses speed as it goes down. A pool can dig only until the flow at the bottom is too weak to shift the stones that lie there. After that the bed is safe until the next big flood.',
+        'A fall that lands on a heap of its own boulders has no pool to speak of. The American Falls beside the Horseshoe is one. The heap takes the blow, and the cliff behind it wears [more slowly](retreat).',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'A sheet slowing down',
+      formula: 'jet',
+      text: [
+        'The fall is treated as a flat jet from a slot. Its core keeps its speed for a depth of 5.2 thicknesses. Below that it drags in the pool around it, and its speed falls as one over the square root of the depth. The figures come from laboratory jets collected by the Bureau of Reclamation.',
+        'With the flow averaged along the crest of the Horseshoe, the sheet strikes at 31.6 m/s and is 3.80 / 31.6 = 0.120 m thick, counted as solid water. At 30 m down it still moves at 31.6 × √(5.2 × 0.120 / 30) = 4.6 m/s.',
+      ],
+    },
+    {
+      title: 'The largest stone it can move',
+      formula: 'stone',
+      text: [
+        'This is Isbash’s rule for loose stone in rough water. Engineers use it the other way round, to choose stone that will stay put. At 4.6 m/s it gives 0.88 m. At 60 m down the speed is 3.2 m/s and the stone 0.43 m.',
+      ],
+    },
+    {
+      title: 'Left out',
+      text: [
+        'Real falls arrive broken and full of air, and they slow sooner than a clean jet. The speeds here are upper limits. The laboratory jets were followed to about 100 thicknesses, and these sums go deeper. The diagram begins with a pool 32 m deep under the Horseshoe. That is an assumption and not a sounding.',
+      ],
+    },
+  ],
+  diagram: 'pool',
+  scenes: ['In the White Room', 'The Downstream Side'],
+  see: ['falling', 'white-water', 'retreat', 'behind-the-fall', 'sound'],
+  sources: [
+    { title: 'Impinging jets, REC-ERC-80-8', publisher: 'United States Bureau of Reclamation', url: 'https://www.usbr.gov/tsc/techreferences/rec/REC-ERC-80-08.pdf' },
+    { title: 'Stone sizing criteria, Technical Supplement 14C', publisher: 'United States Department of Agriculture', url: 'https://directives.nrcs.usda.gov/sites/default/files2/1712931137/7360.pdf' },
+    { title: 'Stability analysis of waterfall cliff face at Niagara Falls', publisher: 'University of Tsukuba', url: 'https://tsukuba.repo.nii.ac.jp/record/21252/files/EG_116-1.pdf' },
+    { title: 'Rate of recession of Niagara Falls, Bulletin 306', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/bul/0306/report.pdf' },
+    { title: 'Nachi Waterfall and Hiro-jinja Shrine', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/R2-00210.html' },
+    { title: '那智の滝', publisher: 'Wakayama Prefecture', url: 'https://www.pref.wakayama.lg.jp/prefg/081300/d00215008.html' },
+    { title: 'Preservation and Enhancement of the American Falls at Niagara (IJC report)', publisher: 'International Joint Commission', url: 'https://legacyfiles.ijc.org/publications/N7.pdf' },
+  ],
+}
+
+const sprayBow: Entry = {
+  id: 'spray-bow',
+  title: 'The bow in the spray',
+  subject: 'water',
+  summary: 'Where to stand, when to come, and why the ring always lies 42 degrees out.',
+  text: [
+    {
+      title: 'Put the sun behind you',
+      text: [
+        'Every drop sends sunlight back toward the sun in a cone. The edge of the cone is bright, and it lies 42 degrees out for red light and a little less for violet. You see a color wherever a drop sits at the right angle from the line that runs from the sun through your head and on past your shadow. Those drops make a ring around the shadow.',
+        'So a bow has no place of its own. Two people side by side see two bows, made by different drops.',
+      ],
+    },
+    {
+      title: 'Low sun, high bow',
+      text: [
+        'The top of the bow stands at 42 degrees less the height of the sun. In the morning or late afternoon it arches high over the pool. With the sun more than 42 degrees up it drops below the level of your eyes. Someone on the rim of a gorge can still look down on it.',
+        'Rain makes a bow for a few minutes. A waterfall can make one on any sunny day, at hours that shift slowly with the season. [Skógafoss](skogafoss) and [Gullfoss](gullfoss) are known for theirs.',
+      ],
+    },
+    {
+      title: 'The second bow',
+      text: [
+        'Light that bounces twice inside the drop makes a wider and much fainter bow, about 51 degrees out, with its colors the other way round. The sky between the two looks darker, because no drop there sends light to you in one bounce or two.',
+        'At night a bright moon can do the same, as it does at [Cumberland Falls](cumberland) and [Victoria Falls](victoria).',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'In [The Sun at Your Back](scene:The Sun at Your Back) the simulator puts the sun behind the camera. Change the height of the [sun](control:elevation) and watch the bow rise or sink. Under the diagram a button loads the scene with the sun at the angle you chose. [Double Rainbow All the Way](scene:Double Rainbow All the Way) has both bows.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Through one drop',
+      formula: 'bow',
+      text: [
+        'A ray bends as it goes in, bounces off the back and bends again on the way out. Move the ray away from the middle of the drop and the returned light swings out, stops and swings back. Light piles up at the turning point, and that is the bow.',
+        'For red light the index of water is 1.3312. The turning point comes at i = 59.52 degrees and r = 40.34, so θ = 4 × 40.34 − 2 × 59.52 = 42.3 degrees. For violet, with an index of 1.3424, it is 40.7.',
+      ],
+    },
+    {
+      title: 'Two bounces',
+      text: [
+        'With a second bounce the same reasoning gives 50.4 degrees for red and 53.3 for violet. The World Meteorological Organization prints 51 and 54.',
+      ],
+    },
+    {
+      title: 'Left out',
+      text: [
+        'The drops are taken as round and far larger than a wavelength of light. In very fine mist the colors overlap and the bow turns broad and pale, as in [The White Bow](scene:The White Bow). The sun is taken as a point. It is really half a degree across, which softens every edge.',
+      ],
+    },
+  ],
+  diagram: 'bow',
+  scenes: ['The Sun at Your Back', 'Double Rainbow All the Way', 'The White Bow'],
+  see: ['spray', 'skogafoss', 'gullfoss', 'cumberland', 'white-water'],
+  sources: [
+    { title: 'How do rainbows form?', publisher: 'United States National Weather Service', url: 'https://www.weather.gov/fgz/Rainbow' },
+    { title: 'International Cloud Atlas: primary rainbow', publisher: 'World Meteorological Organization', url: 'https://cloudatlas.wmo.int/en/primary-rainbow.html' },
+    { title: 'International Cloud Atlas: secondary bow', publisher: 'World Meteorological Organization', url: 'https://cloudatlas.wmo.int/en/secondary-bow.html' },
+    { title: 'Refractive index of water and steam', publisher: 'Journal of Physical and Chemical Reference Data', url: 'https://srd.nist.gov/jpcrdreprint/1.555859.pdf' },
+    { title: 'Rainbows', publisher: 'HyperPhysics, Georgia State University', url: 'https://hyperphysics.gsu.edu/hbase/atmos/rbowpri.html' },
+    { title: 'Moonbow', publisher: 'Atmospheric Optics', url: 'https://atoptics.co.uk/rainbows/moonbow.htm' },
+    { title: 'Cumberland Falls Moonbow', publisher: 'Kentucky Historical Society (ExploreKYHistory)', url: 'https://explorekyhistory.ky.gov/items/show/727' },
+    { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
+  ],
+}
+
+const spray: Entry = {
+  id: 'spray',
+  title: 'Spray and mist',
+  subject: 'water',
+  summary: 'What leaves a waterfall on the air: drops, wind and a faint electric charge.',
+  text: [
+    {
+      title: 'From sheet to smoke',
+      text: [
+        'A sheet of water stretches as it falls and speeds up. It tears into ropes and lumps, and the air strips drops from their edges. More is thrown up where it lands. The large drops fall back within meters. The finest hang in the air and go where the wind goes.',
+        'The cloud over [Victoria Falls](victoria) can rise 500 m and be seen from more than 20 km away. When the creek is low, a breeze can blow the whole of [Bridalveil Fall](bridalveil) back up toward its gulch.',
+      ],
+    },
+    {
+      title: 'A charge in the air',
+      text: [
+        'When water breaks up, the finest droplets carry off a small negative charge. A study of five falls in the Austrian Alps, one of them man-made, counted up to 60,000 negative ions in a cubic centimeter of air at the Gartl fall. That was 120 times the level away from the water.',
+      ],
+    },
+    {
+      title: 'What it does to the ground',
+      text: [
+        'Spray waters a strip of land that may be far wetter than the country around it. At [Victoria Falls](victoria) it keeps a narrow rainforest alive. In frost it builds [cones of ice](freezing).',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How long a drop stays up',
+      formula: 'drop-speed',
+      text: [
+        'A 1 mm drop falls at 4.0 m/s in still air. A breeze that rises faster than that carries it upward. A 5 mm drop needs 9.1 m/s. The formula was fitted to drops timed in a laboratory. It should not be used for mist finer than about 0.3 mm, and near 0.1 mm it gives nonsense.',
+      ],
+    },
+  ],
+  scenes: ['Inside the Plume', 'Yosemite Falls', 'Seljalandsfoss'],
+  see: ['spray-bow', 'krimml', 'falling', 'bridalveil', 'freezing'],
+  sources: [
+    { title: 'Characterization of ions at Alpine waterfalls', publisher: 'Atmospheric Chemistry and Physics', url: 'https://acp.copernicus.org/articles/12/3687/2012/acp-12-3687-2012.pdf' },
+    { title: 'A phenomenological relationship between vertical air motion and disdrometer derived A-b coefficients (prints the Atlas 1973 fit)', publisher: 'arXiv', url: 'https://arxiv.org/abs/1707.05225' },
+    { title: 'How fast do raindrops fall?', publisher: 'NASA Global Precipitation Measurement Mission', url: 'https://gpm.nasa.gov/resources/faq/how-fast-do-raindrops-fall' },
+    { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
+    { title: 'Guide to Victoria Falls National Park', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/travel/article/everything-you-need-to-know-victoria-falls-national-park-zimbabwe' },
+    { title: 'Bridalveil Fall Viewing Area', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/bridalveil-fall.htm' },
+  ],
+}
+
+const seasons: Entry = {
+  id: 'seasons',
+  title: 'A year of water',
+  subject: 'water',
+  summary: 'The same fall can thunder in May and be a wet stain in September.',
+  text: [
+    {
+      title: 'Snow, rain or a lake',
+      text: [
+        'What a fall does through the year depends on what stands behind it. A river fed by snow rises when the snow melts. A river fed by rain follows the rains. A river that leaves a large lake changes much less, and one that drains several hardly at all.',
+        'The diagram sets three gauged rivers side by side. At Happy Isles in Yosemite the Merced carries 38 times as much water in May as in September. The Rhine above the [Rhine Falls](rhine) carries about twice as much in June as in February. The busiest month on the [Niagara River](niagara) beats the quietest by 9 percent.',
+      ],
+    },
+    {
+      title: 'When to go',
+      text: [
+        '[Yosemite Falls](yosemite) is at its best in spring and often a trickle by August. [Victoria Falls](victoria) peaks from March to May and thins to separate falls by October. [Jog](jog) wants the monsoon. [Dettifoss](dettifoss) runs hardest in August, when the glacier behind it is melting fastest.',
+      ],
+    },
+    {
+      title: 'Falls on a switch',
+      text: [
+        'At some falls a timetable matters more than the weather. The water of [Marmore](marmore) is let out of its pipes at set hours, after a sound signal. [Rjukanfossen](rjukanfossen) is let loose only now and then. At [Niagara](niagara) a treaty sets one flow for summer days and another for the rest.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Comparing rivers of any size',
+      formula: 'discharge',
+      text: [
+        'The chart divides each month by the river’s own yearly mean, so that 100 percent is an average month. For the Merced in May, 36.79 / 10.585 = 3.48, or 348 percent. April to July together bring 81 percent of the year’s water.',
+        'The months are means over 62 years for the Rhine and 30 for the others. One day can be far from either. The Rhine reached 1,173 m³/s in May 1999, more than twice an average June.',
+      ],
+    },
+    {
+      title: 'Left out',
+      text: [
+        'The gauges stand near the falls and not on the lip. The Niagara gauge reads the river before the power stations take their share. Months are counted as equal in length, which moves the mean by well under one percent.',
+      ],
+    },
+  ],
+  diagram: 'year',
+  scenes: ['Yosemite Falls', 'Jog Falls', 'Flood Stage'],
+  see: ['discharge', 'yosemite', 'rhine', 'niagara', 'freezing'],
+  sources: [
+    { title: 'The 1950 Niagara Treaty', publisher: 'International Joint Commission', url: 'https://www.ijc.org/en/nbc/watershed/faq/2' },
+    { title: 'Discharge of the Rhine at Neuhausen, yearbook table', publisher: 'Swiss Federal Office for the Environment', url: 'https://www.hydrodaten.admin.ch/documents/Jahrestabellen/2288Q_20.pdf' },
+    { title: 'Merced River at Happy Isles Bridge, gauge 11264500', publisher: 'United States Geological Survey', url: 'https://waterdata.usgs.gov/monitoring-location/USGS-11264500/' },
+    { title: 'Niagara River at Buffalo, gauge 04216000', publisher: 'United States Geological Survey', url: 'https://waterdata.usgs.gov/monitoring-location/USGS-04216000/' },
+    { title: 'Waterfalls in Yosemite', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
+    { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
+    { title: 'Dettifoss - Vatnajökull National Park', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur/dettifoss' },
+    { title: 'Orari e aperture (Cascata delle Marmore, official site)', publisher: 'Cascata delle Marmore official site (Comune di Terni concession)', url: 'https://cascatadellemarmore.info/orari-e-aperture/' },
+  ],
+}
+
+const sound: Entry = {
+  id: 'sound',
+  title: 'The sound of a fall',
+  subject: 'water',
+  summary: 'Bubbles ring in the pool, and the biggest falls also make sound too low to hear.',
+  text: [
+    {
+      title: 'Bubbles sing',
+      text: [
+        'Let a drop fall into still water. The splash itself makes little noise. What you hear is a pocket of air caught under the surface, which squeezes and swells very fast and rings. Marcel Minnaert worked out its pitch in 1933. In 2018 engineers filmed and recorded a dripping tap, and the plink was the bubble.',
+        'A waterfall drives air into its [pool](plunge-pool) in bubbles of every size at once, so every pitch sounds together. The result is a hiss from the small ones and a rumble from the large.',
+      ],
+    },
+    {
+      title: 'Below hearing',
+      text: [
+        'Large falls make infrasound, waves too slow for the ear. Researchers recorded the San Rafael, a 150 m fall in Ecuador that stopped flowing in 2020. Between 0.5 and 4.5 cycles a second, most of what they picked up was the fall. The sound grew stronger at times, which they took for high water. Its pitch stayed where it was. [Shoshone Falls](shoshone) has been recorded too.',
+        'People who stand near [Dettifoss](dettifoss) report feeling it in the rock.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'The simulator makes a low roar, a hiss of spray and single bubbles that ring, and [Falls](app:falls) balances the three. A field recording of water can run beneath them. [Field recorder](app:field) picks which.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The pitch of a bubble',
+      formula: 'bubble',
+      text: [
+        'At the surface the formula comes to 3.28 m/s divided by the radius. A bubble of 1 mm radius rings at about 3,300 Hz and one of 1 cm at 330. In the 2018 tests the three larger bubbles agreed within 10 percent. Two very small ones did not.',
+        'A single bubble that rang at 4.5 Hz would need a radius of 0.73 m. Whether the low sound of a great fall comes from such pockets or from the sheet beating on the pool is not settled by the sources used here.',
+      ],
+    },
+  ],
+  scenes: ['In the White Room', 'Dettifoss'],
+  see: ['plunge-pool', 'white-water', 'falling', 'dettifoss', 'shoshone'],
+  sources: [
+    { title: 'The sound produced by a dripping tap is driven by resonant oscillations of an entrapped air bubble', publisher: 'Scientific Reports', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6014985/' },
+    { title: 'Acoustics as a tool for detecting and inferring streamflow', publisher: 'Boise State University and Sandia National Laboratories', url: 'https://www.osti.gov/servlets/purl/1643402' },
+    { title: 'The disappearance of Ecuador’s tallest waterfall', publisher: 'NASA Earth Observatory', url: 'https://science.nasa.gov/earth/earth-observatory/the-disappearance-of-ecuadors-tallest-waterfall-146502/' },
+    { title: 'Infrasound from Shoshone Falls, Idaho', publisher: 'Boise State University', url: 'https://scholarworks.boisestate.edu/fluvial_data/9' },
+    { title: 'The Diamond Circle in North Iceland', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/diamond-circle/' },
+  ],
+}
+
+const whiteWater: Entry = {
+  id: 'white-water',
+  title: 'Why falling water is white',
+  subject: 'water',
+  summary: 'Clear water turns white when it is full of surfaces.',
+  text: [
+    {
+      title: 'Too many mirrors',
+      text: [
+        'A calm river is dark or blue, because light either goes in or bounces off one smooth surface. Break the water up and every bubble and drop is a mirror of its own. Light meets thousands of them, is turned at each one and comes back out in all directions. All colors come back together, and that looks white. Clouds, snow and the head on a glass of beer are white for the same reason.',
+      ],
+    },
+    {
+      title: 'Where the color shows',
+      text: [
+        'Deep clear water has a faint blue tint of its own. It shows wherever the water stays in one piece. The river going over the [Lower Falls of the Yellowstone](yellowstone-lower) keeps a green stripe where a notch in the lip holds the water deep.',
+        'Water also carries color with it. Silt and rotted plants turn it brown or green. The river at [Dettifoss](dettifoss) is gray with ground-up rock. The pools of [Havasu](havasu) are blue-green. Dissolved minerals and [travertine](travertine) send that color back.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Foam](control:foam) sets how much white the simulator draws. [Clear Over the Lip](scene:Clear Over the Lip) shows the crest, where the water is still in one piece.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Counting surfaces',
+      text: [
+        'Light that meets water head on loses about 2 percent at the surface. From air into water that is ((1.333 − 1) / (1.333 + 1))² = 0.020. A ray that crosses 100 surfaces keeps 0.98^100 = 13 percent of itself on its first path. The rest has been turned aside, and hardly any of it is absorbed.',
+        'At a slant a surface usually returns more than that, so as a rule less than 13 percent is left.',
+      ],
+    },
+  ],
+  scenes: ['Clear Over the Lip', 'In the White Room', 'Havasu Falls'],
+  see: ['plunge-pool', 'spray', 'yellowstone-lower', 'havasu', 'dettifoss', 'sound'],
+  sources: [
+    { title: 'Why do breaking waves appear white?', publisher: 'Hong Kong Observatory', url: 'https://www.hko.gov.hk/en/education/earth-science/optical-phenomena/00361-why-do-breaking-waves-appear-white.html' },
+    { title: 'The colour of a waterfall', publisher: 'Scottish Wildlife Trust', url: 'https://scottishwildlifetrust.org.uk/2019/06/the-colour-of-a-waterfall/' },
+    { title: 'Water color', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/special-topics/water-science-school/science/water-color' },
+    { title: 'Canyon Village and the Grand Canyon', publisher: 'National Park Service', url: 'https://www.nps.gov/yell/planyourvisit/canyonplan.htm' },
+    { title: 'Havasupai Falls', publisher: 'Arizona Geological Survey', url: 'https://azgs.arizona.edu/havasupai-falls' },
+    { title: 'Dettifoss - Vatnajökull National Park', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur/dettifoss' },
+  ],
+}
+
+const measuring: Entry = {
+  id: 'measuring',
+  title: 'How falls are measured',
+  subject: 'water',
+  summary: 'Why two honest people can give one waterfall two heights.',
+  text: [
+    {
+      title: 'Where does it start and stop?',
+      text: [
+        'A height needs a top and a bottom. Many falls have several steps with steep water between them. One person counts the single longest drop. Another counts from the first step to the last. The list of the world’s highest falls changes with the rule.',
+        '[Angel Falls](angel) is given as 979 m, of which 807 are one plunge. [Tugela](tugela) is given as 948 or 983 in all, but its longest leap is about 411. [Yosemite](yosemite) is given as 740 with the cascades between its two big drops.',
+      ],
+    },
+    {
+      title: 'Tape, barometer and transit',
+      text: [
+        'You can let down a line from the lip. You can carry a barometer from the foot to the top. You can measure angles from a known distance and work out the rest. In 1870 C. Barrington Brown read barometers at the top and the foot of [Kaieteur](kaieteur). The figures for Angel Falls go back to one survey party in 1949. In 2016 Czech surveyors measured Tugela with modern instruments and announced 35 m more than the books give.',
+        'A mistake can last for a long time. In 1810 [Rjukanfossen](rjukanfossen) was measured at more than twice its height and was called the highest fall in the world. Kaieteur is often credited with an average flow that its own park calls a maximum.',
+      ],
+    },
+    {
+      title: 'How this book does it',
+      text: [
+        'Height runs from the lip to the foot, all steps together. The longest single drop is given apart where a fall has more than one. When good sources differ, you see both ends of the range and a note. When none could be found, the figure is left out.',
+        'No ranks are given. A ranking is only as good as the worst number in it. For the same reason the bars on the To scale page show ranges.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Height from two angles',
+      formula: 'sight',
+      text: [
+        'Stand 1,000 m from a fall, level with its foot. If the lip stands at 38.9 degrees, the fall is 1,000 × tan 38.9° = 807 m high. An error of a tenth of a degree is worth about 3 m. An error of 10 m in the distance is worth 8.',
+        'The sum is least sensitive to the angle when the lip stands at about 45 degrees. Much closer in or much farther off, the same small error counts for more. From far off the distance is also harder to know.',
+      ],
+    },
+  ],
+  scenes: ['Angel Falls', 'Tugela Falls'],
+  see: ['kinds', 'angel', 'tugela', 'rjukanfossen', 'kaieteur', 'discharge'],
+  sources: [
+    { title: 'Tugela River, KwaZulu-Natal', publisher: 'South African Tourism', url: 'https://www.southafrica.net/gl/en/travel/article/tugela-river-kwazulu-natal' },
+    { title: 'Největší vodopád světa není v Americe, ale v Africe, odhalili čeští vědci (12 December 2016)', publisher: 'Czech Television (ČT24)', url: 'https://ct24.ceskatelevize.cz/clanek/veda/nejvetsi-vodopad-sveta-neni-v-americe-ale-v-africe-odhalili-cesti-vedci-104609' },
+    { title: 'Tugela Falls, South Africa', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Tugela-Falls-2' },
+    { title: 'K. Angel, Why the World\'s Tallest Waterfall is Named Angel Falls', publisher: 'Terrae Incognitae (Society for the History of Discoveries)', url: 'https://jimmieangel.org/wp-content/uploads/2024/07/WHY-THE-WORLDS-TALLEST-WATERFALL-IS-NAMED-ANGEL-FALLS.pdf' },
+    { title: 'Waterfalls, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
+    { title: 'Feirer 200 år med norsk turisme', publisher: 'NRK', url: 'https://www.nrk.no/vestfoldogtelemark/feirer-200-ar-med-norsk-turisme-1.7234560' },
+    { title: 'Apollon 2/2023 (research magazine)', publisher: 'University of Oslo', url: 'https://www.uio.no/forskning/forskningsnytt/apollon/om/utgaver/pdf/apollon-2023-utgave2.pdf' },
+    { title: 'Rjukanfossen (Tinn)', publisher: 'Store norske leksikon', url: 'https://snl.no/Rjukanfossen_-_Tinn' },
+    { title: 'C. Barrington Brown, Canoe and Camp Life in British Guiana, 2nd ed. (1877)', publisher: 'Edward Stanford, London (scan at the Internet Archive)', url: 'https://archive.org/details/india.history.resource.84945' },
+    { title: 'Kaieteur National Park', publisher: 'Protected Areas Commission, Guyana', url: 'https://www.pac.gov.gy/kaieteur-national-park/' },
+  ],
+}
+
+const kinds: Entry = {
+  id: 'kinds',
+  title: 'Kinds of waterfall',
+  subject: 'water',
+  summary: 'What counts as a waterfall, and the words people use for the different shapes.',
+  text: [
+    {
+      title: 'No official list',
+      text: [
+        'A waterfall is a river going steeply over a ledge. How steep and how high is up to whoever is counting. National Geographic says outright that there is no standard way to sort them. Some lists go by volume, some by width or height, and most guidebooks by shape. A fall can belong to several kinds at once.',
+      ],
+    },
+    {
+      title: 'By shape',
+      text: [
+        'A plunge leaves the rock and drops through open air, like [Skógafoss](skogafoss) or [Kaieteur](kaieteur). A horsetail stays in touch with the rock most of the way. A fan spreads as it comes down.',
+        'A block, or curtain, is a wide river going over a wide edge. [Niagara](niagara) and [Victoria Falls](victoria) are the famous ones. A segmented fall is split by rock into separate streams. [Iguazú](iguazu) has 150 to 300, depending on the river.',
+        'A cascade runs down a stair of small steps. A tiered fall comes down in a few big ones, as [Yosemite](yosemite) does. A chute squeezes through a gap. [Murchison Falls](murchison) is one.',
+      ],
+    },
+    {
+      title: 'By how it was made',
+      text: [
+        'A geologist would rather ask why there is a step at all. Hard rock may lie on soft, as at [Niagara](retreat). A glacier may have left a side valley [hanging](hanging-valley). A [flood](dry-falls) may have torn the river bed away. Lava may have filled a valley. Water full of lime can even [build](travertine) the step itself.',
+      ],
+    },
+    {
+      title: 'Odd ones',
+      text: [
+        '[Dry Falls](dry-falls) has had no water since the Ice Age. [Trümmelbach](trummelbach) is inside a mountain. [Blood Falls](blood-falls) is salty water that seeps from a glacier and rusts. In the [Denmark Strait](denmark-strait) cold seawater slides under warmer water to a depth of about 3,500 m, and nothing shows at the surface. [Guaíra](guaira) and [Celilo](celilo) lie under reservoirs.',
+      ],
+    },
+  ],
+  scenes: ['Skógafoss', 'Iguazú Falls', 'Yosemite Falls', 'Plitvice Lakes'],
+  see: ['measuring', 'retreat', 'hanging-valley', 'travertine', 'denmark-strait', 'dry-falls'],
+  sources: [
+    { title: 'Waterfall', publisher: 'National Geographic Education', url: 'https://education.nationalgeographic.org/resource/waterfall/' },
+    { title: 'Iguazú National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/iguazu-national-park/' },
+    { title: 'Where is Earth\'s largest waterfall?', publisher: 'NOAA National Ocean Service', url: 'https://oceanservice.noaa.gov/facts/largest-waterfall.html' },
+    { title: 'Researchers solve the century-old mystery of Blood Falls', publisher: 'University of Alaska Fairbanks', url: 'https://www.uaf.edu/news/archives/news-archives-2010-2021/researchers-solve-the-100-year-old-mystery-of-blood-falls.php' },
+    { title: 'Trümmelbach Waterfalls', publisher: 'Jungfrau Region Tourismus', url: 'https://jungfrauregion.swiss/en/summer/see-and-do/excursions/trip-destinations/truemmelbach-waterfalls/' },
+    { title: 'Sun Lakes-Dry Falls State Park', publisher: 'National Park Service', url: 'https://www.nps.gov/places/sun-lakes-dry-falls-state-park.htm' },
+  ],
+}
+
+const hydropower: Entry = {
+  id: 'hydropower',
+  title: 'Power from a fall',
+  subject: 'water',
+  summary: 'How falling water becomes electricity, and what is left to look at afterward.',
+  text: [
+    {
+      title: 'Water times height',
+      text: [
+        'A turbine takes the energy that a river would otherwise spend on churning and noise. Two things count. One is how much water goes through in a second. The other is how far it comes down, which engineers call the head. One cubic meter a second falling 100 m gives nearly 0.9 megawatts.',
+        'Twice the height is worth as much as twice the water. A small stream off a mountain can do the work of a river on a plain.',
+      ],
+    },
+    {
+      title: 'Around the fall, not over it',
+      text: [
+        'A power plant needs the drop and not the view. Water is taken from the river above the lip and led down through a pipe or a tunnel. Whatever goes that way no longer goes over the edge.',
+        '[Churchill Falls](churchill) shrank to a trickle in 1971. The mean flow over the [Blue Nile Falls](blue-nile) went from about 128 m³/s to about 41 when a second plant opened. At [Marmore](marmore) the river is let back over the edge at set hours.',
+      ],
+    },
+    {
+      title: 'Three wheels',
+      text: [
+        'The Francis turbine dates from 1849 and is still one of the commonest. Water comes in around the rim, pushes past fixed blades and leaves by the middle. Kaplan’s wheel of 1919 looks like the propeller of a ship with blades that turn on their own roots. It suits a big river and a small drop. Pelton’s wheel of the 1870s is for great heights. Jets of water strike a ring of buckets in the open air.',
+      ],
+    },
+    {
+      title: 'Early lights',
+      text: [
+        'In 1885 current from [Montmorency](montmorency) lit 34 arc lamps in Québec City. In 1888 the [Rhine Falls](rhine) began to make aluminum. The Adams plant at [Niagara](niagara) started in 1895. At [Snoqualmie](snoqualmie) in 1899 engineers put the whole plant in a chamber cut in the rock under the falls.',
+        'The [Congo at Inga](inga) has more water than any other fall in this book except the one [under the sea](denmark-strait). Its two plants came in 1972 and 1982.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Turbine House](scene:Turbine House) and [Flood Control Room](scene:Flood Control Room) are invented places, with real water. The simulator does not work out their power. The diagram here does.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The sum',
+      formula: 'power',
+      text: [
+        'Churchill Falls has a head of 312.4 m and an average flow of 1,387.5 m³/s. At 90 percent that is 0.9 × 1,000 × 9.81 × 1,387.5 × 312.4 = 3,830 MW. The station is rated at 5,428 MW. It is built to take more than the average when power is wanted, and it stores water when it is not.',
+        'The big power stations on the Niagara stand several kilometers below the falls, and their water drops 85 to 93 m. At the larger figure and 90 percent, the whole river, 5,700 m³/s, would give 4,680 MW. A [treaty](niagara) keeps a good part of it on the falls.',
+      ],
+    },
+    {
+      title: 'Which turbine?',
+      text: [
+        'The diagram changes from Kaplan to Francis at 40 m and from Francis to Pelton at 400 m. Real choices overlap widely and depend on the flow as well as the head.',
+      ],
+    },
+    {
+      title: 'Left out',
+      text: [
+        'Water rubs against the walls of its pipes and loses some of its head before it arrives. A river does not run at its average all year. The sum also says nothing of what a reservoir covers.',
+      ],
+    },
+  ],
+  diagram: 'power',
+  scenes: ['Turbine House', 'Flood Control Room', 'The All-Night Substation'],
+  see: ['churchill', 'niagara', 'marmore', 'inga', 'discharge'],
+  sources: [
+    { title: 'Hydroelectric power', publisher: 'United States Bureau of Reclamation', url: 'https://www.usbr.gov/power/edu/pamphlet.pdf' },
+    { title: 'Types of hydropower turbines', publisher: 'United States Department of Energy', url: 'https://www.energy.gov/cmei/water/types-hydropower-turbines' },
+    { title: 'Types of turbines', publisher: 'Hydro-Québec', url: 'https://hydroquebec.com/learning/hydroelectricite/types-turbines.html' },
+    { title: 'Churchill Falls: engineering and specifications', publisher: 'IEEE Canada', url: 'https://ewh.ieee.org/reg/7/millennium/churchill/cf_engineering.html' },
+    { title: 'Performance testing of the Robert Moses Niagara Power Plant and Sir Adam Beck Generating Station', publisher: 'Ontario Power Generation and New York Power Authority', url: 'https://ighem.org/Papers_IGHEM/267.pdf' },
+    { title: 'Newfoundland and Labrador Studies 2205, chapter 6, topic 2', publisher: 'Heritage Newfoundland & Labrador (Memorial University)', url: 'https://www.heritage.nf.ca/nl-studies-2205/chapter-6-topic-2.pdf' },
+    { title: 'Evaluation of Current and Future Water Resources Development in the Lake Tana Basin, Ethiopia (IWMI Research Report 134)', publisher: 'International Water Management Institute', url: 'https://assets.publishing.service.gov.uk/media/57a08b3340f0b64974000a20/RR134.pdf' },
+    { title: 'History of electricity in Québec: Early years', publisher: 'Hydro-Québec', url: 'https://hydroquebec.com/history-electricity-in-quebec/timeline/early-years.html' },
+    { title: 'Schweizerische Metallurgische Gesellschaft', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/de/articles/043004/2011-10-27/' },
+    { title: 'National Register nomination text, Adams Power Plant Transformer House (NHLS 75001212)', publisher: 'U.S. National Park Service', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NHLS/75001212_text' },
+    { title: 'Niagara Power Project', publisher: 'New York Power Authority', url: 'https://www.nypa.gov/power/generation/niagara-power-project' },
+    { title: 'About Snoqualmie Falls', publisher: 'Puget Sound Energy', url: 'https://www.pse.com/en/pages/facilities/snoqualmie-falls' },
+    { title: 'Snoqualmie Falls generators begin producing electricity on July 31, 1899.', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/3533' },
+    { title: 'Questions and answers on World Bank support for the Grand Inga development programme (2024)', publisher: 'World Bank', url: 'https://www.worldbank.org/en/news/factsheet/2024/10/09/questions-and-answers-on-world-bank-support-for-the-democratic-republic-of-congos-afe-drc-grand-inga-development-program' },
+  ],
+}
+
+export const water: readonly Entry[] = [falling, discharge, plungePool, sprayBow, spray, seasons, sound, whiteWater, measuring, kinds, hydropower]

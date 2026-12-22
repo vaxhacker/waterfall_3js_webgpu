@@ -88,6 +88,7 @@ import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
 import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
+import type { SceneVisit } from './ui/encascada/scene-visit'
 import { instrumentEntry, instrumentFor, instruments, isInstrument, type InstrumentId } from './ui/instrument-catalog'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -1134,6 +1135,16 @@ export class CascadeLab extends LitElement {
       if (!found) this.missed(field)
       else if (hint) this.hint(hint)
     }
+  }
+  /** Use the same scene load as the library. Include any selected sun height
+   * in the scene Explorer remembers. On a phone, fold the book to show it. */
+  private visitScene = (event: CustomEvent<SceneVisit>) => {
+    const { index, elevation } = event.detail
+    if (!presets[index]) return
+    this.load(index)
+    if (elevation !== undefined) this.change(new CustomEvent('tune', { detail: { elevation } }))
+    const book = this.renderRoot.querySelector<StudioWindow>('#encascada')
+    if (book && small()) book.folded = true
   }
   /** A jump that ends at an open window without its control says so. */
   private missed(field: Field) {
@@ -2316,6 +2327,9 @@ export class CascadeLab extends LitElement {
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
+                      .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
+                      @visit-scene=${this.visitScene}
+                      @open-instrument=${this.showInstrument}
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' ? lab.camera : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}

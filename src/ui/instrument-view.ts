@@ -1,6 +1,9 @@
 import './altar'
 import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { until } from 'lit/directives/until.js'
+import type { Preview } from './browser'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { FallsAudio } from '../sim/sound'
@@ -88,6 +91,7 @@ const elements = {
   loupe: literal`loupe-controls`,
   speed: literal`speed-controls`,
   lfo: literal`lfo-rack`,
+  encascada: literal`encascada-book`,
   ditto: literal`ditto-editor`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
@@ -168,6 +172,7 @@ export class InstrumentView extends AudioPanel {
     readBeamClock: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
+    renderer: { attribute: false },
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
@@ -189,6 +194,8 @@ export class InstrumentView extends AudioPanel {
   declare readBeamClock?: BeamClock
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
+  /** Draws another scene in a small picture. Only the encyclopedia asks. */
+  declare renderer?: Preview | undefined
 
   constructor() {
     super()
@@ -245,6 +252,20 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
+    if (this.app === 'encascada') {
+      // The encyclopedia is the one large app that doesn't need to start
+      // with the simulator. Share the same module between the tile and window.
+      const show = () => html`<encascada-book .renderer=${this.renderer} ?preview=${!this.standalone}></encascada-book>`
+      // Lending the preview renderer to a library must leave the page mounted.
+      if (customElements.get('encascada-book')) return show()
+      return guard([], () => until(
+        import('./encascada/encascada-book').then(
+          show,
+          () => html`<p role="alert">Encascada could not load. Close and reopen it to retry.</p>`,
+        ),
+        html`<p role="status">Opening Encascada…</p>`,
+      ))
+    }
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`

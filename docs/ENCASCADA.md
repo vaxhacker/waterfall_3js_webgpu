@@ -1,0 +1,62 @@
+# Encascada
+
+Open **Apps → Encascada** to read about waterfalls beside the running simulation. It holds 83 articles: 65 real falls, and 18 on how waterfalls form and work. Eight diagrams can be worked by hand. Reading, searching and dragging a diagram never change your scene.
+
+## Look something up
+
+| Key | Use it to |
+| --- | --- |
+| **Find** | Type a fall, a river, a country, a rock or any other word. Older and local names work too. Try **Mosi-oa-Tunya** or **tepui**. Narrow the list by subject, place, or articles with a diagram or a scene. |
+| **Contents** | Go through every title from A to Z. |
+| **Atlas** | Pick a fall on a map of the world. Drag the map, scroll to zoom or choose a continent. |
+| **To scale** | Line the falls up by height, width or flow. Pale rock at the top of a column marks what sources disagree about. |
+| **Timeline** | Follow the falls from 1541 on, or their rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
+| **Back** and **Forward** | Retrace your steps, with your search and your place on the page kept. **Alt+←** and **Alt+→** do the same. |
+
+Blue words lead to another article, a scene or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
+
+## Work a diagram
+
+Drag the grip on a picture, move a slider or press **Play**. The figures and the graph follow. Point at a number on the picture, or Tab to it, to read what that part is. **Table** lists the values behind a graph.
+
+| Diagram | Try this | Where the model stops |
+| --- | --- | --- |
+| How a waterfall moves upstream | Drag the notch under Niagara until the cap breaks. Compare the textbook account with a survey that found small blocks falling instead. | The cap is one straight beam. The depth of the pool is assumed. |
+| Falling water | Let two pieces of water go, one in air and one without. Change the height from 3 to 1,000 m. | A piece keeps its size all the way down. Real water breaks up as it goes. |
+| One second of river | Drag the marked water. Its length is the distance the river covers in a second, and its volume is the flow. | The channel is a plain box and all of the water moves at one speed. |
+| Inside the plunge pool | Change the height, the flow and the depth. Read how large a stone the water can still move at the bed. | The jet is solid water. Real falls arrive torn and full of air, so the speeds are upper limits. |
+| The bow in the spray | Lower the sun and watch the bow rise. Trace one ray through a drop. | Drops are round and far larger than a wavelength of light. The sun is a point. |
+| How basalt splits into columns | Drag the crack front down through a lava flow and change how fast it cools. | Lower columns are given half the speed of the upper ones. |
+| Power from a fall | Drag the gate to share the river between the pipe and the fall. Set the flow and head of Churchill Falls or Niagara. | One efficiency stands for the whole plant. |
+| A year of water | Run through twelve months on the Rhine, the Merced and the Niagara. | The picture is one imaginary fall for all three rivers. |
+
+The **Technical notes** in an article set out the equations, the units, what was assumed and an example with a real fall. Press **Play** even with reduced motion on. Everything else stays still.
+
+## Go to the water
+
+The picture beside an article is the scene itself, drawn by the simulator while you look. **Play** runs it in the frame. **Load scene** replaces the scene you have now. A link such as **Flow rate** opens Simulation at that slider and leaves its value alone.
+
+All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what the scene keeps of the real place and what it leaves out.
+
+## Where the facts come from
+
+Every article lists its sources, with links. Most are parks, geological surveys, water agencies, heritage registers and journals. Two or more publishers stand behind each article.
+
+- A range means that sources disagree or measure different things. A note beside the figure says which.
+- A figure is left out when no good source gives one. **Blood Falls** has no height, and **Kaieteur** has no mean flow.
+- A story about a place is told as a story, with the people it comes from where a source names them.
+- The figures under **Worked for this fall** are sums made by the app from the height and flow in the same article.
+
+The coastlines are from [Natural Earth](https://www.naturalearthdata.com/) and in the public domain. All other artwork is drawn by the app.
+
+## Add an article
+
+The words live apart from the parts that show them.
+
+1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form, beside it in `water.ts` or `rock.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
+2. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
+3. Run `node --test tests/encyclopedia.test.mjs`. It follows every link and checks sources, ranges, coordinates and dates.
+
+A new diagram needs a model in [`src/encyclopedia/models/`](../src/encyclopedia/models) with [its sums tested](../tests/encyclopedia-models.test.mjs), a picture in [`src/ui/encascada/pictures/`](../src/ui/encascada/pictures) and an element in [`src/ui/encascada/models/`](../src/ui/encascada/models) that extends [`BenchModel`](../src/ui/reference/bench-model.ts). [`benches.ts`](../src/ui/encascada/benches.ts) gives it a place.
+
+Everything on screen is a small Lit element. The 29 in [`src/ui/reference/`](../src/ui/reference) know nothing about waterfalls and can be used by other apps: a map, a scale of bars, a strip of dates, a graph, a picture with labels and grips, lists, keys and frames. The 21 in [`src/ui/encascada/`](../src/ui/encascada) put them together. The [browser check](../tests/encascada-device.mjs) works every screen and diagram with the keyboard and pointer, down to a width of 320 px.

@@ -202,6 +202,25 @@ small {
     left: 8px;
   }
 }
+/* Encascada has a page that scrolls inside a fixed frame. */
+:host(#encascada) {
+  --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
+  left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
+}
+:host(#encascada) section:has(#content:not([hidden])) {
+  height: min(780px, var(--window-height));
+}
+:host(#encascada) #content:not([hidden]) {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  padding: 0;
+}
+:host(#encascada) ::slotted(instrument-view) {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
 ::slotted(instrument-view) {
   display: block;
 }

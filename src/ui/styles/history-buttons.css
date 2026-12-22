@@ -1,0 +1,6 @@
+:host { display: block; }
+div { display: flex; gap: 2px; }
+/* The arrows need no words on a phone. Their names stay for screen readers. */
+@container book (max-width: 460px) {
+  tool-key { --words: none; }
+}
