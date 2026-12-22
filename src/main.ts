@@ -1,3 +1,4 @@
+import { toolPointer } from './ui/tool-pointer'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
@@ -2206,7 +2207,8 @@ export class CascadeLab extends LitElement {
         aria-label=${this.probing
           ? 'Scene probe. Arrows aim by one pixel, Shift by ten. Enter samples. Shift Enter starts a ramp. Plus or minus adjusts area. Z changes source. Escape cancels.'
           : 'Interactive waterfall. Press question mark for controls.'}
-        class=${this.probing ? 'probing' : lab.tool === 'Orbit' ? 'orbit' : ''}
+        class=${this.probing ? 'probing' : ''}
+        style=${this.probing ? nothing : toolPointer(lab.tool, live.ball === 'Stick')}
         @pointerdown=${(e: PointerEvent) => {
           // The gesture that dismisses Apps must not pour or throw an object.
           if (!lab.ready || this.renderRoot.querySelector('instrument-menu[expanded]')) return

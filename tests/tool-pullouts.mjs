@@ -28,6 +28,8 @@ export async function checkToolPullouts(app, page) {
       await button(name).click()
       assert.equal(await win.count(),0, name + ' tap did not open a window')
       assert.equal(await button(name).getAttribute('aria-pressed'),'true')
+      const pointer = await app.locator('canvas[tabindex="0"]').first().evaluate((el) => getComputedStyle(el).cursor)
+      assert.match(pointer, name === 'Orbit' ? /^grab$/ : /^url\(/, name + ' has a mouse pointer of its own')
       await button(name).click({delay:560})
     } else await show(name)
     await win.locator('header').first().waitFor()
