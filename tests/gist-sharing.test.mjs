@@ -72,7 +72,6 @@ test('the Open box recognizes gists, links, text and nothing else', () => {
   for (const text of [
     `https://gist.github.com/someone/${id}`, `https://gist.github.com/${id}`, `gist.github.com/someone/${id}`,
     `https://gist.github.com/someone/${id}/`, `https://gist.github.com/${id}.git`, id, `  ${id}\n`,
-    `https://gist.githubusercontent.com/someone/${id}/raw/${'a'.repeat(40)}/x.json`,
     `https://example.org/play/#gist=${id}`, `#gist=${id}`, `Look at this: <https://gist.github.com/someone/${id}>, it is great.`,
     `(https://thewaterfall.co/#gist=${id}).`, `https://gist.github.com/${id.slice(0, 20)}/${id}`,
   ]) assert.deepEqual(m.recognise(text), gist, text)
@@ -248,6 +247,21 @@ test('a gist is read with one plain request, and its files are searched for a sc
   assert.equal((await pick('my-tour-json')).tours[0].name, 'Night walk')
   await fails(() => pick('gone.json'), /no longer in the gist/)
   await fails(() => m.readGist({ id: '../users/x' }, undefined, fetcher), /not the address of a gist/)
+})
+
+test('raw gist links keep the selected file when more than one scene is available', async () => {
+  const base = 'https://gist.githubusercontent.com/someone/' + id + '/raw/'
+  const { calls, fetcher } = github({ [api]: listing({ 'first.json': scene(1), 'Blue Moon.json': scene(6) }) })
+  for (const prefix of [base, base + 'a'.repeat(40) + '/']) {
+    const address = prefix + 'Blue%20Moon.json'
+    assert.deepEqual(m.recognise(address), { kind: 'gist', gist: { id, file: 'Blue Moon.json' } })
+    assert.equal((await m.openText(address, undefined, fetcher)).scene.index, 6)
+  }
+  for (const invalid of ['bad%zz', 'a/b.json', 'a%2Fb.json', 'x'.repeat(201)]) {
+    assert.equal(m.recognise(base + invalid).kind, 'unknown')
+  }
+  await fails(() => m.openText(base + 'Missing.json', undefined, fetcher), /no longer in the gist/)
+  assert.deepEqual(calls.map(c => c.url), [api, api, api])
 })
 
 test('a truncated file is fetched whole, and only from its own gist', async () => {

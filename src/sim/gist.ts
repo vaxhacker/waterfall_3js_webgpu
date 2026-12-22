@@ -24,9 +24,25 @@ export function parseGist(address: string): GistRef | undefined {
     return
   }
   if (!/^https?:$/.test(url.protocol) || !['gist.github.com', 'gist.githubusercontent.com'].includes(url.hostname)) return
-  const parts = url.pathname.split('/').filter(Boolean).map(part => part.toLowerCase().replace(/\.git$/, ''))
-  const id = [parts[1], parts[0]].find(part => part && gistID.test(part))
-  if (!id) return
+  const parts = url.pathname.split('/').filter(Boolean)
+  const ids = parts.slice(0, 2).map(part => part.toLowerCase().replace(/\.git$/, ''))
+  const index = ids[1] && gistID.test(ids[1]) ? 1 : 0
+  const id = ids[index]
+  if (!id || !gistID.test(id)) return
+  // Raw links can include a revision. Use the named file in the current
+  // gist, just as for a page link. Never fetch the pasted URL itself.
+  if (parts[index + 1] === 'raw') {
+    const path = parts.slice(index + 2)
+    if (path[0] && /^[0-9a-f]{40}$/i.test(path[0])) path.shift()
+    if (!path.length) return { id }
+    if (path.length !== 1) return
+    try {
+      const file = decodeURIComponent(path[0]!)
+      return file.length <= maxFile && !file.includes('/') ? { id, file } : undefined
+    } catch {
+      return
+    }
+  }
   const file = /^#file-([\w-]+)$/.exec(url.hash)?.[1]
   return { id, ...(file ? { file } : {}) }
 }
