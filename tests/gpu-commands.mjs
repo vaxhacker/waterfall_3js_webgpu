@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       'sim/frame-pacing',
       'gpu/first-device',
       'gpu/mobile-start',
+      'gpu/first-device',
       'gpu/preparation',
       'gpu/materials',
       'gpu/reliefs',
