@@ -12,15 +12,18 @@ export interface Option {
 /** A framed set of round option buttons. One is always chosen. */
 export class OptionSet extends LitElement {
   static override styles = [focus, styles]
-  static override properties = { label: {}, options: { attribute: false }, value: {} }
+  static override properties = { label: {}, options: { attribute: false }, value: {}, row: { type: Boolean, reflect: true } }
   declare label: string
   declare options: readonly Option[]
   declare value: string
+  /** Buttons side by side instead of one under another. */
+  declare row: boolean
 
   constructor() {
     super()
     this.label = this.value = ''
     this.options = []
+    this.row = false
   }
   protected override render() {
     return html`<fieldset>

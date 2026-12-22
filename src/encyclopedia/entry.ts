@@ -41,13 +41,20 @@ export interface Source {
   publisher: string
   url: string
 }
+/** Formulas an article can set out. The app draws them. */
+export const formulaNames = [
+  'power', 'free-fall', 'drag', 'drop-speed', 'discharge', 'critical-depth', 'reach', 'jet', 'stone', 'bow', 'bubble', 'overhang', 'columns', 'ice', 'leap', 'sight', 'stream-power', 'travertine',
+] as const
+export type FormulaName = typeof formulaNames[number]
+
 /** Text may hold links: `[words](entry-id)`, `[words](scene:Scene name)`,
- * `[words](app:app-id)` or `[words](diagram:diagram-id)`. */
+ * `[words](app:app-id)`, `[words](control:setting)` or
+ * `[words](diagram:diagram-id)`. */
 export interface Section {
   title: string
   text: readonly string[]
-  /** A formula set out above the text, by name. */
-  formula?: string
+  /** Set out above the text. */
+  formula?: FormulaName
 }
 export interface Entry {
   id: string
@@ -101,3 +108,5 @@ const span = (figure: Figure, scale: number, format: Intl.NumberFormat) => {
 /** Metric first, then feet, both as people write them. */
 export const sayLength = (figure: Figure) => `${span(figure, 1, plain)} m (${span(figure, 3.28084, rounded)} ft)`
 export const sayFlow = (figure: Figure) => `${span(figure, 1, plain)} m³/s (${span(figure, 35.3147, rounded)} cu ft/s)`
+/** Short enough for a chart. */
+export const sayFigure = (figure: Figure, unit: string) => `${span(figure, 1, plain)} ${unit}`

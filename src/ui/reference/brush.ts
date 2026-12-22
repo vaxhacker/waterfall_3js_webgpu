@@ -2,15 +2,15 @@ export type Ink = CanvasRenderingContext2D
 export type Point = readonly [x: number, y: number]
 export type Stops = readonly (readonly [at: number, color: string])[]
 
-export function shape(points: readonly Point[]) {
-  const path = new Path2D()
-  points.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y))
-  path.closePath()
-  return path
-}
+// The first lineTo of an empty path acts as a moveTo.
 export function line(points: readonly Point[]) {
   const path = new Path2D()
-  points.forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y))
+  for (const [x, y] of points) path.lineTo(x, y)
+  return path
+}
+export function shape(points: readonly Point[]) {
+  const path = line(points)
+  path.closePath()
   return path
 }
 
@@ -68,5 +68,8 @@ export function dot(c: Ink, x: number, y: number, radius: number) {
 /** Repeatable random numbers for things that must not jump on repaint. */
 export function dice(seed: number) {
   let state = seed % 2147483647 || 1
-  return () => (state = (state * 16807) % 2147483647) / 2147483647
+  return () => {
+    state = (state * 16807) % 2147483647
+    return state / 2147483647
+  }
 }

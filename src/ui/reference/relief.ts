@@ -1,3 +1,5 @@
+import { dice } from './brush'
+
 export interface Grain {
   /** Height, about 0–1. The painter lights it from the upper left. */
   h: number
@@ -57,8 +59,7 @@ export function paintRelief(size: number, depth: number, surface: Surface, gloss
  * gap to the second nearest, and a stable number for the nearest cell. */
 export function cells(seed: number, across: number, down = across) {
   const points: { x: number; y: number; id: number }[] = []
-  let state = seed % 2147483647 || 1
-  const next = () => (state = (state * 16807) % 2147483647) / 2147483647
+  const next = dice(seed)
   for (let y = 0; y < down; y++)
     for (let x = 0; x < across; x++) points.push({ x: x + 0.12 + 0.76 * next(), y: y + 0.12 + 0.76 * next(), id: next() })
   const found = { near: 0, gap: 0, id: 0, dx: 0, dy: 0 }

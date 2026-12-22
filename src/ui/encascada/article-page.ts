@@ -1,22 +1,19 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { isFall, regions, sayFlow, sayLength, subjects, type Entry, type Fall, type Section } from '../../encyclopedia/entry'
+import { workedFor } from '../../encyclopedia/worked'
 import { emit } from '../events'
 import type { Fact } from '../reference/fact-table'
 import { hotWords, linkedText } from '../reference/linked-text'
 import type { OutlineItem } from '../reference/outline-list'
-import type { IconName } from '../reference/pixel-icon'
+import type { TitleBand } from '../reference/title-band'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/article-page.css'
+import { formulas } from './formulas'
+import { subjectIcons } from './subject-icons'
 import '../reference/fact-table'
-import '../reference/media-box'
 import '../reference/outline-list'
-import '../reference/pixel-icon'
-import '../reference/tool-key'
-
-export const subjectIcons = {
-  falls: 'falls', water: 'water', rock: 'rock', life: 'life', people: 'people', set: 'scene',
-} as const satisfies Record<Entry['subject'], IconName>
+import '../reference/title-band'
 
 /** One article: outline, title, text, the picture column, and what to read
  * next. The page asks its host for titles and never loads anything itself. */
@@ -25,34 +22,60 @@ export class ArticlePage extends LitElement {
   static override properties = {
     entry: { attribute: false },
     titleOf: { attribute: false },
+    diagram: {},
     current: { state: true },
   }
   declare entry: Entry
   declare titleOf: (id: string) => string
+  /** Name of the working diagram in the bench slot, if there is one. */
+  declare diagram: string
   declare private current: string
 
   constructor() {
     super()
     this.titleOf = (id) => id
-    this.current = ''
+    this.current = this.diagram = ''
+  }
+  private get scroller() { return this.renderRoot.querySelector('.page') }
+  get place() { return this.scroller?.scrollTop ?? 0 }
+  set place(value) {
+    if (this.scroller) this.scroller.scrollTop = value
+  }
+  override focus() {
+    this.renderRoot.querySelector<TitleBand>('title-band')?.focus()
+  }
+  /** The deeper notes, with a sum worked for this fall where one fits. */
+  private get technical(): readonly Section[] {
+    const { entry } = this
+    const worked = isFall(entry) ? workedFor(entry) : undefined
+    return [...(entry.technical ?? []), ...(worked ? [worked] : [])]
   }
   private get outline(): OutlineItem[] {
-    const { entry } = this
+    const { entry, technical } = this
     return [
+      ...(this.diagram ? [{ id: 'diagram', title: 'Working diagram', level: 0 }] : []),
       ...entry.text.map(({ title }, i) => ({ id: `text-${i}`, title, level: 0 })),
-      ...(entry.technical ? [{ id: 'technical', title: 'Technical notes', level: 0 }] : []),
-      ...(entry.technical ?? []).map(({ title }, i) => ({ id: `technical-${i}`, title, level: 1 })),
+      ...(technical.length ? [{ id: 'technical', title: 'Technical notes', level: 0 }] : []),
+      ...technical.map(({ title }, i) => ({ id: `technical-${i}`, title, level: 1 })),
       { id: 'see', title: 'See also', level: 0 },
       { id: 'sources', title: 'Sources', level: 0 },
     ]
   }
   protected override willUpdate(changed: PropertyValues) {
-    if (changed.has('entry')) this.current = 'text-0'
+    if (changed.has('entry')) this.current = this.diagram ? 'diagram' : 'text-0'
   }
   protected override updated(changed: PropertyValues) {
-    if (changed.has('entry')) this.renderRoot.querySelector('.page')!.scrollTop = 0
+    if (changed.has('entry')) this.place = 0
   }
   private readonly follow = (target: string) => emit(this, 'visit', target)
+  private readonly say = (target: string) => {
+    const [kind, name] = target.includes(':') ? [target.slice(0, target.indexOf(':')), target.slice(target.indexOf(':') + 1)] : ['', target]
+    if (kind === 'scene') return `Shows the scene ${name} in the picture box`
+    if (kind === 'app') return 'Opens this app in the simulator'
+    if (kind === 'control') return 'Opens this control in the simulator'
+    if (kind === 'diagram') return 'Opens the working diagram'
+    return `Opens ${this.titleOf(name)}`
+  }
   private jump(id: string) {
     const heading = this.renderRoot.querySelector<HTMLElement>(`#${id}`)
     if (!heading) return
@@ -64,31 +87,33 @@ export class ArticlePage extends LitElement {
   private readonly track = (event: Event) => {
     const page = event.currentTarget as HTMLElement
     const edge = page.getBoundingClientRect().top + 60
-    let current = 'text-0'
-    for (const heading of page.querySelectorAll<HTMLElement>('h3[id]')) if (heading.getBoundingClientRect().top <= edge) current = heading.id
+    let current = this.outline[0]!.id
+    for (const heading of page.querySelectorAll<HTMLElement>('h3[id]:not(#see)')) if (heading.getBoundingClientRect().top <= edge) current = heading.id
     if (page.scrollTop + page.clientHeight >= page.scrollHeight - 2) current = 'sources'
     this.current = current
   }
-  private section(id: string, { title, text }: Section) {
+  private section(id: string, { title, text, formula }: Section) {
     return html`<h3 id=${id} tabindex="-1">${title}</h3>
-      ${text.map((paragraph) => html`<p>${linkedText(paragraph, this.follow)}</p>`)}`
+      ${formula ? html`<div class="formula">${formulas[formula]}</div>` : ''}
+      ${text.map((paragraph) => html`<p>${linkedText(paragraph, this.follow, this.say)}</p>`)}`
   }
   protected override render() {
-    const { entry } = this
+    const { entry, technical } = this
     if (!entry) return html``
-    const subject = subjects[entry.subject]
     return html`<outline-list .items=${this.outline} .current=${this.current} @jump=${(e: CustomEvent<string>) => this.jump(e.detail)}></outline-list>
       <div class="page" @scroll=${this.track}>
-        <header>
-          <pixel-icon .name=${subjectIcons[entry.subject]}></pixel-icon>
-          <div><span>${subject.title}</span><h2>${entry.title}</h2></div>
-        </header>
+        <title-band .icon=${subjectIcons[entry.subject]} .kicker=${subjects[entry.subject].title} .heading=${entry.title}></title-band>
+        ${this.diagram ? html`<section class="bench">
+          <p class="lead">${entry.summary}</p>
+          <h3 id="diagram" tabindex="-1">${this.diagram}</h3>
+          <slot name="bench"></slot>
+        </section>` : ''}
         <div class="columns">
           <article>
-            <p class="lead">${entry.summary}</p>
+            ${this.diagram ? '' : html`<p class="lead">${entry.summary}</p>`}
             ${entry.text.map((section, i) => this.section(`text-${i}`, section))}
-            ${entry.technical ? html`<div class="technical"><h3 id="technical" tabindex="-1">Technical notes</h3>
-              ${entry.technical.map((section, i) => this.section(`technical-${i}`, section))}</div>` : ''}
+            ${technical.length ? html`<div class="technical"><h3 id="technical" class="part" tabindex="-1">Technical notes</h3>
+              ${technical.map((section, i) => this.section(`technical-${i}`, section))}</div>` : ''}
           </article>
           <aside>
             <slot name="media"></slot>

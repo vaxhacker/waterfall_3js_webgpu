@@ -62,6 +62,7 @@ export interface InstrumentSpec {
 /** Shared by Apps, parameter search and the source strip. Metadata does not
  * depend on any custom element or live sound context. */
 export const instruments = {
+  encascada: { title: 'Encascada', group: 'Interface', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},
   orbita:{title:'Орбита',group:'Interface',keys:['audioTempo','audioSwing','audioRoot']},
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },

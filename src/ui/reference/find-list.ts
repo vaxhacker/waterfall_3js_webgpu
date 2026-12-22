@@ -34,6 +34,13 @@ export class FindList extends LitElement {
     this.items = []
   }
   private get at() { return this.items.findIndex(({ id }) => id === this.chosen) }
+  /** Move the bar from outside, as a text box above the list does. */
+  step(by: number) {
+    this.pick(this.at < 0 ? 0 : this.at + by)
+  }
+  enter() {
+    this.open(this.chosen || this.items[0]?.id)
+  }
   private pick(index: number) {
     const item = this.items[Math.min(this.items.length - 1, Math.max(0, index))]
     if (item && item.id !== this.chosen) emit(this, 'choose', item.id)
@@ -44,10 +51,10 @@ export class FindList extends LitElement {
   private readonly key = (event: KeyboardEvent) => {
     const page = 8
     const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -page, PageDown: page }[event.key]
-    if (step !== undefined) this.pick(this.at < 0 ? 0 : this.at + step)
+    if (step !== undefined) this.step(step)
     else if (event.key === 'Home') this.pick(0)
     else if (event.key === 'End') this.pick(this.items.length - 1)
-    else if (event.key === 'Enter') this.open(this.chosen || this.items[0]?.id)
+    else if (event.key === 'Enter') this.enter()
     else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
       // Typing jumps to the next title that starts that way.
       const now = performance.now()

@@ -1,0 +1,27 @@
+:host { --names: 44px; --head: 20px; display: block; min-width: 0; min-height: 200px; color: #000; font: 11px/1.15 Arial, Helvetica, sans-serif; }
+.chart { display: grid; grid-template-columns: 46px minmax(0, 1fr); height: 100%; }
+.marks { position: relative; margin: calc(var(--head) + 2px) 6px calc(var(--names) + 18px) 0; }
+.marks span { position: absolute; right: 0; bottom: calc(100% * var(--at)); transform: translateY(50%); font-variant-numeric: tabular-nums; }
+.marks b { position: absolute; right: 0; bottom: -34px; font-weight: 700; }
+.strip { position: relative; min-width: 0; overflow: auto hidden; overscroll-behavior: contain; box-shadow: var(--desk-field); }
+.roll { position: relative; height: 100%; min-width: 100%; }
+canvas { position: sticky; left: 0; display: block; }
+[role="option"] {
+  position: absolute;
+  inset: 0 auto 0 0;
+  box-sizing: border-box;
+  width: 76px;
+  display: flex;
+  align-items: flex-end;
+  cursor: default;
+}
+span { box-sizing: border-box; width: 100%; height: var(--names); padding: 4px 2px 0; text-align: center; overflow: hidden; overflow-wrap: anywhere; hyphens: auto; }
+.marks span { width: auto; height: auto; padding: 0; overflow: visible; }
+[role="option"] small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[aria-selected="true"] { outline: 1px dotted #000; outline-offset: -2px; }
+[aria-selected="true"] span { color: #fff; background: #000080; }
+.strip:focus-visible { outline: 1px dotted #000; outline-offset: 2px; }
+@media (forced-colors: active) {
+  canvas { forced-color-adjust: none; }
+  [aria-selected="true"] { outline: 2px solid Highlight; }
+}

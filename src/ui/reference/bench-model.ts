@@ -24,10 +24,11 @@ export interface Note {
  * in the caption, the strip that moves it, and a column of controls. */
 export abstract class BenchModel extends LitElement {
   static override styles = [focus, bench]
-  static override properties: PropertyDeclarations = { chosen: { state: true }, running: { state: true } }
+  static override properties: PropertyDeclarations = { chosen: { state: true }, running: { type: Boolean } }
   /** The label being read out. Without one the caption explains the moment. */
   declare protected chosen?: string
-  declare protected running: boolean
+  /** Whether water may move while nobody is touching anything. */
+  declare running: boolean
 
   constructor() {
     super()

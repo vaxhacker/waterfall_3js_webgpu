@@ -71,9 +71,12 @@ import './rainmaker'
 import './sankyoku'
 import './carrier-studio'
 import './ditto'
+import './encascada/encascada-book'
+import type { Preview } from './browser'
 
 const elements = {
   lfo: literal`lfo-rack`,
+  encascada: literal`encascada-book`,
   ditto: literal`ditto-editor`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
@@ -151,6 +154,7 @@ export class InstrumentView extends AudioPanel {
     readBeamClock: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
+    renderer: { attribute: false },
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
@@ -170,6 +174,8 @@ export class InstrumentView extends AudioPanel {
   declare readBeamClock?: BeamClock
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
+  /** Draws another scene in a small picture. Only the encyclopedia asks. */
+  declare renderer?: Preview | undefined
 
   constructor() {
     super()
@@ -222,6 +228,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
+    if (this.app === 'encascada') return html`<encascada-book .renderer=${this.renderer} ?preview=${!this.standalone}></encascada-book>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`

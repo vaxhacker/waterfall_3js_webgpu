@@ -198,11 +198,11 @@ export function paintBowView(c: Ink, sun: number, spray: number, time: number) {
     const stop = (radius: number, color: string) => ring.addColorStop(clamp(radius / (end + 6)), color)
     stop(inner * 0.55, '#ffffff14')
     stop(inner - 5, '#ffffff30')
-    ink(1).reverse().forEach(({ color, radius }) => stop(radius * perDegree, color + 'b0'))
+    for (const { color, radius } of ink(1).reverse()) stop(radius * perDegree, color + 'b0')
     stop(outer + 3, '#ff4a3200')
     stop(outer + 6, '#02101c4d')
     stop(gap - 5, '#02101c4d')
-    ink(2).forEach(({ color, radius }) => stop(radius * perDegree, color + '4d'))
+    for (const { color, radius } of ink(2)) stop(radius * perDegree, color + '4d')
     stop(end + 5, '#a45cff00')
     s.fillStyle = ring
     s.beginPath()

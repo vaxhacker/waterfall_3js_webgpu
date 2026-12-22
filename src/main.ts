@@ -83,6 +83,7 @@ import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
 import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
+import type { SceneVisit } from './ui/encascada/encascada-book'
 import { instrumentEntry, instrumentFor, instruments, isInstrument, type InstrumentId } from './ui/instrument-catalog'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -1103,6 +1104,15 @@ export class CascadeLab extends LitElement {
       const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
       if (found && hint) this.hint(hint)
     }
+  }
+  /** Load a scene that an article asked for, then the settings it named. A
+   * phone has room for one or the other, so the window folds. */
+  private visitScene = (event: CustomEvent<SceneVisit>) => {
+    const { index, tune } = event.detail
+    this.load(index)
+    if (tune) this.change(new CustomEvent('tune', { detail: tune }))
+    const book = this.renderRoot.querySelector<StudioWindow>('#encascada')
+    if (book && small()) book.folded = true
   }
   private async sectionFromInstrument(event: CustomEvent<Field>) {
     if (!this.panel) this.togglePanel()
@@ -2278,6 +2288,8 @@ export class CascadeLab extends LitElement {
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
+                      .renderer=${id === 'encascada' && lab.ready ? lab.preview : undefined} @visit-scene=${this.visitScene}
+                      @open-instrument=${(e: CustomEvent<InstrumentId>) => this.openInstrument(e.detail)}
                       .rig=${id === 'grip' || id === 'beamz' ? lab.camera : undefined} .dye=${id === 'chroma' ? sim.dye : undefined}
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100

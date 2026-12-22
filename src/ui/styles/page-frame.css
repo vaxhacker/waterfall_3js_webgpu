@@ -1,0 +1,29 @@
+:host {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+  color: #000;
+  background: var(--desk-paper, silver);
+  box-shadow: var(--desk-bevel), 4px 5px 0 #00000040;
+}
+.page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 2px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  box-shadow: var(--desk-field);
+}
+.content { flex: 1; display: grid; min-height: 0; }
+:host([paper]) .page { display: block; background: #fffdf2; }
+title-band { flex: none; }
+@container book (max-width: 700px) {
+  :host { padding: 4px; }
+  .page { display: block; }
+}

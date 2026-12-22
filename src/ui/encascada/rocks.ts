@@ -1,3 +1,4 @@
+import { dice } from '../reference/brush'
 import { tileNoise } from '../reference/noise'
 import { cells, clamp, mix, paintRelief, smooth } from '../reference/relief'
 
@@ -21,18 +22,17 @@ function courses(random: () => number, count: number) {
   const sizes = Array.from({ length: count }, () => 0.35 + random())
   const total = sizes.reduce((sum, size) => sum + size, 0)
   let edge = 0
-  return sizes.map((size) => (edge += size / total))
-}
-function sequence(seed: number) {
-  let state = seed % 2147483647 || 1
-  return () => (state = (state * 16807) % 2147483647) / 2147483647
+  return sizes.map((size) => {
+    edge += size / total
+    return edge
+  })
 }
 
 // Rock that was laid down flat. One recipe covers a massive cap of
 // dolostone and the paper-thin sheets of a shale.
 function bedded({ seed, light, dark, beds, joints, crack, laminae, depth, size = 256 }: Bedding) {
   const noise = tileNoise(seed)
-  const random = sequence(seed * 7919)
+  const random = dice(seed * 7919)
   const tops = courses(random, beds)
   const splits = tops.map(() => courses(random, Math.max(1, joints)))
   const shifts = tops.map(() => random())

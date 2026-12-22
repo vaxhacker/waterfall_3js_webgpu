@@ -8,6 +8,10 @@ const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget', 'timeline
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
   timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
+  encascada: [
+    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn',
+    'M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8',
+  ],
   ditto: ['ditto notepad notes comment text editor write document preset', 'M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5'],
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
@@ -193,7 +197,7 @@ const columns = [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
     ['Video', ['timeline', 'bash', 'demo', 'julia', 'saver']],
-    ['System',['orbita','widget','ditto','interface']],
+    ['System',['orbita','widget','encascada','ditto','interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

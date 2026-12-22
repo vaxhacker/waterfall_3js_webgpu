@@ -199,7 +199,7 @@ export function broadFall(c: Ink, w: number, h: number, time = 3) {
 export function bow(c: Ink, x: number, y: number, radius: number, thick: number, alpha: number) {
   const ring = c.createRadialGradient(x, y, radius - thick, x, y, radius)
   const colors = ['#fff0', '#8a5cff', '#3a7bff', '#27c46a', '#ffe14a', '#ff8a2a', '#ff3b2a', '#ff3b2a00']
-  colors.forEach((color, i) => ring.addColorStop(i / (colors.length - 1), color))
+  for (const [i, color] of colors.entries()) ring.addColorStop(i / (colors.length - 1), color)
   c.save()
   c.globalCompositeOperation = 'screen'
   c.globalAlpha = alpha
