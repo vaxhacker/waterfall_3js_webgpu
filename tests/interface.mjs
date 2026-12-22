@@ -29,6 +29,7 @@ const { outputFiles } = await build({
    import './src/ui/color-console'
    import './src/ui/studio-window'
    import './src/ui/instrument-view'
+   import './src/ui/encascada/encascada-book'
    import {revealSetting} from './src/ui/reveal'
    import './src/ui/instrument-menu'
    import {createSteelPan} from './src/sim/steel-pan'

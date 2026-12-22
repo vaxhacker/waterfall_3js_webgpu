@@ -72,7 +72,8 @@ import './rainmaker'
 import './sankyoku'
 import './carrier-studio'
 import './ditto'
-import './encascada/encascada-book'
+import { guard } from 'lit/directives/guard.js'
+import { until } from 'lit/directives/until.js'
 import type { Preview } from './browser'
 import './transport-controls'
 import './pour'
@@ -251,7 +252,17 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
-    if (this.app === 'encascada') return html`<encascada-book .renderer=${this.renderer} ?preview=${!this.standalone}></encascada-book>`
+    if (this.app === 'encascada') {
+      // The encyclopedia is the one large app that doesn't need to start
+      // with the simulator. Share the same module between the tile and window.
+      return guard([this.renderer, this.standalone], () => until(
+        import('./encascada/encascada-book').then(
+          () => html`<encascada-book .renderer=${this.renderer} ?preview=${!this.standalone}></encascada-book>`,
+          () => html`<p role="alert">Encascada could not load. Close and reopen it to retry.</p>`,
+        ),
+        html`<p role="status">Opening Encascada…</p>`,
+      ))
+    }
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
