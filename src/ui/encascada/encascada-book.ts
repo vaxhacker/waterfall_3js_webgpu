@@ -13,6 +13,7 @@ import type { BookPage } from './book-page'
 import { sizes, type OptionsPanel, type Preferences } from './options-panel'
 import { screens, type Screen, type Stop } from './stops'
 import type { Diagram } from '../../encyclopedia/entry'
+import type { ToolKey } from '../reference/tool-key'
 import type { ArticleView } from './article-view'
 import './article-view'
 import './atlas-page'
@@ -53,8 +54,9 @@ export class EncascadaBook extends LitElement {
   declare private hint: string
   declare private options: boolean
   declare private preferences: Preferences
-  /** The page is new, so its scroll position has to be put back. */
-  private arrived = true
+  /** The page is new. Its scroll position has to be put back, and the focus
+   * moved to it unless the reader is still on a key of the top bar. */
+  private arrived: { focus: boolean } | undefined = { focus: false }
 
   constructor() {
     super()
@@ -74,10 +76,9 @@ export class EncascadaBook extends LitElement {
   }
   private arrive(focus: boolean) {
     this.stop = trail.current
-    this.arrived = true
+    this.arrived = { focus }
     this.options = false
     this.hint = ''
-    if (focus) void this.updateComplete.then(() => this.page?.focus())
   }
   private go(stop: Stop, focus = true) {
     this.leave()
@@ -116,11 +117,12 @@ export class EncascadaBook extends LitElement {
   private readonly prefer = (event: CustomEvent<Preferences>) => {
     preferences = this.preferences = event.detail
   }
-  private toggleOptions(open: boolean) {
+  private async toggleOptions(open: boolean) {
     this.options = open
-    void this.updateComplete.then(() => (open
-      ? this.renderRoot.querySelector<OptionsPanel>('options-panel')
-      : this.renderRoot.querySelector<HTMLElement>('.options'))?.focus())
+    await this.updateComplete
+    const next = this.renderRoot.querySelector<OptionsPanel | ToolKey>(open ? 'options-panel' : '.options')
+    await next?.updateComplete
+    next?.focus()
   }
   /** The simulator listens for plain keys everywhere: arrows change the scene
    * and Copy takes a photograph. Someone reading means neither, so only an
@@ -128,7 +130,7 @@ export class EncascadaBook extends LitElement {
   private readonly key = (event: KeyboardEvent) => {
     const way = event.altKey && !event.ctrlKey && !event.metaKey ? { ArrowLeft: -1, ArrowRight: 1 }[event.key] : undefined
     if (way) this.turn(way, true)
-    else if (event.key === 'Escape' && this.options) this.toggleOptions(false)
+    else if (event.key === 'Escape' && this.options) void this.toggleOptions(false)
     else {
       if (event.key !== 'Escape') event.stopPropagation()
       return
@@ -138,14 +140,17 @@ export class EncascadaBook extends LitElement {
   }
   protected override updated(changed: PropertyValues) {
     if (!this.arrived || !changed.has('stop')) return
-    this.arrived = false
-    const place = this.preview ? 0 : trail.scroll
-    void this.updateComplete.then(async () => {
-      const page = this.page
-      await page?.updateComplete
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-      if (page?.isConnected && page === this.page) page.place = place
-    })
+    void this.settle(this.arrived.focus, this.preview ? 0 : trail.scroll)
+    this.arrived = undefined
+  }
+  /** The parts of a page draw themselves one inside the other. All of them
+   * are done by the next frame, and only then can they scroll or take focus. */
+  private async settle(focus: boolean, place: number) {
+    const { page } = this
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    if (!page?.isConnected || page !== this.page) return
+    page.place = place
+    if (focus) page.focus()
   }
   private screen() {
     const { stop, renderer } = this
@@ -179,10 +184,10 @@ export class EncascadaBook extends LitElement {
           .icon=${screens[id].icon} label=${screens[id].title} hint=${screens[id].hint} .current=${stop.screen === id}
           @click=${() => stop.screen !== id && this.go({ screen: id }, id === 'find')}
         ></tool-key>`)}</div>`)}
-        <tool-key class="options" toggle icon="options" label="Options" hint="Sets the text size and whether diagrams move" .pressed=${this.options} @click=${() => this.toggleOptions(!this.options)}></tool-key>
+        <tool-key class="options" toggle icon="options" label="Options" hint="Sets the text size and whether diagrams move" .pressed=${this.options} @click=${() => void this.toggleOptions(!this.options)}></tool-key>
       </nav>
       <dither-stage>
-        <div class="stage">${this.screen()}${this.options ? html`<options-panel .preferences=${this.preferences} @prefer=${this.prefer} @done=${() => this.toggleOptions(false)}></options-panel>` : nothing}</div>
+        <div class="stage">${this.screen()}${this.options ? html`<options-panel .preferences=${this.preferences} @prefer=${this.prefer} @done=${() => void this.toggleOptions(false)}></options-panel>` : nothing}</div>
       </dither-stage>
       <status-line .hint=${this.hint} .panes=${this.panes}></status-line>
     </div>`

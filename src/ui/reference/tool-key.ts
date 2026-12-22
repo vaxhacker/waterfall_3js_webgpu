@@ -5,7 +5,8 @@ import type { IconName } from './pixel-icon'
 import './pixel-icon'
 
 /** A raised button with a small picture, a word, or both. `hint` is what the
- * status bar says about it. */
+ * status bar says about it. A key that has nothing left to do keeps the
+ * focus, so that stepping to an end does not throw anyone off the page. */
 export class ToolKey extends LitElement {
   static override styles = [focus, styles]
   static override shadowRootOptions: ShadowRootInit = { ...LitElement.shadowRootOptions, delegatesFocus: true }
@@ -38,12 +39,13 @@ export class ToolKey extends LitElement {
   protected override render() {
     return html`<button
         type="button"
-        ?disabled=${this.disabled}
+        aria-disabled=${this.disabled || nothing}
         aria-label=${this.label}
         aria-pressed=${this.toggle ? this.pressed : nothing}
         aria-current=${this.current ? 'page' : nothing}
         aria-describedby="hint"
         data-hint=${this.hint}
+        @click=${(e: Event) => this.disabled && e.stopPropagation()}
       >${this.icon ? html`<pixel-icon .name=${this.icon}></pixel-icon>` : ''}<span>${this.label}</span></button>
       <span id="hint" hidden>${this.hint}</span>`
   }

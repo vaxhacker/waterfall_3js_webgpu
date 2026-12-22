@@ -1,0 +1,370 @@
+import assert from 'node:assert/strict'
+
+/** Each working diagram, its article and one reading that has to follow. */
+const models = {
+  'retreat-model': 'retreat', 'falling-model': 'falling', 'channel-model': 'discharge', 'pool-model': 'plunge-pool',
+  'bow-model': 'spray-bow', 'columns-model': 'basalt-columns', 'power-model': 'hydropower', 'year-model': 'seasons',
+}
+
+export async function checkEncascada(page) {
+  const size = page.viewportSize()
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1068, height: 720 })
+  await page.evaluate(() => {
+    const book = document.createElement('encascada-book')
+    book.id = 'book-test'
+    book.style.cssText = 'position:fixed;inset:0;z-index:500;width:100vw;height:100dvh'
+    book.signals = []
+    // Reading must never change the scene. Every request to the simulator is
+    // written down here, and pictures of scenes are answered with one pixel.
+    for (const type of ['tune', 'visit-scene', 'open-instrument', 'open-section'])
+      book.addEventListener(type, ({ detail }) => book.signals.push([type, detail]))
+    book.addEventListener('scene-picture', ({ detail }) => {
+      book.signals.push(['scene-picture', detail.index])
+      detail.display('data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=')
+    })
+    document.body.append(book)
+  })
+  const book = page.locator('#book-test')
+  const key = (name) => book.getByRole('navigation', { name: 'Encyclopedia' }).getByRole('button', { name, exact: true })
+  const heading = (name) => book.getByRole('heading', { level: 2, name, exact: true })
+  const signals = () => book.evaluate((el) => el.signals.splice(0))
+  const requests = async () => (await signals()).filter(([type]) => type !== 'scene-picture')
+  const open = async (id) => {
+    await book.evaluate((el, article) => el.go({ screen: 'article', id: article }), id)
+    await book.locator('article-page article').waitFor()
+  }
+  const focused = () => page.evaluate(() => {
+    let el = document.activeElement
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement
+    return el?.textContent.trim() || el?.getAttribute('aria-label') || el?.localName
+  })
+  try {
+    // Home, and what the simulator is asked for.
+    await heading('An encyclopedia of waterfalls').waitFor()
+    assert.equal(await key('Home').getAttribute('aria-current'), 'page')
+    assert.ok(await key('Back').isDisabled() && await key('Forward').isDisabled())
+    await book.locator('scene-thumb').first().waitFor()
+    await page.waitForFunction(() => document.querySelector('#book-test').signals.some(([type]) => type === 'scene-picture'))
+    assert.deepEqual(await requests(), [], 'opening the book asks the simulator for nothing but a picture')
+
+    // Find by a local name, with the keyboard alone, and come back to it.
+    await key('Find').click()
+    const field = book.getByRole('textbox', { name: 'Word or name' })
+    assert.ok(await field.evaluate((el) => el.matches(':focus')), 'Find puts the caret in its box')
+    await field.pressSequentially('mosi oa tunya')
+    const list = book.getByRole('listbox', { name: 'Articles' })
+    await list.getByRole('option', { name: 'Victoria Falls', selected: true }).waitFor()
+    await field.press('Enter')
+    await heading('Victoria Falls').waitFor()
+    assert.equal(await focused(), 'Victoria Falls', 'the new article is read out')
+    await key('Back').click()
+    assert.equal(await field.inputValue(), 'mosi oa tunya')
+    await key('Forward').click()
+    await heading('Victoria Falls').waitFor()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await field.waitFor()
+    await field.fill('xylophone')
+    await book.getByText('No article matches').waitFor()
+    assert.equal(await list.count(), 0)
+    await book.getByRole('button', { name: 'Clear', exact: true }).click()
+    const count = Number((await book.getByRole('status').textContent()).split(' ')[0])
+    assert.ok(count > 90, `${count} articles`)
+
+    // Contents: letters, arrows and Enter.
+    await key('Contents').click()
+    await book.getByRole('button', { name: /^K/ }).click()
+    await list.focus()
+    await list.press('ArrowDown')
+    const name = await list.getByRole('option', { selected: true }).textContent()
+    await list.press('Enter')
+    await heading(name.trim()).waitFor()
+
+    // An article: its outline, its links and its picture box.
+    await open('kaieteur')
+    await book.getByRole('navigation', { name: 'Outline' }).getByRole('button', { name: 'Sources', exact: true }).click()
+    assert.equal(await focused(), 'Sources')
+    const see = book.locator('article-page aside').getByRole('link', { name: 'Angel Falls' })
+    await see.focus()
+    const place = await book.evaluate((el) => el.page.place)
+    assert.ok(place > 100)
+    await see.press('Enter')
+    await heading('Angel Falls').waitFor()
+    await key('Back').click()
+    await heading('Kaieteur Falls').waitFor()
+    await page.waitForFunction((at) => Math.abs(document.querySelector('#book-test').page.place - at) < 3, place)
+    await signals()
+    await book.getByRole('button', { name: 'Load scene' }).click()
+    const index = await page.evaluate(() => window.model.presets.findIndex((preset) => preset.name === 'Kaieteur Falls'))
+    assert.deepEqual(await requests(), [['visit-scene', { index }]])
+    for (const caption of ['Falling water.', 'Where it is.', 'How high it is.']) {
+      await book.getByRole('button', { name: 'Next picture' }).click()
+      await book.locator('media-box').getByText(caption).waitFor()
+    }
+    for (const link of await book.locator('article-page .sources a').all()) {
+      assert.match(await link.getAttribute('href'), /^https?:/)
+      assert.equal(await link.getAttribute('rel'), 'noreferrer')
+    }
+    await open('set-flow')
+    await book.getByRole('link', { name: 'Lip width', exact: true }).click()
+    await open('sound')
+    await book.getByRole('link', { name: 'Falls', exact: true }).click()
+    assert.deepEqual(await requests(), [['open-section', 'lip'], ['open-instrument', 'falls']])
+
+    await checkScreens(page, book, key, heading)
+    await checkModels(page, book, open)
+    assert.deepEqual((await requests()).filter(([type]) => type === 'tune'), [], 'no diagram writes to the scene')
+    await checkOptions(book, key)
+    await checkRest(page, book, open)
+    await checkPhone(page, book, open)
+  } finally {
+    await page.locator('#book-test').evaluateAll((all) => { for (const el of all) el.remove() })
+    await page.emulateMedia({ reducedMotion: null })
+    await page.setViewportSize(size)
+  }
+  console.log('Encascada · search, history, articles, atlas, scale, timeline, eight diagrams, options and 320 px width passed')
+}
+
+/** The atlas, the scale chart and the timeline, by pointer and by key. */
+async function checkScreens(page, book, key, heading) {
+  await key('Atlas').click()
+  const map = book.locator('atlas-page world-map')
+  const falls = book.getByRole('listbox', { name: 'Falls on the map' })
+  const chosen = (list) => list.getByRole('option', { selected: true })
+  await falls.getByRole('option', { name: 'Gullfoss' }).click()
+  await book.locator('entry-card').getByText('Gullfoss').first().waitFor()
+  await book.getByRole('combobox', { name: 'Show' }).selectOption({ label: 'Oceania' })
+  assert.ok((await falls.getByRole('option').count()) < 6)
+  const sight = () => map.evaluate((el) => [el.zoom, ...el.center])
+  const before = await sight()
+  await book.getByRole('button', { name: 'Closer' }).click()
+  const closer = await sight()
+  assert.ok(closer[0] > before[0])
+  await map.locator('[tabindex="0"]').focus()
+  await page.keyboard.press('ArrowRight')
+  assert.ok((await sight())[1] > closer[1], 'arrow keys move the map')
+  // Click the pin that a list choice brought into view.
+  await book.getByRole('combobox', { name: 'Show' }).selectOption({ label: 'Whole world' })
+  const at = await map.evaluate((el) => {
+    const pin = el.pins.find(({ id }) => id === 'wallaman')
+    const { left, top } = el.getBoundingClientRect()
+    const [x, y] = el.place(pin)
+    return [left + x, top + y]
+  })
+  await page.mouse.click(...at)
+  assert.equal((await chosen(falls).textContent()).trim(), 'Wallaman Falls')
+
+  await key('To scale').click()
+  const bars = book.getByRole('listbox', { name: /^Height of falls/ })
+  await bars.focus()
+  await bars.press('Home')
+  await bars.press('ArrowRight')
+  assert.match(await chosen(bars).textContent(), /Angel Falls/)
+  const top = book.getByRole('slider', { name: 'Top of the chart' })
+  const read = await top.getAttribute('aria-valuetext')
+  await top.press('Home')
+  assert.notEqual(await top.getAttribute('aria-valuetext'), read)
+  await book.getByRole('radio', { name: 'Flow' }).check()
+  const flows = book.getByRole('listbox', { name: /^Flow of falls/ })
+  await flows.focus()
+  await flows.press('Home')
+  await flows.press('Enter')
+  await heading('Denmark Strait Cataract').waitFor()
+
+  await key('Timeline').click()
+  const dates = book.getByRole('listbox', { name: 'Events since 1500' })
+  await dates.focus()
+  await dates.press('End')
+  const last = await chosen(dates).boundingBox()
+  assert.ok(last.x > 0 && last.x + last.width < 1068, 'the chosen date is in view')
+  await book.getByRole('radio', { name: 'Rock and ice' }).check()
+  const ages = book.getByRole('listbox', { name: 'Events in rock and ice' })
+  await ages.getByRole('option').first().dblclick()
+  await heading('Jog Falls').waitFor()
+}
+
+/** Every control of every diagram has to change its picture and its numbers,
+ * and no setting may lead to a number that is not one. */
+async function checkModels(page, book, open) {
+  await key(book, 'Diagrams').click()
+  assert.equal(await book.locator('diagrams-page picture-key').count(), Object.keys(models).length)
+  for (const [tag, id] of Object.entries(models)) {
+    await open(id)
+    const model = book.locator(tag)
+    const painted = () => model.locator('figure-canvas canvas').first().evaluate((canvas) => {
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+      let sum = 0
+      for (let i = 0; i < data.length; i += 4) sum = (sum * 31 + data[i] + data[i + 1] * 7 + data[i + 2] * 13) % 2147483647
+      return sum
+    })
+    const words = () => model.evaluate((el) => {
+      const read = (node) => node.nodeType === Node.TEXT_NODE ? node.data
+        : [...(node.assignedNodes?.() ?? []), ...(node.shadowRoot ?? node).childNodes].map(read).join(' ')
+      return read(el)
+    })
+    // What a control changes, apart from its own reading.
+    const outcome = async () => JSON.stringify([await painted(), await model.locator('value-list, .formula, [slot="caption"]').allInnerTexts()])
+    const settle = () => model.evaluate(async (el) => { await el.updateComplete; await new Promise(requestAnimationFrame) })
+    const sane = async (when) => assert.doesNotMatch(await words(), /NaN|Infinity|undefined|∞|\[object/, `${tag}: ${when}`)
+    await model.locator('figure-canvas canvas').first().waitFor()
+    await sane('as it opens')
+    const views = model.getByRole('radio')
+    for (let view = 0; view < Math.max(1, await views.count()); view++) {
+      if (await views.count()) await views.nth(view).check()
+      await settle()
+      const sliders = model.getByRole('slider')
+      assert.ok(await sliders.count(), `${tag} has a control`)
+      for (let i = 0; i < await sliders.count(); i++) {
+        const slider = sliders.nth(i)
+        const label = await slider.evaluate((el) => el.getAttribute('aria-label') ?? el.labels[0].textContent)
+        const text = () => slider.getAttribute('aria-valuetext')
+        assert.ok(label && await text(), `${tag}: a slider without a name or a value`)
+        const [start, result] = [await text(), await outcome()]
+        // Charts are sliders too, and step from one column to the next.
+        const range = await slider.evaluate((el) => el.localName === 'input' && { value: el.value, max: el.max })
+        await slider.press(!range ? 'ArrowRight' : Number(range.value) < Number(range.max) ? 'PageUp' : 'PageDown')
+        await settle()
+        assert.notEqual(await text(), start, `${tag}: ${label} reads out`)
+        assert.notEqual(await outcome(), result, `${tag}: ${label} changes something`)
+        for (const end of ['Home', 'End']) {
+          await slider.press(end)
+          await settle()
+          await sane(`${label} at its ${end}`)
+        }
+        if (range) await slider.fill(range.value)
+        await settle()
+      }
+    }
+    // Every printed label explains its part in the caption.
+    const labels = model.locator('callout-layer button')
+    const told = new Set()
+    for (let i = 0; i < await labels.count(); i++) {
+      await labels.nth(i).focus()
+      told.add(await model.locator('plate-frame [slot="caption"] strong').textContent())
+    }
+    assert.equal(told.size, await labels.count(), `${tag}: ${[...told]}`)
+    // A grip can be dragged, and lands where the pointer is let go.
+    const grips = model.locator('drag-handle')
+    for (let i = 0; i < await grips.count(); i++) {
+      const grip = grips.nth(i)
+      const { x, y, width, height } = await grip.locator('.grip').boundingBox()
+      const read = () => grip.getByRole('slider').getAttribute('aria-valuetext')
+      const start = await read()
+      const [ax, ay] = await grip.evaluate((el) => { const [a, b] = el.along; const d = Math.hypot(a, b); return [a / d, b / d] })
+      const middle = [x + width / 2, y + height / 2]
+      const values = [start]
+      for (const way of [24, -24]) {
+        await page.mouse.move(...middle)
+        await page.mouse.down()
+        await page.mouse.move(middle[0] + ax * way, middle[1] + ay * way, { steps: 3 })
+        await page.mouse.up()
+        await settle()
+        values.push(await read())
+      }
+      assert.ok(new Set(values).size > 1, `${tag}: a grip that does not move, ${values}`)
+    }
+    const table = model.getByRole('button', { name: 'Table' })
+    if (await table.count()) {
+      await table.first().click()
+      assert.ok(await model.getByRole('table').first().getByRole('row').count() > 3)
+    }
+  }
+}
+const key = (book, name) => book.getByRole('navigation', { name: 'Encyclopedia' }).getByRole('button', { name, exact: true })
+
+async function checkOptions(book, press) {
+  await press('Options').click()
+  const panel = book.getByRole('dialog', { name: 'Options' })
+  const scale = () => book.evaluate((el) => getComputedStyle(el.page).getPropertyValue('--reading').trim())
+  assert.equal(await scale(), '1')
+  await panel.getByRole('radio', { name: 'Largest' }).check()
+  assert.equal(await scale(), '1.32')
+  await panel.getByRole('radio', { name: 'Normal' }).check()
+  await panel.press('Escape')
+  await panel.waitFor({ state: 'detached' })
+  assert.ok(await press('Options').evaluate((el) => el.matches(':focus')), 'the panel gives the focus back')
+}
+
+/** Nothing runs in a book that is still, out of view or closed. */
+async function checkRest(page, book, open) {
+  await page.evaluate(() => {
+    window.timers = new Set()
+    const { setInterval: start, clearInterval: stop } = window
+    window.restore = () => Object.assign(window, { setInterval: start, clearInterval: stop })
+    window.setInterval = (...args) => { const id = start(...args); window.timers.add(id); return id }
+    window.clearInterval = (id) => { window.timers.delete(id); stop(id) }
+  })
+  const running = () => page.evaluate(() => window.timers.size)
+  try {
+    await open('retreat')
+    await page.waitForTimeout(250)
+    assert.equal(await running(), 0, 'nothing moves for people who asked for less motion')
+    // Play is a request of their own, and lasts until Pause.
+    const years = book.getByRole('slider', { name: 'Years' })
+    const start = await years.getAttribute('aria-valuetext')
+    await years.press('Home')
+    await book.getByRole('button', { name: 'Play', exact: true }).click()
+    await page.waitForFunction(() => window.timers.size > 0)
+    await page.waitForFunction((at) => {
+      const slider = document.querySelector('#book-test').shadowRoot.querySelector('article-view').shadowRoot.querySelector('retreat-model')
+      return slider.elapsed > at
+    }, 0)
+    await book.getByRole('button', { name: 'Pause', exact: true }).click()
+    await page.waitForFunction(() => window.timers.size === 0)
+    // Stepping to an end must not drop the focus.
+    await years.press('End')
+    const back = book.getByRole('button', { name: 'Step back', exact: true })
+    const forward = book.getByRole('button', { name: 'Step forward', exact: true })
+    assert.ok(await forward.isDisabled())
+    await back.press('Enter')
+    await forward.press('Enter')
+    assert.ok(await forward.isDisabled() && await forward.evaluate((el) => el.matches(':focus')))
+    await years.press('End')
+    assert.notEqual(await years.getAttribute('aria-valuetext'), start)
+    await page.emulateMedia({ reducedMotion: 'no-preference' })
+    await page.waitForFunction(() => window.timers.size > 0)
+    await book.evaluate((el) => (el.style.display = 'none'))
+    await page.waitForFunction(() => window.timers.size === 0)
+    await book.evaluate((el) => (el.style.display = ''))
+    await page.waitForFunction(() => window.timers.size > 0)
+    await book.evaluate((el) => { window.shelf = el; el.remove() })
+    await page.waitForFunction(() => window.timers.size === 0)
+    await page.evaluate(() => { document.body.append(window.shelf); delete window.shelf })
+    await book.locator('retreat-model').waitFor()
+  } finally {
+    await page.evaluate(() => window.restore())
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+  }
+}
+
+/** Each screen on the smallest phone: nothing sticks out sideways. */
+async function checkPhone(page, book, open) {
+  await page.setViewportSize({ width: 320, height: 568 })
+  const fits = async (name) => {
+    await page.waitForTimeout(80)
+    const wide = await book.evaluate((el) => {
+      const out = []
+      const look = (root) => {
+        for (const node of root.querySelectorAll('*')) {
+          const { overflowX, display, visibility } = getComputedStyle(node)
+          const { right, left, width } = node.getBoundingClientRect()
+          const scrolls = node.scrollWidth > node.clientWidth + 1 && ['auto', 'scroll'].includes(overflowX) && !node.closest('.strip, .table, .frame, .formula')
+          if (scrolls && display !== 'none') out.push(`${node.localName}.${node.className} scrolls sideways`)
+          if (node.localName === 'button' && width && visibility !== 'hidden' && (left < -1 || right > 321) && !node.closest('.strip')) out.push(`${node.ariaLabel ?? node.textContent} ends at ${Math.round(right)}`)
+          if (node.shadowRoot) look(node.shadowRoot)
+        }
+      }
+      look(el.shadowRoot)
+      return out
+    })
+    assert.deepEqual(wide, [], name)
+  }
+  for (const name of ['Home', 'Find', 'Contents', 'Atlas', 'To scale', 'Timeline', 'Diagrams']) {
+    await key(book, name).click()
+    await fits(name)
+  }
+  for (const id of ['kaieteur', ...Object.values(models)]) {
+    await open(id)
+    await fits(id)
+  }
+}

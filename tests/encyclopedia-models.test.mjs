@@ -153,9 +153,17 @@ test('what the articles say of the set is what the simulator does', () => {
   assert.match(deep('set-ice'), /= 0\.12 m/)
   assert.equal(ice(-28, 5000), 0.2)
   assert.equal(ice(5, 24), 0)
-  const river = preset(presets.findIndex(({ name }) => name === 'The River Stops'))
+  // Ten days at -10 °C pass the simulator's limit. The law alone goes on.
+  assert.equal(ice(-10, 240), 0.2)
+  near(ice(-12, 24) * Math.sqrt(100 / 12), 0.35, 0.03)
+  const scene = (name) => preset(presets.findIndex((entry) => entry.name === name))
+  const [river, shelf, cathedral] = [scene('The River Stops'), scene('Under the Ice Shelf'), scene('Ice Cathedral')]
   near(iceThickness(river, 0), 0.08, 0.03)
   assert.ok(iceThickness(river, 28) < 0.2 && iceThickness(river, 34) === 0.2, 'full after about half a minute')
+  near(iceThickness(shelf, 0), 0.09, 0.03)
+  assert.ok(iceThickness(shelf, 480) < 0.2 && iceThickness(shelf, 520) === 0.2, 'full after more than eight minutes')
+  near(iceThickness(cathedral, 0), 0.12, 0.03)
+  assert.equal(iceThickness(cathedral, 3600), iceThickness(cathedral, 0), 'it stays as it is')
   // One height, three worlds, and the pace that makes 6.48 m look like 51.
   for (const [gravity, seconds, speed] of [[9.81, 1.15, 11.3], [3.71, 1.87, 6.9], [1.62, 2.8, 4.6]]) {
     near(Math.sqrt((2 * 6.48) / gravity), seconds, 0.015)

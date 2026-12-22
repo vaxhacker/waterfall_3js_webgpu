@@ -7,7 +7,7 @@ button {
   gap: 5px;
   min-width: 0;
   min-height: var(--key, 26px);
-  padding: 3px 9px;
+  padding: 3px var(--side, 9px);
   border: 0;
   border-radius: 0;
   cursor: pointer;
@@ -16,20 +16,20 @@ button {
   background: var(--desk-paper, silver);
   box-shadow: var(--desk-button);
 }
-button:active,
+button:active:not([aria-disabled]),
 :host([pressed]) button,
 :host([current]) button {
-  padding: 4px 8px 2px 10px;
+  padding: 4px calc(var(--side, 9px) - 1px) 2px calc(var(--side, 9px) + 1px);
   box-shadow: var(--desk-field);
 }
 /* A key that stays down shows the dotted fill of the time. */
 :host([pressed]) button,
 :host([current]) button { background: repeating-conic-gradient(#fff 0 25%, #c8c8c8 0 50%) 0 0 / 2px 2px; }
-span { min-width: 0; }
+button span { min-width: 0; display: var(--words, inline); }
 :host([compact]) button { padding: 3px 5px; }
 :host([compact]) button span { display: none; }
-button:disabled { cursor: default; color: #808080; text-shadow: 1px 1px #fff; }
-button:disabled pixel-icon { filter: grayscale(1) contrast(.35) brightness(1.35); }
+button[aria-disabled] { cursor: default; color: #808080; text-shadow: 1px 1px #fff; }
+button[aria-disabled] pixel-icon { filter: grayscale(1) contrast(.35) brightness(1.35); }
 :focus-visible { outline: 1px dotted #000; outline-offset: -5px; }
 @media (forced-colors: active) {
   button { border: 1px solid ButtonBorder; }

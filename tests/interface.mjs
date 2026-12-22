@@ -339,6 +339,7 @@ try {
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
+  await (await import('./encascada-device.mjs')).checkEncascada(page)
   await (await import('./designer-device.mjs')).checkDesigner(page)
   await (await import('./menu-activity.mjs')).checkMenuActivity(page)
   await (await import('./spectra-device.mjs')).checkSpectra(page)

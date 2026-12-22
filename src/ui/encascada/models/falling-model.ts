@@ -27,14 +27,9 @@ export class FallingModel extends BenchModel {
   declare private drop: number
   declare private time: number
   declare private playing: boolean
-  private clock = 0
-  private readonly paint = (ink: Ink, seconds: number) => {
-    if (this.playing) {
-      this.time = Math.min(this.whole, this.time + Math.max(0, seconds - this.clock))
-      if (this.time >= this.whole) this.playing = false
-    }
-    this.clock = seconds
-    paintFalling(ink, { height: this.height, drop: this.drop, time: this.time }, seconds)
+  private readonly run = (seconds: number) => {
+    this.time = Math.min(this.whole, this.time + seconds)
+    if (this.time >= this.whole) this.playing = false
   }
 
   constructor() {
@@ -71,7 +66,8 @@ export class FallingModel extends BenchModel {
         text: `Without air the water is doing ${say(speed.free)}. In air a piece ${saySize(drop)} across is doing ${say(speed.air)}. The flashes are ${flash(height)} s apart.`,
       },
       picture: html`<figure-canvas
-        .width=${size.width} .height=${size.height} .paint=${this.paint} .running=${this.running}
+        .width=${size.width} .height=${size.height} .running=${this.running} .advance=${this.playing ? this.run : undefined}
+        .paint=${(ink: Ink, seconds: number) => paintFalling(ink, { height, drop, time }, seconds)}
         label=${`A cliff ${height.toFixed(0)} meters high with two timed falls, one without air and one with it.`}
       ></figure-canvas>`,
       overlay: html`<span slot="over" class="print" style=${`top:${(100 * (plateHeight(size) - 24)) / plateHeight(size)}%`}>Distance fallen, in meters. Each ball is one flash of a camera.</span>`,

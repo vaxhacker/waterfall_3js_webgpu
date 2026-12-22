@@ -9,8 +9,8 @@ const onTheSet: Entry = {
     {
       title: 'One small fall',
       text: [
-        'Every fall in the simulator is 6.48 m high, about as tall as a house of two floors. The rock, the water, the light and the weather change from scene to scene. The drop does not.',
-        'Twenty scenes are named for real places. Each is an interpretation and none is a copy. The article about a fall says what its scene keeps and what it leaves out.',
+        'The main fall in every scene drops 6.48 m, about the height of a house of two floors. The rock, the water, the light and the weather change from scene to scene. The drop does not.',
+        'Twenty scenes, the World falls, are named for real waterfalls. Each is an interpretation and none is a copy. The article about a fall says what its scene keeps and what it leaves out.',
       ],
     },
     {
@@ -67,7 +67,7 @@ const setFlow: Entry = {
     {
       title: 'How white',
       text: [
-        'Real water turns [white](white-water) as it fills with air. Here [foam](control:foam) sets how much of the water looks bright and broken. [Clear Over the Lip](scene:Clear Over the Lip) looks along the crest, where the sheet is still in one piece.',
+        'Real water turns [white](white-water) as it fills with air. Here [foam](control:foam) sets how much of the water looks bright and broken. [Clear Over the Lip](scene:Clear Over the Lip) shows the crest, where the sheet is still in one piece.',
       ],
     },
     {
@@ -134,7 +134,7 @@ const setLight: Entry = {
       title: 'The same sum',
       formula: 'bow',
       text: [
-        'The simulator works out the angle of the bow from the bending of light in a drop, for red, green and blue apart. It uses the refractive index of whatever liquid is falling. With water it finds about 42 degrees. With the liquid methane of [Saffron Moon](scene:Saffron Moon) it finds about 49.',
+        'The simulator works out the angle of the bow from the bending of light in a drop, for red, green and blue apart. It starts from the [refraction index](control:ior) set for the liquid. With water it finds about 42 degrees. With the liquid methane of [Saffron Moon](scene:Saffron Moon) it finds about 49.',
       ],
     },
   ],
@@ -165,7 +165,7 @@ const setIce: Entry = {
       title: 'Watch it happen',
       text: [
         'In [The River Stops](scene:The River Stops) the air is at −28 °C and about three quarters of an hour goes by each second. The shell starts 8 cm thick and is at its full 20 cm after about half a minute. Then raise the temperature above zero and see it go.',
-        '[Ice Cathedral](scene:Ice Cathedral) begins frozen and stays so. [Under the Ice Shelf](scene:Under the Ice Shelf) starts with 9 cm and grows slowly.',
+        '[Ice Cathedral](scene:Ice Cathedral) begins with 12 cm and stays as it is. [Under the Ice Shelf](scene:Under the Ice Shelf) starts with 9 cm and needs more than eight minutes to fill out.',
       ],
     },
     {
@@ -181,7 +181,7 @@ const setIce: Entry = {
       formula: 'ice',
       text: [
         'The ice grows with the square root of time, as on a real river. The simulator starts from the figures for ice itself: it conducts 2.22 W/(m·K), weighs 917 kg/m³ and gives up 334 kJ/kg as it forms. From nothing, a day at −12 °C makes √(2 × 2.22 × 12 × 86,400 / (917 × 334,000)) = 0.12 m.',
-        'A snowy river in northern Finland would make 0.015 × √12 = 0.05 m in the same day. Snow and still air shield it. The simulator has neither, and it stops at 20 cm.',
+        'Ten days at −10 °C would make 0.35 m by the same law, but the simulator stops at 20 cm. The rule fitted to a snowy river in northern Finland gives 0.015 × √100 = 0.15 m for those ten days. It is lower because it allows for snow on the ice, the shape of the river and a surface that is warmer than the air.',
       ],
     },
   ],

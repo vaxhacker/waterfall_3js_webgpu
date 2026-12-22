@@ -73,15 +73,15 @@ export class FindList extends LitElement {
   }
   protected override render() {
     const { items, chosen } = this
+    if (!items.length) return html`<p>${this.empty}</p>`
     return html`<ul
       role="listbox" tabindex="0" aria-label=${this.label}
       aria-activedescendant=${this.at < 0 ? '' : `item-${this.at}`}
       @keydown=${this.key}
-    >${items.length ? items.map(({ id, title, note, icon, marks = [] }, i) => html`<li
+    >${items.map(({ id, title, note, icon, marks = [] }, i) => html`<li
         id=${`item-${i}`} role="option" aria-selected=${id === chosen} data-hint=${note ?? title}
         @click=${() => { this.pick(i); emit(this, 'press', id) }} @dblclick=${() => this.open(id)}
-      >${icon ? html`<pixel-icon .name=${icon}></pixel-icon>` : ''}<span class="title">${title}</span>${marks.map((mark) => html`<pixel-icon class="mark" .name=${mark}></pixel-icon>`)}</li>`)
-      : html`<li class="none" role="presentation">${this.empty}</li>`}</ul>`
+      >${icon ? html`<pixel-icon .name=${icon}></pixel-icon>` : ''}<span class="title">${title}</span>${marks.map((mark) => html`<pixel-icon class="mark" .name=${mark}></pixel-icon>`)}</li>`)}</ul>`
   }
 }
 customElements.define('find-list', FindList)

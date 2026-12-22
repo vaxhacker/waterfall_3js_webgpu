@@ -8,7 +8,9 @@ const still = matchMedia('(prefers-reduced-motion: reduce)')
 
 /** A drawing on a fixed grid of units, sharp at any size. It repaints when
  * its paint changes. While `running` it also repaints with the clock, and
- * only when the picture is on screen and motion is welcome. */
+ * only when the picture is on screen and motion is welcome. `advance` is set
+ * for as long as someone has pressed Play. That is a request to see it move,
+ * so it runs either way. */
 export class FigureCanvas extends LitElement {
   static override styles = styles
   static override properties = {
@@ -16,12 +18,15 @@ export class FigureCanvas extends LitElement {
     height: { type: Number },
     paint: { attribute: false },
     running: { type: Boolean },
+    advance: { attribute: false },
     label: {},
   }
   declare width: number
   declare height: number
   declare paint?: Paint
   declare running: boolean
+  /** Moves the model on by the seconds that have passed. */
+  declare advance?: ((seconds: number) => void) | undefined
   /** What the picture shows, for people who cannot see it. */
   declare label: string
   private seconds = 4
@@ -30,11 +35,13 @@ export class FigureCanvas extends LitElement {
   private readonly loop = new VisibleMeter(
     this,
     33,
-    () => this.running && !still.matches,
+    () => this.moving,
     () => {
       const now = performance.now()
-      this.seconds += Math.min(0.1, (now - this.last) / 1000)
+      const passed = Math.min(0.1, (now - this.last) / 1000)
       this.last = now
+      this.seconds += passed
+      this.advance?.(passed)
       this.draw()
     },
   )
@@ -48,6 +55,7 @@ export class FigureCanvas extends LitElement {
   }
   override connectedCallback() {
     super.connectedCallback()
+    this.resize.observe(this)
     still.addEventListener('change', this.motion)
   }
   override disconnectedCallback() {
@@ -55,12 +63,12 @@ export class FigureCanvas extends LitElement {
     still.removeEventListener('change', this.motion)
     this.resize.disconnect()
   }
+  private get moving() { return !!this.advance || (this.running && !still.matches) }
   private readonly motion = () => this.requestUpdate()
-  protected override firstUpdated() {
-    this.resize.observe(this)
-  }
   protected override updated(changed: PropertyValues) {
-    if (changed.has('paint') || changed.has('width') || changed.has('height')) this.draw()
+    // A moving picture takes up its new paint on the next tick.
+    const paint = changed.has('paint') && !(this.moving && this.loop.shown)
+    if (paint || changed.has('width') || changed.has('height')) this.draw()
   }
   private draw() {
     const canvas = this.renderRoot.querySelector('canvas')
@@ -81,9 +89,6 @@ export class FigureCanvas extends LitElement {
   }
   protected override render() {
     return html`<canvas role="img" aria-label=${this.label}></canvas>`
-  }
-  get shown() {
-    return this.loop.shown
   }
 }
 customElements.define('figure-canvas', FigureCanvas)

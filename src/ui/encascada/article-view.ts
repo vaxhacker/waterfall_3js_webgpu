@@ -6,6 +6,7 @@ import { sceneIndex } from '../../sim/tours'
 import type { Preview } from '../browser'
 import { emit } from '../events'
 import type { Ink } from '../reference/brush'
+import type { ToolKey } from '../reference/tool-key'
 import type { ArticlePage } from './article-page'
 import { continents } from './atlas-page'
 import { benches } from './benches'
@@ -78,10 +79,15 @@ export class ArticleView extends LitElement {
     }
     this.shown = at
     this.playing = false
-    void this.updateComplete.then(() => {
-      this.renderRoot.querySelector('media-box')?.scrollIntoView({ block: 'nearest' })
-      this.renderRoot.querySelector<HTMLElement>('tool-key[slot="keys"]')?.focus({ preventScroll: true })
-    })
+    void this.offer()
+  }
+  /** Bring the picture into view with its key ready to press. */
+  private async offer() {
+    await this.updateComplete
+    this.renderRoot.querySelector('media-box')?.scrollIntoView({ block: 'nearest' })
+    const load = this.renderRoot.querySelector<ToolKey>('tool-key[slot="keys"]')
+    await load?.updateComplete
+    load?.focus({ preventScroll: true })
   }
   private open(target: string) {
     emit(this, 'visit', target)

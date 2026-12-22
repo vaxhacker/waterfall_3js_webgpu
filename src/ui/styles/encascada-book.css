@@ -17,10 +17,10 @@ options-panel { position: absolute; top: 8px; right: 14px; z-index: 2; }
 @container book (max-width: 860px) {
   .stage { padding: 6px 10px 10px 6px; }
 }
-/* A phone keeps the pictures and drops the words, which stay in the names. */
+/* Smaller words and closer keys leave a phone two rows of them. */
 @container book (max-width: 640px) {
   .bar { justify-content: space-between; }
   .bar > * + * { margin-left: 0; padding-left: 0; box-shadow: none; }
-  .bar tool-key { --label: 10px/1 Arial, Helvetica, sans-serif; }
+  .bar tool-key { --label: 10px/1 Arial, Helvetica, sans-serif; --side: 7px; }
   .stage { padding: 4px 6px 8px 4px; }
 }

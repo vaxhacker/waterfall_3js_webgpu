@@ -525,7 +525,7 @@ const whiteWater: Entry = {
     {
       title: 'On the set',
       text: [
-        '[Foam](control:foam) sets how much white the simulator draws. [Clear Over the Lip](scene:Clear Over the Lip) looks along the crest, where the water is still in one piece.',
+        '[Foam](control:foam) sets how much white the simulator draws. [Clear Over the Lip](scene:Clear Over the Lip) shows the crest, where the water is still in one piece.',
       ],
     },
   ],

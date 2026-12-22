@@ -22,7 +22,10 @@ export class ColumnsModel extends BenchModel {
   declare private thick: number
   declare private years: number
   declare private playing: boolean
-  private clock = 0
+  private readonly run = (seconds: number) => {
+    this.years = Math.min(this.whole, this.years + (seconds * this.whole) / 14)
+    if (this.years >= this.whole) this.playing = false
+  }
 
   constructor() {
     super()
@@ -62,15 +65,8 @@ export class ColumnsModel extends BenchModel {
         text: down + up >= thick * 0.99 ? 'The two sets have met and the whole flow is stone. Their meeting line often shows as a ragged seam halfway up a cliff.' : 'Slow cooling gives the cracks time to spread their work, so it leaves wide columns. Fast cooling leaves thin ones.',
       },
       picture: html`<figure-canvas
-        .width=${size.width} .height=${size.height} .running=${this.running}
-        .paint=${(ink: Ink, seconds: number) => {
-          if (this.playing) {
-            this.years = Math.min(this.whole, this.years + (Math.max(0, seconds - this.clock) * this.whole) / 14)
-            if (this.years >= this.whole) this.playing = false
-          }
-          this.clock = seconds
-          paintColumns(ink, view, seconds)
-        }}
+        .width=${size.width} .height=${size.height} .running=${this.running} .advance=${this.playing ? this.run : undefined}
+        .paint=${(ink: Ink, seconds: number) => paintColumns(ink, view, seconds)}
         label=${`A block of lava ${thick} meters thick after ${years.toFixed(1)} years. Columns about ${width(across)} wide reach ${down.toFixed(0)} meters down and ${up.toFixed(0)} meters up.`}
       ></figure-canvas>`,
       overlay: html`<drag-handle

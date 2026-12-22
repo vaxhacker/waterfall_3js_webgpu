@@ -13,7 +13,14 @@ export class YearModel extends BenchModel {
   declare private river: number
   declare private month: number
   declare private playing: boolean
-  private due = 0
+  /** Seconds left in this month while the year runs. */
+  private left = 0
+  private readonly run = (seconds: number) => {
+    this.left -= seconds
+    if (this.left > 0) return
+    this.left = 1.4
+    this.month = (this.month + 1) % 12
+  }
 
   constructor() {
     super()
@@ -34,14 +41,8 @@ export class YearModel extends BenchModel {
       notes: {},
       now: { title: `${river.name} in ${monthNames[month]}: ${say(flow)} m³/s, ${(part * 100).toFixed(0)}% of its mean.`, text: river.why },
       picture: html`<figure-canvas
-        .width=${size.width} .height=${size.height} .running=${this.running}
-        .paint=${(ink: Ink, seconds: number) => {
-          if (this.playing && seconds > this.due) {
-            if (this.due) this.month = (this.month + 1) % 12
-            this.due = seconds + 1.4
-          } else if (!this.playing) this.due = 0
-          paintYear(ink, { share: part, month }, seconds)
-        }}
+        .width=${size.width} .height=${size.height} .running=${this.running} .advance=${this.playing ? this.run : undefined}
+        .paint=${(ink: Ink, seconds: number) => paintYear(ink, { share: part, month }, seconds)}
         label=${`A waterfall in ${monthNames[month]} carrying ${(part * 100).toFixed(0)} percent of the mean flow of the ${river.name}.`}
       ></figure-canvas>`,
       strip: html`<play-strip
@@ -49,7 +50,7 @@ export class YearModel extends BenchModel {
         .playing=${this.playing} .min=${0} .max=${11} .step=${1} .jump=${1} .value=${month}
         .ticks=${monthNames.map((name, at) => ({ at, label: name[0]! }))}
         @adjust=${(e: CustomEvent<number>) => { this.playing = false; this.month = e.detail }}
-        @play=${(e: CustomEvent<boolean>) => (this.playing = e.detail)}
+        @play=${(e: CustomEvent<boolean>) => { this.left = 1.4; this.playing = e.detail }}
       ></play-strip>
       <column-chart
         label=${`Mean flow of the ${river.name}, ${river.years}`} y-name="Cubic meters a second" .chosen=${month} .rule=${mean} rule-name=${`Mean of the year, ${say(mean)} m³/s`}

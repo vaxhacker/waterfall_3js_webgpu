@@ -41,12 +41,6 @@ export class RetreatModel extends BenchModel {
   declare private strength: number
   declare private account: Account
   declare private playing: boolean
-  private clock = 0
-  private readonly paint = (ink: Ink, seconds: number) => {
-    if (this.playing) this.run(seconds)
-    this.clock = seconds
-    paintRetreat(ink, this.view, seconds)
-  }
 
   constructor() {
     super()
@@ -61,10 +55,9 @@ export class RetreatModel extends BenchModel {
     return { cut: gorgeLength(this.age), cap: this.cap, strength: this.strength, account: this.account }
   }
   /** Run so that one loss takes about eight seconds at any date. */
-  private run(seconds: number) {
+  private readonly run = (seconds: number) => {
     const { bite } = cliffAt(0, this.cap, this.strength, this.account)
-    const years = ((seconds - this.clock) * bite) / 8 / retreatRate(this.age)
-    this.elapsed = Math.min(start, this.elapsed + Math.max(0, years))
+    this.elapsed = Math.min(start, this.elapsed + (seconds * bite) / 8 / retreatRate(this.age))
     if (this.elapsed === start) this.playing = false
   }
   private seek(elapsed: number) {
@@ -100,8 +93,9 @@ export class RetreatModel extends BenchModel {
       picture: html`<figure-canvas
         .width=${size.width}
         .height=${size.height}
-        .paint=${this.paint}
+        .paint=${(ink: Ink, seconds: number) => paintRetreat(ink, view, seconds)}
         .running=${this.running}
+        .advance=${this.playing ? this.run : undefined}
         label=${`Cutaway of Niagara ${era ? `${era} years before 1950` : 'in 1950'}. The cap overhangs the notch by ${cliff.overhang.toFixed(0)} meters.`}
       ></figure-canvas>`,
       overlay: account === 'beam' ? html`<drag-handle
