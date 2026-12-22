@@ -327,6 +327,7 @@ try {
   await (await import('./strike-device.mjs')).checkStrikeInputs(page)
   await (await import('./rainmaker-device.mjs')).checkRainmaker(page)
   await (await import('./sankyoku-device.mjs')).checkSankyoku(page)
+  await (await import('./pan-ford-device.mjs')).checkPanFord(page)
   await (await import('./brin-device.mjs')).checkBrin(page)
   await (await import('./scripture-device.mjs')).checkScripture(page)
   await (await import('./apollo-device.mjs')).checkApollo(page)
