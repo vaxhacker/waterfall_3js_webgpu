@@ -158,7 +158,13 @@ export interface PackContents {
   favorites: readonly string[]
 }
 export function packText({ scene, tours, favorites }: PackContents, credit: Credit = {}) {
-  return JSON.stringify(
+  // Open can recover a partially readable pack from elsewhere. Exports from
+  // this app must always fit in full, including every selected tour.
+  if (tours.length > maxTours)
+    throw new SharingError('Choose at most ' + maxTours + ' tours per pack.')
+  if (tours.reduce((stops, tour) => stops + tour.cues.length, 0) > maxStops)
+    throw new SharingError('Choose at most ' + maxStops + ' stops across all tours in the pack.')
+  const text = JSON.stringify(
     {
       pack: 1,
       ...credit,
@@ -169,6 +175,8 @@ export function packText({ scene, tours, favorites }: PackContents, credit: Cred
     null,
     2,
   )
+  if (new Blob([text]).size > maxDocument) throw tooLarge()
+  return text
 }
 
 /** A name for the file, offered to the person who has to type it on GitHub. */
