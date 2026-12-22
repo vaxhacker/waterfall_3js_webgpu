@@ -106,7 +106,33 @@ export function audioNodes(ctx: BaseAudioContext) {
     p.pan.value = value
     return p
   }
-  return { ctx, initialize, set, gain, filter, oscillator, pan, track, stop }
+  /** Take a new value once per block of 128 frames, or 375 times a second at
+   * 48 kHz. Working out a filter's coefficients or an oscillator's pitch for
+   * every frame costs several times as much as the filter itself. Use it for
+   * sweeps slower than hearing, never for FM or a sharp attack. */
+  function slowly<T extends AudioNode>(node: T, ...params: ('frequency' | 'detune')[]) {
+    for (const name of params) (node as T & Record<typeof name, AudioParam>)[name].automationRate = 'k-rate'
+    return node
+  }
+  /** A part of the sound that leaves the graph while it is silent. Nodes that
+   * lead nowhere cost nothing. A fade gets half a second to finish first. */
+  function layer(...cords: (readonly [from: AudioNode, to: AudioNode])[]) {
+    let joined = false, quietSince = Infinity
+    return (heard: boolean) => {
+      if (heard) quietSince = Infinity
+      if (heard === joined) return
+      if (!heard) {
+        quietSince = Math.min(quietSince, ctx.currentTime)
+        if (ctx.currentTime - quietSince < 0.5) return
+      }
+      for (const [from, to] of cords) {
+        if (heard) from.connect(to)
+        else from.disconnect(to)
+      }
+      joined = heard
+    }
+  }
+  return { ctx, initialize, set, gain, filter, oscillator, pan, track, stop, slowly, layer }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {

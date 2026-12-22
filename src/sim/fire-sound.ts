@@ -74,15 +74,16 @@ export function createFire(
   wind: AudioNode,
   sink: AudioNode,
 ) {
-  const { ctx, filter, gain, oscillator, pan, set } = nodes
+  const { ctx, filter, gain, oscillator, pan, set, slowly, layer } = nodes
   const flame = gain(0),
     wood = gain(0),
     embers = gain(0)
-  for (const bus of [flame, wood, embers]) bus.connect(sink)
+  for (const bus of [wood, embers]) bus.connect(sink)
+  const burning = layer([flame, sink])
   const gust = oscillator(0.51)
-  const flicker = oscillator(3.71)
+  const flicker = slowly(oscillator(3.71), 'frequency')
   gust.connect(gain(2.3)).connect(flicker.frequency)
-  const fire = filter('lowpass', 540)
+  const fire = slowly(filter('lowpass', 540), 'frequency')
   const breath = gain(0.68)
   gust.connect(gain(0.19)).connect(breath.gain)
   flicker.connect(gain(0.23)).connect(breath.gain)
@@ -90,6 +91,7 @@ export function createFire(
   wind.connect(filter('highpass', 100)).connect(fire).connect(breath).connect(flame)
 
   function update(s: FireSound) {
+    burning(s.audioFlame > 0)
     set(flame.gain, 0.006 * s.audioFlame)
     set(wood.gain, 0.009 * s.audioTimber)
     set(embers.gain, 0.006 * s.audioEmbers)
