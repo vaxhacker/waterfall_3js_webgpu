@@ -2,7 +2,7 @@
 
 Open **Apps → Encascada**. The book covers 65 waterfalls and 18 topics in physics and geology. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
 
-![Encascada Contents with the topics and regions, the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
+![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 
 ## Look something up
 
@@ -68,6 +68,10 @@ Every article lists its sources, with links. Most are parks, geological surveys,
 
 The coastlines are from [Natural Earth](https://www.naturalearthdata.com/) and in the public domain. All other artwork is drawn by the app.
 
+## Look and logo
+
+The mark is an **E** made of three rock ledges with one river stepping down them. [`<encascada-mark>`](../src/ui/encascada/encascada-mark.ts) draws it in vectors, alone in the top bar or with the name beside it. [`<book-masthead>`](../src/ui/encascada/book-masthead.ts) heads **Contents** with the mark, painted falls and the seal of The Waterfall Co. The bar takes its deep water, cream and brass from that seal. The pages stay on pale paper.
+
 ## Add an article
 
 The words live apart from the parts that show them.
@@ -76,6 +80,6 @@ The words live apart from the parts that show them.
 2. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
 3. Run `node --test tests/encyclopedia.test.mjs`. It follows every link and checks sources, ranges, coordinates and dates.
 
-A new diagram needs a model in [`src/encyclopedia/models/`](../src/encyclopedia/models) with [its sums tested](../tests/encyclopedia-models.test.mjs), a picture in [`src/ui/encascada/pictures/`](../src/ui/encascada/pictures) and an element in [`src/ui/encascada/models/`](../src/ui/encascada/models) that extends [`BenchModel`](../src/ui/reference/bench-model.ts). [`benches.ts`](../src/ui/encascada/benches.ts) gives it a place.
+A new diagram needs a model in [`src/encyclopedia/models/`](../src/encyclopedia/models) with [its sums tested](../tests/encyclopedia-models.test.mjs), a picture in [`src/ui/encascada/pictures/`](../src/ui/encascada/pictures) and an element in [`src/ui/encascada/models/`](../src/ui/encascada/models) that extends [`BenchModel`](../src/ui/reference/bench-model.ts). [`benches.ts`](../src/ui/encascada/benches.ts) gives it a place. Add it to [`encascada-motion.mjs`](../tests/encascada-motion.mjs), which works every view, slider, grip and label with the water running.
 
 The [Contents index](../src/encyclopedia/contents.ts) groups the two subject collections in reading order and the waterfalls by region. The [Lit reader](../src/ui/encascada) shares its [navigation, charts, maps and diagram controls](../src/ui/reference) between views. The [browser checks](../tests/encascada-device.mjs) cover search, keyboard and pointer navigation, history, phone layouts and every diagram. Run `npm run play -- --test --background --startup --network` to check that opening the book loads it once, that a diagram can send a setting to Explorer and that the [offline edition](../tests/encascada-window.mjs) can open an article and a diagram without a connection.

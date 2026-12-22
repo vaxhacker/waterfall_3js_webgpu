@@ -54,8 +54,8 @@ export class FallingModel extends BenchModel {
     const xs = Array.from({ length: 41 }, (_, i) => (height * i) / 40)
     const callouts: Callout[] = [
       { id: 'sheet', name: 'The fall', at: [270, 190], tag: [270, 16] },
-      { id: 'free', name: 'No air', at: free, tag: [424, 16] },
-      { id: 'air', name: `${saySize(drop)} piece in air`, at: air, tag: [574, 16] },
+      { id: 'free', name: 'No air', at: free, tag: [484, 16] },
+      { id: 'air', name: `${saySize(drop)} piece in air`, at: air, tag: [608, 16] },
     ]
     return this.bench({
       size,

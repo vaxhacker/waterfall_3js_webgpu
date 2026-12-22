@@ -28,6 +28,7 @@ button[aria-disabled] { cursor: default; opacity: .4; }
   padding-inline: 2px;
   border: 0;
   border-radius: 0;
+  background: transparent;
   color: var(--book-muted);
   font-size: var(--tab, 14px);
   font-weight: 600;

@@ -1,3 +1,4 @@
+import { percentMarks } from '../../reference/track-bar'
 import { html, mathml } from 'lit'
 import { bowOffset, bowRadius, bowTop, returnAngle, spectrum } from '../../../encyclopedia/models/bow'
 import { controls } from '../../../sim/settings'
@@ -116,7 +117,7 @@ export class BowModel extends BenchModel {
         <group-box label="Sun and spray">
           <track-bar label="Height of the sun" .min=${0} .max=${60} .step=${1} .value=${sun} text=${`${sun}°`} hint="Measured up from the horizon"
             .ticks=${[0, 15, 30, 42, 60].map((at) => ({ at, label: `${at}°` }))} @adjust=${(e: CustomEvent<number>) => this.turnSun(e.detail)}></track-bar>
-          <track-bar label="Height of the spray" .min=${0.15} .max=${1} .step=${0.05} .value=${this.spray} text=${`${(this.spray * 100).toFixed(0)}%`} hint="The bow shows only where there are drops" @adjust=${(e: CustomEvent<number>) => (this.spray = e.detail)}></track-bar>
+          <track-bar label="Height of the spray" .min=${0.15} .max=${1} .step=${0.05} .value=${this.spray} text=${`${(this.spray * 100).toFixed(0)}%`} .ticks=${percentMarks(20, 40, 60, 80, 100)} hint="The bow shows only where there are drops" @adjust=${(e: CustomEvent<number>) => (this.spray = e.detail)}></track-bar>
           <value-list .readings=${[
             { label: 'Top of the main bow', value: `${top.toFixed(1)}°` },
             { label: 'Top of the outer bow', value: `${(bowRadius(violet, 2) - sun).toFixed(1)}°` },
@@ -168,7 +169,7 @@ export class BowModel extends BenchModel {
           <track-bar label="Entry point" .min=${0} .max=${0.98} .step=${0.01} .value=${offset} text=${`${offset.toFixed(2)} r`} hint="0 is the middle of the drop and 1 is its edge" @adjust=${(e: CustomEvent<number>) => (this.offset = e.detail)}></track-bar>
           <track-bar label="Color" .min=${0} .max=${5} .step=${1} .value=${color} text=${light.name} hint="Each color bends by its own amount"
             .ticks=${spectrum.map((_, at) => ({ at }))} @adjust=${(e: CustomEvent<number>) => (this.color = e.detail)}></track-bar>
-          <tool-key label="Crowding point" hint="Moves the ray to where the bow comes from" @click=${() => (this.offset = Math.round(best * 100) / 100)}></tool-key>
+          <tool-key toggle label="Crowding point" .pressed=${Math.abs(offset - best) < 0.006} hint="Moves the ray to where the bow comes from" @click=${() => (this.offset = Math.round(best * 100) / 100)}></tool-key>
         </group-box>
         <option-set label="Bounces inside" .value=${String(bounces)} .options=${[{ id: '1', label: 'One: the main bow' }, { id: '2', label: 'Two: the outer bow' }]}
           @choose=${(e: CustomEvent<string>) => { this.bounces = e.detail === '1' ? 1 : 2; this.offset = Math.round(bowOffset(light.index, this.bounces) * 100) / 100 }}></option-set>

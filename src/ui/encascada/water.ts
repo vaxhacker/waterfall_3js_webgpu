@@ -97,7 +97,16 @@ export function curtainSheet(
 ) {
   const tile = strands()
   const rate = 74
+  const edge: Point[] = []
+  for (let i = 0; i <= 14; i++) edge.push(front(i / 14))
+  const far = edge.map(([x, y]) => [x + across[0], y + across[1]] as const).reverse()
+  const sheet = shape([...edge, ...far])
   c.save()
+  // Falling water is too full of air to see through. Without this body the
+  // rock and the notch behind show as hard edges in the sheet.
+  c.globalAlpha = alpha * 0.86
+  c.fillStyle = '#79bccb'
+  c.fill(sheet)
   for (let i = 0; i < strips; i++) {
     const t = i / strips
     const next = (i + 1) / strips
@@ -116,10 +125,6 @@ export function curtainSheet(
     c.restore()
   }
   // Clear and green where it bends, white and torn lower down.
-  const edge: Point[] = []
-  for (let i = 0; i <= 14; i++) edge.push(front(i / 14))
-  const far = edge.map(([x, y]) => [x + across[0], y + across[1]] as const).reverse()
-  const sheet = shape([...edge, ...far])
   const top = front(0)[1] + across[1]
   const foot = front(1)[1]
   c.fillStyle = fade(c, [0, top], [0, foot], [
@@ -148,7 +153,11 @@ export function fallingStrip(
 ) {
   const tile = strands()
   const rate = 74
-  const parts = 9
+  const parts = 12
+  // Join the parts on whole pixels. An overlap would show as a bright seam
+  // across a thin sheet, and a gap as a dark one.
+  const { d, f } = c.getTransform()
+  const snap = (at: number) => (Math.round(at * d + f) - f) / d
   const from = (((column % 1) + 1) % 1) * 158
   for (let i = 0; i < parts; i++) {
     const t = i / parts
@@ -157,8 +166,9 @@ export function fallingStrip(
     const later = Math.sqrt((2 * next * meters) / gravity)
     const at = ((((fallen - time) * rate) % 256) + 256) % 256
     const tall = Math.max(0.5, Math.min(250, (later - fallen) * rate))
-    const y = top + (bottom - top) * t
-    c.drawImage(tile, from, at, 2, tall, x + lean * t * t, y, width, (bottom - top) / parts + 0.7)
+    const y = snap(top + (bottom - top) * t)
+    const down = snap(top + (bottom - top) * next) - y
+    if (down > 0) c.drawImage(tile, from, at, 2, tall, x + lean * t * t, y, width, down)
   }
 }
 

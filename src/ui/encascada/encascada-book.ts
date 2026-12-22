@@ -16,6 +16,7 @@ import './article-view'
 import './atlas-page'
 import './catalog-page'
 import './diagrams-page'
+import './encascada-mark'
 import './scale-page'
 import './timeline-page'
 import '../reference/history-buttons'
@@ -152,7 +153,7 @@ export class EncascadaBook extends LitElement {
     const { moving } = this.preferences
     if (this.preview) return html`<catalog-page preview .stop=${{ screen: 'contents' }}></catalog-page>`
     switch (stop.screen) {
-      case 'contents': return html`<catalog-page .stop=${stop} .renderer=${renderer}></catalog-page>`
+      case 'contents': return html`<catalog-page .stop=${stop} .renderer=${renderer} .moving=${moving}></catalog-page>`
       case 'atlas': return html`<atlas-page .stop=${stop}></atlas-page>`
       case 'scale': return html`<scale-page .stop=${stop} .moving=${moving}></scale-page>`
       case 'timeline': return html`<timeline-page .stop=${stop}></timeline-page>`
@@ -169,6 +170,7 @@ export class EncascadaBook extends LitElement {
       @visit=${this.visit} @go=${(e: CustomEvent<Stop>) => this.go(e.detail)} @amend=${this.amend} @travel=${this.travel} @keydown=${this.key}
     >
       <nav class="bar" aria-label="Encyclopedia">
+        <encascada-mark aria-hidden="true" ?data-away=${stop.screen === 'contents'}></encascada-mark>
         <history-buttons .back=${back ? nameOf(back) : ''} .forward=${forward ? nameOf(forward) : ''}></history-buttons>
         <div class="sections">
           ${sections.map((id) => html`<tool-key section

@@ -38,7 +38,7 @@ export class PoolModel extends BenchModel {
     const top = size.margin + spot.surface
     const span = spot.bed - spot.surface
     const callouts: Callout[] = [
-      { id: 'core', name: 'Core of the jet', at: [spot.strike, top + Math.min(spot.core * 0.5, span * 0.8)], tag: [96, tall - 16] },
+      { id: 'core', name: 'Core of the jet', at: [spot.strike, top + Math.min(spot.core * 0.5, span * 0.8)], tag: [196, 16] },
       { id: 'roller', name: 'Roller', at: [spot.strike + 128, top + 17], tag: [330, 16] },
       { id: 'boil', name: 'Boil', at: [spot.strike + 222, top + 9], tag: [450, 16] },
       { id: 'stones', name: 'Stones', at: [292, top + span * 0.96], tag: [292, tall - 16] },

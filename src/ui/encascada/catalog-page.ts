@@ -14,6 +14,7 @@ import { BookPage } from './book-page'
 import type { ArticleIndex } from './article-index'
 import type { Stop } from './stops'
 import './article-index'
+import './book-masthead'
 import './featured-fall'
 import '../reference/outline-list'
 import '../search-field'
@@ -36,12 +37,15 @@ const starts = [
 /** Search and browsing share one reading position and one set of filters. */
 export class CatalogPage extends BookPage {
   static override styles = [focus, scroll, styles]
-  static override properties = { ...super.properties, renderer: { attribute: false }, preview: { type: Boolean } }
+  static override properties = { ...super.properties, renderer: { attribute: false }, preview: { type: Boolean }, moving: { type: Boolean } }
   declare renderer?: Preview | undefined
   declare preview: boolean
+  /** Whether the water in the mark may run. */
+  declare moving: boolean
 
   constructor() {
     super()
+    this.preview = this.moving = false
     // On a short landscape display the filters scroll with the whole page.
     this.addEventListener('scroll', rememberPlace)
   }
@@ -115,7 +119,8 @@ export class CatalogPage extends BookPage {
     const { query, scope, media, order, chosen, feature } = this.stop
     const chapters = contents(query, scope, media, order)
     const total = chapters.reduce((count, chapter) => count + chapter.articles.length, 0)
-    return html`${this.filters(total)}
+    return html`<book-masthead .flowing=${this.moving}></book-masthead>
+      ${this.filters(total)}
       <div class="body">
         <outline-list label="Browse" .items=${sections} .current=${scope ?? ''}
           @jump=${(e: CustomEvent<Scope>) => this.narrow({ scope: e.detail })}></outline-list>

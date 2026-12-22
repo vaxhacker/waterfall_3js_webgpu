@@ -1,3 +1,4 @@
+import { percentMarks } from '../../reference/track-bar'
 import { html } from 'lit'
 import { megawatts, plants, turbineFor } from '../../../encyclopedia/models/power'
 import { BenchModel, type Note } from '../../reference/bench-model'
@@ -75,8 +76,8 @@ export class PowerModel extends BenchModel {
             text=${`${big(flow)} m³/s`} hint="All the water that reaches the falls" @adjust=${(e: CustomEvent<number>) => (this.flow = Math.exp(e.detail))}></track-bar>
           <track-bar label="Head" .min=${Math.log(3)} .max=${Math.log(1000)} .step=${0.01} .value=${Math.log(head)} .ticks=${[3, 10, 40, 100, 400, 1000].map((at) => ({ at: Math.log(at), label: big(at) }))}
             text=${`${big(head)} m`} hint="Drop from the water at the gate to the water at the outlet" @adjust=${(e: CustomEvent<number>) => (this.head = Math.exp(e.detail))}></track-bar>
-          <track-bar label="Water taken" .min=${0} .max=${1} .step=${0.01} .value=${part} text=${`${(part * 100).toFixed(0)}%`} hint="Part of the river sent through the plant" @adjust=${(e: CustomEvent<number>) => (this.taken = e.detail)}></track-bar>
-          <track-bar label="Efficiency" .min=${0.6} .max=${0.95} .step=${0.01} .value=${efficiency} text=${`${(efficiency * 100).toFixed(0)}%`} hint="Modern plants turn about 90% of the falling water's energy into electricity" @adjust=${(e: CustomEvent<number>) => (this.efficiency = e.detail)}></track-bar>
+          <track-bar label="Water taken" .min=${0} .max=${1} .step=${0.01} .value=${part} text=${`${(part * 100).toFixed(0)}%`} .ticks=${percentMarks(0, 25, 50, 75, 100)} hint="Part of the river sent through the plant" @adjust=${(e: CustomEvent<number>) => (this.taken = e.detail)}></track-bar>
+          <track-bar label="Efficiency" .min=${0.6} .max=${0.95} .step=${0.01} .value=${efficiency} text=${`${(efficiency * 100).toFixed(0)}%`} .ticks=${percentMarks(60, 70, 80, 90)} hint="Modern plants turn about 90% of the falling water's energy into electricity" @adjust=${(e: CustomEvent<number>) => (this.efficiency = e.detail)}></track-bar>
           <div class="keys">${plants.map((plant) => html`<tool-key toggle label=${plant.name} hint=${`Sets the river and head of ${plant.name}`} .pressed=${Math.abs(head - plant.head) < 0.2 && Math.abs(flow - plant.flow) < 1}
             @click=${() => Object.assign(this, { flow: plant.flow, head: plant.head, taken: plant.id === 'churchill' ? 1 : 0.5 })}></tool-key>`)}</div>
         </group-box>
