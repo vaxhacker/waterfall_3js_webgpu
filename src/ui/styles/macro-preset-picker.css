@@ -32,9 +32,11 @@ input {
 button {
   display: grid;
   place-items: center;
-  min-height: 32px;
+  min-height: var(--field-size, 32px);
   font: inherit;
   padding: 0 7px;
+  color: var(--panel-key-ink, inherit);
+  background: var(--panel-key, transparent);
   border: var(--ui-stroke);
 }
 button:disabled {

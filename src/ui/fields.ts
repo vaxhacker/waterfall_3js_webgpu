@@ -14,8 +14,8 @@ import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle } from '../sim/macro-look'
-import { controlShape } from './control-face'
-import './label-strip'
+import { isKnob } from './control-face'
+import './tape-label'
 import { liquidSwatches } from './liquid-swatches'
 import samples from './styles/selection-swatches.css'
 import selectStyles from './styles/select.css'
@@ -35,11 +35,8 @@ export type Field = SettingKey<number | string | boolean>
 export interface SliderDress {
   control: ControlStyle
   label: LabelStyle
-  /** Names the scene and the control, so its label is always the same strip. */
+  /** Names the scene and the control, so its tape is always the same strip. */
   seed: string
-  roll: string
-  /** Which group of the panel this belongs to, from 0. */
-  tone: number
 }
 
 export class FlowSlider extends ParameterRoutes {
@@ -67,8 +64,10 @@ export class FlowSlider extends ParameterRoutes {
     super.updated(changed)
     if (!changed.has('dress')) return
     const { dress } = this
-    if (dress) this.setAttribute('dressed', dress.control === 'Slider' ? 'plain' : controlShape(dress.control))
-    else this.removeAttribute('dressed')
+    if (dress) {
+      this.setAttribute('dressed', isKnob(dress.control) ? 'knob' : 'slider')
+      this.setAttribute('lettering', dress.label)
+    } else for (const name of ['dressed', 'lettering']) this.removeAttribute(name)
   }
   protected override render() {
     const [name, min, max, step, unit] = controls[this.param]
@@ -86,15 +85,15 @@ export class FlowSlider extends ParameterRoutes {
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
     const { dress } = this
-    const drawn = dress && dress.control !== 'Slider' ? controlShape(dress.control) : undefined
-    const turning = this.rotary || drawn === 'dial'
+    const drawn = !!dress && isKnob(dress.control)
+    const turning = this.rotary || drawn
     const routing = mappable && (this.rotary || !this.compact || this.mapping)
       ? this.routeRow(label, this.rotary)
       : nothing
     const description = this.idleHint ?? this.sliderHint()
     const hint = turning
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
-      : drawn ? `${description} Double-click to reset.` : description
+      : description
     const start = (e: PointerEvent) => {
       this.drag ??= new RotaryDrag()
       this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
@@ -117,7 +116,6 @@ export class FlowSlider extends ParameterRoutes {
         aria-description=${this.idleHint ?? hint}
         style="--fill:${pct * 100}%"
         @input=${set}
-        aria-orientation=${drawn === 'upright' ? 'vertical' : nothing}
         @pointerdown=${turning ? start : nothing}
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
@@ -126,8 +124,7 @@ export class FlowSlider extends ParameterRoutes {
       />`
     return html`<div class="row">
         <label part="label" data-tip=${description} for="v"><span>${label}</span>${
-          dress && dress.label !== 'Plain' ? html`<label-strip .kind=${dress.label} .text=${label} .seed=${dress.seed}
-            .roll=${dress.roll} .tone=${dress.tone} .room=${drawn && drawn !== 'level' ? 118 : 178}></label-strip>` : nothing}</label>
+          dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
         <precise-value ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
@@ -154,8 +151,7 @@ export class FlowSlider extends ParameterRoutes {
       </div>
       ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
         <span class="wheel" part="wheel"></span>${input}
-      </div>` : dress && drawn ? html`<control-face .kind=${dress.control} .tone=${dress.tone}
-        style=${`--at:${pct.toFixed(4)}`}>${input}</control-face>` : input}
+      </div>` : drawn ? html`<control-face .kind=${dress.control} .at=${pct}>${input}</control-face>` : input}
       ${this.compact || this.rotary ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
   }
 }

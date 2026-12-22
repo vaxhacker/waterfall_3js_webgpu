@@ -1,20 +1,8 @@
 /** How a scene's Macros panel is dressed. These names are saved in scenes and
  * links, so keep them when a drawing changes. */
-export const wallpapers = [
-  'Plain', 'Mixing desk', 'Road case', 'Brushed steel', 'Hammered green', 'Walnut', 'Control room', 'Darkroom',
-  'Slate', 'Tolex', 'Blueprint', 'Organ loft', 'Comic page', 'Blacklight', 'Star chart', 'Concrete', 'Cardboard',
-  'Pool tiles', 'Lacquer', 'Workstation', 'Sandstone', 'Capsule',
-] as const
-export const controlStyles = [
-  'Slider', 'Fader', 'Rubber knob', 'Turned metal', 'Numbered dial', 'Synth knob', 'Lever', 'Timer', 'Pebble',
-  'Pointer', 'Slide rule', 'Drawbar', 'Ink dial', 'Light ring', 'Astrolabe', 'Handwheel', 'Paper arrow',
-  'Lane float', 'Bead', 'Dimple dial', 'Sundial', 'Selector',
-] as const
-export const labelStyles = [
-  'Plain', 'Masking tape', 'Cloth tape', 'Stage tape', 'Embossed tape', 'Engraved', 'Screw plate', 'Brass plate',
-  'Chalk', 'Film leader', 'Drafting', 'Caption box', 'Stop tab', 'Stencil', 'Marker', 'Paper slip', 'Silkscreen',
-  'Painted tile', 'Carved', 'Typed card', 'Script',
-] as const
+export const wallpapers = ['Plain', 'Graphite', 'Champagne', 'Crimson'] as const
+export const controlStyles = ['Slider', 'Light ring', 'Machined knob', 'Gloss knob'] as const
+export const labelStyles = ['Plain', 'Print', 'Engraved', 'Masking tape'] as const
 
 export type Wallpaper = (typeof wallpapers)[number]
 export type ControlStyle = (typeof controlStyles)[number]

@@ -1,68 +1,47 @@
-/* A slider wearing a drawn control and a label. The panel surface around it
-   provides the ink. Without a surface it falls back to the window's own. */
+/* A slider in the clothes of the panel around it. A knob, its name and one
+   slot that holds the routing, the value and the assignments: the same sizes
+   everywhere, so a row of them is a straight row. */
 :host([dressed]) {
-  --ink: var(--wall-ink, var(--desk-face, var(--silver-ink, #f3fbfc)));
   display: grid;
-  align-items: center;
-  column-gap: 2px;
-  color: var(--ink);
+  position: relative;
+  isolation: isolate;
+  color: var(--panel-ink);
+  font-family: var(--panel-type, inherit);
 }
 :host([dressed]) > .row { display: contents; }
-:host([dressed]) > .row > label { grid-area: label; min-width: 0; }
-/* The drawn label is a picture. Keep the words for the name and for search. */
-:host([dressed]) label:has(label-strip) > span {
+:host([dressed]) > .row > label {
+  grid-area: label;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:host(:is([lettering='Print'], [lettering='Engraved'])) > .row > label {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .025em;
+  text-transform: uppercase;
+}
+:host([lettering='Engraved']) > .row > label { text-shadow: 0 1px 0 var(--panel-cut-light, #0000); }
+/* The tape is a picture. Keep the words for the name and for search. */
+:host([lettering='Masking tape']) > .row > label { overflow: visible; }
+:host([lettering='Masking tape']) > .row > label > span {
   position: absolute;
   width: 1px;
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-  white-space: nowrap;
 }
-:host([dressed]) label-strip { min-width: 0; max-width: 100%; }
-:host([dressed]) > .row > precise-value {
-  grid-area: value;
-  --aqua: var(--ink);
-  --value-pad: 1px 4px;
-  --desk-field-bg: #10171b;
-  --desk-field-ink: #f2fbfb;
-}
-:host([dressed]) > .row > .map { grid-area: map; margin: 0; color: var(--ink); }
-:host([dressed]) ::slotted(.pin) { grid-area: edit; }
-:host([dressed]) ::slotted(.pin:not([aria-expanded='true'])) { color: var(--ink) !important; }
-/* On a busy pattern, a soft patch of the plain surface behind small print. */
-:host([dressed]) > .row > :is(precise-value, .map:not(.active, [aria-expanded='true'])),
-:host([dressed]) ::slotted(.pin:not([aria-expanded='true'])) {
-  border-radius: 9px;
-  background: var(--plate, none) !important;
-  box-shadow: 0 0 5px 1px var(--plate, #0000) !important;
-}
-/* A connected source lights its button. The dark plate keeps the light
-   readable on paper, steel and stone. */
-:host([dressed]) > .row > :is(.map.active, .map[aria-expanded='true']) {
-  color: #6ff0dc;
-  background: #12191c;
-  box-shadow: 0 0 0 1px #0005;
-}
-:host([dressed]) > .row > .map:hover:not(.active, [aria-expanded='true']) {
-  color: var(--ink);
-  background: color-mix(in srgb, var(--ink) 16%, transparent);
-}
-/* The modulation sources have a line of their own, whether they always show
-   or open from the map button. Beside a control they would cover it. */
-:host([dressed]) > .routing,
-:host([dressed]) > .row > .channels {
-  grid-column: 1 / -1;
-  flex-wrap: wrap;
+
+:host([dressed='knob']) {
+  grid-template: 'label label label' 18px 'face face face' 76px 'map value edit' 22px / 24px 56px 24px;
+  row-gap: 3px;
   justify-content: center;
-  margin: 4px 0 2px;
-  padding: 4px;
-  gap: 3px;
-  border-radius: 4px;
-  color: #dbe7e8;
-  background: #12191c;
 }
-:host([dressed]) control-face { grid-area: face; justify-self: center; }
-:host([dressed]) control-face > input {
+:host([dressed='knob']) > .row > label { justify-self: center; line-height: 18px; text-align: center; max-width: 124px; }
+:host([dressed='knob']) control-face { grid-area: face; justify-self: center; }
+:host([dressed='knob']) control-face > input {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -70,76 +49,51 @@
   margin: 0;
   opacity: 0;
   cursor: grab;
+  touch-action: none;
 }
-:host([dressed]) control-face > input:active { cursor: grabbing; }
+:host([dressed='knob']) control-face > input:active { cursor: grabbing; }
 
-:host([dressed='dial']) {
-  grid-template: 'label label label' auto 'map face edit' auto 'value value value' auto / minmax(24px, 1fr) auto minmax(24px, 1fr);
-  justify-items: center;
+/* What you read is a window in the panel. What you press is printed beside
+   it and becomes a key under the pointer. */
+:host([dressed='knob'])::after {
+  content: '';
+  grid-area: value;
+  z-index: -1;
+  margin: 1px 0;
+  border-radius: 2px;
+  background: var(--panel-slot);
+  box-shadow: inset 0 1px 2px #000c, 0 1px 0 var(--panel-lip);
 }
-:host([dressed='dial']) > .row > :is(.map), :host([dressed='dial']) ::slotted(.pin) { align-self: end; }
-:host([dressed='dial']) > .row > .map { justify-self: start; }
-:host([dressed='dial']) ::slotted(.pin) { justify-self: end; }
-:host([dressed='dial']) > .row > label { width: 100%; justify-content: center; min-height: 28px; padding-bottom: 5px; text-align: center; }
-:host([dressed='dial']) control-face { margin-inline: -20px; }
-:host([dressed='dial']) control-face > input { touch-action: none; }
-:host([dressed='dial']) > .row > :is(.map, precise-value) { z-index: 1; }
-:host([dressed='dial']) > .row > precise-value { margin-top: 2px; }
-
-/* The value's column always has room for 100.0%, so a fader keeps its place
-   while its digits come and go. */
-:host([dressed='upright']) {
-  grid-template: 'face value' auto 'face .' 1fr 'face map' auto 'face edit' auto 'label label' auto / minmax(0, 1fr) 52px;
-  justify-items: center;
+:host([dressed='knob']) > .row > precise-value {
+  grid-area: value;
+  --aqua: var(--panel-slot-ink);
+  --value-size: 11.5px;
+  --value-pad: 1px 0 0;
+  --value-width: 100%;
+  --value-align: center;
+  --input-width: 100%;
+  --desk-field-bg: #000;
+  align-self: center;
+  line-height: 0;
 }
-:host([dressed='upright']) > .row > precise-value { --value-pad: 1px 2px; --input-width: 52px; justify-self: end; }
-:host([dressed='upright']) > .row > label { width: 100%; justify-content: center; min-height: 28px; padding-top: 6px; text-align: center; }
-:host([dressed='upright']) control-face { justify-self: end; margin-right: 4px; }
-:host([dressed='upright']) control-face > input { writing-mode: vertical-lr; direction: rtl; touch-action: none; }
-
-:host([dressed='level']), :host([dressed='plain']) {
-  grid-template: 'label value map edit' auto 'face face face face' auto / minmax(0, 1fr) auto auto auto;
+:host([dressed='knob']) > .row > .map { grid-area: map; }
+:host([dressed='knob']) ::slotted(.pin) { grid-area: edit; }
+:host([dressed='knob']) > .row > .map, :host([dressed='knob']) ::slotted(.pin) {
+  width: 24px !important;
+  height: 22px !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  border-radius: 3px !important;
+  color: color-mix(in srgb, var(--panel-ink) 72%, transparent) !important;
+  background: none !important;
 }
-:host(:is([dressed='level'], [dressed='plain'])) > .row > label { justify-content: start; min-height: 27px; }
-:host([dressed='level']) control-face { width: 100%; margin-top: 2px; }
-:host([dressed='level']) control-face > input { touch-action: pan-y; }
-/* The hidden thumb is as long as the drawn cap, so both travel alike and a
-   press on the cap picks it up where it is. */
-@media (forced-colors: none) {
-  :host([dressed='upright']) control-face > input::-webkit-slider-thumb { width: 60px; height: var(--cap); margin: 0; }
-  :host([dressed='upright']) control-face > input::-moz-range-thumb { width: 60px; height: var(--cap); border: 0; }
-  :host([dressed='level']) control-face > input::-webkit-slider-runnable-track { height: 100%; }
-  :host([dressed='level']) control-face > input::-webkit-slider-thumb { width: var(--cap); height: 100%; margin: 0; }
-  :host([dressed='level']) control-face > input::-moz-range-thumb { width: var(--cap); height: 100%; border: 0; }
+:host([dressed='knob']) > .row > .map:hover, :host([dressed='knob']) ::slotted(.pin:hover) {
+  color: var(--panel-key-ink) !important;
+  background: var(--panel-key) !important;
 }
-/* The plain slider on a wallpaper takes the wallpaper's ink. */
-:host([dressed='plain']) > input {
-  grid-area: face;
-  --aqua: var(--ink);
-  --track: linear-gradient(90deg, var(--ink) var(--fill), color-mix(in srgb, var(--ink) 34%, transparent) var(--fill));
-}
-
-/* Two rings, one light and one dark, so focus shows on any wallpaper. */
-:host([dressed]) control-face:has(> input:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: 3px;
-  box-shadow: 0 0 0 3px var(--wall-base, #0b1417), 0 0 0 7px var(--wall-base, #0b1417);
-  border-radius: 8px;
-}
-/* Between the printed scale and the number under it. */
-:host([dressed='dial']) control-face:has(> input:focus-visible) { border-radius: 50%; box-shadow: 0 0 0 6px var(--wall-base, #0b1417); }
-/* A round ring would cross the buttons beside a lever, so it draws its own. */
-:host([dressed='dial']) control-face[kind='Lever']:has(> input:focus-visible) { --held: 1; outline: none; box-shadow: none; }
-
-/* A forced palette would hide the drawings, so the ordinary slider and the
-   plain name take over. */
-@media (forced-colors: active) {
-  :host([dressed]) { display: block; justify-items: normal; }
-  :host([dressed]) > .row { display: flex; }
-  :host([dressed]) ::slotted(.pin) { align-self: center !important; }
-  :host([dressed]) > .row > label { width: auto; min-height: 0; padding: 0; justify-content: start; text-align: start; }
-  :host([dressed]) label:has(label-strip) > span { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }
-  :host([dressed]) control-face { display: block; justify-self: stretch; width: auto; margin: 0; }
-  :host([dressed]) control-face:has(> input:focus-visible) { outline: none; }
-  :host([dressed]) control-face > input { position: static; opacity: 1; height: 20px; writing-mode: horizontal-tb; direction: ltr; }
+/* A connected source lights its key. */
+:host([dressed='knob']) > .row > :is(.map.active, .map[aria-expanded='true']),
+:host([dressed='knob']) ::slotted(.pin[aria-expanded='true']) {
+  color: var(--panel-lamp) !important;
+  background: var(--panel-slot) !important;
 }

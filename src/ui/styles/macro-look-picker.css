@@ -2,12 +2,12 @@
 .trigger {
   flex: 1;
   gap: 7px;
-  min-height: 29px;
-  padding: 3px 9px 3px 4px;
+  min-height: var(--action-height, 29px);
+  padding: var(--trigger-pad, 3px 9px 3px 4px);
   font-size: var(--ui-detail);
-  border: var(--ui-stroke);
+  border: var(--trigger-edge, var(--ui-stroke));
 }
-.trigger look-sample { --scale: .32; --wide: 100px; }
+.trigger look-sample { --scale: .27; --wide: 92px; }
 .trigger[aria-expanded='true'] { color: var(--aqua); background: color-mix(in srgb, var(--aqua) 12%, transparent); }
 /* On the smallest phones the swatch speaks for itself. */
 @container (max-width: 300px) {

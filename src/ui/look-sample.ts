@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import type { MacroLook } from '../sim/macro-look'
-import { controlShape } from './control-face'
-import './label-strip'
+import { isKnob } from './control-face'
+import './tape-label'
 import './panel-surface'
 import styles from './styles/look-sample.css'
 
@@ -37,20 +37,15 @@ export class LookSample extends LitElement {
   }
   protected override render() {
     const { look, names, roll = '', only } = this
-    const shape = controlShape(look.control)
-    const name = (text: string, tone: number) => look.label === 'Plain' ? html`<b>${text}</b>`
-      : html`<label-strip .kind=${look.label} .text=${text} .seed=${`${roll}/${text}`} .roll=${roll} .tone=${tone}
-          .room=${shape === 'level' ? 178 : 116}></label-strip>`
-    const control = (tone: number) => {
-      const place = `--at:${tone ? 0.32 : 0.7}`
-      return look.control === 'Slider' ? html`<i style=${place}></i>`
-        : html`<control-face .kind=${look.control} .tone=${tone} style=${place}></control-face>`
-    }
-    return html`<panel-surface .kind=${look.wallpaper} ?bare=${only && only !== 'wallpaper'} class=${shape}>${
+    const name = (text: string) => look.label === 'Masking tape'
+      ? html`<tape-label .text=${text} .seed=${`${roll}/${text}`}></tape-label>` : html`<b class=${look.label}>${text}</b>`
+    const control = (at: number) => isKnob(look.control)
+      ? html`<control-face .kind=${look.control} .at=${at}></control-face>` : html`<i style=${`--at:${at}`}></i>`
+    return html`<panel-surface .kind=${look.wallpaper} ?bare=${only && only !== 'wallpaper'}>${
       only === 'wallpaper' ? nothing
-        : only === 'control' ? control(0)
-        : only === 'label' ? name(names[0] ?? '', 0)
-        : names.map((text, tone) => html`<div>${name(text, tone)}${control(tone)}</div>`)
+        : only === 'control' ? control(0.7)
+        : only === 'label' ? name(names[0] ?? '')
+        : names.map((text, i) => html`<div>${name(text)}${control(i ? 0.32 : 0.7)}</div>`)
     }</panel-surface>`
   }
 }

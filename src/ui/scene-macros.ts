@@ -21,7 +21,7 @@ import {
 } from '../sim/macros'
 import type { Parameter, Settings } from '../sim/settings'
 import { searchSettings, sliderLabel } from './catalog'
-import { controlShape } from './control-face'
+import { isKnob } from './control-face'
 import { SettingsPanel, type SliderDress } from './fields'
 import { icon } from './icons'
 import { pathFor } from './paths'
@@ -54,18 +54,14 @@ export class SceneMacros extends SettingsPanel {
     return 'cascade.macros.v1.' + (this.scene ?? 'current')
   }
   /** One entry per macro. A moving fader redraws this panel on every frame,
-   * so keep the same objects until the look, the scene or a group changes. */
+   * so keep the same objects until the look or the scene changes. */
   private dresses: SliderDress[] = []
   private dressed = ''
-  private dress(look: MacroLook, slots: readonly SceneMacro[]) {
-    const roll = this.scene ?? ''
-    const groups = [...new Set(slots.map(slot => slot.section ?? 'Scene'))]
-    const tones = slots.map(slot => groups.indexOf(slot.section ?? 'Scene'))
-    const key = [roll, look.control, look.label, ...tones].join('/')
+  private dress({ control, label }: MacroLook, count: number) {
+    const key = [this.scene, control, label, count].join('/')
     if (key !== this.dressed) {
       this.dressed = key
-      this.dresses = tones.map((tone, i) =>
-        ({ control: look.control, label: look.label, roll, seed: `${roll}/${macroKeys[i]}`, tone }))
+      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, seed: `${this.scene}/${name}` }))
     }
     return this.dresses
   }
@@ -256,7 +252,7 @@ export class SceneMacros extends SettingsPanel {
     const heading = (i: number) => slots[i]?.section ?? 'Scene'
     const look = lookFor(this.base, scene)
     const plain = look.wallpaper === 'Plain' && look.control === 'Slider' && look.label === 'Plain'
-    const dresses = plain ? [] : this.dress(look, slots)
+    const dresses = plain ? [] : this.dress(look, slots.length)
     const key = (i: number) => scene + ':' + macroKeys[i]
     const row = (i: number) => {
       const slot = slots[i]!
@@ -288,7 +284,9 @@ export class SceneMacros extends SettingsPanel {
     // Consecutive macros with one section name stand together on the panel.
     const starts = all.filter(i => i === 0 || heading(i) !== heading(i - 1))
     const title = (i: number) => hasSections ? html`<h3>${heading(i)}</h3>` : nothing
-    return html`${keyed(scene, html`<macro-preset-picker .base=${this.base}
+    return html`<panel-surface .kind=${look.wallpaper} data-shape=${plain ? 'plain' : isKnob(look.control) ? 'knob' : 'slider'}>
+      <div class="deck">
+      ${keyed(scene, html`<macro-preset-picker .base=${this.base}
         .scene=${scene} @tune=${guard}></macro-preset-picker>`)}
       <div class="tools">
         <button
@@ -311,7 +309,7 @@ export class SceneMacros extends SettingsPanel {
           Recall setup
         </button>
         <macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
-          .names=${[slots[0], slots.find(slot => heading(slots.indexOf(slot)) !== heading(0)) ?? slots[1]].map(slot => slot?.label ?? '')}></macro-look-picker>
+          .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>
         <slot name="transport"></slot>
       </div>
       ${
@@ -321,13 +319,11 @@ export class SceneMacros extends SettingsPanel {
             ? html`<small>Move a fader to take control for this shot.</small>`
             : nothing
       }
-      ${plain
-        ? repeat(all, key, i => html`${starts.includes(i) ? title(i) : nothing}${row(i)}`)
-        : html`<panel-surface .kind=${look.wallpaper} data-shape=${controlShape(look.control)}>
-            ${repeat(starts, key, (from, n) => html`<div class="group">
-              ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
-            </div>`)}
-          </panel-surface>`}`
+      </div>
+      ${repeat(starts, key, (from, n) => html`<div class="group">
+        ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
+      </div>`)}
+    </panel-surface>`
   }
 }
 customElements.define('scene-macros', SceneMacros)

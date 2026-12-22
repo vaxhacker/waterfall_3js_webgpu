@@ -10,15 +10,15 @@ button {
   gap: .65rem;
   inline-size: 100%;
   min-inline-size:0;
-  min-block-size: 32px;
+  min-block-size: var(--field-size, 32px);
   padding: 5px 9px;
-  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border: 1px solid var(--field-edge, color-mix(in srgb, currentColor 32%, transparent));
   border-radius: var(--desk-corner, 6px);
   box-shadow: var(--desk-field, none);
   background: var(--desk-field-bg, #101e25);
   color: var(--desk-field-ink, #d1f6f3);
   cursor:pointer;
-  font: 600 var(--ui-label, 13px)/1.2 system-ui,sans-serif;
+  font: 600 var(--ui-label, 13px)/1.2 var(--field-type, system-ui),sans-serif;
 }
 button span {
   min-inline-size:0;
