@@ -1,0 +1,342 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
+
+const { outputFiles } = await build({
+  plugins: [litStyles],
+  stdin: {
+    contents: `
+      export { legacyColorKey } from './src/sim/material-edits'
+      export { applyPatch } from './src/sim/recipe'
+      export { defaults, preset, presets } from './src/sim/settings'
+      export { choices, searchSettings } from './src/ui/catalog'
+      export { macros, readMacros } from './src/sim/macros'
+      export { macroKeys } from './src/sim/macro-dials'
+      export { availableEffects } from './src/sim/effect-chains'
+      export { channelIds } from './src/sim/insert-design'
+      export { missingInsert, searchRows } from './src/ui/setting-availability'
+      export { editRack } from './src/sim/rack-edit'
+      export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
+      export { simulationPieces } from './src/ui/simulation-folders'
+      export { mixerAddress } from './src/ui/mixer-address'
+      export { settingLocations } from './src/ui/setting-locations'
+      export { folderTrail, placeOf, SettingTree } from './src/ui/setting-tree'
+      export { cleanTag, SettingTags, tagLength } from './src/ui/setting-tags'
+      export { LoadedScenes } from './src/ui/loaded-scenes'
+      export { openBodies, treeTrail } from './src/ui/tree-view'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.webp': 'dataurl' },
+  platform: 'node',
+  bundle: true,
+  format: 'esm',
+  write: false,
+  target: 'es2022',
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { applyPatch, defaults, preset, presets, simulationPieces, SettingTags } = m
+const settings = Object.keys(defaults).filter((key) => typeof defaults[key] !== 'object' && !m.legacyColorKey(key))
+const simulation = ['Fluid', 'World', 'Motion', 'Render']
+const tree = () => new m.SettingTree(simulationPieces)
+const flat = (nodes) => nodes.flatMap((node) => [node, ...flat(node.children)])
+
+test('every setting has one place in the tree, and Simulation settings keep their folder', () => {
+  // Populate all twelve slots and every insert. The inventory still has to
+  // contain every setting exactly once when all of them have a destination.
+  const targets = m.macros(defaults).flatMap((slot) => slot.targets)
+  const macroMap = m.readMacros(m.macroKeys.map((label, i) => ({ label, targets: [targets[i]] })))
+  let full = { ...defaults, macroMap }
+  for (const strip of tree().nodes(defaults).find((top) => top.id === 'Mixer').children)
+    for (const device of strip.children) {
+      if (!device.unused) continue
+      const { track, device: effect } = m.mixerAddress(device.unused)
+      full = { ...full, ...m.editRack(full, track, { add: effect }) }
+    }
+  const nodes = tree().nodes(full)
+  assert.deepEqual(nodes.map((top) => top.label), [...simulation, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
+  const all = flat(nodes)
+  assert.equal(new Set(all.map((node) => node.id)).size, all.length, 'Two folders share an id')
+  assert.equal(all.filter((node) => node.unused).length, 0)
+  const seen = new Map()
+  for (const node of all) for (const key of node.fields) {
+    assert.ok(!seen.has(key), `${key} is in ${seen.get(key)} and ${node.id}`)
+    seen.set(key, node.id)
+  }
+  for (const key of settings) {
+    const trail = m.folderTrail(nodes, key)
+    const home = trail.at(-1)
+    assert.ok(home, `No folder for ${key}`)
+    if (simulation.includes(trail[0].id)) {
+      assert.ok(!seen.has(key), key)
+      assert.ok(home.pieces.length, `${home.id} has no controls for ${key}`)
+    } else assert.equal(seen.get(key), home.id, key)
+  }
+  assert.equal(seen.size + settings.filter((key) => simulation.includes(m.placeOf(key).split(' › ')[0])).length, settings.length)
+  for (const top of nodes) assert.equal(top.count, settings.filter((key) => m.placeOf(key).split(' › ')[0] === top.id).length, top.id)
+})
+
+test('every preset exposes exactly its assigned macros, including after scene changes', () => {
+  const model = tree()
+  const folder = (scene) => model.nodes(scene).find((node) => node.id === 'Macros')
+  for (const [index, scene] of presets.entries()) {
+    const s = preset(index)
+    const assigned = m.macros(s).flatMap(({ targets }, i) => targets.length ? [m.macroKeys[i]] : [])
+    assert.deepEqual(folder(s).fields, assigned, scene.name)
+    assert.equal(folder(s).count, assigned.length, scene.name)
+    assert.deepEqual(m.searchRows(s, m.macroKeys), assigned, scene.name)
+  }
+  // Two banks can have the same length and a hole in different positions.
+  const s = preset(0)
+  const without = (index) => ({
+    ...s, macroMap: m.macros(s).map((slot, i) => i === index ? { label: 'Missing link', targets: [] } : slot),
+  })
+  const first = without(0)
+  assert.equal(folder(first).fields[0], 'macro2')
+  assert.ok(!m.searchSettings('Missing link', first).includes('macro1'))
+  assert.ok(!m.searchSettings('macro 1', first).includes('macro1'))
+  assert.deepEqual(folder(without(1)).fields.slice(0, 2), ['macro1', 'macro3'])
+  assert.deepEqual(folder(s).fields.slice(0, 2), ['macro1', 'macro2'])
+})
+
+test('the tree has the folders of the Simulation panel, in its order', () => {
+  const nodes = tree().nodes(defaults)
+  for (const place of simulation) {
+    const titles = simulationPieces.get(place).map(({ folder }) => folder).filter(Boolean)
+    assert.deepEqual(nodes.find((top) => top.id === place).children.map((node) => node.label), titles)
+    // A generated location that names no folder would be unreachable.
+    const known = new Set(titles)
+    for (const path of Object.keys(m.settingLocations)) {
+      const [top, folder] = path.split(' › ')
+      if (top === place && folder) assert.ok(known.has(folder), path)
+    }
+  }
+})
+
+test('an effect outside its chain is one row until it is added', () => {
+  const model = tree()
+  const falls = (s) => model.nodes(s).find((top) => top.id === 'Mixer').children.find((strip) => strip.label === 'Falls')
+  const before = model.nodes(defaults)
+  assert.equal(model.nodes({ ...defaults, flow: 12 }), before, 'Ordinary edits must not rebuild the tree')
+  const reverb = falls(defaults).children.find((node) => node.label === 'Reverb insert')
+  assert.equal(reverb.note, 'not in use')
+  assert.ok(reverb.unused)
+  assert.deepEqual([reverb.fields, reverb.children, !!reverb.filled], [[], [], false])
+  const added = falls({ ...defaults, ...m.editRack(defaults, 'Falls', { add: 'Reverb' }) }).children.find((node) => node.label === 'Reverb insert')
+  assert.ok(added.fields.length > 5 && !added.unused && !added.note)
+  // The scene's own rows stay few: rows, not hundreds of dead settings.
+  const rows = flat(before.find((top) => top.id === 'Mixer').children)
+  assert.ok(rows.filter((node) => node.unused).length > 80)
+})
+
+test('search offers exactly one preview per missing insert across every strip, then exposes its controls', () => {
+  const strips = ['Master', ...m.channelIds]
+  const scene = { ...defaults, effectChains: Object.fromEntries(strips.map((track) => [track, []])) }
+  const full = { ...scene, effectChains: Object.fromEntries(strips.map((track) => [track, m.availableEffects(track)])) }
+  const missing = settings.filter((key) => m.missingInsert(scene, key))
+  const previews = m.searchRows(scene, missing)
+  assert.deepEqual(new Set(previews.map((key) => m.missingInsert(scene, key))),
+    new Set(strips.flatMap((track) => m.availableEffects(track).map((effect) => `${track}/${effect}`))))
+  assert.equal(previews.length, strips.reduce((count, track) => count + m.availableEffects(track).length, 0))
+  assert.deepEqual(m.searchRows(full, missing), missing)
+  for (const key of ['audioLimiterGain', 'audioReturnReverbBypass', 'audioReturnEchoMs', 'audioLevel']) {
+    assert.equal(m.missingInsert(scene, key), undefined, key)
+  }
+  const matches = m.searchSettings('falls reverb mix', scene)
+  assert.equal(matches[0], 'audioFxFallsReverbMix')
+  assert.deepEqual(m.searchRows(scene, matches), [matches[0]])
+  const added = applyPatch(scene, m.editRack(scene, 'Falls', { add: 'Reverb' }))
+  assert.deepEqual(m.searchRows(added, matches), matches)
+  const removed = applyPatch(added, m.editRack(added, 'Falls', { remove: 'Reverb' }))
+  assert.deepEqual(m.searchRows(removed, matches), [matches[0]])
+})
+
+test('only open folders are given bodies', () => {
+  const nodes = [{ id: 'a', label: 'A', filled: true, children: [{ id: 'b', label: 'B', filled: true }] }, { id: 'c', label: 'C', filled: true }]
+  assert.deepEqual(m.openBodies(nodes, new Set(['b'])).map((n) => n.id), [], 'A folder inside a closed one is not on screen')
+  assert.deepEqual(m.openBodies(nodes, new Set(['a', 'b'])).map((n) => n.id), ['a', 'b'])
+  assert.deepEqual(m.treeTrail(nodes, 'b').map((n) => n.id), ['a', 'b'])
+  assert.deepEqual(m.treeTrail(nodes, 'x'), [])
+})
+
+const comparable = (s) => Object.fromEntries(Object.entries(s).filter(([key]) => key !== 'lfoClock' && key !== 'macroMap'))
+
+test('changes and resets return exactly to the loaded scene', () => {
+  const pick = (list, not) => list.find((value) => value !== not)
+  for (let i = 0; i < presets.length; i += 7) {
+    const scene = preset(i)
+    const name = presets[i].name
+    assert.deepEqual(m.sceneChanges(scene, scene), [])
+    assert.deepEqual(m.sceneChanges(scene, { ...scene }), [], name)
+    const edited = applyPatch(scene, { flow: scene.flow === 3 ? 4 : 3 })
+    assert.ok(m.sceneChanges(scene, edited).includes('flow'), name)
+    const back = applyPatch(edited, m.resetSetting(scene, edited, 'flow'))
+    assert.deepEqual(m.sceneChanges(scene, back), [], name)
+
+    // These move other settings with them.
+    for (const [key, value] of [
+      ['theme', pick(m.choices.theme[1], scene.theme)], ['liquid', pick(m.choices.liquid[1], scene.liquid)],
+      ['path', scene.path === 'Upstream' ? 'Manual' : 'Upstream'], ['macro1', scene.macro1 === 90 ? 10 : 90],
+    ]) {
+      const moved = applyPatch(scene, { [key]: value })
+      assert.ok(m.sceneChanges(scene, moved).includes(key), `${name} ${key}`)
+      const reset = applyPatch(moved, m.resetSetting(scene, moved, key))
+      assert.deepEqual(comparable(reset), comparable(scene), `${name}: reset ${key}`)
+    }
+    const busy = applyPatch(applyPatch(applyPatch(scene, { theme: pick(m.choices.theme[1], scene.theme), liquid: 'Honey' }), { macro2: 80, macro1: 7 }), {
+      flow: 1, routes: { ...scene.routes, flow: 3 }, path: 'Upstream', ...m.editRack(scene, 'Falls', { add: 'BLKH0LE' }),
+    })
+    const patch = m.resetScene(scene, busy)
+    const restored = applyPatch(busy, patch)
+    for (const key of Object.keys(defaults)) if (key !== 'lfoClock') assert.deepEqual(restored[key], scene[key], `${name}: ${key} after Reset all`)
+    assert.deepEqual(m.structureChanges(scene, restored), [], name)
+    assert.ok(!('lfoClock' in patch))
+  }
+})
+
+test('Changed tracks authored macro mappings in both directions and ignores automatic pivots', () => {
+  const s = preset(0)
+  const bank = m.macros(s)
+  const slot = bank[0]
+  const [target, ...rest] = slot.targets
+  const edit = (patch, header = {}) => ({
+    ...s, macroMap: [{ ...slot, ...header, targets: [{ ...target, ...patch }, ...rest] }, ...bank.slice(1)],
+  })
+  const endpoint = edit({ high: 17.2 })
+  assert.equal(applyPatch(endpoint, { macro1: 100 }).flow, 17.2)
+  assert.notEqual(applyPatch(s, { macro1: 100 }).flow, 17.2)
+  for (const edited of [
+    endpoint, edit({ low: 4 }), edit({ curve: 1.8 }), edit({ scale: 'Linear' }),
+    edit({ steps: 12, scale: 'Stairs' }), edit({}, { label: 'Inflow' }), edit({}, { section: 'Water' }),
+  ]) {
+    assert.deepEqual(m.structureChanges(s, edited), ['macro assignments'])
+    assert.deepEqual(m.structureChanges(edited, s), ['macro assignments'])
+    assert.deepEqual(applyPatch(edited, m.resetScene(s, edited)).macroMap, s.macroMap)
+  }
+  assert.deepEqual(m.structureChanges(edit({ scale: 'Stairs', steps: 6 }), edit({ scale: 'Stairs', steps: 7 })), ['macro assignments'])
+  assert.deepEqual(m.structureChanges(s, edit({ at: 31, home: 7.2 })), [])
+  assert.deepEqual(m.structureChanges(s, edit({ scale: 'Auto', steps: 8 })), [])
+  assert.deepEqual(m.structureChanges(s, applyPatch(s, { macro1: 71 })), [])
+  assert.deepEqual(m.structureChanges(s, applyPatch(edit({}), { flow: 7.2 })), [])
+})
+
+test('automation is a change of its own', () => {
+  const scene = preset(0)
+  const mapped = { ...scene, routes: { ...scene.routes, flow: 1 }, routeAmounts: { ...scene.routeAmounts, flow: { 1: 0.5 } } }
+  assert.deepEqual(m.sceneChanges(scene, mapped), ['flow'])
+  const patch = m.resetSetting(scene, mapped, 'flow')
+  assert.ok(!('flow' in patch.routes) && !('flow' in patch.routeAmounts))
+  assert.deepEqual(m.sceneChanges(scene, applyPatch(mapped, patch)), [])
+  assert.deepEqual(m.structureChanges(scene, { ...scene, ...m.editRack(scene, 'Falls', { add: 'BLKH0LE' }) }), ['the order of mixer effects'])
+})
+
+const disk = (text) => {
+  const data = new Map(text === undefined ? [] : [['cascade.tags.v1', text]])
+  return { data, getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) }
+}
+
+test('tags are added, found, renamed, joined and deleted', () => {
+  const store = disk()
+  const tags = new SettingTags(() => store)
+  let changes = 0
+  tags.addEventListener('change', () => changes++)
+  tags.add('flow', '  Night   shoot ')
+  tags.add('flow', 'night shoot')
+  tags.add('gravity', 'NIGHT SHOOT')
+  tags.add('gravity', 'moon')
+  tags.add('flow', '   ')
+  assert.equal(changes, 4)
+  assert.deepEqual(tags.of('flow'), ['Night shoot'])
+  assert.deepEqual(tags.of('gravity'), ['moon', 'Night shoot'], 'One spelling for the same tag')
+  assert.deepEqual(tags.all(), [{ name: 'moon', keys: ['gravity'] }, { name: 'Night shoot', keys: ['flow', 'gravity'] }])
+  assert.deepEqual(JSON.parse(store.data.get('cascade.tags.v1')), { flow: ['Night shoot'], gravity: ['moon', 'Night shoot'] })
+  tags.rename('night shoot', 'Dusk')
+  assert.deepEqual(tags.of('flow'), ['Dusk'])
+  tags.rename('Dusk', 'dusk')
+  assert.deepEqual(tags.of('flow'), ['dusk'], 'Only the capitals can change')
+  tags.rename('dusk', 'Moon')
+  assert.deepEqual([tags.of('flow'), tags.of('gravity')], [['moon'], ['moon']], 'Two tags joined')
+  tags.rename('moon', ' ')
+  tags.remove('flow', 'MOON')
+  assert.deepEqual([...tags.entries.keys()], ['gravity'])
+  tags.delete('moon')
+  assert.equal(store.data.get('cascade.tags.v1'), '{}')
+  assert.equal([...m.cleanTag('x'.repeat(90))].length, m.tagLength)
+  assert.equal(m.cleanTag('\u0000a\n\tb'), 'a b')
+})
+
+test('damaged, foreign and blocked storage are tolerated', () => {
+  for (const text of ['{', 'null', '[]', '7', '"flow"', '{"flow":7,"gravity":{"0":"x"},"spin":[]}'])
+    assert.deepEqual(new SettingTags(() => disk(text)).all(), [], text)
+  const store = disk('{"flow":["good",7,null,""," Good "],"laterSetting":["keep"],"__proto__":["odd"]}')
+  const tags = new SettingTags(() => store)
+  assert.deepEqual(tags.of('flow'), ['good'])
+  assert.deepEqual(tags.of('constructor'), [])
+  assert.deepEqual(tags.of('__proto__'), ['odd'])
+  tags.add('spin', 'good')
+  const saved = store.data.get('cascade.tags.v1')
+  assert.ok(saved.includes('"laterSetting":["keep"]') && saved.includes('"__proto__":["odd"]'), saved)
+
+  const blocked = new SettingTags(() => { throw new DOMException('No', 'SecurityError') })
+  blocked.add('flow', 'mine')
+  blocked.add('spin', 'mine')
+  assert.deepEqual(blocked.all()[0].keys, ['flow', 'spin'])
+  // A full disk still reads. Do not let its old copy win over the edits.
+  const full = disk('{"flow":["old"]}')
+  full.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+  const kept = new SettingTags(() => full)
+  kept.add('spin', 'one')
+  kept.add('gravity', 'two')
+  assert.deepEqual([...kept.entries.keys()].sort(), ['flow', 'gravity', 'spin'])
+})
+
+test('two tabs do not lose each other’s tags', () => {
+  const store = disk()
+  const [here, there] = [new SettingTags(() => store), new SettingTags(() => store)]
+  let heard = 0
+  here.addEventListener('change', () => heard++)
+  there.add('flow', 'theirs')
+  here.add('spin', 'ours')
+  assert.deepEqual([...here.entries.keys()].sort(), ['flow', 'spin'], 'Written before the storage event arrives')
+  there.receive('cascade.tags.v1')
+  assert.deepEqual([...there.entries.keys()].sort(), ['flow', 'spin'])
+  here.receive('another.key')
+  assert.equal(heard, 1)
+  store.data.clear()
+  here.receive(null)
+  assert.deepEqual([heard, here.all()], [2, []])
+})
+
+test('a scene is remembered as it loaded, by side, and HDR the display refused is no edit', () => {
+  let hdr = true
+  const loaded = new m.LoadedScenes(() => hdr)
+  const [a, b, later] = [{}, {}, {}]
+  const first = { ...preset(0), hdr: true }
+  const origin = loaded.of(a, first)
+  assert.notEqual(origin, first)
+  assert.equal(loaded.of(a, { ...first, flow: 9 }), origin, 'edits do not move it, and it stays one object')
+  assert.equal(loaded.of(b, preset(3)).flow, preset(3).flow, 'the other side has its own')
+  assert.equal(loaded.of(a, { ...first, hdr: false }).hdr, true, 'switching HDR off is an edit')
+  hdr = false
+  assert.equal(loaded.of(a, { ...first, hdr: false, flow: 9 }).hdr, false)
+  assert.deepEqual(m.sceneChanges(loaded.of(a, first), { ...first, hdr: false, flow: 9 }), ['flow'])
+  loaded.carry(a, later)
+  assert.equal(loaded.of(later, preset(5)).flow, first.flow)
+  loaded.set(later, preset(5))
+  assert.equal(loaded.of(later, first).flow, preset(5).flow)
+})
+
+test('recovering a snapshot only falls back to the preset for a missing owner', () => {
+  const loaded = new m.LoadedScenes(() => true)
+  const [original, restored, withoutOriginal] = [{}, {}, {}]
+  const imported = { ...preset(0), flow: 7.3 }
+  const edit = { ...imported, flow: 5.2 }
+  loaded.set(original, imported)
+  loaded.usePresetIfMissing(original, 0, edit)
+  assert.equal(loaded.of(original, edit).flow, 7.3, 'retain the loaded custom scene through Cancel')
+  loaded.usePresetIfMissing(restored, 0, edit)
+  assert.deepEqual(m.sceneChanges(loaded.of(restored, edit), edit), ['flow'])
+  loaded.carry(restored, withoutOriginal)
+  assert.equal(loaded.of(withoutOriginal, edit).flow, preset(0).flow, 'older snapshots can fall back to deck A')
+})

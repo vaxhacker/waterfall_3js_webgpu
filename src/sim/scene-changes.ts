@@ -1,0 +1,80 @@
+import { legacyColorKey } from './material-edits'
+import { macros } from './macros'
+import { applyPatch, type EditableKey } from './recipe'
+import { defaults, type Settings } from './settings'
+
+// A route, its amount, range and lane are stored beside the setting they move.
+const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
+type Wiring = (typeof wiring)[number]
+const all = Object.keys(defaults) as (keyof Settings)[]
+const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && !legacyColorKey(key))
+
+const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
+const wire = (s: Settings, part: Wiring, key: string): unknown =>
+  (s[part] as Readonly<Record<string, unknown>> | undefined)?.[key]
+// The oscillators rewrite their clock to stay in phase. That is not an edit.
+const kept = (key: keyof Settings) => key !== 'lfoClock'
+
+/** Whether automation of one setting differs, even if its value does not. */
+export function rewired(from: Settings, to: Settings, key: string) {
+  return wiring.some((part) => from[part] !== to[part] && !same(wire(from, part, key), wire(to, part, key)))
+}
+
+/** Settings whose value or automation differs from the loaded scene. */
+export function sceneChanges(from: Settings, to: Settings): EditableKey[] {
+  return from === to ? [] : keys.filter((key) => from[key] !== to[key] || rewired(from, to, key))
+}
+
+// A slider move can recenter a target (home and at). Compare the actual
+// assignment controls, with the same defaults as targetValue.
+function assignments(s: Settings) {
+  return macros(s).map(({ label, section, targets }) => [
+    label, section ?? '',
+    targets.map(({ key, low, high, curve, scale, steps }) => [key, low, high, curve, scale ?? 'Auto', steps ?? 8]),
+  ])
+}
+
+/** Edits that belong to no single setting. Only a full reset undoes them. */
+export function structureChanges(from: Settings, to: Settings) {
+  const changed: string[] = []
+  if (!same(from.effectChains, to.effectChains)) changed.push('the order of mixer effects')
+  if (from.macroMap !== to.macroMap && (from.macroMap.length || to.macroMap.length) &&
+    !same(assignments(from), assignments(to))) changed.push('macro assignments')
+  if (!same(from.macroLibrary, to.macroLibrary)) changed.push('macro presets')
+  return changed
+}
+
+/** The edit that puts one setting back. Theme, material, camera path and the
+ * macros move other settings too, so those return to the scene as well. */
+export function resetSetting(from: Settings, to: Settings, key: EditableKey): Partial<Settings> {
+  const patch: Record<string, unknown> = { [key]: from[key] }
+  const back = applyPatch(to, { [key]: from[key] })
+  const away = applyPatch(from, { [key]: to[key] })
+  for (const other of keys)
+    if (back[other] !== to[other] || away[other] !== from[other]) patch[other] = from[other]
+  for (const part of wiring) {
+    const before = wire(from, part, key)
+    if (same(before, wire(to, part, key))) continue
+    const next: Record<string, unknown> = { ...to[part] }
+    if (before === undefined) delete next[key]
+    else next[key] = before
+    patch[part] = next
+  }
+  return patch as Partial<Settings>
+}
+
+/** The edit that puts the whole scene back. */
+export function resetScene(from: Settings, to: Settings): Partial<Settings> {
+  const patch: Record<string, unknown> = {}
+  // Restoring a selector can move a setting that had not changed. Look at
+  // the result and name those settings too, until nothing is left over.
+  for (let next = to, stray = true; stray; next = applyPatch(to, patch as Partial<Settings>)) {
+    stray = false
+    for (const key of all) {
+      if (!kept(key) || key in patch || same(next[key], from[key])) continue
+      patch[key] = from[key]
+      stray = true
+    }
+  }
+  return patch as Partial<Settings>
+}

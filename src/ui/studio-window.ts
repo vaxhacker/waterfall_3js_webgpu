@@ -66,10 +66,12 @@ export class StudioWindow extends LitElement {
   }
 
   protected override render() {
+    // Clicking text or empty space should keep navigation keys in this
+    // window. A negative tab index adds no stop to the keyboard order.
     const heading = this.heading
     return html`<div class="edge" aria-hidden="true" hidden></div>
     ${this.id === 'mixer' ? html`<div class="bands" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>` : nothing}
-    <section class="glass" role="region" aria-label=${heading}>
+    <section class="glass" role="region" tabindex="-1" aria-label=${heading}>
       <header @dblclick=${this.motion.toggle}>
         <h2>
           ${this.motion.handle(heading, html`<slot name="wordmark">

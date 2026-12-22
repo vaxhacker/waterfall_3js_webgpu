@@ -103,6 +103,10 @@ export class SceneMacros extends SettingsPanel {
     const targets = slot.targets.flatMap((t) => (t.key !== key ? [t] : next ? [next] : []))
     const value = next && targetValue(next, this.base[macroKeys[i]!])
     this.replace(i, { ...slot, targets }, value == null ? {} : { [key]: value })
+    if (!targets.length) this.focusSearch()
+  }
+  private focusSearch() {
+    this.renderRoot.querySelector<HTMLInputElement>('section input[type=search]')?.focus({ preventScroll: true })
   }
   private add(i: number, key: Parameter) {
     const target = makeTarget(this.base, macroKeys[i]!, key)
@@ -210,7 +214,7 @@ export class SceneMacros extends SettingsPanel {
         class="done"
         aria-description="Close assignments and keep your changes."
         @click=${() => {
-          this.renderRoot.querySelector<HTMLButtonElement>('button.pin[aria-expanded="true"]')?.focus()
+          this.renderRoot.querySelector<HTMLButtonElement>('button:is(.pin, .assign)[aria-expanded="true"]')?.focus()
           this.editing = undefined
         }}
       >
@@ -266,25 +270,28 @@ export class SceneMacros extends SettingsPanel {
           const open = this.editing === i
           const heading = slot.section ?? 'Scene'
           const start = i === 0 || heading !== (slots[i - 1]?.section ?? 'Scene')
+          const assigned = slot.targets.length > 0
+          const action = assigned ? 'Edit' : 'Assign slider to'
+          const edit = html`<button type="button"
+            class=${assigned ? 'pin' : 'assign'}
+            data-setting=${assigned ? nothing : key}
+            aria-label=${`${action} macro ${i + 1} · ${slot.label}`}
+            aria-expanded=${open}
+            aria-description=${assigned ? `Edit ${slot.targets.map((t) => sliderLabel(t.key)).join(', ')}` : 'Assign sliders to this macro.'}
+            @click=${async () => {
+              this.editing = open ? undefined : i
+              this.query = this.notice = ''
+              if (!assigned && !open) {
+                await this.updateComplete
+                this.focusSearch()
+              }
+            }}>
+            ${assigned ? icon('sliders', 16) : html`<span>${slot.label}</span><strong>Assign slider…</strong>`}
+          </button>`
           return html`${hasSections && start ? html`<h3>${heading}</h3>` : nothing}<div @tune=${guard}>
-          ${this.slider(
-            key,
-            slot.label,
-            html`<button
-              class="pin"
-              aria-label=${'Edit macro ' + (i + 1) + ' · ' + slot.label}
-              aria-expanded=${open}
-              aria-description=${slot.targets.length ? 'Edit ' + slot.targets.map((t) => sliderLabel(t.key)).join(', ') : 'Assign sliders to this macro.'}
-              @click=${() => {
-                this.editing = open ? undefined : i
-                this.query = this.notice = ''
-              }}
-            >
-              ${icon('sliders', 16)}
-            </button>`,
-          )}
-          ${open ? this.editor(i, slot) : nothing}
-        </div>`
+            ${assigned ? this.slider(key, slot.label, edit) : edit}
+            ${open ? this.editor(i, slot) : nothing}
+          </div>`
         },
       )}`
   }

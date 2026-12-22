@@ -1,4 +1,5 @@
 import { logarithmicDial } from '../sim/dials'
+import { findMarks, type ControlMarks } from './control-marks'
 import { emit } from './events'
 export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
@@ -229,7 +230,19 @@ export abstract class SettingsPanel extends LitElement {
     return true
   }
   private wake: MutationObserver | undefined
+  private marks: ControlMarks | undefined
+  override connectedCallback() {
+    super.connectedCallback()
+    this.marks = this.findMarks()
+    this.marks?.join(this)
+  }
+  /** Buttons from a surrounding view, beside each pin. */
+  protected findMarks() {
+    return findMarks(this)
+  }
   override disconnectedCallback() {
+    this.marks?.leave(this)
+    this.marks = undefined
     this.wake?.disconnect()
     this.wake = undefined
     super.disconnectedCallback()
@@ -244,9 +257,13 @@ export abstract class SettingsPanel extends LitElement {
     emit(this, 'tune', patch)
   }
 
-  protected pin(field: Field, label: string) {
+  protected pin(field: Field, label: string): unknown {
     if (!this.pins) return nothing
-    const pinned = this.pins.includes(field)
+    const pin = this.pinButton(field, label, this.pins)
+    return this.marks ? html`<span class="beside">${this.marks.draw(field, label)}${pin}</span>` : pin
+  }
+  private pinButton(field: Field, label: string, pins: readonly Field[]) {
+    const pinned = pins.includes(field)
     const action = (pinned ? 'Unpin ' : 'Pin ') + label
     return html`<button
       class="pin"

@@ -1,0 +1,33 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+button {
+  max-width: 100%;
+  min-height: 24px;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+  border-radius: min(12px, var(--desk-corner, 12px));
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+}
+button:hover {
+  color: var(--aqua);
+}
+span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  button {
+    min-height: 34px;
+    padding-inline: 11px;
+  }
+}

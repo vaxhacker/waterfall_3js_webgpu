@@ -15,6 +15,23 @@
 .toggle-row .toggle {
   flex: 1;
 }
+/* A pin with other marks next to it still takes one place in its row. */
+.beside {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 1px;
+}
+@media (pointer: coarse) {
+  .beside button.pin {
+    position: relative;
+  }
+  .beside button.pin::after {
+    content: '';
+    position: absolute;
+    inset: -7px -1px;
+  }
+}
 button.pin {
   min-height: 26px;
   width: 26px;

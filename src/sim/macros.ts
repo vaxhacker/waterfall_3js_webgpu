@@ -85,6 +85,12 @@ export function macroLabel(s: Settings, key: MacroKey) {
   return macros(s)[macroKeys.indexOf(key)]?.label ?? controls[key][0]
 }
 
+/** Leave empty slots in the assignment editor. A performance control
+ * needs at least one target, even in the middle of a custom bank. */
+export function unassignedMacro(s: Settings, key: string) {
+  return isMacro(key) && !macros(s)[macroKeys.indexOf(key)]?.targets.length
+}
+
 export function readMacros(value: unknown): readonly SceneMacro[] {
   const invalid = () => Error('Invalid scene macro')
   if (!Array.isArray(value) || (value.length && (value.length < primaryMacroCount || value.length > macroKeys.length))) throw invalid()

@@ -1,0 +1,30 @@
+:host {
+  display: block;
+}
+tag-filters {
+  --space: 8px;
+  border-radius: var(--ui-radius);
+}
+button {
+  min-height: 28px;
+  margin-inline-start: auto;
+  padding-inline: 10px;
+  color: var(--ui-muted);
+  border: var(--ui-stroke);
+  font-size: var(--ui-detail);
+  font-weight: 550;
+}
+small,
+tag-manager {
+  display: block;
+  padding: 8px 2px;
+}
+tag-manager {
+  max-height: 34dvh;
+  overflow: auto;
+}
+@media (pointer: coarse) {
+  button {
+    min-height: 40px;
+  }
+}
