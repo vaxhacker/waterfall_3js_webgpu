@@ -1,5 +1,6 @@
-import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import { html, LitElement, nothing, svg } from 'lit'
 import type { ControlStyle } from '../sim/macro-look'
+import { Density } from './hardware/density'
 import { knobs, side, type Knob, type KnobName, type Scale } from './hardware/knobs'
 import { turned, type Picture } from './hardware/lathe'
 import styles from './styles/control-face.css'
@@ -20,9 +21,12 @@ const rays = (count: number, inner: number, outer: number) => Array.from({ lengt
 })
 const windows = rays(lamps, 27.9, 32.5), filaments = rays(lamps, 29, 31.4)
 const minor = rays(21, 28.5, 31.6).filter((_, i) => i % 2).join('')
-const major = rays(11, 28.5, 33.6).join('')
+const major = rays(11, 28.5, 33.6).filter((_, i) => i !== 5).join('')
 const arc = (to: number, radius: number) =>
   `M${place(angle(0), radius)}A${radius} ${radius} 0 ${to * sweep > 180 ? 1 : 0} 1 ${place(angle(to), radius)}`
+
+/** Where half way is. A macro rests there, with the scene as it was made. */
+const home = (inner: number, outer: number) => svg`<path class="home" d="M0 ${-inner}V${-outer}"/>`
 
 const scales: Record<Scale, (at: number) => unknown> = {
   // The first lamp is lit at zero. The last one lit is dimmer when the value
@@ -31,12 +35,12 @@ const scales: Record<Scale, (at: number) => unknown> = {
     const reach = at * (lamps - 1) + 1, whole = Math.floor(reach + 1e-6), rest = reach - whole
     const lit = (from: number, to: number) => svg`<path class="glow" d=${windows.slice(from, to).join('')}/>
       <path class="lit" d=${windows.slice(from, to).join('')}/><path class="core" d=${filaments.slice(from, to).join('')}/>`
-    return svg`<path class="off" d=${windows.join('')}/>${lit(0, whole)}
+    return svg`${home(35.5, 38)}<path class="off" d=${windows.join('')}/>${lit(0, whole)}
       ${rest > 0.02 ? svg`<g opacity=${rest.toFixed(2)}>${lit(whole, whole + 1)}</g>` : nothing}`
   },
-  ticks: () => svg`<g class="cut"><path d=${minor}/><path class="long" d=${major}/></g>
-    <path class="tick" d=${minor}/><path class="tick long" d=${major}/>`,
-  groove: at => svg`<path class="lip" d=${arc(1, 30.4)}/><path class="groove" d=${arc(1, 30.4)}/>
+  ticks: () => svg`<g class="cut"><path d=${minor}/><path class="long" d=${major}/>${home(28, 35)}</g>
+    <path class="tick" d=${minor}/><path class="tick long" d=${major}/>${home(28, 35)}`,
+  groove: at => svg`${home(34, 37)}<path class="lip" d=${arc(1, 30.4)}/><path class="groove" d=${arc(1, 30.4)}/>
     ${at > 0.002 ? svg`<path class="arc" d=${arc(at, 30.4)}/>` : nothing}`,
 }
 
@@ -44,8 +48,8 @@ const scales: Record<Scale, (at: number) => unknown> = {
 const pictures = new Map<string, Picture>()
 function picture(kind: KnobName, density: number, turn: number) {
   const key = `${kind}/${density}/${turn.toFixed(3)}`
-  let found = pictures.get(key)
-  if (!found) pictures.set(key, found = turned(knobs[kind].part, side, density, turn))
+  const found = pictures.get(key) ?? turned(knobs[kind].part, side, density, turn)
+  pictures.set(key, found)
   return found
 }
 
@@ -57,28 +61,10 @@ export class ControlFace extends LitElement {
   declare kind: ControlStyle
   /** The value from 0 to 1. */
   declare at: number
+  private readonly density = new Density(this)
   private drawn = ''
-  private screen: MediaQueryList | undefined
-  private readonly repaint = () => {
-    this.watch()
-    this.paint()
-  }
-  /** Another screen or a zoom needs a picture of its own. */
-  private watch() {
-    this.screen?.removeEventListener('change', this.repaint)
-    this.screen = matchMedia(`(resolution: ${devicePixelRatio}dppx)`)
-    this.screen.addEventListener('change', this.repaint)
-  }
-  override connectedCallback() {
-    super.connectedCallback()
-    this.watch()
-  }
-  override disconnectedCallback() {
-    this.screen?.removeEventListener('change', this.repaint)
-    super.disconnectedCallback()
-  }
 
-  private paint() {
+  protected override updated() {
     const canvas = this.renderRoot.querySelector('canvas')
     if (!canvas || !isKnob(this.kind)) return
     const { rings } = knobs[this.kind].part as Knob['part']
@@ -86,16 +72,13 @@ export class ControlFace extends LitElement {
     // Ribs look the same after each one, so a few frames cover a whole turn.
     const pitch = ribs ? 2 * Math.PI / ribs : 0, frames = 4
     const turn = pitch ? Math.floor(angle(this.at) * Math.PI / 180 % pitch / pitch * frames + frames) % frames / frames * pitch : 0
-    const density = Math.min(3, Math.max(1, devicePixelRatio))
+    const density = this.density.now
     const key = [this.kind, density, turn].join('/')
     if (key === this.drawn) return
     this.drawn = key
     const { size, data } = picture(this.kind, density, turn)
     if (canvas.width !== size) canvas.width = canvas.height = size
     canvas.getContext('2d')!.putImageData(new ImageData(data, size, size), 0, 0)
-  }
-  protected override updated(_: PropertyValues) {
-    this.paint()
   }
   protected override render() {
     if (!isKnob(this.kind)) return html`<slot></slot>`

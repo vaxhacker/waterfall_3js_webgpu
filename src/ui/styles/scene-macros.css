@@ -3,23 +3,12 @@
   gap: var(--panel-gap, 13px);
   min-width: 0;
 }
-.tools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.tools macro-look-picker { flex: 1; min-width: max-content; }
-.tools button,
 .done {
   flex: 1;
   min-height: 29px;
   padding: 4px;
   font-size: var(--ui-detail);
   border: var(--ui-stroke);
-}
-.tools button:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .assign {
   display: flex;
@@ -92,7 +81,7 @@ input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 21px;
   }
-  :host([floating]) :is(.tools, h3, macro-preset-picker, small, .group > div:has(section)) {
+  :host([floating]) :is(h3, macro-preset-picker, .group > div:has(section)) {
     grid-column: 1 / -1;
   }
 }
@@ -122,58 +111,36 @@ panel-surface:not([kind='Plain']) {
   padding: 9px 9px 10px;
   --ui-stroke: 1px solid var(--panel-cut);
   --ui-radius: 3px;
-  --field-size: 26px;
   --field-type: var(--panel-type);
-  --field-edge: var(--panel-cut);
-  --trigger-edge: 0;
-  --trigger-pad: 1px 6px;
-  --action-height: 26px;
-  --action-grow: 1;
   --ui-muted: var(--panel-ink);
 }
 panel-surface:not([kind='Plain']) .deck {
-  display: grid;
-  gap: 7px;
+  display: block;
   margin: -9px -9px 0;
   padding: 9px 9px var(--deck-foot, 0);
   background: var(--panel-deck, none);
 }
 panel-surface[kind='Crimson'] .deck { --deck-foot: 10px; box-shadow: 0 1px 0 #000, 0 2px 0 #ffffff2e; }
-panel-surface:not([kind='Plain']) .tools {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 1px;
-  border-radius: 4px;
-  background: var(--panel-cut);
-  box-shadow: 0 0 0 1px var(--panel-cut), 0 1px 0 1px var(--panel-lip);
-}
-panel-surface:not([kind='Plain']) .tools > :is(button, macro-look-picker), panel-surface:not([kind='Plain']) .tools ::slotted(*) {
-  min-width: 0;
-  min-height: 26px;
-  border: 0;
-  border-radius: 0;
-  color: var(--panel-key-ink);
-  background: var(--panel-key);
-  box-shadow: inset 0 1px 0 #ffffff26;
-  font-size: 11.5px;
-  font-weight: 500;
-}
-panel-surface:not([kind='Plain']) .tools > button:first-child { border-radius: 3px 0 0 3px; }
-panel-surface:not([kind='Plain']) .tools ::slotted(:last-child) { border-radius: 0 3px 3px 0; }
-panel-surface:not([kind='Plain']) .tools > button:disabled { opacity: 1; color: color-mix(in srgb, var(--panel-key-ink) 48%, transparent); }
-panel-surface:not([kind='Plain']) .group {
+/* Knobs stand in fours on every surface, and in as many as fit on a phone. */
+panel-surface:not([data-shape='plain']) .group {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
   grid-auto-flow: row dense;
   row-gap: 10px;
+}
+panel-surface[data-shape='slider'] .group { grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); column-gap: 10px; }
+panel-surface[data-shape='slider']:not([kind='Plain']) .group { padding-inline: 10px; column-gap: 20px; }
+panel-surface[data-shape='slider']:not([kind='Plain']) .group > h3 { margin-inline: -10px; }
+panel-surface:not([data-shape='plain']) .group > div { display: contents; }
+panel-surface:not([data-shape='plain']) .group > h3 { grid-column: 1 / -1; }
+panel-surface:not([kind='Plain']) .group {
   padding-bottom: 10px;
   border-radius: 3px;
   background: var(--panel-plate);
   box-shadow: var(--panel-frame);
 }
-panel-surface:not([kind='Plain']) .group > div { display: contents; }
 panel-surface:not([kind='Plain']) .group > h3 {
-  grid-column: 1 / -1;
   justify-self: var(--panel-bar-span, stretch);
   height: 19px;
   padding: 1px 10px 0;
@@ -188,4 +155,66 @@ panel-surface:not([kind='Plain']) .group > h3 {
   text-transform: uppercase;
 }
 panel-surface:not([kind='Plain']) .group > h3::after { content: none; }
-panel-surface:not([kind='Plain']) .group section { grid-column: 1 / -1; margin: 0 10px; }
+panel-surface:not([data-shape='plain']) .group section { grid-column: 1 / -1; }
+panel-surface:not([kind='Plain']) .group section {
+  --silver-ink: var(--panel-slot-ink);
+  --desk-face: var(--panel-slot-ink);
+  --desk-mid: var(--panel-slot-ink);
+  --desk-text: var(--panel-slot-ink);
+  --desk-ruler: 1px solid color-mix(in srgb, var(--panel-slot-ink) 22%, transparent);
+  --ui-stroke: var(--desk-ruler);
+  --ui-muted: color-mix(in srgb, var(--panel-slot-ink) 78%, transparent);
+  margin: 0 10px;
+  color: var(--panel-slot-ink);
+  border: 0;
+  box-shadow: inset 0 1px 3px #000c, 0 1px 0 var(--panel-lip);
+}
+/* A position without a control: its name, a blanked hole and what to do. */
+[data-shape='knob'] .assign {
+  display: grid;
+  grid-template: 18px 76px 22px / minmax(0, 1fr);
+  place-content: stretch;
+  place-items: center;
+  gap: 3px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: center;
+}
+[data-shape='knob'] .assign > span {
+  grid-row: 1;
+  max-width: 124px;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .025em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: .72;
+}
+[data-shape='knob'] .assign > tape-label { grid-row: 1; }
+.assign > tape-label + span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-shape='knob'] .assign > svg {
+  grid-row: 2;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  padding: 9px;
+  border-radius: 50%;
+  color: var(--panel-slot-ink, currentColor);
+  background: var(--panel-slot, #0004);
+  box-shadow: inset 0 1px 3px #000c, 0 1px 0 var(--panel-lip, #0000);
+}
+[data-shape='knob'] .assign > strong { grid-row: 3; color: inherit; font-size: 11.5px; }
+[data-shape='knob'] .assign:hover { background: none; }
+[data-shape='knob'] .assign:hover > strong { text-decoration: underline; text-underline-offset: 3px; }
+[data-shape='knob'] .assign[aria-expanded='true'] > svg { color: var(--panel-lamp, var(--aqua)); }
+.assign > svg { display: none; }
+[data-shape='knob'] .assign > svg { display: block; }

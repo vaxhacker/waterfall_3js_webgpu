@@ -24,6 +24,7 @@ export class FacePicker<T extends string = string> extends LitElement {
     setting: {},
     hint: {},
     placeholder: {},
+    note: {},
     value: {},
     options: { attribute: false },
     preview: { attribute: false },
@@ -35,6 +36,8 @@ export class FacePicker<T extends string = string> extends LitElement {
   declare setting?: string
   declare hint?: string
   declare placeholder?: string
+  /** A word about the choice, after its name. */
+  declare note?: string
   declare value?: T
   declare options: readonly FaceChoice<T>[]
   declare preview?: AppPreviewRenderer<T>
@@ -215,6 +218,7 @@ export class FacePicker<T extends string = string> extends LitElement {
         ?disabled=${!this.options.length}
         @keydown=${this.key} @click=${this.toggle}>
         ${selected?.thumbnail ?? nothing}<span>${selected?.label ?? this.placeholder ?? this.label}</span>
+        ${this.note ? html`<small part="note">${this.note}</small>` : nothing}
         <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1 5 5 5-5"/></svg>
       </button>
       <div id="picker" popover="auto" ?data-illustrated=${!!selected?.thumbnail} class=${this.preview ? 'with-preview' : ''}

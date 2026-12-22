@@ -91,9 +91,10 @@ export class FlowSlider extends ParameterRoutes {
       ? this.routeRow(label, this.rotary)
       : nothing
     const description = this.idleHint ?? this.sliderHint()
+    const resets = turning || isMacro(this.param)
     const hint = turning
-      ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
-      : description
+      ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
+      : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
       this.drag ??= new RotaryDrag()
       this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
@@ -120,7 +121,7 @@ export class FlowSlider extends ParameterRoutes {
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
         @wheel=${drawn ? wheel : nothing}
-        @dblclick=${this.rotary || drawn ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
+        @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row">
         <label part="label" data-tip=${description} for="v"><span>${label}</span>${

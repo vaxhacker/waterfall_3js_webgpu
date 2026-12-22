@@ -1,5 +1,6 @@
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
+import { lookFor } from './sim/macro-schemes'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
 import { focusPatch } from './sim/close-focus'
@@ -2301,17 +2302,13 @@ export class CascadeLab extends LitElement {
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'macros'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
+                      .face=${lookFor(this.editable, presets[this.index]?.name).wallpaper}
                       ?hidden=${cover}>
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name}
-                      ?performing=${!!this.tour?.tour.openMacros}
+                      .tour=${this.tour?.tour.openMacros ? 'playing' : 'ready'} @toggle-tour=${this.toggleMacroTour}
                       .base=${this.editable}
                       .settings=${separate ? editFrame() : live}
-                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
-                      <flow-action slot="transport" symbol=${this.tour?.tour.openMacros ? 'pause' : 'play'}
-                        variant="text" label=${this.tour?.tour.openMacros ? 'Stop' : 'Tour'}
-                        hint=${this.tour?.tour.openMacros ? 'Stop this tour and keep the current faders.' : 'Play Macro Sessions with moving faders. Take over any slider as you go.'}
-                        @click=${this.toggleMacroTour}></flow-action>
-                    </scene-macros>
+                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>
                   </studio-window>` : nothing
                 }
                 ${this.presenting ? nothing : repeat(this.apps, id => id, id => html`<studio-window

@@ -15,6 +15,7 @@ export interface Knob {
 export const side = 76
 
 const rubber: Finish = { body: linear('#2b2c2e'), gloss: [0.1, 0.1, 0.103], rough: 0.24 }
+const cut: Finish = { body: linear('#1d1e20'), gloss: [0.5, 0.5, 0.51], rough: 0.12 }
 const satin: Finish = { body: linear('#1c1d1e'), gloss: [0.06, 0.06, 0.062], rough: 0.22 }
 const smoked: Finish = { body: linear('#090a0b'), gloss: [0.03, 0.03, 0.032], rough: 0.2 }
 const paint: Finish = { body: linear('#2b2d2f'), gloss: [0.05, 0.05, 0.05], rough: 0.4 }
@@ -33,7 +34,8 @@ export const knobs = {
       steps: [[18.4, 9], [22.6, 5]],
       rings: [
         { to: 12, slope: 0.26, finish: rubber }, { to: 14.8, slope: 0.02, finish: rubber },
-        { to: 17.2, slope: -0.75, finish: rubber }, { to: 18.4, slope: -4.5, finish: rubber },
+        { to: 16.7, slope: -0.5, finish: rubber }, { to: 17.7, slope: -0.95, finish: cut, edge: true },
+        { to: 18.4, slope: -4.5, finish: rubber, edge: true },
         { to: 19.2, finish: gap, edge: true }, { to: 21.5, slope: -0.2, finish: satin, edge: true },
         { to: 22.6, slope: -2.2, finish: satin }, { to: 26.2 },
         { to: 26.9, slope: -1.2, finish: paint, edge: true }, { to: 33.5, slope: 0, finish: smoked, edge: true },

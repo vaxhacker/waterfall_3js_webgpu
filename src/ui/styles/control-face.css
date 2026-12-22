@@ -26,6 +26,8 @@ path { fill: none; }
 /* Print, with the light edge that a cut leaves on its lower side. */
 .tick { stroke: var(--panel-mark); stroke-width: 1; }
 .long { stroke-width: 1.3; }
+.home { stroke: var(--panel-mark, currentColor); stroke-width: 2; }
+.cut .home { stroke: inherit; }
 .cut { translate: 0 .8px; stroke: var(--panel-cut-light, #0000); }
 
 /* A value arc in a channel. */

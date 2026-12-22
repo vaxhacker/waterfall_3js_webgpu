@@ -13,7 +13,8 @@ import styles from './styles/macro-look-picker.css'
 const beside = 340
 
 /** Chooses what a scene's Macros panel is made of. A choice changes the panel
- * at once and leaves this open, so looks can be compared on the panel itself. */
+ * at once and leaves this open, so looks can be compared on the panel itself.
+ * It has no button of its own: call `show` with the one that was pressed. */
 export class MacroLookPicker extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
@@ -29,6 +30,7 @@ export class MacroLookPicker extends LitElement {
   declare names: readonly string[]
   declare private open?: boolean
   private watching: AbortController | undefined
+  private opener: HTMLElement | undefined
 
   constructor() {
     super()
@@ -40,6 +42,10 @@ export class MacroLookPicker extends LitElement {
       this.sheet.hidePopover()
     })
   }
+  show(opener: HTMLElement) {
+    this.opener = opener
+    this.sheet.showPopover()
+  }
   private get sheet() {
     return this.renderRoot.querySelector<HTMLElement>('#sheet')!
   }
@@ -49,8 +55,7 @@ export class MacroLookPicker extends LitElement {
   }
   /** Hand the focus back, unless a press outside has already moved it. */
   private closing() {
-    if (this.sheet.contains(this.shadowRoot!.activeElement))
-      focusWindow(this.renderRoot.querySelector<HTMLElement>('.trigger')!)
+    if (this.opener && this.sheet.contains(this.shadowRoot!.activeElement)) focusWindow(this.opener)
     this.closed()
   }
   private closed() {
@@ -150,15 +155,7 @@ export class MacroLookPicker extends LitElement {
     const now = look ?? automatic
     const match = look && matchingScheme(look)
     const name = look ? match?.name ?? 'Custom' : automatic.name
-    // The open sheet describes the button. A tooltip would only cover the panel.
-    return html`<button type="button" class="trigger" popovertarget="sheet" aria-haspopup="dialog" aria-expanded=${!!this.open}
-        aria-label=${`Look of this panel · ${look ? '' : 'Automatic, '}${name}`}
-        aria-describedby=${this.open ? 'chosen' : nothing}
-        aria-description=${this.open ? nothing
-          : 'Choose the wallpaper, controls and labels of the Macros panel. The choice is saved with the scene.'}>
-        <look-sample only="control" .look=${now} .names=${this.names} .roll=${scene}></look-sample><span>Look</span>
-      </button>
-      <div id="sheet" popover="auto" role="dialog" aria-label="Look of this panel"
+    return html`<div id="sheet" popover="auto" role="dialog" aria-label="Look of this panel" aria-describedby="chosen"
         @beforetoggle=${(event: ToggleEvent) => {
           // The menus inside are popovers of their own.
           if (event.target !== event.currentTarget) return
@@ -172,7 +169,7 @@ export class MacroLookPicker extends LitElement {
         }}>
         ${this.open ? html`<header>
             <h2>Panel look</h2><small id="chosen">${look ? name : `Automatic · ${name}`}</small>
-            <button type="button" class="square" aria-label="Close" popovertarget="sheet" popovertargetaction="hide">${icon('close', 16)}</button>
+            <button type="button" class="square" aria-label="Close" @click=${() => this.sheet.hidePopover()}>${icon('close', 16)}</button>
           </header>
           <div class="grid" role="listbox" aria-label="Looks" @keydown=${this.walk}>
             ${this.tile(automatic.name, automatic, undefined, !look, 'The look this scene picks for itself.', !look || !match)}

@@ -4,8 +4,7 @@
 }
 .text {
   gap: 6px;
-  flex: var(--action-grow, none);
-  height: var(--action-height, 34px);
+  height: 34px;
   padding-inline: 9px;
   color: var(--action-color, inherit);
   font-size: var(--ui-detail);

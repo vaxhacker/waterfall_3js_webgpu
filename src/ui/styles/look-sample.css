@@ -1,59 +1,62 @@
-/* A panel at its natural size, drawn smaller. Set --scale and the size of
-   the picture follows. */
+/* A corner of the panel at its natural size, drawn smaller. Set --scale and
+   the size of the picture follows. */
 :host {
   --scale: .58;
   --wide: 264px;
-  --high: 156px;
+  --high: 150px;
   position: relative;
   display: block;
   flex: none;
   width: calc(var(--wide) * var(--scale));
   height: calc(var(--high) * var(--scale));
   overflow: hidden;
-  border-radius: 5px;
+  border-radius: 4px;
   /* The plain surface is the window's own, so it needs an edge to be seen. */
   outline: 1px solid color-mix(in srgb, currentColor 24%, transparent);
   outline-offset: -1px;
   pointer-events: none;
   contain: strict;
 }
-:host([only]) { --scale: .6; --wide: 140px; --high: 76px; }
+:host([only]) { --scale: .5; --wide: 132px; --high: 84px; }
+:host([only='label']) { --scale: .8; --wide: 122px; --high: 34px; }
 panel-surface {
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template: 22px minmax(0, 1fr) / 1fr 1fr;
   place-items: center;
   box-sizing: border-box;
   width: var(--wide);
   height: var(--high);
   transform: scale(var(--scale));
   transform-origin: 0 0;
-  color: var(--wall-ink);
-  --throw: 84px;
-  --dial: 66px;
 }
-/* Leave the hardware along the top of a panel in view. */
-[kind='Organ loft'] { padding-top: 26px; }
-[kind='Cardboard'] { padding-top: 18px; }
-[kind='Workstation'] { padding-top: 14px; }
-[bare] { padding: 0; }
-div { display: grid; justify-items: center; align-content: center; gap: 5px; min-width: 0; }
-.upright div { grid-auto-flow: row; }
-.upright label-strip, .upright b { order: 1; }
-.level { grid-auto-flow: row; }
-.level { align-content: center; gap: 4px; }
-.level div { width: 206px; justify-items: start; gap: 1px; }
-.level control-face, .level i { width: 100%; }
-:host([only]) :is(.level control-face, i) { width: 116px; }
-:host([only]) .upright { --throw: 66px; }
-:host([only]) .dial { --dial: 58px; }
-b { font: 500 14px/1.2 var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif; }
+panel-surface[bare] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+/* The strip along the top, as the window has. */
+hr {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  background: var(--panel-deck, var(--panel-rail, #ffffff14));
+  box-shadow: 0 1px 0 var(--panel-cut, #0004), 0 2px 0 var(--panel-lip, #0000);
+}
+div { display: grid; justify-items: center; gap: 5px; }
+b {
+  max-width: 124px;
+  overflow: hidden;
+  font: 500 13px/18px var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+b:is(.Print, .Engraved) { font: 700 10.5px/18px var(--panel-type, inherit); letter-spacing: .025em; text-transform: uppercase; }
+b.Engraved { text-shadow: 0 1px 0 var(--panel-cut-light, #0000); }
 /* The plain slider. */
 i {
+  width: 108px;
   height: 14px;
   background:
-    radial-gradient(circle at 50%, var(--wall-ink) 6px, #0000 6.6px) calc(var(--at) * (100% + 14px) - 7px) 0 / 14px 14px no-repeat,
-    linear-gradient(90deg, var(--wall-ink) calc(var(--at) * 100%), color-mix(in srgb, var(--wall-ink) 34%, transparent) 0) 0 50% / 100% 3px no-repeat;
+    radial-gradient(circle at 50%, currentColor 6px, #0000 6.6px) calc(var(--at) * (100% + 14px) - 7px) 0 / 14px 14px no-repeat,
+    linear-gradient(90deg, currentColor calc(var(--at) * 100%), color-mix(in srgb, currentColor 34%, transparent) 0) 0 50% / 100% 3px no-repeat;
 }
 @media (forced-colors: active) {
   :host { display: none; }

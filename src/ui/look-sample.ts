@@ -12,11 +12,11 @@ export const nameList = {
   hasChanged: (now?: readonly string[], before?: readonly string[]) => now?.join('\n') !== before?.join('\n'),
 }
 
-/** A small panel made of the same parts as the real one, so it is always a
- * true preview. It can also show only one part on the wallpaper. */
 /** The width of a whole sample at its natural size, as in look-sample.css. */
 export const sampleWidth = 264
 
+/** A small panel made of the same parts as the real one, so it is always a
+ * true preview. It can also show only one part on the wallpaper. */
 export class LookSample extends LitElement {
   static override styles = styles
   static override properties = {
@@ -45,7 +45,7 @@ export class LookSample extends LitElement {
       only === 'wallpaper' ? nothing
         : only === 'control' ? control(0.7)
         : only === 'label' ? name(names[0] ?? '')
-        : names.map((text, i) => html`<div>${name(text)}${control(i ? 0.32 : 0.7)}</div>`)
+        : [html`<hr/>`, ...names.map((text, i) => html`<div>${name(text)}${control(i ? 0.32 : 0.7)}</div>`)]
     }</panel-surface>`
   }
 }
