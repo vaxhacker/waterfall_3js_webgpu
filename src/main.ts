@@ -1,3 +1,4 @@
+import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
@@ -1236,6 +1237,8 @@ export class CascadeLab extends LitElement {
       const { focus, hint } = instrumentEntry(field, this.editable)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
       const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
+      // The window was closed, or its editor could not load and says so.
+      if (!view.isConnected || !studiosReady()) return
       if (!found) this.missed(field)
       else if (hint) this.hint(hint)
     }
