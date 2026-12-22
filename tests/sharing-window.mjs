@@ -219,11 +219,17 @@ export async function checkSharing(browser, script) {
   assert.equal(await app.evaluate(el => el.tour ?? null), null)
   assert.equal(await t.scene(), before)
 
-  // Share from the tour menu, then as a pack with other saved tours.
-  await button('Choose a tour').click()
-  await button('Share tour').click()
+  // Pick any tour to share, then a pack with other saved tours.
+  assert.equal(await button('Share or open').count(), 1)
+  await button('Share or open').click()
+  assert.ok(await page.getByRole('radio', { name: /The current scene/ }).isChecked())
+  const choice = page.getByRole('combobox', { name: 'Tour to share' })
+  assert.equal(await choice.count(), 0)
+  await page.getByRole('radio', { name: /A tour/ }).check()
+  assert.equal(await choice.evaluate(el => el.selectedOptions[0].label), 'Night walk (2)')
   const tourName = await page.evaluate(() => window.catalog.tours[0].name)
-  assert.ok(await page.getByRole('radio', { name: new RegExp(tourName) }).isChecked())
+  await choice.selectOption({ label: tourName })
+  await shot('tour-wide')
   // The maker's name stays filled in until the page closes. The title does not.
   assert.deepEqual([await page.getByLabel('Title').inputValue(), await page.getByLabel('Made by').inputValue()], ['', 'Ada'])
   await page.getByLabel('Made by').fill('')
@@ -241,8 +247,15 @@ export async function checkSharing(browser, script) {
   assert.deepEqual([made.pack, made.scene.version, made.tours.map(t => t.name), made.favorites], [1, 1, ['Night walk (2)'], [names[1], names[2]]])
   await page.keyboard.press('Escape')
   await dialog.waitFor({ state: 'hidden' })
-  assert.ok(await button('Share tour').evaluate(el => el.matches(':focus')), 'focus returns to the button')
+  assert.ok(await button('Share or open').evaluate(el => el.matches(':focus')), 'focus returns to the button')
+
+  // While a tour plays, that tour comes first.
+  await app.evaluate(el => el.playTour(window.catalog.tours[1]))
+  await button('Share or open').click()
+  assert.ok(await page.getByRole('radio', { name: /A tour/ }).isChecked())
+  assert.equal(await choice.evaluate(el => el.selectedOptions[0].label), await page.evaluate(() => window.catalog.tours[1].name))
   await page.keyboard.press('Escape')
+  await app.evaluate(el => el.stopTour())
 
   // A friend clicks a short link. The address stays until it is refused.
   const follow = hash => app.evaluate((el, hash) => {
@@ -310,6 +323,9 @@ export async function checkSharing(browser, script) {
   await small.button('Share to Gist').click()
   await touch.getByLabel(/Paste its address here/).fill('https://gist.github.com/ada/' + id)
   await checkTargets(touch, 'share after gist')
+  await touch.getByRole('radio', { name: /A tour/ }).check()
+  await checkTargets(touch, 'tour')
+  await touch.screenshot({ path: '.cache/sharing/tour-phone.png' })
   await touch.getByRole('radio', { name: /Several together/ }).check()
   await checkTargets(touch, 'pack')
   await touch.screenshot({ path: '.cache/sharing/pack-phone.png' })

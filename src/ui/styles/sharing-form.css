@@ -33,6 +33,7 @@ label small {
   font-size: var(--ui-detail);
 }
 input:is([type='text'], [type='url']),
+select,
 textarea {
   width: 100%;
   min-width: 0;
@@ -78,6 +79,12 @@ textarea {
 }
 .choice:has(:checked) {
   background: color-mix(in srgb, var(--aqua) 12%, transparent);
+}
+.choices select {
+  width: calc(100% - 35px);
+  height: var(--field);
+  margin: 0 0 6px 35px;
+  padding: 0 8px;
 }
 .choice span {
   min-width: 0;

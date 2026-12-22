@@ -63,6 +63,3 @@ h2 {
 @media (height < 460px) {
   :host { inset-block-start: 6px; }
 }
-@media (pointer: coarse) {
-  .edit { min-height: 44px; }
-}

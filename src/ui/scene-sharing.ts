@@ -38,6 +38,7 @@ export class SceneSharing extends LitElement {
     view: { state: true },
     scene: { state: true },
     tour: { state: true },
+    visit: { state: true },
     opened: { state: true },
   }
   declare host: SharingHost
@@ -45,12 +46,15 @@ export class SceneSharing extends LitElement {
   declare private scene: string
   declare private tour: Tour | undefined
   declare private opened: string | undefined
+  /** Counts openings, so the window reads the saved tours afresh. */
+  declare private visit: number
   private previous = ''
 
   constructor() {
     super()
     this.view = 'share'
     this.scene = ''
+    this.visit = 0
   }
   private get dialog() {
     return this.renderRoot.querySelector('dialog')!
@@ -64,10 +68,12 @@ export class SceneSharing extends LitElement {
   private async show(view: View, tour?: Tour) {
     this.scene = this.host.scene()
     this.tour = tour
+    this.visit++
     this.view = view
     await this.updateComplete
     if (!this.showing) this.dialog.showModal()
   }
+  /** Offers the tour that is playing first, if there is one. */
   share = (tour?: Tour) => void this.show('share', tour)
   /** Handles #gist= addresses. False leaves the address to the app. */
   follow(hash: string) {
@@ -111,7 +117,7 @@ export class SceneSharing extends LitElement {
           @change-view=${(event: CustomEvent<View>) => {
             this.view = event.detail
           }}>
-          ${this.scene ? html`<share-panel ?hidden=${this.view !== 'share'} .scene=${this.scene} .tour=${this.tour}></share-panel>` : nothing}
+          ${this.scene ? html`<share-panel ?hidden=${this.view !== 'share'} .visit=${this.visit} .scene=${this.scene} .tour=${this.tour}></share-panel>` : nothing}
           <open-panel ?hidden=${this.view !== 'open'} @open-shared=${this.apply} @keep-mine=${this.keepMine}></open-panel>
         </studio-tabs>
       </dialog>

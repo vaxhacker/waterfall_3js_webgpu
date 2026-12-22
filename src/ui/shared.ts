@@ -4,7 +4,7 @@ import { icon, type Icon } from './icons'
 
 const actionHelp: Partial<Record<Icon, string>> = {
   shuffle: 'Choose how far to vary the scene, from subtle changes to a new landscape.',
-  json: `Edit, restore or share this scene. Open saved JSON files and ${brand.name} PNGs here.`,
+  json: `Edit or restore this scene. Open saved JSON files and ${brand.name} PNGs here.`,
   share: 'Send this scene or your tours as a link, a GitHub gist or a file. Open what others send you.',
   flip: 'Rotate the view and pointer controls together by half a turn.',
   camera:

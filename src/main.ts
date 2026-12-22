@@ -223,10 +223,10 @@ export class CascadeLab extends LitElement {
       this.hint('Back to your scene')
     },
   }
-  private share(tour?: Tour) {
-    if (!tour) this.popup = null
+  private share() {
+    this.popup = null
     this.lab.keys.clear()
-    this.sharing.share(tour)
+    this.sharing.share(this.tour?.tour)
     this.requestUpdate()
   }
   private applyShared(json: string) {
@@ -2027,7 +2027,6 @@ export class CascadeLab extends LitElement {
           ${action('close', 'Close', () => this.menu(null))}
         </header>
         <nav aria-label="Help pages">
-          <button type="button" class="credits-link share-link" @click=${() => this.share()}>Share or open</button>
           ${this.helpSection === 'Controls' ? (['Changes','Credits'] as const).map(page =>
             html`<button type="button" class="credits-link" data-help=${page}
               @click=${() => this.readHelp(page)}>${page}</button>`)
@@ -2074,6 +2073,7 @@ export class CascadeLab extends LitElement {
         >
         <div class="mobile-options">
           ${this.sceneButtons()}
+          ${action('share', 'Share or open', () => this.share())}
           ${action('camera', 'Photo (Shift+P)', this.takePhoto)}
           ${this.soundButton('Toggle audio')}
           ${action('expand', 'Toggle fullscreen', () => void this.fullscreen())}
@@ -2235,7 +2235,6 @@ export class CascadeLab extends LitElement {
                         @edit-tour=${(e: CustomEvent<Tour>) => this.editTour(e.detail)}
                         @tour-loop=${this.loopTour}
                         @cue-tour=${this.cueTour}
-                        @share-tour=${(e: CustomEvent<Tour>) => this.share(e.detail)}
                         @play-tour=${this.startFromLibrary}
                         @present-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail, true)}
                         @dismiss=${() => this.menu(null)}

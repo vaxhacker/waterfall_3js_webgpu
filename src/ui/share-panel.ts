@@ -6,7 +6,7 @@ import { presets } from '../sim/settings'
 import { shareURL, tourURL, type Credit } from '../sim/share'
 import { fileName, maxDocument, packText, readCredit, sceneText, tourText } from '../sim/shared-document'
 import { presetIndex } from '../sim/config'
-import { sameTour, tourDuration, type Tour } from '../sim/tours'
+import { sameTour, tourDuration, tours, type Tour } from '../sim/tours'
 import { beginCopy } from './clipboard'
 import './credit-fields'
 import type { CreditText } from './credit-fields'
@@ -29,9 +29,11 @@ const onTouch = matchMedia('(pointer: coarse)')
 export class SharePanel extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
+    visit: { attribute: false },
     scene: { attribute: false },
     tour: { attribute: false },
     subject: { state: true },
+    chosen: { state: true },
     picked: { state: true },
     heading: { state: true },
     maker: { state: true },
@@ -39,10 +41,14 @@ export class SharePanel extends LitElement {
     manual: { state: true },
     pasting: { state: true },
   }
+  /** Changes each time the window opens. */
+  declare visit: number
   /** The scene as JSON, taken when the window opened. */
   declare scene: string
+  /** The tour that is playing. */
   declare tour?: Tour
   declare private subject: Subject
+  declare private chosen: Tour
   declare private picked: ReadonlySet<string>
   declare private heading: string
   declare private maker: string
@@ -51,6 +57,8 @@ export class SharePanel extends LitElement {
   /** After a trip to GitHub, keep the field for the gist's address. */
   declare private pasting: boolean
   private saved: Tour[] = []
+  /** Playing now, unless it is one of the others. */
+  private playing: Tour[] = []
   private favorites: string[] = []
   private url?: Promise<string>
 
@@ -58,25 +66,29 @@ export class SharePanel extends LitElement {
     super()
     this.scene = this.heading = this.maker = this.notice = this.manual = ''
     this.subject = 'scene'
+    this.chosen = tours[0]!
     this.picked = new Set()
     this.pasting = false
   }
   protected override willUpdate(changes: PropertyValues) {
-    if (changes.has('scene') || changes.has('tour')) {
+    if (changes.has('visit')) {
       this.saved = savedTours()
       this.favorites = [...loadStars(sceneStarsKey, savedSceneNames)]
       this.subject = this.tour ? 'tour' : 'scene'
       const own = this.tour ? this.saved.findIndex(tour => sameTour(tour, this.tour!)) : -1
+      const known = this.tour && [...this.saved, ...tours].find(tour => sameTour(tour, this.tour!))
+      this.playing = this.tour && !known ? [this.tour] : []
+      this.chosen = known ?? this.tour ?? this.saved[0] ?? tours[0]!
       this.picked = new Set(['scene', ...(own < 0 ? [] : ['tour-' + own])])
       this.heading = ''
     }
-    if (['scene', 'tour', 'subject', 'heading', 'maker'].some(key => changes.has(key))) {
+    if (['scene', 'tour', 'subject', 'chosen', 'heading', 'maker'].some(key => changes.has(key))) {
       // Ready before the click: the clipboard and the share sheet only
       // answer while the browser still counts it as one.
       this.url = this.makeURL()
       this.url.catch(() => {})
     }
-    if (['scene', 'tour', 'subject', 'picked', 'heading', 'maker'].some(key => changes.has(key)))
+    if (['scene', 'tour', 'subject', 'chosen', 'picked', 'heading', 'maker'].some(key => changes.has(key)))
       this.notice = this.manual = ''
   }
   private get credit(): Credit {
@@ -87,11 +99,11 @@ export class SharePanel extends LitElement {
   }
   private get name() {
     if (this.credit.title) return this.credit.title
-    return this.subject === 'tour' ? this.tour!.name : this.subject === 'pack' ? 'waterfall pack' : this.sceneName
+    return this.subject === 'tour' ? this.chosen.name : this.subject === 'pack' ? 'waterfall pack' : this.sceneName
   }
   private async makeURL() {
     if (this.subject === 'scene') return shareURL(this.scene, shareBase(), this.credit)
-    if (this.subject === 'tour') return tourURL(this.tour!, shareBase(), this.credit)
+    if (this.subject === 'tour') return tourURL(this.chosen, shareBase(), this.credit)
     return ''
   }
   private items(): PickItem[] {
@@ -107,7 +119,7 @@ export class SharePanel extends LitElement {
   }
   private text() {
     if (this.subject === 'scene') return sceneText(this.scene, this.credit)
-    if (this.subject === 'tour') return tourText(this.tour!, this.credit)
+    if (this.subject === 'tour') return tourText(this.chosen, this.credit)
     return packText({
       ...(this.picked.has('scene') ? { scene: this.scene } : {}),
       tours: this.saved.filter((_, i) => this.picked.has('tour-' + i)),
@@ -158,7 +170,7 @@ export class SharePanel extends LitElement {
   }
   private save = () => {
     // A file of one tour stays the full copy that the Tour Editor saves.
-    const full = this.subject === 'tour' ? JSON.stringify({ ...this.credit, ...this.tour }, null, 2) : undefined
+    const full = this.subject === 'tour' ? JSON.stringify({ ...this.credit, ...this.chosen }, null, 2) : undefined
     saveJSON(full && full.length <= maxDocument ? full : this.text(), this.subject === 'scene' ? '' : this.subject)
     this.notice = 'File saved.'
   }
@@ -172,13 +184,25 @@ export class SharePanel extends LitElement {
       <span><b>${label}</b><small>${detail}</small></span>
     </label>`
   }
+  private tourChoice() {
+    const groups = [['Playing', this.playing], ['Saved', this.saved], ['Built in', tours]] as const
+    const all = groups.flatMap(([, list]) => list)
+    return html`<select aria-label="Tour to share" @change=${(event: Event) => {
+      this.chosen = all[Number((event.currentTarget as HTMLSelectElement).value)]!
+    }}>
+      ${groups.map(([label, list]) => list.length ? html`<optgroup label=${label}>
+        ${list.map(tour => html`<option value=${all.indexOf(tour)} .selected=${tour === this.chosen}>${tour.name}</option>`)}
+      </optgroup>` : nothing)}
+    </select>`
+  }
   protected override render() {
     const pack = this.subject === 'pack'
     const empty = pack && !this.picked.size
     const sheet = !pack && onTouch.matches && 'share' in navigator
     return html`<div class="choices" role="radiogroup" aria-label="What to share">
-        ${this.tour ? this.choice('tour', this.tour.name, 'This tour') : nothing}
         ${this.choice('scene', this.sceneName, 'The current scene')}
+        ${this.choice('tour', 'A tour', this.tour ? 'The one playing, or any other' : 'One of yours or a built-in one')}
+        ${this.subject === 'tour' ? this.tourChoice() : nothing}
         ${this.choice('pack', 'Several together', 'Your saved tours, favorite scenes and the current scene')}
       </div>
       ${pack ? html`<pick-list label="Put in the pack" .items=${this.items()} .picked=${this.picked}

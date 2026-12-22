@@ -740,7 +740,7 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 
 ### Trade scenes and tours
 
-Choose the share icon in the toolbar, or **Share tour** in Tours. On a phone it is also under Help as **Share or open**. A title and your name are optional.
+Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together. A title and your name are optional.
 
 - **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.

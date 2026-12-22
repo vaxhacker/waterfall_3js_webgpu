@@ -65,10 +65,6 @@ export class TourLibrary extends LitElement {
             @click=${() => emit(this, 'edit-tour', this.selected)}>
             ${icon('sliders', 16)}Edit tour ${icon('right', 16)}
           </button>
-          <button class="edit" aria-label="Share tour" aria-description="Copy a link, share to a GitHub gist or save a file."
-            @click=${() => emit(this, 'share-tour', this.selected)}>
-            ${icon('share', 16)}Share tour ${icon('right', 16)}
-          </button>
         </tour-picker>
       </section>`
   }
