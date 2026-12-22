@@ -1,9 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
-import { sizes, type Achievement } from '../achievements/catalog'
+import { categoryHue, sizes, type Achievement } from '../achievements/catalog'
 import { foundation } from './foundation'
-import './achievement-medal'
 import { appGlyph } from './app-directory'
-import './progress'
+import './clip-art-foreman'
+import './pixel-icon'
+import './water-beaker'
 import styles from './styles/achievement-card.css'
 
 const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
@@ -29,25 +30,25 @@ export class AchievementCard extends LitElement {
     this.done = 0
     this.goal = 1
   }
-  override focus(options?: FocusOptions) {
-    this.renderRoot.querySelector('article')?.focus(options)
-  }
   protected override render() {
     const { item, unlocked, done, goal } = this
     if (!item) return nothing
     const hidden = !!item.secret && !unlocked
     const title = hidden ? 'Secret' : item.title
-    return html`<article tabindex="-1" aria-label=${title} ?data-locked=${!unlocked}>
-      <achievement-medal .art=${appGlyph(item.art)} .size=${item.size} ?locked=${!unlocked} .secret=${hidden}></achievement-medal>
+    return html`<article aria-label=${title} ?data-locked=${!unlocked}>
+      <pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>
       <div class="text">
         <header><h3>${title}</h3>
           <small>${hidden ? '' : `${item.category} · `}${item.size} · ${sizes[item.size]} L</small>
           ${unlocked ? html`<small>Unlocked ${date.format(unlocked)}</small>` : nothing}</header>
         <p>${hidden ? 'Nobody will say what this one is for.' : item.task}</p>
         ${unlocked ? html`<blockquote>${item.lore}</blockquote>` : nothing}
-        ${!unlocked && !hidden && goal > 1 ? html`<div class="steps">
-          <flow-progress .label=${`Progress on ${title}`} .max=${goal} .value=${done} .description=${`${done} of ${goal}`}></flow-progress>
-          <small>${done.toLocaleString('en')} / ${goal.toLocaleString('en')}</small></div>` : nothing}
+        <div class="scene">
+          <water-beaker .label=${`Progress on ${title}`} .max=${hidden ? 1 : goal} .value=${hidden ? 0 : done} .marks=${hidden ? 1 : goal}
+            .description=${hidden ? 'Secret' : unlocked ? 'Full' : `${done} of ${goal}`}></water-beaker>
+          <clip-art-foreman .pleased=${!!unlocked}></clip-art-foreman>
+          <strong>${hidden ? 'Fill it to here' : unlocked ? 'Full!' : goal > 1 ? `${done.toLocaleString('en')} of ${goal.toLocaleString('en')}` : 'Fill it to here'}</strong>
+        </div>
       </div>
     </article>`
   }

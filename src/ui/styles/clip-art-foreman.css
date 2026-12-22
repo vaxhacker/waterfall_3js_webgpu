@@ -1,0 +1,127 @@
+:host {
+  display: block;
+  flex: none;
+  width: 160px;
+}
+svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.ink {
+  stroke: #111;
+  stroke-width: 2.6;
+  stroke-linejoin: round;
+}
+.ground {
+  fill: #0003;
+}
+.skin {
+  fill: #f6bf95;
+}
+.shirt,
+.sleeve,
+.white {
+  fill: #fff;
+}
+.cuff {
+  fill: #cfe0ff;
+}
+.vest {
+  fill: #c4242f;
+}
+.trousers {
+  fill: #24378f;
+}
+.shoe,
+.black,
+.hair {
+  fill: #1a1512;
+}
+.tie {
+  fill: #ffcf33;
+}
+.button {
+  fill: #ffcf33;
+}
+.felt {
+  fill: #4b3a2e;
+}
+.ribbon {
+  fill: #c4242f;
+}
+.leaf {
+  fill: #8a4f22;
+}
+.band {
+  fill: #ffcf33;
+}
+.ember {
+  fill: #ff5a1f;
+}
+.cheek {
+  fill: #ec8a78;
+  opacity: 0.6;
+}
+.line,
+.brow,
+.chain,
+.glint {
+  fill: none;
+  stroke: #111;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.brow {
+  stroke-width: 3.4;
+}
+.chain {
+  stroke: #ffcf33;
+}
+.glint {
+  stroke: #a78a74;
+}
+.smoke path {
+  fill: #fff;
+  stroke: #7b7d86;
+  stroke-width: 1.6;
+}
+.smoke path:nth-child(2) {
+  transform: translate(-3px, -19px);
+}
+.smoke path:nth-child(3) {
+  transform: translate(3px, -35px) scale(0.98);
+}
+.hat {
+  transform-origin: 124px 38px;
+}
+:host([pleased]) .hat {
+  transform: translateY(-7px) rotate(10deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hat {
+    transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+  }
+  .smoke path {
+    animation: puff 3.6s linear infinite;
+  }
+  .smoke path:nth-child(2) {
+    animation-delay: -1.2s;
+  }
+  .smoke path:nth-child(3) {
+    animation-delay: -2.4s;
+  }
+  @keyframes puff {
+    from {
+      opacity: 0;
+      transform: translate(3px, 6px);
+    }
+    20% {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+      transform: translate(-4px, -42px);
+    }
+  }
+}

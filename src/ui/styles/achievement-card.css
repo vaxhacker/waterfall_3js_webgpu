@@ -1,15 +1,17 @@
 :host {
   display: block;
   min-width: 0;
+  height: 100%;
 }
 article {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0 16px;
+  grid-auto-rows: max-content;
+  min-height: 100%;
   padding: 3px 5px 5px;
-  outline: none;
 }
-achievement-medal {
+pixel-icon {
   width: 96px;
 }
 .text {
@@ -47,18 +49,39 @@ blockquote {
   box-shadow: 2px 3px 4px #0004;
   font: italic 16px/1.5 Georgia, 'Times New Roman', serif;
 }
-.steps {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* He stands beside the beaker with his finger at its top mark. */
+.scene {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  justify-items: start;
 }
-flow-progress {
-  flex: 1;
-  height: 17px;
-  border-radius: 0;
-  background: #fff;
-  box-shadow: var(--desk-motion, none);
-  --aqua: linear-gradient(#8ea2f2, #3550cf 45%, #1c2f9f);
+.scene water-beaker {
+  grid-area: 1 / 1;
+  width: 96px;
+  height: 126px;
+}
+.scene clip-art-foreman {
+  grid-area: 1 / 2;
+  width: min(122px, 100%);
+  margin-left: 3px;
+}
+/* A paper label on the glass. */
+.scene strong {
+  z-index: 1;
+  grid-area: 1 / 1;
+  align-self: center;
+  justify-self: center;
+  max-width: 74px;
+  margin-top: 34px;
+  padding: 3px 7px;
+  background: #fffdf0;
+  border: 1px solid #8a8053;
+  box-shadow: 1px 2px 2px #0005;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  text-align: center;
 }
 small {
   color: var(--ui-muted);

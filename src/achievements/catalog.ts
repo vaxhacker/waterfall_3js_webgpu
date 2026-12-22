@@ -6,7 +6,7 @@ import { craftNames } from './crafts'
  * app carries it out, never from a scene, a tour or automation. */
 export const deeds = [
   'splash', 'skip', 'good-stone', 'quench', 'picture', 'photo', 'clip', 'mix', 'tour-end', 'route', 'sound', 'minute',
-  'late', 'still', 'dry', 'all-ice', 'ceiling', 'duck-dive', 'toast',
+  'late', 'still', 'dry', 'all-ice', 'ceiling', 'duck-dive',
 ] as const
 export type Deed = (typeof deeds)[number]
 
@@ -271,11 +271,11 @@ export const achievements: readonly Achievement[] = [
   { id: 'still', title: 'Hypnotized', category: 'Patience', size: 'Torrent', tags: ['time'], art: 'orbita', secret: true,
     goal: once('still'), task: 'Watch for 5 minutes without touching anything.',
     lore: 'You did nothing at all, and did it well. The frog has moved a little closer.' },
-  { id: 'toast', title: 'Ooh, What’s This?', category: 'Collecting', size: 'Drip', tags: ['chance'], art: 'achievements', secret: true,
-    goal: once('toast'), task: 'Open an achievement from its notice.',
-    lore: 'An achievement for looking at an achievement. The committee voted on it twice and gave itself one, too.' },
 ]
 
 export const achievementById: ReadonlyMap<string, Achievement> = new Map(achievements.map((item) => [item.id, item]))
 /** Everything there is to collect, in litres. */
 export const capacity = achievements.reduce((sum, { size }) => sum + sizes[size], 0)
+
+/** The color of a category's tab and icons, as a hue. */
+export const categoryHue = (name: string) => (200 + categories.findIndex((one) => one === name) * 30) % 360

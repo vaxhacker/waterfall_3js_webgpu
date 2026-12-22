@@ -9,10 +9,8 @@ interface Saved {
   best: Partial<Record<Feat, number>>
   /** When each achievement was unlocked, in milliseconds, by id. */
   unlocked: Record<string, number>
-  /** No notices. Achievements still unlock. */
-  quiet: boolean
 }
-const nothingYet = (): Saved => ({ counts: {}, sets: {}, best: {}, unlocked: {}, quiet: false })
+const nothingYet = (): Saved => ({ counts: {}, sets: {}, best: {}, unlocked: {} })
 
 // Nothing needs more names than its largest goal. Stop there, so that the
 // record of settings can't grow to the size of the settings.
@@ -46,7 +44,6 @@ function parse(text: string | null): Saved {
     if (Array.isArray(names)) saved.sets[shelf] = [...new Set(names.filter((name) => typeof name === 'string' && counts(shelf, name)))].slice(0, room.get(shelf))
   }
   for (const [id, time] of Object.entries(record(data.unlocked))) if (amount(time)) saved.unlocked[id] = amount(time)
-  saved.quiet = data.quiet === true
   return saved
 }
 
@@ -62,8 +59,7 @@ export const target = (goal: Goal) => !('earn' in goal) ? goal.goal : goal.earn 
 /** What a person has done and unlocked, kept in this browser. Scenes, links
  * and exports never contain it.
  *
- * `change` follows every edit, also one from another tab. `unlock` carries the
- * achievements that this tab has just completed. */
+ * `change` follows every edit, also one from another tab. */
 export class AchievementProgress extends EventTarget {
   private saved: Saved
   /** False once a write fails. From then on this copy is the only one. */
@@ -87,14 +83,13 @@ export class AchievementProgress extends EventTarget {
     // Another tab can have saved since the last event. Edit its latest copy.
     const saved = (this.stored && this.read()) || this.saved
     if (!edit(saved)) return
-    const earned: Achievement[] = []
     // Unlocking one can complete another that counts them.
-    for (let before = -1; before !== earned.length;) {
-      before = earned.length
+    for (let more = true; more;) {
+      more = false
       for (const item of achievements) {
         if (item.id in saved.unlocked || reached(item.goal, saved) < target(item.goal)) continue
         saved.unlocked[item.id] = this.now()
-        earned.push(item)
+        more = true
       }
     }
     this.saved = saved
@@ -106,7 +101,6 @@ export class AchievementProgress extends EventTarget {
       this.stored = false
     }
     this.dispatchEvent(new Event('change'))
-    if (earned.length) this.dispatchEvent(new CustomEvent('unlock', { detail: earned }))
   }
   /** Call for each storage event. A null key means everything was cleared. */
   receive(key: string | null) {
@@ -144,15 +138,6 @@ export class AchievementProgress extends EventTarget {
     })
   }
 
-  get quiet() {
-    return this.saved.quiet
-  }
-  set quiet(quiet: boolean) {
-    this.write((saved) => {
-      saved.quiet = quiet
-      return true
-    })
-  }
   /** When it was unlocked, or nothing. */
   unlockedAt({ id }: Achievement): number | undefined {
     return this.saved.unlocked[id]
@@ -162,10 +147,10 @@ export class AchievementProgress extends EventTarget {
     const goal = target(item.goal)
     return { done: this.unlockedAt(item) ? goal : Math.min(goal, Math.floor(reached(item.goal, this.saved))), goal }
   }
-  /** Forget everything except whether to show notices. */
+  /** Forget everything. */
   startOver() {
     this.write((saved) => {
-      Object.assign(saved, nothingYet(), { quiet: saved.quiet })
+      Object.assign(saved, nothingYet())
       return true
     })
   }

@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
 
-/** The achievements browser and the notices, without the app around them.
+/** The achievements browser without the app around them.
  * Run this file alone, or as part of tests/interface.mjs. */
 async function bundle() {
   const { outputFiles } = await build({
@@ -12,12 +12,9 @@ async function bundle() {
       resolveDir: process.cwd(),
       contents: `
         import './src/ui/achievements-browser'
-        import './src/ui/achievement-notice'
-        import './src/ui/toast-stack'
-        import { html } from 'lit'
         import { achievements } from './src/achievements/catalog'
         import { achievementProgress } from './src/achievements/progress'
-        Object.assign(window, { html, achievements, progress: achievementProgress() })
+        Object.assign(window, { achievements, progress: achievementProgress() })
       `,
     },
     loader: { '.webp': 'dataurl', '.svg': 'text' },
@@ -28,7 +25,7 @@ async function bundle() {
 
 async function browsing(page) {
   await page.evaluate(() => {
-    document.body.innerHTML = '<div style="width:900px;height:720px"><achievements-browser></achievements-browser></div>'
+    document.body.innerHTML = '<div style="width:900px;height:736px"><achievements-browser></achievements-browser></div>'
   })
   const view = page.locator('achievements-browser')
   const list = view.getByRole('listbox', { name: 'Achievements' })
@@ -86,6 +83,12 @@ async function browsing(page) {
   assert.equal(await chosen.getAttribute('data-id'), (await ids())[0])
   assert.equal(await view.locator('tag-chips, tag-editor, filter-list').count(), 0, 'nothing to tag')
 
+  // Goals with steps say how far along they are, and the header adds up litres.
+  await read('stones-25')
+  const steps = card.getByRole('progressbar')
+  assert.equal(await steps.getAttribute('aria-valuetext'), '0 of 25')
+  assert.ok(Number(await view.getByRole('progressbar', { name: 'Water collected' }).getAttribute('aria-valuenow')) > 0)
+
   // A category shows how far along it is, and filters.
   const stones = view.getByRole('tab', { name: /^Stones, 1 of / })
   await stones.click()
@@ -111,43 +114,23 @@ async function browsing(page) {
   for (const width of [900, 480, 300]) {
     await view.evaluate((el, size) => { el.parentElement.style.width = `${size}px` }, width)
     assert.equal(await view.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false, `overflows at ${width}`)
+    if (width === 900) {
+      // Unlocked ones have the most to show. The scene must still fit.
+      await page.evaluate(() => { for (const one of window.achievements) window.progress.write((saved) => (saved.unlocked[one.id] = 1)) })
+      const cut = await view.evaluate(async (el) => {
+        const list = el.renderRoot.querySelector('record-list'), reader = el.renderRoot.querySelector('.reader'), cut = []
+        for (const { id } of window.achievements) {
+          list.dispatchEvent(new CustomEvent('select-record', { detail: id }))
+          await el.updateComplete
+          await el.renderRoot.querySelector('achievement-card').updateComplete
+          if (reader.scrollHeight > reader.clientHeight + 1) cut.push([id, reader.scrollHeight - reader.clientHeight])
+        }
+        return cut
+      })
+      assert.deepEqual(cut, [], 'cut off at the usual window size')
+    }
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}.png` })
   }
-}
-
-async function notices(page) {
-  await page.evaluate(() => {
-    document.body.innerHTML = '<toast-stack style="position:fixed;left:20px;top:20px;width:360px;--toast-time:60s"></toast-stack>'
-    window.opened = []
-    const stack = document.querySelector('toast-stack')
-    stack.addEventListener('open-toast', ({ detail }) => window.opened.push(detail))
-    for (const item of window.achievements.slice(0, 5))
-      stack.show({ id: item.id, content: window.html`<achievement-notice .item=${item}></achievement-notice>` })
-  })
-  const stack = page.locator('toast-stack')
-  const each = stack.locator('section')
-  await each.first().waitFor()
-  assert.equal(await each.count(), 3, 'the others wait')
-  const first = await page.evaluate(() => window.achievements[0].id)
-  await each.first().getByRole('button', { name: 'Dismiss' }).click()
-  await each.first().locator('.open').click()
-  assert.equal(await each.count(), 3)
-  assert.deepEqual(await page.evaluate(() => window.opened), [await page.evaluate(() => window.achievements[1].id)])
-  assert.notEqual(first, undefined)
-
-  // Held notices come back with all of their time.
-  await stack.evaluate((el) => { el.held = true })
-  await each.first().waitFor({ state: 'detached' })
-  await stack.evaluate((el) => { el.held = false })
-  assert.equal(await each.count(), 3)
-
-  // Resting on one keeps them all. Moving away lets them go.
-  await each.first().hover()
-  await stack.evaluate((el) => el.style.setProperty('--toast-time', '0.3s'))
-  await page.waitForTimeout(900)
-  assert.equal(await each.count(), 3)
-  await page.mouse.move(700, 500)
-  await each.first().waitFor({ state: 'detached' })
 }
 
 export async function checkAchievements(browser) {
@@ -161,12 +144,11 @@ export async function checkAchievements(browser) {
     await page.route('http://achievements.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' }))
     await page.goto('http://achievements.test/')
     await page.addScriptTag({ content: code })
-    if (reducedMotion === 'no-preference') await browsing(page)
-    await notices(page)
+    await browsing(page)
     await context.close()
   }
   assert.deepEqual(errors, [])
-  console.log('Achievements: search, tabs, secrets, start over, three widths and notices with and without motion passed')
+  console.log('Achievements: search, tabs, secrets, start over, three widths, with and without motion passed')
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

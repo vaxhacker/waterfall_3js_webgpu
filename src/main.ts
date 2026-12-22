@@ -40,11 +40,6 @@ import { revealSetting } from './ui/reveal'
 import './ui/studio-launch'
 import './ui/settings-explorer'
 import { AchievementWatch } from './achievements/watch'
-import type { Achievement } from './achievements/catalog'
-import type { AchievementsBrowser } from './ui/achievements-browser'
-import './ui/achievement-notice'
-import './ui/toast-stack'
-import type { ToastStack } from './ui/toast-stack'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
@@ -171,19 +166,6 @@ export class CascadeLab extends LitElement {
       live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
     }
   })
-  private readonly celebrate = (event: Event) => {
-    if (this.achievements.progress.quiet) return
-    const toasts = this.renderRoot.querySelector<ToastStack>('toast-stack')
-    for (const item of (event as CustomEvent<readonly Achievement[]>).detail)
-      toasts?.show({ id: item.id, content: html`<achievement-notice .item=${item}></achievement-notice>` })
-  }
-  private async showAchievement(id: string) {
-    this.achievements.did('toast')
-    await this.openInstrument('achievements')
-    const view = this.renderRoot.querySelector<LitElement>('#achievements instrument-view')
-    await view?.updateComplete
-    await view?.shadowRoot?.querySelector<AchievementsBrowser>('achievements-browser')?.reveal(id)
-  }
   private async snapshot(clipboard = false) {
     const message = await this.lab.snapshot(clipboard)
     if (/^PNG (saved|copied)/.test(message)) this.achievements.pictured(this.lab.live)
@@ -999,7 +981,6 @@ export class CascadeLab extends LitElement {
       }
     }
     this.lab.onPlay = (play, live, stone) => this.achievements.played(play, live, stone)
-    this.achievements.progress.addEventListener('unlock', this.celebrate)
     this.lab.needsLiveReadout = () => this.math
     this.lab.onNotice = (message) => this.hint(message)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
@@ -1025,7 +1006,6 @@ export class CascadeLab extends LitElement {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
-    this.achievements.progress.removeEventListener('unlock', this.celebrate)
     this.resetTrack()
     window.removeEventListener('hashchange', this.readLink)
     this.removeEventListener('scene-picture', this.requestPicture)
@@ -2226,9 +2206,6 @@ export class CascadeLab extends LitElement {
             @choose-tour-scene=${this.draftScene}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>
         </studio-window>` : nothing)}
-      <toast-stack label="Achievements" ?held=${this.hiddenUI || this.presenting || cover || (!lab.ready && !this.error) || this.photo?.busy || this.recorder?.busy ||
-          this.replay?.reviewing || this.score?.busy || this.imagePreview?.opened}
-        @open-toast=${(e: CustomEvent<string>) => void this.showAchievement(e.detail)}></toast-stack>
       <slot name="launch" class=${this.error || !lab.ready ? 'loading' : nothing}></slot>
       ${
         this.hiddenUI

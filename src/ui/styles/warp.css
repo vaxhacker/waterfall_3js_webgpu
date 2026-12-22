@@ -1,6 +1,6 @@
 /* Gray plastic, navy and white paper, for an app with a mid-nineties face.
    The shared elements inside it read the same tokens as on any other window.
-   The window around it and the notices keep the theme from UI settings. */
+   The window around it keeps the theme from UI settings. */
 :host {
   --warp-paper: #cccccc;
   --warp-navy: #10218c;

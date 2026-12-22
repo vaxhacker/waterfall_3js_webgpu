@@ -1,0 +1,13 @@
+/* Use it at 32px or a whole multiple, so that every pixel is a square. */
+:host {
+  display: block;
+  flex: none;
+  width: 32px;
+  aspect-ratio: 1;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}

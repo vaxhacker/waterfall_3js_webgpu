@@ -47,7 +47,14 @@ function memory() {
 function open(storage = memory(), now = () => 1000) {
   const progress = new AchievementProgress(() => storage, now)
   const earned = []
-  progress.addEventListener('unlock', ({ detail }) => earned.push(...detail.map(({ id }) => id)))
+  // What each change unlocked that was locked just before it.
+  const all = () => new Set(achievements.filter((one) => progress.unlockedAt(one)).map(({ id }) => id))
+  let before = all()
+  progress.addEventListener('change', () => {
+    const after = all()
+    earned.push(...[...after].filter((id) => !before.has(id)))
+    before = after
+  })
   return { progress, earned, storage }
 }
 const item = (id) => m.achievementById.get(id)
@@ -155,7 +162,6 @@ test('two tabs add to one record, and a full disk keeps progress until reload', 
   b.progress.did('skip')
   a.progress.receive(progressKey)
   assert.ok(a.progress.unlockedAt(item('first-skip')))
-  assert.deepEqual(a.earned, ['first-splash'], 'only the tab that did it shows a notice')
   const full = open({ getItem: () => null, setItem() { throw Error('full') } })
   full.progress.did('splash')
   full.progress.did('minute')
@@ -164,13 +170,11 @@ test('two tabs add to one record, and a full disk keeps progress until reload', 
   assert.deepEqual(full.earned, ['first-splash'])
 })
 
-test('starting over keeps only the choice about notices', () => {
+test('starting over forgets everything', () => {
   const { progress, earned } = open()
-  progress.quiet = true
   progress.did('splash')
   progress.startOver()
   assert.equal(progress.unlockedAt(item('first-splash')), undefined)
-  assert.equal(progress.quiet, true)
   progress.did('splash')
   assert.deepEqual(earned, ['first-splash', 'first-splash'])
 })

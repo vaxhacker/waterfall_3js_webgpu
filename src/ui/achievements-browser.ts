@@ -1,21 +1,20 @@
 import { html, LitElement, nothing } from 'lit'
-import { achievementById, achievements, capacity, sizes, type Achievement } from '../achievements/catalog'
+import { achievementById, achievements, capacity, categoryHue, sizes, type Achievement } from '../achievements/catalog'
 import { ProgressController } from '../achievements/progress'
 import { find, orders, row, sorted, tallies, type Order } from '../achievements/search'
-import type { AchievementCard } from './achievement-card'
 import './achievement-card'
-import './achievement-medal'
 import { appGlyph } from './app-directory'
 import './divider-notebook'
-import './progress'
 import { foundation } from './foundation'
 import type { ListRecord, RecordList } from './record-list'
 import './record-list'
 import type { SearchField } from './search-field'
 import './search-field'
 import './falls-banner'
+import './pixel-icon'
 import { PointerLight } from './pointer-light'
 import './warp-title'
+import './water-beaker'
 import warp from './styles/warp.css'
 import styles from './styles/achievements-browser.css'
 
@@ -54,20 +53,6 @@ export class AchievementsBrowser extends LitElement {
     this.chapter = ''
     this.order = 'catalog'
   }
-  private get card() {
-    return this.renderRoot.querySelector<AchievementCard>('achievement-card')
-  }
-  /** Show one achievement, whatever was open. */
-  async reveal(id: string) {
-    this.query = ''
-    this.chapter = ''
-    this.selected = id
-    await this.updateComplete
-    await this.card?.updateComplete
-    this.card?.scrollIntoView({ block: 'nearest' })
-    this.card?.focus({ preventScroll: true })
-    return achievementById.has(id)
-  }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector<SearchField>('search-field')?.focus(options)
   }
@@ -77,7 +62,7 @@ export class AchievementsBrowser extends LitElement {
     const sum = (key: 'done' | 'total') => chapters.reduce((all, chapter) => all + chapter[key], 0)
     return [{ name: '', done: sum('done'), total: sum('total') }, ...chapters].map(({ name, done, total }, i) => ({
       id: name, name: name || 'All', note: `${done}/${total}`, spoken: `${done} of ${total}`,
-      ...(i && { hue: (170 + i * 30) % 360 }),
+      ...(i && { hue: categoryHue(name) }),
     }))
   }
   private summary() {
@@ -85,9 +70,10 @@ export class AchievementsBrowser extends LitElement {
     const unlocked = achievements.filter((item) => progress.unlockedAt(item))
     const collected = unlocked.reduce((sum, { size }) => sum + sizes[size], 0)
     return html`<header><falls-banner><warp-title text="Waterfall Co. Achievements"></warp-title></falls-banner>
+      <water-beaker pouring label="Water collected" .max=${capacity} .value=${collected} .marks=${10}
+        .description=${`${litres(collected)} of ${litres(capacity)} litres`}></water-beaker>
       <div><strong>${unlocked.length} of ${achievements.length} unlocked</strong>
-        <flow-progress label="Achievements unlocked" .max=${achievements.length} .value=${unlocked.length}></flow-progress>
-        <small>${litres(collected)} of ${litres(capacity)} L collected</small></div></header>`
+        <small>${litres(collected)} L collected</small><small>${litres(capacity)} L to fill it</small></div></header>`
   }
   private record(item: Achievement): ListRecord {
     const { progress } = this.watched
@@ -96,7 +82,7 @@ export class AchievementsBrowser extends LitElement {
     const hidden = !!item.secret && !unlocked
     return {
       id: item.id, name: hidden ? 'Secret' : item.title, dim: !unlocked,
-      mark: html`<achievement-medal style="width:26px" .art=${appGlyph(item.art)} .size=${item.size} ?locked=${!unlocked} .secret=${hidden}></achievement-medal>`,
+      mark: html`<pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>`,
       state: unlocked ? 'unlocked' : 'locked',
       facts: [unlocked || hidden || goal === 1 ? '' : `${litres(done)}/${litres(goal)}`, `${sizes[item.size]} L`],
     }
@@ -127,8 +113,6 @@ export class AchievementsBrowser extends LitElement {
   private options() {
     const { progress } = this.watched
     return html`<footer>
-      <label><input type="checkbox" .checked=${!progress.quiet}
-        @change=${(e: Event) => (progress.quiet = !(e.currentTarget as HTMLInputElement).checked)}> Show a notice for each unlock</label>
       <small role="status" class=${this.leaving ? 'leaving' : ''}>${this.leaving ? 'This locks every achievement again.' : 'Kept in this browser only.'}</small>
       <button type="button" @blur=${() => (this.leaving = false)} @click=${() => {
         if (this.leaving) progress.startOver()

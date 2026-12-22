@@ -1,4 +1,5 @@
 import { html, LitElement } from 'lit'
+import { MovingPicture } from './moving-picture'
 import styles from './styles/falls-banner.css'
 
 /** A number from 0 to 1 that is always the same for the same step. */
@@ -10,9 +11,8 @@ const lip = 15, left = 17, right = 53
 
 /** Draw the picture at `t` seconds: a fall at the left, and its river running
  * off to the right along the bottom. Sizes are in CSS pixels. */
-export function drawFalls(pen: CanvasRenderingContext2D, width: number, height: number, t: number) {
+function drawFalls(pen: CanvasRenderingContext2D, width: number, height: number, t: number) {
   const pool = height - 17
-  pen.clearRect(0, 0, width, height)
   // A low sun behind the rock.
   const sun = pen.createRadialGradient(58, 19, 2, 58, 19, 27)
   sun.addColorStop(0, '#fff3c0')
@@ -95,58 +95,13 @@ export function drawFalls(pen: CanvasRenderingContext2D, width: number, height: 
   }
 }
 
-/** A small moving waterfall whose river runs under whatever is slotted in.
- * It rests while it is out of sight, and is a still picture when less motion
- * is wanted. */
+/** A small moving waterfall whose river runs under whatever is slotted in. */
 export class FallsBanner extends LitElement {
   static override styles = styles
-  private readonly still = matchMedia('(prefers-reduced-motion: reduce)')
-  private frame = 0
-  private drawn = 0
-  private seen = false
-  private readonly resized = new ResizeObserver(() => this.draw(performance.now()))
-  private readonly sight = new IntersectionObserver(([entry]) => {
-    this.seen = !!entry?.isIntersecting
-    this.run()
-  })
-  private readonly run = () => {
-    cancelAnimationFrame(this.frame)
-    if (this.seen && !this.still.matches) this.frame = requestAnimationFrame(this.step)
-  }
 
-  override connectedCallback() {
-    super.connectedCallback()
-    this.resized.observe(this)
-    this.sight.observe(this)
-    this.still.addEventListener('change', this.run)
-  }
-  override disconnectedCallback() {
-    super.disconnectedCallback()
-    this.resized.disconnect()
-    this.sight.disconnect()
-    this.still.removeEventListener('change', this.run)
-    cancelAnimationFrame(this.frame)
-  }
-  private readonly step = (now: number) => {
-    // Thirty pictures a second is plenty beside a full-screen waterfall.
-    if (now - this.drawn > 30) this.draw(now)
-    this.frame = requestAnimationFrame(this.step)
-  }
-  private draw(now: number) {
-    const canvas = this.renderRoot.querySelector('canvas')
-    const pen = canvas?.getContext('2d')
-    const { clientWidth, clientHeight } = this
-    if (!canvas || !pen || !clientWidth || !clientHeight) return
-    this.drawn = now
-    const scale = Math.min(3, devicePixelRatio || 1)
-    const width = Math.round(clientWidth * scale), height = Math.round(clientHeight * scale)
-    if (canvas.width !== width) canvas.width = width
-    if (canvas.height !== height) canvas.height = height
-    pen.setTransform(scale, 0, 0, scale, 0, 0)
-    drawFalls(pen, clientWidth, clientHeight, now / 1000)
-  }
-  protected override firstUpdated() {
-    this.draw(performance.now())
+  constructor() {
+    super()
+    new MovingPicture(this, drawFalls)
   }
   protected override render() {
     return html`<canvas aria-hidden="true"></canvas><slot></slot>`
