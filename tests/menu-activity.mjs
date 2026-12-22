@@ -45,6 +45,21 @@ export async function checkMenuActivity(page) {
     assert.equal(await menu.locator('[data-app="chant"][data-on]').count(), 0)
     assert.equal(await menu.locator('[data-app="field"][data-on]').count(), 1)
     assert.equal(await menu.locator('[data-app="apollo"][data-on]').count(), 0)
+    const lit = id => menu.locator(`[data-app="${id}"][data-on]`).count()
+    assert.equal(await lit('mixer'), 1, 'The mixer is on while sound plays')
+    await menu.evaluate(el => { el.kept = el.audio; el.audio = undefined })
+    assert.equal(await lit('mixer'), 0, 'and off while it does not')
+    await menu.evaluate(el => { el.audio = el.kept })
+    // Lane 0 listens to Input. Lane 4 is the scene's Crest signal, for Sens0R.
+    assert.equal(await lit('input'), 0)
+    const route = lane => menu.evaluate((el, lane) => {
+      const { settings } = el
+      el.settings = { ...settings, routes: { ...settings.routes, flow: 16 }, chainLanes: { ...settings.chainLanes, flow: lane } }
+    }, lane)
+    await route(4)
+    assert.equal(await lit('input'), 0, 'A scene signal is not a sidechain')
+    await route(0)
+    assert.equal(await lit('input'), 1)
     await menu.evaluate(el => { el.settings = { ...el.settings, audioApollo: 18, audioField: 0 } })
     assert.equal(await menu.locator('[data-app="field"][data-on]').count(), 0)
     assert.equal(await menu.locator('[data-app="apollo"][data-on]').count(), 1)

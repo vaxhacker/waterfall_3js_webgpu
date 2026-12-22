@@ -271,9 +271,10 @@ export class InstrumentMenu extends LitElement {
     const bus = appBus(id)
     const reason = bus ? sourceStatus(this.settings, bus, undefined, id) : ''
     const effect = sceneActivity(id, this.settings)
-    const enabled = bus ? !!this.settings && !reason : !!effect
+    // The mixer has no source of its own. It is on while sound plays.
+    const enabled = id === 'mixer' ? !!this.audio : bus ? !!this.settings && !reason : !!effect
     const action = shown ? 'Bring ' + appDirectory[id].title + ' forward.' : 'Open ' + appDirectory[id].title + '.'
-    const detail = bus ? reason || (this.audio ? 'Dry stereo levels.' : 'Source enabled. Playback off.')
+    const detail = bus ? reason || (this.audio ? 'Dry stereo levels.' : id === 'mixer' ? 'Sound is off.' : 'Source enabled. Playback off.')
       : effect ? effect + ' active.' : ''
     const hint = [action, detail].filter(Boolean).join(' ')
     return html`<div class="entry" @pointerenter=${(e: PointerEvent) => {

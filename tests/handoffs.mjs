@@ -71,8 +71,26 @@ async function checkCoveredWindows(app) {
   await settle(app)
 }
 
+/** Choosing an open Input or Mixer in Apps brings it out from behind the library. */
+async function checkCoveredLaunch(app) {
+  for (const id of ['input', 'mixer']) {
+    const launch = () => app.evaluate((el, id) => el.shadowRoot.querySelector('instrument-menu')
+      .dispatchEvent(new CustomEvent('open-instrument', { detail: id })), id)
+    await launch()
+    await settle(app)
+    await app.evaluate(el => el.menu('presets'))
+    await settle(app)
+    await launch()
+    await settle(app)
+    assert.deepEqual(await app.evaluate((el, id) => [el.popup, el[id + 'Open'], el.shadowRoot.querySelector('studio-window#' + id).hidden], id), [null, true, false], id)
+    await app.evaluate((el, id) => id === 'input' ? el.toggleInput() : el.toggleMixer(), id)
+    await settle(app)
+  }
+}
+
 export async function checkHandoffs(app, page) {
   await checkCoveredWindows(app)
+  await checkCoveredLaunch(app)
   // The fixture leaves out start-up, which is where the app begins to listen.
   await app.evaluate(el => {
     window.addEventListener('keydown', el.key)

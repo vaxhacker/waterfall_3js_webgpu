@@ -1198,7 +1198,12 @@ export class CascadeLab extends LitElement {
           this.menu(null)
           this.hiddenUI = false
           void this.showColor()
-        } else if (e.detail === 'mixer' || e.detail === 'input') void this.showStudio(e.detail)
+        } else if (e.detail === 'mixer' || e.detail === 'input') {
+          // An open window can still be behind the scene library or Help.
+          this.menu(null)
+          this.hiddenUI = false
+          void this.showStudio(e.detail)
+        }
         else if (isToolApp(e.detail)) this.editTool(e.detail)
         else void this.openInstrument(e.detail)
       }}></instrument-menu>`

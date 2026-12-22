@@ -10,6 +10,8 @@ export const size = { width: 680, height: 400, margin: 34 } as const
 export interface PowerView {
   /** Part of the river sent through the plant, 0–1. */
   share: number
+  /** The whole river, m³/s. */
+  flow: number
   head: number
   turbine: Turbine
   /** Turns a second on the plate. */
@@ -27,7 +29,10 @@ const metal = (c: Ink, x0: number, x1: number, dim = 0): CanvasGradient =>
 
 export function paintPower(c: Ink, view: PowerView, time: number) {
   const { width, height } = size
-  const { share, turbine, spin } = view
+  const { share, flow: river, turbine, spin } = view
+  // Rivers differ a thousandfold, so the drawing follows the logarithm.
+  // 300 m³/s, where the diagram opens, is 1.
+  const fullness = 0.35 + Math.log(Math.max(1, river)) / Math.log(6000)
   c.fillStyle = fade(c, [0, 0], [0, 130], [[0, '#1c4f8f'], [0.6, '#7fb5d8'], [1, '#e8f1e6']])
   c.fillRect(0, 0, width, height)
   wood(c, 0, width, lip - 4, 36, 10, 5, '#a9cbd89c')
@@ -38,8 +43,9 @@ export function paintPower(c: Ink, view: PowerView, time: number) {
   texture(c, back, rock('crag'), 0.42, 0, 0)
   c.fillStyle = fade(c, [0, lip], [0, height], [[0, '#0b1a2430'], [1, '#04121ab0']])
   c.fill(back)
-  stream(c, [[60, lip - 7], [420, lip - 7], [420, lip + 1], [72, lip + 1]], time, 30, 0.5, 0)
-  const left = 1 - share
+  const surface = lip - 1 - 6 * fullness
+  stream(c, [[60, surface], [420, surface], [420, lip + 1], [72, lip + 1]], time, 30, 0.5, 0)
+  const left = Math.min(1, (1 - share) * fullness)
   const strands = 58
   for (let i = 0; i < strands; i++) {
     // Less water makes a thinner sheet first, then a narrower one.
@@ -103,14 +109,14 @@ export function paintPower(c: Ink, view: PowerView, time: number) {
       for (const [offset, inset, tone] of [[0, 0.24, '#d5f6f880'], [19, 0.56, '#8fdbe480'], [33, 0.1, '#ffffff9e']] as const) {
         c.lineDashOffset = -time * pace - offset
         c.strokeStyle = tone
-        c.lineWidth = wide * inset
+        c.lineWidth = wide * inset * fullness
         c.stroke(path)
       }
     }
     c.restore()
   }
-  flow(pipe, 22, 40 + 170 * share)
-  flow(tail, 24, 26 + 100 * share)
+  flow(pipe, 22, (40 + 170 * share) * fullness)
+  flow(tail, 24, (26 + 100 * share) * fullness)
   // Trash rack and gate.
   c.fillStyle = '#39444d'
   for (let x = 352; x < 372; x += 4) c.fillRect(x, lip - 3, 1.8, 31)
