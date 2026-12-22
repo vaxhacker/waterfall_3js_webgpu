@@ -5,7 +5,8 @@ import type { AudioDesign } from './audio-design'
 /** A generative voice belongs to a scene deck, never to a window. The
  * deck owns transport, tempo, gain staging and the final channel graph. */
 export type VoiceId =
-  'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit' | 'Sankyoku' | 'Brin' | 'City' | 'Apollo' | 'Scripture'
+  'Steel' | 'Didgeridoo' | 'Rainmaker' | 'Tekher' | 'Spirit' | 'Sankyoku' | 'Brin' | 'City' | 'Apollo' | 'Scripture' |
+  'PanFord'
 /** A monitor can observe a generative source without accepting note input. */
 export type MonitoredVoice = VoiceId | 'Chant' | 'Synth' | 'Strata'
 export type VoiceNodes = ReturnType<typeof audioNodes>
@@ -28,6 +29,9 @@ export interface InstrumentVoice {
   /** Optional direct performance, while playing. */
   play?(note: number, velocity: number): void
   read?(): VoiceReading | undefined
+  /** The scene has begun to leave, or stays after all. A leaving voice may
+   * start nothing new and keep its last settings while it fades. */
+  leave?(on: boolean): void
   silence(): void
   close(): void
   readonly ready?: Promise<unknown> | undefined

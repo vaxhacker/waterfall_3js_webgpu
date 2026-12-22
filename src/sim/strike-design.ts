@@ -26,4 +26,8 @@ export const strikes = defineDials({
     1, 'Sankyoku strike string', 1, 13, 1, '',
     'String for the next mapped koto pluck. With Strike connected, touch a string to select it.',
   ],
+  audioPanFordStrike: [
+    0, 'PAN•FORD boom strike', 0, 100, 0.1, '%',
+    `${edge} Plays one short boom on the root, even with Pace at zero. The phrase carries on.`,
+  ],
 })

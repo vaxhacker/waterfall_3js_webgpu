@@ -1,0 +1,37 @@
+:host { display: block; min-width: 0; }
+section { display: flex; flex-direction: column; height: 100%; }
+header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 30px;
+  margin-bottom: 8px;
+}
+/* The legend sits in a milled line that runs to the edge of the bay. */
+h3 {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font: 600 12px/1.2 var(--face, system-ui, sans-serif);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--legend, #dfe7e5);
+}
+h3::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #0b1012;
+  box-shadow: 0 1px #ffffff2b;
+}
+.controls {
+  flex: 1;
+  display: grid;
+  align-content: space-between;
+  grid-template-columns: repeat(var(--across, 2), minmax(0, 1fr));
+  gap: var(--bay-gap, 12px 6px);
+  align-items: start;
+}
+::slotted(.device-choice), ::slotted(.switches) { grid-column: 1 / -1; }

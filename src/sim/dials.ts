@@ -13,7 +13,7 @@ type Dial = readonly [
  * transitions in the same coordinate system for wide positive ranges. */
 export function logarithmicDial(key: string) {
   return key === 'gasPressure' || key === 'skinDepth' || key === 'viscosity' || key === 'magmaViscosity' || key === 'orreryYear' ||
-    key === 'orreryMoonPeriod' || key === 'orreryPlanetPeriod'
+    key === 'orreryMoonPeriod' || key === 'orreryPlanetPeriod' || key === 'audioPanFordFilter'
 }
 
 type Catalog = Record<string, Dial>

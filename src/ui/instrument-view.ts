@@ -87,6 +87,7 @@ const elements = {
   tekher: literal`tekher-studio`,
   spirit: literal`spirit-studio`,
   didgeridoo: literal`wind-drone`,
+  panford: literal`pan-ford-studio`,
 } satisfies Record<InstrumentId, ReturnType<typeof literal>>
 
 /** This is an editor of the selected scene's state. Generators stay on the
@@ -258,7 +259,7 @@ export class InstrumentView extends AudioPanel {
       .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}
       .meterLevels=${this.audio?.meterLevels} .base=${this.base ?? this.settings}
-      .readVoice=${this.readVoice} @instrument-note=${this.play}></${tag}>`
+      .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}></${tag}>`
   }
 }
 customElements.define('instrument-view', InstrumentView)

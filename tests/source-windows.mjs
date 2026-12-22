@@ -76,6 +76,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     ['tekher', 'Tekher', 'audioTekher'],
     ['rainmaker', 'Rainmaker', 'audioRainmaker'],
     ['sankyoku', 'Sankyoku', 'audioSankyoku'],
+    ['panford', 'PanFord', 'audioPanFord'],
   ]
   for (const [name, id, key] of sources) {
     const before = await state()

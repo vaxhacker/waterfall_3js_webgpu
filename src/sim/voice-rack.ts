@@ -11,6 +11,7 @@ import { createCity } from './city'
 import { createRainmaker } from './rainmaker'
 import { createTekher } from './tekher'
 import { createSpirit } from './spirit'
+import { createPanFord } from './pan-ford'
 import { createDidgeridoo } from './didgeridoo'
 import { createSteelPan } from './steel-pan'
 import type { InstrumentVoice, VoiceBuilder, VoiceId, VoiceNodes } from './voice'
@@ -27,6 +28,7 @@ export function voiceBuilders() {
     City: createCity,
     Apollo: apolloRadio(),
     Scripture: scriptureVoice(),
+    PanFord: createPanFord,
   } satisfies Record<VoiceId, VoiceBuilder>
 }
 type Inputs = Readonly<Record<VoiceId, AudioNode>>
@@ -94,6 +96,9 @@ export function createVoiceRack(
     play(id: VoiceId, note: number, velocity: number) {
       if (paused || !Number.isFinite(note) || !Number.isFinite(velocity) || velocity <= 0) return
       live.get(id)?.play?.(note, Math.min(1, velocity))
+    },
+    leave(on: boolean) {
+      for (const voice of live.values()) voice.leave?.(on)
     },
     read(id: VoiceId) {
       return paused ? undefined : live.get(id)?.read?.()

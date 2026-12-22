@@ -286,13 +286,13 @@ test('mixer defaults preserve the full stereo mix and every source belongs to a 
   assert.deepEqual(mixerBuses.map(({ id }) => id), [
     'Falls', 'Field', 'Birds', 'Crickets', 'Grains', 'Drone', 'Choir', 'Bells', 'Metal',
     'Drums', 'Rings', 'Chant', 'Synth', 'Carrier', 'Fire', 'Steel', 'Didgeridoo', 'Spirit', 'Tekher', 'Rainmaker', 'Sankyoku',
-    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity',
+    'Apollo', 'Scripture', 'Brin', 'City', 'Infinity', 'PanFord',
   ])
   assert.equal(mixerKeys.length, mixerBuses.length * 14)
   for (const key of mixerKeys) {
     assert.equal(audioDefaults[key], mixerDefaults[key])
     if (/TapeA$/.test(key)) assert.equal(audioDefaults[key], -60)
-    else if (/TapeB$/.test(key)) assert.equal(audioDefaults[key], -6)
+    else if (/TapeB$/.test(key)) assert.equal(audioDefaults[key], key === 'audioMixPanFordTapeB' ? -60 : -6)
     else if (!/(?:Hz|Q)$/.test(key)) assert.equal(audioDefaults[key], 0)
     for (const patch of Object.values(audioPresets)) assert.equal(patch[key],mixerDefaults[key])
   }

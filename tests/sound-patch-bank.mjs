@@ -10,6 +10,7 @@ import { spiritPresets } from '../src/sim/spirit-design'
 import { tekherPresets } from '../src/sim/tekher-design'
 import { rainmakerPresets } from '../src/sim/rainmaker-design'
 import { sankyokuPresets } from '../src/sim/sankyoku-design'
+import { panFordPresets } from '../src/sim/pan-ford-design'
 import { brinPresets } from '../src/sim/brin-design'
 import { cityPresets } from '../src/sim/city-design'
 import { scripturePresets } from '../src/sim/scripture-design'
@@ -30,6 +31,7 @@ function instruments() {
     Tekher: tekherPresets,
     Rainmaker: rainmakerPresets,
     Sankyoku: sankyokuPresets,
+    PanFord: panFordPresets,
     Brin: brinPresets,
     City: cityPresets,
     Apollo: [...apolloPresets, apolloGenesis],

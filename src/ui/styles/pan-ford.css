@@ -1,0 +1,134 @@
+:host { display: block; container-type: inline-size; min-width: 0; }
+article {
+  --face: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Liberation Sans Narrow", "Arial Narrow", system-ui, sans-serif;
+  --digits: "SFMono-Regular", "Liberation Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+  --phosphor: #8ff0d5;
+  --legend: #dfe7e5;
+  --aqua: var(--phosphor);
+  --ring: var(--phosphor);
+  --knob: 58px;
+  --desk-font: var(--face);
+  --desk-mid: #a9b8b6;
+  --desk-field-bg: #0a1214;
+  --desk-field-ink: #c9f7ea;
+  --desk-style: dark;
+  --silver-ink: var(--legend);
+  display: grid;
+  grid-template:
+    "head head head head head head" auto
+    "generator generator center center synthesis synthesis" auto
+    "movement movement movement tail tail tail" auto
+    "foot foot foot foot foot foot" auto
+    / minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.36fr) minmax(0, 1.36fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px 28px;
+  padding: 16px 28px 16px;
+  color: var(--legend);
+  color-scheme: dark;
+  font: 500 13px/1.3 var(--face);
+  /* Bead-blasted gunmetal: one broad light from the upper left. */
+  background:
+    repeating-linear-gradient(90deg, #ffffff05 0 1px, transparent 1px 3px),
+    linear-gradient(158deg, #566165, #414b4f 30%, #343d41 64%, #2b3336);
+  border: 1px solid #0b0f10;
+  border-radius: 7px;
+  box-shadow: inset 0 1px #ffffff57, inset 1px 0 #ffffff1c, inset 0 -2px 1px #0007;
+}
+header {
+  grid-area: head;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #0b1012;
+  box-shadow: 0 1px #ffffff2b;
+}
+/* The name is cut into the plate. Its bullet is the running lamp. */
+h2 {
+  display: flex;
+  align-items: center;
+  gap: .26em;
+  margin: 0;
+  font: 600 27px/1 var(--face);
+  letter-spacing: .1em;
+  color: #edf3f1;
+  text-shadow: 0 -1px #0009;
+}
+h2 span { margin-right: -.1em; }
+h2 i {
+  width: .32em;
+  height: .32em;
+  border-radius: 50%;
+  background: #1b2a2b;
+  box-shadow: inset 0 1px 2px #000, 0 1px #ffffff40;
+}
+h2 i[data-lit] { background: #9df8dd; box-shadow: inset 0 0 1px #0c5b50, 0 0 7px #5fe9c8a8; }
+header p { margin: 0; font-size: 14px; color: #bccac7; white-space: nowrap; }
+preset-picker { flex: 0 1 330px; margin-left: auto; min-width: 0; }
+.generator { grid-area: generator; }
+.synthesis { grid-area: synthesis; }
+.movement { grid-area: movement; }
+.tail { grid-area: tail; }
+.center { grid-area: center; display: grid; align-content: space-between; gap: 16px; min-width: 0; }
+ford-glass { padding: 8px 8px 0; }
+.output { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+.output flow-slider { --knob: 68px; }
+flow-slider::part(sockets), parameter-routes::part(sockets) { opacity: .75; }
+:is(flow-slider, parameter-routes):is(:hover, :focus-within)::part(sockets) { opacity: 1; }
+article button:not(.pin) { font-family: var(--face); }
+.boom, .switches button {
+  min-height: 30px;
+  border: 1px solid #0a0e0f;
+  border-radius: 4px;
+  background: linear-gradient(#5a676b, #3e494d);
+  box-shadow: inset 0 1px #ffffff45, 0 2px 3px #0007;
+  color: #eef6f3;
+  font-weight: 600;
+  letter-spacing: .03em;
+  cursor: pointer;
+}
+.boom { width: 82px; height: 46px; font-size: 15px; }
+:is(.boom, .switches button):hover:enabled { background: linear-gradient(#66757a, #47545a); }
+:is(.boom, .switches button):active:enabled { box-shadow: inset 0 2px 4px #0009; }
+:is(.boom, .switches button):disabled { color: #a3b0ae; opacity: 1; cursor: default; }
+:is(.boom, .switches button):focus-visible { outline: 2px solid var(--phosphor); outline-offset: 2px; }
+.switches { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.switches button { display: flex; align-items: center; justify-content: center; gap: 7px; font-size: 12px; }
+.switches i { width: 7px; height: 7px; border-radius: 50%; background: #16201f; box-shadow: inset 0 1px 1px #000; }
+.switches [aria-pressed="true"]:enabled i { background: var(--phosphor); box-shadow: 0 0 5px #5fe9c8a0; }
+footer { grid-area: foot; display: flex; justify-content: center; }
+.movement { --across: 4; }
+.tail { --across: 3; }
+@container (width < 760px) {
+  article {
+    grid-template:
+      "head head" auto
+      "center center" auto
+      "generator synthesis" auto
+      "movement tail" auto
+      "foot foot" auto
+      / minmax(0, 1fr) minmax(0, 1fr);
+    padding: 14px 18px;
+    gap: 18px 22px;
+  }
+  .center { justify-self: center; width: min(100%, 380px); }
+  .movement { --across: 2; }
+}
+@container (width < 540px) {
+  article {
+    --across: 3;
+    --knob: 56px;
+    grid-template:
+      "head" auto "center" auto "generator" auto "synthesis" auto "movement" auto "tail" auto "foot" auto
+      / minmax(0, 1fr);
+    padding: 12px 14px;
+    gap: 18px;
+    border-radius: 5px;
+  }
+  header { flex-wrap: wrap; gap: 6px 14px; }
+  h2 { font-size: 23px; }
+  header p { font-size: 13px; }
+  preset-picker { flex: 1 1 100%; margin: 4px 0 0; }
+  .movement { --across: 4; }
+}
+@media (forced-colors: active) { ford-glass { forced-color-adjust: none; } }
