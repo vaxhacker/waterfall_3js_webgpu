@@ -116,7 +116,8 @@ export async function checkExplorerWindow(page) {
   await twist('Fluid')
   const place = () => x.evaluate(async (el) => {
     await el.updateComplete
-    await new Promise((done) => setTimeout(done, 100))
+    // Scroll events come with a frame, and a software adapter has few.
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
     const top = (name) => Math.round(el.shadowRoot.querySelector(name).scrollTop)
     return { at: el.current, open: [...el.open], tree: top('.scroll'), settings: top('.settings') }
   })
@@ -130,7 +131,8 @@ export async function checkExplorerWindow(page) {
   })
   const shown = await place()
   assert.ok(shown.tree > 0 && shown.settings > 0, JSON.stringify(shown))
-  await app.evaluate((el) => el.focus())
+  // A letter on a row of the tree finds a name. Elsewhere H is the app's.
+  await launcher.focus()
   await page.keyboard.press('h')
   await x.waitFor({ state: 'hidden' })
   await page.keyboard.press('h')
