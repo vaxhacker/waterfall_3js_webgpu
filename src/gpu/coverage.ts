@@ -40,7 +40,22 @@ export class CoveragePipelines {
   private readonly variants = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
   private readonly mattes = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
   private readonly pending = [new WeakSet<GPURenderPipeline>(), new WeakSet<GPURenderPipeline>()]
+  private readonly queued = new Set<Promise<unknown>>()
   constructor(private readonly device: GPUDevice) {}
+  compile(d: GPURenderPipelineDescriptor) {
+    const job = this.device.createRenderPipelineAsync(d)
+    this.queue(job)
+    return job
+  }
+  queue(job: Promise<unknown>) {
+    const done = job.catch(() => {}).finally(() => this.queued.delete(done))
+    this.queued.add(done)
+  }
+  /** Wait for every hint, and for those queued meanwhile. A pipeline that
+   * failed is built when it is drawn. */
+  async settled() {
+    while (this.queued.size) await Promise.all(this.queued)
+  }
   remember(p: GPURenderPipeline, d: GPURenderPipelineDescriptor) {
     this.descriptors.set(p, d)
     return p
@@ -55,7 +70,7 @@ export class CoveragePipelines {
     const pending = this.pending[+shaped]!
     if (cache.has(original) || pending.has(original)) return
     pending.add(original)
-    void this.device.createRenderPipelineAsync(this.descriptor(original, shaped)).then(
+    void this.compile(this.descriptor(original, shaped)).then(
       (pipeline) => {
         pending.delete(original)
         if (!cache.has(original)) cache.set(original, pipeline)

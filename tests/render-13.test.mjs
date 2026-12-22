@@ -456,6 +456,30 @@ test('parallel opening awaits every pass before exposing a reusable renderer and
   assert.equal(device.log.live, 0)
 })
 
+test('a desktop opening draws its first frame without building a pipeline in it', async () => {
+  const late = {}
+  for (let i = 0; i < m.presets.length; i += 41) {
+    const device = deviceForAudit()
+    const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+    const s = m.preset(i)
+    const renderer = await m.Renderer.overlap(device, 'bgra8unorm')(maps, s)
+    const create = device.createRenderPipeline
+    device.createRenderPipeline = (spec) => {
+      (late[spec.label] ??= []).push(m.presets[i].name)
+      return create(spec)
+    }
+    const sim = new m.Simulation()
+    const rig = new m.CameraRig()
+    rig.frame(s)
+    sim.terrain = renderer.terrain
+    rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+    renderer.render(output, rig, sim, s, 0)
+    renderer.destroy()
+  }
+  assert.deepEqual(late, {})
+})
+
 test('opening retries only rejected passes and supports devices without asynchronous compilation', async () => {
   for (const available of [true, false]) {
     const device = deviceForAudit()

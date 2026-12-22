@@ -383,6 +383,21 @@ export class Renderer {
     return (maps: GPUTexture, settings: Settings) =>
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }
+  // With memory to spare, build the scene and compile the effects only it uses
+  // while the shared passes compile. The first frame then has nothing to wait for.
+  static overlap(device: GPUDevice, format: GPUTextureFormat) {
+    const plan = pipelinePlan(device, format)
+    const shared = plan.prepare()
+    return async (maps: GPUTexture, settings: Settings) => {
+      const renderer = new Renderer(device, format, maps, settings, new RenderAssets(device, plan.library))
+      // Zone masks are variants of the finished passes.
+      if (coverageUniforms(settings)[0]) await shared
+      if ('createRenderPipelineAsync' in device) renderer.warm(settings, false)
+      await shared
+      await plan.library.settled()
+      return renderer
+    }
+  }
   static begin(device: GPUDevice, format: GPUTextureFormat) {
     const pipelines = makePipelines(device, format)
     return (maps: GPUTexture, settings: Settings) =>

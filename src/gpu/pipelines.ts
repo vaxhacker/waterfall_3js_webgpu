@@ -292,7 +292,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     let pending = compiling.get(key)
     if (!pending) {
       const spec = make()
-      pending = device.createRenderPipelineAsync(spec).then(
+      pending = variants.compile(spec).then(
         (result) => {
           compiling.delete(key)
           if (!cache.has(key)) cache.set(key, variants.remember(result, spec))
@@ -305,7 +305,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       )
       compiling.set(key, pending)
     }
-    if (shaped !== undefined) void pending.then((p) => { if (p) variants.warm(p, shaped) })
+    if (shaped !== undefined) variants.queue(pending.then((p) => { if (p) variants.warm(p, shaped) }))
   }
   let globeModule: ShaderSource | undefined
   function sphereDescriptor() {
@@ -401,6 +401,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     shaped: variants.shaped,
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
+    settled: () => variants.settled(),
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     rays,
@@ -416,10 +417,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmRayGrid() {
       if (rayGrid || preparingRays || !device.createComputePipelineAsync) return
       preparingRays = true
-      void device.createComputePipelineAsync(rayGridSpec).then(
+      variants.queue(device.createComputePipelineAsync(rayGridSpec).then(
         (pipeline) => { rayGrid ??= pipeline },
         () => { preparingRays = false },
-      )
+      ))
     },
     get rayLight() {
       return effect('rayLight')
@@ -531,6 +532,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   // Assign into the library to preserve its optional effect getters.
   const built = {} as Record<Pass, GPURenderPipeline>
   return {
+    /** Effects can be queued here at once. The shared passes are missing until
+     * now() or prepare() has finished. */
+    library: library as typeof library & typeof built,
     now() {
       for (const pass of passes) built[pass] = variants.create(core[pass])
       return Object.assign(library, built)
