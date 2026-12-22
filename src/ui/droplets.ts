@@ -1,11 +1,11 @@
-import { html, svg } from 'lit'
+import { html, svg, type PropertyValues } from 'lit'
 import type { DropProfile } from '../sim/drop-profile'
 import { controls, type Settings } from '../sim/settings'
 import { dropPrograms, type dropletKeys } from '../sim/drop-programs'
 import { blendNames, hasMixture, mixtureProperties } from '../sim/liquid-mix'
 import { SettingsPanel } from './fields'
 import './preset-picker'
-import './drop-loupe'
+import { opticalFields } from './drop-loupe'
 import styles from './styles/droplets.css'
 
 const emblem = html`<svg width="42" height="48" viewBox="-22 -26 44 52" fill="none" aria-hidden="true">
@@ -30,6 +30,13 @@ export class DropletStudio extends SettingsPanel {
 
   declare private activeDial: typeof dropletKeys[number] | undefined
   declare private activeGrip: keyof DropProfile | null
+
+  protected override shouldUpdate(changes: PropertyValues<this>) {
+    if (!super.shouldUpdate(changes)) return false
+    const previous = changes.get('live'), live = this.live
+    // The material label and the magnifier share the same liquid and shape inputs.
+    return !previous || !live || changes.size !== 1 || opticalFields.some(key => previous[key] !== live[key])
+  }
 
   private knob(key: typeof dropletKeys[number], label: string, idle?: string) {
     const show = () => { this.activeDial = idle ? undefined : key }

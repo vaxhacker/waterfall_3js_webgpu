@@ -65,7 +65,9 @@ export async function checkDesigner(page) {
       const transit = new window.model.CascadeTransit()
       transit.advance(el.settings, 0.04, 11, 1)
       el.running = true
+      el.reads = 0
       el.readTransit = () => {
+        el.reads++
         el.painted = transit.cycles
         return transit
       }
@@ -75,10 +77,69 @@ export async function checkDesigner(page) {
     await host.evaluate(el => el.transit.advance(el.settings, 0.14, 11, 1))
     await page.waitForFunction(() => {
       const host = document.getElementById('designer-test')
-      return host.painted === host.transit.cycles
+      const raster = host.shadowRoot.querySelector('designer-screen').raster
+      return host.painted === host.transit.cycles && !raster.present
     }, null, { timeout: 3000 })
     assert.notEqual(await image(), first, 'water advances without changing scene settings')
+    const supported = await host.evaluate(el => {
+      if (!window.Worker || !window.OffscreenCanvas?.prototype.transferToImageBitmap) return false
+      const worker = el.shadowRoot.querySelector('designer-screen').raster.worker
+      if (!worker) throw Error('moving Designer never started its raster worker')
+      const send = worker.postMessage
+      el.transfers = 0
+      worker.postMessage = function (...args) {
+        el.transfers++
+        return send.apply(this, args)
+      }
+      return true
+    })
+    if (supported) {
+      const [x, y] = await center(canvas)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      await settle()
+      try {
+        // Hold a real completed animation frame until after a drag. The
+        // new camera must respond immediately and reject the stale bitmap.
+        await host.evaluate(el => {
+          const worker = el.shadowRoot.querySelector('designer-screen').raster.worker
+          const show = worker.onmessage
+          worker.onmessage = function (event) {
+            this.onmessage = show
+            el.deliver = () => {
+              show.call(this, event)
+              delete el.deliver
+              return event.data.width
+            }
+          }
+          el.transit.advance(el.settings, 0.15, 11, 1)
+        })
+        await page.waitForFunction(() => !!document.getElementById('designer-test').deliver)
+        await page.mouse.move(x + 75, y + 24)
+        const rotated = await image()
+        assert.equal(await host.evaluate(el => el.deliver()), 0, 'superseded bitmap was closed')
+        assert.equal(await image(), rotated, 'a late animation cannot undo the drag')
+      } finally {
+        await page.mouse.up()
+      }
+      await canvas.press('Home')
+      await page.mouse.move(1, 1)
+      await settle()
+      assert.equal(await host.evaluate(el => el.transfers), 1, 'no repeat transfers for a held strip')
+      await host.evaluate(el => { el.style.display = 'none' })
+      await page.waitForFunction(() =>
+        !document.getElementById('designer-test').shadowRoot.querySelector('designer-screen').raster.worker,
+      )
+      const reads = await host.evaluate(el => {
+        el.transit.advance(el.settings, 0.15, 11, 1)
+        return el.reads
+      })
+      await settle()
+      await settle()
+      assert.equal(await host.evaluate(el => el.reads), reads, 'hidden glass retires its worker and meter')
+    }
     await host.evaluate(el => {
+      el.style.display = ''
       el.running = false
       el.readTransit = undefined
       delete el.transit

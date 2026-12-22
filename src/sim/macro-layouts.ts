@@ -1909,4 +1909,210 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['wirefall', 'notches', 'longlight', 'spray', 'inlay', 'burnish', 'night', 'glow'],
     'orbit', { wirefall: 'ebb', longlight: 'drone', inlay: 'bells', night: 'distance' },
   ),
+  'Silver Before Breakfast': cast(
+    ['cords', 'mirror', 'pinch', 'key', 'longlight', 'fog', 'horizon', 'glow'],
+    'orbit', { cords: 'keys', mirror: 'bells', longlight: 'drone', fog: 'distance' },
+  ),
+  'Where the Pennies Went': cast(
+    ['cords', 'fan', 'mirror', 'key', 'pool', 'sun', 'stone', 'glow'],
+    'syncopation', { cords: 'attack', fan: 'snare', mirror: 'bells', sun: 'drone' },
+  ),
+  'Nine Tons on the One': cast(
+    ['hammer', 'bellows', 'headrace', 'casting', 'head', 'rim', 'film', 'glow'],
+    'syncopation', { hammer: 'hammer', bellows: 'fire', headrace: 'snare', rim: 'accent' },
+  ),
+  'The Mountain Clears Its Throat': cast(
+    ['lava', 'crust', 'boil', 'vents', 'ash', 'head', 'horizon', 'glow'],
+    'surge', { lava: 'fire', crust: 'strikes', ash: 'vowels', head: 'surge' },
+  ),
+  'The Blue Part of the Flame': cast(
+    ['lava', 'crust', 'wave', 'vapor', 'key', 'fog', 'night', 'glow'],
+    'breath', { lava: 'fire', wave: 'rings', vapor: 'bubbles', night: 'distance' },
+  ),
+
+  // Please Stand By
+  'We Interrupt This River': cast(
+    ['ghostline', 'video', 'phosphor', 'relay', 'tubes', 'tiles', 'flow', 'glow'],
+    'nocturne', { video: 'snare', phosphor: 'keys', relay: 'tape', tubes: 'drone', tiles: 'hall', flow: 'surge' },
+  ),
+  'Low Battery, High Water': cast(
+    ['sails', 'neonSunset', 'pixelgrade', 'head', 'horizon', 'see', 'grade', 'glow'],
+    'syncopation', { sails: 'fills', neonSunset: 'attack', pixelgrade: 'sweep', head: 'surge', horizon: 'hall', see: 'bubbles' },
+  ),
+  'The Sysop Breaks In': cast(
+    ['eyes', 'code', 'glyphs', 'mask', 'fang', 'glazeplate', 'head', 'glow'],
+    'syncopation', { eyes: 'vowels', code: 'breaks', glyphs: 'keys', mask: 'tape', fang: 'chant', glazeplate: 'hall', head: 'surge' },
+  ),
+  'Postcard, Second Printing': cast(
+    ['dots', 'press', 'ink', 'hotink', 'head', 'horizon', 'grade', 'glow'],
+    'orbit', { dots: 'rings', ink: 'pluck', hotink: 'bells', head: 'surge', horizon: 'distance' },
+  ),
+  'Nine Hours per Frame': cast(
+    ['temple', 'floor', 'orbsize', 'lift', 'skin', 'flow', 'grade', 'glow'],
+    'duet', { temple: 'bells', floor: 'keys', orbsize: 'hall', skin: 'choir', flow: 'surge' },
+  ),
+
+  // Under New Management
+  'No Lifeguard on Duty': cast(
+    ['moss', 'vines', 'closeflow', 'sun', 'longlight', 'pollen', 'fog', 'glow'],
+    'breath', { moss: 'choir', vines: 'answers', closeflow: 'surge', sun: 'rings', longlight: 'hall', pollen: 'bubbles' },
+  ),
+  'A Quorum of Frogs': cast(
+    ['focus', 'rainpool', 'shore', 'veil', 'sun', 'grass', 'closeflow', 'glow'],
+    'duet', { focus: 'crickets', rainpool: 'bubbles', shore: 'hall', veil: 'rings', sun: 'birds', closeflow: 'surge' },
+  ),
+  'Macaws Hold Court': cast(
+    ['birds', 'wings', 'threads', 'sun', 'vines', 'moss', 'spray', 'glow'],
+    'syncopation', { birds: 'macaw', wings: 'canopy', threads: 'surge', sun: 'rings', vines: 'answers', spray: 'hall' },
+  ),
+  'Autumn Takes the Floor': cast(
+    ['wind', 'autumn', 'head', 'grass', 'sun', 'longlight', 'stone', 'glow'],
+    'nocturne', { wind: 'choir', autumn: 'bubbles', head: 'surge', longlight: 'hall' },
+  ),
+  'The Grid Came Back Green': cast(
+    ['flies', 'vines', 'threads', 'fog', 'pool', 'moss', 'night', 'glow'],
+    'orbit', { flies: 'crickets', vines: 'choir', threads: 'surge', fog: 'distance', pool: 'bubbles' },
+  ),
+  'The Thaw Hasn’t Decided': cast(
+    ['icesignal', 'ice', 'focus', 'slow', 'sun', 'dewdrop', 'dusk', 'glow'],
+    'breath', { icesignal: 'bells', ice: 'rings', focus: 'hall', slow: 'ebb' },
+  ),
+  'The Only Warm Thing': cast(
+    ['orbsize', 'glassorb', 'prismorb', 'gloworb', 'fan', 'snow', 'pool', 'glow'],
+    'negative', { orbsize: 'vowels', glassorb: 'hall', prismorb: 'decay', snow: 'ebb' },
+  ),
+  'One Thousandth of a Second': cast(
+    ['twist', 'orbsize', 'satellites', 'join', 'ring', 'glassorb', 'rim', 'glow'],
+    'nocturne', { twist: 'focus', satellites: 'rings', join: 'distance', ring: 'weave' },
+  ),
+  'Turn the Glass Over': cast(
+    ['pinch', 'twist', 'icesignal', 'flow', 'sun', 'horizon', 'mist', 'glow'],
+    'orbit', { pinch: 'reverse', twist: 'choir', icesignal: 'bells', mist: 'hall' },
+  ),
+  'What the Ice Was Keeping': cast(
+    ['flow', 'orbsize', 'glassorb', 'splitlight', 'silverorb', 'kick', 'see', 'glow'],
+    'surge', { flow: 'surge', orbsize: 'pluck', splitlight: 'bells', kick: 'bubbles', see: 'rings' },
+  ),
+
+  // The Weather Takes a Bow
+  'The Glass Is Falling': cast(
+    ['spillway', 'rainpool', 'hazeair', 'stone', 'channels', 'sun', 'dusk', 'glow'],
+    'breath', { spillway: 'surge', rainpool: 'bubbles', hazeair: 'choir', stone: 'strikes' },
+  ),
+  'The Field Leans In': cast(
+    ['wind', 'grass', 'rain', 'wave', 'kick', 'longlight', 'horizon', 'dusk'],
+    'syncopation', { wind: 'choir', grass: 'keys', rain: 'rings', kick: 'surge' },
+  ),
+  'Thunder on Three': cast(
+    ['lightning', 'forks', 'rain', 'head', 'fog', 'hazeair', 'night', 'glow'],
+    'syncopation', { lightning: 'breaks', rain: 'accent', head: 'surge', fog: 'hall' },
+  ),
+  'The Second Arch': cast(
+    ['bow', 'doublearc', 'cone', 'rain', 'airfall', 'see', 'sun', 'glow'],
+    'orbit', { bow: 'choir', doublearc: 'bells', rain: 'rings', airfall: 'surge', see: 'hall' },
+  ),
+  'Sky Left on the Floor': cast(
+    ['rainpool', 'spill', 'polish', 'colour', 'sun', 'horizon', 'mist', 'glow'],
+    'nocturne', { rainpool: 'hall', spill: 'surge', polish: 'keys', sun: 'answers', mist: 'rings' },
+  ),
+
+  // Everything Under the Boat
+  'A Boat on Nothing': cast(
+    ['see', 'shoal', 'reef', 'prism', 'flow', 'spray', 'sun', 'glow'],
+    'breath', { see: 'drone', shoal: 'bubbles', prism: 'trails', flow: 'surge' },
+  ),
+  'High Water on Lamp Street': cast(
+    ['signal', 'inlay', 'longlight', 'flow', 'burnish', 'mist', 'dusk', 'glow'],
+    'nocturne', { signal: 'choir', longlight: 'bubbles', flow: 'surge', mist: 'distance' },
+  ),
+  'Too Big to Notice Us': cast(
+    ['fins', 'shoal', 'reef', 'see', 'key', 'flow', 'froth', 'glow'],
+    'orbit', { shoal: 'bubbles', reef: 'hall', flow: 'surge' },
+  ),
+  'The Oldest Jellyfish': cast(
+    ['threads', 'reef', 'shoal', 'see', 'lacefall', 'mist', 'shade', 'glow'],
+    'duet', { threads: 'bells', reef: 'choir', shoal: 'keys', see: 'bubbles', mist: 'distance' },
+  ),
+  'Air, With Morning in It': cast(
+    ['fog', 'signal', 'pool', 'flow', 'mist', 'sun', 'dusk', 'glow'],
+    'breath', { fog: 'distance', signal: 'drone', flow: 'surge', sun: 'birds' },
+  ),
+
+  // A House Without a Roof
+  'The Low Ceiling of Morning': cast(
+    ['globe', 'rings', 'moon', 'planet', 'flow', 'fog', 'hazeair', 'glow'],
+    'breath', { globe: 'choir', rings: 'keys', moon: 'rings', planet: 'sweep', flow: 'surge', fog: 'distance' },
+  ),
+  'Compass and Straightedge': cast(
+    ['halo', 'arcs', 'sun', 'flow', 'longlight', 'horizon', 'hazeair', 'glow'],
+    'duet', { halo: 'keys', arcs: 'bells', flow: 'surge', longlight: 'hall', horizon: 'strikes' },
+  ),
+  'The Gate Keeps Its Appointment': cast(
+    ['fill', 'hazeair', 'dusk', 'notches', 'flow', 'longlight', 'horizon', 'glow'],
+    'negative', { fill: 'crickets', hazeair: 'choir', dusk: 'vowels', notches: 'answers', flow: 'ebb', horizon: 'sweep' },
+  ),
+  'The Other Half of the Arch': cast(
+    ['globe', 'planet', 'stars', 'wirefall', 'longlight', 'horizon', 'mono', 'glow'],
+    'nocturne', { globe: 'chant', planet: 'choir', wirefall: 'ebb', longlight: 'distance', horizon: 'accent' },
+  ),
+  'Fan Vault, Unfinished': cast(
+    ['twist', 'wave', 'cosmic', 'head', 'key', 'longlight', 'lamps', 'glow'],
+    'orbit', { twist: 'attack', wave: 'hall', cosmic: 'choir', head: 'surge', key: 'rings', lamps: 'chant' },
+  ),
+
+  // The Water Clocks In
+  'Flood by Appointment': cast(
+    ['spillway', 'white', 'stone', 'hazeair', 'longlight', 'horizon', 'sun', 'glow'],
+    'surge', { spillway: 'surge', white: 'breaks', stone: 'hall', hazeair: 'drone' },
+  ),
+  'Swimming Lessons for Stones': cast(
+    ['skip', 'fan', 'ripples', 'stonewake', 'chute', 'shore', 'sun', 'glow'],
+    'syncopation', { skip: 'strikes', fan: 'breaks', ripples: 'bubbles', chute: 'surge' },
+  ),
+  'The Wheel Strikes Twelve': cast(
+    ['wheel', 'see', 'fog', 'wind', 'shade', 'flare', 'sun', 'glow'],
+    'duet', { wheel: 'rings', see: 'bubbles', fog: 'hall', wind: 'drone' },
+  ),
+  'Each Skip a Lantern': cast(
+    ['skip', 'stonewake', 'ringskip', 'pool', 'pinch', 'night', 'haze', 'glow'],
+    'breath', { skip: 'accent', stonewake: 'choir', night: 'crickets', haze: 'hall' },
+  ),
+  'Overtime at the Outfall': cast(
+    ['whirl', 'spillway', 'rim', 'lamps', 'wakes', 'mist', 'horizon', 'glow'],
+    'orbit', { whirl: 'drone', spillway: 'surge', wakes: 'breaks', mist: 'distance' },
+  ),
+
+  // Colourfast
+  'One Red Stitch': cast(
+    ['inkfeed', 'inkweave', 'fog', 'mist', 'closeflow', 'horizon', 'longlight', 'glow'],
+    'breath', { inkfeed: 'bubbles', fog: 'choir', mist: 'ebb', horizon: 'hall' },
+  ),
+  'Endpapers for a Flood': cast(
+    ['inkfeed', 'inkweave', 'inkshift', 'inkpool', 'river', 'inkveil', 'closeflow', 'glow'],
+    'duet', { inkfeed: 'pluck', inkweave: 'weave', river: 'accent', closeflow: 'surge' },
+  ),
+  'Rinse Until Blue': cast(
+    ['cellwall', 'seedwash', 'wind', 'veil', 'flow', 'mist', 'stone', 'glow'],
+    'nocturne', { cellwall: 'choir', seedwash: 'bubbles', flow: 'surge', mist: 'distance' },
+  ),
+  'Ribbon Candy, Still Warm': cast(
+    ['inkfeed', 'inkweave', 'inkshift', 'inkpool', 'inkveil', 'closeflow', 'stone', 'glow'],
+    'syncopation', { inkfeed: 'accent', inkweave: 'rings', closeflow: 'surge', stone: 'hall' },
+  ),
+  'Halftone Holiday': cast(
+    ['neonSunset', 'dots', 'press', 'ink', 'palm', 'flow', 'horizon', 'glow'],
+    'surge', { neonSunset: 'chant', dots: 'accent', palm: 'rings', flow: 'surge' },
+  ),
+  'Sodium Over the Cut': cast(
+    ['neon', 'skylinecity', 'rain', 'closeflow', 'rim', 'cityair', 'longlight', 'glow'],
+    'syncopation', { neon: 'accent', skylinecity: 'keys', closeflow: 'surge', cityair: 'tape' },
+  ),
+  'No Clocks Downstairs': cast(
+    ['rim', 'glitter', 'floor', 'orbsize', 'closeflow', 'lamps', 'gloworb', 'glow'],
+    'surge', { rim: 'accent', glitter: 'choir', orbsize: 'attack', closeflow: 'sweep', lamps: 'breaks' },
+  ),
+  'The Pier Keeps Time': cast(
+    ['signal', 'spill', 'key', 'cityair', 'fog', 'splinter', 'skylinecity', 'night'],
+    'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
+  ),
 }

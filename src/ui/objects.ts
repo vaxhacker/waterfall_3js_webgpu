@@ -1,10 +1,10 @@
 import { html, nothing } from 'lit'
 import { dropObjects } from '../sim/settings'
-import { ToolControls } from './tool-popover'
+import { ToolControls } from './tool-face'
 
 class ObjectControls extends ToolControls {
   protected override render() {
-    return html`<tool-popover instrument="Drop" heading="Objects" close-label="Close object settings" .inline=${this.inline}>
+    return html`<tool-face instrument="Drop" heading="Objects" .inline=${this.inline}>
       ${this.settings.ball === 'Stick' ? nothing : this.trace('objects')}
       ${this.select('Drop object', 'ball', dropObjects)}
       ${
@@ -23,7 +23,7 @@ class ObjectControls extends ToolControls {
         ${this.sliders('bounce', 'wake', 'buoyancy', 'gravity')}
       `
       }
-    </tool-popover>`
+    </tool-face>`
   }
 }
 customElements.define('object-controls', ObjectControls)

@@ -26,6 +26,11 @@ instrument-view {
   display: block;
 }
 
+/* The compact tool windows have one column in the live workspace. */
+.device[compact] {
+  inline-size: 376px;
+}
+
 /* K0LORS is a flex-based editor with a bounded scrollable work area. */
 .device:has(color-console) {
   inline-size: 752px;

@@ -97,6 +97,10 @@ const { outputFiles } = await build({
       export { CascadeLab } from './src/main'
       export { TourEditor } from './src/ui/tours'
       export { SceneStudio } from './src/ui/studio'
+      export { GlassMonitor } from './src/gpu/glass-monitor'
+      export { SkyMonitor } from './src/gpu/sky-monitor'
+      export { VideoMonitor } from './src/gpu/video-monitor'
+      export const labDocument = document
     `,
   },
   bundle: true,
@@ -110,13 +114,20 @@ const { outputFiles } = await build({
       const window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 }
       const requestAnimationFrame = () => 1
       const matchMedia = () => ({matches: false})
-      const document = {hidden: false, querySelector: () => null}
+      const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => null})
+      class IntersectionObserver {
+        constructor(report) { this.report = report }
+        observe(target) {
+          target.intersect = showing => this.report([{target, isIntersecting: showing, intersectionRatio: +showing}])
+        }
+        unobserve(target) { delete target.intersect }
+      }
       const customElements = {define() {}}
       const location = {protocol: 'file:'}
     `,
   },
 })
-const { CascadeLab, TourEditor, SceneStudio } = await import(
+const { CascadeLab, TourEditor, SceneStudio, GlassMonitor, SkyMonitor, VideoMonitor, labDocument } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -413,6 +424,127 @@ test('manual ticks survive skipped frames, respect the draw budget and never lea
   lab.applyScene(saved)
   lab.animate(40)
   assert.equal(steps.at(-1), 0)
+})
+
+// Keep the actual Lab and monitor clocks. Replace only the WebGPU draw.
+function displays(t) {
+  const { lab } = controller()
+  lab.camera.reducedMotion = true
+  let now = 0
+  t.mock.method(performance, 'now', () => now)
+  const draws = { stage: [], glass: [], video: [], sky: [] }
+  const glass = new GlassMonitor({}, () => {})
+  const video = new VideoMonitor({})
+  const sky = new SkyMonitor({}, () => {})
+  for (const [name, screen] of Object.entries({ glass, video, sky }))
+    screen.display.draw = () => draws[name].push(now)
+  const panorama = { width: 512 }, frame = { revision: 0, heading: 0 }
+  lab.stage.renderer.render = () => {
+    draws.stage.push(now)
+    frame.revision++
+  }
+  lab.stage.renderer.paintSky = (monitor, _camera, force) => {
+    if (frame.revision) monitor.paint(lab.device, panorama, frame, force)
+  }
+  const draw = time => {
+    now = time
+    lab.animate(time)
+  }
+  return { lab, glass, video, sky, draws, draw }
+}
+
+const windowBox = { left: 10, top: 20, right: 50, bottom: 60 }
+
+test('live edits keep the ordinary monitor cadence and glass scissor, resize and paused changes paint immediately', async t => {
+  const { lab, glass, sky, video, draws, draw } = displays(t)
+  glass.resize(120, 80, windowBox)
+  lab.watchGlass(glass)
+  lab.watchSky(sky)
+  lab.videoMonitors.add(video)
+  draw(0)
+  await Promise.resolve()
+  for (let time = 10; time <= 150; time += 10) {
+    if (time <= 100) lab.invalidate()
+    draw(time)
+  }
+  assert.equal(draws.stage.length, 16)
+  for (const name of ['glass', 'video', 'sky']) assert.deepEqual(draws[name], [0, 50, 100, 150])
+  assert.deepEqual(glass.painted, { left: 6, top: 16, right: 54, bottom: 64 })
+  lab.canvas.clientWidth = 1024
+  draw(151)
+  lab.sim.paused = true
+  lab.invalidate()
+  draw(152)
+  lab.step()
+  draw(153)
+  draw(154)
+  for (const times of Object.values(draws)) assert.deepEqual(times.slice(-3), [151, 152, 153])
+})
+
+for (const name of ['glass', 'video', 'sky']) {
+  test(`a paused camera settling between samples updates the ${name} monitor once and goes idle`, async t => {
+    const { lab, glass, sky, video, draws, draw } = displays(t)
+    if (name === 'glass') {
+      glass.resize(120, 80, windowBox)
+      lab.watchGlass(glass)
+    } else if (name === 'sky') lab.watchSky(sky)
+    else lab.videoMonitors.add(video)
+    lab.settings.smoothing = 0
+    lab.sim.paused = true
+    draw(0)
+    await Promise.resolve()
+    lab.camera.orbitBy(8, 1)
+    draw(10)
+    draw(20)
+    draw(30)
+    draw(80)
+    // Only the sky can reuse the last source after presentation.
+    assert.deepEqual(draws.stage, name === 'sky' ? [0, 10] : [0, 10, 20])
+    assert.deepEqual(draws[name], [0, 20])
+    assert.equal(lab.sim.time, 0)
+  })
+}
+
+test('a reopened monitor and moving or resized glass refresh independently of other live screens', async t => {
+  const { lab, glass, video, draws, draw } = displays(t)
+  glass.resize(120, 80, windowBox)
+  lab.watchGlass(glass)
+  const panel = Object.assign(new EventTarget(), { hasAttribute: () => false })
+  const canvas = { isConnected: true, getRootNode: () => null, closest: () => panel }
+  const disconnect = lab.watchVideo(canvas)
+  canvas.intersect(true)
+  const [screen] = lab.videoMonitors
+  screen.display.draw = video.display.draw
+  draw(0)
+  // Resize before the first glass submission has finished.
+  assert.ok(glass.resize(130, 80, windowBox))
+  draw(1)
+  await Promise.resolve()
+  draw(50)
+  assert.ok(glass.painted)
+  canvas.intersect(false)
+  assert.equal(glass.resize(130, 80, { ...windowBox, left: 9 }), false)
+  draw(51)
+  canvas.intersect(true)
+  draw(52)
+  labDocument.hidden = true
+  labDocument.dispatchEvent(new Event('visibilitychange'))
+  draw(53)
+  labDocument.hidden = false
+  labDocument.dispatchEvent(new Event('visibilitychange'))
+  draw(54)
+  draw(100)
+  assert.equal(glass.painted, undefined)
+  draw(150)
+  assert.equal(glass.painted.left, 5)
+  assert.ok(glass.resize(130, 80, { ...windowBox, right: 105 }))
+  draw(151)
+  disconnect()
+  lab.sim.paused = true
+  draw(152)
+  assert.equal(draws.stage.at(-1), 151, 'detaching a deferred monitor leaves a paused scene idle')
+  assert.deepEqual(draws.glass, [0, 1, 50, 100, 150, 151])
+  assert.deepEqual(draws.video, [0, 50, 52, 54, 100, 150])
 })
 
 test('the first automatic launch after a cut uses the arriving collision terrain', () => {

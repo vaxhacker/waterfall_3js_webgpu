@@ -7,7 +7,10 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/ui/designer-programs'
       export {designSurface} from './src/ui/designer-flow'
-    export {filaments} from './src/ui/designer-filaments'
+      export {filaments} from './src/ui/designer-filaments'
+      export {designerFrame} from './src/ui/designer-glass'
+      export {DesignerRaster} from './src/ui/designer-raster'
+      export {bindWorks} from './src/sim/headworks'
       export {projection,home,orbit,zoomAt,fit} from './src/ui/designer-view'
       export {defaults,controls} from './src/sim/settings'
       export {cascadeDefaults,envelope} from './src/sim/cascade'
@@ -127,6 +130,106 @@ test('local camera zoom retains its pointer anchor, and Fit frames the selected 
           assert.ok(p.x > 0 && p.x < w && p.y > 0 && p.y < h, program.waterfallShape)
         }
       }
+    }
+  }
+})
+
+test('the Designer skips only identical physical frames, including mutable transit and headworks', () => {
+  const settings = { ...defaults, worksEnabled: true, fallDirection: 1 }
+  const gate = { active: true, release: 7 }
+  m.bindWorks(settings, gate)
+  const transit = { cycles: 1, seconds: 2, profile: new Float32Array(16).fill(7) }
+  const view = { ...home }
+  const frame = (time = 1, probe, bank = 'Shape') =>
+    m.designerFrame(settings, bank, 640, 324, view, time, transit, probe)
+  const initial = frame()
+  assert.deepEqual(frame(2), initial, 'the scene clock cannot move a suspended strip')
+  settings.audioBeat++
+  assert.deepEqual(frame(), initial, 'unrelated automation')
+  for (const [source, key] of [
+    [transit.profile, 8], [transit, 'seconds'], [transit, 'cycles'], [gate, 'release'],
+    [view, 'yaw'], [view, 'zoom'], [settings, 'fluidity'], [settings, 'wind'], [settings, 'gasPressure'],
+    [settings, 'fallTwist'], [settings, 'jetAir'], [settings, 'jetLaunch'], [settings, 'jetDrag'],
+  ]) {
+    const before = source[key]
+    source[key]++
+    assert.notDeepEqual(frame(), initial, String(key))
+    source[key] = before
+  }
+  assert.notDeepEqual(frame(1, { x: 4, y: 9 }), initial)
+  assert.notDeepEqual(frame(1, undefined, 'Spray'), initial)
+  const fallback = (time) => m.designerFrame(settings, 'Shape', 640, 324, view, time)
+  assert.notDeepEqual(fallback(1), fallback(2))
+  settings.fallDirection = 0
+  assert.deepEqual(fallback(1), fallback(2))
+})
+
+test('a raster worker coalesces playback, releases stale frames and retires on errors or disconnect', () => {
+  const workers = []
+  const calls = []
+  class Worker {
+    constructor() {
+      workers.push(this)
+    }
+    postMessage(data, transfer) {
+      assert.equal(transfer[0], data.sheet.points.buffer)
+      assert.equal(data.width, 120)
+      assert.equal(data.height, 90)
+    }
+    send() {
+      this.onmessage({ data: { close: () => calls.push('closed') } })
+    }
+    terminate() {
+      calls.push('terminated')
+    }
+  }
+  class OffscreenCanvas {
+    transferToImageBitmap() {}
+  }
+  const previous = new Map(['window', 'Worker', 'OffscreenCanvas'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
+  const raster = new m.DesignerRaster(() => calls.push('retry'))
+  const submit = () => raster.submit({ points: new Float64Array(4) }, { width: 120, height: 90 }, () => calls.push('show'))
+  try {
+    Object.assign(globalThis, { window: globalThis, Worker, OffscreenCanvas })
+    const blocked = new m.DesignerRaster(() => calls.push('unexpected retry'))
+    globalThis.Worker = class {
+      constructor() {
+        throw new DOMException('Worker blocked by policy', 'SecurityError')
+      }
+    }
+    try {
+      const sheet = { points: new Float64Array(4) }
+      assert.equal(blocked.submit(sheet, { width: 120, height: 90 }, () => {}), false)
+      assert.equal(sheet.points.length, 4, 'synchronous fallback still owns the projection')
+      assert.equal(blocked.available, false, 'do not retry worker startup every frame')
+    } finally {
+      blocked.close()
+      globalThis.Worker = Worker
+    }
+    assert.equal(submit(), true)
+    assert.equal(raster.defer(() => calls.push('old')), true)
+    assert.equal(raster.defer(() => calls.push('latest')), true)
+    workers[0].send()
+    assert.deepEqual(calls.splice(0), ['show', 'latest', 'closed'])
+    assert.equal(submit(), true)
+    assert.equal(raster.cancel(), true, 'keyboard, drag or other direct input')
+    workers[0].send()
+    assert.deepEqual(calls.splice(0), ['closed'])
+    assert.equal(submit(), true)
+    assert.equal(workers.length, 1)
+    raster.close()
+    assert.equal(submit(), true, 'reopened')
+    workers[0].send()
+    assert.deepEqual(calls.splice(0), ['terminated', 'closed'])
+    workers[1].onerror({ preventDefault() {} })
+    assert.deepEqual(calls.splice(0), ['terminated', 'retry'])
+    assert.equal(submit(), false, 'stay on the synchronous renderer')
+    assert.equal(workers.length, 2)
+  } finally {
+    raster.close()
+    for (const [key, descriptor] of previous) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete globalThis[key]
     }
   }
 })

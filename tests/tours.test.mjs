@@ -70,6 +70,22 @@ const example = {
   ],
 }
 
+test('Last Call at the Pier stays on the waterfront and lands every cut on a bar', () => {
+  const night = tours.find(t => t.name === 'Last Call at the Pier')
+  const locations = ['Sodium Over the Cut', 'No Clocks Downstairs', 'The Pier Keeps Time']
+  assert.ok(night?.loop)
+  assert.deepEqual([...new Set(night.cues.map(c => c.scene))], locations)
+  assert.equal(night.cues.length, 8)
+  const { total, intervals } = tourTiming(night)
+  const bar = 240 / 128
+  assert.equal(total, 64 * bar)
+  for (const { cue, end } of intervals) {
+    const release = cue.mode === 'Cut' ? cue.cutRelease ?? 0 : 0
+    assert.equal(cueSettings(cue, preset(0)).tempo, 128)
+    assert.ok(Math.abs((end - release) / bar - Math.round(end / bar)) < 1e-8)
+  }
+})
+
 test('manual presentation holds animated scenes and plays the programmed exit on advance', () => {
   const player = new TourPlayer(example, true)
   const track = new SlideTrack()

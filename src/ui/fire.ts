@@ -2,40 +2,15 @@ import { html, nothing } from 'lit'
 import { Color } from 'three'
 import { fireDynamics } from '../sim/environment'
 import { coalKelvin, fireBend, fireChroma, fireRecipes } from '../sim/fire'
-import { defaults, shelters, type Parameter } from '../sim/settings'
+import { shelters } from '../sim/settings'
 import { quenchEnergy } from '../sim/thermal'
+import { fireBase, fireGroups as controls, fireTint } from './campfire-design'
 import { emit, SettingsPanel } from './fields'
 import { icon } from './icons'
 import './preset-picker'
 import './settings-details'
 import controlStack from './styles/control-stack.css'
 import fireStyles from './styles/fire.css'
-
-const controls = {
-  bed: ['flame', 'flameRadius', 'fuelLoad', 'flameSplit', 'flameTaper', 'flameEdge'],
-  flow: [
-    'fireDraft',
-    'flameSpeed',
-    'flameTwist',
-    'fireCurl',
-    'fireEddy',
-    'flameBreakup',
-    'flicker',
-    'flickerRate',
-  ],
-  heat: ['warmth', 'coreBoost', 'tipCooling', 'coalHeat', 'blueBase', 'fireDensity', 'flameGlow', 'coalGlow'],
-  light: ['firePower', 'bedLight', 'fireSoftness'],
-  sparks: ['embers', 'sparkSpeed', 'sparkDrag', 'sparkSize', 'sparkTrail', 'sparkCooling'],
-  smoke: ['smoke', 'smokeLift', 'smokeAngle'],
-} as const satisfies Record<string, readonly Parameter[]>
-
-// Start each recipe from the same fire, regardless of which was tried last.
-// Keep scene wind, shelter, Color studio and water settings independent.
-const initial = Object.fromEntries(
-  Object.values(controls)
-    .flat()
-    .map((key) => [key, defaults[key]]),
-)
 
 function sample(label: string, kelvin: number) {
   const hex = new Color(...fireChroma(kelvin)).getHexString()
@@ -69,11 +44,11 @@ export class FireControls extends SettingsPanel {
           : nothing
       }
       <small>Recipes light the fire. The estimates below assume dry logs.</small>
-      <preset-picker subject="Campfire recipes" .recipes=${fireRecipes} .base=${initial} .settings=${s}>
+      <preset-picker subject="Campfire recipes" .recipes=${fireRecipes} .base=${fireBase} .settings=${s}>
         <button
           type="button"
           aria-label="Reset fire sliders"
-          @click=${() => this.tune({ ...initial })}
+          @click=${() => this.tune({ ...fireBase })}
           data-tip="Restore the fire sliders without changing the switch, shelter, tint or water."
         >
           ${icon('reset', 14)} Reset
@@ -113,7 +88,7 @@ export class FireControls extends SettingsPanel {
       <settings-details heading="Firelight &amp; tint">
         ${this.sliders(...controls.light)}
         <small>Color studio shares these settings. Set Fire tint to zero for natural flame colors.</small>
-        ${this.sliders('tintFireAmount', 'tintFireHue', 'tintFireSaturation', 'tintFireLightness')}
+        ${this.sliders(...fireTint)}
       </settings-details>
       <settings-details heading="Sparks &amp; smoke">
         ${this.sliders(...controls.sparks, ...controls.smoke)}

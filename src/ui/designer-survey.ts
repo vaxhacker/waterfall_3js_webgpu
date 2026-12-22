@@ -11,7 +11,7 @@ import {
   type Surface,
 } from './designer-view'
 
-type Painter = CanvasRenderingContext2D
+type Painter = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 export type Probe = { lane: number; t: number; slot: number; distance: number }
 const cyan = '#91f8ee'
 const amber = '#ffcb82'
@@ -25,7 +25,7 @@ function edge(ctx: Painter, a: Pixel, b: Pixel) {
 
 /** The inspection volume is in metres, independent of the screen size.
  * One centreline follows the brink and another measures forward throw. */
-export function grid(ctx: Painter, view: Projection) {
+function drawGrid(ctx: Painter, view: Projection) {
   const { project, scale, width, height } = view
   const at = (x: number, z: number, y = LIP) => project({ x, y, z })
   ctx.lineWidth = 0.7
@@ -75,6 +75,37 @@ export function grid(ctx: Painter, view: Projection) {
     )
       ctx.fillText(i === 32 ? '6.4 m' : String(i / 5), p.x - 10, p.y)
   }
+}
+
+const grids = new WeakMap<CanvasRenderingContext2D, {
+  key: number[]
+  plate?: OffscreenCanvas
+}>()
+
+/** The survey grid moves with the camera, never with the water. Cache its
+ * additive light at the canvas resolution, once the camera has settled. */
+export function grid(ctx: CanvasRenderingContext2D, view: Projection, camera: Camera) {
+  if (typeof OffscreenCanvas === 'undefined') return drawGrid(ctx, view)
+  const { width, height } = ctx.canvas
+  const previous = grids.get(ctx)
+  const key = [width, height, view.width, view.height, view.cx, view.cy, view.scale, camera.yaw, camera.pitch]
+  if (!previous || key.some((n, index) => n !== previous.key[index])) {
+    grids.set(ctx, { key })
+    return drawGrid(ctx, view)
+  }
+  if (!previous.plate) {
+    const plate = new OffscreenCanvas(width, height)
+    const pen = plate.getContext('2d', { willReadFrequently: true })
+    if (!pen) return drawGrid(ctx, view)
+    pen.scale(width / view.width, height / view.height)
+    pen.globalCompositeOperation = 'lighter'
+    drawGrid(pen, view)
+    previous.plate = plate
+  }
+  ctx.save()
+  ctx.resetTransform()
+  ctx.drawImage(previous.plate, 0, 0)
+  ctx.restore()
 }
 
 function ruler(ctx: Painter, view: Projection) {

@@ -23,6 +23,8 @@ Someone should be able to predict the effect before clicking, even in a monochro
 | Intent | Control and behavior |
 | --- | --- |
 | Open or return | A named window launcher shows its open state. A path link names its destination and focuses it. Opening an editor preserves the scene, playback and input permissions. |
+| Select a water tool | A tap selects the tool. A hold selects it and opens the editor. Cancel on movement, Escape or pointer loss. Opening the editor through Apps leaves the current tool alone. |
+| Save a favorite | A star changes only the saved list for that library. Keep the menu open and the scene untouched. Tapping a star on a phone keeps the keyboard closed. |
 | Change view | Tabs share one area. Mark the active tab with an underline. Selecting it again keeps it open. Give folding a separate affordance. |
 | Choose what to edit | Outline the selected strip, material, band or stop. Repeat its name in the editor. Selection alone changes no picture, sound, mapping or undo history. |
 | Change a value | Use a fader or knob with value, unit and precise entry. A labeled switch shows its present On or Off state. A mode field displays the current value. |

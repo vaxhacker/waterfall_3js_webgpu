@@ -1,3 +1,4 @@
+import { watchStack } from './window-stack'
 import { titleStripes } from './title-stripes'
 import { icon } from './icons'
 import { html, nothing, type ReactiveController, type ReactiveControllerHost } from 'lit'
@@ -21,6 +22,7 @@ export class WindowMotion implements ReactiveController {
   private readonly stripes: ReturnType<typeof titleStripes>
 
   private panel: HTMLElement | undefined
+  private leaveStack: (() => void) | undefined
 
   constructor(
     host: WindowHost,
@@ -33,8 +35,13 @@ export class WindowMotion implements ReactiveController {
 
   hostConnected() {
     window.addEventListener('resize', this.fit)
-    if (!this.panelSelector) this.bind(this.host)
-    else this.hostUpdated()
+    // A window and the Simulation inspector share the desktop backdrop.
+    // A movable part inside another control (the probe) owns no glass.
+    if (this.panelSelector) this.hostUpdated()
+    else {
+      this.leaveStack = watchStack(this.host)
+      this.bind(this.host)
+    }
   }
   private bind(panel?: HTMLElement) {
     if (panel === this.panel) return
@@ -49,6 +56,8 @@ export class WindowMotion implements ReactiveController {
   }
   hostDisconnected() {
     window.removeEventListener('resize', this.fit)
+    this.leaveStack?.()
+    this.leaveStack = undefined
     this.bind()
   }
   focus() {

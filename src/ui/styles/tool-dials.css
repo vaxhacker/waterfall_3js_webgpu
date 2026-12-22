@@ -3,29 +3,16 @@
   min-width: 0;
 }
 :host(:not([inline])) {
-  position: absolute;
-  width: min(372px, 100vw - 18px);
-  bottom: calc(100% + 11px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 3;
+  width: 100%;
   --popup-gap: 9px;
   --popup-pad: 11px;
-  --popup-height: min(482px, 100dvh - 163px);
   --knob: 53px;
-}
-@media (min-width: 810px) {
-  :host(:not([inline])) {
-    left: calc(50% + var(--pull, 0px));
-    max-width: calc(100vw - 36px);
-  }
 }
 @media (max-width: 380px) {
   :host(:not([inline])) { --popup-pad: 8px; --knob: 46px; }
 }
 @media (max-height: 520px) {
   :host(:not([inline])) {
-    --popup-height: max(134px, 100dvh - 115px);
     --popup-gap: 7px;
     --popup-pad: 8px;
     --knob: 44px;
@@ -49,7 +36,7 @@ tool-trace { height: clamp(103px, 17dvh, 148px); }
   .tool-dials { column-gap: 2px; }
   .tool-dials flow-slider::part(label) { font-size: 11px; min-height: 2.3em; }
 }
-:host(:not([inline])) tool-popover > .replay {
+:host(:not([inline])) tool-face > .replay {
   min-height: 29px;
   margin: 0;
   border-radius: 4px;
@@ -57,12 +44,11 @@ tool-trace { height: clamp(103px, 17dvh, 148px); }
   border: 1px solid var(--aqua);
   font-weight: 650;
 }
-:host(:not([inline])) tool-popover > .replay:hover {
+:host(:not([inline])) tool-face > .replay:hover {
   background: var(--aqua);
   color: #081320;
 }
 
 @media (max-width: 660px) and (min-height: 521px) {
-  :host(:not([inline])) { --popup-height: min(406px, 50dvh); }
   tool-trace { height: clamp(98px, 15dvh, 122px); }
 }

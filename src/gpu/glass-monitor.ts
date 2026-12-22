@@ -33,6 +33,7 @@ const offsets = array<vec2f, 32>(${ring.join(',')});
 export class GlassMonitor {
   private readonly display: InstrumentDisplay
   private last = -Infinity
+  deferred = false
   private state: 'new' | 'pending' | 'active' | 'closed' = 'new'
   private width = 0
   private height = 0
@@ -78,7 +79,9 @@ export class GlassMonitor {
   }
 
   paint(device: GPUDevice, output: GPUTexture, now: number, force: boolean) {
-    if (this.state === 'closed' || (this.state === 'pending' && !force) || (!force && now - this.last < 1000 / 24)) return
+    if (this.state === 'closed') return
+    this.deferred = !force && this.last !== -Infinity && (this.state === 'pending' || now - this.last < 1000 / 24)
+    if (this.deferred) return
     try {
       // Keep paused refreshes and moving frames valid at every position.
       const clip = force || this.moving || this.state !== 'active' ? undefined : this.region
@@ -106,6 +109,7 @@ export class GlassMonitor {
   close() {
     if (this.state === 'closed') return
     this.state = 'closed'
+    this.deferred = false
     this.painted = undefined
     this.display.close()
     this.reveal(false)

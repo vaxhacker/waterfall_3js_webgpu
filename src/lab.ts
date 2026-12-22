@@ -339,6 +339,14 @@ export class Lab {
       if (this.skyMonitor === screen) delete this.skyMonitor
     }
   }
+  // A paused camera can settle between monitor samples. Only an attached
+  // display that missed the final pose needs one last presentation texture.
+  private get monitorBehind() {
+    if (this.glass?.deferred) return true
+    for (const monitor of this.videoMonitors)
+      if (monitor instanceof VideoMonitor && monitor.deferred) return true
+    return false
+  }
   prepareZones(key: string) {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareZones(this.budget.render(this.live), key)
@@ -878,7 +886,8 @@ export class Lab {
         this.dirty ||
         resized ||
         this.camera.auto ||
-        this.capture
+        this.capture ||
+        this.monitorBehind
       ) {
         // Rapid taps can arrive between animation frames. Drain them within
         // the same 24-step budget used by real-time playback at 2× speed.
@@ -893,7 +902,9 @@ export class Lab {
           }
           this.onStats()
         }
-        const refreshSky = this.dirty || this.sim.paused
+        // A live pointer or dial can invalidate the scene every frame.
+        // Let displays keep their own cadence while the scene is running.
+        const refreshMonitors = resized || (this.sim.paused && (this.dirty || steps > 0 || !moving))
         this.dirty = false
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
         const live = renderSettings(this.settings, this.sim, this.chain)
@@ -940,11 +951,11 @@ export class Lab {
         )
         renderer.gradePreview = undefined
         renderer.gpuSample = undefined
-        if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshSky)
+        if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
-          for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshSky, this.sim.paused && !this.camera.auto)
+          for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
-        if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshSky)
+        if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
         if (logging) {
           sample = {
             atMs: performance.now(),
@@ -992,7 +1003,12 @@ export class Lab {
           // temporary Color inspection once the capture owns its pixels.
           if (this.gradePreview) this.invalidate()
         }
-      } else if (logging) this.stats.suspend()
+      } else {
+        // The sky map survives presentation. Catch up without redrawing
+        // the whole stage when only this screen missed the last pose.
+        if (this.skyMonitor?.deferred) this.renderer?.paintSky(this.skyMonitor, this.camera, true)
+        if (logging) this.stats.suspend()
+      }
       if (this.audio.enabled)
         this.audio.update(
           riverFlow(audible) * (1 - audible.freeze / 100),

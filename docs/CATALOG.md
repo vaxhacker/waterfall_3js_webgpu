@@ -74,12 +74,22 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [∞](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=7k9ry9) | 1 min 34 s | 4 | The Offshore Hours | Slow Water Radio |
 | [The Sunken Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=4gwsgb) | 1 min 24 s | 3 | The Ibis Gate | The Bronze Meridian |
 | [A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1g421vt) | 1 min 46 s | 3 | A Wizard’s Palace | Winter Orrery |
+| [One Heat](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1oy1g1n) | 3 min 34 s | 12 | Silver Before Breakfast | Silver Before Breakfast |
+| [Please Stand By](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zfnuhg) | 3 min 10 s | 11 | We Interrupt This River | We Interrupt This River |
+| [Under New Management](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=59vohy) | 3 min 15 s | 10 | No Lifeguard on Duty | No Lifeguard on Duty |
+| [Between Two Seconds](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=iin7nc) | 2 min 56 s | 9 | The Thaw Hasn’t Decided | The Thaw Hasn’t Decided |
+| [The Weather Takes a Bow](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1afco73) | 2 min 42 s | 10 | The Glass Is Falling | Sky Left on the Floor |
+| [Everything Under the Boat](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=4eiz8h) | 2 min 56 s | 10 | A Boat on Nothing | Air, With Morning in It |
+| [A House Without a Roof](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=udcpr) | 3 min 39 s | 11 | The Low Ceiling of Morning | The Low Ceiling of Morning |
+| [The Water Clocks In](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1y78px1) | 2 min 43 s | 11 | Flood by Appointment | Each Skip a Lantern |
+| [Colourfast](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=bin093) | 2 min 50 s | 12 | One Red Stitch | One Red Stitch |
+| [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) | 2 min | 8 | Sodium Over the Cut | No Clocks Downstairs |
 | [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 465 scenes across 68 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 513 scenes across 78 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -885,3 +895,101 @@ Use Find in your browser to search 465 scenes across 68 collections. Numbers mat
 | 463 | [A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g421vt) | Water | Ultra photorealistic | A crooked hat drifts below the observatory. No one answers the bell. |
 | 464 | [The Missing Astronomer](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jch3mc) | Water | Ultra photorealistic | A brass bell hangs over the brim. On the far shore the lights burn all night. |
 | 465 | [Winter Orrery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xtq3c9) | Water | Ultra photorealistic | The waterfall keeps moving under a skin of ice. |
+
+### One Heat
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 466 | [Silver Before Breakfast](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17009he) | Liquid metal | Ultra photorealistic | Six threads of silver pinch together and come apart in beads. Stay for the glass notes that answer the drips. |
+| 467 | [Where the Pennies Went](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=wh2jrl) | Liquid metal | Ultra photorealistic | Six ropes of copper pour into a wishing well and turn the whole temple green. The steel pan has the tune. |
+| 468 | [Nine Tons on the One](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=nsuvid) | Water | Ultra photorealistic | Stone and water are gray. Fire, oak and brass keep their color. The hammer lands on the first beat of every bar. |
+| 469 | [The Mountain Clears Its Throat](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=h5m2ah) | Magma | Ultra photorealistic | Lava breaks over two shelves and coughs a plume above the crown. The footbridge between them is still standing. |
+| 470 | [The Blue Part of the Flame](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=u6q7ky) | Magma | Ultra photorealistic | Molten sulfur burns blue on its way downhill. A bamboo flute takes the bend slowly. |
+
+### Please Stand By
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 471 | [We Interrupt This River](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e02m7c) | Water | Ultra photorealistic | Tape damage bends the tiled hall, and the chords warp with the same motion. A late sermon crosses the room after two bars. |
+| 472 | [Low Battery, High Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p2b1mv) | Water | Ultra photorealistic | Every eight bars the four greens give way to a pink sunset. The sails unroll, and the crushed chip tune clears with them. |
+| 473 | [The Sysop Breaks In](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10pd1sp) | Water | Ultra photorealistic | A skull in sixteen colours pours the river through its teeth. Its eyes and nose light up yellow on the kick drum. |
+| 474 | [Postcard, Second Printing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12hha9u) | Water | Comic ink | Every four bars the pink rock and blue water trade inks, and the key steps up or down a tone. Each new bar lands a little out of register. |
+| 475 | [Nine Hours per Frame](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1knxufk) | Water | Ultra photorealistic | Every eight bars a new frame begins in coarse blocks, then the picture and the sound sharpen together. Look for the valley bent into the chrome sphere. |
+
+### Under New Management
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 476 | [No Lifeguard on Duty](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=14ljo4m) | Water | Ultra photorealistic | The tiles start clean. Within half a minute moss climbs the columns and vines open in the first sun. New shoots pluck a koto as they appear. |
+| 477 | [A Quorum of Frogs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1s85vh) | Water | Ultra photorealistic | Six frogs meet on the lily pads. A steel pan speaks for two bars, then the frogs answer and the focus moves to the nearest one. |
+| 478 | [Macaws Hold Court](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g3lmfp) | Water | Ultra photorealistic | Thirty-two macaws stream between the stone rings of a jungle ballcourt. Hand drums keep time while a steel pan and a didgeridoo trade turns. |
+| 479 | [Autumn Takes the Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1waxngm) | Water | Ultra photorealistic | Low sun breaks between the columns as the leaves come down. A bamboo flute leads, a koto answers, and a rainstick stands in for dry leaves. |
+| 480 | [The Grid Came Back Green](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=zuu2e6) | Water | Ultra photorealistic | Vines cover a dead power station and their flowers come on like lamps. Crickets keep the hum going under a slow piano, and new shoots pluck a koto. |
+
+### Between Two Seconds
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 481 | [The Thaw Hasn’t Decided](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3qveuj) | Water | Ultra photorealistic | The sun has found a way in behind the frozen ledge. Watch the bead at the tip of the short icicle. It keeps the whole sunrise inside it and lets a drop go every three seconds or so, as often as the bells ring. |
+| 482 | [The Only Warm Thing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fig31b) | Water | Ultra photorealistic | Everything here is the colour of breath except one drop. The fall ends where the red glass begins and carries on upside down inside it. The drop warms from crimson to orange once every four seconds, over a soft drum and one low hummed note. |
+| 483 | [One Thousandth of a Second](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=5rtsp) | Water | Ultra photorealistic | Nothing is falling. The spiral, the drops and the echo have all been caught in the same instant, and only the camera can move. Look into the nearest drop on the stream, where the whole fall has folded into a figure eight. |
+| 484 | [Turn the Glass Over](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=oy4ku5) | Water | Ultra photorealistic | The temple hangs from its own floor and the sun sets below it. Watch the narrow waist. The water climbs, slows, stops and changes its mind, and the notes turn around with it. |
+| 485 | [What the Ice Was Keeping](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1fbarlt) | Water | Ultra photorealistic | The river is running again and one last piece of ice hangs over the crest. Look inside it. The grey cliffs are upside down, and below them the moon is still green around a small lake. The melody is the waterfall itself, let through a few narrow notes at a time. |
+
+### The Weather Takes a Bow
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 486 | [The Glass Is Falling](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1d85iyv) | Water | Ultra photorealistic | The storm is somewhere else. Its flood gets here first. |
+| 487 | [The Field Leans In](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hkbge0) | Water | Ultra photorealistic | The grass goes over first, then the waterfall. |
+| 488 | [Thunder on Three](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=opg69m) ⚡ | Water | Ultra photorealistic | The bolt lands on one. The thunder answers on three. |
+| 489 | [The Second Arch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11gng2w) | Water | Ultra photorealistic | Stone, then light, then light again in reverse. |
+| 490 | [Sky Left on the Floor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xlumft) | Water | Ultra photorealistic | The terrace starts dry. Watch the water bring the sky down. |
+
+### Everything Under the Boat
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 491 | [A Boat on Nothing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=173vq4i) | Water | Ultra photorealistic | The water is so clear that the boat seems to hang in the air. Look for its shadow on the sand, well away from the hull. |
+| 492 | [High Water on Lamp Street](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1tazq1q) | Water | Ultra photorealistic | The flood reached the lanterns and nobody put them out. Their marks keep glowing on the way down. |
+| 493 | [Too Big to Notice Us](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=151s3f4) | Water | Ultra photorealistic | Three mantas wheel under a boat with one lamp, each more than three times its length. The boat does not feel them pass. |
+| 494 | [The Oldest Jellyfish](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ve82f9) | Water | Ultra photorealistic | The fall opens like a bell at the lip and trails nine threads. Six younger ones drift in the pool below it. |
+| 495 | [Air, With Morning in It](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2s6zvf) | Water | Ultra photorealistic | The boat is back at the jetty before the fog has lifted. The lamps stay lit a little longer than they need to. |
+
+### A House Without a Roof
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 496 | [The Low Ceiling of Morning](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=17r8n3u) | Water | Ultra photorealistic | A striped planet hangs just above the pillars. Follow the small white moon and its shadow across the cloud belts. |
+| 497 | [Compass and Straightedge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qxxaih) | Water | Ultra photorealistic | The ring around the sun closes until it rests on the tallest pyramid, then opens and sinks behind all three. Two false suns flare on every downbeat. |
+| 498 | [The Gate Keeps Its Appointment](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=y8y1ty) | Water | Ultra photorealistic | The moon climbs through the gate and closes the sun. The birds stop, the crickets begin, and then the light comes back. |
+| 499 | [The Other Half of the Arch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=juum9h) | Water | Ultra photorealistic | Sunlight catches one edge of a dark planet and the lake draws the rest of the circle. One voice calls across the water and another answers. |
+| 500 | [Fan Vault, Unfinished](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=r0waur) | Water | Ultra photorealistic | The ribs are already lit and most of the stones are waiting in the air. The river has started up without them. |
+
+### The Water Clocks In
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 501 | [Flood by Appointment](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1hfhnvh) | Water | Ultra photorealistic | A gate above the canyon opens every eight bars and the flood lands on the beat. The chords run downhill with the water, then only the clock is left on dry rock. |
+| 502 | [Swimming Lessons for Stones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7y93tk) | Water | Ultra photorealistic | Five stones a bar skip down the lanes and each first touch plays the steel pan. The feed wall keeps time with one slab of water for every beat. |
+| 503 | [The Wheel Strikes Twelve](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=19z080t) | Water | Ultra photorealistic | The wheel pulls one paddle through the water on every beat. Flute, drum, shamisen and koto divide each run of twelve into three, four, five and seven, and they only land together when the next twelve begins. |
+| 504 | [Each Skip a Lantern](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11pyzqs) | Water | Ultra photorealistic | Two stones cross the pool in every bar. Each touch lights an amber ring and plays the next note up on a soft steel pan, and the second stone carries on where the first one stopped. |
+| 505 | [Overtime at the Outfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=s9pszt) | Water | Ultra photorealistic | The gate climbs four notches, two bars each. Every notch widens the bays, lifts the chord and adds a machine, until lamplit water covers the wall and the whirlpool runs flat out. |
+
+### Colourfast
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 506 | [One Red Stitch](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=11x8vdh) | Water | Ultra photorealistic | A river of white cloth hangs from pale grey peaks in soft pleats, with one red stitch for every eighth note. A wooden tick keeps the count while a bamboo flute and a koto answer each other across long rests. |
+| 507 | [Endpapers for a Flood](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1b7k4yd) | Water | Ultra photorealistic | Stand in the river while a comb draws blue, red and gold through the ivory water, one pass for every phrase of the koto. The marbling slides past your feet into green mist, and a shamisen plucks the off-beats. |
+| 508 | [Rinse Until Blue](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1pdk5i) | Water | Ultra photorealistic | Everything the sun missed stays white: bamboo, falling water and a slow flock that crosses at one bird to a beat. Lace creeps over the wet stone while a flute plays long phrases with a koto behind it. |
+| 509 | [Ribbon Candy, Still Warm](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rqa3o7) | Honey | Ultra photorealistic | Magenta, white and cobalt cords pour side by side and fold through a white basin, one bend every two beats. Steel pan plays over shamisen, wood and water taps. |
+| 510 | [Halftone Holiday](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wkh9qo) | Water | Comic ink | A flat red sun jumps on every beat behind palms, cliffs and a pool printed in solid inks. Steel pan, festival drums and a singing group share the tune. |
+
+### Last Call at the Pier
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 511 | [Sodium Over the Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15feknb) | Water | Ultra photorealistic | Rain falls on an amber canal. For one bar in every eight, somebody opens the club door. |
+| 512 | [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) | Water | Ultra photorealistic | A red curtain flares on two and four, and the mirror ball answers on one and three. The acid line takes eight bars to open. |
+| 513 | [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) | Water | Ultra photorealistic | The lamp turns in time and a beam crosses the city once a bar. A horn answers every eight. |

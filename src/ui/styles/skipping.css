@@ -1,6 +1,3 @@
-:host(:not([inline])) {
-  width: min(358px, 94vw);
-}
 .english [role='group'] {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

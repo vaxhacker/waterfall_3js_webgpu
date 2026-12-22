@@ -1,11 +1,15 @@
-import { html, nothing } from 'lit'
-import { icePrograms, skyboxEntry, sunlightPrograms } from '../sim/skybox-programs'
+import { html, nothing, type PropertyValues } from 'lit'
+import { icePrograms, skyboxEntry, sunlightPrograms, sunoKeys } from '../sim/skybox-programs'
 import { controls, skies, type Settings, type Parameter } from '../sim/settings'
 import { SettingsPanel } from './fields'
+import { orreryKeys } from './sky-bodies'
 import './preset-picker'
 import './suno-sky'
 import './suno-mark'
 import styles from './styles/suno.css'
+
+// Orrery owns manual placement, companion suns and the eclipse geometry.
+const skyFields = [...sunoKeys, ...orreryKeys]
 
 class SunoStudio extends SettingsPanel {
   static override properties = {
@@ -19,6 +23,15 @@ class SunoStudio extends SettingsPanel {
   constructor() {
     super()
     this.compactSliders = true
+  }
+
+  protected override shouldUpdate(changes: PropertyValues<this>) {
+    if (!super.shouldUpdate(changes)) return false
+    const previous = changes.get('live'), live = this.live
+    if (!previous || !live || changes.size !== 1) return true
+    // A manual step can advance the sky while its playback timer is stopped.
+    if (!this.running && live.orreryEnabled && live.orreryRate) return true
+    return skyFields.some(key => previous[key] !== live[key])
   }
 
   private field(key: Parameter, label: string = controls[key][0], dial = false) {

@@ -107,6 +107,30 @@ export async function checkSuno(page) {
     assert.equal(await status(), 'Light off')
     await apply({ sunBPower: 1, sunBSpill: 1, sunBAlt: 8 })
     assert.match(await monitor.locator('figcaption').textContent(), /Sun B 8.0°/)
+    const updates = await view.evaluate(async el => {
+      const panel = el.shadowRoot.querySelector('suno-studio')
+      const sky = panel.shadowRoot.querySelector('suno-sky')
+      let commits = 0
+      const hook = { hostUpdated() { commits++ } }
+      panel.addController(hook)
+      sky.addController(hook)
+      const route = async key => {
+        el.settings = window.model.modulate({ ...el.base, routes: { [key]: 1 } }, 1)
+        await el.updateComplete
+        await panel.updateComplete
+        await sky.updateComplete
+        return commits
+      }
+      const wind = await route('wind')
+      const changed = el.settings.wind !== el.base.wind
+      const companion = await route('sunBAlt') - wind
+      panel.removeController(hook)
+      sky.removeController(hook)
+      return { changed, wind, companion, altitude: el.settings.sunBAlt.toFixed(1) }
+    })
+    assert.deepEqual([updates.changed, updates.wind, updates.companion], [true, 0, 2])
+    assert.notEqual(updates.altitude, '8.0')
+    assert.equal(await monitor.locator('figcaption span').first().textContent(), `Sun B ${updates.altitude}°`)
     await apply({ sunBPower: 0, elevation: 38, sunlight: 1 })
     await button('Edit value · Sunlight').click()
     const entry = select('Exact value · Sunlight')
@@ -155,6 +179,10 @@ export async function checkSuno(page) {
       el.playing = true
     })
     assert.equal(await status(), 'Total eclipse')
+    await view.evaluate(el => { el.settings = { ...el.base, orreryMoonRadius: 0 } })
+    assert.notEqual(await status(), 'Total eclipse')
+    await view.evaluate(el => { el.settings = el.base })
+    assert.equal(await status(), 'Total eclipse')
     const reads = () => view.evaluate(el => el.reads)
     const held = await reads()
     await page.waitForTimeout(210)
@@ -166,8 +194,14 @@ export async function checkSuno(page) {
     await view.evaluate(el => { el.style.display = 'none' })
     await page.waitForTimeout(115)
     const hidden = await reads()
+    await view.evaluate(el => { el.settings = window.model.modulate({ ...el.base, routes: { wind: 1 } }, 1) })
     await page.waitForTimeout(215)
     assert.equal(await reads(), hidden)
+    await view.evaluate(el => { el.time = 0; el.style.display = '' })
+    await monitor.getByText('Total eclipse', { exact: true }).waitFor()
+    await view.evaluate(el => { el.playing = false })
+    await view.evaluate(el => { el.time = 50; el.settings = el.base })
+    assert.equal(await status(), 'Below horizon', 'A manual step refreshes the paused orbit')
     assert.deepEqual(await drain(), [])
   } finally {
     await view.evaluate(el => el.remove())

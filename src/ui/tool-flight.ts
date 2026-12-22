@@ -2,8 +2,9 @@ import { Vector3 } from 'three'
 import { initialDropSeed, nextDropSeed, sampleValue, pourRadius, splashRadius } from '../sim/launch-sample'
 import type { Settings, Parameter } from '../sim/settings'
 import { controls } from '../sim/settings'
-import { pourDrop, pourRate } from '../sim/pour'
-import { burstCohesion, burstVelocity } from '../sim/splash'
+import { syrupDrag } from '../sim/syrup'
+import { pourDefaults, pourDrop, pourRate } from '../sim/pour'
+import { splashDefaults, burstCohesion, burstVelocity } from '../sim/splash'
 import { skipLift, skipTurn, stoneProfiles } from '../sim/stone'
 
 export const axes = {
@@ -13,6 +14,25 @@ export const axes = {
   objects: ['radius', 'dropHeight'],
 } as const satisfies Record<string, readonly [Parameter, Parameter]>
 export type Flight = keyof typeof axes
+
+// A running modulation elsewhere in the scene creates a fresh settings object
+// at every UI sample. Repaint a stationary launch plot only for its own inputs.
+const dropletInputs = ['tension', 'viscosity', 'dropMin', 'dropMax', 'dropBias'] as const
+const flightInputs: Record<Flight, readonly (keyof Settings)[]> = {
+  objects: ['ball', 'radius', 'dropHeight'],
+  skip: [
+    'density', 'fluidity', 'force', 'viscosity', 'tension', 'skipHeight', 'skipShape', 'skipColor',
+    'skipRadius', 'skipEnglish', 'spin',
+  ],
+  pour: [...dropletInputs, 'discharge', ...(Object.keys(pourDefaults) as (keyof typeof pourDefaults)[])],
+  splash: [...dropletInputs, 'force', 'spray', 'splashSize', ...(Object.keys(splashDefaults) as (keyof typeof splashDefaults)[])],
+}
+
+export function sameFlight(kind: Flight, before: Settings, next: Settings) {
+  if (before.gravity !== next.gravity) return false
+  for (const key of flightInputs[kind]) if (before[key] !== next[key]) return false
+  return kind !== 'pour' || syrupDrag(before) === syrupDrag(next)
+}
 
 /** Relative drags start at the current values, even at nonzero minima.
  * Quantize only the result so sub-step movements accumulate. */

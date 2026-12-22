@@ -1,6 +1,10 @@
+import { betweenTwoSeconds, heldWater } from './zero-tour'
+import { everythingUnder, underCues } from './abyss-tour'
+import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-tour'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
 import { palaceScenes } from './palace-scenes'
+import { regrowthCues, regrowthScenes } from './regrowth-tour'
 import { neonTour } from './neon-tour'
 import { manchester } from './manchester'
 import { livingScore } from './living-score'
@@ -40,8 +44,15 @@ import { miniatures } from './miniatures'
 import { manitoba } from './manitoba'
 import { orchard } from './orchard'
 import { broward } from './broward'
+import { scenes as monsoonScenes, cues as monsoonCues } from './monsoon-tour'
+import { cues as roofCues, scenes as roofScenes } from './firmament-tour'
+import { headraceCues, headraceScenes } from './headrace-tour'
 import type { Settings } from './settings'
+import type { ShotMove } from './shot'
 import type { SlideOptions } from './slides'
+import { cues as oneHeatCues, scenes as oneHeat } from './crucible-tour'
+import { broadcastCues, broadcastScenes } from './broadcast-tour'
+import { scenes as dyeworksScenes, cues as dyeworksCues } from './dyeworks-tour'
 
 export interface ReelScene {
   name: string
@@ -52,8 +63,21 @@ export interface ReelScene {
   exit: SlideOptions
 }
 
+/** A directed tour can revisit a scene from another angle. Name the slider
+ * changes for that shot alone. The player resolves them against the preset. */
+export interface ReelCue extends SlideOptions {
+  scene: string
+  shot?: ShotMove
+  patch?: Partial<Settings>
+}
+export interface Reel {
+  name: string
+  scenes: ReelScene[]
+  cues?: ReelCue[]
+}
+
 // Keep each tour, its gallery category and the appended preset order together.
-export const reels = [
+export const reels: Reel[] = [
   { name: 'Committees of Manitoba', scenes: manitoba },
   { name: 'The Orchard Above the Storm', scenes: orchard },
   { name: 'Hotline Broward County', scenes: broward },
@@ -96,4 +120,14 @@ export const reels = [
   { name: '∞', scenes: infinityTour },
   { name: 'The Sunken Meridian', scenes: meridian },
   { name: 'A Wizard’s Palace', scenes: palaceScenes },
+  { name: 'One Heat', scenes: oneHeat, cues: oneHeatCues },
+  { name: 'Please Stand By', scenes: broadcastScenes, cues: broadcastCues },
+  { name: 'Under New Management', scenes: regrowthScenes, cues: regrowthCues },
+  { name: 'Between Two Seconds', scenes: heldWater, cues: betweenTwoSeconds },
+  { name: 'The Weather Takes a Bow', scenes: monsoonScenes, cues: monsoonCues },
+  { name: 'Everything Under the Boat', scenes: everythingUnder, cues: underCues },
+  { name: 'A House Without a Roof', scenes: roofScenes, cues: roofCues },
+  { name: 'The Water Clocks In', scenes: headraceScenes, cues: headraceCues },
+  { name: 'Colourfast', scenes: dyeworksScenes, cues: dyeworksCues },
+  { name: 'Last Call at the Pier', scenes: nightlineScenes, cues: nightlineCues },
 ]

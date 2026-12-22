@@ -6,6 +6,8 @@ Checked features are implemented. The notes identify the model used and the rema
 
 ## Release 1.4 previews
 
+- [x] [Campfire and the field guide](reviews/FIELD-GUIDE-32.md). Search 69 apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
+
 - [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 
 - [x] Browse [named tours](CATALOG.md#tours) and hold an opening before playing or editing it. Visits without a tour link start on a single scene.
@@ -88,7 +90,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **[Instant replay](../src/ui/replay.ts)** offers an opt-in six-second VP8 buffer, scrub, restart, slow playback and [WebM with supported simulator audio](reviews/REPLAY-19.md). **[Video export](../src/ui/recorder.ts)** offers duration, frame rate, bitrate and optional simulation audio. Encoding support varies by browser.
 - [x] **[Quality lock](../src/sim/performance.ts)** targets 24 through 144 FPS with Auto resolution and adaptive incoming morph targets. Performance shows frame time, 1% low, tempo and available GPU timestamps. Three-scene 1080p and 4K courses produce a [Waterfall Sim score](../src/sim/benchmark.ts) and downloadable results.
 - [x] **[Water contact](../renders/Contact.webp)** adds pressure-dependent foam, close-range bubbles, wave-driven wet edges and bank reflections. [Oil](../renders/Oil.webp) uses a moving film, refracted path and three spectral bands across the pool, falling sheet and droplets. There are 12 liquids.
-- [x] **Splash** adds six patterns, 13 launch controls and a dock popover. Ripples have eleven controls. Water poured or splashed on a fire [cools and extinguishes it](../renders/Quench.webp). Steam and cooling have eleven controls and the hearth can be relit.
+- [x] **Splash** adds six patterns, 13 launch controls and a movable editor. Ripples have eleven controls. Water poured or splashed on a fire [cools and extinguishes it](../renders/Quench.webp). Steam and cooling have eleven controls and the hearth can be relit.
 - [x] **Ice and stone** add crystal scale, fractures, optical depth and pool ice. Revised [Obsidian Forge, First Snow and Medieval treatments](../renders/Ice-and-fire.webp) accompany The Melt Line’s grounded ledge. Medieval has four recipes and eight dials. Search Briarfall to explore the eleven Guild classic scenes.
 - [x] **[Living water and sky](../renders/After-dark.webp)** includes multiple mushroom species, fish, rays, jellyfish, an 8K star map, eclipses, sundogs, halos and lens flare. Particles and fog cover fire sparks, ash, pollen, insects, mist and fog. [Six screensaver scenes](../renders/Desktop.webp) include articulated flying toasters.
 - [x] **[Color studio](../renders/Color.webp)** and the pinned probe edit hex, HSL and harmony across water, stone, plants, sky, fire and three tonal ranges.
@@ -168,7 +170,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] **Pour and toss** — click or hold to pour, click or flick to launch spray. Drops follow ballistic trajectories with drag, gravity and wind. Impacts disturb the pool.
 - [x] **Stone skipping** — drag to aim. A spin- and speed-dependent lift threshold, viscous losses and diminishing rebound determine successive skips. Live math reports the count.
 - [x] **[Morpheus](reviews/MORPHEUS-31.md#shape-one-transition)**. Edit a Soft or Cascade morph in the Tour Editor. Scrub the clock and see how the water, light and camera move through the join.
-- [x] **[Bottom toolbar](reviews/MORPHEUS-31.md#play-the-water)**. Open the camera, nozzle, impact, stone, object, Loupe and time controls directly from each tool. The trajectory displays use gravity and launch settings.
+- [x] **[Bottom toolbar](reviews/MORPHEUS-31.md#play-the-water)**. Tap to select, hold to select and edit, or use Apps to edit without changing tools. Time scale opens its editor directly. The trajectory displays use gravity and launch settings.
 - [x] **[Drop objects](GUIDE.md#drop-a-rubber-duck)**. Click Drop to choose a stick, cork, rubber, steel, wood, a beach ball, a blue ball, a tennis ball, a basketball, a paneled door, a crate, an oil drum or a rubber duck with a self-righting hull. Adjust radius, release height, throw speed, restitution and uplift. The immersed fraction is estimated relative to the mean free surface.
 - [x] **Body contacts and shared gravity** — stones and balls exchange impulses weighted by mass, with sphere bounds and overlap correction. Gravity changes the falls, stones, balls, thrown water, stick flight, precipitation and gravity waves. Wind, buoyancy and drag still act separately.
 - [x] **Freeze and inspect** — independently move, zoom or orbit the camera while paused. B targets the highest interactive drop when present. Six speed presets and a continuous slider cover 0.05× to 2×. Period advances one 120 Hz tick.
