@@ -21,7 +21,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [ ] **One final Astra Max pass per scene.** Use the [individual scene entries](../reviews/SCENE-FINAL.md). Listen, watch, tune and check at least six named, distinctive macro presets per scene. Include the entry and exit in every tour. Keep the earlier gallery evidence separate.
 - [ ] **Integration audit.** Follow controls through simulation, picture, sound and persistence. Review native menus on actual phones. Record approximations and untested devices separately.
 
-## Preview 32 · in review
+## Preview 32 · published
 
 [Field guide and screenshots](../reviews/FIELD-GUIDE-32.md) · All 69 previews measured at four screen sizes.
 
@@ -34,7 +34,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] **Overlapping windows.** Check the shared glass with Simulation, SCENE.EXE and Mixer. Check both stacking orders, folding, restoring, clearing the sampling layer and keeping exposed meters live.
 - [x] **Performance.** Compare [four runs in both orders](../reviews/FIELD-GUIDE-32.md#window-cost) with the same clock, wind and sound. Designer used 64–67% less main-thread time. The four-window median changed in opposite directions across runs.
 - [x] **Release checks.** 605 studio, 585 world and 91 simulation tests passed. The 27 native WebGPU suites passed across separate runs. After an intermittent failure in the native photo test, we retained its Dawn instance and adapter through shutdown and checked twelve fresh runs. Chrome covered 328 toolbar layouts, 51 themes, 30 tool layouts, 35 Performance menus and 276 previews. The actions, settings, window and catalog checks, TypeScript, production build and documentation checks passed. Lint reported 1,474 existing warnings. GPU checks used software rendering.
-- [ ] Confirm the hosted files and version.
+- [x] Verified [source 2079859](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/2079859) on [Pages 334f15a](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/334f15a). The public URL served Preview 32, build `0c271162fcabece0`. All 144 hosted files matched the release byte for byte.
 
 ## Preview 31 · published
 
