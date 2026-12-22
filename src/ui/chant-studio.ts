@@ -73,7 +73,8 @@ export class ChantStudio extends InstrumentPanel {
     if (!old || this.score.pair !== this.pair ||
         old.audioChantStyle !== s.audioChantStyle || old.audioChantPace !== s.audioChantPace ||
         old.audioTempo !== s.audioTempo || old.audioChantHarmony !== s.audioChantHarmony ||
-        old.audioChantReply !== s.audioChantReply) this.score = chantPreview(s, this.pair)
+        old.audioChantReply !== s.audioChantReply ||
+        old.audioChantPause !== s.audioChantPause) this.score = chantPreview(s, this.pair)
   }
   protected override updated() {
     this.paint()
@@ -264,6 +265,7 @@ export class ChantStudio extends InstrumentPanel {
               ${this.dial('audioChantGroup', 'Singers')}
               ${this.dial('audioChantHarmony', 'Harmony')}
               ${this.dial('audioChantReply', 'Answer')}
+              ${this.dial('audioChantPause', 'Pause')}
               ${this.dial('audioChantWidth', 'Separation')}
             </div>
           </section>

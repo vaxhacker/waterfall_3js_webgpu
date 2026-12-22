@@ -12,7 +12,7 @@ export const settingLocations:Record<string,string>={
   "Apps › Belfry": "audioBells audioBellWidth audioHammer",
   "Apps › Brïn Éo": "audioBrinScale audioBrinEnter audioBrinBows audioBrinBowsCycle audioBrinBowsAttack audioBrinFelt audioBrinFeltCycle audioBrinFeltAttack audioBrinGlass audioBrinGlassCycle audioBrinGlassAttack audioBrinSeed audioBrinDrift audioBrinTail audioBrinLight audioBrinWidth audioBrin",
   "Apps › Caldera": "magmaHeat crust magmaFront magmaFracture magmaPlate magmaPulse viscosity magmaViscosity",
-  "Apps › Chant": "audioChantStyle audioChant audioChantRegister audioChantMouth audioChantMotion audioChantBreath audioChantHarmonics audioChantVibrato audioChantPace audioChantLegato audioChantTurn audioChantGroup audioChantHarmony audioChantReply audioChantWidth",
+  "Apps › Chant": "audioChantStyle audioChant audioChantRegister audioChantMouth audioChantMotion audioChantBreath audioChantHarmonics audioChantVibrato audioChantPace audioChantLegato audioChantTurn audioChantGroup audioChantHarmony audioChantReply audioChantPause audioChantWidth",
   "Apps › Choir": "audioVowel audioChoir",
   "Apps › Chroma Flow": "dyeEnabled dyeHold dyeDose dyeWidth dyeMix dyeStir dyeDecay dyeVeins dyeOpacity dyePaper dyeFeed dyeStation dyeAcross dyeSplit dyeSweep dyePeriod dyeLead dyeInterval dyeDuration dyeAHue dyeASaturation dyeALightness dyeBHue dyeBSaturation dyeBLightness dyeCHue dyeCSaturation dyeCLightness",
   "Apps › Darkroom": "filmBypass stock filmMix filmWet iso exposure contrast halation grain grainSize grainColor filmRate sendHalationSky sendHalationStone sendHalationPlants sendHalationPool sendHalationSheet sendHalationSpray sendHalationProps",
