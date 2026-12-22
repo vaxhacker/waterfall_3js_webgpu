@@ -1,0 +1,41 @@
+:host { display: block; min-width: 0; color: #000; font: 12px/1.2 Arial, Helvetica, sans-serif; }
+div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; }
+ol { display: flex; flex-wrap: wrap; gap: 2px 4px; margin: 0; padding: 0; list-style: none; }
+button { appearance: none; border: 0; border-radius: 0; font: inherit; color: inherit; cursor: pointer; }
+.stage {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 6px 2px 2px;
+  background: none;
+}
+.stage:hover { text-decoration: underline; }
+.stage[aria-current="step"] { font-weight: 700; }
+b {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 11px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #000;
+}
+[aria-current="step"] b { color: #fff; background: #800000; }
+.move { display: flex; }
+.move button {
+  min-width: 68px;
+  min-height: 25px;
+  background: var(--desk-paper, silver);
+  box-shadow: var(--desk-button);
+}
+.move button:active { box-shadow: var(--desk-field); }
+.move button:disabled { color: #808080; text-shadow: 1px 1px #fff; cursor: default; }
+:focus-visible { outline: 1px dotted #000; outline-offset: -4px; }
+@media (forced-colors: active) {
+  .move button { border: 1px solid ButtonBorder; }
+}
+@media (pointer: coarse) {
+  .stage, .move button { min-height: 34px; }
+}

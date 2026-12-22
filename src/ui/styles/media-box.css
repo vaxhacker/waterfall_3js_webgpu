@@ -1,0 +1,7 @@
+:host { display: block; min-width: 0; color: #000; font: 12px/1.35 Arial, Helvetica, sans-serif; }
+figure { margin: 0; padding: 6px; background: var(--desk-paper, silver); box-shadow: var(--desk-bevel); }
+.picture { position: relative; overflow: hidden; background: #000; box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff, -1px -1px 0 2px #808080; margin: 2px; }
+figcaption { padding: 7px 3px 6px; }
+.keys { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.keys:empty { display: none; }
+.pages { display: flex; align-items: center; gap: 5px; margin-left: auto; white-space: nowrap; }

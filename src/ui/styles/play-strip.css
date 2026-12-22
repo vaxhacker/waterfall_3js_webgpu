@@ -1,0 +1,19 @@
+:host {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  color: #000;
+  font: 12px/1.2 Arial, Helvetica, sans-serif;
+}
+track-bar { flex: 1; margin-inline: 7px; }
+.text {
+  min-width: 78px;
+  box-sizing: border-box;
+  padding: 3px 6px 2px;
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: var(--desk-field-bg, #fff);
+  box-shadow: var(--desk-field);
+}

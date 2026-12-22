@@ -1,0 +1,72 @@
+:host {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+  color: #000;
+  background: var(--desk-paper, silver);
+  box-shadow: var(--desk-bevel), 6px 7px 0 #00000059;
+}
+.page {
+  position: relative;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #fffdf2;
+  box-shadow: var(--desk-field);
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 2px 0 0 2px;
+  padding: 9px 16px 10px;
+  color: #fff;
+  background: linear-gradient(90deg, #14226e, #17608a 55%, #4a9aa8);
+  border-bottom: 2px solid #0a1140;
+}
+header pixel-icon { --icon: 32px; }
+header span { display: block; font: 700 12px/1.2 Arial, Helvetica, sans-serif; color: #ffe9a0; }
+h2 {
+  margin: 0;
+  font: 700 31px/1.12 "Palatino Linotype", Palatino, "Book Antiqua", "URW Palladio L", "Goudy Bookletter 1911", Georgia, "Times New Roman", serif;
+  text-shadow: 2px 2px #04103c;
+  text-wrap: balance;
+}
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) 316px; gap: 20px; padding: 14px 14px 4px 20px; }
+article, .sources { font: 17px/1.47 "Times New Roman", Times, "Liberation Serif", serif; }
+.lead { font-size: 19px; line-height: 1.4; color: #23235c; margin: 0 0 12px; }
+p { margin: 0 0 11px; max-width: 68ch; }
+h3 {
+  margin: 17px 0 5px;
+  font: 700 20px/1.2 "Times New Roman", Times, "Liberation Serif", serif;
+  color: #7a1212;
+  scroll-margin-top: 12px;
+}
+h3:focus { outline: none; }
+.technical { margin-top: 20px; padding-top: 2px; border-top: 3px double #7a1212; }
+aside { display: grid; gap: 13px; align-content: start; min-width: 0; }
+aside h3 { margin-top: 0; }
+a { color: #0000c8; text-decoration: underline; cursor: pointer; }
+a:hover { color: #c00000; }
+a:focus-visible { outline: 1px dotted #000; outline-offset: 2px; }
+aside ul { margin: 0; padding: 0; list-style: none; font: 13px/1.3 Arial, Helvetica, sans-serif; }
+aside li { padding: 4px 0 4px 17px; position: relative; }
+aside li::before { content: ''; position: absolute; left: 3px; top: 8px; width: 7px; height: 7px; background: #17608a; box-shadow: inset 1px 1px #7cc8dc, inset -1px -1px #06283c; }
+.sources { padding: 0 20px 18px; font-size: 15px; }
+.sources ol { margin: 0; padding-left: 26px; }
+.sources li { padding: 2px 0; overflow-wrap: anywhere; }
+@container book (max-width: 860px) {
+  :host { grid-template-columns: minmax(0, 1fr); }
+  outline-list { display: none; }
+}
+@container book (max-width: 700px) {
+  :host { padding: 4px; }
+  .columns { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  header { padding: 8px 12px; }
+  h2 { font-size: 25px; }
+}

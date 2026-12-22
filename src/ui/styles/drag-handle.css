@@ -1,0 +1,26 @@
+:host { display: block; pointer-events: none; }
+.grip {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  pointer-events: auto;
+  background: var(--desk-paper, silver);
+  box-shadow: var(--desk-button), 0 0 0 1px #fff, 2px 3px 3px #0008;
+}
+svg { position: absolute; inset: 1px; width: 20px; height: 20px; transform: rotate(var(--turn)); fill: #000; }
+input {
+  position: absolute;
+  inset: -11px;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+input:active { cursor: grabbing; }
+.grip:has(:focus-visible) { outline: 2px solid #000; outline-offset: 2px; box-shadow: var(--desk-button), 0 0 0 5px #ff0; }
+@media (forced-colors: active) {
+  .grip { border: 2px solid Highlight; }
+}

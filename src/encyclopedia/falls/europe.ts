@@ -1,0 +1,725 @@
+import type { Fall } from '../entry'
+
+const skogafoss: Fall = {
+  id: 'skogafoss',
+  title: 'Skógafoss',
+  subject: 'falls',
+  summary: 'A straight curtain over an old sea cliff, with a legend of gold behind it.',
+  place: 'Skógar, South Iceland',
+  region: 'europe',
+  at: [63.532, -19.511],
+  river: 'Skógá',
+  height: [60, 62],
+  width: [15, 30],
+  notes: { width: 'Iceland’s Environment Agency gives 25 m on one page and 15 m in its management plan.' },
+  kind: 'Curtain',
+  rock: 'Basalt and palagonite tuff',
+  names: 'Translated as “the forest waterfall”',
+  text: [
+    {
+      title: 'Off the old coast',
+      text: [
+        'The cliff was once the shore. At the end of the ice age the flat land in front of it lay under the sea. The river still drops 60 m off the edge, but the sea has gone.',
+        'The Skógá rises on the pass between the Eyjafjallajökull and Mýrdalsjökull glaciers. It has many more falls on the way down, over 20 by one count and over 30 by another. A path follows them up from the top of Skógafoss.',
+      ],
+    },
+    {
+      title: 'The chest behind the fall',
+      text: [
+        'A folk tale in Jón Árnason’s collection of the 1860s says that the settler Þrasi Þórólfsson hid a chest of gold under the fall. Around 1600, the tale goes on, men got a hook through the ring on its side. Only the ring came away.',
+        'A ring said to be that one hung for years on the church door at Skógar. It is now in the museum there.',
+      ],
+    },
+    {
+      title: 'Birds, fish and visitors',
+      text: [
+        'Fulmars nest on the cliffs on both sides. Salmon and trout run up the river as far as they can.',
+        'About 555,000 foreign visitors came in 2015, up from 147,000 seven years before. The heath above was so worn that a new path was laid to spare it. The fall has been a protected natural monument since 1987.',
+      ],
+    },
+    {
+      title: 'Spray and ice',
+      text: [
+        'On sunny days the spray in front often carries a [bow](spray-bow). In winter the same spray builds ice at the foot and on the walls.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Skógafoss](scene:Skógafoss) is an interpretation. It has the dense, even curtain and a green cliff, with the sun low on the spray.',
+      ],
+    },
+  ],
+  diagram: 'bow',
+  scenes: ['Skógafoss'],
+  see: ['seljalandsfoss', 'spray-bow', 'gullfoss', 'names', 'dettifoss'],
+  sources: [
+    { title: 'About the area (Skógafoss)', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/skogafoss/about-the-area/' },
+    { title: 'Stjórnunar- og verndaráætlun Skógafoss', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/library/Skrar/Stj%c3%b3rnunar-%20og%20verndar%c3%a1%c3%a6tlun-Sk%c3%b3gafoss.pdf' },
+    { title: 'Waterfalls of the South Coast', publisher: 'Visit South Iceland', url: 'https://www.south.is/en/travel-info/newsblog/explore-the-waterfalls-of-the-south-coast-of-iceland' },
+    { title: 'Skogafoss Waterfall in South Iceland (geosite)', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/geosites/geology-culture/skogafoss/' },
+    { title: 'Best Waterfalls to Visit in Katla UNESCO Global Geopark', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/blog/best-waterfalls-to-visit-in-katla-unesco-global-geopark/' },
+    { title: 'Þrasi\'s Ring', publisher: 'Skógar Museum (Skógasafn)', url: 'https://www.skogasafn.is/skogar-museum/artifacts/%C3%BErasis-ring' },
+    { title: 'Culture and history (Skógafoss)', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/skogafoss/culture-and-history' },
+    { title: 'Auglýsing um náttúruvætti, Stjórnartíðindi B nr. 477/1987', publisher: 'Ministry of Education (Iceland), official gazette', url: 'https://www.ust.is/library/Skrar/Einstaklingar/Fridlyst-svaedi/Auglysingar/skogafoss_477_1987.pdf' },
+    { title: 'Skógafoss', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/skogafoss' },
+    { title: 'Your Guide to Iceland\'s Waterfalls', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
+    { title: 'Skógafoss, Iceland', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Skogafoss-14730' },
+  ],
+}
+
+const dettifoss: Fall = {
+  id: 'dettifoss',
+  title: 'Dettifoss',
+  subject: 'falls',
+  summary: 'Gray glacier water in a canyon cut by three great floods.',
+  place: 'Vatnajökull National Park, Northeast Iceland',
+  region: 'europe',
+  at: [65.815, -16.384],
+  river: 'Jökulsá á Fjöllum',
+  height: [44, 45],
+  width: 100,
+  flow: 200,
+  notes: { flow: 'The usual figure. About 100 in winter and 400 in August. It reached about 700 on 31 August 2021.' },
+  kind: 'Curtain',
+  rock: 'Layers of basalt lava',
+  text: [
+    {
+      title: 'A river of meltwater',
+      text: [
+        'The Jökulsá á Fjöllum starts at the Vatnajökull ice cap and carries so much ground-up rock that it runs gray. In winter only springs feed it. By mid-August it runs four times as strong. Selfoss stands just upstream and Hafragilsfoss just below.',
+      ],
+    },
+    {
+      title: 'Three floods',
+      text: [
+        'The canyon is 25 to 28 km long and 100 to 120 m deep. Dating of its floor shows that most of the work was done in three bursts, about 9,000, 5,000 and 2,000 years ago. Volcanoes under the ice melted it and let the water go all at once. One late flood peaked at 700,000 m³/s or more. Each drove the falls upstream by as much as 2 km.',
+        'Between floods the fall still [moves](retreat). The park puts it at about half a meter a year. You can feel the rock shake beside it.',
+      ],
+    },
+    {
+      title: 'The most powerful?',
+      text: [
+        'The park calls Dettifoss the most powerful waterfall in Europe. That means flow and height together. It does not carry the most water. The [Rhine Falls](rhine) carry far more, over a lower drop, and the two come out close. The technical notes work it through.',
+      ],
+    },
+    {
+      title: 'Left alone',
+      text: [
+        'The river has never been dammed. The lava here leaks too much to hold a reservoir. The poet Einar Benediktsson wanted the fall harnessed, and Þorsteinn Erlingsson answered him with a poem against it. In August 2019 the whole catchment above the planned dams was closed to power schemes.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Dettifoss](scene:Dettifoss) is an interpretation of the flood from the side: gray water, black rock and spray blowing back upstream.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Dettifoss against the Rhine',
+      formula: 'power',
+      text: [
+        'Dettifoss: 1,000 × 9.81 × 200 m³/s × 45 m = 88 MW. Rhine Falls: 1,000 × 9.81 × 366 m³/s × 23 m = 83 MW. The lead is small and changes with the season. In February, when Dettifoss falls to about 100 m³/s, the Rhine is ahead.',
+      ],
+    },
+  ],
+  diagram: 'retreat',
+  scenes: ['Dettifoss'],
+  see: ['great-floods', 'retreat', 'rhine', 'hydropower', 'gullfoss', 'dry-falls'],
+  sources: [
+    { title: 'Dettifoss - Vatnajökull National Park', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur/dettifoss' },
+    { title: 'Vatnasvið Jökulsár á Fjöllum fyrsta svæðið sem friðlýst er gegn orkuvinnslu', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/frettir/vatnasvid-jokulsar-a-fjollum-fyrsta-sv%C3%A6%C3%B0did-sem-fridlyst' },
+    { title: 'Dettifoss and a row of waterfalls', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/north-east/dettifoss-and-a-row-of-waterfalls/' },
+    { title: 'Dettifoss', publisher: 'Store norske leksikon', url: 'https://snl.no/Dettifoss' },
+    { title: 'Dettifoss Waterfall', publisher: 'Visit North Iceland', url: 'https://www.northiceland.is/en/place/dettifoss-waterfall' },
+    { title: 'The Diamond Circle in North Iceland', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/diamond-circle/' },
+    { title: 'Er Dettifoss vatnsmesti foss Evrópu?', publisher: 'University of Iceland Science Web (Vísindavefurinn)', url: 'https://www.visindavefur.is/svar.php?id=4198' },
+    { title: 'Jökulsá á Fjöllum sem hitamælir (Einar Sveinbjörnsson, meteorologist)', publisher: 'Heimildin (formerly Kjarninn)', url: 'https://heimildin.is/ybw43/jokulsa-a-fjollum-sem-hitamaelir/' },
+    { title: 'Deeply incised canyon created by just three flash floods', publisher: 'GFZ German Research Centre for Geosciences', url: 'https://www.gfz.de/en/press/news/details/deeply-incised-canyon-created-by-just-three-flash-floods' },
+    { title: 'Floods created home of Europe\'s biggest waterfall, study shows', publisher: 'University of Edinburgh release via ScienceDaily', url: 'https://www.sciencedaily.com/releases/2015/02/150209161429.htm' },
+    { title: 'Great Holocene floods along Jökulsá á Fjöllum, north Iceland (Waitt, 2002)', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/publications/great-holocene-floods-along-jokulsa-a-fjollum-north-iceland' },
+    { title: 'Imaggeo on Mondays: The most powerful waterfall in Europe', publisher: 'European Geosciences Union', url: 'https://blogs.egu.eu/geolog/2014/07/14/imaggeo-on-mondays-the-most-powerful-waterfall-in-europe/' },
+    { title: 'Jökulsárgljúfur', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur' },
+  ],
+}
+
+const seljalandsfoss: Fall = {
+  id: 'seljalandsfoss',
+  title: 'Seljalandsfoss',
+  subject: 'falls',
+  summary: 'A narrow fall you can walk behind.',
+  place: 'Seljaland, South Iceland',
+  region: 'europe',
+  at: [63.616, -19.993],
+  river: 'Seljalandsá',
+  height: [60, 65],
+  width: 11,
+  notes: { height: 'About 60 m on the signs, 62 or 65 m elsewhere', width: 'An average, from one database' },
+  kind: 'Plunge',
+  rock: 'Lava over palagonite tuff and breccia',
+  text: [
+    {
+      title: 'Behind the water',
+      text: [
+        'A layer of lava caps the cliff. The softer, colored beds below it have worn back, which leaves a deep hollow [behind the fall](behind-the-fall). A path goes in on one side and out on the other. It is wet, and in winter it may be closed when ice hangs over it.',
+      ],
+    },
+    {
+      title: 'Far from the sea',
+      text: [
+        'Waves cut this cliff at the end of the last ice age, when the sea stood much higher. The shore is now about 5 km away. [Skógafoss](skogafoss), 30 km to the east, drops off the same old coast.',
+        'The pool has a name of its own, Kerið, the Tub. Sea trout and sea char can be seen in it.',
+      ],
+    },
+    {
+      title: 'The hidden neighbor',
+      text: [
+        'A few minutes’ walk away is Gljúfrabúi, a 40 m fall in a cleft behind a rock called Franskanef. The geopark records that people held the rock and the cliffs around it to be homes of the huldufólk, the hidden people.',
+      ],
+    },
+    {
+      title: 'Falling rock',
+      text: [
+        'Cliffs like this shed stone. On 2 September 2017 police closed the path after rocks of 100 kg or more came down nearby. The council paid for new repairs after another fall in 2023.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Seljalandsfoss](scene:Seljalandsfoss) is an interpretation. The sheet stands clear of the rock and low sun reaches into the hollow behind it.',
+      ],
+    },
+  ],
+  scenes: ['Seljalandsfoss'],
+  see: ['behind-the-fall', 'skogafoss', 'freezing', 'latourell'],
+  sources: [
+    { title: 'Seljalandsfoss waterfall', publisher: 'Visit South Iceland', url: 'https://www.south.is/en/place/seljalandsfoss-waterfall' },
+    { title: 'Interesting places in Katla Geopark and Vestmannaeyjar', publisher: 'Visit South Iceland', url: 'https://www.south.is/en/destinations/towns-regions/katla-geopark-vestmannaeyjar/interesting-places' },
+    { title: 'Seljalandsfoss and Gljúfrabúi', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/geosites/mainly-geology/seljalandsfoss-gljufrabui/' },
+    { title: 'Katla UNESCO Global Geopark map and guide (PDF)', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.south.is/static/files/Kortogfl/2023-25/katla-geopark_2025-597x480mm_web.pdf' },
+    { title: 'Your Guide to Iceland\'s Waterfalls', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
+    { title: 'Seljalandsfoss, Iceland', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Seljalandsfoss-19104' },
+    { title: 'Gönguleiðin á bak við Seljalandsfoss lokuð vegna grjóthruns', publisher: 'DFS.is (Dagskráin, South Iceland newspaper)', url: 'https://www.dfs.is/frettir/gonguleidin-a-bak-vid-seljalandsfoss-lokud-vegna-grjothruns/' },
+    { title: 'Sveitarstjórn - 314. fundur - 11.05.2023', publisher: 'Rangárþing eystra (municipality)', url: 'https://www.hvolsvollur.is/is/stjornsysla/stjornsysla/fundargerdir/sveitarstjorn/314' },
+  ],
+}
+
+const gullfoss: Fall = {
+  id: 'gullfoss',
+  title: 'Gullfoss',
+  subject: 'falls',
+  summary: 'Two great steps at an angle, saved from the turbines by a long quarrel.',
+  place: 'Árnessýsla, South Iceland',
+  region: 'europe',
+  at: [64.326, -20.121],
+  river: 'Hvítá',
+  height: 32,
+  drop: [20, 21],
+  flow: 109,
+  notes: { drop: 'The lower step. The upper is about 11 m.', flow: 'About 130 in summer. Floods have reached about 2,000.' },
+  kind: 'Tiered, two main steps',
+  rock: 'Basalt lava with beds of sediment between',
+  names: '“Golden falls”',
+  text: [
+    {
+      title: 'Two steps into a crack',
+      text: [
+        'The Hvítá, the White River, brings meltwater from the Langjökull and Hofsjökull ice caps. At Gullfoss it goes down one step of about 11 m and another of about 20, and disappears into a canyon 70 m deep.',
+        'Hard lava makes the lips. Between the lavas lie beds of sediment nearly 10 m thick, and those give way first.',
+      ],
+    },
+    {
+      title: 'Who cut the canyon?',
+      text: [
+        'The river has run this way for about 10,000 years. How much of the canyon it cut by itself, and how much was done by [glacier floods](great-floods), is still argued over.',
+      ],
+    },
+    {
+      title: 'Sigríður of Brattholt',
+      text: [
+        'In 1907 an Englishman asked to buy the falls. The farmer at Brattholt, Tómas, refused, but he later leased them. His daughter Sigríður Tómasdóttir, who had guided visitors here and helped make the first path down, fought the lease in court. The judgment went against the family. Her lawyer, Sveinn Björnsson, later the first president of Iceland, recalled that she had threatened to throw herself into the falls if work began.',
+        'In the end the rent stopped being paid and the lease lapsed. No dam was built. The state bought the falls in 1945 and made them a nature reserve in 1979. Her memorial stands beside them.',
+      ],
+    },
+    {
+      title: 'Why golden?',
+      text: [
+        'The name may come from the way the water can gleam like gold, or from the [bow](spray-bow) that often stands over it. Nobody is sure.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Gullfoss](scene:Gullfoss) is an interpretation. Lines of white water run slantwise across a shelf before the drop. The simulator has one main fall, so the two steps are only suggested.',
+      ],
+    },
+  ],
+  scenes: ['Gullfoss'],
+  see: ['treaty', 'great-floods', 'dettifoss', 'spray-bow', 'names'],
+  sources: [
+    { title: 'Stjórnunar- og verndaráætlun Gullfoss 2016–2025', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/library/Skrar/utgefid-efni/Verndaraaetlanir/LOKA%C3%9ATG%C3%81FA_Stj%C3%B3rnunar-%20og%20verndar%C3%A1%C3%A6tlun%20Gullfoss.pdf' },
+    { title: 'About Gullfoss', publisher: 'Gullfosskaffi (visitor centre at the falls)', url: 'https://gullfoss.is/about-gullfoss/' },
+    { title: 'Gullfoss: náttúra og jarðfræði', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/nattura/natturuverndarsvaedi/fridlyst-svaedi/sudurland/gullfoss/nattura-og-jardfraedi/' },
+    { title: 'Gullfoss waterfall', publisher: 'Visit South Iceland', url: 'https://www.south.is/en/place/gullfoss-waterfall' },
+    { title: 'Af hverju heitir Gullfoss þessu nafni ef það er ekkert gull í honum?', publisher: 'University of Iceland Science Web (Vísindavefurinn)', url: 'https://www.visindavefur.is/svar.php?id=6268' },
+    { title: 'Culture and history (Gullfoss)', publisher: 'Environment Agency of Iceland', url: 'https://umhverfisstofnun.is/english/visiting-iceland/protected-areas/south/gullfoss/culture-and-history/' },
+    { title: 'Gullfoss', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/gullfoss' },
+  ],
+}
+
+const plitvice: Fall = {
+  id: 'plitvice',
+  title: 'Plitvice Lakes',
+  subject: 'falls',
+  summary: 'Sixteen lakes held back by dams of stone that the water is still building.',
+  place: 'Plitvice Lakes National Park, Croatia',
+  region: 'europe',
+  at: [44.881, 15.616],
+  river: 'Korana headwaters and the Plitvica stream',
+  height: [78, 87],
+  drop: 62,
+  notes: { height: 'Veliki slap, the Great Waterfall. The park gives 87 m in all.', drop: 'To the first pool' },
+  kind: 'Falls over travertine dams',
+  rock: 'Travertine, also called tufa, on dolomite and limestone',
+  text: [
+    {
+      title: 'Steps of lakes',
+      text: [
+        'Sixteen larger lakes and many small ones step down from 636 m to 503 m above the sea. Each spills into the next. The Great Waterfall comes from a separate stream, the Plitvica, and drops to the start of the Korana. It is the highest in Croatia.',
+      ],
+    },
+    {
+      title: 'Dams that grow',
+      text: [
+        'The water is loaded with dissolved limestone. Where it splashes over an edge it lets some go, and moss, algae and bacteria hold the new stone in place. This is [travertine](travertine), and here it grows by around a centimeter a year. The barriers now growing are about 6,000 to 7,000 years old.',
+        'A survey found 44 kinds of moss on the barriers. Palustriella commutata is the commonest of the builders.',
+      ],
+    },
+    {
+      title: 'Forest',
+      text: [
+        'Beech and fir cover the hills. Brown bear, wolf and lynx live there. In hard winters the lakes and falls freeze, the Great Waterfall with them.',
+      ],
+    },
+    {
+      title: 'Names and people',
+      text: [
+        'In a legend the park retells, a Black Queen answered prayers for rain and filled the lakes.',
+        'Plitvice became Croatia’s first national park on 8 April 1949 and joined the World Heritage List in 1979. On 31 March 1991 a clash here between Croatian police and Serb paramilitaries killed officer Josip Jović, who was 22. It was among the first deaths of the war. The site was on the list of heritage in danger from 1992 to 1997.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Plitvice Lakes](scene:Plitvice Lakes) is an interpretation. Fine threads of water fall into a clear pool, and you can see pale terraces under the ripples. The chain of lakes is left out.',
+      ],
+    },
+  ],
+  scenes: ['Plitvice Lakes'],
+  see: ['travertine', 'havasu', 'kuang-si', 'spray-zone', 'freezing'],
+  sources: [
+    { title: 'Plitvička jezera', publisher: 'Croatian Encyclopedia (Miroslav Krleža Institute of Lexicography)', url: 'https://www.enciklopedija.hr/clanak/plitvicka-jezera' },
+    { title: 'Nacionalni park Plitvička jezera (Proleksis enciklopedija)', publisher: 'Croatian Encyclopedia (Miroslav Krleža Institute of Lexicography)', url: 'https://proleksis.lzmk.hr/41999/' },
+    { title: 'Water dispersed into thousands of droplets', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/water-dispersed-into-thousands-of-droplets/' },
+    { title: 'Amazing facts about Plitvice Lakes', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/amazing-facts-about-plitvice-lakes/' },
+    { title: 'General information', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/about-the-park/general-information/' },
+    { title: 'Age and growth of the tufa barriers', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/natural-and-cultural-heritage/natural-heritage/tufa/age-and-growth-of-the-tufa-barriers/' },
+    { title: 'The wonderful world of freshwater mosses', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/the-wonderful-world-of-freshwater-mosses/' },
+    { title: 'Plitvice Lakes National Park (World Heritage open data)', publisher: 'UNESCO World Heritage Centre', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D98&limit=1' },
+    { title: 'Plitvice Lakes National Park (World Heritage datasheet)', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/plitvice-lakes-national-park/' },
+    { title: 'In memoriam: Josip Jović', publisher: 'Ministry of the Interior of the Republic of Croatia', url: 'https://mup.gov.hr/vijesti/in-memoriam-josip-jovic-prvi-poginuli-hrvatski-redarstvenik-u-domovinskome-ratu/36043' },
+    { title: 'Inscription on the List of World Heritage in Danger: Plitvice Lakes National Park (1992 decision)', publisher: 'ECOLEX (FAO, IUCN, UNEP)', url: 'https://www.ecolex.org/details/decision/inscription-on-the-list-of-world-heritage-in-danger-plitvice-lakes-national-park-croatia-republic-of-a5993ce3-966a-421e-9066-3a427ac433ec/' },
+    { title: 'SOC: Plitvice Lakes National Park (1997 decision)', publisher: 'ECOLEX (FAO, IUCN, UNEP)', url: 'https://www.ecolex.org/details/decision/soc-plitvice-lakes-national-park-croatia-8901987f-8124-4871-a1db-000aa62a57e4/' },
+  ],
+}
+
+const rhine: Fall = {
+  id: 'rhine',
+  title: 'Rhine Falls',
+  subject: 'falls',
+  summary: 'Europe’s largest waterfall by the common reckoning: 150 m wide, 23 m high, and never short of water.',
+  place: 'Neuhausen am Rheinfall, Switzerland',
+  region: 'europe',
+  at: [47.677, 8.616],
+  river: 'Rhine',
+  height: 23,
+  width: 150,
+  flow: 366,
+  notes: { flow: 'Federal gauge at Neuhausen, 1959 to 2020' },
+  kind: 'Broad cascade',
+  rock: 'Jurassic limestone',
+  names: 'Rheinfall. Older records have Loufen, an old word for a fall',
+  text: [
+    {
+      title: 'A river across an old one',
+      text: [
+        'In the ice ages the Rhine changed its bed more than once, and gravel filled the beds it left. The river now runs over hard limestone and meets one of those buried channels. It has washed the gravel out, and the edge of the limestone is the fall. The rocks standing in midstream are what is left of that edge. All this happened about 15,000 to 17,000 years ago.',
+      ],
+    },
+    {
+      title: 'Snow sets the pace',
+      text: [
+        'The mean flow is 366 m³/s. February averages about 250 and June about 560, when the high snow melts. Since 1959 the gauge has seen a peak of 1,173 in May 1999 and a daily low of 115 in February 1963. The whole pattern is drawn in [A year of water](diagram:year).',
+      ],
+    },
+    {
+      title: 'Work and argument',
+      text: [
+        'The falls stopped every boat between Lake Constance and Basel, so goods went around by road. Mills and iron forges used the water from the Middle Ages on. In 1888 the first aluminum smelter in Europe started here on [power](hydropower) from the falls.',
+        'People have pushed back as well. A committee to protect the falls was formed in 1951. In May 2014 voters in Schaffhausen turned down a law that would have let more power plants onto the Rhine, 59 percent against.',
+      ],
+    },
+    {
+      title: 'Salmon, eels and moss',
+      text: [
+        'Salmon came up as far as the falls until power stations lower down shut them out. Young eels can still creep up the wet rock at the sides. In November 2011, during very low water, botanists found the rare moss Fissidens grandifrons at the foot, near the northern edge of its range.',
+      ],
+    },
+    {
+      title: 'Painters and visitors',
+      text: [
+        'The oldest known picture is a woodcut of 1544. Goethe spent 18 September 1797 here and watched the falls from several sides. J. M. W. Turner drew them in 1802. About two million people come each year.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Rhine Falls](scene:Rhine Falls) is an interpretation. The current parts around a narrow stack of rock and joins again below.',
+      ],
+    },
+  ],
+  diagram: 'year',
+  scenes: ['Rhine Falls'],
+  see: ['seasons', 'dettifoss', 'hydropower', 'fish', 'spray-zone', 'discharge'],
+  sources: [
+    { title: 'Rheinfall', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/de/articles/016145/' },
+    { title: 'Rheinfall', publisher: 'Gemeinde Neuhausen am Rheinfall', url: 'https://neuhausen.ch/rheinfall' },
+    { title: 'Abfluss Rhein - Neuhausen, Flurlingerbrücke 2288 (Jahrestabelle 2020)', publisher: 'Bundesamt für Umwelt (Swiss Federal Office for the Environment)', url: 'https://www.hydrodaten.admin.ch/documents/Jahrestabellen/2288Q_20.pdf' },
+    { title: 'Der Rheinfall bei Neuhausen / Schaffhausen (Luftbilder der Schweiz)', publisher: 'PHBern / University of Zurich', url: 'https://lds.geo.uzh.ch/dam/jcr:6fa3b082-7fd4-4ff0-ac68-620a2d5667b0/01_Rheinfall_PreviewQuality.pdf' },
+    { title: 'Bleibt der Rheinfall ein Rheinfall?', publisher: 'gwf Wasser|Abwasser (water industry journal)', url: 'https://gwf-wasser.de/sonstiges/bleibt-der-rheinfall-ein-rheinfall/' },
+    { title: 'Leitfaden Landschaft Rheinfall', publisher: 'Kanton Schaffhausen', url: 'https://sh.ch/CMS/get/file/f4ee5d3e-a33b-4845-b481-c9ce61a4daa1' },
+    { title: 'Schweizerische Metallurgische Gesellschaft', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/de/articles/043004/2011-10-27/' },
+    { title: 'Schaffhausen: Der Rheinfall soll weiter sprudeln', publisher: 'SRF (Swiss public broadcaster)', url: 'https://www.srf.ch/news/schweiz/abstimmungen-sh-schaffhausen-der-rheinfall-soll-weiter-sprudeln' },
+    { title: 'Die Rückkehr des Lachses in der Schweiz – Potential und Perspektiven (expert report, 2016)', publisher: 'Fischwerk for the Bundesamt für Umwelt', url: 'https://www.bafu.admin.ch/dam/en/sd-web/pcdBvk2GtgKN/rueckkehr-lachs.pdf' },
+    { title: 'Aale (Lexikon der Biologie)', publisher: 'Spektrum Akademischer Verlag', url: 'https://www.spektrum.de/lexikon/biologie/aale/10' },
+    { title: 'Fissidens grandifrons Brid. im Rheinfall bei Schaffhausen (Michael Lüth, Meylania 48, 2012)', publisher: 'Bryolich (Swiss society for bryology and lichenology), Meylania', url: 'http://www.bryolich.ch/pdfs/meylania/Meylania_48_7_8_Lueth.pdf' },
+    { title: 'Tagebücher 1797, September (3. Reise in die Schweiz)', publisher: 'J. W. von Goethe\'s diary, Zeno.org edition', url: 'http://www.zeno.org/Literatur/M/Goethe,+Johann+Wolfgang/Tageb%C3%BCcher/1797/September+(3.+Reise+in+die+Schweiz)' },
+    { title: 'J.M.W. Turner, \'Schaffhausen: Looking across the Rhinefall to Laufen Castle\' 1802', publisher: 'Tate', url: 'https://www.tate.org.uk/art/research-publications/jmw-turner/joseph-mallord-william-turner-schaffhausen-looking-across-the-rhinefall-to-laufen-castle-r1148451' },
+    { title: 'Rheinfall bei Schaffhausen: Moos-Felsen statt tosende Wassermassen zu sehen (10 April 2025)', publisher: 'Stuttgarter Nachrichten', url: 'https://www.stuttgarter-nachrichten.de/panorama/rheinfall-bei-schaffhausen-moos-felsen-statt-tosende-wassermassen-zu-sehen-79131053.html' },
+  ],
+}
+
+const gavarnie: Fall = {
+  id: 'gavarnie',
+  title: 'Grande Cascade de Gavarnie',
+  subject: 'falls',
+  summary: 'The highest fall in France, fed through the mountain from a frozen lake in Spain.',
+  place: 'Gavarnie, Hautes-Pyrénées, France',
+  region: 'europe',
+  at: [42.693, -0.004],
+  river: 'Gave de Pau',
+  height: [422, 423],
+  drop: 280,
+  notes: { drop: 'From one database' },
+  kind: 'Tiered, two drops',
+  rock: 'Limestone in great thrust sheets',
+  text: [
+    {
+      title: 'In the wall of the cirque',
+      text: [
+        'Glaciers carved the cirque, a bowl of cliffs at the head of the valley. The fall hangs on its wall. In the height of the thaw many others run beside it.',
+        'Much of its water starts at a frozen lake on the Spanish side. It sinks underground there and comes out at the top of the fall.',
+        'The limestone was laid down on a sea floor, then piled up in sheets as Iberia pushed into Europe. Victor Hugo came in 1843 and called the place the colosseum of nature.',
+      ],
+    },
+  ],
+  see: ['hanging-valley', 'krimml', 'measuring', 'staubbach'],
+  sources: [
+    { title: 'Vallée de Luz-Gavarnie', publisher: 'Parc national des Pyrénées', url: 'https://pyrenees-parcnational.fr/votre-visite/decouvrir-le-parc-national/les-vallees-du-parc-national/vallee-de-luz-gavarnie' },
+    { title: 'Gavarnie (Inventaire général du patrimoine culturel)', publisher: 'Région Occitanie, Patrimoines', url: 'https://patrimoines.laregion.fr/actualites/gavarnie' },
+    { title: 'World Heritage datasheet: Pyrénées - Mont Perdu', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/pyrenees-mont-perdu/' },
+    { title: 'UNESCO open data, World Heritage List record 773: Pyrénées - Mont Perdu', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D773&limit=1' },
+    { title: 'Gavarnie, Grande Cascade de, France', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Gavarnie-Grande-Cascade-de-56' },
+  ],
+}
+
+const krimml: Fall = {
+  id: 'krimml',
+  title: 'Krimml Waterfalls',
+  subject: 'falls',
+  summary: 'Three steps of glacier water in the Austrian Alps, 380 m in all.',
+  place: 'Krimml, Salzburg, Austria',
+  region: 'europe',
+  at: [47.198, 12.171],
+  river: 'Krimmler Ache',
+  height: 380,
+  drop: 140,
+  notes: { drop: 'The upper and lower steps are about 140 m each.' },
+  kind: 'Tiered, three steps',
+  text: [
+    {
+      title: 'Three steps',
+      text: [
+        'The Krimmler Ache leaves its high valley in steps of about 140, 100 and 140 m. It runs strongest in late June and July. A path of about 4 km has climbed beside it for more than a century.',
+      ],
+    },
+    {
+      title: 'Breathing the spray',
+      text: [
+        'A trial published in 2012 took 54 children with allergic asthma to a three-week camp at Krimml. Half of them spent an hour a day in the [spray](spray). That half did better on every measure of the lungs, and kept more of the gain two months later. It is one study by one team, and too small to settle the matter.',
+      ],
+    },
+  ],
+  see: ['spray', 'hanging-valley', 'gavarnie', 'staubbach'],
+  sources: [
+    { title: 'Krimml Waterfalls', publisher: 'Nationalpark Hohe Tauern', url: 'https://hohetauern.at/en/?catid=44&id=874&view=article' },
+    { title: 'Krimmler Wasserfälle (AEIOU, Austrian encyclopedia)', publisher: 'Austria-Forum, AEIOU', url: 'https://austria-forum.org/af/AEIOU/Krimmler_Wasserf%C3%A4lle' },
+    { title: 'ISRCTN04002573: Effects of waterfall aerosol on paediatric allergic asthma', publisher: 'ISRCTN registry', url: 'https://www.isrctn.com/ISRCTN04002573' },
+    { title: 'Effects of ionized waterfall aerosol on pediatric allergic asthma (Gaisberger et al., J Asthma 2012; abstract)', publisher: 'Journal of Asthma, abstract served by Europe PMC', url: 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:10.3109/02770903.2012.705408&resultType=core&format=json' },
+  ],
+}
+
+const highForce: Fall = {
+  id: 'high-force',
+  title: 'High Force',
+  subject: 'falls',
+  summary: 'The River Tees over the hard edge of the Whin Sill.',
+  place: 'Upper Teesdale, County Durham, England',
+  region: 'europe',
+  at: [54.65, -2.188],
+  river: 'River Tees',
+  height: 21,
+  kind: 'Plunge',
+  rock: 'Dolerite of the Whin Sill over sandstone and limestone',
+  names: 'From foss, Old Norse for waterfall',
+  text: [
+    {
+      title: 'Molten rock, sideways',
+      text: [
+        'About 295 million years ago molten rock squeezed between older beds underground and set hard as a flat sheet, the Whin Sill. The Tees now runs over its edge. Below it are sandstone and limestone about 330 million years old. They wear away first, blocks of the sill break off, and the fall [creeps upstream](retreat).',
+      ],
+    },
+    {
+      title: 'Woods and painters',
+      text: [
+        'The path goes through one of England’s largest juniper woods, left from the woods that grew up after the ice age. George Lambert painted the fall in 1746. J. M. W. Turner came in 1816.',
+      ],
+    },
+  ],
+  see: ['retreat', 'names', 'niagara', 'rhine'],
+  sources: [
+    { title: 'High Force Waterfall', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/location/high-force-waterfall/' },
+    { title: 'High Force geosite', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/location/high-force-geosite/' },
+    { title: 'High Force and Bowlees Geotrail: Whinstone, waders & wild flowers', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/wp-content/uploads/2024/10/High-Force-Walk.2024.pdf' },
+    { title: 'High Force Waterfall: History and Geology', publisher: 'Raby Estates (owner of the falls)', url: 'https://www.raby.co.uk/high-force/waterfall/history/' },
+    { title: 'Discover the Waterfalls of Upper Teesdale', publisher: 'Raby Estates (owner of the falls)', url: 'https://www.raby.co.uk/blog/2019/03/28/discover-the-waterfalls-of-upper-teesdale/' },
+    { title: 'Upper Teesdale (100 Great Geosites)', publisher: 'The Geological Society of London', url: 'https://www.geolsoc.org.uk/science-and-policy/100-great-geosites/landscape/upper-teesdale/' },
+    { title: 'Durham\'s National Nature Reserves', publisher: 'Natural England (GOV.UK)', url: 'https://www.gov.uk/government/publications/durhams-national-nature-reserves/durhams-national-nature-reserves' },
+    { title: '\'High Force\', Joseph Mallord William Turner, 1816', publisher: 'Tate', url: 'https://www.tate.org.uk/art/artworks/turner-high-force-d11202' },
+  ],
+}
+
+const staubbach: Fall = {
+  id: 'staubbach',
+  title: 'Staubbach Falls',
+  subject: 'falls',
+  summary: 'The “dust stream”: 297 m of free fall that turns to spray on the way.',
+  place: 'Lauterbrunnen, Bern, Switzerland',
+  region: 'europe',
+  at: [46.59, 7.906],
+  river: 'Staubbach',
+  height: 297,
+  kind: 'Plunge',
+  names: '“Dust stream”',
+  text: [
+    {
+      title: 'Water to dust',
+      text: [
+        'The stream leaves the rim of a valley that ice carved into a deep U, and falls 297 m free. By the bottom it is mostly fine spray, which is what the name says. See [Falling water](falling) for why.',
+        'It is strongest in spring and early summer, when snow melts above.',
+      ],
+    },
+    {
+      title: 'A poem about water',
+      text: [
+        'Caspar Wolf painted the fall in the 1770s. Goethe saw it on his Swiss journey of 1779 and wrote “Song of the Spirits over the Waters” from it.',
+      ],
+    },
+  ],
+  diagram: 'falling',
+  see: ['falling', 'trummelbach', 'hanging-valley', 'bridalveil', 'spray'],
+  sources: [
+    { title: 'Der Staubbach im Lauterbrunnental', publisher: 'Freies Deutsches Hochstift / Frankfurter Goethe-Museum, on museum-digital', url: 'https://hessen.museum-digital.de/object/73063?navlang=de' },
+    { title: 'Staubbachfall Waterfall', publisher: 'Lauterbrunnen Tourismus', url: 'https://lauterbrunnen.swiss/en/map/detail/staubbachfall-waterfall-72e97e9f-26fb-4ec2-ba72-c035d9d03e75.html' },
+    { title: 'Staubbach Falls', publisher: 'Switzerland Tourism', url: 'https://www.myswitzerland.com/en-us/experiences/staubbach-falls-free-falling-waters-with-a-mist-of-spray/' },
+    { title: 'Lauterbrunnen', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/articles/000338/2010-08-18/' },
+    { title: 'World Heritage datasheet: Swiss Alps Jungfrau-Aletsch', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/swiss-alps-jungfrau-aletsch/' },
+  ],
+}
+
+const trummelbach: Fall = {
+  id: 'trummelbach',
+  title: 'Trümmelbach Falls',
+  subject: 'falls',
+  summary: 'Ten falls inside a mountain, reached by a lift.',
+  place: 'Lauterbrunnen, Bern, Switzerland',
+  region: 'europe',
+  at: [46.569, 7.915],
+  river: 'Trümmelbach',
+  height: 140,
+  notes: { height: 'From the lowest of the ten falls to the highest' },
+  kind: 'Falls in a slot',
+  rock: 'Limestone about 140 million years old',
+  text: [
+    {
+      title: 'Inside the rock',
+      text: [
+        'The stream drains the great walls of the Eiger, Mönch and Jungfrau. It has cut a twisting slot into the limestone and drops through it in ten falls. Meltwater began the slot while ice still filled the valley, some 15,000 to 20,000 years ago.',
+        'In a thaw or a storm up to 20 m³/s comes through. From December to March there is only a trickle under ice. The water also brings down about 20,000 tonnes of stone a year, and those stones do much of the cutting.',
+      ],
+    },
+    {
+      title: 'A drum in the mountain',
+      text: [
+        'The name is said to come from Trommelbach, a stream that sounds like a drum. People heard the falls long before they saw them. Until 1877 only the lowest could be reached. Stairs, bridges and, from 1913, a lift in a tunnel opened the rest.',
+      ],
+    },
+  ],
+  see: ['staubbach', 'plunge-pool', 'sound', 'hanging-valley'],
+  sources: [
+    { title: 'Trümmelbach-Waterfalls (leaflet: general, drainage area, geology, development, literature)', publisher: 'Trümmelbachfälle (operator of the falls)', url: 'https://www.truemmelbachfaelle.ch/downloads/truemmelbach-waterfalls_english.pdf' },
+    { title: 'Trümmelbach Waterfalls', publisher: 'Jungfrau Region Tourismus', url: 'https://jungfrauregion.swiss/en/summer/see-and-do/excursions/trip-destinations/truemmelbach-waterfalls/' },
+    { title: 'Grindelwald–Lauterbrunnen: Über die Passhöhe der Kleinen Scheidegg (excursion leaflet)', publisher: 'swisstopo, Swiss Federal Office of Topography', url: 'https://www.swisstopo.admin.ch/dam/de/sd-web/eaHy-FjVyaAm/02-Grindelwald-Lauterbrunnen.pdf' },
+  ],
+}
+
+const marmore: Fall = {
+  id: 'marmore',
+  title: 'Cascata delle Marmore',
+  subject: 'falls',
+  summary: 'A waterfall made by the Romans and switched on by the hour.',
+  place: 'Terni, Umbria, Italy',
+  region: 'europe',
+  at: [42.552, 12.715],
+  river: 'Velino, falling to the Nera',
+  height: [160, 165],
+  flow: 60,
+  notes: { flow: 'Before the river was taken for industry, by a reference work of the 1930s' },
+  kind: 'Made by people. Tiered, three steps',
+  rock: 'Travertine',
+  text: [
+    {
+      title: 'A drain with a view',
+      text: [
+        'The Velino used to lose itself in marshes on the plain of Rieti. In 271 BC the Roman consul Manius Curius Dentatus is said to have had a channel cut to drain them, over the edge and into the Nera. Popes had it recut in 1547 and 1601. In 1787 the architect Andrea Vici made a slanting cut on the second step, and the fall has looked much the same since.',
+        'The water leaves a crust of [travertine](travertine) on everything it wets. The name comes from those marble-like crusts.',
+      ],
+    },
+    {
+      title: 'On at the sound of a horn',
+      text: [
+        'Most of the time the river goes through [turbines](hydropower). At set hours a signal sounds, the gates open, and within minutes the fall is at full strength. In December 2026 the operators promised water every day of the year from 2027.',
+        'Byron called it a “hell of waters” in Childe Harold.',
+      ],
+    },
+  ],
+  see: ['hydropower', 'travertine', 'treaty', 'paulo-afonso'],
+  sources: [
+    { title: 'La Cascata delle Marmore (Parco Fluviale del Nera)', publisher: 'Parks.it / Parco Fluviale del Nera', url: 'https://www.parks.it/parco.fluviale.nera/page.php?id=76' },
+    { title: 'MARMORE, Cascata delle - Enciclopedia Italiana (1934)', publisher: 'Treccani', url: 'https://www.treccani.it/enciclopedia/cascata-delle-marmore_(Enciclopedia-Italiana)/' },
+    { title: 'La Storia della Cascata delle Marmore', publisher: '165m Servizi Turistici (marmorefalls.it)', url: 'https://www.marmorefalls.it/ita/1/blog/1/la-storia-della-cascata-delle-marmore/' },
+    { title: 'Orari e aperture (Cascata delle Marmore, official site)', publisher: 'Cascata delle Marmore official site (Comune di Terni concession)', url: 'https://cascatadellemarmore.info/orari-e-aperture/' },
+    { title: 'Cascata delle Marmore, svolta storica nel 2027: per la prima volta il rilascio dell\'acqua 365 giorni l\'anno', publisher: 'Cascata delle Marmore official site (Comune di Terni concession)', url: 'https://cascatadellemarmore.info/cascata-delle-marmore-svolta-storica-nel-2027-per-la-prima-volta-il-rilascio-dellacqua-365-giorni-lanno/' },
+    { title: 'Childe Harold\'s Pilgrimage, Canto IV (Project Gutenberg eBook 5131)', publisher: 'Lord Byron (primary text)', url: 'https://www.gutenberg.org/files/5131/5131-h/5131-h.htm' },
+  ],
+}
+
+const mardalsfossen: Fall = {
+  id: 'mardalsfossen',
+  title: 'Mardalsfossen',
+  subject: 'falls',
+  summary: 'A great Norwegian fall that runs for two months a year, and the protest that kept that much.',
+  place: 'Eikesdal, Møre og Romsdal, Norway',
+  region: 'europe',
+  at: [62.47, 8.12],
+  river: 'Mardøla',
+  height: [655, 705],
+  drop: 297,
+  flow: [2, 2.5],
+  notes: { height: 'All its steps together', flow: 'The summer release, 20 June to 20 August' },
+  kind: 'Tiered',
+  text: [
+    {
+      title: 'Two months of water',
+      text: [
+        'The longest free drop is 297 m. The river goes to the Grytten power station, which has run since 1975. From 20 June to 20 August 2.0 to 2.5 m³/s is let down the face for visitors. The rest of the year it is nearly dry.',
+      ],
+    },
+    {
+      title: 'The camp of 1970',
+      text: [
+        'On 25 July 1970 protesters stopped the work. In August the police carried them away, the philosopher Arne Næss among the last. It was the first use of civil disobedience to defend nature in Norway. The station was built all the same, but the protest helped bring about the country’s first protection plan for rivers in 1973. See [Water by treaty](treaty).',
+      ],
+    },
+  ],
+  see: ['treaty', 'hydropower', 'voringsfossen', 'gullfoss'],
+  sources: [
+    { title: 'Mardalsfossen', publisher: 'Store norske leksikon', url: 'https://snl.no/Mardalsfossen' },
+    { title: 'The Mardalsfossen Waterfall (20.06-20.08)', publisher: 'Fjord Norway (regional tourist board)', url: 'https://www.fjordnorway.com/en/see-and-do/the-mardalsfossen-waterfall-2006-2008' },
+    { title: 'Grytten kraftverk', publisher: 'Store norske leksikon', url: 'https://snl.no/Grytten_kraftverk' },
+    { title: 'Grytten kraftverk', publisher: 'Statkraft', url: 'https://www.statkraft.no/kraftproduksjon/kraftverk/grytten-vannkraftverk/' },
+    { title: 'Mardøla-aksjonen', publisher: 'Store norske leksikon', url: 'https://snl.no/Mard%C3%B8la-aksjonen' },
+    { title: '40 år siden Mardøla-aksjonen', publisher: 'NRK', url: 'https://www.nrk.no/mr/40-ar-siden-mardola-aksjonen-1.7171984' },
+    { title: 'Mardøla-aksjonen (Ingrid Fadnes), Mediehistorisk tidsskrift 2020 nr. 34', publisher: 'Mediehistorisk tidsskrift (journal)', url: 'https://medietidsskrift.no/wp-content/uploads/2020/12/MHT-2020-34-Fadnes-Mardola-IDO.pdf' },
+  ],
+}
+
+const voringsfossen: Fall = {
+  id: 'voringsfossen',
+  title: 'Vøringsfossen',
+  subject: 'falls',
+  summary: 'The fall at the edge of the Hardanger plateau, its summer flow set by license.',
+  place: 'Eidfjord, Vestland, Norway',
+  region: 'europe',
+  at: [60.427, 7.251],
+  river: 'Bjoreio',
+  height: 182,
+  drop: [142, 145],
+  flow: 10.5,
+  notes: { flow: 'The least that must run, 1 June to 15 September' },
+  kind: 'Tiered, with a long last drop',
+  text: [
+    {
+      title: 'Off the plateau',
+      text: [
+        'The Bjoreio drops 182 m from the Hardangervidda into the valley of Måbødalen, most of it in one last leap. The astronomer Christopher Hansteen came on it while crossing the plateau in 1821 and wrote about it. People of the district knew it already.',
+        'To give readers an idea of the depth he compared it with a church spire and arrived at about 1,200 feet, twice the real height.',
+      ],
+    },
+    {
+      title: 'Summer water',
+      text: [
+        'Most of the river goes to [power stations](hydropower). The license keeps some for the fall in summer. For years that was 12 m³/s. Since June 2025 it has been 10.5. In 2010 the power company began to move a little of the summer water to winter, so that salmon eggs in the river below would not freeze.',
+        'Since 2020 a steel footbridge with 99 steps has crossed at the lip.',
+      ],
+    },
+  ],
+  see: ['treaty', 'hydropower', 'mardalsfossen', 'fish'],
+  sources: [
+    { title: 'Vøringsfossen', publisher: 'Store norske leksikon', url: 'https://snl.no/V%C3%B8ringsfossen' },
+    { title: 'Vøringsfossen (Norwegian Scenic Route Hardangervidda)', publisher: 'Norwegian Scenic Routes, Norwegian Public Roads Administration', url: 'https://www.nasjonaleturistveger.no/en/routes/hardangervidda/voringsfossen/' },
+    { title: 'Vøringsfossen, Vestland, Norway', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Voringsfossen-269' },
+    { title: 'Vøringsfossen', publisher: 'Visit Hardangerfjord (regional tourist board)', url: 'https://hardangerfjord.com/en/attractions/voringsfossen-1571743' },
+    { title: 'Kongelig resolusjon 20. juni 2025: Reviderte vilkår for tillatelser til Statkraft Energi AS for reguleringene i Eidfjord Nord', publisher: 'Energidepartementet (Norwegian Government)', url: 'https://www.regjeringen.no/contentassets/1fea621da6014ff7930409899eeda6f6/reviderte-vilkar-for-tillatelser-til-statkraft-energi-as-for-reguleringene-i-eidfjord-nord-i-eidfjord-kommune-og-ulvik-herad-l.pdf' },
+    { title: 'Endrer vannføringen i Vøringsfossen (2010)', publisher: 'Statkraft', url: 'https://www.statkraft.no/Presserom/nyheter-og-pressemeldinger/2010/endrer-vannforingen-i-voringsfossen/' },
+    { title: 'Hansteen og Vøringsfossen (museum story DF.943)', publisher: 'DigitaltMuseum', url: 'https://digitaltmuseum.no/011085439727/hansteen-og-voringsfossen' },
+    { title: 'Natur og friluftsliv (leksikon, Institutt for biovitenskap)', publisher: 'University of Oslo', url: 'https://www.mn.uio.no/ibv/tjenester/kunnskap/plantefys/leksikon/n/natur-og-friluftsliv.html' },
+    { title: 'Spektakulær trappebru ved Vøringsfossen', publisher: 'Statens vegvesen', url: 'https://www.vegvesen.no/om-oss/presse/aktuelt/nasjonalt/spektakulaer-trappebru-ved-voringsfossen/' },
+  ],
+}
+
+export const europe: readonly Fall[] = [
+  skogafoss, dettifoss, seljalandsfoss, gullfoss, plitvice, rhine, gavarnie, krimml, highForce, staubbach, trummelbach, marmore, mardalsfossen, voringsfossen,
+]
