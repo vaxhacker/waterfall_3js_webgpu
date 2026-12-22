@@ -144,17 +144,13 @@ export class OrreryStudio extends SkyPanel {
     </section>`
   }
   private get placed() { return this.orbit ? 'Orbit' : 'Place' }
-  private link(app: 'suno' | 'skybox', text: string) {
-    return html`<button type="button" class="link" @click=${() => emit(this, 'open-instrument', app)}>${text}</button>`
-  }
-
   private solar(): Side {
     const s = this.shown
     return html`
       ${this.panel('sun', this.placed, html`
         ${this.orbit ? html`${this.pair('orrerySun', 'orrerySeason', 'Sun radius', 'Season')}${this.knob('orreryYear', 'Year length')}` :
           html`${this.pair('sun', 'elevation', 'Sun bearing', 'Sun height')}${this.knob('sunRadius', 'Sun radius')}`}
-        ${this.link('suno', 'Sunlight and halo in SunO)))')}
+        <button type="button" class="link" @click=${() => emit(this, 'open-instrument', 'suno')}>Sunlight and halo in SunO)))</button>
       `, s.sunlight ? '' : 'Light off')}
       ${this.panel('sizes', 'Sizes compared', html`
         <orrery-discs .settings=${s} .readTime=${this.readTime} .running=${this.running}></orrery-discs>

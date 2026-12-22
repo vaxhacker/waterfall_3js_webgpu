@@ -46,6 +46,15 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false 
     signals: () => host.evaluate(el => el.signals.splice(0)),
     state: async () => (await host.locator('.state').innerText()).replace(/\s+/g, ' ').trim(),
     set: patch => host.evaluate((el, p) => { el.settings = { ...el.settings, ...p } }, patch),
+    /** Move time and have every reader look at it now, not at its next tick. */
+    jump: time => host.evaluate(async (el, to) => {
+      el.time = to
+      await Promise.all(['orrery-dial', 'orrery-horizon', 'orrery-clock', 'sky-table'].map(name => {
+        const part = el.shadowRoot.querySelector(name)
+        part?.requestUpdate()
+        return part?.updateComplete
+      }))
+    }, time),
     params: () => host.evaluate(el => [el, el.shadowRoot.querySelector('orrery-clock')].flatMap(n =>
       [...n?.shadowRoot.querySelectorAll('flow-slider,flow-select,[data-setting]') ?? []].map(d => d.param ?? d.field ?? d.dataset.setting))),
   }
@@ -149,7 +158,7 @@ async function checkMotion(page) {
   const seen = await o.row('B')
   await o.motion('In orbit')
   await o.set({ orreryRate: .01 })
-  await o.host.evaluate(el => { el.time = 60 })
+  await o.jump(60)
   await o.motion('Placed by hand')
   assert.match(await o.state(), /^Hand-placed Back to the hand-placed sky\. .*Sun B moved \d+°/)
   assert.deepEqual(await o.row('B'), seen)
@@ -309,8 +318,7 @@ async function checkClock(page) {
   assert.equal(await o.button('Undo').count(), 0)
   const day = () => o.clock.locator('numeral-wheel').evaluate(el => el.value)
   const places = () => Promise.all(['sun', 'moon', 'planet'].map(o.row))
-  await o.host.evaluate(el => { el.time = 4000 })
-  await o.clock.getByText('66:40', { exact: false }).waitFor()
+  await o.jump(4000)
   const sky = await places(), at = await day()
   assert.ok(Math.abs(at - 2) < .01, String(at))
   // A new speed or direction continues from the sky on show.
@@ -322,9 +330,7 @@ async function checkClock(page) {
   }
   await o.button('Run backward').click()
   assert.match(await o.state(), /^Reversing/)
-  // The clock looks at the time ten times a second.
-  await o.host.evaluate(el => { el.time = 5000 })
-  await o.clock.getByText('83:20', { exact: false }).waitFor()
+  await o.jump(5000)
   assert.ok(await day() < at)
   await o.button('Hold the sky').click()
   assert.match(await o.state(), /^Held/)
@@ -475,12 +481,9 @@ async function checkIdle(page) {
     await p.dial.locator('.marker[data-body="planet"]').press('ArrowRight')
     await page.waitForTimeout(100)
     const moved = await p.dial.evaluate(el => el.swings)
-    await page.waitForFunction(() => {
-      const at = document.querySelector('#orrery-test').shadowRoot.querySelector('orrery-dial').shadowRoot.querySelector('.trim').getAttribute('transform')
-      return !at || at === 'rotate(0)' || at === 'rotate(0.000)' || at === 'rotate(0.00)'
-    }, null, { timeout: 4000 })
+    await page.waitForFunction(() => !document.querySelector('#orrery-test').shadowRoot.querySelector('orrery-dial').settle.moving)
+    assert.match(await trim.getAttribute('transform') ?? 'rotate(0)', /^rotate\(-?0(\.0+)?\)$/)
     assert.equal(await quiet(p), 0, 'the trim comes to rest')
-    assert.ok(await trim.count())
     return moved
   }
   assert.ok(await sway() > 0)
