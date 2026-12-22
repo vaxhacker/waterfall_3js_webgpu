@@ -80,16 +80,6 @@ water-beaker {
   width: 112px;
   height: 156px;
 }
-/* Under the top mark on the glass, where the pointer is. */
-.mark {
-  top: 69px;
-  right: 208px;
-  color: #17245c;
-  font-size: max(12px, 10px / var(--zoom));
-  font-weight: 700;
-  line-height: 15px;
-  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 1px 2px #fff;
-}
 /* A paper label on the glass. A long count takes two lines. */
 strong {
   top: 128px;

@@ -1,9 +1,9 @@
 import { searchEntry, searchQuery } from '../sim/library-search'
-import { achievements, categories, sizes, type Achievement } from './catalog'
+import { achievements, categories, levels, type Achievement } from './catalog'
 import type { AchievementProgress } from './progress'
 
 export const orders = {
-  catalog: 'In order', closest: 'Closest to done', newest: 'Newest first', largest: 'Largest first',
+  catalog: 'In order', closest: 'Closest to done', newest: 'Newest first', hardest: 'Hardest first',
 } as const
 export type Order = keyof typeof orders
 
@@ -21,8 +21,8 @@ export function row(item: Achievement, progress: AchievementProgress): Row {
   const state = unlocked ? 'unlocked' : progress.steps(item).done ? 'started' : 'locked'
   return {
     item, hidden,
-    entry: hidden ? searchEntry('Secret', ['secret', item.size])
-      : searchEntry(item.title, [item.category, ...item.tags, item.size, state], unlocked ? `${item.task} ${item.lore}` : item.task),
+    entry: hidden ? searchEntry('Secret', ['secret', item.level])
+      : searchEntry(item.title, [item.category, ...item.tags, item.level, state], unlocked ? `${item.task} ${item.lore}` : item.task),
   }
 }
 
@@ -47,7 +47,7 @@ export function sorted(items: readonly Achievement[], order: Order, progress: Ac
     catalog: () => 0,
     closest: (a, b) => share(b) - share(a),
     newest: (a, b) => time(b) - time(a),
-    largest: (a, b) => sizes[b.size] - sizes[a.size],
+    hardest: (a, b) => levels.indexOf(b.level) - levels.indexOf(a.level),
   }
   return [...items].sort(by[order])
 }

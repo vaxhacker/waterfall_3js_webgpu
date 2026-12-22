@@ -16,8 +16,8 @@ export type Mood = keyof typeof lines
 
 /** How things stand, as he sees it. A locked secret is never more than that,
  * however far along it is. */
-export function moodOf({ secret, size }: Pick<Achievement, 'secret' | 'size'>, unlocked: boolean, done: number, goal: number): Mood {
-  if (unlocked) return size === 'Torrent' || size === 'Cataract' ? 'grand' : 'done'
+export function moodOf({ secret, level }: Pick<Achievement, 'secret' | 'level'>, unlocked: boolean, done: number, goal: number): Mood {
+  if (unlocked) return level === 'Hard' || level === 'Expert' ? 'grand' : 'done'
   if (secret) return 'secret'
   if (!done) return 'ready'
   return done / goal < 2 / 3 ? 'going' : 'close'

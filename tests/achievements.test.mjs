@@ -85,8 +85,8 @@ test('every achievement is complete, distinct and possible', () => {
     if ('earn' in goal) assert.ok(m.target(goal) < achievements.length, id)
   }
   assert.ok(m.photoEdges.includes(item('grand-format').goal.goal))
-  const drips = achievements.filter(({ size, secret }) => size === 'Drip' && !secret)
-  const hard = achievements.filter(({ size, secret }) => ['Torrent', 'Cataract'].includes(size) && !secret)
+  const drips = achievements.filter(({ level, secret }) => level === 'Easy' && !secret)
+  const hard = achievements.filter(({ level, secret }) => ['Hard', 'Expert'].includes(level) && !secret)
   assert.ok(drips.length <= 8 && hard.length >= 36, 'a few to start with and a few dozen difficult ones')
   for (const name of m.categories) assert.ok(hard.some(({ category }) => category === name), `${name} has something to master`)
   const seen = new Set(m.presets.map((_, i) => m.preset(i).region))

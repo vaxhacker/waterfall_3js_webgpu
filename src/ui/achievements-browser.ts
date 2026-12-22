@@ -1,5 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
-import { achievementById, achievements, capacity, categoryHue, sizes, type Achievement } from '../achievements/catalog'
+import { achievementById, achievements, categoryHue, type Achievement } from '../achievements/catalog'
 import { ProgressController } from '../achievements/progress'
 import { find, orders, row, sorted, tallies, type Order } from '../achievements/search'
 import './achievement-card'
@@ -18,7 +18,7 @@ import warp from './styles/warp.css'
 import styles from './styles/achievements-browser.css'
 
 const noun = ['achievement', 'achievements'] as const
-const litres = (amount: number) => amount.toLocaleString('en')
+const count = (amount: number) => amount.toLocaleString('en')
 /** Every achievement: search, open a tab, read one. It arranges other
  * elements. What was done is in AchievementProgress. */
 export class AchievementsBrowser extends LitElement {
@@ -67,10 +67,8 @@ export class AchievementsBrowser extends LitElement {
   private summary() {
     const { progress } = this.watched
     const unlocked = achievements.filter((item) => progress.unlockedAt(item))
-    const collected = unlocked.reduce((sum, { size }) => sum + sizes[size], 0)
     return html`<header><falls-banner><warp-title text="Waterfall Co. Achievements"></warp-title></falls-banner>
-      <div><strong>${unlocked.length} of ${achievements.length} unlocked</strong>
-        <small>${litres(collected)} of ${litres(capacity)} L collected</small></div></header>`
+      <strong>${unlocked.length} of ${achievements.length} unlocked</strong></header>`
   }
   private record(item: Achievement): ListRecord {
     const { progress } = this.watched
@@ -81,7 +79,7 @@ export class AchievementsBrowser extends LitElement {
       id: item.id, name: hidden ? 'Secret' : item.title, dim: !unlocked,
       mark: html`<pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>`,
       state: unlocked ? 'unlocked' : 'locked',
-      facts: [unlocked || hidden || goal === 1 ? '' : `${litres(done)}/${litres(goal)}`, `${sizes[item.size]} L`],
+      facts: [unlocked || hidden || goal === 1 ? '' : `${count(done)}/${count(goal)}`, item.level],
     }
   }
   private details(id: string) {

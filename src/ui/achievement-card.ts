@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { categoryHue, sizes, type Achievement } from '../achievements/catalog'
+import { categoryHue, type Achievement } from '../achievements/catalog'
 import { lineFor, moodOf, type Mood } from '../achievements/foreman'
 import { foundation } from './foundation'
 import { appGlyph } from './app-directory'
@@ -51,7 +51,6 @@ export class AchievementCard extends LitElement {
     return html`<div class="scene">
       <water-beaker .label=${`Progress on ${title}`} .max=${hidden ? 1 : goal} .value=${hidden ? 0 : done} .marks=${hidden ? 1 : goal}
         .description=${hidden ? 'Secret' : `${so} ${far}`}></water-beaker>
-      <span class="mark" aria-hidden="true">${sizes[item.size]} L</span>
       ${hidden || goal === 1 ? nothing : html`<strong aria-hidden="true">${so} <span>${far}</span></strong>`}
       <button type="button" aria-label=${`“${line}” says the foreman`} title="Ask him again" @click=${() => this.turn++}>
         <brush-lettering .text=${line}></brush-lettering>
@@ -69,7 +68,7 @@ export class AchievementCard extends LitElement {
       <header>
         <pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>
         <div><h3>${title}</h3>
-          <small>${hidden ? '' : `${item.category} · `}${item.size} · ${sizes[item.size]} L</small></div>
+          <small>${hidden ? '' : `${item.category} · `}${item.level}</small></div>
       </header>
       ${keyed(item.id, html`<desk-note .heading=${unlocked ? `Unlocked ${date.format(unlocked)}` : hidden ? 'Not for circulation' : 'To do'}>
         <p>${hidden ? 'Nobody will say what this one is for.' : item.task}</p>

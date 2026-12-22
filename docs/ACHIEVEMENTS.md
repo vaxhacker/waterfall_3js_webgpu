@@ -6,14 +6,14 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 
 - The yellow note says what to do. Once an achievement is unlocked, its lore is there too.
 - The beaker shows how far along you are. The foreman points at the line to reach and has something short to say about it. Click him for another line.
-- A locked secret shows only its size. Search and the tabs do not give it away.
-- Each one is worth some litres of water: Drip 5 for a start, Stream 15, Torrent 40, Cataract 100 for mastery.
+- A locked secret shows only how hard it is. Search and the tabs do not give it away.
+- Each one is Easy, Medium, Hard or Expert.
 - Only what you do yourself counts. Tours, modulation and a scene that throws its own stones do not. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
 - Progress stays in this browser. It is not in scenes, links or exports. Start over at the bottom of the window.
 
 ## Add one
 
-Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, the task, its lore, category, size, words to find it by, an app whose drawing goes on the icon, and a goal. A goal counts a deed, collects different names, or asks for a best attempt. Something to build in one scene is a craft: a function that measures the settings now and as they were given. For something new to count, add a deed and call `achievements.did(…)` where the app carries it out. Ids are saved in browsers, so never change one.
+Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, the task, its lore, category, level, words to find it by, an app whose drawing goes on the icon, and a goal. A goal counts a deed, collects different names, or asks for a best attempt. Something to build in one scene is a craft: a function that measures the settings now and as they were given. For something new to count, add a deed and call `achievements.did(…)` where the app carries it out. Ids are saved in browsers, so never change one.
 
 | Part | Role |
 | --- | --- |
