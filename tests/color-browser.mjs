@@ -675,7 +675,7 @@ export async function checkColorWindow(page) {
   await pageButton('Materials').click()
   const material=desk.getByRole('combobox',{name:'Material',exact:true})
   await material.selectOption('Sky')
-  await desk.getByRole('radio',{name:'Guava color'}).click()
+  await desk.getByRole('radio',{name:'Guava swatch'}).click()
   await material.selectOption('Sheet')
   assert.deepEqual(await values('zoneSkyCrayon', 'zoneSheetCrayon'), [80, 0])
   await button('Locate').focus()
