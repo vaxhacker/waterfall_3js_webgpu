@@ -33,6 +33,9 @@ export async function checkEncascada(page) {
   const open = async (id) => {
     await book.evaluate((el, article) => el.go({ screen: 'article', id: article }), id)
     await book.locator('article-page article').waitFor()
+    // The page before it also has an article. Scroll only once the new page
+    // has been put in its own place.
+    await page.waitForFunction((el) => !el.arrived && !el.settling, await book.elementHandle())
   }
   const focused = () => page.evaluate(() => {
     let el = document.activeElement
