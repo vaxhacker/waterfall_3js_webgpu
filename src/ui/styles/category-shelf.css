@@ -1,40 +1,38 @@
 :host {
   display: block;
   min-width: 0;
+  container-type: inline-size;
 }
 div {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
 }
 button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 5px 6px;
-  align-items: baseline;
-  padding: 7px 9px;
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  font-size: var(--ui-label);
+  gap: 1ch;
+  justify-content: space-between;
+  min-height: 23px;
+  padding: 0 1ch;
+  font-size: 14px;
   text-align: left;
 }
-button[aria-pressed='true'] {
-  border-color: var(--aqua);
-  background: color-mix(in srgb, var(--aqua) 14%, transparent);
+button[aria-pressed='true'],
+button[aria-pressed='true'] small {
+  color: #000;
+  background: var(--text-cyan, var(--aqua));
 }
-button[data-complete] small {
-  color: var(--aqua);
+button[data-complete]:not([aria-pressed='true']) small {
+  color: var(--text-yellow, var(--aqua));
 }
-span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+button:focus-visible {
+  outline-offset: -2px;
 }
 small {
   color: var(--ui-muted);
-  font-size: var(--ui-detail);
+  font-size: inherit;
   font-variant-numeric: tabular-nums;
 }
-flow-progress {
-  grid-column: 1 / -1;
+@media (pointer: coarse) {
+  button {
+    min-height: 38px;
+  }
 }

@@ -176,4 +176,9 @@ toast-stack {
   left: 50%;
   width: min(390px, 100vw - 2 * var(--edge));
   transform: translateX(-50%);
+  /* Notices wear the face of the window they open. */
+  --aqua: #ffff55;
+  --toast-face: #0000aa;
+  --toast-frame: 3px double #c6c6c6;
+  --toast-corner: 0;
 }

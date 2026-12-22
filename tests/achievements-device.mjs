@@ -28,59 +28,92 @@ async function bundle() {
 
 async function browsing(page) {
   await page.evaluate(() => {
-    document.body.innerHTML = '<div style="width:900px;background:#0b2026;--aqua:#62eed8"><achievements-browser></achievements-browser></div>'
+    document.body.innerHTML = '<div style="width:900px;height:720px"><achievements-browser></achievements-browser></div>'
   })
   const view = page.locator('achievements-browser')
-  const cards = view.locator('achievement-card')
-  const card = (id) => view.locator(`achievement-card[data-id="${id}"]`)
+  const list = view.getByRole('listbox', { name: 'Achievements' })
+  const rows = list.getByRole('option')
+  const ids = () => rows.evaluateAll((all) => all.map((el) => el.dataset.id))
+  const row = (id) => view.locator(`record-list li[data-id="${id}"]`)
+  const card = view.locator('achievement-card')
+  const read = async (id) => {
+    await row(id).click()
+    await view.locator(`achievement-card[data-id="${id}"]`).waitFor()
+  }
   const search = view.getByRole('searchbox', { name: 'Search achievements' })
   const total = await page.evaluate(() => window.achievements.length)
-  assert.equal(await cards.count(), total)
+  const items = (list) => page.evaluate((some) => window.achievements.filter(({ id }) => some.includes(id)), list)
+  assert.equal(await rows.count(), total)
 
   // Lore is the reward. A secret says nothing until then.
-  const { lore } = await page.evaluate(() => window.achievements.find(({ id }) => id === 'first-skip'))
-  assert.equal(await card('first-skip').getByText(lore).count(), 0)
-  assert.equal(await card('dry').getByRole('heading').textContent(), 'Secret')
-  assert.equal(await card('dry').locator('tag-chips, .square').count(), 0)
+  const [{ lore }] = await items(['first-skip'])
+  await read('first-skip')
+  assert.equal(await card.getByText(lore).count(), 0)
+  await read('dry')
+  assert.equal(await card.getByRole('heading').textContent(), 'Secret')
+  assert.equal(await card.locator('tag-chips, .square').count(), 0)
   await page.evaluate(() => { window.progress.did('skip'); window.progress.did('dry') })
-  await card('first-skip').getByText(lore).waitFor()
-  await card('dry').getByRole('heading', { name: 'Who Turned That Off?' }).waitFor()
-  await view.getByText(`of ${total} unlocked`).waitFor()
+  await card.getByRole('heading', { name: 'Who Turned That Off?' }).waitFor()
+  await read('first-skip')
+  await card.getByText(lore).waitFor()
+  await view.getByText(`2 of ${total} unlocked`).waitFor()
+
+  // The arrow keys read on, and the row in use is always in view.
+  await list.focus()
+  await page.keyboard.press('End')
+  const chosen = view.locator('record-list li[aria-selected=true]')
+  assert.equal(await chosen.getAttribute('data-id'), (await ids()).at(-1))
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await chosen.getAttribute('data-id'), (await ids()).at(-2))
+  assert.equal(await card.getAttribute('data-id'), (await ids()).at(-2))
+  assert.ok(await chosen.evaluate((el) => {
+    const { top, bottom } = el.getBoundingClientRect()
+    const pane = el.getRootNode().host.getBoundingClientRect()
+    return top >= 0 && bottom <= innerHeight && top >= pane.top - 1
+  }))
 
   await search.fill('flat rock')
-  assert.equal(await cards.count(), 1)
+  assert.deepEqual(await ids(), ['first-skip'])
+  assert.equal(await card.getAttribute('data-id'), 'first-skip')
+  await search.fill('zzz')
+  await view.getByText('No achievements found.').waitFor()
   await search.press('Escape')
-  assert.equal(await cards.count(), total)
+  assert.equal(await rows.count(), total)
 
-  // A chip on a card filters by its tag.
-  await card('skips-10').getByRole('button', { name: 'Show achievements tagged skill' }).click()
-  assert.ok(await cards.evaluateAll((all) => all.length > 3 && all.every(({ item }) => item.tags.includes('skill'))))
-  assert.equal(await search.evaluate((el) => el.getRootNode().activeElement === el), true, 'focus stays in the window')
+  // A chip filters by its tag.
+  await read('skips-10')
+  await card.getByRole('button', { name: 'Show achievements tagged skill' }).click()
+  assert.ok((await items(await ids())).every(({ tags }) => tags.includes('skill')))
+  assert.equal(await list.evaluate((el) => el.getRootNode().activeElement === el), true, 'focus stays in the window')
+  await view.getByRole('button', { name: 'Filter (1)' }).click()
   await view.getByRole('button', { name: 'Clear', exact: true }).click()
 
   // A category shows how far along it is, and filters.
   const stones = view.getByRole('button', { name: /^Stones, 1 of / })
   await stones.click()
   assert.equal(await stones.getAttribute('aria-pressed'), 'true')
-  assert.ok(await cards.evaluateAll((all) => all.length > 3 && all.every(({ item }) => item.category === 'Stones')))
+  assert.ok((await items(await ids())).every(({ category }) => category === 'Stones'))
   await stones.click()
-  assert.equal(await cards.count(), total)
+  assert.equal(await rows.count(), total)
 
-  // A person's own tag: add, filter, reload.
-  await card('skips-10').getByRole('button', { name: /^Edit your tags/ }).click()
+  // A person's own tag: add and filter.
+  await read('skips-10')
+  await card.getByRole('button', { name: /^Edit your tags/ }).click()
   await page.keyboard.type('Someday')
   await page.keyboard.press('Enter')
   await page.keyboard.press('Escape')
   assert.equal(await view.locator('tag-editor').count(), 0)
   await view.getByRole('tab', { name: /^Your tags/ }).click()
   await view.getByRole('tabpanel').getByRole('button', { name: /^Someday/ }).click()
-  assert.deepEqual(await cards.evaluateAll((all) => all.map(({ item }) => item.id)), ['skips-10'])
+  assert.deepEqual(await ids(), ['skips-10'])
   await view.getByRole('button', { name: 'Clear', exact: true }).click()
+  await view.getByRole('button', { name: 'Filter', exact: true }).click()
 
   await view.getByLabel('Sort achievements').selectOption('newest')
-  assert.ok(await cards.first().evaluate((el) => !!el.unlocked))
+  assert.deepEqual((await ids()).slice(0, 2).sort(), ['dry', 'first-skip'])
   await view.getByLabel('Sort achievements').selectOption('closest')
-  assert.ok(await cards.first().evaluate((el) => !el.unlocked && !el.item.secret))
+  assert.ok(!(await items((await ids()).slice(0, 1)))[0].secret)
 
   // Starting over takes two presses, and leaving the button cancels.
   const over = view.locator('footer button')
@@ -89,8 +122,7 @@ async function browsing(page) {
   assert.equal(await over.textContent(), 'Start over')
   await over.click()
   await over.click()
-  await view.getByText(`of ${total} unlocked`).waitFor()
-  assert.equal(await view.locator('header strong').evaluate((el) => el.textContent.trim().startsWith('0')), true)
+  await view.getByText(`0 of ${total} unlocked`).waitFor()
   assert.equal(await page.evaluate(() => JSON.parse(localStorage['cascade.achievement-tags.v1'])['skips-10'][0]), 'Someday')
 
   for (const width of [900, 480, 300]) {

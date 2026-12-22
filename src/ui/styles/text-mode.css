@@ -1,0 +1,37 @@
+/* Sixteen colors and one typeface, for an app with a text-mode face. The
+   shared elements inside it read the same tokens as on any other window. */
+:host {
+  --text-blue: #0000aa;
+  --text-gray: #c6c6c6;
+  --text-cyan: #55ffff;
+  --text-yellow: #ffff55;
+  --desk-font: 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', Menlo, monospace;
+  --silver-ink: #ffffff;
+  --aqua: var(--text-yellow);
+  --desk-color: var(--text-yellow);
+  --desk-text: var(--text-gray);
+  --desk-face: #ffffff;
+  --desk-mid: var(--text-gray);
+  --desk-inverse: #000000;
+  --desk-ruler: 1px solid var(--text-gray);
+  --desk-corner: 0px;
+  --desk-select: #000000;
+  --desk-field-bg: #000000;
+  --desk-field-ink: #ffffff;
+  --desk-field: none;
+  --desk-motion: none;
+  --desk-bevel: none;
+  --desk-button: none;
+  --desk-style: dark;
+  --ui-muted: var(--text-gray);
+  --ui-on-accent: #000000;
+  --ui-hover: #0000ff;
+  --ui-label: 13px;
+  --medal-drip: #55ffff;
+  --medal-stream: #55ff55;
+  --medal-torrent: #ff77ff;
+  --medal-cataract: #ffff55;
+  --medal-face: #000000;
+  color: #ffffff;
+  letter-spacing: 0;
+}

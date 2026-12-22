@@ -8,12 +8,6 @@ article {
   gap: 12px;
   height: 100%;
   padding: 12px;
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  background: color-mix(in srgb, var(--aqua) 7%, transparent);
-}
-article[data-locked] {
-  background: none;
 }
 .text {
   display: flex;

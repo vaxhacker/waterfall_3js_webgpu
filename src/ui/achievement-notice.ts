@@ -3,12 +3,13 @@ import { sizes, type Achievement } from '../achievements/catalog'
 import { appGlyph } from './app-directory'
 import { foundation } from './foundation'
 import './achievement-medal'
+import textMode from './styles/text-mode.css'
 import styles from './styles/achievement-notice.css'
 
 /** What a notice says about an achievement that was just unlocked. */
 export class AchievementNotice extends LitElement {
   static override properties = { item: { attribute: false } }
-  static override styles = [...foundation, styles]
+  static override styles = [...foundation, textMode, styles]
   declare item: Achievement
 
   protected override render() {

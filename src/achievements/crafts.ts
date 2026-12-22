@@ -4,7 +4,9 @@ import { macros } from '../sim/macros'
 import { busAudible, mixerBuses, mixKey } from '../sim/mixer'
 import { orreryAt } from '../sim/orrery'
 import { sceneChanges } from '../sim/scene-changes'
-import type { Settings } from '../sim/settings'
+import { frequency } from '../sim/modulation'
+import { sensorIndex } from '../sim/scene-detectors'
+import type { Parameter, Settings } from '../sim/settings'
 import { bandEnabled, bands, zones } from '../sim/zones'
 
 /** What the running scene shows beyond its settings. */
@@ -38,6 +40,55 @@ function sky(s: Settings, time: number) {
   return { star, moon: { radius: moon.radius, gap }, planet, solarGap, planetGap, planetBehind: behindSun }
 }
 const mixDials = ['Dry', 'Pan', 'TapeA', 'TapeB'] as const
+
+const lfos = [['A', 1], ['B', 2], ['C', 4], ['D', 8]] as const
+type Lfo = (typeof lfos)[number]
+const amountOf = (s: Settings, key: Parameter, bit: number) => (s.routes[key] ?? 0) & bit ? s.routeAmounts[key]?.[bit] ?? 1 : 0
+const routed = (s: Settings) => Object.keys(s.routes) as Parameter[]
+/** Oscillators that move something. */
+const busy = (s: Settings) => lfos.filter(([id, bit]) => s[`depth${id}`] > 0 && routed(s).some((key) => amountOf(s, key, bit)))
+/** The one oscillator that moves this setting, if only one source does. */
+const soleLfo = (s: Settings, key: Parameter): Lfo | undefined =>
+  lfos.find(([id, bit]) => s.routes[key] === bit && s[`depth${id}`] > 0 && amountOf(s, key, bit))
+const near = (a: number, b: number, part: number) => Math.abs(a - b) <= part * Math.abs(b)
+
+const lamps = ['key', 'fill', 'rim'] as const
+const figures = [1, 2, 3, 4, 5].flatMap((p) => [1, 2, 3, 4, 5].filter((q) => p !== q).map((q) => p / q))
+function lissajous(s: Settings) {
+  return lamps.filter((lamp) => {
+    const x = soleLfo(s, `${lamp}X`), y = soleLfo(s, `${lamp}Y`)
+    if (!s[`${lamp}Power`] || !x || !y || x === y) return false
+    const plain = [x, y].every(([id]) => s[`shape${id}`] === 'Sine' && !s[`envelope${id}`])
+    const ratio = frequency(s, x[0]) / frequency(s, y[0])
+    return plain && figures.some((figure) => near(ratio, figure, 0.005))
+  }).length
+}
+function threePhase(s: Settings) {
+  const [a, b, c] = lamps.map((lamp) => s[`${lamp}Power`] > 0 ? soleLfo(s, `${lamp}Power`)?.[0] : undefined)
+  if (!a || !b || !c) return 0
+  const pairs = [[a, b], [b, c], [c, a]] as const
+  return Number(pairs.every(([p, q]) => s[`shape${p}`] === s[`shape${q}`] && near(frequency(s, p), frequency(s, q), 0.001) &&
+    Math.abs(apart(s[`phase${p}`], s[`phase${q}`]) - 120) <= 5))
+}
+/** The most synced oscillators whose cycles never fit inside one another. */
+function crossRhythm(s: Settings) {
+  const beats = busy(s).filter(([id]) => s[`sync${id}`]).map(([id]) => s[`division${id}`])
+  const fits = (a: number, b: number) => Math.max(a, b) % Math.min(a, b) === 0
+  let most = 0
+  for (let pick = 1; pick < 1 << beats.length; pick++) {
+    const chosen = beats.filter((_, i) => pick & (1 << i))
+    if (chosen.every((a, i) => chosen.every((b, j) => i === j || !fits(a, b)))) most = Math.max(most, chosen.length)
+  }
+  return most
+}
+/** How many times over one oscillator bends the rate of the next. */
+function clockChain(s: Settings) {
+  const from = (at: Lfo, seen: readonly Lfo[]): number => Math.max(0, ...lfos
+    .filter((next) => !seen.includes(next) && !s[`sync${next[0]}`] && s[`depth${at[0]}`] > 0 && amountOf(s, `rate${next[0]}`, at[1]))
+    .map((next) => 1 + from(next, [...seen, next])))
+  return Math.max(...lfos.map((one) => from(one, [one])))
+}
+const sourceDials = new Set<string>(mixerBuses.flatMap(({ sources }) => sources))
 
 /** Things to build in one scene. Each is measured against the scene as it was
  * loaded, plus any preset applied since, so only a person's own work counts. */
@@ -73,6 +124,28 @@ export const crafts = {
     const before = macros(start).map(({ targets }) => new Set(targets.map(({ key }) => key)))
     return macros(now).filter(({ targets }, i) => targets.filter(({ key }) => !before[i]?.has(key)).length >= 8).length
   },
+  lissajous: added(lissajous),
+  threePhase: added(threePhase),
+  crossRhythm: added(crossRhythm),
+  clockChain: added(clockChain),
+  /** One oscillator that raises some settings while it lowers as many. */
+  seesaw: added((s) => Math.max(0, ...busy(s).map(([, bit]) => {
+    const amounts = routed(s).map((key) => amountOf(s, key, bit))
+    return Math.min(amounts.filter((n) => n > 0).length, amounts.filter((n) => n < 0).length)
+  }))),
+  macroRider(now, start) {
+    if (!now.macroMap.length) return 0
+    const before = macros(start).map(({ targets }) => new Set(targets.map(({ key }) => key)))
+    return macros(now).filter(({ targets }, i) => busy(now).some(([, bit]) => amountOf(now, macroKeys[i]!, bit)) &&
+      targets.filter(({ key }) => !before[i]?.has(key)).length >= 8).length
+  },
+  /** Kinds of thing in the scene that move a setting. */
+  senses: added((s) => new Set(routed(s).filter((key) => amountOf(s, key, sidechain))
+    .map((key) => sensorIndex(s.chainLanes[key] ?? 0)).filter((index) => index >= 0)).size),
+  curves: added((s) => routed(s).flatMap((key) => [1, 2, 4, 8, 16].filter((bit) =>
+    amountOf(s, key, bit) && (s.routeRanges[key]?.[bit]?.curve ?? 1) !== 1)).length),
+  ducking: added((s, { input, sound }) => !input || !sound ? 0
+    : routed(s).filter((key) => sourceDials.has(key) && s[key] !== 0 && amountOf(s, key, sidechain) < 0).length),
 } satisfies Record<string, Measure>
 export type Craft = keyof typeof crafts
 export const craftNames = Object.keys(crafts) as Craft[]

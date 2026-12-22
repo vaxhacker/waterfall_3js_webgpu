@@ -1,109 +1,136 @@
 :host {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-  min-width: 0;
-  padding: 8px;
-  container-type: inline-size;
-}
-header {
-  display: grid;
-  gap: 8px;
-}
-header > div {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
-}
-strong {
-  font-size: 24px;
-  line-height: 1.1;
-}
-strong span {
-  font-size: 15px;
-  font-weight: 500;
-}
-small {
-  color: var(--ui-muted);
-  font-size: var(--ui-detail);
-  font-variant-numeric: tabular-nums;
-}
-.found:empty {
-  display: none;
-}
-.tools {
-  display: flex;
-  gap: 6px;
-}
-search-field {
-  flex: 1;
-}
-select {
-  min-width: 0;
-  padding: 0 10px;
-  color: var(--desk-field-ink, inherit);
-  background: var(--desk-field-bg, #05131942);
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  font-size: var(--ui-label);
-}
-tag-filters {
-  --space: 8px;
-  border-radius: var(--ui-radius);
-}
-tag-editor {
-  padding: 10px;
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-}
-ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-li {
-  min-width: 0;
-}
-achievement-card {
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
   height: 100%;
+  min-width: 0;
+  background: var(--text-blue);
+  container: achievements / inline-size;
 }
+:host([preview]) {
+  height: 560px;
+}
+header,
 footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
-  padding-top: 10px;
-  border-top: var(--ui-stroke);
+  gap: 4px 2ch;
+  padding: 5px 1.5ch;
+  color: #000;
+  background: var(--text-gray);
+  --silver-ink: #000;
+  --ui-muted: #000;
+  font-size: 13px;
 }
-label {
+header strong {
+  font-size: 14px;
+}
+header small {
+  flex: 1;
+  color: inherit;
+  font-size: inherit;
+}
+.tools {
+  display: grid;
+  gap: 8px;
+  padding: 9px 1.5ch 0;
+}
+.tools > div {
   display: flex;
-  align-items: center;
-  gap: 7px;
+  gap: 8px;
+}
+search-field {
+  flex: 1;
+}
+select,
+.tools button {
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 1ch;
+  border: 1px solid var(--text-gray);
   font-size: var(--ui-label);
 }
-input {
-  accent-color: var(--aqua);
+select {
+  color: #fff;
+  background: #000;
+}
+.tools button[aria-expanded='true'] {
+  color: #000;
+  background: var(--text-cyan);
+}
+tag-filters {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+main {
+  display: grid;
+  grid-template: minmax(0, 1.15fr) minmax(0, 1fr) / 24ch minmax(0, 1fr);
+  gap: 6px 8px;
+  min-height: 0;
+  padding: 4px 1.5ch 10px;
+}
+.categories {
+  grid-row: 1 / -1;
+}
+.empty {
+  margin: 0;
+  padding: 4px 1ch;
+}
+footer label {
+  display: flex;
+  align-items: center;
+  gap: 1ch;
+}
+footer input {
+  accent-color: var(--text-blue);
 }
 footer small {
   flex: 1;
+  color: inherit;
 }
 footer button {
-  min-height: 32px;
-  padding: 0 12px;
-  color: var(--ui-muted);
-  border: var(--ui-stroke);
+  min-height: 26px;
+  padding: 0 1.5ch;
+  color: #fff;
+  background: var(--text-blue);
   font-size: var(--ui-label);
+}
+:is(footer, header) :focus-visible {
+  outline-color: #000;
+}
+/* One column scrolls as a page. The list keeps a frame of its own. */
+@container achievements (max-width: 640px) {
+  main {
+    display: block;
+    overflow: auto;
+  }
+  .tools > div:first-child {
+    flex-wrap: wrap;
+  }
+  search-field {
+    flex-basis: 100%;
+  }
+  select {
+    flex: 1;
+  }
+  footer small:not(.leaving) {
+    display: none;
+  }
+  text-pane {
+    margin-bottom: 8px;
+  }
+  .list {
+    height: 290px;
+  }
 }
 @media (pointer: coarse) {
   select {
     font-size: 16px;
   }
-  footer button {
+  footer button,
+  .tools button,
+  select {
     min-height: 40px;
   }
 }

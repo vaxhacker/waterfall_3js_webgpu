@@ -1,18 +1,18 @@
 :host {
-  --metal: #7fb4c4;
+  --metal: var(--medal-drip, #7fb4c4);
   display: block;
   flex: none;
   width: 56px;
   aspect-ratio: 1;
 }
 :host([size='Stream']) {
-  --metal: #58c9a6;
+  --metal: var(--medal-stream, #58c9a6);
 }
 :host([size='Torrent']) {
-  --metal: #b69cf2;
+  --metal: var(--medal-torrent, #b69cf2);
 }
 :host([size='Cataract']) {
-  --metal: #f0bd55;
+  --metal: var(--medal-cataract, #f0bd55);
 }
 svg {
   display: block;
@@ -24,7 +24,7 @@ svg {
 }
 /* The face is always dark, so the drawing reads on every window theme. */
 .face {
-  fill: #0d2329;
+  fill: var(--medal-face, #0d2329);
   stroke: #ffffff59;
 }
 .art {

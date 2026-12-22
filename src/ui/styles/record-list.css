@@ -1,0 +1,69 @@
+:host {
+  display: block;
+  min-width: 0;
+  container-type: inline-size;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  outline: none;
+}
+li {
+  display: grid;
+  grid-template-columns: 2ch minmax(0, 1fr) 11ch 6ch;
+  gap: 1ch;
+  align-items: center;
+  min-height: 23px;
+  padding: 0 1ch;
+  font-size: 14px;
+  cursor: pointer;
+}
+@container (max-width: 420px) {
+  li {
+    grid-template-columns: 1ch minmax(0, 1fr) auto auto;
+    font-size: 13px;
+  }
+}
+i {
+  color: var(--text-yellow, var(--aqua));
+  font-style: normal;
+}
+span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+small {
+  color: var(--ui-muted);
+  font-size: inherit;
+  text-align: right;
+  white-space: nowrap;
+}
+li[data-dim] {
+  color: var(--ui-muted);
+}
+li:hover {
+  background: var(--ui-hover);
+}
+/* The whole row turns over, as it does in text mode. */
+li[aria-selected='true'],
+li[aria-selected='true'] :is(i, small) {
+  color: #000;
+  background: var(--text-gray, #c6c6c6);
+}
+ul:focus-visible li[aria-selected='true'],
+ul:focus-visible li[aria-selected='true'] :is(i, small) {
+  background: var(--text-cyan, var(--aqua));
+}
+@media (pointer: coarse) {
+  li {
+    min-height: 38px;
+  }
+}
+@media (forced-colors: active) {
+  li[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

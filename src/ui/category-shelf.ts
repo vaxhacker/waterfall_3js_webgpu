@@ -1,7 +1,6 @@
 import { html, LitElement } from 'lit'
 import { emit } from './events'
 import { foundation } from './foundation'
-import './progress'
 import styles from './styles/category-shelf.css'
 
 export interface CategoryTally {
@@ -36,7 +35,6 @@ export class CategoryShelf extends LitElement {
       <button type="button" aria-pressed=${this.selected.has(name)} ?data-complete=${done === total}
         aria-label=${`${name}, ${done} of ${total}`} @click=${() => emit(this, 'toggle-category', name)}>
         <span>${name}</span><small>${done}/${total}</small>
-        <flow-progress aria-hidden="true" .label=${name} .max=${total} .value=${done}></flow-progress>
       </button>`)}</div>`
   }
 }

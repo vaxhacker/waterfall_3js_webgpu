@@ -20,6 +20,8 @@ const { outputFiles } = await build({
       export { mixerBuses, mixKey } from './src/sim/mixer'
       export { macros, makeTarget } from './src/sim/macros'
       export { macroKeys } from './src/sim/macro-dials'
+      export { assignable, modulate, oscillator } from './src/sim/modulation'
+      export { sceneSensors } from './src/sim/scene-detectors'
       export { Vector3 } from 'three'
       export { appDirectory } from './src/ui/app-directory'
       export { balls, controls, defaults, presets, regions, preset } from './src/sim/settings'
@@ -390,4 +392,71 @@ test('only stops of your own count in a tour', () => {
   assert.equal(m.tourCraft({ name: 'Mine', loop: false, cues: [...tour.cues, cue(9.3), cue(8.7, 'Cut')] }).cues, 2)
   assert.equal(m.tourCraft({ name: 'Long', loop: false, cues: [cue(180), cue(170)] }).tourMinutes, 0)
   assert.ok(m.tourCraft({ name: 'Feature', loop: false, cues: Array.from({ length: 24 }, (_, i) => cue(12 + i / 10)) }).tourMinutes >= 5)
+})
+
+const wire = (s, key, bit, amount = 1, extra = {}) => ({
+  ...s, ...extra, routes: { ...s.routes, [key]: bit },
+  routeAmounts: { ...s.routeAmounts, [key]: { [bit]: amount } },
+})
+const craft = (name, s) => m.crafts[name](s, m.defaults, loud)
+
+test('a lamp on two sines in a small ratio draws a figure', () => {
+  const base = { ...m.defaults, keyPower: 10, shapeA: 'Sine', shapeB: 'Sine', rateA: 0.2, rateB: 0.3, depthA: 20, depthB: 20 }
+  const lamp = wire(wire(base, 'keyX', 1), 'keyY', 2)
+  assert.ok(m.assignable('keyX') && m.assignable('keyY'))
+  assert.equal(craft('lissajous', lamp), 1)
+  // It really does come back to where it began, and not halfway round.
+  const at = (t) => { const s = m.modulate(lamp, t); return [s.keyX, s.keyY] }
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+  assert.ok(gap(at(1), at(11)) < 1e-6 && gap(at(1), at(6)) > 0.1)
+  for (const change of [{ rateB: 0.317 }, { rateB: 0.2 }, { shapeB: 'Hold' }, { keyPower: 0 }, { depthA: 0 }])
+    assert.equal(craft('lissajous', { ...lamp, ...change }), 0, JSON.stringify(change))
+  assert.equal(craft('lissajous', wire(lamp, 'keyY', 1)), 0, 'one LFO only draws a line')
+})
+
+test('three phases need three lamps, one rate and even spacing', () => {
+  const same = Object.fromEntries(['A', 'B', 'C'].flatMap((id, i) => [[`rate${id}`, 0.5], [`depth${id}`, 30], [`shape${id}`, 'Sine'], [`phase${id}`, i * 120]]))
+  const lit = { ...m.defaults, ...same, keyPower: 10, fillPower: 10, rimPower: 10 }
+  const s = wire(wire(wire(lit, 'keyPower', 1), 'fillPower', 2), 'rimPower', 4)
+  assert.equal(craft('threePhase', s), 1)
+  assert.ok(Math.abs(['A', 'B', 'C'].reduce((sum, id) => sum + m.oscillator(s, id, 0.7), 0)) < 1e-9, 'the three always add up to nothing')
+  assert.equal(craft('threePhase', { ...s, phaseC: 180 }), 0)
+  assert.equal(craft('threePhase', { ...s, rateC: 0.6 }), 0)
+})
+
+test('the other modulation goals measure what they say', () => {
+  const synced = (a, b, c) => wire(wire(wire({ ...m.defaults, syncA: true, syncB: true, syncC: true, divisionA: a, divisionB: b, divisionC: c, depthA: 9, depthB: 9, depthC: 9 }, 'flow', 1), 'spray', 2), 'mist', 4)
+  assert.equal(craft('crossRhythm', synced(3, 4, 5)), 3)
+  assert.equal(craft('crossRhythm', synced(2, 4, 8)), 1)
+  assert.equal(craft('crossRhythm', synced(1, 4, 6)), 2)
+
+  const deep = { ...m.defaults, depthA: 20, depthB: 20, depthC: 20, depthD: 20 }
+  const chain = wire(wire(wire(deep, 'rateB', 1), 'rateC', 2), 'rateD', 4)
+  assert.equal(craft('clockChain', chain), 3)
+  assert.equal(craft('clockChain', { ...chain, syncC: true }), 1, 'a synced LFO ignores its rate')
+  assert.equal(craft('clockChain', wire(deep, 'rateA', 1)), 0, 'an LFO on itself is not a chain')
+
+  const keys = numbers.slice(0, 8)
+  const saw = keys.reduce((s, key, i) => wire(s, key, 1, i % 2 ? -1 : 1), deep)
+  assert.equal(craft('seesaw', saw), 4)
+  assert.equal(craft('seesaw', keys.reduce((s, key) => wire(s, key, 1), deep)), 0)
+
+  const sensed = m.sceneSensors.slice(0, 5).reduce((s, { level }, i) => ({ ...wire(s, keys[i], 16), chainLanes: { ...s.chainLanes, [keys[i]]: level } }), deep)
+  assert.equal(craft('senses', sensed), 5)
+  const { level, trigger } = m.sceneSensors[0]
+  assert.equal(craft('senses', { ...sensed, chainLanes: { [keys[0]]: level, [keys[1]]: trigger } }), 1, 'one sensor counts once')
+
+  const bent = keys.reduce((s, key) => ({ ...wire(s, key, 1), routeRanges: { ...s.routeRanges, [key]: { 1: { min: 0, max: 1, scale: 1, curve: 2 } } } }), deep)
+  assert.equal(craft('curves', bent), 8)
+
+  const dials = m.mixerBuses.slice(0, 4).map(({ sources }) => sources[0])
+  const duck = dials.reduce((s, key) => wire(s, key, 16, -0.5, { [key]: 0.5 }), deep)
+  assert.equal(craft('ducking', duck), 4)
+  assert.equal(m.crafts.ducking(duck, m.defaults, quiet), 0)
+
+  const [slot] = m.macros(m.defaults), taken = new Set(slot.targets.map(({ key }) => key))
+  const spare = numbers.filter((key) => !taken.has(key)).slice(0, 8)
+  const owned = { ...deep, macroMap: m.macros(m.defaults).map((one, i) => i ? one : { ...one, targets: [...one.targets, ...spare.map((key) => m.makeTarget(m.defaults, m.macroKeys[0], key))] }) }
+  assert.equal(craft('macroRider', owned), 0)
+  assert.equal(craft('macroRider', wire(owned, m.macroKeys[0], 8)), 1)
 })

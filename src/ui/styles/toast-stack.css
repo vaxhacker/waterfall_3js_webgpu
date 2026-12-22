@@ -6,6 +6,12 @@
   display: grid;
   gap: 8px;
 }
+/* A page can give its notices a face of their own. Otherwise they are glass. */
+section.glass {
+  border: var(--toast-frame, 1px solid rgb(255 255 255 / var(--rim, 0.2)));
+  background: var(--toast-face, var(--desk-panel, var(--glass-surface)));
+  border-radius: var(--toast-corner, var(--radius));
+}
 section {
   position: relative;
   display: flex;
