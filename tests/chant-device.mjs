@@ -173,7 +173,7 @@ export async function checkChant(page) {
     assert.match(await status.innerText(), /off or paused/)
     assert.equal(await panel.getByRole('slider').count(), 15)
     for (const source of ['LFO A', 'LFO B', 'LFO C', 'LFO D', 'Sidechain'])
-      assert.equal(await panel.getByRole('button', { name: new RegExp(`^${source} · `) }).count(), 15)
+      assert.equal(await panel.getByRole('button', { name: new RegExp(`^${source} · `) }).count(), 16)
     await panel.evaluate(el => { el.running = true })
     assert.match(await status.innerText(), /Raise Level/)
     for (const name of ['Gregorian line', 'Open fifth', 'Glass throat', 'Round dance', 'Deep answer', 'Thai response']) {
@@ -183,7 +183,7 @@ export async function checkChant(page) {
       await preset.selectOption(name)
       assert.equal(await count(), before + 1)
       assert.equal(await read(''), 0)
-      assert.equal(await panel.evaluate(el => Object.keys(el.writes.at(-1)).length), 14)
+      assert.equal(await panel.evaluate(el => Object.keys(el.writes.at(-1)).length), 15)
     }
     assert.equal(await panel.evaluate(el => el.reads), 0)
     assert.equal(await read('Group'), 4)
