@@ -59,6 +59,7 @@ const symbols = {
 }
 export type Icon = keyof typeof symbols
 
+export const iconPath = (name: Icon) => symbols[name]
 export function icon(name: Icon, size = 20) {
   return svg`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 24 24" fill=${name === 'play' ? 'currentColor' : 'none'} stroke="currentColor" stroke-width=${name === 'pause' ? 3.7 : 1.75} stroke-linecap="round" stroke-linejoin="round"><path d=${symbols[name]}/></svg>`
 }
