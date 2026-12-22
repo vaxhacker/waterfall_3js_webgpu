@@ -1,0 +1,20 @@
+:host {
+  display: block;
+  flex: none;
+  width: var(--mark-size, 48px);
+  aspect-ratio: 1;
+  container-type: inline-size;
+  pointer-events: none;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+/* The stalk of the leaf is the lip of the falls. */
+.leaf { transform: translate(60px, 64px); }
+/* Below this size a hairline only turns the shapes gray. */
+@container (width < 40px) {
+  .fine { display: none; }
+  .leaf { transform: translate(60px, 67px) scale(1.16); }
+}

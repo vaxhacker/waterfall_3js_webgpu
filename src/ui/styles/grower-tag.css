@@ -1,0 +1,35 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  pointer-events: none;
+}
+div {
+  position: relative;
+  display: grid;
+  grid-template: auto auto / 20% 1fr;
+  gap: 2cqi 4cqi;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 5cqi 6cqi 6cqi 17cqi;
+  color: #234237;
+  /* The hole is punched, so the string can pass behind the paper. */
+  background: radial-gradient(circle at 8.5cqi 50%, #0000 2.4cqi, #a5743a 2.6cqi 4.3cqi, #0000 4.6cqi),
+    repeating-linear-gradient(97deg, #7b521e14 0 1px, #0000 1px 5px),
+    linear-gradient(100deg, #ecd3a0, #d3ae70 80%, #b58a4b);
+  clip-path: polygon(9% 0, 100% 0, 100% 100%, 9% 100%, 0 72%, 0 28%);
+}
+hemp-mark { --mark-size: 100%; }
+.print {
+  display: block;
+  width: 100%;
+  fill: currentColor;
+}
+.hand {
+  grid-column: 1 / -1;
+  color: #17353b;
+}
+.hand svg {
+  display: block;
+  width: 100%;
+  height: 15cqi;
+}

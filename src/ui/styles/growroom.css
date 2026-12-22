@@ -54,6 +54,7 @@ h2::after {
   flex: none;
   gap: 3px;
 }
+hemp-mark { --mark-size: 46px; }
 device-power {
   --desk-pick: #c6ee84;
   --desk-pick-text: #1c3823;
@@ -162,22 +163,24 @@ p {
   line-height: 1.35;
   font-size: 12px;
 }
-.tone-study { margin-top: 16px; }
-.specimen {
+.tone-study {
   display: grid;
-  grid-template-columns: repeat(11, 1fr);
-  gap: 2px;
-  height: 16px;
+  gap: 3px;
+  margin-top: 16px;
 }
+.tone-study [inert] { opacity: .4; }
 .tones {
   display: flex;
   justify-content: space-between;
-  margin-top: 5px;
+  padding-left: 4.2em;
   color: #bad2bd;
-  font: 11px/1.35 ui-monospace, monospace;
+  font: 11px/1.35 system-ui, sans-serif;
 }
+/* Room for one line, so turning the bank off moves nothing below. */
+.tone-study p { min-height: 2.7em; }
 .details p {
   min-height: 17px;
+  margin-bottom: 6px;
 }
 @container setting (width < 240px) {
   output { display: none; }
@@ -200,7 +203,7 @@ p {
 @container growroom (width < 508px) {
   header { padding: 8px 9px; gap: 5px; }
   h2 { font-size: 26px; gap: 6px; }
-  h2 svg { width: 40px; height: 33px; }
+  hemp-mark { --mark-size: 38px; }
   h2::after { display: none; }
   figure {
     position: sticky;
@@ -226,10 +229,12 @@ p {
 }
 @media (forced-colors: active) {
   article, section, figure { border-color: CanvasText; }
+  flow-slider::part(track) { --track: linear-gradient(90deg, Highlight var(--fill), GrayText var(--fill)); }
 }
 @media (height < 800px) {
   @container growroom (width >= 770px) {
     header { padding-block: 3px; }
+    hemp-mark { --mark-size: 38px; }
     section { padding-block: 8px; }
     .level + .level { margin-top: 2px; }
   }
