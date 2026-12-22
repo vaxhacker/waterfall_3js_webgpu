@@ -122,7 +122,7 @@ function readPack(data: Fields): SharedDocument {
 
 /** Read any shared text. Everything passes the checks that files pass. */
 export function readDocument(text: string): SharedDocument {
-  if (text.length > maxDocument) throw tooLarge()
+  if (!fitsDocument(text)) throw tooLarge()
   let data: unknown
   try {
     data = JSON.parse(text)
@@ -145,12 +145,27 @@ export function prettyScene(scene: Fields) {
   const physics = isFields(scene.physics) ? scene.physics : {}
   return JSON.stringify(scene, null, Array.isArray(physics.bodies) && physics.bodies.length > 100 ? 0 : 2)
 }
+// Each UTF-16 code unit costs at most three UTF-8 bytes. Only measure
+// borderline documents so small clipboard exports need no extra buffer.
+function fitsDocument(text: string) {
+  return text.length * 3 <= maxDocument || (text.length <= maxDocument && new Blob([text]).size <= maxDocument)
+}
+function checkedText(text: string) {
+  if (!fitsDocument(text)) throw tooLarge()
+  return text
+}
 export function sceneText(json: string, credit: Credit = {}) {
   const { title: _title, by: _by, ...scene }: Fields = JSON.parse(json)
-  return prettyScene({ ...credit, ...scene })
+  return checkedText(prettyScene({ ...credit, ...scene }))
 }
-export function tourText(tour: Tour, credit: Credit = {}) {
-  return JSON.stringify({ ...credit, ...tourEntry(tour) }, null, 2)
+export function tourText(tour: Tour, credit: Credit = {}, format: 'gist' | 'file' = 'gist') {
+  if (tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
+  // Prefer the full Tour Editor format when saving a file.
+  if (format === 'file') {
+    const full = JSON.stringify({ ...credit, ...tour }, null, 2)
+    if (fitsDocument(full)) return full
+  }
+  return checkedText(JSON.stringify({ ...credit, ...tourEntry(tour) }, null, 2))
 }
 export interface PackContents {
   scene?: string
@@ -175,8 +190,7 @@ export function packText({ scene, tours, favorites }: PackContents, credit: Cred
     null,
     2,
   )
-  if (new Blob([text]).size > maxDocument) throw tooLarge()
-  return text
+  return checkedText(text)
 }
 
 /** A name for the file, offered to the person who has to type it on GitHub. */

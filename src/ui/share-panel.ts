@@ -4,7 +4,7 @@ import { loadStars } from './library-controls'
 import { savedSceneNames, sceneStarsKey } from '../sim/scene-finder'
 import { presets } from '../sim/settings'
 import { shareURL, tourURL, type Credit } from '../sim/share'
-import { fileName, maxDocument, packText, readCredit, sceneText, tourText } from '../sim/shared-document'
+import { fileName, packText, readCredit, sceneText, tourText } from '../sim/shared-document'
 import { presetIndex } from '../sim/config'
 import { sameTour, tourDuration, tours, type Tour } from '../sim/tours'
 import { beginCopy } from './clipboard'
@@ -122,17 +122,17 @@ export class SharePanel extends LitElement {
         : []),
     ]
   }
-  private text() {
-    if (this.subject === 'scene') return sceneText(this.scene, this.credit)
-    if (this.subject === 'tour') return tourText(this.chosen, this.credit)
+  private text(format: 'gist' | 'file') {
     try {
+      if (this.subject === 'scene') return sceneText(this.scene, this.credit)
+      if (this.subject === 'tour') return tourText(this.chosen, this.credit, format)
       return packText({
         ...(this.picked.has('scene') ? { scene: this.scene } : {}),
         tours: this.saved.filter((_, i) => this.picked.has('tour-' + i)),
         favorites: this.picked.has('favorites') ? this.favorites : [],
       }, this.credit)
     } catch (error) {
-      this.notice = problemText(error, 'This pack could not be saved.')
+      this.notice = problemText(error, 'This selection could not be saved.')
       return undefined
     }
   }
@@ -174,7 +174,7 @@ export class SharePanel extends LitElement {
     }
   })
   private gist = async () => {
-    const text = this.text()
+    const text = this.text('gist')
     if (!text) return
     this.pasting = true
     const copied = await this.copy(text)
@@ -184,9 +184,7 @@ export class SharePanel extends LitElement {
     window.open(gistPage, '_blank', 'noopener,noreferrer')
   }
   private save = () => {
-    // A file of one tour stays the full copy that the Tour Editor saves.
-    const full = this.subject === 'tour' ? JSON.stringify({ ...this.credit, ...this.chosen }, null, 2) : undefined
-    const text = full && full.length <= maxDocument ? full : this.text()
+    const text = this.text('file')
     if (!text) return
     saveJSON(text, this.subject === 'scene' ? '' : this.subject)
     this.notice = 'File saved.'
