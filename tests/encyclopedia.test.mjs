@@ -26,7 +26,7 @@ const { outputFiles } = await build({
   write: false,
 })
 const {
-  entries, falls, entryOf, isFall, low, high, sayLength, sayFlow, sayFigure,
+  entries, falls, entryOf, isFall, low, high, feet, sayLength, sayFlow, sayFigure,
   subjects, regions, diagrams, formulaNames,
   find, letterOf, people, earth, coasts, workedFor, leapOf,
   controls, presets, appDirectory, splitLinks, plainText, Trail, project, mapWidth, mapHeight,
@@ -135,6 +135,11 @@ test('figures are in range and agree with one another', () => {
   }
   assert.equal(sayLength(51), '51 m (167 ft)')
   assert.equal(sayLength([807, 979]), '807–979 m (2,650–3,210 ft)')
+  // A source that measured in feet is quoted in its own feet.
+  assert.equal(sayLength(feet(442)), '135 m (442 ft)')
+  assert.equal(sayLength([feet(2425), 746]), '739–746 m (2,425–2,450 ft)')
+  assert.equal(sayLength([6, 8]), '6–8 m (20–26 ft)')
+  assert.equal(sayFigure(feet(442), 'm'), '135 m')
   assert.equal(sayFlow(100), '100 m³/s (3,530 cu ft/s)')
   assert.equal(sayFigure([19, 19], 'm'), '19 m')
 })
@@ -211,7 +216,7 @@ test('search finds falls by any name, place or word', () => {
 
 test('sums are worked for falls that drop, and only for them', () => {
   const text = (id) => workedFor(entryOf(id))?.text.join(' ')
-  assert.match(text('niagara'), /51–57 m in 3\.2–3\.4 seconds and land at 32–33 m\/s/)
+  assert.match(text('niagara'), /51–54 m in 3\.2–3\.3 seconds and land at 32–33 m\/s/)
   assert.match(text('kaieteur'), /226 m in 6\.8 seconds and land at 67 m\/s/)
   for (const id of ['blood-falls', 'denmark-strait', 'dry-falls', 'boyoma', 'churchill', 'guaira']) assert.equal(text(id), undefined, id)
   for (const fall of falls) {

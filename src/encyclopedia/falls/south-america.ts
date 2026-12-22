@@ -13,7 +13,7 @@ const iguazu: Fall = {
   width: 2700,
   flow: 1500,
   notes: { height: 'About 72 m at the central horseshoe, up to about 80 m elsewhere.', width: 'Along the whole line, islands included' },
-  kind: 'Many falls on two steps of lava',
+  kind: 'Many falls off the edge of a lava plateau',
   rock: 'Basalt over desert sandstone',
   names: 'Iguaçu in Portuguese. I-guassu, “big water” in Tupi-Guarani',
   text: [
@@ -33,8 +33,8 @@ const iguazu: Fall = {
     {
       title: 'Flood and drought',
       text: [
-        'The mean flow is about 1,500 m³/s, and 500 to 6,500 is common through the year. In June 2014 more than 40,000 m³/s came down. Later accounts put the peak near 46,000. Every walkway on the Argentine side was closed.',
-        'In April 2020 a drought left most of the falls with no water. Dams upstream in Brazil now shape the flow from day to day, and it often drops at weekends.',
+        'The mean flow is about 1,500 m³/s, and 500 to 6,500 is common through the year. In June 2014 more than 40,000 m³/s came down. Later accounts put the peak at 46,000 to 47,000. Every walkway on the Argentine side was closed.',
+        'In April 2020 a drought left most of the falls with no water. Dams upstream in Brazil now shape the flow from day to day. They close at weekends, and the falls often run low at the start of the week.',
       ],
     },
     {
@@ -67,6 +67,7 @@ const iguazu: Fall = {
     { title: 'Iguaçu National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/iguacu-national-park/' },
     { title: 'Iguazú Falls', publisher: 'Visit Argentina (national tourism office)', url: 'https://www.argentina.travel/en/activities/iguazu-falls' },
     { title: 'Vazão das Cataratas do Iguaçu chega a 13 milhões de litros por segundo (October 2026)', publisher: 'Agência Brasil', url: 'https://agenciabrasil.ebc.com.br/radioagencia-nacional/meio-ambiente/audio/2026-10/vazao-das-cataratas-do-iguacu-chega-13-milhoes-de-litros-por-segundo' },
+    { title: 'Vazão histórica das Cataratas do Iguaçu em 2023', publisher: 'Cataratas do Iguaçu, visitor concession of the Brazilian park', url: 'https://cataratasdoiguacu.com.br/blog/vazao-historica-das-cataratas-do-iguacu-em-2023/' },
     { title: 'Un evento extraordinario (9 June 2014)', publisher: 'Administración de Parques Nacionales, Argentina', url: 'https://www.argentina.gob.ar/noticias/un-evento-extraordinario' },
     { title: 'Impactos generados por la sequía 2019-2023 en la región del Litoral argentino', publisher: 'Instituto Nacional del Agua, Argentina', url: 'https://repositorio.ina.gob.ar/server/api/core/bitstreams/3b6f2596-d765-4cde-9005-adbc45d779d3/content' },
     { title: 'World Heritage Outlook: Iguaçu National Park (2020)', publisher: 'IUCN', url: 'https://worldheritageoutlook.iucn.org/node/1016/pdf?year=2020' },
@@ -80,7 +81,7 @@ const angel: Fall = {
   id: 'angel',
   title: 'Angel Falls',
   subject: 'falls',
-  summary: 'The highest waterfall on land: 979 m, 807 of them in one drop.',
+  summary: 'Usually listed as the highest waterfall on land: 979 m, 807 of them in one drop.',
   place: 'Canaima National Park, Bolívar, Venezuela',
   region: 'south-america',
   at: [5.968, -62.536],
@@ -109,7 +110,7 @@ const angel: Fall = {
     {
       title: 'Season',
       text: [
-        'The rains run from about May to November. From December to April the fall can shrink to a thread.',
+        'The rains run from about May to November. From December to March or April the flow drops a great deal, and the fall can break up.',
       ],
     },
     {
@@ -160,7 +161,7 @@ const kaieteur: Fall = {
       title: 'A river in one step',
       text: [
         'The whole river goes over at once. It drops 226 m clear and then runs about 32 km through a gorge before it leaves the highlands.',
-        'No gauge record was found for this article. The park commission calls 663 m³/s an estimated maximum. Many pages repeat that number as the average, which it is not.',
+        'No gauge record was found for this article. Many pages give 663 m³/s as the average. The park commission calls it an estimated maximum.',
       ],
     },
     {
@@ -210,7 +211,7 @@ const guaira: Fall = {
   id: 'guaira',
   title: 'Guaíra Falls',
   subject: 'falls',
-  summary: 'Once the heaviest falls on Earth, drowned by the lake of Itaipu in two weeks of 1982.',
+  summary: 'Once called the greatest falls on Earth for their water, drowned by the lake of Itaipu in two weeks of 1982.',
   place: 'Paraná, Brazil, and Canindeyú, Paraguay',
   region: 'south-america',
   at: [-24.073, -54.284],
@@ -221,20 +222,20 @@ const guaira: Fall = {
     {
       title: 'What was there',
       text: [
-        'The Paraná came down 19 drops in seven groups, which gave the Portuguese name, “seven falls”. No other falls on Earth carried more water. This article gives no height or flow, because no two good sources for them were found.',
+        'The Paraná came down 18 or 19 drops in seven groups, which gave the Portuguese name, “seven falls”. They were often called the greatest falls on Earth by volume of water. That leaves out rapids such as [Inga](inga) on the Congo. This article gives no height or flow, because no two good sources for them were found.',
       ],
     },
     {
       title: 'The last year',
       text: [
-        'In 1966 Brazil and Paraguay settled a long quarrel over the land at the falls by agreeing to build a dam together. People came in crowds to see the falls before they went. On 17 January 1982 a footbridge gave way and 32 visitors died.',
+        'In 1966 Brazil and Paraguay set aside a long quarrel over the land at the falls and agreed to study the river’s power together. A treaty in 1973 approved the dam. People came in crowds to see the falls before they went. On 17 January 1982 a footbridge gave way and 32 visitors died.',
         'The gates of Itaipu shut on 13 October 1982. The lake was meant to take 90 days to fill. With the river in flood it took 14. By 27 October the falls were gone.',
       ],
     },
     {
       title: 'Afterwards',
       text: [
-        'The town of Guaíra lost most of its visitors with its falls. A national park made for them in 1961 was closed before the water came.',
+        'The town of Guaíra lost its falls, and much of its income went with them. A national park made for them in 1961 was closed before the water came.',
       ],
     },
   ],
@@ -273,7 +274,7 @@ const gocta: Fall = {
     {
       title: 'Known all along',
       text: [
-        'The villagers of Cocachimba lived in sight of it and had a name for it. Stefan Ziemendorff, a German who had seen it a few years before, came back to measure it and announced it in March 2006 as one of the highest in the world. Its place in such lists depends on who is [measuring](measuring), so no rank is given here.',
+        'The villagers of Cocachimba lived in sight of it and had a name for it. Stefan Ziemendorff, a German who had first seen it in 2002 or 2005 (accounts differ), came back to measure it and announced it in March 2006 as one of the highest in the world. Its place in such lists depends on who is [measuring](measuring), so no rank is given here.',
         'A local legend puts a fair-haired mermaid in the pool. She drew a man of the village away. The story kept people at a distance.',
       ],
     },
@@ -302,7 +303,7 @@ const yumbilla: Fall = {
     {
       title: 'Hard to see whole',
       text: [
-        'The water comes down in four separate falls through cloud forest. Walkers from the village of Cuispes usually see the first and the last. The ones between show only as glimpses from far off.',
+        'The water comes down in four separate falls through cloud forest. Walkers from the village of Cuispes usually visit the first and the last. The second has a path of its own, and the third is almost unexplored.',
         'Peru’s mapping institute measured it in 2007. The path passes orchids and bromeliads, and with luck an Andean cock-of-the-rock.',
       ],
     },
@@ -329,8 +330,8 @@ const pauloAfonso: Fall = {
   region: 'south-america',
   at: [-9.389, -38.196],
   river: 'São Francisco River',
-  height: 80,
-  notes: { height: 'A set of cascades. Sources give 80 to 84 m.' },
+  height: [80, 81],
+  notes: { height: 'A set of cascades. Sources give 80 and 81 m.' },
   kind: 'Cascades',
   text: [
     {
@@ -342,7 +343,7 @@ const pauloAfonso: Fall = {
     {
       title: 'By permission',
       text: [
-        'The water now goes through the turbines. The falls show themselves only when the company opens the gates. In 2024 they ran again after 12 dry years.',
+        'The water now goes through the turbines. The falls show themselves only when the company opens the gates. In January 2022 they ran again after 12 dry years.',
       ],
     },
   ],

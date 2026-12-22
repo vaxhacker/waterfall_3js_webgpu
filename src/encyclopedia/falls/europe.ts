@@ -1,4 +1,4 @@
-import type { Fall } from '../entry'
+import { feet, type Fall } from '../entry'
 
 const skogafoss: Fall = {
   id: 'skogafoss',
@@ -498,7 +498,7 @@ const highForce: Fall = {
   region: 'europe',
   at: [54.65, -2.188],
   river: 'River Tees',
-  height: 21,
+  height: feet(70),
   kind: 'Plunge',
   rock: 'Dolerite of the Whin Sill over sandstone and limestone',
   names: 'From foss, Old Norse for waterfall',

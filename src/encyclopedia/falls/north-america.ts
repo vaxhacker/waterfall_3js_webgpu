@@ -1,4 +1,4 @@
-import type { Fall } from '../entry'
+import { feet, type Fall } from '../entry'
 
 const niagara: Fall = {
   id: 'niagara',
@@ -9,17 +9,17 @@ const niagara: Fall = {
   region: 'north-america',
   at: [43.08, -79.07],
   river: 'Niagara River',
-  height: [51, 57],
+  height: [51, 54],
   width: 670,
   flow: [1416, 2832],
   notes: {
-    height: 'Horseshoe Falls. Sources measure to different pool levels.',
+    height: 'Horseshoe Falls. Sources give 51, 52 and 54 m.',
     width: 'Crest of Horseshoe Falls. One database gives about 820 m.',
     flow: 'The least that treaty allows over the falls, by hour and season. The river itself averages about 5,700 m³/s.',
   },
   kind: 'Curtain over a hard cap',
   rock: 'Lockport dolostone over Rochester Shale',
-  names: 'Onguiaahra (Haudenosaunee)',
+  names: 'Also Onguiaahra',
   text: [
     {
       title: 'Two falls, one river',
@@ -46,14 +46,14 @@ const niagara: Fall = {
       title: 'Dry falls, twice',
       text: [
         'In late March 1848 ice from Lake Erie jammed the head of the river. For about 30 hours the falls all but stopped.',
-        'In 1969 engineers did it on purpose. A dam of rock kept the American Falls dry for about six months while they studied the face.',
+        'In 1969 engineers did it on purpose. A temporary dam kept the American Falls dry for about six months while they studied the face.',
       ],
     },
     {
       title: 'Names and people',
       text: [
         'The name comes from an Indigenous word, probably Iroquoian. Its meaning is not certain. “Thundering waters” and “neck” are the two usual readings.',
-        'Many souvenirs tell of a maiden sacrificed to the falls. Tuscarora elder Rick Hill has said he doubts it. In the account he had from Seneca chief Corbett Sundown, a grieving young woman went over in a canoe and was caught and healed by the Thunder Beings who live behind the water.',
+        'A popular story, the Maid of the Mist, has a maiden sacrificed to the falls. Tuscarora elder Rick Hill has said that it never made sense to him. In the account he had from Seneca chief Corbett Sundown, a despairing young woman went over in a canoe, and the Thunder Beings who lived behind the falls rescued and cured her.',
         'Later came [showmen](daredevils). Blondin walked a rope across the gorge in 1859. Annie Edson Taylor, a schoolteacher of 63, rode a barrel over the falls on 24 October 1901 and lived.',
       ],
     },
@@ -96,13 +96,13 @@ const multnomah: Fall = {
   id: 'multnomah',
   title: 'Multnomah Falls',
   subject: 'falls',
-  summary: 'A two-step fall of spring water in the Columbia River Gorge, with a stone bridge between the steps.',
+  summary: 'A two-step fall of spring water in the Columbia River Gorge, with a footbridge between the steps.',
   place: 'Columbia River Gorge, Oregon, United States',
   region: 'north-america',
   at: [45.576, -122.116],
   river: 'Multnomah Creek',
-  height: 189,
-  drop: 165,
+  height: feet(620),
+  drop: feet(542),
   notes: { height: 'The upper fall, a 9 ft step and the lower fall. 186 m without the step, and up to 193 m in one survey.', drop: 'The upper fall' },
   kind: 'Plunge in two steps',
   rock: 'Columbia River basalt',
@@ -110,7 +110,7 @@ const multnomah: Fall = {
     {
       title: 'Two steps',
       text: [
-        'The upper fall drops 165 m into a rock bowl. After a step of 9 ft the lower fall drops another 21 m. Benson Bridge crosses the creek between the two. In 1916 the U.S. Geological Survey measured 620 ft in all and ended years of claims that it was over 800.',
+        'The upper fall drops 165 m into a rock bowl. After a step of 9 ft the lower fall drops another 21 m. Benson Bridge crosses the creek between the two. In 1916 the U.S. Geological Survey measured 620 ft in all. Old photographs had claimed over 800.',
         'Springs on Larch Mountain feed the creek. It is usually fullest in winter and spring.',
       ],
     },
@@ -138,7 +138,7 @@ const multnomah: Fall = {
     {
       title: 'Living in the gorge',
       text: [
-        'The Larch Mountain salamander lives in the steep rubble under these cliffs and in few other places. Fish spawn in the creek below, so visitors are asked to stay out of it.',
+        'The Larch Mountain salamander lives in the steep rubble under these cliffs and in few other places. Fish spawn in the creek below, and visitors are asked not to disturb them.',
       ],
     },
     {
@@ -162,6 +162,7 @@ const multnomah: Fall = {
     { title: 'National Register nomination: Multnomah Falls Lodge and Footpath', publisher: 'National Park Service (National Register of Historic Places)', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NRHP/81000512_text' },
     { title: 'A Self-Guided Tour of the Geology of the Columbia River Gorge, Open File Report 2004-7', publisher: 'Washington Division of Geology and Earth Resources (copy at Washington State Digital Archives)', url: 'https://digitalarchives.wa.gov/do/3f9f3cf42d5d9798ec01a643a13f9f2c.pdf' },
     { title: 'Slide injures 20 people at Multnomah Falls (5 September 1995)', publisher: 'The Spokesman-Review', url: 'https://www.spokesman.com/stories/1995/sep/05/slide-injures-20-people-at-multnomah-falls/' },
+    { title: 'Evacuation warnings downgraded for some in Skamania County', publisher: 'The Columbian', url: 'https://www.columbian.com/news/2017/sep/06/eagle-creek-fire-merges-with-indian-creek-fires-burning-30000-acres/' },
     { title: '2017 Pacific Northwest Fire Narrative', publisher: 'U.S. Forest Service and Bureau of Land Management', url: 'https://www.fs.usda.gov/sites/nfs/files/legacy-media/r06/2017%20Fire%20Timeline.pdf' },
     { title: 'Eagle Creek Fire 100 percent contained', publisher: 'Oregon Public Broadcasting', url: 'https://www.opb.org/news/series/wildfires/eagle-creek-fire-100-percent-contained/' },
     { title: 'Larch Mountain salamander in Oregon', publisher: 'Oregon Department of Fish and Wildlife', url: 'https://myodfw.com/wildlife-viewing/species/larch-mountain-salamander' },
@@ -177,7 +178,7 @@ const latourell: Fall = {
   region: 'north-america',
   at: [45.537, -122.218],
   river: 'Latourell Creek',
-  height: 68,
+  height: feet(224),
   notes: { height: 'Older pages give 76 m. A measurement in 2009 did not bear that out.' },
   kind: 'Plunge',
   rock: 'Columnar basalt',
@@ -192,7 +193,7 @@ const latourell: Fall = {
     {
       title: 'Columns',
       text: [
-        'The cliff is split into tall [columns](basalt-columns). They formed as a thick flow of lava cooled and cracked. Oregon’s geological survey thinks this flow filled an old stream valley. It lacks the blocky joints that most of its neighbors have.',
+        'The cliff is split into tall [columns](basalt-columns). They formed as a thick flow of lava cooled and cracked. Oregon’s geological survey thinks this flow filled an old stream valley. It lacks the blocky joints that most flows of its kind have.',
       ],
     },
     {
@@ -237,9 +238,9 @@ const yosemite: Fall = {
   region: 'north-america',
   at: [37.757, -119.597],
   river: 'Yosemite Creek',
-  height: [739, 746],
-  drop: 436,
-  notes: { height: 'All three stages. The Park Service gives 739 m.', drop: 'Upper Yosemite Fall' },
+  height: [feet(2425), 746],
+  drop: feet(1430),
+  notes: { height: 'All three stages. The Park Service gives 2,425 ft.', drop: 'Upper Yosemite Fall' },
   kind: 'Plunge, cascades, plunge',
   rock: 'Granite of the Sierra Nevada',
   names: 'Cholok (Ahwahneechee)',
@@ -306,18 +307,18 @@ const havasu: Fall = {
   region: 'north-america',
   at: [36.255, -112.698],
   river: 'Havasu Creek',
-  height: 30,
+  height: feet(100),
   flow: [2, 2.5],
   notes: { flow: 'Yearly means at the gauge near the mouth, 1996 to 2025. The flood of 1990 peaked at 575.' },
   kind: 'Plunge over travertine',
-  rock: 'Travertine on red canyon beds',
+  rock: 'Travertine over Redwall Limestone',
   names: 'The people call themselves the Havasu Baaja, People of the Blue Green Waters',
   text: [
     {
       title: 'Water with stone in it',
       text: [
         'The creek rises from springs loaded with calcium, magnesium and bicarbonate, picked up from limestone. Where the water is stirred it loses carbon dioxide and lays down [travertine](travertine). Every fall on this creek stands on a thick plug of it.',
-        'The same chemistry gives the color. Mineral-rich water and a pale floor send back blue and green.',
+        'The same chemistry gives the color. The dissolved minerals and the travertine send back a strong blue-green.',
       ],
     },
     {
@@ -337,7 +338,7 @@ const havasu: Fall = {
     {
       title: 'Flood season',
       text: [
-        'Storms from about July to September bring sudden floods. One on 22 August 2024 killed a hiker and stranded more than a hundred people.',
+        'Storms from about July to September bring sudden floods. One on 22 August 2024 killed a woman and stranded more than a hundred people.',
       ],
     },
     {
@@ -377,8 +378,8 @@ const snoqualmie: Fall = {
   region: 'north-america',
   at: [47.542, -121.837],
   river: 'Snoqualmie River',
-  height: 82,
-  notes: { height: '268 ft. One entry elsewhere says 276.' },
+  height: feet(268),
+  notes: { height: 'One entry elsewhere says 276 ft.' },
   kind: 'Plunge',
   rock: 'Volcanic rock about 20 million years old',
   names: 'šəqaʔłdəł (Lushootseed)',
@@ -427,16 +428,16 @@ const dryFalls: Fall = {
   region: 'north-america',
   at: [47.607, -119.364],
   river: 'None today',
-  height: [107, 122],
+  height: [feet(350), feet(400)],
   width: [4800, 5600],
-  notes: { height: '350 to 400 ft, by source', width: 'Along the scalloped cliffs, 3 to 3.5 miles' },
+  notes: { height: 'Sources differ', width: 'Along the scalloped cliffs, 3 to 3.5 miles' },
   kind: 'Fossil waterfall',
   rock: 'Columbia River basalt',
   text: [
     {
       title: 'A waterfall with no water',
       text: [
-        'The cliffs run for about 5 km. During the last ice age a lobe of ice dammed the Clark Fork in Montana and held back Glacial Lake Missoula. The dam failed again and again, perhaps as often as 100 times. Each time the lake came through here.',
+        'The cliffs run for about 5 km. During the last ice age a lobe of ice dammed the Clark Fork in northern Idaho and held back Glacial Lake Missoula in Montana. The dam failed again and again, perhaps as often as 100 times. The largest of the channels that the floods cut runs through here.',
         'At full flood the cliff would hardly have shown. The water over it was so deep that the drop made little more than a dip in the surface.',
       ],
     },
@@ -472,8 +473,8 @@ const palouse: Fall = {
   region: 'north-america',
   at: [46.664, -118.224],
   river: 'Palouse River',
-  height: 60,
-  notes: { height: '198 ft. Published figures run from 180 to 200.' },
+  height: feet(198),
+  notes: { height: 'Published figures run from 180 to 200 ft.' },
   kind: 'Plunge',
   rock: 'Columnar basalt',
   names: 'Aputaput (Palus) and Ipeluut tikem are both recorded',
@@ -481,7 +482,7 @@ const palouse: Fall = {
     {
       title: 'A river that changed its mind',
       text: [
-        'The Palouse River used to turn west. [Ice Age floods](great-floods) broke over the divide and cut a shorter way down to the Snake. The new fall then retreated upstream to where it stands, about 8 km from the Snake. Few falls on the floods’ path still run.',
+        'The Palouse River used to turn west. [Ice Age floods](great-floods) broke over the divide and cut a shorter way down to the Snake. The new fall then retreated upstream to where it stands, some miles short of the Snake. Few falls on the floods’ path still run.',
       ],
     },
     {
@@ -513,13 +514,13 @@ const horsetailYosemite: Fall = {
   id: 'horsetail-yosemite',
   title: 'Horsetail Fall',
   subject: 'falls',
-  summary: 'A thread of winter water on El Capitan that glows orange at sunset for two weeks in February.',
+  summary: 'A thread of winter water on El Capitan that can glow orange at sunset in the second half of February.',
   place: 'Yosemite Valley, California, United States',
   region: 'north-america',
   at: [37.729, -119.628],
   river: 'A small seasonal stream',
-  height: [305, 390],
-  notes: { height: 'The Park Service gives 1,000 ft. A database that uses laser surveys gives 1,280.' },
+  height: [feet(1000), feet(1280)],
+  notes: { height: 'The Park Service gives the lower figure. A database that uses laser surveys gives the higher.' },
   kind: 'Ribbon',
   rock: 'Granite of El Capitan',
   text: [
@@ -549,6 +550,7 @@ const horsetailYosemite: Fall = {
     { title: 'Waterfalls', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
     { title: 'Yosemite Horsetail Fall \'Firefall\': What you need to know', publisher: 'Yosemite Conservancy', url: 'https://yosemite.org/horsetail-fall/' },
     { title: 'Horsetail Falls, California, United States', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Horsetail-Falls-90' },
+    { title: 'Encroaching Civilization - Visitor Services', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/historyculture/encroaching-civilization-visitor-services.htm' },
     { title: 'Recreation', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/historyculture/recreation.htm' },
     { title: 'Geology', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
     { title: 'Horsetail Fall (park blog, 22 February 2013)', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/blogs/horsetail-fall.htm' },
@@ -564,7 +566,7 @@ const bridalveil: Fall = {
   region: 'north-america',
   at: [37.717, -119.647],
   river: 'Bridalveil Creek',
-  height: 189,
+  height: feet(620),
   kind: 'Plunge',
   rock: 'Granite of the Sierra Nevada',
   names: 'Pohono (Southern Sierra Miwuk)',
@@ -573,7 +575,7 @@ const bridalveil: Fall = {
       title: 'Blown about',
       text: [
         'When the creek is low, the daytime breeze up the valley can break the whole fall into [spray](spray) and blow it back up toward the gulch it came from. In May it is too heavy for that. It runs all year.',
-        'The Southern Sierra Miwuk name is Pohono. Older books render it as “puffing winds”, but the meaning is not certain.',
+        'The Southern Sierra Miwuk name is Pohono. Older books render it as “puffing winds”, or as a huckleberry patch. The meaning is not certain.',
       ],
     },
     {
@@ -589,6 +591,7 @@ const bridalveil: Fall = {
     { title: 'Geologic History of the Yosemite Valley (Professional Paper 160, F. E. Matthes, 1930)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/pp/0160/report.pdf' },
     { title: 'Waterfalls', publisher: 'National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
     { title: 'Protecting Pohono: The Restoration of Bridalveil Fall', publisher: 'Yosemite Conservancy', url: 'https://yosemite.org/protecting-pohono-bridalveil-fall/' },
+    { title: 'R. J. Hartesveldt, Yosemite Valley Place Names (1955)', publisher: 'Yosemite Online Library (reprint of Hartesveldt)', url: 'http://www.yosemite.ca.us/library/yosemite_valley_place_names/' },
   ],
 }
 
@@ -601,20 +604,19 @@ const akaka: Fall = {
   region: 'north-america',
   at: [19.854, -155.154],
   river: 'Kolekole Stream',
-  height: 135,
-  notes: { height: '442 ft. A place-name reference is said to give 422.' },
+  height: feet(442),
   kind: 'Plunge',
   text: [
     {
       title: 'One long drop',
       text: [
-        'The stream falls 135 m at a single step. That is about 35 percent of the way from the top of the falls to the sea. A paved loop of 0.4 mile leads to views of it and of Kahūnā Falls.',
+        'The stream falls 135 m at a single step. That is about 35 percent of the stream’s whole descent from there to the sea. A paved loop of 0.4 mile leads to views of it and of Kahūnā Falls.',
       ],
     },
     {
       title: 'A fish that climbs',
       text: [
-        'The ʻoʻopu ʻalamoʻo is a native goby, 7 cm long at most, that lives above the falls. It gets there by going up them. It swims hard at the wet rock, then holds on with a sucking disk made from its pelvic fins. Its relatives sort themselves by how well they climb. One of them cannot climb at all and stays near the sea. See [Fish at the falls](fish).',
+        'The ʻoʻopu ʻalamoʻo is a native goby, 7 cm long at most, that lives above the falls. It gets there by going up them. It swims hard at the wet rock, then holds on with a sucking disk made from its pelvic fins. Hawaiʻi’s native stream fishes sort themselves by how well they climb. Two of them cannot climb at all and stay near the sea. See [Fish at the falls](fish).',
       ],
     },
   ],
@@ -637,27 +639,27 @@ const cumberland: Fall = {
   region: 'north-america',
   at: [36.838, -84.344],
   river: 'Cumberland River',
-  height: 21,
-  width: 38,
+  height: feet(68),
+  width: feet(125),
   kind: 'Curtain',
   rock: 'Rockcastle conglomerate, a pebbly sandstone',
   text: [
     {
       title: 'Held up by pebbles',
       text: [
-        'A hard, pebbly sandstone holds the lip. The falls began far downstream near Burnside and have [cut back](retreat) about 19 km since.',
+        'A hard, pebbly sandstone holds the lip. The falls began far downstream near Burnside, some 40 miles away by river, and have [cut their way back](retreat) to here.',
       ],
     },
     {
       title: 'The moonbow',
       text: [
-        'On clear nights near full moon the mist shows a [moonbow](moonbow). It is best when the moon is low. Posters like to say it is the only one in the Western Hemisphere. It is not: [Yosemite Falls](yosemite) has them too.',
+        'On clear nights near full moon the mist shows a [moonbow](moonbow). It is best when the moon is low. It is often called the only one in the Western Hemisphere. It is not: [Yosemite Falls](yosemite) has them too.',
       ],
     },
     {
       title: 'Nearly dammed',
       text: [
-        'In the 1920s a power company planned a dam above the falls and a tunnel to carry the river around them. T. Coleman du Pont offered to buy the land for Kentucky instead. The legislature accepted in March 1930, and it became a state park in 1931. Men of the Civilian Conservation Corps built its lodge and trails.',
+        'In the 1920s a power company planned a dam above the falls and a tunnel to carry the river around them. T. Coleman du Pont offered to buy the land for Kentucky instead. The legislature accepted in March 1930, and it became a state park in 1931. Men of the Civilian Conservation Corps built its first lodge, cabins and trails.',
       ],
     },
   ],
@@ -669,6 +671,7 @@ const cumberland: Fall = {
     { title: 'Cumberland Falls', publisher: 'Kentucky Department of Tourism', url: 'https://www.kentuckytourism.com/places-to-go/natural-attractions/cumberland-falls' },
     { title: 'Civilian Conservation Corps at Cumberland Falls', publisher: 'Kentucky Historical Society (ExploreKYHistory)', url: 'https://explorekyhistory.ky.gov/items/show/730' },
     { title: 'If not for DuPont in the 1920\'s, Cumberland Falls might have been eliminated to make hydro-electric dam', publisher: 'The News Journal (Corbin, Kentucky)', url: 'https://thenewsjournal.net/if-not-for-dupont-in-the-1920s-cumberland-falls-might-have-been-eliminated-to-make-hydro-electric-dam/' },
+    { title: 'Lower Yosemite Fall Viewing Area', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/yosemite-falls.htm' },
   ],
 }
 
@@ -690,7 +693,7 @@ const celilo: Fall = {
     {
       title: 'Ten thousand years of fishing',
       text: [
-        'People fished [salmon](fish) at Wyam and along the narrows below it for more than 10,000 years. Families kept their own places on wooden platforms over the water and worked long dip nets. As many as 5,000 people gathered here to fish and trade. Lewis and Clark called it a “great mart”.',
+        'People fished [salmon](fish) at Wyam and along the narrows below it for more than 10,000 years. Families kept their own places on wooden platforms over the water and worked long dip nets. As many as 5,000 people gathered here to fish and trade. William Clark called the trading ground on this stretch of the river “the Great Mart of all this Country”.',
         'Wyam is said to mean “echo of falling water”.',
       ],
     },
@@ -730,12 +733,12 @@ const montmorency: Fall = {
   height: [83, 85],
   notes: { height: 'The province gives 83 m, an encyclopedia 84 and the place-names office 85.' },
   kind: 'Plunge down a fault',
-  rock: 'Gneiss, faulted against limestone and shale',
+  rock: 'Gneiss capped by limestone, faulted against shale and sandstone',
   text: [
     {
       title: 'Down the fault',
       text: [
-        'The river drops 83 to 85 m, about 30 m more than [Niagara](niagara). It comes down the plane of a fault. On the north side is gneiss more than a billion years old. On the south are limestone and shale of about 450 million years.',
+        'The river drops 83 to 85 m, about 30 m more than [Niagara](niagara). It comes down the plane of a fault. On the north side is gneiss more than a billion years old, with limestone on top. On the south are mostly shale and sandstone of about 450 million years.',
       ],
     },
     {
@@ -747,7 +750,7 @@ const montmorency: Fall = {
     {
       title: 'Battle and light',
       text: [
-        'On 31 July 1759 French troops threw back a British attack on the cliffs beside the falls. On 30 September 1885 current from a small power station here lit 34 arc lamps on Dufferin Terrace in Québec City.',
+        'On 31 July 1759 French troops threw back a British attack on the cliffs beside the falls. At the end of September 1885 current from a small power station here lit 34 arc lamps on Dufferin Terrace in Québec City.',
         'A local legend tells of Mathilde, who leapt from the falls in her wedding dress after her fiancé died in the battle. The thin fall next door is called La Dame Blanche for her.',
       ],
     },
@@ -768,7 +771,7 @@ const churchill: Fall = {
   id: 'churchill',
   title: 'Churchill Falls',
   subject: 'falls',
-  summary: 'Once a roaring fall in Labrador, now a dry gorge beside a giant power station.',
+  summary: 'Once a roaring fall in Labrador, now a trickle, its river sent to a giant power station.',
   place: 'Labrador, Canada',
   region: 'north-america',
   at: [53.595, -64.308],
@@ -789,7 +792,7 @@ const churchill: Fall = {
       title: 'Turned off',
       text: [
         'The river now goes to an underground station that sent out its first power in December 1971. It is rated at 5,428 MW. The lines to Montreal are more than 1,200 km long and run at 735 kV. What is left of the falls is a trickle.',
-        'The reservoir covered more than 1,300 square km of Innu land. Nobody asked the Innu or paid them for it at the time.',
+        'The reservoir covered more than 1,300 square km of Innu land. No record shows that the government asked the Innu, and it paid them nothing at the time.',
       ],
     },
   ],
@@ -823,22 +826,22 @@ const takakkaw: Fall = {
   region: 'north-america',
   at: [51.5, -116.473],
   river: 'Meltwater of the Daly Glacier',
-  height: [302, 380],
-  drop: [254, 260],
-  notes: { drop: 'The largest step. One source gives 254 m and another 260.', height: 'Parks Canada gives 373 m. A laser survey gives 302 m.' },
+  height: [feet(992), feet(1248)],
+  drop: feet(853),
+  notes: { drop: 'The largest step, from the laser survey. An encyclopedia gives 254 m for the whole fall.', height: 'A laser survey gives the lower figure. Parks Canada gives 373 m on its website and about 380 in its guide.' },
   kind: 'Plunge with steps',
   text: [
     {
       title: 'From ice to river',
       text: [
-        'Meltwater from the Daly Glacier runs down a U-shaped [hanging valley](hanging-valley) and off its end into the Yoho Valley. The biggest of its steps is about 254 m.',
+        'Meltwater from the Daly Glacier runs down a U-shaped [hanging valley](hanging-valley) and off its end into the Yoho Valley. The biggest of its steps is about 260 m.',
         'The name was taken from a Cree word, “it is magnificent”, and made official in 1904.',
       ],
     },
     {
       title: 'How high?',
       text: [
-        'Parks Canada says 373 m. A survey with laser and GPS for a waterfall database came to 302 m. Falls with many steps are hard to pin down, because someone has to choose where they start. See [How falls are measured](measuring).',
+        'Parks Canada says 373 m. A survey with laser and GPS for a waterfall database came to 302 m. The database calls 380 m, which is often quoted, an overestimate. See [How falls are measured](measuring).',
       ],
     },
     {
@@ -867,7 +870,7 @@ const helmcken: Fall = {
   region: 'north-america',
   at: [51.954, -120.177],
   river: 'Murtle River',
-  height: [137, 145],
+  height: [feet(450), 145],
   notes: { height: 'An encyclopedia gives 137 m and the park service 145.' },
   kind: 'Plunge',
   rock: 'Layers of old lava',
@@ -905,10 +908,10 @@ const della: Fall = {
   place: 'Strathcona Provincial Park, British Columbia, Canada',
   region: 'north-america',
   at: [49.454, -125.536],
-  river: 'Drinkwater Creek',
-  height: 440,
-  drop: 244,
-  kind: 'Tiered',
+  river: 'Outflow of Della Lake, to Drinkwater Creek',
+  height: feet(1443),
+  drop: feet(800),
+  kind: 'Three steps with hardly a pause',
   text: [
     {
       title: 'Three drops, or one',
@@ -942,7 +945,7 @@ const yellowstoneLower: Fall = {
   region: 'north-america',
   at: [44.718, -110.496],
   river: 'Yellowstone River',
-  height: 94,
+  height: feet(308),
   flow: [19, 240],
   notes: { flow: 'Late fall to the peak of the snowmelt' },
   kind: 'Plunge',
@@ -988,10 +991,10 @@ const shoshone: Fall = {
   region: 'north-america',
   at: [42.595, -114.401],
   river: 'Snake River',
-  height: [64, 65],
-  width: [274, 282],
+  height: feet(212),
+  width: [feet(900), feet(925)],
   flow: 82,
-  notes: { width: 'Along the lip. Sources give 900 and 925 ft.', height: 'The usual figure. One database thinks it includes the drop of the power plant, and that the fall itself is under 61 m.', flow: 'Mean for 1924 to 2024 at the gauge near Kimberly. Single years ran from 15 to 303.' },
+  notes: { width: 'Along the lip, by two sources', height: 'The usual figure. One database thinks it includes the drop of the power plant, and that the fall itself may be under 200 ft.', flow: 'Mean for 1924 to 2024 at the gauge near Kimberly. Single years ran from 15 to 303.' },
   kind: 'Horseshoe',
   rock: 'Hard, silica-rich volcanic rock',
   names: 'Canadian Falls until 1849',
@@ -999,7 +1002,7 @@ const shoshone: Fall = {
     {
       title: 'Left by a flood',
       text: [
-        'Near the end of the Ice Age a huge lake to the south spilled over its rim and emptied down the Snake. The Bonneville Flood scoured this stretch of canyon and left the falls in its floor. Idaho State University gives dates from 14,500 to 18,000 years ago.',
+        'Near the end of the Ice Age a huge lake to the south spilled over its rim, and the top 105 m of it ran off down the Snake. The Bonneville Flood scoured this stretch of canyon and left the falls in its floor. Idaho State University gives dates from 14,500 to 18,000 years ago.',
         'Most falls [move](retreat). This one has worn back very little since. The rock is thick, hard and full of silica.',
       ],
     },
@@ -1007,7 +1010,7 @@ const shoshone: Fall = {
       title: 'A river with a timetable',
       text: [
         'On 1 March 1905 the gates of Milner Dam closed upstream to fill the irrigation canals, and that night Shoshone Falls went dry. The canals can still take the whole river. By autumn the rock may be almost bare.',
-        'In the tourist season the power company lets at least 8.5 m³/s over the lip. Come in spring, when the snow melts, to see it full. A [plant](hydropower) at the falls has run since 1907 and can give 14.7 MW.',
+        'By day in the summer tourist season the power company lets at least 8.5 m³/s over the lip. Come in spring, when the snow melts, to see it full. A [plant](hydropower) at the falls has run since 1907 and can give 14.7 MW.',
       ],
     },
     {
@@ -1019,7 +1022,7 @@ const shoshone: Fall = {
     {
       title: 'Names and people',
       text: [
-        'The Shoshone tell that Coyote upset an old woman’s basket of fish and piled up rocks to stop the water it let loose. In some tellings the last of those dams became Shoshone Falls. In others it stands nearby.',
+        'The Shoshone tell that Coyote upset an old woman’s basket of fish and piled up rocks to stop the water it let loose. In some tellings the last of those dams became Shoshone Falls. In another it is Twin Falls.',
         'Until 1849 they were called the Canadian Falls. Men of a mounted-rifle expedition renamed them for the Shoshone people. Timothy O’Sullivan photographed them in 1868 for a government survey and came back in 1874.',
         'On 8 September 1974 Evel Knievel tried to cross the canyon close by on a rocket. The parachute opened at take-off, and the jump failed.',
       ],

@@ -519,7 +519,7 @@ const whiteWater: Entry = {
       title: 'Where the color shows',
       text: [
         'Deep clear water has a faint blue tint of its own. It shows wherever the water stays in one piece. The river going over the [Lower Falls of the Yellowstone](yellowstone-lower) keeps a green stripe where a notch in the lip holds the water deep.',
-        'Water also carries color with it. Silt and rotted plants turn it brown or green. The river at [Dettifoss](dettifoss) is gray with ground-up rock. The pools of [Havasu](havasu) are blue-green, because the spring water is full of dissolved minerals and lies on pale [travertine](travertine).',
+        'Water also carries color with it. Silt and rotted plants turn it brown or green. The river at [Dettifoss](dettifoss) is gray with ground-up rock. The pools of [Havasu](havasu) are blue-green. Dissolved minerals and [travertine](travertine) send that color back.',
       ],
     },
     {
@@ -560,7 +560,7 @@ const measuring: Entry = {
       title: 'Where does it start and stop?',
       text: [
         'A height needs a top and a bottom. Many falls have several steps with steep water between them. One person counts the single longest drop. Another counts from the first step to the last. The list of the world’s highest falls changes with the rule.',
-        '[Angel Falls](angel) is given as 979 m, of which 807 are one plunge. [Tugela](tugela) is given as 948 or 983 in all, but its longest leap is about 411. [Yosemite](yosemite) is given as 739 with the cascades between its two big drops.',
+        '[Angel Falls](angel) is given as 979 m, of which 807 are one plunge. [Tugela](tugela) is given as 948 or 983 in all, but its longest leap is about 411. [Yosemite](yosemite) is given as 740 with the cascades between its two big drops.',
       ],
     },
     {
@@ -633,7 +633,7 @@ const kinds: Entry = {
     {
       title: 'Odd ones',
       text: [
-        '[Dry Falls](dry-falls) has had no water since the Ice Age. [Trümmelbach](trummelbach) is inside a mountain. [Blood Falls](blood-falls) is salty water that seeps from a glacier and rusts. In the [Denmark Strait](denmark-strait) cold seawater slides 3,500 m down under warmer water, and nothing shows at the surface. [Guaíra](guaira) and [Celilo](celilo) lie under reservoirs.',
+        '[Dry Falls](dry-falls) has had no water since the Ice Age. [Trümmelbach](trummelbach) is inside a mountain. [Blood Falls](blood-falls) is salty water that seeps from a glacier and rusts. In the [Denmark Strait](denmark-strait) cold seawater slides under warmer water to a depth of about 3,500 m, and nothing shows at the surface. [Guaíra](guaira) and [Celilo](celilo) lie under reservoirs.',
       ],
     },
   ],

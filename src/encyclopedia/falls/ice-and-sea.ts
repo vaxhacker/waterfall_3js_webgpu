@@ -16,7 +16,7 @@ const bloodFalls: Fall = {
       title: 'Rust, not blood',
       text: [
         'The brine under Taylor Glacier is salty and full of dissolved iron. When it reaches the air the iron rusts, and the ice below turns red. It comes out only now and then. The geologist Griffith Taylor saw it first, in 1911.',
-        'In 2017 a team used radar to trace its path, about 90 m long, through the glacier. Salt keeps the water liquid even inside ice as cold as this.',
+        'In 2017 a team reported that it had traced the path by radar, about 90 m long, through the glacier. Salt, and the heat that water gives off as it freezes, keep it liquid inside ice as cold as this.',
       ],
     },
     {
@@ -40,27 +40,27 @@ const denmarkStrait: Fall = {
   id: 'denmark-strait',
   title: 'Denmark Strait Cataract',
   subject: 'falls',
-  summary: 'The largest waterfall of all, 3,500 m of cold water sinking through the sea.',
+  summary: 'The largest waterfall of all, cold water sinking through the sea to a depth of about 3,500 m.',
   place: 'Under the sea between Greenland and Iceland',
   region: 'sea',
   at: [66, -27],
   river: 'Cold water of the Nordic Seas',
-  height: 3500,
-  flow: [3500000, 5000000],
-  notes: { height: 'From the sill down to the deep Atlantic', flow: 'Estimates differ. A reworking of the measurements in 2017 gives about 3.2 million.' },
+  height: [2400, 3500],
+  flow: [3200000, 5000000],
+  notes: { height: 'The usual 3,500 m is the depth that the water reaches. The sill is itself 600 m down or a little more, so the drop is less.', flow: 'Recent measurements give 3.2 to 3.5 million. An older estimate gives 5 million.' },
   kind: 'Undersea overflow',
   text: [
     {
       title: 'Water falling through water',
       text: [
-        'Cold water is denser than warm. Water from the Nordic Seas reaches a sill between Greenland and Iceland, slides under the warmer water beyond, and runs down the slope for about 3,500 m. No fall on land comes near it. Nothing shows at the surface.',
-        'It carries 3.5 million m³/s by the lower estimates. That is more than 80 times the [Congo at Inga](inga).',
+        'Cold water is denser than warm. Water from the Nordic Seas reaches a sill between Greenland and Iceland, some 600 m down. It slides under the warmer water beyond and runs down the slope to a depth of about 3,500 m. No fall on land comes near it. Nothing shows at the surface.',
+        'It carries 3.2 to 3.5 million m³/s by recent measurements. That is about 80 times the [Congo at Inga](inga).',
       ],
     },
     {
       title: 'Measuring what you cannot see',
       text: [
-        'In February and March 1967 Val Worthington of Woods Hole set 30 current meters across the flow. Moorings have now followed it for more than ten years. It feeds the deepest branch of the slow circulation that turns the Atlantic over.',
+        'In February and March 1967 Val Worthington of Woods Hole set 30 current meters across the flow and got one usable record. Moorings have followed it since 1996. It feeds the lower branch of the slow circulation that turns the Atlantic over.',
       ],
     },
   ],
@@ -68,7 +68,7 @@ const denmarkStrait: Fall = {
     {
       title: 'Slower than it sounds',
       text: [
-        'A drop of 3,500 m would bring a stone in empty space to 262 m/s. This water moves nothing like that fast. It is only slightly denser than the water around it, so gravity pulls on the small difference and friction takes most of the rest. The rules in [Falling water](falling) do not carry over.',
+        'A drop of 2,900 m would bring a stone in empty space to 239 m/s. This water moves nothing like that fast. It is only slightly denser than the water around it, so gravity pulls on the small difference and friction takes most of the rest. The rules in [Falling water](falling) do not carry over.',
       ],
     },
   ],
@@ -77,6 +77,8 @@ const denmarkStrait: Fall = {
     { title: 'Where is Earth\'s largest waterfall?', publisher: 'NOAA National Ocean Service', url: 'https://oceanservice.noaa.gov/facts/largest-waterfall.html' },
     { title: 'Interrogating the \'Great Ocean Conveyor\'', publisher: 'Woods Hole Oceanographic Institution (Oceanus)', url: 'https://www.whoi.edu/oceanus/feature/interrogating-the-great-ocean-conveyor/' },
     { title: 'Giant Ocean Cataracts (J. A. Whitehead, 1989)', publisher: 'Scientific American', url: 'https://www2.whoi.edu/staff/jwhitehead/wp-content/uploads/sites/123/2017/12/1989_Whitehead_Giant_SciAmer.pdf' },
+    { title: 'Transport estimates and variability of the Denmark Strait Overflow, 1996–2016', publisher: 'European Geosciences Union, General Assembly 2017', url: 'https://meetingorganizer.copernicus.org/EGU2017/EGU2017-7613.pdf' },
+    { title: 'The Emergence of the North Icelandic Jet and Its Evolution from Northeast Iceland to Denmark Strait', publisher: 'Journal of Physical Oceanography, in the NSF Public Access Repository', url: 'https://par.nsf.gov/servlets/purl/10142120' },
   ],
 }
 

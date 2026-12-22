@@ -20,7 +20,7 @@ const victoria: Fall = {
     {
       title: 'Into a crack',
       text: [
-        'The Zambezi does not run off the end of its bed here. It falls sideways into a deep, narrow chasm that lies across its path. The falls are about 1.7 km from end to end and drop as much as 108 m. UNESCO calls it the largest curtain of falling water in the world, counting width and height together.',
+        'The Zambezi does not run off the end of its bed here. It falls sideways into a deep, narrow chasm that lies across its path. The falls are about 1.7 km from end to end and drop as much as 108 m. UNESCO calls it the largest curtain of falling water in the world.',
         'The spray can rise 500 m and be seen from more than 20 km away.',
       ],
     },
@@ -65,6 +65,7 @@ const victoria: Fall = {
     { title: 'Mosi-oa-Tunya / Victoria Falls datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/mosi-oa-tunya-victoria-falls/' },
     { title: 'Zambezi and Victoria Falls National Parks General Management Plan (April 2024)', publisher: 'Zimbabwe Parks and Wildlife Management Authority', url: 'https://www.zimparks.org.zw/media/2024/07/Zambezi-Victoria-Falls-GMP_April_2024-Final.pdf' },
     { title: 'Assessment of source regions of the Zambezi River (2025)', publisher: 'Hydrology and Earth System Sciences (Copernicus)', url: 'https://hess.copernicus.org/articles/29/4557/2025/' },
+    { title: 'Hydrology', publisher: 'Keep Victoria Falls Wild', url: 'http://keepvictoriafallswild.com/victoria-falls/conservation/hydrology.html' },
     { title: 'River Flows', publisher: 'Zambezi River Authority', url: 'https://www.zambezira.org/hydrology/river-flows' },
     { title: 'Vic Falls records highest flows in a decade (2020)', publisher: 'Sunday Times (TimesLIVE)', url: 'https://www.timeslive.co.za/sunday-times/lifestyle/travel/2020-04-22-vic-falls-records-highest-flows-in-a-decade-but-covid-19-lockdown-means-tourists-cant-see-it-first-hand/' },
     { title: 'J. McGregor, The Victoria Falls 1900-1940: landscape, tourism and the geographical imagination (2003)', publisher: 'Journal of Southern African Studies', url: 'https://keepvictoriafallswild.com/downloads/McGregor(2003)VictoriaFalls1900-1940.pdf' },
@@ -101,7 +102,7 @@ const tugela: Fall = {
     {
       title: 'Highest or second?',
       text: [
-        '[Angel Falls](angel) is listed first at 979 m. In 2016 a Czech party measured Tugela and announced 983. The World Waterfall Database says they took the foot more than a kilometer from the falls. It says much the same about Angel. The quarrel is about where a fall ends, and [no tape measure can settle that](measuring).',
+        '[Angel Falls](angel) is listed first at 979 m. In 2016 a Czech party measured Tugela and announced 983. The World Waterfall Database says they took the foot more than a kilometer from the falls. It thinks the figure for Angel was taken nearly 2 km out, and calls Tugela extremely likely to be the taller. The quarrel is about where a fall ends, and [no tape measure can settle that](measuring).',
       ],
     },
     {
@@ -114,7 +115,7 @@ const tugela: Fall = {
     {
       title: 'Names and people',
       text: [
-        'The isiZulu name uThukela is explained as something that startles. The Basotho knew the mountain as Phofung, for its eland. Two French missionaries, Arbousset and Daumas, wrote Mont-aux-Sources on their map in 1836.',
+        'The isiZulu name uThukela is explained as something that startles. The Basotho knew the mountain as Phofung, for its eland. Two French missionaries, Arbousset and Daumas, came in 1836 and marked it on their map as Mont aux Sources.',
         'The area became a national park in 1916 and was named Royal after a visit in 1947. Further down, water is pumped from the Tugela over the mountains to the Vaal by a [pumped-storage plant](hydropower) finished in 1982.',
       ],
     },
@@ -160,14 +161,14 @@ const augrabies: Fall = {
     {
       title: 'Noise in the desert',
       text: [
-        'About 125 mm of rain falls here in a year. The water comes from the highlands of Lesotho, far to the east. The Khoekhoe name Aukoerebis means the place of great noise.',
+        'About 125 mm of rain falls here in a year. About half of the water comes from the highlands of Lesotho, far to the east. The Khoekhoe name Aukoerebis means the place of great noise.',
         'Below the fall the river runs through a gorge about 18 km long and 240 m deep, cut into pink gneiss. The falls are thought to have started about 1.8 million years ago, and have worked east along faults since.',
       ],
     },
     {
       title: 'A hundred times the water',
       text: [
-        'In 1988 a flood of about 7,800 m³/s took out the bridge by the gate and cut the park off for three weeks. That is more than a hundred times the everyday flow. An account of the flood of 1974 puts it higher still.',
+        'In 1988 a flood of about 7,800 m³/s took out the bridge by the gate and cut the park off for at least three weeks. That is a hundred times the everyday flow or more. An account of the flood of 1974 puts it higher still.',
       ],
     },
   ],
@@ -191,10 +192,10 @@ const blueNile: Fall = {
   region: 'africa',
   at: [11.491, 37.588],
   river: 'Blue Nile (Abay)',
-  height: [40, 45],
+  height: [40, 46],
   width: 400,
   flow: [41, 128],
-  notes: { height: 'Sources give 40 and 45 m.', width: 'At the peak of the season', flow: 'About 128 before the second power station, about 41 in the years after it' },
+  notes: { height: 'Sources give 40, 45 and 46 m.', width: 'At the peak of the season', flow: 'About 128 before the second power station, about 41 in the years after it' },
   kind: 'Curtain',
   names: 'Tis Issat, “smoking water” (Amharic)',
   text: [
@@ -217,6 +218,7 @@ const blueNile: Fall = {
     { title: 'A Synthesis Report on Socio-Economic Profile of Abbay-Blue Nile, Baro-Akobo-Sobat-White Nile, Tekeze-Setit-Atbara and Main Nile Basins (draft, April 2007)', publisher: 'Eastern Nile Technical Regional Office (Nile Basin Initiative)', url: 'https://nilebasin.org/sites/default/files/2023-09/OSI_SocioEconomic_EN_Synthesis.pdf' },
     { title: 'Estimating the recreational use value of Tis-Abay Waterfall in the upstream of the Blue Nile River, North-West Ethiopia', publisher: 'Heliyon (open copy at PubMed Central)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9834712/' },
     { title: 'Evaluation of Current and Future Water Resources Development in the Lake Tana Basin, Ethiopia (IWMI Research Report 134)', publisher: 'International Water Management Institute', url: 'https://assets.publishing.service.gov.uk/media/57a08b3340f0b64974000a20/RR134.pdf' },
+    { title: 'Long-term effects of Abay River flow regulation at Lake Tana on the downstream river channels (2024; open copy at PubMed Central)', publisher: 'Heliyon (open copy at PubMed Central)', url: 'https://www.ncbi.nlm.nih.gov/pmc/articles/PMC11585872/' },
     { title: 'Travels to Discover the Source of the Nile, Volume III (1790), Project Gutenberg eBook 54531', publisher: 'James Bruce (primary account)', url: 'https://www.gutenberg.org/files/54531/54531-h/54531-h.htm' },
     { title: 'Bruce Explores Ethiopia', publisher: 'EBSCO Research Starters', url: 'https://www.ebsco.com/research-starters/history/bruce-explores-ethiopia/' },
   ],
@@ -241,13 +243,13 @@ const boyoma: Fall = {
     {
       title: 'Seven steps',
       text: [
-        'None of the seven drops more than 5 m. Together they lower the river about 60 m, and no boat can pass. A railway carries goods around them. Above the falls the river is the Lualaba, and below them it is the Congo.',
+        'None of the seven drops more than 5 m. Over the whole 100 km chain the river falls about 60 m, and no boat can pass. A railway carries goods around them. Above the falls the river is the Lualaba, and below them it is the Congo.',
       ],
     },
     {
       title: 'Baskets in the rapids',
       text: [
-        'At the last cataract the people known as Wagenia plant heavy poles in the rapids and lash huge basket traps to them. H. M. Stanley described it in 1877, when they told him their name was Wenya. They still [fish](fish) this way.',
+        'At the last cataract the people known as Wagenia plant heavy poles in the rapids and lash huge basket traps to them. H. M. Stanley came through in 1877. He wrote that Wagenya was the Arabs’ name for them, and that they called themselves Wenya. They still [fish](fish) this way.',
       ],
     },
   ],
@@ -271,7 +273,7 @@ const inga: Fall = {
   region: 'africa',
   at: [-5.449, 13.588],
   river: 'Congo',
-  height: [96, 97],
+  height: 97,
   flow: [40000, 41000],
   notes: { flow: 'The mean of the whole river. Sources give 40,000 and 41,000 m³/s.', height: 'Spread along about 32 km' },
   kind: 'Rapids',
@@ -294,7 +296,7 @@ const inga: Fall = {
       title: 'Where 40,000 MW comes from',
       formula: 'power',
       text: [
-        '1,000 × 9.81 × 40,000 m³/s × 97 m = 38,000 MW with no losses at all. One study says works on the river could raise the head to 150 m. That would hold 59,000 MW, and at 80 percent efficiency 47,000, which is the figure the study gives.',
+        '1,000 × 9.81 × 40,000 m³/s × 97 m = 38,000 MW with no losses at all. One study says works on the river could raise the head to 150 m. That would hold 59,000 MW. The study’s plan sends 36,800 m³/s through the turbines and gets about 47,500 MW.',
       ],
     },
   ],
@@ -311,7 +313,7 @@ const murchison: Fall = {
   id: 'murchison',
   title: 'Murchison Falls',
   subject: 'falls',
-  summary: 'The whole Nile through a gap about as wide as a street.',
+  summary: 'The Nile through a gap about as wide as a street.',
   place: 'Murchison Falls National Park, Uganda',
   region: 'africa',
   at: [2.278, 31.686],
@@ -320,7 +322,7 @@ const murchison: Fall = {
   width: [6, 8],
   notes: { height: 'Sources give 43 and 45 m.', width: 'The gap in the rock' },
   kind: 'Chute through a slot',
-  names: 'Kabalega Falls from 1972 to 1979',
+  names: 'Kabalega Falls in the 1970s',
   text: [
     {
       title: 'Squeezed',
@@ -332,7 +334,7 @@ const murchison: Fall = {
     {
       title: 'Named twice',
       text: [
-        'Samuel Baker, who came with Florence Baker in 1864, named it for the president of the Royal Geographical Society. Idi Amin’s government renamed it in 1972 for Kabalega, king of Bunyoro. After Amin fell in 1979 the old name came back.',
+        'Samuel Baker, who came with Florence Baker in 1864, named it for the president of the Royal Geographical Society. Under Idi Amin it was called Kabalega Falls, for the king of Bunyoro who fought colonial rule. One account ties the change to a proclamation of December 1972. Another says it was never made official. After Amin fell in 1979 the old name came back.',
       ],
     },
   ],
@@ -371,7 +373,7 @@ const ouzoud: Fall = {
     {
       title: 'Mills and macaques',
       text: [
-        'At the top small watermills still grind grain, turned by the stream before it falls. The name is Amazigh. One account takes it from the mills, and many guidebooks say it means olives. Barbary macaques live in the trees around the falls.',
+        'At the top small watermills still grind grain, turned by the stream before it falls. The name is Amazigh. One account takes it from the mills. Barbary macaques live in the trees around the falls.',
       ],
     },
   ],

@@ -1,4 +1,4 @@
-import type { Fall } from '../entry'
+import { feet, type Fall } from '../entry'
 
 const sutherland: Fall = {
   id: 'sutherland',
@@ -9,8 +9,8 @@ const sutherland: Fall = {
   region: 'oceania',
   at: [-44.801, 167.732],
   river: 'From Lake Quill to the Arthur River',
-  height: 580,
-  drop: 248,
+  height: feet(1904),
+  drop: feet(815),
   notes: { drop: 'The middle leap, from one database' },
   kind: 'Tiered, three leaps',
   rock: 'Gneiss, granite and diorite',

@@ -98,15 +98,27 @@ export const low = (figure: Figure) => (typeof figure === 'number' ? figure : fi
 export const high = (figure: Figure) => (typeof figure === 'number' ? figure : figure[1])
 export const middle = (figure: Figure) => (low(figure) + high(figure)) / 2
 
+/** A length from a source that gives it in feet. */
+export const feet = (value: number) => value * 0.3048
+
 const plain = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 })
 const rounded = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 })
-const span = (figure: Figure, scale: number, format: Intl.NumberFormat) => {
-  const from = format.format(low(figure) * scale)
-  const to = format.format(high(figure) * scale)
+const whole = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+const span = (figure: Figure, say: (value: number) => string) => {
+  const from = say(low(figure))
+  const to = say(high(figure))
   return from === to ? from : `${from}–${to}`
 }
+const inMeters = (value: number) => (value < 10 ? plain : whole).format(value)
+/** Feet that a source gives come back as they were. The rest are only
+ * converted, so they are rounded. */
+const inFeet = (value: number) => {
+  const length = value / feet(1)
+  const given = Math.abs(length - Math.round(length)) < 0.001
+  return (given || length < 100 ? whole : rounded).format(length)
+}
 /** Metric first, then feet, both as people write them. */
-export const sayLength = (figure: Figure) => `${span(figure, 1, plain)} m (${span(figure, 3.28084, rounded)} ft)`
-export const sayFlow = (figure: Figure) => `${span(figure, 1, plain)} m³/s (${span(figure, 35.3147, rounded)} cu ft/s)`
+export const sayLength = (figure: Figure) => `${span(figure, inMeters)} m (${span(figure, inFeet)} ft)`
+export const sayFlow = (figure: Figure) => `${span(figure, plain.format)} m³/s (${span(figure, (value) => rounded.format(value * 35.3147))} cu ft/s)`
 /** Short enough for a chart. */
-export const sayFigure = (figure: Figure, unit: string) => `${span(figure, 1, plain)} ${unit}`
+export const sayFigure = (figure: Figure, unit: string) => `${span(figure, unit === 'm' ? inMeters : plain.format)} ${unit}`

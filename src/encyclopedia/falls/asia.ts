@@ -79,7 +79,7 @@ const jog: Fall = {
   at: [14.23, 74.81],
   river: 'Sharavathi',
   height: 253,
-  notes: { height: 'State pages give from 235 to 293 m. The Indian Institute of Science gives 253.' },
+  notes: { height: 'From the Indian Institute of Science and the state tourism office. The district’s page says 900 feet, or 274 m.' },
   kind: 'Four plunges side by side',
   rock: 'Archaean schist and gneiss',
   names: 'Also Gersoppa Falls and Jogada Gundi',
@@ -102,7 +102,7 @@ const jog: Fall = {
       title: 'Old rock, old names',
       text: [
         'The rocks of the region are Archaean, more than 2.5 billion years old. The falls were long called Gersoppa, after a village downstream whose Jain rulers were often queens. Jog is said to be a Kannada word for a fall.',
-        'Troops of the lion-tailed macaque, which lives only in the Western Ghats, have been recorded in the forest below.',
+        'A troop of the lion-tailed macaque, which lives only in the Western Ghats, has been recorded in the forest below.',
       ],
     },
     {
@@ -148,7 +148,7 @@ const dudhsagar: Fall = {
     {
       title: 'Half the height',
       text: [
-        'One page of the state government gives 600 m from top to bottom. The Forest Department of the same state gives 306. A database that checked the slope against elevation data found about 310. See [Measuring a waterfall](measuring) for how such things happen.',
+        'One page of the state government gives 600 m from top to bottom. The Forest Department of the same state gives 306. A database that checked the slope against elevation data found it nowhere near 600, and calls the 310 m on a sign there realistic. See [Measuring a waterfall](measuring) for how such things happen.',
       ],
     },
   ],
@@ -165,7 +165,7 @@ const nohkalikai: Fall = {
   id: 'nohkalikai',
   title: 'Nohkalikai Falls',
   subject: 'falls',
-  summary: 'A single drop in the wettest hills on record.',
+  summary: 'A single drop in some of the wettest hills on Earth.',
   place: 'Sohra (Cherrapunji), Meghalaya, India',
   region: 'asia',
   at: [25.276, 91.687],
@@ -184,7 +184,7 @@ const nohkalikai: Fall = {
     {
       title: 'The leap of Likai',
       text: [
-        'The Khasi name remembers Likai, a mother. In the story told at the viewpoint, her second husband was jealous of her love for her small daughter and killed the child. Likai ran to the edge and leapt. It is told as tradition. There is no record of it.',
+        'The Khasi name remembers Likai, a mother. In the story told at the viewpoint, her second husband was jealous of her love for her small daughter and killed the child. Likai ran to the edge and leapt. It is told as tradition.',
       ],
     },
   ],
@@ -224,7 +224,7 @@ const huangguoshu: Fall = {
     {
       title: 'Cut from soluble rock',
       text: [
-        'This is karst, country made by water that dissolves its limestone. The Baishui River belongs to the Pearl River system. It is gentle here in winter and heavy in summer and autumn. The fall is named for a tree that grows beside it, and was once called simply the Baishui River waterfall.',
+        'This is karst, country made by water that dissolves its limestone. The Baishui River belongs to the Pearl River system. It is gentle here in winter and heavy in summer and autumn. The fall is named for the huangguo tree of this region, and was once called simply the Baishui River waterfall.',
       ],
     },
   ],
@@ -248,7 +248,7 @@ const hukou: Fall = {
   river: 'Yellow River',
   height: [20, 30],
   width: [20, 50],
-  notes: { height: 'It changes with the river. In high water the drop almost vanishes.', width: 'The slot. The river above it is 300 m wide or more.' },
+  notes: { height: 'It changes with the river, and in high water the drop almost vanishes. One account gives 45 m for summer and autumn.', width: 'The slot. The river above it is 300 m wide or more.' },
   kind: 'Chute through a slot',
   rock: 'Sandstone and mudstone',
   names: '“Kettle mouth”',
@@ -325,20 +325,20 @@ const nachi: Fall = {
   id: 'nachi',
   title: 'Nachi Falls',
   subject: 'falls',
-  summary: 'A waterfall that is itself the deity of a shrine.',
+  summary: 'A waterfall worshiped as the body of a shrine’s deity.',
   place: 'Nachikatsuura, Wakayama, Japan',
   region: 'asia',
   at: [33.672, 135.891],
-  river: 'Water from Mount Okumotori',
+  river: 'Water from Mount Ōkumotori',
   height: 133,
   width: 13,
   kind: 'Plunge',
-  rock: 'Hard igneous rock over softer sediments',
+  rock: 'Hard igneous rock where it meets softer sediments',
   text: [
     {
       title: 'The body of a god',
       text: [
-        'Hirō Shrine stands at the foot of the fall and has no hall to worship in. People pray facing the water, which is held to be the body of the deity. On 14 July each year twelve tall shrines shaped like fans are carried down to the fall, and huge torches purify the way.',
+        'Hirō Shrine stands at the foot of the fall and has no hall to worship in. People pray facing the water, which is held to be the body of the deity. On 14 July each year twelve tall, narrow shrines, made to stand for the fall and hung with fans, are carried down to it. Huge torches purify the way.',
       ],
     },
     {
@@ -354,6 +354,7 @@ const nachi: Fall = {
     { title: 'Nachi Waterfall', publisher: 'Nanki Kumano Geopark Promotion Council', url: 'https://nankikumanogeo.jp/eng/geosite/nachi-otaki/' },
     { title: 'Nachi Waterfall and Hiro-jinja Shrine', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/R2-00210.html' },
     { title: 'Nachi Falls', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/R1-02350.html' },
+    { title: 'Nachi Fire Festival', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/R2-00216.html' },
     { title: '那智の扇祭り', publisher: 'Wakayama Tourism Federation', url: 'https://www.wakayama-kanko.or.jp/events/detail_79.html' },
     { title: 'World Heritage List record: Sacred Sites and Pilgrimage Routes in the Kii Mountain Range', publisher: 'UNESCO (open data)', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D1142&limit=1' },
   ],
@@ -377,13 +378,13 @@ const khone: Fall = {
       title: 'A river in pieces',
       text: [
         'The Mekong meets a fault, splits into seven large channels and hundreds of small ones, and comes down 15 to 21 m. Khone Phapheng and Li Phi run all year. Many of the others run only in the wet season.',
-        'French engineers of the 19th century hoped to steam up the Mekong to the north. The falls stopped them. They built a railway over the islands to carry boats and goods around, and parts of it can still be found.',
+        'French explorers of the 19th century hoped for a trade route up the Mekong. The falls stopped them. A railway was built over the islands to get around the rapids, and parts of it can still be found.',
       ],
     },
     {
       title: 'A road for fish',
       text: [
-        'A study in the 1990s followed 110 kinds of [fish](fish) moving through these channels. The Don Sahong power station now blocks one of the main ones. In 2016 WWF counted three Irrawaddy dolphins left in the pool below and declared the species functionally extinct in Laos.',
+        'From 1993 to 1999 a study watched what fishers caught just below the falls, and worked out possible migrations for 110 kinds of [fish](fish). The Don Sahong power station now blocks one of the main ones. In 2016 WWF counted three Irrawaddy dolphins left in the pool below and declared the species functionally extinct in Laos.',
       ],
     },
   ],
@@ -404,20 +405,20 @@ const kuangSi: Fall = {
   id: 'kuang-si',
   title: 'Kuang Si Falls',
   subject: 'falls',
-  summary: 'Blue pools and a tiered fall over a bench of its own stone.',
+  summary: 'A tiered fall over a bench of its own stone, with pools to swim in below.',
   place: 'Luang Prabang, Laos',
   region: 'asia',
   at: [19.749, 101.992],
   river: 'A stream off a bench of tufa',
-  height: [50, 70],
-  notes: { height: 'The main drop. A geologist who counts the whole slope gives 140 m.' },
+  height: [50, 140],
+  notes: { height: 'Three sources give about 50 m, over 70 and 140. None says what it measured.' },
   kind: 'Tiered, over travertine',
   rock: 'Travertine, also called tufa',
   text: [
     {
       title: 'A bench of new stone',
       text: [
-        'The fall pours off the edge of a mass of [travertine](travertine) several hundred meters wide, all of it laid down by the water. How high it is depends on what you count. The main drop is put at about 50 m by one source and more than 70 by another. A geologist who took in the whole slope gave 140.',
+        'The fall pours off the edge of a mass of [travertine](travertine) several hundred meters wide, all of it laid down by the water. How high it is depends on whom you ask. One source gives it a drop of about 50 m. The local tourism office says over 70 for all its tiers. A karst geologist calls it 140 m high.',
       ],
     },
     {
