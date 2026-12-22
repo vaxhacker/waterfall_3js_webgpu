@@ -28,7 +28,7 @@ export function iconPointer(name: Icon, pressed = false) {
 /** What the scene's canvas shows for a tool, at rest and while pressed.
  * Orbit keeps the hand everyone knows from maps. */
 export function toolPointer(tool: Tool, stick = false) {
-  if (tool === 'Orbit') return '--pointer:grab;--pointer-down:grabbing'
+  if (tool === 'Orbit') return { '--pointer': 'grab', '--pointer-down': 'grabbing' }
   const name = tool === 'Drop' && stick ? 'Stick' : tool
-  return `--pointer:${iconPointer(name)};--pointer-down:${iconPointer(name, true)}`
+  return { '--pointer': iconPointer(name), '--pointer-down': iconPointer(name, true) }
 }

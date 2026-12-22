@@ -69,6 +69,7 @@ import { present } from './ui/present'
 import './ui/tour-library'
 import { cueChooser, tourHold, tourLoop, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
+import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
@@ -2221,7 +2222,7 @@ export class CascadeLab extends LitElement {
           ? 'Scene probe. Arrows aim by one pixel, Shift by ten. Enter samples. Shift Enter starts a ramp. Plus or minus adjusts area. Z changes source. Escape cancels.'
           : 'Interactive waterfall. Press question mark for controls.'}
         class=${this.probing ? 'probing' : ''}
-        style=${this.probing ? nothing : toolPointer(lab.tool, live.ball === 'Stick')}
+        style=${styleMap(this.probing ? {} : toolPointer(lab.tool, live.ball === 'Stick'))}
         @pointerdown=${(e: PointerEvent) => {
           // The gesture that dismisses Apps must not pour or throw an object.
           if (!lab.ready || this.renderRoot.querySelector('instrument-menu[expanded]')) return

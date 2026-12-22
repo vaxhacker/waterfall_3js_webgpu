@@ -12,9 +12,7 @@ const { toolPointer, tools } = await import('data:text/javascript;base64,' + Buf
 test('every tool has its own mouse pointer, at rest and pressed', () => {
   const seen = new Set()
   for (const tool of tools) {
-    const [rest, down] = toolPointer(tool).split(';')
-    assert.match(rest, /^--pointer:/)
-    assert.match(down, /^--pointer-down:/)
+    const { '--pointer': rest, '--pointer-down': down } = toolPointer(tool)
     for (const pointer of [rest, down]) {
       assert.ok(!seen.has(pointer), tool)
       seen.add(pointer)
@@ -24,5 +22,5 @@ test('every tool has its own mouse pointer, at rest and pressed', () => {
       assert.ok(+x < 32 && +y < 32)
     }
   }
-  assert.notEqual(toolPointer('Drop', true), toolPointer('Drop'), 'a stick looks like a stick')
+  assert.notDeepEqual(toolPointer('Drop', true), toolPointer('Drop'), 'a stick looks like a stick')
 })
