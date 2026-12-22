@@ -423,6 +423,26 @@ test('Next during a tour morph lands it early and flows on without a cut', () =>
   assert.ok(landing.step <= range * 0.08, `largest step ${landing.step} of ${range}`)
 })
 
+test('two presses before the first frame land the requested cue before continuing', () => {
+  const { shell, lab } = controller()
+  lab.stage.transition = lab.stage.prepare = () => {}
+  const cues = m.presets.slice(0, 3).map(({ name }) => ({ scene: name, mode: 'Soft morph', hold: 30, out: 4, in: 4 }))
+  shell.tour = new m.TourPlayer({ name: 'Cold start', loop: false, cues })
+  lab.index = 0
+  lab.settings = m.preset(0)
+  shell.stepCue(1)
+  shell.waitingForMorph = () => true
+  shell.stepCue(1)
+  assert.equal(shell.tour.position, 0, 'the first cue is still on screen')
+  assert.equal(shell.tour.next.scene, cues[1].scene)
+  assert.deepEqual(watchMorph(shell, lab, 'flow', 6).seen, [0])
+  shell.waitingForMorph = undefined
+  assert.deepEqual(watchMorph(shell, lab, 'flow', 60).seen, [0, 1])
+  assert.deepEqual(watchMorph(shell, lab, 'flow', 8 * 60 + 5).seen, [1, 2])
+  assert.equal(shell.tour.position, 2)
+  assert.equal(shell.tour.departing, false)
+})
+
 test('Next at the end of a tour lands on the last scene and stops there', () => {
   const { shell, lab } = controller()
   lab.stage.transition = lab.stage.prepare = () => {}

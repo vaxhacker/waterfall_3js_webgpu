@@ -534,15 +534,16 @@ export class CascadeLab extends LitElement {
     if (!player) return
     const { position, tour } = player
     if (direction === 1 && player.next && !this.lab.sim.paused) {
-      if (this.track.active) {
-        // Only two worlds can be on screen. Land this one, then move on.
+      if (player.departing || this.track.active) {
+        // A cold destination already owns the worker before its first
+        // frame. Keep that request and the displayed cue together.
         this.ahead++
-        this.track.hurry()
+        if (this.track.active) this.track.hurry()
         const { cues, loop } = tour
         const after = position + 1 + this.ahead
         const cue = cues[loop ? after % cues.length : after]
-        if (cue) landscapes.request(this.tourSound(cue))
-      } else this.leaveFor(position + (player.departing ? 2 : 1))
+        if (cue && this.track.active) landscapes.request(this.tourSound(cue))
+      } else this.leaveFor(position + 1)
       this.requestUpdate()
       return
     }
@@ -853,6 +854,7 @@ export class CascadeLab extends LitElement {
         : undefined,
     )
     if (!frame) return
+    if (this.ahead && !frame.complete) this.track.hurry()
     this.lab.index = frame.index
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings
