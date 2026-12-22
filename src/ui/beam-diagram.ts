@@ -3,7 +3,7 @@ import type { BeamMeter } from '../sim/beam-meter'
 import type { CameraRig } from '../sim/camera'
 import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
-import { designSurface, type DesignTransit } from './designer-flow'
+import { designSurface, type DesignTransit } from '../sim/designer-flow'
 
 export function swatch(rgb: readonly number[]) {
   const gain = Math.max(.01, ...rgb)
