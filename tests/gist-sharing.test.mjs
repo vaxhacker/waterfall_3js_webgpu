@@ -8,10 +8,11 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/sim/shared-document'
+      export * from './src/sim/flashes'
       export * from './src/sim/gist'
       export * from './src/sim/incoming'
       export { shareURL, tourURL, readShare, readTour } from './src/sim/share'
-      export { tours, parseTour, saveTour, addTours, tourShelf, sameTour } from './src/sim/tours'
+      export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'
       export { sceneJSON, restoreScene } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
       export { tagPNG } from './src/sim/png'
@@ -195,6 +196,100 @@ test('saving shared tours never replaces one of yours', () => {
   assert.equal(kept.added[0].name, 'Night walk (2)')
   assert.deepEqual(JSON.parse(kept.text).at(-1), JSON.parse(old)[0])
   assert.throws(() => m.addTours('{"not":"a list"}', [mine]))
+})
+
+/** Processor time in ms, which a busy machine does not stretch. */
+const spent = start => {
+  const { user, system } = process.cpuUsage(start)
+  return (user + system) / 1000
+}
+test('the largest packs are saved at once, and saving them again adds nothing', () => {
+  // The most the limits allow: 100 tours of one name, 2,000 edited stops.
+  const pack = name => {
+    const tours = Array.from({ length: 100 }, (_, t) => ({
+      name: name(t), loop: true, format: 2, shots: Array.from({ length: 20 }, (_, i) => (
+        { scene: m.presets[(t + i) % 40].name, hold: 6, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1, flow: 1 + (t * 20 + i) / 1000 } })),
+    }))
+    const found = m.readDocument(JSON.stringify({ pack: 1, tours }))
+    assert.deepEqual([found.tours.length, found.unreadable], [100, 0])
+    return found.tours
+  }
+  const timed = run => {
+    const start = process.cpuUsage(), result = run()
+    return [result, spent(start)]
+  }
+  // Under 3 KB: one edited stop each, all of one name.
+  const small = Array.from({ length: 25 }, (_, i) => m.parseTour(JSON.stringify({
+    name: 'Same', loop: true, format: 2, shots: [{ scene: m.presets[0].name, hold: 1 + i, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1 } }],
+  })))
+  const [few, quick] = timed(() => m.addTours(null, small))
+  assert.equal(few.added.length, 25)
+  assert.ok(quick < 400, `25 small tours took ${quick} ms`)
+  const times = []
+  for (const tours of [pack(() => 'Same'), pack(i => 'Tour ' + i)]) {
+    const [first, once] = timed(() => m.addTours(null, tours))
+    assert.equal(first.added.length, 100)
+    assert.equal(new Set(first.added.map(t => t.name)).size, 100)
+    const [again, twice] = timed(() => m.addTours(first.text, tours))
+    assert.equal(again.added.length, 0)
+    times.push(once, twice)
+  }
+  console.log('Saving the largest packs, first and again, ms:', times.map(Math.round).join(', '))
+  assert.ok(Math.max(...times) < 5000, times.join())
+  // Stops are saved from their edits alone. The text is the same as from a
+  // full copy of the settings, whatever order the edits came in.
+  const index = m.presets.findIndex(p => p.options.hardFloor)
+  const patch = { $mix: 1, spray: 12, routes: { flow: 1 }, hue: m.preset(index).hue, flow: 7.25 }
+  const [stop] = m.readDocument(JSON.stringify({ name: 'T', loop: true, format: 2, shots: [{ scene: m.presets[index].name, hold: 6, mode: 'Cut', out: 0, in: 0, patch }] })).tours[0].cues
+  const saved = cue => JSON.stringify(m.tourEntry({ name: 'T', loop: true, cues: [cue] }))
+  assert.equal(saved(stop), saved({ ...stop }))
+})
+
+test('the flash warning covers mixes, mappings and macros', async () => {
+  const quiet = m.presets.findIndex((_, i) => !m.sceneFlashes(m.preset(i)))
+  const json = JSON.parse(scene(quiet))
+  const flashes = change => m.readDocument(scene(quiet, change)).scene.flashes
+  const bolt = high => ({ label: 'Storm', targets: [{ key: 'lightning', low: 0, high, home: 0, at: 50, curve: 1 }] })
+  const bank = (high = 90, first = bolt(high)) => [first, ...Array.from({ length: 7 }, (_, i) => ({ label: 'M' + i, targets: [] }))]
+  const range = max => ({ lightning: { 1: { min: 0, max, scale: 1, curve: 1 } } })
+  for (const [expected, change] of [
+    [false, {}], [true, { lightning: 5 }],
+    [true, { routes: { lightning: 1 }, depthA: 40 }], [false, { routes: { lightning: 1 }, depthA: 0 }],
+    [true, { routes: { lightning: 1, depthA: 2 }, depthA: 0, depthB: 50 }],
+    [false, { routes: { lightning: 1 }, routeAmounts: { lightning: { 1: 0 } }, depthA: 40 }],
+    [true, { routes: { lightning: 16 } }],
+    [true, { routes: { lightning: 1 }, routeRanges: range(60), depthA: 0 }], [false, { routes: { lightning: 1 }, routeRanges: range(0), depthA: 40 }],
+    [true, { routes: { macro1: 1 }, macroMap: bank() }], [false, { routes: { macro1: 1 }, macroMap: bank(0) }], [false, { macroMap: bank() }],
+  ]) {
+    assert.equal(flashes(change), expected, JSON.stringify(change).slice(0, 120))
+    const stop = { scene: m.presets[quiet].name, hold: 6, mode: 'Cut', out: 0, in: 0 }
+    const tour = m.readDocument(JSON.stringify({ name: 'T', loop: true, cues: [stop, { ...stop, settings: { ...m.preset(quiet), ...change } }] })).tours[0]
+    assert.equal(m.tourFlashes(tour), expected)
+  }
+  const slot = patch => ({ preset: m.presets[quiet].name, patch })
+  for (const [a, b, expected] of [[{}, {}, false], [{ lightning: 50 }, {}, true], [{}, { lightning: 50 }, true]])
+    for (const swapped of [false, true]) {
+      const mix = { a: slot(a), b: slot(b), position: 0, swapped, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+      assert.equal(m.readDocument(JSON.stringify({ ...json, crossfader: mix })).scene.flashes, expected)
+    }
+})
+
+test('long junk is recognized quickly, and links keep losing their punctuation', () => {
+  for (const junk of [')'.repeat(30_000) + 'a', '('.repeat(50_000), ').'.repeat(50_000) + 'a', 'a '.repeat(50_000), '# '.repeat(50_000), '#p='.repeat(30_000)]) {
+    const start = process.cpuUsage()
+    m.recognise(junk)
+    const time = spent(start)
+    assert.ok(time < 150, `${junk.slice(0, 4)} took ${time} ms`)
+  }
+  assert.deepEqual(m.recognise(`Look (“https://gist.github.com/ada/${id}”).`), { kind: 'gist', gist: { id } })
+  assert.deepEqual(m.recognise('see <https://example.org/#p=abc>,'), { kind: 'link', hash: '#p=abc' })
+})
+
+test('an address with a revision still names the gist', () => {
+  const revision = 'a'.repeat(40), short = 'b'.repeat(20)
+  for (const [path, found] of [
+    [`${id}/${revision}`, id], [`${short}/${revision}`, short], [`ada/${id}/${revision}`, id], [`${short}/${id}`, id], [`${short}/${id}/${revision}`, id], [id, id],
+  ]) assert.deepEqual(m.parseGist('https://gist.github.com/' + path), { id: found }, path)
 })
 
 test('hostile text is refused or shown as harmless words', async () => {

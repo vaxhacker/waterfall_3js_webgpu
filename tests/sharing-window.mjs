@@ -20,11 +20,12 @@ export async function sharingFixture() {
         import { CascadeLab } from './src/main'
         import { tours } from './src/sim/tours'
         import { presets } from './src/sim/settings'
+        import { shareURL } from './src/sim/share'
         class SharingFixture extends CascadeLab {
           firstUpdated() { this.canvas = this.renderRoot.querySelector('canvas') }
         }
         customElements.define('sharing-fixture', SharingFixture)
-        window.catalog = { tours, names: presets.map(p => p.name) }
+        window.catalog = { tours, shareURL, names: presets.map(p => p.name) }
       `,
     },
     loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
@@ -360,9 +361,138 @@ export async function checkSharing(browser, script) {
     await checkTargets(touch, String(width))
     await small.button('Close sharing').click()
   }
+  // A long title is cut short. Both buttons stay on the screen.
+  await touch.setViewportSize({ width: 390, height: 844 })
+  for (const width of [390, 320]) {
+    await touch.setViewportSize({ width, height: 844 })
+    await small.app.evaluate(el => el.sharing.share())
+    await touch.getByRole('tab', { name: 'Open', exact: true }).click()
+    await small.look(JSON.stringify({ ...custom('A tour with a name that is far too long for a phone '.repeat(2), names[3]) }))
+    await small.button('Open', touch.locator('open-panel')).tap()
+    for (const name of ['Back to mine', 'Keep the opened scene']) {
+      const { x, width: size } = await small.button(name).boundingBox()
+      assert.ok(x >= 0 && x + size <= width, `${name} spans ${x} to ${x + size} of ${width}`)
+    }
+    await touch.screenshot({ path: `.cache/sharing/go-back-long-${width}.png` })
+    await small.button('Back to mine').tap()
+  }
   assert.deepEqual(small.errors, [])
   await small.context.close()
+  await checkWayBack(browser, script, names)
   console.log('Sharing window, gist answers, packs, short links and phone sizes passed')
+}
+
+/** Opening one shared thing after another, with sound on or mid-transition,
+ * must always lead back to exactly what the person had. */
+async function checkWayBack(browser, script, names) {
+  const t = await openSharing(browser, script, wide)
+  const { app, button, page } = t
+  const read = () => app.evaluate(el => ({
+    scene: el.lab.index, flow: el.lab.settings.flow, level: el.lab.settings.audioLevel,
+    sides: el.lab.crossfader && ['A', 'B'].map(side => el.lab.crossfader.slot(side).settings.audioLevel),
+    tour: el.tour && [el.tour.tour.name, el.tour.position, el.tour.elapsedHold, el.tour.held],
+  }))
+  const change = patch => app.evaluate((el, patch) => {
+    el.lab.settings = { ...el.lab.settings, ...patch }
+  }, patch)
+  const open = async text => {
+    await button('Share or open').first().click()
+    await page.getByRole('tab', { name: 'Open', exact: true }).click()
+    await t.look(text)
+    await button('Open', page.locator('open-panel')).click()
+    await page.locator('scene-sharing dialog').waitFor({ state: 'hidden' })
+  }
+  const base = JSON.parse(await app.evaluate(el => el.lab.json()))
+  const shared = (index, settings = {}, more = {}) => JSON.stringify({ ...base, preset: names[index], settings: { ...base.settings, ...settings }, ...more })
+
+  // Own scene, then A, edited, then B: B leads to A as edited, A to one's own.
+  await change({ flow: 3.21 })
+  const mine = await read()
+  await open(shared(4, { flow: 5 }))
+  await change({ flow: 5.55 })
+  await open(shared(7, { flow: 6 }))
+  assert.deepEqual([(await read()).scene, await button('Back to mine').count()], [7, 0])
+  await button('Back').click()
+  assert.deepEqual([(await read()).scene, (await read()).flow], [4, 5.55])
+  await button('Back to mine').click()
+  assert.deepEqual(await read(), mine)
+  assert.equal(await page.locator('go-back button').count(), 0)
+  // Keeping an opened scene makes it one's own.
+  await open(shared(4))
+  await button('Keep the opened scene').click()
+  await open(shared(7))
+  await button('Back to mine').click()
+  assert.equal((await read()).scene, 4)
+
+  // With sound on the listener's volume stays, on both sides of a mix.
+  await change({ audioLevel: 10 })
+  const slot = index => ({ preset: names[index], patch: { audioLevel: 100 } })
+  const mix = { a: slot(7), b: slot(8), position: 0.5, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+  const loud = [shared(7, { audioLevel: 100 }), shared(7, { audioLevel: 100 }, { crossfader: mix })]
+  const quiet = await read()
+  await open(loud[0])
+  assert.equal((await read()).level, 100, 'with sound off the scene arrives as it was saved')
+  await button('Back to mine').click()
+  await app.evaluate(el => Object.defineProperty(el.lab.audio, 'enabled', { configurable: true, get: () => true }))
+  for (const text of loud) {
+    await open(text)
+    const now = await read()
+    assert.deepEqual([now.level, now.sides ?? null], [10, text === loud[1] ? [10, 10] : null])
+    await button('Back to mine').click()
+    assert.deepEqual(await read(), quiet)
+  }
+  for (const text of loud) {
+    await button('Share or open').first().click()
+    const link = await app.evaluate(async (el, text) => window.catalog.shareURL(text, location.href), text)
+    await button('Close sharing').click()
+    await app.evaluate((el, hash) => {
+      location.hash = hash
+      return el.readLink()
+    }, new URL(link).hash)
+    const now = await read()
+    assert.deepEqual([now.scene, now.level, now.sides ?? null], [7, 10, text === loud[1] ? [10, 10] : null])
+    await app.evaluate(el => {
+      el.resetTrack()
+      history.replaceState(null, '', '/')
+    })
+  }
+  // One's own mix comes back with each side at its own level.
+  const uneven = { ...mix, a: { ...slot(4), patch: { audioLevel: 10 } }, b: { ...slot(5), patch: { audioLevel: 40 } }, position: 0 }
+  await app.evaluate((el, text) => el.lab.applyScene(text), shared(4, { audioLevel: 10 }, { crossfader: uneven }))
+  await open(loud[1])
+  await button('Back to mine').click()
+  assert.deepEqual((await read()).sides, [10, 40])
+  await app.evaluate(el => el.resetTrack())
+
+  // Opening something during a fade brings the tour back at the stop on screen.
+  const tour = { name: 'Fades', loop: true, cues: [3, 6, 9].map(i => ({ scene: names[i], hold: 6, mode: 'Fade', out: 1, in: 1 })) }
+  for (const [start, share, expected] of [[0, 0.25, [0, 6]], [0, 0.75, [1, 0]], [2, 0.75, [0, 0]]]) {
+    await app.evaluate((el, [tour, start, share]) => {
+      el.playTour(tour)
+      el.jumpToCue(start)
+      for (let i = 0; i < 6 * 20 + share * 2 * 20; i++) el.advanceTour(0.05)
+    }, [tour, start, share])
+    const { scene } = await read()
+    await open(shared(12))
+    await button('Back to mine').click()
+    const now = await read()
+    assert.equal(now.scene, scene)
+    assert.deepEqual(now.tour, ['Fades', ...expected, false], `${start} at ${share}`)
+    await app.evaluate(el => el.stopTour())
+  }
+  // Skipping ahead passes over a stop that never reaches the screen.
+  await app.evaluate((el, tour) => {
+    el.playTour(tour)
+    el.leaveFor(2)
+    el.waitingForMorph = undefined
+    for (let i = 0; i < 5; i++) el.advanceTour(0.05)
+  }, tour)
+  assert.equal((await read()).scene, 3)
+  await open(shared(12))
+  await button('Back to mine').click()
+  assert.deepEqual([(await read()).scene, ...(await read()).tour.slice(0, 2)], [3, 'Fades', 0])
+  assert.deepEqual(t.errors, [])
+  await t.context.close()
 }
 
 /** The touch plan: 44 px targets, 16 px fields, nothing cut off sideways. */

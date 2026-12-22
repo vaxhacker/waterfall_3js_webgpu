@@ -224,7 +224,7 @@ export class CascadeLab extends LitElement {
     restore: session => {
       this.resetTrack()
       this.restoreSession(session)
-      this.hint('Back to your scene')
+      this.hint('Back to what you had')
     },
   }
   private share() {
@@ -234,7 +234,15 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private applyShared(json: string) {
+    const { audio, settings: { audioLevel } } = this.lab
     this.lab.applyScene(json, () => this.resetTrack())
+    // As in a tour, someone else's scene never moves the listener's fader.
+    if (audio.enabled) {
+      const keep = (scene: Settings) => carryFeedback(scene, { ...scene, audioLevel })
+      const mix = this.lab.crossfader
+      for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) slot.settings = keep(slot.settings)
+      this.lab.settings = keep(this.lab.settings)
+    }
     this.inputScene = {}
     this.menu(null)
     this.hint('Shared scene loaded')
@@ -917,20 +925,30 @@ export class CascadeLab extends LitElement {
       if (location.hash === hash) this.hint('This link is invalid or out of date.')
     }
   }
-  private session = () =>
-    JSON.stringify({
+  /** After quick presses of Next the player stands on a stop it passed over.
+   * Go back to the one on screen. */
+  private shownCue({ position, tour: { cues } }: TourPlayer) {
+    const steps = cues.findIndex((_, back) => sceneIndex(cues.at(position - back)!.scene) === this.index)
+    return steps < 0 ? position : (position - steps + cues.length) % cues.length
+  }
+  private session = () => {
+    const { tour } = this
+    // Past the middle of a fade the next stop is already on screen.
+    const arrived = !!tour?.next && this.track.arriving
+    return JSON.stringify({
       scene: this.lab.json(),
       originalScene: this.originalScene,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
-      tour: this.tour?.tour,
-      position: this.tour?.position,
-      elapsed: this.tour?.elapsedHold,
-      manual: this.tour?.manual,
-      held: this.tour?.held,
+      tour: tour?.tour,
+      position: tour && (arrived ? (tour.position + 1) % tour.tour.cues.length : this.shownCue(tour)),
+      elapsed: arrived ? 0 : tour?.elapsedHold,
+      manual: tour?.manual,
+      held: arrived ? undefined : tour?.held,
       presenting: this.presenting,
       options: this.options,
     })
+  }
   private restoreSession(snapshot: string) {
     const state = JSON.parse(snapshot)
     this.lab.applyScene(state.scene)

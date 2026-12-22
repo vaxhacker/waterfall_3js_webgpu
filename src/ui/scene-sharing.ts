@@ -40,6 +40,7 @@ export class SceneSharing extends LitElement {
     tour: { state: true },
     visit: { state: true },
     opened: { state: true },
+    trail: { state: true },
   }
   declare host: SharingHost
   declare private view: View
@@ -48,11 +49,13 @@ export class SceneSharing extends LitElement {
   declare private opened: string | undefined
   /** Counts openings, so the window reads the saved tours afresh. */
   declare private visit: number
-  private previous = ''
+  /** The way back, own scene first. Each step keeps the edits made on it. */
+  declare private trail: readonly { session: string; opened: string | undefined }[]
 
   constructor() {
     super()
     this.view = 'share'
+    this.trail = []
     this.scene = ''
     this.visit = 0
   }
@@ -92,14 +95,18 @@ export class SceneSharing extends LitElement {
     const before = this.host.session()
     if ('scene' in detail) this.host.openScene(detail.scene)
     else this.host.openTour(detail.tour)
-    this.previous = before
+    // Without a notice there is no way back yet, so this one is their own.
+    this.trail = [...(this.opened === undefined ? [] : this.trail), { session: before, opened: this.opened }]
     this.opened = detail.title || 'the shared scene'
     this.panel.reset()
     this.dialog.close()
   }
   private goBack = () => {
-    this.opened = undefined
-    this.host.restore(this.previous)
+    const step = this.trail.at(-1)
+    if (!step) return
+    this.trail = this.trail.slice(0, -1)
+    this.opened = step.opened
+    this.host.restore(step.session)
   }
 
   protected override render() {
@@ -121,9 +128,10 @@ export class SceneSharing extends LitElement {
           <open-panel ?hidden=${this.view !== 'open'} @open-shared=${this.apply} @keep-mine=${this.keepMine}></open-panel>
         </studio-tabs>
       </dialog>
-      <go-back .opened=${this.opened} @go-back=${this.goBack}
+      <go-back .opened=${this.opened} .further=${this.trail.length > 1} @go-back=${this.goBack}
         @stay-here=${() => {
           this.opened = undefined
+          this.trail = []
         }}></go-back>`
   }
 }

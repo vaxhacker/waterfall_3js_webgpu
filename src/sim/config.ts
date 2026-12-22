@@ -28,6 +28,7 @@ export type { Shuffle } from './random'
 import { readDye } from './dye-flow'
 import { dyeFeeds } from './dye'
 import { waterfallShapes } from './designer'
+import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './rock-spray'
@@ -64,6 +65,7 @@ import {
   paths,
   presets,
   preset,
+  presetView,
   regions,
   sizes,
   skies,
@@ -358,9 +360,25 @@ export const skipUnused = (key: string, value: unknown) =>
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
 export function presetPatch(index: number, settings: Settings): Partial<Settings> & { $mix: 1 } {
-  const original = preset(index)
+  return changes(settings, Object.keys(settings) as (keyof Settings)[], preset(index))
+}
+
+const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key, i])))
+/** The same result for settings known to be the preset plus a few edits. It
+ * looks at those edits only, so a tour of many stops needs no full copies. */
+export function sparsePatch(index: number, edits: Partial<Settings>) {
+  const original = presetView(index)
+  // Later settings are written whenever they are on, edited or not.
+  const keys = new Set([...Object.keys(edits), ...Object.keys(laterDefaults)] as (keyof Settings)[])
+  if (original.hardFloor) keys.add('hardFloor')
+  const order = fieldOrder()
+  const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)
+  return changes(Object.assign(presetView(index), edits), sorted, original)
+}
+
+function changes(settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
   const values = Object.fromEntries(
-    (Object.keys(settings) as (keyof Settings)[])
+    keys
       .filter((k) => {
         if (k === 'hardFloor' && original.hardFloor) return true
         const value = settings[k]

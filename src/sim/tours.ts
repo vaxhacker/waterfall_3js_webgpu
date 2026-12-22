@@ -11,7 +11,7 @@ import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
-import { presetIndex, presetPatch, readTourPatch, validateSettings } from './config'
+import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
 import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
@@ -128,6 +128,8 @@ function spiral(
 // Keep catalog and saved cues small. Search reads through the preset's
 // prototype. Only playback, editing or full JSON export needs a flat copy.
 const overrides = new WeakMap<Cue, Partial<Settings>>()
+// Factory stops also have their routes tidied once they are resolved.
+const directedCues = new WeakSet<Cue>()
 function withOverrides(cue: Cue, patch: Partial<Settings>, directed: boolean): Cue {
   const index = sceneIndex(cue.scene)
   if (index < 0) throw Error(`Missing tour scene ${cue.scene}`)
@@ -142,6 +144,7 @@ function withOverrides(cue: Cue, patch: Partial<Settings>, directed: boolean): C
     },
   }
   overrides.set(result, patch)
+  if (directed) directedCues.add(result)
   return result
 }
 
@@ -712,12 +715,20 @@ export function sameTour(a: Tour, b: Tour) {
   return normalized(a) === normalized(b)
 }
 
+// Taking a stop apart would build all of its settings.
+const withoutSettings = (stop: Cue) =>
+  Object.fromEntries((Object.keys(stop) as (keyof Cue)[]).filter(key => key !== 'settings').map(key => [key, stop[key]])) as unknown as Cue
+
 export function compactTour({ cues, ...tour }: Tour) {
   return {
     ...tour,
-    cues: cues.map(({ settings, ...cue }) =>
-      settings ? { ...cue, patch: presetPatch(sceneIndex(cue.scene), settings) } : cue,
-    ),
+    cues: cues.map(stop => {
+      const index = sceneIndex(stop.scene)
+      const edits = directedCues.has(stop) ? undefined : overrides.get(stop)
+      if (edits) return { ...withoutSettings(stop), patch: sparsePatch(index, edits) }
+      const { settings, ...cue } = stop
+      return settings ? { ...cue, patch: presetPatch(index, settings) } : cue
+    }),
   }
 }
 
@@ -768,21 +779,36 @@ export function saveTour(source: string | null, tour: Tour) {
  * is never replaced: the newcomer gets a number, and an exact copy is skipped. */
 export function addTours(source: string | null, incoming: readonly Tour[]) {
   const entries = shelfEntries(source)
-  const mine = tourShelf(source).tours
   const taken = new Set(entries.map(entry =>
     entry && typeof entry === 'object' && 'name' in entry && typeof entry.name === 'string' ? entry.name.trim() : ''))
+  // Tours match when their names and their stops do. Reading a tour in full is
+  // slow, so do it once each, and only when its name is on both sides.
+  const numbers = new Map<string, number>()
+  const contents = (tour: Tour) => {
+    const text = JSON.stringify({ ...tourEntry(readTourEntry(tourEntry(tour))), name: '' })
+    const number = numbers.get(text) ?? numbers.size
+    numbers.set(text, number)
+    return number
+  }
+  const names = new Set(incoming.map(tour => tour.name))
+  const base = (name: string) => name.replace(/ \(\d+\)$/, '')
+  const known = new Map<string, Set<number>>()
+  const learn = (name: string, number: number) => known.set(name, (known.get(name) ?? new Set()).add(number))
+  for (const own of tourShelf(source).tours)
+    if (names.has(own.name) || names.has(base(own.name))) learn(own.name, contents(own))
   const added: Tour[] = []
   for (const tour of incoming) {
-    const known = [...mine, ...added]
-    let next = tour
-    let copy = known.some(own => sameTour(own, next))
-    for (let n = 2; !copy && taken.has(next.name); n++) {
-      next = { ...tour, name: `${tour.name} (${n})` }
-      copy = known.some(own => sameTour(own, next))
+    const number = contents(tour)
+    let { name } = tour
+    let copy = known.get(name)?.has(number)
+    for (let n = 2; !copy && taken.has(name); n++) {
+      name = `${tour.name} (${n})`
+      copy = known.get(name)?.has(number)
     }
     if (copy) continue
-    taken.add(next.name)
-    added.push(next)
+    taken.add(name)
+    learn(name, number)
+    added.push(name === tour.name ? tour : { ...tour, name })
   }
   return { added, text: JSON.stringify([...added.map(tourEntry), ...entries]) }
 }
