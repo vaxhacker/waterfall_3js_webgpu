@@ -43,38 +43,20 @@ kbd {
   svg { display: block; width: 21px; }
   span { display: none; }
 }
-@media (max-width: 1350px) {
-  :host([kind='mixer']) kbd {display:none;}
-}
-@media (max-width: 1190px) {
-  :host([kind='mixer']) button { width: 34px; padding: 0; }
-  :host([kind='mixer']) svg {display:block;width:19px;}
-  :host([kind='mixer']) span {display:none;}
-}
-@media (max-width: 1840px) {
+@media (max-width: 1660px) {
   :host([kind='explorer']) button { width: 34px; padding: 0; }
   :host([kind='explorer']) svg { display: block; width: 21px; }
   :host([kind='explorer']) :is(span, kbd) { display: none; }
 }
-@media (max-width: 1600px) {
+@media (max-width: 1500px) {
   :host([kind='simulation']) kbd {display:none;}
 }
-@media (max-width: 1640px) {
+@media (max-width: 1460px) {
   :host([kind='simulation']) button { width: 34px; padding: 0; }
   :host([kind='simulation']) svg {display:block; width:21px;}
   :host([kind='simulation']) span {display:none;}
 }
-@media (prefers-reduced-motion: no-preference) {
-  /* Updating the spectrum must not repaint the entire glass toolbar. */
-  :host([kind='mixer']) button[style*='--studio-light'] svg { will-change: transform; }
-  .level { transition: clip-path 50ms linear; }
-}
-@media (max-width: 1210px) {
-  :host([kind='input']) button { width: 34px; padding: 0; }
-  :host([kind='input']) svg { display: block; width: 21px; }
-  :host([kind='input']) span { display: none; }
-}
-/* Preserve the title beside the five launchers as panels fold to icons. */
+/* Preserve the title beside the launchers as panels fold to icons. */
 @media (min-width: 1091px) and (max-width: 1730px) {
   :host([kind]) button { padding-inline: 5px; gap: 5px; }
   :host([kind]) svg { width: 19px; }
@@ -93,21 +75,4 @@ kbd {
 }
 @media (max-width: 460px) {
   :host([kind='explorer']) button { width: 24px; margin-inline: -1px; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  :host(:is([kind='input'],[kind='mixer'])) button {
-    position: relative;
-  }
-  button[style*='--studio-light']::after {
-    position: absolute;
-    content: '';
-    pointer-events: none;
-    inset: auto 18% 2px;
-    height: 2px;
-    border-radius: 2px;
-    background: var(--studio-light);
-    box-shadow: 0 0 6px var(--studio-light);
-    opacity: var(--studio-power);
-    transition: opacity 60ms linear, background-color 250ms;
-  }
 }

@@ -1,3 +1,4 @@
+import { launcher } from './app-launcher.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkPictures(page) {
@@ -69,7 +70,7 @@ export async function checkPictures(page) {
   assert.equal(await image.getAttribute('src'), stats.src)
   assert.deepEqual(await snapshot(), cued)
   await button('Load Signal Check').click()
-  await app.locator('studio-launch[kind=input] button:visible').click()
+  await launcher(app).choose('input')
   await page.locator('side-chain').getByLabel('Choose source',{exact:true}).waitFor()
   assert.equal(await app.evaluate((el) => el.lab.chain.mode), undefined)
   await page.locator('side-chain').getByRole('tab',{name:'Response'}).click()

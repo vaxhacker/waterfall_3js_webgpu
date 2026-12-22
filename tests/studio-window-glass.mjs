@@ -165,15 +165,11 @@ export async function checkStudioGlass(source) {
     await raise('mixer')
     await expectFeed(0)
     assert.ok(await demo.evaluate(el => el.hasAttribute('covered')))
-    // The shared camera sample covers the entire toolbar button here.
     // A routed value still advances while its window has no visible face.
     const screen = demo.locator('post-display')
     const originalScreen = await screen.elementHandle()
     const next = await screen.evaluate(async display => {
       const host = document.querySelector('window-fixture')
-      const launch = host.shadowRoot.querySelector('studio-launch[kind=mixer]')
-      if (launch.meter.shown) throw Error('Reading a fully covered spectrum')
-      if (getComputedStyle(launch.shadowRoot.querySelector('svg')).willChange !== 'auto') throw Error('Covered spectrum layer')
       const { lab } = host
       const before = display.source.demoScale
       for (let i = 0; i < 4 && lab.live.demoScale === before; ++i) lab.sim.signalTime += .37
@@ -204,10 +200,6 @@ export async function checkStudioGlass(source) {
     assert.equal(await app.evaluate(el => el.shadowRoot.querySelector('canvas').width), original)
     await app.evaluate(el => { el.style.setProperty('--opacity', '.35') })
     await expectFeed(1, false)
-    await page.waitForFunction(() => {
-      const launch = document.querySelector('window-fixture').shadowRoot.querySelector('studio-launch[kind=mixer]')
-      return launch.meter.shown && getComputedStyle(launch.shadowRoot.querySelector('svg')).willChange === 'transform'
-    })
     await app.evaluate(el => { el.style.setProperty('--opacity', '.76') })
     await expectFeed(1)
     await app.evaluate(el => {

@@ -14,7 +14,7 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 ## Open an app
 
-[![The waterfall orb beside Input on the toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
+[![The Apps orb on the Preview 29 toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
 
 Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
 
@@ -348,7 +348,7 @@ Open **Input** with **O**. This bank works with the sound generator silent.
 
 #### Play music from another tab
 
-1. Play music or a video in a second tab. On any scene, choose **Input** or press **O**.
+1. Play music or a video in a second tab. On any scene, choose **Apps → Input** or press **O**.
 2. Select **Tab audio → Share tab audio**, choose the playing tab in the browser picker, enable **Share tab audio** and select **Share**. The browser asks to share a picture too. WaterfallSim immediately stops the video track and connects only the audio to its local detector. The selected tab keeps playing through its usual output.
 3. Under **React to music**, choose **Whole track**, **Bass hits**, **Cymbals** or **Long swells**. This sets the detector and connects the picture in one click. The pink rows show the live values of the connected sliders. Raise or lower **Depth** to set the strength. Switching responses replaces only their suggested connections. **Undo** restores the earlier detector and routes while you are comparing responses. A manual route edit starts a new comparison.
 4. Choose **Disconnect input** or stop sharing in the browser. Saved scenes and links remember the detector and routes. Connecting a source always takes a fresh action.
@@ -410,7 +410,7 @@ To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE
 
 ### Mix the channels
 
-Press **L** or choose **Mixer** beside the other tools. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
+Press **L** or choose **Apps → Mixer**. Drag its title bar to keep the desk open while you change the view. Start the scene and enable sound. On a small screen, swipe horizontally to reach the end of the desk.
 
 [![Mixer with a strip for each source, two returns and a pinned Master](studio/mixer-25.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
 

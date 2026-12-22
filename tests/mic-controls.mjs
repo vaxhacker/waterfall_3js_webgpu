@@ -1,3 +1,4 @@
+import { launcher } from './app-launcher.mjs'
 import assert from 'node:assert/strict'
 
 // Called from --studio, which uses Chrome's fake input and permission prompt.
@@ -56,11 +57,11 @@ export async function checkMicControls(page) {
     await side.getByLabel('Response scope',{exact:true}).selectOption(scope)
     await button('Apply response').click()
   }
-  await button('Mixer').click()
+  await launcher(app).choose('mixer')
   await power.click()
   await button('Close Channel mixer').click()
   assert.deepEqual(await source(), [null, true])
-  await button('Input').click()
+  await launcher(app).choose('input')
   await choose('Mix')
   await button('Connect Mix').click()
   assert.deepEqual(await source(), ['Mix', true])
@@ -156,7 +157,7 @@ export async function checkMicControls(page) {
   await button('Disconnect input').click()
   if (paused) await button('Pause').click()
   await button('Close Input').click()
-  await page.getByRole('button',{ name:'Mixer',exact:true }).click()
+  await launcher(page.locator('cascade-lab')).choose('mixer')
   assert.equal(await power.getAttribute('aria-checked'),'false')
   await button('Close Channel mixer').click()
   console.log('Mic exclusivity, visual routes, ADSR, detector reset, input EQ, Mix and WAV passed')

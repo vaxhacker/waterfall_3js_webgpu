@@ -94,7 +94,7 @@ export async function inspectDesktopInk(fixture, page) {
     console.log(title, JSON.stringify(readings))
   }
   const restore = panel.getByRole('button', { name: 'Restore palette', exact: true })
-  const studios = ['mixer', 'input', 'macros', 'simulation'].map((key) => [
+  const studios = ['explorer', 'macros', 'simulation'].map((key) => [
     key,
     fixture.locator('studio-launch[kind=' + key + '] button:visible'),
   ])

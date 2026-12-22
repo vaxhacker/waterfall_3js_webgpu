@@ -309,7 +309,7 @@ export async function smokeTest(url) {
       assert.ok(await app.evaluate((el) => el.lab.sim.bodies.length > 50))
       await button('Close Splash').click()
       await (await import('./mic-controls.mjs')).checkMicControls(page)
-      await page.getByRole('button',{ name:'Mixer',exact:true }).click()
+      await (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab')).choose('mixer')
       await page.getByRole('group', { name: 'Drone channel' }).waitFor()
       const drone = page.getByRole('switch', { name: 'Drone source', exact: true })
       if (await drone.getAttribute('aria-checked') !== 'true') await drone.click()

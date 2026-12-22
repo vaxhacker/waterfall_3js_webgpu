@@ -2,15 +2,30 @@ import { savedChoices } from '../sim/library-choices'
 import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
 import { toolAppIds, toolGlyphs } from './tool-catalog'
-import { instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
+import { instruments } from './instrument-catalog'
 
-export type AppId = InstrumentId | 'color' | 'widget' | 'timeline'
-export const appDirectory = {...instruments, timeline: {title:'Tour Editor',group:'Video'}, widget: {title:'Widget',group:'System'}, color: { title: 'K0LORS', group: 'Image' }}
-const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget', 'timeline']
+export const appDirectory = {
+  ...instruments,
+  color: { title: 'K0LORS', group: 'Image' },
+  widget: { title: 'Widget', group: 'System' },
+  timeline: { title: 'Tour Editor', group: 'Video' },
+  mixer: { title: 'Mixer', group: 'Sound' },
+  input: { title: 'Input', group: 'Sound' },
+} as const
+export type AppId = keyof typeof appDirectory
+const appIds = Object.keys(appDirectory) as AppId[]
 
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
 const entries = {
+  mixer: [
+    'channel mixer desk console master fader volume pan mute solo sends returns echo reverb eq strips',
+    'M5 3v18m7-18v18m7-18v18M2.5 8h5v3h-5zM9.5 14h5v3h-5zM16.5 6h5v3h-5z',
+  ],
+  input: [
+    'input sidechain side chain microphone mic tab file audio in source detector compressor response',
+    'M2 12h4l2-6 4 12 2-6h6m-3-3 3 3-3 3M22 3v18',
+  ],
   orbit: ['camera position angle zoom framing', toolGlyphs.Orbit],
   pour: ['nozzle jet fountain stream', toolGlyphs.Pour],
   splash: ['burst toss spray wave', toolGlyphs.Splash],
@@ -214,7 +229,7 @@ const columns = [
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
-    ['Sound design', ['spectra', 'grains', 'metal', 'spirit']],
+    ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
     ['System',['orbita','widget','encascada','ditto','interface']],
   ],
 ] satisfies [string, AppId[]][][]

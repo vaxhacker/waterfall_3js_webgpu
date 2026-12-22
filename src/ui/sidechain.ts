@@ -25,9 +25,12 @@ const tabs = [
 type View = ProcessView | 'Source' | 'Response'
 export type InputDestination = Field | { target: Parameter } | null
 export class SideChain extends RouteEditor {
-  static override properties = { view: { state: true } }
+  static override properties = { view: { state: true }, preview: { attribute: false } }
   static override styles = [...super.styles, tools, styles]
   declare view: View
+  /** The Apps menu observes an input. Only the editor owns the test or request. */
+  declare preview?: Sidechain
+  protected override get previewOnly() { return !!this.preview }
   private readonly selection = new SourceSelection()
   protected override get editName() { return this.view }
   private readonly folded = new MutationObserver(() => {
@@ -61,13 +64,17 @@ export class SideChain extends RouteEditor {
     })
     this.focusSession = session
   }
+  private syncSource(chain?: Sidechain) {
+    if (chain?.mode && chain.mode !== 'Water') this.selection.mode = chain.mode
+    if (chain?.mode === 'Mic') this.selection.device = chain.device ?? ''
+  }
   protected override connection = () => {
-    if (this.chain?.mode && this.chain.mode !== 'Water') this.selection.mode = this.chain.mode
-    if (this.chain?.mode === 'Mic') this.selection.device = this.chain.device ?? ''
+    this.syncSource(this.chain)
     this.refresh()
   }
   override connectedCallback() {
     super.connectedCallback()
+    if (this.preview) return this.syncSource(this.preview)
     this.chain?.addEventListener('devices', this.refresh)
     if (this.parentElement) this.folded.observe(this.parentElement, { attributes: true, attributeFilter: ['folded'] })
     this.connection()
@@ -200,11 +207,12 @@ export class SideChain extends RouteEditor {
           .state=${this.editor.processing} .pins=${this.pins}></input-processing>`}`
   }
   protected override render() {
-    const c = this.chain
+    const c = this.preview ?? this.chain
     if (!c) return nothing
     return html`<div class="live">
       ${this.header(c)}
-      <input-meter .folded=${this.parentElement?.hasAttribute('folded')} .chain=${c} .settings=${this.settings} .session=${c.identity} .paused=${this.paused}
+      <input-meter .passive=${this.previewOnly} .folded=${this.parentElement?.hasAttribute('folded')}
+        .chain=${c} .settings=${this.settings} .session=${c.identity} .paused=${this.paused}
         .bands=${this.view === 'Source' && !this.detail} .compression=${this.view === 'Compressor'}></input-meter>
     </div>
     <studio-tabs scrollable label="Input sections" .tabs=${tabs} .selected=${this.view}

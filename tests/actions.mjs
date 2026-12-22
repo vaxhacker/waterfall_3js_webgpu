@@ -1,3 +1,4 @@
+import { launcher } from './app-launcher.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkActions(page) {
@@ -158,7 +159,7 @@ export async function checkMusicWindow(page) {
   const app = page.locator('cascade-lab')
   const button = (name) => page.getByRole('button', { name, exact: true })
   page.setDefaultTimeout(120000)
-  await app.locator('studio-launch[kind=input] button:visible').click()
+  await launcher(app).choose('input')
   // Supply a synthetic shared tab. No device or screen is accessed.
   await page.evaluate(() => {
     const devices = new EventTarget()

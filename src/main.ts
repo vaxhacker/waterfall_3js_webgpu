@@ -1066,19 +1066,17 @@ export class CascadeLab extends LitElement {
       this.requestUpdate()
     }
   }
-  private readonly readInputSignal = () => {
-    const {chain, sim} = this.lab
-    if (chain.suspended || (!chain.test && sim.paused)) return 0
-    const signal = chain.test ?? chain
-    return Math.min(1, Math.max(signal.level, Math.sqrt(signal.input) * .72))
-  }
-
   private readonly previewInstrument = (id: AppId) => {
     const lab=this.lab
     if (id === 'timeline') return html`<tour-editor preview></tour-editor>`
     if(id === 'widget') return this.score.widgetPreview()
     if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
       .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
+    if (id === 'mixer') return html`<sound-mixer .base=${this.editable} .settings=${lab.live} .audioState=${lab.audio.state}
+      .reader=${lab.audio.enabled ? lab.audio.meterLevels : undefined}
+      .paused=${lab.sim.paused} .sampleRate=${lab.audio.sampleRate}></sound-mixer>`
+    if (id === 'input') return html`<side-chain .preview=${lab.chain} .settings=${lab.live}
+      .paused=${lab.sim.paused} .playing=${lab.audio.enabled}></side-chain>`
     // The material preview applies the blend once, after modulation.
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
@@ -1091,6 +1089,7 @@ export class CascadeLab extends LitElement {
 
   private appMenu(live: Settings) {
     return html`<instrument-menu .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
+      .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
       @open-instrument=${(e: CustomEvent<AppId>) => {
@@ -1103,7 +1102,8 @@ export class CascadeLab extends LitElement {
           this.menu(null)
           this.hiddenUI = false
           void this.showColor()
-        } else void this.openInstrument(e.detail)
+        } else if (e.detail === 'mixer' || e.detail === 'input') void this.showStudio(e.detail)
+        else void this.openInstrument(e.detail)
       }}></instrument-menu>`
   }
   private async openInstrument(id: InstrumentId, field?: Field) {
@@ -1196,11 +1196,11 @@ export class CascadeLab extends LitElement {
       }
       const active = this.renderRoot.querySelector<StudioWindow>('#'+this.foreground)
       if (active) return active.focusHandle()
-      if (isInstrument(id) || id==='color' || id === 'timeline') return this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus({ preventScroll: true })
+      if (id !== 'macros' && id !== 'explorer')
+        return this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus({ preventScroll: true })
       const panel = this.renderRoot.querySelector('studio-launch[kind='+id+']')
-      const key = { input: 'O', macros: 'K', mixer: 'L', color: 'G', explorer: 'Y' }[id]
+      const key = id === 'macros' ? 'K' : 'Y'
       const target = panel?.shadowRoot?.querySelector<HTMLElement>(`[aria-keyshortcuts="${key}"]`)
-      // The smallest toolbars leave Explorer's launcher to Help.
       ;(target?.getClientRects().length ? target : this.canvas).focus({preventScroll: true})
     })
   }
@@ -1828,10 +1828,6 @@ export class CascadeLab extends LitElement {
           @toggle-window=${this.togglePanel}></studio-launch>`}
         ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
           @toggle-window=${this.toggleExplorer}></studio-launch>`}
-        ${this.presenting ? nothing : html`<studio-launch kind="mixer" .spectrum=${this.lab.audio.state==='running' && !this.lab.sim.paused ? this.lab.audio.spectrum : undefined} .expanded=${this.mixerOpen}
-          @toggle-window=${this.toggleMixer}></studio-launch>`}
-        ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
-          @toggle-window=${this.toggleInput}></studio-launch>`}
         ${this.presenting ? nothing : this.appMenu(live)}
         <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
@@ -2009,10 +2005,6 @@ export class CascadeLab extends LitElement {
           >AGPL v3</a
         >
         <div class="mobile-options">
-          ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
-          @toggle-window=${this.toggleExplorer}></studio-launch>`}
-          ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
-          @toggle-window=${this.toggleInput}></studio-launch>`}
           ${this.sceneButtons()}
           ${action('camera', 'Photo (Shift+P)', this.takePhoto)}
           ${action(this.lab.audio.enabled ? 'sound' : 'mute', 'Toggle audio', this.sound)}
