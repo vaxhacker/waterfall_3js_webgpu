@@ -1,0 +1,60 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+strong {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--ui-label);
+  overflow-wrap: anywhere;
+}
+header button.square {
+  width: 28px;
+  height: 28px;
+}
+form {
+  display: flex;
+  gap: 6px;
+}
+input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 9px;
+  color: var(--desk-field-ink, inherit);
+  background: var(--desk-field-bg, #05131942);
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  font: inherit;
+  font-size: var(--ui-label);
+}
+.add {
+  padding: 0 14px;
+  border: var(--ui-stroke);
+  color: var(--aqua);
+  font-size: var(--ui-label);
+}
+.add:disabled {
+  opacity: 0.5;
+}
+@media (pointer: coarse) {
+  header button.square {
+    width: 40px;
+    height: 40px;
+    margin-block: -6px;
+  }
+  input {
+    height: 40px;
+    font-size: 16px;
+  }
+}

@@ -19,6 +19,25 @@
   opacity: 0.5;
   cursor: default;
 }
+.assign {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 9px;
+  border: var(--ui-stroke);
+  text-align: start;
+  overflow-wrap: anywhere;
+  font-size: var(--ui-label);
+}
+.assign strong {
+  flex: none;
+  color: var(--aqua);
+  font-size: var(--ui-detail);
+  font-weight: 500;
+}
 button.pin[aria-expanded='true'] {
   color: var(--aqua);
   background: var(--ui-hover);

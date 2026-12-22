@@ -230,6 +230,33 @@ small {
   ::slotted(side-chain) { flex: none; }
 }
 
+/* Opposite Simulation and as tall, clear of the toolbar and the dock. The
+   list scrolls inside, so the search and the views stay in reach. */
+:host(#explorer) {
+  --window-width: 368px;
+  top: 93px;
+  left: var(--edge, 26px);
+}
+:host(#explorer) section:has(#content:not([hidden])) {
+  height: min(860px, 100dvh - 182px);
+}
+:host(#explorer) #content:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  overflow: hidden;
+  padding: 10px 8px 8px 14px;
+}
+::slotted(settings-explorer) { flex: 1; min-height: 0; }
+@media (width <= 810px), (height <= 550px) {
+  :host(#explorer) { top: 58px; left: 8px; }
+  :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 66px); }
+}
+@media (height < 380px) {
+  :host(#explorer) { top: 8px; }
+  :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 16px); }
+}
+
 :host(#timeline) {
   --window-width: 1220px;
   --window-height: calc(100dvh - 86px);

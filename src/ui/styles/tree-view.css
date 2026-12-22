@@ -1,0 +1,116 @@
+:host {
+  display: block;
+  min-width: 0;
+  --row: 38px;
+}
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+li {
+  outline: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--row);
+  /* Rows step in a little. Bodies never do, so controls keep their width. */
+  padding: 4px 8px 4px calc(4px + 13px * var(--level));
+  border-top: 1px solid color-mix(in srgb, currentColor 10%, transparent);
+  border-radius: 0;
+  font-size: var(--ui-label);
+  cursor: pointer;
+  user-select: none;
+  scroll-margin-block: 4px;
+}
+.row:hover {
+  background: var(--ui-hover);
+}
+li:focus-visible > .row {
+  outline: 2px solid var(--aqua, Highlight);
+  outline-offset: -2px;
+}
+li[aria-expanded='true'] > .row {
+  color: var(--aqua);
+  font-weight: 600;
+}
+ul[role='tree'] > li:first-child > .row {
+  border-top-color: transparent;
+}
+.twist {
+  display: flex;
+  flex: none;
+  width: 14px;
+  color: var(--ui-muted);
+}
+.twist svg {
+  transition: rotate 0.14s;
+}
+li[aria-expanded='true'] > .row .twist svg {
+  rotate: 90deg;
+}
+.row .app-icon {
+  margin: 0;
+}
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Read by assistive technology between the name and its note. */
+/* Read out, not shown. It stays inline so no space comes before it. */
+.gap {
+  font-size: 0;
+}
+small {
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  font-weight: 400;
+}
+.label small {
+  margin-inline-start: 8px;
+}
+.count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+.body {
+  padding: 8px 4px 18px;
+  min-width: 0;
+}
+.place {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--row);
+  border-bottom: var(--ui-stroke);
+  margin-bottom: 4px;
+}
+.place strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.back {
+  flex: none;
+  min-height: var(--row);
+  gap: 4px;
+  padding-inline: 2px 10px;
+  color: var(--aqua);
+  font-size: var(--ui-label);
+}
+:host([paged]) {
+  --row: 44px;
+}
+@media (pointer: coarse) {
+  :host {
+    --row: 44px;
+  }
+}
+@media (forced-colors: active) {
+  li:focus-visible > .row {
+    outline-color: Highlight;
+  }
+}

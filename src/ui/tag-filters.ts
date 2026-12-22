@@ -11,24 +11,28 @@ export interface TagGroup {
 }
 
 /** Faceted choices for any catalog. A selected option remains removable
- * even when changing the text search drops its result count to zero. */
+ * even when changing the text search drops its result count to zero.
+ * `noun` names what is counted. Other buttons can go in the actions slot. */
 export class TagFilters extends LitElement {
   static override properties = {
     sections: { attribute: false },
     selected: { attribute: false },
     counts: { attribute: false },
+    noun: { attribute: false },
     section: { state: true },
   }
   static override styles = [...foundation, filterStyles]
   declare sections: readonly TagGroup[]
   declare selected: ReadonlySet<string>
   declare counts: ReadonlyMap<string, number>
+  declare noun: readonly [one: string, many: string]
   declare section: number
   constructor() {
     super()
     this.sections = []
     this.selected = new Set()
     this.counts = new Map()
+    this.noun = ['scene', 'scenes']
     this.section = 0
   }
   private switch(index: number) {
@@ -70,6 +74,7 @@ export class TagFilters extends LitElement {
             },
           )}
         </div>
+        <slot name="actions"></slot>
         <button class="clear" ?disabled=${!this.selected.size} @click=${() => emit(this, 'clear-tags', null)}
           title="Clear these filters and keep your search and category">${icon('close', 13)}Clear</button>
       </div>
@@ -81,7 +86,7 @@ export class TagFilters extends LitElement {
             const n = this.counts.get(key) ?? 0
             const chosen = this.selected.has(key)
             return html`<button aria-pressed=${chosen} ?disabled=${!n && !chosen} data-key=${key}
-            title=${`${n} ${n === 1 ? 'scene' : 'scenes'} with ${name} and your other groups. Choose any in this group.`}
+            title=${`${n} ${this.noun[n === 1 ? 0 : 1]} with ${name}${this.sections.length > 1 ? ' and your other groups' : ''}. Choose any in this group.`}
             @click=${() => emit(this, 'toggle-tag', key)}>${name}<small>${n}</small></button>`
           },
         )}
