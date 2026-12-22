@@ -6,7 +6,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 [Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
 
-## Preview 35 · Encascada reading and navigation
+## Preview 35 · Encascada reading and navigation · published
 
 - [x] Combine the opening page, full-text search and Contents. Keep A–Z as an option, the five featured scenes and all eight diagrams.
 - [x] Check every topic and place with both media filters. Each of the 83 articles appears once in the default order.
@@ -17,7 +17,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Check the production bundle. The book is 173,075 bytes compressed, down 3,811 bytes from Preview 34. Startup JavaScript grew by 140 bytes. Both measurements use Node gzip and exclude the unchanged terrain worker.
 - [x] In Chrome with software WebGPU and a 24 Mbps connection profile, check cold and cached startup. The book loaded once, only on opening. Play Kaieteur Falls, open both libraries, fold the window, load the scene, then send a sun angle from the rainbow diagram to the scene and reset an edit in Explorer.
 - [x] Start the standalone HTML in a fresh offline Chrome context. Check all 83 titles, find Victoria Falls by its local name, return to the results and open the rainbow diagram.
-- [ ] Verify the release on GitHub Pages against the tested files.
+- [x] Verified [source ed9112f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ed9112f) on [Pages 8e2882b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/8e2882b). The [public URL](https://vaxhacker.github.io/waterfall_3js_webgpu/) and update check both returned Preview 35, build `bba6c77f6e97cab9`. All 146 hosted files matched the tested build byte for byte.
 
 ## Preview 34 · Explorer and Encascada · published
 
