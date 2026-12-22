@@ -11,6 +11,7 @@ import './app-caption'
 import type { ScopeReader } from '../gpu/color-scope'
 import './kolors-mark'
 import './suno-mark'
+import { loadView, saveView, type View } from './view-switch'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { icon } from './icons'
@@ -42,6 +43,7 @@ const falls = html`<pre class="ascii">
 </pre>`
 
 const storageKey = 'waterfallsim.app-stars.v1'
+const viewKey = 'waterfallsim.app-view.v1'
 
 export class InstrumentMenu extends LitElement {
   static override properties = {
@@ -60,6 +62,7 @@ export class InstrumentMenu extends LitElement {
     stars: { state: true },
     starred: { state: true },
     query: { state: true },
+    view: { state: true },
   }
   static override styles = [...foundation, meterStyles, styles]
   declare settings?: Settings
@@ -75,6 +78,7 @@ export class InstrumentMenu extends LitElement {
   declare private starred: boolean
   declare private current: number
   declare private query: string
+  declare private view: View
   declare preview?: AppPreviewRenderer
   declare private shown: AppId | undefined
   private previewDelay = 0
@@ -101,6 +105,7 @@ export class InstrumentMenu extends LitElement {
     this.starred = false
     this.current = -1
     this.query = ''
+    this.view = loadView(viewKey)
   }
   protected override shouldUpdate(changes: PropertyValues) {
     if (changes.size !== 1 || !changes.has('settings')) return true
@@ -217,6 +222,13 @@ export class InstrumentMenu extends LitElement {
     }
     this.focusSearch(event)
   }
+  private changeView(event: CustomEvent<View>) {
+    this.view = event.detail
+    saveView(viewKey, this.view)
+    // Keep the app under the search cursor in sight as the rows move.
+    const id = this.results.ids[this.current]
+    if (id) void this.updateComplete.then(() => this.renderRoot.querySelector(`#app-${id}`)?.scrollIntoView({ block: 'nearest' }))
+  }
   private keyword(event: CustomEvent<string>) {
     this.filter(toggleTag(this.query, event.detail))
     this.focusSearch()
@@ -287,6 +299,7 @@ export class InstrumentMenu extends LitElement {
       ${id === 'suno' ? html`<suno-mark></suno-mark>`
         : id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>`
         : html`<span class="name">${appDirectory[id].title}</span>`}
+      ${this.view === 'list' ? html`<span class="about">${appNotes[id].use}</span>` : nothing}
       ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
       </div>
@@ -309,8 +322,9 @@ export class InstrumentMenu extends LitElement {
         <small aria-live="polite">${ids.length} ${ids.length === 1 ? 'app' : 'apps'}</small>
       </label>
       ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
+      <view-switch .view=${this.view} @view-change=${this.changeView}></view-switch>
       </div>
-      <div class="browser">
+      <div class="browser" data-view=${this.view}>
       <div id="choices" role="listbox" class="directory" aria-label="Available apps"><div class="groups">
         ${groups.map(
           (column) => html`<div class="column">
