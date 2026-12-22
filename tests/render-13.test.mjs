@@ -457,7 +457,7 @@ test('parallel opening awaits every pass before exposing a reusable renderer and
 })
 
 test('a desktop opening draws its first frame without building a pipeline in it', async () => {
-  const late = {}
+  const late = []
   for (let i = 0; i < m.presets.length; i += 41) {
     const device = deviceForAudit()
     const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
@@ -466,7 +466,7 @@ test('a desktop opening draws its first frame without building a pipeline in it'
     const renderer = await m.Renderer.overlap(device, 'bgra8unorm')(maps, s)
     const create = device.createRenderPipeline
     device.createRenderPipeline = (spec) => {
-      (late[spec.label] ??= []).push(m.presets[i].name)
+      late.push([spec.label, m.presets[i].name])
       return create(spec)
     }
     const sim = new m.Simulation()
@@ -477,7 +477,7 @@ test('a desktop opening draws its first frame without building a pipeline in it'
     renderer.render(output, rig, sim, s, 0)
     renderer.destroy()
   }
-  assert.deepEqual(late, {})
+  assert.deepEqual(late, [])
 })
 
 test('a plain visit compiles exactly what the first scene uses, before the app arrives', async () => {
