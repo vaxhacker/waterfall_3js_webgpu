@@ -230,6 +230,8 @@ async function picker(page, rack) {
     return node?.getAttribute('role') === 'option'
   })
   assert.match(await focused(page), /^Automatic · /)
+  const hint = () => button.evaluate((node) => window.model.controlHint(node)?.message)
+  assert.equal(await hint(), undefined, 'A tooltip covers the panel while the sheet is open')
   assert.equal(await tiles.count(), await page.evaluate(() => window.model.schemes.length + 1))
   assert.equal(await tiles.first().getAttribute('aria-selected'), 'true')
   // The sheet stands beside the panel, not on it.
@@ -268,6 +270,7 @@ async function picker(page, rack) {
   await page.keyboard.press('Escape')
   await sheet.waitFor({ state: 'hidden' })
   assert.match(await focused(page), /^Look of this panel/)
+  assert.match(await hint(), /saved with the scene/)
   await button.press('Enter')
   await sheet.waitFor()
   await button.focus()

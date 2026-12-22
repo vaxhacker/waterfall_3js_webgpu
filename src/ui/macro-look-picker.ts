@@ -34,7 +34,7 @@ export class MacroLookPicker extends LitElement {
     super()
     // Escape closes this sheet. Left alone, it would go on to close the window.
     this.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !this.open) return
+      if (event.key !== 'Escape' || !this.sheet.matches(':popover-open')) return
       event.preventDefault()
       event.stopPropagation()
       this.sheet.hidePopover()
@@ -149,9 +149,12 @@ export class MacroLookPicker extends LitElement {
     const now = look ?? automatic
     const match = look && matchingScheme(look)
     const name = look ? match?.name ?? 'Custom' : automatic.name
+    // The open sheet describes the button. A tooltip would only cover the panel.
     return html`<button type="button" class="trigger" popovertarget="sheet" aria-haspopup="dialog" aria-expanded=${!!this.open}
         aria-label=${`Look of this panel · ${look ? '' : 'Automatic, '}${name}`}
-        aria-description="Choose the wallpaper, controls and labels of the Macros panel. The choice is saved with the scene.">
+        aria-describedby=${this.open ? 'chosen' : nothing}
+        aria-description=${this.open ? nothing
+          : 'Choose the wallpaper, controls and labels of the Macros panel. The choice is saved with the scene.'}>
         <look-sample only="control" .look=${now} .names=${this.names} .roll=${scene}></look-sample><span>Look</span>
       </button>
       <div id="sheet" popover="auto" role="dialog" aria-label="Look of this panel"
@@ -167,7 +170,7 @@ export class MacroLookPicker extends LitElement {
           else this.closed()
         }}>
         ${this.open ? html`<header>
-            <h2>Panel look</h2><small>${look ? name : `Automatic · ${name}`}</small>
+            <h2>Panel look</h2><small id="chosen">${look ? name : `Automatic · ${name}`}</small>
             <button type="button" class="square" aria-label="Close" popovertarget="sheet" popovertargetaction="hide">${icon('close', 16)}</button>
           </header>
           <div class="grid" role="listbox" aria-label="Looks" @keydown=${this.walk}>
