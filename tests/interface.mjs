@@ -83,7 +83,8 @@ const { outputFiles } = await build({
    Object.assign(window.model, {CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
-   Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
+   import {showPicture} from './src/ui/live-picture'
+   Object.assign(window.model,{showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'

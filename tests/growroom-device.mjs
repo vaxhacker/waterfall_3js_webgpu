@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict'
 
 export async function checkGrowroom(page) {
+  // A canvas with an existing 2D context cannot switch to bitmaprenderer.
+  const pixel = await page.evaluate(() => {
+    const source = new OffscreenCanvas(1, 1)
+    const ink = source.getContext('2d')
+    ink.fillStyle = '#24af60'
+    ink.fillRect(0, 0, 1, 1)
+    const display = document.createElement('canvas')
+    const context = display.getContext('2d')
+    window.model.showPicture(display, source)
+    return Array.from(context.getImageData(0, 0, 1, 1).data)
+  })
+  assert.deepEqual(pixel, [36, 175, 96, 255])
   const original = page.viewportSize()
   const size = (width, height = 880) => page.setViewportSize({ width, height })
   await size(1210)
