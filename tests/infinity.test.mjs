@@ -73,7 +73,7 @@ test('Infinity gallery side is searchable, editable and four phrases long per cu
   assert.equal(tour.cues.length,4)
   const scenes=tour.cues.map(c=>m.preset(m.sceneIndex(c.scene)))
   for(const query of ['∞','infinity','big bud','downtempo','atmospheric drum and bass']){
-    const cards=m.sceneCatalog.filter(m.sceneFilter(query)).filter(item=>item.group==='∞')
+    const cards=m.sceneCatalog().filter(m.sceneFilter(query)).filter(item=>item.group==='∞')
     assert.deepEqual(cards.map(item=>item.name),tour.cues.map(c=>c.scene),query)
     assert.ok(m.searchTours(m.tours,query).includes(tour),query)
   }

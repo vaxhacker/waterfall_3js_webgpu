@@ -1,6 +1,7 @@
 import { savedChoices } from './library-choices'
 export { toggleChoice } from './library-choices'
 import { previousTitles } from './config'
+import { once } from './once'
 import { sceneCatalog, tagKey, type Scene } from './scene-search'
 
 /** These are shortcuts into the searchable tags, including the tags inferred
@@ -116,17 +117,20 @@ const columns = {
 export type FilterSection = keyof typeof columns
 export type FilterPicks = ReadonlySet<string>
 type Category = { title: FilterSection; options: { name: string; key: string }[] }
-const frequencies = new Map<string, number>()
-for (const scene of sceneCatalog)
-  for (const key of scene.hashtags) frequencies.set(key, (frequencies.get(key) ?? 0) + 1)
+const frequencies = once(() => {
+  const count = new Map<string, number>()
+  for (const scene of sceneCatalog())
+    for (const key of scene.hashtags) count.set(key, (count.get(key) ?? 0) + 1)
+  return count
+})
 
-export const sceneSections: readonly Category[] = Object.entries(columns).map(([section, labels]) => ({
+export const sceneSections = once((): readonly Category[] => Object.entries(columns).map(([section, labels]) => ({
   title: section as FilterSection,
-  options: labels.map((name) => ({ name, key: tagKey(name) })).filter((item) => frequencies.has(item.key)),
-}))
+  options: labels.map((name) => ({ name, key: tagKey(name) })).filter((item) => frequencies().has(item.key)),
+})))
 
 export function selectedRows(selected: FilterPicks) {
-  return sceneSections.map(({ options }) => options.filter((o) => selected.has(o.key)).map((o) => o.key))
+  return sceneSections().map(({ options }) => options.filter((o) => selected.has(o.key)).map((o) => o.key))
 }
 
 /** Alternatives in a row. Each nonempty row must match. For option counts
@@ -139,7 +143,7 @@ export function sceneFacets(selected: FilterPicks) {
     matches: (s: Scene) => matches(s),
     counts(candidates: readonly Scene[]) {
       const count = new Map<string, number>()
-      for (const [i, { options }] of sceneSections.entries()) {
+      for (const [i, { options }] of sceneSections().entries()) {
         const available = candidates.filter((s) => matches(s, i))
         for (const { key } of options) {
           let n = 0
@@ -160,14 +164,14 @@ export interface RelatedScene {
 
 // Fingerprints include the creator's exact tags for details such as
 // chrysanthemums or silver ink. Never count every alias.
-const labels = new Map(sceneSections.flatMap((r) => r.options.map((o) => [o.key, o.name] as const)))
-const sections = new Map(sceneSections.flatMap((r) => r.options.map((o) => [o.key, r.title] as const)))
+const labels = once(() => new Map(sceneSections().flatMap((r) => r.options.map((o) => [o.key, o.name] as const))))
+const sections = once(() => new Map(sceneSections().flatMap((r) => r.options.map((o) => [o.key, r.title] as const))))
 type Feature = { name: string; key: string; weight: number; section: FilterSection | 'Detail' }
 const features = new Map<number, Feature[]>()
 function signature(s: Scene) {
   const known = features.get(s.index)
   if (known) return known
-  const entries = new Map(labels)
+  const entries = new Map(labels())
   for (const name of s.tags) {
     const key = tagKey(name)
     if (entries.has(key)) continue
@@ -175,7 +179,7 @@ function signature(s: Scene) {
     const word = key.slice(1)
     if (
       word &&
-      [...labels.keys()].some((k) => s.hashtags.has(k) && ('-' + k.slice(1) + '-').includes('-' + word + '-'))
+      [...labels().keys()].some((k) => s.hashtags.has(k) && ('-' + k.slice(1) + '-').includes('-' + word + '-'))
     )
       continue
     entries.set(key, name)
@@ -183,16 +187,16 @@ function signature(s: Scene) {
   const profile: Feature[] = []
   for (const [key, name] of entries) {
     if (!s.hashtags.has(key)) continue
-    const frequency = frequencies.get(key) ?? 0
+    const frequency = frequencies().get(key) ?? 0
     if (frequency < 2) continue
-    const section = sections.get(key) ?? 'Detail'
+    const section = sections().get(key) ?? 'Detail'
     const importance =
       section === 'Sound' ? 0.72 : section === 'Material' || section === 'Character' ? 1.14 : 1
     profile.push({
       key,
       name,
       section,
-      weight: Math.log((sceneCatalog.length + 1) / (frequency + 1)) * importance,
+      weight: Math.log((sceneCatalog().length + 1) / (frequency + 1)) * importance,
     })
   }
   profile.sort((a, b) => b.weight - a.weight)
@@ -205,13 +209,13 @@ const similarCache = new Map<number, RelatedScene[]>()
  * from the runner-up. Music-heavy presets and long synonym lists cannot
  * drown out a rare visual feature. Scores and reasons are local to the app. */
 export function similarScenes(index: number): readonly RelatedScene[] {
-  const source = sceneCatalog[index]
+  const source = sceneCatalog()[index]
   if (!source) return []
   const cached = similarCache.get(index)
   if (cached) return cached
   const profile = signature(source)
   const result: RelatedScene[] = []
-  for (const scene of sceneCatalog) {
+  for (const scene of sceneCatalog()) {
     if (scene === source) continue
     const seen = new Map<string, number>()
     let score = 0
@@ -238,6 +242,6 @@ export function similarScenes(index: number): readonly RelatedScene[] {
 }
 
 export function savedSceneNames(data: string | null) {
-  const titles = new Set(sceneCatalog.map((s) => s.name))
+  const titles = new Set(sceneCatalog().map((s) => s.name))
   return savedChoices(data, titles, previousTitles)
 }

@@ -1,5 +1,6 @@
 import { altarDefaults, altarDials, type AltarForm, type AltarMark, type AltarStone } from './altar'
 import {emptyChains, type EffectChains} from './effect-chains'
+import { once } from './once'
 import { performances } from './collections'
 import { suspension } from './suspended'
 import { mercuryLoop, sanctuaryOpening } from './studio-materials'
@@ -4133,12 +4134,18 @@ sources.push(
   ...impossiblePlaces,
   ...reels.flatMap(({ scenes }) => scenes),
 )
-export const presets = sources.map(({ name, description, options, tags }) => ({
-  name,
-  description,
-  options: performances[name] ? { ...options, ...performances[name] } : options,
-  tags: tags ?? sceneTags[name] ?? [],
-}))
+export const presets = sources.map((source) => {
+  const { name, description, tags } = source
+  const options = once(() => performances[name] ? { ...source.options, ...performances[name] } : source.options)
+  return {
+    name,
+    description,
+    get options() {
+      return options()
+    },
+    tags: tags ?? sceneTags[name] ?? [],
+  }
+})
 export function palette(theme: Settings['theme']) {
   const [glassTint, accentHue, glassSaturation, glassShine, glassBorder, glassOpacity, glassBlur, roundness] =
     palettes[theme]

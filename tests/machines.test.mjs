@@ -86,7 +86,7 @@ test('Machine Garden scenes resolve by artist and preserve the exact recipe valu
       if (typeof value === 'number') assert.equal(exactValue(key, String(value)), value, `${name} ${key}`)
     }
     for (const query of i < 3 ? ['#giger', 'biomechanical'] : ['Luan Tie', 'Luaan Tie', 'workshop']) {
-      assert.ok(sceneFilter(query)(sceneCatalog[index]), `${name} ${query}`)
+      assert.ok(sceneFilter(query)(sceneCatalog()[index]), `${name} ${query}`)
     }
     assert.equal(machinesUniforms(shot).length, 16)
     assert.equal(machinesUniforms(shot)[9], shot.machineGlow)

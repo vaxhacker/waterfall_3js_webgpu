@@ -25,7 +25,7 @@ test('Manchester is a four-minute loop of seven searchable, editable presets', (
   assert.equal(tour.cues.reduce((t, cue) => t + cue.hold + cue.in + cue.out, 0), 240)
   const names = tour.cues.map((cue) => cue.scene)
   for (const query of ['F.S.O.L.', '#future-sound-of-london', '#the-future-sound-of-london', '#manchester #live-grains']) {
-    const results = m.sceneCatalog.filter(m.sceneFilter(query)).filter((entry) => entry.group === tour.name)
+    const results = m.sceneCatalog().filter(m.sceneFilter(query)).filter((entry) => entry.group === tour.name)
     assert.deepEqual(results.map((entry) => entry.name), names, query)
     assert.ok(m.searchTours(m.tours, query).includes(tour), query)
   }
