@@ -57,8 +57,11 @@ export class EncascadaBook extends LitElement {
     if (!this.preview) trail.mark(event.detail)
   }
   private get page() { return this.renderRoot.querySelector<BookPage | ArticleView>('.stage > :not(options-panel)') }
+  /** Set while a page waits for its scroll position. */
+  private settling: object | undefined
   private leave() {
-    if (this.preview) return
+    // A page still on its way to its old place has nothing new to remember.
+    if (this.preview || this.arrived || this.settling) return
     trail.mark(this.page?.place ?? 0)
   }
   private arrive(focus: boolean) {
@@ -135,7 +138,11 @@ export class EncascadaBook extends LitElement {
    * are done by the next frame, and only then can they scroll or take focus. */
   private async settle(focus: boolean, place: number) {
     const { page, stop } = this
+    const turn = {}
+    this.settling = turn
     await new Promise((resolve) => requestAnimationFrame(resolve))
+    if (this.settling !== turn) return
+    this.settling = undefined
     if (!page?.isConnected || page !== this.page || stop !== this.stop) return
     page.place = place
     if (focus && this.renderRoot.querySelector('.book:focus')) page.focus()

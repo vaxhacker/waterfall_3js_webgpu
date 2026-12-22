@@ -1,4 +1,4 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, type PropertyValues } from 'lit'
 import { emit } from '../events'
 import focus from '../styles/focus.css'
 import styles from '../styles/drag-handle.css'
@@ -34,6 +34,7 @@ export class DragHandle extends LitElement {
   declare width: number
   declare height: number
   private grab?: { id: number; x: number; y: number; value: number }
+  private asked?: { from: number; to: number } | undefined
 
   constructor() {
     super()
@@ -63,7 +64,17 @@ export class DragHandle extends LitElement {
     const travel = ((event.clientX - grab.x) * ax + (event.clientY - grab.y) * ay) * unit
     const raw = grab.value + travel / (ax * ax + ay * ay)
     const next = Math.min(this.max, Math.max(this.min, this.min + Math.round((raw - this.min) / this.step) * this.step))
-    if (next !== this.value) emit(this, 'adjust', next)
+    if (next === this.value) return
+    this.asked = { from: this.value, to: next }
+    emit(this, 'adjust', next)
+  }
+  // Something gave way and the value went back. The pointer is now far past
+  // it, so let go before the next move does it again.
+  protected override updated(changed: PropertyValues<this>) {
+    const { asked } = this
+    if (!asked || !changed.has('value')) return
+    this.asked = undefined
+    if ((this.value - asked.from) * (asked.to - asked.from) < 0) delete this.grab
   }
   protected override render() {
     const turn = (Math.atan2(this.along[1], this.along[0]) * 180) / Math.PI

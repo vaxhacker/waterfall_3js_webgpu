@@ -547,6 +547,54 @@ async function views(page) {
   await x.getByRole('tree').waitFor()
 }
 
+// Several actions take away the control that has the keyboard. It has to land
+// inside Explorer: from the page, the next arrow key loads another scene.
+async function focusStays(page) {
+  await page.evaluate(() => { localStorage.clear(); window.x = explore({ ...model.preset(0), flow: 9.5, wind: 3 }, model.preset(0)) })
+  const x = page.locator('settings-explorer')
+  const inside = async (when) => {
+    await x.evaluate((el) => settle(el))
+    assert.equal(await page.evaluate(() => focused()[0]?.localName), 'settings-explorer', when)
+  }
+  const press = async (button) => { await button.focus(); await button.press('Enter') }
+  await x.evaluate((el) => { el.tagged.tags.add('flow', 'night'); el.tagged.tags.add('flow', 'spare'); el.tagged.tags.add('wind', 'day') })
+  await x.getByRole('tab', { name: /^Changed/ }).click()
+  await press(x.getByRole('button', { name: 'Show settings tagged night' }))
+  await inside('a tag under a setting')
+  await press(x.getByRole('button', { name: 'Rename or delete' }))
+  await x.getByLabel('Rename night').fill('very  late')
+  await x.getByLabel('Rename night').press('Enter')
+  await inside('a renamed tag')
+  assert.equal(await page.evaluate(() => focused().at(-1).value), 'very late', 'the keyboard follows the new name')
+  assert.deepEqual(await x.evaluate((el) => [...el.picked]), ['very late'], 'the filter follows the tidied name')
+  await press(x.getByRole('button', { name: 'Clear', exact: true }))
+  await inside('cleared filters')
+  for (const name of ['day', 'spare', 'very late']) {
+    await press(x.getByRole('button', { name: `Delete ${name}`, exact: true }))
+    await press(x.getByRole('button', { name: new RegExp(`^Delete ${name} from`) }))
+    await inside(`deleting ${name}`)
+  }
+  // Text typed for one setting is not offered to the next.
+  const tags = x.getByRole('button', { name: /^Tags for / })
+  await tags.nth(0).click()
+  await x.getByLabel('New tag').fill('half typed')
+  await tags.nth(1).click()
+  assert.equal(await x.getByLabel('New tag').inputValue(), '')
+  await x.getByRole('button', { name: 'Close tags' }).click()
+  // Another scene brings its own rows, even while a control has the keyboard.
+  await x.locator('setting-row').first().getByRole('slider').focus()
+  await x.evaluate(async (el) => {
+    const next = model.preset(3)
+    Object.assign(el, { origin: next, base: next, settings: next, scene: 'Next scene' })
+    await settle(el)
+  })
+  assert.equal(await x.locator('setting-row').count(), 0, 'no rows are left from the last scene')
+  await inside('a new scene')
+  await x.evaluate(async (el) => { el.base = el.settings = { ...el.origin, flow: 1.5 }; await settle(el) })
+  await press(x.getByRole('button', { name: 'Reset all' }))
+  await inside('Reset all')
+}
+
 // Controls above and below the tabs share the scene shortcut boundary.
 // Losing the last tag through a row or a storage event must free the list.
 async function tagRecovery(page) {
@@ -850,6 +898,7 @@ export async function checkExplorer(browser) {
   await foldersAlone(page)
   await views(page)
   await tagRecovery(page)
+  await focusStays(page)
   await usableControls(page)
   await browsing(page)
   const items = await nothingIsMissing(page)

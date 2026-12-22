@@ -266,6 +266,7 @@ export class ScorePanel extends LitElement {
     lab.audio.enabled = this.priorAudio
     lab.camera.reducedMotion = this.reduced
     lab.applyScene(this.previous)
+    emit(this, 'end-score', null)
     lab.onStats()
     lab.invalidate()
   }

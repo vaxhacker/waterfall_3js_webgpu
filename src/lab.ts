@@ -283,6 +283,8 @@ export class Lab {
     this.stills ??= new SceneStills(this.device, this.format, this.miniatures, this.budget)
     return this.stills.draw(index, signal, this.renderer)
   }
+  /** The preview the stage is drawing. */
+  private previewClaim?: object
   private previewStage: Stage | undefined
   private scrub: TourScrub | undefined
   private restoreCurtain: (() => void) | undefined
@@ -564,6 +566,8 @@ export class Lab {
     clearTimeout(this.previewExpiry)
     this.previewStage ??= new Stage(this.budget)
     const stage = this.previewStage
+    const claim = {}
+    this.previewClaim = claim
     stage.sim.clear()
     stage.renderer?.clear()
     const controller = new AbortController()
@@ -672,6 +676,9 @@ export class Lab {
       cancelAnimationFrame(frame)
       if (slides) present(canvas)
       context.unconfigure()
+      // A new preview can start before the last one stops. The stage is its
+      // now, so leave it running.
+      if (this.previewClaim !== claim) return
       stage.cancel()
       this.previewExpiry = window.setTimeout(() => {
         stage.destroy()
