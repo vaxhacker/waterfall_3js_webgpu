@@ -15,8 +15,10 @@ fn rockAmount()->f32 {return floorField[0].x;}
 // Neighboring lanes blend only when both hit the same surface. Otherwise the
 // nearer lane decides.
 fn rockHit(x:f32)->RockHit {
-  let lane=clamp((x+.5)*f32(ROCK_LANES-1u),0.,f32(ROCK_LANES-1u)-.001);
-  let i=u32(lane);
+  let lane=clamp((x+.5)*f32(ROCK_LANES-1u),0.,f32(ROCK_LANES-1u));
+  // The last endpoint belongs exactly to the last lane. Clamp the pair,
+  // leaving a weight of one at the edge rather than leaking its neighbor.
+  let i=min(u32(lane),ROCK_LANES-2u);
   let f=lane-f32(i);
   let a=floorField[1u+i];
   let b=floorField[2u+i];

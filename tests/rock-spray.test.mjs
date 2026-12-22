@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { deflateSync, inflateSync } from 'node:zlib'
 import { build } from 'esbuild'
+import { shaderProof } from './shader-proof.mjs'
 import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
@@ -224,3 +226,32 @@ test('Rock spray sits beside Return spray in Explorer', () => {
   const dials = settingLocations['Fluid › Whitewater › Rebound spray'].split(' ')
   assert.equal(dials[dials.indexOf('toeLift') + 1], 'rockSpray')
 })
+
+if (process.env.CASCADE_DAWN)
+  test('the last dry lane keeps its position and lighting beside a wet one on the GPU', async () => {
+    const shader = await readFile('src/gpu/rock-spray.wgsl', 'utf8')
+    // A flat ledge at y=0. The penultimate lane hits it, the outer one
+    // misses it. Leave a nonzero runoff in both to exercise the GPU guard.
+    const code = shader.slice(0, shader.indexOf('fn rockTear(')) + `
+      fn sat(x:f32)->f32 {return clamp(x,0.,1.);}
+      struct Ribbon { source:vec3f, coords:vec3f, world:vec3f }
+      @group(0) @binding(0) var<storage,read_write> floorField:array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
+        if(id.x!=0u){return;}
+        floorField[0]=vec4f(1.);
+        floorField[32]=vec4f(.3,1.,0.,0.);
+        floorField[33]=vec4f(.3,0.,0.,0.);
+        floorField[65]=vec4f(1.,1.,0.,0.);
+        floorField[66]=floorField[65];
+        let p=vec3f(-4.,-.5,-4.5);
+        let own=vec3f(1.,0.,0.);
+        let dry=rockDrape(p,.5,1.,0.);
+        let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
+        let wet=rockDrape(p,.46875,1.,0.);
+        floorField[0]=vec4f(length(dry-p),length(lit-own),wet.y-p.y,wet.z-p.z);
+      }`
+    const size = 1 + 2 * contactLanes + new RockContact().drape.length / 4
+    const [offset, turn, lift, reach] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
+    assert.deepEqual([offset, turn], [0, 0])
+    assert.ok(lift > .3 && reach > 1, 'the neighboring lane rises and slides over the rock')
+  })
