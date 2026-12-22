@@ -20,6 +20,8 @@ export async function checkPhone(page) {
       userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15',
       reducedMotion: 'reduce', deviceScaleFactor: 2,
     })
+    // This is a separate page. Use the same SwiftShader timeout as the phone.
+    tablet.setDefaultTimeout(120000)
     try {
       await tablet.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 }))
       await tablet.goto(url, { timeout: 60000 })
