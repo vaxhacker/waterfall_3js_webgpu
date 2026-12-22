@@ -2,6 +2,9 @@
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
+> [!IMPORTANT]
+> **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
+
 **[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 513 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
@@ -261,6 +264,6 @@ Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Brow
 
 ## License
 
-**Help → Changes** shows recent updates beside the version number. **Help → Credits** links to the project license and third-party notices.
+**Help → Changes** shows recent updates beside the version number. **Help → Credits** links to the project license and third-party notices. Meet the [Waterfall Co. staff](CREDITS.md).
 
 WaterfallSim is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](public/THIRD-PARTY-NOTICES.txt).
