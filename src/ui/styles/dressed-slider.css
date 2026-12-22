@@ -1,0 +1,133 @@
+/* A slider wearing a drawn control and a label. The panel surface around it
+   provides the ink. Without a surface it falls back to the window's own. */
+:host([dressed]) {
+  --ink: var(--wall-ink, var(--desk-face, var(--silver-ink, #f3fbfc)));
+  display: grid;
+  align-items: center;
+  column-gap: 2px;
+  color: var(--ink);
+}
+:host([dressed]) > .row { display: contents; }
+:host([dressed]) > .row > label { grid-area: label; min-width: 0; }
+/* The drawn label is a picture. Keep the words for the name and for search. */
+:host([dressed]) label:has(label-strip) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:host([dressed]) label-strip { min-width: 0; max-width: 100%; }
+:host([dressed]) > .row > precise-value {
+  grid-area: value;
+  --aqua: var(--ink);
+  --value-pad: 1px 4px;
+  --desk-field-bg: #10171b;
+  --desk-field-ink: #f2fbfb;
+}
+:host([dressed]) > .row > .map { grid-area: map; margin: 0; color: var(--ink); }
+:host([dressed]) ::slotted(.pin) { grid-area: edit; }
+:host([dressed]) ::slotted(.pin:not([aria-expanded='true'])) { color: var(--ink) !important; }
+/* On a busy pattern, a soft patch of the plain surface behind small print. */
+:host([dressed]) > .row > :is(precise-value, .map:not(.active, [aria-expanded='true'])),
+:host([dressed]) ::slotted(.pin:not([aria-expanded='true'])) {
+  border-radius: 9px;
+  background: var(--plate, none) !important;
+  box-shadow: 0 0 5px 1px var(--plate, #0000) !important;
+}
+/* A connected source lights its button. The dark plate keeps the light
+   readable on paper, steel and stone. */
+:host([dressed]) > .row > :is(.map.active, .map[aria-expanded='true']) {
+  color: #6ff0dc;
+  background: #12191c;
+  box-shadow: 0 0 0 1px #0005;
+}
+:host([dressed]) > .row > .map:hover:not(.active, [aria-expanded='true']) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+:host([dressed]) > .routing {
+  grid-column: 1 / -1;
+  margin: 4px 0 2px;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 4px;
+  color: #dbe7e8;
+  background: #12191c;
+}
+:host([dressed]) control-face { grid-area: face; justify-self: center; }
+:host([dressed]) control-face > input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+}
+:host([dressed]) control-face > input:active { cursor: grabbing; }
+
+:host([dressed='dial']) {
+  grid-template: 'label label label' auto 'map face edit' auto 'value value value' auto / minmax(24px, 1fr) auto minmax(24px, 1fr);
+  justify-items: center;
+}
+:host([dressed='dial']) > .row > :is(.map), :host([dressed='dial']) ::slotted(.pin) { align-self: end; }
+:host([dressed='dial']) > .row > .map { justify-self: start; }
+:host([dressed='dial']) ::slotted(.pin) { justify-self: end; }
+:host([dressed='dial']) > .row > label { width: 100%; justify-content: center; min-height: 28px; padding-bottom: 5px; text-align: center; }
+:host([dressed='dial']) control-face { margin-inline: -20px; }
+:host([dressed='dial']) control-face > input { touch-action: none; }
+:host([dressed='dial']) > .row > :is(.map, precise-value) { z-index: 1; }
+
+:host([dressed='upright']) {
+  grid-template: 'face value' auto 'face .' 1fr 'face map' auto 'face edit' auto 'label label' auto / minmax(0, 1fr) auto;
+  justify-items: center;
+}
+:host([dressed='upright']) > .row > label { width: 100%; justify-content: center; min-height: 28px; padding-top: 6px; text-align: center; }
+:host([dressed='upright']) control-face { justify-self: end; margin-right: 4px; }
+:host([dressed='upright']) control-face > input { writing-mode: vertical-lr; direction: rtl; touch-action: none; }
+
+:host([dressed='level']), :host([dressed='plain']) {
+  grid-template: 'label value map edit' auto 'face face face face' auto / minmax(0, 1fr) auto auto auto;
+}
+:host(:is([dressed='level'], [dressed='plain'])) > .row > label { justify-content: start; min-height: 27px; }
+:host([dressed='level']) control-face { width: 100%; margin-top: 2px; }
+:host([dressed='level']) control-face > input { touch-action: pan-y; }
+/* The hidden thumb is as long as the drawn cap, so both travel alike and a
+   press on the cap picks it up where it is. */
+@media (forced-colors: none) {
+  :host([dressed='upright']) control-face > input::-webkit-slider-thumb { width: 60px; height: var(--cap); margin: 0; }
+  :host([dressed='upright']) control-face > input::-moz-range-thumb { width: 60px; height: var(--cap); border: 0; }
+  :host([dressed='level']) control-face > input::-webkit-slider-runnable-track { height: 100%; }
+  :host([dressed='level']) control-face > input::-webkit-slider-thumb { width: var(--cap); height: 100%; margin: 0; }
+  :host([dressed='level']) control-face > input::-moz-range-thumb { width: var(--cap); height: 100%; border: 0; }
+}
+/* The plain slider on a wallpaper takes the wallpaper's ink. */
+:host([dressed='plain']) > input {
+  grid-area: face;
+  --aqua: var(--ink);
+  --track: linear-gradient(90deg, var(--ink) var(--fill), color-mix(in srgb, var(--ink) 34%, transparent) var(--fill));
+}
+
+/* Two rings, one light and one dark, so focus shows on any wallpaper. */
+:host([dressed]) control-face:has(> input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--wall-base, #0b1417), 0 0 0 7px var(--wall-base, #0b1417);
+  border-radius: 8px;
+}
+:host([dressed='dial']) control-face:has(> input:focus-visible) { border-radius: 50%; }
+
+/* A forced palette would hide the drawings, so the ordinary slider and the
+   plain name take over. */
+@media (forced-colors: active) {
+  :host([dressed]) { display: block; justify-items: normal; }
+  :host([dressed]) > .row { display: flex; }
+  :host([dressed]) ::slotted(.pin) { align-self: center !important; }
+  :host([dressed]) > .row > label { width: auto; min-height: 0; padding: 0; justify-content: start; text-align: start; }
+  :host([dressed]) label:has(label-strip) > span { position: static; width: auto; height: auto; clip-path: none; white-space: normal; }
+  :host([dressed]) control-face { display: block; justify-self: stretch; width: auto; margin: 0; }
+  :host([dressed]) control-face:has(> input:focus-visible) { outline: none; }
+  :host([dressed]) control-face > input { position: static; opacity: 1; height: 20px; writing-mode: horizontal-tb; direction: ltr; }
+}

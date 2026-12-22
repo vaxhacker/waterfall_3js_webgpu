@@ -230,3 +230,14 @@ input::-moz-range-thumb {
     }
   }
 }
+
+/* A forced palette drops backgrounds, and a track and a thumb are nothing else. */
+@media (forced-colors: active) {
+  input[type='range'] {
+    --aqua: Highlight;
+    --track: linear-gradient(90deg, Highlight var(--fill), CanvasText var(--fill));
+    forced-color-adjust: none;
+  }
+  input[type='range']::-webkit-slider-thumb { background: Highlight; box-shadow: 0 0 0 2px Canvas; }
+  input[type='range']::-moz-range-thumb { background: Highlight; border-color: Canvas; }
+}

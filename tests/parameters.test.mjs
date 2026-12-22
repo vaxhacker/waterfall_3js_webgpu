@@ -27,7 +27,8 @@ const { legacyColorKey, defaults, advice, searchSettings, settingLabel, searchPa
 test('every control has a useful hint and can be found by its visible name and section', () => {
   const destinations = new Map()
   for (const [key, value] of Object.entries(defaults)) {
-    if (typeof value === 'object') continue
+    // A structured setting starts as an object, or unset.
+    if (typeof value === 'object' || value === undefined) continue
     const label = settingLabel(key)
     if (legacyColorKey(key)) {
       assert.ok(!searchSettings(label).includes(key), key)

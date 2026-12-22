@@ -1,0 +1,151 @@
+import { html, LitElement, nothing } from 'lit'
+import { controlStyles, labelStyles, sameLook, wallpapers, type MacroLook } from '../sim/macro-look'
+import { automaticScheme, matchingScheme, schemes } from '../sim/macro-schemes'
+import { emit } from './events'
+import type { FaceChoice } from './face-picker'
+import './face-picker'
+import { foundation } from './foundation'
+import { icon } from './icons'
+import './look-sample'
+import styles from './styles/macro-look-picker.css'
+
+/** Room to stand beside the panel instead of over it. */
+const beside = 340
+
+/** Chooses what a scene's Macros panel is made of. A choice changes the panel
+ * at once and leaves this open, so looks can be compared on the panel itself. */
+export class MacroLookPicker extends LitElement {
+  static override styles = [...foundation, styles]
+  static override properties = {
+    look: { attribute: false },
+    scene: {},
+    names: { attribute: false },
+    open: { state: true },
+  }
+  /** The saved choice. Without one, the scene picks for itself. */
+  declare look?: MacroLook | undefined
+  declare scene?: string | undefined
+  /** A macro name from each group, to write on the samples. */
+  declare names: readonly string[]
+  declare private open?: boolean
+  private watching: AbortController | undefined
+
+  private get sheet() {
+    return this.renderRoot.querySelector<HTMLElement>('#sheet')!
+  }
+  override disconnectedCallback() {
+    this.closed()
+    super.disconnectedCallback()
+  }
+  private closed() {
+    this.watching?.abort()
+    this.watching = undefined
+    this.open = false
+  }
+
+  private readonly place = () => {
+    const { sheet } = this
+    const root = this.getRootNode()
+    const panel = (root instanceof ShadowRoot ? root.host : this).getBoundingClientRect()
+    const wide = window.innerWidth, high = window.innerHeight
+    const left = panel.left - 34, right = wide - panel.right - 34
+    const side = Math.max(left, right) >= beside
+    const width = Math.min(526, side ? Math.max(left, right) : wide - 12)
+    sheet.style.width = `${width}px`
+    sheet.style.maxHeight = `${side ? high - 16 : Math.round(high * 0.62)}px`
+    const { height } = sheet.getBoundingClientRect()
+    sheet.style.left = `${side ? (right >= left ? panel.right + 24 : panel.left - 24 - width)
+      : Math.max(6, Math.min(wide - width - 6, panel.left - 15))}px`
+    sheet.style.top = `${side ? Math.max(8, Math.min(panel.top - 60, high - height - 8)) : high - height - 6}px`
+  }
+  private async opened() {
+    this.open = true
+    this.watching = new AbortController()
+    const { signal } = this.watching
+    // The samples draw themselves one after another, and the sheet grows.
+    const size = new ResizeObserver(this.place)
+    size.observe(this.sheet)
+    signal.addEventListener('abort', () => size.disconnect())
+    window.addEventListener('resize', this.place, { signal })
+    await this.updateComplete
+    if (signal.aborted) return
+    this.place()
+    this.renderRoot.querySelector<HTMLElement>('[role=option][tabindex="0"]')?.focus()
+  }
+
+  private choose(look: MacroLook | undefined) {
+    const now = this.look
+    if (look && now ? sameLook(look, now) : look === now) return
+    emit(this, 'tune', {
+      macroLook: look && { wallpaper: look.wallpaper, control: look.control, label: look.label },
+    })
+  }
+
+  /** Arrow keys walk the grid as it is laid out. Choosing is a separate act. */
+  private walk(event: KeyboardEvent) {
+    const tiles = [...this.renderRoot.querySelectorAll<HTMLElement>('[role=option]')]
+    const at = tiles.indexOf(event.target as HTMLElement)
+    if (at < 0) return
+    const row = tiles.filter(tile => tile.offsetTop === tiles[0]!.offsetTop).length
+    const to = {
+      ArrowLeft: at - 1, ArrowRight: at + 1, ArrowUp: at - row, ArrowDown: at + row, Home: 0, End: tiles.length - 1,
+    }[event.key]
+    if (to === undefined) return
+    event.preventDefault()
+    event.stopPropagation()
+    tiles[to]?.focus()
+  }
+
+  private tile(name: string, look: MacroLook, choice: MacroLook | undefined, chosen: boolean, note: string, reachable: boolean) {
+    return html`<button type="button" role="option" aria-selected=${chosen} tabindex=${reachable ? 0 : -1}
+      aria-label=${choice ? name : `Automatic · ${name}`} aria-description=${note} @click=${() => this.choose(choice)}>
+      <look-sample .look=${look} .names=${this.names} .roll=${this.scene}></look-sample>
+      <span>${choice ? name : html`Automatic <small>${name}</small>`}</span>
+    </button>`
+  }
+
+  private mix<K extends keyof MacroLook>(part: K, label: string, options: readonly MacroLook[K][], now: MacroLook) {
+    const choices: FaceChoice<MacroLook[K]>[] = options.map(id => ({
+      id, label: id,
+      diagram: html`<look-sample only=${part} .look=${{ ...now, [part]: id }} .names=${this.names} .roll=${this.scene}></look-sample>`,
+    }))
+    return html`<label><span>${label}</span><face-picker .label=${label} .value=${now[part]}
+      .options=${choices as FaceChoice[]}
+      @choose=${(event: Event) => this.choose({ ...now, [part]: (event as CustomEvent<MacroLook[K]>).detail })}></face-picker></label>`
+  }
+
+  protected override render() {
+    const { look, scene } = this
+    const automatic = automaticScheme(scene)
+    const now = look ?? automatic
+    const match = look && matchingScheme(look)
+    const name = look ? match?.name ?? 'Custom' : automatic.name
+    return html`<button type="button" class="trigger" popovertarget="sheet" aria-haspopup="dialog" aria-expanded=${!!this.open}
+        aria-label=${`Look of this panel · ${look ? '' : 'Automatic, '}${name}`}
+        aria-description="Choose the wallpaper, controls and labels of the Macros panel. The choice is saved with the scene.">
+        <look-sample only="control" .look=${now} .names=${this.names} .roll=${scene}></look-sample><span>Look</span>
+      </button>
+      <div id="sheet" popover="auto" role="dialog" aria-label="Look of this panel"
+        @beforetoggle=${(event: ToggleEvent) => {
+          // The menus inside open popovers of their own, and those events bubble in some browsers.
+          if (event.target !== event.currentTarget) return
+          if (event.newState === 'open') void this.opened()
+          else this.closed()
+        }}>
+        ${this.open ? html`<header>
+            <h2>Panel look</h2><small>${look ? name : `Automatic · ${name}`}</small>
+            <button type="button" class="square" aria-label="Close" popovertarget="sheet" popovertargetaction="hide">${icon('close', 16)}</button>
+          </header>
+          <div class="grid" role="listbox" aria-label="Looks" @keydown=${this.walk}>
+            ${this.tile(automatic.name, automatic, undefined, !look, 'The look this scene picks for itself.', !look || !match)}
+            ${schemes.map(scheme => this.tile(scheme.name, scheme, scheme, scheme === match, scheme.note, scheme === match))}
+          </div>
+          <footer>
+            ${this.mix('wallpaper', 'Wallpaper', wallpapers, now)}
+            ${this.mix('control', 'Controls', controlStyles, now)}
+            ${this.mix('label', 'Labels', labelStyles, now)}
+          </footer>` : nothing}
+      </div>`
+  }
+}
+customElements.define('macro-look-picker', MacroLookPicker)

@@ -1,0 +1,299 @@
+/* One light for every drawing, high on the left. Parts marked .turn move.
+   Shadows and highlights are separate layers that stay where they are. */
+:host {
+  --turn: calc((var(--at, .5) - .5) * var(--sweep, 270deg));
+  /* How squarely the left side of a raised pointer meets the light. */
+  --lit: cos(calc(var(--turn) - 45deg));
+  position: relative;
+  display: block;
+  flex: none;
+  --metal: conic-gradient(from -45deg, #fff, #c4c7c9 24deg, #888c90 70deg, #a5a9ac 104deg, #f3f4f4 172deg, #fff 184deg,
+    #bfc2c4 214deg, #84888c 262deg, #a9acaf 300deg, #fff);
+}
+:host([shape='dial']) { width: var(--dial, 66px); height: var(--dial, 66px); }
+:host([shape='upright']) { width: 60px; height: var(--throw, 104px); --run: calc(var(--throw, 104px) - var(--cap)); }
+:host([shape='level']) { height: 34px; }
+.face { position: absolute; inset: 0; pointer-events: none; contain: layout style; }
+.face > *, .arm > svg { position: absolute; }
+.face > svg:not(.cap, .stock), .arm > svg { inset: 0; width: 100%; height: 100%; overflow: visible; }
+.turn { transform: rotate(var(--turn)); }
+.back { transform: rotate(calc(var(--at, .5) * -270deg)); }
+.cast { transform: translate(2.5%, 5%) rotate(var(--turn)); filter: blur(1.1px); }
+.soft { filter: blur(1.6px); }
+div.turn { inset: 0; }
+.scale { fill: var(--wall-ink); stroke: var(--wall-ink); stroke-width: 1.5; }
+.scale text, .scale circle { stroke: none; }
+.scale path { fill: none; }
+text { text-anchor: middle; font-family: 'Helvetica Neue', Arial, sans-serif; font-weight: 700; }
+.drop {
+  inset: 14%;
+  border-radius: 50%;
+  box-shadow: 1px 2px 2px #0009, 3px 6px 8px #0008;
+}
+.line { stroke: var(--line, #f6f2e6); fill: none; }
+/* Two sides of one ridge. As it turns, one meets the light and the other
+   falls into shade. */
+.left { fill: #fff; opacity: max(0, calc(var(--lit) * .5)); }
+.right { fill: #fff; opacity: max(0, calc(var(--lit) * -.5)); }
+
+/* Vertical and horizontal travel. The native thumb has the same size. */
+:host([shape='upright']) .cap { left: 50%; bottom: 0; transform: translate(-50%, calc(var(--at, .5) * -1 * var(--run))); }
+:host([shape='level']) .cap {
+  left: 0;
+  top: 50%;
+  width: var(--cap);
+  height: auto;
+  transform: translateY(-50%);
+  translate: calc(var(--at, .5) * (var(--long, 100cqw) - var(--cap))) 0;
+}
+:host([shape='level']) { container-type: inline-size; }
+
+:host([kind='Fader']) { --cap: 40px; }
+:host([kind='Fader']) .scale { inset: 0; width: 100%; height: 100%; stroke-width: 1.1; opacity: .8; }
+:host([kind='Fader']) .slot {
+  left: calc(50% - 3px);
+  width: 6px;
+  inset-block: 5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #000, #121212 60%, #262626);
+  box-shadow: inset 1px 2px 2px #000, .8px .8px #fff4, -.6px -.6px #0008;
+}
+:host([kind='Fader']) .cap { width: 28px; height: 40px; filter: drop-shadow(1px 1px .6px #000a) drop-shadow(2px 5px 4px #0009); }
+:host([kind='Fader']) .tint { fill: #cfccc2; }
+:host([kind='Fader']) .line { stroke: #16181a; stroke-width: 2.2; }
+:host([kind='Fader'][tone='1']) .tint { fill: #a93226; }
+:host([kind='Fader'][tone='2']) .tint { fill: #2c5a8c; }
+:host([kind='Fader']:is([tone='1'], [tone='2'])) .line { stroke: #fdf9ee; }
+
+:host([kind='Rubber knob'][tone='1']) { --line: #ffcf4a; }
+:host([kind='Rubber knob'][tone='2']) { --line: #7fd4ff; }
+
+:host([kind='Turned metal']) .drop { inset: 11%; box-shadow: 1px 2px 2px #0008, 4px 8px 10px #0007; }
+.knurl, .knurl-light, .spun { border-radius: 50%; }
+.knurl { inset: 11%; background: repeating-conic-gradient(#5f6367 0 2deg, #f5f6f6 2.6deg 3.6deg, #8f9397 4.4deg 5deg); }
+.knurl-light { inset: 11%; background: linear-gradient(135deg, #fff9 12%, #fff0 40%, #0003 62%, #000a 94%); }
+.spun {
+  inset: 17.5%;
+  background:
+    repeating-radial-gradient(circle, #0000 0 .7px, #0000001c .8px 1.2px, #ffffff18 1.3px 1.7px),
+    var(--metal);
+  box-shadow: 0 0 0 .7px #45484b, 0 0 0 1.6px #fffb, inset 0 0 0 .8px #fff9;
+}
+:host([kind='Synth knob']) .spun { inset: 30.5%; box-shadow: 0 0 0 1px #050505, inset 0 0 0 .7px #fffc; }
+:host([kind='Synth knob']) .drop { inset: 17%; }
+:host([kind='Synth knob']) .scale { stroke-width: 1.4; }
+:host([kind='Synth knob'][tone='1']) { --line: #ff8a5c; }
+
+:host([kind='Numbered dial']) .cut { font-size: 7.8px; fill: #f4f1e6; }
+:host([kind='Numbered dial']) .drop { inset: 7%; }
+
+:host([kind='Lever']) { width: calc(var(--dial, 66px) * 1.4); --sweep: 100deg; --ball: #b3261c; }
+:host([kind='Lever'][tone='1']) { --ball: #1c1d20; }
+:host([kind='Lever'][tone='2']) { --ball: #1d5a3c; }
+.arm { transform-origin: 50% 88%; }
+.ball {
+  position: absolute;
+  left: calc(50% - 11.5%);
+  top: 8%;
+  width: 23%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  /* The light does not travel with the arm. */
+  transform: rotate(calc(var(--turn) * -1));
+  background:
+    radial-gradient(circle at 34% 27%, #fff 0 5%, #fffa 9%, transparent 25%),
+    radial-gradient(circle at 40% 34%, transparent 30%, #0009 88%), var(--ball);
+  box-shadow: 1px 1px 1px #0009, 3px 5px 5px #0008;
+}
+
+:host([kind='Timer']) { --sweep: 300deg; }
+.bezel { inset: 2%; border-radius: 50%; background: var(--metal); box-shadow: inset 0 0 0 .8px #2b2c2d; }
+.lume { stroke: #d6ffab; fill: #d6ffab; filter: drop-shadow(0 0 1.2px #9cff5cb0); }
+.lume text { stroke: none; }
+.lume path { fill: none; }
+.glow-hand { fill: none; stroke: #d6ffab; stroke-width: 1.5; }
+:host([kind='Timer']) .drop { inset: 4%; }
+
+:host([kind='Pebble']) { --cap: 40px; }
+.groove, .wet { top: calc(50% - 6px); height: 12px; border-radius: 6px; }
+.groove {
+  inset-inline: 6px;
+  background: linear-gradient(#0009, #0004 45%, #ffffff0a);
+  box-shadow: inset 0 2px 3px #000b, inset 0 -1px 1px #ffffff1a, 0 1px 0 #ffffff38;
+}
+.wet {
+  left: 6px;
+  right: 6px;
+  clip-path: inset(0 calc((1 - var(--at, .5)) * (100% - 26px) + 13px) 0 0 round 6px);
+  background:
+    radial-gradient(ellipse 9px 1.1px at 50% 50%, #ffffffc4, #fff0 90%) 8px 2px / 57px 4px repeat-x,
+    radial-gradient(ellipse 5px .9px at 50% 50%, #ffffff8f, #fff0 90%) 31px 6px / 41px 4px repeat-x,
+    linear-gradient(#173c4a, #3d8299 62%, #63abc0);
+  box-shadow: inset 0 1px 2px #0009;
+}
+:host([kind='Pebble'][tone='1']) .wet { background-color: #0000; filter: hue-rotate(-34deg); }
+
+:host([kind='Pointer']) { --tint: #f3e6c4; --line: #6d1410; }
+:host([kind='Pointer'][tone='1']) { --tint: #232326; --line: #f6f2e6; }
+.tint { fill: var(--tint); }
+:host([kind='Pointer']) .scale { stroke-width: 1.6; }
+:host([kind='Pointer']) .drop { inset: 26%; }
+/* A pale knob shows its facets by the side in shade. */
+.shade-left { fill: #1a0d02; opacity: calc(.05 + max(0, var(--lit) * -.5)); }
+.shade-right { fill: #1a0d02; opacity: calc(.05 + max(0, var(--lit) * .5)); }
+:host([kind='Pointer'][tone='1']) .shade-left { fill: #fff; opacity: calc(.04 + max(0, var(--lit) * .34)); }
+:host([kind='Pointer'][tone='1']) .shade-right { fill: #fff; opacity: calc(.04 + max(0, var(--lit) * -.34)); }
+
+:host([kind='Slide rule']) { --cap: 30px; height: 38px; }
+.figures { display: flex; justify-content: space-between; }
+.figures b { width: 0; display: grid; justify-items: center; font: 600 9px/1 'Helvetica Neue', Arial, sans-serif; color: #17202a; }
+:host([kind='Slide rule']) .stock {
+  inset: 6px 0;
+  height: 26px;
+  width: 100%;
+  box-sizing: border-box;
+  padding-inline: 15px;
+  background: linear-gradient(#fffdf2, #f4edd6 60%, #dfd3b0);
+  border-radius: 1px;
+  box-shadow: 0 0 0 .7px #6c5f3c, 0 2px 3px #0007, inset 0 -1px #a8966055;
+  stroke: #17202a;
+  stroke-width: .8;
+}
+:host([kind='Slide rule']) .figures { inset: 9px 15px auto; }
+:host([kind='Slide rule']) .cap { filter: drop-shadow(1px 2px 1.4px #0009); }
+
+:host([kind='Drawbar']) { --cap: 26px; --tint: #5a2f17; }
+:host([kind='Drawbar'][tone='1']) { --tint: #f1ead8; }
+.rail {
+  left: 0;
+  width: 13px;
+  inset-block: 1px;
+  background: linear-gradient(90deg, #1c0e06, #7b4823 28%, #4a2811 70%, #180b04);
+  box-shadow: 1px 2px 3px #000b, inset 0 1px #ffffff30;
+  border-radius: 1.5px;
+  z-index: 1;
+}
+/* The stem comes out from behind the rail with the handle, so the last
+   number to appear is the setting. */
+.channel { inset: 0 0 0 12px; clip-path: inset(0); }
+.stem {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  right: calc(var(--cap) - 4px);
+  width: calc(100cqw - var(--cap) - 8px);
+  height: 14px;
+  top: calc(50% - 7px);
+  box-sizing: border-box;
+  padding-inline: 4px 14px;
+  align-items: center;
+  translate: calc((var(--at, .5) - 1) * (100cqw - var(--cap))) 0;
+  background: linear-gradient(#fffaf0, #efe4cb 55%, #b9a781);
+  box-shadow: 0 2px 2px #000a;
+}
+.stem b { font: 700 9.5px/1 Georgia, 'Times New Roman', serif; color: #2a1408; }
+:host([kind='Drawbar']) .cap { filter: drop-shadow(1px 2px 1px #0009) drop-shadow(2px 4px 4px #0007); z-index: 2; }
+
+:host([kind='Ink dial']) { --tint: #ff4b3a; }
+:host([kind='Ink dial'][tone='1']) { --tint: #2f9bff; }
+:host([kind='Ink dial'][tone='2']) { --tint: #46c45a; }
+.burst { fill: #ffd42e; stroke: #17130f; stroke-width: 2.6; stroke-linejoin: round; }
+
+:host([kind='Light ring']) { --beam: var(--wall-mark); }
+:host([kind='Light ring'][tone='1']) { --beam: #ff4fa3; }
+:host([kind='Light ring'][tone='2']) { --beam: #ffb02e; }
+.pips, .halo {
+  inset: 1%;
+  border-radius: 50%;
+  background: conic-gradient(from -135deg, var(--beam) calc(var(--at, .5) * 270deg), #3a3b48 0 270deg, #0000 0);
+  mask: repeating-conic-gradient(from -135.6deg, #000 0 8.6deg, #0000 9.4deg 13.2deg, #000 13.5deg), radial-gradient(closest-side, #0000 80%, #000 82%);
+  mask-composite: intersect;
+}
+.halo {
+  background: conic-gradient(from -135deg, var(--beam) calc(var(--at, .5) * 270deg), #0000 0);
+  mask: none;
+  filter: blur(6px);
+  opacity: .5;
+}
+.beam { stroke: var(--beam); filter: drop-shadow(0 0 2px var(--beam)); }
+:host([kind='Light ring']) .drop { inset: 19%; }
+
+.brass {
+  inset: 1%;
+  border-radius: 50%;
+  background: conic-gradient(from -45deg, #fff0c0, #d9b25f 34deg, #a87a2b 82deg, #cda250 128deg, #f7df9f 178deg, #c99c49 226deg, #97691f 276deg, #d3aa57 322deg, #fff0c0);
+}
+:host([kind='Astrolabe']) .drop { inset: 3%; }
+:host([kind='Astrolabe']) .left { opacity: max(0, calc(var(--lit) * .45)); }
+:host([kind='Astrolabe']) .right { opacity: max(0, calc(var(--lit) * -.45)); }
+
+:host([kind='Handwheel']) { --iron: #b32a1e; }
+:host([kind='Handwheel'][tone='1']) { --iron: #1f5f8f; }
+:host([kind='Handwheel'][tone='2']) { --iron: #2f6b3d; }
+.rim { fill: none; stroke: var(--iron); }
+.spokes { fill: var(--iron); stroke: #0006; stroke-width: .8; }
+.ridge { fill: none; stroke: #fff; stroke-opacity: .26; stroke-width: 1.6; }
+.paint { fill: #ffe9a6; }
+
+:host([kind='Paper arrow']) { --tint: #d8372b; }
+:host([kind='Paper arrow'][tone='1']) { --tint: #2369b3; }
+:host([kind='Paper arrow'][tone='2']) { --tint: #2d8a4a; }
+
+:host([kind='Lane float']) { --cap: 34px; --stripe: #d8291c; }
+:host([kind='Lane float'][tone='1']) { --stripe: #1b62b8; }
+.stripe { stroke: var(--stripe); }
+.floats {
+  inset-inline: 4px;
+  top: calc(50% - 5px);
+  height: 10px;
+  background:
+    linear-gradient(#ffffffb0, #ffffff20 30%, #0000 50%, #0a3a4470),
+    repeating-linear-gradient(90deg, #dfeff0 0 5px, #6fa3aa 5px 6px, #28545c 6px 7px);
+  filter: drop-shadow(0 2px 1.2px #06343c80);
+  border-radius: 5px;
+}
+.floats.lit {
+  clip-path: inset(-4px calc((1 - var(--at, .5)) * (100% - 26px) + 13px) -4px 0);
+  background:
+    linear-gradient(#ffffff90, #ffffff20 30%, #0000 50%, #0007),
+    repeating-linear-gradient(90deg, var(--stripe) 0 5px, color-mix(in srgb, var(--stripe) 60%, #000) 5px 6px, #28545c 6px 7px);
+}
+
+:host([kind='Bead']) { --cap: 26px; --tint: #c8702a; }
+:host([kind='Bead'][tone='1']) { --tint: #a92a1d; }
+:host([kind='Bead']) .cap { width: 46px; height: 26px; }
+.rod {
+  left: calc(50% - 2px);
+  width: 4px;
+  inset-block: 0;
+  background: linear-gradient(90deg, #6b4a16, #ffe9ad 35%, #b98d3c 60%, #4d330c);
+  box-shadow: 2px 1px 2px #000a;
+}
+
+:host([kind='Dimple dial']) .drop { inset: 9%; }
+.dimple {
+  position: absolute;
+  left: 40%;
+  top: 15.5%;
+  width: 20%;
+  height: 20%;
+  border-radius: 50%;
+  transform: rotate(calc(var(--turn) * -1));
+  background: linear-gradient(135deg, #232428, #55575d 62%, #8b8e95);
+  box-shadow: inset 1px 1px 2px #000b, .6px .6px .6px #fff6, 0 0 0 1px var(--spot, #0000);
+}
+:host([kind='Dimple dial'][tone='1']) { --spot: #4fd0c0; }
+
+:host([kind='Sundial']) { --sweep: 240deg; }
+:host([kind='Sundial']) .drop { inset: 5%; }
+
+:host([kind='Selector']) .left { opacity: max(.05, calc(var(--lit) * .42)); }
+:host([kind='Selector']) .right { opacity: max(.05, calc(var(--lit) * -.42)); }
+:host([kind='Selector']) .drop { inset: 17%; }
+:host([kind='Selector'][tone='1']) { --line: #ffd34d; }
+
+/* Without the drawings the native control inside has to be seen. */
+@media (forced-colors: active) {
+  .face { display: none; }
+  :host([shape]) { height: 30px; width: auto; }
+}

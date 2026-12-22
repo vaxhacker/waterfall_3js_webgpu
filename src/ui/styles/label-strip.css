@@ -1,0 +1,36 @@
+/* Each strip keeps its own size and shrinks only when its place is narrower
+   than the room it was written for. */
+:host {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  pointer-events: none;
+  contain: layout style;
+}
+svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  overflow: visible;
+  transform: rotate(var(--tilt, 0deg));
+}
+/* Tape lies flat, so its shadow is tight. A plate stands off the panel. */
+:host(:is([kind='Masking tape'], [kind='Cloth tape'], [kind='Stage tape'], [kind='Paper slip'])) svg {
+  filter: drop-shadow(.5px .9px .7px #0009);
+}
+:host(:is([kind='Embossed tape'], [kind='Screw plate'], [kind='Brass plate'], [kind='Film leader'], [kind='Typed card'])) svg {
+  filter: drop-shadow(.7px 1.2px 1px #000a);
+}
+:host([kind='Stop tab']) svg {
+  filter: drop-shadow(.6px 2px 1.4px #000c);
+}
+/* Fluorescent tape only glows where a panel is lit to make it. */
+.glow {
+  opacity: var(--wall-glow, 0);
+  filter: blur(5px);
+}
+/* Drawings keep their own colours in a forced palette, where they could
+   vanish. The plain name takes over there. */
+@media (forced-colors: active) {
+  :host { display: none; }
+}

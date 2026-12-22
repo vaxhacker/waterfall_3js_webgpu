@@ -1,10 +1,14 @@
 import { ownerIcon } from './app-activity'
 import './macro-target'
+import './macro-look-picker'
 import './macro-preset-picker'
+import './panel-surface'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { macroKeys, sceneMasters, type MacroTarget, type SceneMacro } from '../sim/macro-dials'
+import type { MacroLook } from '../sim/macro-look'
+import { lookFor } from '../sim/macro-schemes'
 import {
   availableTarget,
   macroLabelLimit,
@@ -17,7 +21,8 @@ import {
 } from '../sim/macros'
 import type { Parameter, Settings } from '../sim/settings'
 import { searchSettings, sliderLabel } from './catalog'
-import { SettingsPanel } from './fields'
+import { controlShape } from './control-face'
+import { SettingsPanel, type SliderDress } from './fields'
 import { icon } from './icons'
 import { pathFor } from './paths'
 import styles from './styles/scene-macros.css'
@@ -48,6 +53,23 @@ export class SceneMacros extends SettingsPanel {
   private get storage() {
     return 'cascade.macros.v1.' + (this.scene ?? 'current')
   }
+  /** One entry per macro. A moving fader redraws this panel on every frame,
+   * so keep the same objects until the look, the scene or a group changes. */
+  private dresses: SliderDress[] = []
+  private dressed = ''
+  private dress(look: MacroLook, slots: readonly SceneMacro[]) {
+    const roll = this.scene ?? ''
+    const groups = [...new Set(slots.map(slot => slot.section ?? 'Scene'))]
+    const tones = slots.map(slot => groups.indexOf(slot.section ?? 'Scene'))
+    const key = [roll, look.control, look.label, ...tones].join('/')
+    if (key !== this.dressed) {
+      this.dressed = key
+      this.dresses = tones.map((tone, i) =>
+        ({ control: look.control, label: look.label, roll, seed: `${roll}/${macroKeys[i]}`, tone }))
+    }
+    return this.dresses
+  }
+
   private refreshBank = (event?: StorageEvent | Event) => {
     if (event instanceof StorageEvent && event.key && event.key !== this.storage) return
     try {
@@ -231,6 +253,41 @@ export class SceneMacros extends SettingsPanel {
       if (scene !== this.scene) event.stopPropagation()
     }
     const hasSections = slots.some(slot => slot.section)
+    const heading = (i: number) => slots[i]?.section ?? 'Scene'
+    const look = lookFor(this.base, scene)
+    const plain = look.wallpaper === 'Plain' && look.control === 'Slider' && look.label === 'Plain'
+    const dresses = plain ? [] : this.dress(look, slots)
+    const key = (i: number) => scene + ':' + macroKeys[i]
+    const row = (i: number) => {
+      const slot = slots[i]!
+      const open = this.editing === i
+      const assigned = slot.targets.length > 0
+      const action = assigned ? 'Edit' : 'Assign slider to'
+      const edit = html`<button type="button"
+        class=${assigned ? 'pin' : 'assign'}
+        data-setting=${assigned ? nothing : macroKeys[i]}
+        aria-label=${`${action} macro ${i + 1} · ${slot.label}`}
+        aria-expanded=${open}
+        aria-description=${assigned ? `Edit ${slot.targets.map((t) => sliderLabel(t.key)).join(', ')}` : 'Assign sliders to this macro.'}
+        @click=${async () => {
+          this.editing = open ? undefined : i
+          this.query = this.notice = ''
+          if (!assigned && !open) {
+            await this.updateComplete
+            this.focusSearch()
+          }
+        }}>
+        ${assigned ? icon('sliders', 16) : html`<span>${slot.label}</span><strong>Assign slider…</strong>`}
+      </button>`
+      return html`<div @tune=${guard}>
+        ${assigned ? this.slider(macroKeys[i]!, slot.label, edit, false, undefined, dresses[i]) : edit}
+        ${open ? this.editor(i, slot) : nothing}
+      </div>`
+    }
+    const all = slots.map((_, i) => i)
+    // Consecutive macros with one section name stand together on the panel.
+    const starts = all.filter(i => i === 0 || heading(i) !== heading(i - 1))
+    const title = (i: number) => hasSections ? html`<h3>${heading(i)}</h3>` : nothing
     return html`${keyed(scene, html`<macro-preset-picker .base=${this.base}
         .scene=${scene} @tune=${guard}></macro-preset-picker>`)}
       <div class="tools">
@@ -253,6 +310,8 @@ export class SceneMacros extends SettingsPanel {
         >
           Recall setup
         </button>
+        <macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
+          .names=${[slots[0], slots.find(slot => heading(slots.indexOf(slot)) !== heading(0)) ?? slots[1]].map(slot => slot?.label ?? '')}></macro-look-picker>
         <slot name="transport"></slot>
       </div>
       ${
@@ -262,38 +321,13 @@ export class SceneMacros extends SettingsPanel {
             ? html`<small>Move a fader to take control for this shot.</small>`
             : nothing
       }
-      ${repeat(
-        macroKeys.slice(0, slots.length),
-        (key) => scene + ':' + key,
-        (key, i) => {
-          const slot = slots[i]!
-          const open = this.editing === i
-          const heading = slot.section ?? 'Scene'
-          const start = i === 0 || heading !== (slots[i - 1]?.section ?? 'Scene')
-          const assigned = slot.targets.length > 0
-          const action = assigned ? 'Edit' : 'Assign slider to'
-          const edit = html`<button type="button"
-            class=${assigned ? 'pin' : 'assign'}
-            data-setting=${assigned ? nothing : key}
-            aria-label=${`${action} macro ${i + 1} · ${slot.label}`}
-            aria-expanded=${open}
-            aria-description=${assigned ? `Edit ${slot.targets.map((t) => sliderLabel(t.key)).join(', ')}` : 'Assign sliders to this macro.'}
-            @click=${async () => {
-              this.editing = open ? undefined : i
-              this.query = this.notice = ''
-              if (!assigned && !open) {
-                await this.updateComplete
-                this.focusSearch()
-              }
-            }}>
-            ${assigned ? icon('sliders', 16) : html`<span>${slot.label}</span><strong>Assign slider…</strong>`}
-          </button>`
-          return html`${hasSections && start ? html`<h3>${heading}</h3>` : nothing}<div @tune=${guard}>
-            ${assigned ? this.slider(key, slot.label, edit) : edit}
-            ${open ? this.editor(i, slot) : nothing}
-          </div>`
-        },
-      )}`
+      ${plain
+        ? repeat(all, key, i => html`${starts.includes(i) ? title(i) : nothing}${row(i)}`)
+        : html`<panel-surface .kind=${look.wallpaper} data-shape=${controlShape(look.control)}>
+            ${repeat(starts, key, (from, n) => html`<div class="group">
+              ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
+            </div>`)}
+          </panel-surface>`}`
   }
 }
 customElements.define('scene-macros', SceneMacros)

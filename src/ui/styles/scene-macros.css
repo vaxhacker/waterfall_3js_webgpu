@@ -5,8 +5,10 @@
 }
 .tools {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
+.tools macro-look-picker { flex: 1; min-width: max-content; }
 .tools button,
 .done {
   flex: 1;
@@ -91,10 +93,94 @@ input {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 21px;
   }
-  :host([floating]) > :is(.tools, h3, macro-preset-picker, small, div:has(section)) {
+  :host([floating]) > :is(.tools, h3, macro-preset-picker, small, panel-surface, div:has(section)) {
     grid-column: 1 / -1;
   }
 }
+
+/* A dressed panel runs to the edges of its window, like a faceplate. Its
+   controls keep their places when an assignment editor opens below their
+   row: dense packing lets the rest of the row close up behind it. */
+panel-surface {
+  display: grid;
+  gap: 14px;
+  padding: var(--wall-pad, 16px 16px 14px);
+  container-type: inline-size;
+}
+:host([floating]) panel-surface { margin: 0 -15px -14px; }
+.group {
+  display: grid;
+  grid-auto-flow: row dense;
+  align-items: start;
+  gap: 12px 10px;
+}
+.group > div { display: contents; }
+.group flow-slider { position: relative; min-width: 0; }
+/* Channel lines or pipes that the surface runs behind its controls. */
+.group flow-slider::before {
+  content: '';
+  position: absolute;
+  inset: -13px 0 0;
+  z-index: -1;
+  background: var(--cell-art, none);
+}
+.group > h3, .group section { grid-column: 1 / -1; }
+.group > h3 { color: var(--wall-ink, var(--ui-muted)); margin-bottom: -4px; }
+.group > h3::after {
+  opacity: 1;
+  height: var(--wall-rule-size, 1px);
+  background: var(--wall-rule, color-mix(in srgb, var(--wall-ink, currentColor) 45%, transparent));
+}
+/* A spacecraft panel draws a line around the things that belong together,
+   and the group's name sits in the line. */
+[kind='Capsule'] .group {
+  margin-top: 8px;
+  padding: 0 11px 13px;
+  border: 1.5px solid color-mix(in srgb, var(--wall-ink) 78%, transparent);
+  border-top: 0;
+  border-radius: 0 0 5px 5px;
+}
+[kind='Capsule'] .group > h3 { margin: -9px -12.5px -3px; }
+[kind='Capsule'] .group > h3::before {
+  content: '';
+  flex: 0 0 18px;
+  height: 1.5px;
+  background: color-mix(in srgb, var(--wall-ink) 78%, transparent);
+}
+[kind='Capsule'] .group:not(:has(> h3)) { margin: 0; padding-top: 13px; border-top: 1.5px solid color-mix(in srgb, var(--wall-ink) 78%, transparent); }
+[data-shape='dial'] .group, [data-shape='upright'] .group {
+  grid-template-columns: repeat(auto-fill, minmax(min(112px, 50% - 5px), 1fr));
+}
+@container (max-width: 214px) {
+  [data-shape='upright'] .group { grid-template-columns: minmax(0, 1fr); }
+}
+[data-shape='level'] .group {
+  grid-template-columns: repeat(auto-fill, minmax(min(214px, 100%), 1fr));
+  gap: 12px 26px;
+}
+/* Without the drawings, every control is a plain slider and needs its width. */
+@media (forced-colors: active) {
+  panel-surface[data-shape] .group { grid-template-columns: repeat(auto-fill, minmax(min(214px, 100%), 1fr)); gap: 12px 26px; }
+  .group flow-slider::before { display: none; }
+}
+/* The assignment drawer stays on the window's own surface. */
+.group section {
+  margin: 0;
+  color: var(--silver-ink, #f3fbfc);
+  background: var(--desk-paper, hsl(var(--tint, 190 30%) 11%));
+  box-shadow: 0 2px 6px #0008;
+}
+.group .assign {
+  min-height: 62px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  color: var(--wall-ink, inherit);
+  border: 1.5px dashed color-mix(in srgb, var(--wall-ink, currentColor) 62%, transparent);
+  text-align: center;
+}
+.group .assign strong { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.group button.pin[aria-expanded='true'] { color: #6ff0dc; background: #12191c; }
 
 h3 {
   display: flex;

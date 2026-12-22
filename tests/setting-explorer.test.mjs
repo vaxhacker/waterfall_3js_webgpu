@@ -37,7 +37,8 @@ const { outputFiles } = await build({
 })
 const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 const { applyPatch, defaults, preset, presets, simulationPieces, SettingTags } = m
-const settings = Object.keys(defaults).filter((key) => typeof defaults[key] !== 'object' && !m.legacyColorKey(key))
+const settings = Object.keys(defaults).filter((key) =>
+  typeof defaults[key] !== 'object' && defaults[key] !== undefined && !m.legacyColorKey(key))
 const simulation = ['Fluid', 'World', 'Motion', 'Render']
 const tree = () => new m.SettingTree(simulationPieces)
 const flat = (nodes) => nodes.flatMap((node) => [node, ...flat(node.children)])

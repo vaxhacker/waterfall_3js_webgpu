@@ -1,0 +1,439 @@
+/* Every surface is opaque and brings its own ink, so what is printed on it
+   reads the same over any scene and in any window theme.
+
+   --wall-base   the flat colour nearest the middle of the material
+   --wall-ink    print, icons and scales: at least 4.5 to 1 on all of it
+   --wall-mark   the accent, for a second group or an index line
+   --wall-light  the lit edge of anything cut into the surface
+   --wall-pad    room for the panel's own hardware
+   --wall-rule   the line that follows a group's name, and --wall-rule-size
+   --cell-art    drawn behind each control
+   --plate       clears a busy pattern from behind a value or a small button
+
+   The materials are noise, lit from the top left by the browser. A flat part
+   comes out middle grey, which the light blend modes leave alone. A texture
+   that is blurred has no seamless edge, so its picture is larger than any
+   panel and never repeats. */
+:host {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  color: var(--wall-ink);
+  /* Plain keeps the window's own paper and ink. */
+  --wall-base: var(--desk-paper, hsl(var(--tint, 190 30%) 11%));
+  --wall-ink: var(--silver-ink, #f3fbfc);
+  --wall-mark: var(--aqua, #62eed8);
+  --wall-light: #ffffff26;
+  --coat: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='2' seed='3' stitchTiles='stitch'/><feDiffuseLighting surfaceScale='1.1' diffuseConstant='.65' lighting-color='%23fff'><feDistantLight azimuth='225' elevation='50'/></feDiffuseLighting></filter><rect width='240' height='240' filter='url(%23a)'/></svg>");
+}
+:host([kind='Plain']) .wall { display: none; }
+.wall {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  border-radius: inherit;
+  background-color: var(--wall-base);
+  /* Its own layer: a moving knob does not redraw the material behind it. */
+  will-change: transform;
+  box-shadow: inset 0 1px #fff3, inset 0 0 0 1px #0006, inset 0 -8px 20px -14px #000a;
+}
+.wall > * { position: absolute; }
+/* Just the material, for a very small piece of it. */
+:host([bare]) .wall > * { display: none; }
+.corner { width: var(--fit, 12px); aspect-ratio: 1; }
+.corner > svg { display: block; width: 100%; height: 100%; }
+.tl { left: var(--inset, 6px); top: var(--inset, 6px); }
+.tr { right: var(--inset, 6px); top: var(--inset, 6px); }
+.bl { left: var(--inset, 6px); bottom: var(--inset, 6px); }
+.br { right: var(--inset, 6px); bottom: var(--inset, 6px); }
+
+:host([kind='Mixing desk']) {
+  --wall-base: #474a4a;
+  --wall-ink: #f3f1e8;
+  --wall-mark: #ffc56b;
+  --wall-light: #fff3;
+  --wall-pad: 24px 20px 22px;
+  --cell-art: linear-gradient(90deg, #0000009c 1px, #ffffff24 1px 2px, #0000 2px) -1px 0 / 100% 100% no-repeat;
+}
+:host([kind='Mixing desk']) .wall {
+  background: var(--coat), linear-gradient(170deg, #575b5a, #464948 40%, #373a39);
+  background-blend-mode: soft-light;
+}
+.ring { width: 118px; right: -34px; bottom: -38px; opacity: .8; }
+
+:host([kind='Road case']) {
+  --wall-base: #28485e;
+  --wall-ink: #f0f4f5;
+  --wall-mark: #ffcf4a;
+  --wall-light: #fff3;
+  --wall-pad: 19px 22px 20px;
+}
+:host([kind='Road case']) .wall {
+  --inset: 0px;
+  --fit: 38px;
+  background:
+    linear-gradient(140deg, #ffffff26, #fff0 38%, #0000 60%, #0005),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='20.8'><g fill='none' stroke-width='1.1'><path d='M6 .6L11.4 3.7V10.4M6 .6L.6 3.7V10.4M0 10.4H.6L6 13.5 11.4 10.4H12M6 13.5V20.8' stroke='%23000' stroke-opacity='.36'/><path d='M7 1.6L12.4 4.7M1.6 4.6V11M6.9 14.4V20.8' stroke='%23fff' stroke-opacity='.13'/></g></svg>"),
+    #2a4b62;
+}
+.extrusion {
+  inset: 0;
+  border: 10px solid;
+  border-image: linear-gradient(135deg, #f7f9fa, #aab0b4 16%, #e4e8ea 30%, #858c91 52%, #cdd2d5 70%, #7b8286) 1;
+  box-shadow: inset 1px 2px 4px #000b;
+}
+.br { rotate: 180deg; }
+.tr { rotate: 90deg; }
+.bl { rotate: -90deg; }
+
+:host([kind='Brushed steel']) {
+  --wall-base: #c2c5c7;
+  --wall-ink: #15181b;
+  --wall-mark: #7a0f0a;
+  --wall-light: #fff;
+  --wall-pad: 25px 22px 22px;
+}
+:host([kind='Brushed steel']) .wall {
+  --fit: 14px;
+  background:
+    linear-gradient(100deg, #ffffff80, #fff0 26%, #0000000f 44%, #ffffff55 61%, #00000014 82%, #ffffff30),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='700' height='240'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.004 .95' numOctaves='2' seed='8' stitchTiles='stitch'/><feColorMatrix values='.3 0 0 0 .6 .3 0 0 0 .61 .3 0 0 0 .62 0 0 0 0 1'/></filter><rect width='700' height='240' filter='url(%23a)'/></svg>");
+}
+
+:host([kind='Hammered green']) {
+  --wall-base: #35503f;
+  --wall-ink: #fbfaf0;
+  --wall-mark: #ffc7a6;
+  --wall-light: #fff4;
+  --wall-pad: 24px 20px 22px;
+}
+:host([kind='Hammered green']) .wall {
+  /* Hammertone is a net of dimples: two creased noises, the lower of each. */
+  background: linear-gradient(145deg, #ffffff30, #0000 34%, #0000 66%, #0003), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1400'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='turbulence' baseFrequency='.1' numOctaves='1' seed='5'/><feColorMatrix values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1' result='p'/><feTurbulence type='turbulence' baseFrequency='.1' numOctaves='1' seed='9'/><feColorMatrix values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1' result='q'/><feBlend in='p' in2='q' mode='darken'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 0'/><feGaussianBlur stdDeviation='.7'/><feDiffuseLighting surfaceScale='1.7' diffuseConstant='.65' lighting-color='%23fff'><feDistantLight azimuth='225' elevation='50'/></feDiffuseLighting></filter><rect width='1400' height='1400' filter='url(%23a)'/></svg>"),
+    linear-gradient(160deg, #446550, #304a39);
+  background-blend-mode: normal, soft-light;
+}
+
+:host([kind='Walnut']) {
+  --wall-base: #4b2b17;
+  --wall-ink: #fff4de;
+  --wall-mark: #ffb56a;
+  --wall-light: #ffd9a433;
+}
+:host([kind='Walnut']) .wall {
+  background:
+    linear-gradient(165deg, #ffcf8a26, #0000 34%, #00000052),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='520'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.0022 .021' numOctaves='3' seed='14' result='g'/><feComponentTransfer in='g' result='r'><feFuncR type='table' tableValues='.2 .7 .28 .78 .22 .66 .3 .8 .25 .72 .3 .62 .2'/></feComponentTransfer><feColorMatrix in='r' values='.34 0 0 0 .18 .21 0 0 0 .092 .13 0 0 0 .045 0 0 0 0 1' result='w'/><feTurbulence type='fractalNoise' baseFrequency='.012 .75' numOctaves='2' seed='3'/><feColorMatrix values='0 0 0 0 .07 0 0 0 0 .03 0 0 0 0 .01 1.5 0 0 0 -.62' result='p'/><feMerge><feMergeNode in='w'/><feMergeNode in='p'/></feMerge></filter><rect width='900' height='520' filter='url(%23a)'/></svg>");
+}
+.inlay { inset: 5px; border: 1px solid #d8a75c; border-radius: 3px; box-shadow: 0 0 0 1px #1a0c04a0, inset 0 0 0 1px #1a0c0480; opacity: .8; }
+
+:host([kind='Control room']) {
+  --wall-base: #b9cfbd;
+  --wall-ink: #122019;
+  --wall-mark: #7e150d;
+  --wall-light: #fff;
+  --wall-pad: 24px 18px 20px;
+  --wall-rule: linear-gradient(#ffffffb0 0 1px, #0000 1px 6px, #0003 6px), #1c5f93;
+  --wall-rule-size: 6px;
+  --cell-art: linear-gradient(90deg, #ffffffb0 1px, #1c5f93 1px 6px, #0003 6px) 50% 0 / 7px min(100% - 22px, 106px) no-repeat;
+}
+/* The mimic line feeds a dial from above. Other controls have no top to join. */
+:host([kind='Control room']:not([data-shape='dial'])) { --cell-art: none; }
+:host([kind='Control room']) .wall {
+  background: var(--coat), linear-gradient(165deg, #cbddce, #b8ceba 45%, #a7bfab);
+  background-blend-mode: soft-light;
+}
+
+:host([kind='Darkroom']) {
+  --wall-base: #3a0806;
+  --wall-ink: #ffd9cd;
+  --wall-mark: #ffb84d;
+  --wall-light: #ff8a7038;
+}
+:host([kind='Darkroom']) .wall {
+  background:
+    radial-gradient(ellipse 60% 52% at 82% -8%, #ff5a3aa6, #c4180f70 38%, #0000 74%),
+    radial-gradient(ellipse 80% 50% at 14% 104%, #7a120c80, #0000 70%),
+    var(--coat), linear-gradient(#470a07, #190302);
+  background-blend-mode: normal, normal, soft-light;
+}
+
+:host([kind='Slate']) {
+  --wall-base: #36424a;
+  --wall-ink: #f2f7f7;
+  --wall-mark: #ffd97a;
+  --wall-light: #ffffff30;
+  --wall-pad: 20px 18px 18px;
+}
+:host([kind='Slate']) .wall {
+  /* Slate splits in shelves: noise cut into eight levels, then a fine grain. */
+  background: linear-gradient(150deg, #bfe0ea22, #0000 30%, #0000 62%, #0004), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1400'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.004 .006' numOctaves='5' seed='33'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2 0 0 0 -.5'/><feComponentTransfer><feFuncA type='discrete' tableValues='0 .14 .29 .43 .57 .71 .86 1'/></feComponentTransfer><feGaussianBlur stdDeviation='.9' result='s'/><feTurbulence type='fractalNoise' baseFrequency='.09 .16' numOctaves='4' seed='4'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .7 0 0 0 0' result='g'/><feComposite in='s' in2='g' operator='arithmetic' k2='.8' k3='.2'/><feDiffuseLighting surfaceScale='8' diffuseConstant='.65' lighting-color='%23fff'><feDistantLight azimuth='225' elevation='50'/></feDiffuseLighting></filter><rect width='1400' height='1400' filter='url(%23a)'/></svg>"),
+    linear-gradient(165deg, #46545c, #313c44 55%, #263037);
+  background-blend-mode: normal, overlay;
+}
+.drops { width: 170px; height: 34px; }
+.drops.top { top: 0; right: 0; }
+.drops.bottom { bottom: 0; left: 0; }
+
+:host([kind='Tolex']) {
+  --wall-base: #55181c;
+  --wall-ink: #fff3da;
+  --wall-mark: #ffc861;
+  --wall-light: #fff3;
+  --wall-pad: 26px 18px 24px;
+}
+:host([kind='Tolex']) .wall {
+  background: linear-gradient(160deg, #ffb08a26, #0000 36%, #0005), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='turbulence' baseFrequency='.3' numOctaves='1' seed='9' stitchTiles='stitch'/><feDiffuseLighting surfaceScale='1' diffuseConstant='.65' lighting-color='%23fff'><feDistantLight azimuth='225' elevation='50'/></feDiffuseLighting></filter><rect width='300' height='300' filter='url(%23a)'/></svg>"), #5c1a1f;
+  background-blend-mode: normal, hard-light;
+}
+.piping {
+  inset-inline: 0;
+  height: 6px;
+  background: linear-gradient(#0008, #fff0 0 0), repeating-linear-gradient(112deg, #f9e2a2 0 2.4px, #a87a2a 3.4px 4.6px, #e6bf66 5.4px 6px), #d5a94b;
+  box-shadow: 0 1px 2px #000b, 0 -1px 1px #0006;
+}
+.piping.top { top: 7px; }
+.piping.bottom { bottom: 7px; }
+
+:host([kind='Blueprint']) {
+  --wall-base: #1f528f;
+  --wall-ink: #f4f9ff;
+  --wall-mark: #ffe28f;
+  --wall-light: #ffffff40;
+  --wall-pad: 24px 24px 24px;
+}
+:host([kind='Blueprint']) .wall {
+  background:
+    linear-gradient(90deg, #0000 calc(50% - 7px), #ffffff17 calc(50% - 1px), #0002 calc(50% + 1px), #0000 calc(50% + 9px)),
+    linear-gradient(#0000 calc(48% - 7px), #ffffff17 calc(48% - 1px), #0002 calc(48% + 1px), #0000 calc(48% + 9px)),
+    repeating-linear-gradient(#ffffff2b 0 1px, #0000 1px 50px), repeating-linear-gradient(90deg, #ffffff2b 0 1px, #0000 1px 50px),
+    repeating-linear-gradient(#ffffff12 0 1px, #0000 1px 10px), repeating-linear-gradient(90deg, #ffffff12 0 1px, #0000 1px 10px),
+    linear-gradient(150deg, #ffffff14, #0000 40%, #0002), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1400'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.009 .013' numOctaves='6' seed='3'/><feColorMatrix values='.11 0 0 0 .06 .13 0 0 0 .24 .15 0 0 0 .46 0 0 0 0 1'/></filter><rect width='1400' height='1400' filter='url(%23a)'/></svg>");
+}
+.frame { inset: 7px; border: 1.5px solid #e6f3ffd0; outline: 1px solid #e6f3ff70; outline-offset: -5px; }
+
+:host([kind='Organ loft']) {
+  --wall-base: #2f1a0e;
+  --wall-ink: #fbeccb;
+  --wall-mark: #f0b45a;
+  --wall-light: #ffd99a30;
+  --wall-pad: 34px 18px 18px;
+}
+:host([kind='Organ loft']) .wall {
+  background:
+    linear-gradient(#ffcf8a1a, #0000 40%, #0006),
+    repeating-linear-gradient(90deg, #0009 0 1px, #ffdca51f 1px 2px, #0000 2px 92px),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='460' height='700'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.05 .0035' numOctaves='3' seed='6' result='g'/><feComponentTransfer in='g' result='r'><feFuncR type='table' tableValues='.1 .5 .2 .6 .18 .55 .24 .62 .16'/></feComponentTransfer><feColorMatrix in='r' values='.24 0 0 0 .115 .145 0 0 0 .062 .08 0 0 0 .034 0 0 0 0 1' result='w'/><feTurbulence type='fractalNoise' baseFrequency='.62 .018' numOctaves='2' seed='2'/><feColorMatrix values='0 0 0 0 .7 0 0 0 0 .42 0 0 0 0 .2 .9 0 0 0 -.47' result='p'/><feMerge><feMergeNode in='w'/><feMergeNode in='p'/></feMerge></filter><rect width='460' height='700' filter='url(%23a)'/></svg>");
+}
+.arcade {
+  inset: 0 0 auto;
+  height: 25px;
+  background:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='26' height='25'><path d='M0 0H26V25H23V17C23 10 18 6 13 3 8 6 3 10 3 17V25H0Z' fill='%23462611'/><path d='M3 25V17C3 10 8 6 13 3 18 6 23 10 23 17V25' fill='none' stroke='%23d9a457' stroke-width='1.3'/><path d='M4.6 25V17.4C4.6 11.6 9 7.6 13 5.2' fill='none' stroke='%23000' stroke-opacity='.7' stroke-width='1.6'/><circle cx='13' cy='14.4' r='3.1' fill='none' stroke='%23d9a457' stroke-width='1'/></svg>") 50% 0 / 26px 25px repeat-x,
+    #120803;
+  border-bottom: 2px solid #6d421f;
+  box-shadow: 0 2px 4px #000b, inset 0 2px 5px #0009;
+}
+.moulding { inset: 27px 0 0; box-shadow: inset 7px 0 6px -4px #000b, inset -7px 0 6px -4px #000b, inset 0 -7px 6px -4px #000b; }
+
+:host([kind='Comic page']) {
+  --wall-base: #f7f0dc;
+  --wall-ink: #17130f;
+  --wall-mark: #b3150c;
+  --wall-light: #fff;
+  --wall-pad: 21px 20px 22px;
+  --wall-rule: #17130f;
+  --wall-rule-size: 3px;
+  --plate: #f7f0dce6;
+}
+:host([kind='Comic page']) .wall {
+  background:
+    radial-gradient(circle, #18a4e8 32%, #0000 36%) 0 0 / 7px 7px, 
+    radial-gradient(circle, #18a4e8 32%, #0000 36%) 3.5px 3.5px / 7px 7px,
+    #f7f0dc;
+  box-shadow: inset 0 0 0 5px #fbf7ea, inset 0 0 0 8px #17130f;
+}
+:host([kind='Comic page']) .wall::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  background: radial-gradient(ellipse 88% 92% at 34% 42%, #f7f0dc 34%, #f7f0dcf2 52%, #f7f0dc00 82%);
+}
+
+:host([kind='Blacklight']) {
+  --wall-base: #120c24;
+  --wall-ink: #f3ecff;
+  --wall-mark: #5dffb4;
+  --wall-light: #a77bff40;
+  --wall-glow: .55;
+  --wall-pad: 20px 19px 20px;
+}
+:host([kind='Blacklight']) .wall {
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 112%, #7a2cff9c, #4a14b04d 45%, #0000 75%),
+    radial-gradient(ellipse 50% 40% at 8% -6%, #ff2fa04d, #0000 72%),
+    radial-gradient(circle at 50% 50%, #04020a 0 1.5px, #5a43941f 1.9px 2.2px, #0000 2.6px) 0 0 / 8px 8px,
+    radial-gradient(circle at 50% 50%, #04020a 0 1.5px, #5a43941f 1.9px 2.2px, #0000 2.6px) 4px 4px / 8px 8px,
+    linear-gradient(#1a1230, #0e0a1c);
+}
+.neon {
+  inset: 6px;
+  border-radius: 9px;
+  border: 1.6px solid #ffd9f2;
+  box-shadow: 0 0 3px #ff48b8, 0 0 9px #ff2fa0c0, inset 0 0 3px #ff48b8, inset 0 0 10px #ff2fa08f;
+  opacity: .85;
+}
+
+:host([kind='Star chart']) {
+  --wall-base: #14213f;
+  --wall-ink: #fbefd0;
+  --wall-mark: #ffcf6a;
+  --wall-light: #ffffff30;
+}
+:host([kind='Star chart']) .wall {
+  background:
+    radial-gradient(ellipse at 32% 22%, #35518d8f, #0000 62%), var(--coat), linear-gradient(160deg, #1b2c55, #0d1730);
+  background-blend-mode: normal, soft-light;
+}
+.sky { inset: 0; width: 100%; height: 100%; }
+
+:host([kind='Concrete']) {
+  --wall-base: #aca79d;
+  --wall-ink: #1a1916;
+  --wall-mark: #6b1207;
+  --wall-light: #fff8;
+  --wall-pad: 30px 20px 26px;
+}
+:host([kind='Concrete']) .wall {
+  --fit: 15px;
+  --inset: 9px;
+  background:
+    linear-gradient(97deg, #0000 58%, #5b513f26 60%, #5b513f12 64%, #0000 66%),
+    repeating-linear-gradient(#0000004a 0 1px, #ffffff59 1px 2px, #0000 2px 63px),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='480'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.012 .02' numOctaves='6' seed='31' stitchTiles='stitch' result='n'/><feDiffuseLighting in='n' surfaceScale='6' diffuseConstant='.65' lighting-color='%23fff' result='l'><feDistantLight azimuth='225' elevation='50'/></feDiffuseLighting><feTurbulence type='fractalNoise' baseFrequency='.19' numOctaves='2' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .1 0 0 0 0 .1 0 0 0 0 .09 0 0 0 -13 4.1' result='p'/><feMerge><feMergeNode in='l'/><feMergeNode in='p'/></feMerge></filter><rect width='640' height='480' filter='url(%23a)'/></svg>"),
+    linear-gradient(170deg, #bbb6ab, #a29d92);
+  background-blend-mode: normal, normal, soft-light;
+}
+
+:host([kind='Cardboard']) {
+  --wall-base: #c79d68;
+  --wall-ink: #1d140a;
+  --wall-mark: #580803;
+  --wall-light: #fff6;
+  --wall-pad: 36px 18px 18px;
+  /* Stops short of the care marks printed in the corner. */
+  --wall-rule: linear-gradient(90deg, #1d140a73 calc(100% - 68px), #0000 0);
+}
+:host([kind='Cardboard']) .wall {
+  background:
+    linear-gradient(168deg, #ffffff2e, #0000 45%, #5a37141f),
+    repeating-linear-gradient(90deg, #6b451b14 0 1px, #0000 2px 5px, #ffffff12 6px, #0000 8px),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1400'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.02 .035' numOctaves='5' seed='12'/><feColorMatrix values='.13 0 0 0 .7 .13 0 0 0 .53 .12 0 0 0 .335 0 0 0 0 1' result='b'/><feTurbulence type='fractalNoise' baseFrequency='.16 .5' numOctaves='2' seed='2'/><feColorMatrix values='0 0 0 0 .4 0 0 0 0 .25 0 0 0 0 .12 0 5 0 0 -3.1'/><feComponentTransfer result='g'><feFuncA type='linear' slope='.3'/></feComponentTransfer><feMerge><feMergeNode in='b'/><feMergeNode in='g'/></feMerge></filter><rect width='1400' height='1400' filter='url(%23a)'/></svg>");
+}
+/* The box is closed with parcel tape along the seam. */
+.flap {
+  inset: 0 0 auto;
+  height: 23px;
+  background:
+    linear-gradient(#fff7, #fff0 14% 46%, #ffffff3d 50%, #fff0 56%, #0002),
+    repeating-linear-gradient(93deg, #0000 0 23px, #ffffff1c 24px 25px, #0000 27px 61px),
+    #a8743aeb;
+  box-shadow: 0 1px 1.5px #0007, inset 0 -1px #0003;
+}
+.care { right: 12px; top: 27px; width: 52px; color: #3d2a55; opacity: .42; rotate: -1.4deg; }
+
+:host([kind='Pool tiles']) {
+  --wall-base: #a2dfe1;
+  --wall-ink: #052632;
+  --wall-mark: #96160f;
+  --wall-light: #fff;
+  --wall-pad: 18px 18px 18px;
+}
+:host([kind='Pool tiles']) .wall {
+  /* Tiles bent by one noise and lit through another. */
+  background: linear-gradient(#ffffff26, #0b6d7d1f), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1400'><defs><pattern id='t' width='16' height='16' patternUnits='userSpaceOnUse'><rect width='16' height='16' fill='%23d4f0ee'/><rect x='.7' y='.7' width='14.6' height='14.6' rx='1' fill='%2397dade'/><path d='M1.4 14V1.4H14' stroke='%23fff' stroke-opacity='.4' fill='none'/></pattern><pattern id='u' width='80' height='80' patternUnits='userSpaceOnUse'><path d='M1 1h14v14H1zM49 1h14v14H49zM17 17h14v14H17zM65 33h14v14H65zM33 33h14v14H33zM1 49h14v14H1zM49 65h14v14H49zM17 65h14v14H17z' fill='%2366c4cd' fill-opacity='.45'/><path d='M33 1h14v14H33zM65 17h14v14H65zM1 33h14v14H1zM33 65h14v14H33zM49 49h14v14H49z' fill='%23e4fbf6' fill-opacity='.35'/></pattern><filter id='w' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.012 .02' numOctaves='2' seed='5'/><feDisplacementMap in='SourceGraphic' scale='14' xChannelSelector='R' yChannelSelector='G'/></filter><filter id='c' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='turbulence' baseFrequency='.012 .018' numOctaves='2' seed='17'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 -4.2 0 0 0 1.06'/><feComponentTransfer><feFuncA type='gamma' exponent='2.8' amplitude='.8'/></feComponentTransfer><feGaussianBlur stdDeviation='.8'/></filter></defs><g filter='url(%23w)'><rect x='-30' y='-30' width='1460' height='1460' fill='url(%23t)'/><rect x='-30' y='-30' width='1460' height='1460' fill='url(%23u)'/></g><rect width='1400' height='1400' filter='url(%23c)'/></svg>");
+}
+
+:host([kind='Lacquer']) {
+  --wall-base: #100c0c;
+  --wall-ink: #fbedd0;
+  --wall-mark: #f0b34a;
+  --wall-light: #ffffff26;
+  --wall-pad: 20px 19px 20px;
+  --wall-rule: linear-gradient(90deg, #e2ab4b, #e2ab4b00);
+  --plate: #100c0cd0;
+}
+:host([kind='Lacquer']) .wall {
+  background:
+    linear-gradient(118deg, #ffffff30, #ffffff0a 17%, #0000 17.4% 44%, #ffffff10 44.4%, #0000 62%),
+    radial-gradient(ellipse at 20% 0, #2a1211, #0000 60%), #0e0a0a;
+  box-shadow: inset 0 0 0 4px #7d1710, inset 0 0 0 5px #e2ab4b, inset 0 0 12px 5px #000;
+}
+.waves { right: 0; bottom: 0; width: min(74%, 420px); }
+
+:host([kind='Workstation']) {
+  --wall-base: #bdbbaf;
+  --wall-ink: #1b1c1c;
+  --wall-mark: #073d47;
+  --wall-light: #fff;
+  --wall-pad: 32px 20px 20px;
+}
+:host([kind='Workstation']) .wall {
+  background: var(--coat), linear-gradient(165deg, #cbc9bd, #bab8ab 50%, #a9a79b);
+  background-blend-mode: soft-light;
+  box-shadow: inset 2px 2px 1px #fffb, inset -2px -2px 2px #0005, inset 0 0 0 1px #0004;
+}
+.vents {
+  inset: 8px 14px auto;
+  height: 11px;
+  background: repeating-linear-gradient(90deg, #4a4942 0 1.5px, #23231f 1.5px 5px, #fff9 5px 6px, #0000 6px 10px);
+  mask: linear-gradient(90deg, #000 calc(100% - 118px), #0000 0);
+}
+
+:host([kind='Sandstone']) {
+  --wall-base: #d2ae78;
+  --wall-ink: #2c1804;
+  --wall-mark: #6a1706;
+  --wall-light: #fff2cf;
+  --wall-pad: 27px 16px 27px;
+}
+:host([kind='Sandstone']) .wall {
+  background:
+    linear-gradient(155deg, #fff0c44d, #0000 42%, #7a4a1a33),
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='560' height='480'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='fractalNoise' baseFrequency='.02 .07' numOctaves='6' seed='19' stitchTiles='stitch'/><feDiffuseLighting surfaceScale='5' diffuseConstant='.65' lighting-color='%23fff'><feDistantLight azimuth='225' elevation='50'/></feDiffuseLighting></filter><rect width='560' height='480' filter='url(%23a)'/></svg>"),
+    #d6b27c;
+  background-blend-mode: normal, soft-light;
+}
+.frieze {
+  inset-inline: 0;
+  height: 18px;
+  border-block: 1px solid #6b431680;
+  box-shadow: 0 1px #fff2cf90, inset 0 1px #fff2cf60;
+  background: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='20' height='16'><g fill='none' stroke-width='1.5'><path d='M-1 6.6L5 2.6 10 6.6 15 2.6 21 6.6M-1 11.6L5 7.6 10 11.6 15 7.6 21 11.6' stroke='%23fff2cf' transform='translate(.7 1)'/><path d='M-1 6.6L5 2.6 10 6.6 15 2.6 21 6.6M-1 11.6L5 7.6 10 11.6 15 7.6 21 11.6' stroke='%235e3a12'/></g></svg>") 50% 50% / 20px 16px repeat-x;
+}
+.frieze.top { top: 4px; }
+.frieze.bottom { bottom: 4px; }
+
+:host([kind='Capsule']) {
+  --wall-base: #535c59;
+  --wall-ink: #fbfcf8;
+  --wall-mark: #ffde6e;
+  --wall-light: #fff3;
+  --wall-pad: 26px 22px 24px;
+  --wall-rule: color-mix(in srgb, #fbfcf8 78%, transparent);
+  --wall-rule-size: 1.5px;
+}
+:host([kind='Capsule']) .wall {
+  background: var(--coat), linear-gradient(170deg, #5e6862, #525b58 50%, #474f4c);
+  background-blend-mode: soft-light;
+}
+
+@media (forced-colors: active) {
+  .wall { display: none; }
+  :host { --wall-ink: CanvasText; color: CanvasText; }
+}
+@media print {
+  .wall { print-color-adjust: exact; }
+}

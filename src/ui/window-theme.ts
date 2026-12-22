@@ -24,7 +24,7 @@ export const appearanceKeys = [
   'tipOpacity',
   'tipSize',
 ] as const satisfies readonly (keyof Settings)[]
-const appearance = new Set<keyof Settings>(appearanceKeys)
+const appearance = new Set<keyof Settings>([...appearanceKeys, 'macroLook'])
 
 /** These CSS-only edits can leave a frozen canvas untouched. */
 export function appearanceOnly(patch: Partial<Settings>) {

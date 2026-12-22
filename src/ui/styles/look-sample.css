@@ -1,0 +1,57 @@
+/* A panel at its natural size, drawn smaller. Set --scale and the size of
+   the picture follows. */
+:host {
+  --scale: .58;
+  --wide: 264px;
+  --high: 156px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: calc(var(--wide) * var(--scale));
+  height: calc(var(--high) * var(--scale));
+  overflow: hidden;
+  border-radius: 5px;
+  pointer-events: none;
+  contain: strict;
+}
+:host([only]) { --scale: .6; --wide: 140px; --high: 76px; }
+panel-surface {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--wide);
+  height: var(--high);
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+  color: var(--wall-ink);
+  --throw: 84px;
+  --dial: 66px;
+}
+/* Leave the hardware along the top of a panel in view. */
+[kind='Organ loft'] { padding-top: 26px; }
+[kind='Cardboard'] { padding-top: 18px; }
+[kind='Workstation'] { padding-top: 14px; }
+[bare] { padding: 0; }
+div { display: grid; justify-items: center; align-content: center; gap: 5px; min-width: 0; }
+.upright div { grid-auto-flow: row; }
+.upright label-strip, .upright b { order: 1; }
+.level { grid-auto-flow: row; }
+.level { align-content: center; gap: 4px; }
+.level div { width: 206px; justify-items: start; gap: 1px; }
+.level control-face, .level i { width: 100%; }
+:host([only]) :is(.level control-face, i) { width: 116px; }
+:host([only]) .upright { --throw: 66px; }
+:host([only]) .dial { --dial: 58px; }
+b { font: 500 14px/1.2 var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif; }
+/* The plain slider. */
+i {
+  height: 14px;
+  background:
+    radial-gradient(circle at 50%, var(--wall-ink) 6px, #0000 6.6px) calc(var(--at) * (100% + 14px) - 7px) 0 / 14px 14px no-repeat,
+    linear-gradient(90deg, var(--wall-ink) calc(var(--at) * 100%), color-mix(in srgb, var(--wall-ink) 34%, transparent) 0) 0 50% / 100% 3px no-repeat;
+}
+@media (forced-colors: active) {
+  :host { display: none; }
+}
