@@ -1543,13 +1543,15 @@ try {
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
   assert.equal(await slides.locator('tour-sequence .clip').count(), 3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
-  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
+  // Files leave out Rock spray when it is off, as they did before it existed.
+  const filed = JSON.parse(JSON.stringify(tour, (key, value) => key === 'rockSpray' && !value ? undefined : value))
+  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   const fileEvent = page.waitForEvent('download')
   await slides.getByRole('button', { name: 'Download JSON' }).click()
   const tourFile = await fileEvent
   assert.match(tourFile.suggestedFilename(), /WaterfallSim-tour-[0-9]+\.json$/)
   const rawTour = await readFile(await tourFile.path())
-  assert.deepEqual(JSON.parse(rawTour.toString()), tour)
+  assert.deepEqual(JSON.parse(rawTour.toString()), filed)
   const fileSelector = page.waitForEvent('filechooser')
   await slides.getByRole('button', { name: 'Open JSON' }).click()
   const fileInput = await fileSelector
@@ -1561,7 +1563,7 @@ try {
   await slides.locator('input[type=file]').setInputFiles(packedTour(rawTour))
   await slides.getByText(/Opened “My tour”/).waitFor()
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
-  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
+  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   await page.setViewportSize({ width: 320, height: 568 })
   assert.ok(
     await slides.locator('.transfer').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
