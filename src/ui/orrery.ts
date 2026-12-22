@@ -199,16 +199,16 @@ export class OrreryStudio extends SkyPanel {
     return html`
       ${this.panel('planet', this.placed, html`
         ${this.place('planet')}
-        ${this.phases ? this.knob('planetPhase', 'Planet phase') : nothing}
-        ${this.orbit ? nothing : this.pair('rotation', 'worldFlattening', 'Rotation', 'Flattening')}
+        ${this.orbit ? nothing : html`${this.knob('planetPhase', 'Planet phase')}${this.pair('rotation', 'worldFlattening', 'Rotation', 'Flattening')}`}
       `, bodyStates(s).planet.visible ? '' : 'Radius off')}
       ${this.panel('surface', 'Surface', html`
         ${this.control('planetType')}
         ${this.rails(['worldPower', 'planetLight', 'worldHue', 'worldTint', 'worldNight'])}
-        ${this.orbit ? html`${this.knob('rotation', 'Globe rotation')}${this.knob('worldFlattening')}` : nothing}
+        ${this.orbit && this.phases ? this.knob('planetPhase', 'Planet phase') : nothing}
       `)}
       <div class="more">
-        <settings-details heading="Globe">${this.rails(['earthLongitude', 'earthTilt', 'earthClouds', 'earthLights'])}</settings-details>
+        <settings-details heading="Globe">${this.orbit ? html`${this.knob('rotation', 'Globe rotation')}${this.knob('worldFlattening')}` : nothing}
+          ${this.rails(['earthLongitude', 'earthTilt', 'earthClouds', 'earthLights'])}</settings-details>
         <settings-details heading="Atmosphere">${this.rails(clouds.slice(0, 4))}</settings-details>
         <settings-details heading="Clouds">${this.rails(clouds.slice(4))}</settings-details>
         <settings-details heading="Rings">${this.rails(rings)}</settings-details>
