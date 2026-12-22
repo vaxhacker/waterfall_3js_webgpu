@@ -298,6 +298,10 @@ async function checkAppList(root, page) {
   assert.equal(await about.count(), 0, 'The grid is the default')
   await view('List with descriptions').click()
   assert.equal(await about.count(), count)
+  // The description is already in aria-description. Keep the option name stable in both layouts.
+  const sun = dialog.getByRole('option', { name: 'SunO)))', exact: true })
+  assert.equal(await sun.count(), 1)
+  assert.ok((await sun.getAttribute('aria-description')).includes(await sun.locator('.about').textContent()))
   assert.deepEqual(await order(), ids)
   assert.ok((await about.allTextContents()).every((text) => text.length > 12))
   for (const [width, height, tallest] of [[1600, 900, 32], [1100, 800, 68], [820, 700, 68], [420, 800, 72]]) {

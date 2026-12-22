@@ -300,7 +300,7 @@ export class InstrumentMenu extends LitElement {
       ${id === 'suno' ? html`<suno-mark></suno-mark>`
         : id === 'color' ? html`<kolors-mark .scope=${this.scope}></kolors-mark>`
         : html`<span class="name">${appDirectory[id].title}</span>`}
-      ${this.view === 'list' ? html`<span class="about">${appNotes[id].use}</span>` : nothing}
+      ${this.view === 'list' ? html`<span class="about" aria-hidden="true">${appNotes[id].use}</span>` : nothing}
       ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
       </div>
