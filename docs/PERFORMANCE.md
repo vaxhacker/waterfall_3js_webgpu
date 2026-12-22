@@ -288,6 +288,28 @@ Replay improved in this pair. The first opening was slower, and two later hold f
 
 ## Startup and previews
 
+### A desktop start after preview 36
+
+Compiling shaders takes most of a first visit. The page now loads its [shaders in a file of their own](../src/first-pipelines.ts) and starts compiling when the graphics device is ready, before the app arrives. Each pipeline gets a [module with only the code it uses](../src/gpu/shader-source.ts), and the opening scene's own effects compile beside the shared passes. Before this the first frame built six pipelines one after another. Scene copies, tour copies and search indexes are [built when first read](../src/sim/once.ts). The [instrument editors](../src/ui/instrument-studios.ts), about a quarter of the app, load behind the opening.
+
+Medians of five interleaved visits per build, with quartiles in brackets, on an RTX 4090 in headless Chrome 154 at 1280 × 720. A first visit had an empty browser and driver cache. The laptop rows slow the network to 24 Mbit/s and the processor by four, not the graphics card. The machine was busy with other work and had four cores to give, so compare the columns and not the seconds.
+
+| Milestone | Before | After |
+| --- | ---: | ---: |
+| First visit, app code has run | 1.8 s (1.7–1.9) | 0.7 s (0.5–0.9) |
+| First visit, first frame finished | 39.7 s (34.2–47.0) | 31.0 s (22.4–33.3) |
+| Return visit, first frame finished | 9.0 s (8.8–12.0) | 4.6 s (4.4–6.0) |
+| Laptop, first visit, app code has run | 6.1 s (5.7–6.1) | 2.8 s (2.6–2.8) |
+| Laptop, first visit, first frame finished | 39.8 s (32.6–43.6) | 24.6 s (24.4–35.5) |
+| Laptop, return visit, first frame finished | 14.5 s (10.9–16.2) | 6.4 s (6.1–7.5) |
+| Laptop, first visit, longest main-thread task | 4.5 s | 1.8 s |
+
+Script for a first visit stays at 2.9 MB compressed. About half a megabyte of it no longer holds up the start. Requested textures and buffers peak at 694 MB in both builds, and at 656 MB before the first frame.
+
+Phones, tablets and software adapters start compiling when they did before. An iPhone or iPad still compiles one pass at a time. The [phone test](../tests/mobile-start.test.mjs) requests the same 68.9 and 77.6 MiB for a first frame as before. Phones fetch the instrument editors after the first frame.
+
+### Earlier startup measurements
+
 The [earlier startup measurements](GUIDE.md#measurements-during-development) used Chrome 154 with SwiftShader at 384 × 216. Those single runs preceded the current scene set. First submission moved from 1,049 to 1,107 ms. The first queue completion moved from 13,577 to 11,731 ms and the first twelve material layers from 84,216 to 45,218 ms. Detailed assets finished earlier while initial submission was slightly slower.
 
 A cold 1.1 run in Chrome 154.0.8037.57 used SwiftShader at 384 × 216. The first content paint arrived at **252 ms**. The first WebGPU submission arrived at **1,088 ms**, and its queue notification at **16,159 ms**. The next four submissions advanced the simulation clock. The landscape worker reported ready at 16,483 ms and the first twelve material layers at 49,802 ms. The run made one geometry request and zero canvas readbacks. Resource requests initiated by the first submit totaled 4,060,205 encoded bytes. The longest recorded main-thread task was 271 ms.
