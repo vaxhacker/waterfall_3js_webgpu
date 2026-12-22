@@ -317,7 +317,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 ![Six Quick settings, search and pinned Favorites](../renders/Quick.webp)
 
-Press **Y** for [Explorer](PARAMETERS.md#explorer). **This scene** shows the same controls as Quick. **All** includes the rest. Pin a setting to share it with Simulation or add your own tags. **Changed** compares the current values with the scene you loaded.
+Press **Y** for [Explorer](PARAMETERS.md#explorer). Everything is in one tree, from **This scene**, which shows the same controls as Quick, down to every single setting. Pin a setting to share it with Simulation or add your own tags. **Changed** compares the current values with the scene you loaded.
 
 **Simulation → Quick** lists the settings that make this scene different, including mapped controls. Search by setting name or option across every tab. Pin the controls you use to keep them in **Favorites** across scenes. Each advanced group opens on demand. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 

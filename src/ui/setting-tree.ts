@@ -1,7 +1,7 @@
 import { legacyColorKey } from '../sim/material-edits'
 import { channelIds, trackName } from '../sim/insert-design'
 import { macroKeys } from '../sim/macro-dials'
-import { unassignedMacro } from '../sim/macros'
+import { macroLabel, unassignedMacro } from '../sim/macros'
 import { defaults, type Settings } from '../sim/settings'
 import { isField } from './catalog'
 import type { Field } from './fields'
@@ -20,6 +20,11 @@ export interface SettingFolder<P extends string = string> extends TreeNode {
   readonly children: readonly SettingFolder<P>[]
   readonly fields: readonly Field[]
   readonly pieces: readonly FolderPlace<P>[]
+  /** Settings to name right under this folder. They are its `fields`, or the
+   * ones its pieces draw. */
+  readonly named: readonly Field[]
+  /** The pieces of the folder above draw this one as a section of theirs. */
+  readonly inner?: boolean
   /** An effect that is not in its mixer chain. One row stands for it. */
   readonly unused?: Field
 }
@@ -82,36 +87,71 @@ function draft(): Draft {
       folder = next
     }
     // Keep the order of the controls in their own window where it is known.
-    const known = settingLocations[path]?.split(' ') ?? []
-    const at = new Map(known.map((key, i) => [key, i]))
-    folder.fields.push(...fields.sort((a, b) => (at.get(a) ?? known.length) - (at.get(b) ?? known.length)))
+    folder.fields.push(...inOrder(path, fields))
   }
   return root
+}
+
+// A folder can also show a few settings that live somewhere else, such as
+// the liquid, which belongs to an app.
+const guests = new Map<string, Field[]>()
+function invite(key: string, path: string) {
+  if (!isField(key) || legacyColorKey(key) || placeOf(key) === path) return
+  const list = guests.get(path)
+  if (list) list.push(key)
+  else guests.set(path, [key])
+}
+for (const [path, keys] of Object.entries(settingLocations)) for (const key of keys.split(' ')) invite(key, path)
+for (const [key, paths] of Object.entries(otherLocations)) for (const path of paths) invite(key, path)
+
+/** Settings in the order of their controls, as far as it is known. */
+function inOrder(path: string, fields: readonly Field[]) {
+  const known = settingLocations[path]?.split(' ') ?? []
+  const at = new Map(known.map((key, i) => [key, i]))
+  return [...fields].sort((a, b) => (at.get(a) ?? known.length) - (at.get(b) ?? known.length))
 }
 
 const sum = (folders: readonly SettingFolder[]) => folders.reduce((n, folder) => n + (folder.count ?? 0), 0)
 
 function listed<P extends string>({ id, label, fields, children }: Draft): SettingFolder<P> {
   const inside = [...children.values()].map((child) => listed<P>(child))
-  return { id, label, fields, pieces: [], children: inside, filled: !!fields.length, count: fields.length + sum(inside) }
+  return { id, label, fields, named: fields, pieces: [], children: inside, filled: !!fields.length, count: fields.length + sum(inside) }
 }
 const countAll = (item: Draft): number => [...item.children.values()].reduce((n, child) => n + countAll(child), item.fields.length)
-// A folder can also show a few settings that live somewhere else.
-const guests = (id: string) => Object.values(otherLocations).filter((paths) => paths.some((path) => within(path, id))).length
+const unique = (keys: readonly Field[]) => [...new Set(keys)]
+const allNamed = (folder: SettingFolder): readonly Field[] => [...folder.named, ...folder.children.flatMap(allNamed)]
 
-/** A Simulation place keeps the panel's folders. What they hold deeper down
- * is already a disclosure inside the folder, so the tree stops there. */
+/** A section inside a Simulation folder. On its own it is a list of settings. */
+function inner<P extends string>(id: string, label: string, found: Draft | undefined): SettingFolder<P> {
+  const named = inOrder(id, unique([...(found?.fields ?? []), ...(guests.get(id) ?? [])]))
+  // A section can consist of nothing but guests.
+  const start = id + separator
+  const labels = new Set(found?.children.keys())
+  for (const path of guests.keys()) {
+    const [name] = path.startsWith(start) ? path.slice(start.length).split(separator) : []
+    if (name) labels.add(name)
+  }
+  const children = [...labels].map((name) => inner<P>(start + name, name, found?.children.get(name)))
+  const folder = { id, label, fields: named, named, pieces: [], children, filled: !!named.length, inner: true }
+  return { ...folder, count: unique(allNamed(folder)).length }
+}
+
+/** A Simulation place keeps the panel's folders and the controls drawn there.
+ * Sections inside a folder are folders of the tree as well. */
 function simulation<P extends string>(item: Draft, pieces: readonly FolderPlace<P>[]): SettingFolder<P> {
   const titled = pieces.filter(({ folder }) => folder)
   const children = titled.map((piece): SettingFolder<P> => {
-    const found = item.children.get(piece.folder)
-    return { id: item.id + separator + piece.folder, label: piece.folder, fields: [], pieces: [piece], children: [], filled: true,
-      count: (found ? countAll(found) : 0) + guests(item.id + separator + piece.folder) }
+    const folder = inner<P>(item.id + separator + piece.folder, piece.folder, item.children.get(piece.folder))
+    return { ...folder, fields: [], pieces: [piece], filled: true, inner: false }
   })
   // A breadcrumb such as “Fluid › Kool-Aid” names a condition, not a folder.
   // Its controls are among the untitled ones.
   const loose = pieces.filter(({ folder }) => !folder)
-  return { id: item.id, label: item.label, fields: [], pieces: loose, children, filled: !!loose.length, count: countAll(item) }
+  const titles = new Set(titled.map(({ folder }) => folder))
+  const own = (at: Draft): Field[] => [...at.fields, ...[...at.children.values()].flatMap(own)]
+  const named = inOrder(item.id, unique([...item.fields,
+    ...[...item.children.values()].filter(({ label }) => !titles.has(label)).flatMap(own), ...(guests.get(item.id) ?? [])]))
+  return { id: item.id, label: item.label, fields: [], named, pieces: loose, children, filled: !!loose.length, count: countAll(item) }
 }
 
 function strips<P extends string>(folder: SettingFolder<P>): SettingFolder<P> {
@@ -127,11 +167,26 @@ function withoutUnused<P extends string>(mixer: SettingFolder<P>, s: Settings): 
     const devices = strip.children.map((device): SettingFolder<P> => {
       const first = device.fields[0]
       if (!first || !missingInsert(s, first)) return device
-      return { id: device.id, label: device.label, note: 'not in use', fields: [], pieces: [], children: [], unused: first }
+      return { id: device.id, label: device.label, note: 'not in use', fields: [], named: [], pieces: [], children: [], unused: first }
     })
     return { ...strip, children: devices, count: strip.fields.length + sum(devices) }
   })
   return { ...mixer, children, count: sum(children) }
+}
+
+/** Every tree with the same pieces has the same folders. Lay them out once. */
+const laidOut = new WeakMap<FolderTitles<string>, readonly SettingFolder[]>()
+function layOut<P extends string>(pieces: FolderTitles<P>) {
+  const tops = [...draft().children.values()]
+  const folders = tops.sort((a, b) => rank(a.label) - rank(b.label)).map((top) => {
+    const own = pieces.get(top.label)
+    if (own?.some(({ place }) => place === top.label)) return simulation(top, own)
+    const folder = listed<P>(top)
+    const placed = top.label === 'Mixer' ? strips(folder) : folder
+    return own ? { ...placed, pieces: own, filled: true } : placed
+  })
+  laidOut.set(pieces, folders)
+  return folders
 }
 
 /** Only the mixer and macro folders depend on the active scene. */
@@ -144,14 +199,7 @@ export class SettingTree<P extends string> {
   /** `pieces` lists what the Simulation panel draws for each place. A place
    * can also borrow a piece, such as the button that opens Input. */
   constructor(pieces: FolderTitles<P>) {
-    const tops = [...draft().children.values()]
-    this.folders = tops.sort((a, b) => rank(a.label) - rank(b.label)).map((top) => {
-      const own = pieces.get(top.label)
-      if (own?.some(({ place }) => place === top.label)) return simulation(top, own)
-      const folder = listed<P>(top)
-      const placed = top.label === 'Mixer' ? strips(folder) : folder
-      return own ? { ...placed, pieces: own, filled: true } : placed
-    })
+    this.folders = (laidOut.get(pieces) as readonly SettingFolder<P>[] | undefined) ?? layOut(pieces)
   }
   /** Preserve node identity through ordinary edits and modulation frames. */
   nodes(s: Settings) {
@@ -159,14 +207,15 @@ export class SettingTree<P extends string> {
     this.previous = s
     const chain = (['Master', ...channelIds] as const).map((id) => stripEffects(s, id).join()).join('|')
     const assigned = macroKeys.filter((key) => !unassignedMacro(s, key))
-    const layout = `${chain}|${assigned.join()}`
+    const names = assigned.map((key) => macroLabel(s, key))
+    const layout = JSON.stringify([chain, assigned, names])
     if (layout !== this.layout) {
       this.layout = layout
       this.current = this.folders.map((folder) => {
         if (folder.label === 'Mixer') return withoutUnused(folder, s)
         if (folder.label !== 'Macros') return folder
         const fields = folder.fields.filter((key) => !unassignedMacro(s, key))
-        return { ...folder, fields, filled: !!fields.length, count: fields.length + sum(folder.children) }
+        return { ...folder, fields, named: fields, filled: !!fields.length, count: fields.length + sum(folder.children) }
       })
     }
     return this.current

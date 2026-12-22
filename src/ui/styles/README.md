@@ -8,7 +8,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Glass, control defaults, type and keyboard focus | [Foundation](../foundation.ts), [base](base.css) and [focus](focus.css) |
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css) and [disclosures](settings-details.css) |
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
-| Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
+| Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [value and marks in a row](setting-brief.css), [breadcrumb](crumb-trail.css), [column splitter](column-splitter.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 
 ## Add a settings panel
@@ -44,11 +44,13 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 
 ## Reuse the pieces of Explorer
 
-[Explorer](../settings-explorer.ts) only arranges these. Each takes properties, reports events and stores nothing.
+[Explorer](../settings-explorer.ts) only arranges these. Each takes properties, reports events and stores nothing. [explorer-place](../explorer-place.ts) remembers the folder, the open branches and the widths.
 
-- [TreeView](../tree-view.ts) knows no settings. Give it `nodes`, the `expanded` ids and a slot named after each open node that has a body. Set `paged` on a small screen to show one level at a time. It owns the arrow keys, Home, End, `*` and typing a name, but only while a row has focus.
+- [TreeView](../tree-view.ts) knows no settings. Give it `nodes`, the `expanded` ids and a slot named after each open node that has a body. By default a click opens a node. With `picks` a click chooses it instead, for content that shows elsewhere, and only the arrow opens it. `detail` draws the end of a row. Long trees are built as they scroll. It owns the arrow keys, Home, End, `*` and typing a name, but only while a row has focus.
 - [SearchField](../search-field.ts), [TagChips](../tag-chips.ts), [TagEditor](../tag-editor.ts) and [TagManager](../tag-manager.ts) work with plain text. [TagFilters](../tag-filters.ts) counts scenes unless you set `noun`. [TagShelf](../tag-shelf.ts) puts the filter and the manager together.
-- [SettingRow](../setting-row.ts) is the usual control with its path, tags and change. [SettingList](../setting-list.ts) builds long lists of them as they scroll. [SettingsFolders](../settings-folders.ts) is the whole tree with those controls inside, without search or tabs.
+- [SettingRow](../setting-row.ts) is the usual control with its path, tags and change. [SettingList](../setting-list.ts) builds long lists of them as they scroll. [SettingFolder](../setting-folder.ts) is the controls of one folder. [SettingsFolders](../settings-folders.ts) adds those of the folders inside it, each under a heading.
+- [CrumbTrail](../crumb-trail.ts) is a path of buttons and [ColumnSplitter](../column-splitter.ts) a line to drag or move with the arrow keys. Neither knows about settings, and the owner keeps the width.
+- [SettingBrief](../setting-brief.ts) is a value with its marks in one line. It reads a [SettingFeed](../setting-feed.ts), so a value that moves every frame updates that row and not the tree. [ExplorerTree](../explorer-nodes.ts) makes the rows.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
 - [SimulationPanel.folders](../simulation-folders.ts) holds the content of every Simulation folder. The side panel and Explorer both draw from it, so add a control there and not in `inspector.ts`.
 

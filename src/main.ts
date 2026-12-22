@@ -2188,6 +2188,23 @@ export class CascadeLab extends LitElement {
             @choose-tour-scene=${this.draftScene}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>
         </studio-window>` : nothing)}
+      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="explorer" heading="Explorer"
+          @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
+          .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
+          @dismiss=${this.toggleExplorer} ?hidden=${cover}>
+          <settings-explorer .base=${this.editable} .origin=${loaded}
+            .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
+            .floodMonitor=${sim} .paused=${sim.paused}
+            @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
+            @open-instrument=${this.showInstrument}
+            @open-macros=${this.openMacros} @open-mixer=${this.openMixer}
+            @restart-recipe=${this.restartRecipe}
+            @test-splash=${this.testSplash} @test-skip=${this.testSkip}
+            @reset-patterns=${this.resetPatterns} @hearth-action=${this.hearthAction}
+            @play-tour=${this.startTour} @upstream=${this.goUpstream}
+            @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
+          </settings-explorer>
+        </studio-window>` : nothing)}
       <slot name="launch" class=${this.error || !lab.ready ? 'loading' : nothing}></slot>
       ${
         this.hiddenUI
@@ -2255,23 +2272,6 @@ export class CascadeLab extends LitElement {
                       >`
                     : nothing
                 )}
-                ${cache(this.explorerOpen && !this.presenting ? html`<studio-window id="explorer" heading="Explorer"
-                    @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
-                    .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
-                    @dismiss=${this.toggleExplorer} ?hidden=${cover}>
-                    <settings-explorer .base=${this.editable} .origin=${loaded}
-                      .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
-                      .floodMonitor=${sim} .paused=${sim.paused}
-                      @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
-                      @open-instrument=${this.showInstrument}
-                      @open-macros=${this.openMacros} @open-mixer=${this.openMixer}
-                      @restart-recipe=${this.restartRecipe}
-                      @test-splash=${this.testSplash} @test-skip=${this.testSkip}
-                      @reset-patterns=${this.resetPatterns} @hearth-action=${this.hearthAction}
-                      @play-tour=${this.startTour} @upstream=${this.goUpstream}
-                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
-                    </settings-explorer>
-                  </studio-window>` : nothing)}
                 ${
                   this.colorOpen && !this.presenting ? html`<studio-window id="color" .heading=${appDirectory.color.title}
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}

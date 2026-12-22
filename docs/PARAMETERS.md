@@ -6,17 +6,25 @@ The two layouts below are proposals. This revision changes names, help and searc
 
 ## Explorer
 
-Press **Y** to open Explorer beside Simulation. **This scene** shares its controls with Quick. **All** lets you explore the folders at the full width of the window. On a phone, open one folder at a time. Select **All** during a search to return to the folders.
+Press **Y** to open Explorer beside Simulation. It is one tree. **This scene**, **Changed**, **Favorites** and **Tags** come first, then a folder for every part of the scene, and each opens down to single settings. A setting shows its value, a dot if you changed it, a pin if it is a favorite, and a mark if an LFO or the sidechain moves it. A folder shows how many settings inside it changed.
+
+Choose a folder to see its controls beside the tree, grouped by the folders inside it. Choose a setting to go straight to its control. The arrow, or a double click, only opens a branch. **Expand all below** opens every folder under the one you chose, and **Collapse all** closes the tree. The path above the controls leads back up.
+
+A wide window also shows details of the setting in use. Drag the lines between the columns to resize them, or double-click one for its usual width. In a narrower window, press a setting’s name to open its details below. On a phone the tree has the whole width, and a setting opens its control under its name. **All controls together** holds everything in a folder, including its pictures and tools.
+
+Explorer opens where you left it, with the same folder, open branches and column widths. This browser keeps them apart from your scenes. With the keyboard, use the arrow keys, Home, End, Enter, or type a name.
+
+**Search** covers every setting. The tree shows how many matches each folder has. Choose a folder to see only its matches, and **All results** to see the rest again.
 
 **Favorites** uses your Simulation pins. Add tags beside a setting and filter by any combination of tags. The browser stores them by setting key, so they follow a setting when it moves. Removing the last use of a tag also clears that filter. Arrow keys stay inside Explorer while its controls have focus.
 
-**All → Macros** lists only the sliders connected to settings in this scene. Press **K** to edit the connections in Scene macros. An empty slot keeps its name and shows **Assign slider…**. Choose a setting to restore the fader and its saved pins and tags.
+**Macros** lists only the sliders connected to settings in this scene. Press **K** to edit the connections in Scene macros. An empty slot keeps its name and shows **Assign slider…**. Choose a setting to restore the fader and its saved pins and tags.
 
 Search groups controls for a missing mixer effect under one **not in use** link per channel and effect. Follow it to preview the effect in Mixer. Choose the effect in **Add effect** to put it in the chain. Its sliders then appear in search. Removing it preserves its settings and pins for later.
 
 **Changed** compares edits with the loaded scene. Use **Reset** beside a setting or **Reset all** for the whole scene, including macro assignments, macro presets and effect order. In A/B mix, each side keeps its own comparison point. If the page reloads during a mix, each side uses its own preset as the reference. Canceling a restored mix uses the original scene’s preset.
 
-`node tests/explorer.mjs` checks settings access, tags, filters, search, pins and resets in Chrome. The window suite also checks keyboard navigation and session restore through the app.
+`node tests/explorer.mjs` checks the tree, columns, settings access, tags, filters, search, pins and resets in Chrome. The window suite also checks keyboard navigation and session restore through the app.
 
 ## Why “Audio input & sidechain”
 

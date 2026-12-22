@@ -1,0 +1,83 @@
+import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import type { Settings } from '../sim/settings'
+import type { Folder } from './explorer-nodes'
+import { SettingsPanel, type Field } from './fields'
+import type { FloodMonitor } from './flood'
+import { revealSetting } from './reveal'
+import { SettingList } from './setting-list'
+import type { SettingChange } from './setting-row'
+import './simulation-folders'
+import controlStack from './styles/control-stack.css'
+
+/** The controls of one folder: the pieces the Simulation panel draws for it,
+ * a list of settings, or both. It ignores live values while out of view.
+ *
+ * @fires everything the controls inside do
+ */
+export class SettingFolderView extends SettingsPanel {
+  static override properties: PropertyDeclarations = {
+    folder: { attribute: false },
+    base: { attribute: false },
+    tags: { attribute: false },
+    changes: { attribute: false },
+    floodMonitor: { attribute: false },
+    paused: { type: Boolean },
+  }
+  static override styles = [...super.styles, controlStack]
+  declare folder: Folder
+  /** Authored values. `settings` adds automation. */
+  declare base: Settings
+  declare tags: ReadonlyMap<string, readonly string[]>
+  declare changes: ReadonlyMap<Field, SettingChange>
+  declare floodMonitor?: FloodMonitor | undefined
+  declare paused: boolean
+  private near = true
+  private stale = false
+  private readonly watch = new IntersectionObserver((entries) => {
+    this.near = !!entries.at(-1)?.isIntersecting
+    if (!this.near || !this.stale) return
+    this.stale = false
+    this.requestUpdate()
+  })
+
+  constructor() {
+    super()
+    this.tags = new Map()
+    this.changes = new Map()
+    this.paused = false
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.watch.observe(this)
+  }
+  override disconnectedCallback() {
+    this.watch.disconnect()
+    super.disconnectedCallback()
+  }
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    if (this.hasUpdated && !this.near && changed.size === 1 && changed.has('settings')) {
+      this.stale = true
+      return false
+    }
+    return super.shouldUpdate(changed)
+  }
+  /** Focus the control of a setting. A folder can leave one out until another
+   * setting asks for it. Then this returns false. */
+  async reveal(field: Field) {
+    await this.updateComplete
+    for (const body of this.renderRoot.querySelectorAll<SettingsPanel>('simulation-folder, setting-list')) {
+      if (body instanceof SettingList && !(await body.show(field))) continue
+      if (await revealSetting(body, field)) return true
+    }
+    return false
+  }
+  protected override render() {
+    const { settings, base, pins, tags, changes } = this
+    const { pieces, fields } = this.folder
+    return html`${pieces.map(({ place, folder }) => html`<simulation-folder .place=${place} .folder=${folder} .settings=${settings}
+        .base=${base} .pins=${pins} .floodMonitor=${this.floodMonitor} .paused=${this.paused}></simulation-folder>`)}
+      ${fields.length ? html`<setting-list located .fields=${fields} .settings=${settings} .pins=${pins}
+        .tags=${tags} .changes=${changes}></setting-list>` : nothing}`
+  }
+}
+customElements.define('setting-folder', SettingFolderView)
