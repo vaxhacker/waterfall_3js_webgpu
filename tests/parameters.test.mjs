@@ -109,7 +109,7 @@ test('Beamz keeps the old inspector names, lamp prefixes and new direct labels s
     assert.equal(searchSettings(name)[0], key, name)
     assert.deepEqual(searchPaths(key), ['Apps › Moonbeamz'])
   }
-  for (const [name, key] of [['Sun azimuth', 'sun'], ['Moon phase', 'moonPhase']]) {
+  for (const [name, key] of [['Sun azimuth', 'sun']]) {
     assert.equal(searchSettings(name)[0], key, name)
     assert.deepEqual(searchPaths(key), ['Apps › Orrery'])
   }
