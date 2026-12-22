@@ -1,0 +1,22 @@
+:host { display: block; min-width: 0; }
+svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 4px 4px #0009); }
+.case { stroke: #2a190b; stroke-width: 1; }
+.track { fill: none; stroke: #3a2614; stroke-width: 1; }
+.major { stroke: #2b1a0c; stroke-width: 1.8; }
+.minor { stroke: #5a4024; stroke-width: .8; }
+text { font: 11.5px Georgia, "Times New Roman", serif; fill: #2b1a0c; text-anchor: middle; }
+.caption { font-size: 10.5px; letter-spacing: .16em; }
+rect { fill: #1b1220; stroke: #6d4c22; }
+.amount { fill: #e4d2ff; font: 600 12.5px ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.marker path { fill: #7b43c9; stroke: #f4e6c3; stroke-width: .8; }
+.hand path, .hand circle { fill: #17100a; }
+.hand { filter: drop-shadow(0 1.5px 1px #0007); }
+.hand, .marker { transition: transform .2s ease-out; }
+.boss { stroke: #3a2411; stroke-width: .8; }
+.glint { fill: #fff; opacity: .2; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .hand, .marker { transition: none; }
+}
+@media (forced-colors: active) {
+  svg { forced-color-adjust: none; }
+}

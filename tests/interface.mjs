@@ -75,7 +75,8 @@ const { outputFiles } = await build({
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
-   window.model={entries:encyclopediaEntries,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   import {moteLayers} from './src/sim/mote-layers'
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -367,6 +368,9 @@ try {
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)
+  const { checkDryft, checkLogGauge } = await import('./dryft-device.mjs')
+  await checkLogGauge(page)
+  await checkDryft(page)
   await (await import('./liquid-device.mjs')).checkLiquids(page, browser, outputFiles[0].text)
   await (await import('./altar-device.mjs')).checkAltar(page)
   await (await import('./post-device.mjs')).checkPost(page)
@@ -768,6 +772,14 @@ try {
         for (const field of ['fillPower', 'rimPower', 'lampMist', 'tubeMotion']) {
           if (!await beam.reveal(field)) issues.push(`Beamz jump to ${field}`)
           await collect(beam.shadowRoot)
+        }
+      }
+      if (app === 'dryft') {
+        const device = view.shadowRoot.querySelector('dryft-studio')
+        for (const { id, keys } of window.model.moteLayers) {
+          const field = id === 'fireAsh' ? 'fireAsh' : keys[0]
+          if (!await device.reveal(field)) issues.push('DRYFT jump to ' + field)
+          await collect(device.shadowRoot)
         }
       }
       if (app === 'sensor') {

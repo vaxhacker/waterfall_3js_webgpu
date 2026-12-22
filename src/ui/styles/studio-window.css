@@ -187,6 +187,9 @@ small {
 :host(#designer) {
   --window-width: 990px;
 }
+:host(#dryft) {
+  --window-width: 1010px;
+}
 /* Keep the centre of the falls visible while the operator moves the gate. */
 :host(#headworks) {
   --window-width: min(46vw, 700px);
