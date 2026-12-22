@@ -7,7 +7,7 @@
   container: achievements / inline-size;
 }
 :host([preview]) {
-  height: 620px;
+  height: 736px;
 }
 /* A lit blue band behind the bent lettering. */
 header {
@@ -104,6 +104,10 @@ record-list {
   overflow: auto;
   scrollbar-width: thin;
 }
+/* The page is as high as the window lets it be, and the card fits that. */
+achievement-card {
+  container-type: size;
+}
 .empty {
   flex: 1;
   margin: 0;
@@ -154,6 +158,9 @@ footer small {
   .spread {
     display: block;
     overflow: auto;
+  }
+  achievement-card {
+    container-type: inline-size;
   }
   record-list {
     flex: none;

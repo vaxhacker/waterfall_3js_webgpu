@@ -4,16 +4,17 @@
   height: 100%;
   container: card / inline-size;
 }
-/* Tall enough for the longest text. So the scene at the bottom is always in
+/* High enough for the longest text. The scene at the bottom is then always in
    the same place, whatever is on the note. */
 article {
   display: flex;
   flex-direction: column;
-  min-height: max(100%, 488px);
+  min-height: 488px;
   padding: 0 5px 4px;
 }
 header {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 13px;
   min-height: 64px;
@@ -40,6 +41,7 @@ small {
 }
 desk-note {
   min-height: 104px;
+  margin-bottom: 6px;
 }
 p {
   margin: 0;
@@ -58,13 +60,16 @@ blockquote {
   border-top: 1px solid #d9bd3a;
   font: italic 15px/19px 'Times New Roman', Times, serif;
 }
-/* Everything in the scene has a fixed place in a box of one size. */
+/* Everything in the scene has a fixed place in a box of one size. Where there
+   is less room all of it is smaller, but what is to be read stays readable. */
 .scene {
+  --zoom: 1;
   position: relative;
   flex: none;
   width: 304px;
   height: 212px;
   margin: auto auto 0;
+  zoom: var(--zoom);
 }
 .scene > * {
   position: absolute;
@@ -80,25 +85,29 @@ water-beaker {
   top: 69px;
   right: 208px;
   color: #17245c;
-  font-size: 12px;
+  font-size: max(12px, 10px / var(--zoom));
   font-weight: 700;
   line-height: 15px;
   text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 1px 2px #fff;
 }
-/* A paper label on the glass. */
+/* A paper label on the glass. A long count takes two lines. */
 strong {
   top: 128px;
   left: 52px;
+  max-width: 94px;
   padding: 3px 8px;
   color: #14151c;
   background: #fffdf0;
   border: 1px solid #111;
   box-shadow: 1px 2px 2px #0005;
-  font-size: 15px;
+  font-size: max(15px, 12px / var(--zoom));
   font-variant-numeric: tabular-nums;
-  line-height: 18px;
-  white-space: nowrap;
+  line-height: 1.2;
+  text-align: center;
   transform: translateX(-50%) rotate(-2deg);
+}
+strong span {
+  white-space: nowrap;
 }
 button {
   inset: 0 0 0 96px;
@@ -119,7 +128,32 @@ brush-lettering {
   width: 170px;
 }
 @container card (max-width: 313px) {
+  article {
+    min-height: 504px;
+  }
   .scene {
-    zoom: 0.8;
+    --zoom: 0.8;
+  }
+}
+/* A parent that fixes the height says so with container-type: size. The scene
+   keeps its place there too. A long text scrolls on its note, and in a low
+   window the scene is smaller. */
+@container card (min-height: 0) {
+  article {
+    height: 100%;
+    min-height: 0;
+  }
+}
+@container card (max-height: 399px) {
+  .scene {
+    --zoom: 0.8;
+  }
+  desk-note {
+    min-height: 80px;
+  }
+}
+@container card (max-height: 339px) {
+  .scene {
+    --zoom: 0.64;
   }
 }

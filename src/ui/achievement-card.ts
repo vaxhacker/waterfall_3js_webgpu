@@ -46,12 +46,12 @@ export class AchievementCard extends LitElement {
   private scene(title: string, hidden: boolean) {
     const { item, unlocked, done, goal } = this
     const mood = moodOf(item, !!unlocked, done, goal), line = lineFor(item.id, mood, this.turn)
-    const count = `${done.toLocaleString('en')} of ${goal.toLocaleString('en')}`
+    const so = done.toLocaleString('en'), far = `of ${goal.toLocaleString('en')}`
     return html`<div class="scene">
       <water-beaker .label=${`Progress on ${title}`} .max=${hidden ? 1 : goal} .value=${hidden ? 0 : done} .marks=${hidden ? 1 : goal}
-        .description=${hidden ? 'Secret' : count}></water-beaker>
+        .description=${hidden ? 'Secret' : `${so} ${far}`}></water-beaker>
       <span class="mark" aria-hidden="true">${sizes[item.size]} L</span>
-      ${hidden || goal === 1 ? nothing : html`<strong aria-hidden="true">${count}</strong>`}
+      ${hidden || goal === 1 ? nothing : html`<strong aria-hidden="true">${so} <span>${far}</span></strong>`}
       <button type="button" aria-label=${`“${line}” says the foreman`} title="Ask him again" @click=${() => this.turn++}>
         <brush-lettering .text=${line}></brush-lettering>
         <clip-art-foreman .pose=${poses[mood]}></clip-art-foreman>

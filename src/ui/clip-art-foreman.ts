@@ -1,5 +1,5 @@
 import { html, LitElement } from 'lit'
-import { poses, type Pose } from './foreman-art'
+import { foreman, type Pose } from './foreman-art'
 import styles from './styles/clip-art-foreman.css'
 
 /** A regional manager on a site visit, in the manner of nineties office clip
@@ -15,7 +15,7 @@ export class ClipArtForeman extends LitElement {
     this.pose = 'grinning'
   }
   protected override render() {
-    return html`<svg viewBox="96 0 208 212" aria-hidden="true">${poses[this.pose]}</svg>`
+    return html`<svg viewBox="96 0 208 212" aria-hidden="true">${foreman(this.pose)}</svg>`
   }
 }
 customElements.define('clip-art-foreman', ClipArtForeman)

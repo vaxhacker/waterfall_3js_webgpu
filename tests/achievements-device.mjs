@@ -26,11 +26,13 @@ async function bundle() {
 }
 
 /** Opens every achievement. Gives the places the foreman and the beaker were
- * in, and the achievements whose page had to scroll or whose note reached what
- * he says. */
+ * in, and the achievements where something did not fit: the page scrolled, the
+ * note scrolled, the note reached what he says, or the count was too small to
+ * read or too wide for the glass. */
 const everyPage = (view) => view.evaluate(async (el) => {
   const list = el.renderRoot.querySelector('record-list'), reader = el.renderRoot.querySelector('.reader')
-  const places = new Set(), cut = [], touching = []
+  const scrolls = (node) => node.scrollHeight > node.clientHeight + 1
+  const places = new Set(), cut = [], noteCut = [], touching = [], miscounted = []
   for (const { id } of window.achievements) {
     list.dispatchEvent(new CustomEvent('select-record', { detail: id }))
     await el.updateComplete
@@ -43,11 +45,15 @@ const everyPage = (view) => view.evaluate(async (el) => {
       const box = part(name).getBoundingClientRect()
       return [box.x - x, box.y - y, box.width, box.height].map((n) => Math.round(n * 10) / 10)
     })))
-    if (reader.scrollHeight > reader.clientHeight + 1) cut.push([id, reader.scrollHeight - reader.clientHeight])
+    if (scrolls(reader)) cut.push(id)
+    if (scrolls(part('desk-note').renderRoot.querySelector('.page'))) noteCut.push(id)
     if (part('desk-note').getBoundingClientRect().bottom > part('brush-lettering').renderRoot.querySelector('.ink').getBoundingClientRect().top)
       touching.push(id)
+    const count = part('strong'), glass = part('water-beaker').getBoundingClientRect(), label = count?.getBoundingClientRect()
+    if (count && (parseFloat(getComputedStyle(count).fontSize) * count.currentCSSZoom < 11.9 || label.left < glass.left || label.right > glass.right))
+      miscounted.push(id)
   }
-  return { places: [...places], cut, touching }
+  return { places: [...places], cut, noteCut, touching, miscounted }
 })
 
 /** The foreman: what he says, what he stands beside, and that he stands still. */
@@ -83,7 +89,7 @@ async function foreman(page, view, still) {
   // A pose changes his free arm and his face. The rest of him is where it was.
   const fixed = await man.evaluate(async (el) => {
     const seen = new Set()
-    for (const pose of Object.keys(window.poses)) {
+    for (const pose of window.poses) {
       el.pose = pose
       await el.updateComplete
       seen.add(JSON.stringify([...el.renderRoot.querySelectorAll('.shoe, .button, .wood, .badge')].map((part) => part.getBoundingClientRect())))
@@ -206,19 +212,21 @@ async function browsing(page, still) {
 
   await foreman(page, view, still)
 
-  for (const width of [900, 480, 390, 300]) {
-    await view.evaluate((el, size) => { el.parentElement.style.width = `${size}px` }, width)
-    assert.equal(await view.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false, `overflows at ${width}`)
-    if (width === 900 || width === 390) {
-      const locked = await everyPage(view)
-      // Unlocked ones have the most to show.
-      await page.evaluate(() => { for (const one of window.achievements) window.progress.write((saved) => (saved.unlocked[one.id] = 1)) })
-      const unlocked = await everyPage(view)
-      assert.equal(new Set([...locked.places, ...unlocked.places]).size, 1, `the foreman or the beaker moves at ${width}`)
-      assert.deepEqual([...locked.touching, ...unlocked.touching], [], `the note reaches his words at ${width}`)
-      if (width === 900) assert.deepEqual([...locked.cut, ...unlocked.cut], [], 'cut off at the usual window size')
-    }
-    if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}.png` })
+  // The usual window, a low one, and narrow ones where the page scrolls.
+  for (const [width, height] of [[900, 736], [900, 600], [900, 540], [480, 736], [390, 736], [300, 736]]) {
+    const size = `${width} by ${height}`
+    await view.evaluate((el, [w, h]) => Object.assign(el.parentElement.style, { width: `${w}px`, height: `${h}px` }), [width, height])
+    assert.equal(await view.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false, `overflows at ${size}`)
+    const locked = await everyPage(view)
+    // Unlocked ones have the most to show.
+    await page.evaluate(() => { for (const one of window.achievements) window.progress.write((saved) => (saved.unlocked[one.id] = 1)) })
+    const unlocked = await everyPage(view), all = (key) => [...locked[key], ...unlocked[key]]
+    assert.equal(new Set(all('places')).size, 1, `the foreman or the beaker moves at ${size}`)
+    assert.deepEqual(all('touching'), [], `the note reaches his words at ${size}`)
+    assert.deepEqual(all('miscounted'), [], `the count does not fit at ${size}`)
+    if (width === 900) assert.deepEqual(all('cut'), [], `the page scrolls at ${size}`)
+    if (height === 736) assert.deepEqual(all('noteCut'), [], `the note scrolls at ${size}`)
+    if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}-${height}.png` })
     await page.evaluate(() => window.progress.startOver())
   }
 }
@@ -238,7 +246,7 @@ export async function checkAchievements(browser) {
     await context.close()
   }
   assert.deepEqual(errors, [])
-  console.log('Achievements: search, tabs, secrets, start over, the foreman, four widths, with and without motion passed')
+  console.log('Achievements: search, tabs, secrets, start over, the foreman, six sizes, with and without motion passed')
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

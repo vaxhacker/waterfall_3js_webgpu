@@ -36,12 +36,19 @@ const letters: Record<string, readonly [step: number, ...strokes: string[]]> = {
   ',': [5.4, '2.8,17,4.6 1.4,23,2.2'],
   ' ': [7],
 }
-const outlines = new Map(Object.entries(letters).map(([letter, [, ...strokes]]) => [letter, strokes.map(brush).join('')]))
+const outlines = new Map<string, string>()
+/** The ink of a letter, made when it is first used. */
+function outlineOf(letter: string) {
+  const [, ...strokes] = letters[letter] ?? [0]
+  const outline = outlines.get(letter) ?? strokes.map(brush).join('')
+  outlines.set(letter, outline)
+  return outline
+}
 const stepOf = (letter: string) => letters[letter]?.[0] ?? 0
 const lengthOf = (row: string) => [...row].reduce((sum, letter) => sum + stepOf(letter), 0)
 
 /** Whether every letter of a text has been drawn. */
-export const canLetter = (text: string) => [...text.toUpperCase()].every((letter) => outlines.has(letter))
+export const canLetter = (text: string) => [...text.toUpperCase()].every((letter) => letter in letters)
 
 /** The space for a few words. */
 export const space = { width: 158, height: 47 }
@@ -70,7 +77,7 @@ export function letterText(text: string) {
       const lift = (i * 7 % 5 - 2) * 0.35 * scale, turn = (i * 5 % 7 - 3) * 0.7
       const place = `translate(${x.toFixed(1)} ${(y + lift).toFixed(1)}) scale(${scale.toFixed(3)}) skewX(-9) rotate(${turn.toFixed(1)} 7 10)`
       x += stepOf(letter) * scale
-      return { letter, outline: outlines.get(letter) ?? '', place }
+      return { letter, outline: outlineOf(letter), place }
     })
   })
 }
