@@ -5,13 +5,20 @@ import './label-strip'
 import './panel-surface'
 import styles from './styles/look-sample.css'
 
+/** Whoever holds the names lists them again each time it draws. A moving fader
+ * draws its panel on every frame, so compare the words and not the list. */
+export const nameList = {
+  attribute: false,
+  hasChanged: (now?: readonly string[], before?: readonly string[]) => now?.join('\n') !== before?.join('\n'),
+}
+
 /** A small panel made of the same parts as the real one, so it is always a
  * true preview. It can also show only one part on the wallpaper. */
 export class LookSample extends LitElement {
   static override styles = styles
   static override properties = {
     look: { attribute: false },
-    names: { attribute: false },
+    names: nameList,
     roll: {},
     only: { reflect: true },
   }

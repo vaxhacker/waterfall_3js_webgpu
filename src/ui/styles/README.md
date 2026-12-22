@@ -10,6 +10,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [setting row](setting-row.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
+| Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), [labels](label-strip.css), [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
 
 ## Add a settings panel
 
@@ -51,6 +52,28 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [SettingRow](../setting-row.ts) is the usual control with its path, tags and change. [SettingList](../setting-list.ts) builds long lists of them as they scroll. [SettingsFolders](../settings-folders.ts) is the whole tree with those controls inside, without search or tabs.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
 - [SimulationPanel.folders](../simulation-folders.ts) holds the content of every Simulation folder. The side panel and Explorer both draw from it, so add a control there and not in `inspector.ts`.
+
+## Dress a panel
+
+The Macros panel is built from pieces that know nothing about macros. All of them are drawn with CSS and SVG. Use one alone or all together.
+
+```ts
+import './panel-surface'
+
+html`<panel-surface .kind=${'Walnut'} data-shape="dial">
+  ${this.slider('flow', 'Discharge', undefined, false, undefined,
+    { control: 'Synth knob', label: 'Masking tape', seed: 'my-panel/flow', roll: 'my-panel', tone: 0 })}
+</panel-surface>`
+```
+
+- [PanelSurface](../panel-surface.ts) paints a wallpaper and its screws or trim behind whatever you put inside. It hands readable colors down as `--wall-ink`, `--wall-mark`, `--wall-base` and `--wall-light`. The list at the top of [its stylesheet](panel-surface.css) explains each one. A new wallpaper needs an ink and a mark of at least 4.5:1 against its base.
+- [ControlFace](../control-face.ts) draws a knob, fader or lever. Set `--at` from 0 to 1 to move it, and put a native range inside. The native range keeps the keyboard, the name and the value. `controlShape(kind)` tells you whether it is a dial, an upright fader or a level one.
+- [LabelStrip](../label-strip.ts) writes a name on tape, a plate or the panel. The same `seed` always tears the tape and forms the letters the same way. Strips with the same `roll` come off one roll. It is hidden from assistive technology, so keep a real label beside it.
+- [FlowSlider](../fields.ts) puts these together when it has a `dress`. Without one it looks as it always did. A dial turns with a drag up or right. The wheel moves a drawn control only while it has the focus.
+- [LookSample](../look-sample.ts) is a small panel made from the same parts, or one part alone with `only`.
+- [MacroLookPicker](../macro-look-picker.ts) chooses a ready-made look or mixes one. It reports a `tune` event with `macroLook`, or with `undefined` to let the scene choose.
+
+Add a ready-made look to [macro-schemes.ts](../../sim/macro-schemes.ts) and pick looks for well-known scenes in [scene-looks.ts](../../sim/scene-looks.ts). Names of wallpapers, controls and labels are saved in scenes and links, so never rename one. Handwriting, stencils and engraving are drawn in [lettering](../lettering/pen.ts) from strokes, so they need no font file. The stop tab, carved stone and typed card use the system’s own type, and so does any letter that the alphabets lack.
 
 ## Theme and motion
 

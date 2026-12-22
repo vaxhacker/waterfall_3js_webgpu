@@ -98,7 +98,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Simulation → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
 | Apps → K0LORS | Adjust a material or tint, shape the tone curve, build a palette or edit hue bands. |
 | Eyedropper | Inspect the picked surface. The preview outlines which material the controls will affect. |
-| Macros | Move multiple scene controls together within the ranges of this scene’s assignments. |
+| Macros | Move multiple scene controls together within the ranges of this scene’s assignments. Choose **Look** for the panel’s wallpaper, controls and labels. |
 | Apps → [Sens0R](audio/SENSOR.md) | Follow ten independent scene levels or triggers, or put the combined Water signal on the shared input. |
 | Input | Test a microphone or an audio tab, set detector EQ and dynamics, then assign the incoming signal to controls. |
 | Mixer | Edit generative instruments, their effects, sends and output. Input permission stays in Input. |

@@ -1,12 +1,12 @@
 import { html, LitElement, nothing } from 'lit'
 import { controlStyles, labelStyles, sameLook, wallpapers, type MacroLook } from '../sim/macro-look'
 import { automaticScheme, matchingScheme, schemes } from '../sim/macro-schemes'
-import { emit } from './events'
+import { emit, focusWindow } from './events'
 import type { FaceChoice } from './face-picker'
 import './face-picker'
 import { foundation } from './foundation'
 import { icon } from './icons'
-import './look-sample'
+import { nameList } from './look-sample'
 import styles from './styles/macro-look-picker.css'
 
 /** Room to stand beside the panel instead of over it. */
@@ -19,7 +19,7 @@ export class MacroLookPicker extends LitElement {
   static override properties = {
     look: { attribute: false },
     scene: {},
-    names: { attribute: false },
+    names: nameList,
     open: { state: true },
   }
   /** The saved choice. Without one, the scene picks for itself. */
@@ -30,12 +30,27 @@ export class MacroLookPicker extends LitElement {
   declare private open?: boolean
   private watching: AbortController | undefined
 
+  constructor() {
+    super()
+    // Escape closes this sheet. Left alone, it would go on to close the window.
+    this.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !this.open) return
+      event.preventDefault()
+      event.stopPropagation()
+      this.sheet.hidePopover()
+    })
+  }
   private get sheet() {
     return this.renderRoot.querySelector<HTMLElement>('#sheet')!
   }
   override disconnectedCallback() {
     this.closed()
     super.disconnectedCallback()
+  }
+  /** Hand the focus back, unless a press outside has already moved it. */
+  private closing() {
+    if (this.sheet.contains(this.shadowRoot!.activeElement))
+      focusWindow(this.renderRoot.querySelector<HTMLElement>('.trigger')!)
   }
   private closed() {
     this.watching?.abort()
@@ -58,7 +73,8 @@ export class MacroLookPicker extends LitElement {
       : Math.max(6, Math.min(wide - width - 6, panel.left - 15))}px`
     sheet.style.top = `${side ? Math.max(8, Math.min(panel.top - 60, high - height - 8)) : high - height - 6}px`
   }
-  private async opened() {
+  /** Fill the sheet just before it shows, so its first frame is complete. */
+  private opening() {
     this.open = true
     this.watching = new AbortController()
     const { signal } = this.watching
@@ -67,10 +83,14 @@ export class MacroLookPicker extends LitElement {
     size.observe(this.sheet)
     signal.addEventListener('abort', () => size.disconnect())
     window.addEventListener('resize', this.place, { signal })
+  }
+  /** Only a sheet that is showing can take the focus. */
+  private async opened() {
     await this.updateComplete
-    if (signal.aborted) return
-    this.place()
-    this.renderRoot.querySelector<HTMLElement>('[role=option][tabindex="0"]')?.focus()
+    const tile = this.open && this.renderRoot.querySelector<HTMLElement>('[role=option][tabindex="0"]')
+    if (!tile) return
+    focusWindow(tile)
+    tile.scrollIntoView({ block: 'nearest' })
   }
 
   private choose(look: MacroLook | undefined) {
@@ -127,7 +147,12 @@ export class MacroLookPicker extends LitElement {
       </button>
       <div id="sheet" popover="auto" role="dialog" aria-label="Look of this panel"
         @beforetoggle=${(event: ToggleEvent) => {
-          // The menus inside open popovers of their own, and those events bubble in some browsers.
+          // The menus inside are popovers of their own.
+          if (event.target !== event.currentTarget) return
+          if (event.newState === 'open') this.opening()
+          else this.closing()
+        }}
+        @toggle=${(event: ToggleEvent) => {
           if (event.target !== event.currentTarget) return
           if (event.newState === 'open') void this.opened()
           else this.closed()

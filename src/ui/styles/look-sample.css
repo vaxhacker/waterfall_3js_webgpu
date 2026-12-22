@@ -11,6 +11,9 @@
   height: calc(var(--high) * var(--scale));
   overflow: hidden;
   border-radius: 5px;
+  /* The plain surface is the window's own, so it needs an edge to be seen. */
+  outline: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  outline-offset: -1px;
   pointer-events: none;
   contain: strict;
 }

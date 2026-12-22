@@ -4,6 +4,8 @@
 
 Open a scene and press **K**. Push the first fader towards 75%, pull it back through centre, then try the second against it. The eight **Scene** faders shape the picture and often the sound together. **Music** adds up to four sound controls when the scene has suitable parts. **Center all** sets every fader to 50%. On an unedited setup this restores the original picture and sound.
 
+The panel itself belongs to the scene. A power station gets enamel levers, a comic gets ink and a caption box, a club gets glowing tape. [Choose or mix another look](../GUIDE.md#scene-macros) without changing what the faders do.
+
 **Three ways in**
 
 - In [The Ferryman’s Toll](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=9b7tzh), raise **Ricochet** for faster skips. Sweep **Wake colour** through the first ring to spread the bells and loosen the rhythm.
@@ -18,7 +20,7 @@ Try a small move first. At 44% or 56% every picture macro has already changed at
 
 Each scene has eight factory macro presets. Open **Macro preset** to see a bar for each fader, then choose a name to move them all. Each of the first eight leads one preset. In [A Pocket of Air](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ooz897), compare **Air pearls** with **Focus sweep**. Watch the amber rim move as the sharp plane travels through the drops.
 
-Use the edit button on a macro to see each slider, range and curve. After moving a macro, a manual edit to a linked slider gives that slider a new anchor at the current macro position. **Store setup** saves a bank for that scene in this browser. **Recall setup** brings back its labels, assignments, named presets and positions, including compatible banks stored in 1.2.0. The scene links here open the current factory presets. ⚡ marks a scene with lightning.
+Use the edit button on a macro to see each slider, range and curve. After moving a macro, a manual edit to a linked slider gives that slider a new anchor at the current macro position. **Store setup** saves a bank for that scene in this browser. **Recall setup** brings back its labels, assignments, named presets, positions and chosen look, including compatible banks stored in 1.2.0. The scene links here open the current factory presets. ⚡ marks a scene with lightning.
 
 ### Scene notes
 

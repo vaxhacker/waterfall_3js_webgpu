@@ -141,11 +141,12 @@ panel-surface {
   border-radius: 0 0 5px 5px;
 }
 [kind='Capsule'] .group > h3 { margin: -9px -12.5px -3px; }
-[kind='Capsule'] .group > h3::before {
-  content: '';
-  flex: 0 0 18px;
-  height: 1.5px;
-  background: color-mix(in srgb, var(--wall-ink) 78%, transparent);
+[kind='Capsule'] .group > h3::before { content: ''; flex: 0 0 18px; }
+/* Borders, so these round to the same whole pixel as the sides do. */
+[kind='Capsule'] .group > h3::before, [kind='Capsule'] .group > h3::after {
+  height: 0;
+  border-top: 1.5px solid color-mix(in srgb, var(--wall-ink) 78%, transparent);
+  background: none;
 }
 [kind='Capsule'] .group:not(:has(> h3)) { margin: 0; padding-top: 13px; border-top: 1.5px solid color-mix(in srgb, var(--wall-ink) 78%, transparent); }
 [data-shape='dial'] .group, [data-shape='upright'] .group {

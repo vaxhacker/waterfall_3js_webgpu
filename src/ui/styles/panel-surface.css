@@ -111,7 +111,7 @@
 }
 :host([kind='Hammered green']) .wall {
   /* Hammertone is a net of dimples: two creased noises, the lower of each. */
-  background: linear-gradient(145deg, #ffffff30, #0000 34%, #0000 66%, #0003), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1400'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='turbulence' baseFrequency='.1' numOctaves='1' seed='5'/><feColorMatrix values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1' result='p'/><feTurbulence type='turbulence' baseFrequency='.1' numOctaves='1' seed='9'/><feColorMatrix values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1' result='q'/><feBlend in='p' in2='q' mode='darken'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 0'/><feGaussianBlur stdDeviation='.7'/><feDiffuseLighting surfaceScale='1.7' diffuseConstant='.65' lighting-color='%23fff'><feDistantLight azimuth='225' elevation='50'/></feDiffuseLighting></filter><rect width='1400' height='1400' filter='url(%23a)'/></svg>"),
+  background: linear-gradient(145deg, #ffffff30, #0000 34%, #0000 66%, #0003), url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='1400' height='1400'><filter id='a' x='0' y='0' width='100%' height='100%' color-interpolation-filters='sRGB'><feTurbulence type='turbulence' baseFrequency='.13' numOctaves='1' seed='5'/><feColorMatrix values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1' result='p'/><feTurbulence type='turbulence' baseFrequency='.13' numOctaves='1' seed='9'/><feColorMatrix values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 1' result='q'/><feBlend in='p' in2='q' mode='darken'/><feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4 0 0 0 0'/><feGaussianBlur stdDeviation='.9'/><feDiffuseLighting surfaceScale='1.2' diffuseConstant='.65' lighting-color='%23fff'><feDistantLight azimuth='225' elevation='50'/></feDiffuseLighting></filter><rect width='1400' height='1400' filter='url(%23a)'/></svg>"),
     linear-gradient(160deg, #446550, #304a39);
   background-blend-mode: normal, soft-light;
 }
@@ -302,7 +302,7 @@
 :host([kind='Concrete']) {
   --wall-base: #aca79d;
   --wall-ink: #1a1916;
-  --wall-mark: #6b1207;
+  --wall-mark: #5e0f06;
   --wall-light: #fff8;
   --wall-pad: 30px 20px 26px;
 }
@@ -388,8 +388,7 @@
 .vents {
   inset: 8px 14px auto;
   height: 11px;
-  background: repeating-linear-gradient(90deg, #4a4942 0 1.5px, #23231f 1.5px 5px, #fff9 5px 6px, #0000 6px 10px);
-  mask: linear-gradient(90deg, #000 calc(100% - 118px), #0000 0);
+  background: linear-gradient(90deg, #0000 2px, #4a4942 0 3.5px, #23231f 0 7px, #fff9 0 8px, #0000 0) 0 0 / 10px 100% round;
 }
 
 :host([kind='Sandstone']) {

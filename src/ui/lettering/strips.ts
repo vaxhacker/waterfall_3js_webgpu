@@ -50,6 +50,14 @@ const square = (sign: string) => sign.charCodeAt(0) > 0x2e7f
 const typed = (text: string, wide: number) =>
   [...text].reduce((sum, sign) => sum + (square(sign) ? 1 : wide), 0) * 100 / 0.72
 
+/** Advances in a bold book face, in letter heights. Every serif is close to
+ * these, so fitting a name to its plate never visibly stretches a letter. */
+const serifs: ReadonlyMap<string, number> = new Map(([
+  ["ijl .,:;'’!·", 0.3], ['ft-()', 0.36], ['cersz', 0.45], ['agovxy0123456789', 0.52], ['bdhknpqu', 0.58], ['w', 0.78], ['m', 0.86],
+  ['IJ', 0.4], ['EFLPS', 0.62], ['ABCRTXYZ', 0.7], ['DGHKNOQUV&', 0.79], ['MW', 0.98],
+] as const).flatMap(([signs, wide]) => [...signs].map(sign => [sign, wide] as const)))
+const booked = (text: string) => [...text].reduce((sum, sign) => sum + (square(sign) ? 1 : serifs.get(sign) ?? 0.6), 0)
+
 /** Squeeze the hand, then write a little smaller, then use two lines. This is
  * the order a person tries when a name will not fit on the tape. */
 function fit(text: string, pen: Pen, seed: string, room: number, cap: number): Setting {
@@ -376,7 +384,7 @@ function captionBox({ text, seed, tone, room }: StripOptions): Strip {
 /** An ivory tab that tips when an organist presses it. Reeds are red. */
 function stopTab({ text, tone, room }: StripOptions): Strip {
   const height = 24, size = 13.4
-  const span = (line: string, type: number) => typed(line, 0.51) * type * 0.72 / 100
+  const span = (line: string, type: number) => booked(line) * type
   const long = span(text, size) > room - 14
   const lines = long && text.length > 9 ? halves(text) : [text]
   const type = lines.length > 1 ? 9.6 : size
@@ -481,7 +489,7 @@ function paintedTile({ text, seed, tone, room }: StripOptions): Strip {
 /** Capitals cut with a chisel. The light catches the lower right wall. */
 function carved({ text, tone, room }: StripOptions): Strip {
   const height = 24, caps = text.toUpperCase()
-  const width = (line: string, size: number) => typed(line, 0.7) * size * 0.72 / 100 + line.length * size * 0.05
+  const width = (line: string, size: number) => (booked(line) + line.length * 0.05) * size
   const one = [12.6, 11.6, 10.6].find(size => width(caps, size) * 0.9 <= room - 4)
   const lines = one || caps.length < 10 ? [caps] : halves(caps)
   const type = one ?? 9.4
@@ -489,7 +497,7 @@ function carved({ text, tone, room }: StripOptions): Strip {
   const cut = (dx: number, color: string, opacity: number) => lines.map((line, i) => svg`<text x=${f(wide / 2 + 2 + dx)}
     y=${f((lines.length > 1 ? 9.6 + i * 10 : 16.6) + dx)} text-anchor="middle" font-size=${type} fill=${color} opacity=${opacity}
     textLength=${f(Math.min(wide, width(line, type)))} lengthAdjust="spacingAndGlyphs"
-    style="font-family:'Trajan Pro',Optima,Palatino,'Palatino Linotype','Times New Roman',serif;font-weight:700">${line}</text>`)
+    style="font-family:'Trajan Pro',Optima,Palatino,'Palatino Linotype','Times New Roman',serif;font-weight:700;letter-spacing:.05em">${line}</text>`)
   return {
     width: wide + 4, height, tilt: 0,
     art: svg`${cut(0.75, 'var(--wall-light)', 0.95)}${cut(0, tone % 2 ? 'var(--wall-mark)' : 'var(--wall-ink)', 1)}`,
