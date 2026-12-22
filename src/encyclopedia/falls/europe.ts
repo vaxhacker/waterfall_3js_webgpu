@@ -722,6 +722,114 @@ const voringsfossen: Fall = {
   ],
 }
 
+const svartifoss: Fall = {
+  id: 'svartifoss',
+  title: 'Svartifoss',
+  subject: 'falls',
+  summary: 'A small stream in front of a wall of black basalt columns.',
+  place: 'Skaftafell, Vatnajökull National Park, Iceland',
+  region: 'europe',
+  at: [64.023, -16.975],
+  river: 'Stórilækur',
+  height: 20,
+  kind: 'Plunge',
+  rock: 'Columnar basalt',
+  names: '“Black fall” (Icelandic)',
+  text: [
+    {
+      title: 'A wall of columns',
+      text: [
+        'The water is slight and the drop is only 20 m. People come for the rock. It hangs around the fall in thick six-sided [columns](basalt-columns), unusually regular. The name means black fall.',
+        'About 300,000 years ago lava ran over the Skaftafell heath and filled an old riverbed. It cooled slowly, shrank and split. The cracks ran in at right angles to the cooling surface, so the columns stand on end.',
+      ],
+    },
+    {
+      title: 'The walk',
+      text: [
+        'The trail climbs about 140 m in 1.5 km from the visitor center to a viewpoint, crosses a footbridge in the ravine and leaves it by steps of basalt.',
+        'Skaftafell became a national park in 1967. Since 2008 it has been part of Vatnajökull National Park, which joined the World Heritage List in 2019.',
+      ],
+    },
+    {
+      title: 'Columns in Reykjavík',
+      text: [
+        'The state architect Guðjón Samúelsson began drawing the church Hallgrímskirkja in 1937. It was meant to recall basalt columns, mountains and glaciers. The front of his National Theatre, opened in 1950, has imitation columns too. It is often said that Svartifoss gave him the idea. The church and the theatre museum speak of columnar basalt in general and do not name a fall.',
+      ],
+    },
+  ],
+  see: ['basalt-columns', 'latourell', 'skogafoss', 'names', 'dettifoss'],
+  sources: [
+    { title: 'Svartifoss (Skaftafell)', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell/destination-svartifoss' },
+    { title: 'Svartifoss - Sjónarsker - Sel (trail S2)', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell/svartifoss-sjonarsker-sel-s2' },
+    { title: 'Svartifoss Waterfall (guide)', publisher: 'Perlan museum, Reykjavík', url: 'https://perlan.is/articles/svartifoss-waterfall-iceland-guide' },
+    { title: 'Svartifoss Waterfall', publisher: 'Visit South Iceland (regional tourist board)', url: 'https://www.south.is/en/place/svartifoss-waterfall' },
+    { title: 'UNESCO World Heritage List open data, record 1604: Vatnajökull National Park - Dynamic Nature of Fire and Ice', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D1604&limit=1' },
+    { title: 'Húsið og sagan (the building and its history)', publisher: 'Hallgrímskirkja', url: 'https://www.hallgrimskirkja.is/husi%C3%B0-og-sagan' },
+    { title: 'Þjóðleikhúsið', publisher: 'Leikminjasafn Íslands (Theatre Museum of Iceland)', url: 'https://leikminjasafn.is/safnkostur/leiklistarsaga/islensk-leikhus/thjodleikhusid/' },
+    { title: 'Iceland\'s waterfalls', publisher: 'Visit Iceland (national tourist office)', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
+    { title: 'Svartifoss and other attractions in Skaftafell', publisher: 'Guide to Iceland', url: 'https://guidetoiceland.is/connect-with-locals/regina/svartifoss-waterfall-in-skaftafell-national-park' },
+  ],
+}
+
+const rjukanfossen: Fall = {
+  id: 'rjukanfossen',
+  title: 'Rjukanfossen',
+  subject: 'falls',
+  summary: 'Once called the highest fall in the world. Its river now runs in a pipe.',
+  place: 'Tinn, Telemark, Norway',
+  region: 'europe',
+  at: [59.867, 8.479],
+  river: 'Måna',
+  height: 104,
+  kind: 'Plunge',
+  names: 'From Old Norse Rjúkandi, “the smoking one”',
+  text: [
+    {
+      title: 'A record by mistake',
+      text: [
+        'The geologist Jens Esmark measured the fall in 1810. Two modern accounts give his result as 452 or 532 alen, the old Norwegian ell. Even the smaller is more than twice the truth. It made Rjukanfossen the highest waterfall in the world, on paper, and it brought some of the first tourists to Norway. [Measuring a waterfall](measuring) is harder than it looks. The real drop is 104 m.',
+        'Travelers came all through the 19th century, Jules Verne among them.',
+      ],
+    },
+    {
+      title: 'A step cut by ice',
+      text: [
+        'Norway’s national encyclopedia uses this fall to show how glaciers of the Ice Age cut a steep step into the floor of a [valley](hanging-valley). The river Måna goes over the step in one drop.',
+      ],
+    },
+    {
+      title: 'Into the pipes',
+      text: [
+        'In 1911 the water went to a new [power station](hydropower) at Vemork, then the largest in the world. The electricity made fertilizer. On most days now the rock is dry. The river runs in pipes and tunnels, and the fall is let loose only now and then.',
+        'In wartime Norway, on the night of 27 to 28 February 1943, saboteurs blew up the heavy-water plant that stood in front of the power station. The industrial sites of Rjukan and Notodden joined the World Heritage List in 2015.',
+      ],
+    },
+    {
+      title: 'A name and a legend',
+      text: [
+        'Rjukan comes from the Old Norse for the smoking one. [Mosi-oa-Tunya](victoria), the smoke that thunders, is close to it.',
+        'A path beside the fall is named for Mari, a herd girl. Legend has it that she met a rich farmer’s son there in secret. One stormy night he fell, and she grieved at the spot until it took her as well. The story is told in several versions.',
+      ],
+    },
+  ],
+  see: ['measuring', 'hydropower', 'voringsfossen', 'mardalsfossen', 'hanging-valley', 'names'],
+  sources: [
+    { title: 'Rjukanfossen (Tinn)', publisher: 'Store norske leksikon', url: 'https://snl.no/Rjukanfossen_-_Tinn' },
+    { title: 'foss', publisher: 'Store norske leksikon', url: 'https://snl.no/foss' },
+    { title: 'kraftutbyggingen i Rjukan', publisher: 'Store norske leksikon', url: 'https://snl.no/kraftutbyggingen_i_Rjukan' },
+    { title: 'Maristigen', publisher: 'Store norske leksikon', url: 'https://snl.no/Maristigen' },
+    { title: 'Kraftverk: Vemork', publisher: 'Norwegian Water Resources and Energy Directorate (NVE)', url: 'https://www.nve.no/om-nve/nves-listefoerte-kulturminner/kraftverk/vemork/' },
+    { title: 'Vemork gamle kraftstasjon', publisher: 'Riksantikvaren (Directorate for Cultural Heritage)', url: 'https://riksantikvaren.no/fredninger/vemork-gamle-kraftstasjon/' },
+    { title: 'Apollon 2/2023 (research magazine)', publisher: 'University of Oslo', url: 'https://www.uio.no/forskning/forskningsnytt/apollon/om/utgaver/pdf/apollon-2023-utgave2.pdf' },
+    { title: 'Feirer 200 år med norsk turisme', publisher: 'NRK', url: 'https://www.nrk.no/vestfoldogtelemark/feirer-200-ar-med-norsk-turisme-1.7234560' },
+    { title: 'Natur og friluftsliv (leksikon)', publisher: 'University of Oslo, Department of Biosciences', url: 'https://www.mn.uio.no/ibv/tjenester/kunnskap/plantefys/leksikon/n/natur-og-friluftsliv.html' },
+    { title: 'En verdensarv blir til', publisher: 'Verdensarven i Telemark (Rjukan–Notodden industriarv)', url: 'https://www.industriarven.no/en/en-verdensarv-blir-til/' },
+    { title: 'Rjukanfossen', publisher: 'Visit Telemark (county tourist board)', url: 'https://www.visittelemark.no/produkter/rjukanfossen' },
+    { title: 'UNESCO World Heritage List open data, record 1486: Rjukan-Notodden Industrial Heritage Site', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D1486&limit=1' },
+    { title: 'The legend about Mari', publisher: 'Visit Rjukan (local tourist office)', url: 'https://visitrjukan.com/en/p/the-legend-about-mari/' },
+  ],
+}
+
 export const europe: readonly Fall[] = [
-  skogafoss, dettifoss, seljalandsfoss, gullfoss, plitvice, rhine, gavarnie, krimml, highForce, staubbach, trummelbach, marmore, mardalsfossen, voringsfossen,
+  skogafoss, dettifoss, seljalandsfoss, gullfoss, plitvice, rhine, gavarnie, krimml, highForce, staubbach, trummelbach, marmore, mardalsfossen, voringsfossen, svartifoss, rjukanfossen,
 ]

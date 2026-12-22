@@ -977,7 +977,86 @@ const yellowstoneLower: Fall = {
   ],
 }
 
+const shoshone: Fall = {
+  id: 'shoshone',
+  title: 'Shoshone Falls',
+  subject: 'falls',
+  summary: 'A horseshoe on the Snake River, left by one flood and shared with the farms.',
+  place: 'Twin Falls, Idaho, United States',
+  region: 'north-america',
+  at: [42.595, -114.401],
+  river: 'Snake River',
+  height: [64, 65],
+  width: [274, 282],
+  flow: 82,
+  notes: { height: 'The usual figure. One database thinks it includes the drop of the power plant, and that the fall itself is under 61 m.', flow: 'Mean for 1924 to 2024 at the gauge near Kimberly. Single years ran from 15 to 303.' },
+  kind: 'Horseshoe',
+  rock: 'Hard, silica-rich volcanic rock',
+  names: 'Canadian Falls until 1849',
+  text: [
+    {
+      title: 'Left by a flood',
+      text: [
+        'Near the end of the Ice Age a huge lake to the south spilled over its rim and emptied down the Snake. The Bonneville Flood scoured this stretch of canyon and left the falls in its floor. Idaho State University gives dates from 14,500 to 18,000 years ago.',
+        'Most falls [move](retreat). This one has worn back very little since. The rock is thick, hard and full of silica.',
+      ],
+    },
+    {
+      title: 'A river with a timetable',
+      text: [
+        'On 1 March 1905 the gates of Milner Dam closed upstream to fill the irrigation canals, and that night Shoshone Falls went dry. The canals can still take the whole river. By autumn the rock may be almost bare.',
+        'In the tourist season the power company lets at least 8.5 m³/s over the lip. Come in spring, when the snow melts, to see it full. A [plant](hydropower) at the falls has run since 1907 and can give 14.7 MW.',
+      ],
+    },
+    {
+      title: 'Where the salmon stopped',
+      text: [
+        'A [salmon](fish) in the pool below had swum 990 km up the Snake and could go no further. Shoshone, Bannock and other peoples came here to fish and camp. The falls are also the top of the white sturgeon’s range, and they cut off the cutthroat trout above from the trout below.',
+      ],
+    },
+    {
+      title: 'Names and people',
+      text: [
+        'The Shoshone tell that Coyote upset an old woman’s basket of fish and piled up rocks to stop the water it let loose. In some tellings the last of those dams became Shoshone Falls. In others it stands nearby.',
+        'Until 1849 they were called the Canadian Falls. Men of a mounted-rifle expedition renamed them for the Shoshone people. Timothy O’Sullivan photographed them in 1868 for a government survey and came back in 1874.',
+        'On 8 September 1974 Evel Knievel tried to cross the canyon close by on a rocket. The parachute opened at take-off, and the jump failed.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        '[Shoshone Falls](scene:Shoshone Falls) is an interpretation. Broken fans of water come down over dark rock at sunset, with the clouds reflected between them. The drop is 6.5 m, a tenth of the real one.',
+      ],
+    },
+  ],
+  scenes: ['Shoshone Falls'],
+  see: ['great-floods', 'hydropower', 'fish', 'niagara', 'palouse', 'dry-falls', 'daredevils'],
+  sources: [
+    { title: 'Shoshone Falls Scenic Attraction', publisher: 'City of Twin Falls, Parks and Recreation', url: 'https://www.tfid.org/309/Shoshone-Falls' },
+    { title: 'Shoshone Falls Park', publisher: 'Visit Southern Idaho (official tourism office)', url: 'https://visitsouthidaho.com/guided-canyon-rim-trail/locations/guided-canyon-rim-trail-shoshone-falls-park/' },
+    { title: 'Shoshone Falls', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Shoshone-Falls-3437' },
+    { title: 'Malde, The catastrophic late Pleistocene Bonneville Flood in the Snake River Plain (Professional Paper 596)', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/pp/0596/report.pdf' },
+    { title: 'Digital Geology of Idaho: the Bonneville Flood', publisher: 'Idaho State University', url: 'https://www.isu.edu/digitalgeologyidaho/bonneville/' },
+    { title: 'Shoshone Falls: The Niagara of the West', publisher: 'Intermountain Histories (Brigham Young University)', url: 'https://www.intermountainhistories.org/items/show/850' },
+    { title: 'Milner Dam', publisher: 'Twin Falls Canal Company', url: 'https://twinfallscanal.com/milner-dam/' },
+    { title: 'Shoshone Falls Hydroelectric Project, HAER ID-45', publisher: 'Historic American Engineering Record, National Park Service (Library of Congress)', url: 'https://tile.loc.gov/storage-services/master/pnp/habshaer/id/id0400/id0481/data/id0481data.pdf' },
+    { title: 'Hydroelectric plants', publisher: 'Idaho Power', url: 'https://www.idahopower.com/about-us/energy/energy-sources/hydroelectric/hydroelectric-plants/' },
+    { title: 'Annual mean flow, gauge 13090000, Snake River near Kimberly', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=13090000&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
+    { title: 'Area blocked to salmon in the Columbia Basin', publisher: 'Columbia River Inter-Tribal Fish Commission', url: 'https://critfc.org/tribal-treaty-fishing-rights/policy-support/columbia-river-treaty/area-blocked-salmon-columbia-basin/' },
+    { title: 'Management plan for the conservation of Snake River white sturgeon in Idaho', publisher: 'Idaho Department of Fish and Game', url: 'https://idfg.idaho.gov/old-web/docs/fish/planSnakeWhiteSturgeon.pdf' },
+    { title: 'Management plan for conservation of Yellowstone cutthroat trout in Idaho', publisher: 'Idaho Department of Fish and Game', url: 'https://idfg.idaho.gov/old-web/docs/fish/planYellowCutthroat.pdf' },
+    { title: 'Historic agricultural resources of Twin Falls County, Idaho', publisher: 'Idaho State Historical Society', url: 'https://history.idaho.gov/wp-content/uploads/ID_Historic_Agricultural_Resources_of_Twin_Falls_County_MPD_Final.pdf' },
+    { title: 'Murphy and Murphy, Shoshone-Bannock Subsistence and Society (Anthropological Records 16:7)', publisher: 'University of California Press', url: 'https://www.gutenberg.org/files/38884/38884-h/38884-h.htm' },
+    { title: 'Shoshone-Bannock Tribes testify in Boise', publisher: 'Shoshone-Bannock Tribes', url: 'https://www.sbtribes.com/shoshone-bannock-tribes-testify-in-boise-opposing-removal-or-breaching-of-dams-in-idaho/' },
+    { title: 'Debunking the myth: fear of Yellowstone', publisher: 'National Park Service', url: 'https://home.nps.gov/articles/archeology-debunkingthemyth-fear-of-yellowstone.htm' },
+    { title: 'Salmon Falls and Thousand Springs (Reference Series 184)', publisher: 'Idaho State Historical Society', url: 'https://history.idaho.gov/wp-content/uploads/0184.pdf' },
+    { title: 'Timothy O\'Sullivan and the Shoshone Falls', publisher: 'Library of Congress', url: 'https://blogs.loc.gov/picturethis/2019/03/timothy-osullivan-and-the-shoshone-falls/' },
+    { title: 'Evel Knievel Jump Site', publisher: 'Visit Southern Idaho (official tourism office)', url: 'https://visitsouthidaho.com/guided-canyon-rim-trail/locations/knievel-jump-site/' },
+    { title: 'Robert C. Truax Collection', publisher: 'Smithsonian National Air and Space Museum', url: 'https://airandspace.si.edu/collection-archive/robert-c-truax-collection/sova-nasm-2016-0008' },
+  ],
+}
+
 export const northAmerica: readonly Fall[] = [
   niagara, multnomah, latourell, yosemite, havasu, snoqualmie, dryFalls, palouse, horsetailYosemite, bridalveil,
-  akaka, cumberland, celilo, montmorency, churchill, takakkaw, helmcken, della, yellowstoneLower,
+  akaka, cumberland, celilo, montmorency, churchill, takakkaw, helmcken, della, yellowstoneLower, shoshone,
 ]

@@ -301,8 +301,6 @@ const kegon: Fall = {
   sources: [
     { title: '自然「滝・渓谷」華厳滝', publisher: 'Tochigi Prefecture', url: 'https://www.pref.tochigi.lg.jp/c05/intro/tochigiken/hakken/shizen4_02.html' },
     { title: '華厳滝: 日本大百科全書(ニッポニカ), via Kotobank', publisher: 'Shogakukan (Encyclopedia Nipponica)', url: 'https://kotobank.jp/word/%E8%8F%AF%E5%8E%B3%E6%BB%9D-59347' },
-    { title: '華厳滝: 改訂新版 世界大百科事典, via Kotobank', publisher: 'Heibonsha (World Encyclopedia)', url: 'https://kotobank.jp/word/%E8%8F%AF%E5%8E%B3%E6%BB%9D-59347' },
-    { title: '華厳滝: ブリタニカ国際大百科事典 小項目事典, via Kotobank', publisher: 'Britannica Japan', url: 'https://kotobank.jp/word/%E8%8F%AF%E5%8E%B3%E6%BB%9D-59347' },
     { title: '砂防事業 一級河川 大谷川 (大谷川山腹崩壊対策事業)', publisher: 'Tochigi Prefecture', url: 'https://www.pref.tochigi.lg.jp/h02/pref/seisakuhyouka/documents/h250909_09_sabou_daiyagawa.pdf' },
     { title: '中禅寺ダム', publisher: 'Tochigi Prefecture', url: 'https://www.pref.tochigi.lg.jp/h07/tyuuzennjidam.html' },
     { title: 'Kegon no taki Falls', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/H30-00337.html' },
