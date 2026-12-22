@@ -117,6 +117,15 @@ export class AchievementsBrowser extends LitElement {
       }}>${this.leaving ? 'Lock everything' : 'Start over'}</button>
     </footer>`
   }
+  /** In one column the page is below the list, out of sight. A tap goes to it.
+   * The arrow keys stay in the list. */
+  private readonly turnTo = async () => {
+    await this.updateComplete
+    const spread = this.renderRoot.querySelector('.spread'), index = spread?.querySelector('.index'), reader = spread?.querySelector('.reader')
+    if (!spread || !index || !reader) return
+    const top = reader.getBoundingClientRect().top
+    if (top >= index.getBoundingClientRect().bottom - 1) spread.scrollTop += top - spread.getBoundingClientRect().top
+  }
   protected override render() {
     const { progress } = this.watched
     const found = find(achievements.map((item) => row(item, progress)), this.query, this.chapter)
@@ -129,7 +138,7 @@ export class AchievementsBrowser extends LitElement {
         <div class="spread">
           <div class="index"><h3 role="status">${found.length} ${noun[found.length === 1 ? 0 : 1]}</h3>
             ${items.length ? html`<record-list label="Achievements" .records=${items.map((item) => this.record(item))} .selected=${selected}
-              @select-record=${(e: CustomEvent<string>) => (this.selected = e.detail)}></record-list>`
+              @select-record=${(e: CustomEvent<string>) => (this.selected = e.detail)} @click=${this.turnTo}></record-list>`
               : html`<p class="empty">No achievements found. Try another word, or the All tab.</p>`}
           </div>
           <div class="reader">${this.details(selected)}</div>

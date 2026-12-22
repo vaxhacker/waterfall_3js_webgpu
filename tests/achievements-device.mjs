@@ -237,6 +237,18 @@ async function browsing(page, still) {
       await open('gate')
       assert.equal(await sheet.evaluate((el) => el.scrollTop), 0, 'the next text begins halfway')
     }
+    const spread = view.locator('.spread'), top = () => spread.evaluate((el) => el.scrollTop)
+    await spread.evaluate((el) => (el.scrollTop = 0))
+    await view.locator('record-list li').nth(1).click()
+    const gap = () => spread.evaluate((el) => Math.round(el.querySelector('.reader').getBoundingClientRect().top - el.getBoundingClientRect().top))
+    if (width === 900) assert.equal(await top(), 0, `a click moves the spread at ${size}`)
+    else {
+      await page.waitForFunction((el) => el.scrollTop > 0, await spread.elementHandle())
+      assert.ok(Math.abs(await gap()) <= 1, `a tap does not show the page at ${size}`)
+      await spread.evaluate((el) => (el.scrollTop = 0))
+      await view.locator('record-list').press('ArrowDown')
+      assert.equal(await top(), 0, `the arrow keys leave the list at ${size}`)
+    }
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}-${height}.png` })
     await page.evaluate(() => window.progress.startOver())
   }
