@@ -181,6 +181,8 @@ test('one tree holds the branches and every folder, down to each setting', () =>
   }))
   assert.deepEqual(nodes.map((node) => node.label), ['This scene', 'Changed', 'Favorites', 'Tags', ...simulation, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
   assert.deepEqual(nodes.slice(0, 4).map((node) => node.count), [2, 1, 2, 2])
+  const held = new m.ExplorerTree().nodes(explore(base, { changed: ['whirlSpeed', 'flow'], restored: new Set(['whirlSpeed']) }))[1]
+  assert.deepEqual([held.count, m.fieldsIn(held).length], [1, 2], 'a row that waits to go is not counted')
   const all = every(nodes)
   assert.equal(new Set(all.map((node) => node.id)).size, all.length, 'two rows share an id')
   assert.equal(all.filter((node) => node.field === 'whirlSpeed').length, 5, 'one row in each branch and one in its folder')
