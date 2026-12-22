@@ -542,7 +542,7 @@ export class Renderer {
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
-      LocalReflection.warm(this.device)
+      LocalReflection.warm(this.device, p.inTurn)
     }
     if (s.freeze > 0) p.warm('ice', shaped)
     if (s.barrelCount > 0) p.warm('barrels', shaped)

@@ -413,6 +413,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
+    inTurn: <T>(start: () => Promise<T>) => variants.inTurn(start),
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     rays,
@@ -428,7 +429,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmRayGrid() {
       if (rayGrid || preparingRays || !device.createComputePipelineAsync) return
       preparingRays = true
-      variants.queue(device.createComputePipelineAsync(rayGridSpec).then(
+      variants.queue(variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
         (pipeline) => { rayGrid ??= pipeline },
         () => { preparingRays = false },
       ))
@@ -552,7 +553,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     /** The browser compiles in this order, a few at a time. Put the scene's own
      * effects behind the water, which takes longest. Serial compiles one shared
-     * pass after another and nothing else, for a phone's memory. */
+     * pass after another and nothing else, for a phone's memory. Later effects
+     * then take turns too. */
     async prepare(serial = false, first: readonly Effect[] = []) {
       if (!device.createRenderPipelineAsync) return this.now()
       const build = async (pass: Pass) => {
@@ -569,6 +571,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         }
       }
       if (serial) {
+        variants.takeTurns()
         for (const pass of passes) await build(pass)
       } else await Promise.all(passes.map((pass, i) => {
         if (i === 2) for (const key of first) warm(key, effects[key])

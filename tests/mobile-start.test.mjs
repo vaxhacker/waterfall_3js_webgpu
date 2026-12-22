@@ -91,6 +91,37 @@ test('Apple mobile compiles the same render passes sequentially and identifies s
   await assert.rejects(m.Renderer.prepare(device, 'bgra8unorm', true), /could not compile .+Bad pipeline/)
 })
 
+test('Apple mobile keeps compiling one shader at a time when a tour adds effects', async () => {
+  const { cues } = m.tours.find(({ name }) => name === 'Please Stand By')
+  const busy = m.cueSettings(cues.find(({ scene }) => scene === 'We Interrupt This River'), m.preset(0))
+  async function record(serial) {
+    const device = deviceForAudit()
+    const create = await m.Renderer.prepare(device, 'bgra8unorm', serial)
+    const renderer = create(m.atlas(device, 512), m.preset(0))
+    const compile = device.createRenderPipelineAsync
+    const labels = []
+    let pending = 0
+    let peak = 0
+    device.createRenderPipelineAsync = async spec => {
+      labels.push(spec.label)
+      peak = Math.max(peak, ++pending)
+      const result = await compile(spec)
+      pending--
+      return result
+    }
+    renderer.prefetch(busy)
+    await renderer.p.settled()
+    await new Promise(resolve => setTimeout(resolve))
+    assert.equal(pending, 0)
+    return { peak, labels: labels.sort() }
+  }
+  const desktop = await record(false)
+  const phone = await record(true)
+  assert.ok(desktop.peak > 3)
+  assert.equal(phone.peak, 1)
+  assert.deepEqual(phone.labels, desktop.labels)
+})
+
 // Count descriptor bytes, including mip chains and layers. The test excludes
 // driver allocations, shader compilation, CPU scratch and compositor memory.
 test('first-frame renderer requests stay under 85 MiB on iPhone and iPad', () => {
