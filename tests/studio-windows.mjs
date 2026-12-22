@@ -105,9 +105,13 @@ export async function checkStudioWindows(page) {
   const sources = bank.locator('mix-strip:not([track=TapeA]):not([track=TapeB])')
   const returns = bank.locator('mix-strip[track=TapeA], mix-strip[track=TapeB]')
   const master = consoleRow.locator('mix-strip[track=Master]')
-  assert.equal(await sources.count(), 21)
+  // The mixer opens on the sources this scene uses. These steps need them all.
+  const everySource = () => desk.getByRole('combobox', { name: 'Mixer sources' }).selectOption('All')
+  assert.ok(await sources.count() < 26)
+  await everySource()
+  assert.equal(await sources.count(), 26)
   assert.equal(await returns.count(), 2)
-  assert.equal(await sources.getByRole('slider').count(), 21)
+  assert.equal(await sources.getByRole('slider').count(), 26)
   assert.equal(await returns.getByRole('slider').count(), 2)
   assert.equal(await master.getByRole('slider').count(), 1)
   assert.equal(await consoleRow.locator('strip-eq').count(), 0)
@@ -200,13 +204,18 @@ export async function checkStudioWindows(page) {
   await use('Fold Channel mixer').click()
   const search = panel.getByLabel('Search settings')
   await search.fill('Bells mid gain')
-  await panel
-    .getByRole('button', { name: /Mixer › Bells › EQ/ })
-    .first()
-    .click()
+  const path = panel.getByRole('button', { name: /Mixer › Bells › EQ/ }).first()
+  await path.click()
+  // Bells has no EQ yet. The jump previews one and leaves the chain alone.
+  const adding = desk.locator('rack-add face-picker')
+  await adding.locator('app-preview eq-studio').waitFor()
+  assert.equal(await desk.locator('rack-device[data-device=EQ]').count(), 0)
+  await adding.getByRole('combobox').press('Enter')
+  await eq.waitFor()
+  await use('Fold Channel mixer').click()
+  await path.click()
   const bell = eq.getByRole('slider', { name: 'Gain', exact: true })
-  await bell.waitFor()
-  assert.equal(await bell.evaluate((el) => el.matches(':focus')), true)
+  await bell.and(page.locator(':focus')).waitFor()
   await bell.press('ArrowUp')
   assert.equal(await current('audioMixBellsMid'), 0.1)
   // Following the Bells result expanded the floating mixer over the
@@ -239,6 +248,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('l')
   await desk.waitFor()
   await desk.screenshot({ path: '.cache/mixer-small.png' })
+  await everySource()
   await use('Select FireSound channel').click()
   const fire = desk.locator('.editor mix-strip[horizontal][track=Fire]')
   const firePower=fire.getByRole('switch',{name:'FireSound source'})
@@ -260,7 +270,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })
   console.log(
-    'Floating mixer, 21 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
+    'Floating mixer, 26 channels, both returns, pinned Master, source activation, sends, stereo pan, mute, solo and window ownership passed',
   )
   await button('Close Simulation').click()
   await page.keyboard.press('k')
