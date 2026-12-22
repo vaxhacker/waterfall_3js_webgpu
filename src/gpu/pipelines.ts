@@ -61,6 +61,7 @@ import channel from './channel.wgsl'
 import millShader from './mill.wgsl'
 import scene from './scene.wgsl'
 import falls from './falls.wgsl'
+import rockSprayShader from './rock-spray.wgsl'
 import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
@@ -166,10 +167,16 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       'Landscape',
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, shiftShader,
     ),
-    drops = shader(
-      'Cascade',
+    cascade = [
       airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
-    )
+    ],
+    drops = shader('Cascade', ...cascade)
+  // Later functions replace earlier ones of the same name.
+  let struck: ShaderSource | undefined
+  function struckDrops() {
+    struck ??= shader('Rock spray', ...cascade, rockSprayShader)
+    return struck
+  }
   let forge: ShaderSource | undefined
   function forgeModule() {
     forge ??= shader('Water forge', forgeShader)
@@ -385,6 +392,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     glisten: () => descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    // The same three passes where the main falls strike rock.
+    struckCurtain: () =>
+      descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
+    struckGlisten: () =>
+      descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -521,6 +534,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get glisten() {
       return effect('glisten')
+    },
+    get struckCurtain() {
+      return effect('struckCurtain')
+    },
+    get struckGlisten() {
+      return effect('struckGlisten')
+    },
+    get struckSpray() {
+      return effect('struckSpray')
     },
     get glass() {
       return effect('glass')

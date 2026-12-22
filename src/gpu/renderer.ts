@@ -78,6 +78,8 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
+import { canStrikeRock } from '../sim/rock-contact'
+import { RockSpray } from './rock-spray'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -327,6 +329,7 @@ export class Renderer {
   private readonly sunScreen = new Vector3()
   private readonly frameData = new Float32Array(4096)
   private readonly impact = new RockImpact()
+  private rockSpray?: RockSpray
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -567,8 +570,14 @@ export class Renderer {
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
+    const rocky = falling && !this.miniature && canStrikeRock(s)
+    if (rocky) {
+      p.warm('struckCurtain', shaped)
+      if (s.spray) p.warm('struckSpray', shaped)
+    }
     if (photographic(s)) {
       if (falling && shareOf(s, 'Water') > 0) p.warm('glisten', shaped)
+      if (rocky && shareOf(s, 'Water') > 0) p.warm('struckGlisten', shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         p.warm('leafEdges', shaped)
     }
@@ -700,7 +709,7 @@ export class Renderer {
       sunMap,
       rayView: sunMap ? this.device.createBindGroup({
         layout: p.rayGrid.getBindGroupLayout(0),
-        entries: [...camera, { binding: 13, resource: { buffer: this.floor ?? this.bed } }],
+        entries: [...camera, { binding: 13, resource: { buffer: this.floor ?? this.rockSpray?.buffer ?? this.bed } }],
       }) : undefined,
       rays: sunMap ? this.device.createBindGroup({
         layout: p.rays,
@@ -741,7 +750,7 @@ export class Renderer {
                 world ? this.view(world) : galaxy,
                 patterns?.view ?? galaxy,
                 dye,
-                { buffer: this.floor ?? this.bed },
+                { buffer: this.floor ?? this.rockSpray?.buffer ?? this.bed },
               ])
           groups = {
             bindView,
@@ -816,6 +825,7 @@ export class Renderer {
     this.curtainProbe?.destroy()
     this.history?.destroy()
     this.floor?.destroy()
+    this.rockSpray?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1136,6 +1146,11 @@ export class Renderer {
     const discharge = riverFlow(s)
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
+    if (!this.rockSpray && canStrikeRock(s) && this.terrain.face) {
+      this.rockSpray = new RockSpray(device)
+      delete this.bindings
+    }
+    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
     grid.advance(cmd, sim, s, steps, this.impact.land)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1996,7 +2011,7 @@ export class Renderer {
       : 0
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
-      pass.setPipeline(variant(p.spray))
+      pass.setPipeline(variant(struck ? p.struckSpray : p.spray))
       pass.setIndexBuffer(this.assets.sprite, 'uint16')
       // sprayVS reserves separate instance ranges for spray, bubbles
       // and four pairs of drops. Keep both views on the same IDs.
@@ -2069,7 +2084,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
-          pass.setPipeline(p.curtain)
+          pass.setPipeline(struck ? p.struckCurtain : p.curtain)
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -2159,7 +2174,7 @@ export class Renderer {
           })
           pass.setBindGroup(0, globals[0]!)
         }
-        pass.setPipeline(variant(p.curtain))
+        pass.setPipeline(variant(struck ? p.struckCurtain : p.curtain))
         pass.setBindGroup(1, i ? bindings.curtain : curtain)
         pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
         // Write the river and the main jets to the depth buffer once.
@@ -2177,7 +2192,7 @@ export class Renderer {
         const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
         pass.drawIndexed(m * m * 6, opaque)
         if (layered) {
-          pass.setPipeline(variant(p.glisten))
+          pass.setPipeline(variant(struck ? p.struckGlisten : p.glisten))
           pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
         }
         if (s.freeze > 0) {
