@@ -2,15 +2,18 @@ import { html, LitElement, nothing, svg } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { wrapDegrees } from '../sim/orrery'
 import { planAngle, steerPlan } from '../sim/orrery-plan'
+import type { VideoFeed } from '../gpu/video-monitor'
+import { fallsCrop, wholeScene } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import { setClock } from '../sim/sky-clock'
 import type { Body, SkyEdit } from '../sim/sky-edit'
-import { skyAt, type Sky } from '../sim/sky-state'
+import { skyAt, type Sky, type SkyCamera } from '../sim/sky-state'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { epicycle, litDisc, plate, point, pool, rim, rotate, scaleRing, spot, tracks, train } from './orrery-plate'
+import { epicycle, litDisc, meridianRing, plate, point, rim, rotate, scaleRing, spot, tracks } from './orrery-plate'
 import { readSky, signed, type SkyMark } from './orrery-positions'
 import { requiredElements } from './required-element'
+import './scene-glass'
 import { Settle } from './settle'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/orrery-dial.css'
@@ -62,7 +65,7 @@ const arm = (length: number) => `M-1.3 0L-.7 ${-length}H.7L1.3 0L2.1 14A2.3 2.3 
 export class OrreryDial extends LitElement {
   static override properties = {
     settings: { attribute: false }, base: { attribute: false }, selected: {}, clock: { type: Boolean },
-    running: { type: Boolean }, readTime: { attribute: false },
+    running: { type: Boolean }, readTime: { attribute: false }, camera: { attribute: false }, watchVideo: { attribute: false },
   }
   static override styles = [...foundation, styles]
   /** The sky as drawn, after mapping. */
@@ -74,6 +77,10 @@ export class OrreryDial extends LitElement {
   declare clock?: boolean
   declare running?: boolean
   declare readTime?: () => number
+  /** The scene behind the dial, and the camera that finds the falls in it. */
+  declare watchVideo?: VideoFeed | undefined
+  declare camera?: SkyCamera | undefined
+  private readonly cut = (shape: number) => this.camera ? fallsCrop(this.camera, shape, 1.6) : wholeScene
   private grab?: Grab
   private readonly settle = new Settle(angle => {
     this.renderRoot.querySelector('.trim')?.setAttribute('transform', rotate(angle))
@@ -257,11 +264,10 @@ export class OrreryDial extends LitElement {
     }
     return html`<div class="wheel" ?data-orbit=${!!orbit} @pointermove=${this.move} @pointerup=${this.release}
         @lostpointercapture=${this.release} @pointercancel=${this.cancel} @keydown=${this.key}>
+      <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut}></scene-glass>
       <svg viewBox="-200 -200 400 400" aria-hidden="true">
         ${plate}${scaleRing(this.clock ? 'hours' : orbit ? 'longitude' : 'bearing')}
-        <circle r=${rim.opening} fill="url(#well)"/>
-        <g class="trim">${train(sky.frame.meridian)}</g>
-        <circle r=${rim.opening} fill="none" stroke="url(#brass)" stroke-width="2.2"/>
+        <g class="trim">${meridianRing(sky.frame.meridian)}</g>
         <g class="tracks" fill="none">${bodies.map(track)}</g>
         ${orbit ? this.apsides(s, active.id, solar && active.id === 'planet' ? sun : { x: 0, y: 0 }) : nothing}
         ${orbit ? stack.map(mark => {
@@ -274,7 +280,6 @@ export class OrreryDial extends LitElement {
           <path d="M-1.7 0L-.45-139 0-145 .45-139 1.7 0 1.1 20H-1.1Z" fill="#000" opacity=".5" transform="translate(1.2 1.6)"/>
           <path d="M-1.7 0L-.45-139 0-145 .45-139 1.7 0 1.1 20H-1.1Z" fill="#4c74ab" stroke="#152540" stroke-width=".4"/>
         </g>` : nothing}
-        ${pool}
         ${stack.map(mark => svg`<g transform=${`translate(${mark.at.x.toFixed(2)} ${mark.at.y.toFixed(2)})`} class="bead" ?data-off=${!mark.on}>
           ${mark === active && !this.clock ? svg`<circle r="15" fill="none" stroke=${mark.color} stroke-width="1.2"/>` : nothing}${bead(mark, s)}</g>`)}
         ${this.clock && !orbit ? nothing : svg`<g transform=${rotate(pointer)} class="cursor">

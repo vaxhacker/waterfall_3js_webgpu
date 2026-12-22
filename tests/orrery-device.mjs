@@ -289,14 +289,15 @@ async function checkTouch(page) {
     const wound = ((await o.read('longitude') - before) % 360 + 540) % 360 - 180
     assert.ok(Math.abs(wound - 90) < 2, `A finger turned the ring ${wound}°`)
     assert.equal(await scroll(), 0)
-    // The bearing scale of the Observatory turns the sky by the same share.
+    // On the bearing scale the sky keeps up with the finger across the
+    // picture. Without a scene that is 67.4° over 326 of 400 units.
     await o.motion('In orbit')
     await o.view('Observatory')
     const north = await o.read('orreryBearing')
     const tape = await center(o.sky.getByRole('slider', { name: 'Turn the whole sky' })), wide = await o.sky.boundingBox()
     await swipe(tape, { x: tape.x + wide.width * .88 / 4, y: tape.y })
     const drift = ((await o.read('orreryBearing') - north) % 360 + 540) % 360 - 180
-    assert.ok(Math.abs(drift - 90) < 2, `A finger turned the sky ${drift}°`)
+    assert.ok(Math.abs(drift - 88 * 67.38 / 326) < 1, `A finger turned the sky ${drift}°`)
     await o.view('Orbit')
     await o.writes()
     await swipe({ x: hub.x + 20, y: hub.y + 95 }, { x: hub.x + 20, y: hub.y - 65 })
@@ -325,9 +326,9 @@ async function checkObservatory(page) {
   assert.equal(await where('moon'), 'Below')
   assert.equal(await where('planet'), 'Out of frame')
   assert.equal(await where('C'), 'Out of frame')
-  // Turning the camera while time stands still redraws the outline and the
+  // Turning the camera while time stands still redraws the horizon and the
   // table. The rig edits its matrices in place, so nothing announces it.
-  const outline = () => o.sky.locator('.frame').getAttribute('d')
+  const outline = () => o.sky.locator('.horizon').getAttribute('d')
   const ahead = await outline()
   const look = angle => o.host.evaluate((el, a) => {
     const m = el.rig.camera.matrixWorld.elements

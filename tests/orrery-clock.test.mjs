@@ -8,7 +8,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe']
+    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-window']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' },
@@ -182,9 +182,29 @@ test('The camera frame agrees with Three for bodies inside and outside the pictu
       const p = camera.position.clone().addScaledVector(new Vector3(...axis), 50).project(camera)
       assert.equal(m.inFrame(camera, axis, 0), Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1 && p.z < 1)
     }
-    for (const { azimuth, altitude } of m.frameOutline(camera)) {
-      const p = camera.position.clone().addScaledVector(new Vector3(...m.skyAxis(azimuth, altitude)), 50).project(camera)
-      near(Math.max(Math.abs(p.x), Math.abs(p.y)), 1, 1e-6)
+  }
+})
+
+test('The Observatory window matches the camera inside its picture and holds the whole sky around it', () => {
+  const pane = { left: 9, top: 9, width: 382, height: 334 }, picture = { left: 37, top: 80, width: 326, height: 200 }
+  for (const [position, target] of [[[0, 4, 16], [0, 3, 0]], [[9, 7, 12], [-1, 2, 0]], [[3, 1, 9], [1, 9, 0]]]) {
+    const camera = new PerspectiveCamera(40, 1.63, .1, 100)
+    camera.position.set(...position)
+    camera.lookAt(...target)
+    camera.updateMatrixWorld()
+    const window = m.skyWindow(camera, pane, picture, m.wholeScene)
+    let inside = 0
+    for (let azimuth = -180; azimuth < 180; azimuth += 9) for (let altitude = -85; altitude <= 85; altitude += 8.5) {
+      const axis = m.skyAxis(azimuth, altitude), to = window.project(axis)
+      assert.ok(to.x >= pane.left && to.x <= pane.left + pane.width && to.y >= pane.top && to.y <= pane.top + pane.height)
+      // Back from the window to the same direction, wherever it lies.
+      const back = window.direction(to)
+      assert.ok(Math.hypot(...axis.map((n, i) => n - back[i])) < 1e-5, `${azimuth} ${altitude}`)
+      if (!to.inside) continue
+      inside++
+      const seen = m.inPicture(camera, ...axis.map((n, i) => position[i] + 1000 * n))
+      assert.ok(Math.hypot(to.x - picture.left - seen.x * picture.width, to.y - picture.top - seen.y * picture.height) < 1e-3)
     }
+    assert.ok(inside > 10)
   }
 })

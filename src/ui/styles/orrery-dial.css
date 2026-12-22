@@ -8,9 +8,6 @@
   border-radius: 50%;
   background:
     radial-gradient(closest-side,
-      #100d0d 0 40%, #0a0808 72.4%,
-      #0000 72.6%, #0000 100%),
-    radial-gradient(closest-side,
       #0000 72.5%, #cdbb95 73%, #f4ebd6 74.5%, #f1e6cd 81%, #d8c7a2 83.5%, #0000 84.1%),
     conic-gradient(from 38deg,
       #241c17, #15100e 17%, #2b221b 27%, #14100d 43%, #1f1814 56%, #120e0c 68%, #2d231c 80%, #17120f 91%, #241c17);
@@ -29,6 +26,9 @@
     #0000 83.5%, #000 83.8% 85.4%, #0000 85.7%,
     #0000 96.3%, #000 96.6% 99.6%, #0000 100%);
 }
+/* The live falls lie under the engraving. The rim is shaded for the bodies. */
+scene-glass { position: absolute; inset: 13.75%; border-radius: 50%; }
+scene-glass::after { content: ''; position: absolute; inset: 0; background: radial-gradient(closest-side, #0000 40%, #0a0807a6 82%, #0a0807d9); }
 svg {
   position: absolute;
   inset: 0;

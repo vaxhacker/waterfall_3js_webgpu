@@ -31,7 +31,7 @@ export async function checkOrreryBrowser(page) {
       if (view === 'Orbit') await app.locator(`section[data-body="${id}"]`).waitFor({ state: 'visible' })
     }
     // The window reads the real camera, so the frame is drawn on the sky.
-    if (view === 'Observatory') await app.locator('orrery-horizon .frame').waitFor({ state: 'attached' })
+    if (view === 'Observatory') await app.locator('orrery-horizon scene-glass').waitFor({ state: 'attached' })
   }
   assert.deepEqual(await state(), initial)
   if (!await inspector.isVisible()) await root.getByRole('button',{name:'Simulation',exact:true}).click()

@@ -4,6 +4,7 @@ import { bearings, bodyFor, bodyStates, leadBody, orreryKeys, type Body } from '
 import { sunRecipes, suns } from '../sim/suns'
 import { placementPrograms } from '../sim/skybox-programs'
 import { planetarium, planetariumRecipes } from '../sim/planetarium'
+import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
 import { emit } from './events'
 import type { Field } from './fields'
@@ -73,12 +74,14 @@ const same = (a: unknown, b: unknown) => a === b || typeof a === 'number' && typ
 
 export class OrreryStudio extends SkyPanel {
   static override properties = {
-    ...super.properties, rig: { attribute: false },
+    ...super.properties, rig: { attribute: false }, watchVideo: { attribute: false },
     view: { state: true }, body: { state: true }, notice: { state: true },
   }
   static override styles = [...super.styles, styles]
   /** The scene camera, to mark its frame on the sky. */
   declare rig?: CameraRig | undefined
+  /** The running scene, for the falls behind the glass. */
+  declare watchVideo?: VideoFeed | undefined
   declare private view: View
   declare private body: Body
   declare private notice: Notice | undefined
@@ -313,10 +316,10 @@ export class OrreryStudio extends SkyPanel {
   }
   private caption() {
     const s = this.shown
-    if (this.view === 'observatory') return html`0° is behind the falls. ${this.rig ? 'The pale outline is the camera’s frame. ' : ''}Cliffs and cloud can still hide a body.
-      ${this.pathShown ? 'The dotted line is the path of the selected body over one turn of the sky.' : ''}`
+    if (this.view === 'observatory') return html`The picture is your camera’s view. The rest of the sky folds around it.
+      ${this.pathShown ? 'Dotted: the path of the selected body over one turn of the sky.' : '0° is behind the falls.'}`
     if (this.view === 'clock') return this.orbit ? 'The blue hand crosses 24 hours in one model day. Drag the ring to wind time either way.' : 'The clock starts when the orbits are engaged.'
-    if (!this.orbit) return 'Seen from above, schematic. 0° is behind the falls. Distance from the center has no meaning.'
+    if (!this.orbit) return 'The bodies around the falls from above, schematic. 0° is behind the falls. Distance has no meaning.'
     const tilt = this.body === 'moon' ? s.orreryMoonInclination : this.body === 'planet' ? s.orreryPlanetInclination : 0
     const slope = Math.min(tilt, 180 - tilt)
     return `Schematic, not to scale.${tilt ? ' ◆ ascending node ● nearest point.' : ' Seen from above.'}${
@@ -327,9 +330,9 @@ export class OrreryStudio extends SkyPanel {
     const camera = this.rig?.camera
     return html`<main @select-body=${(event: CustomEvent<Body>) => { this.body = event.detail }}>
       ${this.view === 'observatory'
-        ? html`<orrery-horizon .settings=${s} .base=${this.settings} .selected=${this.body} .camera=${camera}
+        ? html`<orrery-horizon .settings=${s} .base=${this.settings} .selected=${this.body} .camera=${camera} .watchVideo=${this.watchVideo}
             .readTime=${this.readTime} .running=${this.running}></orrery-horizon>`
-        : html`<orrery-dial .settings=${s} .base=${this.settings} .selected=${this.body} .clock=${this.view === 'clock'}
+        : html`<orrery-dial .settings=${s} .base=${this.settings} .selected=${this.body} .clock=${this.view === 'clock'} .camera=${camera} .watchVideo=${this.watchVideo}
             .readTime=${this.readTime} .running=${this.running}></orrery-dial>`}
       <p class="caption">${this.caption()}</p>
       <sky-table .settings=${s} .selected=${this.body} .camera=${camera} .readTime=${this.readTime} .running=${this.running}></sky-table>

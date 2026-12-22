@@ -68,22 +68,3 @@ export function inFrame({ matrixWorld, projectionMatrix }: SkyCamera, axis: Axis
   const x = at(p, 0) * along(0) / depth - at(p, 8), y = at(p, 5) * along(4) / depth - at(p, 9)
   return Math.abs(x) <= 1 + margin * at(p, 0) && Math.abs(y) <= 1 + margin * at(p, 5)
 }
-
-/** The outline of the picture on the sky, in bearing and altitude. */
-export function frameOutline({ matrixWorld, projectionMatrix }: SkyCamera, steps = 8) {
-  const m = matrixWorld.elements, p = projectionMatrix.elements
-  const corners = [[-1, -1], [-1, 1], [1, 1], [1, -1]] as const
-  return corners.flatMap(([x, y], i) => {
-    const [u, v] = corners[(i + 1) % 4] ?? corners[0]
-    return Array.from({ length: steps }, (_, j) => {
-      const a = (x + (u - x) * j / steps + at(p, 8)) / at(p, 0)
-      const b = (y + (v - y) * j / steps + at(p, 9)) / at(p, 5)
-      const world = [0, 1, 2].map(k => a * at(m, k) + b * at(m, 4 + k) - at(m, 8 + k))
-      const [wx = 0, wy = 0, wz = 0] = world
-      return {
-        azimuth: Math.atan2(wx, -wz) / rad,
-        altitude: Math.asin(wy / Math.hypot(wx, wy, wz)) / rad,
-      }
-    })
-  })
-}
