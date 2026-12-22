@@ -1,5 +1,5 @@
 import { brand } from '../brand'
-import { parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
+import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from './tours'
 import { Crossfader } from './crossfader'
 import { preset, presets } from './settings'
 import { presetPatch, previousTitles, restorePatch, restoreScene, sceneJSON } from './config'
@@ -73,15 +73,7 @@ export async function tourURL(tour: Tour, base = playSite) {
   const builtIn = tours.find((t) => sameTour(t, tour))
   if (builtIn) return link(base, '#t=' + entryCode(builtIn.name))
   const checked = parseTour(JSON.stringify(tour))
-  const cues = checked.cues.map(({ settings, ...cue }) =>
-    settings
-      ? {
-          ...cue,
-          patch: presetPatch(sceneIndex(cue.scene), settings),
-        }
-      : cue,
-  )
-  return link(base, tourPrefix + (await encode({ ...checked, cues })))
+  return link(base, tourPrefix + (await encode(compactTour(checked))))
 }
 const previousTourCodes = new Map([
   ['3yus5b', entryCode('Light in Transit')],
@@ -117,7 +109,8 @@ export async function readTour(hash: string): Promise<Tour> {
     if (!('patch' in cue)) return cue
     const i = sceneIndex(cue.scene)
     if (i < 0) throw invalid()
-    return { ...cue, settings: patched(i, cue.patch) }
+    const { patch, ...stop } = cue
+    return { ...stop, settings: patched(i, patch) }
   })
   return parseTour(JSON.stringify({ ...data, cues }))
 }

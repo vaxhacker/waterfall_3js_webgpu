@@ -15,6 +15,12 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[**Ten new tours · Preview 33**](docs/reviews/DIRECTED-33.md) · Open [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) and drag the **Tour Editor** ruler across **00:58**. Watch the mirror ball turn into a lighthouse. Drag back to see how the two lights line up.
+
+| [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) | [Under New Management](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=59vohy) | [A House Without a Roof](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=udcpr) |
+| --- | --- | --- |
+| ![An amber waterfall in a rainy city](docs/reviews/studio-33/canal.webp) | ![Macaws fly through a stone court](docs/reviews/studio-33/macaws.webp) | ![A striped planet fills the sky above the falls](docs/reviews/studio-33/ceiling.webp) |
+
 [**Campfire and the field guide · Preview 32**](docs/reviews/FIELD-GUIDE-32.md) · Open the waterfall orb beside **Input**. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
 
 [![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/reviews/studio-32/campfire.webp)](docs/reviews/FIELD-GUIDE-32.md#make-a-fire)

@@ -37,6 +37,8 @@ import { SpatialDisplay } from './gpu/reconstruction'
 import { Renderer } from './gpu/renderer'
 import { ResolutionGovernor } from './sim/performance'
 import { Stage } from './gpu/stage'
+import { TourScrub } from './gpu/tour-scrub'
+import type { TourPosition } from './sim/tour-scrub'
 import { SceneStills, warmSkipPreview } from './gpu/scene-stills'
 import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
@@ -186,6 +188,7 @@ export class Lab {
   onStats = () => {}
   onLoading = (_step: number, _label: string) => {}
   beforeRender = (_elapsed: number) => {}
+  isTour = () => false
   needsLiveReadout = () => false
   onNotice = (_message: string) => {}
   onCopyBlocked = (_file: File) => {}
@@ -281,6 +284,34 @@ export class Lab {
     return this.stills.draw(index, signal, this.renderer)
   }
   private previewStage: Stage | undefined
+  private scrub: TourScrub | undefined
+  private restoreCurtain: (() => void) | undefined
+  // Pointer events only replace the pending sample. The normal display
+  // budget and GPU fence decide when a new view can actually be submitted.
+  readonly scrubTour = (sample?: TourPosition, screen?: HTMLCanvasElement) => {
+    if (!sample) {
+      if (!this.scrub) return
+      this.scrub.destroy()
+      this.scrub = undefined
+      this.restoreCurtain?.()
+      this.restoreCurtain = undefined
+      this.before = this.report = performance.now()
+      this.frames = 0
+      this.invalidate()
+      return
+    }
+    if (!this.ready || !this.canvas || this.disposed || this.photoOpen || this.capture || this.exposure) return
+    if (!this.scrub) {
+      const { style } = this.canvas
+      const { clipPath, maskImage, opacity, filter } = style
+      this.restoreCurtain = () => Object.assign(style, { clipPath, maskImage, opacity, filter })
+      this.scrub = new TourScrub(this.budget, this.settings, this.camera.reducedMotion, screen)
+      this.audio.holdFrame()
+      this.fit?.suspend()
+      this.stats.suspend()
+    }
+    this.scrub.pending = sample
+  }
   private previewExpiry = 0
   obscured = () => false
   private dirty = true
@@ -663,6 +694,7 @@ export class Lab {
     this.disposed = true
     cancelAnimationFrame(this.frame)
     clearTimeout(this.previewExpiry)
+    this.scrubTour()
     this.previewStage?.destroy()
     this.stills?.dispose()
     this.spatial?.destroy()
@@ -802,6 +834,20 @@ export class Lab {
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   private lastPrefetch = -1
+  private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
+    const submitted = this.pacer.submit(now)
+    void device.queue.onSubmittedWorkDone().then(() => {
+      const completed = performance.now()
+      this.pacer.complete(submitted, completed)
+      if (sample) sample.completionMs = completed - sample.atMs
+      if (this.disposed) return
+      if (!this.ready) {
+        this.ready = true
+        this.onStats()
+      }
+    })
+  }
+
   private animate = (now: number) => {
     if (this.disposed) return
     this.frame = requestAnimationFrame(this.animate)
@@ -838,6 +884,19 @@ export class Lab {
     }
     if (this.ready && !this.capture && !this.budget.allow(now)) return
     try {
+      if (this.scrub) {
+        this.before = now
+        if (this.scrub.pending) {
+          const { context, renderer, device, canvas } = this
+          if (!context || !renderer || !device || !canvas) return
+          const output = context.getCurrentTexture()
+          const frame = this.scrub.draw(renderer, output, device)
+          present(canvas, frame)
+          if (this.scrub.screen) present(this.scrub.screen, frame)
+          this.submitted(device, now)
+        }
+        return
+      }
       const previous = this.sim
       const previousIndex = this.index
       if (this.chain.mode && this.chain.mode !== 'Water') {
@@ -870,7 +929,7 @@ export class Lab {
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.renderer!.syncTerrain(settings, this.sim)
-      const moving = this.camera.advance(dt, settings, this.keys)
+      const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.isTour())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.
@@ -984,17 +1043,7 @@ export class Lab {
           this.lastMotion = now
           this.onStats()
         }
-        const submitted = this.pacer.submit(now)
-        void device.queue.onSubmittedWorkDone().then(() => {
-          const completed = performance.now()
-          this.pacer.complete(submitted, completed)
-          if (sample) sample.completionMs = completed - sample.atMs
-          if (this.disposed) return
-          if (!this.ready) {
-            this.ready = true
-            this.onStats()
-          }
-        })
+        this.submitted(device, now, sample)
         if (this.capture) {
           const capture = this.capture
           this.capture = undefined

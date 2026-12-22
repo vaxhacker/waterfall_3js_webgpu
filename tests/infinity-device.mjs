@@ -213,7 +213,10 @@ export async function checkInfinityAudio(page) {
     assert.ok(soft>.3 && soft<.8)
     assert.ok(changed>.1 && oldAttack<1e-6 && settled<1e-6)
     assert.ok(starts>10 && peak>.09 && peak<1 && held<1e-6)
-    assert.equal(report.scored.length,4)
+    // Keep coverage for each authored mix. More scenes may use the looper.
+    const names = new Set(report.scored.map(scene => scene.name))
+    for (const name of ['The Offshore Hours', 'Coral Interval', 'A School of Lanterns', 'Slow Water Radio', 'Nine Hours per Frame'])
+      assert.ok(names.has(name), name)
     for(const r of report.scored) assert.ok(r.peak>.09&&r.peak<.8&&r.rms>.009&&r.rms<.2)
   } finally {await page.unroute('**/audio/*.wav',block)}
 }

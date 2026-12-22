@@ -395,8 +395,12 @@ async function checkDropletTouch(browser, bundle) {
     await page.touchscreen.tap(waist.x + 7, waist.y + waist.height / 2)
     assert.equal(await read(), start + 1)
     await touch('touchStart', [await at('dropTaper')])
+    // CDP acknowledges cancellation before the page dispatches
+    // pointercancel. Observe both sides of capture on busy renderers.
+    const dragging = glass.locator('[data-dragging]')
+    await dragging.waitFor({ state: 'attached', timeout: 2000 })
     await touch('touchCancel', [])
-    assert.equal(await glass.locator('[data-dragging]').count(), 0)
+    await dragging.waitFor({ state: 'detached', timeout: 2000 })
     assert.equal(await page.evaluate(() => scrollY), 0)
     assert.deepEqual(errors, [])
   } finally {

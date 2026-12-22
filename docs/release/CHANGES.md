@@ -2,6 +2,12 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.33 · Directed tours
+
+- Drag the Tour Editor ruler to see the camera, falls and transition move in the main view. Escape cancels. Releasing a paused shot keeps it paused.
+- Explore 48 new scenes and ten tours. Follow the outgoing tide in Everything Under the Boat or trace a night on the waterfront in Last Call at the Pier.
+- Custom shots open on demand. Browser saves store the changed settings for each scene. Download JSON keeps a portable copy with full custom settings.
+
 ## 1.4.0-preview.32 · Campfire and the field guide
 
 - Open Apps from the larger waterfall. Search by keyword, star favorites on this device and hover over an app for a live preview and a Waterfall Co. story.

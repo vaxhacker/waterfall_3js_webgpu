@@ -426,6 +426,17 @@ test('manual ticks survive skipped frames, respect the draw budget and never lea
   assert.equal(steps.at(-1), 0)
 })
 
+test('a tour viewfinder preserves portrait, square and wide frames without a second letterbox', () => {
+  const output = []
+  const monitor = new VideoMonitor({}, 'source')
+  monitor.display.draw = (_device, _image, w, h, reusable) => output.push([w, h, reusable])
+  for (const [width, height] of [[720,1280],[1080,1080],[3840,1600],[1920,1080]]) {
+    assert.ok(monitor.paint({}, { width, height }, true))
+  }
+  assert.deepEqual(output, [[360,640,false],[640,640,false],[640,267,false],[640,360,false]])
+  monitor.close()
+})
+
 // Keep the actual Lab and monitor clocks. Replace only the WebGPU draw.
 function displays(t) {
   const { lab } = controller()
