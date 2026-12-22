@@ -102,6 +102,8 @@ import './ui/math'
 import './ui/browser'
 import { randomScene, type Shuffle } from './sim/config'
 import './ui/studio'
+import './ui/scene-sharing'
+import type { SceneSharing, SharingHost } from './ui/scene-sharing'
 import './ui/image-preview'
 import type { ImagePreview } from './ui/image-preview'
 import type { SceneStudio, StudioMode } from './ui/studio'
@@ -203,6 +205,35 @@ export class CascadeLab extends LitElement {
   }
   private get studio() {
     return this.renderRoot.querySelector<SceneStudio>('scene-studio')!
+  }
+  private get sharing() {
+    return this.renderRoot.querySelector<SceneSharing>('scene-sharing')!
+  }
+  private get dialogOpen() {
+    return this.imagePreview.opened || this.sharing.showing || !!this.studio.shadowRoot?.querySelector('dialog[open]')
+  }
+  private readonly sharingHost: SharingHost = {
+    scene: () => this.lab.json(),
+    openScene: json => this.applyShared(json),
+    openTour: tour => this.playTour(tour),
+    session: () => this.session(),
+    restore: session => {
+      this.resetTrack()
+      this.restoreSession(session)
+      this.hint('Back to your scene')
+    },
+  }
+  private share() {
+    this.popup = null
+    this.lab.keys.clear()
+    this.sharing.share(this.tour?.tour)
+    this.requestUpdate()
+  }
+  private applyShared(json: string) {
+    this.lab.applyScene(json, () => this.resetTrack())
+    this.inputScene = {}
+    this.menu(null)
+    this.hint('Shared scene loaded')
   }
   private open(mode: StudioMode) {
     this.popup = null
@@ -689,7 +720,7 @@ export class CascadeLab extends LitElement {
         !this.lab.stage.waitingForPartner &&
         !this.popup &&
         !document.hidden &&
-        !this.imagePreview.opened && !this.studio.shadowRoot?.querySelector('dialog[open]') &&
+        !this.dialogOpen &&
         mix.advance(Math.min(dt, 0.2))
       )
         this.syncMix()
@@ -699,8 +730,7 @@ export class CascadeLab extends LitElement {
       (!this.tour && this.destination === null) ||
       this.popup ||
       (!seeking && this.lab.sim.paused) ||
-      document.hidden || this.imagePreview.opened ||
-      this.studio.shadowRoot?.querySelector('dialog[open]')
+      document.hidden || this.dialogOpen
     ) {
       this.tour?.disarm()
       return
@@ -808,6 +838,7 @@ export class CascadeLab extends LitElement {
   }
   private readLink = async () => {
     const hash = location.hash
+    if (this.sharing.follow(hash)) return
     if (!/^#(?:scene|p|t|tour)=/.test(hash)) return
     try {
       if (hash.startsWith('#t=') || hash.startsWith('#tour=')) {
@@ -817,14 +848,25 @@ export class CascadeLab extends LitElement {
       }
       const json = await readShare(hash)
       if (location.hash !== hash || !this.isConnected) return
-      this.lab.applyScene(json, () => this.resetTrack())
-      this.inputScene = {}
-      this.menu(null)
-      this.hint('Shared scene loaded')
+      this.applyShared(json)
     } catch {
       if (location.hash === hash) this.hint('This link is invalid or out of date.')
     }
   }
+  private session = () =>
+    JSON.stringify({
+      scene: this.lab.json(),
+      originalScene: this.originalScene,
+      mixCollapsed: this.mixCollapsed,
+      macrosOpen: this.macrosOpen,
+      tour: this.tour?.tour,
+      position: this.tour?.position,
+      elapsed: this.tour?.elapsedHold,
+      manual: this.tour?.manual,
+      held: this.tour?.held,
+      presenting: this.presenting,
+      options: this.options,
+    })
   private restoreSession(snapshot: string) {
     const state = JSON.parse(snapshot)
     this.lab.applyScene(state.scene)
@@ -1850,7 +1892,7 @@ export class CascadeLab extends LitElement {
         </div>
       </div>
       <div class="glass utilities">
-        <div class="studio-actions">${this.sceneButtons()}<span class="line"></span></div>
+        <div class="studio-actions">${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}
         ${this.presenting ? nothing : html`<studio-launch kind="simulation" .settings=${live} .expanded=${this.panel}
           @toggle-window=${this.togglePanel}></studio-launch>`}
@@ -2031,6 +2073,7 @@ export class CascadeLab extends LitElement {
         >
         <div class="mobile-options">
           ${this.sceneButtons()}
+          ${action('share', 'Share or open', () => this.share())}
           ${action('camera', 'Photo (Shift+P)', this.takePhoto)}
           ${this.soundButton('Toggle audio')}
           ${action('expand', 'Toggle fullscreen', () => void this.fullscreen())}
@@ -2099,6 +2142,7 @@ export class CascadeLab extends LitElement {
         .copyFrame=${() => this.lab.snapshot(true)}
         @shuffle=${this.shuffle}
       ></scene-studio>
+      <scene-sharing .host=${this.sharingHost}></scene-sharing>
       <canvas
         tabindex="0"
         aria-label=${this.probing
@@ -2158,25 +2202,11 @@ export class CascadeLab extends LitElement {
         @unpin=${this.unpin}></scene-probe>` : nothing}
       ${lab.chain.mode ? html`<button class="glass disconnect" aria-label="Disconnect sidechain" @click=${() => lab.chain.disconnect()}>● ${lab.chain.mode} · Disconnect</button>` : nothing}
       <release-notice
-        .snapshot=${() =>
-          JSON.stringify({
-            scene: lab.json(),
-            originalScene: this.originalScene,
-            mixCollapsed: this.mixCollapsed,
-            macrosOpen: this.macrosOpen,
-            tour: this.tour?.tour,
-            position: this.tour?.position,
-            elapsed: this.tour?.elapsedHold,
-            manual: this.tour?.manual,
-            held: this.tour?.held,
-            presenting: this.presenting,
-            options: this.options,
-          })}
+        .snapshot=${this.session}
         .busy=${() =>
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
-          this.recorder.busy || this.replay.busy || this.imagePreview.opened ||
-          !!this.studio?.shadowRoot?.querySelector('dialog[open]')}
+          this.recorder.busy || this.replay.busy || this.dialogOpen}
       ></release-notice>
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting ? html`
         <studio-window id="timeline" .heading=${appDirectory.timeline.title}

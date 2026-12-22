@@ -23,6 +23,7 @@ import {
   parseTour,
   sameTour,
   tourShelf,
+  addTours,
   saveTour,
   tours,
   type Cue,
@@ -93,6 +94,12 @@ export function savedTours(): Tour[] {
   } catch {
     return []
   }
+}
+/** Add shared tours to the saved ones. Returns how many were new. */
+export function keepTours(incoming: readonly Tour[]) {
+  const { added, text } = addTours(localStorage.getItem(storageKey), incoming)
+  if (added.length) localStorage.setItem(storageKey, text)
+  return added.length
 }
 type Run = 'play-tour' | 'present-tour'
 export type PlayTourAt = TourPosition & { paused?: boolean }

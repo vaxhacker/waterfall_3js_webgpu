@@ -8,6 +8,7 @@ import {
   similarScenes,
   toggleChoice,
   savedSceneNames,
+  sceneStarsKey as storageKey,
   type FilterPicks,
 } from '../sim/scene-finder'
 import library from './styles/library.css'
@@ -37,7 +38,6 @@ import { emit } from './fields'
 import { icon } from './icons'
 
 const all = 'All scenes'
-const storageKey = 'cascade.scene-stars.v1'
 interface BrowserPlace {
   group: string
   query: string

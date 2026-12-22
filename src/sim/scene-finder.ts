@@ -241,6 +241,8 @@ export function similarScenes(index: number): readonly RelatedScene[] {
   return top
 }
 
+/** Where this browser keeps the starred scenes. */
+export const sceneStarsKey = 'cascade.scene-stars.v1'
 export function savedSceneNames(data: string | null) {
   const titles = new Set(sceneCatalog().map((s) => s.name))
   return savedChoices(data, titles, previousTitles)

@@ -651,7 +651,7 @@ export const tours: Tour[] = programs.map((tour) => ({
 }))
 
 export function parseTour(source: string): Tour {
-  return validateTour(JSON.parse(source))
+  return readTourEntry(JSON.parse(source))
 }
 
 function validateTour(data: unknown, compact = false): Tour {
@@ -723,12 +723,20 @@ export function compactTour({ cues, ...tour }: Tour) {
 
 // Use a distinct field for compact stops. An older app will preserve the
 // unknown record instead of opening it as a tour with its overrides stripped.
-function readEntry(entry: unknown) {
+export function readTourEntry(entry: unknown) {
   if (entry && typeof entry === 'object' && 'shots' in entry) {
     if (!('format' in entry) || entry.format !== 2 || 'cues' in entry) throw Error('Unknown saved tour')
     return validateTour({ ...entry, cues: entry.shots }, true)
   }
   return validateTour(entry)
+}
+
+/** The same tour in the least text: stops keep only what differs from their
+ * scene. Browser saves, gists and packs all use it. */
+export function tourEntry(tour: Tour) {
+  if (!tour.cues.some(cue => 'settings' in cue)) return tour
+  const { cues, ...header } = compactTour(tour)
+  return { ...header, format: 2, shots: cues }
 }
 
 // Preserve entries from other versions, even when one of their scenes
@@ -747,15 +755,36 @@ export function saveTour(source: string | null, tour: Tour) {
     if (!entry || typeof entry !== 'object' || !('name' in entry) ||
         typeof entry.name !== 'string' || entry.name.trim() !== tour.name) return true
     try {
-      readEntry(entry)
+      readTourEntry(entry)
       return false
     } catch {
       return true
     }
   })
-  if (!tour.cues.some(cue => 'settings' in cue)) return JSON.stringify([tour, ...stored])
-  const { cues, ...header } = compactTour(tour)
-  return JSON.stringify([{ ...header, format: 2, shots: cues }, ...stored])
+  return JSON.stringify([tourEntry(tour), ...stored])
+}
+
+/** Add tours from someone else. Unlike saveTour, a name already on the shelf
+ * is never replaced: the newcomer gets a number, and an exact copy is skipped. */
+export function addTours(source: string | null, incoming: readonly Tour[]) {
+  const entries = shelfEntries(source)
+  const mine = tourShelf(source).tours
+  const taken = new Set(entries.map(entry =>
+    entry && typeof entry === 'object' && 'name' in entry && typeof entry.name === 'string' ? entry.name.trim() : ''))
+  const added: Tour[] = []
+  for (const tour of incoming) {
+    const known = [...mine, ...added]
+    let next = tour
+    let copy = known.some(own => sameTour(own, next))
+    for (let n = 2; !copy && taken.has(next.name); n++) {
+      next = { ...tour, name: `${tour.name} (${n})` }
+      copy = known.some(own => sameTour(own, next))
+    }
+    if (copy) continue
+    taken.add(next.name)
+    added.push(next)
+  }
+  return { added, text: JSON.stringify([...added.map(tourEntry), ...entries]) }
 }
 
 export function tourShelf(source: string | null) {
@@ -763,7 +792,7 @@ export function tourShelf(source: string | null) {
   const unavailable: unknown[] = []
   for (const entry of shelfEntries(source)) {
     try {
-      tours.push(readEntry(entry))
+      tours.push(readTourEntry(entry))
     } catch {
       unavailable.push(entry)
     }

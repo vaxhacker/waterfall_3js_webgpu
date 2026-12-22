@@ -738,6 +738,19 @@ The chain icon in the scene library copies a short **preset** link. The icon nex
 
 Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a clean PNG with that scene in the EXIF ImageDescription field. To restore a scene, press **J → Open PNG / JSON → Apply**, or paste JSON and apply. Keep the original PNG since image optimizers and sharing services can strip metadata. The file records the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart. An imported scene can change resolution. You can edit that value before applying it.
 
+### Trade scenes and tours
+
+Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together. A title and your name are optional.
+
+- **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
+- **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
+- **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
+- **Save file** keeps the same text on your device.
+
+Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows the title, the maker and what is inside before anything changes. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had.
+
+The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
+
 ## Catch the splash
 
 - Press **U → Enable replay** before throwing a stone. While playback runs, a rolling buffer retains up to six seconds of video at up to 1080p and 30 fps. Enable sound before arming to include the simulator mix in [supported WebM replays](reviews/REPLAY-19.md). Press **U** again to keep the latest clip. Scrub, restart or play at quarter, half or normal speed. Use **Unmute replay** to listen. **Save replay** downloads a normal-speed WebM. The preview mute and speed leave the file intact. Recording stops for review. Enable it again for the next throw. This needs canvas capture and a WebCodecs VP8 encoder.
