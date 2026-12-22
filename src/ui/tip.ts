@@ -1,6 +1,7 @@
 import { receivingFocus } from './events'
 import { brand } from '../brand'
 import tipStyles from './styles/tip.css'
+import { advice } from './advice'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { controls, type Settings } from '../sim/settings'
 
@@ -107,6 +108,22 @@ export function controlHint(node: HTMLElement) {
   return { heading, message: message || heading, titled }
 }
 
+const descriptions: ReadonlySet<string> = new Set(Object.values(advice))
+/** A view that prints what its settings do carries data-described: empty when
+ * it does so for every setting, or the one setting it prints now. Looks out
+ * through every shadow root, as an event's own path ends early when the
+ * pointer moves inside one control. */
+function alreadyPrinted(node: Element, message: string) {
+  if (!descriptions.has(message)) return false
+  for (let at: Element | undefined = node; at;) {
+    const field = at.closest<HTMLElement>('[data-described]')?.dataset.described
+    if (field !== undefined) return !field || advice[field as keyof typeof advice] === message
+    const root: Node = at.getRootNode()
+    at = root instanceof ShadowRoot ? root.host : undefined
+  }
+  return false
+}
+
 class ControlTip extends LitElement {
   static override properties = { settings: { attribute: false } }
   declare settings?: Settings
@@ -205,6 +222,7 @@ class ControlTip extends LitElement {
       return
     const hint = controlHint(node)
     if (!hint?.message) return
+    if (alreadyPrinted(node, hint.message)) return
     this.current = node
     if (hint.titled?.title) {
       // Avoid a second native tooltip appearing underneath the themed one.

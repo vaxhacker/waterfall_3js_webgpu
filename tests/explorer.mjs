@@ -1428,17 +1428,42 @@ async function details(browser, code, errors) {
   await near.click()
   await about.getByRole('heading', { name, exact: true }).waitFor()
   await page.waitForFunction(() => focused().some((el) => el.localName === 'settings-folders' || el.localName === 'setting-list'))
+  // The pane says what a setting does, so pointing at it repeats nothing.
+  // Its other buttons still explain themselves.
+  const tip = page.getByRole('tooltip')
+  const first = x.locator('.settings flow-slider').first()
+  for (const spot of [first.locator('label'), first.locator('input[type=range]'), about.locator('flow-slider input[type=range]').first()]) {
+    await spot.hover()
+    await page.waitForTimeout(700)
+    assert.deepEqual(await tip.allTextContents(), [], 'the description shows once')
+  }
+  for (const name of [/^Pin /, /^Tags for /]) {
+    await x.locator('.settings').getByRole('button', { name }).first().hover()
+    await tip.waitFor()
+    await page.mouse.move(1, 1)
+    await tip.waitFor({ state: 'detached' })
+  }
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
   await x.evaluate(async (el) => { el.opened = false; await settle(el) })
   await pane.waitFor({ state: 'detached' })
   const slider = x.locator('.settings flow-slider').first()
+  await slider.locator('label').hover()
+  await tip.waitFor()
+  await page.mouse.move(1, 1)
   await slider.locator('input[type=range]').press('ArrowRight')
   assert.equal(await pane.count(), 0, 'moving a slider leaves the layout alone')
   await slider.locator('label').click()
   await about.waitFor()
   assert.equal(await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
   await shoot(page, 'narrow')
+  // The pane under the list prints one setting. Only the others pop up.
+  await slider.locator('input[type=range]').hover()
+  await page.waitForTimeout(700)
+  assert.deepEqual(await tip.allTextContents(), [], 'the open setting is described once')
+  await x.locator('.settings flow-slider').nth(1).locator('input[type=range]').hover()
+  await tip.waitFor()
+  await page.mouse.move(1, 1)
   await pane.getByRole('button', { name: 'Close details' }).click()
   await pane.waitFor({ state: 'detached' })
   await page.close()

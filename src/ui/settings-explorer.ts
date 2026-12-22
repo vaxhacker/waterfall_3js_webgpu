@@ -712,6 +712,7 @@ export class SettingsExplorer extends SettingsPanel {
       </div>
       ${this.filtering ? this.shelf() : nothing}
       <div class="panes" data-shape=${this.shape} style=${this.grid}
+        data-described=${this.shape === 'three' ? '' : this.detailed ?? nothing}
         @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.reveal(e.detail) }}
         @reset-setting=${this.resetOne}
         @pin-setting=${this.unpinned}
