@@ -8,7 +8,7 @@ export const appDirectory = {
   ...instruments,
   color: { title: 'K0LORS', group: 'Image' },
   widget: { title: 'Widget', group: 'System' },
-  timeline: { title: 'Tour Editor', group: 'Video' },
+  timeline: { title: 'Tour Editor', group: 'Editors' },
   mixer: { title: 'Mixer', group: 'Sound' },
   input: { title: 'Input', group: 'Sound' },
 } as const
@@ -35,7 +35,7 @@ const entries = {
   speed: ['simulation speed slow motion time rate', toolGlyphs.step],
   timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   encascada: [
-    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn',
+    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn education study',
     'M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8',
   ],
   ditto: ['ditto notepad notes comment text editor write document preset', 'M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5'],
@@ -219,7 +219,8 @@ const columns = [
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
-    ['Video', ['timeline', 'bash', 'demo', 'julia', 'saver']],
+    ['Video', ['bash', 'demo', 'julia', 'saver']],
+    ['Editors', ['timeline']],
     ['Tools', toolAppIds],
   ],
   [
@@ -230,7 +231,9 @@ const columns = [
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
-    ['System',['orbita','widget','encascada','ditto','interface']],
+    ['Educational', ['encascada']],
+    ['Timekeeping', ['orbita']],
+    ['System', ['widget', 'ditto', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

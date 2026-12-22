@@ -1,6 +1,7 @@
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
 import { takeGraphics } from './gpu/first-device'
+import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { diveAudio } from './sim/dive-audio'
 import { Crossfader } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
@@ -88,7 +89,7 @@ export class Lab {
   recheck() {
     if(this.recordSize) return
     this.stopLiteStart()
-    this.fit = new AutoFit(this.pacer.software, undefined, this.handheld, this.adapterLabel)
+    this.fit = new AutoFit(this.pacer.software, undefined, this.handheld, this.adapterLabel, this.compact)
     try {
       localStorage.removeItem(deviceLimitsKey)
       this.limitsSaved=true
@@ -448,13 +449,27 @@ export class Lab {
   private pointers = new Map<number, Vector3>()
   private pinch = 0
   private handheld = false
+  private readonly compact = appleMobile()
+  private opening?: MobileStart | undefined
+  private failed = false
 
   async start(canvas: HTMLCanvasElement) {
+    try {
+      await this.initialize(canvas)
+    } catch (error) {
+      this.fail(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  private async initialize(canvas: HTMLCanvasElement) {
     this.canvas = canvas
+    this.pacer.compact = this.compact
+    if (this.compact) this.opening = mobileStart()
+    const recover = this.opening?.begin()
     const saved = loadLimits()
-    this.handheld = touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
+    this.handheld = this.compact || touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
       matchMedia('(hover: hover)').matches)
-    const lite = new URL(location.href).searchParams.get('lite')
+    const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
     this.liteStart = lite !== null
     if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted, lite))
     else if (saved) this.budgetFor(saved)
@@ -467,7 +482,7 @@ export class Lab {
       device.destroy()
       throw new Error('This browser could not initialize a WebGPU canvas.')
     }
-    this.stats.gpuAvailable = adapter.features.has('timestamp-query')
+    this.stats.gpuAvailable = device.features.has('timestamp-query')
     if (this.disposed) {
       device.destroy()
       return
@@ -475,8 +490,8 @@ export class Lab {
     this.context = context
     this.device = device
     void device.lost.then(({ message }) => {
-      if (!this.disposed)
-        this.fail('Graphics device lost. ' + message + ' Reload to restart at Auto resolution.')
+      const detail = message ? ' ' + message : ''
+      this.fail('Graphics device lost.' + detail)
     })
     device.addEventListener('uncapturederror', (event) => this.fail(event.error.message))
     this.format = navigator.gpu.getPreferredCanvasFormat()
@@ -495,7 +510,7 @@ export class Lab {
       .filter(Boolean)
       .join(' · ')
     if (!this.liteStart && !saved) {
-      this.fit = new AutoFit(this.pacer.software, readFitHint(), this.handheld, label)
+      this.fit = new AutoFit(this.pacer.software, readFitHint(), this.handheld, label, this.compact)
       this.budgetFor(this.fit.limits)
     }
     this.onLoading(3, 'Loading terrain and textures')
@@ -503,10 +518,10 @@ export class Lab {
     // A software adapter can never leave the two lightest tiers. Don't
     // allocate the full desktop atlas before we even draw its first frame.
     // Transient Auto fit measurements on hardware never cap the atlas.
-    const textureSize = materialSide(this.handheld, this.budget.limits, this.fit?.software === false)
+    const textureSize = this.compact ? 512 : materialSide(this.handheld, this.budget.limits, this.fit?.software === false)
     let first = true
     const waitingFor = (label: string) => {
-      if (first && !this.disposed) this.onLoading(4, label)
+      if (first && !this.disposed && !this.failed) this.onLoading(4, label)
       first = false
     }
     const [maps, opening, createRenderer] = await Promise.all([
@@ -516,20 +531,28 @@ export class Lab {
       }),
       loadScans().then(() => {
         waitingFor('Loading textures')
-        return { ready: this.disposed ? undefined : landscapes.opening(this.budget.render(this.settings)) }
+        return { ready: this.disposed || this.failed ? undefined : landscapes.opening(this.budget.render(this.settings)) }
       }),
       // Software adapters serialize pipeline compilation and texture uploads.
       // Put the initial atlas first so its copies cannot block on compilation.
-      this.pacer.software ? undefined : Renderer.prepare(device, format),
+      this.pacer.software || this.compact ? undefined : Renderer.prepare(device, format),
     ])
     this.maps = maps
-    if (this.disposed) return
+    if (this.disposed || this.failed) return
     this.onLoading(5, 'Building the landscape')
     await opening.ready
-    if (this.disposed) return
-    // Read the current key again in case the link changed while loading.
-    // A blocked worker leaves the original synchronous fallback available.
-    const create = createRenderer ?? Renderer.begin(device, format)
+    if (this.disposed || this.failed) return
+    // On iOS, finish the atlas upload before compiling one pipeline at a
+    // time. Do not overlap ten Metal compilations and the terrain build.
+    let create = createRenderer
+    if (this.compact) {
+      await device.queue.onSubmittedWorkDone()
+      if (this.disposed || this.failed) return
+      this.onLoading(5, 'Preparing shaders')
+      create = await Renderer.prepare(device, format, true)
+      if (this.disposed || this.failed) return
+    }
+    create ??= Renderer.begin(device, format)
     this.stage.attach(create(maps, this.budget.render(this.settings)))
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
@@ -583,6 +606,7 @@ export class Lab {
     if (!thumbnail) landscapes.prefetch(opening ?? preset(targetIndex ?? index))
     const pace = this.previewPacer
     pace.software = this.pacer.software
+    pace.compact = this.compact
     let warmup = 1
     let frame = 0,
       before = performance.now()
@@ -687,11 +711,20 @@ export class Lab {
     }
   }
   private fail(reason: string) {
+    // A single device loss can reject the frame fence and several pipelines.
+    // Keep the first useful error and prevent a late ready event hiding it.
+    if (this.failed || this.disposed) return
+    this.failed = true
+    this.opening?.mark()
     this.exposure?.abort(new Error(reason))
     this.capture?.cancel(reason)
     this.capture = undefined
     cancelAnimationFrame(this.frame)
-    this.onError(reason)
+    if (!this.ready) {
+      if (this.maps) streamedMaps(this.maps)?.stop()
+      this.device?.destroy()
+    }
+    this.onError(reason || 'The browser stopped the WebGPU device.')
   }
   dispose() {
     this.motionPreference.removeEventListener('change', this.syncMotion)
@@ -847,16 +880,17 @@ export class Lab {
       const completed = performance.now()
       this.pacer.complete(submitted, completed)
       if (sample) sample.completionMs = completed - sample.atMs
-      if (this.disposed) return
+      if (this.disposed || this.failed) return
       if (!this.ready) {
         this.ready = true
+        this.opening?.complete()
         this.onStats()
       }
-    })
+    }, (error: unknown) => this.fail(error instanceof Error ? error.message : String(error)))
   }
 
   private animate = (now: number) => {
-    if (this.disposed) return
+    if (this.disposed || this.failed) return
     this.frame = requestAnimationFrame(this.animate)
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
     if (this.photoOpen || this.exposure || (this.ready && this.obscured() && !this.capture)) {
@@ -1027,7 +1061,7 @@ export class Lab {
             atMs: performance.now(),
             kind: 'submit',
             pending: this.pacer.pending,
-            limit: this.ready ? this.pacer.limit : 2,
+            limit: this.pacer.capacity(this.ready),
             scene: this.index,
             width,
             height,

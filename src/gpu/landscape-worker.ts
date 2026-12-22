@@ -19,7 +19,7 @@ export class LandscapeWorker {
   private failed = false
   private sequence = 0
   private pending: ((result?: LandscapeData) => void) | undefined
-  async build(settings: Settings, miniature: boolean): Promise<LandscapeData | undefined> {
+  async build(settings: Settings, miniature: boolean, compact = false): Promise<LandscapeData | undefined> {
     if (this.pending || this.failed || typeof Worker === 'undefined') return
     try {
       if (!this.worker) {
@@ -53,7 +53,7 @@ export class LandscapeWorker {
           })
         }
       })
-      worker.postMessage({ id, settings: materializeFrame(settings), miniature })
+      worker.postMessage({ id, settings: materializeFrame(settings), miniature, compact })
       // Failed workers report an error. A hung job must also yield to the
       // normal CPU fallback, including in the single-file edition.
       const timeout = setTimeout(() => this.fail(), 3000)

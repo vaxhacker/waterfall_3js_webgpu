@@ -344,6 +344,14 @@ test('all Apps have a field guide entry, a unique stable identity and three sear
 })
 
 test('Apps and scenes share exact hashtags, accent folding and multiword searches', () => {
+  assert.deepEqual(findApps('#educational').ids, ['encascada'])
+  assert.deepEqual(findApps('education').groups, [[{ label: 'Educational', ids: ['encascada'] }]])
+  assert.ok(!findApps('#system').ids.includes('encascada'))
+  assert.equal(appDirectory.encascada.group, 'Educational')
+  assert.deepEqual(findApps('#editors').groups, [[{ label: 'Editors', ids: ['timeline'] }]])
+  assert.equal(appDirectory.timeline.group, 'Editors')
+  assert.ok(findApps('#video').ids.includes('timeline'), 'keep the video search tag')
+  assert.deepEqual(findApps('#timekeeping').groups, [[{ label: 'Timekeeping', ids: ['orbita'] }]])
   assert.deepEqual(findApps('brin eo #audio').ids, ['brin'])
   assert.deepEqual(findApps('#fire #audio').ids, ['fire'])
   assert.deepEqual(findApps('#light #fire').ids, ['campfire'])

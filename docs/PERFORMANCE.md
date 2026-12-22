@@ -43,17 +43,29 @@ The separate timing run used Dawn and Mesa llvmpipe with two CPU threads at 768 
 
 ### Touch screens
 
-The browser uses touch, hover and screen size to select textures at startup. A narrow desktop window keeps its desktop maps. Auto fit starts at High on handhelds with a 1920-pixel long edge ceiling, unless a slower remembered level or software renderer applies. A manual choice stays in this browser. Changing the active render size takes effect immediately. Reopen the page to change the texture allocation.
+**iPhone and iPad** use the 512-pixel atlas and less ground tessellation. This also covers an iPad in desktop mode with a trackpad. Auto fit starts with a 960-pixel ceiling or a lower saved estimate. The app can earn a 1280-pixel ceiling under sustained load. Manual limits still control resolution. The atlas stays compact.
+
+The first frame requests the standard WebGPU limits, waits for terrain and texture work and compiles the core render pipelines one at a time. The renderer keeps at most one frame in flight until the first completion, then at most two. An interrupted start leaves a marker in this tab for five minutes. Reload during that time to try Ultra light without overwriting the saved profile. A completed frame clears the marker. Blocking tab storage disables this recovery path. The simulator itself does not reload after a graphics failure.
+
+Other touch screens start at High with a 1920-pixel long edge ceiling, unless a lower measured level or software renderer applies. A narrow desktop window keeps its desktop maps. Manual limits apply immediately. On these devices, reopen the page to switch texture sets.
 
 | Material choice | Per layer | 24-layer RGBA atlas incl. mipmaps | Optional galaxy |
 | --- | ---: | ---: | ---: |
-| Desktop or explicitly Unrestricted | 2048 × 2048 | 512 MiB | 8192 × 4096 |
-| Touch or Laptop | 1024 × 1024 | 128 MiB | 2048 × 1024 |
-| Ultra light or Battery | 512 × 512 | 32 MiB | 2048 × 1024 |
+| Desktop or Unrestricted outside iOS and iPadOS | 2048 × 2048 | 512 MiB | 8192 × 4096 |
+| Other touch screens or Laptop | 1024 × 1024 | 128 MiB | 2048 × 1024 |
+| iPhone, iPad, Ultra light or Battery | 512 × 512 | 32 MiB | 2048 × 1024 |
 
 Atlas estimates count pixel storage only. They exclude framebuffer memory, the optional sky texture, simulation buffers and driver allocation overhead. The small sets load the same 25 compact files. The browser resizes them for a 512-pixel atlas. The complete set totals 2,833,388 bytes against 25,059,678 bytes for all high-resolution files. The online build fetches 12 opening layers for Hidden Sanctuary and requests other layers on demand. The single-file edition already includes both sets. If a texture allocation runs out of memory, the loader releases it and tries the next smaller size.
 
-`node tests/texture-budget.test.mjs` checks dimensions, memory fallback and automatic quality behavior. `npm run play -- --test --background --smoke-only --phone` exercised a 390 × 844 touch viewport at device scale 2 in Chrome with WebGPU on SwiftShader. It checked the twelve compact requests, eleven mip levels, a two-finger pinch, pointer release and both screen orientations. Physical phone GPU speed and battery life still require device measurements.
+Opening **Hidden Sanctuary** with Auto fit and no saved limits gave the following WebGPU resource requests in a command audit. Totals count buffers and textures including mip levels, array layers, depth and one output texture. They exclude CPU allocations, the browser compositor, driver overhead and shader compilation. These estimates cannot establish the cause of a particular device reset.
+
+| Screen and device pixel ratio | Preview 35 | Preview 36 |
+| --- | ---: | ---: |
+| iPhone, 390 × 844 at 3× | 266.0 MiB | 68.9 MiB |
+| iPad, 1366 × 1024 at 2× | 293.8 MiB | 77.6 MiB |
+| Same iPad with a primary fine pointer | 677.8 MiB | 77.6 MiB |
+
+`node tests/mobile-start.test.mjs` checks the mobile budget, recovery state, launch sequencing and device detection. `node tests/texture-budget.test.mjs` checks dimensions, memory fallback and automatic quality behavior. `npm run play -- --test --background --smoke-only --phone` exercised a 390 × 844 touch viewport at device scale 2 in Chrome with WebGPU on SwiftShader. It checked the twelve compact requests, eleven mip levels, a two-finger pinch, pointer release and both screen orientations. Physical phone GPU speed and battery life still require device measurements.
 
 ## Tour levels in 1.3
 

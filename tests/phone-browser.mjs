@@ -9,7 +9,42 @@ export async function checkPhone(page) {
   const server = await context({ stdin: { contents: '' }, write: false, logLevel: 'silent' })
   try {
     const { port } = await server.serve({ host: '127.0.0.1', servedir: 'dist' })
-    await phoneScenario(page, `http://127.0.0.1:${port}/`)
+    const url = `http://127.0.0.1:${port}/`
+    const browser = page.context().browser()
+    await phoneScenario(page, url)
+    await page.close()
+    // Exercise iPadOS with a desktop user agent and primary mouse, using
+    // the real Chromium GPU. This is a policy test, not a Metal benchmark.
+    const tablet = await browser.newPage({
+      viewport: { width: 1366, height: 1024 }, screen: { width: 1366, height: 1024 },
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15) AppleWebKit/605.1.15 Version/26.0 Safari/605.1.15',
+      reducedMotion: 'reduce', deviceScaleFactor: 2,
+    })
+    try {
+      await tablet.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 }))
+      await tablet.goto(url, { timeout: 60000 })
+      await tablet.waitForFunction(() => {
+        const app = document.querySelector('cascade-lab')
+        return app.lab?.ready || app.error
+      }, undefined, { timeout: 240000 })
+      const result = await tablet.locator('cascade-lab').evaluate(({ lab, error }) => {
+        if (error) throw Error(error)
+        lab.sim.paused = true
+        return {
+          touch: lab.handheld, compact: lab.pacer.compact, atlas: lab.maps.width,
+          size: Math.max(lab.canvas.width, lab.canvas.height), limit: lab.pacer.limit,
+          recovery: sessionStorage.getItem('waterfallsim.graphics-opening'), queries: lab.stats.gpuAvailable,
+          saved: localStorage.getItem('cascade.device.v1'),
+        }
+      })
+      console.log('Tablet desktop UA, pointer and touch', result)
+      assert.deepEqual(result, {
+        touch: true, compact: true, atlas: 512, size: 960, limit: 2, recovery: null, queries: false, saved: null,
+      })
+      await tablet.screenshot({ path: '.cache/tablet-opening.png' })
+    } finally {
+      await tablet.close()
+    }
   } finally {
     await server.dispose()
   }

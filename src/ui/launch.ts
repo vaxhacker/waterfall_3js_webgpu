@@ -59,7 +59,7 @@ export class LaunchStatus extends LitElement {
       <slot></slot>
       ${this.failure
         ? html`<div role="alert">
-            <strong>${icon('droplet', 18)}Preview only</strong>
+            <strong>${icon('droplet', 18)}${this.phase === 'loading' ? `${this.step}/6 · ${this.label}` : 'Graphics stopped'}</strong>
             <p>${this.failure.replace(/^Error: /, '')}</p>
             <button @click=${() => location.reload()}>Try again</button>
           </div>`

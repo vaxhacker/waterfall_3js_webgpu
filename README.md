@@ -15,6 +15,8 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
+[**iPhone and iPad · Preview 36**](docs/PERFORMANCE.md#touch-screens) · Lighter graphics startup and a temporary recovery profile for interrupted loads. In Apps, look under **Educational** for Encascada, **Editors** for Tour Editor and **Timekeeping** for the Орбита clock.
+
 [**Inside Encascada · Preview 35**](docs/ENCASCADA.md) · Open **Apps → Encascada**. Pick a region in **Contents** or type a local name like **Mosi-oa-Tunya**. To try a working model, open **Diagrams → The bow in the spray**. Lower the sun, load **The Sun at Your Back**, then press **Y** to find the same control in [Explorer](docs/PARAMETERS.md#explorer).
 
 [![Encascada shows how a sun 12 degrees above the horizon casts a rainbow in waterfall spray](docs/reviews/studio-35/rainbow.png)](docs/ENCASCADA.md#move-the-sun-from-the-book-to-the-scene)

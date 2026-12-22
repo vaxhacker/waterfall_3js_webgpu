@@ -227,7 +227,7 @@ export const appNotes = {
   widget: note(['system', 'performance', 'meters'],
     'Read frame timing, rendering load and audio latency while the scene runs.',
     'The control room keeps this gauge in sight of the red telephone.'),
-  encascada: note(['system', 'encyclopedia', 'nature'],
+  encascada: note(['educational', 'encyclopedia', 'nature'],
     'Look up famous waterfalls, work the diagrams and load a matching scene.',
     'Volume W is the only one in the company library with water damage.'),
   ditto: note(['system', 'notes', 'scene'],

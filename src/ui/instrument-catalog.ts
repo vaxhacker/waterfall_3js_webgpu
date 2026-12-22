@@ -55,7 +55,7 @@ import { toolApps } from './tool-catalog'
 
 export interface InstrumentSpec {
   title: string
-  group: 'Tools' | 'Water' | 'Sky' | 'World' | 'Video' | 'Sound' | 'Interface' | 'Modulation'
+  group: 'Tools' | 'Water' | 'Sky' | 'World' | 'Video' | 'Sound' | 'Interface' | 'Modulation' | 'Educational' | 'Timekeeping'
   bus?: Bus
   voice?: VoiceId
   monitor?: MonitoredVoice
@@ -66,9 +66,9 @@ export interface InstrumentSpec {
  * depend on any custom element or live sound context. */
 export const instruments = {
   ...toolApps,
-  encascada: { title: 'Encascada', group: 'Interface', keys: [] },
+  encascada: { title: 'Encascada', group: 'Educational', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},
-  orbita:{title:'Орбита',group:'Interface',keys:['audioTempo','audioSwing','audioRoot']},
+  orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), 'magmaViscosity'] },

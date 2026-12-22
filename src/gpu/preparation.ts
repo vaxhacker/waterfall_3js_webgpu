@@ -4,8 +4,8 @@ import { bankBounds } from './bank-visibility'
 import { populate } from './field'
 import { landscape, groundPlants } from './landscape'
 
-export function prepare(s: Settings, miniature = false, scratch?: Float32Array) {
-  const { vertices, solidCount, roots, architecture, branches } = landscape(s, miniature, scratch)
+export function prepare(s: Settings, miniature = false, scratch?: Float32Array, compact = false) {
+  const { vertices, solidCount, roots, architecture, branches } = landscape(s, miniature, scratch, compact)
   // Only geometry-key settings belong here. Changing flow or quality
   // should not rebuild a landscape or miss the prepared ledges.
   const ledges = !miniature && s.space === 'Gorge' && !s.riverEnabled && s.region !== 'Power station'

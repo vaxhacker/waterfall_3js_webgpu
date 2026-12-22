@@ -107,7 +107,7 @@ Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear
 
 Open [WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) over HTTPS. Try [Safari 26 or later on iPhone and iPad](https://webkit.org/blog/17333/) or [Chrome on an eligible Android GPU](https://developer.chrome.com/docs/web-platform/webgpu/overview). The browser must provide a working WebGPU adapter. A lower quality setting still requires WebGPU.
 
-Drag with one finger in **Orbit**, pinch with two fingers to zoom, and rotate the phone for a wider camera. For a struggling device, start with [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra). Change the profile under **Performance**. Saved limits apply in this browser across scene changes. To switch texture sets, reload after choosing a different profile. **Unrestricted** requests the desktop maps at the next startup.
+Drag with one finger in **Orbit**, pinch with two fingers to zoom, and rotate the phone for a wider camera. For a struggling device, start with [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra). Change the profile under **Performance**. Saved limits apply in this browser across scene changes. On iPhone and iPad, the atlas stays compact even with a mouse or trackpad. If launch stops before the first frame, reopen the same tab within five minutes to try a temporary Ultra light start. This keeps your saved profile. On other devices, **Unrestricted** requests desktop maps at the next startup.
 
 See [the measured texture and memory costs](PERFORMANCE.md#touch-screens). A touch viewport in Chrome covers interaction and layout. Test actual frame rates and sustained heat on the intended device.
 

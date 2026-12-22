@@ -707,18 +707,24 @@ function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       for (const pass of passes) built[pass] = variants.create(core[pass])
       return Object.assign(library, built)
     },
-    async prepare() {
+    async prepare(serial: boolean) {
       if (!device.createRenderPipelineAsync) return this.now()
-      await Promise.all(passes.map(async (pass) => {
+      const build = async (pass: Pass) => {
         const spec = core[pass]
         try {
           const pipeline = await device.createRenderPipelineAsync(spec)
           built[pass] = variants.remember(pipeline, spec)
-        } catch {
-          // Retain successful siblings when a driver rejects an async request.
+        } catch (error) {
+          // A rejected mobile shader can lose the device. Repeating it
+          // synchronously reports only the later invalid pipeline instead.
+          if (serial && error instanceof Error && 'reason' in error && error.reason === 'validation')
+            throw Error(`WebGPU could not compile ${spec.label ?? pass}. ${error.message}`)
           built[pass] = variants.create(spec)
         }
-      }))
+      }
+      if (serial) {
+        for (const pass of passes) await build(pass)
+      } else await Promise.all(passes.map(build))
       return Object.assign(library, built)
     },
   }
@@ -946,8 +952,8 @@ export class Renderer {
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
-  static async prepare(device: GPUDevice, format: GPUTextureFormat) {
-    const pipelines = await pipelinePlan(device, format).prepare()
+  static async prepare(device: GPUDevice, format: GPUTextureFormat, serial = false) {
+    const pipelines = await pipelinePlan(device, format).prepare(serial)
     return (maps: GPUTexture, settings: Settings) =>
       new Renderer(device, format, maps, settings, new RenderAssets(device, pipelines))
   }

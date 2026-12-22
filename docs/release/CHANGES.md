@@ -2,6 +2,12 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.36 · A lighter start on iPhone and iPad
+
+- iPhone and iPad start with smaller textures and terrain, then prepare shaders one at a time. Connecting an iPad trackpad keeps the same startup budget.
+- If graphics startup is interrupted, reopening the tab within five minutes tries a temporary lighter profile. The saved device profile stays intact.
+- In Apps, find Encascada under Educational, Tour Editor under Editors and the Орбита clock under Timekeeping.
+
 ## 1.4.0-preview.35 · Browse Encascada by topic or place
 
 - Apps → Encascada opens a searchable Contents page. Browse how waterfalls work and form, or pick a region. A–Z is available under Grouped.

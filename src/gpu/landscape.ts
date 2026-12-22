@@ -174,7 +174,7 @@ const templates = new Map<number, ReturnType<typeof rockTemplate>>()
 
 // The static scene is batched by visibility so the same vertices feed the
 // sunlight, reflected-camera and main-camera passes.
-export function landscape(s: Settings, preview = false, scratch?: Float32Array) {
+export function landscape(s: Settings, preview = false, scratch?: Float32Array, compact = false) {
   const ordinary = s.space === 'Gorge'
   const area = regions.indexOf(s.region)
   const roots: Root[] = []
@@ -193,7 +193,10 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   // Keep two typical full meshes in the 160 MiB cache even on a browser
   // without workers. Packed worker replies only retain the used vertices.
   const channel = s.cityBasin > 0 || s.citySluice > 0
-  const capacity = channel && !s.foliage ? 1 : preview ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
+  // Reduce ground tessellation independently of scene content. Main views
+  // still build the full collision ledges, architecture, roots and vegetation.
+  const lightGround = preview || compact
+  const capacity = channel && !s.foliage ? 1 : lightGround ? (s.foliage ? 6 : 4) : s.foliage ? 19 : 14
   let data = scratch ?? new Float32Array(capacity * 1024 * 1024)
   let cursor = 0
   let onRiver = false
@@ -202,7 +205,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   const cutBank = channel || machineExcavated(s)
   const scaleAt = (z: number) => bankScale(s.opening, s.bankStart, z)
   const forgeSize = s.oreForge
-  const details = preview ? [0, 1, 2, 3] : [1, 2, 4, 7]
+  const details = preview ? [0, 1, 2, 3] : compact ? [0, 1, 2, 4] : [1, 2, 4, 7]
   const deformed: Vertex[] = []
   const finish: number[] = []
   let hempAnchor: Vertex = [0, 0, 0]
@@ -403,7 +406,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
     const y = j === 0 ? -s.depth - 0.02 : shelf + relief * Math.min(1, rise * 0.33)
     return [x, y, z]
   }
-  const sectors = preview ? 156 : 336
+  const sectors = lightGround ? 156 : 336
   const ridgeColumn = (i: number) => Array.from({ length: 27 }, (_, j) => ridge((TAU * i) / sectors, j))
   // Both city basins supply their own perimeter beyond the channel.
   if (!channel) {
@@ -898,8 +901,8 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array) 
   const riverZ = -3.26
   if (s.riverEnabled && !s.cityBasin) {
     onRiver = true
-    const steps = preview ? 66 : 126
-    const half = preview ? 36 : 72
+    const steps = lightGround ? 66 : 126
+    const half = lightGround ? 36 : 72
     const row = (j: number) => {
       const d = (26 * j) / steps
       const strip: Vertex[] = []

@@ -6,6 +6,22 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 [Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
 
+## Preview 36 · Mobile startup and finding apps
+
+- [ ] Compare the first-frame resource requests for a phone, a tablet with and without a pointer, and an unchanged desktop.
+- [ ] Reduce iOS and iPadOS startup pressure before the first frame. Protect the reader’s settings across a failed start, and test graphics errors and recovery.
+- [ ] Exercise WebGPU, touch and orientation changes on simulated small screens. Record the hardware limits of the test.
+- [ ] Check a physical iPhone and iPad with the reported two-load GPU failure.
+- [x] Put Encascada in **Educational**, Tour Editor in **Editors** and the clock in **Timekeeping**. Preserve app IDs, favorites and search.
+- [ ] Run the release checks and verify public files.
+
+## Studio follow-up · Explorer and tools
+
+- [ ] Compare Explorer and Simulation by setting key, path, help, active state, search, favorites and editing behavior. Fix mismatches at the shared source.
+- [ ] Make the path and description readable beside each setting in Explorer.
+- [ ] Rebalance the bottom tool editors for short and wide displays. Select the matching tool when launched from Apps. Check previews, tap and hold, keyboard support and touch.
+- [ ] Measure tour scrubbing, reduce preview latency and test the playhead, camera and scene at boundaries.
+
 ## Preview 35 · Encascada reading and navigation · published
 
 - [x] Combine the opening page, full-text search and Contents. Keep A–Z as an option, the five featured scenes and all eight diagrams.

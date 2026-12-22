@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.0-preview.36",
+    "title": "A lighter start on iPhone and iPad",
+    "changes": [
+      "iPhone and iPad start with smaller textures and terrain, then prepare shaders one at a time. Connecting an iPad trackpad keeps the same startup budget.",
+      "If graphics startup is interrupted, reopening the tab within five minutes tries a temporary lighter profile. The saved device profile stays intact.",
+      "In Apps, find Encascada under Educational, Tour Editor under Editors and the Орбита clock under Timekeeping."
+    ]
+  },
+  {
     "version": "1.4.0-preview.35",
     "title": "Browse Encascada by topic or place",
     "changes": [
