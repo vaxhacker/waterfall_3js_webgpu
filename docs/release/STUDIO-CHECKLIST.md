@@ -6,7 +6,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 [Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
 
-## Preview 34 · Explorer and Encascada
+## Preview 34 · Explorer and Encascada · published
 
 - [x] Rename the settings window to [Explorer](../PARAMETERS.md#explorer). Check all 1,171 Simulation settings in Chrome. The folders show 1,119 directly and 52 open the relevant editor.
 - [x] Check tag removal in two tabs, keyboard focus on window controls and article text, inactive effect previews, A/B comparisons and resets after changing a macro mapping.
@@ -16,7 +16,8 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Check all 589 catalog links, 344 toolbar layouts and 27 separate Dawn suites.
 - [x] Pass 645 studio, 585 world and 91 simulation tests. Run the window checks through the Mixer, macros and color panels, including the narrow layout.
 - [x] In Chrome with software WebGPU and a 24 Mbps network profile, load the site cold and again from cache. Open the book, animate Kaieteur Falls, open both libraries, fold the window and restore a sun angle from Explorer. The book downloaded once.
-- [ ] Verify the public build and record the file checks.
+- [x] Check the update notice, postpone the reload, then reload and recover the edited flow and paused state in Chrome.
+- [x] Verified [source 16ce80b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/16ce80b) on [Pages 1f77e37](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/1f77e37). The [public URL](https://vaxhacker.github.io/waterfall_3js_webgpu/) served Preview 34, build `74ae5d4c1e83470a`. All 146 hosted files matched the tested build byte for byte.
 
 ## Preview 33 · published
 
