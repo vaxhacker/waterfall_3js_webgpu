@@ -114,7 +114,8 @@ export class OrreryDial extends LitElement {
     return { x: 400 * (e.clientX - left) / width - 200, y: 400 * (e.clientY - top) / height - 200 }
   }
   private start(e: PointerEvent, body?: Body) {
-    // Keep the native range from jumping to a click inside the dial.
+    // Keep the native range from jumping to a click inside the dial. Chrome
+    // also moves it on touchstart, which the input cancels by itself.
     e.preventDefault()
     if (this.grab || !e.isPrimary || e.button !== 0) return
     const at = this.point(e)
@@ -286,7 +287,8 @@ export class OrreryDial extends LitElement {
         aria-label=${ringLabel} data-tip=${ringHint} aria-description=${ringHint}
         aria-valuetext=${this.clock ? `Day ${signed(day, 3)}` : orbit ? `${wrapDegrees(-active.angle).toFixed(1)}° along its path from the equinox` : `${active.angle.toFixed(1)}° bearing`}
         @input=${(e: Event) => this.slide((e.currentTarget as HTMLInputElement).valueAsNumber)}
-        @pointerdown=${(e: PointerEvent) => this.start(e)}>
+        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${(e: PointerEvent) => this.start(e)}>
+      <i class="face"></i>
       ${repeat(bodies, ({ id }) => id, mark => {
         const help = this.clock ? 'Select to read its place in the sky.' : (mark.on ? '' : mark.state + '. ') + hint
         return html`<button type="button" class="marker" data-body=${mark.id} aria-pressed=${mark === active}

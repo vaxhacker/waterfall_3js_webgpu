@@ -281,7 +281,7 @@ export class OrreryHorizon extends LitElement {
       ${orbit ? html`<input type="range" min="-180" max="180" step=".1" .value=${String(this.source.orreryBearing)}
         aria-label="Turn the whole sky" aria-valuetext=${`${this.source.orreryBearing.toFixed(1)}° north bearing`} aria-description=${turn} data-tip=${turn}
         @input=${(e: Event) => this.apply({ orreryBearing: (e.currentTarget as HTMLInputElement).valueAsNumber })}
-        @pointerdown=${(e: PointerEvent) => this.start(e)}>` : nothing}
+        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${(e: PointerEvent) => this.start(e)}>` : nothing}
       ${repeat(bodies, ({ id }) => id, mark => html`<button type="button" class="marker" data-body=${mark.id}
         aria-pressed=${mark.id === this.selected} style=${`left:${(px(mark.azimuth) / 4).toFixed(3)}%;top:${(py(mark.altitude) / 4).toFixed(3)}%;--body:${mark.color}`}
         aria-label=${`Place ${mark.label}`} aria-description=${`${mark.state}. ${help}`}

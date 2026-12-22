@@ -89,6 +89,7 @@ export async function checkOrrery(page) {
     await checkMotion(page)
     await checkViews(page)
     await checkDial(page)
+    await checkTouch(page)
     await checkObservatory(page)
     await checkClock(page)
     await checkRouting(page)
@@ -258,6 +259,54 @@ async function checkDial(page) {
   assert.ok(Math.abs(await o.read('longitude') - start - 99) < 1)
   await page.mouse.move(hub.x - 100, hub.y)
   assert.ok(Math.abs(await o.read('longitude') - start - 99) < 1)
+}
+
+/** One finger on a body or the ring turns it. On the face it scrolls. */
+async function checkTouch(page) {
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: 640 })
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  const swipe = async (from, to) => {
+    const send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+    await send('touchStart', [from])
+    for (let i = 1; i <= 8; i++) await send('touchMove', [{ x: from.x + (to.x - from.x) * i / 8, y: from.y + (to.y - from.y) * i / 8 }])
+    await send('touchEnd', [])
+  }
+  try {
+    const o = await mount(page, { scene: 'Lunar Falls' })
+    const scroll = () => o.host.evaluate(el => el.scrollTop)
+    const hub = await center(o.dial.locator('.wheel')), planet = o.dial.locator('.marker[data-body="planet"]')
+    const p = await center(planet), start = await o.read('longitude')
+    assert.ok(p.width >= 24)
+    const goal = { x: hub.x + (p.y - hub.y) * -1, y: hub.y + (p.x - hub.x) }
+    await swipe(p, goal)
+    const turned = ((await o.read('longitude') - start) % 360 + 540) % 360 - 180
+    assert.ok(Math.abs(turned - 90) < 2, `A finger turned the planet ${turned}°`)
+    await o.writes()
+    const before = await o.read('longitude')
+    await swipe({ x: hub.x, y: hub.y - hub.width * .39 }, { x: hub.x + hub.width * .39, y: hub.y })
+    const wound = ((await o.read('longitude') - before) % 360 + 540) % 360 - 180
+    assert.ok(Math.abs(wound - 90) < 2, `A finger turned the ring ${wound}°`)
+    assert.equal(await scroll(), 0)
+    // The bearing scale of the Observatory turns the sky by the same share.
+    await o.motion('In orbit')
+    await o.view('Observatory')
+    const north = await o.read('orreryBearing')
+    const tape = await center(o.sky.getByRole('slider', { name: 'Turn the whole sky' })), wide = await o.sky.boundingBox()
+    await swipe(tape, { x: tape.x + wide.width * .88 / 4, y: tape.y })
+    const drift = ((await o.read('orreryBearing') - north) % 360 + 540) % 360 - 180
+    assert.ok(Math.abs(drift - 90) < 2, `A finger turned the sky ${drift}°`)
+    await o.view('Orbit')
+    await o.writes()
+    await swipe({ x: hub.x + 20, y: hub.y + 95 }, { x: hub.x + 20, y: hub.y - 65 })
+    await page.waitForFunction(() => document.querySelector('#orrery-test').scrollTop > 60)
+    assert.deepEqual(await o.writes(), [])
+  } finally {
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+    await cdp.detach()
+    await page.setViewportSize(size)
+  }
 }
 
 /** The horizon view, with a camera that looks straight at the falls. */
@@ -544,5 +593,5 @@ async function checkLayouts(page) {
       if ([902, 390].includes(width)) await o.host.screenshot({ path: `.cache/orrery-${view.toLowerCase()}-${width}.png` })
     }
   }
-  console.log('Orrery motion, views, dial, observatory, clock, routing, idle drawing and layouts passed')
+  console.log('Orrery motion, views, dial, touch, observatory, clock, routing, idle drawing and layouts passed')
 }

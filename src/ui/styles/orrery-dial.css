@@ -60,6 +60,8 @@ input {
 input:active { cursor: grabbing; }
 input:disabled { cursor: default; }
 .wheel:has(input:focus-visible) { outline: 2px solid #fff2c8; outline-offset: 3px; }
+/* Only the rings turn. A finger on the face scrolls the page. */
+.face { position: absolute; inset: 13.75%; border-radius: 50%; touch-action: pan-y; }
 .marker {
   position: absolute;
   width: max(24px, 7%);
