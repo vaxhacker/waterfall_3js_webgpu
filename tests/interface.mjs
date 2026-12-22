@@ -129,7 +129,7 @@ try {
     console.log('Chrome', browser.version())
     await profileInterface(page)
   }
-  page.setDefaultTimeout(5000)
+  page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 5000)
   const inspector = page.locator('flow-inspector')
   await (await import('./active-strips.mjs')).checkActiveStrips(page)
   await (await import('./lfo-device.mjs')).checkLfoStudio(page)

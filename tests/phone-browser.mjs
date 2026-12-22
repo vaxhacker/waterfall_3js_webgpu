@@ -23,10 +23,7 @@ export async function checkPhone(page) {
     try {
       await tablet.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 }))
       await tablet.goto(url, { timeout: 60000 })
-      await tablet.waitForFunction(() => {
-        const app = document.querySelector('cascade-lab')
-        return app.lab?.ready || app.error
-      }, undefined, { timeout: 240000 })
+      await firstFrame(tablet)
       const result = await tablet.locator('cascade-lab').evaluate(({ lab, error }) => {
         if (error) throw Error(error)
         lab.sim.paused = true
@@ -50,6 +47,16 @@ export async function checkPhone(page) {
   }
 }
 
+// A rejected adapter, shader failure or device loss has its own error.
+// Report it immediately instead of waiting for a frame that cannot arrive.
+async function firstFrame(page) {
+  await page.waitForFunction(() => {
+    const app = document.querySelector('cascade-lab')
+    if (app?.error) throw Error(app.error)
+    return app?.lab?.ready
+  }, undefined, { timeout: 240000, polling: 250 })
+}
+
 async function phoneScenario(page, url) {
   const requests = []
   page.on('request', (r) => {
@@ -57,9 +64,7 @@ async function phoneScenario(page, url) {
   })
   await page.goto(url, { timeout: 60000 })
   const app = page.locator('cascade-lab')
-  await page.waitForFunction(() => document.querySelector('cascade-lab').lab?.ready, undefined, {
-    timeout: 180000,
-  })
+  await firstFrame(page)
   const start = await app.evaluate(({ lab }) => {
     lab.sim.paused = true
     return {

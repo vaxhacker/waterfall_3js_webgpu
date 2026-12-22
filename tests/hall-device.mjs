@@ -274,7 +274,9 @@ export async function checkHall(page) {
       'Liminal Spaces walkthrough, power, 42 controls, scoped presets, scene feed and 245–940 px layouts passed',
     )
   } finally {
-    await host.evaluate((el) => el.remove())
+    // A failed navigation can detach the fixture. Preserve the original
+    // failure instead of waiting for an element that has already gone.
+    await page.evaluate(() => document.getElementById('hall-test')?.remove())
     if (original) await page.setViewportSize(original)
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : null })
   }

@@ -1,7 +1,7 @@
 // The dispatcher in build.mjs, smokeTest and checkBalance all have early
 // returns. Fail before building if an earlier return would hide a selection.
 const dedicated = [
-  '--balance', '--audio', '--audio-soak', '--environmental', '--artwork', '--window-performance', '--toolbar', '--tools', '--switch',
+  '--balance', '--audio', '--audio-soak', '--environmental', '--artwork', '--window-performance', '--toolbar', '--tools', '--loupe', '--switch',
   '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--tour-performance',
 ]
 const smoke = [

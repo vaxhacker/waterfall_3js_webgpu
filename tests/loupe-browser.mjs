@@ -1,4 +1,4 @@
-// Run with node tests/loupe-browser.mjs. A real presentation texture keeps
+// Run with npm run play -- --test --loupe. A real presentation texture keeps
 // these checks independent of the terrain and material compilation path.
 import { strict as assert } from 'node:assert'
 import { launcher } from './app-launcher.mjs'
