@@ -10,7 +10,7 @@ import type { Field } from './fields'
 import { revealSetting } from './reveal'
 import { alignMoon, matchCurrentSky } from '../sim/orrery'
 import { orreryPrograms } from '../sim/orrery-programs'
-import type { Settings } from '../sim/settings'
+import type { Parameter, Settings } from '../sim/settings'
 import { skyAt, skyMoves, type Sky } from '../sim/sky-state'
 import './orrery-clock'
 import './orrery-dial'
@@ -53,6 +53,9 @@ const orbitalPlanets = Object.entries(planetariumRecipes).map(([name, spec]) => 
 })
 
 const names: Readonly<Record<Body, string>> = { sun: 'Sun', moon: 'Moon', planet: 'Planet', B: 'Sun B', C: 'Sun C', lunar: 'Great moon' }
+
+/** A distant star keeps its place in the sky unless it tracks the orbits. */
+const tracking: Partial<Record<Body, Parameter>> = { B: 'sunBTrack', C: 'sunCTrack', lunar: 'orreryLunarTrack' }
 
 /** Say what a change of motion did to the visible sky. */
 function report(before: Sky, after: Sky) {
@@ -304,16 +307,20 @@ export class OrreryStudio extends SkyPanel {
         this.tune(notice.undo)
       }}>Undo</button>` : nothing}</p>`
   }
+  private get pathShown() {
+    const track = tracking[this.body]
+    return this.orbit && (!track || !!this.shown[track])
+  }
   private caption() {
     const s = this.shown
     if (this.view === 'observatory') return html`0° is behind the falls. ${this.rig ? 'The pale outline is the camera’s frame. ' : ''}Cliffs and cloud can still hide a body.
-      ${this.orbit ? 'The dotted line is its path over one turn of the sky.' : ''}`
+      ${this.pathShown ? 'The dotted line is the path of the selected body over one turn of the sky.' : ''}`
     if (this.view === 'clock') return this.orbit ? 'The blue hand crosses 24 hours in one model day. Drag the ring to wind time either way.' : 'The clock starts when the orbits are engaged.'
     if (!this.orbit) return 'Seen from above, schematic. 0° is behind the falls. Distance from the center has no meaning.'
     const tilt = this.body === 'moon' ? s.orreryMoonInclination : this.body === 'planet' ? s.orreryPlanetInclination : 0
     const slope = Math.min(tilt, 180 - tilt)
     return `Schematic, not to scale.${tilt ? ' ◆ ascending node ● nearest point.' : ' Seen from above.'}${
-      slope > 20 ? ` This path tilts ${slope.toFixed(0)}°, so bodies aligned here may not align in the sky.` : ''}`
+      slope > 20 ? ` Tilted ${slope.toFixed(0)}°, so aligned here is not aligned in the sky.` : ''}`
   }
   private stage() {
     const s = this.shown

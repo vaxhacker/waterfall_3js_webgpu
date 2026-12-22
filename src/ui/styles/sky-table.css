@@ -2,16 +2,16 @@
 table { width: 100%; border-collapse: collapse; table-layout: fixed; font: 12px/1.2 var(--desk-font, system-ui), sans-serif; font-variant-numeric: tabular-nums; }
 th, td { padding: 0 5px; text-align: right; white-space: nowrap; font-weight: 450; }
 thead th { padding-block: 2px 3px; color: #b8a88d; font-size: 11px; }
-th:first-child { width: 29%; padding: 0; text-align: left; }
+th:first-child { width: 27%; padding: 0; text-align: left; }
 thead th:first-child { padding-left: 22px; }
 th:nth-child(4) { width: 12%; }
-th:nth-child(5) { width: 23%; }
+th:nth-child(5) { width: 26%; }
 tbody tr { border-top: 1px solid #c9a55f2e; color: #efe3cc; position: relative; }
 tbody tr[data-active] { background: #c9a55f26; box-shadow: inset 2px 0 var(--body); }
 tbody tr[data-off], tbody tr[data-low] { color: #a89a84; }
 button {
   width: 100%;
-  min-height: 22px;
+  min-height: 20px;
   justify-content: flex-start;
   gap: 6px;
   padding: 0 0 0 8px;

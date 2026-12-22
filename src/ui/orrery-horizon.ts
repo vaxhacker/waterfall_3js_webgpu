@@ -13,7 +13,7 @@ import { VisibleMeter } from './visible-meter'
 import styles from './styles/orrery-horizon.css'
 
 // The window in a view box of 400: a full turn across, pole to pole down.
-export const pane = { left: 31, top: 13, width: 356, height: 316 }
+export const pane = { left: 35, top: 13, width: 352, height: 316 }
 const horizon = pane.top + pane.height / 2
 const px = (azimuth: number) => pane.left + (azimuth + 180) / 360 * pane.width
 const py = (altitude: number) => pane.top + (90 - altitude) / 180 * pane.height

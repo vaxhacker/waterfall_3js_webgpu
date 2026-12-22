@@ -276,6 +276,24 @@ async function checkObservatory(page) {
   assert.equal(await where('moon'), 'Below')
   assert.equal(await where('planet'), 'Out of frame')
   assert.equal(await where('C'), 'Out of frame')
+  // Turning the camera while time stands still redraws the outline and the
+  // table. The rig edits its matrices in place, so nothing announces it.
+  const outline = () => o.sky.locator('.frame').getAttribute('d')
+  const ahead = await outline()
+  const look = angle => o.host.evaluate((el, a) => {
+    const m = el.rig.camera.matrixWorld.elements
+    m[0] = m[10] = Math.cos(a)
+    m[2] = -Math.sin(a)
+    m[8] = Math.sin(a)
+  }, angle)
+  await look(Math.PI)
+  await o.host.locator('sky-table tbody tr').first().getByText('Out of frame').waitFor()
+  await page.waitForTimeout(250)
+  assert.notEqual(await outline(), ahead)
+  await look(0)
+  await o.host.locator('sky-table tbody tr').first().getByText('In frame').waitFor()
+  await page.waitForTimeout(250)
+  assert.equal(await outline(), ahead)
   const drag = async (id, dx, dy) => {
     const p = await center(o.sky.locator(`.marker[data-body="${id}"]`))
     await page.mouse.move(p.x, p.y)
