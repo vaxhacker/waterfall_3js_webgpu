@@ -261,7 +261,9 @@ export class InstrumentView extends AudioPanel {
       return guard([], () => until(
         import('./encascada/encascada-book').then(
           show,
-          () => html`<p role="alert">Encascada could not load. Close and reopen it to retry.</p>`,
+          // The browser remembers a module it failed to fetch, so opening the
+          // window again can't ask for it a second time.
+          () => html`<p role="alert">Encascada could not load. Reload the page to try again.</p>`,
         ),
         html`<p role="status">Opening Encascada…</p>`,
       ))
