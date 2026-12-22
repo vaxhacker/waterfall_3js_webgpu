@@ -130,7 +130,8 @@ let shared: SettingTags | undefined
 /** The tags of this browser, read when a window first asks for them. */
 export function settingTags() {
   if (shared) return shared
-  const tags = (shared = new SettingTags())
+  const tags = new SettingTags()
+  shared = tags
   addEventListener('storage', ({ key }) => tags.receive(key))
   return tags
 }
@@ -144,6 +145,8 @@ export class TagController implements ReactiveController {
   }
   hostConnected() {
     this.tags.addEventListener('change', this.receive)
+    // A cached window may have missed storage events while it was closed.
+    this.receive()
   }
   hostDisconnected() {
     this.tags.removeEventListener('change', this.receive)

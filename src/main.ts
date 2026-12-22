@@ -561,6 +561,9 @@ export class CascadeLab extends LitElement {
       try {
         lab.applyScene(originalScene, () => this.resetTrack())
         this.inputScene = original
+        // The original may differ from both decks after a swap or a
+        // replacement. Only use its preset once the snapshot has validated.
+        this.loadedScenes.usePresetIfMissing(original, lab.index, lab.settings)
       } catch {
         this.hint('The original scene could not be restored. Your mix is still open.')
         return
@@ -570,6 +573,7 @@ export class CascadeLab extends LitElement {
       if (action === 'cancel') {
         lab.index = mix.slot('A').index
         lab.settings = mix.slot('A').settings
+        this.loadedScenes.carry(mix.slot('A'), original)
         this.inputScene = original
         lab.clear()
       }
@@ -815,13 +819,15 @@ export class CascadeLab extends LitElement {
   private restoreSession(snapshot: string) {
     const state = JSON.parse(snapshot)
     this.lab.applyScene(state.scene)
-    if (this.lab.crossfader) {
-      if (typeof state.originalScene === 'string') this.originalScene = state.originalScene
-      this.mixCollapsed = state.mixCollapsed === true
-    }
-    // The reload forgot how the scene was loaded. Its preset is the nearest.
+    const mix = this.lab.crossfader
     this.inputScene = {}
-    this.loadedScenes.set(this.sceneOwner, preset(this.lab.crossfader?.active.index ?? this.index, this.editable))
+    if (mix) {
+      this.originalScene = typeof state.originalScene === 'string' ? state.originalScene : undefined
+      this.mixCollapsed = state.mixCollapsed === true
+      for (const slot of [mix.slot('A'), mix.slot('B')]) {
+        this.loadedScenes.usePresetIfMissing(slot, slot.index, slot.settings)
+      }
+    } else this.loadedScenes.usePresetIfMissing(this.inputScene, this.index, this.editable)
     if (state.options) this.options = state.options
     // Updating from older previews keeps the live scene, but never resumes a
     // retired automatic show. Explicitly chosen named tours can continue.
@@ -1330,7 +1336,7 @@ export class CascadeLab extends LitElement {
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
   private setEdited(settings: Settings, restart = false) {
-    if (restart) this.inputScene = {}
+    if (restart && !this.lab.crossfader) this.inputScene = {}
     // Camera commands and speed presets copy the controls without retuning
     // them. The completed feedback samples still belong to this scene.
     if (!restart && settings.lfoClock === this.editable.lfoClock) carryFeedback(this.editable, settings)
@@ -2215,7 +2221,7 @@ export class CascadeLab extends LitElement {
                 )}
                 ${cache(this.watershedOpen && !this.presenting ? html`<studio-window id="watershed" heading="Watershed"
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'watershed'}
-                    .subtitle=${lab.crossfader ? 'Editing ' + lab.crossfader.side : presets[this.index]?.name}
+                    .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
                     @dismiss=${this.toggleWatershed} ?hidden=${cover}>
                     <settings-explorer .base=${this.editable} .origin=${loaded}
                       .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}

@@ -6,11 +6,17 @@ The two layouts below are proposals. This revision changes names, help and searc
 
 ## Watershed
 
-**Watershed** (Y) opens beside Simulation and shows every setting in one window. It has four views. **This scene** is what Quick shows. **Changed** lists what differs from the scene as it loaded, with the old value and a way back. **Favorites** are the same pins as in Simulation. **All** is a tree with the real controls inside its open folders, at the full width of the window. On a phone the tree shows one folder at a time.
+Press **Y** to open Watershed beside Simulation. **This scene** shares its controls with Quick. **All** lets you explore the folders at the full width of the window. On a phone, open one folder at a time. Select **All** during a search to return to the folders.
 
-Add your own tags with the button beside any setting, then search or filter by them. Tags stay in this browser and are kept by setting key, so moving a setting to another folder does not lose them. The tree follows the generated setting locations. An effect that is not in its mixer chain takes one row, and opening a folder never changes the scene.
+**Favorites** uses your Simulation pins. Add tags beside a setting and filter by any combination of tags. The browser stores them by setting key, so they follow a setting when it moves. Removing the last use of a tag also clears that filter. Arrow keys stay inside Watershed while its controls have focus.
 
-`node tests/watershed.mjs` compares each folder of the Simulation panel with its place in Watershed, and fails if a control, button, note or picture is missing there.
+**All → Macros** lists only the sliders connected to settings in this scene. Press **K** to edit the connections in Scene macros. An empty slot keeps its name and shows **Assign slider…**. Choose a setting to restore the fader and its saved pins and tags.
+
+Search groups controls for a missing mixer effect under one **not in use** link per channel and effect. Follow it to preview the effect in Mixer. Choose the effect in **Add effect** to put it in the chain. Its sliders then appear in search. Removing it preserves its settings and pins for later.
+
+**Changed** compares edits with the loaded scene. Use **Reset** beside a setting or **Reset all** for the whole scene, including macro assignments, macro presets and effect order. In A/B mix, each side keeps its own comparison point. If the page reloads during a mix, each side uses its own preset as the reference. Canceling a restored mix uses the original scene’s preset.
+
+`node tests/watershed.mjs` checks settings access, tags, filters, search, pins and resets in Chrome. The window suite also checks keyboard navigation and session restore through the app.
 
 ## Why “Audio input & sidechain”
 

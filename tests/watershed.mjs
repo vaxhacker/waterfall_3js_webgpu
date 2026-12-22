@@ -23,9 +23,11 @@ const bundle = async () => (await build({
       import {settingLabel} from './src/ui/catalog'
       import {Simulation} from './src/sim/dynamics'
       import {applyPatch} from './src/sim/recipe'
+      import {macros} from './src/sim/macros'
+      import {editRack} from './src/sim/rack-edit'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
+      window.model={macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -134,7 +136,7 @@ async function treeAlone(page) {
   await press('Home', 'fiction')
   await press('ArrowRight', 'fiction')
   assert.equal(await item('Fiction').getAttribute('aria-expanded'), 'true')
-  assert.deepEqual(await item('Moby Dick').evaluate((el) => ['level', 'setsize', 'posinset'].map((k) => el.getAttribute('aria-' + k))), ['2', '4', '4'])
+  assert.deepEqual(await item('Moby Dick').evaluate((el) => ['level', 'setsize', 'posinset'].map((k) => el.getAttribute(`aria-${k}`))), ['2', '4', '4'])
   await press('ArrowRight', 'poems')
   await press('m', 'Middlemarch')
   await page.waitForTimeout(750)
@@ -312,28 +314,30 @@ async function settingElementsAlone(page) {
 }
 
 // What a person can use or read in a folder, wherever it is drawn.
-const inventory = (hosts) => {
-  const found = new Set()
-  const words = (el) => (el.getAttribute('aria-label') ?? el.textContent).trim().replace(/\s+/g, ' ')
-  const visit = (root) => {
-    for (const el of root.querySelectorAll('*')) {
-      // The explorer adds its own marks beside each control.
-      if (el.localName === 'setting-marks') continue
-      if (el.localName === 'flow-slider') found.add('slider ' + el.param)
-      else if (el.localName === 'flow-select') found.add('list ' + el.field)
-      else if (el.dataset?.setting) found.add('setting ' + el.dataset.setting)
-      if (['button', 'summary', 'a'].includes(el.localName)) found.add('button ' + words(el))
-      else if (['select', 'input', 'textarea'].includes(el.localName)) found.add(el.localName + ' ' + (el.getAttribute('aria-label') ?? el.closest('label')?.textContent.trim().replace(/\s+/g, ' ') ?? ''))
-      else if (['small', 'p', 'h3', 'h4', 'strong', 'output'].includes(el.localName) && !el.children.length && el.textContent.trim()) found.add('text ' + words(el))
-      if (el.localName === 'canvas' || el.localName === 'svg' && el.getAttribute('role') === 'img') found.add('picture ' + (el.getAttribute('aria-label') ?? root.host?.localName))
-      if (el.shadowRoot) {
-        found.add('element ' + el.localName)
-        visit(el.shadowRoot)
+function installInventory() {
+  window.inventory = (hosts) => {
+    const found = new Set()
+    const words = (el) => (el.getAttribute('aria-label') ?? el.textContent).trim().replace(/\s+/g, ' ')
+    const visit = (root) => {
+      for (const el of root.querySelectorAll('*')) {
+        // The explorer adds its own marks beside each control.
+        if (el.localName === 'setting-marks') continue
+        if (el.localName === 'flow-slider') found.add(`slider ${el.param}`)
+        else if (el.localName === 'flow-select') found.add(`list ${el.field}`)
+        else if (el.dataset?.setting) found.add(`setting ${el.dataset.setting}`)
+        if (['button', 'summary', 'a'].includes(el.localName)) found.add(`button ${words(el)}`)
+        else if (['select', 'input', 'textarea'].includes(el.localName)) found.add(`${el.localName} ${el.getAttribute('aria-label') ?? el.closest('label')?.textContent.trim().replace(/\s+/g, ' ') ?? ''}`)
+        else if (['small', 'p', 'h3', 'h4', 'strong', 'output'].includes(el.localName) && !el.children.length && el.textContent.trim()) found.add(`text ${words(el)}`)
+        if (el.localName === 'canvas' || el.localName === 'svg' && el.getAttribute('role') === 'img') found.add(`picture ${el.getAttribute('aria-label') ?? root.host?.localName}`)
+        if (el.shadowRoot) {
+          found.add(`element ${el.localName}`)
+          visit(el.shadowRoot)
+        }
       }
     }
+    for (const host of hosts) visit(host)
+    return [...found]
   }
-  for (const host of hosts) visit(host)
-  return [...found]
 }
 
 /** The folders alone, with no search, tabs, tags or storage around them. */
@@ -354,6 +358,7 @@ async function foldersAlone(page) {
  * explorer. This reads what both have on screen, so a control added to one of
  * them alone fails here. */
 async function nothingIsMissing(page) {
+  await page.evaluate(installInventory)
   const states = [
     {},
     { liquid: 'Kool-Aid', space: 'Tunnel', hdr: true, size: '8K', floodEnabled: true, riverEnabled: true, bloom: 1, wetPatterns: 1 },
@@ -362,8 +367,7 @@ async function nothingIsMissing(page) {
   ]
   const totals = []
   for (const patch of states) {
-    const panel = await page.evaluate(async ({ patch, source }) => {
-      const read = (0, eval)('(' + source + ')')
+    const panel = await page.evaluate(async (patch) => {
       const el = mount('flow-inspector', { scene: 'Test scene' })
       drive(el, model.applyPatch({ ...model.defaults }, patch))
       const folders = {}
@@ -377,18 +381,17 @@ async function nothingIsMissing(page) {
         await settle(el)
         const article = () => el.shadowRoot.querySelector('article')
         const titles = [...el.shadowRoot.querySelectorAll('.advanced')].map((b) => b.dataset.group)
-        const closed = read([article()])
-        folders[tab] = closed.filter((x) => !titles.some((t) => x === 'button ' + t))
+        const closed = inventory([article()])
+        folders[tab] = closed.filter((x) => !titles.some((t) => x === `button ${t}`))
         for (const title of titles) {
           el.expanded = title
           await settle(el)
-          folders[tab + ' › ' + title] = read([article()]).filter((x) => !closed.includes(x))
+          folders[`${tab} › ${title}`] = inventory([article()]).filter((x) => !closed.includes(x))
         }
       }
       return folders
-    }, { patch, source: inventory.toString() })
-    const missing = await page.evaluate(async ({ patch, panel, source }) => {
-      const read = (0, eval)('(' + source + ')')
+    }, patch)
+    const missing = await page.evaluate(async ({ patch, panel }) => {
       const el = explore(model.applyPatch({ ...model.defaults }, patch))
       el.view = 'all'
       await settle(el)
@@ -401,12 +404,12 @@ async function nothingIsMissing(page) {
         await settle(el)
         await settle(el)
         const bodies = ids.flatMap((one) => [...folders(el).shadowRoot.querySelectorAll(`[slot="${one}"]`)])
-        if (!bodies.length) { missing.push(place + ' has no folder'); continue }
-        const found = new Set(read(bodies))
-        missing.push(...wanted.filter((x) => !found.has(x)).map((x) => place + ': ' + x))
+        if (!bodies.length) { missing.push(`${place} has no folder`); continue }
+        const found = new Set(inventory(bodies))
+        missing.push(...wanted.filter((x) => !found.has(x)).map((x) => `${place}: ${x}`))
       }
       return { missing, edits: el.edits.length }
-    }, { patch, panel, source: inventory.toString() })
+    }, { patch, panel })
     assert.deepEqual(missing, { missing: [], edits: 0 }, JSON.stringify(patch))
     totals.push(Object.values(panel).flat().length)
   }
@@ -433,7 +436,6 @@ async function everySettingIsReachable(page) {
         if (node.shadowRoot) visit(node.shadowRoot)
       }
     }
-    const tops = ['Fluid', 'World', 'Motion', 'Render']
     for (const id of new Set([...homes.values()].flatMap((path) => { const [top, folder] = path.split(' › '); return folder ? [top, `${top} › ${folder}`] : [top] }))) {
       folders(el).expanded = new Set([id, id.split(' › ')[0]])
       await settle(el)
@@ -471,7 +473,6 @@ async function views(page) {
   const x = page.locator('settings-explorer')
   const tab = (name) => x.getByRole('tab', { name })
   const value = (key) => x.evaluate((el, key) => el.base[key], key)
-  const row = (key) => x.locator('setting-row').filter({ has: page.locator(`flow-slider[data-key="${key}"], [data-setting="${key}"]`) })
   assert.equal(await tab('This scene').getAttribute('aria-selected'), 'true', 'the scene comes first')
   await x.locator('scene-recipe').waitFor()
 
@@ -500,6 +501,7 @@ async function views(page) {
   await x.getByRole('button', { name: pinned, exact: true }).click()
   await tab('Favorites 1').click()
   assert.equal(await x.locator('setting-row').count(), 1)
+  const pinnedKey = await x.locator('setting-row').first().evaluate((el) => el.field)
   const stored = await page.evaluate(() => Object.keys(localStorage))
   const keys = await page.evaluate(async () => {
     const panel = document.createElement('flow-inspector')
@@ -514,9 +516,9 @@ async function views(page) {
     panel.remove()
     return { pins, both }
   })
-  assert.deepEqual(keys.pins, await x.locator('setting-row').first().evaluate((el, pins) => pins, keys.pins))
-  assert.ok(keys.both.includes('wind') && keys.both.length === 2, 'a pin made in the panel shows in the explorer')
-  assert.equal(stored.length, 1, 'pins keep their one storage key: ' + stored)
+  assert.deepEqual(keys.pins, [pinnedKey], 'Simulation received the exact pin from the explorer')
+  assert.deepEqual(new Set(keys.both), new Set([pinnedKey, 'wind']), 'both pins show in the explorer')
+  assert.equal(stored.length, 1, `pins keep their one storage key: ${stored}`)
 
   // Tags: add from any control, find by tag, filter by tag, rename, delete.
   await tab(/^Favorites/).click()
@@ -543,6 +545,193 @@ async function views(page) {
   await x.getByRole('button', { name: /^Delete dusk from/ }).click()
   await x.getByText('Use the tag button beside any setting').waitFor()
   await x.getByRole('tree').waitFor()
+}
+
+// Controls above and below the tabs share the scene shortcut boundary.
+// Losing the last tag through a row or a storage event must free the list.
+async function tagRecovery(page) {
+  await page.evaluate(() => { localStorage.clear(); window.x = explore(model.preset(0)) })
+  const x = page.locator('settings-explorer')
+  const search = x.getByLabel('Search settings')
+  const tab = (name) => x.getByRole('tab', { name, exact: true })
+  const first = x.locator('setting-row').first()
+  const tags = first.getByRole('button', { name: /^Tags for / })
+  const editor = x.locator('tag-editor')
+  const chosen = () => x.evaluate((el) => [...el.picked])
+
+  await search.fill('wind')
+  const matches = await x.evaluate((el) => el.list.length)
+  assert.ok(matches > 1)
+  await tags.click()
+  const input = editor.getByLabel('New tag')
+  await input.fill('harbor')
+  await input.press('Enter')
+  await page.evaluate(() => outside.splice(0))
+  await editor.getByRole('button', { name: 'Close tags' }).press('ArrowRight')
+  await input.press('Escape')
+  await first.getByRole('button', { name: 'Show settings tagged harbor' }).click()
+  await x.locator('tag-shelf [data-key="harbor"]').press('ArrowLeft')
+  assert.deepEqual(await page.evaluate(() => outside.filter((key) => key.startsWith('Arrow'))), [])
+  assert.deepEqual(await chosen(), ['harbor'])
+  // Search selects All visually. Activating it must still leave search.
+  await tab('All').click()
+  assert.equal(await search.inputValue(), '')
+  await tags.click()
+  await editor.getByRole('button', { name: 'Remove harbor' }).click()
+  await editor.getByRole('button', { name: 'Close tags' }).click()
+  assert.deepEqual(await chosen(), [])
+  await x.getByRole('tree').waitFor()
+  await search.fill('wind')
+  assert.equal(await x.evaluate((el) => el.list.length), matches)
+
+  // Another tab can remove just one filter, then the rest while closed.
+  await x.evaluate(async (el) => {
+    const save = (tags) => {
+      localStorage.setItem('cascade.tags.v1', JSON.stringify(tags))
+      window.dispatchEvent(new StorageEvent('storage', { key: 'cascade.tags.v1' }))
+    }
+    save({ wind: ['Harbor'], flow: ['River'] })
+    await settle(el)
+    el.pick('harbor')
+    el.pick('river')
+    await settle(el)
+    el.settings = { ...el.settings, wind: 2 }
+    save({ flow: ['River'] })
+    await settle(el)
+  })
+  assert.deepEqual(await chosen(), ['river'])
+  await x.evaluate(async (el) => {
+    el.remove()
+    localStorage.clear()
+    window.dispatchEvent(new StorageEvent('storage', { key: null }))
+    document.querySelector('main').append(el)
+    await settle(el)
+  })
+  assert.deepEqual(await chosen(), [])
+  assert.equal(await x.evaluate((el) => el.list.length), matches)
+  assert.equal(await x.evaluate((el) => el.edits.length), 0)
+}
+
+// Reuse the open folder through scene changes. Two banks with identical
+// keys can still need entirely different fader names.
+async function checkMacroLabels(explorer) {
+  const mismatch = await explorer.evaluate(async (el) => {
+    for (const [index, scene] of model.presets.entries()) {
+      const s = model.preset(index)
+      el.scene = scene.name
+      el.origin = el.base = el.settings = s
+      await el.updateComplete
+      const tree = folders(el)
+      await tree.updateComplete
+      const list = tree.shadowRoot.querySelector('[slot=Macros] setting-list')
+      await list?.updateComplete
+      const rows = [...(list?.shadowRoot.querySelectorAll('setting-row') ?? [])]
+      await Promise.all(rows.map((row) => row.updateComplete))
+      const sliders = rows.map((row) => row.shadowRoot.querySelector('flow-slider'))
+      const expected = model.macros(s).flatMap(({ targets, label }, i) => targets.length ? [[`macro${i + 1}`, label]] : [])
+      if (sliders.length !== expected.length || expected.some(([key, label], i) =>
+        sliders[i]?.param !== key || sliders[i]?.label !== label))
+        return { scene: scene.name, expected, actual: sliders.map((slider) => [slider?.param, slider?.label]) }
+    }
+    el.scene = model.presets[0].name
+    el.origin = el.base = el.settings = model.preset(0)
+    await settle(el)
+  })
+  assert.equal(mismatch, undefined, mismatch && JSON.stringify(mismatch))
+}
+
+async function usableControls(page) {
+  await page.evaluate(() => { window.x = explore(model.preset(0)) })
+  const x = page.locator('settings-explorer')
+  const tab = (name) => x.getByRole('tab', { name, exact: true })
+  const search = x.getByLabel('Search settings')
+  const rows = x.locator('setting-row')
+  const keys = () => rows.evaluateAll((elements) => elements.map((el) => el.field))
+
+  await tab('All').click()
+  await x.locator('[data-id=Macros] > .row').click()
+  await checkMacroLabels(x)
+  const bank = await x.evaluate((el) => model.macros(el.base))
+  const assigned = bank.flatMap((slot, i) => slot.targets.length ? [`macro${i + 1}`] : [])
+  assert.deepEqual(await keys(), assigned)
+  // Change assignments in place. The number of slots stays the same.
+  await x.evaluate((el) => {
+    const macroMap = model.macros(el.base).map((slot, i) => i ? slot : { ...slot, targets: [] })
+    el.base = el.settings = { ...el.base, macroMap }
+    el.pins = ['macro1', 'macro2']
+    el.tagged.tags.add('macro1', 'orphan')
+  })
+  assert.deepEqual(await keys(), assigned.slice(1))
+  await tab('Favorites 1').click()
+  assert.deepEqual(await keys(), ['macro2'])
+  await search.fill('orphan')
+  assert.deepEqual(await keys(), [])
+  await search.fill('macro 1')
+  assert.ok(!(await keys()).includes('macro1'))
+  await x.evaluate((el) => {
+    el.tagged.tags.delete('orphan')
+    el.base = el.settings = el.origin
+  })
+  await tab('Favorites 2').click()
+  assert.deepEqual(await keys(), ['macro1', 'macro2'], 'hidden pins return when the assignment does')
+
+  // A macro edit at rest must still expose Reset all.
+  await x.evaluate((el) => {
+    const macroMap = structuredClone(model.macros(el.base))
+    macroMap[0].targets[0].high = 17.2
+    el.base = el.settings = { ...el.base, macroMap }
+  })
+  await tab('Changed 1').click()
+  await x.getByText(/^Macro assignments changed since/).waitFor()
+  await x.getByRole('button', { name: 'Reset all' }).click()
+  await tab('Changed').waitFor()
+  assert.equal(await x.evaluate((el) => model.applyPatch(el.base, { macro1: 100 }).flow),
+    await x.evaluate((el) => model.applyPatch(el.origin, { macro1: 100 }).flow))
+
+  // No parked controls in a query, even one that began in Changed.
+  const mix = 'audioFxFallsReverbMix'
+  const unused = x.getByRole('button', { name: 'Mixer › Falls › Reverb insert · not in use' })
+  await search.fill('falls reverb mix')
+  assert.deepEqual(await keys(), [mix])
+  assert.equal(await rows.getByRole('slider').count(), 0)
+  const before = await x.evaluate((el) => JSON.stringify(el.base))
+  await unused.click()
+  assert.deepEqual(await x.evaluate((el) => el.heard.at(-1)), ['open-mixer', mix])
+  assert.equal(await x.evaluate((el) => JSON.stringify(el.base)), before)
+  await x.evaluate((el) => {
+    el.base = el.settings = model.applyPatch(el.base, model.editRack(el.base, 'Falls', { add: 'Reverb' }))
+  })
+  const live = rows.first().getByRole('slider').first()
+  await live.press('ArrowRight')
+  assert.equal(await x.evaluate((el, key) => el.base[key], mix), JSON.parse(before)[mix] + 1)
+  await rows.first().getByRole('button', { name: /^Pin / }).click()
+  await x.evaluate((el, key) => {
+    el.tagged.tags.add(key, 'echoes')
+    el.base = el.settings = model.applyPatch(el.base, model.editRack(el.base, 'Falls', { remove: 'Reverb' }))
+  }, mix)
+  await search.fill('echoes')
+  await unused.waitFor()
+  // A similarly named live setting (Ribbon echoes) can also match this word.
+  assert.equal((await keys())[0], mix)
+  assert.equal(await rows.first().getByRole('slider').count(), 0)
+  await x.getByRole('button', { name: 'Show settings tagged echoes' }).click()
+  assert.deepEqual(await keys(), [mix])
+  await tab('Favorites 3').click()
+  await unused.waitFor()
+  await rows.last().getByRole('button', { name: /^Unpin / }).click()
+  assert.ok(!(await keys()).includes(mix))
+  await x.evaluate((el) => el.tagged.tags.delete('echoes'))
+  await x.getByRole('tab', { name: /^Changed/ }).click()
+  await unused.waitFor()
+  await x.getByRole('button', { name: 'Reset all' }).click()
+  await tab('Changed').waitFor()
+  // Explicit reset should release the row, even while the user has focus.
+  await x.evaluate((el) => { el.base = el.settings = { ...el.base, flow: 4.25, wind: 2.01 } })
+  await rows.first().getByRole('button', { name: 'Reset', exact: true }).click()
+  assert.equal(await rows.count(), 1)
+  await rows.first().getByRole('button', { name: 'Reset', exact: true }).click()
+  assert.equal(await rows.count(), 0)
+  assert.equal(await tab('Changed').evaluate((el) => el.matches(':focus')), true)
 }
 
 async function browsing(page) {
@@ -634,7 +823,7 @@ async function onPhones(browser, code, errors) {
             const r = node.getBoundingClientRect()
             // The marks match the pin beside them. Their touch area is taller.
             const grown = -2 * parseFloat(getComputedStyle(node, '::after').top) || 0
-            if (r.width && (r.height + grown < 32 || r.width < 26)) small.push(root.host.localName + ' ' + (node.ariaLabel ?? node.className) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height))
+            if (r.width && (r.height + grown < 32 || r.width < 26)) small.push(`${root.host.localName} ${node.ariaLabel ?? node.className} ${Math.round(r.width)}x${Math.round(r.height)}`)
           }
           if (node.shadowRoot) visit(node.shadowRoot)
         }
@@ -660,6 +849,8 @@ export async function checkWatershed(browser) {
   await settingElementsAlone(page)
   await foldersAlone(page)
   await views(page)
+  await tagRecovery(page)
+  await usableControls(page)
   await browsing(page)
   const items = await nothingIsMissing(page)
   const { all, open: direct, conditional } = await everySettingIsReachable(page)

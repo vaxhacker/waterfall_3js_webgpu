@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { isMacro } from '../sim/macro-dials'
 import type { Parameter, Settings } from '../sim/settings'
+import { settingLabel } from './catalog'
 import { emit, SettingsPanel, type Field } from './fields'
 import './control-path'
 import './setting-marks'
@@ -37,6 +38,7 @@ export class SettingRow extends SettingsPanel {
     field: {},
     path: {},
     located: { type: Boolean },
+    inactive: {},
     tags: { attribute: false },
     change: { attribute: false },
   }
@@ -47,6 +49,7 @@ export class SettingRow extends SettingsPanel {
   /** The row is already in that place. Offer its window as a button, and
    * leave out the line that names the path. */
   declare located: boolean
+  declare inactive?: 'macro' | 'insert'
   declare tags: readonly string[]
   declare change?: SettingChange | undefined
 
@@ -84,11 +87,20 @@ export class SettingRow extends SettingsPanel {
         @click=${this.reset}>Reset</button>
     </div>`
   }
+  // A saved pin or edit can outlive the assignment. Keep the actions that
+  // still work without suggesting a slider will affect the output.
+  private savedControl() {
+    const { field, change, tags, inactive } = this
+    if (!inactive) return this.control(field)
+    if (!change && !tags.length && !this.pins?.includes(field)) return nothing
+    const label = settingLabel(field)
+    return html`<div class="change"><small>${label}${inactive === 'macro' ? ' · unassigned' : ''}</small>${this.pin(field, label)}</div>`
+  }
   protected override render() {
-    const { field, change, tags } = this
-    const body = html`${this.control(field)}${change ? this.changed(change) : nothing}
+    const { field, change, tags, inactive } = this
+    const body = html`${this.savedControl()}${change ? this.changed(change) : nothing}
       ${tags.length ? html`<tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}`
-    return this.located ? body : html`<control-path .field=${field} .path=${this.path}>${body}</control-path>`
+    return this.located ? body : html`<control-path .field=${field} .path=${this.path} .preview=${inactive === 'insert'}>${body}</control-path>`
   }
 }
 customElements.define('setting-row', SettingRow)

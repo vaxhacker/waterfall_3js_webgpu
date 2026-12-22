@@ -25,9 +25,6 @@ li {
   user-select: none;
   scroll-margin-block: 4px;
 }
-ul[role='tree'] > li:first-child > .row {
-  border-top-color: transparent;
-}
 .row:hover {
   background: var(--ui-hover);
 }
@@ -38,6 +35,9 @@ li:focus-visible > .row {
 li[aria-expanded='true'] > .row {
   color: var(--aqua);
   font-weight: 600;
+}
+ul[role='tree'] > li:first-child > .row {
+  border-top-color: transparent;
 }
 .twist {
   display: flex;

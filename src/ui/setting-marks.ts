@@ -52,11 +52,11 @@ export class SettingMarks extends LitElement {
     const window = path && pathWindow(path)
     const owner = path?.split(' › ')[window === 'apps' ? 1 : 0]?.replace(/^Color$/, 'K0LORS')
     return html`${window ? html`<button type="button" class="open" aria-label=${`Open ${label} in ${owner}`}
-        data-tip=${`Open ${owner} and show this control.`} @click=${() => emit(this, 'open-' + window, field)}>${icon('open', 14)}</button>` : nothing}
-      ${was !== undefined ? html`<button type="button" class="reset" aria-label=${'Reset ' + label}
+        data-tip=${`Open ${owner} and show this control.`} @click=${() => emit(this, `open-${window}`, field)}>${icon('open', 14)}</button>` : nothing}
+      ${was !== undefined ? html`<button type="button" class="reset" aria-label=${`Reset ${label}`}
         data-tip=${`Back to ${was}, as in the loaded scene.`} @click=${this.reset}>${icon('reset', 14)}</button>` : nothing}
-      <button type="button" class="tag" aria-label=${'Tags for ' + label} aria-pressed=${tags.length > 0}
-        data-tip=${tags.length ? 'Tagged ' + tags.join(', ') + '.' : 'Add your own tags to this setting.'}
+      <button type="button" class="tag" aria-label=${`Tags for ${label}`} aria-pressed=${tags.length > 0}
+        data-tip=${tags.length ? `Tagged ${tags.join(', ')}.` : 'Add your own tags to this setting.'}
         @click=${() => emit(this, 'edit-tags', field)}>${icon('tag', 14)}</button>`
   }
 }

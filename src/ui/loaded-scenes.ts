@@ -1,4 +1,4 @@
-import type { Settings } from '../sim/settings'
+import { preset, type Settings } from '../sim/settings'
 
 /** Remembers each open scene as it was when it loaded, so an editor can say
  * what changed since. Owners are the objects that stand for a scene: an A/B
@@ -19,6 +19,11 @@ export class LoadedScenes {
   }
   set(owner: object, settings: Settings) {
     this.scenes.set(owner, { ...settings })
+  }
+  /** A session snapshot stores the edited scene. Fall back to its own
+   * preset only when its original comparison point is gone. */
+  usePresetIfMissing(owner: object, index: number, settings: Settings) {
+    if (!this.scenes.has(owner)) this.scenes.set(owner, preset(index, settings))
   }
   /** The same scene goes on under another owner. */
   carry(from: object, to: object) {

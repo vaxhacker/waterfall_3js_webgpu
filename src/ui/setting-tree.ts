@@ -1,12 +1,12 @@
 import { legacyColorKey } from '../sim/material-edits'
-import { availableEffects, type RackEffect } from '../sim/effect-chains'
-import { channelIds, trackName, type TrackId } from '../sim/insert-design'
-import { rackOrder } from '../sim/rack-edit'
+import { channelIds, trackName } from '../sim/insert-design'
+import { macroKeys } from '../sim/macro-dials'
+import { unassignedMacro } from '../sim/macros'
 import { defaults, type Settings } from '../sim/settings'
 import { isField } from './catalog'
 import type { Field } from './fields'
-import { mixerAddress } from './mixer-address'
 import { pathFor } from './paths'
+import { missingInsert, stripEffects } from './setting-availability'
 import { otherLocations, settingLocations } from './setting-locations'
 import type { TreeNode } from './tree-view'
 
@@ -46,8 +46,10 @@ export function placeOf(key: Field) {
 
 /** Settings in the order of the tree's top folders. */
 export function byPlace(keys: readonly Field[]): Field[] {
-  const top = new Map(keys.map((key) => [key, rank(placeOf(key).split(separator)[0])]))
-  return [...keys].sort((a, b) => top.get(a)! - top.get(b)!)
+  return keys
+    .map((key) => ({ key, position: rank(placeOf(key).split(separator)[0]) }))
+    .sort((a, b) => a.position - b.position)
+    .map(({ key }) => key)
 }
 
 interface Draft {
@@ -73,7 +75,10 @@ function draft(): Draft {
     let folder = root
     for (const label of path.split(separator)) {
       let next = folder.children.get(label)
-      if (!next) folder.children.set(label, (next = { id: folder.id ? folder.id + separator + label : label, label, fields: [], children: new Map() }))
+      if (!next) {
+        next = { id: folder.id ? folder.id + separator + label : label, label, fields: [], children: new Map() }
+        folder.children.set(label, next)
+      }
       folder = next
     }
     // Keep the order of the controls in their own window where it is known.
@@ -118,17 +123,10 @@ function strips<P extends string>(folder: SettingFolder<P>): SettingFolder<P> {
 /** An effect outside the chain has dozens of settings that do nothing. Give
  * it one row, which leads to the mixer. */
 function withoutUnused<P extends string>(mixer: SettingFolder<P>, s: Settings): SettingFolder<P> {
-  const chains = new Map<TrackId, readonly RackEffect[]>()
   const children = mixer.children.map((strip) => {
     const devices = strip.children.map((device): SettingFolder<P> => {
       const first = device.fields[0]
-      const address = first && mixerAddress(first)
-      if (!first || !address?.device) return device
-      const { track } = address
-      const effect = availableEffects(track).find((name) => name === address.device)
-      let chain = chains.get(track)
-      if (!chain) chains.set(track, (chain = rackOrder(s, track)))
-      if (!effect || chain.includes(effect)) return device
+      if (!first || !missingInsert(s, first)) return device
       return { id: device.id, label: device.label, note: 'not in use', fields: [], pieces: [], children: [], unused: first }
     })
     return { ...strip, children: devices, count: strip.fields.length + sum(devices) }
@@ -136,10 +134,11 @@ function withoutUnused<P extends string>(mixer: SettingFolder<P>, s: Settings): 
   return { ...mixer, children, count: sum(children) }
 }
 
-/** Builds the tree once and changes only the mixer when its chains change. */
+/** Only the mixer and macro folders depend on the active scene. */
 export class SettingTree<P extends string> {
   private readonly folders: readonly SettingFolder<P>[]
-  private chain = ''
+  private previous?: Settings
+  private layout = ''
   private current: readonly SettingFolder<P>[] = []
 
   /** `pieces` lists what the Simulation panel draws for each place. A place
@@ -154,12 +153,21 @@ export class SettingTree<P extends string> {
       return own ? { ...placed, pieces: own, filled: true } : placed
     })
   }
-  /** The same array is returned until an effect enters or leaves a chain. */
+  /** Preserve node identity through ordinary edits and modulation frames. */
   nodes(s: Settings) {
-    const chain = (['Master', ...channelIds] as const).map((id) => rackOrder(s, id).join()).join('|')
-    if (chain !== this.chain || !this.current.length) {
-      this.chain = chain
-      this.current = this.folders.map((folder) => (folder.label === 'Mixer' ? withoutUnused(folder, s) : folder))
+    if (this.previous === s) return this.current
+    this.previous = s
+    const chain = (['Master', ...channelIds] as const).map((id) => stripEffects(s, id).join()).join('|')
+    const assigned = macroKeys.filter((key) => !unassignedMacro(s, key))
+    const layout = `${chain}|${assigned.join()}`
+    if (layout !== this.layout) {
+      this.layout = layout
+      this.current = this.folders.map((folder) => {
+        if (folder.label === 'Mixer') return withoutUnused(folder, s)
+        if (folder.label !== 'Macros') return folder
+        const fields = folder.fields.filter((key) => !unassignedMacro(s, key))
+        return { ...folder, fields, filled: !!fields.length, count: fields.length + sum(folder.children) }
+      })
     }
     return this.current
   }

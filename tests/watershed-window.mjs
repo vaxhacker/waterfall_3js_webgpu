@@ -28,6 +28,11 @@ export async function checkWatershedWindow(page) {
   await page.keyboard.press('y')
   await x.waitFor()
   assert.equal(await launcher.getAttribute('aria-expanded'), 'true')
+  for (const key of ['ArrowRight', 'ArrowLeft']) {
+    await x.getByRole('button', { name: 'Tags', exact: true }).press(key)
+    assert.equal(await index(), start, 'Tags must not switch scenes')
+    assert.equal(await app.evaluate((el) => el.editable.flow), 9.5, 'the edit survives navigation in Tags')
+  }
   await tab('Changed 1').click()
   await x.getByText('1 setting changed since').waitFor()
   await x.getByRole('button', { name: 'Reset all' }).click()
@@ -68,6 +73,33 @@ export async function checkWatershedWindow(page) {
   }, field)
   await droplets.getByRole('button', { name: /^Close / }).click()
 
+  // Follow an actual result into the picker. A preview must leave all
+  // tuning and routing alone. Adding the insert activates the existing row.
+  const beforePreview = await scene()
+  const mixer = app.locator('studio-window#mixer')
+  const search = x.getByLabel('Search settings')
+  const mixValue = () => app.evaluate((el) => el.editable.audioFxFallsReverbMix)
+  const preview = x.getByRole('button', { name: 'Mixer › Falls › Reverb insert · not in use' })
+  await search.fill('falls reverb mix')
+  await preview.click()
+  const picker = mixer.locator('rack-add face-picker')
+  await picker.locator('app-preview reverb-device').waitFor()
+  assert.equal(await scene(), beforePreview, 'preview must not change the scene')
+  await picker.getByRole('combobox').press('Enter')
+  await mixer.locator('rack-device[data-device=Reverb]').waitFor()
+  await mixer.getByRole('button', { name: 'Close Channel mixer', exact: true }).click()
+  await preview.waitFor({ state: 'detached' })
+  const initialMix = await mixValue()
+  await x.locator('setting-row').first().getByRole('slider').first().press('ArrowRight')
+  assert.equal(await mixValue(), initialMix + 1)
+  assert.equal(await index(), start)
+  await x.getByRole('tab', { name: /^Changed/ }).click()
+  await x.getByRole('button', { name: 'Reset all' }).click()
+  await tab('Changed').waitFor()
+  await search.fill('falls reverb mix')
+  await preview.waitFor()
+  await tab('All').click()
+
   // Each A/B side is compared with its own scene, and Cancel brings back the
   // scene from before the mix together with its changes.
   await edit({ flow: 8.25 })
@@ -78,21 +110,46 @@ export async function checkWatershedWindow(page) {
   await app.evaluate((el) => { el.lab.crossfader.seek(1); el.syncMix() })
   await w.getByText('Editing B').waitFor()
   await tab('Changed').waitFor()
-  await edit({ wind: 4.5 })
+  await edit({ wind: 3.5 })
   await tab('Changed 1').click()
   assert.deepEqual(await x.locator('setting-row').evaluateAll((rows) => rows.map((row) => row.field)), ['wind'])
+  // Save the same two edited scenes from both ends of the crossfader.
+  const bookmarks = await app.evaluate(async (el) => {
+    const saved = []
+    for (const side of [1, 0]) {
+      el.lab.crossfader.seek(side)
+      el.syncMix()
+      await el.updateComplete
+      saved.push(el.shadowRoot.querySelector('release-notice').snapshot())
+    }
+    return saved
+  })
   await app.evaluate((el) => el.finishMix('cancel'))
   await page.waitForFunction(() => {
     const el = document.querySelector('cascade-lab').shadowRoot.querySelector('settings-explorer')
     return [...el.changes.keys()].join() === 'flow'
   })
+  for (const [i, bookmark] of bookmarks.entries()) {
+    await app.evaluate((el, data) => { el.restoreSession(data); el.requestUpdate() }, bookmark)
+    await w.getByText(i ? 'Editing A' : 'Editing B').waitFor()
+    const changes = () => x.evaluate((el) => [...el.changes.keys()])
+    assert.deepEqual(await changes(), i ? ['flow'] : ['wind'])
+    await app.evaluate((el, side) => { el.lab.crossfader.seek(side); el.syncMix() }, i)
+    await w.getByText(i ? 'Editing B' : 'Editing A').waitFor()
+    assert.deepEqual(await changes(), i ? ['wind'] : ['flow'], 'the restored inactive side keeps its preset')
+    await x.getByRole('button', { name: 'Reset all' }).click()
+    await tab('Changed').waitFor()
+    await app.evaluate((el) => el.finishMix('cancel'))
+    await tab('Changed 1').waitFor()
+    assert.deepEqual(await changes(), ['flow'], 'Cancel restores the original edit and reset point')
+  }
   await app.evaluate((el) => el.load(el.lab.index + 1))
   await tab('Changed').waitFor()
 
   // Escape closes it like its peers, and focus returns to the launcher.
-  await x.getByLabel('Search settings').fill('wind')
+  await search.fill('wind')
   await page.keyboard.press('Escape')
-  assert.equal(await x.getByLabel('Search settings').inputValue(), '')
+  assert.equal(await search.inputValue(), '')
   await tab('This scene').click()
   await page.keyboard.press('Escape')
   await w.waitFor({ state: 'detached' })

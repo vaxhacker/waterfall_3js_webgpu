@@ -222,7 +222,7 @@ export class TreeView extends LitElement {
     return html`
       ${here ? html`<div class="place">
         <button type="button" class="back" @click=${() => this.enter(trail.at(-2)?.id ?? '')}
-          aria-label=${'Back to ' + (trail.at(-2)?.label ?? this.label)}>${icon('left', 16)}<span>${trail.at(-2)?.label ?? this.label}</span></button>
+          aria-label=${`Back to ${trail.at(-2)?.label ?? this.label}`}>${icon('left', 16)}<span>${trail.at(-2)?.label ?? this.label}</span></button>
         <strong>${here.label}</strong>
       </div>
       ${here.filled ? this.body(here) : nothing}` : nothing}

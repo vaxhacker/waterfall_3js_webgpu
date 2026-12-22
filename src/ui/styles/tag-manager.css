@@ -16,10 +16,6 @@ li {
   align-items: center;
   gap: 8px;
 }
-li small {
-  flex: none;
-  min-width: 66px;
-}
 input {
   flex: 1;
   min-width: 0;
@@ -36,6 +32,10 @@ small {
   color: var(--ui-muted);
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
+}
+li small {
+  flex: none;
+  min-width: 66px;
 }
 button {
   min-width: 32px;

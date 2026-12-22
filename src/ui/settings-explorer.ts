@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { cache } from 'lit/directives/cache.js'
 import { keyed } from 'lit/directives/keyed.js'
+import { unassignedMacro } from '../sim/macros'
 import { sceneRecipe } from '../sim/recipe'
 import { resetScene, resetSetting, structureChanges } from '../sim/scene-changes'
 import type { Settings } from '../sim/settings'
@@ -13,12 +14,13 @@ import { pathFor } from './paths'
 import { PinController } from './pins'
 import { revealSetting } from './reveal'
 import type { SearchField } from './search-field'
+import { searchRows } from './setting-availability'
 import { describeChanges } from './setting-changes'
 import { findSettings, known, settingsTagged } from './setting-finder'
 import type { SettingList } from './setting-list'
 import type { SettingMarks } from './setting-marks'
 import type { SettingChange } from './setting-row'
-import { TagController, tagLength } from './setting-tags'
+import { TagController, tagLength, type TagMap } from './setting-tags'
 import { byPlace } from './setting-tree'
 import type { SettingsFolders } from './settings-folders'
 import type { StudioTab, StudioTabs } from './studio-tabs'
@@ -37,6 +39,7 @@ import styles from './styles/settings-explorer.css'
 export type ExplorerView = 'scene' | 'changed' | 'favorites' | 'all'
 
 const noun = ['setting', 'settings'] as const
+const changeList = new Intl.ListFormat('en')
 const counted = (n: number) => `${n} ${noun[n === 1 ? 0 : 1]}`
 const sameList = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((v, i) => v === b[i])
 
@@ -82,7 +85,8 @@ export class SettingsExplorer extends SettingsPanel {
   private list: readonly Field[] | undefined
   private tabs: readonly StudioTab<ExplorerView>[] = []
   /** What the marks last showed. */
-  private drawn: readonly unknown[] = []
+  private drawnTags?: TagMap
+  private drawnChanges?: ReadonlyMap<Field, SettingChange>
   /** The marks that opened the tag editor. A macro's name comes from them. */
   private opener: SettingMarks | undefined
 
@@ -93,6 +97,11 @@ export class SettingsExplorer extends SettingsPanel {
     this.query = ''
     this.picked = new Set()
     this.filtering = this.paused = false
+    // Let controls handle arrows first. No arrow in this window, including
+    // the tag shelf and editor outside the tabs, should change the scene.
+    this.addEventListener('keydown', (event) => {
+      if (event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) event.stopPropagation()
+    })
   }
 
   /** It supplies the marks, and has no pins of its own to put them beside. */
@@ -100,33 +109,44 @@ export class SettingsExplorer extends SettingsPanel {
     return undefined
   }
 
-  // Live values arrive on every frame. Two views show authored values only.
+  // A storage event can arrive in the same update as a frame of live values.
+  private frameOnly(changed: PropertyValues<this>) {
+    return changed.size === 1 && changed.has('settings') && this.drawnTags === this.tagged.tags.entries
+  }
   protected override shouldUpdate(changed: PropertyValues<this>) {
-    if (this.hasUpdated && changed.size === 1 && changed.has('settings')) {
-      const live = this.list ? this.view !== 'changed' || !!this.query : this.view === 'all'
+    if (this.frameOnly(changed)) {
+      const live = this.list ? this.view !== 'changed' || !!this.query.trim() : this.view === 'all'
       if (!live) return false
     }
     return super.shouldUpdate(changed)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (this.hasUpdated && changed.size === 1 && changed.has('settings')) return
+    if (this.frameOnly(changed)) return
+    // The last assignment can disappear from a row, the manager or another
+    // tab. Only keep filters that still have a chip to turn them off.
+    if (this.picked.size && this.drawnTags !== this.tagged.tags.entries) {
+      const names = new Set(this.tagged.tags.all().map(({ name }) => name.toLowerCase()))
+      const kept = [...this.picked].filter((tag) => names.has(tag))
+      if (kept.length !== this.picked.size) this.picked = new Set(kept)
+    }
     if (changed.has('base') || changed.has('origin')) this.compare()
     const list = this.fields()
     if (!list || !this.list || !sameList(list, this.list)) this.list = list
-    const count = (n: number | undefined) => (n ? ' ' + n : '')
-    const [changes, pins] = [count(this.changes.size), count(this.pins?.length)]
-    if (this.tabs[1]?.label !== 'Changed' + changes || this.tabs[2]?.label !== 'Favorites' + pins)
+    const label = (name: string, count: number) => count ? `${name} ${count}` : name
+    const changes = label('Changed', this.changes.size + this.structure.length)
+    const pins = label('Favorites', this.favorites.length)
+    if (this.tabs[1]?.label !== changes || this.tabs[2]?.label !== pins)
       this.tabs = [
         { id: 'scene', label: 'This scene', help: 'What this scene sets, as in Quick.' },
-        { id: 'changed', label: 'Changed' + changes, help: 'What you changed since the scene loaded, with a way back.' },
-        { id: 'favorites', label: 'Favorites' + pins, help: 'Settings you pinned here or in Simulation.' },
+        { id: 'changed', label: changes, help: 'What you changed since the scene loaded, with a way back.' },
+        { id: 'favorites', label: pins, help: 'Settings you pinned here or in Simulation.' },
         { id: 'all', label: 'All', help: 'Every setting, in folders.' },
       ]
   }
   protected override updated() {
-    const now = [this.changes, this.tagged.tags.entries]
-    if (sameList(now, this.drawn)) return
-    this.drawn = now
+    if (this.drawnChanges === this.changes && this.drawnTags === this.tagged.tags.entries) return
+    this.drawnChanges = this.changes
+    this.drawnTags = this.tagged.tags.entries
     this.beside.refresh()
   }
 
@@ -135,17 +155,24 @@ export class SettingsExplorer extends SettingsPanel {
     this.changes = describeChanges(origin, base)
     this.structure = structureChanges(origin, base)
   }
+  private get favorites() {
+    return this.pins?.filter((key) => !unassignedMacro(this.base, key)) ?? []
+  }
   /** The settings to list, or nothing when the view has a layout of its own. */
   private fields(): readonly Field[] | undefined {
     const { view, base, query } = this
     const { tags } = this.tagged
-    const only = this.picked.size ? settingsTagged(tags, (name) => this.picked.has(name)) : undefined
+    const only = this.picked.size ? new Set(settingsTagged(tags, (name) => this.picked.has(name))) : undefined
     let list: readonly Field[] | undefined
     if (query.trim()) list = findSettings(query, base, tags)
     else if (view === 'changed') list = [...this.changes.keys()]
-    else if (view === 'favorites') list = this.pins ?? []
-    else if (only) list = byPlace(view === 'scene' ? sceneRecipe(base).filter(known) : [...new Set(only)])
-    return only ? list?.filter((key) => only.includes(key)) : list
+    else if (view === 'favorites') list = this.favorites
+    else if (only) list = byPlace(view === 'scene' ? sceneRecipe(base).filter(known) : [...only])
+    if (!list) return
+    const selected = only ? list.filter((key) => only.has(key)) : list
+    if (query.trim()) return searchRows(base, selected)
+    // Changed keeps an old slot recoverable after its last target goes.
+    return view === 'changed' ? selected : selected.filter((key) => !unassignedMacro(base, key))
   }
 
   private toTop() {
@@ -158,6 +185,13 @@ export class SettingsExplorer extends SettingsPanel {
   private show(view: ExplorerView) {
     this.view = view
     this.query = ''
+  }
+  private resetOne({ detail }: CustomEvent<Field>) {
+    // A reset removes its row from Changed. Give the keyboard a stable
+    // destination and let the list release rows held during a drag.
+    if (this.view === 'changed' && !this.query.trim())
+      this.renderRoot.querySelector<StudioTabs>('studio-tabs')?.focus({ preventScroll: true })
+    this.tune(resetSetting(this.origin, this.base, detail))
   }
   private pick(tag: string) {
     const picked = new Set(this.picked)
@@ -200,7 +234,9 @@ export class SettingsExplorer extends SettingsPanel {
 
   private shelf() {
     const { tags } = this.tagged
-    return html`<tag-shelf .tags=${tags.all().map(({ name, keys }) => ({ name, count: keys.filter(known).length }))}
+    return html`<tag-shelf .tags=${tags.all().map(({ name, keys }) => ({
+      name, count: keys.filter((key) => known(key) && !unassignedMacro(this.base, key)).length,
+    }))}
       .picked=${this.picked} .noun=${noun} .limit=${tagLength}
       hint="Use the tag button beside any setting to add your own tags."
       @pick-tag=${(e: CustomEvent<string>) => this.pick(e.detail)}
@@ -209,10 +245,7 @@ export class SettingsExplorer extends SettingsPanel {
         tags.rename(from, to)
         this.picked = new Set([...this.picked].map((tag) => (tag === from.toLowerCase() ? to.toLowerCase() : tag)))
       }}
-      @delete-tag=${(e: CustomEvent<string>) => {
-        tags.delete(e.detail)
-        this.picked = new Set([...this.picked].filter((tag) => tag !== e.detail.toLowerCase()))
-      }}></tag-shelf>`
+      @delete-tag=${(e: CustomEvent<string>) => tags.delete(e.detail)}></tag-shelf>`
   }
   private heading(list: readonly Field[]) {
     const { view, scene } = this
@@ -225,18 +258,19 @@ export class SettingsExplorer extends SettingsPanel {
       return html`<small role="status">${list.length ? 'Pinned here or in Simulation' : 'Pin a setting anywhere to keep it here.'}</small>`
     const loaded = scene ? `${scene} loaded` : 'the scene loaded'
     if (!list.length && !this.structure.length) return html`<small role="status">Nothing has changed since ${loaded}.</small>`
+    const parts = list.length ? [counted(list.length), ...this.structure] : this.structure
+    const summary = changeList.format(parts)
     return html`<div class="changed">
-      <small role="status">${counted(list.length)} changed since ${loaded}.${this.structure.length
-        ? ` Also ${new Intl.ListFormat('en').format(this.structure)}. Reset all puts everything back.` : nothing}</small>
+      <small role="status">${summary.charAt(0).toUpperCase() + summary.slice(1)} changed since ${loaded}.</small>
       <button class="all" @click=${() => emit(this, 'tune', resetScene(this.origin, this.base))}>Reset all</button>
     </div>`
   }
   private listing(list: readonly Field[]) {
     const { view, query, tagged } = this
-    const authored = view === 'changed' && !query
+    const authored = view === 'changed' && !query.trim()
     // A key gives each list its own rows and its own length.
-    return html`${this.heading(list)}${keyed(query ? 'search' : [view, ...this.picked].join(), html`<setting-list
-      .fields=${list} .settings=${authored ? this.base : this.settings} .pins=${this.pins} .hold=${view === 'changed'}
+    return html`${this.heading(list)}${keyed(query.trim() ? 'search' : [view, ...this.picked].join(), html`<setting-list
+      .fields=${list} .base=${this.base} .settings=${authored ? this.base : this.settings} .pins=${this.pins} .hold=${authored}
       .tags=${tagged.tags.entries} .changes=${this.changes}></setting-list>`)}`
   }
   private content() {
@@ -258,16 +292,13 @@ export class SettingsExplorer extends SettingsPanel {
           @click=${() => (this.filtering = !this.filtering)}>${icon('tag', 15)} Tags${picked.size ? html`<b>${picked.size}</b>` : nothing}</button>
       </div>
       ${this.filtering ? this.shelf() : nothing}
-      <studio-tabs scrollable label="Settings to show" .tabs=${this.tabs} .selected=${this.query ? 'all' : this.view}
+      <studio-tabs scrollable label="Settings to show" .tabs=${this.tabs}
+        .selected=${this.query.trim() ? 'all' : this.view} .reselect=${!!this.query.trim()}
         @change-view=${(e: CustomEvent<ExplorerView>) => this.show(e.detail)}
         @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.reveal(e.detail) }}
-        @reset-setting=${(e: CustomEvent<Field>) => emit(this, 'tune', resetSetting(this.origin, this.base, e.detail))}
+        @reset-setting=${this.resetOne}
         @edit-tags=${this.editTags}
-        @pick-tag=${(e: CustomEvent<string>) => { this.filtering = true; this.pick(e.detail) }}
-        @keydown=${(e: KeyboardEvent) => {
-          // The app loads another scene on a stray left or right arrow.
-          if (e.key.startsWith('Arrow') && !e.altKey && !e.ctrlKey && !e.metaKey) e.stopPropagation()
-        }}>
+        @pick-tag=${(e: CustomEvent<string>) => { this.filtering = true; this.pick(e.detail) }}>
         <div class="view">${cache(this.content())}</div>
       </studio-tabs>
       ${tagging ? html`<tag-editor .subject=${this.opener?.label || settingLabel(tagging)} .tags=${tags.of(tagging)} .limit=${tagLength}

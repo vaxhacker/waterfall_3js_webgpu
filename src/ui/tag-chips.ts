@@ -36,7 +36,7 @@ export class TagChips extends LitElement {
     if (!this.tags.length) return nothing
     const { removable } = this
     return html`<div role="group" aria-label=${this.label}>${repeat(this.tags, (tag) => tag, (tag) => html`<button
-      type="button" aria-label=${(removable ? 'Remove ' : this.verb + ' ') + tag}
+      type="button" aria-label=${`${removable ? 'Remove' : this.verb} ${tag}`}
       @click=${() => emit(this, removable ? 'remove-tag' : 'pick-tag', tag)}><span>${tag}</span>${removable ? icon('close', 12) : nothing}</button>`)}</div>`
   }
 }

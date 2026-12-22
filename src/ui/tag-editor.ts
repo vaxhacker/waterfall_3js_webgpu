@@ -51,14 +51,14 @@ export class TagEditor extends LitElement {
   protected override render() {
     const typed = this.text.trim().toLowerCase()
     const offered = this.known.filter((tag) => !this.tags.includes(tag) && tag.toLowerCase().includes(typed))
-    return html`<div role="group" aria-label=${'Tags for ' + this.subject} @keydown=${(e: KeyboardEvent) => {
+    return html`<div role="group" aria-label=${`Tags for ${this.subject}`} @keydown=${(e: KeyboardEvent) => {
         if (e.key !== 'Escape') return
         e.preventDefault()
         e.stopPropagation()
         emit(this, 'close-editor', null)
       }}>
       <header><strong>Tags for ${this.subject}</strong>${action('close', 'Close tags', () => emit(this, 'close-editor', null), 15)}</header>
-      <tag-chips removable .label=${'Tags on ' + this.subject} .tags=${this.tags} @remove-tag=${() => this.focus()}></tag-chips>
+      <tag-chips removable .label=${`Tags on ${this.subject}`} .tags=${this.tags} @remove-tag=${() => this.focus()}></tag-chips>
       <form @submit=${(e: Event) => { e.preventDefault(); this.add(this.text) }}>
         <input aria-label="New tag" placeholder="New tag" autocomplete="off" enterkeyhint="done" maxlength=${this.limit}
           .value=${this.text} @input=${(e: Event) => (this.text = (e.currentTarget as HTMLInputElement).value)}>

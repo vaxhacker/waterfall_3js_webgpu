@@ -1,4 +1,6 @@
 import { worksRunning } from '../sim/headworks-design'
+import { unassignedMacro } from '../sim/macros'
+import { missingInsert, searchRows } from './setting-availability'
 import { WindowMotion } from './window-motion'
 import './control-path'
 import './scene-recipe'
@@ -48,6 +50,8 @@ export class FlowInspector extends SimulationPanel {
   declare folded:boolean
   declare expanded: string
   private results: Field[] = []
+  private searchMatches: Field[] = []
+  private visiblePins: Field[] = []
   private scrollTopAtHide = 0
 
   rememberScroll() {
@@ -100,10 +104,14 @@ export class FlowInspector extends SimulationPanel {
     const previous = changed.get('base') ?? (this.base ? undefined : changed.get('settings'))
     const scene = this.base ?? this.settings
     // The floating rack can rename a slider while this panel is searching.
-    if (this.query && (changed.has('query') || changed.has('scene') ||
-      (previous && (previous.macroMap !== scene.macroMap || !scene.macroMap.length ||
-        stationRoof(previous) !== stationRoof(scene)))))
-      this.results = searchSettings(this.query, scene)
+    if (previous || changed.has('pins') || !this.hasUpdated)
+      this.visiblePins = this.pins.filter((key) => !unassignedMacro(scene, key))
+    if (this.query && (changed.has('query') || changed.has('scene') || previous)) {
+      if (changed.has('query') || changed.has('scene') || !previous || previous.macroMap !== scene.macroMap ||
+        !scene.macroMap.length || stationRoof(previous) !== stationRoof(scene))
+        this.searchMatches = searchSettings(this.query, scene)
+      this.results = searchRows(scene, this.searchMatches)
+    }
   }
   private clearSearch() {
     this.search()
@@ -132,7 +140,7 @@ export class FlowInspector extends SimulationPanel {
   }
   private renderResults() {
     const searching = !!this.query.trim()
-    const fields = searching ? this.results : this.pins
+    const fields = searching ? this.results : this.visiblePins
     const count = fields.length
     const visible = searching ? fields.slice(0, this.limit) : fields
     const input = searching && findsAudioInput(this.query)
@@ -153,8 +161,12 @@ export class FlowInspector extends SimulationPanel {
       ${repeat(
         visible,
         (key) => key,
-        (key) => html`<control-path .field=${key} .path=${inspectorPath(key, this.settings.riverLinked)}
-          @open-section=${this.openSection}>${this.control(key)}</control-path>`,
+        (key) => {
+          const preview = !!missingInsert(this.base ?? this.settings, key)
+          return html`<control-path .field=${key} .path=${inspectorPath(key, this.settings.riverLinked)} .preview=${preview}
+            @open-section=${this.openSection}>${!preview ? this.control(key)
+              : this.pins.includes(key) ? html`<small>${settingLabel(key)} ${this.pin(key, settingLabel(key))}</small>` : nothing}</control-path>`
+        },
       )}
       ${
         visible.length < count
@@ -223,7 +235,7 @@ export class FlowInspector extends SimulationPanel {
             this.search()
           }}
         >
-          ${icon('pin', 15)} Favorites ${this.pins.length ? html`<span>${this.pins.length}</span>` : nothing}
+          ${icon('pin', 15)} Favorites ${this.visiblePins.length ? html`<span>${this.visiblePins.length}</span>` : nothing}
         </button>
       </div>
       <nav aria-label="Simulation settings">

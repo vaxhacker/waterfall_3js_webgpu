@@ -48,8 +48,8 @@ import { skipPatterns } from '../sim/skipping'
 import { stoneColors, stoneShapes } from '../sim/stone'
 import { mushrooms } from '../sim/life'
 import { destination } from '../sim/modulation'
-import { isMacro, macroKeys } from '../sim/macro-dials'
-import { macros } from '../sim/macros'
+import { macroKeys } from '../sim/macro-dials'
+import { macros, unassignedMacro } from '../sim/macros'
 import { beamAliases } from './lighting'
 import { fixtures, lampParts } from '../sim/lighting'
 import type { Field, SettingKey } from './fields'
@@ -463,11 +463,12 @@ export function searchSettings(query: string, scene?: Settings) {
   }
   const matches = (text: string) => words.every((word) => text.includes(word))
   const results = index.filter(({ text, key }) =>
-    matches(text) && (!scene || !isMacro(key) || macroKeys.indexOf(key) < macros(scene).length) &&
+    matches(text) && (!scene || !unassignedMacro(scene, key)) &&
     (!scene || (key !== 'roofWorkers' && key !== 'roofInterval') || stationRoof(scene)))
   // Keep both the fixed slot number and its scene-specific name searchable.
   if (scene)
-    macros(scene).forEach(({ label }, i) => {
+    macros(scene).forEach(({ label, targets }, i) => {
+      if (!targets.length) return
       const key = macroKeys[i]!
       const name = normalize(label)
       const text = name + ' macro ' + (i + 1)

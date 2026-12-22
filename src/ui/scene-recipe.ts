@@ -1,9 +1,11 @@
+import { unassignedMacro } from '../sim/macros'
 import { legacyColorKey } from '../sim/material-edits'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { sceneRecipe, type EditableKey } from '../sim/recipe'
 import { SettingsPanel } from './fields'
 import { GrowingList } from './growing-list'
+import { missingInsert } from './setting-availability'
 import { pathFor } from './paths'
 import controlStack from './styles/control-stack.css'
 import styles from './styles/scene-recipe.css'
@@ -23,14 +25,16 @@ export class SceneRecipe extends SettingsPanel {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('settings') && !changed.has('scene')) return
     if (changed.has('scene')) this.rows.reset()
-    const list = sceneRecipe(this.settings).filter(key => !legacyColorKey(key))
+    const available = (key: EditableKey) => !legacyColorKey(key) &&
+      !unassignedMacro(this.settings, key) && !missingInsert(this.settings, key)
+    const list = sceneRecipe(this.settings).filter(available)
     const previous = this.fields
     const current = this.shadowRoot?.activeElement
     // Hold the exact position while editing a slider through its default.
     // A setting that finishes at its default leaves when Quick is revisited.
     if (!changed.has('scene') && current) {
       const set = new Set(previous)
-      this.fields = previous.concat(list.filter((field) => !set.has(field)))
+      this.fields = previous.filter(available).concat(list.filter((field) => !set.has(field)))
     } else {
       const rank = (key: EditableKey) => order.indexOf(section(key))
       this.fields = list.sort((a, b) => rank(a) - rank(b))

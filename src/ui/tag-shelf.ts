@@ -44,7 +44,7 @@ export class TagShelf extends LitElement {
   }
   protected override render() {
     const { tags, managing } = this
-    if (!tags.length) return html`<small>${this.hint}</small>`
+    if (!tags.length && !this.picked.size) return html`<small>${this.hint}</small>`
     const options = tags.map(({ name }) => ({ name, key: name.toLowerCase() }))
     return html`<tag-filters .noun=${this.noun} .sections=${[{ title: 'Tags', options }]} .selected=${this.picked}
         .counts=${new Map(tags.map(({ name, count }) => [name.toLowerCase(), count]))}

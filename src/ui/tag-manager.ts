@@ -50,7 +50,7 @@ export class TagManager extends LitElement {
       const uses = `${count} ${this.noun[count === 1 ? 0 : 1]}`
       const asked = this.leaving === name
       return html`<li>
-        <input aria-label=${'Rename ' + name} maxlength=${this.limit} autocomplete="off" .value=${name}
+        <input aria-label=${`Rename ${name}`} maxlength=${this.limit} autocomplete="off" .value=${name}
           @change=${(e: Event) => this.rename(name, e.currentTarget as HTMLInputElement)}
           @keydown=${(e: KeyboardEvent) => {
             const input = e.currentTarget as HTMLInputElement
@@ -61,7 +61,7 @@ export class TagManager extends LitElement {
             input.value = name
           }}>
         <small>${uses}</small>
-        <button type="button" class=${asked ? 'sure' : ''} aria-label=${asked ? `Delete ${name} from ${uses}` : 'Delete ' + name}
+        <button type="button" class=${asked ? 'sure' : ''} aria-label=${asked ? `Delete ${name} from ${uses}` : `Delete ${name}`}
           @click=${() => {
             this.leaving = asked ? '' : name
             if (asked) emit(this, 'delete-tag', name)

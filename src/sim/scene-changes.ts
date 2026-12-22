@@ -25,13 +25,21 @@ export function sceneChanges(from: Settings, to: Settings): EditableKey[] {
   return from === to ? [] : keys.filter((key) => from[key] !== to[key] || rewired(from, to, key))
 }
 
+// A slider move can recenter a target (home and at). Compare the actual
+// assignment controls, with the same defaults as targetValue.
+function assignments(s: Settings) {
+  return macros(s).map(({ label, section, targets }) => [
+    label, section ?? '',
+    targets.map(({ key, low, high, curve, scale, steps }) => [key, low, high, curve, scale ?? 'Auto', steps ?? 8]),
+  ])
+}
+
 /** Edits that belong to no single setting. Only a full reset undoes them. */
 export function structureChanges(from: Settings, to: Settings) {
   const changed: string[] = []
   if (!same(from.effectChains, to.effectChains)) changed.push('the order of mixer effects')
-  // Moving a mapped setting re-centers its macro. Compare what is assigned.
-  const map = (s: Settings) => macros(s).map(({ label, targets }) => [label, targets.map(({ key }) => key)])
-  if (to.macroMap.length && !same(map(from), map(to))) changed.push('macro assignments')
+  if (from.macroMap !== to.macroMap && (from.macroMap.length || to.macroMap.length) &&
+    !same(assignments(from), assignments(to))) changed.push('macro assignments')
   if (!same(from.macroLibrary, to.macroLibrary)) changed.push('macro presets')
   return changed
 }

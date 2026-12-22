@@ -1,5 +1,8 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
+import { unassignedMacro } from '../sim/macros'
+import type { Settings } from '../sim/settings'
+import { missingInsert } from './setting-availability'
 import { SettingsPanel, type Field } from './fields'
 import { GrowingList } from './growing-list'
 import { inspectorPath, pathFor } from './paths'
@@ -16,6 +19,7 @@ const none: readonly string[] = []
 export class SettingList extends SettingsPanel {
   static override properties: PropertyDeclarations = {
     fields: { attribute: false },
+    base: { attribute: false },
     tags: { attribute: false },
     changes: { attribute: false },
     located: { type: Boolean },
@@ -23,6 +27,7 @@ export class SettingList extends SettingsPanel {
   }
   static override styles = [...super.styles, controlStack]
   declare fields: readonly Field[]
+  declare base?: Settings
   declare tags: ReadonlyMap<string, readonly string[]>
   declare changes: ReadonlyMap<Field, SettingChange>
   /** The list is the place its settings live in. See setting-row. */
@@ -60,11 +65,16 @@ export class SettingList extends SettingsPanel {
     await this.updateComplete
     return true
   }
+  private inactive(key: Field) {
+    if (!this.base) return
+    if (unassignedMacro(this.base, key)) return 'macro'
+    if (missingInsert(this.base, key)) return 'insert'
+  }
   protected override render() {
     const { settings, pins, changes, located } = this
     return html`${repeat(this.rows.visible(this.shown), (key) => key, (key) => html`<setting-row
         .field=${key} .path=${located ? pathFor(key) : inspectorPath(key, settings.riverLinked)} .located=${located}
-        .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}></setting-row>`)}
+        .inactive=${this.inactive(key)} .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}></setting-row>`)}
       ${this.rows.tail()}`
   }
 }
