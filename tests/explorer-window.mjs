@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 
-/** Watershed in the app: its launcher, keys, A/B side and the windows its
- * buttons lead to. tests/watershed.mjs covers what is inside. */
-export async function checkWatershedWindow(page) {
+/** Explorer in the app: its launcher, keys, A/B side and the windows its
+ * buttons lead to. tests/explorer.mjs covers what is inside. */
+export async function checkExplorerWindow(page) {
   const app = page.locator('cascade-lab')
-  const w = page.locator('studio-window#watershed')
+  const w = page.locator('studio-window#explorer')
   const x = w.locator('settings-explorer')
-  const launcher = app.locator('.utilities studio-launch[kind=watershed] button')
+  const launcher = app.locator('.utilities studio-launch[kind=explorer] button')
   const tab = (name) => x.getByRole('tab', { name, exact: true })
   const item = (id) => x.locator(`[role=treeitem][data-id="${id}"]`)
   const click = (id) => item(id).locator('> .row').click()
@@ -28,6 +28,8 @@ export async function checkWatershedWindow(page) {
   await page.keyboard.press('y')
   await x.waitFor()
   assert.equal(await launcher.getAttribute('aria-expanded'), 'true')
+  assert.equal(await launcher.getAttribute('aria-label'), 'Explorer')
+  assert.equal(await w.getByRole('region', { name: 'Explorer', exact: true }).isVisible(), true)
   for (const key of ['ArrowRight', 'ArrowLeft']) {
     await x.getByRole('button', { name: 'Tags', exact: true }).press(key)
     assert.equal(await index(), start, 'Tags must not switch scenes')

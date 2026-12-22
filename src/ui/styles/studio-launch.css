@@ -52,9 +52,9 @@ kbd {
   :host([kind='mixer']) span {display:none;}
 }
 @media (max-width: 1840px) {
-  :host([kind='watershed']) button { width: 34px; padding: 0; }
-  :host([kind='watershed']) svg { display: block; width: 21px; }
-  :host([kind='watershed']) :is(span, kbd) { display: none; }
+  :host([kind='explorer']) button { width: 34px; padding: 0; }
+  :host([kind='explorer']) svg { display: block; width: 21px; }
+  :host([kind='explorer']) :is(span, kbd) { display: none; }
 }
 @media (max-width: 1600px) {
   :host([kind='simulation']) kbd {display:none;}
@@ -88,11 +88,11 @@ kbd {
   :host([kind]) svg { width: 16px; }
 }
 @media (max-width: 720px) {
-  :host([kind='watershed']) button { width: 25px; }
-  :host([kind='watershed']) svg { width: 16px; }
+  :host([kind='explorer']) button { width: 25px; }
+  :host([kind='explorer']) svg { width: 16px; }
 }
 @media (max-width: 460px) {
-  :host([kind='watershed']) button { width: 24px; margin-inline: -1px; }
+  :host([kind='explorer']) button { width: 24px; margin-inline: -1px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   :host(:is([kind='input'],[kind='mixer'])) button {

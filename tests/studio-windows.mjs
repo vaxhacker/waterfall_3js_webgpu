@@ -1,7 +1,7 @@
 import { addEffect } from './rack-ui.mjs'
 import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
-import { checkWatershedWindow } from './watershed-window.mjs'
+import { checkExplorerWindow } from './explorer-window.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -35,7 +35,7 @@ export async function checkStudioWindows(page) {
   }
   assert.deepEqual(broken, [], 'Toolbar at [viewport, start, scene width, end, last, next, edge] ' + JSON.stringify(broken))
   await checkSimulationWindow(page)
-  await checkWatershedWindow(page)
+  await checkExplorerWindow(page)
   await checkColorWindow(page)
   const startFlow = await current('flow')
   await trigger.click()
@@ -93,7 +93,7 @@ export async function checkStudioWindows(page) {
   assert.equal(await fader.inputValue(), '50')
   await trigger.click()
   await region.waitFor({ state: 'detached' })
-  assert.deepEqual(await app.locator('.utilities studio-launch').evaluateAll(nodes=>nodes.map(n=>n.kind)), ['simulation', 'watershed', 'mixer', 'input'])
+  assert.deepEqual(await app.locator('.utilities studio-launch').evaluateAll(nodes=>nodes.map(n=>n.kind)), ['simulation', 'explorer', 'mixer', 'input'])
   await button('Mixer').click()
   const desk = page.locator('studio-window#mixer')
   const consoleRow = desk.locator('.console:has(> .channels)')

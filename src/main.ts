@@ -100,7 +100,7 @@ import './ui/image-preview'
 import type { ImagePreview } from './ui/image-preview'
 import type { SceneStudio, StudioMode } from './ui/studio'
 
-type StudioId = 'input' | 'macros' | 'mixer' | 'color' | 'timeline' | 'watershed'
+type StudioId = 'input' | 'macros' | 'mixer' | 'color' | 'timeline' | 'explorer'
 const hints: Record<Tool, string> = {
   Orbit: 'Drag to orbit · Scroll to zoom · Shift + drag to pan',
   Pour: 'Hold and drag over the pool to pour',
@@ -128,7 +128,7 @@ const help = [
   ['Leave presentation view', 'Esc'],
   ['Show equations', 'M'],
   ['Simulation settings', 'N'],
-  ['Watershed · every setting, tags and changes', 'Y'],
+  ['Explorer · every setting, tags and changes', 'Y'],
   ['Scene macros', 'K'],
   ['Channel mixer', 'L'],
   ['Input and sidechain', 'O'],
@@ -240,7 +240,7 @@ export class CascadeLab extends LitElement {
   private macrosOpen = false
   private mixerOpen = false
   private inputOpen = false
-  private watershedOpen = false
+  private explorerOpen = false
   private inputScene = {}
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
   private colorOpen = false
@@ -1057,7 +1057,7 @@ export class CascadeLab extends LitElement {
       if (this.panelFront) return
       this.panelFront = true
       this.requestUpdate()
-    } else if ((id === 'input' || id === 'macros' || id === 'mixer' || id === 'color' || id === 'timeline' || id === 'watershed' || isInstrument(id)) && (this.foreground !== id || this.panelFront)) {
+    } else if ((id === 'input' || id === 'macros' || id === 'mixer' || id === 'color' || id === 'timeline' || id === 'explorer' || isInstrument(id)) && (this.foreground !== id || this.panelFront)) {
       this.panelFront = false
       this.foreground = id
       this.requestUpdate()
@@ -1152,7 +1152,7 @@ export class CascadeLab extends LitElement {
     if (id) void this.openInstrument(id, event.detail)
   }
   private remainingWindow(): StudioId | InstrumentId {
-    return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.watershedOpen ? 'watershed' : 'macros')
+    return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.explorerOpen ? 'explorer' : 'macros')
   }
   private toggleStudio(id: StudioId | InstrumentId) {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
@@ -1185,15 +1185,15 @@ export class CascadeLab extends LitElement {
       if (active) return active.focusHandle()
       if (isInstrument(id) || id==='color' || id === 'timeline') return this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus({ preventScroll: true })
       const panel = this.renderRoot.querySelector('studio-launch[kind='+id+']')
-      const key = { input: 'O', macros: 'K', mixer: 'L', color: 'G', watershed: 'Y' }[id]
+      const key = { input: 'O', macros: 'K', mixer: 'L', color: 'G', explorer: 'Y' }[id]
       const target = panel?.shadowRoot?.querySelector<HTMLElement>(`[aria-keyshortcuts="${key}"]`)
-      // The smallest toolbars leave Watershed's launcher to Help.
+      // The smallest toolbars leave Explorer's launcher to Help.
       ;(target?.getClientRects().length ? target : this.canvas).focus({preventScroll: true})
     })
   }
   private toggleMacros = () => this.toggleStudio('macros')
   private toggleInput = () => this.toggleStudio('input')
-  private toggleWatershed = () => this.toggleStudio('watershed')
+  private toggleExplorer = () => this.toggleStudio('explorer')
   private async openInput(destination: InputDestination) {
     if (typeof destination === 'string' && instrumentFor(destination, this.editable) === 'sensor')
       return this.openInstrument('sensor', destination)
@@ -1598,7 +1598,7 @@ export class CascadeLab extends LitElement {
       else if (this.magnifying && !this.popup) this.toggleLoupe()
       else if (this.hiddenUI) this.hide()
       else if (this.presenting && !this.popup) this.exitPresentation()
-      else if (!this.popup && (this.inputOpen || this.macrosOpen || this.mixerOpen || this.colorOpen || this.timelineOpen || this.watershedOpen || this.apps.size)) this.toggleStudio(this.foreground)
+      else if (!this.popup && (this.inputOpen || this.macrosOpen || this.mixerOpen || this.colorOpen || this.timelineOpen || this.explorerOpen || this.apps.size)) this.toggleStudio(this.foreground)
       else if (!this.popup && this.fader) {
         if (!this.fader.closeOptions()) this.finishMix('cancel')
       } else if (!this.popup && this.math) void this.showMath()
@@ -1674,7 +1674,7 @@ export class CascadeLab extends LitElement {
         if (!e.repeat && !this.presenting) this.togglePanel()
         break
       case 'y':
-        if (!e.repeat && !this.presenting) this.toggleWatershed()
+        if (!e.repeat && !this.presenting) this.toggleExplorer()
         break
       case 'g':
         if (!e.repeat && !this.presenting) this.toggleColor()
@@ -1815,8 +1815,8 @@ export class CascadeLab extends LitElement {
         ${action(enabled ? 'sound' : 'mute', enabled ? 'Mute waterfall' : this.lab.chain.mode === 'Mic' ? 'Disconnect mic and enable waterfall audio' : 'Enable waterfall audio', this.sound)}
         ${this.presenting ? nothing : html`<studio-launch kind="simulation" .settings=${live} .expanded=${this.panel}
           @toggle-window=${this.togglePanel}></studio-launch>`}
-        ${this.presenting ? nothing : html`<studio-launch kind="watershed" .expanded=${this.watershedOpen}
-          @toggle-window=${this.toggleWatershed}></studio-launch>`}
+        ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
+          @toggle-window=${this.toggleExplorer}></studio-launch>`}
         ${this.presenting ? nothing : html`<studio-launch kind="mixer" .spectrum=${this.lab.audio.state==='running' && !this.lab.sim.paused ? this.lab.audio.spectrum : undefined} .expanded=${this.mixerOpen}
           @toggle-window=${this.toggleMixer}></studio-launch>`}
         ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
@@ -1998,8 +1998,8 @@ export class CascadeLab extends LitElement {
           >AGPL v3</a
         >
         <div class="mobile-options">
-          ${this.presenting ? nothing : html`<studio-launch kind="watershed" .expanded=${this.watershedOpen}
-          @toggle-window=${this.toggleWatershed}></studio-launch>`}
+          ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
+          @toggle-window=${this.toggleExplorer}></studio-launch>`}
           ${this.presenting ? nothing : html`<studio-launch kind="input" .inputSignal=${this.lab.chain.identity ? this.readInputSignal : undefined} .expanded=${this.inputOpen}
           @toggle-window=${this.toggleInput}></studio-launch>`}
           ${this.sceneButtons()}
@@ -2015,7 +2015,7 @@ export class CascadeLab extends LitElement {
     const { lab } = this
     const sim = lab.sim
     const live = lab.live
-    // Look at every scene as it arrives, also while Watershed is closed.
+    // Look at every scene as it arrives, also while Explorer is closed.
     const loaded = this.loadedScene
     // The probe needs the unfiltered scene wherever it hides the controls.
     const clearView = this.probing && (!!this.colorPicking || small())
@@ -2219,10 +2219,10 @@ export class CascadeLab extends LitElement {
                       >`
                     : nothing
                 )}
-                ${cache(this.watershedOpen && !this.presenting ? html`<studio-window id="watershed" heading="Watershed"
-                    @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'watershed'}
+                ${cache(this.explorerOpen && !this.presenting ? html`<studio-window id="explorer" heading="Explorer"
+                    @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
                     .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
-                    @dismiss=${this.toggleWatershed} ?hidden=${cover}>
+                    @dismiss=${this.toggleExplorer} ?hidden=${cover}>
                     <settings-explorer .base=${this.editable} .origin=${loaded}
                       .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
                       .floodMonitor=${sim} .paused=${sim.paused}

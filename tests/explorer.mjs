@@ -840,7 +840,7 @@ async function onPhones(browser, code, errors) {
   }
 }
 
-export async function checkWatershed(browser) {
+export async function checkExplorer(browser) {
   const code = await bundle()
   const errors = []
   const page = await open(browser, code, errors)
@@ -857,10 +857,10 @@ export async function checkWatershed(browser) {
   await page.close()
   await onPhones(browser, code, errors)
   assert.deepEqual(errors, [])
-  console.log(`Watershed: ${all} Simulation settings reachable, ${direct} in folders and ${conditional} by jump. Items per state ${items.join(', ')}`)
+  console.log(`Explorer: ${all} Simulation settings reachable, ${direct} in folders and ${conditional} by jump. Items per state ${items.join(', ')}`)
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
-  try { await checkWatershed(browser) } finally { await browser.close() }
+  try { await checkExplorer(browser) } finally { await browser.close() }
 }
