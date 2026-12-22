@@ -1,6 +1,6 @@
 # Morpheus and the bottom toolbar
 
-[Play WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Tour Editor](../GUIDE.md#build-a-tour) · [Studio map](../STUDIO-MAP.md)
+[Play WaterfallSim](https://thewaterfall.co/) · [Tour Editor](../GUIDE.md#build-a-tour) · [Studio map](../STUDIO-MAP.md)
 
 ## Shape one transition
 
@@ -46,7 +46,7 @@ Open either image in WaterfallSim. Both use the same camera and 42 m pool. Only 
 
 | 0 m³/s · Basin alone | 13 m³/s · Falls running |
 | --- | --- |
-| [![Still basin below a mossy ledge](studio-31/basin.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJw1jsFugzAYg19lsnb8iZIACfxPsHuPVQ8ZpG3ULKAQxqpq7z6BNPlk-bPlMz7COPr0dnJpKKvLT9AL71_hB6wIc1zTzYOlUJrw6ZaQwI0mTLNPId3AmjD6udzBtWh3JD1OxeUCVkITls3HuPdlSxjWnH0q__Yapw0sf-mF4vLNF_C5kkIr0nteKdH0F8LTbeBKCtVaaXtTa2P7puuNIcyhDPdjznTS2K6RnbbWdl1LyG4M6wJWtTAEt5YJfHVx8YQhTsMDLAku5_Dt4vFCHjqQyx86bE8g) | [![Water breaks into mist at the same pool](studio-31/falls.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJw1js2OgyAcxF9lM9njXwKogDzB3ntsemCVWlKKBnHdpum7bzTZzGmS33yc8RWGwaePk0t9WV1-gl74fIRfWEGY45pGD8uZkIRvt4QE20jCNPsU0ggrCYOfyw22Zu2OpPupuFxgBZOEZfMx7nneEvo1Z5_Kv73GaYMV9ZteKC6PvsCeK86kILkDlWBNdyE83QZbcSZazXWnaql015hOKcIcSn87-pThSpuGG6m1NqYlZDeEddkHmCK4tUywVxcXT-jj1N9hOcHlHH7c_vBN_NCBXP4Af-5PVA) |
+| [![Still basin below a mossy ledge](studio-31/basin.webp)](https://thewaterfall.co/#scene=1.eJw1jsFugzAYg19lsnb8iZIACfxPsHuPVQ8ZpG3ULKAQxqpq7z6BNPlk-bPlMz7COPr0dnJpKKvLT9AL71_hB6wIc1zTzYOlUJrw6ZaQwI0mTLNPId3AmjD6udzBtWh3JD1OxeUCVkITls3HuPdlSxjWnH0q__Yapw0sf-mF4vLNF_C5kkIr0nteKdH0F8LTbeBKCtVaaXtTa2P7puuNIcyhDPdjznTS2K6RnbbWdl1LyG4M6wJWtTAEt5YJfHVx8YQhTsMDLAku5_Dt4vFCHjqQyx86bE8g) | [![Water breaks into mist at the same pool](studio-31/falls.webp)](https://thewaterfall.co/#scene=1.eJw1js2OgyAcxF9lM9njXwKogDzB3ntsemCVWlKKBnHdpum7bzTZzGmS33yc8RWGwaePk0t9WV1-gl74fIRfWEGY45pGD8uZkIRvt4QE20jCNPsU0ggrCYOfyw22Zu2OpPupuFxgBZOEZfMx7nneEvo1Z5_Kv73GaYMV9ZteKC6PvsCeK86kILkDlWBNdyE83QZbcSZazXWnaql015hOKcIcSn87-pThSpuGG6m1NqYlZDeEddkHmCK4tUywVxcXT-jj1N9hOcHlHH7c_vBN_NCBXP4Af-5PVA) |
 
 1. Keep **Hard floor** and **HEADWORKS** off for this comparison. Open **Simulation → Fluid → Pool & shoreline**.
 2. Set **Pool span** to 42 m, **Bank opening** to 2×, **Start of widening** to 1.2 m and **Basin depth** to 3.5 m.

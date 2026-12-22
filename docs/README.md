@@ -1,6 +1,6 @@
 # WaterfallSim field guide
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Browse scenes and tours](CATALOG.md) · [Run locally](GUIDE.md#run-locally) · [Project home](../README.md)
+[Play](https://thewaterfall.co/) · [Browse scenes and tours](CATALOG.md) · [Run locally](GUIDE.md#run-locally) · [Project home](../README.md)
 
 ## Make something
 

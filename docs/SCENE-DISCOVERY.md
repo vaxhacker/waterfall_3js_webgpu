@@ -1,6 +1,6 @@
 # WaterfallSim · Finding scenes
 
-[Try the library](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Scene index](CATALOG.md) · [Controls](GUIDE.md#finding-a-scene-by-feel)
+[Try the library](https://thewaterfall.co/) · [Scene index](CATALOG.md) · [Controls](GUIDE.md#finding-a-scene-by-feel)
 
 ## A path through 413 scenes
 

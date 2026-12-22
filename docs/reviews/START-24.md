@@ -1,6 +1,6 @@
 # Snow across the valley
 
-[Open WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Weather controls](../REGIONAL-WEATHER.md) · [Sound settings](../audio/BLKH0LE.md)
+[Open WaterfallSim](https://thewaterfall.co/) · [Weather controls](../REGIONAL-WEATHER.md) · [Sound settings](../audio/BLKH0LE.md)
 
 ## Follow the flakes
 

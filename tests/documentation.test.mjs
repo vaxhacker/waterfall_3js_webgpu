@@ -3,6 +3,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { test } from 'node:test'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
+import { brand } from '../build/identity.mjs'
 
 const read = (file) => readFile(file, 'utf8')
 const links = (text) => [
@@ -51,10 +52,7 @@ test('documentation images, internal anchors and short links point to the curren
   for (const doc of files) {
     for (const link of links(await read(doc))) {
       if (/^https?:/.test(link)) {
-        if (
-          /^https:\/\/vaxhacker\.github\.io\/waterfall_3js_webgpu\/#(?:p|t)=/.test(link) &&
-          !direct.has(link)
-        )
+        if (link.startsWith(brand.homepage) && /^#(?:p|t)=/.test(link.slice(brand.homepage.length)) && !direct.has(link))
           missing.push(`${doc} → ${link}`)
         continue
       }

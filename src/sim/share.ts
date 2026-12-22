@@ -34,6 +34,9 @@ export const playSite = brand.homepage
 function link(base: string, hash: string) {
   if (hash.length > maxHash) throw new RangeError('This link would be too long. Save a JSON file instead.')
   const url = new URL(base)
+  // Old Pages bookmarks still redirect to HTTP. Share the secure address
+  // on our domain, but preserve the origin and path of self-hosted copies.
+  if (url.protocol === 'http:' && url.hostname === new URL(playSite).hostname) url.protocol = 'https:'
   url.search = ''
   url.hash = hash
   return url.href

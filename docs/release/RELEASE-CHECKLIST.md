@@ -1,6 +1,6 @@
 # WaterfallSim release checklist
 
-[Play the public build](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Full feature inventory](../FEATURES.md) · [Controls and walkthrough](../GUIDE.md)
+[Play the public build](https://thewaterfall.co/) · [Full feature inventory](../FEATURES.md) · [Controls and walkthrough](../GUIDE.md)
 
 This tracks changes since the first public 228-scene edition. A checked item means the stated work or check has happened. The publication and hardware sections track where it has actually been tried. [FEATURES.md](../FEATURES.md) keeps the original simulator requirements and the limits of each model.
 
@@ -144,7 +144,7 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 - [x] Passed 690 simulation checks and 59 browser audio checks, TypeScript, lint and the production build. Verified seven shader groups with Dawn.
 - [x] Exercised the production build in Chrome with normal and low rendering ceilings, including restart, notification, deferral and recovery.
 - [ ] Confirm on physical devices and with human listening. Browser audio measurements and generated test inputs cover signal behavior.
-- [x] Pushed [1.3.0 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416) and [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50634458927). All 43 hosted files of build `1030e493d046bf5e` matched the tested build. Verified [normal](https://vaxhacker.github.io/waterfall_3js_webgpu/) and [laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) URLs.
+- [x] Pushed [1.3.0 source](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/7e4e416) and [Pages](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50634458927). All 43 hosted files of build `1030e493d046bf5e` matched the tested build. Verified [normal](https://thewaterfall.co/) and [laptop](https://thewaterfall.co/?lite=1) URLs.
 
 ### Capture and ship 1.2.1
 
@@ -278,7 +278,7 @@ The [WebGPU study](../WEBGPU-AUDIT.md) compares matched views and GPU commands. 
 - [x] Improve frame diagnostics. Measure loading, preview response, the first transition and later transitions. Separate CPU submission, GPU pass timing and actual frame pacing.
 - [x] Run the linter, strict TypeScript, production build and complete Node suite on the final sources. Exercise the browser flows including startup, update recovery, playback, projection, crossfading, export, live tiles, input, audio and scoring.
 - [x] Update screenshots, controls, model limitations, performance measurements, public links and the release number in the docs. Check all generated file references.
-- [x] Publish [source 0926931](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0926931) and [Pages 81eaf45](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/81eaf45). The [deployment](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50549198182) succeeded on 19 December 2026. Check the ordinary [play URL](https://vaxhacker.github.io/waterfall_3js_webgpu/) and compare all 44 public files with build `e4fa4619fb3c58da`. All matched. Verify the GitHub README, animated cover, license, guide and catalog independently.
+- [x] Publish [source 0926931](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/0926931) and [Pages 81eaf45](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/81eaf45). The [deployment](https://github.com/vaxhacker/waterfall_3js_webgpu/actions/runs/50549198182) succeeded on 19 December 2026. Check the ordinary [play URL](https://thewaterfall.co/) and compare all 44 public files with build `e4fa4619fb3c58da`. All matched. Verify the GitHub README, animated cover, license, guide and catalog independently.
 
 ### Release 1.1 measurements
 

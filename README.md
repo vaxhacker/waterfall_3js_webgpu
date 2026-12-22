@@ -2,9 +2,9 @@
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) &nbsp;·&nbsp; [Browse 513 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 513 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
-<a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
+<a href="https://thewaterfall.co/#p=cwmo43">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="renders/Sanctuary.webp">
     <img src="renders/Hidden-Sanctuary-motion.webp" width="960" alt="Sunlight glitters across the pool under a curtain of water in Hidden Sanctuary. Open this scene.">
@@ -15,15 +15,15 @@
 
 Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
-[**iPhone and iPad · Preview 36**](docs/PERFORMANCE.md#touch-screens) · Lighter graphics startup and a temporary recovery profile for interrupted loads. In Apps, look under **Educational** for Encascada, **Editors** for Tour Editor and **Timekeeping** for the Орбита clock.
+[**Preview 36**](docs/PERFORMANCE.md#touch-screens) · Lighter iPhone and iPad startup, faster tour scrubbing and a setting details pane in Explorer. Choosing a tool in Apps selects it and opens the editor. In Apps, look under **Educational** for Encascada, **Editors** for Tour Editor and **Timekeeping** for the Орбита clock.
 
 [**Inside Encascada · Preview 35**](docs/ENCASCADA.md) · Open **Apps → Encascada**. Pick a region in **Contents** or type a local name like **Mosi-oa-Tunya**. To try a working model, open **Diagrams → The bow in the spray**. Lower the sun, load **The Sun at Your Back**, then press **Y** to find the same control in [Explorer](docs/PARAMETERS.md#explorer).
 
 [![Encascada shows how a sun 12 degrees above the horizon casts a rainbow in waterfall spray](docs/reviews/studio-35/rainbow.png)](docs/ENCASCADA.md#move-the-sun-from-the-book-to-the-scene)
 
-[**Ten new tours · Preview 33**](docs/reviews/DIRECTED-33.md) · Open [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) and drag the **Tour Editor** ruler across **00:58**. Watch the mirror ball turn into a lighthouse. Drag back to see how the two lights line up.
+[**Ten new tours · Preview 33**](docs/reviews/DIRECTED-33.md) · Open [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) and drag the **Tour Editor** ruler across **00:58**. Watch the mirror ball turn into a lighthouse. Drag back to see how the two lights line up.
 
-| [Last Call at the Pier](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=8f8yet) | [Under New Management](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=59vohy) | [A House Without a Roof](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=udcpr) |
+| [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) | [Under New Management](https://thewaterfall.co/#t=59vohy) | [A House Without a Roof](https://thewaterfall.co/#t=udcpr) |
 | --- | --- | --- |
 | ![An amber waterfall in a rainy city](docs/reviews/studio-33/canal.webp) | ![Macaws fly through a stone court](docs/reviews/studio-33/macaws.webp) | ![A striped planet fills the sky above the falls](docs/reviews/studio-33/ceiling.webp) |
 
@@ -61,11 +61,11 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 [Run a storm, try the DOS desktop or browse field recordings by waveform](docs/reviews/FACEPLATES-26.md). [See the macro presets, Mixer and Tour Editor](docs/reviews/MIX-25.md). [Snow across the valley](docs/reviews/START-24.md) shows the weather change at the same particle count. [Try the weather controls](docs/REGIONAL-WEATHER.md) or [hear APOLLO through BLKH0LE](docs/audio/BLKH0LE.md#radio-check).
 
-**Running on a smaller GPU?** Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) for a lighter scene or [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
+**Running on a smaller GPU?** Try [Detail 30](https://thewaterfall.co/?lite=detail) for high-detail water at a lower render resolution, [Laptop](https://thewaterfall.co/?lite=1) for a lighter scene or [Ultra light](https://thewaterfall.co/?lite=ultra) for the smallest budget. These links affect this visit. Use [Performance](docs/GUIDE.md#device-limits) to keep a profile across scenes and tours.
 
-| [Watch the stairs disappear](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) | [Visit the observatory](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1g421vt) |
+| [Watch the stairs disappear](https://thewaterfall.co/#p=193w8w9) | [Visit the observatory](https://thewaterfall.co/#t=1g421vt) |
 | --- | --- |
-| [![Two brass gauges above the water in The Fourteenth Mark](docs/studio/fourteenth-22.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) | [![Aurora and the floating hat below A Wizard’s Palace](docs/studio/wizard-palace-22.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1g421vt) |
+| [![Two brass gauges above the water in The Fourteenth Mark](docs/studio/fourteenth-22.webp)](https://thewaterfall.co/#p=193w8w9) | [![Aurora and the floating hat below A Wizard’s Palace](docs/studio/wizard-palace-22.webp)](https://thewaterfall.co/#t=1g421vt) |
 
 [Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Window benchmarks](docs/reviews/WINDOWS-18.md) · [Scene comparisons](docs/reviews/PREVIEW-17.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
@@ -80,7 +80,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 
 ## Design a waterfall
 
-[![Waterfall Designer with a moving survey grid, lip width, flight time and landing handles](docs/studio/waterfall-designer.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
+[![Waterfall Designer with a moving survey grid, lip width, flight time and landing handles](docs/studio/waterfall-designer.webp)](https://thewaterfall.co/#p=cwmo43)
 
 Open **Apps → Waterfall Designer**. Try **Profile → Corkscrew**, then change **Ribbons**. The drawings show how the sheet separates. Drag **Lip**, **Waist** or **Landing** in the wireframe and watch the waterfall change. Drag the empty grid to orbit the drawing without moving your scene camera.
 
@@ -92,10 +92,10 @@ Keep a note about the shot in **Apps → DITT0**. Each preset has one editable d
 
 ## Three ways to see the falls
 
-| [Future Sound of Manchester](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1il8dp8) | [Neon Current](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=fggje8) | [Prisms of Winter](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=621zfx) |
+| [Future Sound of Manchester](https://thewaterfall.co/#t=1il8dp8) | [Neon Current](https://thewaterfall.co/#t=fggje8) | [Prisms of Winter](https://thewaterfall.co/#t=621zfx) |
 | --- | --- | --- |
-| [![Amber windows over a blue industrial spillway](docs/studio/ancoats.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10j8qx8) | [![Sunset over palms and luminous ribbons of water](docs/studio/coast.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=i6d1ui) | [![Two pairs of sundogs seen through bands of aurora](docs/studio/winter.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=x6bspp) |
-| Follow the spillway upstream for four minutes. Grains cut beats from the waterfall at 96 BPM. | Bend lines around the landscape, then let them dissolve into [Brïn Éo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) and [Fields of Perihelion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ns7ac0). | Move two suns, catch a methane double rainbow and watch a moon cross the sky. |
+| [![Amber windows over a blue industrial spillway](docs/studio/ancoats.webp)](https://thewaterfall.co/#p=10j8qx8) | [![Sunset over palms and luminous ribbons of water](docs/studio/coast.webp)](https://thewaterfall.co/#p=i6d1ui) | [![Two pairs of sundogs seen through bands of aurora](docs/studio/winter.webp)](https://thewaterfall.co/#p=x6bspp) |
+| Follow the spillway upstream for four minutes. Grains cut beats from the waterfall at 96 BPM. | Bend lines around the landscape, then let them dissolve into [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) and [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0). | Move two suns, catch a methane double rainbow and watch a moon cross the sky. |
 
 **Drop a [rubber duck](docs/GUIDE.md#drop-a-rubber-duck).** Select **Drop**, choose **Rubber duck** and drag across the pool to toss it. Watch the wake turn it back upright.
 
@@ -103,59 +103,59 @@ Keep a note about the shot in **Apps → DITT0**. Each preset has one editable d
 
 **Try a change while the scene runs.** Open [**Apps → Droplets**](docs/GUIDE.md#two-hands-on-the-water) and drag **Waist** to pinch the bead. Open **Apps → SKYYB0X1000** and drag the sun. To play the falling water, switch on **Mixer → Master → Audio** and open **Apps → Grains**. [Explore the instruments](docs/STUDIO-MAP.md) or [follow the light through the waterfall](docs/reviews/FALLING-LIGHT.md).
 
-**Try [Lunar Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1408fv5).** In **Fluid → Pressure & flight**, change the depth of the exposed water film and watch the spray whiten. [See the frame and the math](docs/reviews/LUNAR-FLIGHT.md).
+**Try [Lunar Falls](https://thewaterfall.co/#p=1408fv5).** In **Fluid → Pressure & flight**, change the depth of the exposed water film and watch the spray whiten. [See the frame and the math](docs/reviews/LUNAR-FLIGHT.md).
 
 ## Hear the waterfall make music
 
-[Living Score](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q) is a nine-scene tour where water, leaves and pigment play the instruments. In the app, choose **Tours → Living Score → Play tour**, then **Mixer → Master → Audio**. In the opening scene, each new patch of green on the rock triggers a low synth note.
+[Living Score](https://thewaterfall.co/#t=h2cw0q) is a nine-scene tour where water, leaves and pigment play the instruments. In the app, choose **Tours → Living Score → Play tour**, then **Mixer → Master → Audio**. In the opening scene, each new patch of green on the rock triggers a low synth note.
 
-[![Wet stone, growing leaves and drifting pigment across nine scenes](docs/media/score.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q)
+[![Wet stone, growing leaves and drifting pigment across nine scenes](docs/media/score.webp)](https://thewaterfall.co/#t=h2cw0q)
 
 [How the scene controls the sound](docs/LIVING-SCORE.md) · [The Rain Camera](docs/rain-camera.md)
 
 ## Chase a double rainbow
 
-[![A sunlit spray bow, narrow interference colors and a pale fogbow above an icy pool](renders/After-rain.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1iw4ddd)
+[![A sunlit spray bow, narrow interference colors and a pale fogbow above an icy pool](renders/After-rain.webp)](https://thewaterfall.co/#t=1iw4ddd)
 
-Start [After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1iw4ddd). The red edges of the two arcs face each other. In the second shot, change **Mist drop diameter** to spread the fine bands along the waterfall. Press **Shift+P** to try a [quarter-second exposure](docs/GUIDE.md#print-a-frozen-frame) or inspect a 16K print.
+Start [After Rain](https://thewaterfall.co/#t=1iw4ddd). The red edges of the two arcs face each other. In the second shot, change **Mist drop diameter** to spread the fine bands along the waterfall. Press **Shift+P** to try a [quarter-second exposure](docs/GUIDE.md#print-a-frozen-frame) or inspect a 16K print.
 
 ## Play a song through the falls
 
 Play music in another tab. Open **Input → Source**, choose **Tab audio → Share tab audio** and select the tab playing the music. Enable **Share tab audio** in the browser picker. Under **Response**, choose **Whole track**. Leave the simulator’s own sound off if you only want the picture to react.
 
-Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](docs/GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xqr6i)
+Use **Depth** for more or less motion. Auto sensitivity follows changes in volume without changing what you hear. [Music controls and examples](docs/GUIDE.md#play-music-from-another-tab) · [Open Hot Master](https://thewaterfall.co/#p=1xqr6i)
 
 **Let the rain play.** Open [**Apps → Sens0R**](docs/audio/SENSOR.md) and map a rain hit to Spray. The ten scene signals work with a song playing or in silence.
 
 ## Get close to the water
 
-[![A sheet at the brink, air trapped in maple syrup, a silver pour and two bows in spray](renders/Inside-the-drop.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b)
+[![A sheet at the brink, air trapped in maple syrup, a silver pour and two bows in spray](renders/Inside-the-drop.webp)](https://thewaterfall.co/#t=16c248b)
 
-[Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) follows the curve over the lip at arm’s length. It moves into [honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=4077ro) and [mercury](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1uqy4qo), then pulls back to catch sunlight in the spray. For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](docs/GUIDE.md#photograph-a-drop)
+[Inside the Drop](https://thewaterfall.co/#t=16c248b) follows the curve over the lip at arm’s length. It moves into [honey](https://thewaterfall.co/#p=4077ro) and [mercury](https://thewaterfall.co/#p=1uqy4qo), then pulls back to catch sunlight in the spray. For your own close shot, press **P**, pin a surface and choose **Macro here**. [Focus and light controls](docs/GUIDE.md#photograph-a-drop)
 
 Use **Loupe** or **7** to magnify a detail without moving the camera. Click to pin, scroll to zoom and use **Split** to compare a held image with moving water. In **Apps → [PHiLTER](docs/PHILTER.md)**, compare ten display treatments against the original.
 
-[![A view of the ibis gate and waterfall from below the pool](docs/studio/dive-gate-23.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a)
+[![A view of the ibis gate and waterfall from below the pool](docs/studio/dive-gate-23.webp)](https://thewaterfall.co/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a)
 
-[Go underwater](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) in Hidden Sanctuary or [look up through the arch](https://vaxhacker.github.io/waterfall_3js_webgpu/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a). Open **Apps → GR1PH4ND → Dive** to adjust height, timing and what the listener hears. [See the camera controls](docs/reviews/WATERLINE-23.md).
+[Go underwater](https://thewaterfall.co/#scene=1.eJxNkD1rxDAMhv9K0awY58t2PBYKN3QotNDhuMGXuImpiYM_Uo6Q_17idCgapOdBvAhd4WKGQc9P72ruY1L-AbjBYFb9Mqu71QPI6JPGrF6dW_7zRZtxiiCLkjTtqd60N24AWTYnf3i1aguyIjU7zXO6360OIPmf-NTxgB03iMqPB10LSqoSK0JbPMK7G8JD_YAsKClbTnnH6orxrhEdYwiLif0EkhLKBGVcNFRUnHMhWgSvBpMCyLImDEGl6EB-KRs0Qm9d_w2SIijvzapsno-TQG6weDd6HUKWy6SCPlfHs0eX-ul4Tw7bd6S5Mt1-AceDZz0) in Hidden Sanctuary or [look up through the arch](https://thewaterfall.co/#scene=1.eJxNUE1rAjEQ_Ssy57hEq22Zo2DpRSil0A_xMLuOm2C6CZPEIuJ_L5tVW-YwvDdfb94a3gyPnnyWxNwlM1qR7EGdYGsPvOyodrwFTJJZFeqZbWsS4HhSzQZmSZEB9QAWua4dR8CJ1gp2Qt_8SlubI-Csml-YT_opAwW82NSYP_gBONbV_O7aCnid-iqVBwWNY5J3SiyA014F1dFLSNZ3gLqa3isIlAwgrKjL5ECB2BAcA84eFcQgdATUZ3WCRNJyAlwPN-eqv7BRcLwoDDdx8v8LyskD7shF7uX4Zl96SMQeyN3MADxBEN8KxzisM1evqB1y8rkxvcNl2fmsdImCNr8_hX-a). Open **Apps → GR1PH4ND → Dive** to adjust height, timing and what the listener hears. [See the camera controls](docs/reviews/WATERLINE-23.md).
 
 ## Play the scene with Macros
 
-[**Play Macro Sessions**](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vd71rc) to see two controls move together in each of 13 shots. Grab a moving fader and it stays yours for that shot. In **First Draw**, slow the syrup and tighten the coil. **Two Bodies, One Shadow** lets you stretch a pair of liquid lenses until their surfaces meet.
+[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) to see two controls move together in each of 13 shots. Grab a moving fader and it stays yours for that shot. In **First Draw**, slow the syrup and tighten the coil. **Two Bodies, One Shadow** lets you stretch a pair of liquid lenses until their surfaces meet.
 
 Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, raise **Discharge** and sweep **Shred** across the middle to break the sheet into streams. With sound on, try **Canopy distance** in the Music section. The bars under **Macro preset** show the exact fader positions. Choosing one moves them together. [Try a pair for each scene](docs/reviews/MACROS.md), [edit a mapping](docs/GUIDE.md#scene-macros) or press **/** to blend two live scenes.
 
-[![Scene macros for Hidden Sanctuary](renders/Scene-macros.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
+[![Scene macros for Hidden Sanctuary](renders/Scene-macros.png)](https://thewaterfall.co/#p=cwmo43)
 
 ## Mix the soundtrack
 
-[![Source strips in the mixer, two returns and the pinned Master](docs/studio/mixer-25.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w)
+[![Source strips in the mixer, two returns and the pinned Master](docs/studio/mixer-25.png)](https://thewaterfall.co/#t=1vpbx2w)
 
 Press **L** for **Mixer** and switch on **Audio** on Master. Select a channel name. Its instrument, linked strip and effects appear in order, with a stereo meter on each header. The same strip follows the instrument in Apps. **Source** restores or silences the generator levels. **Mute** cuts the channel and both sends while keeping the levels. **Solo** isolates a playing channel.
 
-| [Brïn Éo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) | [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) |
+| [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) |
 | --- | --- |
-| [![Bows, felt and glass tracing slow overlapping phrases](docs/studio/brin-eo.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1o6vsp8) | [![Previewing an insert on a mixer channel](docs/studio/effect-preview.webp)](docs/STUDIO-MAP.md) |
+| [![Bows, felt and glass tracing slow overlapping phrases](docs/studio/brin-eo.webp)](https://thewaterfall.co/#p=1o6vsp8) | [![Previewing an insert on a mixer channel](docs/studio/effect-preview.webp)](docs/STUDIO-MAP.md) |
 | Listen as three slow phrases drift apart. In **Apps → Brïn Éo**, drag a ridge up for level or right for a longer cycle. For tempo, swing and root pitch, open **Apps → Орбита**. | Raise send **A** for Echo or **B** for Reverb. For just one instrument, choose **Add effect** on its channel. Preview a device before inserting it. |
 
 **Signal path** &nbsp; Instrument → linked channel strip → optional effects. Adjusting the strip in an App also moves the fader in Mixer. Use **Tone** for broad adjustments and **Add effect → Equalizer** for the full spectrum editor. An insert reverb changes just that channel. Send B shares one reverb across several channels.
@@ -173,7 +173,7 @@ Turn on sound and open either instrument in **Apps**. Mixer opens on **Active**.
 
 ## Color the river
 
-[![Three strands of bright dye turn at the lip and spread as they reach the pool](docs/dye/travel.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10jiv4e)
+[![Three strands of bright dye turn at the lip and spread as they reach the pool](docs/dye/travel.webp)](https://thewaterfall.co/#p=10jiv4e)
 
 Open **Apps → [K0LORS](docs/COLOR.md)** or press **G**. The live **Color EQ** opens first. Drag a band up to bring out colors across the image. To color the falls alone, open **Materials** and choose **Waterfall**. Move **Hue shift** or pick a swatch to color just the falling sheet. Hold **Locate** to see its reach. **P** samples the image with the [Probe](docs/PROBE.md).
 
@@ -183,9 +183,9 @@ In **Apps → Chroma Flow**, release [dye in the river](docs/DYE.md). A material
 
 ## Follow a drop
 
-[![The river upstream, the translucent lip from the side and the mist where the water lands](renders/River-to-pool.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1aa6fur)
+[![The river upstream, the translucent lip from the side and the mist where the water lands](renders/River-to-pool.webp)](https://thewaterfall.co/#t=1aa6fur)
 
-[The Last Bend](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=dx9o7b) → [Clear Over the Lip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=p4ul1e) → [In the White Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ca8sav) → [The Downstream Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fhmmmj)
+[The Last Bend](https://thewaterfall.co/#p=dx9o7b) → [Clear Over the Lip](https://thewaterfall.co/#p=p4ul1e) → [In the White Room](https://thewaterfall.co/#p=1ca8sav) → [The Downstream Side](https://thewaterfall.co/#p=fhmmmj)
 
 In **Fluid → Upstream river**, link the river to the fall or set its current independently. Under **Whitewater**, lower the aeration to see through the crest. Bring it back up and watch the strands separate into foam. **M** opens the equations behind the motion. **P** samples the image and the surface beneath the pointer.
 
@@ -193,50 +193,50 @@ In **Fluid → Upstream river**, link the river to the fall or set its current i
 
 Select a screenshot to play its tour. Each caption opens the individual scene.
 
-| [Headwaters](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1aa6fur) | [Moonfall](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1tiai4p) |
+| [Headwaters](https://thewaterfall.co/#t=1aa6fur) | [Moonfall](https://thewaterfall.co/#t=1tiai4p) |
 | --- | --- |
-| [![A low view across sunlit ripples toward the falls](renders/Downstream.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1aa6fur) | [![A blue moon fills the sky over a distant wall of water](renders/Pale-flood.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1tiai4p) |
-| [The Downstream Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=fhmmmj) · Look up through the mist. | [The Pale Flood](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=j5r04g) · Follow the folds in the sky. |
-| **[The Grand Tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=prot2o)** | **[Cloud Terraces](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=129cgih)** |
-| [![A blue planet rises over the canopy and a narrow waterfall](renders/Earth.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=prot2o) | [![A vine-covered gate frames a forest waterfall](renders/Orchid-gate.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=129cgih) |
-| [Earth · The Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=speku7) · Eight planetary skies. | [Orchid Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=v8nce9) · Mist catches the stepped stone. |
-| **[Neon Runoff](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=efon7h)** | **[Second Shift](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=knkw0d)** |
-| [![Green outfalls cross in a brightly lit city canal](renders/Rain-debt.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=efon7h) | [![Lamplit windows over a steel spillway in the mountains](renders/Flood-control.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=knkw0d) |
-| [Rain Debt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1drzqxk) · Tune the outfalls and barrel fires. | [Flood Control Room](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l6hqt) · Set the windows against the rain. |
+| [![A low view across sunlit ripples toward the falls](renders/Downstream.webp)](https://thewaterfall.co/#t=1aa6fur) | [![A blue moon fills the sky over a distant wall of water](renders/Pale-flood.webp)](https://thewaterfall.co/#t=1tiai4p) |
+| [The Downstream Side](https://thewaterfall.co/#p=fhmmmj) · Look up through the mist. | [The Pale Flood](https://thewaterfall.co/#p=j5r04g) · Follow the folds in the sky. |
+| **[The Grand Tour](https://thewaterfall.co/#t=prot2o)** | **[Cloud Terraces](https://thewaterfall.co/#t=129cgih)** |
+| [![A blue planet rises over the canopy and a narrow waterfall](renders/Earth.webp)](https://thewaterfall.co/#t=prot2o) | [![A vine-covered gate frames a forest waterfall](renders/Orchid-gate.webp)](https://thewaterfall.co/#t=129cgih) |
+| [Earth · The Blue Hour](https://thewaterfall.co/#p=speku7) · Eight planetary skies. | [Orchid Gate](https://thewaterfall.co/#p=v8nce9) · Mist catches the stepped stone. |
+| **[Neon Runoff](https://thewaterfall.co/#t=efon7h)** | **[Second Shift](https://thewaterfall.co/#t=knkw0d)** |
+| [![Green outfalls cross in a brightly lit city canal](renders/Rain-debt.webp)](https://thewaterfall.co/#t=efon7h) | [![Lamplit windows over a steel spillway in the mountains](renders/Flood-control.webp)](https://thewaterfall.co/#t=knkw0d) |
+| [Rain Debt](https://thewaterfall.co/#p=1drzqxk) · Tune the outfalls and barrel fires. | [Flood Control Room](https://thewaterfall.co/#p=l6hqt) · Set the windows against the rain. |
 
-Prefer real landmarks? Visit [Niagara](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ocj9xr), [Victoria Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1eppvb6) and [Multnomah Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qbu8ls) on [Twenty falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=ltve3a). These are hand-built interpretations at simulator scale. The [Impossible atlas](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=q5wv1b) takes the same tools into the Grand Canyon and beyond.
+Prefer real landmarks? Visit [Niagara](https://thewaterfall.co/#p=ocj9xr), [Victoria Falls](https://thewaterfall.co/#p=1eppvb6) and [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) on [Twenty falls](https://thewaterfall.co/#t=ltve3a). These are hand-built interpretations at simulator scale. The [Impossible atlas](https://thewaterfall.co/#t=q5wv1b) takes the same tools into the Grand Canyon and beyond.
 
 ## Change the liquid
 
-[![Four connected columns of amber, maple syrup over the rim, honey strands and a single dark molasses thread](renders/Sugar-house.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl)
+[![Four connected columns of amber, maple syrup over the rim, honey strands and a single dark molasses thread](renders/Sugar-house.webp)](https://thewaterfall.co/#t=miaotl)
 
-[Play Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) or start with [Maple After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy). Open **Apps → Walker House** to change temperature, stretch, sheen and landing coils, then try the same pour with [honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vfmdk9) or [molasses](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1xu5r64). The [syrup notes](docs/SYRUP.md) explain the optical and viscosity references. **Apps → Liquid Love** blends any two of 17 materials.
+[Play Sugar House](https://thewaterfall.co/#t=miaotl) or start with [Maple After Rain](https://thewaterfall.co/#p=1l4doxy). Open **Apps → Walker House** to change temperature, stretch, sheen and landing coils, then try the same pour with [honey](https://thewaterfall.co/#p=vfmdk9) or [molasses](https://thewaterfall.co/#p=1xu5r64). The [syrup notes](docs/SYRUP.md) explain the optical and viscosity references. **Apps → Liquid Love** blends any two of 17 materials.
 
 ## Perform a scene
 
-[![The A/B fader below two live falls with the editing panel on the right](renders/Crossfader.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=5bwk7j)
+[![The A/B fader below two live falls with the editing panel on the right](renders/Crossfader.webp)](https://thewaterfall.co/#t=5bwk7j)
 
 - **Press /** to mix two scenes. Pick the ends, drag between them, swap sides or loop a throw. Hold **Morph to** in the library to audition transition settings.
 - **Search for a setting** in Simulation or press **Y** for [Explorer](docs/PARAMETERS.md#explorer). Results show the path. Pin favorites or click a numeric readout to type an exact value.
 - **Animate a slider** with any of four LFOs. Hold a routing letter for amount and range. Choose **Apps → Input** for a playing tab, a microphone, a local track or water impacts.
-- **For very quiet input try [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
+- **For very quiet input try [Signal Check](https://thewaterfall.co/#p=10nt399)**. Start a track in another tab and choose **Tab audio**. Enable **Share tab audio** in the browser picker. For louder music, try **Loud playback**. [Six visualizer scenes](docs/GUIDE.md#pick-a-response) show what to look for.
 - **Record the result** with **V** or arm [replay with stereo sound](docs/reviews/REPLAY-19.md) with **U** before throwing. [Save, remix and export](docs/GUIDE.md#save-and-remix) covers scene links, JSON, PNG, WebM, GIF and animated PNG.
 
 ## Suspend the water
 
-[![Eight views of liquid lenses from clear water to two red drops dividing over sandstone](renders/Weightless.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q)
+[![Eight views of liquid lenses from clear water to two red drops dividing over sandstone](renders/Weightless.webp)](https://thewaterfall.co/#t=1nc6c3q)
 
-[Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) is a sequence of imaginary record covers. In [Two Bodies, One Shadow](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ul9tef), watch the neck between the two lenses stretch and part. Open **Fluid → Suspended spheres** for placement, motion, surface tension and refraction. [Try the eight recipes](docs/GUIDE.md#suspend-a-liquid-lens)
+[Weightless Records](https://thewaterfall.co/#t=1nc6c3q) is a sequence of imaginary record covers. In [Two Bodies, One Shadow](https://thewaterfall.co/#p=ul9tef), watch the neck between the two lenses stretch and part. Open **Fluid → Suspended spheres** for placement, motion, surface tension and refraction. [Try the eight recipes](docs/GUIDE.md#suspend-a-liquid-lens)
 
 ## After dark
 
-[![Julia spirals, Mandelbrot filaments and the Burning Ship distort five views of the falls](renders/Julia.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe)
+[![Julia spirals, Mandelbrot filaments and the Burning Ship distort five views of the falls](renders/Julia.webp)](https://thewaterfall.co/#t=pmtuxe)
 
-[Julia After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=pmtuxe) uses the fractal controls directly. Start in [A Vein of Glass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=gibyr), open **Render → Julia set**, and move the trap width, rotation and light. The demoscene selector can stay off.
+[Julia After Rain](https://thewaterfall.co/#t=pmtuxe) uses the fractal controls directly. Start in [A Vein of Glass](https://thewaterfall.co/#p=gibyr), open **Render → Julia set**, and move the trap width, rotation and light. The demoscene selector can stay off.
 
-[![An aquarium, a ringed planet, a city of lit windows, tesseracts, soap bubbles and interference patterns](renders/Idle-time.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4)
+[![An aquarium, a ringed planet, a city of lit windows, tesseracts, soap bubbles and interference patterns](renders/Idle-time.webp)](https://thewaterfall.co/#t=zngjj4)
 
-[Idle Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=zngjj4) runs eight screensaver studies. [Worlds on a Wire](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=weotl3) visits the early 3D web. [Disk Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=140cx1i) goes back to adventure games, checkerboards and early CGI. Finish with the slow sound design of [Environments](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=avv74b) or the [Committees of Manitoba](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1q35x5v).
+[Idle Time](https://thewaterfall.co/#t=zngjj4) runs eight screensaver studies. [Worlds on a Wire](https://thewaterfall.co/#t=weotl3) visits the early 3D web. [Disk Two](https://thewaterfall.co/#t=140cx1i) goes back to adventure games, checkerboards and early CGI. Finish with the slow sound design of [Environments](https://thewaterfall.co/#t=avv74b) or the [Committees of Manitoba](https://thewaterfall.co/#t=1q35x5v).
 
 ## Run locally
 

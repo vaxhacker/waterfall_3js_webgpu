@@ -1,14 +1,14 @@
 # Playing the picture and the sound
 
-[Open WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Scene controls](MACROS.md) · [Final review queue](SCENE-FINAL.md) · [Studio map](../STUDIO-MAP.md)
+[Open WaterfallSim](https://thewaterfall.co/) · [Scene controls](MACROS.md) · [Final review queue](SCENE-FINAL.md) · [Studio map](../STUDIO-MAP.md)
 
 ## Try a short performance
 
-1. Open [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43). Press **L** and turn on **Audio** on Master. Press **K** for Macros.
+1. Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43). Press **L** and turn on **Audio** on Master. Press **K** for Macros.
 2. Ease **Discharge** up to 68% and pull **Shred** back to 38%. Listen as you move **Canopy distance** under Music. The effect of that last fader is audible with the camera still.
 3. Open **Macro preset**. The little bars are the positions you will get, left to right, with a gap before Music. Hover to compare them. Selecting a name moves the faders immediately. **+** saves the current positions under your own name for that scene. Your assignments, names and ranges stay in place.
 
-[![Scene and Music controls open over Hidden Sanctuary](../../renders/Scene-macros.png)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43)
+[![Scene and Music controls open over Hidden Sanctuary](../../renders/Scene-macros.png)](https://thewaterfall.co/#p=cwmo43)
 
 ![Macro presets with the fader position for each control](../studio/macro-picker-25.png)
 

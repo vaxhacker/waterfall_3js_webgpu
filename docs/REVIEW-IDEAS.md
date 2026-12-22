@@ -2,7 +2,7 @@
 
 **[Pick ideas by number](IDEAS.md)** · [25 waterfall references](reviews/WATERFALL-REFERENCES.md)
 
-Use this page to find the decisions from the current review cycle. [Implementation and test checklist](release/STUDIO-CHECKLIST.md) · [Published features](FEATURES.md) · [Interaction principles](UX-PRINCIPLES.md) · [Public simulator](https://vaxhacker.github.io/waterfall_3js_webgpu/)
+Use this page to find the decisions from the current review cycle. [Implementation and test checklist](release/STUDIO-CHECKLIST.md) · [Published features](FEATURES.md) · [Interaction principles](UX-PRINCIPLES.md) · [Public simulator](https://thewaterfall.co/)
 
 **Live** describes public 1.3. **Local** describes a working copy under review. **Study** means a design recommendation. **Queue** is a question for independent evaluation. A study or a research report doesn't commit the project to adding every suggested feature.
 

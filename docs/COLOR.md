@@ -14,7 +14,7 @@ Press **P** to [inspect a particular point](PROBE.md). The scene determines whic
 
 ## Keep texture in bright spray
 
-Open [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43). Under **Tone**, choose **Cloud bank** and look at the tiny breaks in the white water. Try **Silver print** on the same shot. Watch the rocks beside the water while you compare the two.
+Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43). Under **Tone**, choose **Cloud bank** and look at the tiny breaks in the white water. Try **Silver print** on the same shot. Watch the rocks beside the water while you compare the two.
 
 ![The Color window with Silver print, the three movable points and the eight tone controls](media/print-curve.png)
 

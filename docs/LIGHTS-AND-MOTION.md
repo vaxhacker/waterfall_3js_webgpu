@@ -1,6 +1,6 @@
 # Lights and motion
 
-[After Closing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1nbf9nm) · [The Windmill Demo](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=12g0vln) · [Three Windows Past Midnight](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1884736)
+[After Closing](https://thewaterfall.co/#p=1nbf9nm) · [The Windmill Demo](https://thewaterfall.co/#p=12g0vln) · [Three Windows Past Midnight](https://thewaterfall.co/#p=1884736)
 
 ![Green strip lighting across the municipal pool, a canvas mill on a jetty and three phosphor screens beside a moonlit fall](media/fixtures.webp)
 

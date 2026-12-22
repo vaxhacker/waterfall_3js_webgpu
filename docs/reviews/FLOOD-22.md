@@ -1,6 +1,6 @@
 # What the river leaves behind
 
-[Open The Fourteenth Mark](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) · [Take The Sunken Meridian tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=4gwsgb) · [Visit A Wizard’s Palace](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1g421vt) · [Build checks](../release/STUDIO-CHECKLIST.md)
+[Open The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) · [Take The Sunken Meridian tour](https://thewaterfall.co/#t=4gwsgb) · [Visit A Wizard’s Palace](https://thewaterfall.co/#t=1g421vt) · [Build checks](../release/STUDIO-CHECKLIST.md)
 
 ![The camera stays still while the pond covers the steps and the two bronze gauges](../studio/meridian-tide-22.webp)
 
@@ -25,11 +25,11 @@ The graph traces the prescribed rise. The marker includes the tide. The two prof
 
 ## The Sunken Meridian
 
-[![Two birds guard a sun gate around the waterfall](../studio/ibis-gate-22.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cpmk9q)
+[![Two birds guard a sun gate around the waterfall](../studio/ibis-gate-22.webp)](https://thewaterfall.co/#p=cpmk9q)
 
-[The Ibis Gate](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cpmk9q) opens on the entire ruined city. The arch bridges the cascade. Its supports and stairs occupy the collision map, leaving the space below the arch open to the water.
+[The Ibis Gate](https://thewaterfall.co/#p=cpmk9q) opens on the entire ruined city. The arch bridges the cascade. Its supports and stairs occupy the collision map, leaving the space below the arch open to the water.
 
-| [The Fourteenth Mark](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=193w8w9) | [The Bronze Meridian](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1j2p5bf) |
+| [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9) | [The Bronze Meridian](https://thewaterfall.co/#p=1j2p5bf) |
 | --- | --- |
 | ![Low water exposes the stone steps and the bronze flood scales](../studio/fourteenth-22.webp) | ![Fixed compass with a verdigris rim in moonlight](../studio/bronze-meridian-22.webp) |
 
@@ -37,11 +37,11 @@ The graph traces the prescribed rise. The marker includes the tide. The two prof
 
 ## A Wizard’s Palace
 
-[![A crooked hat drifts between the lit towers and the viewer](../studio/wizard-palace-22.webp)](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1g421vt)
+[![A crooked hat drifts between the lit towers and the viewer](../studio/wizard-palace-22.webp)](https://thewaterfall.co/#p=1g421vt)
 
 Open **Simulation → World → A Wizard’s Palace**. Start with **Star gate** and change the curve of the roofs. **Arcade bays** adds arches along the banks. **Gate span** leaves room for a wider spillway. The stone, copper and window light have separate controls.
 
-| [The Missing Astronomer](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jch3mc) | [Winter Orrery](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xtq3c9) |
+| [The Missing Astronomer](https://thewaterfall.co/#p=jch3mc) | [Winter Orrery](https://thewaterfall.co/#p=xtq3c9) |
 | --- | --- |
 | ![Close view of the embroidered hat, brass and moonstone](../studio/astronomer-22.webp) | ![Copper spires between a winter moon and the sun](../studio/winter-orrery-22.webp) |
 

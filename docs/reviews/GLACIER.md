@@ -1,6 +1,6 @@
 # Snow and ice at Sundog Passage
 
-[Open the scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=2r2qu5) · [Gallery checks](../GALLERY-REVIEW.md) · [Surface research](../../reports/Photoreal%20waterfall%20surfaces.md)
+[Open the scene](https://thewaterfall.co/#p=2r2qu5) · [Gallery checks](../GALLERY-REVIEW.md) · [Surface research](../../reports/Photoreal%20waterfall%20surfaces.md)
 
 ![Snow caps, blue ice walls and a pair of sundogs frame the falling water](../media/sundog.webp)
 

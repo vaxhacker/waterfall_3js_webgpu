@@ -1,6 +1,6 @@
 # Six new rolls in Darkroom
 
-[Start the simulator](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Picture controls](../VIDEO.md#darkroom) · [Studio map](../STUDIO-MAP.md)
+[Start the simulator](https://thewaterfall.co/) · [Picture controls](../VIDEO.md#darkroom) · [Studio map](../STUDIO-MAP.md)
 
 Freeze a frame with a bright sky, dark rock and green leaves. Open **Apps → Darkroom** and pick **White orchard**. Watch the leaves as you lower **Film wet/dry**. At 0% you can compare the same light through the same camera. At 100% you see the full print.
 

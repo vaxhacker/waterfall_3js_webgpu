@@ -1,6 +1,6 @@
 # Reading the plunge pool
 
-[Open Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43). Aim just below the foot of the fall and zoom in. In **Fluid → Whitewater**, choose **Sea glass**. Watch a patch travel past a stone. Fresh bubbles catch narrow highlights in the sun. Farther downstream the spaces between them widen as the film drains.
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43). Aim just below the foot of the fall and zoom in. In **Fluid → Whitewater**, choose **Sea glass**. Watch a patch travel past a stone. Fresh bubbles catch narrow highlights in the sun. Farther downstream the spaces between them widen as the film drains.
 
 ![Water striking the pool in Hidden Sanctuary](media/whitewater.webp)
 

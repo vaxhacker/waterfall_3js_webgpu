@@ -1,6 +1,6 @@
 # Sugar House
 
-Play [Sugar House](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=miaotl) for four real-time pours. In **Apps → Walker House**, the four maple recipes hold the bath at 20 °C so you can compare colours. Each recipe resets Liquid B share to zero. To blend, set up the first liquid and then raise the share in **Apps → Liquid Love**.
+Play [Sugar House](https://thewaterfall.co/#t=miaotl) for four real-time pours. In **Apps → Walker House**, the four maple recipes hold the bath at 20 °C so you can compare colours. Each recipe resets Liquid B share to zero. To blend, set up the first liquid and then raise the share in **Apps → Liquid Love**.
 
 ![Walker House with Maple ribbon and the temperature, optics and landing controls](studio/walker-20.webp)
 

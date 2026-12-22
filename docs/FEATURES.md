@@ -1,6 +1,6 @@
 # WaterfallSim feature checklist
 
-Checked features are implemented. The notes identify the model used and the remaining limits. [Play WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) or see the [run guide](../README.md) for controls and the quality budget.
+Checked features are implemented. The notes identify the model used and the remaining limits. [Play WaterfallSim](https://thewaterfall.co/) or see the [run guide](../README.md) for controls and the quality budget.
 
 [Follow the release checklist](release/RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
 
@@ -41,7 +41,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Reshape the source, crest and plunge using shared coordinates and an arrival profile. Maintain contact on steep banks and under ice. Simulate free droplets with gravity, wind and drag. Measure the launch direction at the moving edge.
 - [x] [Light in water](GUIDE.md#photograph-a-drop) adds foam cells, depth, edge transmission, spray rainbows and a dim secondary arc. The solar footprint uses separate red, green and blue rays on High and Ultra. Low uses one ray.
 - [x] Mercury uses a complex refractive index that controls reflectivity from normal to grazing incidence. The old Liquid metal name and links continue to work.
-- [x] [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
+- [x] [Inside the Drop](https://thewaterfall.co/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
 - [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
 - [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and eight operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
 - [x] [90 paired views](reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](reviews/JURY.md) cover 400 scenes. Each new scene adds a public catalog link.

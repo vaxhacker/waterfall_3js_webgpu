@@ -13,7 +13,7 @@ Turn **Overgrown structures** down to remove the moss and lichen on the pier. Le
 | Fig roots | The Sunken Forum | Scrub **Growth progress** to follow thick roots splitting down a pillar |
 | Rain bells | Hidden Sanctuary | Amber flowers open and retreat on a 24-second loop |
 
-Set **Growth duration** above zero to use **Growth head start**. At 50% the first frame starts halfway into the growth period. Shorten the duration and raise **Regrowth loop** to hear repeated bursts. Set duration to zero to scrub the plants manually with **Growth progress**. Try [The Third Shift](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6yws5) in [Living Score](LIVING-SCORE.md).
+Set **Growth duration** above zero to use **Growth head start**. At 50% the first frame starts halfway into the growth period. Shorten the duration and raise **Regrowth loop** to hear repeated bursts. Set duration to zero to scrub the plants manually with **Growth progress**. Try [The Third Shift](https://thewaterfall.co/#p=6yws5) in [Living Score](LIVING-SCORE.md).
 
 ## Hear each new fork
 

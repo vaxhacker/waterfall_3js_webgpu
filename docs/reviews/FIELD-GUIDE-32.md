@@ -1,6 +1,6 @@
 # Campfire and the field guide
 
-[Play WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Controls](../GUIDE.md)
+[Play WaterfallSim](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Controls](../GUIDE.md)
 
 ## Make a fire
 

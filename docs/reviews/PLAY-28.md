@@ -1,10 +1,10 @@
 # Play from here
 
-[Open WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [What's in Preview 28](../release/CHANGES.md) · [Studio checklist](../release/STUDIO-CHECKLIST.md)
+[Open WaterfallSim](https://thewaterfall.co/) · [What's in Preview 28](../release/CHANGES.md) · [Studio checklist](../release/STUDIO-CHECKLIST.md)
 
 ## Split the water
 
-Open [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43), choose **Apps → HEADWORKS** and move the orange handle. The first gate edit turns the model on. Watch the **Measured** position catch up to the **Target**. Release changes first. The pool keeps receiving the water already in the air.
+Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), choose **Apps → HEADWORKS** and move the orange handle. The first gate edit turns the model on. Watch the **Measured** position catch up to the **Target**. Release changes first. The pool keeps receiving the water already in the air.
 
 ![HEADWORKS with a flow divider, target, measured gate, release, downstream arrival and bypass](studio-28/headworks.webp)
 

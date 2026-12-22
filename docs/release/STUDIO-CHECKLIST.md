@@ -1,15 +1,15 @@
 # WaterfallSim studio checklist
 
-[Studio map](../STUDIO-MAP.md) · [Detailed idea archive](../IDEAS.md) · [Review notebook](../REVIEW-IDEAS.md) · [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release schedule](ROADMAP.md) · [Reviews](../reviews/JURY.md) · [Before and after](../reviews/SCENES.md) · [Shipped work](RELEASE-CHECKLIST.md) · [Controls](../GUIDE.md) · [All scenes](../CATALOG.md)
+[Studio map](../STUDIO-MAP.md) · [Detailed idea archive](../IDEAS.md) · [Review notebook](../REVIEW-IDEAS.md) · [Play](https://thewaterfall.co/) · [Release schedule](ROADMAP.md) · [Reviews](../reviews/JURY.md) · [Before and after](../reviews/SCENES.md) · [Shipped work](RELEASE-CHECKLIST.md) · [Controls](../GUIDE.md) · [All scenes](../CATALOG.md)
 
 This tracks the work in progress. A check marks the named result. Release and hardware checks have their own lines. The version under **Help** identifies the public build.
 
 [Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
 
-## Preview 36 · Mobile startup and finding apps
+## Preview 36 · Mobile startup, Explorer, tools and tours
 
-- [ ] Compare the first-frame resource requests for a phone, a tablet with and without a pointer, and an unchanged desktop.
-- [ ] Reduce iOS and iPadOS startup pressure before the first frame. Protect the reader’s settings across a failed start, and test graphics errors and recovery.
+- [x] Compare the first-frame resource requests for a phone, a tablet with and without a pointer, and an unchanged desktop.
+- [x] Reduce iOS and iPadOS startup pressure before the first frame. Protect the reader’s settings across a failed start, and test graphics errors and recovery.
 - [ ] Exercise WebGPU, touch and orientation changes on simulated small screens. Record the hardware limits of the test.
 - [ ] Check a physical iPhone and iPad with the reported two-load GPU failure.
 - [x] Put Encascada in **Educational**, Tour Editor in **Editors** and the clock in **Timekeeping**. Preserve app IDs, favorites and search.
@@ -18,9 +18,9 @@ This tracks the work in progress. A check marks the named result. Release and ha
 ## Studio follow-up · Explorer and tools
 
 - [ ] Compare Explorer and Simulation by setting key, path, help, active state, search, favorites and editing behavior. Fix mismatches at the shared source.
-- [ ] Make the path and description readable beside each setting in Explorer.
-- [ ] Rebalance the bottom tool editors for short and wide displays. Select the matching tool when launched from Apps. Check previews, tap and hold, keyboard support and touch.
-- [ ] Measure tour scrubbing, reduce preview latency and test the playhead, camera and scene at boundaries.
+- [x] Make the path and description readable beside each setting in Explorer.
+- [x] Rebalance the bottom tool editors for short and wide displays. Select the matching tool when launched from Apps. Check previews, tap and hold, keyboard support and touch.
+- [x] Measure tour scrubbing, reduce preview latency and test the playhead, camera and scene at boundaries.
 
 ## Preview 35 · Encascada reading and navigation · published
 
@@ -33,7 +33,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Check the production bundle. The book is 173,075 bytes compressed, down 3,811 bytes from Preview 34. Startup JavaScript grew by 140 bytes. Both measurements use Node gzip and exclude the unchanged terrain worker.
 - [x] In Chrome with software WebGPU and a 24 Mbps connection profile, check cold and cached startup. The book loaded once, only on opening. Play Kaieteur Falls, open both libraries, fold the window, load the scene, then send a sun angle from the rainbow diagram to the scene and reset an edit in Explorer.
 - [x] Start the standalone HTML in a fresh offline Chrome context. Check all 83 titles, find Victoria Falls by its local name, return to the results and open the rainbow diagram.
-- [x] Verified [source ed9112f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ed9112f) on [Pages 8e2882b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/8e2882b). The [public URL](https://vaxhacker.github.io/waterfall_3js_webgpu/) and update check both returned Preview 35, build `bba6c77f6e97cab9`. All 146 hosted files matched the tested build byte for byte.
+- [x] Verified [source ed9112f](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/ed9112f) on [Pages 8e2882b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/8e2882b). The [public URL](https://thewaterfall.co/) and update check both returned Preview 35, build `bba6c77f6e97cab9`. All 146 hosted files matched the tested build byte for byte.
 
 ## Preview 34 · Explorer and Encascada · published
 
@@ -46,7 +46,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 - [x] Pass 645 studio, 585 world and 91 simulation tests. Run the window checks through the Mixer, macros and color panels, including the narrow layout.
 - [x] In Chrome with software WebGPU and a 24 Mbps network profile, load the site cold and again from cache. Open the book, animate Kaieteur Falls, open both libraries, fold the window and restore a sun angle from Explorer. The book downloaded once.
 - [x] Check the update notice, postpone the reload, then reload and recover the edited flow and paused state in Chrome.
-- [x] Verified [source 16ce80b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/16ce80b) on [Pages 1f77e37](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/1f77e37). The [public URL](https://vaxhacker.github.io/waterfall_3js_webgpu/) served Preview 34, build `74ae5d4c1e83470a`. All 146 hosted files matched the tested build byte for byte.
+- [x] Verified [source 16ce80b](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/16ce80b) on [Pages 1f77e37](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/1f77e37). The [public URL](https://thewaterfall.co/) served Preview 34, build `74ae5d4c1e83470a`. All 146 hosted files matched the tested build byte for byte.
 
 ## Preview 33 · published
 

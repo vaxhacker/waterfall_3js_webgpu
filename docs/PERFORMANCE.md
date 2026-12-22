@@ -1,6 +1,6 @@
 # Frame timing and tour performance
 
-Try [Detail 30](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=detail) for an integrated GPU. [Laptop](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=1) and [Ultra light](https://vaxhacker.github.io/waterfall_3js_webgpu/?lite=ultra) cut more work before the first frame. [Device limits](GUIDE.md#device-limits) lists every profile.
+Try [Detail 30](https://thewaterfall.co/?lite=detail) for an integrated GPU. [Laptop](https://thewaterfall.co/?lite=1) and [Ultra light](https://thewaterfall.co/?lite=ultra) cut more work before the first frame. [Device limits](GUIDE.md#device-limits) lists every profile.
 
 ## Opening the scene
 

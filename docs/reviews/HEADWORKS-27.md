@@ -1,10 +1,10 @@
 # Sweet wine and high water
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Listen to Sweet wine through Cathedral](https://raw.githubusercontent.com/vaxhacker/waterfall_3js_webgpu/main/docs/audio/sweet-wine-cathedral.mp3) · [Release checklist](../release/STUDIO-CHECKLIST.md)
+[Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Listen to Sweet wine through Cathedral](https://raw.githubusercontent.com/vaxhacker/waterfall_3js_webgpu/main/docs/audio/sweet-wine-cathedral.mp3) · [Release checklist](../release/STUDIO-CHECKLIST.md)
 
 ## Close a waterfall
 
-Open [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43) and choose **Apps → HEADWORKS**. Select **Rotterdam · isolation**. As the gate descends, watch the top of the curtain tear away. The pool still receives the water in the air. Wait for **Arrival** to reach zero, then choose **IJssel · flood release**. A new front drops through empty air before the pool rises.
+Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) and choose **Apps → HEADWORKS**. Select **Rotterdam · isolation**. As the gate descends, watch the top of the curtain tear away. The pool still receives the water in the air. Wait for **Arrival** to reach zero, then choose **IJssel · flood release**. A new front drops through empty air before the pool rises.
 
 ![HEADWORKS gate section, storage and discharge history](studio-27/headworks-900.png)
 

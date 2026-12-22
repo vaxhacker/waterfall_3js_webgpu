@@ -4,7 +4,7 @@ See the [feature overview](release/STUDIO-CHECKLIST.md#feature-overview) for the
 
 **Live** means available in public 1.3. **Local** means implemented in the working copy with further checks possible. **Requested** means work is agreed and still open. **Pick** is an option for your approval. **Study** is research only. **Parked** and **Removed** record decisions to leave things out.
 
-[Play 1.3](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release checklist](release/STUDIO-CHECKLIST.md) · [Studies and findings](REVIEW-IDEAS.md) · [Detailed features and limits](FEATURES.md) · [Library](CATALOG.md) · [Guide](GUIDE.md)
+[Play 1.3](https://thewaterfall.co/) · [Release checklist](release/STUDIO-CHECKLIST.md) · [Studies and findings](REVIEW-IDEAS.md) · [Detailed features and limits](FEATURES.md) · [Library](CATALOG.md) · [Guide](GUIDE.md)
 
 ## A • A/B performance
 

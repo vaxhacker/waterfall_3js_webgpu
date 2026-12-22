@@ -1,6 +1,6 @@
 # Waterfall Designer playtest
 
-**Make the first drag open a gap in the water.** Start in [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43), open **Simulation → Fluid → Waterfall designer** and choose **Split fan**. I expected to see the mossy rock between two wings. I got seven streams.
+**Make the first drag open a gap in the water.** Start in [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), open **Simulation → Fluid → Waterfall designer** and choose **Split fan**. I expected to see the mossy rock between two wings. I got seven streams.
 
 | One click on Split fan | Same frame after two edits |
 | --- | --- |
@@ -11,7 +11,7 @@ The nominal gap between adjacent streams grows from **16% to 58%** of their spac
 
 **Put the current shape, its actual spacing and an editable silhouette in the first screenful.** Let me pull the opening wider while looking at the reflection. The sketch should explain the result and the regular sliders should show exactly how I did it.
 
-**Keep the ability to carry edits.** Across the 436 starting scenes I checked, selecting Split fan alone would leave 107 with more than two ribbons and nine with just one. Seven of the 26 scenes already using Split fan deliberately use three to five, including [Bonus Lagoon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=uonaxg). A blanket reset would lose useful shapes.
+**Keep the ability to carry edits.** Across the 436 starting scenes I checked, selecting Split fan alone would leave 107 with more than two ribbons and nine with just one. Seven of the 26 scenes already using Split fan deliberately use three to five, including [Bonus Lagoon](https://thewaterfall.co/#p=uonaxg). A blanket reset would lose useful shapes.
 
 ## Four shapes to play now
 
