@@ -62,6 +62,7 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
     const lips = keep(track(ctx.createOscillator()))
     lips.frequency.value = 0
     lips.setPeriodicWave(ctx.createPeriodicWave(real, imag, { disableNormalization: true }))
+    nodes.slowly(lips, 'frequency')
     pitch.connect(lips.frequency)
     flutter.connect(lips.detune)
     lips.start()
@@ -73,7 +74,7 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
 
   // A sung fifth multiplies the lip pulses, making combination tones at
   // half-integer multiples of the fundamental including the sub-octave.
-  const throat = keep(oscillator(0))
+  const throat = nodes.slowly(keep(oscillator(0)), 'frequency', 'detune')
   flutter.connect(throat.detune)
   scaled(pitch, 1.5).connect(throat.frequency)
   scaled(keep(oscillator(4.25)), 11).connect(throat.detune)
@@ -136,6 +137,7 @@ export const createDidgeridoo: VoiceBuilder = (nodes, destination) => {
   scaled(squeeze, 415).connect(movement)
   scaled(shake, 920).connect(movement)
   scaled(burst, 385).connect(movement)
+  for (const band of [mouth, lower, focus, upper]) nodes.slowly(band, 'detune')
   for (const band of [lower, focus, upper]) movement.connect(band.detune)
   scaled(movement, -0.46).connect(mouth.detune)
 

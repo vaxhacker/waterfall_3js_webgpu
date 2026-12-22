@@ -2,13 +2,13 @@
 
 **Select a channel name to open its rack.** Mixer opens on **Active**. Choose **All** to see all 26 sources plus the two returns and Master. A strip you edit stays visible until you close Mixer, even if you turn the sound off. Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
 
-Open **Apps** from the waterfall orb or pixel tile beside Input, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
+Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
 
 **Find an app** by typing its name, its function or a keyword such as **#audio**. Hover or use the arrow keys for a live preview. Click the star beside a name to save it. Filter with the star by the search box.
 
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
-Press **Y** to open [Explorer](PARAMETERS.md#explorer). Search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
+Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
 
 **Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Simulation. The Loupe controls affect only the inspection view.
 

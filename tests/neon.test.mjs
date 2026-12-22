@@ -56,7 +56,8 @@ test('Neon Current can be rebuilt and opened by scene link without a tour or an 
     assert.equal(m.macroPresets(s).length, 8)
     const link = new URL(m.presetURL(index))
     const json = JSON.parse(await m.readShare(link.hash))
-    assert.deepEqual(json.settings, s, name)
+    // Files leave out a later setting that is off. Reading them puts it back.
+    assert.deepEqual(m.validateSettings(json.settings), s, name)
     const changed = new Set(m.sceneRecipe(s))
     for (const key of [...covers, 'shimmerAir'])
       if (s[key] !== m.defaults[key]) assert.ok(changed.has(key), name + ' · ' + key)

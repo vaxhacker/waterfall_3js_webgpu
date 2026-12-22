@@ -60,6 +60,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Per-browser limits](GUIDE.md#device-limits) on longest edge, quality, frame rate and expensive effects. Startup, Auto resolution, both sides of a blend, captures and the score panel respect the local budget. No device preferences are included in scenes.
 
+- [x] [Share window](GUIDE.md#trade-scenes-and-tours) for links, files, packs and GitHub Gists, with a preview before opening and a way back.
 - [x] Eight editable scene macros per preset, sixteen assignments per macro, LFO and sidechain routing, a local store and shareable mappings. [Illustrated example](GUIDE.md#scene-macros)
 - [x] Reusable floating Lit panel, keyboard controls, live route labels and a Help button to copy the version.
 - [x] Smooth A/B scrubbing. Coalesce hand input per displayed frame, preserve fractional light and lens values, and share the glide setting with the scene.

@@ -1,3 +1,4 @@
+import { once } from './once'
 import { environmentPresets } from './audio-design'
 import { preset, presets, type Settings } from './settings'
 import type { Cue, Tour } from './tours'
@@ -14,6 +15,36 @@ function movement(
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error(`Missing Environments scene ${scene}`)
   const patch = environmentPresets[mix]
+  const resolved = once((): Settings => ({
+    ...preset(index),
+    ...patch,
+    intro: 0,
+    tempo: patch.audioTempo,
+    // A follows the tide. B wanders through the recording. C and D
+    // share the slow breathing of the light, vowel and stereo returns.
+    shapeA: 'Sine',
+    rateA: 1 / patch.audioCycle,
+    depthA: 6,
+    shapeB: 'Smooth random',
+    rateB: 0.09,
+    depthB: 15,
+    shapeC: 'Sine',
+    syncC: true,
+    divisionC: 16,
+    depthC: 9,
+    shapeD: 'Triangle',
+    rateD: 0.022,
+    phaseD: 90,
+    depthD: 14,
+    ...shot,
+    routes: {
+      audioPlayhead: 10,
+      audioOrbit: 4,
+      audioVowel: 8,
+      ...shot.routes,
+    },
+    routeAmounts: { audioPlayhead: { 8: -0.7 }, ...shot.routeAmounts },
+  }))
   return {
     scene,
     keepVolume: true,
@@ -23,35 +54,8 @@ function movement(
     waveRate: 0.28,
     waveScale: 1.55,
     ...exit,
-    settings: {
-      ...preset(index),
-      ...patch,
-      intro: 0,
-      tempo: patch.audioTempo,
-      // A follows the tide. B wanders through the recording. C and D
-      // share the slow breathing of the light, vowel and stereo returns.
-      shapeA: 'Sine',
-      rateA: 1 / patch.audioCycle,
-      depthA: 6,
-      shapeB: 'Smooth random',
-      rateB: 0.09,
-      depthB: 15,
-      shapeC: 'Sine',
-      syncC: true,
-      divisionC: 16,
-      depthC: 9,
-      shapeD: 'Triangle',
-      rateD: 0.022,
-      phaseD: 90,
-      depthD: 14,
-      ...shot,
-      routes: {
-        audioPlayhead: 10,
-        audioOrbit: 4,
-        audioVowel: 8,
-        ...shot.routes,
-      },
-      routeAmounts: { audioPlayhead: { 8: -0.7 }, ...shot.routeAmounts },
+    get settings() {
+      return resolved()
     },
   }
 }

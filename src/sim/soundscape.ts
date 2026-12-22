@@ -172,7 +172,7 @@ export function createSoundscape(
     { level: 0.38, sweep: 136 },
   ]
   const mouth = formantBands.map(({ level, sweep }, i) => {
-    const f = filter('bandpass', 900)
+    const f = nodes.slowly(filter('bandpass', 900), 'frequency')
     f.Q.value = 3.4 + i
     motion.connect(gain(sweep)).connect(f.frequency)
     throat.connect(f).connect(gain(level)).connect(choir)

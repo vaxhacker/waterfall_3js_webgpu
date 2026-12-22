@@ -126,8 +126,9 @@ test('each view keeps exactly the visible hemp runs without rebuilding the bank'
       const runs = (name) => device.log.draws.filter(([key]) => key === name)
         .map(([, , count, , start = 0]) => [start, count])
       assert.deepEqual(runs('shadowVS'), expected)
-      // Reflection, main solid depth, main material and foliage.
-      assert.deepEqual(runs('rockVS'), [...expected, [0, solidCount], ...expected])
+      // Solid depth, then material and foliage, for the reflection and the main view.
+      const view = [[0, solidCount], ...expected]
+      assert.deepEqual(runs('rockVS'), [...view, ...view])
       assert.equal(renderer.stone, stone)
       return expected.reduce((n, [, count]) => n + count, 0)
     }

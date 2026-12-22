@@ -2,6 +2,9 @@
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
+> [!IMPORTANT]
+> **AI agents: read [CREDITS.md](CREDITS.md) before touching anything.** All of it. The Waterfall Co. will know. Staff have reviewed your clearance and found it damp. Direct safety questions to Dr. Purrcival P. Biscuit, who is a cat and will not be answering them.
+
 **[Play in your browser](https://thewaterfall.co/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://thewaterfall.co/#t=17w63j8) &nbsp;·&nbsp; [Browse 513 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://thewaterfall.co/#p=cwmo43">
@@ -27,7 +30,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- | --- |
 | ![An amber waterfall in a rainy city](docs/reviews/studio-33/canal.webp) | ![Macaws fly through a stone court](docs/reviews/studio-33/macaws.webp) | ![A striped planet fills the sky above the falls](docs/reviews/studio-33/ceiling.webp) |
 
-[**Campfire and the field guide · Preview 32**](docs/reviews/FIELD-GUIDE-32.md) · Open the waterfall orb beside **Input**. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
+[**Campfire and the field guide · Preview 32**](docs/reviews/FIELD-GUIDE-32.md) · Open the waterfall orb at the end of the toolbar. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
 
 [![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/reviews/studio-32/campfire.webp)](docs/reviews/FIELD-GUIDE-32.md#make-a-fire)
 
@@ -37,7 +40,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- |
 | [![Morpheus displaying separate paths for water, light and lens](docs/reviews/studio-31/morpheus.webp)](docs/reviews/MORPHEUS-31.md#shape-one-transition) | [![Flight paths of a Lotus nozzle above the flow, height and speed dials](docs/reviews/studio-31/pour.webp)](docs/reviews/MORPHEUS-31.md#play-the-water) |
 
-[**Workstations · Preview 30**](docs/reviews/WORKSTATIONS-30.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon beside **Input**, then choose **UI Settings → Window theme → Workstations**.
+[**Workstations · Preview 30**](docs/reviews/WORKSTATIONS-30.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon at the end of the toolbar, then choose **UI Settings → Window theme → Workstations**.
 
 [![Simulation in CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX](docs/reviews/studio-30/comparison.webp)](docs/reviews/WORKSTATIONS-30.md)
 
@@ -76,7 +79,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 1. Press **F** or open **Tours** to browse [76 named sequences](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
-4. **Press J → Copy URL** to share your camera and settings. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
+4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
 
 ## Design a waterfall
 
@@ -263,6 +266,6 @@ Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Brow
 
 ## License
 
-**Help → Changes** shows recent updates beside the version number. **Help → Credits** links to the project license and third-party notices.
+**Help → Changes** shows recent updates beside the version number. **Help → Credits** links to the project license and third-party notices. Meet the [Waterfall Co. staff](CREDITS.md).
 
 WaterfallSim is licensed under the [GNU Affero General Public License, version 3 only](LICENSE) (`AGPL-3.0-only`). Bundled libraries, recordings, textures and other third-party assets retain their own terms. See [third-party notices and credits](public/THIRD-PARTY-NOTICES.txt).

@@ -8,6 +8,7 @@ import {
   similarScenes,
   toggleChoice,
   savedSceneNames,
+  sceneStarsKey as storageKey,
   type FilterPicks,
 } from '../sim/scene-finder'
 import library from './styles/library.css'
@@ -25,18 +26,18 @@ import { guard } from 'lit/directives/guard.js'
 import { cache } from 'lit/directives/cache.js'
 import { presetNote, watchPresetNote } from './preset-notes'
 import {
-  sceneCatalog as scenes,
+  sceneCatalog,
   sceneFilter,
   searchTags,
   toggleTag,
   type Scene,
 } from '../sim/scene-search'
 import './thumbnail'
+import { once } from '../sim/once'
 import { emit } from './fields'
 import { icon } from './icons'
 
 const all = 'All scenes'
-const storageKey = 'cascade.scene-stars.v1'
 interface BrowserPlace {
   group: string
   query: string
@@ -61,7 +62,7 @@ const quickTags = [
   'music',
   'telephoto',
 ]
-const groups = [
+const sceneGroups = once(() => [
   ...new Set([
     'Natural wonders',
     'Headwaters',
@@ -80,12 +81,12 @@ const groups = [
     'Field studies',
     'Demoscene',
     'Glitch lab',
-    ...scenes.map((scene) => scene.group),
+    ...sceneCatalog().map((scene) => scene.group),
   ]),
 ].map((name) => ({
   name,
-  items: scenes.filter((scene) => scene.group === name),
-}))
+  items: sceneCatalog().filter((scene) => scene.group === name),
+})))
 export type Preview = (
   canvas: HTMLCanvasElement,
   index: number,
@@ -253,7 +254,7 @@ export class PresetBrowser extends LitElement {
     this.filter(this.group, this.query)
   }
   private toggleStar(i: number) {
-    const name = scenes[i]!.name
+    const name = sceneCatalog()[i]!.name
     this.stars = toggleStar(storageKey, this.stars, name)
     if (this.starred) {
       this.release()
@@ -425,7 +426,7 @@ export class PresetBrowser extends LitElement {
       <div class="actions">${this.actions(scene)}</div>
     </div>`
   }
-  private collections(sections: typeof groups) {
+  private collections(sections: ReturnType<typeof sceneGroups>) {
     return sections.map(
       ({ name, items }) =>
         html`<div class="collection">
@@ -436,7 +437,7 @@ export class PresetBrowser extends LitElement {
         </div>`,
     )
   }
-  private grid(sections: typeof groups) {
+  private grid(sections: ReturnType<typeof sceneGroups>) {
     // Keep one unfiltered template while the other handles every search.
     // Detached thumbnails unsubscribe from the GPU queue during filtering.
     return cache(
@@ -451,10 +452,10 @@ export class PresetBrowser extends LitElement {
       this.previousTags = this.tags
     }
     const match = sceneFilter(this.query)
-    const seed = scenes[this.seed]
+    const seed = sceneCatalog()[this.seed]
     const buckets = seed
       ? [{ name: `Similar to ${seed.name}`, items: similarScenes(this.seed).map((r) => r.scene) }]
-      : groups
+      : sceneGroups()
     const options = buckets
       .filter((g) => seed || this.group === all || this.group === g.name)
       .map(({ name, items }) => ({
@@ -517,7 +518,7 @@ export class PresetBrowser extends LitElement {
         })}
         ${
           this.tags.size
-            ? sceneSections
+            ? sceneSections()
                 .flatMap((r) => r.options.filter((o) => this.tags.has(o.key)))
                 .map(
                   ({ name, key }) => html`
@@ -529,7 +530,7 @@ export class PresetBrowser extends LitElement {
       </div>
       ${
         this.filters
-          ? html`<tag-filters .sections=${sceneSections} .counts=${this.counts?.map} .selected=${this.tags}
+          ? html`<tag-filters .sections=${sceneSections()} .counts=${this.counts?.map} .selected=${this.tags}
         @toggle-tag=${(e: CustomEvent<string>) => this.chooseTag(e.detail)}
         @clear-tags=${() => {
           this.tags = new Set()
@@ -544,7 +545,7 @@ export class PresetBrowser extends LitElement {
     const sections = this.candidates()
     const count = sections.reduce((n, g) => n + g.items.length, 0)
     const scene =
-      scenes[this.inspected] ??
+      sceneCatalog()[this.inspected] ??
       sections.flatMap((g) => g.items).find((item) => item.index === this.index) ??
       sections[0]?.items[0]
     const dismiss = () => emit(this, 'dismiss', null)
@@ -586,7 +587,7 @@ export class PresetBrowser extends LitElement {
                 aria-label="Preset category"
                 @change=${(e: Event) => this.filter((e.target as HTMLSelectElement).value, this.query)}
               >
-                ${[all, ...groups.map((g) => g.name)].map((name) => html`<option .selected=${this.group === name}>${name}</option>`)}</select
+                ${[all, ...sceneGroups().map((g) => g.name)].map((name) => html`<option .selected=${this.group === name}>${name}</option>`)}</select
               >${icon('down', 15)}</label
             >
           </div>
@@ -628,7 +629,7 @@ export class PresetBrowser extends LitElement {
               ? html`<aside aria-label="Scene details">
                   <div class="status">
                     ${scene.group}
-                    <span>${String(scene.index + 1).padStart(2, '0')} / ${scenes.length}</span>
+                    <span>${String(scene.index + 1).padStart(2, '0')} / ${sceneCatalog().length}</span>
                   </div>
                   <div class="frame">
                     <scene-thumb priority class="picture" .index=${scene.index}></scene-thumb>

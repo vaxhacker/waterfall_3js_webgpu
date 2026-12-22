@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export * from './src/ui/designer-programs'
-      export {designSurface} from './src/ui/designer-flow'
+      export {designSurface} from './src/sim/designer-flow'
       export {filaments} from './src/ui/designer-filaments'
       export {designerFrame} from './src/ui/designer-glass'
       export {DesignerRaster} from './src/ui/designer-raster'

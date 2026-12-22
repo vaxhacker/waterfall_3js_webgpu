@@ -19,7 +19,7 @@ export class LandscapeCache {
   private current: Request | undefined
   private disabled = false
   private bytes = 0
-  constructor(private readonly limit = 160 * 1024 * 1024, private readonly compact = false) {}
+  constructor(private readonly limit = 160 * 1024 * 1024, readonly compact = false) {}
   has(s: Settings) {
     return this.cache.has(fieldKey(s))
   }

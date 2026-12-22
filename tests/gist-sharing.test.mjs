@@ -1,0 +1,352 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { inflateSync } from 'node:zlib'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export * from './src/sim/shared-document'
+      export * from './src/sim/gist'
+      export * from './src/sim/incoming'
+      export { shareURL, tourURL, readShare, readTour } from './src/sim/share'
+      export { tours, parseTour, saveTour, addTours, tourShelf, sameTour } from './src/sim/tours'
+      export { sceneJSON, restoreScene } from './src/sim/config'
+      export { preset, presets } from './src/sim/settings'
+      export { tagPNG } from './src/sim/png'
+      export { CameraRig } from './src/sim/camera'
+      export { Simulation } from './src/sim/dynamics'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary' },
+  bundle: true,
+  target: 'es2022',
+  write: false,
+  platform: 'node',
+  format: 'esm',
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+const id = '0123456789abcdef0123456789abcdef'
+const site = 'https://example.org/play/?lite=1#old'
+const scene = (index = 4, change = {}) => {
+  const camera = new m.CameraRig()
+  const settings = { ...m.preset(index), ...change }
+  camera.frame(settings)
+  return m.sceneJSON(settings, camera, new m.Simulation(), index)
+}
+const custom = (name = 'Night walk') => ({
+  name, loop: true, cues: [
+    { scene: m.presets[2].name, hold: 6, mode: 'Cut', out: 0, in: 0 },
+    { scene: m.presets[3].name, hold: 8, mode: 'Fade', out: 1, in: 1, settings: { ...m.preset(3), flow: 7.25 } },
+  ],
+})
+const payload = url => JSON.parse(inflateSync(Buffer.from(new URL(url).hash.replace(/^#\w+=1\./, ''), 'base64url')))
+const fails = (run, message) => assert.rejects(async () => run(), error => {
+  assert.ok(error instanceof m.SharingError, String(error?.stack))
+  assert.match(error.message, message)
+  return true
+})
+
+// GitHub is always faked here. A request to any other address fails.
+function github(answers) {
+  const calls = []
+  const fetcher = async (url, init) => {
+    calls.push({ url, init })
+    const answer = answers[url]
+    if (!answer) throw new TypeError('Unexpected request to ' + url)
+    if (answer instanceof Error) throw answer
+    return answer instanceof Response ? answer : new Response(typeof answer === 'string' ? answer : JSON.stringify(answer))
+  }
+  return { calls, fetcher }
+}
+const api = 'https://api.github.com/gists/' + id
+const listing = files => ({
+  files: Object.fromEntries(Object.entries(files).map(([name, content]) => [name, typeof content === 'string' ? { content, truncated: false } : content])),
+})
+
+test('the Open box recognizes gists, links, text and nothing else', () => {
+  const gist = { kind: 'gist', gist: { id } }
+  for (const text of [
+    `https://gist.github.com/someone/${id}`, `https://gist.github.com/${id}`, `gist.github.com/someone/${id}`,
+    `https://gist.github.com/someone/${id}/`, `https://gist.github.com/${id}.git`, id, `  ${id}\n`,
+    `https://example.org/play/#gist=${id}`, `#gist=${id}`, `Look at this: <https://gist.github.com/someone/${id}>, it is great.`,
+    `(https://thewaterfall.co/#gist=${id}).`, `https://gist.github.com/${id.slice(0, 20)}/${id}`,
+  ]) assert.deepEqual(m.recognise(text), gist, text)
+  assert.deepEqual(m.recognise(`https://gist.github.com/a/${id}#file-my-tour-json`), { kind: 'gist', gist: { id, file: 'my-tour-json' } })
+  assert.deepEqual(m.recognise(`#gist=${id}/my%20tour.json`), { kind: 'gist', gist: { id, file: 'my tour.json' } })
+  assert.deepEqual(m.recognise('https://thewaterfall.co/#p=lgc8c5'), { kind: 'link', hash: '#p=lgc8c5' })
+  assert.deepEqual(m.recognise('#tour=1.abc-_9'), { kind: 'link', hash: '#tour=1.abc-_9' })
+  assert.equal(m.recognise('\n {"a":1}').kind, 'json')
+  for (const text of [
+    '', 'hello', 'https://example.org/', 'https://github.com/someone/repo', 'https://gist.github.com/someone',
+    `https://gist.github.com.evil.test/a/${id}`, `https://evil.test/gist.github.com/a/${id}`, `ftp://gist.github.com/a/${id}`,
+    `https://gist.github.com/a/${id}zz`, '#gist=../../users/x', `#gist=${id}/%E0%A4%A`, `#gist=${id}/a/b`, `#gist=${id}?x=1`,
+    `javascript:alert(1)//gist.github.com/${id}`, '#gist=' + 'a'.repeat(41),
+  ]) assert.equal(m.recognise(text).kind, 'unknown', text)
+})
+
+test('a short link carries the ID and an optional file name', () => {
+  assert.equal(m.gistURL({ id }, site), `https://example.org/play/#gist=${id}`)
+  const url = m.gistURL({ id, file: 'été / 1.json' }, site)
+  assert.deepEqual(m.readGistHash(new URL(url).hash), { id, file: 'été / 1.json' })
+  assert.equal(m.fileName('A Fire in the Snow'), 'a-fire-in-the-snow.json')
+  assert.equal(m.fileName('Été №1'), 'ete-no1.json')
+  assert.equal(m.fileName('滝'), 'waterfall.json')
+})
+
+test('scenes, tours and packs come back unchanged from their text', async () => {
+  const json = scene(4, { flow: 6.5 })
+  const plain = m.readDocument(json)
+  assert.deepEqual([plain.scene.index, plain.scene.changed, plain.tours.length], [4, true, 0])
+  assert.equal(m.readDocument(scene()).scene.changed, false)
+  const credit = { title: 'Red evening', by: 'Ada' }
+  const named = m.readDocument(m.sceneText(json, credit))
+  assert.deepEqual([named.title, named.by], ['Red evening', 'Ada'])
+  const { title, by, ...rest } = JSON.parse(named.scene.json)
+  assert.deepEqual(rest, JSON.parse(json))
+  // Sharing something on replaces its credit and never stacks it up.
+  assert.equal(m.sceneText(named.scene.json), m.sceneText(json))
+
+  const tour = m.parseTour(JSON.stringify(custom()))
+  const text = m.tourText(tour, credit)
+  assert.ok(text.length < 1500, 'a gist holds only the changes, ' + text.length)
+  const read = m.readDocument(text)
+  assert.equal(read.by, 'Ada')
+  assert.ok(m.sameTour(read.tours[0], tour))
+  assert.ok(m.sameTour(m.parseTour(text), tour), 'the Tour Editor opens the same text')
+
+  const names = [m.presets[1].name, m.presets[9].name]
+  const pack = m.readDocument(m.packText({ scene: json, tours: [tour, m.tours[0]], favorites: names }, credit))
+  assert.equal(pack.title, 'Red evening')
+  assert.deepEqual(JSON.parse(pack.scene.json), JSON.parse(json))
+  assert.ok(m.sameTour(pack.tours[0], tour) && m.sameTour(pack.tours[1], m.tours[0]))
+  assert.deepEqual([pack.favorites, pack.unreadable], [names, 0])
+})
+
+test('old files, photos and links open, also through the Open box', async () => {
+  const file = await readFile('tests/fixtures/mix-v1.json', 'utf8')
+  assert.equal(m.readDocument(file).scene.json, JSON.stringify(JSON.parse(file)))
+  assert.equal(m.readDocument(JSON.stringify(custom())).tours[0].name, 'Night walk')
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGBgAAAABQABpfZFQAAAAABJRU5ErkJggg==', 'base64')
+  const photo = await m.openFile(await m.tagPNG(new Blob([png]), scene(7)))
+  assert.equal(photo.scene.index, 7)
+  await fails(() => m.openFile(new Blob([png])), /no scene inside this picture/)
+  assert.equal((await m.openFile(new Blob(['\n' + file]))).scene.index, m.readDocument(file).scene.index)
+  await fails(() => m.openFile(new Blob(['hello'])), /not a WaterfallSim/)
+
+  const linked = await m.openText(await m.shareURL(file, site))
+  assert.equal(linked.scene.index, m.readDocument(file).scene.index)
+  assert.equal((await m.openText('https://any.site/x#p=lgc8c5')).tours.length, 0)
+  assert.equal((await m.openText('#t=3yus5b')).tours[0].name, 'Light in Transit')
+  await fails(() => m.openText('#scene=1.broken'), /incomplete or out of date/)
+  await fails(() => m.openText('nothing much'), /Paste a gist address/)
+})
+
+test('links are the same bytes without a title and carry one when it is set', async () => {
+  const file = await readFile('tests/fixtures/mix-v1.json', 'utf8')
+  const tour = m.parseTour(JSON.stringify(custom()))
+  const credit = { title: 'Evening', by: 'Ada' }
+  const plain = await m.shareURL(file, site)
+  for (const none of [undefined, {}, { title: '', by: '' }]) {
+    assert.equal(await m.shareURL(file, site, none), plain)
+    assert.equal(await m.tourURL(tour, site, none), await m.tourURL(tour, site))
+    assert.match(await m.tourURL(m.tours[0], site, none), /#t=\w+$/)
+  }
+  // The wire format that every earlier version reads.
+  assert.ok(payload(plain).length <= 19)
+  assert.deepEqual(Object.keys(payload(await m.tourURL(tour, site))), ['name', 'loop', 'cues'])
+
+  for (const json of [file, scene(4, { flow: 6.5 }), scene(11)]) {
+    const url = await m.shareURL(json, site, credit)
+    const named = JSON.parse(await m.readShare(new URL(url).hash))
+    const { title, by, ...rest } = named
+    assert.deepEqual([title, by], ['Evening', 'Ada'])
+    const before = JSON.parse(await m.readShare(new URL(await m.shareURL(json, site)).hash))
+    const restore = data => {
+      const camera = new m.CameraRig(), sim = new m.Simulation()
+      const { index, settings } = m.restoreScene(JSON.stringify(data), camera, sim)
+      return m.sceneJSON(settings, camera, sim, index)
+    }
+    assert.equal(restore(rest), restore(before))
+    const found = await m.openText(url)
+    assert.deepEqual([found.title, found.by], ['Evening', 'Ada'])
+  }
+  const shown = await m.openText(await m.tourURL(m.tours[0], site, credit))
+  assert.equal(shown.title, 'Evening')
+  assert.ok(m.sameTour(shown.tours[0], m.tours[0]))
+})
+
+test('saving shared tours never replaces one of yours', () => {
+  const mine = m.parseTour(JSON.stringify(custom()))
+  const theirs = m.parseTour(JSON.stringify({ ...custom(), loop: false }))
+  const shelf = m.saveTour(null, mine)
+  const once = m.addTours(shelf, [mine, theirs, theirs])
+  assert.deepEqual(once.added.map(t => t.name), ['Night walk (2)'])
+  assert.deepEqual(m.tourShelf(once.text).tours.map(t => [t.name, t.loop]), [['Night walk (2)', false], ['Night walk', true]])
+  assert.equal(m.addTours(once.text, [theirs]).added.length, 0)
+  const third = m.parseTour(JSON.stringify({ ...custom(), openMacros: true }))
+  assert.deepEqual(m.addTours(once.text, [third]).added.map(t => t.name), ['Night walk (3)'])
+  // A save this version cannot read stays, and its name stays taken.
+  const old = JSON.stringify([{ name: 'Night walk', cues: 'later' }])
+  const kept = m.addTours(old, [mine])
+  assert.equal(kept.added[0].name, 'Night walk (2)')
+  assert.deepEqual(JSON.parse(kept.text).at(-1), JSON.parse(old)[0])
+  assert.throws(() => m.addTours('{"not":"a list"}', [mine]))
+})
+
+test('hostile text is refused or shown as harmless words', async () => {
+  const good = JSON.parse(scene())
+  assert.equal(m.plainText('  a\u202Eb\u0000c\n\nd\u2066 ', 80), 'a b c d')
+  assert.equal(m.plainText('x'.repeat(5000), 80).length, 80)
+  assert.ok(m.plainText('a' + '\u0301'.repeat(500), 80).length <= 3)
+  assert.equal(m.plainText({ toString: () => 'x' }, 80), '')
+  const markup = '<img src=x onerror=alert(1)>'
+  assert.equal(m.readDocument(JSON.stringify({ ...good, title: markup, by: ['x'] })).title, markup)
+  assert.equal(m.readDocument(JSON.stringify({ ...custom(), name: 'a\n'.repeat(400) })).tours[0].name.length, 119)
+
+  for (const [text, message] of [
+    ['{"camera":', /not complete/], ['[1,2]', /no WaterfallSim/], ['null', /no WaterfallSim/], ['{}', /no WaterfallSim/],
+    ['{"pack":2}', /newer version/], ['{"pack":1}', /no WaterfallSim/], ['{"pack":1,"tours":{}}', /no WaterfallSim/],
+    ['{"pack":1,"tours":[1,{}]}', /Nothing in this pack/],
+    [JSON.stringify({ pack: 1, tours: Array(101).fill({ ...custom(), cues: custom().cues.slice(0, 1) }) }), /more than 100 tours/],
+    [JSON.stringify({ ...custom(), cues: Array(2001).fill(custom().cues[0]) }), /more than 2000 stops/],
+    [JSON.stringify({ ...good, settings: { ...good.settings, flow: 1e9 } }), /could not be read/],
+    [JSON.stringify({ ...good, settings: { ...good.settings, look: 'https://evil.test/x.png' } }), /could not be read/],
+    [JSON.stringify({ ...good, physics: { ...good.physics, bodies: Array(5000).fill({}) } }), /could not be read/],
+    [JSON.stringify({ ...good, crossfader: { a: 1 } }), /could not be read/],
+    [JSON.stringify({ ...custom(), cues: [{ ...custom().cues[0], scene: '__proto__' }] }), /could not be read/],
+    ['{"a":'.repeat(200_000), /not complete/], [' '.repeat(m.maxDocument + 1), /larger than 8 MB/],
+  ]) await fails(() => m.readDocument(text), message)
+  const polluted = JSON.stringify({ ...good }).replace('"settings":{', '"settings":{"__proto__":{"polluted":1},')
+  try {
+    m.readDocument(polluted)
+  } catch (error) {
+    assert.ok(error instanceof m.SharingError)
+  }
+  assert.equal({}.polluted, undefined)
+
+  const mixed = m.readDocument(JSON.stringify({
+    pack: 1, scene: { ...good, version: 9 }, tours: [custom(), { name: 'Broken' }], favorites: [m.presets[0].name, 'Nowhere', 7],
+  }))
+  assert.deepEqual([mixed.scene, mixed.tours.length, mixed.unreadable, mixed.favorites], [undefined, 1, 2, [m.presets[0].name]])
+})
+
+test('a gist is read with one plain request, and its files are searched for a scene', async () => {
+  const { calls, fetcher } = github({ [api]: listing({ 'readme.md': 'hi {', 'a.txt': '{"no":1}', 'b.json': scene(5) }) })
+  assert.equal((await m.openText(`https://gist.github.com/x/${id}`, undefined, fetcher)).scene.index, 5)
+  assert.deepEqual(calls.map(c => c.url), [api])
+  const { init } = calls[0]
+  assert.deepEqual([init.credentials, init.referrerPolicy, init.redirect, init.headers, init.method], ['omit', 'no-referrer', 'error', undefined, undefined])
+
+  const several = listing({ 'one.json': scene(1), 'My tour.json': JSON.stringify(custom()) })
+  const pick = file => m.readGist({ id, file }, undefined, github({ [api]: several }).fetcher)
+  assert.equal((await pick('My tour.json')).tours[0].name, 'Night walk')
+  assert.equal((await pick('my-tour-json')).tours[0].name, 'Night walk')
+  await fails(() => pick('gone.json'), /no longer in the gist/)
+  await fails(() => m.readGist({ id: '../users/x' }, undefined, fetcher), /not the address of a gist/)
+})
+
+test('raw gist links keep the selected file when more than one scene is available', async () => {
+  const base = 'https://gist.githubusercontent.com/someone/' + id + '/raw/'
+  const { calls, fetcher } = github({ [api]: listing({ 'first.json': scene(1), 'Blue Moon.json': scene(6) }) })
+  for (const prefix of [base, base + 'a'.repeat(40) + '/']) {
+    const address = prefix + 'Blue%20Moon.json'
+    assert.deepEqual(m.recognise(address), { kind: 'gist', gist: { id, file: 'Blue Moon.json' } })
+    assert.equal((await m.openText(address, undefined, fetcher)).scene.index, 6)
+  }
+  for (const invalid of ['bad%zz', 'a/b.json', 'a%2Fb.json', 'x'.repeat(201)]) {
+    assert.equal(m.recognise(base + invalid).kind, 'unknown')
+  }
+  await fails(() => m.openText(base + 'Missing.json', undefined, fetcher), /no longer in the gist/)
+  assert.deepEqual(calls.map(c => c.url), [api, api, api])
+})
+
+test('a truncated file is fetched whole, and only from its own gist', async () => {
+  const version = 'b'.repeat(40)
+  const raw = `https://gist.githubusercontent.com/some-one/${id}/raw/${version}/big%20one.json`
+  const cut = raw_url => listing({ 'big one.json': { truncated: true, content: '{"cam', raw_url } })
+  const { calls, fetcher } = github({ [api]: cut(raw), [raw]: scene(6) })
+  assert.equal((await m.readGist({ id }, undefined, fetcher)).scene.index, 6)
+  assert.deepEqual(calls.map(c => c.url), [api, raw])
+  for (const url of [
+    raw.replace('gist.githubusercontent.com', 'evil.test'), raw.replace('gist.githubusercontent.com', 'gist.githubusercontent.com@evil.test'),
+    raw.replace('gist.githubusercontent.com', 'gist.githubusercontent.com.evil.test'), raw.replace(id, 'c'.repeat(32)),
+    raw.replace(version, '..'), raw + '/more', raw.replace('https', 'http'), 7, undefined,
+  ]) {
+    const { calls, fetcher } = github({ [api]: cut(url) })
+    await fails(() => m.readGist({ id }, undefined, fetcher), /no WaterfallSim scene or tour in this gist/)
+    assert.equal(calls.length, 1, String(url))
+  }
+  // Many large files stay two downloads.
+  const many = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [`${i}.json`, { truncated: true, raw_url: raw }]))
+  const downloads = []
+  await fails(() => m.readGist({ id }, undefined, async url => new Response(url === api ? JSON.stringify(listing(many)) : (downloads.push(url), '[]'))), /no WaterfallSim/)
+  assert.equal(downloads.length, 2)
+})
+
+test('each problem with GitHub has its own plain message', async () => {
+  const read = answer => m.readGist({ id }, undefined, github({ [api]: answer }).fetcher)
+  const status = (code, headers) => new Response('{}', { status: code, headers })
+  await fails(() => read(new TypeError('Failed to fetch')), /could not be reached. Check your connection/)
+  await fails(() => read(status(404)), /no gist at this address/)
+  const reset = String(Math.floor(Date.now() / 1000) + 900)
+  await fails(() => read(status(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': reset })), /limits how many.*after \d.*paste it here/)
+  await fails(() => read(status(429, { 'x-ratelimit-reset': '99999999999999' })), /Try again in an hour/)
+  await fails(() => read(status(403)), /does not allow/)
+  await fails(() => read(status(502)), /had a problem \(502\)/)
+  await fails(() => read('<html>'), /makes no sense/)
+  await fails(() => read(listing({ 'a.txt': 'just words' })), /no WaterfallSim scene or tour in this gist/)
+  await fails(() => read(listing({ 'a.json': '{"camera":' })), /not complete/)
+  let sent = 0, stopped = false
+  const endless = new Response(new ReadableStream({
+    pull(controller) {
+      sent += 1 << 20
+      controller.enqueue(new Uint8Array(1 << 20).fill(32))
+    },
+    cancel() {
+      stopped = true
+    },
+  }))
+  await fails(() => read(endless), /larger than 8 MB/)
+  assert.ok(stopped && sent < 12 << 20)
+  const broken = new Response(new ReadableStream({ pull: controller => controller.error(new Error('gone')) }))
+  await fails(() => read(broken), /could not be reached/)
+})
+
+test('pack export enforces the same tour, combined stop and file limits as Open', async () => {
+  const one = { ...custom(), cues: [custom().cues[0]] }
+  const buildPack = tours => m.packText({ tours, favorites: [] })
+  const hundred = Array.from({ length: 100 }, (_, i) => ({ ...one, name: 'Trip ' + i }))
+  assert.equal(m.readDocument(buildPack(hundred)).tours.length, 100)
+  await fails(() => buildPack([...hundred, one]), /100 tours/)
+  const thousand = { ...one, cues: Array(1000).fill(one.cues[0]) }
+  const valid = buildPack([thousand, thousand])
+  assert.equal(m.readDocument(valid).tours.length, 2)
+  await fails(() => buildPack([thousand, thousand, one]), /2000 stops/)
+  await fails(() => buildPack([{ ...one, cues: Array(2001).fill(one.cues[0]) }]), /2000 stops/)
+  await fails(() => m.packText({ tours: [], favorites: ['雪'.repeat(Math.ceil(m.maxDocument / 3))] }), /8 MB/)
+})
+
+test('a saved tour and its compact Gist both fit the reader, including UTF-8 bytes', async () => {
+  const tour = m.parseTour(JSON.stringify(custom()))
+  const credit = { title: 'After rain', by: 'Ada' }
+  const large = { ...tour, cues: Array(2001).fill(tour.cues[0]) }
+  for (const format of ['file', 'gist']) {
+    const text = m.tourText(tour, credit, format)
+    assert.equal(m.readDocument(text).by, 'Ada')
+    assert.ok(m.sameTour(m.readDocument(text).tours[0], tour))
+    await fails(() => m.tourText(large, credit, format), /2000 stops/)
+  }
+  const padding = '水'.repeat(Math.ceil(m.maxDocument / 3))
+  await fails(() => m.sceneText(JSON.stringify({ notes: padding })), /8 MB/)
+  await fails(() => m.tourText({ ...tour, name: padding }, credit, 'file'), /8 MB/)
+  const edited = tour.cues[1]
+  const count = Math.ceil(m.maxDocument / JSON.stringify(edited, null, 2).length)
+  const long = { ...tour, cues: Array(count).fill(edited) }
+  const compact = m.tourText(long, credit, 'file')
+  assert.equal(JSON.parse(compact).shots.length, count)
+  assert.ok(m.sameTour(m.readDocument(compact).tours[0], long))
+})

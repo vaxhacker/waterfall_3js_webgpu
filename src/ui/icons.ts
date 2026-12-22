@@ -9,12 +9,14 @@ const symbols = {
   star: 'M12 2 15 8.4 22 9.3 16.9 14.2 18.2 21 12 17.7 5.8 21 7.1 14.2 2 9.3 9 8.4Z',
   similar: 'M14.5 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0ZM21.5 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0Z',
   link: 'M11 6 13 4a5 5 0 0 1 7 7l-3 3a5 5 0 0 1-7 0M13 18l-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 7 0',
+  share: 'M12 15V3M8 7l4-4 4 4M7 11H4v10h16V11h-3',
   swap: 'M3 8h18l-4-4M21 16H3l4 4',
   replay: 'M3 11a9 9 0 1 1 3 7M3 5v6h6M10 8l6 4-6 4z',
   meter: 'M3 17a9.5 9.5 0 1 1 18 0M5 14H3M7 9 5 7M12 7V4M19 14h2M12 16l6-8M14 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0',
   video: 'M4 5h10q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2M16 10l6-4v12l-6-4M6 9h3',
   probe: 'M4 15l10-10 5 5L9 20H4zM12 4l8 8M15 6l3-3a2 2 0 0 1 3 3l-3 3M3 21l2-2',
   gallery: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+  list: 'M3 5h3v3H3zM10 6.5h11M3 11h3v3H3zM10 12.5h11M3 17h3v3H3zM10 18.5h11',
   search: 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0M16 16l5 5',
   pin: 'M14 3l7 7M15 4l-7 5-3 1 9 9 1-3 5-7M9.5 14.5 3 21',
   slideshow: 'M3 4h18v14H3zM9 8l6 3-6 3zM12 19v3M8 22h8',
@@ -32,6 +34,7 @@ const symbols = {
   mute: 'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
   open: 'M7 17 17 7M9 7h8v8',
   tag: 'M3 4v7l10 10 8-8L11 3H4a1 1 0 0 0-1 1ZM7.6 7.6h.02',
+  folder: 'M3 5h6l2 3h10v11H3z',
   copy: 'M8 8h12v13H8zM16 5V3H4v13h1',
   copyImage: 'M7 3h14v14H7zM17 20H3V7M7 14l5-5 4 4 2-2 3 3M16.7 6.5a.7.7 0 1 0 1.4 0 .7.7 0 1 0-1.4 0',
   repeat: 'M17 2l4 4-4 4M21 6H7a4 4 0 0 0-4 4v2M7 22l-4-4 4-4M3 18h14a4 4 0 0 0 4-4v-2',
@@ -57,6 +60,7 @@ const symbols = {
 }
 export type Icon = keyof typeof symbols
 
+export const iconPath = (name: Icon) => symbols[name]
 export function icon(name: Icon, size = 20) {
   return svg`<svg aria-hidden="true" width=${size} height=${size} viewBox="0 0 24 24" fill=${name === 'play' ? 'currentColor' : 'none'} stroke="currentColor" stroke-width=${name === 'pause' ? 3.7 : 1.75} stroke-linecap="round" stroke-linejoin="round"><path d=${symbols[name]}/></svg>`
 }

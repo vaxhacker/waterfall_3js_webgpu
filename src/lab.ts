@@ -1,6 +1,6 @@
 import type { GlassFeed, GlassMonitor } from './gpu/glass-monitor'
 import { watchMeter } from './ui/window-stack'
-import { takeGraphics } from './gpu/first-device'
+import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { diveAudio } from './sim/dive-audio'
 import { Crossfader } from './sim/crossfader'
@@ -33,7 +33,7 @@ import type { PhotoProof } from './sim/photo-proof'
 import { renderPhoto } from './gpu/photo'
 import { FrameCapture } from './ui/snapshot'
 import { Vector3 } from 'three'
-import { materialSide, touchScreen } from './sim/texture-budget'
+import { materialSide } from './sim/texture-budget'
 import { loadRock, streamedMaps } from './gpu/materials'
 import { SpatialDisplay } from './gpu/reconstruction'
 import { Renderer } from './gpu/renderer'
@@ -45,7 +45,7 @@ import { SceneStills, warmSkipPreview } from './gpu/scene-stills'
 import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
-import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadLimits, unrestricted, type DeviceLimits } from './sim/device-budget'
+import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
 import { presets, preset, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
@@ -60,6 +60,7 @@ export class Lab {
   readonly budget = new DeviceBudget()
   readonly stage = new Stage(this.budget)
   limitsSaved = true
+  reflectionsSaved = true
   liteStart = false
   fit: AutoFit | undefined
   private measuredScene = -1
@@ -86,6 +87,13 @@ export class Lab {
       this.limitsSaved=true
     } catch {this.limitsSaved=false}
     this.budgetFor(value)
+  }
+  setHalfReflections(half: boolean) {
+    if (this.recordSize) return
+    this.budget.halfReflections = half
+    this.reflectionsSaved = saveHalfReflections(half)
+    this.invalidate()
+    this.onStats()
   }
   recheck() {
     if(this.recordSize) return
@@ -470,8 +478,8 @@ export class Lab {
     if (this.compact) this.opening = mobileStart()
     const recover = this.opening?.begin()
     const saved = loadLimits()
-    this.handheld = this.compact || touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
-      matchMedia('(hover: hover)').matches)
+    this.budget.halfReflections = loadHalfReflections()
+    this.handheld = handheldScreen()
     const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
     this.liteStart = lite !== null
     if (this.liteStart) this.budgetFor(laptopStart(saved ?? unrestricted, lite))
@@ -508,7 +516,7 @@ export class Lab {
     this.canExtend = !!context.getConfiguration?.()?.toneMapping
     const info = adapter.info
     const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
-    this.pacer.software = !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
+    this.pacer.software = softwareAdapter(adapter)
     this.adapterLabel = [this.pacer.software ? 'Software adapter' : 'WebGPU', label]
       .filter(Boolean)
       .join(' · ')
@@ -527,6 +535,8 @@ export class Lab {
       if (first && !this.disposed && !this.failed) this.onLoading(4, label)
       first = false
     }
+    // A phone or tablet keeps one step after another, to stay within its memory.
+    const overlap = this.pacer.software || this.handheld ? undefined : Renderer.overlap(device, format, await takePipelines())
     const [maps, opening, createRenderer] = await Promise.all([
       loadRock(device, () => this.invalidate(), textureSize).then((atlas) => {
         waitingFor('Loading terrain')
@@ -538,7 +548,7 @@ export class Lab {
       }),
       // Software adapters serialize pipeline compilation and texture uploads.
       // Put the initial atlas first so its copies cannot block on compilation.
-      this.pacer.software || this.compact ? undefined : Renderer.prepare(device, format),
+      this.pacer.software || this.compact || overlap ? undefined : Renderer.prepare(device, format),
     ])
     this.maps = maps
     if (this.disposed || this.failed) return
@@ -547,7 +557,7 @@ export class Lab {
     if (this.disposed || this.failed) return
     // On iOS, finish the atlas upload before compiling one pipeline at a
     // time. Do not overlap ten Metal compilations and the terrain build.
-    let create = createRenderer
+    let create = overlap ?? createRenderer
     if (this.compact) {
       await device.queue.onSubmittedWorkDone()
       if (this.disposed || this.failed) return
@@ -556,7 +566,9 @@ export class Lab {
       if (this.disposed || this.failed) return
     }
     create ??= Renderer.begin(device, format)
-    this.stage.attach(create(maps, this.budget.render(this.settings)))
+    const renderer = await create(maps, this.budget.render(this.settings))
+    if (this.disposed || this.failed) return renderer.destroy()
+    this.stage.attach(renderer)
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -1044,6 +1056,8 @@ export class Lab {
         if (reconstruct) this.spatial ??= new SpatialDisplay(device)
         else this.spatial?.clear()
         const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
+        // Stills, fixed-size recordings and scored tests keep the full reflection.
+        renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
         renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
         this.stage.draw(
           output,
@@ -1209,6 +1223,13 @@ export class Lab {
       }
     }
     this.invalidate()
+  }
+  /** Drop every gesture in progress. The Probe takes over the canvas, so
+   * the release of a finger that is already down never reaches `up`. */
+  letGo() {
+    this.pointers.clear()
+    this.sim.pourAt = null
+    delete this.drag
   }
   up = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId)

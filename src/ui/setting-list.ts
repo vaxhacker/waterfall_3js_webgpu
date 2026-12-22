@@ -1,8 +1,7 @@
 import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { unassignedMacro } from '../sim/macros'
 import type { Settings } from '../sim/settings'
-import { missingInsert } from './setting-availability'
+import { inactiveSetting } from './setting-availability'
 import { SettingsPanel, type Field } from './fields'
 import { GrowingList } from './growing-list'
 import { inspectorPath, pathFor } from './paths'
@@ -65,16 +64,11 @@ export class SettingList extends SettingsPanel {
     await this.updateComplete
     return true
   }
-  private inactive(key: Field) {
-    if (!this.base) return
-    if (unassignedMacro(this.base, key)) return 'macro'
-    if (missingInsert(this.base, key)) return 'insert'
-  }
   protected override render() {
-    const { settings, pins, changes, located } = this
+    const { settings, base, pins, changes, located } = this
     return html`${repeat(this.rows.visible(this.shown), (key) => key, (key) => html`<setting-row
         .field=${key} .path=${located ? pathFor(key) : inspectorPath(key, settings.riverLinked)} .located=${located}
-        .inactive=${this.inactive(key)} .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}></setting-row>`)}
+        .inactive=${base && inactiveSetting(base, key)} .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}></setting-row>`)}
       ${this.rows.tail()}`
   }
 }

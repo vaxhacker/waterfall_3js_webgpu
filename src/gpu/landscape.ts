@@ -27,8 +27,9 @@ import { gargoyle } from './mask'
 import { waterfront } from './waterfront'
 import { wizardPalace } from './palace'
 import { PIT } from '../sim/hearth'
-import { regions, type Settings } from '../sim/settings'
-import { LIP } from '../sim/dynamics'
+import { regions } from '../sim/setting-options'
+import type { Settings } from '../sim/settings'
+import { LIP } from '../sim/nappe'
 
 interface Root {
   start: number

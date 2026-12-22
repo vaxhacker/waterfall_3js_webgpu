@@ -1,0 +1,22 @@
+:host { display: flex; flex: none; }
+[role='group'] {
+  display: flex;
+  overflow: hidden;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+}
+button {
+  min-width: 36px;
+  min-height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+}
+button[aria-pressed='true'] {
+  color: var(--desk-pick-text, #dffcff);
+  background: var(--desk-pick, color-mix(in srgb, var(--aqua) 20%, transparent));
+}
+button:focus-visible { outline-offset: -3px; }
+@media (hover: none) {
+  button { min-width: 44px; min-height: 44px; }
+}

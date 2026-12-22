@@ -1,0 +1,28 @@
+:host {
+  display: block;
+  container-type: inline-size;
+  forced-color-adjust: none;
+}
+div {
+  display: grid;
+  grid-template-columns: 27% 1fr;
+  gap: 4cqi;
+  align-items: center;
+  padding: 4cqi 5cqi 4cqi 4cqi;
+  border: .9cqi solid #b98a4a;
+  border-radius: 2.4cqi;
+  outline: .5cqi solid #2a1a0d;
+  /* Boards under the paint: seams, then grain. */
+  background:
+    linear-gradient(#0000 32%, #0006 33%, #0000 34% 65.5%, #0006 66.5%, #0000 67.5%),
+    repeating-linear-gradient(178deg, #ffffff07 0 1px, #0000 1px 4px, #00000014 4px 5px, #0000 5px 9px),
+    linear-gradient(115deg, #1b5a57, #0d3b3f 58%, #0a2931);
+  box-shadow: inset 0 0 0 .8cqi #f3deb0, 0 1.2cqi 3cqi #0009;
+}
+hemp-mark { --mark-size: 100%; }
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.paint { fill: #ffe7ae; }

@@ -1,6 +1,13 @@
 :host {
   gap: 5px;
 }
+:host([unnamed]) :is(flow-slider, flow-select)::part(label) {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
 .change {
   display: flex;
   align-items: center;

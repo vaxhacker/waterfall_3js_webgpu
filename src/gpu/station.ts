@@ -1,4 +1,4 @@
-import { LIP } from '../sim/dynamics'
+import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import {
   bridgeLevel,

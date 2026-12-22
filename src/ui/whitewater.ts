@@ -42,7 +42,7 @@ export const sprayBank: ParameterBankSpec = {
       title: 'Light in foam',
       fields: ['foamScatter', 'foamWall', 'foamGlint', 'foamShade', 'foamUnder', 'foamCool'],
     },
-    { title: 'Rebound spray', fields: ['toeLift', 'toeReach', 'sprayGrain', 'plumeDensity'] },
+    { title: 'Rebound spray', fields: ['toeLift', 'rockSpray', 'toeReach', 'sprayGrain', 'plumeDensity'] },
     { title: 'Moving threads', fields: ['threadScale', 'fallShear', 'threadSoftness', 'rollWater'] },
     { title: 'Impact & plume', fields: ['plumeHeight', 'plumeSpread', 'impactWidth', 'foamVeins'] },
   ],

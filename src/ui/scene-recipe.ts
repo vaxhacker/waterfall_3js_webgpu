@@ -2,9 +2,10 @@ import { unassignedMacro } from '../sim/macros'
 import { legacyColorKey } from '../sim/material-edits'
 import { html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { sceneRecipe, type EditableKey } from '../sim/recipe'
+import type { EditableKey } from '../sim/recipe'
 import { SettingsPanel } from './fields'
 import { GrowingList } from './growing-list'
+import { recipeKeys } from './recipe-keys'
 import { missingInsert } from './setting-availability'
 import { pathFor } from './paths'
 import controlStack from './styles/control-stack.css'
@@ -27,7 +28,7 @@ export class SceneRecipe extends SettingsPanel {
     if (changed.has('scene')) this.rows.reset()
     const available = (key: EditableKey) => !legacyColorKey(key) &&
       !unassignedMacro(this.settings, key) && !missingInsert(this.settings, key)
-    const list = sceneRecipe(this.settings).filter(available)
+    const list = [...recipeKeys(this.settings)]
     const previous = this.fields
     const current = this.shadowRoot?.activeElement
     // Hold the exact position while editing a slider through its default.

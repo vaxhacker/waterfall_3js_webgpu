@@ -75,6 +75,17 @@ fieldset > small { margin-top: 4px; display: block; }
   font-variant-numeric: tabular-nums;
 }
 .output span:last-child { color: var(--aqua); }
+.reflections {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 14px;
+}
+.reflections label {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px 10px;
+}
 .sharpness b { font-weight: 500; }
 input { accent-color: var(--aqua); margin: 0; }
 input[type=range] {
@@ -125,6 +136,8 @@ input:disabled { cursor: default; }
     gap: 9px 12px;
   }
   .picture { display: none; }
+  .reflections { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px 12px; }
+  .reflections label { grid-template-columns: minmax(0, 1fr); }
   .profile select, .policy, .output { grid-column: 1 / -1; }
   .output { min-height: 2.9em; align-content: start; }
   .policy { min-height: 38px; }
@@ -137,7 +150,7 @@ input:disabled { cursor: default; }
   .policy { min-height: 3.2em; }
 }
 @container (max-width: 304px) {
-  .limits, .scaling, .effects { grid-template-columns: minmax(0, 1fr); }
+  .limits, .scaling, .reflections, .effects { grid-template-columns: minmax(0, 1fr); }
   .policy { min-height: 4.25em; }
   .policy button { padding: 5px; }
   .effects label { min-height: 34px; }

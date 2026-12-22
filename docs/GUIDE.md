@@ -317,7 +317,7 @@ Press **H** for an unobstructed view. Some presets contain lightning flashes. Th
 
 ![Six Quick settings, search and pinned Favorites](../renders/Quick.webp)
 
-Press **Y** for [Explorer](PARAMETERS.md#explorer). **This scene** shows the same controls as Quick. **All** includes the rest. Pin a setting to share it with Simulation or add your own tags. **Changed** compares the current values with the scene you loaded.
+Press **Y** for [Explorer](PARAMETERS.md#explorer). Everything is in one tree, from **This scene**, which shows the same controls as Quick, down to every single setting. Pin a setting to share it with Simulation or add your own tags. **Changed** compares the current values with the scene you loaded.
 
 **Simulation → Quick** lists the settings that make this scene different, including mapped controls. Search by setting name or option across every tab. Pin the controls you use to keep them in **Favorites** across scenes. Each advanced group opens on demand. Hover or focus a control for help. Change the delay, size, opacity and width of tips under **Render → Interface glass**.
 
@@ -603,7 +603,7 @@ For a subtle fractal, leave the demoscene effect off. Open **Render → Julia se
 
 ## Throw, pour and skip
 
-Tap **Skip** and drag across the pool to throw a stone. Hold **Skip** to select it and open its editor. Choosing **Apps → Tools → Skip** also selects Skip and opens its editor. Closing the editor leaves the tool active. The same gestures work for Orbit, Pour, Splash, Drop and Loupe. A tap on Loupe toggles magnification.
+Tap **Skip** and drag across the pool to throw a stone. Hold **Skip** to select it and open its editor. Choosing **Apps → Tools → Skip** also selects Skip and opens its editor. Closing the editor leaves the tool active. The same gestures work for Orbit, Pour, Splash, Drop and Loupe. A tap on Loupe toggles magnification. Over the scene, the mouse pointer shows the active tool: a hand for Orbit, and a small ring with the tool's icon for the others. The tool acts at the center of the ring.
 
 With a tool focused, press **↓** or **Shift+Enter** to open its editor. Windows stay open when you touch the water or switch tools. Drag a title bar to move a window, double-click to fold it or click **×** to close it.
 
@@ -738,6 +738,19 @@ The chain icon in the scene library copies a short **preset** link. The icon nex
 
 Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a clean PNG with that scene in the EXIF ImageDescription field. To restore a scene, press **J → Open PNG / JSON → Apply**, or paste JSON and apply. Keep the original PNG since image optimizers and sharing services can strip metadata. The file records the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart. An imported scene can change resolution. You can edit that value before applying it.
 
+### Trade scenes and tours
+
+Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together. A title and your name are optional.
+
+- **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
+- **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
+- **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
+- **Save file** keeps the same text on your device.
+
+Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows the title, the maker and what is inside before anything changes. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had.
+
+The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
+
 ## Catch the splash
 
 - Press **U → Enable replay** before throwing a stone. While playback runs, a rolling buffer retains up to six seconds of video at up to 1080p and 30 fps. Enable sound before arming to include the simulator mix in [supported WebM replays](reviews/REPLAY-19.md). Press **U** again to keep the latest clip. Scrub, restart or play at quarter, half or normal speed. Use **Unmute replay** to listen. **Save replay** downloads a normal-speed WebM. The preview mute and speed leave the file intact. Recording stops for review. Enable it again for the next throw. This needs canvas capture and a WebCodecs VP8 encoder.
@@ -806,6 +819,8 @@ On a 16∶9 display, **Detail 30** can shade 1286 × 724 pixels and reconstruct 
 
 For a fixed output, try **Render scale** at 75% and **Sharpness** at 40%. At 67%, the scene shades about 45% of the output pixels. A display pass rebuilds edges across the complete image, including both views during a transition. Lit controls keep their normal resolution. Lower sharpness if fine spray sparkles. Choose **Native** to skip reconstruction. A benchmark score at 1080p or 4K requires native rendering.
 
+**Ultra pool reflections** starts at **Full size**. **Half size (faster)** saves graphics time on Ultra, but fine reflected detail such as grass and leaves looks softer. High and Low already draw smaller reflections and do not change. Photos, screenshots, fixed-size recordings and scored tests always use full size. The choice is saved on this device, apart from the profile. Auto fit and the profiles leave it alone, and scene links never carry it.
+
 The panel shows the actual size next to the effective quality. **Render** keeps the requested scene settings, so you can edit and share a 4K scene from a smaller screen. Quick PNG and video use the local cap. [Photo](#print-a-frozen-frame) has a separate size and GPU budget. Finish recording before changing it. Only benchmarks that fit within the limits are offered. **Quick check** stays available for an unscored run.
 
 ## Startup and frame budget
@@ -844,7 +859,7 @@ Shutter history requires one additional 8-byte-per-pixel texture, around 63 MiB 
 | --- | ---: | ---: | ---: | --- |
 | Low | 128² | 44 | 2,600 | One third per axis |
 | High | 256² | 88 | 8,500 | Half per axis |
-| Ultra | 512² | 152 | 24,000 | Full up to a 3,840 px long edge |
+| Ultra | 512² | 152 | 24,000 | Full up to a 3,840 px long edge. [Half is optional](#device-limits) |
 
 The app requests a high-performance adapter. Auto uses the device pixel ratio, except on Low where it caps the long edge at 1100 pixels. Under sustained load Auto can lower internal resolution to recover frame time and recovers gradually. Fixed resolutions and captures bypass this adjustment. A live morph uses a second renderer with an incoming image capped at 1920 pixels on its long edge until the handoff. High is the normal starting point. Fallback software adapters start on Low. Changing mesh detail rebuilds the wave field. User interaction supports up to 4,096 additional bodies.
 

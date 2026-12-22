@@ -47,6 +47,8 @@ The separate timing run used Dawn and Mesa llvmpipe with two CPU threads at 768 
 
 The first frame requests the standard WebGPU limits, waits for terrain and texture work and compiles the core render pipelines one at a time. The renderer keeps at most one frame in flight until the first completion, then at most two. An interrupted start leaves a marker in this tab for five minutes. Reload during that time to try Ultra light without overwriting the saved profile. A completed frame clears the marker. Blocking tab storage disables this recovery path. The simulator itself does not reload after a graphics failure.
 
+In a tour, the hold builds the next scene's terrain in the worker and compiles its shaders, still one at a time. Before a morph it also creates the second world, which the morph draws anyway. A cut or fade swaps the terrain in place and keeps one world. In eight tour changes at 960 pixels, the iPhone's resource requests reached 110.5 MiB in the hold and 119.5 MiB in the morph. The morph peaks at the same figure without preparation.
+
 Other touch screens start at High with a 1920-pixel long edge ceiling, unless a lower measured level or software renderer applies. A narrow desktop window keeps its desktop maps. Manual limits apply immediately. On these devices, reopen the page to switch texture sets.
 
 | Material choice | Per layer | 24-layer RGBA atlas incl. mipmaps | Optional galaxy |
@@ -204,7 +206,7 @@ Version 1.0.1 lets the [frame pacer](../src/sim/frame-pacing.ts) submit between 
 ## Getting High to run smoothly
 
 1. Check the adapter label. **Software adapter** means rasterization is using a CPU path. **GPU unavailable** in the timing row means the browser did not provide timestamp queries. These are independent.
-2. Compare **High** at fixed **1080p** and **4K** in the same scene at the same aspect ratio. The latter has four times as many pixels. With reflections enabled, [High](../src/gpu/renderer.ts) uses a half-width, half-height reflection and a 256² wave grid. At 4K, Ultra uses a full-resolution reflection and a 512² grid.
+2. Compare **High** at fixed **1080p** and **4K** in the same scene at the same aspect ratio. The latter has four times as many pixels. With reflections enabled, [High](../src/gpu/renderer.ts) uses a half-width, half-height reflection and a 256² wave grid. At 4K, Ultra uses a full-resolution reflection and a 512² grid. **Performance → Ultra pool reflections → Half size** halves each side of that reflection. On a shared RTX 4090 at 1080p, medians across ten scenes put the reflection pass at 4.5–6.9 ms on Ultra before it filled depth, 2.2–3.2 ms after, and 0.9–1.5 ms at half size. High fell from 1.8–2.5 to 0.9–1.5 ms. The depth fill changed no byte of the picture. Half size changed 0–13% of pixels by more than two levels out of 255.
 3. For interactive viewing, try Auto with a target the display supports. The [resolution governor](../src/sim/performance.ts) can scale Auto dimensions and budget a smaller incoming image for the next blend. Fixed output dimensions stay fixed. Actual FPS depends on the scene, browser and hardware.
 4. If only transitions stutter, compare a longer hold and a cut against a morph. A longer hold gives the worker and staged vertex uploads more time. A cut avoids rendering both worlds together.
 5. For a browser comparison, keep the monitor enabled in both runs. Use the same scene, quality, camera, dimensions, output range and refresh rate. Capture several repeats after assets finish loading. Compare p95 and maximum gaps alongside averages.
@@ -287,6 +289,28 @@ The two compressed runs below each covered 106 draws and 12 morph starts. The fi
 Replay improved in this pair. The first opening was slower, and two later hold frames still took 56.4 and 43.3 ms during the first lap. The first transition exceeded a 60 Hz CPU budget too. A longer real-time hold gives the worker more chances to finish, but uploads, initial program setup and GPU work can still delay presentation. Judge playback on a graphics card with a frame trace.
 
 ## Startup and previews
+
+### A desktop start after preview 36
+
+Compiling shaders takes most of a first visit. The page now loads its [shaders in a file of their own](../src/first-pipelines.ts) and starts compiling when the graphics device is ready, before the app arrives. Each pipeline gets a [module with only the code it uses](../src/gpu/shader-source.ts), and the opening scene's own effects compile beside the shared passes. Before this the first frame built six pipelines one after another. Scene copies, tour copies and search indexes are [built when first read](../src/sim/once.ts). The [instrument editors](../src/ui/instrument-studios.ts), about a quarter of the app, load behind the opening.
+
+Medians of five interleaved visits per build, with quartiles in brackets, on an RTX 4090 in headless Chrome 154 at 1280 × 720. A first visit had an empty browser and driver cache. The laptop rows slow the network to 24 Mbit/s and the processor by four, not the graphics card. The machine was busy with other work and had four cores to give, so compare the columns and not the seconds.
+
+| Milestone | Before | After |
+| --- | ---: | ---: |
+| First visit, app code has run | 1.8 s (1.7–1.9) | 0.7 s (0.5–0.9) |
+| First visit, first frame finished | 39.7 s (34.2–47.0) | 31.0 s (22.4–33.3) |
+| Return visit, first frame finished | 9.0 s (8.8–12.0) | 4.6 s (4.4–6.0) |
+| Laptop, first visit, app code has run | 6.1 s (5.7–6.1) | 2.8 s (2.6–2.8) |
+| Laptop, first visit, first frame finished | 39.8 s (32.6–43.6) | 24.6 s (24.4–35.5) |
+| Laptop, return visit, first frame finished | 14.5 s (10.9–16.2) | 6.4 s (6.1–7.5) |
+| Laptop, first visit, longest main-thread task | 4.5 s | 1.8 s |
+
+Script for a first visit stays at 2.9 MB compressed. About half a megabyte of it no longer holds up the start. Requested textures and buffers peak at 694 MB in both builds, and at 656 MB before the first frame.
+
+Phones, tablets and software adapters start compiling when they did before. An iPhone or iPad still compiles one pass at a time. The [phone test](../tests/mobile-start.test.mjs) requests the same 68.9 and 77.6 MiB for a first frame as before. Phones fetch the instrument editors after the first frame.
+
+### Earlier startup measurements
 
 The [earlier startup measurements](GUIDE.md#measurements-during-development) used Chrome 154 with SwiftShader at 384 × 216. Those single runs preceded the current scene set. First submission moved from 1,049 to 1,107 ms. The first queue completion moved from 13,577 to 11,731 ms and the first twelve material layers from 84,216 to 45,218 ms. Detailed assets finished earlier while initial submission was slightly slower.
 

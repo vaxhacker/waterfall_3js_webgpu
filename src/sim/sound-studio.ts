@@ -154,7 +154,7 @@ export function createStudio(
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
   const nodes = audioNodes(ctx)
-  const { set, gain, filter, oscillator } = nodes
+  const { set, gain, filter, oscillator, slowly } = nodes
   function saturate() {
     const limiter = ctx.createWaveShaper()
     limiter.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.tanh((i / 2048 - 1) * 2) * 0.5)
@@ -218,7 +218,7 @@ export function createStudio(
   wave.connect(brightness)
   function waterStrip(bus: AudioNode) {
     const inlet = gain(1)
-    const foam = filter('lowpass', 5200)
+    const foam = slowly(filter('lowpass', 5200), 'frequency')
     swell.connect(inlet.gain)
     brightness.connect(foam.frequency)
     inlet.connect(foam).connect(bus)
@@ -261,7 +261,7 @@ export function createStudio(
   const metalBank = oscillatorBank(ctx, ({ oscillator, gain, filter }) => {
     const ring = gain(0)
     const carrier = oscillator(620, 'triangle')
-    const resonance = filter('bandpass', metalCenter)
+    const resonance = slowly(filter('bandpass', metalCenter), 'frequency')
     resonance.Q.value = metalDials.defaults.audioMetalFocus
     const sweep = oscillator(metalDials.defaults.audioMetalRate)
     const sweepDepth = gain(metalDials.defaults.audioMetalDepth)

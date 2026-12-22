@@ -1,5 +1,6 @@
 import { audioPresets } from './audio-design'
 import { withLiquid } from './liquids'
+import { once } from './once'
 import type { ReelScene } from './reels'
 import type { Settings } from './settings'
 import type { SlideOptions } from './slides'
@@ -11,6 +12,10 @@ type Patch = Partial<Settings>
 /** Save connections the way the editor does. A mapped range always states its
  * strength, and a connection a shot switches off leaves nothing behind. */
 export function tidyRoutes<T extends Patch>(s: T): T {
+  return s.routes ? tidy({ ...s }) : s
+}
+
+function tidy<T extends Patch>(s: T): T {
   if (!s.routes) return s
   const routes: Partial<Record<string, number>> = s.routes
   const live = <V>(bank: object | undefined) => {
@@ -28,7 +33,7 @@ export function tidyRoutes<T extends Patch>(s: T): T {
   const chainLanes = Object.fromEntries(
     Object.entries(s.chainLanes ?? {}).filter(([key]) => (routes[key] ?? 0) & 16),
   )
-  return { ...s, routeRanges, routeAmounts, chainLanes }
+  return Object.assign(s, { routeRanges, routeAmounts, chainLanes })
 }
 
 export function shoot(base: Patch, tags: string[]) {
@@ -42,28 +47,31 @@ export function shoot(base: Patch, tags: string[]) {
     labels: string[] = [],
   ): ReelScene => {
     const material = patch.liquid ?? base.liquid ?? 'Water'
+    const options = once(() => tidy({
+      ...audioPresets[sound],
+      tempo: audioPresets[sound].audioTempo,
+      ...withLiquid(material),
+      look: 'Ultra photorealistic',
+      intro: 0,
+      zoomRise: 0,
+      foreground: 0,
+      leafFall: 0,
+      path: 'Drift',
+      drift: 0.14,
+      push: 0.05,
+      aperture: 0,
+      ...base,
+      ...patch,
+    }))
     return {
       name,
       description,
       note,
       tags: [...tags, ...labels],
       exit,
-      options: tidyRoutes({
-        ...audioPresets[sound],
-        tempo: audioPresets[sound].audioTempo,
-        ...withLiquid(material),
-        look: 'Ultra photorealistic',
-        intro: 0,
-        zoomRise: 0,
-        foreground: 0,
-        leafFall: 0,
-        path: 'Drift',
-        drift: 0.14,
-        push: 0.05,
-        aperture: 0,
-        ...base,
-        ...patch,
-      }),
+      get options() {
+        return options()
+      },
     }
   }
 }

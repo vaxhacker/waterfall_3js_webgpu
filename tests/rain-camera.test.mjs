@@ -66,7 +66,7 @@ test('artist names find the matching photographs and their tour', () => {
     ['Black Moth Super Rainbow', 2], ['B.M.S.R.', 2], ['Biosphere', 3], ['Geir Jenssen', 3],
     ['#the-rain-camera #lofi #ambient', 8],
   ]) {
-    const hits = m.sceneCatalog.filter(m.sceneFilter(query)).filter((item) => item.group === tour.name)
+    const hits = m.sceneCatalog().filter(m.sceneFilter(query)).filter((item) => item.group === tour.name)
     assert.equal(hits.length, count, query)
     assert.equal(m.searchTours(m.tours, query)[0], tour, query)
   }

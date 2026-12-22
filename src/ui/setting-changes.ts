@@ -7,14 +7,19 @@ import { byPlace } from './setting-tree'
 
 const steps = controls as Readonly<Record<string, readonly unknown[]>>
 
+const digits = (key: Field) => String(steps[key]?.[3] ?? '').split('.')[1]?.length ?? 0
+
 /** A value as its slider shows it, or in full when rounding would hide the
  * difference it is there to explain. */
 function words(key: Field, value: unknown, other: unknown) {
   if (typeof value !== 'number' || typeof other !== 'number') return displayValue(key, value)
-  const digits = String(steps[key]?.[3] ?? '').split('.')[1]?.length ?? 0
-  const short = Number(value.toFixed(digits))
-  return displayValue(key, short === Number(other.toFixed(digits)) ? Number(value.toPrecision(7)) : short)
+  const short = Number(value.toFixed(digits(key)))
+  return displayValue(key, short === Number(other.toFixed(digits(key))) ? Number(value.toPrecision(7)) : short)
 }
+
+/** A value as its slider shows it, for places with room for just that. */
+export const valueText = (key: Field, value: unknown) =>
+  displayValue(key, typeof value === 'number' ? value.toFixed(digits(key)) : value)
 
 /** What changed between two versions of a scene, in words and in the order
  * of the settings tree. */

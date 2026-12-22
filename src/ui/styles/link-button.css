@@ -11,8 +11,8 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: var(--copy-size, 34px);
+  height: var(--copy-size, 34px);
   padding: 0;
   border: var(--ui-stroke);
   border-radius: var(--ui-radius);

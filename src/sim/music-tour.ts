@@ -1,3 +1,4 @@
+import { once } from './once'
 import { macros } from './macros'
 import { MusicAudition } from './music-motion'
 import { afterimage, colourOrgan, juliaGlass, kickTest, type MusicLook } from './music-looks'
@@ -17,22 +18,29 @@ const spheres: MusicLook = {
 function shot(scene: string, look: MusicLook, hold: number, turn: number, art: Partial<Record<Parameter, number>>): Cue {
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error('Unknown music tour scene ' + scene)
-  // Calculate route headroom from the authored shot, including any changes
-  // to the base look's palette, before scaling the routes for full-level hits.
-  const source = Object.assign(preset(index), art, { intro: 0 })
-  const designed = { ...look, picture: { ...look.picture, ...art } }
-  const settings = Object.assign(source, new MusicAudition().apply(source, designed))
-  const at = settings.chainDepth
-  settings.macro1 = at
-  settings.macroMap = [
-    {
-      label: 'Music intensity',
-      targets: [{ key: 'chainDepth', at, home: at, low: 0, high: 100, curve: 1 }],
-    },
-    ...macros(settings).slice(1),
-  ]
+  const resolved = once(() => {
+    // Calculate route headroom from the authored shot, including any changes
+    // to the base look's palette, before scaling the routes for full-level hits.
+    const source = Object.assign(preset(index), art, { intro: 0 })
+    const designed = { ...look, picture: { ...look.picture, ...art } }
+    const settings = Object.assign(source, new MusicAudition().apply(source, designed))
+    const at = settings.chainDepth
+    settings.macro1 = at
+    settings.macroMap = [
+      {
+        label: 'Music intensity',
+        targets: [{ key: 'chainDepth', at, home: at, low: 0, high: 100, curve: 1 }],
+      },
+      ...macros(settings).slice(1),
+    ]
+    return settings
+  })
   return {
-    scene, settings, hold, keepVolume: true, accentWindow: 0.85,
+    scene,
+    get settings() {
+      return resolved()
+    },
+    hold, keepVolume: true, accentWindow: 0.85,
     mode: turn ? 'Cascade morph' : 'Soft morph',
     out: 1.4, in: 1.8, feather: turn ? 86 : 98, warp: turn ? 13 : 3, swirl: turn,
   }
