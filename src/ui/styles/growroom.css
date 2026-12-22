@@ -176,8 +176,6 @@ p {
   color: #bad2bd;
   font: 11px/1.35 system-ui, sans-serif;
 }
-/* Room for one line, so turning the bank off moves nothing below. */
-.tone-study p { min-height: 2.7em; }
 .details p {
   min-height: 17px;
   margin-bottom: 6px;

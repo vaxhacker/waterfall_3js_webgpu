@@ -80,8 +80,7 @@ export class GrowroomStudio extends InstrumentPanel {
     const classic = s.hempForm === 'Classic fans'
     const ink = plantInk(live)
     const tones = (tone: (light: number) => Ink) => Array.from({ length: 11 }, (_, i) => css(tone(i / 10)))
-    const status = !s.foliage ? 'Vegetation is off. The bench still shows the plant.'
-      : !live.hemp ? 'No hemp at 0%. The bench still shows the plant.' : null
+    const bank = !s.foliage ? 'Vegetation off' : !live.hemp ? 'No hemp at 0%' : 'Bank preview'
     const locked = classic ? 'Fixed by Classic fans' : !s.hempFlower && !s.routes.hempFlower ? 'Sheen off · no flowers' : null
     return html`<article aria-label="Growroom">
       <header>
@@ -95,7 +94,7 @@ export class GrowroomStudio extends InstrumentPanel {
       <figure>
         <growroom-view .settings=${live} .running=${this.running}></growroom-view>
         <figcaption>
-          <span><i ?data-lit=${s.foliage}></i>${!s.foliage ? 'Vegetation off' : 'Bank preview'}</span>
+          <span><i ?data-lit=${s.foliage}></i>${bank}</span>
           <span data-tip="The potted plant stays visible even when the bank is empty.">On the bench</span>
         </figcaption>
       </figure>
@@ -110,7 +109,6 @@ export class GrowroomStudio extends InstrumentPanel {
             <tone-strip label="Leaf" .tones=${tones(ink.leaf)}></tone-strip>
             <tone-strip label="Flower" ?inert=${classic} .tones=${tones(ink.bract)}></tone-strip>
             <div class="tones"><span>Shade</span><span>Backlight</span></div>
-            <p>${status}</p>
           </div>
         </section>
         <section class="details" aria-label="Hemp details">
