@@ -308,7 +308,7 @@ export class Lab {
       const { style } = this.canvas
       const { clipPath, maskImage, opacity, filter } = style
       this.restoreCurtain = () => Object.assign(style, { clipPath, maskImage, opacity, filter })
-      this.scrub = new TourScrub(this.budget, this.settings, this.camera.reducedMotion, screen)
+      this.scrub = new TourScrub(this.budget, this.settings, this.camera.reducedMotion, screen, this.miniatures)
       this.audio.holdFrame()
       this.fit?.suspend()
       this.stats.suspend()
@@ -927,11 +927,13 @@ export class Lab {
     try {
       if (this.scrub) {
         this.before = now
-        if (this.scrub.pending) {
+        if (this.scrub.prepare()) {
           const { context, renderer, device, canvas } = this
           if (!context || !renderer || !device || !canvas) return
           const output = context.getCurrentTexture()
-          const frame = this.scrub.draw(renderer, output, device)
+          this.spatial ??= new SpatialDisplay(device)
+          const display = this.spatial.prepare(output, this.budget.limits, this.compact ? 640 : 896)
+          const frame = this.scrub.draw(renderer, output, device, display)
           present(canvas, frame)
           if (this.scrub.screen) present(this.scrub.screen, frame)
           this.submitted(device, now)

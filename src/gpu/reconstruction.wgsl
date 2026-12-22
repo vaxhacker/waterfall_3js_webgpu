@@ -1,7 +1,7 @@
 // One display-resolution pass. Reconstruct from twelve texels of the
 // completed scene. No displaced UV history accumulates on moving spray.
 @group(0) @binding(0) var picture:texture_2d<f32>;
-@group(0) @binding(1) var<uniform> sizeGain:vec4f; // source/destination, detail gain, spare
+@group(0) @binding(1) var<uniform> sizeGain:vec4f; // source/destination, detail gain, scrub preview
 
 @vertex fn spatialVS(@builtin(vertex_index) id:u32)->@builtin(position) vec4f {
   let p=vec2f(f32((id<<1u)&2u),f32(id&2u));
@@ -26,6 +26,8 @@ fn reconstruct(pixel:vec2f)->vec3f{
   let b=texel(center+vec2i(1,0));
   let c=texel(center+vec2i(0,1));
   let d=texel(center+vec2i(1,1));
+  // Four taps during a drag. Playback still resolves all twelve.
+  if(sizeGain.w>0.){return mix(mix(a,b,w.x),mix(c,d,w.x),w.y);}
   let left=mix(texel(center-vec2i(1,0)),texel(center+vec2i(-1,1)),w.y);
   let right=mix(texel(center+vec2i(2,0)),texel(center+vec2i(2,1)),w.y);
   let top=mix(texel(center-vec2i(0,1)),texel(center+vec2i(1,-1)),w.x);

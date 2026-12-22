@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { setImmediate as settled } from 'node:timers/promises'
+import { m, setup, deviceForAudit } from './gpu-commands.mjs'
+
+const tour = {
+  cues: [m.cue('Victoria Falls', 6), m.cue('Blue Until Morning', 6)],
+  loop: true,
+}
+const point = (index, offset) => ({ tour, index, offset })
+
+test('scrub redraws both clocks, reuses the two sides of a cut and leaves the player untouched', async () => {
+  const { device, maps, output, s, renderer, sim } = setup()
+  const terrain = sim.terrain
+  const display = new m.SpatialDisplay(device)
+  const seen = []
+  const worker = {
+    async build(settings) {
+      seen.push(m.fieldKey(settings))
+      return m.prepare(settings, true)
+    },
+  }
+  const budget = new m.DeviceBudget()
+  const scrub = new m.TourScrub(budget, s, false, undefined, worker)
+  const draw = async (index, offset) => {
+    scrub.pending = point(index, offset)
+    for (let i = 0; i < 3 && !scrub.prepare(); i++) await settled()
+    const view = display.prepare(output, budget.limits, 896)
+    assert.deepEqual([view.image.width, view.image.height], [896, 504])
+    scrub.draw(renderer, output, device, view)
+    assert.equal(scrub.pending, undefined)
+    assert.equal(scrub.stage.sim.signalTime, offset)
+    assert.equal(device.log.draws.at(-1)[1], 'spatialFS')
+  }
+  await draw(0, 1.75)
+  const opening = scrub.stage.sim.terrain
+  await draw(0, 6.5)
+  assert.equal(scrub.stage.arriving.sim.signalTime, 0.5)
+  const incoming = scrub.stage.arriving.sim.terrain
+  assert.notEqual(incoming, opening)
+  await draw(1, 1.25)
+  assert.equal(scrub.stage.sim.terrain, incoming)
+  await draw(0, 1.75)
+  assert.equal(scrub.stage.sim.terrain, opening)
+  await draw(0, 6.25)
+  assert.equal(scrub.stage.arriving.sim.terrain, incoming)
+  assert.equal(scrub.stage.arriving.sim.signalTime, 0.25)
+  assert.equal(seen.length, 2)
+  assert.equal(sim.terrain, terrain)
+  assert.equal(sim.signalTime, 0)
+  assert.equal(display.prepare(output, budget.limits), undefined)
+  scrub.destroy()
+  display.destroy()
+  // The parent renderer lazily owns shared grid buffers until it closes.
+  // A second gesture must not retain another set of private targets.
+  const resident = device.log.live
+  const again = new m.TourScrub(budget, s, false)
+  again.pending = point(0, 6.5)
+  assert.ok(again.prepare())
+  again.draw(renderer, output, device)
+  again.destroy()
+  assert.equal(device.log.live, resident)
+  renderer.destroy()
+  maps.destroy()
+  output.destroy()
+  assert.equal(device.log.live, 0)
+})
+
+test('a new pointer sample supersedes a cold seek, Escape drops late worker results', async () => {
+  const jobs = []
+  const worker = {
+    build(settings, signal) {
+      return new Promise(resolve => jobs.push({ settings, signal, resolve }))
+    },
+  }
+  const scrub = new m.TourScrub(new m.DeviceBudget(), m.preset(0), false, undefined, worker)
+  scrub.pending = point(0, 1)
+  assert.equal(scrub.prepare(), false)
+  for (let i = 0; i < 20; i++) {
+    scrub.pending = point(1, i / 10)
+    assert.equal(scrub.prepare(), false)
+  }
+  assert.equal(jobs.length, 1)
+  jobs[0].resolve(m.prepare(jobs[0].settings, true))
+  await settled()
+  assert.equal(scrub.prepare(), false)
+  assert.equal(jobs.length, 2)
+  assert.notEqual(m.fieldKey(jobs[0].settings), m.fieldKey(jobs[1].settings))
+  scrub.pending = point(0, 0.5)
+  assert.equal(scrub.prepare(), true, 'a resident shot need not wait for an unrelated mesh')
+  scrub.destroy()
+  assert.ok(jobs[1].signal.aborted)
+  jobs[1].resolve()
+  await settled()
+  assert.equal(scrub.pending, undefined)
+  assert.equal(scrub.prepare(), false)
+})
+
+test('scrubbing scales portrait and landscape together and respects a stricter device cap', () => {
+  const device = deviceForAudit()
+  const display = new m.SpatialDisplay(device)
+  for (const [w, h, scale, want] of [
+    [2160, 3840, 100, [360, 640]],
+    [3840, 2160, 100, [640, 360]],
+    [960, 540, 50, [480, 270]],
+    [320, 240, 100, undefined],
+  ]) {
+    const output = device.createTexture({ size: [w, h], format: 'rgba16float' })
+    const pass = display.prepare(output, { renderScale: scale, sharpness: 25 }, 640)
+    assert.deepEqual(pass && [pass.image.width, pass.image.height], want)
+    output.destroy()
+  }
+  display.destroy()
+  assert.equal(device.log.live, 0)
+})
+
+test('a blocked worker falls back only for the current target and cannot replay stale work', async () => {
+  let requests = 0
+  const blocked = {
+    async build() {
+      requests++
+      throw Error('workers unavailable')
+    },
+  }
+  const scrub = new m.TourScrub(new m.DeviceBudget(), m.preset(0), false, undefined, blocked)
+  scrub.pending = point(0, 2)
+  assert.equal(scrub.prepare(), false)
+  await settled()
+  scrub.pending = point(1, 1.5)
+  assert.ok(scrub.prepare())
+  assert.equal(scrub.prepared.sample.cue, tour.cues[1])
+  assert.equal(scrub.terrain.recent.size, 1)
+  scrub.pending = point(8, 0)
+  assert.equal(scrub.prepare(), false)
+  assert.equal(scrub.prepared, undefined)
+  assert.equal(requests, 1)
+  scrub.destroy()
+})

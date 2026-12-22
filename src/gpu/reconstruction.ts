@@ -70,8 +70,14 @@ export class SpatialDisplay {
   prepare(
     output: GPUTexture,
     limits: Pick<DeviceLimits, 'renderScale' | 'sharpness'>,
+    previewEdge?: number,
   ): DisplayPass | undefined {
-    const { width, height } = sceneSize(output.width, output.height, limits.renderScale)
+    const size = sceneSize(output.width, output.height, limits.renderScale)
+    // Limit only the scene passes. Keep the presentation texture and the
+    // editor monitor at their original sizes throughout a drag.
+    const scale = previewEdge ? Math.min(1, previewEdge / Math.max(size.width, size.height)) : 1
+    const width = Math.max(1, Math.round(size.width * scale))
+    const height = Math.max(1, Math.round(size.height * scale))
     if (width === output.width && height === output.height) {
       this.clear()
       return
@@ -79,13 +85,15 @@ export class SpatialDisplay {
     const { image, group, pipeline } = this.target(width, height, output.format)
     const ratioX = width / output.width,
       ratioY = height / output.height,
-      gain = limits.sharpness / 100
+      gain = limits.sharpness / 100,
+      preview = previewEdge ? 1 : 0
     if (
       this.data[0] !== Math.fround(ratioX) ||
       this.data[1] !== Math.fround(ratioY) ||
-      this.data[2] !== Math.fround(gain)
+      this.data[2] !== Math.fround(gain) ||
+      this.data[3] !== preview
     ) {
-      this.data.set([ratioX, ratioY, gain, 0])
+      this.data.set([ratioX, ratioY, gain, preview])
       this.device.queue.writeBuffer(this.uniform, 0, this.data)
     }
     return {

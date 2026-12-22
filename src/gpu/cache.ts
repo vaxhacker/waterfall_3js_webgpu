@@ -4,6 +4,10 @@ import { appleMobile } from './mobile-start'
 import { prepare, type LandscapeData } from './preparation'
 import { fieldKey } from './field'
 
+export const landscapeBytes = (value: LandscapeData) =>
+  value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
+  value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0)
+
 type Request = { settings: Settings; key: string; selected: boolean }
 
 // Cache CPU geometry only. Render targets, wave buffers and animation clocks
@@ -20,16 +24,13 @@ export class LandscapeCache {
     return this.cache.has(fieldKey(s))
   }
   private store(key: string, entry: LandscapeData, selected = false) {
-    const size = (value: LandscapeData) =>
-      value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
-      value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0)
-    const bytes = size(entry)
+    const bytes = landscapeBytes(entry)
     // A selected mesh larger than the mobile cache still needs to reach the
     // renderer. Hand it over once instead of rebuilding on the UI thread.
     if (this.cache.has(key) || (bytes > this.limit && !(this.compact && selected))) return
     while (this.cache.size && this.bytes + bytes > this.limit) {
       const oldest = this.cache.keys().next().value!
-      this.bytes -= size(this.cache.get(oldest)!)
+      this.bytes -= landscapeBytes(this.cache.get(oldest)!)
       this.cache.delete(oldest)
     }
     this.bytes += bytes
