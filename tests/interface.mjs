@@ -28,6 +28,7 @@ const { outputFiles } = await build({
    import {instrumentIds,instruments} from './src/ui/instrument-catalog'
    import './src/ui/color-console'
    import './src/ui/studio-window'
+   import './src/ui/scene-glass'
    import './src/ui/instrument-view'
    import './src/ui/encascada/encascada-book'
    import { entries as encyclopediaEntries } from './src/encyclopedia/index'
@@ -341,6 +342,7 @@ try {
   await (await import('./forecast-device.mjs')).checkForecast(page, browser, outputFiles[0].text)
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
+  await (await import('./scene-glass-device.mjs')).checkSceneGlass(page)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
