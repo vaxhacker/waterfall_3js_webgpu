@@ -17,6 +17,8 @@ const river = shoot(
     audioSwell: 26,
     audioCycle: phrase,
     audioMixFallsBass: -9,
+    // Lift the river and the boom together, so the echo stays as clear of the water.
+    audioMixFallsDry: 6,
     audioRoot: 55,
     grain: 4,
     drift: 0.05,
@@ -88,6 +90,7 @@ export const scenes = [
       audioRoar: 22,
       audioSpray: 7,
       audioPanFord: 72,
+      audioMixPanFordDry: 6,
       audioPanFordInterval: 0,
       audioPanFordBars: 8,
       audioPanFordNotes: 1,
