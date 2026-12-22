@@ -135,5 +135,6 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | BAD MATH | Interacting clocks, transients and feedback |
 | Rainmaker | Tilt, bead flow, shell resonance and automatic motion |
 | Sankyoku | Balance the Japanese ensemble and change the interlocking rhythms. |
+| PAN•FORD | [Slow bass phrases](audio/PAN-FORD.md) and a long tail that carries into the next scene |
 
 The [strip catalog](../src/sim/strip-catalog.ts) owns generator levels. The [instrument registry](../src/ui/instrument-catalog.ts) connects Apps to the same controls. [Mixer addresses](../src/ui/mixer-address.ts) determine search paths and the ordered rack. See the [UX principles](UX-PRINCIPLES.md) and [release checklist](release/STUDIO-CHECKLIST.md) for scope and verification.

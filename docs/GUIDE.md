@@ -392,7 +392,7 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 
 ### Hear a long sound
 
-Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up. **Active** shows sources with level above zero, including rests between phrases. Selected and edited sources stay on the desk until you close Mixer. **All** shows the complete set of 26 sources.
+Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up. **Active** shows sources with level above zero, including rests between phrases. Selected and edited sources stay on the desk until you close Mixer. **All** shows every source.
 
 | Starting point | Gesture | Mixer strip |
 | --- | --- | --- |
@@ -407,6 +407,12 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 The original Flowing water loop stays available. River falls, Mühlgraben, Shore wash and Canopy rain download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
 
 To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
+
+### Let a bass note cross the cut
+
+**Apps → PAN•FORD** plays slow bass phrases by itself. Choose **Standing water** for a sustained layer, **Low water dub** for a moving one or **One boom** for a single hit. **Phrase**, **Pace** and **Silence** set how much of each cycle stays empty. The rim of the glass shows where the notes fall.
+
+Its tail keeps ringing when a tour moves on, even into a scene without the instrument. **Clear tail**, pausing and jumping to another cue end it. Play the **Sounding Line** tour to hear one boom cross a cut. See [PAN•FORD](audio/PAN-FORD.md) for the full rules.
 
 ### Mix the channels
 
