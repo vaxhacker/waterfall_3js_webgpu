@@ -10,7 +10,7 @@ export function whitewater(
   wind: AudioNode,
   water: AudioNode,
 ) {
-  const { ctx, gain, filter, oscillator, set } = nodes
+  const { ctx, gain, filter, oscillator, set, slowly, layer } = nodes
   function rounded(type: 'lowpass' | 'highpass', frequency: number) {
     const f = filter(type, frequency)
     f.Q.value = -3.02
@@ -18,8 +18,8 @@ export function whitewater(
   }
 
   const slow = oscillator(0.073)
-  const swell = oscillator(0.239)
-  const ripples = oscillator(0.817)
+  const swell = slowly(oscillator(0.239), 'frequency')
+  const ripples = slowly(oscillator(0.817), 'frequency')
   slow.connect(gain(0.091)).connect(swell.frequency)
   swell.connect(gain(0.38)).connect(ripples.frequency)
   const crest = ctx.createWaveShaper()
@@ -29,17 +29,17 @@ export function whitewater(
   ripples.connect(gain(0.57)).connect(crest)
 
   const roar = gain(0)
-  const bottom = rounded('lowpass', 510)
+  const bottom = slowly(rounded('lowpass', 510), 'frequency')
   const weight = gain(0.91)
-  deep.connect(rounded('highpass', 48)).connect(bottom).connect(weight).connect(roar).connect(water)
+  deep.connect(rounded('highpass', 48)).connect(bottom).connect(weight).connect(roar)
   slow.connect(gain(0.09)).connect(weight.gain)
   swell.connect(gain(0.13)).connect(weight.gain)
   swell.connect(gain(112)).connect(bottom.frequency)
 
   const spray = gain(0)
-  const hiss = rounded('lowpass', 3400)
+  const hiss = slowly(rounded('lowpass', 3400), 'frequency')
   const flurry = gain(0.53)
-  wind.connect(rounded('highpass', 920)).connect(hiss).connect(flurry).connect(spray).connect(water)
+  wind.connect(rounded('highpass', 920)).connect(hiss).connect(flurry).connect(spray)
   crest.connect(gain(0.94)).connect(flurry.gain)
   crest.connect(gain(2300)).connect(hiss.frequency)
 
@@ -48,7 +48,10 @@ export function whitewater(
   const substitute = gain(0.3)
   deep.connect(rounded('highpass', 145)).connect(rounded('lowpass', 3400)).connect(substitute)
 
+  const low = layer([roar, water]), high = layer([spray, water])
   function update(s: AudioDesign, intensity: number) {
+    low(s.audioRoar > 0)
+    high(s.audioSpray > 0)
     const energy = 0.65 + (intensity - 0.65) * (s.audioResponse / 100)
     set(bottom.frequency, 370 + 290 * energy, 0.21)
     set(hiss.frequency, 2450 + 1620 * energy, 0.21)
