@@ -124,6 +124,26 @@ export function loadLimits(): DeviceLimits | undefined {
   }
 }
 
+// Kept apart from the limits. Profiles, Auto fit and lightweight starts
+// replace those, and must leave this choice as the viewer set it.
+export const reflectionsKey = 'cascade.reflections.v1'
+export function loadHalfReflections() {
+  try {
+    return localStorage.getItem(reflectionsKey) === 'half'
+  } catch {
+    return false
+  }
+}
+export function saveHalfReflections(half: boolean) {
+  try {
+    if (half) localStorage.setItem(reflectionsKey, 'half')
+    else localStorage.removeItem(reflectionsKey)
+    return true
+  } catch {
+    return false
+  }
+}
+
 // An explicit lightweight start can only lower the user's previous budget.
 // It never persists without a local gesture, and never travels in scene links.
 export function laptopStart(s: DeviceLimits, mode: string | null = null) {
@@ -176,6 +196,8 @@ export class DeviceBudget {
   private due = Number.NEGATIVE_INFINITY
   private profile: DeviceLimits = unrestricted
   private cache = new WeakMap<Settings, Settings>()
+  /** Draw Ultra's pool reflection at half size. */
+  halfReflections = false
 
   get limits() {
     return this.profile

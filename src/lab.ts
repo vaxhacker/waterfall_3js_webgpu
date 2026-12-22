@@ -44,7 +44,7 @@ import { SceneStills, warmSkipPreview } from './gpu/scene-stills'
 import { FallsAudio } from './sim/sound'
 import { areaResponse, needsArea } from './sim/environmental-acoustics'
 import { AutoFit, readFitHint, saveFitHint } from './sim/auto-fit'
-import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadLimits, unrestricted, type DeviceLimits } from './sim/device-budget'
+import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from './sim/device-budget'
 import { presets, preset, type Settings, type Tool } from './sim/settings'
 
 export class Lab {
@@ -59,6 +59,7 @@ export class Lab {
   readonly budget = new DeviceBudget()
   readonly stage = new Stage(this.budget)
   limitsSaved = true
+  reflectionsSaved = true
   liteStart = false
   fit: AutoFit | undefined
   private measuredScene = -1
@@ -85,6 +86,13 @@ export class Lab {
       this.limitsSaved=true
     } catch {this.limitsSaved=false}
     this.budgetFor(value)
+  }
+  setHalfReflections(half: boolean) {
+    if (this.recordSize) return
+    this.budget.halfReflections = half
+    this.reflectionsSaved = saveHalfReflections(half)
+    this.invalidate()
+    this.onStats()
   }
   recheck() {
     if(this.recordSize) return
@@ -467,6 +475,7 @@ export class Lab {
     if (this.compact) this.opening = mobileStart()
     const recover = this.opening?.begin()
     const saved = loadLimits()
+    this.budget.halfReflections = loadHalfReflections()
     this.handheld = this.compact || touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
       matchMedia('(hover: hover)').matches)
     const lite = recover ? 'ultra' : new URL(location.href).searchParams.get('lite')
@@ -1041,6 +1050,8 @@ export class Lab {
         if (reconstruct) this.spatial ??= new SpatialDisplay(device)
         else this.spatial?.clear()
         const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
+        // Stills, fixed-size recordings and scored tests keep the full reflection.
+        renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
         renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
         this.stage.draw(
           output,

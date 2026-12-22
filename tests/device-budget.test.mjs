@@ -34,6 +34,9 @@ const {
   maxEdges,
   unrestricted,
   validateLimits,
+  loadHalfReflections,
+  saveHalfReflections,
+  reflectionsKey,
   frameSize,
   laptopStart,
   sizes,
@@ -292,6 +295,51 @@ test('Auto fit keeps tuning local and explicit Unrestricted overrides automatic 
     assert.equal(loadLimits(), undefined)
     assert.equal(readFitHint(), undefined)
     assert.equal(saveFitHint(1), false)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original)
+    else delete globalThis.localStorage
+  }
+})
+
+test('half reflections are off until chosen, and limits, Auto fit and scenes never carry the choice', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  const data = new Map()
+  try {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k) => data.get(k) ?? null,
+        setItem: (k, v) => data.set(k, v),
+        removeItem: (k) => data.delete(k),
+      },
+    })
+    const budget = new DeviceBudget()
+    assert.equal(budget.halfReflections, false)
+    for (const value of [undefined, '', 'true', 'full', '{}']) {
+      if (value !== undefined) data.set(reflectionsKey, value)
+      assert.equal(loadHalfReflections(), false)
+    }
+    assert.ok(saveHalfReflections(true))
+    assert.equal(loadHalfReflections(), true)
+    budget.halfReflections = true
+    const scene = { ...preset(0), quality: 'Ultra' }
+    for (const limits of [...fitSteps, ...Object.values(deviceProfiles), laptopStart(unrestricted)]) {
+      budget.limits = limits
+      assert.equal(budget.halfReflections, true)
+      assert.ok(!Object.keys(budget.limits).some((key) => /reflections/i.test(key)))
+      assert.deepEqual(Object.keys(budget.render(scene)), Object.keys(scene))
+    }
+    assert.equal(profileName(unrestricted), 'Unrestricted')
+    assert.ok(saveHalfReflections(false))
+    assert.equal(data.size, 0)
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('storage blocked')
+      },
+    })
+    assert.equal(loadHalfReflections(), false)
+    assert.equal(saveHalfReflections(true), false)
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else delete globalThis.localStorage

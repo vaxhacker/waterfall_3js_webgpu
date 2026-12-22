@@ -816,6 +816,7 @@ class RenderAssets {
   private fanMaps?: GPUTextureView
   private readonly blackCube:GPUTexture
   readonly fallbackCube:GPUTextureView
+  halfReflections = false
   constructor(
     private readonly device: GPUDevice,
     readonly pipelines: ReturnType<typeof makePipelines>,
@@ -1029,6 +1030,10 @@ export class Renderer {
   }
   partner(s: Settings, staged = false, prepared?: LandscapeData) {
     return new Renderer(this.device, FLOAT, this.maps, s, this.assets, this.miniature, staged, prepared)
+  }
+  // Both sides of a blend share one choice.
+  set halfReflections(half: boolean) {
+    this.assets.halfReflections = half
   }
   matches(s: Settings) {
     return (s.foliage ? this.area : this.bareArea) === fieldKey(s)
@@ -1423,10 +1428,12 @@ export class Renderer {
       this.indices = this.assets.grid(n)
     }
   }
-  private setup(w: number, h: number, q: number, reflect: boolean, frozen: boolean) {
+  private setup(w: number, h: number, q: number, reflect: boolean, photo: boolean) {
     // A print can use denser geometry but must keep the exact live wave buffers.
-    if (!frozen || !this.grid) this.waves(q)
-    const div = Math.max(q === 2 ? 1 : q === 0 ? 3 : 2, Math.max(w, h) / 3840)
+    if (!photo || !this.grid) this.waves(q)
+    // Ultra reflects at full size. The viewer can choose half, except in a photo.
+    const full = q === 2 && (photo || !this.assets.halfReflections)
+    const div = Math.max(q === 0 ? 3 : full ? 1 : 2, Math.max(w, h) / 3840)
     const mw = reflect ? Math.ceil(w / div) : 1
     const mh = reflect ? Math.ceil(h / div) : 1
     if (!this.images || w !== this.width || h !== this.height || q !== this.quality) {
@@ -2663,8 +2670,9 @@ export class Renderer {
       const vp = i && batch && film ? film.reference.vp : camera.vp
       // The bed and ridge go down before the foreground. Prime their
       // occluders first, within the geometry budget (reviews/LOW-GPU.md).
+      // The reflection does the same, except on Low.
       const bank = this.banks[i]!
-      const fill = this.miniature || i ? 'skip' : bankFill(q, w * h, this.counts[0]!, camera.camera.fov)
+      const fill = this.miniature || (i && !q) ? 'skip' : bankFill(q, w * h, this.counts[0]!, camera.camera.fov)
       const hidden = bank.project(this.architecture.bounds, s, vp, fill === 'foreground')
       if (fill !== 'skip') this.drawBanks(pass, this.counts[0]!, density, true, variant, bank.depthGaps)
       this.drawBanks(pass, count, density, false, variant, hidden)

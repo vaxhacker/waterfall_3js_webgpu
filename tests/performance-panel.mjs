@@ -157,7 +157,7 @@ export async function checkPerformancePanel(fixture, page, proof = false) {
     assert.equal(await start.count(), 0)
     if (proof) await dialog.screenshot({ path: folder + '/graphics/' + id + '.png' })
     const selects = await dialog.locator('device-limits select').all()
-    assert.equal(selects.length, 6)
+    assert.equal(selects.length, 7)
     for (const [i, select] of selects.entries()) {
       if (i === 0 || proof) await examine(name, select, i === 0 ? 'menus/' + id : null)
       else colors.push({ ...(await select.evaluate(menuPaint)), theme: name })
