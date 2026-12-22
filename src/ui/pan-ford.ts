@@ -18,6 +18,8 @@ const recipes = panFordPresets.map(({ patch, ...preset }) => ({
 }))
 const intervals = figures.map(({ name }) => name)
 
+const waiting = 'Choose Spring to set the time between its repeats.'
+
 class PanFordStudio extends StrikePanel {
   static override styles = [...super.styles, styles]
 
@@ -34,22 +36,27 @@ class PanFordStudio extends StrikePanel {
     }, 120)
   }
 
+  private repeat(key: 'audioPanFordBeats' | 'audioPanFordTime', label: string, idle?: string) {
+    return html`<div class=${idle ? 'idle' : ''}>${this.slider(key, label, undefined, true, idle)}</div>`
+  }
   private tail() {
     const s = this.settings
     const spring = s.audioPanFordTail >= 0.5, synced = s.audioPanFordSync >= 0.5
     const { audioPanFordTail: character, audioPanFordSync: sync } = panFord.advice
     return html`<knob-bay class="tail" heading="Tail">
-      <choice-rail slot="tools" data-setting="audioPanFordTail" label="Tail character" .hint=${character}
-        .options=${tails} .value=${spring ? 1 : 0}
-        @choose=${(e: CustomEvent<number>) => this.tune({ audioPanFordTail: e.detail })}></choice-rail>
       ${this.dial('audioPanFordTailDecay', 'Decay')}
       ${this.dial('audioPanFordDamp', 'Damping')}
-      ${this.slider(synced ? 'audioPanFordBeats' : 'audioPanFordTime', 'Return', undefined, true,
-        spring ? undefined : 'Choose Spring to set the time between its repeats.')}
+      ${this.repeat('audioPanFordBeats', 'Return beats', !spring ? waiting : synced ? undefined : 'Switch on Bar sync to use this setting.')}
+      ${this.repeat('audioPanFordTime', 'Return time', !spring ? waiting : synced ? 'Switch off Bar sync to use this setting.' : undefined)}
       <div class="switches">
-        <button type="button" aria-pressed=${synced} ?disabled=${!spring} data-setting="audioPanFordSync"
+        <div><choice-rail data-setting="audioPanFordTail" label="Tail character" .hint=${character}
+          .options=${tails} .value=${spring ? 1 : 0}
+          @choose=${(e: CustomEvent<number>) => this.tune({ audioPanFordTail: e.detail })}></choice-rail>
+          ${this.routing('audioPanFordTail')}</div>
+        <div><button type="button" aria-label="Bar sync" aria-pressed=${synced} data-setting="audioPanFordSync"
           data-tip=${sync} aria-description=${sync}
           @click=${() => this.tune({ audioPanFordSync: synced ? 0 : 1 })}><i aria-hidden="true"></i>Bar sync</button>
+          ${this.routing('audioPanFordSync')}</div>
         <button type="button" ?disabled=${!this.running}
           data-tip="Let every ringing tail fall silent now. Settings stay as they are."
           @click=${() => emit(this, 'clear-tail', undefined)}>Clear tail</button>

@@ -130,7 +130,8 @@ export function tailKernel(rate: number, initial: TailShape, longest: number) {
         let shared = 0, l = 0, r = 0
         for (let j = 0; j < 8; j++) {
           const line = lines[j]!
-          const x = read(line.buffer, line.back += line.step, write)
+          line.back += line.step
+          const x = read(line.buffer, line.back, write)
           line.low += (x - line.low) * loss
           line.out = line.low * line.pass
           shared += line.out

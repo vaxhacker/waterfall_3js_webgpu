@@ -15,8 +15,13 @@ export class ChoiceRail extends LitElement {
   declare label: string
   declare hint?: string
 
+  protected override willUpdate() {
+    this.role = 'group'
+    this.ariaLabel = this.label
+    this.setAttribute('aria-description', this.hint ?? '')
+  }
   protected override render() {
-    return html`<div role="group" aria-label=${this.label} aria-description=${this.hint ?? ''} data-tip=${this.hint ?? ''}>
+    return html`<div data-tip=${this.hint ?? ''}>
       ${this.options.map((name, i) => html`<button type="button" aria-pressed=${i === this.value}
         @click=${() => { if (i !== this.value) emit(this, 'choose', i) }}>${name}</button>`)}
     </div>`

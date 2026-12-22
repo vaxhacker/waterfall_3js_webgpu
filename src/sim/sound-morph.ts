@@ -276,6 +276,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private get leadSeat() {
     return this.seats[this.voices[0] === this.lead ? 0 : 1]
   }
+  /** Tails being played or still ringing. */
+  get tailCount() {
+    return this.tails.count
+  }
   /** Let the tail go now, on purpose. */
   readonly clearTail = () => this.tails.clear()
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {

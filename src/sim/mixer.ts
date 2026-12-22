@@ -388,7 +388,8 @@ export function createMixer(
       if (taps[id] !== strip.output) return taps[id]
       const both = gain(1)
       strip.output.connect(both)
-      return taps[id] = both
+      taps[id] = both
+      return both
     },
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},

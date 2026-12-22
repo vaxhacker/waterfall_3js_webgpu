@@ -37,9 +37,10 @@ const ink: Readonly<Record<string, string>> = {
   'Ï':'M1 -1L1 -1M5 -1L5 -1M3 1L2 10',
   'É':'M4 -1L6 -2M6 1L1 1L0 10L6 9M1 6L5 5',
   '∞':'M9 5C15 -4 21 1 17 8C13 14 6 -1 2 1C-3 4 1 17 9 5',
+  '•':'M3 4C1 5 2 7 4 6C6 5 4 3 3 4',
   ' ':'',
 }
-const advance: Readonly<Record<string, number>> = { I:5, 'Ï':8, '∞':21, L:9, M:12, W:14, 1:7, ' ':5 }
+const advance: Readonly<Record<string, number>> = { I:5, 'Ï':8, '∞':21, '•':7, L:9, M:12, W:14, 1:7, ' ':5 }
 const rise = [0, -0.3, 0.45, -0.1, 0.2, -0.5]
 
 // Cache one static path per label. Meter updates never rebuild the lettering.

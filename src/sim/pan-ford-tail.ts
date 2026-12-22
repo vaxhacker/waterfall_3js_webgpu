@@ -50,7 +50,10 @@ function network(input: AudioNode, output: AudioNode, initial: TailShape) {
   async function start() {
     try {
       let module = modules.get(ctx)
-      if (!module) modules.set(ctx, module = install(ctx))
+      if (!module) {
+        module = install(ctx)
+        modules.set(ctx, module)
+      }
       await module
       if (closed || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, tailProcessor, {
