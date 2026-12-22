@@ -21,17 +21,6 @@ import { waterfrontTerrain } from '../sim/waterfront'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
-// Scans share one indexed vertex buffer. Each instance supplies a 3x4 affine
-// transform and material data, for the sun, primary and reflection passes.
-export const instanceLayout: GPUVertexBufferLayout = {
-  arrayStride: 64,
-  stepMode: 'instance',
-  attributes: Array.from({ length: 4 }, (_, i) => ({
-    shaderLocation: 3 + i,
-    format: 'float32x4',
-    offset: 16 * i,
-  })),
-}
 export const fieldKey = (s: Settings) =>
   [
     s.region,

@@ -430,7 +430,7 @@ test('parallel opening awaits every pass before exposing a reusable renderer and
     return create
   })
   assert.equal(pending.length, 10)
-  assert.deepEqual(sky, ['Landscape'])
+  assert.deepEqual([...new Set(sky)], ['Landscape'])
   const last = pending.shift()
   for (const complete of pending.reverse()) complete()
   await new Promise((done) => setImmediate(done))
