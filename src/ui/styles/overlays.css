@@ -167,3 +167,13 @@ kbd {
   color: var(--aqua);
   text-decoration-color: currentColor;
 }
+/* Above every window, whose title and search are at the top, and above the
+   dock and its hint. */
+toast-stack {
+  position: absolute;
+  z-index: 7;
+  bottom: calc(var(--edge) + 128px);
+  left: 50%;
+  width: min(390px, 100vw - 2 * var(--edge));
+  transform: translateX(-50%);
+}

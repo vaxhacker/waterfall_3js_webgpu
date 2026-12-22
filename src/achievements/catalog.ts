@@ -1,0 +1,254 @@
+import type { AppId } from '../ui/app-directory'
+import { balls, regions } from '../sim/settings'
+import { craftNames } from './crafts'
+
+/** Things a person can do any number of times. Each one is recorded where the
+ * app carries it out, never from a scene, a tour or automation. */
+export const deeds = [
+  'splash', 'skip', 'good-stone', 'quench', 'picture', 'photo', 'clip', 'mix', 'tour-end', 'route', 'sound', 'minute',
+  'late', 'still', 'dry', 'all-ice', 'ceiling', 'duck-dive', 'toast',
+] as const
+export type Deed = (typeof deeds)[number]
+
+/** Things that only count once each. */
+export const shelves = ['scene', 'region', 'app', 'setting', 'object', 'tour', 'day', 'postcard', 'style'] as const
+export type Shelf = (typeof shelves)[number]
+
+/** The best single attempt. */
+export const feats = [
+  'skips', 'moonSkips', 'heavySkips', 'gateSeconds', 'cues', 'moves', 'transitions', 'tourMinutes', 'photoWidth', 'clipSeconds',
+  ...craftNames,
+] as const
+export type Feat = (typeof feats)[number]
+
+export type Goal =
+  | { readonly count: Deed; readonly goal: number }
+  | { readonly collect: Shelf; readonly goal: number; readonly of?: readonly string[] }
+  | { readonly best: Feat; readonly goal: number }
+  /** Unlock this many others, or all of them. */
+  | { readonly earn: number | 'rest' }
+
+export const categories = [
+  'Water', 'Stones', 'Light', 'Color', 'Sound', 'Motion', 'Building', 'Directing', 'Pictures', 'Exploring', 'Patience', 'Collecting',
+] as const
+export type Category = (typeof categories)[number]
+
+/** Also how hard it is: a hook, a first success, a skill, and mastery. */
+export const sizes = { Drip: 5, Stream: 15, Torrent: 40, Cataract: 100 } as const
+export type Size = keyof typeof sizes
+
+export interface Achievement {
+  readonly id: string
+  readonly title: string
+  /** What to do. A secret shows this only once it is done. */
+  readonly task: string
+  /** The reward for doing it. */
+  readonly lore: string
+  readonly category: Category
+  readonly size: Size
+  readonly tags: readonly string[]
+  readonly goal: Goal
+  /** The app whose drawing goes on the medal. */
+  readonly art: AppId
+  readonly secret?: true
+}
+
+const once = (count: Deed): Goal => ({ count, goal: 1 })
+const all = (collect: Shelf, of: readonly string[]): Goal => ({ collect, goal: of.length, of })
+
+/** Ids are saved in people's browsers. Change anything else, but never an id. */
+export const achievements: readonly Achievement[] = [
+  // A few to start with
+  { id: 'first-splash', title: 'Getting Your Feet Wet', category: 'Water', size: 'Drip', tags: ['first steps'], art: 'splash',
+    goal: once('splash'), task: 'Toss some water with Splash.',
+    lore: 'The Waterfall Co. visitor log has one column for name and one for how wet. Yours is the first entry to need both.' },
+  { id: 'first-skip', title: 'Flat Rock Theory', category: 'Stones', size: 'Drip', tags: ['first steps'], art: 'skip',
+    goal: once('skip'), task: 'Throw a stone with Skip.',
+    lore: 'Every good stone on this beach has been thrown before. The river brings them back overnight.' },
+  { id: 'sound', title: 'White Noise Machine', category: 'Sound', size: 'Drip', tags: ['first steps'], art: 'falls',
+    goal: once('sound'), task: 'Turn the sound on.',
+    lore: 'It was never silent. You were just standing on the wrong side of the glass.' },
+  { id: 'picture', title: 'Wish You Were Here', category: 'Pictures', size: 'Drip', tags: ['first steps'], art: 'darkroom',
+    goal: once('picture'), task: 'Save or copy a picture.',
+    lore: 'The postcard rack in the lobby squeaks when it turns. Yours is on the third side.' },
+  { id: 'settings-10', title: 'Which One Is This?', category: 'Building', size: 'Drip', tags: ['first steps', 'settings'], art: 'designer',
+    goal: { collect: 'setting', goal: 10 }, task: 'Change 10 different settings.',
+    lore: 'The first engineers left the dials unlabeled so that people would be polite to them.' },
+  { id: 'scenes-10', title: 'Day Tripper', category: 'Exploring', size: 'Drip', tags: ['first steps', 'scenes'], art: 'skybox',
+    goal: { collect: 'scene', goal: 10 }, task: 'Visit 10 scenes.',
+    lore: 'Ten stamps in the passport. The clerk uses blue ink, and it always runs.' },
+  { id: 'apps-5', title: 'Just Browsing', category: 'Exploring', size: 'Drip', tags: ['first steps', 'apps'], art: 'interface',
+    goal: { collect: 'app', goal: 5 }, task: 'Open 5 different apps.',
+    lore: 'The shop floor is open until late. Please do not lean on the oscillators.' },
+  // Finding your way
+  { id: 'skips-10', title: 'Ten Rings on the Water', category: 'Stones', size: 'Stream', tags: ['skill'], art: 'skip',
+    goal: { best: 'skips', goal: 10 }, task: 'Make one stone skip 10 times.',
+    lore: 'Ten rings, evenly spaced. The herons gave it a respectful silence.' },
+  { id: 'quench', title: 'Hiss', category: 'Water', size: 'Stream', tags: ['fire', 'objects'], art: 'campfire',
+    goal: once('quench'), task: 'Heat the stick in the campfire until it glows, then put it in the pool.',
+    lore: 'The stick has been in the fire and in the pool more times than anyone. It prefers not to compare them.' },
+  { id: 'route', title: 'Hands Free', category: 'Motion', size: 'Stream', tags: ['modulation'], art: 'lfo',
+    goal: once('route'), task: 'Connect an LFO or the sidechain to a setting.',
+    lore: 'The first patch cable at the works was a length of garden hose. It carried the signal, eventually.' },
+  { id: 'mix', title: 'Confluence', category: 'Building', size: 'Stream', tags: ['scenes'], art: 'mixer',
+    goal: once('mix'), task: 'Blend two scenes with the A/B mix and keep the result.',
+    lore: 'Where two rivers meet you can see the join for miles. Then one morning you cannot.' },
+  { id: 'tour-end', title: 'Stayed for the Credits', category: 'Directing', size: 'Stream', tags: ['tours'], art: 'timeline',
+    goal: once('tour-end'), task: 'Reach the end of a tour with Loop off.',
+    lore: 'After the last name there is one more drop. You have to be in the room to hear it.' },
+  { id: 'photo', title: 'Hold Very Still', category: 'Pictures', size: 'Stream', tags: ['camera'], art: 'lens',
+    goal: once('photo'), task: 'Develop a picture in Photo.',
+    lore: 'The first photograph of this waterfall took nine minutes. The waterfall is the blurry one.' },
+  { id: 'clip', title: 'Moving Pictures', category: 'Pictures', size: 'Stream', tags: ['video'], art: 'saver',
+    goal: once('clip'), task: 'Record a video.',
+    lore: 'The audience at the first screening moved their shoes out of the way.' },
+  { id: 'scenes-50', title: 'Seasoned Wanderer', category: 'Exploring', size: 'Stream', tags: ['scenes'], art: 'skybox',
+    goal: { collect: 'scene', goal: 50 }, task: 'Visit 50 scenes.',
+    lore: 'You begin to notice the same frog. It does not seem surprised to see you.' },
+  { id: 'minutes-60', title: 'Golden Hour', category: 'Patience', size: 'Stream', tags: ['time'], art: 'orbita',
+    goal: { count: 'minute', goal: 60 }, task: 'Spend an hour with the water running.',
+    lore: 'An hour of this river would fill a small lake. Look behind you.' },
+
+  // Mastery. Goals in one scene count only what a person adds to it.
+  { id: 'skips-16', title: 'As Far as the Eye Can See', category: 'Stones', size: 'Torrent', tags: ['skill'], art: 'skip',
+    goal: { best: 'skips', goal: 16 }, task: 'Make one stone skip 16 times, as many as any stone can.',
+    lore: 'The house record was eleven, set by a groundskeeper who swore the stone was still going when they left. They have been told.' },
+  { id: 'moon-skips', title: 'Sea of Tranquility', category: 'Stones', size: 'Cataract', tags: ['skill', 'science'], art: 'apollo',
+    goal: { best: 'moonSkips', goal: 8 }, task: 'Make one stone skip 8 times in gravity no stronger than the Moon’s. Release height and throw speed both matter.',
+    lore: 'Mission rules did not mention stones. Mission rules were amended.' },
+  { id: 'heavy-skips', title: 'Jovian Shoreline', category: 'Stones', size: 'Cataract', tags: ['skill', 'science'], art: 'gallium',
+    goal: { best: 'heavySkips', goal: 12 }, task: 'Make one stone skip 12 times in gravity of 20 m/s² or more.',
+    lore: 'On a heavy world the stone wants to go home. Convince it to take the long way.' },
+  { id: 'stones-25', title: 'Never the Same Stone', category: 'Stones', size: 'Torrent', tags: ['skill'], art: 'skip',
+    goal: { count: 'good-stone', goal: 25 }, task: 'Throw 25 stones that each skip 12 times or more.',
+    lore: 'Anyone can do it once. The herons have started bringing their families.' },
+  { id: 'liquids', title: 'Cocktail Hour', category: 'Water', size: 'Torrent', tags: ['liquids'], art: 'liquid',
+    goal: { best: 'liquids', goal: 3 }, task: 'Add 3 more liquids to the falls of one scene.',
+    lore: 'Shaken by the drop, stirred by the pool. The bartender asks only that you do not name it after them.' },
+  { id: 'gate', title: 'Steady as She Flows', category: 'Water', size: 'Cataract', tags: ['dam', 'science', 'skill'], art: 'headworks',
+    goal: { best: 'gateSeconds', goal: 30 }, task: 'With HEADWORKS running and a flow rate of at least 16 m³/s, size the intake and its gate so that the reservoir holds within 10 cm of 1 m for 30 seconds.',
+    lore: 'For half a minute the needle did not move. Somebody in the control room took a photograph of the needle.' },
+  { id: 'every-object', title: 'Lost Property', category: 'Water', size: 'Torrent', tags: ['objects', 'collector'], art: 'drop',
+    goal: all('object', balls), task: 'Throw in every kind of object, from the cork to the oil drum.',
+    lore: 'There is a shelf at the bottom of the pool with a neat label for each item. No one has asked who writes the labels.' },
+  { id: 'lamps', title: 'Three-Point Landing', category: 'Light', size: 'Torrent', tags: ['lamps'], art: 'beamz',
+    goal: { best: 'lamps', goal: 3 }, task: 'Light a dark set with the key, fill and rim lamps in three clearly different colors.',
+    lore: 'Key, fill, rim. The gaffer says the fourth light is the one you leave on for the night watch.' },
+  { id: 'transits', title: 'Two Beads on the Sun', category: 'Light', size: 'Cataract', tags: ['sky', 'science'], art: 'orrery',
+    goal: { best: 'transits', goal: 1 }, task: 'In Orrery, put the Moon and the planet in front of the sun at once, side by side, each entirely inside its disc and above the horizon.',
+    lore: 'The almanac gives the next one in the year 69163. The almanac does not know about you.' },
+  { id: 'bands', title: 'A Full Box of Crayons', category: 'Color', size: 'Torrent', tags: ['grading'], art: 'color',
+    goal: { best: 'bands', goal: 6 }, task: 'Grade 6 more hue bands of one scene in K0LORS.',
+    lore: 'The lab found its first sunset in the tin. It was under the green, where nobody had looked.' },
+  { id: 'materials', title: 'Paint by Numbers', category: 'Color', size: 'Torrent', tags: ['grading', 'materials'], art: 'textures',
+    goal: { best: 'materials', goal: 6 }, task: 'Adjust the color of 6 more materials in one scene.',
+    lore: 'Rock, leaf, foam, sky. The numbers were only ever there so that you would have something to ignore.' },
+  { id: 'sources', title: 'Full Orchestra', category: 'Sound', size: 'Torrent', tags: ['music', 'mixer'], art: 'choir',
+    goal: { best: 'sources', goal: 6 }, task: 'Bring in 6 more sound sources in one scene with the sound on.',
+    lore: 'The waterfall was here first, so it gets the solo. The others tune to it.' },
+  { id: 'strips', title: 'Front of House', category: 'Sound', size: 'Torrent', tags: ['music', 'mixer'], art: 'mixer',
+    goal: { best: 'strips', goal: 10 }, task: 'Set the level, pan or sends of 10 mixer channels in one scene.',
+    lore: 'The best seat is behind the desk, with a cold tea and a pencil that has been chewed by three generations of engineers.' },
+  { id: 'listeners', title: 'The Water Is Listening', category: 'Sound', size: 'Cataract', tags: ['music', 'modulation'], art: 'input',
+    goal: { best: 'listeners', goal: 6 }, task: 'Connect an input and let its sidechain move 6 more settings in one scene.',
+    lore: 'Clap once. Now watch the far bank. It heard you, and it is thinking about what to say.' },
+  { id: 'routes', title: 'Spaghetti Junction', category: 'Motion', size: 'Torrent', tags: ['modulation'], art: 'lfo',
+    goal: { best: 'routes', goal: 20 }, task: 'Put 20 more settings of one scene under LFO or sidechain control.',
+    lore: 'Pull any one cable and a light goes out somewhere. Nobody has yet found out where.' },
+  { id: 'oscillators', title: 'Four Clocks, One Wall', category: 'Motion', size: 'Torrent', tags: ['modulation'], art: 'orbita',
+    goal: { best: 'oscillators', goal: 3 }, task: 'Use all four LFOs in one scene, each moving at least 3 settings.',
+    lore: 'None of them agree. Every few hours they all strike at once, and the building holds its breath.' },
+  { id: 'stacked', title: 'Too Many Cooks', category: 'Motion', size: 'Cataract', tags: ['modulation'], art: 'sensor',
+    goal: { best: 'stacked', goal: 1 }, task: 'Drive a single setting with all four LFOs and the sidechain.',
+    lore: 'Five hands on one tap. Somehow the bath is perfect.' },
+  { id: 'changes-50', title: 'Ship of Theseus', category: 'Building', size: 'Torrent', tags: ['settings'], art: 'designer',
+    goal: { best: 'changes', goal: 50 }, task: 'Change 50 settings of one scene by hand.',
+    lore: 'Every plank has been replaced. The river still answers to its old name, out of politeness.' },
+  { id: 'changes-150', title: 'From Bedrock', category: 'Building', size: 'Cataract', tags: ['settings'], art: 'headworks',
+    goal: { best: 'changes', goal: 150 }, task: 'Change 150 settings of one scene by hand.',
+    lore: 'You did not find this waterfall. The surveyors will say you did. Let them.' },
+  { id: 'settings-250', title: 'Chief of Works', category: 'Building', size: 'Cataract', tags: ['settings'], art: 'headworks',
+    goal: { collect: 'setting', goal: 250 }, task: 'Change 250 different settings, in any scenes.',
+    lore: 'The office comes with a brass key, a red telephone and a window you may not open while the gate is moving.' },
+  { id: 'macros', title: 'One Finger, Whole River', category: 'Building', size: 'Cataract', tags: ['macros', 'settings'], art: 'grip',
+    goal: { best: 'macros', goal: 3 }, task: 'Add 8 or more settings to each of 3 macros in one scene.',
+    lore: 'The old crew needed nine people and a whistle. The whistle is in a drawer, in case.' },
+  { id: 'cues', title: 'Director’s Cut', category: 'Directing', size: 'Torrent', tags: ['tours'], art: 'timeline',
+    goal: { best: 'cues', goal: 8 }, task: 'Save a tour with 8 stops of your own.',
+    lore: 'The projectionist keeps every reel. Yours is filed under “Water, various”.' },
+  { id: 'moves', title: 'Second Unit', category: 'Directing', size: 'Torrent', tags: ['tours', 'camera'], art: 'grip',
+    goal: { best: 'moves', goal: 6 }, task: 'Save a tour with a camera move at 6 of your own stops.',
+    lore: 'The crane operator has not come down since Tuesday. Lunch goes up in a basket.' },
+  { id: 'transitions', title: 'Match on Action', category: 'Directing', size: 'Cataract', tags: ['tours'], art: 'julia',
+    goal: { best: 'transitions', goal: 6 }, task: 'Save a tour whose own stops use 6 different transitions.',
+    lore: 'A door closes in one valley and opens in another. If you did it right, nobody asks about the door.' },
+  { id: 'feature', title: 'Feature Length', category: 'Directing', size: 'Cataract', tags: ['tours', 'time'], art: 'saver',
+    goal: { best: 'tourMinutes', goal: 5 }, task: 'Save a tour with at least 5 minutes of your own stops, none held longer than 15 seconds.',
+    lore: 'There is an intermission. The ice cream is waterfall flavored, which is to say, cold.' },
+  { id: 'tours-25', title: 'Follow the Umbrella', category: 'Directing', size: 'Torrent', tags: ['tours', 'collector'], art: 'timeline',
+    goal: { collect: 'tour', goal: 25 }, task: 'Start 25 different tours.',
+    lore: 'The guide holds the umbrella up so that you can find them. It has never once been open.' },
+  { id: 'grand-format', title: 'Every Last Drop', category: 'Pictures', size: 'Torrent', tags: ['camera'], art: 'lens',
+    goal: { best: 'photoWidth', goal: 7680 }, task: 'Develop a photo at least 7,680 pixels wide.',
+    lore: 'Hang it on the wall and stand close. There is a small person on the far bank, waving. That was not in the scene.' },
+  { id: 'long-take', title: 'One Take', category: 'Pictures', size: 'Torrent', tags: ['video'], art: 'saver',
+    goal: { best: 'clipSeconds', goal: 60 }, task: 'Record a video at least a minute long.',
+    lore: 'The slate says take one. Nobody can find the slate for take two.' },
+  { id: 'postcards', title: 'The Whole Rack', category: 'Pictures', size: 'Cataract', tags: ['camera', 'collector'], art: 'darkroom',
+    goal: all('postcard', regions), task: 'Take a picture in every region.',
+    lore: 'Fourteen postcards, one for each pocket on the rack. It has stopped squeaking.' },
+  { id: 'looks', title: 'House Styles', category: 'Pictures', size: 'Cataract', tags: ['camera', 'textures', 'collector'], art: 'textures',
+    goal: { collect: 'style', goal: 12 }, task: 'Take pictures in 12 different texture modes.',
+    lore: 'Twelve painters were given the same river. Eleven complained that it would not sit still.' },
+  { id: 'every-region', title: 'All Points of the Compass', category: 'Exploring', size: 'Torrent', tags: ['scenes', 'collector'], art: 'orrery',
+    goal: all('region', regions), task: 'Visit a scene in every region, from the cedar ravine to outer space.',
+    lore: 'The survey office had one blank space left on its map. They had been saving it for lunch.' },
+  { id: 'scenes-200', title: 'The Long Way Down', category: 'Exploring', size: 'Torrent', tags: ['scenes', 'collector'], art: 'skybox',
+    goal: { collect: 'scene', goal: 200 }, task: 'Visit 200 scenes.',
+    lore: 'Laid end to end, the falls you have seen would reach the control room. Somebody there has laid them end to end.' },
+  { id: 'scenes-450', title: 'Nothing Left on the Map', category: 'Exploring', size: 'Cataract', tags: ['scenes', 'collector'], art: 'skybox',
+    goal: { collect: 'scene', goal: 450 }, task: 'Visit 450 scenes.',
+    lore: 'The cartographer has put down the pen and is looking at you with something like alarm.' },
+  { id: 'apps-all', title: 'Master Key', category: 'Exploring', size: 'Cataract', tags: ['apps', 'collector'], art: 'interface',
+    goal: { collect: 'app', goal: 65 }, task: 'Open 65 different apps.',
+    lore: 'It opens every door but one. That one is a painting of a door.' },
+  { id: 'minutes-600', title: 'Slow Erosion', category: 'Patience', size: 'Cataract', tags: ['time'], art: 'orbita',
+    goal: { count: 'minute', goal: 600 }, task: 'Spend 10 hours with the water running.',
+    lore: 'In that time the falls have moved upstream by less than the width of a hair. They noticed you waiting.' },
+  { id: 'days-30', title: 'Regular', category: 'Patience', size: 'Cataract', tags: ['time'], art: 'orbita',
+    goal: { collect: 'day', goal: 30 }, task: 'Come back on 30 different days.',
+    lore: 'Your bench has a small brass plate now. It says “Reserved”, and it means you.' },
+  { id: 'earn-25', title: 'Trophy Cabinet', category: 'Collecting', size: 'Torrent', tags: ['collector'], art: 'achievements',
+    goal: { earn: 25 }, task: 'Unlock 25 achievements.',
+    lore: 'The cabinet is oak, the glass is new, and the bottom shelf is kept empty for floods.' },
+  { id: 'earn-all', title: 'Keeper of the Falls', category: 'Collecting', size: 'Cataract', tags: ['collector'], art: 'achievements',
+    goal: { earn: 'rest' }, task: 'Unlock every other achievement.',
+    lore: 'There has always been a keeper. The coat fits. The lantern is by the door, and it is already lit.' },
+
+  // Secrets. The name and the task stay hidden until they are earned.
+  { id: 'dry', title: 'Who Turned That Off?', category: 'Water', size: 'Stream', tags: ['science'], art: 'headworks', secret: true,
+    goal: once('dry'), task: 'Set the flow rate to zero.',
+    lore: 'Once, long ago, ice held back a great river overnight and people woke because it was quiet. They walked out on the bed to look for lost things.' },
+  { id: 'ceiling', title: 'Wet Ceiling', category: 'Water', size: 'Stream', tags: ['chance'], art: 'grip', secret: true,
+    goal: once('ceiling'), task: 'Splash or pour with the world upside down.',
+    lore: 'The tenants upstairs have complained. There are no tenants upstairs.' },
+  { id: 'all-ice', title: 'The River Stands Up', category: 'Water', size: 'Stream', tags: ['science'], art: 'forecast', secret: true,
+    goal: once('all-ice'), task: 'Freeze all of the falls.',
+    lore: 'Put your ear against it. Somewhere inside, it is still going.' },
+  { id: 'duck-dive', title: 'Quack', category: 'Water', size: 'Stream', tags: ['objects'], art: 'drop', secret: true,
+    goal: once('duck-dive'), task: 'Throw in a rubber duck.',
+    lore: 'It has gone over every waterfall in the library and has never once stopped smiling.' },
+  { id: 'late', title: 'Night Shift', category: 'Patience', size: 'Stream', tags: ['time'], art: 'orrery', secret: true,
+    goal: once('late'), task: 'Watch the water between midnight and 4 in the morning.',
+    lore: 'The kettle is on the left. If the lights go out, wait. They come back when the river is ready.' },
+  { id: 'still', title: 'Hypnotized', category: 'Patience', size: 'Torrent', tags: ['time'], art: 'orbita', secret: true,
+    goal: once('still'), task: 'Watch for 5 minutes without touching anything.',
+    lore: 'You did nothing at all, and did it well. The frog has moved a little closer.' },
+  { id: 'toast', title: 'Ooh, What’s This?', category: 'Collecting', size: 'Drip', tags: ['chance'], art: 'achievements', secret: true,
+    goal: once('toast'), task: 'Open an achievement from its notice.',
+    lore: 'An achievement for looking at an achievement. The committee voted on it twice and gave itself one, too.' },
+]
+
+export const achievementById: ReadonlyMap<string, Achievement> = new Map(achievements.map((item) => [item.id, item]))
+/** Everything there is to collect, in litres. */
+export const capacity = achievements.reduce((sum, { size }) => sum + sizes[size], 0)

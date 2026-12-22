@@ -39,6 +39,12 @@ import { LoadedScenes } from './ui/loaded-scenes'
 import { revealSetting } from './ui/reveal'
 import './ui/studio-launch'
 import './ui/settings-explorer'
+import { AchievementWatch } from './achievements/watch'
+import type { Achievement } from './achievements/catalog'
+import type { AchievementsBrowser } from './ui/achievements-browser'
+import './ui/achievement-notice'
+import './ui/toast-stack'
+import type { ToastStack } from './ui/toast-stack'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
@@ -157,6 +163,31 @@ export class CascadeLab extends LitElement {
  private readonly requestPicture = (event: Event) => {
    this.pictures.request((event as CustomEvent<PictureRequest>).detail)
  }
+  private readonly achievements = new AchievementWatch(this, () => this.lab.ready && !this.lab.sim.paused, () => {
+    const { lab } = this
+    if (!lab.ready || this.tour || this.track.active || this.presenting) return
+    return {
+      now: this.editable, loaded: this.loadedScene,
+      live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
+    }
+  })
+  private readonly celebrate = (event: Event) => {
+    if (this.achievements.progress.quiet) return
+    const toasts = this.renderRoot.querySelector<ToastStack>('toast-stack')
+    for (const item of (event as CustomEvent<readonly Achievement[]>).detail)
+      toasts?.show({ id: item.id, content: html`<achievement-notice .item=${item}></achievement-notice>` })
+  }
+  private async showAchievement(id: string) {
+    this.achievements.did('toast')
+    await this.openInstrument('achievements')
+    const view = this.renderRoot.querySelector<LitElement>('#achievements instrument-view')
+    await view?.updateComplete
+    await view?.shadowRoot?.querySelector<AchievementsBrowser>('achievements-browser')?.reveal(id)
+  }
+  private async snapshot(clipboard = false) {
+    const message = await this.lab.snapshot(clipboard)
+    if (/^PNG (saved|copied)/.test(message)) this.achievements.pictured(this.lab.live)
+  }
   private get index() {
     return this.lab.index
   }
@@ -276,6 +307,7 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private probing = false
+  private stickGlowing = false
   private reading: Reading | undefined
   private lastMark: Reading['world']
   private toggleProbe = () => {
@@ -429,6 +461,7 @@ export class CascadeLab extends LitElement {
     // The first stop is already on screen. Resume it without reconstructing
     // the simulation, restarting held notes or losing an orbit adjustment.
     if (player.held) player.toggleHold()
+    this.achievements.progress.collect('tour', player.tour.name)
     this.lab.sim.paused = false
     if (player.tour.openMacros) {
       this.macrosOpen = true
@@ -446,6 +479,7 @@ export class CascadeLab extends LitElement {
     if (presenting) this.stopLoupe()
     this.presenting = presenting
     this.tour = new TourPlayer(tour, presenting)
+    this.achievements.progress.collect('tour', tour.name)
     if (tour.openMacros && !presenting) {
       this.macrosOpen = true
       this.foreground = 'macros'
@@ -556,6 +590,7 @@ export class CascadeLab extends LitElement {
     const original = this.inputScene
     if (action === 'keep') {
       mix.stop()
+      this.achievements.did('mix')
       this.mixCollapsed = true
       this.hint('Mix kept · Select A/B to adjust it')
     } else if (action === 'cancel' && originalScene) {
@@ -737,6 +772,7 @@ export class CascadeLab extends LitElement {
       return
     }
     if (this.tour && !next) {
+      this.achievements.did('tour-end')
       this.resetTrack()
       this.requestUpdate()
       return
@@ -856,6 +892,7 @@ export class CascadeLab extends LitElement {
     super()
     // A route editor in any window should name the connected input's lanes.
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
+    this.addEventListener('tour-saved', (e) => this.achievements.toured((e as CustomEvent<Tour>).detail))
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
       receive(this.lab.chain)
@@ -946,6 +983,13 @@ export class CascadeLab extends LitElement {
         void launch?.reveal(!this.lab.pacer.software)
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
+      this.achievements.follow(this.lab.live)
+      const { hearth } = this.lab.sim
+      if (hearth.atFire && hearth.heat >= 0.5) this.stickGlowing = true
+      else if (hearth.state === 'Floating') {
+        if (this.stickGlowing) this.achievements.did('quench')
+        this.stickGlowing = false
+      } else if (hearth.heat < 0.2) this.stickGlowing = false
       this.requestUpdate()
     }
     this.lab.onLoading = (step, label) => {
@@ -954,6 +998,8 @@ export class CascadeLab extends LitElement {
         launch.label = label
       }
     }
+    this.lab.onPlay = (play, live, stone) => this.achievements.played(play, live, stone)
+    this.achievements.progress.addEventListener('unlock', this.celebrate)
     this.lab.needsLiveReadout = () => this.math
     this.lab.onNotice = (message) => this.hint(message)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
@@ -979,6 +1025,7 @@ export class CascadeLab extends LitElement {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this.achievements.progress.removeEventListener('unlock', this.celebrate)
     this.resetTrack()
     window.removeEventListener('hashchange', this.readLink)
     this.removeEventListener('scene-picture', this.requestPicture)
@@ -1112,6 +1159,7 @@ export class CascadeLab extends LitElement {
     this.menu(null)
     this.hiddenUI = this.panelFront = false
     this.apps = new Set(this.apps).add(id)
+    this.achievements.progress.collect('app', id)
     this.foreground = id
     this.requestUpdate()
     await this.updateComplete
@@ -1181,6 +1229,7 @@ export class CascadeLab extends LitElement {
     if (open) {
       this.panelFront = false
       this.foreground = id
+      this.achievements.progress.collect('app', id)
     }
     else if (this.foreground === id) this.foreground = this.remainingWindow()
     if (open) {
@@ -1343,6 +1392,7 @@ export class CascadeLab extends LitElement {
     const { key, bit } = event.detail
     const routes = { ...this.editable.routes }
     const mask = (routes[key] ?? 0) ^ bit
+    if (mask & bit) this.achievements.did('route')
     if (mask) routes[key] = mask
     else delete routes[key]
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
@@ -1370,6 +1420,7 @@ export class CascadeLab extends LitElement {
       this.hint(this.lab.hdrMessage)
       return
     }
+    this.achievements.tuned(patch, this.editable, this.loadedScene)
     const base = this.editable
     if (this.tour?.tour.openMacros && !this.lab.crossfader) {
       const perform = (s: Settings) => performMacros(s, patch, this.lab.sim.signalTime, this.lab.chain)
@@ -1413,6 +1464,7 @@ export class CascadeLab extends LitElement {
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
     this.lab.clear()
+    this.achievements.visited(presets[this.index]?.name, this.lab.settings)
     this.menu(null)
     this.requestUpdate()
   }
@@ -1517,6 +1569,7 @@ export class CascadeLab extends LitElement {
       const audio = this.lab.audio
       if (audio.enabled && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
       else await audio.toggle()
+      if (audio.enabled) this.achievements.did('sound')
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
     } catch {
@@ -1537,7 +1590,7 @@ export class CascadeLab extends LitElement {
           (target instanceof HTMLElement && target.isContentEditable) ||
           (command && document.getSelection()?.isCollapsed === false)) return
       e.preventDefault()
-      if (!e.repeat) void this.lab.snapshot(true)
+      if (!e.repeat) void this.snapshot(true)
       return
     }
     if (command) return
@@ -1710,7 +1763,7 @@ export class CascadeLab extends LitElement {
         this.showMath()
         break
       case 'c':
-        if (!e.repeat && !e.shiftKey) void this.lab.snapshot()
+        if (!e.repeat && !e.shiftKey) void this.snapshot()
         break
       case '.':
         this.lab.step()
@@ -1836,7 +1889,7 @@ export class CascadeLab extends LitElement {
         ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
           @toggle-window=${this.toggleExplorer}></studio-launch>`}
         ${this.presenting ? nothing : this.appMenu(live)}
-        <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
+        <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => void this.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
         ${
@@ -2065,8 +2118,15 @@ export class CascadeLab extends LitElement {
           this.scoredMix = undefined
         }}
       ></score-panel>
-      <photo-studio></photo-studio>
-      <clip-recorder></clip-recorder>
+      <photo-studio @photo-developed=${(e: CustomEvent<number>) => {
+        this.achievements.did('photo')
+        this.achievements.pictured(this.lab.live)
+        this.achievements.progress.reach('photoWidth', e.detail)
+      }}></photo-studio>
+      <clip-recorder @clip-ready=${(e: CustomEvent<number>) => {
+        this.achievements.did('clip')
+        this.achievements.progress.reach('clipSeconds', e.detail)
+      }}></clip-recorder>
       <instant-replay
         ?concealed=${this.hiddenUI || this.presenting || !!this.popup}
         @armed-change=${() => this.requestUpdate()}
@@ -2166,6 +2226,9 @@ export class CascadeLab extends LitElement {
             @choose-tour-scene=${this.draftScene}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>
         </studio-window>` : nothing)}
+      <toast-stack label="Achievements" ?held=${this.hiddenUI || this.presenting || cover || (!lab.ready && !this.error) || this.photo?.busy || this.recorder?.busy ||
+          this.replay?.reviewing || this.score?.busy || this.imagePreview?.opened}
+        @open-toast=${(e: CustomEvent<string>) => void this.showAchievement(e.detail)}></toast-stack>
       <slot name="launch" class=${this.error || !lab.ready ? 'loading' : nothing}></slot>
       ${
         this.hiddenUI

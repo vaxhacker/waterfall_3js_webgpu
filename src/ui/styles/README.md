@@ -9,6 +9,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Shared pieces | [Actions](action.css), [dialogs](dialog.css), [tool faces](tool-face.css), [preset menus](preset-picker.css), [route lists](route-list.css) and [disclosures](settings-details.css) |
 | Simulation panel | [Inspector](inspector.css), [settings groups](settings.css), [slider](slider.css) and [select](select.css) |
 | Explorer | [Explorer](settings-explorer.css), [folders](settings-folders.css), [tree](tree-view.css), [setting row](setting-row.css), [setting details](setting-about.css) and [its marks](setting-marks.css), [search box](search-field.css), and tag [chips](tag-chips.css), [editor](tag-editor.css), [manager](tag-manager.css) and [shelf](tag-shelf.css) |
+| Achievements | [Browser](achievements-browser.css), [category shelf](category-shelf.css), [card](achievement-card.css), [medal](achievement-medal.css), [notice](achievement-notice.css) and the [stack of notices](toast-stack.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
 
 ## Add a settings panel
@@ -51,6 +52,10 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [SettingRow](../setting-row.ts) is the usual control with its path, tags and change. [SettingList](../setting-list.ts) builds long lists of them as they scroll. [SettingsFolders](../settings-folders.ts) is the whole tree with those controls inside, without search or tabs.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
 - [SimulationPanel.folders](../simulation-folders.ts) holds the content of every Simulation folder. The side panel and Explorer both draw from it, so add a control there and not in `inspector.ts`.
+
+## Show a notice
+
+[ToastStack](../toast-stack.ts) shows any template for a few seconds: `stack.show({ id, content })`. It queues, waits while `held` is set, pauses under the pointer or the keyboard, and reports `open-toast` with the id. It knows nothing about achievements. [AchievementNotice](../achievement-notice.ts) is the content they use.
 
 ## Theme and motion
 

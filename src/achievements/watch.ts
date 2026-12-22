@@ -1,0 +1,160 @@
+import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import type { Settings } from '../sim/settings'
+import type { Tour } from '../sim/tours'
+import type { Body } from '../sim/dynamics'
+import type { Deed, Feat } from './catalog'
+import { choices, craftNames, crafts, gateHolds, type Readings } from './crafts'
+import { tourCraft } from './tour-craft'
+import { achievementProgress } from './progress'
+
+/** What a pointer just did to the water. */
+export type Play = 'splash' | 'skip' | 'pour' | 'drop'
+
+/** The scene being worked on, and how it was when it loaded. */
+export interface Work {
+  readonly now: Settings
+  readonly loaded: Settings
+  readonly live: Readings
+}
+
+const moonGravity = 1.62
+const heavyGravity = 20
+const goodStone = 12
+const second = 1000
+const minute = 60_000
+const quietMinutes = 5
+
+/** Settings that are worth something at one end of their range. */
+const extremes: readonly [key: keyof Settings, reached: (value: number) => boolean, deed: Deed][] = [
+  ['flow', (value) => value <= 0, 'dry'],
+  ['freeze', (value) => value >= 100, 'all-ice'],
+]
+/** One edit can carry a whole recipe. That is the work of whoever made it. */
+const byHand = 4
+
+/** Turns what a person does in the app into progress. The app calls it from
+ * its own commands, so tours, morphs and automation never count. */
+export class AchievementWatch implements ReactiveController {
+  readonly progress = achievementProgress()
+  private timer = 0
+  private untouched = 0
+  private held = new Set<Deed>()
+  private measuring = 0
+  /** What recipes have set since each scene loaded. */
+  private readonly given = new WeakMap<Settings, Partial<Settings>>()
+  private level = { seconds: 0, time: 0 }
+  private stone: { body: Body; low: number; high: number; good: boolean } | undefined
+
+  constructor(
+    host: ReactiveControllerHost,
+    /** Whether there is moving water to look at. */
+    private readonly running: () => boolean,
+    /** Nothing while a tour or a morph is changing the scene. */
+    private readonly work: () => Work | undefined = () => undefined,
+  ) {
+    host.addController(this)
+  }
+  private readonly receive = ({ key }: StorageEvent) => this.progress.receive(key)
+  private readonly touch = () => (this.untouched = 0)
+  private readonly tick = () => {
+    if (document.hidden || !this.running()) {
+      this.untouched = 0
+      return
+    }
+    const now = new Date()
+    this.progress.did('minute')
+    this.progress.collect('day', [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-'))
+    if (now.getHours() < 4) this.once('late')
+    if (++this.untouched >= quietMinutes) this.once('still')
+  }
+  /** Compare the scene with how it was given. */
+  readonly measure = () => {
+    const work = document.hidden ? undefined : this.work()
+    if (!work) {
+      this.level.seconds = 0
+      return
+    }
+    const { now, loaded, live } = work
+    const start = { ...loaded, ...this.given.get(loaded) }
+    for (const name of craftNames) this.progress.reach(name, crafts[name](now, start, live))
+    // Slow motion and a pause must not make holding the level easier, and
+    // neither must fast motion.
+    const passed = Math.min(1, Math.max(0, live.time - this.level.time))
+    const seconds = gateHolds(now, start, live) ? this.level.seconds + passed : 0
+    this.level = { seconds, time: live.time }
+    this.progress.reach('gateSeconds', Math.floor(seconds))
+  }
+  hostConnected() {
+    this.timer = window.setInterval(this.tick, minute)
+    this.measuring = window.setInterval(this.measure, second)
+    addEventListener('storage', this.receive)
+    for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
+      addEventListener(event, this.touch, { capture: true, passive: true })
+  }
+  hostDisconnected() {
+    clearInterval(this.timer)
+    clearInterval(this.measuring)
+    removeEventListener('storage', this.receive)
+    for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const)
+      removeEventListener(event, this.touch, { capture: true })
+  }
+
+  did(deed: Deed) {
+    this.progress.did(deed)
+  }
+  /** For something that stays true, such as a slider held at its end. */
+  private once(deed: Deed) {
+    if (this.held.has(deed)) return
+    this.held.add(deed)
+    this.did(deed)
+  }
+  played(play: Play, live: Settings, body?: Body) {
+    if (play === 'splash' || play === 'skip') this.did(play)
+    if (play === 'skip') this.stone = body && { body, low: live.gravity, high: live.gravity, good: false }
+    if (play === 'drop') {
+      this.progress.collect('object', live.ball)
+      if (live.ball === 'Rubber duck') this.did('duck-dive')
+    }
+    if ((play === 'splash' || play === 'pour') && live.inverted) this.did('ceiling')
+  }
+  /** Follow the last stone. It keeps the range of gravity it flew through, so
+   * a change halfway doesn't make a hard throw easy. */
+  follow({ gravity }: Settings) {
+    const { stone } = this
+    if (!stone) return
+    const { skips } = stone.body
+    stone.low = Math.min(stone.low, gravity)
+    stone.high = Math.max(stone.high, gravity)
+    this.progress.reach('skips', skips)
+    if (stone.high <= moonGravity) this.progress.reach('moonSkips', skips)
+    if (stone.low >= heavyGravity) this.progress.reach('heavySkips', skips)
+    if (skips >= goodStone && !stone.good) {
+      stone.good = true
+      this.did('good-stone')
+    }
+  }
+  tuned(patch: Partial<Settings>, base: Settings, loaded: Settings) {
+    if (choices(base, patch) > byHand) {
+      this.given.set(loaded, { ...this.given.get(loaded), ...patch })
+      return
+    }
+    // The rest hold a whole macro map or a set of connections.
+    this.progress.collect('setting', ...Object.keys(patch).filter((key) => typeof patch[key as keyof Settings] !== 'object'))
+    for (const [key, reached, deed] of extremes) {
+      const value = patch[key]
+      if (typeof value === 'number' && reached(value)) this.once(deed)
+    }
+  }
+  pictured({ region, look }: Settings) {
+    this.did('picture')
+    this.progress.collect('postcard', region)
+    this.progress.collect('style', look)
+  }
+  toured(tour: Tour) {
+    for (const [feat, value] of Object.entries(tourCraft(tour)) as [Feat, number][]) this.progress.reach(feat, value)
+  }
+  visited(name: string | undefined, { region }: Settings) {
+    if (name) this.progress.collect('scene', name)
+    this.progress.collect('region', region)
+  }
+}

@@ -56,6 +56,11 @@ export async function smokeTest(url) {
         console.error(msg.text())
       }
     })
+    // Notices come and go over the dock. tests/achievements-window.mjs turns
+    // them on for itself.
+    await page.addInitScript(() => {
+      localStorage['cascade.achievements.v1'] ??= JSON.stringify({ quiet: true })
+    })
     page.on('crash', () => console.error('Browser renderer crashed'))
     page.on('requestfailed', (r) => console.log(r.url(), r.failure()))
     // Exercise the new-visitor path separately in the cold startup test.

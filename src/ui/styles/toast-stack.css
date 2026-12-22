@@ -1,0 +1,65 @@
+:host {
+  display: block;
+  pointer-events: none;
+}
+[role='status'] {
+  display: grid;
+  gap: 8px;
+}
+section {
+  position: relative;
+  display: flex;
+  align-items: start;
+  overflow: hidden;
+  pointer-events: auto;
+}
+.open {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: 10px 0 12px 12px;
+  text-align: start;
+}
+.square {
+  margin: 4px;
+}
+/* The line along the bottom is the clock. Its end takes the notice away. */
+i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: var(--aqua);
+  transform-origin: left;
+  animation: remaining var(--toast-time, 8s) linear forwards;
+}
+[role='status']:is(:hover, :focus-within) i {
+  animation-play-state: paused;
+}
+@keyframes remaining {
+  to {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  section {
+    animation: arrive 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.96);
+    }
+  }
+}
+/* Keep the timing without the moving line. */
+@media (prefers-reduced-motion: reduce) {
+  i {
+    animation-name: wait;
+    opacity: 0;
+  }
+  @keyframes wait {
+    to {
+      opacity: 0;
+    }
+  }
+}

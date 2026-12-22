@@ -42,13 +42,16 @@ export class SettingTags extends EventTarget {
   /** False once a write fails. From then on this copy is the only one. */
   private stored = true
 
-  constructor(private readonly storage: () => Storage = () => localStorage) {
+  constructor(
+    private readonly storage: () => Storage = () => localStorage,
+    private readonly key = storageKey,
+  ) {
     super()
     this.map = this.read() ?? new Map()
   }
   private read() {
     try {
-      return parse(this.storage().getItem(storageKey))
+      return parse(this.storage().getItem(this.key))
     } catch {
       return undefined
     }
@@ -60,7 +63,7 @@ export class SettingTags extends EventTarget {
     for (const [key, names] of tags) if (!names.length) tags.delete(key)
     this.map = tags
     try {
-      this.storage().setItem(storageKey, JSON.stringify(Object.fromEntries(tags)))
+      this.storage().setItem(this.key, JSON.stringify(Object.fromEntries(tags)))
       this.stored = true
     } catch {
       // Private windows and full disks refuse. Tags still work until reload.
@@ -70,7 +73,7 @@ export class SettingTags extends EventTarget {
   }
   /** Call for each storage event. A null key means everything was cleared. */
   receive(key: string | null) {
-    if (key !== null && key !== storageKey) return
+    if (key !== null && key !== this.key) return
     const saved = this.read()
     // Tags that could not be written exist only here. Add the other tab's
     // tags to them instead of replacing them.
@@ -129,21 +132,25 @@ export class SettingTags extends EventTarget {
   }
 }
 
-let shared: SettingTags | undefined
-/** The tags of this browser, read when a window first asks for them. */
-export function settingTags() {
-  if (shared) return shared
-  const tags = new SettingTags()
-  shared = tags
-  addEventListener('storage', ({ key }) => tags.receive(key))
-  return tags
+/** One set of tags for the page, read when a window first asks for it. */
+function sharedTags(key: string) {
+  let shared: SettingTags | undefined
+  return () => {
+    if (shared) return shared
+    const tags = new SettingTags(undefined, key)
+    shared = tags
+    addEventListener('storage', (event) => tags.receive(event.key))
+    return tags
+  }
 }
+export const settingTags = sharedTags(storageKey)
+/** A person's own tags on achievements, by achievement id. */
+export const achievementTags = sharedTags('cascade.achievement-tags.v1')
 
 /** Updates a view whenever tags change in any window or tab. */
 export class TagController implements ReactiveController {
-  readonly tags = settingTags()
   private readonly receive = () => this.host.requestUpdate()
-  constructor(private readonly host: ReactiveControllerHost) {
+  constructor(private readonly host: ReactiveControllerHost, readonly tags = settingTags()) {
     host.addController(this)
   }
   hostConnected() {

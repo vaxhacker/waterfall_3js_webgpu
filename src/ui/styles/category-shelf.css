@@ -1,0 +1,40 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+div {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+}
+button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 5px 6px;
+  align-items: baseline;
+  padding: 7px 9px;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  font-size: var(--ui-label);
+  text-align: left;
+}
+button[aria-pressed='true'] {
+  border-color: var(--aqua);
+  background: color-mix(in srgb, var(--aqua) 14%, transparent);
+}
+button[data-complete] small {
+  color: var(--aqua);
+}
+span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+small {
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+}
+flow-progress {
+  grid-column: 1 / -1;
+}
