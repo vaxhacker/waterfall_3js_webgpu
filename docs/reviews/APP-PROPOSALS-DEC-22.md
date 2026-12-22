@@ -147,3 +147,22 @@ These are distances from the simulation's runoff table. Perspective, occlusion, 
 | [#39 Phone tours](https://github.com/vaxhacker/waterfall_3js_webgpu/pull/39) | Preparing the chosen next morph can retain another world while the current one is visible. Rapid presses can also divert a phone's one pending landscape request. | Check serial compilation, queued Next and Previous, pause, loop boundaries and cut versus blend behavior. Cut and fade avoid the second staged renderer on compact devices. Physical iPhone and iPad memory pressure remains an open check. |
 
 The combined selection covered 167 tests across 15 files, including the optional Dawn shader checks. Of these, 105 ran again after integration on GitHub, including foam over rock cells, ribbon edges, scene preparation and scene switching. The selection covers specific paths only. Use `CASCADE_DAWN` with the existing Node Dawn binding to exercise the endpoint and shader compilation tests. The two most useful remaining device checks are a slow camera move past the right boulder at Jog Falls and an uninterrupted sequence of morphs on iOS and iPadOS 26 with rapid Next and Previous at the end.
+
+### Seven starting views
+
+The [quality test](../../tests/quality.mjs) rendered each camera at 512 × 288 using Chrome 154's SwiftShader adapter, High quality, fixed simulation time and the loaded material atlas. The first run stopped after six captures. The seventh ran separately with the same settings. These are stills at the preset composition. They show where to look during the next camera pass. They cannot establish frame pacing or temporal stability. The names below the images refer to scene names in Preview 36.
+
+| | |
+| --- | --- |
+| ![Four streams at Jog Falls with spray at the right boulder](rock-contact/jog-falls.png) | ![Pink runoff meeting the brine pool at Badwater Break](rock-contact/badwater-break.png) |
+| **Jog Falls** · Inspect the thin dark marks in the spray on the right. | **Death Valley · Badwater Break** · Check the rounded pink lobes where the falls meet the pool. |
+| ![Water bending away from rock in Bản Giốc–Detian Falls](rock-contact/ban-gioc-detian.png) | ![White curtain and the lower right edge of Milkweed at Noon](rock-contact/milkweed.png) |
+| **Bản Giốc–Detian Falls** · The right stream curves out over the ledge into the pool. | **Milkweed at Noon** · A narrow streak at the lower right overlaps the bank. Check its depth in motion. |
+| ![Lightning crossing the right-hand spray at Jade Monsoon](rock-contact/jade-monsoon.png) | ![Mist at the base of Through the Ferns behind the lily pads](rock-contact/through-the-ferns.png) |
+| **Jade Monsoon** · The flash crosses the right bank. Repeat between flashes for a cleaner view of the contact. | **Through the Ferns** · Spray is visible on both banks. The right plume rises above the smaller left one. |
+
+![The Gilded Shoal, with a white curtain behind a school of fish and overlapping palm fronds](rock-contact/gilded-shoal.png)
+
+**The Gilded Shoal** · A thin plume is visible between the right edge of the falls and the palm. Move toward the right bank to separate spray from foliage.
+
+To repeat the captures, use `npm run play -- --test --quality --gallery --scenes=190,198,189,407,4,25,162` at the reviewed revision. Running one index at a time also works. Chrome writes each frame to `.cache/gallery-review/`. This check does not measure device FPS or compare the motion before and after the change.
