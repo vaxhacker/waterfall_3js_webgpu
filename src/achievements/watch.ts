@@ -152,8 +152,10 @@ export class AchievementWatch implements ReactiveController {
       this.progress.did('good-stone', this.round)
     }
   }
-  tuned(patch: Partial<Settings>, base: Settings, loaded: Settings) {
+  tuned(patch: Partial<Settings>, base: Settings, loaded: Settings | undefined) {
     this.syncRound()
+    // The scene is still loading, and this is part of it.
+    if (!loaded) return
     if (choices(base, patch) > byHand) {
       if (this.baseline?.loaded === loaded) Object.assign(this.baseline.settings, patch)
       this.given.set(loaded, { ...this.given.get(loaded), ...patch })

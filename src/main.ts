@@ -1400,7 +1400,7 @@ export class CascadeLab extends LitElement {
       this.hint(this.lab.hdrMessage)
       return
     }
-    this.achievements.tuned(patch, this.editable, this.loadedScene)
+    this.achievements.tuned(patch, this.editable, this.track.active ? this.editable : this.loadedScenes.known(this.sceneOwner))
     const base = this.editable
     if (this.tour?.tour.openMacros && !this.lab.crossfader) {
       const perform = (s: Settings) => performMacros(s, patch, this.lab.sim.signalTime, this.lab.chain)

@@ -235,6 +235,14 @@ function studio(run) {
 }
 const numbers = Object.keys(m.controls).filter((key) => typeof m.defaults[key] === 'number' && key in m.defaults)
 
+test('the last steps of a scene load are not work by hand', () => {
+  studio(({ watch, progress, done }) => {
+    watch.tuned({ flow: 0, elevation: 57 }, m.defaults, undefined)
+    assert.equal(progress.steps(item('settings-10')).done, 0)
+    assert.equal(done('dry'), 0)
+  })
+})
+
 test('the watch rewards what a hand did, and not what a recipe or the scene brought', () => {
   studio(({ edit, got, done, watch }) => {
     edit({ ...m.defaults, flow: 0 })
