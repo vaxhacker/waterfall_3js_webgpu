@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/)
 
-515 scenes across 78 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+513 scenes across 78 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -16,7 +16,7 @@
 | [08 · Showpieces and suspension](#group-08) | 39 | 39 |
 | [09 · Nocturnes and story worlds](#group-09) | 46 | 46 |
 | [10 · Ambient and experimental records](#group-10) | 41 | 41 |
-| [11 · Cities and synthetic landscapes](#group-11) | 46 | 46 |
+| [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
 | [12 · Print, paint and living scores](#group-12) | 49 | 49 |
 
 <a id="group-01"></a>
@@ -732,13 +732,11 @@
 - [x] 454 · [The Drowned Moor](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=xij6t8) — Basalt intruded through the upper curtain. Bowed the water forward above the bridge and kept the moon clear of the columns. Lowered the drone peak by 2.5 dB to give the slow kick more room.
 - [x] 455 · [Two Dawns at Longdendale](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=7p80qq) — The larger sun touched the left edge of the crest. Raised it slightly and reduced its size. Kept the original camera and octave return of the rain line. The shortened tour looped back to Lock 92 within 0.1 dB.
 
-### Until the First Train
+### Last Call at the Pier
 
 - [x] 511 · [Sodium Over the Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15feknb) — Drainage canal · Street lamps. Checked from rendered stills and a measured mix, not by ear.
-- [x] 512 · [Standing Water, Platform Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sukn0j) — Flooded station · Fluorescent tubes. Checked from rendered stills and a measured mix, not by ear.
-- [x] 513 · [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) — Basement floor · Mirror ball. Checked from rendered stills and a measured mix, not by ear.
-- [x] 514 · [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) — Harbour mouth · Lighthouse. Checked from rendered stills and a measured mix, not by ear.
-- [x] 515 · [First Train Over Wet Concrete](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ovkkuy) — Drainage canal · Daybreak. Checked from rendered stills and a measured mix, not by ear.
+- [x] 512 · [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) — Basement floor · Mirror ball. Checked from rendered stills and a measured mix, not by ear.
+- [x] 513 · [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) — Harbour mouth · Lighthouse. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-12"></a>
 

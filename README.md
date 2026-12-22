@@ -2,7 +2,7 @@
 
 *The best in waterfall simulation technologies by the Waterfall Co. All rights reserved.*
 
-**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) &nbsp;·&nbsp; [Browse 515 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
+**[Play in your browser](https://vaxhacker.github.io/waterfall_3js_webgpu/)** &nbsp;·&nbsp; [Watch Chasing daylight](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=17w63j8) &nbsp;·&nbsp; [Browse 513 scenes](docs/CATALOG.md#scenes) &nbsp;·&nbsp; [Controls](docs/GUIDE.md#controls) &nbsp;·&nbsp; [Changes](docs/release/CHANGES.md) &nbsp;·&nbsp; [AGPL v3](LICENSE)
 
 <a href="https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43">
   <picture>

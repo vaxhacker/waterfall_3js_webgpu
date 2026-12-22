@@ -543,8 +543,6 @@ export const scores: Readonly<Record<string, Score>> = {
   'Ribbon Candy, Still Warm': ['Fold and pull', 1, 2, -5, 3, 6, 4, -7, 8],
   'Halftone Holiday': ['Third pull', 1, 5, 2, -3, 4, 6, -7, 8],
   'Sodium Over the Cut': ['Behind three walls', 1, 4, -6, 2, 3, 5, -7, 8],
-  'Standing Water, Platform Two': ['No service tonight', 1, 2, -4, 7, 5, 6, -3, 8],
   'No Clocks Downstairs': ['Hands off the lights', 1, 5, -4, 2, 3, 6, -7, 8],
   'The Pier Keeps Time': ['One turn a bar', 1, 3, -4, 2, 6, 5, -8, 7],
-  'First Train Over Wet Concrete': ['The way home', 1, 3, -4, 5, 2, 6, -8, 7],
 }

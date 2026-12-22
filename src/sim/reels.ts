@@ -129,5 +129,5 @@ export const reels: Reel[] = [
   { name: 'A House Without a Roof', scenes: roofScenes, cues: roofCues },
   { name: 'The Water Clocks In', scenes: headraceScenes, cues: headraceCues },
   { name: 'Colourfast', scenes: dyeworksScenes, cues: dyeworksCues },
-  { name: 'Until the First Train', scenes: nightlineScenes, cues: nightlineCues },
+  { name: 'Last Call at the Pier', scenes: nightlineScenes, cues: nightlineCues },
 ]

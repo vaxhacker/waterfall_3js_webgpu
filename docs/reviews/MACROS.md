@@ -603,7 +603,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–515</strong> · Flood by Appointment to First Train Over Wet Concrete</summary>
+<summary><strong>501–513</strong> · Flood by Appointment to The Pier Keeps Time</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -618,10 +618,8 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 509 · [Ribbon Candy, Still Warm](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rqa3o7) | Load the brush + Weave | **1 Load the brush** · ↑ Beat accent, ↑ Swing | **Fold and pull** · Spread thicker lines further down the falls. Thicken the sheet inside the frame. |
 | 510 · [Halftone Holiday](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wkh9qo) | Solar dial + Benday dots | **1 Solar dial** · ↑ Choir separation, ↑ Vibrato depth | **Third pull** · Raise a broad striped sun above the ridge. Swing the palm crowns across the sky. |
 | 511 · [Sodium Over the Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15feknb) | Neon signs + City windows | **1 Neon signs** · ↑ Beat accent, ↑ Swing | **Behind three walls** · Shift the two neon colours apart. Sweep the rain across the opening. |
-| 512 · [Standing Water, Platform Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sukn0j) | Tube light + Short circuit | **1 Tube light** · ↑ Ghost notes, ↑ Drum decay | **No service tonight** · Colour the bright ceiling lights. Settle the sky into the pool. |
-| 513 · [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) | Rim light + Glitter | **1 Rim light** · ↑ Beat accent, ↑ Swing | **Hands off the lights** · Trace the silhouette with a coloured rim. Thicken the sheet inside the frame. |
-| 514 · [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) | Signal lamp + Over the edge | **1 Signal lamp** · ↑ Key spread, ↑ Tape wow, ↑ FM attack | **One turn a bar** · Light the coloured signal. Bring a coloured key light across the subject. |
-| 515 · [First Train Over Wet Concrete](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ovkkuy) | Second sun + Cloud floor | **1 Second sun** · ↑ Phrase speed, ↑ Bird spread | **The way home** · Lift the second sun across the sky. Lift and colour the shadow side. |
+| 512 · [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) | Rim light + Glitter | **1 Rim light** · ↑ Beat accent, ↑ Swing | **Hands off the lights** · Trace the silhouette with a coloured rim. Thicken the sheet inside the frame. |
+| 513 · [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) | Signal lamp + Over the edge | **1 Signal lamp** · ↑ Key spread, ↑ Tape wow, ↑ FM attack | **One turn a bar** · Light the coloured signal. Bring a coloured key light across the subject. |
 
 </details>
 
@@ -631,9 +629,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 515 scenes have 5,644 macro slots linking to 1,065 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 3,720 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,613 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,436,528 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,120 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 513 scenes have 5,621 macro slots linking to 1,065 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 3,720 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,512 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,429,854 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,104 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

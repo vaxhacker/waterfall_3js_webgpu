@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 515** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 513** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -766,10 +766,8 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 509 · [Ribbon Candy, Still Warm](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rqa3o7) · 1 tour — Pending
 - [ ] 510 · [Halftone Holiday](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1wkh9qo) · 1 tour — Pending
 
-### Until the First Train
+### Last Call at the Pier
 
 - [ ] 511 · [Sodium Over the Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15feknb) · 1 tour — Pending
-- [ ] 512 · [Standing Water, Platform Two](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1sukn0j) · 1 tour — Pending
-- [ ] 513 · [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) · 1 tour — Pending
-- [ ] 514 · [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) · 1 tour — Pending
-- [ ] 515 · [First Train Over Wet Concrete](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1ovkkuy) · 1 tour — Pending
+- [ ] 512 · [No Clocks Downstairs](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1qvypt9) · 1 tour — Pending
+- [ ] 513 · [The Pier Keeps Time](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=194wlaf) · 1 tour — Pending

@@ -6,6 +6,14 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 [Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
 
+## Preview 33 · in review
+
+- [x] Merge the new directed tours. Remove both railway scenes, their four stops and macros, and the elevated line from 2815. Keep the canal, club and lighthouse on a 128 BPM loop.
+- [ ] Check the catalog and links for all 513 scenes and 76 tours. Exercise all ten additions in the Tour Editor.
+- [ ] Keep catalog shots compact until selected. Reopen ten edited tours from one browser profile, preserve old saves and leave full JSON export available.
+- [ ] Drag the Tour Editor ruler to see the actual shot and transition. Check reverse motion, held scenes, pause, resume, cancellation and keyboard access.
+- [ ] Confirm the hosted files and version.
+
 ## Proposed
 
 - [ ] [**Drift**](../REVIEW-IDEAS.md#drift-particle-instrument-proposal) (working title). Move the existing Particles & fog controls into one instrument. Mix layer amounts directly. Place ground fog and shape landing mist on a cross-section. Show when fire-dependent layers are inactive. Keep precipitation in Weather and liquid spray in Droplets. Preserve saved settings, modulation and search.
@@ -341,7 +349,7 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 ## Preview scope
 
-The [current playtest](https://vaxhacker.github.io/waterfall_3js_webgpu/) includes 465 scenes and 66 named tours. The [change log](CHANGES.md) lists additions in release order. The [scene catalog](../CATALOG.md) links each scene and tour.
+Preview 33 includes 513 scenes and 76 named tours. The [change log](CHANGES.md) lists additions in release order. The [scene catalog](../CATALOG.md) links each scene and tour.
 
 ### Playtest follow-up
 
