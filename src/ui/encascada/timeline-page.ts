@@ -1,6 +1,6 @@
 import { html } from 'lit'
 import { entryOf } from '../../encyclopedia/index'
-import { earth, people, type Dated } from '../../encyclopedia/timeline'
+import { earth, written, type Dated } from '../../encyclopedia/timeline'
 import { emit } from '../events'
 import type { DateMark, Moment } from '../reference/time-strip'
 import focus from '../styles/focus.css'
@@ -18,8 +18,8 @@ const turn = 1740
 const since = (year: number) => year < turn ? (0.12 * (year - 1530)) / (turn - 1530) : 0.12 + (0.88 * (year - turn)) / (2030 - turn)
 const before = (ago: number) => 1 - Math.log(ago / 1500) / Math.log(3e9 / 1500)
 const rulers: Record<Era, { events: readonly Dated[]; place: (at: number) => number; marks: readonly DateMark[]; note: string }> = {
-  people: {
-    events: people, place: since, note: 'Years before 1740 are drawn closer together.',
+  written: {
+    events: written, place: since, note: 'Years before 1740 are drawn closer together.',
     marks: [1550, 1600, 1650, 1700, 1750, 1800, 1850, 1875, 1900, 1925, 1950, 1975, 2000, 2025].map((year) => ({ at: since(year), label: String(year) })),
   },
   earth: {
@@ -33,18 +33,18 @@ const key = ({ entry, at }: Dated) => `${entry}-${at}`
 export class TimelinePage extends BookPage {
   static override styles = [focus, scroll, styles]
   protected override render() {
-    const { era = 'people' } = this.stop
+    const { era = 'written' } = this.stop
     const { events, place, marks, note } = rulers[era]
     const chosen = events.find((event) => key(event) === this.stop.chosen)
     const moments: Moment[] = events.map((event) => ({ id: key(event), at: place(event.at), when: event.when, title: event.title }))
-    return html`<page-frame icon="timeline" kicker="Rock, ice and people in order" heading="Timeline">
+    return html`<page-frame icon="timeline" kicker="The falls in order of date" heading="Timeline">
       <div class="page">
         <option-set
           row label="Show" .value=${era} .options=${Object.entries(eras).map(([id, { label, hint }]) => ({ id, label, hint }))}
           @choose=${(e: CustomEvent<Era>) => this.amend({ era: e.detail, chosen: '' })}
         ></option-set>
         <time-strip
-          label=${era === 'people' ? 'Events since 1500' : 'Events in rock and ice'} .moments=${moments} .marks=${marks} .chosen=${this.stop.chosen ?? ''}
+          label=${era === 'written' ? 'Events since 1500' : 'Events in rock and ice'} .moments=${moments} .marks=${marks} .chosen=${this.stop.chosen ?? ''}
           @choose=${(e: CustomEvent<string>) => this.amend({ chosen: e.detail })}
           @open=${(e: CustomEvent<string>) => emit(this, 'visit', events.find((event) => key(event) === e.detail)!.entry)}
         ></time-strip>

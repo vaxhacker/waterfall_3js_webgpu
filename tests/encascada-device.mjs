@@ -69,7 +69,7 @@ export async function checkEncascada(page) {
     assert.equal(await list.count(), 0)
     await book.getByRole('button', { name: 'Clear', exact: true }).click()
     const count = Number((await book.getByRole('status').textContent()).split(' ')[0])
-    assert.ok(count > 90, `${count} articles`)
+    assert.ok(count > 80, `${count} articles`)
 
     // Contents: letters, arrows and Enter.
     await key('Contents').click()
@@ -105,11 +105,11 @@ export async function checkEncascada(page) {
       assert.match(await link.getAttribute('href'), /^https?:/)
       assert.equal(await link.getAttribute('rel'), 'noreferrer')
     }
-    await open('set-flow')
-    await book.getByRole('link', { name: 'Lip width', exact: true }).click()
+    await open('white-water')
+    await book.getByRole('link', { name: 'Foam', exact: true }).click()
     await open('sound')
     await book.getByRole('link', { name: 'Falls', exact: true }).click()
-    assert.deepEqual(await requests(), [['open-section', 'lip'], ['open-instrument', 'falls']])
+    assert.deepEqual(await requests(), [['open-section', 'foam'], ['open-instrument', 'falls']])
 
     await checkScreens(page, book, key, heading)
     await checkModels(page, book, open)
@@ -175,12 +175,16 @@ async function checkScreens(page, book, key, heading) {
 
   await key('Timeline').click()
   const dates = book.getByRole('listbox', { name: 'Events since 1500' })
+  // A card has room for two lines. More would be cut off.
+  const cut = (list) => list.getByRole('option').evaluateAll((all) => all.filter((card) => card.scrollHeight > card.clientHeight + 1).map((card) => card.textContent.trim()))
+  assert.deepEqual(await cut(dates), [])
   await dates.focus()
   await dates.press('End')
   const last = await chosen(dates).boundingBox()
   assert.ok(last.x > 0 && last.x + last.width < 1068, 'the chosen date is in view')
   await book.getByRole('radio', { name: 'Rock and ice' }).check()
   const ages = book.getByRole('listbox', { name: 'Events in rock and ice' })
+  assert.deepEqual(await cut(ages), [])
   await ages.getByRole('option').first().dblclick()
   await heading('Jog Falls').waitFor()
 }

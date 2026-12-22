@@ -35,13 +35,13 @@ const banGiocDetian: Fall = {
     {
       title: 'Season and light',
       text: [
-        'The river rises from about June to September. The months after that are clearer and calmer, and in September and October the rice along the river turns gold. The morning sun puts [bows](spray-bow) in the spray.',
+        'The river rises from about June to September. The months after that are clearer and calmer. The morning sun puts [bows](spray-bow) in the spray.',
       ],
     },
     {
-      title: 'Names and people',
+      title: 'Two names',
       text: [
-        'China names the main fall for the village of Detian and calls the second Banyue. Vietnam calls the whole Bản Giốc. Tày families live nearby in houses on stilts, and wooden water wheels turn day and night.',
+        'China names the main fall for the village of Detian and calls the second Banyue. Vietnam calls the whole Bản Giốc.',
       ],
     },
     {
@@ -52,7 +52,7 @@ const banGiocDetian: Fall = {
     },
   ],
   scenes: ['Bản Giốc–Detian Falls'],
-  see: ['treaty', 'huangguoshu', 'measuring', 'spray-bow', 'names'],
+  see: ['huangguoshu', 'measuring', 'spray-bow'],
   sources: [
     { title: 'Thác Bản Giốc ngày nắng đẹp', publisher: 'Nhân Dân', url: 'https://nhandan.vn/thac-ban-gioc-ngay-nang-dep-post708762.html' },
     { title: 'Sự kiện có ý nghĩa lịch sử trọng đại trong quan hệ Việt Nam - Trung Quốc (interview with Deputy Foreign Minister Vũ Dũng)', publisher: 'Nhân Dân', url: 'https://nhandan.vn/su-kien-co-y-nghia-lich-su-trong-dai-trong-quan-he-viet-nam-trung-quoc-post516783.html' },
@@ -102,7 +102,6 @@ const jog: Fall = {
       title: 'Old rock, old names',
       text: [
         'The rocks of the region are Archaean, more than 2.5 billion years old. The falls were long called Gersoppa, after a village downstream whose Jain rulers were often queens. Jog is said to be a Kannada word for a fall.',
-        'A troop of the lion-tailed macaque, which lives only in the Western Ghats, has been recorded in the forest below.',
       ],
     },
     {
@@ -113,7 +112,7 @@ const jog: Fall = {
     },
   ],
   scenes: ['Jog Falls'],
-  see: ['seasons', 'hydropower', 'dudhsagar', 'nohkalikai', 'names'],
+  see: ['seasons', 'hydropower', 'dudhsagar', 'nohkalikai'],
   sources: [
     { title: 'Study area: Sharavathi river basin', publisher: 'Indian Institute of Science, Centre for Ecological Sciences', url: 'https://wgbis.ces.iisc.ac.in/energy/water/paper/Cumulative/studyarea.htm' },
     { title: 'Conservation of endangered fauna in the Sharavathi river basin (ETR 22)', publisher: 'Indian Institute of Science, Centre for Ecological Sciences', url: 'https://wgbis.ces.iisc.ac.in/biodiversity/pubs/ETR/ETR22/ETR22.pdf' },
@@ -142,7 +141,7 @@ const dudhsagar: Fall = {
       title: 'Trains past the water',
       text: [
         'The upper Mandovi comes off the Deccan in three streams down a nearly vertical cliff, into a deep green pool. The name means “sea of milk”, for the [white](white-water) of the falling water. The Vasco to Londa railway crosses the mountain in front of it on a line first opened in the 1880s.',
-        'In the dry months it is thin. In the monsoon it is enormous. The forest around it is a sanctuary, with tiger, leopard, sloth bear and gaur.',
+        'In the dry months it is thin. In the monsoon it is enormous.',
       ],
     },
     {
@@ -188,7 +187,7 @@ const nohkalikai: Fall = {
       ],
     },
   ],
-  see: ['measuring', 'seasons', 'names', 'jog'],
+  see: ['measuring', 'seasons', 'jog'],
   sources: [
     { title: 'Nohkalikai - Khasi Hills', publisher: 'Meghalaya Tourism (Government of Meghalaya)', url: 'https://www.meghalayatourism.in/explore/destinations/by-region/khasi-hills/nohkalikai/' },
     { title: 'Places of Interest', publisher: 'East Khasi Hills District Administration', url: 'https://eastkhasihills.gov.in/places-of-interest/' },
@@ -303,14 +302,14 @@ const kegon: Fall = {
       ],
     },
     {
-      title: 'A lake with no fish',
+      title: 'Winter and a name',
       text: [
-        'No [fish](fish) could climb the fall, so the lake had none until people put them in, from 1873 on. In winter the small falls around the main one freeze into columns.',
+        'In winter the small falls around the main one freeze into columns. No fish could climb the fall, so the lake had none until people put them in, from 1873 on.',
         'The name may come from a Buddhist text, the Kegon Sutra. Not everyone agrees.',
       ],
     },
   ],
-  see: ['nachi', 'fish', 'freezing', 'retreat'],
+  see: ['nachi', 'freezing', 'retreat'],
   sources: [
     { title: '自然「滝・渓谷」華厳滝', publisher: 'Tochigi Prefecture', url: 'https://www.pref.tochigi.lg.jp/c05/intro/tochigiken/hakken/shizen4_02.html' },
     { title: '華厳滝: 日本大百科全書(ニッポニカ), via Kotobank', publisher: 'Shogakukan (Encyclopedia Nipponica)', url: 'https://kotobank.jp/word/%E8%8F%AF%E5%8E%B3%E6%BB%9D-59347' },
@@ -348,7 +347,7 @@ const nachi: Fall = {
       ],
     },
   ],
-  see: ['kegon', 'names', 'plunge-pool', 'spray-zone'],
+  see: ['kegon', 'plunge-pool', 'nohkalikai'],
   sources: [
     { title: '那智の滝', publisher: 'Wakayama Prefecture', url: 'https://www.pref.wakayama.lg.jp/prefg/081300/d00215008.html' },
     { title: 'Nachi Waterfall', publisher: 'Nanki Kumano Geopark Promotion Council', url: 'https://nankikumanogeo.jp/eng/geosite/nachi-otaki/' },
@@ -378,17 +377,17 @@ const khone: Fall = {
       title: 'A river in pieces',
       text: [
         'The Mekong meets a fault, splits into seven large channels and hundreds of small ones, and comes down 15 to 21 m. Khone Phapheng and Li Phi run all year. Many of the others run only in the wet season.',
-        'French explorers of the 19th century hoped for a trade route up the Mekong. The falls stopped them. A railway was built over the islands to get around the rapids, and parts of it can still be found.',
       ],
     },
     {
-      title: 'A road for fish',
+      title: 'What gets past',
       text: [
-        'From 1993 to 1999 a study watched what fishers caught just below the falls, and worked out possible migrations for 110 kinds of [fish](fish). The Don Sahong power station now blocks one of the main ones. In 2016 WWF counted three Irrawaddy dolphins left in the pool below and declared the species functionally extinct in Laos.',
+        'French explorers of the 19th century hoped for a trade route up the Mekong. The falls stopped them. A railway was built over the islands to get around the rapids, and parts of it can still be found.',
+        'Fish find ways through. A study from 1993 to 1999 worked out possible migrations for 110 kinds. The Don Sahong power station now stands across one of the main channels.',
       ],
     },
   ],
-  see: ['fish', 'hydropower', 'boyoma', 'discharge'],
+  see: ['hydropower', 'boyoma', 'discharge'],
   sources: [
     { title: 'Fish Passage Monitoring in Khone Falls for the Joint Environment Monitoring Program pilots (JEM), 2023', publisher: 'Charles Sturt University (Gulbali Institute) for the Mekong River Commission', url: 'https://www.giz.de/en/downloads_els/JEM%20Fish%20Passage%20Acoustic%20PILOT%20study%20final%20report_V6.pdf' },
     { title: 'Widest waterfall', publisher: 'Guinness World Records', url: 'https://www.guinnessworldrecords.com/world-records/66591-widest-waterfall' },
@@ -397,7 +396,6 @@ const khone: Fall = {
     { title: 'Champasak Province', publisher: 'Lao official tourism (tourismlaos.org)', url: 'https://www.tourismlaos.org/southern-provinces/champasak-province/' },
     { title: 'Thai resistance to China\'s downstream ambitions', publisher: 'Asia Times', url: 'https://asiatimes.com/2017/05/thai-resistance-chinas-downstream-ambitions/' },
     { title: 'Southern Islands Report Extreme Downtrend in Tourism for 2017', publisher: 'Laotian Times', url: 'https://laotiantimes.com/2017/06/13/southern-islands-report-extreme-downtrend-tourists-2017/' },
-    { title: 'Irrawaddy dolphins functionally extinct in Laos', publisher: 'WWF', url: 'https://wwf.panda.org/es/?283010%2FIrrawaddy-dolphins-functionally-extinct-in-Laos=' },
   ],
 }
 
@@ -422,9 +420,9 @@ const kuangSi: Fall = {
       ],
     },
     {
-      title: 'Pools and bears',
+      title: 'The pools',
       text: [
-        'The pools below are popular for swimming and picnics, with Lao families as well as visitors. When the road from Luang Prabang had been improved, 150,000 people came in 2009. At the entrance a rescue center looks after moon bears saved from bile farms and the wildlife trade.',
+        'The pools below are popular for swimming and picnics, with Lao families as well as visitors. When the road from Luang Prabang had been improved, 150,000 people came in 2009.',
       ],
     },
   ],
@@ -434,7 +432,6 @@ const kuangSi: Fall = {
     { title: 'A guide to Louangphrabang, Laos', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/travel/article/louangphrabang-world-heritage-site' },
     { title: 'The Way to Kuangsi Water Fall Park', publisher: 'Tourism Luang Prabang (official tourism site)', url: 'https://tourismluangprabang.org/recommended-trips/day-trips/the-way-to-kuangsi-water-fall-park/' },
     { title: 'Data Collection Survey on Tourism Development in Luang Prabang', publisher: 'Japan International Cooperation Agency', url: 'https://openjicareport.jica.go.jp/pdf/12254462.pdf' },
-    { title: 'Free the Bears - Our Story', publisher: 'Free the Bears', url: 'https://freethebears.org/pages/origins' },
     { title: 'Holidays that help the poor', publisher: 'Asian Development Bank', url: 'https://www.adb.org/features/holidays-help-poor' },
   ],
 }

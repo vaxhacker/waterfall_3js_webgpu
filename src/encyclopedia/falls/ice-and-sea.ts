@@ -26,7 +26,7 @@ const bloodFalls: Fall = {
       ],
     },
   ],
-  see: ['freezing', 'other-worlds', 'denmark-strait'],
+  see: ['freezing', 'denmark-strait', 'kinds'],
   sources: [
     { title: 'Researchers solve the century-old mystery of Blood Falls', publisher: 'University of Alaska Fairbanks', url: 'https://www.uaf.edu/news/archives/news-archives-2010-2021/researchers-solve-the-100-year-old-mystery-of-blood-falls.php' },
     { title: 'Life at Blood Falls', publisher: 'NASA Astrobiology', url: 'https://astrobiology.nasa.gov/news/life-at-blood-falls/' },

@@ -9,7 +9,7 @@ export const measures = {
 export type Measure = keyof typeof measures
 
 export const eras = {
-  people: { label: 'Since 1500', hint: 'Travelers, dams, treaties and records' },
+  written: { label: 'Since 1500', hint: 'First accounts, surveys, power and floods' },
   earth: { label: 'Rock and ice', hint: 'From the oldest rock to the last floods' },
 } as const
 export type Era = keyof typeof eras
@@ -21,7 +21,7 @@ export const screens = {
   contents: { title: 'Contents', icon: 'contents', hint: 'Lists every article from A to Z' },
   atlas: { title: 'Atlas', icon: 'atlas', hint: 'Shows the falls on a map of the world' },
   scale: { title: 'To scale', icon: 'scale', hint: 'Stands the falls side by side at one scale' },
-  timeline: { title: 'Timeline', icon: 'timeline', hint: 'Puts rock, ice and people in order' },
+  timeline: { title: 'Timeline', icon: 'timeline', hint: 'Puts the story of the falls in order' },
   diagrams: { title: 'Diagrams', icon: 'diagrams', hint: 'Opens the working diagrams' },
 } as const satisfies Record<string, { title: string; icon: IconName; hint: string }>
 export type Screen = keyof typeof screens

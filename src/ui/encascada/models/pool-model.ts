@@ -26,7 +26,7 @@ export class PoolModel extends BenchModel {
   constructor() {
     super()
     this.height = 51
-    this.perMeter = 3.7
+    this.perMeter = 3.8
     this.depth = 14
   }
   protected override render() {
@@ -62,7 +62,7 @@ export class PoolModel extends BenchModel {
           <track-bar label="Height" .min=${Math.log(3)} .max=${Math.log(500)} .step=${0.01} .value=${Math.log(height)} .ticks=${[3, 10, 30, 100, 300].map((at) => ({ at: Math.log(at), label: String(at) }))}
             text=${`${height.toFixed(height < 10 ? 1 : 0)} m`} hint="From the lip to the pool" @adjust=${(e: CustomEvent<number>) => (this.height = Math.exp(e.detail))}></track-bar>
           <track-bar label="Flow per meter of width" .min=${0.1} .max=${12} .step=${0.1} .value=${perMeter}
-            text=${`${perMeter.toFixed(1)} m³/s`} hint="Horseshoe Falls carries about 3.7 in the daytime in summer" @adjust=${(e: CustomEvent<number>) => (this.perMeter = e.detail)}></track-bar>
+            text=${`${perMeter.toFixed(1)} m³/s`} hint="Horseshoe Falls carries about 3.8 in the daytime in summer" @adjust=${(e: CustomEvent<number>) => (this.perMeter = e.detail)}></track-bar>
         </group-box>
         <group-box label="The pool">
           <track-bar label="Depth" .min=${1} .max=${60} .step=${0.5} .value=${depth} text=${`${depth.toFixed(1)} m`} hint="From the surface to the bed under the fall" @adjust=${(e: CustomEvent<number>) => (this.depth = e.detail)}></track-bar>

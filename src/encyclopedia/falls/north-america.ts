@@ -38,7 +38,7 @@ const niagara: Fall = {
     {
       title: 'Sharing the water',
       text: [
-        'The [1950 Niagara Treaty](treaty) sets the least that must go over the falls. From April through October it is 2,832 m³/s by day and evening. At all other times it is 1,416 m³/s. The rest may go to the [power stations](hydropower) on both banks.',
+        'The 1950 Niagara Treaty sets the least that must go over the falls. From April through October it is 2,832 m³/s by day and evening. At all other times it is 1,416 m³/s. The rest may go to the [power stations](hydropower) on both banks.',
         'Power came early here. On 26 August 1895 the first two generators of the Adams plant began to feed an aluminum works nearby.',
       ],
     },
@@ -54,13 +54,7 @@ const niagara: Fall = {
       text: [
         'The name comes from an Indigenous word, probably Iroquoian. Its meaning is not certain. “Thundering waters” and “neck” are the two usual readings.',
         'A popular story, the Maid of the Mist, has a maiden sacrificed to the falls. Tuscarora elder Rick Hill has said that it never made sense to him. In the account he had from Seneca chief Corbett Sundown, a despairing young woman went over in a canoe, and the Thunder Beings who lived behind the falls rescued and cured her.',
-        'Later came [showmen](daredevils). Blondin walked a rope across the gorge in 1859. Annie Edson Taylor, a schoolteacher of 63, rode a barrel over the falls on 24 October 1901 and lived.',
-      ],
-    },
-    {
-      title: 'Birds and plants',
-      text: [
-        'The river is known worldwide for gulls. Nineteen species have been recorded. The wet and dry walls of the gorge hold one of New York’s richest groups of rare plants.',
+        'Later came showmen. Blondin walked a rope across the gorge in 1859. Annie Edson Taylor, a schoolteacher of 63, rode a barrel over the falls on 24 October 1901 and lived.',
       ],
     },
     {
@@ -72,7 +66,7 @@ const niagara: Fall = {
   ],
   diagram: 'retreat',
   scenes: ['Niagara · Horseshoe Falls'],
-  see: ['retreat', 'treaty', 'hydropower', 'plunge-pool', 'daredevils', 'yellowstone-lower'],
+  see: ['retreat', 'hydropower', 'plunge-pool', 'yellowstone-lower'],
   sources: [
     { title: 'Niagara Falls (Waterfalls)', publisher: 'The Canadian Encyclopedia (Historica Canada)', url: 'https://www.thecanadianencyclopedia.ca/en/article/niagara-falls' },
     { title: 'Glacial and Engineering Geology Aspects of the Niagara Falls and Gorge (1982 field guide)', publisher: 'New York State Geological Association', url: 'https://www.nysga-online.org/wp-content/uploads/2019/06/NYSGA-1982-B2-Glacial-And-Engineering-Geology-Aspects-Of-The-Niagara-Falls-And-Gorge.pdf' },
@@ -88,7 +82,6 @@ const niagara: Fall = {
     { title: 'First barrel ride down Niagara Falls', publisher: 'History.com', url: 'https://www.history.com/this-day-in-history/october-24/first-barrel-ride-down-niagara-falls' },
     { title: 'National Register nomination text, Adams Power Plant Transformer House (NHLS 75001212)', publisher: 'U.S. National Park Service', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NHLS/75001212_text' },
     { title: 'Amazing Niagara Facts', publisher: 'Niagara Falls State Park', url: 'https://www.niagarafallsstatepark.com/park-information/amazing-niagara-facts/' },
-    { title: 'Niagara River Corridor Restoration', publisher: 'National Audubon Society', url: 'https://www.audubon.org/great-lakes/projects/niagara-river-corridor-restoration' },
   ],
 }
 
@@ -118,7 +111,7 @@ const multnomah: Fall = {
       title: 'Built from lava',
       text: [
         'The cliff is a stack of lava flows. The Forest Service counts six of them in the face. Lava filled this country again and again between 6 and 17 million years ago.',
-        'Then came water. [Ice Age floods](great-floods) from Montana tore down the Columbia and left the gorge with steep walls. Side streams that once sloped down to the river now fall off the edge.',
+        'Then came water. [Ice Age floods](dry-falls) from Montana tore down the Columbia and left the gorge with steep walls. Side streams that once sloped down to the river now fall off the edge.',
         'Spray does the fine work. It freezes in the cracks of the [basalt](basalt-columns) and breaks off blocks, so the fall stands at the back of a rounded alcove.',
       ],
     },
@@ -132,13 +125,7 @@ const multnomah: Fall = {
       title: 'Names and people',
       text: [
         'Multnomah is the name of a Chinookan people who lived on Sauvie Island. Nobody knows who first gave it to the falls.',
-        'Simon Benson, who had made his money in timber, paid for the bridge of 1914. In 1915 he gave the falls to the city of Portland. The lodge at the foot, by A. E. Doyle, opened in 1925. In September 2017 the Eagle Creek Fire burned more than 48,000 acres and came right around the lodge, and firefighters saved it.',
-      ],
-    },
-    {
-      title: 'Living in the gorge',
-      text: [
-        'The Larch Mountain salamander lives in the steep rubble under these cliffs and in few other places. Fish spawn in the creek below, and visitors are asked not to disturb them.',
+        'Simon Benson, who had made his money in timber, paid for the bridge of 1914. In 1915 he gave the falls to the city of Portland.',
       ],
     },
     {
@@ -149,7 +136,7 @@ const multnomah: Fall = {
     },
   ],
   scenes: ['Multnomah Falls'],
-  see: ['latourell', 'great-floods', 'basalt-columns', 'celilo', 'dry-falls', 'freezing'],
+  see: ['latourell', 'basalt-columns', 'celilo', 'dry-falls', 'freezing'],
   sources: [
     { title: 'Multnomah Falls (historical record)', publisher: 'Oregon History Project (Oregon Historical Society)', url: 'https://www.oregonhistoryproject.org/articles/historical-records/multnomah-falls/' },
     { title: 'Multnomah Falls', publisher: 'Friends of the Columbia Gorge', url: 'https://gorgefriends.org/find-a-hike/multnomah-falls/' },
@@ -162,10 +149,6 @@ const multnomah: Fall = {
     { title: 'National Register nomination: Multnomah Falls Lodge and Footpath', publisher: 'National Park Service (National Register of Historic Places)', url: 'https://npgallery.nps.gov/NRHP/GetAsset/NRHP/81000512_text' },
     { title: 'A Self-Guided Tour of the Geology of the Columbia River Gorge, Open File Report 2004-7', publisher: 'Washington Division of Geology and Earth Resources (copy at Washington State Digital Archives)', url: 'https://digitalarchives.wa.gov/do/3f9f3cf42d5d9798ec01a643a13f9f2c.pdf' },
     { title: 'Slide injures 20 people at Multnomah Falls (5 September 1995)', publisher: 'The Spokesman-Review', url: 'https://www.spokesman.com/stories/1995/sep/05/slide-injures-20-people-at-multnomah-falls/' },
-    { title: 'Evacuation warnings downgraded for some in Skamania County', publisher: 'The Columbian', url: 'https://www.columbian.com/news/2017/sep/06/eagle-creek-fire-merges-with-indian-creek-fires-burning-30000-acres/' },
-    { title: '2017 Pacific Northwest Fire Narrative', publisher: 'U.S. Forest Service and Bureau of Land Management', url: 'https://www.fs.usda.gov/sites/nfs/files/legacy-media/r06/2017%20Fire%20Timeline.pdf' },
-    { title: 'Eagle Creek Fire 100 percent contained', publisher: 'Oregon Public Broadcasting', url: 'https://www.opb.org/news/series/wildfires/eagle-creek-fire-100-percent-contained/' },
-    { title: 'Larch Mountain salamander in Oregon', publisher: 'Oregon Department of Fish and Wildlife', url: 'https://myodfw.com/wildlife-viewing/species/larch-mountain-salamander' },
   ],
 }
 
@@ -186,7 +169,7 @@ const latourell: Fall = {
     {
       title: 'Clear of the wall',
       text: [
-        'Latourell drops 68 m without touching the rock. The lava leans out at the top and is cut back below, so there is open air [behind the water](behind-the-fall).',
+        'Latourell drops 68 m without touching the rock. The lava behind it is cut back into a deep recess, so there is open air [behind the water](behind-the-fall).',
         'Coming from Portland on the old Columbia River Highway, it is the first of the gorge’s high falls. The road crosses the creek on a concrete bridge of 1914, and the path to the foot goes under it.',
       ],
     },
@@ -199,13 +182,13 @@ const latourell: Fall = {
     {
       title: 'The yellow patch',
       text: [
-        'Beside the water the rock is a strong yellow-green. The color is a crust of [lichen](spray-zone), and it can look as if it were lit from behind.',
+        'Beside the water the rock is a strong yellow-green. The color is a crust of lichen, and it can look as if it were lit from behind.',
       ],
     },
     {
       title: 'Names and people',
       text: [
-        'The falls are named for the Latourell family. Joseph Latourell became postmaster at nearby Rooster Rock in 1887. The Talbot family used the land as a summer place and gave it to the state in 1929.',
+        'The falls are named for the Latourell family. The Talbot family gave the land to the state in 1929.',
       ],
     },
     {
@@ -217,7 +200,7 @@ const latourell: Fall = {
   ],
   diagram: 'columns',
   scenes: ['Latourell Falls'],
-  see: ['basalt-columns', 'multnomah', 'behind-the-fall', 'spray-zone', 'svartifoss'],
+  see: ['basalt-columns', 'multnomah', 'behind-the-fall', 'svartifoss'],
   sources: [
     { title: 'Latourell Falls Trailhead (Guy W. Talbot)', publisher: 'Oregon State Parks', url: 'https://stateparks.oregon.gov/index.cfm?do=park.profile&parkId=112' },
     { title: 'Latourell Falls, Multnomah County, Oregon', publisher: 'Northwest Waterfall Survey', url: 'https://www.waterfallsnorthwest.com/waterfall/Latourell-Falls-4061' },
@@ -263,15 +246,15 @@ const yosemite: Fall = {
       title: 'Winter and night',
       text: [
         'In winter falling spray builds a [cone of ice](freezing) at the foot of the Upper Fall. It can pass 90 m and is usually gone by mid-April. On cold spring mornings the creek below can fill with frazil, a slush of fine ice crystals.',
-        'In April and May, with strong flow and a full moon, the spray can show a [moonbow](moonbow).',
+        'In April and May, with strong flow and a full moon, the spray can show a [moonbow](spray-bow).',
       ],
     },
     {
       title: 'Names and people',
       text: [
-        'The Ahwahneechee name Cholok is said to mean simply “the fall”. The park’s own name comes from a Miwok word, “those who kill”, which neighbors used for the people of the valley.',
+        'The Ahwahneechee name Cholok is said to mean simply “the fall”.',
         'Southern Sierra Miwok narrators told S. A. Barrett in 1906 of the po’lotī, dangerous spirit women who live in the water just below the falls.',
-        'On 27 March 1851 a militia of miners, the Mariposa Battalion, came into the valley to drive the Ahwahneechee out. The valley was set aside for the public in 1864, and the national park followed in 1890.',
+        'On 27 March 1851 a militia of miners came into the valley to drive the Ahwahneechee out.',
       ],
     },
     {
@@ -283,7 +266,7 @@ const yosemite: Fall = {
   ],
   diagram: 'year',
   scenes: ['Yosemite Falls'],
-  see: ['hanging-valley', 'seasons', 'bridalveil', 'horsetail-yosemite', 'moonbow', 'freezing'],
+  see: ['hanging-valley', 'seasons', 'bridalveil', 'horsetail-yosemite', 'freezing'],
   sources: [
     { title: 'Lower Yosemite Fall Viewing Area', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/yosemite-falls.htm' },
     { title: 'Waterfalls, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/waterfalls.htm' },
@@ -292,7 +275,6 @@ const yosemite: Fall = {
     { title: 'Geology Tour, Origin of Yosemite Falls', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/geology-tour-origin-of-yosemite-falls-stop-2.htm' },
     { title: 'Frazil Ice', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/planyourvisit/frazilice.htm' },
     { title: 'Cook\'s Meadow Tour, First People', publisher: 'US National Park Service', url: 'https://www.nps.gov/places/000/cooks-meadow-tour-first-people-stop-3.htm' },
-    { title: 'Archeology and place names, Yosemite', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/learn/historyculture/archeology.htm' },
     { title: 'R. J. Hartesveldt, Yosemite Valley Place Names (1955)', publisher: 'Yosemite Online Library (reprint of Hartesveldt)', url: 'http://www.yosemite.ca.us/library/yosemite_valley_place_names/' },
     { title: 'S. A. Barrett, Myths of the Southern Sierra Miwok (1919)', publisher: 'University of California Publications in American Archaeology and Ethnology', url: 'http://www.yosemite.ca.us/library/myths_of_the_southern_sierra_miwok/' },
   ],
@@ -331,7 +313,7 @@ const havasu: Fall = {
     {
       title: 'Whose canyon',
       text: [
-        'This is Havasupai land, outside the national park. The tribe says its village, Supai, has been home for over 1,000 years. From 1882 the government held them to about 519 acres. A law of 3 January 1975 gave back about 185,000.',
+        'This is Havasupai land, outside the national park. The tribe says its village, Supai, has been home for over 1,000 years.',
         'There is no road. Visitors need a reservation and walk 8 miles to Supai, then 2 more to the campground. The tribe asks people to treat the land and water as sacred. Its rules forbid jumping from the falls, flying drones and photographing people or sacred places.',
       ],
     },
@@ -349,7 +331,7 @@ const havasu: Fall = {
     },
   ],
   scenes: ['Havasu Falls'],
-  see: ['travertine', 'plitvice', 'names', 'kuang-si', 'great-floods'],
+  see: ['travertine', 'plitvice', 'kuang-si'],
   sources: [
     { title: 'Travels in Geology: Havasu Canyon: Land of blue-green water', publisher: 'EARTH Magazine (American Geosciences Institute)', url: 'https://www.earthmagazine.org/article/travels-geology-havasu-canyon-land-blue-green-water/' },
     { title: 'Havasupai Places (Indigenous Voices of the Colorado Plateau)', publisher: 'Northern Arizona University, Cline Library', url: 'https://library.nau.edu/speccoll/exhibits/indigenous_voices/havasupai/places.html' },
@@ -358,8 +340,6 @@ const havasu: Fall = {
     { title: 'About Supai', publisher: 'Havasupai Tribe', url: 'https://theofficialhavasupaitribe.com/About-Supai/about-supai.html' },
     { title: 'Havasupai Falls', publisher: 'Arizona Geological Survey', url: 'https://azgs.arizona.edu/havasupai-falls' },
     { title: 'Havasupai Tribe', publisher: 'Inter Tribal Council of Arizona', url: 'https://itcaonline.com/member-tribes/havasupai-tribe/' },
-    { title: 'Public Law 93-620, Grand Canyon National Park Enlargement Act, 88 Stat. 2089', publisher: 'U.S. Government Publishing Office', url: 'https://www.govinfo.gov/content/pkg/STATUTE-88/pdf/STATUTE-88-Pg2089.pdf' },
-    { title: 'Land Near Grand Canyon Restored to Havasupai Indians (17 January 1975)', publisher: 'Bureau of Indian Affairs', url: 'https://www.bia.gov/as-ia/opa/online-press-release/land-near-grand-canyon-restored-havasupai-indians' },
     { title: 'Havasupai Tribe Reservation', publisher: 'National Park Service (Grand Canyon)', url: 'https://www.nps.gov/grca/planyourvisit/havasupai.htm' },
     { title: 'Terms & Conditions', publisher: 'Havasupai Tribe', url: 'https://havasupaireservations.com/terms-conditions/' },
     { title: 'Havasupai Entrance Permit Rules and Regulations', publisher: 'Havasupai Tribe', url: 'https://havasupaireservations.com/havasupai-entrance-permit-rules-and-regulations/' },
@@ -404,7 +384,7 @@ const snoqualmie: Fall = {
       ],
     },
   ],
-  see: ['hydropower', 'names', 'churchill', 'palouse'],
+  see: ['hydropower', 'churchill', 'palouse'],
   sources: [
     { title: 'National Register of Historic Places Registration Form, Snoqualmie Falls', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/88f12c2b-db08-4c31-9c59-36acf64e305e' },
     { title: 'First Twin Peaks Festival commences in North Bend on August 14, 1992.', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/File/11182' },
@@ -450,11 +430,11 @@ const dryFalls: Fall = {
     {
       title: 'An idea too big',
       text: [
-        'J Harlen Bretz proposed in 1923 that one huge flood had carved this country. Few geologists believed it. Joseph Pardee had already found the old shorelines of the lake near Missoula, which gave the flood its source. By the 1970s the idea was accepted. See [Ice Age floods](great-floods).',
+        'J Harlen Bretz proposed in 1923 that one huge flood had carved this country. Few geologists believed it. Joseph Pardee had already found the old shorelines of the lake near Missoula, which gave the flood its source. By the 1970s the idea was accepted.',
       ],
     },
   ],
-  see: ['great-floods', 'retreat', 'palouse', 'dettifoss', 'celilo'],
+  see: ['retreat', 'palouse', 'dettifoss', 'celilo'],
   sources: [
     { title: 'Sun Lakes-Dry Falls State Park', publisher: 'National Park Service', url: 'https://www.nps.gov/places/sun-lakes-dry-falls-state-park.htm' },
     { title: 'The Channeled Scablands of Eastern Washington: The Geologic Story of the Spokane Flood', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/gip/70007447/report.pdf' },
@@ -482,7 +462,7 @@ const palouse: Fall = {
     {
       title: 'A river that changed its mind',
       text: [
-        'The Palouse River used to turn west. [Ice Age floods](great-floods) broke over the divide and cut a shorter way down to the Snake. The new fall then retreated upstream to where it stands, some miles short of the Snake. Few falls on the floods’ path still run.',
+        'The Palouse River used to turn west. [Ice Age floods](dry-falls) broke over the divide and cut a shorter way down to the Snake. The new fall then retreated upstream to where it stands, some miles short of the Snake. Few falls on the floods’ path still run.',
       ],
     },
     {
@@ -498,7 +478,7 @@ const palouse: Fall = {
       ],
     },
   ],
-  see: ['great-floods', 'dry-falls', 'basalt-columns', 'names'],
+  see: ['dry-falls', 'basalt-columns', 'retreat'],
   sources: [
     { title: 'Washington State Waterfall', publisher: 'Washington State Legislature', url: 'https://leg.wa.gov/learn-and-participate/educational-resources/state-symbols/waterfall' },
     { title: 'Palouse Falls State Park', publisher: 'National Park Service', url: 'https://www.nps.gov/places/palouse-falls-state-park.htm' },
@@ -534,7 +514,7 @@ const horsetailYosemite: Fall = {
     {
       title: 'The old Firefall',
       text: [
-        'Many people call the glow a “firefall”. The park keeps that word for an evening show in which hot embers were pushed off Glacier Point. It began in the 1870s and was last done in January 1968. Galen Rowell photographed the glowing water in color in 1973.',
+        'Many people call the glow a “firefall”. The park keeps that word for an old evening show, in which hot embers were pushed off Glacier Point. Galen Rowell photographed the glowing water in color in 1973.',
       ],
     },
     {
@@ -616,11 +596,11 @@ const akaka: Fall = {
     {
       title: 'A fish that climbs',
       text: [
-        'The ʻoʻopu ʻalamoʻo is a native goby, 7 cm long at most, that lives above the falls. It gets there by going up them. It swims hard at the wet rock, then holds on with a sucking disk made from its pelvic fins. Hawaiʻi’s native stream fishes sort themselves by how well they climb. Two of them cannot climb at all and stay near the sea. See [Fish at the falls](fish).',
+        'The ʻoʻopu ʻalamoʻo is a native goby, 7 cm long at most, that lives above the falls. It gets there by going up them. It swims hard at the wet rock, then holds on with a sucking disk made from its pelvic fins.',
       ],
     },
   ],
-  see: ['fish', 'spray-zone', 'falling', 'wallaman'],
+  see: ['falling', 'measuring', 'wallaman'],
   sources: [
     { title: 'ʻAkaka Falls State Park', publisher: 'Hawaiʻi Department of Land and Natural Resources, Division of State Parks', url: 'https://dlnr.hawaii.gov/dsp/parks/hawaii/akaka-falls-state-park/' },
     { title: 'Volcano Watch — Flowing Lava Falls Hard to Observe (29 October 1998)', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/news/volcano-watch-flowing-lava-falls-hard-observe' },
@@ -653,18 +633,18 @@ const cumberland: Fall = {
     {
       title: 'The moonbow',
       text: [
-        'On clear nights near full moon the mist shows a [moonbow](moonbow). It is best when the moon is low. It is often called the only one in the Western Hemisphere. It is not: [Yosemite Falls](yosemite) has them too.',
+        'On clear nights near full moon the mist shows a [moonbow](spray-bow). It is best when the moon is low. It is often called the only one in the Western Hemisphere. It is not: [Yosemite Falls](yosemite) has them too.',
       ],
     },
     {
       title: 'Nearly dammed',
       text: [
-        'In the 1920s a power company planned a dam above the falls and a tunnel to carry the river around them. T. Coleman du Pont offered to buy the land for Kentucky instead. The legislature accepted in March 1930, and it became a state park in 1931. Men of the Civilian Conservation Corps built its first lodge, cabins and trails.',
+        'In the 1920s a power company planned a dam above the falls and a tunnel to carry the river around them. T. Coleman du Pont offered to buy the land for Kentucky instead. The legislature accepted in March 1930, and it became a state park in 1931.',
       ],
     },
   ],
   diagram: 'bow',
-  see: ['moonbow', 'spray-bow', 'retreat', 'hydropower'],
+  see: ['spray-bow', 'retreat', 'hydropower', 'yosemite'],
   sources: [
     { title: 'Cumberland Falls Moonbow', publisher: 'Kentucky Historical Society (ExploreKYHistory)', url: 'https://explorekyhistory.ky.gov/items/show/727' },
     { title: 'Geology of Kentucky, Chapter 20: Natural and Scenic Features (A. C. McFarlan)', publisher: 'University of Kentucky book, online edition of the Kentucky Paleontological Society', url: 'https://www.uky.edu/OtherOrgs/KPS/goky/pages/gokych20.htm' },
@@ -693,7 +673,7 @@ const celilo: Fall = {
     {
       title: 'Ten thousand years of fishing',
       text: [
-        'People fished [salmon](fish) at Wyam and along the narrows below it for more than 10,000 years. Families kept their own places on wooden platforms over the water and worked long dip nets. As many as 5,000 people gathered here to fish and trade. William Clark called the trading ground on this stretch of the river “the Great Mart of all this Country”.',
+        'People fished salmon at Wyam and along the narrows below it for more than 10,000 years. Families kept their own places on wooden platforms over the water and worked long dip nets. As many as 5,000 people gathered here to fish and trade.',
         'Wyam is said to mean “echo of falling water”.',
       ],
     },
@@ -711,7 +691,7 @@ const celilo: Fall = {
       ],
     },
   ],
-  see: ['fish', 'treaty', 'names', 'great-floods', 'guaira'],
+  see: ['guaira', 'churchill', 'hydropower', 'dry-falls'],
   sources: [
     { title: 'Celilo Falls', publisher: 'Columbia River Inter-Tribal Fish Commission', url: 'https://critfc.org/salmon-culture/tribal-salmon-culture/celilo-falls/' },
     { title: 'Celilo Falls disappears in hours after The Dalles Dam floodgates are closed on March 10, 1957.', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/file/10010' },
@@ -791,7 +771,7 @@ const churchill: Fall = {
     {
       title: 'Turned off',
       text: [
-        'The river now goes to an underground station that sent out its first power in December 1971. It is rated at 5,428 MW. The lines to Montreal are more than 1,200 km long and run at 735 kV. What is left of the falls is a trickle.',
+        'The river now goes to an underground station that sent out its first power in December 1971. It is rated at 5,428 MW. What is left of the falls is a trickle.',
         'The reservoir covered more than 1,300 square km of Innu land. No record shows that the government asked the Innu, and it paid them nothing at the time.',
       ],
     },
@@ -805,7 +785,7 @@ const churchill: Fall = {
     },
   ],
   diagram: 'power',
-  see: ['hydropower', 'treaty', 'names', 'guaira', 'snoqualmie'],
+  see: ['hydropower', 'guaira', 'snoqualmie', 'celilo'],
   sources: [
     { title: 'Churchill Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/churchill-falls' },
     { title: 'Churchill River (Labrador)', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/churchill-river-labrador' },
@@ -844,12 +824,6 @@ const takakkaw: Fall = {
         'Parks Canada says 373 m. A survey with laser and GPS for a waterfall database came to 302 m. The database calls 380 m, which is often quoted, an overestimate. See [How falls are measured](measuring).',
       ],
     },
-    {
-      title: 'Getting there',
-      text: [
-        'The road opens from late June to early October. Its switchbacks are so tight that anything over 7 m long must back around them.',
-      ],
-    },
   ],
   see: ['hanging-valley', 'measuring', 'della', 'krimml'],
   sources: [
@@ -857,7 +831,6 @@ const takakkaw: Fall = {
     { title: 'Takakkaw Falls (BC Geographical Names record)', publisher: 'BC Geographical Names Office', url: 'https://apps.gov.bc.ca/pub/bcgnws/names/17560.html' },
     { title: 'Takakkaw Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/takakkaw-falls' },
     { title: 'Takakkaw Falls', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/index.php/waterfall/Takakkaw-Falls-2397' },
-    { title: 'Yoho National Park Visitor Guide 2025-2026', publisher: 'Parks Canada', url: 'https://parks.canada.ca/-/media/pn-np/bc/yoho/wet4/visit/brochures/2025-yoho-visitor-guide.pdf' },
   ],
 }
 
@@ -927,7 +900,7 @@ const della: Fall = {
       ],
     },
   ],
-  see: ['measuring', 'takakkaw', 'yosemite', 'names'],
+  see: ['measuring', 'takakkaw', 'yosemite'],
   sources: [
     { title: 'Della Falls (BC Geographical Names record)', publisher: 'BC Geographical Names Office', url: 'https://apps.gov.bc.ca/pub/bcgnws/names/13779.html' },
     { title: 'Strathcona Park', publisher: 'BC Parks', url: 'https://bcparks.ca/strathcona-park/' },
@@ -968,7 +941,6 @@ const yellowstoneLower: Fall = {
       title: 'A name from far away',
       text: [
         'The yellow walls did not name the river. The name translates a Hidatsa one, Mi tse a-da-zi, Rock Yellow River. It belonged to sandstones far downstream in Montana.',
-        'Congress paid Thomas Moran 10,000 dollars for his painting of the canyon in 1872, the year the park was made.',
       ],
     },
   ],
@@ -976,7 +948,6 @@ const yellowstoneLower: Fall = {
   sources: [
     { title: 'Canyon Village and the Grand Canyon', publisher: 'National Park Service', url: 'https://www.nps.gov/yell/planyourvisit/canyonplan.htm' },
     { title: 'Spectacular waterfalls are an often-hidden gem of Yellowstone National Park', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/observatories/yvo/news/spectacular-waterfalls-are-often-hidden-gem-yellowstone-national-park' },
-    { title: 'Grand Canyon of the Yellowstone - Artist Point', publisher: 'National Park Service', url: 'https://www.nps.gov/places/000/grand-canyon-of-the-yellowstone-artist-point.htm' },
     { title: 'Frequently Asked Questions', publisher: 'National Park Service', url: 'https://www.nps.gov/yell/faqs.htm' },
     { title: 'Yellowstone, Redstone, Greenstone, Blueschist: what makes rocks so colorful?', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/observatories/yvo/news/yellowstone-redstone-greenstone-blueschist-what-makes-rocks-so-colorful' },
   ],
@@ -1016,7 +987,7 @@ const shoshone: Fall = {
     {
       title: 'Where the salmon stopped',
       text: [
-        'A [salmon](fish) in the pool below had swum 990 km up the Snake and could go no further. Shoshone, Bannock and other peoples came here to fish and camp. The falls are also the top of the white sturgeon’s range, and they cut off the cutthroat trout above from the trout below.',
+        'A salmon in the pool below had swum 990 km up the Snake and could go no further. Shoshone, Bannock and other peoples came here to fish and camp.',
       ],
     },
     {
@@ -1024,7 +995,6 @@ const shoshone: Fall = {
       text: [
         'The Shoshone tell that Coyote upset an old woman’s basket of fish and piled up rocks to stop the water it let loose. In some tellings the last of those dams became Shoshone Falls. In another it is Twin Falls.',
         'Until 1849 they were called the Canadian Falls. Men of a mounted-rifle expedition renamed them for the Shoshone people. Timothy O’Sullivan photographed them in 1868 for a government survey and came back in 1874.',
-        'On 8 September 1974 Evel Knievel tried to cross the canyon close by on a rocket. The parachute opened at take-off, and the jump failed.',
       ],
     },
     {
@@ -1035,7 +1005,7 @@ const shoshone: Fall = {
     },
   ],
   scenes: ['Shoshone Falls'],
-  see: ['great-floods', 'hydropower', 'fish', 'niagara', 'palouse', 'dry-falls', 'daredevils'],
+  see: ['hydropower', 'niagara', 'palouse', 'dry-falls'],
   sources: [
     { title: 'Shoshone Falls Scenic Attraction', publisher: 'City of Twin Falls, Parks and Recreation', url: 'https://www.tfid.org/309/Shoshone-Falls' },
     { title: 'Shoshone Falls Park', publisher: 'Visit Southern Idaho (official tourism office)', url: 'https://visitsouthidaho.com/guided-canyon-rim-trail/locations/guided-canyon-rim-trail-shoshone-falls-park/' },
@@ -1048,16 +1018,12 @@ const shoshone: Fall = {
     { title: 'Hydroelectric plants', publisher: 'Idaho Power', url: 'https://www.idahopower.com/about-us/energy/energy-sources/hydroelectric/hydroelectric-plants/' },
     { title: 'Annual mean flow, gauge 13090000, Snake River near Kimberly', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=13090000&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
     { title: 'Area blocked to salmon in the Columbia Basin', publisher: 'Columbia River Inter-Tribal Fish Commission', url: 'https://critfc.org/tribal-treaty-fishing-rights/policy-support/columbia-river-treaty/area-blocked-salmon-columbia-basin/' },
-    { title: 'Management plan for the conservation of Snake River white sturgeon in Idaho', publisher: 'Idaho Department of Fish and Game', url: 'https://idfg.idaho.gov/old-web/docs/fish/planSnakeWhiteSturgeon.pdf' },
-    { title: 'Management plan for conservation of Yellowstone cutthroat trout in Idaho', publisher: 'Idaho Department of Fish and Game', url: 'https://idfg.idaho.gov/old-web/docs/fish/planYellowCutthroat.pdf' },
     { title: 'Historic agricultural resources of Twin Falls County, Idaho', publisher: 'Idaho State Historical Society', url: 'https://history.idaho.gov/wp-content/uploads/ID_Historic_Agricultural_Resources_of_Twin_Falls_County_MPD_Final.pdf' },
     { title: 'Murphy and Murphy, Shoshone-Bannock Subsistence and Society (Anthropological Records 16:7)', publisher: 'University of California Press', url: 'https://www.gutenberg.org/files/38884/38884-h/38884-h.htm' },
     { title: 'Shoshone-Bannock Tribes testify in Boise', publisher: 'Shoshone-Bannock Tribes', url: 'https://www.sbtribes.com/shoshone-bannock-tribes-testify-in-boise-opposing-removal-or-breaching-of-dams-in-idaho/' },
     { title: 'Debunking the myth: fear of Yellowstone', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/archeology-debunkingthemyth-fear-of-yellowstone.htm' },
     { title: 'Salmon Falls and Thousand Springs (Reference Series 184)', publisher: 'Idaho State Historical Society', url: 'https://history.idaho.gov/wp-content/uploads/0184.pdf' },
     { title: 'Timothy O\'Sullivan and the Shoshone Falls', publisher: 'Library of Congress', url: 'https://blogs.loc.gov/picturethis/2019/03/timothy-osullivan-and-the-shoshone-falls/' },
-    { title: 'Evel Knievel Jump Site', publisher: 'Visit Southern Idaho (official tourism office)', url: 'https://visitsouthidaho.com/guided-canyon-rim-trail/locations/knievel-jump-site/' },
-    { title: 'Robert C. Truax Collection', publisher: 'Smithsonian National Air and Space Museum', url: 'https://airandspace.si.edu/collection-archive/robert-c-truax-collection/sova-nasm-2016-0008' },
   ],
 }
 

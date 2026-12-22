@@ -23,10 +23,10 @@ const features = ['victoria', 'gullfoss', 'kaieteur', 'havasu', 'angel'].flatMap
 const starts: readonly (readonly [id: string, words: string])[] = [
   ['kinds', 'What counts as a waterfall'],
   ['falling', 'How fast the water lands'],
-  ['great-floods', 'Falls cut in a few days'],
-  ['treaty', 'A river shared by treaty'],
-  ['swifts', 'Birds that nest behind the water'],
-  ['on-the-set', 'What the simulator can and cannot show'],
+  ['measuring', 'Why one fall has two heights'],
+  ['behind-the-fall', 'What is behind the water'],
+  ['sound', 'What makes the roar'],
+  ['freezing', 'How a fall freezes'],
 ]
 const shownDiagrams: readonly Diagram[] = ['retreat', 'bow', 'columns', 'pool']
 
@@ -73,9 +73,9 @@ export class HomePage extends BookPage {
           </section>
         </div>
         <div class="rest">
-          <p>${falls.length} waterfalls, and ${entries.length - falls.length} articles on the water, rock, wildlife and people that go with them. Each article lists its sources. ${Object.keys(diagrams).length} working diagrams show the physics, and ${falls.filter(({ scenes }) => scenes?.length).length} of the falls have a scene in the simulator.</p>
+          <p>${falls.length} waterfalls, and ${entries.length - falls.length} articles on how waterfalls form and work. Each article lists its sources. ${Object.keys(diagrams).length} working diagrams show the physics, and ${falls.filter(({ scenes }) => scenes?.length).length} of the falls have a scene in the simulator.</p>
           <h3>Subjects</h3>
-          <div class="keys">${(Object.keys(subjects) as Subject[]).map((id) => html`<picture-key
+          <div class="keys subjects">${(Object.keys(subjects) as Subject[]).map((id) => html`<picture-key
             .label=${subjects[id].title} .note=${`${subjects[id].note}. ${count(id)} articles.`} hint=${`Lists the articles in ${subjects[id].title}`} .paint=${subjectPictures[id]}
             @click=${() => this.go({ screen: 'contents', subject: id })}
           ></picture-key>`)}</div>

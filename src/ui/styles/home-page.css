@@ -10,6 +10,7 @@ a { color: #0000c8; text-decoration: underline; cursor: pointer; }
 a:hover { color: #c00000; }
 a:focus-visible { outline: 1px dotted #000; outline-offset: 2px; }
 .keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 7px; }
+.subjects > :first-child { grid-column: 1 / -1; }
 .keys.four { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); }
 .rest > tool-key { justify-self: start; }
 @container book (max-width: 860px) {

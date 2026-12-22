@@ -8,7 +8,7 @@ const { outputFiles } = await build({
       export * from './src/encyclopedia/entry'
       export * from './src/encyclopedia/index'
       export { find, letterOf } from './src/encyclopedia/search'
-      export { people, earth } from './src/encyclopedia/timeline'
+      export { written, earth } from './src/encyclopedia/timeline'
       export { coasts } from './src/encyclopedia/land'
       export { workedFor, leapOf } from './src/encyclopedia/worked'
       export { controls, presets } from './src/sim/settings'
@@ -28,7 +28,7 @@ const { outputFiles } = await build({
 const {
   entries, falls, entryOf, isFall, low, high, feet, sayLength, sayFlow, sayFigure,
   subjects, regions, diagrams, formulaNames,
-  find, letterOf, people, earth, coasts, workedFor, leapOf,
+  find, letterOf, written, earth, coasts, workedFor, leapOf,
   controls, presets, appDirectory, splitLinks, plainText, Trail, project, mapWidth, mapHeight,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -60,7 +60,7 @@ test('every article is complete and has a name of its own', () => {
 })
 
 test('every link leads somewhere', () => {
-  const reached = new Set(['on-the-set'])
+  const reached = new Set()
   for (const entry of entries) {
     for (const { words, target } of links(entry)) {
       const at = target.indexOf(':')
@@ -177,14 +177,14 @@ test('falls stand on the right part of the map', () => {
 })
 
 test('dates on the timeline are told in their articles', () => {
-  for (const [name, list] of Object.entries({ people, earth })) {
+  for (const [name, list] of Object.entries({ written, earth })) {
     for (const [i, { entry, when, at, title }] of list.entries()) {
       const article = entryOf(entry)
       assert.ok(article, title)
-      if (i) assert.ok(name === 'people' ? list[i - 1].at <= at : list[i - 1].at >= at, `${title} is out of order`)
+      if (i) assert.ok(name === 'written' ? list[i - 1].at <= at : list[i - 1].at >= at, `${title} is out of order`)
       assert.ok(title.length <= 40, title)
       const told = plainText([article.title, ...sections(article).map((part) => part.title), ...paragraphs(article)].join(' '))
-      if (name === 'people') {
+      if (name === 'written') {
         const year = when.match(/\d{4}/)[0]
         assert.equal(Math.floor(at), Number(year), title)
         assert.ok(told.includes(year), `${entry} does not mention ${year}`)

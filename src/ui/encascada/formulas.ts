@@ -43,8 +43,6 @@ export const formulas: Record<FormulaName, TemplateResult> = {
     ['L', 'width of a column in meters'], ['Pe', 'a pure number, about 0.3'], ['κ', 'thermal diffusivity, 6.5 × 10⁻⁷ m²/s'], ['v', 'speed of the cracks']),
   ice: set(mathml`${i('h')}${o('=')}${i('α')}${root(i('D'))}`,
     ['h', 'thickness of ice in meters'], ['α', 'a constant for the place'], ['D', 'degree-days of frost, in °C times days']),
-  leap: set(mathml`${i('h')}${o('=')}${over(up(i('v'), n('2')), mathml`${n('2')}${i('g')}`)}`,
-    ['h', 'height reached in meters'], ['v', 'speed on leaving the water, straight up, in m/s'], g),
   sight: set(mathml`${i('H')}${o('=')}${i('d')}${o('(')}<mi>tan</mi>${i('a')}${o('+')}<mi>tan</mi>${i('b')}${o(')')}`,
     ['H', 'height in meters'], ['d', 'level distance to the fall in meters'], ['a', 'angle up to the lip'], ['b', 'angle down to the foot']),
   'stream-power': set(mathml`${i('R')}${o('=')}${i('K')}${up(i('A'), i('m'))}`,

@@ -21,7 +21,7 @@ const iguazu: Fall = {
       title: 'Many falls',
       text: [
         'Shortly before it joins the Paraná, the Iguazú spreads out and drops off the edge of a lava plateau. The count of falls runs from about 150 to 300 and changes with the water. Most guides say 275. About 800 m of the line is in Brazil and the rest is in Argentina.',
-        'The narrow gorge in the middle is the Devil’s Throat. The river has cut it back over about the last 20,000 years.',
+        'The narrow gorge in the middle is the Devil’s Throat. The river has cut it back over about the last 20,000 years. In the evening flocks of great dusky swifts go in to roost behind the falling water.',
       ],
     },
     {
@@ -35,12 +35,6 @@ const iguazu: Fall = {
       text: [
         'The mean flow is about 1,500 m³/s, and 500 to 6,500 is common through the year. In June 2014 more than 40,000 m³/s came down. Later accounts put the peak at 46,000 to 47,000. Every walkway on the Argentine side was closed.',
         'In April 2020 a drought left most of the falls with no water. Dams upstream in Brazil now shape the flow from day to day. They close at weekends, and the falls often run low at the start of the week.',
-      ],
-    },
-    {
-      title: 'Swifts and the forest',
-      text: [
-        'Great dusky swifts are the emblem of the Argentine park. Flocks gather in the evening and [roost behind the falling water](swifts). The Atlantic forest around the falls shelters jaguar, ocelot and river otters.',
       ],
     },
     {
@@ -59,7 +53,7 @@ const iguazu: Fall = {
   ],
   diagram: 'channel',
   scenes: ['Iguazú Falls'],
-  see: ['swifts', 'discharge', 'guaira', 'victoria', 'basalt-columns', 'moonbow'],
+  see: ['discharge', 'guaira', 'victoria', 'basalt-columns'],
   sources: [
     { title: 'Iguazú National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/iguazu-national-park/' },
     { title: 'World Heritage List record 303, Iguazú National Park (open data)', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D303&limit=1' },
@@ -104,7 +98,6 @@ const angel: Fall = {
       title: 'A house of sandstone',
       text: [
         'The mountain is sandstone laid down about 1.8 billion years ago. The sheet once covered the whole region. Movements of the crust cracked it, erosion widened the cracks, and flat-topped blocks were left standing. The Pemón word tepui means “house”.',
-        'Poor, wet soil on top grows plants found nowhere else, among them pitcher plants and sundews that feed on insects.',
       ],
     },
     {
@@ -116,7 +109,7 @@ const angel: Fall = {
     {
       title: 'Names and people',
       text: [
-        'The Pemón name is Kerepakupai Merú, the fall to the deepest place. The English name is for Jimmie Angel, an American pilot who saw it on a flight on 18 November 1933. In October 1937 he landed on the summit. The plane stuck in soft ground and his party had to walk out. The aircraft stayed there until 1970.',
+        'The Pemón name is Kerepakupai Merú, the fall to the deepest place. The English name is for Jimmie Angel, an American pilot who saw it on a flight on 18 November 1933.',
         'In December 2009 President Hugo Chávez said the Pemón name should be used. Both are still in use.',
       ],
     },
@@ -129,7 +122,7 @@ const angel: Fall = {
   ],
   diagram: 'falling',
   scenes: ['Angel Falls'],
-  see: ['falling', 'tugela', 'kaieteur', 'gocta', 'measuring', 'names'],
+  see: ['falling', 'tugela', 'kaieteur', 'gocta', 'measuring'],
   sources: [
     { title: 'Canaima National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/canaima-national-park/' },
     { title: 'World Heritage List record 701, Canaima National Park (open data)', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D701&limit=1' },
@@ -161,6 +154,7 @@ const kaieteur: Fall = {
       title: 'A river in one step',
       text: [
         'The whole river goes over at once. It drops 226 m clear and then runs about 32 km through a gorge before it leaves the highlands.',
+        'Three kinds of swift use the hollow [behind the fall](behind-the-fall). At dusk they wheel over the river and go in to roost.',
         'No gauge record was found for this article. Many pages give 663 m³/s as the average. The park commission calls it an estimated maximum.',
       ],
     },
@@ -171,17 +165,9 @@ const kaieteur: Fall = {
       ],
     },
     {
-      title: 'Frogs and swifts',
-      text: [
-        'The golden rocket frog lives here and nowhere outside Guyana. It spends its life in the water held between the leaves of giant bromeliads. Both parents look after the young.',
-        'Three kinds of [swift](swifts) use the hollow behind the fall. At dusk they wheel over the river and go in to roost. Ferns and other plants of the [spray zone](spray-zone) grow near the splash.',
-      ],
-    },
-    {
       title: 'Names and people',
       text: [
         'In Patamuna the fall is Kayik Tuwak, “Old Man Falls”. A former village chief has said that “Kaieteur” is not a name he knows. The geologist Charles Barrington Brown came to the brink on 24 April 1870. His Amerindian companions told him of an old man set adrift in a canoe above the fall. Another story, told as legend, has a chief paddle over to save his people.',
-        'The park dates from 1929. In 1973 it was cut to 19 square km to make way for mining. In 1999 it was enlarged to 627.',
       ],
     },
     {
@@ -193,7 +179,7 @@ const kaieteur: Fall = {
   ],
   diagram: 'falling',
   scenes: ['Kaieteur Falls'],
-  see: ['swifts', 'spray-zone', 'angel', 'falling', 'names', 'measuring'],
+  see: ['angel', 'falling', 'measuring', 'behind-the-fall'],
   sources: [
     { title: 'Kaieteur National Park', publisher: 'Protected Areas Commission, Guyana', url: 'https://www.pac.gov.gy/kaieteur-national-park/' },
     { title: 'C. L. Kelloff, The use of biodiversity data in developing Kaieteur National Park', publisher: 'Centre for the Study of Biological Diversity, University of Guyana', url: 'https://naturalhistory.si.edu/sites/default/files/media/file/kelloffcontribs1accessible.pdf' },
@@ -201,8 +187,6 @@ const kaieteur: Fall = {
     { title: 'C. Barrington Brown, Canoe and Camp Life in British Guiana, 2nd ed. (1877)', publisher: 'Edward Stanford, London (scan at the Internet Archive)', url: 'https://archive.org/details/india.history.resource.84945' },
     { title: 'Canaima National Park datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/canaima-national-park/' },
     { title: 'Tony Melville (former Toshao of Chenapau), letter on the park board', publisher: 'Stabroek News', url: 'https://www.stabroeknews.com/2016/11/20/opinion/chenapau-village-members-sit-kaieteur-national-park-board/' },
-    { title: 'Pettitt and others, vocal repertoire of the golden rocket frog (abstract)', publisher: 'Europe PMC (peer-reviewed journal abstract)', url: 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=EXT_ID:22712952&resultType=core&format=json' },
-    { title: 'Anomaloglossus beebei, Amphibian Species of the World', publisher: 'American Museum of Natural History', url: 'https://amphibiansoftheworld.amnh.org/Amphibia/Anura/Dendrobatoidea/Aromobatidae/Anomaloglossinae/Anomaloglossus/Anomaloglossus-beebei' },
     { title: 'Kaieteur Falls', publisher: 'Guyana Tourism Authority', url: 'https://guyanatourism.com/kaieteur-falls/' },
   ],
 }
@@ -239,7 +223,7 @@ const guaira: Fall = {
       ],
     },
   ],
-  see: ['celilo', 'hydropower', 'treaty', 'iguazu', 'churchill'],
+  see: ['celilo', 'hydropower', 'iguazu', 'churchill'],
   sources: [
     { title: 'Death by water: the rise and fall of Los Saltos (E. H. Niland, 2017)', publisher: 'University of Strathclyde repository (journal article)', url: 'https://strathprints.strath.ac.uk/61767/1/Niland_EH_2017_Death_by_water_the_rise_and_fall_of_Los_Saltos.pdf' },
     { title: 'Em 27 de outubro de 1982 o Lago de Itaipu chegava ao limite', publisher: 'Prefeitura Municipal de Guaíra', url: 'https://www.guaira.pr.gov.br/noticias/noticiaAntiga/4158' },
@@ -279,7 +263,7 @@ const gocta: Fall = {
       ],
     },
   ],
-  see: ['yumbilla', 'measuring', 'angel', 'names'],
+  see: ['yumbilla', 'measuring', 'angel'],
   sources: [
     { title: 'Inventario de Recursos Turísticos: Catarata de Gocta', publisher: 'MINCETUR (Peru\'s Ministry of Foreign Trade and Tourism)', url: 'https://consultasenlinea.mincetur.gob.pe/fichaInventario/index.aspx?cod_Ficha=2191' },
     { title: 'Let\'s go to Gocta, one of the highest waterfalls in the world!', publisher: 'PromPerú (peru.travel)', url: 'https://www.peru.travel/stories/lets-go-to-gocta-one-of-the-highest-waterfalls-in-the-world' },
@@ -304,7 +288,7 @@ const yumbilla: Fall = {
       title: 'Hard to see whole',
       text: [
         'The water comes down in four separate falls through cloud forest. Walkers from the village of Cuispes usually visit the first and the last. The second has a path of its own, and the third is almost unexplored.',
-        'Peru’s mapping institute measured it in 2007. The path passes orchids and bromeliads, and with luck an Andean cock-of-the-rock.',
+        'Peru’s mapping institute measured it in 2007.',
       ],
     },
     {
@@ -347,7 +331,7 @@ const pauloAfonso: Fall = {
       ],
     },
   ],
-  see: ['hydropower', 'treaty', 'marmore', 'churchill'],
+  see: ['hydropower', 'marmore', 'churchill'],
   sources: [
     { title: 'Cachoeira de Paulo Afonso volta a ficar visível', publisher: 'Secretaria de Turismo do Estado da Bahia', url: 'https://www.ba.gov.br/turismo/noticia/2024-07/3057/cachoeira-de-paulo-afonso-volta-ficar-visivel-e-aquece-turismo-na-regiao-do' },
     { title: 'Revista Brasileira de Geografia, artigo 3989', publisher: 'IBGE (Brazil\'s statistics and geography institute), Revista Brasileira de Geografia', url: 'https://rbg.ibge.gov.br/index.php/rbg/article/download/3989/3269' },

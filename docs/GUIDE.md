@@ -83,7 +83,7 @@ Choose **Twenty falls** to visit them in sequence. Look for the spreading lip at
 
 ### Read about them
 
-Open **Apps → [Encascada](ENCASCADA.md)** for an article on each of these places, 45 more waterfalls and the physics, rock and wildlife behind them. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
+Open **Apps → [Encascada](ENCASCADA.md)** to read about each of these places, 45 more waterfalls, and how falls form and work. **Load scene** in an article opens the matching scene. Drag the diagrams to see how a cap rock breaks, where a bow stands or how much power a river gives.
 
 ## Impossible atlas
 

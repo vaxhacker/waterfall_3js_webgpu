@@ -18,17 +18,14 @@ import '../reference/track-bar'
 const places = [{ id: '', label: 'Whole world' }, ...Object.entries(regions).map(([id, label]) => ({ id, label }))]
 /** Where the chart stands when it opens. */
 const start: Record<Measure, number> = { height: 1000, width: 3000, flow: 3000 }
-const stage: Bar = { id: 'on-the-set', name: 'In the simulator', low: 6.48, high: 6.48, text: '6.48 m' }
 
-/** Falls with one measure, greatest first. The simulator's own drop stands
- * at the end of the heights. */
-export function barsOf(measure: Measure, region: Region | ''): Bar[] {
+/** Falls with one measure, greatest first. */
+function barsOf(measure: Measure, region: Region | ''): Bar[] {
   const { unit } = measures[measure]
   const known = falls.filter((fall): fall is Fall & Required<Pick<Fall, Measure>> => fall[measure] !== undefined && (!region || fall.region === region))
-  const bars = known.sort((a, b) => middle(b[measure]) - middle(a[measure])).map((fall) => ({
+  return known.sort((a, b) => middle(b[measure]) - middle(a[measure])).map((fall) => ({
     id: fall.id, name: fall.title, low: low(fall[measure]), high: high(fall[measure]), text: sayFigure(fall[measure], unit),
   }))
-  return measure === 'height' ? [...bars, stage] : bars
 }
 /** The slider runs in equal steps of proportion, from 10 to the greatest. */
 const steps = 100

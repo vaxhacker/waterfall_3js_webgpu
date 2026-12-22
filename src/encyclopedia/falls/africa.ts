@@ -37,10 +37,10 @@ const victoria: Fall = {
       ],
     },
     {
-      title: 'Forest and falcons',
+      title: 'Spray and moonbow',
       text: [
-        'Opposite the falls the spray comes down like rain and keeps a strip of [forest](spray-zone) alive. Taita falcons and black eagles breed in the gorges below.',
-        'Around full moon in the months of high water the spray shows a [moonbow](moonbow), and the park opens in the evening for it.',
+        'Opposite the falls the spray comes down like rain and keeps a strip of forest alive.',
+        'Around full moon in the months of high water the spray shows a [moonbow](spray-bow), and the park opens in the evening for it.',
       ],
     },
     {
@@ -59,7 +59,7 @@ const victoria: Fall = {
   ],
   diagram: 'channel',
   scenes: ['Victoria Falls'],
-  see: ['retreat', 'moonbow', 'spray-zone', 'discharge', 'names', 'iguazu'],
+  see: ['retreat', 'discharge', 'spray-bow', 'augrabies', 'iguazu'],
   sources: [
     { title: 'World Heritage List record 509, Mosi-oa-Tunya / Victoria Falls (open data)', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D509&limit=1' },
     { title: 'Mosi-oa-Tunya / Victoria Falls datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/mosi-oa-tunya-victoria-falls/' },
@@ -109,14 +109,6 @@ const tugela: Fall = {
       title: 'Lava on desert sand',
       text: [
         'The cliffs are Jurassic lava on top of golden sandstone that was once desert sand. The land was lifted as the continent rifted, and erosion has eaten the edge back ever since.',
-        'Bearded vultures nest here.',
-      ],
-    },
-    {
-      title: 'Names and people',
-      text: [
-        'The isiZulu name uThukela is explained as something that startles. The Basotho knew the mountain as Phofung, for its eland. Two French missionaries, Arbousset and Daumas, came in 1836 and marked it on their map as Mont aux Sources.',
-        'The area became a national park in 1916 and was named Royal after a visit in 1947. Further down, water is pumped from the Tugela over the mountains to the Vaal by a [pumped-storage plant](hydropower) finished in 1982.',
       ],
     },
     {
@@ -127,7 +119,7 @@ const tugela: Fall = {
     },
   ],
   scenes: ['Tugela Falls'],
-  see: ['measuring', 'angel', 'falling', 'seasons', 'hydropower', 'names'],
+  see: ['measuring', 'angel', 'falling', 'seasons'],
   sources: [
     { title: 'Tugela River, KwaZulu-Natal', publisher: 'South African Tourism', url: 'https://www.southafrica.net/gl/en/travel/article/tugela-river-kwazulu-natal' },
     { title: 'Tugela River and Waterfalls, in the Drakensberg', publisher: 'South African History Online', url: 'https://sahistory.org.za/place/tugela-river-and-waterfalls-drakensberg' },
@@ -137,8 +129,6 @@ const tugela: Fall = {
     { title: 'Maloti-Drakensberg Park, World Heritage Datasheet', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/maloti-drakensberg-park/' },
     { title: 'World Heritage List open data, Maloti-Drakensberg Park (id 985)', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D985&limit=1' },
     { title: 'Modelling Zulu ceramic traditions in the Upper and Lower uThukela Basin, KwaZulu-Natal (manuscript)', publisher: 'University of Pretoria repository', url: 'https://repository.up.ac.za/server/api/core/bitstreams/b8b71f1d-cc07-47fb-8edd-6a63af2b3923/content' },
-    { title: 'T. Arbousset and F. Daumas, Relation d\'un voyage d\'exploration au nord-est de la colonie du Cap de Bonne-Espérance (1842)', publisher: 'University of Cape Town, Five Hundred Year Archive', url: 'https://emandulo.cs.uct.ac.za/collection/FHYA%20Depot/Arbousset_Relation_d_un_voyage_d_exploration_au_no.pdf' },
-    { title: 'Drakensberg Pumped Storage Scheme', publisher: 'Eskom', url: 'https://www.eskom.co.za/wp-content/uploads/2021/08/HY-0007-Drakensberg-Pumped-Storage-Scheme-Rev-6.pdf' },
   ],
 }
 
@@ -172,7 +162,7 @@ const augrabies: Fall = {
       ],
     },
   ],
-  see: ['seasons', 'retreat', 'names', 'victoria'],
+  see: ['seasons', 'retreat', 'victoria'],
   sources: [
     { title: 'Experience Green Kalahari: Your Green Kalahari Travel Guide', publisher: 'Z F Mgcawu District Municipality', url: 'https://www.zfm-dm.gov.za/wp-content/uploads/2024/05/Green-Kalahari-Tourism-brochure.pdf' },
     { title: 'Augrabies Falls - Experience the raw power of nature', publisher: 'South African Tourism', url: 'https://www.southafrica.net/gl/en/travel/article/experience-the-raw-power-of-nature-at-the-augrabies-falls' },
@@ -213,7 +203,7 @@ const blueNile: Fall = {
       ],
     },
   ],
-  see: ['hydropower', 'treaty', 'behind-the-fall', 'names', 'murchison'],
+  see: ['hydropower', 'behind-the-fall', 'murchison'],
   sources: [
     { title: 'A Synthesis Report on Socio-Economic Profile of Abbay-Blue Nile, Baro-Akobo-Sobat-White Nile, Tekeze-Setit-Atbara and Main Nile Basins (draft, April 2007)', publisher: 'Eastern Nile Technical Regional Office (Nile Basin Initiative)', url: 'https://nilebasin.org/sites/default/files/2023-09/OSI_SocioEconomic_EN_Synthesis.pdf' },
     { title: 'Estimating the recreational use value of Tis-Abay Waterfall in the upstream of the Blue Nile River, North-West Ethiopia', publisher: 'Heliyon (open copy at PubMed Central)', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC9834712/' },
@@ -249,11 +239,11 @@ const boyoma: Fall = {
     {
       title: 'Baskets in the rapids',
       text: [
-        'At the last cataract the people known as Wagenia plant heavy poles in the rapids and lash huge basket traps to them. H. M. Stanley came through in 1877. He wrote that Wagenya was the Arabs’ name for them, and that they called themselves Wenya. They still [fish](fish) this way.',
+        'At the last cataract the people known as Wagenia plant heavy poles in the rapids and lash huge basket traps to them. H. M. Stanley came through in 1877. He wrote that Wagenya was the Arabs’ name for them, and that they called themselves Wenya. They still fish this way.',
       ],
     },
   ],
-  see: ['fish', 'inga', 'names', 'khone', 'celilo'],
+  see: ['inga', 'khone', 'celilo'],
   sources: [
     { title: 'Boyoma Falls (The Columbia Encyclopedia, 6th ed.)', publisher: 'Columbia University Press, on Encyclopedia.com', url: 'https://www.encyclopedia.com/reference/encyclopedias-almanacs-transcripts-and-maps/boyoma-falls' },
     { title: 'ボヨマ瀑布 (Britannica International Encyclopaedia, Japanese edition)', publisher: 'Britannica Japan, on Kotobank', url: 'https://kotobank.jp/word/%E3%81%BC%E3%82%88%E3%81%BE%E7%80%91%E5%B8%83-47362' },
@@ -339,7 +329,7 @@ const murchison: Fall = {
     },
   ],
   diagram: 'channel',
-  see: ['discharge', 'names', 'blue-nile', 'hukou'],
+  see: ['discharge', 'blue-nile', 'hukou'],
   sources: [
     { title: 'Murchison Falls National Park', publisher: 'Uganda Wildlife Authority', url: 'https://ugandawildlife.org/national-parks/murchison-falls-national-park/' },
     { title: 'Murchison Falls NP Sensitivity Atlas', publisher: 'National Environment Management Authority (Uganda)', url: 'https://nema.go.ug/chein/?page_id=238' },
@@ -377,7 +367,7 @@ const ouzoud: Fall = {
       ],
     },
   ],
-  see: ['travertine', 'hydropower', 'plitvice', 'names'],
+  see: ['travertine', 'hydropower', 'plitvice'],
   sources: [
     { title: 'Géoparc Mondial UNESCO du M\'Goun (site text for Ouzoud Waterfalls, read from the site\'s script file)', publisher: 'M\'Goun UNESCO Global Geopark', url: 'https://www.geoparcmgoun.ma/discover' },
     { title: 'Inventory and Enhancement of Geological Heritage in the Ouzoud Syncline (M\'Goun UNESCO Geopark, Central High Atlas, Morocco)', publisher: 'MDPI Proceedings', url: 'https://www.mdpi.com/2504-3900/87/1/12' },

@@ -10,7 +10,7 @@ import { plateHeight } from '../../reference/plate-frame'
 import { flash, paintFalling, size, tags } from '../pictures/falling'
 
 const falls = [
-  { height: 6.48, name: 'The set' }, { height: 51, name: 'Horseshoe' }, { height: 226, name: 'Kaieteur' }, { height: 807, name: 'Angel' },
+  { height: 6.48, name: 'Scene' }, { height: 51, name: 'Horseshoe' }, { height: 226, name: 'Kaieteur' }, { height: 807, name: 'Angel' },
 ] as const
 const saySize = (mm: number) => mm < 10 ? `${mm.toFixed(1)} mm` : mm < 1000 ? `${(mm / 10).toFixed(0)} cm` : `${(mm / 1000).toFixed(1)} m`
 const say = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)} m/s`

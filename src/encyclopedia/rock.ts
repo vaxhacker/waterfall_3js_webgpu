@@ -16,20 +16,20 @@ const retreat: Entry = {
       title: 'Hard rock on soft',
       text: [
         'The schoolbook picture comes from Niagara. A thick cap of hard dolostone lies on soft shale. The shale wears back first and leaves the cap hanging over a notch, until the cap breaks and falls. [High Force](high-force) and [Hukou](hukou) work in the same way.',
-        'The picture may be wrong about the breaking. Yuichi Hayakawa and Yukinori Matsukura worked out how far the cap at the Horseshoe could hang before its own weight snapped it. They got 20 to 44 m. The notch there is no deeper than about 10. They think the face loses one block after another and hardly ever a great slab. The diagram lets you run it both ways.',
+        'The picture may be wrong about the breaking. Yuichi Hayakawa and Yukinori Matsukura worked out how far the cap at the Horseshoe could hang before its own weight snapped it. For rock with joints in it they got 20 to 44 m, and for weathered rock as little as 14. The notch there is no deeper than about 10. They think the face loses one block after another and hardly ever a great slab. The diagram lets you run it both ways.',
       ],
     },
     {
       title: 'Fast and slow',
       text: [
-        'Between 1842 and 1905 the crest of the Horseshoe went back about 1.5 m a year. Now that power stations take much of the water, the figure is nearer 10 cm.',
-        'It has changed pace before. Shells from the gorge show that the fall hardly moved from about 10,500 to 5,500 years ago. In that time the upper Great Lakes drained to the sea by another way and the river was small.',
+        'Between 1842 and 1905 the middle of the Horseshoe’s crest went back about 1.5 m a year. Now that power stations take much of the water, the figure is nearer 10 cm.',
+        'It has changed pace before. Shells from the gorge suggest that the fall moved very slowly from about 10,500 to 5,500 years ago. In that time the upper Great Lakes drained to the sea by another way and the river was small.',
       ],
     },
     {
       title: 'All at once',
       text: [
-        'Some falls do most of their moving in a few days. The canyon below [Dettifoss](dettifoss) was cut mainly by three great floods, which drove the falls back as much as 2 km at a time. [Dry Falls](dry-falls) went 32 km in the [Ice Age floods](great-floods).',
+        'Some falls do most of their moving in a few days. The canyon below [Dettifoss](dettifoss) was cut mainly by three great floods, which drove the falls back as much as 2 km at a time. [Dry Falls](dry-falls) went 32 km in the Ice Age floods.',
         'A few go the other way. Where water lays down [travertine](travertine), the step builds up.',
       ],
     },
@@ -46,7 +46,7 @@ const retreat: Entry = {
       title: 'Speed from dated places',
       text: [
         'The time scale joins five places. The fall stood at the escarpment 12,500 years ago, at Niagara Glen 10,500, above the Glen 5,500 and at the Whirlpool 4,500. Between them it is moved at a steady rate: 1.4 m a year, then 0.24, 1.0 and 1.3.',
-        'The ages are radiocarbon years, which are not quite calendar years. The distances up to the Whirlpool are 2.8, 4 and 5 km. They were measured on a map for this diagram and are not published figures.',
+        'The ages are radiocarbon years. In calendar years they are older. The distances up to the Whirlpool are 2.8, 4 and 5 km. They were measured on a map for this diagram and are not published figures.',
       ],
     },
     {
@@ -58,7 +58,7 @@ const retreat: Entry = {
   ],
   diagram: 'retreat',
   scenes: ['Niagara · Horseshoe Falls', 'Under the Overhang'],
-  see: ['niagara', 'plunge-pool', 'knickpoint', 'great-floods', 'behind-the-fall', 'high-force'],
+  see: ['niagara', 'plunge-pool', 'knickpoint', 'behind-the-fall', 'high-force', 'dry-falls'],
   sources: [
     { title: 'Stability analysis of waterfall cliff face at Niagara Falls', publisher: 'University of Tsukuba', url: 'https://tsukuba.repo.nii.ac.jp/record/21252/files/EG_116-1.pdf' },
     { title: 'Rate of recession of Niagara Falls, Bulletin 306', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/bul/0306/report.pdf' },
@@ -118,7 +118,7 @@ const columns: Entry = {
     {
       title: 'Left out',
       text: [
-        'The speed is taken as steady. Near the top and bottom of a real flow the cracks start fast and slow down, so the columns there grow wider with depth. The diagram draws a tidy net of six-sided cells. Real nets are less regular.',
+        'The speed is taken as steady. Near the top and bottom of a real flow the cracks start fast and slow down, so the columns there grow wider away from the surface that cooled. The diagram draws a tidy net of six-sided cells. Real nets are less regular.',
       ],
     },
   ],
@@ -149,14 +149,14 @@ const hangingValley: Entry = {
     {
       title: 'Where to see one',
       text: [
-        '[Bridalveil Fall](bridalveil) is a clear case. [Yosemite Falls](yosemite) comes from another hanging valley on the far side of the same one. [Takakkaw](takakkaw) runs off the end of a U-shaped valley fed by the Daly Glacier.',
+        '[Bridalveil Fall](bridalveil) is a clear case of a side valley left hanging, though a survey of 1930 found that its creek and not a glacier had cut it. [Yosemite Falls](yosemite) comes from another hanging valley on the far side of the same one. [Takakkaw](takakkaw) runs off the end of a U-shaped valley fed by the Daly Glacier.',
         '[Rjukanfossen](rjukanfossen) goes over a step that glaciers cut across the valley itself. [Sutherland Falls](sutherland) spills from a bowl that ice scooped out high on a mountain wall.',
       ],
     },
     {
       title: 'Hung without ice',
       text: [
-        'Other things can cut a stream off short. The [Ice Age floods](great-floods) steepened the walls of the Columbia Gorge, and side streams like the one at [Multnomah](multnomah) have fallen off the edge since. The sea did it at [Skógafoss](skogafoss) and [Seljalandsfoss](seljalandsfoss). Both drop from old sea cliffs that now stand kilometers inland.',
+        'Other things can cut a stream off short. Ice Age floods steepened the walls of the Columbia Gorge, and side streams like the one at [Multnomah](multnomah) have fallen off the edge since. The sea did it at [Skógafoss](skogafoss) and [Seljalandsfoss](seljalandsfoss). Both drop from old sea cliffs that now stand kilometers inland.',
       ],
     },
   ],
@@ -165,7 +165,7 @@ const hangingValley: Entry = {
       title: 'How high is the step?',
       formula: 'free-fall',
       text: [
-        'The height of a hanging fall shows roughly how much deeper one glacier cut than the other. At Bridalveil that is about 189 m. Without air the water would arrive after √(2 × 189 / 9.81) = 6.2 seconds at 61 m/s. The creek is small, so most of it arrives as [spray](spray) instead.',
+        'The height of a hanging fall shows roughly how much deeper the main valley was cut than the side one. At Bridalveil that is at least 189 m, because the main floor is partly filled with sediment. Without air the water would arrive after √(2 × 189 / 9.81) = 6.2 seconds at 61 m/s. When the creek is low, most of it arrives as [spray](spray) instead.',
       ],
     },
   ],
@@ -173,6 +173,7 @@ const hangingValley: Entry = {
   see: ['bridalveil', 'yosemite', 'takakkaw', 'sutherland', 'rjukanfossen', 'knickpoint'],
   sources: [
     { title: 'U-shaped valleys, fjords and hanging valleys', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/ushapedvalleysfjordshangingvalleys.htm' },
+    { title: 'Geologic History of the Yosemite Valley (Professional Paper 160, F. E. Matthes, 1930)', publisher: 'U.S. Geological Survey', url: 'https://pubs.usgs.gov/pp/0160/report.pdf' },
     { title: 'Geology, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
     { title: 'Takakkaw Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/takakkaw-falls' },
     { title: 'foss', publisher: 'Store norske leksikon', url: 'https://snl.no/foss' },
@@ -199,19 +200,19 @@ const travertine: Entry = {
       title: 'Why it grows at the edge',
       text: [
         'Splashing lets the gas out fastest, so a small step in the bed gathers stone and becomes a bigger one. Hydrologists followed a creek in Virginia from its spring. Its water was ready to drop stone for a long way and did not. The stone began to form at the crest of a 20 m fall, and it formed fastest at the fall itself.',
-        'At [Plitvice](plitvice) moss, algae and bacteria help. The barriers there gain around a centimeter a year and hold back a stair of lakes.',
+        'At [Plitvice](plitvice) moss, algae and bacteria help. The barriers there have grown by around a centimeter a year and hold back a stair of lakes.',
       ],
     },
     {
       title: 'What a flood takes back',
       text: [
-        'New stone is weak. In 1910 a flood cut a notch about 9 m deep in the lip of [Havasu Falls](havasu). In 2008 another moved the creek and left a neighboring fall dry. A study of Plitvice in 2021 found that the barriers have lately been losing more than they gain.',
+        'New stone is weak. In 1910 a flood cut a notch about 9 m deep in the lip of [Havasu Falls](havasu). In 2008 another moved the creek and left a neighboring fall dry. A study in 2021 found signs that at two of the Plitvice lakes the barriers have lately been wearing down.',
       ],
     },
     {
       title: 'Elsewhere',
       text: [
-        '[Kuang Si](kuang-si) in Laos pours off a mass of travertine several hundred meters wide. At [Ouzoud](ouzoud) it hangs from the walls. [Marmore](marmore) in Italy leaves a crust on everything it wets, though people led the river over that edge.',
+        '[Kuang Si](kuang-si) in Laos pours off a mass of travertine several hundred meters wide. At [Ouzoud](ouzoud) it hangs from the walls. [Marmore](marmore) in Italy leaves crusts on the sides of the fall, though people led the river over that edge.',
       ],
     },
   ],
@@ -244,69 +245,6 @@ const travertine: Entry = {
   ],
 }
 
-const greatFloods: Entry = {
-  id: 'great-floods',
-  title: 'Great floods',
-  subject: 'rock',
-  summary: 'Lakes behind dams of ice, and the canyons they cut in a few days.',
-  text: [
-    {
-      title: 'A lake that lifted its dam',
-      text: [
-        'Late in the last ice age a tongue of ice lay across a river valley in northern Idaho. Behind it the water rose to make Glacial Lake Missoula, which held 2,500 km³. Ice floats. When the lake was about 600 m deep at the dam, the water began to lift the ice and ran out under it. The tunnel grew until the whole lake went.',
-        'Then the ice moved forward again and the lake refilled. This happened dozens of times, and probably more than a hundred.',
-      ],
-    },
-    {
-      title: 'What it did on the way',
-      text: [
-        'The water crossed eastern Washington, stripped the soil and tore at the lava underneath. The bare country it left is called the Channeled Scabland. [Dry Falls](dry-falls) and the canyon of [Palouse Falls](palouse) are part of it. Farther on, the floods steepened the gorge where [Multnomah](multnomah) and [Latourell](latourell) now fall.',
-      ],
-    },
-    {
-      title: 'Nobody believed it',
-      text: [
-        'J Harlen Bretz put the idea forward in the 1920s. A flood that size sounded like something out of legend, and he had no source for the water. Joseph Pardee knew of the old lake in Montana. The two halves of the story were accepted only after decades.',
-      ],
-    },
-    {
-      title: 'Not the only ones',
-      text: [
-        'The Bonneville Flood came from a huge forerunner of the Great Salt Lake. It scoured the canyon of the Snake River and left [Shoshone Falls](shoshone) in its floor. In Iceland volcanoes under the ice have sent bursts down the river of [Dettifoss](dettifoss). One of them reached 700,000 m³/s or more.',
-      ],
-    },
-  ],
-  technical: [
-    {
-      title: 'How long does a lake take to empty?',
-      formula: 'discharge',
-      text: [
-        'Computer models put the peak flow in eastern Washington at 10 to 20 million m³/s. That is 250 to 500 times the Congo at [Inga](inga). At a steady 10 million, the lake would last 2.5 × 10¹² / 10⁷ = 250,000 seconds, or 2.9 days.',
-        'A real flood rises and falls. In one model the water stood highest in the Pasco Basin of southern Washington 38 hours after the dam broke. The narrow Columbia Gorge held it back, and the basins above took weeks to drain.',
-      ],
-    },
-    {
-      title: 'How often',
-      text: [
-        'Lake muds between the flood beds are laid down in yearly pairs, which can be counted. One study found an average of 30 to 40 years between floods. A later review allows for as long as 100 years early on and only one or two at the end.',
-      ],
-    },
-  ],
-  scenes: ['Flood Stage', 'Shoshone Falls', 'Dettifoss', 'Flood by Appointment'],
-  see: ['dry-falls', 'palouse', 'multnomah', 'shoshone', 'dettifoss', 'retreat'],
-  sources: [
-    { title: 'Case for periodic, colossal jökulhlaups from Pleistocene glacial Lake Missoula', publisher: 'United States Geological Survey', url: 'https://pubs.usgs.gov/publication/70012905' },
-    { title: 'The Missoula and Bonneville floods: a review', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/missoula-and-bonneville-floods-a-review-ice-age-megafloods-columbia-river-basin' },
-    { title: 'Simulations of cataclysmic outburst floods from Pleistocene Glacial Lake Missoula', publisher: 'United States Geological Survey', url: 'https://www.usgs.gov/publications/simulations-cataclysmic-outburst-floods-pleistocene-glacial-lake-missoula' },
-    { title: 'Ice Age Floods in Washington', publisher: 'HistoryLink.org, Online Encyclopedia of Washington State History', url: 'https://www.historylink.org/file/8449' },
-    { title: 'People - Ice Age Floods National Geologic Trail', publisher: 'National Park Service', url: 'https://www.nps.gov/iafl/learn/historyculture/people.htm' },
-    { title: 'A Self-Guided Tour of the Geology of the Columbia River Gorge, Open File Report 2004-7', publisher: 'Washington Division of Geology and Earth Resources (copy at Washington State Digital Archives)', url: 'https://digitalarchives.wa.gov/do/3f9f3cf42d5d9798ec01a643a13f9f2c.pdf' },
-    { title: 'Digital Geology of Idaho: the Bonneville Flood', publisher: 'Idaho State University', url: 'https://www.isu.edu/digitalgeologyidaho/bonneville/' },
-    { title: 'Floods created home of Europe\'s biggest waterfall, study shows', publisher: 'University of Edinburgh release via ScienceDaily', url: 'https://www.sciencedaily.com/releases/2015/02/150209161429.htm' },
-    { title: 'Great Holocene floods along Jökulsá á Fjöllum, north Iceland (Waitt, 2002)', publisher: 'U.S. Geological Survey', url: 'https://www.usgs.gov/publications/great-holocene-floods-along-jokulsa-a-fjollum-north-iceland' },
-  ],
-}
-
 const freezing: Entry = {
   id: 'freezing',
   title: 'Frozen falls',
@@ -335,13 +273,13 @@ const freezing: Entry = {
     {
       title: 'Ice as a tool',
       text: [
-        'Water swells when it freezes. In the Columbia Gorge the splash of a fall soaks into cracks in the rock, freezes and prizes blocks loose. That is how falls such as [Multnomah](multnomah) come to stand at the back of a rounded hollow.',
+        'Water swells when it freezes. In the Columbia Gorge the splash of a fall soaks into cracks in the rock, freezes and prizes pieces loose. That is how falls such as [Multnomah](multnomah) come to stand at the back of a rounded hollow.',
       ],
     },
     {
       title: 'On the set',
       text: [
-        '[Ice Cathedral](scene:Ice Cathedral) is frozen from the start. In [The River Stops](scene:The River Stops) the ice grows as you watch. Try the [air temperature](control:airTemp) and the [time lapse](control:iceGrowth). [Ice and thaw on the set](set-ice) explains the rest.',
+        '[Ice Cathedral](scene:Ice Cathedral) is frozen from the start. In [The River Stops](scene:The River Stops) the ice grows as you watch. Try the [air temperature](control:airTemp) and the [time lapse](control:iceGrowth).',
       ],
     },
   ],
@@ -362,7 +300,7 @@ const freezing: Entry = {
     },
   ],
   scenes: ['Ice Cathedral', 'The River Stops', 'Under the Ice Shelf'],
-  see: ['montmorency', 'yosemite', 'helmcken', 'kegon', 'niagara', 'set-ice'],
+  see: ['montmorency', 'yosemite', 'helmcken', 'kegon', 'niagara'],
   sources: [
     { title: 'Impacts of hydro-climatically varying years on ice growth and decay in a subarctic river', publisher: 'Water', url: 'https://www.mdpi.com/2073-4441/11/10/2058' },
     { title: 'Specific heat and heat of fusion of ice', publisher: 'National Bureau of Standards', url: 'https://nvlpubs.nist.gov/nistpubs/bulletin/12/nbsbulletinv12n1p49_A2b.pdf' },
@@ -373,6 +311,7 @@ const freezing: Entry = {
     { title: 'Climbing Spray Ice Helmcken Falls', publisher: 'Will Gadd (climber\'s own site)', url: 'https://willgadd.com/climbing-spray-ice-helmcken-falls/' },
     { title: 'Kegon no taki Falls', publisher: 'Japan Tourism Agency (MLIT multilingual database)', url: 'https://www.mlit.go.jp/tagengo-db/en/H30-00337.html' },
     { title: 'GLYNN: Ice bridge tragedy claimed 3 lives in 1912', publisher: 'Niagara Gazette', url: 'https://www.niagara-gazette.com/news/local_news/glynn-ice-bridge-tragedy-claimed-lives-in/article_e217c71b-8cc4-580f-a377-646b64eccab9.html' },
+    { title: 'History of Niagara Falls', publisher: 'City of Niagara Falls, Ontario', url: 'https://niagarafalls.ca/recreation-culture-and-community/history-and-heritage/history-of-niagara-falls/' },
     { title: 'Oregon Geology, vol. 46, no. 9 (field trip guide)', publisher: 'Oregon Department of Geology and Mineral Industries', url: 'https://pubs.oregon.gov/dogami/og/OGv46n09.pdf' },
     { title: 'HAER No. OR-36-I, Historic Columbia River Highway, Multnomah Falls Footbridge', publisher: 'Historic American Engineering Record (Library of Congress)', url: 'https://tile.loc.gov/storage-services/master/pnp/habshaer/or/or0300/or0369/data/or0369data.pdf' },
   ],
@@ -387,7 +326,7 @@ const behind: Entry = {
     {
       title: 'Why there is a space',
       text: [
-        'Two things make room. The water leaves the lip with some speed and lands [a little way out](discharge). And the rock behind may be hollowed, because soft beds under a hard lip wear back first. At [Seljalandsfoss](seljalandsfoss) a layer of lava makes the lip and the softer beds below have worn into a deep hollow. At [Latourell](latourell) the cliff leans out so far that the water never touches it.',
+        'Two things make room. The water leaves the lip with some speed and lands [a little way out](discharge). And the rock behind may be hollowed, because soft beds under a hard lip wear back first. At [Seljalandsfoss](seljalandsfoss) a layer of lava makes the lip, and the cliff below it is undercut. At [Latourell](latourell) the rock is cut back into a deep recess, and the water drops clear of it.',
       ],
     },
     {
@@ -404,9 +343,9 @@ const behind: Entry = {
       ],
     },
     {
-      title: 'Those who live there',
+      title: 'On the set',
       text: [
-        'For [swifts](swifts) the space behind the water is a safe place to nest. The simulator has rooms of its own to look into. Try [Under the Overhang](scene:Under the Overhang).',
+        'The simulator has rooms of its own to look into. Try [Under the Overhang](scene:Under the Overhang).',
       ],
     },
   ],
@@ -420,13 +359,14 @@ const behind: Entry = {
     },
   ],
   scenes: ['Seljalandsfoss', 'Under the Overhang', 'In the White Room'],
-  see: ['seljalandsfoss', 'latourell', 'huangguoshu', 'blue-nile', 'swifts', 'retreat'],
+  see: ['seljalandsfoss', 'latourell', 'huangguoshu', 'blue-nile', 'retreat'],
   sources: [
     { title: 'Hydraulics: flow measurement by free overfall', publisher: 'NPTEL, Indian Institute of Technology Madras', url: 'https://archive.nptel.ac.in/content/storage2/courses/105106114/pdfs/Unit10/10_2.pdf' },
     { title: 'Seljalandsfoss and Gljúfrabúi', publisher: 'Katla UNESCO Global Geopark', url: 'https://www.katlageopark.com/geosites/mainly-geology/seljalandsfoss-gljufrabui/' },
     { title: 'Your Guide to Iceland\'s Waterfalls', publisher: 'Visit Iceland', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
     { title: 'Gönguleiðin á bak við Seljalandsfoss lokuð vegna grjóthruns', publisher: 'DFS.is (Dagskráin, South Iceland newspaper)', url: 'https://www.dfs.is/frettir/gonguleidin-a-bak-vid-seljalandsfoss-lokud-vegna-grjothruns/' },
     { title: 'Latourell Falls, Multnomah County, Oregon', publisher: 'Northwest Waterfall Survey', url: 'https://www.waterfallsnorthwest.com/waterfall/Latourell-Falls-4061' },
+    { title: 'National Historic Landmark nomination: Columbia River Highway', publisher: 'National Park Service', url: 'https://npgallery.nps.gov/GetAsset/51ba64ac-e576-44cf-b3a4-11ce51588267' },
     { title: 'Huangguoshu Waterfall', publisher: 'Institute of Geographic Sciences and Natural Resources Research, Chinese Academy of Sciences', url: 'http://english.igsnrr.cas.cn/ecg/naturalscenery/waterfalls/202011/t20201119_251631.html' },
     { title: '文化和旅游部数据服务栏目: 安顺市黄果树大瀑布景区', publisher: 'Ministry of Culture and Tourism of China', url: 'https://sjfw.mct.gov.cn/site/dataservice/culdetails?id=35064&curId=10' },
     { title: 'Travels to Discover the Source of the Nile, Volume III (1790), Project Gutenberg eBook 54531', publisher: 'James Bruce (primary account)', url: 'https://www.gutenberg.org/files/54531/54531-h/54531-h.htm' },
@@ -442,7 +382,7 @@ const knickpoint: Entry = {
     {
       title: 'A river catching up',
       text: [
-        'A knickpoint is any place where the bed of a river suddenly steepens. A waterfall is the sharpest kind. One can form when the ground at the river’s mouth drops, because the sea falls or the land shifts along a fault.',
+        'A knickpoint is any place where the bed of a river suddenly steepens. A waterfall is the sharpest kind. One can form when the level a river runs down to drops, because the sea falls or the land shifts along a fault.',
         'The step then travels up the river. Downstream of it the river has settled to its new level. Upstream nothing has changed yet. The hills on either side feel it only once the step has gone by.',
       ],
     },
@@ -475,7 +415,7 @@ const knickpoint: Entry = {
     },
   ],
   scenes: ['Gullfoss', 'Dettifoss'],
-  see: ['retreat', 'hanging-valley', 'great-floods', 'dettifoss', 'gullfoss', 'plunge-pool'],
+  see: ['retreat', 'hanging-valley', 'dettifoss', 'gullfoss', 'plunge-pool'],
   sources: [
     { title: 'River self-organisation inhibits discharge control on waterfall migration', publisher: 'Scientific Reports', url: 'https://www.nature.com/articles/s41598-018-20767-6' },
     { title: 'Experimental migration of knickpoints', publisher: 'Earth Surface Dynamics', url: 'https://esurf.copernicus.org/articles/4/11/2016/' },
@@ -483,4 +423,4 @@ const knickpoint: Entry = {
   ],
 }
 
-export const rock: readonly Entry[] = [retreat, columns, hangingValley, travertine, greatFloods, freezing, behind, knickpoint]
+export const rock: readonly Entry[] = [retreat, columns, hangingValley, travertine, freezing, behind, knickpoint]

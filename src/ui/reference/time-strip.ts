@@ -17,7 +17,7 @@ export interface DateMark {
   at: number
   label: string
 }
-const card = 148
+const card = 156
 const row = 45
 const most = 5
 const pad = 18
@@ -94,7 +94,7 @@ export class TimeStrip extends LitElement {
       </svg>
       ${moments.map(({ id, at: when, when: date, title }, i) => html`<div
         id=${`moment-${i}`} role="option" aria-selected=${id === chosen} data-hint=${title}
-        style=${`left:${x(when)}px;top:${(most - 1 - rows![i]!) * row + 4}px`}
+        style=${`left:${x(when)}px;top:${(most - 1 - rows![i]!) * row + 4}px;width:${card}px`}
         @click=${() => id !== chosen && emit(this, 'choose', id)} @dblclick=${() => emit(this, 'open', id)}
       ><b>${date}</b> <span>${title}</span></div>`)}
     </div></div>`

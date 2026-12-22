@@ -11,7 +11,7 @@ const skogafoss: Fall = {
   river: 'Skógá',
   height: [60, 62],
   width: [15, 30],
-  notes: { height: 'The Environment Agency gives 60 m and the regional tourist board 62.', width: 'Iceland’s Environment Agency gives 25 m on one page and 15 m in its management plan.' },
+  notes: { height: 'The Environment Agency gives 60 m and the regional tourist board 62.', width: 'Iceland’s Environment Agency gives 25 m on one page and 15 m in its management plan. A waterfall database gives over 100 ft.' },
   kind: 'Curtain',
   rock: 'Basalt and palagonite tuff',
   names: 'Translated as “the forest waterfall”',
@@ -21,6 +21,7 @@ const skogafoss: Fall = {
       text: [
         'The cliff was once the shore. At the end of the ice age the flat land in front of it lay under the sea. The river still drops 60 m off the edge, but the sea has gone.',
         'The Skógá rises on the pass between the Eyjafjallajökull and Mýrdalsjökull glaciers. It has many more falls on the way down, over 20 by one count and over 30 by another. A path follows them up from the top of Skógafoss.',
+        'Fulmars nest on the cliffs on both sides. The fall has been a protected natural monument since 1987.',
       ],
     },
     {
@@ -28,13 +29,6 @@ const skogafoss: Fall = {
       text: [
         'A folk tale in Jón Árnason’s collection of the 1860s says that the settler Þrasi Þórólfsson hid a chest of gold under the fall. Around 1600, the tale goes on, men got a hook through the ring on its side. Only the ring came away.',
         'A ring said to be that one hung for years on the church door at Skógar. It is now in the museum there.',
-      ],
-    },
-    {
-      title: 'Birds, fish and visitors',
-      text: [
-        'Fulmars nest on the cliffs on both sides. Salmon and trout run up the river as far as they can.',
-        'About 555,000 foreign visitors came in 2015, up from 147,000 seven years before. The heath above was so worn that a new path was laid to spare it. The fall has been a protected natural monument since 1987.',
       ],
     },
     {
@@ -52,7 +46,7 @@ const skogafoss: Fall = {
   ],
   diagram: 'bow',
   scenes: ['Skógafoss'],
-  see: ['seljalandsfoss', 'spray-bow', 'gullfoss', 'names', 'dettifoss'],
+  see: ['seljalandsfoss', 'spray-bow', 'gullfoss', 'dettifoss'],
   sources: [
     { title: 'About the area (Skógafoss)', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/english/visiting-iceland/protected-areas/south/skogafoss/about-the-area/' },
     { title: 'Stjórnunar- og verndaráætlun Skógafoss', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/library/Skrar/Stj%c3%b3rnunar-%20og%20verndar%c3%a1%c3%a6tlun-Sk%c3%b3gafoss.pdf' },
@@ -93,7 +87,7 @@ const dettifoss: Fall = {
     {
       title: 'Three floods',
       text: [
-        'The canyon is 25 to 28 km long and 100 to 120 m deep. Dating of its floor shows that most of the work was done in three bursts, about 9,000, 5,000 and 2,000 years ago. Volcanoes under the ice melted it and let the water go all at once. One late flood peaked at 700,000 m³/s or more. Each drove the falls upstream by as much as 2 km.',
+        'The canyon is 25 to 28 km long, about 100 m deep in many places and nearly 120 at the deepest. Dating of rock terraces above the river shows that most of the work was done in three bursts, about 9,000, 5,000 and 2,000 years ago. Volcanoes under the ice melted it and let the water go all at once. One late flood peaked at 700,000 m³/s or more. Each drove the falls upstream by as much as 2 km.',
         'Between floods the fall still [moves](retreat). The park puts it at about half a meter a year. You can feel the rock shake beside it.',
       ],
     },
@@ -106,7 +100,7 @@ const dettifoss: Fall = {
     {
       title: 'Left alone',
       text: [
-        'The river has never been dammed. The lava here leaks too much to hold a reservoir. The poet Einar Benediktsson wanted the fall harnessed, and Þorsteinn Erlingsson answered him with a poem against it. In August 2019 the whole catchment above the planned dams was closed to power schemes.',
+        'The river has never been dammed. The lava here leaks too much to hold a reservoir. The poet Einar Benediktsson wanted the fall harnessed, and Þorsteinn Erlingsson answered him with a poem against it. In August 2019 the catchment above the planned dams, and the main channel below them, were closed to power schemes.',
       ],
     },
     {
@@ -127,7 +121,7 @@ const dettifoss: Fall = {
   ],
   diagram: 'retreat',
   scenes: ['Dettifoss'],
-  see: ['great-floods', 'retreat', 'rhine', 'hydropower', 'gullfoss', 'dry-falls'],
+  see: ['retreat', 'rhine', 'hydropower', 'gullfoss', 'dry-falls'],
   sources: [
     { title: 'Dettifoss - Vatnajökull National Park', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/jokulsargljufur/dettifoss' },
     { title: 'Vatnasvið Jökulsár á Fjöllum fyrsta svæðið sem friðlýst er gegn orkuvinnslu', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/frettir/vatnasvid-jokulsar-a-fjollum-fyrsta-sv%C3%A6%C3%B0did-sem-fridlyst' },
@@ -163,13 +157,13 @@ const seljalandsfoss: Fall = {
     {
       title: 'Behind the water',
       text: [
-        'A layer of lava caps the cliff. The softer, colored beds below it have worn back, which leaves a deep hollow [behind the fall](behind-the-fall). A path goes in on one side and out on the other. It is wet, and in winter it may be closed when ice hangs over it.',
+        'A layer of lava caps the cliff over beds of tuff and breccia. The cliff is undercut, which leaves a hollow [behind the fall](behind-the-fall). A path goes in on one side and out on the other. It is wet, and in winter it may be closed when ice hangs over it.',
       ],
     },
     {
       title: 'Far from the sea',
       text: [
-        'Waves cut this cliff at the end of the last ice age, when the sea stood much higher. The shore is now about 5 km away. [Skógafoss](skogafoss), 30 km to the east, drops off the same old coast.',
+        'Waves cut this cliff at the end of the last ice age, when the sea stood much higher. The sea has since drawn back several kilometers. [Skógafoss](skogafoss), farther east, drops off the same old coast.',
         'The pool has a name of its own, Kerið, the Tub. Sea trout and sea char can be seen in it.',
       ],
     },
@@ -182,7 +176,7 @@ const seljalandsfoss: Fall = {
     {
       title: 'Falling rock',
       text: [
-        'Cliffs like this shed stone. On 2 September 2017 police closed the path after rocks of 100 kg or more came down nearby. The council paid for new repairs after another fall in 2023.',
+        'Cliffs like this shed stone. On 2 September 2017 police closed the path after rocks of 100 kg or more came down nearby. In May 2023, after rock had come down again, the council approved repairs to the paths.',
       ],
     },
     {
@@ -210,7 +204,7 @@ const gullfoss: Fall = {
   id: 'gullfoss',
   title: 'Gullfoss',
   subject: 'falls',
-  summary: 'Two great steps at an angle, saved from the turbines by a long quarrel.',
+  summary: 'Two great steps on the Hvítá. A plan to harness them was fought for years, and lapsed.',
   place: 'Árnessýsla, South Iceland',
   region: 'europe',
   at: [64.326, -20.121],
@@ -233,7 +227,7 @@ const gullfoss: Fall = {
     {
       title: 'Who cut the canyon?',
       text: [
-        'The river has run this way for about 10,000 years. How much of the canyon it cut by itself, and how much was done by [glacier floods](great-floods), is still argued over.',
+        'The river has probably run in this area for about 10,000 years, moving west until it cut the present canyon. How much it cut by itself, and how much was done by glacier floods, is still argued over.',
       ],
     },
     {
@@ -257,7 +251,7 @@ const gullfoss: Fall = {
     },
   ],
   scenes: ['Gullfoss'],
-  see: ['treaty', 'great-floods', 'dettifoss', 'spray-bow', 'names'],
+  see: ['dettifoss', 'skogafoss', 'spray-bow', 'hydropower'],
   sources: [
     { title: 'Stjórnunar- og verndaráætlun Gullfoss 2016–2025', publisher: 'Environment Agency of Iceland', url: 'https://ust.is/library/Skrar/utgefid-efni/Verndaraaetlanir/LOKA%C3%9ATG%C3%81FA_Stj%C3%B3rnunar-%20og%20verndar%C3%A1%C3%A6tlun%20Gullfoss.pdf' },
     { title: 'About Gullfoss', publisher: 'Gullfosskaffi (visitor centre at the falls)', url: 'https://gullfoss.is/about-gullfoss/' },
@@ -287,27 +281,20 @@ const plitvice: Fall = {
     {
       title: 'Steps of lakes',
       text: [
-        'Sixteen larger lakes and many small ones step down from 636 m to 503 m above the sea. Each spills into the next. The Great Waterfall comes from a separate stream, the Plitvica, and drops to the start of the Korana. It is the highest in Croatia.',
+        'Sixteen larger lakes and many small ones step down from 636 m to 503 m above the sea. Each spills into the next. The Great Waterfall comes from a separate stream, the Plitvica, and drops to the start of the Korana. It is the highest in Croatia. In hard winters the lakes and falls [freeze](freezing).',
       ],
     },
     {
       title: 'Dams that grow',
       text: [
-        'The water is loaded with dissolved limestone. Where it splashes over an edge it lets some go, and moss, algae and bacteria hold the new stone in place. This is [travertine](travertine), and here it grows by around a centimeter a year. The barriers now growing are about 6,000 to 7,000 years old. Floods also break them. A study in 2021 found that lately they have lost more than they gained.',
-        'A survey found 44 kinds of moss on the barriers. Palustriella commutata is the commonest of the builders.',
+        'The water is loaded with dissolved limestone. Where it splashes over an edge it lets some go, and moss, algae and bacteria hold the new stone in place. This is [travertine](travertine), and here it grows by around a centimeter a year. The barriers now growing are about 6,000 to 7,000 years old. Floods also break them. A study in 2021 found signs that at two of the lakes they have lately been wearing down.',
       ],
     },
     {
-      title: 'Forest',
-      text: [
-        'Beech and fir cover the hills. Brown bear, wolf and lynx live there. In hard winters the lakes and falls freeze, the Great Waterfall with them.',
-      ],
-    },
-    {
-      title: 'Names and people',
+      title: 'A legend and a park',
       text: [
         'In a legend the park retells, a Black Queen answered prayers for rain and filled the lakes.',
-        'Plitvice became Croatia’s first national park on 8 April 1949 and joined the World Heritage List in 1979. On 31 March 1991 Croatian police fought police of the self-declared Serb Krajina here. One man on each side was killed. Croatia remembers its officer, Josip Jović, as the first policeman to die in the war. The site was on the list of heritage in danger from 1992 to 1997.',
+        'Plitvice became Croatia’s first national park in 1949 and joined the World Heritage List in 1979.',
       ],
     },
     {
@@ -318,7 +305,7 @@ const plitvice: Fall = {
     },
   ],
   scenes: ['Plitvice Lakes'],
-  see: ['travertine', 'havasu', 'kuang-si', 'spray-zone', 'freezing'],
+  see: ['travertine', 'havasu', 'kuang-si', 'freezing'],
   sources: [
     { title: 'Plitvička jezera', publisher: 'Croatian Encyclopedia (Miroslav Krleža Institute of Lexicography)', url: 'https://www.enciklopedija.hr/clanak/plitvicka-jezera' },
     { title: 'Nacionalni park Plitvička jezera (Proleksis enciklopedija)', publisher: 'Croatian Encyclopedia (Miroslav Krleža Institute of Lexicography)', url: 'https://proleksis.lzmk.hr/41999/' },
@@ -326,14 +313,9 @@ const plitvice: Fall = {
     { title: 'Amazing facts about Plitvice Lakes', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/amazing-facts-about-plitvice-lakes/' },
     { title: 'General information', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/about-the-park/general-information/' },
     { title: 'Age and growth of the tufa barriers', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/natural-and-cultural-heritage/natural-heritage/tufa/age-and-growth-of-the-tufa-barriers/' },
-    { title: 'The wonderful world of freshwater mosses', publisher: 'Plitvice Lakes National Park', url: 'https://np-plitvicka-jezera.hr/en/the-wonderful-world-of-freshwater-mosses/' },
     { title: 'Hydrological System of the Plitvice Lakes: Trends and Changes in Water Levels, Inflows, and Losses (Radišić et al., 2021)', publisher: 'Hydrology (MDPI); University of Rijeka and Plitvice Lakes National Park authors', url: 'https://www.mdpi.com/2306-5338/8/4/174' },
     { title: 'Plitvice Lakes National Park (World Heritage open data)', publisher: 'UNESCO World Heritage Centre', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D98&limit=1' },
     { title: 'Plitvice Lakes National Park (World Heritage datasheet)', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/plitvice-lakes-national-park/' },
-    { title: 'Prosecutor v. Milan Martić, Trial Judgement (IT-95-11-T, 12 June 2007)', publisher: 'International Criminal Tribunal for the former Yugoslavia', url: 'https://www.icty.org/x/cases/martic/tjug/en/070612.pdf' },
-    { title: 'In memoriam: Josip Jović', publisher: 'Ministry of the Interior of the Republic of Croatia', url: 'https://mup.gov.hr/vijesti/in-memoriam-josip-jovic-prvi-poginuli-hrvatski-redarstvenik-u-domovinskome-ratu/36043' },
-    { title: 'Inscription on the List of World Heritage in Danger: Plitvice Lakes National Park (1992 decision)', publisher: 'ECOLEX (FAO, IUCN, UNEP)', url: 'https://www.ecolex.org/details/decision/inscription-on-the-list-of-world-heritage-in-danger-plitvice-lakes-national-park-croatia-republic-of-a5993ce3-966a-421e-9066-3a427ac433ec/' },
-    { title: 'SOC: Plitvice Lakes National Park (1997 decision)', publisher: 'ECOLEX (FAO, IUCN, UNEP)', url: 'https://www.ecolex.org/details/decision/soc-plitvice-lakes-national-park-croatia-8901987f-8124-4871-a1db-000aa62a57e4/' },
   ],
 }
 
@@ -341,7 +323,7 @@ const rhine: Fall = {
   id: 'rhine',
   title: 'Rhine Falls',
   subject: 'falls',
-  summary: 'Europe’s largest waterfall by the common reckoning: 150 m wide, 23 m high, and never short of water.',
+  summary: 'Europe’s largest waterfall by the common reckoning: 150 m wide, 23 m high, and fullest in June.',
   place: 'Neuhausen am Rheinfall, Switzerland',
   region: 'europe',
   at: [47.677, 8.616],
@@ -357,32 +339,26 @@ const rhine: Fall = {
     {
       title: 'A river across an old one',
       text: [
-        'In the ice ages the Rhine changed its bed more than once, and gravel filled the beds it left. The river now runs over hard limestone and meets one of those buried channels. It has washed the gravel out, and the edge of the limestone is the fall. The rocks standing in midstream are what is left of that edge. All this happened about 15,000 to 17,000 years ago.',
+        'In the ice ages the Rhine changed its bed more than once, and gravel filled the beds it left. The river now runs over hard limestone and meets one of those buried channels. It has washed the gravel out, and the edge of the limestone is the fall. The rocks standing in midstream are what is left of that edge. The fall itself is about 15,000 to 17,000 years old.',
       ],
     },
     {
       title: 'Snow sets the pace',
       text: [
-        'The mean flow is 366 m³/s. February averages about 250 and June about 560, when the high snow melts. Since 1959 the gauge has seen a peak of 1,173 in May 1999 and a daily low of 115 in February 1963. The whole pattern is drawn in [A year of water](diagram:year).',
+        'The mean flow is 366 m³/s. February averages about 250 and June about 560, when the high snow melts. From 1959 to 2020 the gauge saw a peak of 1,173 in May 1999 and a daily low of 115 in February 1963. The whole pattern is drawn in [A year of water](diagram:year).',
       ],
     },
     {
       title: 'Work and argument',
       text: [
-        'The falls stopped every boat between Lake Constance and Basel, so goods went around by road. Mills and iron forges used the water from the Middle Ages on. In 1888 the first aluminum smelter in Europe started here on [power](hydropower) from the falls.',
-        'People have pushed back as well. A committee to protect the falls was formed in 1951. In May 2014 voters in Schaffhausen turned down a law that would have let more power plants onto the Rhine, 59 percent against.',
+        'The falls stopped every boat between Lake Constance and Basel, so goods went around by road. Salmon came up as far as the falls until power stations lower down shut them out. Mills and iron forges used the water from the Middle Ages on. In 1888 the first aluminum smelter in Europe started here on [power](hydropower) from the falls.',
+        'People have pushed back as well. A committee to protect the falls was formed in 1951. In May 2014 voters in Schaffhausen turned down a law that would have let more power plants onto the Rhine, 59 percent against. In 2022 the cantonal parliament changed the law after all, so a new plant at the falls is possible. Voters would have the last word.',
       ],
     },
     {
-      title: 'Salmon, eels and moss',
+      title: 'Painters',
       text: [
-        'Salmon came up as far as the falls until power stations lower down shut them out. Young eels can still creep up the wet rock at the sides. In November 2011, during very low water, botanists found the rare moss Fissidens grandifrons at the foot, near the northern edge of its range.',
-      ],
-    },
-    {
-      title: 'Painters and visitors',
-      text: [
-        'The oldest known picture is a woodcut of 1544. Goethe spent 18 September 1797 here and watched the falls from several sides. J. M. W. Turner drew them in 1802. About two million people come each year.',
+        'The oldest known picture is a woodcut of 1544. Goethe spent 18 September 1797 here and watched the falls from several sides. J. M. W. Turner drew them in 1802.',
       ],
     },
     {
@@ -394,7 +370,7 @@ const rhine: Fall = {
   ],
   diagram: 'year',
   scenes: ['Rhine Falls'],
-  see: ['seasons', 'dettifoss', 'hydropower', 'fish', 'spray-zone', 'discharge'],
+  see: ['seasons', 'dettifoss', 'hydropower', 'discharge'],
   sources: [
     { title: 'Rheinfall', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/de/articles/016145/' },
     { title: 'Rheinfall', publisher: 'Gemeinde Neuhausen am Rheinfall', url: 'https://neuhausen.ch/rheinfall' },
@@ -405,11 +381,8 @@ const rhine: Fall = {
     { title: 'Schweizerische Metallurgische Gesellschaft', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/de/articles/043004/2011-10-27/' },
     { title: 'Schaffhausen: Der Rheinfall soll weiter sprudeln', publisher: 'SRF (Swiss public broadcaster)', url: 'https://www.srf.ch/news/schweiz/abstimmungen-sh-schaffhausen-der-rheinfall-soll-weiter-sprudeln' },
     { title: 'Die Rückkehr des Lachses in der Schweiz – Potential und Perspektiven (expert report, 2016)', publisher: 'Fischwerk for the Bundesamt für Umwelt', url: 'https://www.bafu.admin.ch/dam/en/sd-web/pcdBvk2GtgKN/rueckkehr-lachs.pdf' },
-    { title: 'Aale (Lexikon der Biologie)', publisher: 'Spektrum Akademischer Verlag', url: 'https://www.spektrum.de/lexikon/biologie/aale/10' },
-    { title: 'Fissidens grandifrons Brid. im Rheinfall bei Schaffhausen (Michael Lüth, Meylania 48, 2012)', publisher: 'Bryolich (Swiss society for bryology and lichenology), Meylania', url: 'http://www.bryolich.ch/pdfs/meylania/Meylania_48_7_8_Lueth.pdf' },
     { title: 'Tagebücher 1797, September (3. Reise in die Schweiz)', publisher: 'J. W. von Goethe\'s diary, Zeno.org edition', url: 'http://www.zeno.org/Literatur/M/Goethe,+Johann+Wolfgang/Tageb%C3%BCcher/1797/September+(3.+Reise+in+die+Schweiz)' },
     { title: 'J.M.W. Turner, \'Schaffhausen: Looking across the Rhinefall to Laufen Castle\' 1802', publisher: 'Tate', url: 'https://www.tate.org.uk/art/research-publications/jmw-turner/joseph-mallord-william-turner-schaffhausen-looking-across-the-rhinefall-to-laufen-castle-r1148451' },
-    { title: 'Rheinfall bei Schaffhausen: Moos-Felsen statt tosende Wassermassen zu sehen (10 April 2025)', publisher: 'Stuttgarter Nachrichten', url: 'https://www.stuttgarter-nachrichten.de/panorama/rheinfall-bei-schaffhausen-moos-felsen-statt-tosende-wassermassen-zu-sehen-79131053.html' },
   ],
 }
 
@@ -417,7 +390,7 @@ const gavarnie: Fall = {
   id: 'gavarnie',
   title: 'Grande Cascade de Gavarnie',
   subject: 'falls',
-  summary: 'The highest fall in France, fed through the mountain from a frozen lake in Spain.',
+  summary: 'The highest fall in mainland France, fed through the mountain from a lake in Spain.',
   place: 'Gavarnie, Hautes-Pyrénées, France',
   region: 'europe',
   at: [42.693, -0.004],
@@ -432,7 +405,7 @@ const gavarnie: Fall = {
       title: 'In the wall of the cirque',
       text: [
         'Glaciers carved the cirque, a bowl of cliffs at the head of the valley. The fall hangs on its wall. In the height of the thaw many others run beside it.',
-        'Much of its water starts at a frozen lake on the Spanish side. It sinks underground there and comes out at the top of the fall.',
+        'Much of its water starts at the Lac Glacé, the “frozen lake”, on the Spanish side. It sinks underground there and comes out at the top of the fall.',
       ],
     },
     {
@@ -476,13 +449,14 @@ const krimml: Fall = {
     {
       title: 'Breathing the spray',
       text: [
-        'A trial published in 2012 took 54 children with allergic asthma to a three-week camp at Krimml. Half of them spent an hour a day in the [spray](spray). That half did better on every measure of the lungs, and kept more of the gain two months later. It is one study by one team, and too small to settle the matter.',
+        'A trial published in 2012 took 54 children with allergic asthma to a three-week camp at Krimml. Half of them spent an hour a day in the [spray](spray). Symptoms eased in both halves. Only the spray group improved on every measure of the lungs, and only that group still showed the benefit two months later. It is one small study by one team.',
       ],
     },
   ],
   see: ['spray', 'hanging-valley', 'gavarnie', 'staubbach'],
   sources: [
     { title: 'Krimml Waterfalls', publisher: 'Nationalpark Hohe Tauern', url: 'https://hohetauern.at/en/?catid=44&id=874&view=article' },
+    { title: 'Die Krimmler Wasserfälle', publisher: 'Österreichischer Alpenverein, Sektion Warnsdorf/Krimml', url: 'https://www.wasserfaelle-krimml.at/staunen/die-krimmler-wasserfaelle' },
     { title: 'Krimmler Wasserfälle (AEIOU, Austrian encyclopedia)', publisher: 'Austria-Forum, AEIOU', url: 'https://austria-forum.org/af/AEIOU/Krimmler_Wasserf%C3%A4lle' },
     { title: 'ISRCTN04002573: Effects of waterfall aerosol on paediatric allergic asthma', publisher: 'ISRCTN registry', url: 'https://www.isrctn.com/ISRCTN04002573' },
     { title: 'Effects of ionized waterfall aerosol on pediatric allergic asthma (Gaisberger et al., J Asthma 2012; abstract)', publisher: 'Journal of Asthma, abstract served by Europe PMC', url: 'https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=DOI:10.3109/02770903.2012.705408&resultType=core&format=json' },
@@ -510,13 +484,13 @@ const highForce: Fall = {
       ],
     },
     {
-      title: 'Woods and painters',
+      title: 'Painters',
       text: [
-        'The path goes through one of England’s largest juniper woods, left from the woods that grew up after the ice age. George Lambert painted the fall in 1746. J. M. W. Turner came in 1816.',
+        'George Lambert painted the fall in 1746. J. M. W. Turner came in 1816.',
       ],
     },
   ],
-  see: ['retreat', 'names', 'niagara', 'rhine'],
+  see: ['retreat', 'niagara', 'rhine'],
   sources: [
     { title: 'High Force Waterfall', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/location/high-force-waterfall/' },
     { title: 'High Force geosite', publisher: 'North Pennines National Landscape', url: 'https://northpennines.org.uk/location/high-force-geosite/' },
@@ -524,7 +498,6 @@ const highForce: Fall = {
     { title: 'High Force Waterfall: History and Geology', publisher: 'Raby Estates (owner of the falls)', url: 'https://www.raby.co.uk/high-force/waterfall/history/' },
     { title: 'Discover the Waterfalls of Upper Teesdale', publisher: 'Raby Estates (owner of the falls)', url: 'https://www.raby.co.uk/blog/2019/03/28/discover-the-waterfalls-of-upper-teesdale/' },
     { title: 'Upper Teesdale (100 Great Geosites)', publisher: 'The Geological Society of London', url: 'https://www.geolsoc.org.uk/science-and-policy/100-great-geosites/landscape/upper-teesdale/' },
-    { title: 'Durham\'s National Nature Reserves', publisher: 'Natural England (GOV.UK)', url: 'https://www.gov.uk/government/publications/durhams-national-nature-reserves/durhams-national-nature-reserves' },
     { title: '\'High Force\', Joseph Mallord William Turner, 1816', publisher: 'Tate', url: 'https://www.tate.org.uk/art/artworks/turner-high-force-d11202' },
   ],
 }
@@ -564,6 +537,7 @@ const staubbach: Fall = {
     { title: 'Staubbach Falls', publisher: 'Switzerland Tourism', url: 'https://www.myswitzerland.com/en-us/experiences/staubbach-falls-free-falling-waters-with-a-mist-of-spray/' },
     { title: 'Lauterbrunnen', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/articles/000338/2010-08-18/' },
     { title: 'World Heritage datasheet: Swiss Alps Jungfrau-Aletsch', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/swiss-alps-jungfrau-aletsch/' },
+    { title: 'Trümmelbach Waterfalls', publisher: 'Jungfrau Region Tourismus', url: 'https://jungfrauregion.swiss/en/summer/see-and-do/excursions/trip-destinations/truemmelbach-waterfalls/' },
   ],
 }
 
@@ -584,8 +558,8 @@ const trummelbach: Fall = {
     {
       title: 'Inside the rock',
       text: [
-        'The stream drains the great walls of the Eiger, Mönch and Jungfrau. It has cut a twisting slot into the limestone and drops through it in ten falls. Meltwater began the slot while ice still filled the valley, some 15,000 to 20,000 years ago.',
-        'In a thaw or a storm up to 20 m³/s comes through. From December to March there is only a trickle under ice. The water also brings down about 20,000 tonnes of stone a year, and those stones do much of the cutting.',
+        'The stream drains the great walls of the Eiger, Mönch and Jungfrau. It has cut a narrow slot into the limestone and drops through it in ten falls. Meltwater began the slot while ice still filled the valley, some 15,000 to 20,000 years ago.',
+        'In a thaw or a storm up to 20 m³/s comes through. From December to March there is only a trickle under ice. The water also brings down about 20,000 tonnes of debris a year, from clay to boulders, which grinds at the limestone.',
       ],
     },
     {
@@ -621,19 +595,19 @@ const marmore: Fall = {
     {
       title: 'A drain with a view',
       text: [
-        'The Velino used to lose itself in marshes on the plain of Rieti. In 271 BC the Roman consul Manius Curius Dentatus is said to have had a channel cut to drain them, over the edge and into the Nera. Popes had it recut in 1547 and 1601. In 1787 the architect Andrea Vici made a slanting cut on the second step, and the fall has looked much the same since.',
-        'The water leaves a crust of [travertine](travertine) on everything it wets. The name comes from those marble-like crusts.',
+        'The Velino used to lose itself in marshes on the plain of Rieti. In 271 BC the Roman statesman Manius Curius Dentatus is said to have had a channel cut to drain them, over the edge and into the Nera. Pope Paul III had another channel dug in 1547, and in 1601 the old one was recut. In 1787 the architect Andrea Vici made a slanting cut on the second step, which gave the fall its present shape.',
+        'The water leaves crusts of [travertine](travertine) all over the sides of the fall, and the name comes from them.',
       ],
     },
     {
-      title: 'On at the sound of a horn',
+      title: 'On at a signal',
       text: [
-        'Most of the time the river goes through [turbines](hydropower). At set hours a signal sounds, the gates open, and within minutes the fall is at full strength. In December 2026 the operators promised water every day of the year from 2027.',
+        'Most of the time the river goes through [turbines](hydropower). At set hours a signal sounds, the gates open, and within minutes the fall is at full strength. In December 2026 the operators promised water on every day of 2027, under a trial calendar.',
         'Byron called it a “hell of waters” in Childe Harold.',
       ],
     },
   ],
-  see: ['hydropower', 'travertine', 'treaty', 'paulo-afonso'],
+  see: ['hydropower', 'travertine', 'paulo-afonso'],
   sources: [
     { title: 'La Cascata delle Marmore (Parco Fluviale del Nera)', publisher: 'Parks.it / Parco Fluviale del Nera', url: 'https://www.parks.it/parco.fluviale.nera/page.php?id=76' },
     { title: 'MARMORE, Cascata delle - Enciclopedia Italiana (1934)', publisher: 'Treccani', url: 'https://www.treccani.it/enciclopedia/cascata-delle-marmore_(Enciclopedia-Italiana)/' },
@@ -648,7 +622,7 @@ const mardalsfossen: Fall = {
   id: 'mardalsfossen',
   title: 'Mardalsfossen',
   subject: 'falls',
-  summary: 'A great Norwegian fall that runs for two months a year, and the protest that kept that much.',
+  summary: 'A great Norwegian fall that now runs for two months a year, and the protest that tried to stop that.',
   place: 'Eikesdal, Møre og Romsdal, Norway',
   region: 'europe',
   at: [62.47, 8.12],
@@ -662,17 +636,17 @@ const mardalsfossen: Fall = {
     {
       title: 'Two months of water',
       text: [
-        'The longest free drop is 297 m. The river goes to the Grytten power station, which has run since 1975. From 20 June to 20 August 2.0 to 2.5 m³/s is let down the face for visitors. The rest of the year it is nearly dry.',
+        'The longest free drop is 297 m. The river goes to the Grytten power station, which has run since 1975. From 20 June to 20 August 2.0 to 2.5 m³/s is let down the face for visitors. The rest of the year it can be nearly dry.',
       ],
     },
     {
       title: 'The camp of 1970',
       text: [
-        'On 25 July 1970 protesters stopped the work. In August the police carried them away, the philosopher Arne Næss among the last. It was the first use of civil disobedience to defend nature in Norway. The station was built all the same, but the protest helped bring about the country’s first protection plan for rivers in 1973. See [Water by treaty](treaty).',
+        'On 25 July 1970 protesters stopped the work. In August the police carried them away, the philosopher Arne Næss among the last. It was the first use of civil disobedience to defend nature in Norway. The station was built all the same, but the protest helped bring about the country’s first protection plan for rivers in 1973.',
       ],
     },
   ],
-  see: ['treaty', 'hydropower', 'voringsfossen', 'gullfoss'],
+  see: ['hydropower', 'voringsfossen', 'gullfoss'],
   sources: [
     { title: 'Mardalsfossen', publisher: 'Store norske leksikon', url: 'https://snl.no/Mardalsfossen' },
     { title: 'The Mardalsfossen Waterfall (20.06-20.08)', publisher: 'Fjord Norway (regional tourist board)', url: 'https://www.fjordnorway.com/en/see-and-do/the-mardalsfossen-waterfall-2006-2008' },
@@ -696,7 +670,7 @@ const voringsfossen: Fall = {
   height: 182,
   drop: [142, 145],
   flow: 10.5,
-  notes: { drop: 'The last step. A database gives 142 m and the tourist board 145. No survey was found.', flow: 'The least that must run, 1 June to 15 September' },
+  notes: { drop: 'The last step. A database gives 142 m and the tourist board 145. No official measurement was found.', flow: 'The least that must run on a 12-hour average, 1 June to 15 September' },
   kind: 'Tiered, with a long last drop',
   text: [
     {
@@ -709,12 +683,12 @@ const voringsfossen: Fall = {
     {
       title: 'Summer water',
       text: [
-        'Most of the river goes to [power stations](hydropower). The license keeps some for the fall in summer. For years that was 12 m³/s. Since June 2025 it has been 10.5. In 2010 the power company began to move a little of the summer water to winter, so that salmon eggs in the river below would not freeze.',
+        'Most of the river goes to [power stations](hydropower). The license keeps some for the fall in summer. Under the rules of 1973 that was 12 m³/s. Since 2004 temporary rules have moved a little of it to the rest of the year, to help the fish in the river below. Those of 2018 left 11, and since June 2025 it has been 10.5.',
         'Since 2020 a steel footbridge with 99 steps has crossed at the lip.',
       ],
     },
   ],
-  see: ['treaty', 'hydropower', 'mardalsfossen', 'fish'],
+  see: ['hydropower', 'mardalsfossen', 'rjukanfossen'],
   sources: [
     { title: 'Vøringsfossen', publisher: 'Store norske leksikon', url: 'https://snl.no/V%C3%B8ringsfossen' },
     { title: 'Vøringsfossen (Norwegian Scenic Route Hardangervidda)', publisher: 'Norwegian Scenic Routes, Norwegian Public Roads Administration', url: 'https://www.nasjonaleturistveger.no/en/routes/hardangervidda/voringsfossen/' },
@@ -753,25 +727,22 @@ const svartifoss: Fall = {
       title: 'The walk',
       text: [
         'The trail climbs about 140 m in 1.5 km from the visitor center to a viewpoint, crosses a footbridge in the ravine and leaves it by steps of basalt.',
-        'Skaftafell became a national park in 1967. Since 2008 it has been part of Vatnajökull National Park, which joined the World Heritage List in 2019.',
       ],
     },
     {
       title: 'Columns in Reykjavík',
       text: [
-        'The state architect Guðjón Samúelsson began drawing the church Hallgrímskirkja in 1937. It was meant to recall basalt columns, mountains and glaciers. The front of his National Theatre, opened in 1950, has imitation columns too. It is often said that Svartifoss gave him the idea. The church and the theatre museum speak of columnar basalt in general and do not name a fall.',
+        'It is often said that this fall gave the architect Guðjón Samúelsson the idea for the church Hallgrímskirkja. The church itself speaks of basalt columns in general and names no fall.',
       ],
     },
   ],
-  see: ['basalt-columns', 'latourell', 'skogafoss', 'names', 'dettifoss'],
+  see: ['basalt-columns', 'latourell', 'skogafoss', 'dettifoss'],
   sources: [
     { title: 'Svartifoss (Skaftafell)', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell/destination-svartifoss' },
     { title: 'Svartifoss - Sjónarsker - Sel (trail S2)', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell/svartifoss-sjonarsker-sel-s2' },
     { title: 'Svartifoss Waterfall (guide)', publisher: 'Perlan museum, Reykjavík', url: 'https://perlan.is/articles/svartifoss-waterfall-iceland-guide' },
     { title: 'Svartifoss Waterfall', publisher: 'Visit South Iceland (regional tourist board)', url: 'https://www.south.is/en/place/svartifoss-waterfall' },
-    { title: 'UNESCO World Heritage List open data, record 1604: Vatnajökull National Park - Dynamic Nature of Fire and Ice', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D1604&limit=1' },
     { title: 'Húsið og sagan (the building and its history)', publisher: 'Hallgrímskirkja', url: 'https://www.hallgrimskirkja.is/husi%C3%B0-og-sagan' },
-    { title: 'Þjóðleikhúsið', publisher: 'Leikminjasafn Íslands (Theatre Museum of Iceland)', url: 'https://leikminjasafn.is/safnkostur/leiklistarsaga/islensk-leikhus/thjodleikhusid/' },
     { title: 'Iceland\'s waterfalls', publisher: 'Visit Iceland (national tourist office)', url: 'https://www.visiticeland.com/article/iceland-waterfalls/' },
     { title: 'Svartifoss and other attractions in Skaftafell', publisher: 'Guide to Iceland', url: 'https://guidetoiceland.is/connect-with-locals/regina/svartifoss-waterfall-in-skaftafell-national-park' },
   ],
@@ -807,18 +778,17 @@ const rjukanfossen: Fall = {
       title: 'Into the pipes',
       text: [
         'In 1911 the water went to a new [power station](hydropower) at Vemork, then the largest in the world. The electricity made fertilizer. On most days now the rock is dry. The river runs in pipes and tunnels, and the fall is let loose only now and then.',
-        'In wartime Norway, on the night of 27 to 28 February 1943, saboteurs blew up the heavy-water plant that stood in front of the power station. The industrial sites of Rjukan and Notodden joined the World Heritage List in 2015.',
       ],
     },
     {
       title: 'A name and a legend',
       text: [
-        'Rjukan comes from the Old Norse for the smoking one. [Mosi-oa-Tunya](victoria), the smoke that thunders, is close to it.',
+        'Rjukan comes from the Old Norse for the smoking one.',
         'A path beside the fall is named for Mari, a herd girl. Legend has it that she met a rich farmer’s son there in secret. One stormy night he fell, and she grieved at the spot until it took her as well. The story is told in several versions.',
       ],
     },
   ],
-  see: ['measuring', 'hydropower', 'voringsfossen', 'mardalsfossen', 'hanging-valley', 'names'],
+  see: ['measuring', 'hydropower', 'voringsfossen', 'mardalsfossen', 'hanging-valley'],
   sources: [
     { title: 'Rjukanfossen (Tinn)', publisher: 'Store norske leksikon', url: 'https://snl.no/Rjukanfossen_-_Tinn' },
     { title: 'foss', publisher: 'Store norske leksikon', url: 'https://snl.no/foss' },
@@ -831,7 +801,6 @@ const rjukanfossen: Fall = {
     { title: 'Natur og friluftsliv (leksikon)', publisher: 'University of Oslo, Department of Biosciences', url: 'https://www.mn.uio.no/ibv/tjenester/kunnskap/plantefys/leksikon/n/natur-og-friluftsliv.html' },
     { title: 'En verdensarv blir til', publisher: 'Verdensarven i Telemark (Rjukan–Notodden industriarv)', url: 'https://www.industriarven.no/en/en-verdensarv-blir-til/' },
     { title: 'Rjukanfossen', publisher: 'Visit Telemark (county tourist board)', url: 'https://www.visittelemark.no/produkter/rjukanfossen' },
-    { title: 'UNESCO World Heritage List open data, record 1486: Rjukan-Notodden Industrial Heritage Site', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D1486&limit=1' },
     { title: 'The legend about Mari', publisher: 'Visit Rjukan (local tourist office)', url: 'https://visitrjukan.com/en/p/the-legend-about-mari/' },
   ],
 }

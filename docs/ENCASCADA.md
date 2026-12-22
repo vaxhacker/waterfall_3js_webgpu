@@ -1,6 +1,6 @@
 # Encascada
 
-Open **Apps → Encascada** to read about waterfalls beside the running simulation. It holds 96 articles: 65 real falls, and 31 on the water, rock, wildlife and people that go with them. Eight diagrams can be worked by hand. Reading, searching and dragging a diagram never change your scene.
+Open **Apps → Encascada** to read about waterfalls beside the running simulation. It holds 83 articles: 65 real falls, and 18 on how waterfalls form and work. Eight diagrams can be worked by hand. Reading, searching and dragging a diagram never change your scene.
 
 ## Look something up
 
@@ -10,7 +10,7 @@ Open **Apps → Encascada** to read about waterfalls beside the running simulati
 | **Contents** | Go through every title from A to Z. |
 | **Atlas** | Pick a fall on a map of the world. Drag the map, scroll to zoom or choose a continent. |
 | **To scale** | Line the falls up by height, width or flow. Pale rock at the top of a column marks what sources disagree about. |
-| **Timeline** | Follow people since 1541, or rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
+| **Timeline** | Follow the falls from 1541 on, or their rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
 | **Back** and **Forward** | Retrace your steps, with your search and your place on the page kept. **Alt+←** and **Alt+→** do the same. |
 
 Blue words lead to another article, a scene or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
@@ -36,7 +36,7 @@ The **Technical notes** in an article set out the equations, the units, what was
 
 The picture beside an article is the scene itself, drawn by the simulator while you look. **Play** runs it in the frame. **Load scene** replaces the scene you have now. A link such as **Flow rate** opens Simulation at that slider and leaves its value alone.
 
-All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what the scene keeps of the real place and what it leaves out. **On the set** covers the simulator’s own water, light and ice, and how they compare with a real river.
+All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what the scene keeps of the real place and what it leaves out.
 
 ## Where the facts come from
 
@@ -44,7 +44,7 @@ Every article lists its sources, with links. Most are parks, geological surveys,
 
 - A range means that sources disagree or measure different things. A note beside the figure says which.
 - A figure is left out when no good source gives one. **Blood Falls** has no height, and **Kaieteur** has no mean flow.
-- A story about a place is told as a story, with the people it comes from where a source names them. **Names of the falls** gathers what the names are said to mean.
+- A story about a place is told as a story, with the people it comes from where a source names them.
 - The figures under **Worked for this fall** are sums made by the app from the height and flow in the same article.
 
 The coastlines are from [Natural Earth](https://www.naturalearthdata.com/) and in the public domain. All other artwork is drawn by the app.
@@ -53,7 +53,7 @@ The coastlines are from [Natural Earth](https://www.naturalearthdata.com/) and i
 
 The words live apart from the parts that show them.
 
-1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or beside it in `water.ts`, `rock.ts`, `life.ts`, `people.ts` or `set.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
+1. Write the entry in [`src/encyclopedia/falls/`](../src/encyclopedia/falls) or, for how falls work and form, beside it in `water.ts` or `rock.ts`. [`entry.ts`](../src/encyclopedia/entry.ts) describes the fields. Use your own words, give at least two publishers and add a note to every range.
 2. Write links inside the text the way Markdown does. The target is the id of an entry, or `scene:`, `app:`, `control:` or `diagram:` followed by a scene name, an app id, a setting or a diagram id.
 3. Run `node --test tests/encyclopedia.test.mjs`. It follows every link and checks sources, ranges, coordinates and dates.
 

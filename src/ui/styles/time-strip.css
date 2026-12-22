@@ -12,7 +12,6 @@ text { font: 11px Arial, Helvetica, sans-serif; text-anchor: middle; }
 [role="option"] {
   position: absolute;
   box-sizing: border-box;
-  width: 148px;
   height: 40px;
   padding: 3px 6px;
   overflow: hidden;
