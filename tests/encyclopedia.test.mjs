@@ -1,0 +1,242 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export * from './src/encyclopedia/entry'
+      export * from './src/encyclopedia/index'
+      export { find, letterOf } from './src/encyclopedia/search'
+      export { people, earth } from './src/encyclopedia/timeline'
+      export { coasts } from './src/encyclopedia/land'
+      export { workedFor, leapOf } from './src/encyclopedia/worked'
+      export { controls, presets } from './src/sim/settings'
+      export { appDirectory } from './src/ui/app-directory'
+      export { splitLinks, plainText } from './src/ui/reference/links'
+      export { Trail } from './src/ui/reference/trail'
+      export { project, mapWidth, mapHeight } from './src/ui/reference/robinson'
+    `,
+    resolveDir: process.cwd(),
+  },
+  bundle: true,
+  target: 'es2022',
+  platform: 'node',
+  format: 'esm',
+  write: false,
+})
+const {
+  entries, falls, entryOf, isFall, low, high, sayLength, sayFlow, sayFigure,
+  subjects, regions, diagrams, formulaNames,
+  find, letterOf, people, earth, coasts, workedFor, leapOf,
+  controls, presets, appDirectory, splitLinks, plainText, Trail, project, mapWidth, mapHeight,
+} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+
+const sections = (entry) => [...entry.text, ...(entry.technical ?? [])]
+const paragraphs = (entry) => [entry.summary, ...sections(entry).flatMap(({ text }) => text), ...Object.values(entry.notes ?? {})]
+const links = (entry) => paragraphs(entry).flatMap(splitLinks).filter((part) => typeof part !== 'string')
+const scenes = new Set(presets.map(({ name }) => name))
+const apps = new Set(Object.keys(appDirectory))
+
+test('every article is complete and has a name of its own', () => {
+  assert.equal(new Set(entries.map(({ id }) => id)).size, entries.length)
+  assert.equal(new Set(entries.map(({ title }) => title)).size, entries.length)
+  for (const entry of entries) {
+    const { id } = entry
+    assert.match(id, /^[a-z]+(-[a-z]+)*$/, id)
+    assert.ok(entry.subject in subjects, id)
+    assert.ok(entry.summary.length >= 30 && entry.summary.length <= 130, `${id}: summary of ${entry.summary.length}`)
+    assert.ok(entry.text.length >= (isFall(entry) ? 2 : 3), `${id}: ${entry.text.length} sections`)
+    for (const { title, text, formula } of sections(entry)) {
+      assert.ok(title && text.length, `${id}: ${title}`)
+      assert.ok(!formula || formulaNames.includes(formula), `${id}: ${formula}`)
+      for (const words of text) assert.equal(words, words.trim(), id)
+    }
+    assert.equal(new Set(sections(entry).map(({ title }) => title)).size, sections(entry).length, `${id}: two sections share a title`)
+    if (!isFall(entry)) assert.ok(entry.diagram || entry.scenes?.length, `${id}: nothing to look at`)
+  }
+  for (const subject of Object.keys(subjects)) assert.ok(entries.some((entry) => entry.subject === subject), subject)
+  for (const name of formulaNames) assert.ok(entries.some((entry) => sections(entry).some(({ formula }) => formula === name)), `no article sets out ${name}`)
+})
+
+test('every link leads somewhere', () => {
+  const reached = new Set(['on-the-set'])
+  for (const entry of entries) {
+    for (const { words, target } of links(entry)) {
+      const at = target.indexOf(':')
+      const [kind, name] = at < 0 ? ['entry', target] : [target.slice(0, at), target.slice(at + 1)]
+      const known = {
+        entry: () => entryOf(name),
+        scene: () => scenes.has(name),
+        app: () => apps.has(name),
+        control: () => name in controls,
+        diagram: () => name in diagrams,
+      }[kind]
+      assert.ok(known?.(), `${entry.id}: ${words} leads to ${target}`)
+      if (kind === 'entry') {
+        assert.notEqual(name, entry.id, `${entry.id} leads to itself`)
+        reached.add(name)
+      }
+    }
+    for (const id of entry.see) {
+      assert.ok(entryOf(id), `${entry.id}: see ${id}`)
+      reached.add(id)
+    }
+    assert.ok(entry.see.length >= 3 && new Set(entry.see).size === entry.see.length && !entry.see.includes(entry.id), `${entry.id}: see also`)
+    for (const scene of entry.scenes ?? []) assert.ok(scenes.has(scene), `${entry.id}: no scene ${scene}`)
+    // A link that was typed wrongly would be read out as text.
+    for (const words of paragraphs(entry)) assert.doesNotMatch(plainText(words), /[[\]]|\]\(|https?:/, entry.id)
+  }
+  for (const { id } of entries) assert.ok(reached.has(id), `nothing leads to ${id}`)
+})
+
+test('every article names its sources', () => {
+  for (const { id, sources } of entries) {
+    assert.ok(sources.length >= 2, `${id}: ${sources.length} sources`)
+    assert.equal(new Set(sources.map(({ url }) => url)).size, sources.length, `${id}: a source twice`)
+    assert.ok(new Set(sources.map(({ publisher }) => publisher)).size >= 2, `${id}: one publisher`)
+    for (const { title, publisher, url } of sources) {
+      assert.ok(title && publisher, `${id}: ${url}`)
+      const { protocol, host } = new URL(url)
+      assert.ok(/^https?:$/.test(protocol) && host.includes('.'), `${id}: ${url}`)
+      assert.doesNotMatch(host, /wikipedia|encarta/, id)
+    }
+  }
+})
+
+test('each scene of a real fall belongs to its article', () => {
+  const real = presets.slice(136, 140).concat(presets.slice(179, 195)).map(({ name }) => name)
+  assert.equal(real.length, 20)
+  for (const name of real) {
+    const owners = falls.filter((fall) => fall.scenes?.[0] === name)
+    assert.equal(owners.length, 1, name)
+    // The article has to say that the scene is not the place.
+    assert.match(paragraphs(owners[0]).join(' '), /scene/i, name)
+  }
+})
+
+test('figures are in range and agree with one another', () => {
+  const limits = { height: [2, 4000], drop: [2, 3600], width: [1, 11000], flow: [0.05, 5e6] }
+  for (const fall of falls) {
+    for (const [name, [least, most]] of Object.entries(limits)) {
+      const figure = fall[name]
+      if (figure === undefined) continue
+      assert.ok(low(figure) >= least && high(figure) <= most, `${fall.id}: ${name} ${figure}`)
+      assert.ok(low(figure) <= high(figure), `${fall.id}: ${name}`)
+      if (typeof figure !== 'number') assert.ok(low(figure) < high(figure) && fall.notes?.[name], `${fall.id}: ${name} is a range without a reason`)
+    }
+    if (fall.drop !== undefined && fall.height !== undefined) assert.ok(high(fall.drop) <= high(fall.height), `${fall.id}: one drop taller than the whole`)
+    // No survey of Blood Falls was found, and none of Guaíra that agrees with
+    // another. Every other fall has a size.
+    assert.ok(['height', 'width', 'flow'].some((name) => fall[name] !== undefined) || ['blood-falls', 'guaira'].includes(fall.id), `${fall.id}: no figure`)
+    assert.ok(fall.region in regions && fall.place && fall.river && fall.kind, fall.id)
+    // The atlas opens at one place at a time.
+    for (const other of falls) if (other !== fall) assert.ok(Math.hypot(fall.at[0] - other.at[0], fall.at[1] - other.at[1]) > 0.005, `${fall.id} and ${other.id}`)
+  }
+  assert.equal(sayLength(51), '51 m (167 ft)')
+  assert.equal(sayLength([807, 979]), '807–979 m (2,650–3,210 ft)')
+  assert.equal(sayFlow(100), '100 m³/s (3,530 cu ft/s)')
+  assert.equal(sayFigure([19, 19], 'm'), '19 m')
+})
+
+/** Whether a place lies inside any coastline, by counting crossings. */
+function onLand(lat, lon) {
+  let inside = false
+  for (const ring of coasts()) {
+    let within = false
+    for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
+      const [x0, y0, x1, y1] = [ring[i], ring[i + 1], ring[j], ring[j + 1]]
+      if (y0 > lat !== y1 > lat && lon < ((x1 - x0) * (lat - y0)) / (y1 - y0) + x0) within = !within
+    }
+    if (within) inside = !inside
+  }
+  return inside
+}
+test('falls stand on the right part of the map', () => {
+  const boxes = {
+    'north-america': [15, 72, -170, -52], 'south-america': [-56, 13, -82, -34], europe: [35, 72, -25, 40], africa: [-35, 38, -18, 52],
+    asia: [-11, 78, 26, 180], oceania: [-48, 0, 110, 180], antarctica: [-90, -60, -180, 180], sea: [-90, 90, -180, 180],
+  }
+  for (const { id, region, at: [lat, lon] } of falls) {
+    const [south, north, west, east] = boxes[region]
+    assert.ok(lat > south && lat < north && lon > west && lon < east, `${id}: ${lat}, ${lon} is not in ${regions[region]}`)
+    if (region === 'sea') assert.ok(!onLand(lat, lon), `${id} is on land`)
+    // The coast is drawn to a tenth of a degree, and the ice edge not at all.
+    else if (region !== 'antarctica') assert.ok([0, 0.3, -0.3].some((dy) => [0, 0.3, -0.3].some((dx) => onLand(lat + dy, lon + dx))), `${id} is in the sea`)
+  }
+  assert.deepEqual(project(0, 0).map(Math.abs), [0, 0])
+  assert.ok(Math.abs(project(180, 0)[0] - mapWidth / 2) < 1e-9)
+  assert.ok(Math.abs(project(0, 90)[1] + mapHeight / 2) < 1e-9)
+  // Robinson's table puts 38° north between its rows for 35 and 40.
+  assert.ok(project(-100, 38)[1] < project(-100, 35)[1] && project(-100, 38)[1] > project(-100, 40)[1])
+})
+
+test('dates on the timeline are told in their articles', () => {
+  for (const [name, list] of Object.entries({ people, earth })) {
+    for (const [i, { entry, when, at, title }] of list.entries()) {
+      const article = entryOf(entry)
+      assert.ok(article, title)
+      if (i) assert.ok(name === 'people' ? list[i - 1].at <= at : list[i - 1].at >= at, `${title} is out of order`)
+      assert.ok(title.length <= 40, title)
+      const told = plainText([article.title, ...sections(article).map((part) => part.title), ...paragraphs(article)].join(' '))
+      if (name === 'people') {
+        const year = when.match(/\d{4}/)[0]
+        assert.equal(Math.floor(at), Number(year), title)
+        assert.ok(told.includes(year), `${entry} does not mention ${year}`)
+      }
+    }
+  }
+})
+
+test('search finds falls by any name, place or word', () => {
+  const first = (query) => find(entries, query)[0]?.id
+  for (const [query, id] of Object.entries({
+    Niagara: 'niagara', niagra: undefined, 'mosi-oa-tunya': 'victoria', 'Mosi oa Tunya': 'victoria', kerepakupai: 'angel', kabalega: 'murchison',
+    stanley: 'boyoma', pohono: 'bridalveil', cholok: 'yosemite', wyam: 'celilo', iguacu: 'iguazu', 'Iguaçu': 'iguazu', skogafoss: 'skogafoss',
+    'ban gioc': 'ban-gioc-detian', 'Bản Giốc': 'ban-gioc-detian', patshishetshuanau: 'churchill', 'kayik tuwak': 'kaieteur', 'plunge pool': 'plunge-pool',
+    'horseshoe falls': 'niagara', voringsfossen: 'voringsfossen', 'spray bow': 'spray-bow',
+  })) assert.equal(first(query), id, query)
+  assert.ok(find(entries, 'canadian falls').some(({ id }) => id === 'shoshone'))
+  assert.ok(find(entries, 'Iceland').filter(isFall).length >= 5)
+  assert.ok(find(entries, 'basalt', { subject: 'falls' }).every(isFall))
+  assert.deepEqual(find(entries, '', { region: 'antarctica' }).map(({ id }) => id), ['blood-falls'])
+  assert.ok(find(entries, '', { media: 'diagram' }).every(({ diagram }) => diagram))
+  assert.ok(find(entries, '', { media: 'scene' }).every(({ scenes: list }) => list.length))
+  assert.equal(find(entries, '').length, entries.length)
+  assert.equal(letterOf(entryOf('angel')), 'A')
+  for (const entry of entries) assert.match(letterOf(entry), /^[A-Z]$/, entry.title)
+})
+
+test('sums are worked for falls that drop, and only for them', () => {
+  const text = (id) => workedFor(entryOf(id))?.text.join(' ')
+  assert.match(text('niagara'), /51–57 m in 3\.2–3\.4 seconds and land at 32–33 m\/s/)
+  assert.match(text('kaieteur'), /226 m in 6\.8 seconds and land at 67 m\/s/)
+  for (const id of ['blood-falls', 'denmark-strait', 'dry-falls', 'boyoma', 'churchill', 'guaira']) assert.equal(text(id), undefined, id)
+  for (const fall of falls) {
+    const drop = leapOf(fall)
+    if (drop !== undefined) assert.ok(high(drop) <= high(fall.height ?? drop), fall.id)
+  }
+})
+
+test('the way back remembers each stop', () => {
+  const trail = new Trail({ screen: 'home' }, 3)
+  assert.equal(trail.behind, undefined)
+  trail.mark(40)
+  trail.go({ screen: 'find' })
+  trail.amend({ query: 'ice' })
+  trail.go({ screen: 'article', id: 'freezing' })
+  trail.back()
+  assert.deepEqual(trail.current, { screen: 'find', query: 'ice' })
+  assert.deepEqual(trail.ahead, { screen: 'article', id: 'freezing' })
+  trail.back()
+  trail.back()
+  assert.equal(trail.scroll, 40)
+  trail.go({ screen: 'atlas' })
+  assert.equal(trail.ahead, undefined)
+  for (const id of ['niagara', 'angel', 'jog']) trail.go({ screen: 'article', id })
+  trail.back()
+  trail.back()
+  trail.back()
+  assert.equal(trail.current.id, 'niagara', 'the oldest stops are let go')
+  assert.equal(trail.behind, undefined)
+})

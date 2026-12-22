@@ -11,7 +11,7 @@ const skogafoss: Fall = {
   river: 'Skógá',
   height: [60, 62],
   width: [15, 30],
-  notes: { width: 'Iceland’s Environment Agency gives 25 m on one page and 15 m in its management plan.' },
+  notes: { height: 'The Environment Agency gives 60 m and the regional tourist board 62.', width: 'Iceland’s Environment Agency gives 25 m on one page and 15 m in its management plan.' },
   kind: 'Curtain',
   rock: 'Basalt and palagonite tuff',
   names: 'Translated as “the forest waterfall”',
@@ -80,7 +80,7 @@ const dettifoss: Fall = {
   height: [44, 45],
   width: 100,
   flow: 200,
-  notes: { flow: 'The usual figure. About 100 in winter and 400 in August. It reached about 700 on 31 August 2021.' },
+  notes: { height: 'Sources give 44 and 45 m.', flow: 'The usual figure. About 100 in winter and 400 in August. It reached about 700 on 31 August 2021.' },
   kind: 'Curtain',
   rock: 'Layers of basalt lava',
   text: [
@@ -423,9 +423,9 @@ const gavarnie: Fall = {
   at: [42.693, -0.004],
   river: 'Gave de Pau',
   height: [422, 423],
-  drop: 280,
-  notes: { drop: 'From one database' },
-  kind: 'Tiered, two drops',
+  drop: [280, 422],
+  notes: { height: 'Sources give 422 and 423 m.', drop: 'The geological survey sees one jet of 422 m. A database counts two steps, the longer of 280.' },
+  kind: 'One long drop, or two',
   rock: 'Limestone in great thrust sheets',
   text: [
     {
@@ -433,7 +433,12 @@ const gavarnie: Fall = {
       text: [
         'Glaciers carved the cirque, a bowl of cliffs at the head of the valley. The fall hangs on its wall. In the height of the thaw many others run beside it.',
         'Much of its water starts at a frozen lake on the Spanish side. It sinks underground there and comes out at the top of the fall.',
-        'The limestone was laid down on a sea floor, then piled up in sheets as Iberia pushed into Europe. Victor Hugo came in 1843 and called the place the colosseum of nature.',
+      ],
+    },
+    {
+      title: 'A sea floor on end',
+      text: [
+        'The limestone was laid down under the sea, then piled up in sheets as Iberia pushed into Europe. Victor Hugo came in 1843 and called the place the colosseum of nature. Since 1997 the massif has been a World Heritage site that France and Spain share.',
       ],
     },
   ],
@@ -443,6 +448,7 @@ const gavarnie: Fall = {
     { title: 'Gavarnie (Inventaire général du patrimoine culturel)', publisher: 'Région Occitanie, Patrimoines', url: 'https://patrimoines.laregion.fr/actualites/gavarnie' },
     { title: 'World Heritage datasheet: Pyrénées - Mont Perdu', publisher: 'UNEP-WCMC', url: 'https://world-heritage-datasheets.unep-wcmc.org/datasheet/output/site/pyrenees-mont-perdu/' },
     { title: 'UNESCO open data, World Heritage List record 773: Pyrénées - Mont Perdu', publisher: 'UNESCO', url: 'https://data.unesco.org/api/explore/v2.1/catalog/datasets/whc001/records?where=id_no%3D773&limit=1' },
+    { title: 'Notice de la carte géologique à 1/50 000: Gavarnie (1082N)', publisher: 'BRGM, French geological survey', url: 'http://ficheinfoterre.brgm.fr/Notices/1082N.pdf' },
     { title: 'Gavarnie, Grande Cascade de, France', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Gavarnie-Grande-Cascade-de-56' },
   ],
 }
@@ -608,7 +614,7 @@ const marmore: Fall = {
   river: 'Velino, falling to the Nera',
   height: [160, 165],
   flow: 60,
-  notes: { flow: 'Before the river was taken for industry, by a reference work of the 1930s' },
+  notes: { height: 'All three steps. The park gives 165 m and an older encyclopedia about 160.', flow: 'Before the river was taken for industry, by a reference work of the 1930s' },
   kind: 'Made by people. Tiered, three steps',
   rock: 'Travertine',
   text: [
@@ -690,7 +696,7 @@ const voringsfossen: Fall = {
   height: 182,
   drop: [142, 145],
   flow: 10.5,
-  notes: { flow: 'The least that must run, 1 June to 15 September' },
+  notes: { drop: 'The last step. A database gives 142 m and the tourist board 145. No survey was found.', flow: 'The least that must run, 1 June to 15 September' },
   kind: 'Tiered, with a long last drop',
   text: [
     {

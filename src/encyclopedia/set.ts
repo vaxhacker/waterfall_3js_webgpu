@@ -60,7 +60,7 @@ const setFlow: Entry = {
     {
       title: 'How much',
       text: [
-        '[Flow rate](control:flow) sets the water that goes over the lip each second, from none to 24 m³/s. At the top of its range that is a little more than the [Lower Falls of the Yellowstone](yellowstone-lower) carry in late fall. [Flood Stage](scene:Flood Stage) runs near the limit.',
+        '[Flow rate](control:flow) sets the water that goes over the lip each second, from none to 24 m³/s. At the top of its range that is a little more than the [Lower Falls of the Yellowstone](yellowstone-lower) carry in late autumn. [Flood Stage](scene:Flood Stage) runs near the limit.',
         '[Lip width](control:lip) spreads the same water over a longer edge. A wide lip with a small flow gives threads. A narrow one gives a rope.',
       ],
     },

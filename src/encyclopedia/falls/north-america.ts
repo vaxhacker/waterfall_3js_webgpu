@@ -728,6 +728,7 @@ const montmorency: Fall = {
   at: [46.891, -71.147],
   river: 'Montmorency River',
   height: [83, 85],
+  notes: { height: 'The province gives 83 m, an encyclopedia 84 and the place-names office 85.' },
   kind: 'Plunge down a fault',
   rock: 'Gneiss, faulted against limestone and shale',
   text: [
@@ -824,7 +825,7 @@ const takakkaw: Fall = {
   river: 'Meltwater of the Daly Glacier',
   height: [302, 380],
   drop: [254, 260],
-  notes: { height: 'Parks Canada gives 373 m. A laser survey gives 302 m.' },
+  notes: { drop: 'The largest step. One source gives 254 m and another 260.', height: 'Parks Canada gives 373 m. A laser survey gives 302 m.' },
   kind: 'Plunge with steps',
   text: [
     {
@@ -867,6 +868,7 @@ const helmcken: Fall = {
   at: [51.954, -120.177],
   river: 'Murtle River',
   height: [137, 145],
+  notes: { height: 'An encyclopedia gives 137 m and the park service 145.' },
   kind: 'Plunge',
   rock: 'Layers of old lava',
   text: [
@@ -989,7 +991,7 @@ const shoshone: Fall = {
   height: [64, 65],
   width: [274, 282],
   flow: 82,
-  notes: { height: 'The usual figure. One database thinks it includes the drop of the power plant, and that the fall itself is under 61 m.', flow: 'Mean for 1924 to 2024 at the gauge near Kimberly. Single years ran from 15 to 303.' },
+  notes: { width: 'Along the lip. Sources give 900 and 925 ft.', height: 'The usual figure. One database thinks it includes the drop of the power plant, and that the fall itself is under 61 m.', flow: 'Mean for 1924 to 2024 at the gauge near Kimberly. Single years ran from 15 to 303.' },
   kind: 'Horseshoe',
   rock: 'Hard, silica-rich volcanic rock',
   names: 'Canadian Falls until 1849',

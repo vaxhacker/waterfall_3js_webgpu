@@ -228,7 +228,7 @@ const daredevils: Entry = {
     {
       title: 'Barrels',
       text: [
-        'Annie Edson Taylor, a schoolteacher of 63, went over the falls in a barrel on 24 October 1901. She was the first to do it and live. In 1911 Bobby Leach did it in a steel one and broke both kneecaps and his jaw. In 1928 Jean Lussier went over inside a rubber ball. George Stathakis, a waiter from Buffalo, did not survive the trip in 1930.',
+        'Annie Edson Taylor, a schoolteacher of 63, went over the falls in a barrel on 24 October 1901. She was the first to do it and live. In 1911 Bobby Leach did it in a steel one and came out with both kneecaps and a jaw broken. In 1928 Jean Lussier went over inside a rubber ball. George Stathakis, a waiter from Buffalo, did not survive the trip in 1930.',
       ],
     },
     {

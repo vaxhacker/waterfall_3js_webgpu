@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 
 export const apps = {
   ditto: 'ditto-editor',
+  encascada: 'encascada-book',
   orbita:'clock-studio',
   textures:'texture-studio',
   designer:'waterfall-designer',

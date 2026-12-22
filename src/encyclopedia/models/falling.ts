@@ -30,13 +30,15 @@ export function fallSpeed(height: number, size: number) {
 /** Time to fall a height against that drag. */
 export function fallTime(height: number, size: number) {
   const limit = terminalSpeed(size)
-  return (limit / gravity) * Math.acosh(Math.exp((gravity * height) / limit ** 2))
+  const x = (gravity * height) / limit ** 2
+  // arcosh of e to the x, written so it does not overflow on a long fall.
+  return (limit / gravity) * (x + Math.log1p(Math.sqrt(1 - Math.exp(-2 * x))))
 }
 /** Height fallen after a time, against drag. */
 export function fallenAfter(seconds: number, size: number) {
   const limit = terminalSpeed(size)
   const x = (gravity * seconds) / limit
-  // ln cosh x, written so it does not overflow on a long fall.
+  // ln cosh x, kept from overflowing in the same way.
   return (limit ** 2 / gravity) * (x + Math.log1p(Math.exp(-2 * x)) - Math.LN2)
 }
 /** Warming if every joule of the fall ended as heat in the water, K. */

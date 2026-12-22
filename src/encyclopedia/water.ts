@@ -477,7 +477,7 @@ const sound: Entry = {
     {
       title: 'On the set',
       text: [
-        'The simulator makes its sound as the water moves. No recording of a waterfall is played. Open [Falls](app:falls) to balance the roar, the splash and the fine spray.',
+        'The simulator makes a low roar, a hiss of spray and single bubbles that ring, and [Falls](app:falls) balances the three. A field recording of water can run beneath them. [Field recorder](app:field) picks which.',
       ],
     },
   ],

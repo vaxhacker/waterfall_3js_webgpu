@@ -12,7 +12,7 @@ const victoria: Fall = {
   height: [61, 108],
   width: [1690, 1708],
   flow: 1171,
-  notes: { height: 'It changes along the lip, from 61 m at the Devil’s Cataract to 108 m at the deepest.', flow: 'Mean of the years 1951 to 2002' },
+  notes: { width: 'UNESCO’s record gives 1,708 m and the UNEP-WCMC datasheet 1,690.', height: 'It changes along the lip, from 61 m at the Devil’s Cataract to 108 m at the deepest.', flow: 'Mean of the years 1951 to 2002' },
   kind: 'Curtain into a chasm',
   rock: 'Jurassic basalt, more than 300 m thick',
   names: 'Mosi-oa-Tunya, “the smoke that thunders” (Kololo and Lozi). Syuungwe na mutitima (Leya)',
@@ -152,7 +152,7 @@ const augrabies: Fall = {
   river: 'Orange River (Gariep)',
   height: [56, 60],
   flow: [30, 60],
-  notes: { flow: 'On an ordinary day. The flood of 1988 reached about 7,800.' },
+  notes: { height: 'The main fall. Most sources give 56 m and some round it to 60.', flow: 'On an ordinary day. The flood of 1988 reached about 7,800.' },
   kind: 'Plunge into a slot',
   rock: 'Pink gneiss',
   names: 'Aukoerebis, “place of great noise” (Khoekhoe)',
@@ -194,7 +194,7 @@ const blueNile: Fall = {
   height: [40, 45],
   width: 400,
   flow: [41, 128],
-  notes: { width: 'At the peak of the season', flow: 'About 128 before the second power station, about 41 in the years after it' },
+  notes: { height: 'Sources give 40 and 45 m.', width: 'At the peak of the season', flow: 'About 128 before the second power station, about 41 in the years after it' },
   kind: 'Curtain',
   names: 'Tis Issat, “smoking water” (Amharic)',
   text: [
@@ -273,7 +273,7 @@ const inga: Fall = {
   river: 'Congo',
   height: [96, 97],
   flow: [40000, 41000],
-  notes: { height: 'Spread along about 32 km' },
+  notes: { flow: 'The mean of the whole river. Sources give 40,000 and 41,000 m³/s.', height: 'Spread along about 32 km' },
   kind: 'Rapids',
   text: [
     {
@@ -318,7 +318,7 @@ const murchison: Fall = {
   river: 'Victoria Nile',
   height: [43, 45],
   width: [6, 8],
-  notes: { width: 'The gap in the rock' },
+  notes: { height: 'Sources give 43 and 45 m.', width: 'The gap in the rock' },
   kind: 'Chute through a slot',
   names: 'Kabalega Falls from 1972 to 1979',
   text: [
@@ -363,10 +363,15 @@ const ouzoud: Fall = {
   rock: 'Jurassic limestone hung with travertine',
   text: [
     {
-      title: 'Mills and monkeys',
+      title: 'Three steps of limestone',
       text: [
-        'The stream drops 110 m in three steps off Jurassic limestone. [Travertine](travertine) hangs from the walls, laid down by the water as carbon dioxide escapes from it.',
-        'At the top small watermills still grind grain. Barbary macaques live around the falls. The name is Amazigh, and accounts of its meaning differ.',
+        'The stream drops 110 m in three steps off Jurassic limestone. [Travertine](travertine) hangs from the walls, laid down by the water as carbon dioxide escapes from it. The falls are one of the sites of the M’Goun geopark, which has been on UNESCO’s list since 2015.',
+      ],
+    },
+    {
+      title: 'Mills and macaques',
+      text: [
+        'At the top small watermills still grind grain, turned by the stream before it falls. The name is Amazigh. One account takes it from the mills, and many guidebooks say it means olives. Barbary macaques live in the trees around the falls.',
       ],
     },
   ],

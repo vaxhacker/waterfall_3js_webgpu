@@ -59,7 +59,9 @@ export function retreatRate(age: number) {
 export type Account = 'beam' | 'blocks'
 export const rows = 5
 export const blockWidth = 5
-const smallestNotch = 4
+/** The deepest notch reported under the falls is 10 m, so this one runs
+ * from 5 to 10. */
+const smallestNotch = 5
 
 export interface Cliff {
   /** Upstream position of the shale at the back of the notch, m. */

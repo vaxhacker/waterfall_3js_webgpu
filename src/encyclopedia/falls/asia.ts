@@ -141,8 +141,14 @@ const dudhsagar: Fall = {
     {
       title: 'Trains past the water',
       text: [
-        'The upper Mandovi comes off the Deccan in several streams down a nearly vertical cliff. The name means “sea of milk”, for the [white](white-water) of the falling water. The Vasco to Londa railway crosses the mountain in front of it on a line first opened in the 1880s.',
+        'The upper Mandovi comes off the Deccan in three streams down a nearly vertical cliff, into a deep green pool. The name means “sea of milk”, for the [white](white-water) of the falling water. The Vasco to Londa railway crosses the mountain in front of it on a line first opened in the 1880s.',
         'In the dry months it is thin. In the monsoon it is enormous. The forest around it is a sanctuary, with tiger, leopard, sloth bear and gaur.',
+      ],
+    },
+    {
+      title: 'Half the height',
+      text: [
+        'One page of the state government gives 600 m from top to bottom. The Forest Department of the same state gives 306. A database that checked the slope against elevation data found about 310. See [Measuring a waterfall](measuring) for how such things happen.',
       ],
     },
   ],
@@ -212,7 +218,13 @@ const huangguoshu: Fall = {
       title: 'Windows in the water',
       text: [
         'A cave 134 m long runs [behind the fall](behind-the-fall). Openings in its wall look out through the water. Television used it as the Water Curtain Cave of the Monkey King in Journey to the West.',
-        'The traveler Xu Xiake came in 1638 and described it in his diary. It is gentle in winter and heavy in summer and fall.',
+        'The traveler Xu Xiake came in 1638 and described it in his diary.',
+      ],
+    },
+    {
+      title: 'Cut from soluble rock',
+      text: [
+        'This is karst, country made by water that dissolves its limestone. The Baishui River belongs to the Pearl River system. It is gentle here in winter and heavy in summer and autumn. The fall is named for a tree that grows beside it, and was once called simply the Baishui River waterfall.',
       ],
     },
   ],
@@ -279,6 +291,7 @@ const kegon: Fall = {
   river: 'Daiya River',
   height: 97,
   width: [7, 10],
+  notes: { width: 'At the lip. Encyclopedias give about 7 m and about 10.' },
   kind: 'Plunge',
   rock: 'Andesite and agglomerate over granite porphyry',
   text: [
@@ -357,7 +370,7 @@ const khone: Fall = {
   river: 'Mekong',
   height: [15, 21],
   width: [10783, 10900],
-  notes: { width: 'Across all the channels, rapids and islands' },
+  notes: { height: 'Across the whole belt of falls. Guinness gives 15 to 21 m.', width: 'Across all the channels, rapids and islands' },
   kind: 'Many channels and rapids',
   text: [
     {
@@ -404,8 +417,13 @@ const kuangSi: Fall = {
     {
       title: 'A bench of new stone',
       text: [
-        'The fall pours off the edge of a mass of [travertine](travertine) several hundred meters wide, all of it laid down by the water. The pools below are popular for swimming and picnics, with Lao families as well as visitors.',
-        'At the entrance a rescue center looks after moon bears saved from bile farms and the wildlife trade.',
+        'The fall pours off the edge of a mass of [travertine](travertine) several hundred meters wide, all of it laid down by the water. How high it is depends on what you count. The main drop is put at about 50 m by one source and more than 70 by another. A geologist who took in the whole slope gave 140.',
+      ],
+    },
+    {
+      title: 'Pools and bears',
+      text: [
+        'The pools below are popular for swimming and picnics, with Lao families as well as visitors. When the road from Luang Prabang had been improved, 150,000 people came in 2009. At the entrance a rescue center looks after moon bears saved from bile farms and the wildlife trade.',
       ],
     },
   ],
@@ -416,6 +434,7 @@ const kuangSi: Fall = {
     { title: 'The Way to Kuangsi Water Fall Park', publisher: 'Tourism Luang Prabang (official tourism site)', url: 'https://tourismluangprabang.org/recommended-trips/day-trips/the-way-to-kuangsi-water-fall-park/' },
     { title: 'Data Collection Survey on Tourism Development in Luang Prabang', publisher: 'Japan International Cooperation Agency', url: 'https://openjicareport.jica.go.jp/pdf/12254462.pdf' },
     { title: 'Free the Bears - Our Story', publisher: 'Free the Bears', url: 'https://freethebears.org/pages/origins' },
+    { title: 'Holidays that help the poor', publisher: 'Asian Development Bank', url: 'https://www.adb.org/features/holidays-help-poor' },
   ],
 }
 

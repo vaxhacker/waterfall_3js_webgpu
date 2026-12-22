@@ -7,7 +7,10 @@ export interface Filters {
   /** Only articles with a working diagram, or with a scene on the set. */
   media?: 'diagram' | 'scene' | undefined
 }
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').replace(/[ðÐ]/g, 'd').replace(/[ʻʼ'’]/g, '').toLowerCase()
+/** Plain small letters with one space between words, so that Mosi-oa-Tunya
+ * and mosi oa tunya, or Vøringsfossen and voringsfossen, are the same. */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐðÐ]/g, 'd').replace(/[øØ]/g, 'o').replace(/[ʻʼ'’]/g, '')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase()
 
 interface Indexed {
   title: string
@@ -53,7 +56,7 @@ export const passes = (entry: Entry, { subject, region, media }: Filters) =>
 
 /** Best matches first, or the alphabet when nothing is typed. */
 export function find(entries: readonly Entry[], query: string, filters: Filters = {}): Entry[] {
-  const words = fold(query).split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  const words = fold(query).split(' ').filter(Boolean)
   const kept = entries.filter((entry) => passes(entry, filters))
   if (!words.length) return kept
   return kept.map((entry) => ({ entry, score: score(entry, words) })).filter(({ score: points }) => points)

@@ -306,6 +306,12 @@ const yumbilla: Fall = {
         'Peru’s mapping institute measured it in 2007. The path passes orchids and bromeliads, and with luck an Andean cock-of-the-rock.',
       ],
     },
+    {
+      title: 'A village and its falls',
+      text: [
+        'The regional government, the district and a tourism association from the village keep up the trails and signs. People in Cuispes say that the name means “heart in love”.',
+      ],
+    },
   ],
   see: ['gocta', 'measuring', 'angel'],
   sources: [
