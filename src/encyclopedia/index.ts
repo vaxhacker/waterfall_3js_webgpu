@@ -9,15 +9,16 @@ import { southAmerica } from './falls/south-america'
 import { life } from './life'
 import { people } from './people'
 import { rock } from './rock'
+import { fold } from './search'
 import { set } from './set'
 import { water } from './water'
 
-const letters = new Intl.Collator('en', { ignorePunctuation: true })
-/** Every article, in the order of the alphabet. */
+const letters = new Intl.Collator('en')
+/** Every article, in the order of the alphabet. ʻAkaka stands under A. */
 export const entries: readonly Entry[] = [
   ...northAmerica, ...southAmerica, ...europe, ...africa, ...asia, ...oceania, ...iceAndSea,
   ...water, ...rock, ...life, ...people, ...set,
-].sort((a, b) => letters.compare(a.title, b.title))
+].sort((a, b) => letters.compare(fold(a.title), fold(b.title)))
 const byId = new Map(entries.map((entry) => [entry.id, entry]))
 export const entryOf = (id: string) => byId.get(id)
 export const falls: readonly Fall[] = entries.filter(isFall)

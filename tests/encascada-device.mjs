@@ -153,6 +153,8 @@ async function checkScreens(page, book, key, heading) {
   })
   await page.mouse.click(...at)
   assert.equal((await chosen(falls).textContent()).trim(), 'Wallaman Falls')
+  const [bar, box] = [await chosen(falls).boundingBox(), await falls.boundingBox()]
+  assert.ok(bar.y >= box.y && bar.y + bar.height <= box.y + box.height, 'the list follows the map')
 
   await key('To scale').click()
   const bars = book.getByRole('listbox', { name: /^Height of falls/ })
@@ -220,9 +222,11 @@ async function checkModels(page, book, open) {
         const text = () => slider.getAttribute('aria-valuetext')
         assert.ok(label && await text(), `${tag}: a slider without a name or a value`)
         const [start, result] = [await text(), await outcome()]
-        // Charts are sliders too, and step from one column to the next.
-        const range = await slider.evaluate((el) => el.localName === 'input' && { value: el.value, max: el.max })
-        await slider.press(!range ? 'ArrowRight' : Number(range.value) < Number(range.max) ? 'PageUp' : 'PageDown')
+        // Charts are sliders too, drawn rather than native.
+        const { value, native, last } = await slider.evaluate((el) => el.localName === 'input'
+          ? { value: el.value, native: true, last: Number(el.value) >= Number(el.max) }
+          : { last: el.ariaValueNow === el.ariaValueMax })
+        await slider.press(last ? 'PageDown' : 'PageUp')
         await settle()
         assert.notEqual(await text(), start, `${tag}: ${label} reads out`)
         assert.notEqual(await outcome(), result, `${tag}: ${label} changes something`)
@@ -231,7 +235,7 @@ async function checkModels(page, book, open) {
           await settle()
           await sane(`${label} at its ${end}`)
         }
-        if (range) await slider.fill(range.value)
+        if (native) await slider.fill(value)
         await settle()
       }
     }

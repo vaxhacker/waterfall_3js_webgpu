@@ -9,7 +9,7 @@ export interface Filters {
 }
 /** Plain small letters with one space between words, so that Mosi-oa-Tunya
  * and mosi oa tunya, or Vøringsfossen and voringsfossen, are the same. */
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐðÐ]/g, 'd').replace(/[øØ]/g, 'o').replace(/[ʻʼ'’]/g, '')
+export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐðÐ]/g, 'd').replace(/[øØ]/g, 'o').replace(/[ʻʼ'’]/g, '')
   .replace(/[^\p{L}\p{N}]+/gu, ' ').trim().toLowerCase()
 
 interface Indexed {

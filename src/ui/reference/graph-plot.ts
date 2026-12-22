@@ -2,6 +2,7 @@ import { html, LitElement, svg } from 'lit'
 import { emit } from '../events'
 import focus from '../styles/focus.css'
 import styles from '../styles/graph-plot.css'
+import { stepKey } from './step-key'
 import './tool-key'
 
 export interface Trace {
@@ -87,12 +88,10 @@ export class GraphPlot extends LitElement {
     if (event.buttons || event.type === 'pointerdown') emit(this, 'probe', best)
   }
   private readonly key = (event: KeyboardEvent) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, Home: -Infinity, End: Infinity }[event.key]
-    if (step === undefined) return
-    event.preventDefault()
-    event.stopPropagation()
-    this.probe = Math.min(this.xs.length - 1, Math.max(0, (this.probe ?? this.at) + step))
-    emit(this, 'probe', this.probe)
+    const next = stepKey(event, this.probe ?? this.at, this.xs.length)
+    if (next === undefined) return
+    this.probe = next
+    emit(this, 'probe', next)
   }
   protected override render() {
     const { xs, traces } = this
@@ -113,9 +112,13 @@ export class GraphPlot extends LitElement {
         </div>` : html`<svg
           viewBox=${`0 0 ${box.width} ${box.height}`}
           tabindex="0"
-          role="img"
+          role="slider"
           data-hint="Point at the chart, or use the arrow keys, to read a value"
-          aria-label=${`${this.label}. ${this.sayX(xs[now]!)}: ${traces.map(({ name, values }) => `${name} ${this.sayY(values[now]!)}`).join(', ')}`}
+          aria-label=${this.label}
+          aria-valuemin="1"
+          aria-valuemax=${xs.length}
+          aria-valuenow=${now + 1}
+          aria-valuetext=${`${this.sayX(xs[now]!)}. ${traces.map(({ name, values }) => `${name}: ${this.sayY(values[now]!)}`).join(', ')}`}
           @pointermove=${this.point}
           @pointerdown=${this.point}
           @pointerleave=${() => delete this.probe}

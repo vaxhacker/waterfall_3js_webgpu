@@ -3,6 +3,7 @@ import { emit } from '../events'
 import focus from '../styles/focus.css'
 import styles from '../styles/graph-plot.css'
 import { roundMarks } from './graph-plot'
+import { stepKey } from './step-key'
 import './tool-key'
 
 export interface Column {
@@ -37,9 +38,8 @@ export class ColumnChart extends LitElement {
     this.chosen = 0
     this.table = false
   }
-  private pick(index: number) {
-    const next = (index + this.columns.length) % this.columns.length
-    if (next !== this.chosen) emit(this, 'choose', next)
+  private pick(index: number | undefined) {
+    if (index !== undefined && index !== this.chosen) emit(this, 'choose', index)
   }
   private readonly point = (event: PointerEvent) => {
     if (event.type === 'pointermove' && !event.buttons) return
@@ -48,14 +48,7 @@ export class ColumnChart extends LitElement {
     const index = Math.floor((x / (box.width - box.left - box.right)) * this.columns.length)
     if (index >= 0 && index < this.columns.length) this.pick(index)
   }
-  private readonly key = (event: KeyboardEvent) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowDown: -1, ArrowUp: 1 }[event.key]
-    const to = event.key === 'Home' ? 0 : event.key === 'End' ? this.columns.length - 1 : step === undefined ? undefined : this.chosen + step
-    if (to === undefined) return
-    event.preventDefault()
-    event.stopPropagation()
-    this.pick(to)
-  }
+  private readonly key = (event: KeyboardEvent) => this.pick(stepKey(event, this.chosen, this.columns.length))
   protected override render() {
     const { columns, chosen, rule } = this
     const now = columns[chosen]

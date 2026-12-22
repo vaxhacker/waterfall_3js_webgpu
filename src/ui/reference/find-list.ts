@@ -26,6 +26,8 @@ export class FindList extends LitElement {
   declare empty: string
   private typed = ''
   private typedAt = 0
+  /** What stands around a list may make it shorter once the bar has moved. */
+  private readonly resize = new ResizeObserver(() => this.show())
 
   constructor() {
     super()
@@ -68,8 +70,24 @@ export class FindList extends LitElement {
     event.preventDefault()
     event.stopPropagation()
   }
+  /** Bring the bar into view, and leave the page around the list alone. */
+  private show() {
+    const list = this.renderRoot.querySelector('ul')
+    const bar = list?.querySelector('[aria-selected="true"]')?.getBoundingClientRect()
+    if (!list || !bar) return
+    const { top, bottom } = list.getBoundingClientRect()
+    list.scrollTop += Math.min(0, bar.top - top - 2) + Math.max(0, bar.bottom - bottom + 2)
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.resize.observe(this)
+  }
+  override disconnectedCallback() {
+    super.disconnectedCallback()
+    this.resize.disconnect()
+  }
   protected override updated(changed: PropertyValues) {
-    if (changed.has('chosen') || changed.has('items')) this.renderRoot.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' })
+    if (changed.has('chosen') || changed.has('items')) this.show()
   }
   protected override render() {
     const { items, chosen } = this

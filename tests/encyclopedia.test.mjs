@@ -205,6 +205,8 @@ test('search finds falls by any name, place or word', () => {
   assert.equal(find(entries, '').length, entries.length)
   assert.equal(letterOf(entryOf('angel')), 'A')
   for (const entry of entries) assert.match(letterOf(entry), /^[A-Z]$/, entry.title)
+  const letters = entries.map(letterOf)
+  assert.deepEqual(letters, letters.toSorted(), 'the list and its letters are in one order')
 })
 
 test('sums are worked for falls that drop, and only for them', () => {

@@ -25,7 +25,7 @@ export function workedFor(fall: Fall): Section | undefined {
     `If all of that energy ended as heat, the water would be ${span(warming(least), warming(most), 2, '°C')} warmer at the foot.`,
   ]
   // Some articles work out their power at length already.
-  if (fall.flow !== undefined && !fall.technical?.some(({ formula }) => formula === 'power')) text.push(`At ${sayFigure(fall.flow, 'm³/s')} the falling water carries ${power(megawatts(low(fall.flow), least, 1), megawatts(high(fall.flow), most, 1))}. A [power station](hydropower) could turn at most about nine tenths of that into electricity, and only by drying the fall.`)
+  if (fall.flow !== undefined && !fall.technical?.some(({ formula }) => formula === 'power')) text.push(`At ${sayFigure(fall.flow, 'm³/s')} the falling water carries ${power(megawatts(low(fall.flow), least, 1), megawatts(high(fall.flow), most, 1))}. That is all a [power station](hydropower) could draw from this drop, less about a tenth lost in the machines.`)
   return { title: 'Worked for this fall', formula: 'free-fall', text }
 }
 const power = (from: number, to: number) => from >= 10 ? span(from, to, 0, 'MW') : from >= 1 ? span(from, to, 1, 'MW') : span(from * 1000, to * 1000, 0, 'kW')
