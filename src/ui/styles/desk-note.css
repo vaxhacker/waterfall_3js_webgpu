@@ -1,0 +1,48 @@
+:host {
+  --corner: 15px;
+  display: grid;
+  color: #16150a;
+  color-scheme: light;
+  filter: drop-shadow(1px 2px 2px #0005);
+}
+.next,
+.sheet {
+  grid-area: 1 / 1;
+  border: 1px solid #111;
+}
+.next {
+  margin: 4px 0 0 4px;
+  background: #f3df6b;
+}
+/* The corner is cut off, and the fold covers the cut. */
+.sheet {
+  position: relative;
+  margin: 0 4px 4px 0;
+  padding: 0 11px 9px;
+  background: #fff7a1;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--corner)), calc(100% - var(--corner)) 100%, 0 100%);
+}
+.sheet::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: calc(var(--corner) + 1px);
+  height: calc(var(--corner) + 1px);
+  background: linear-gradient(135deg, #e5c93f calc(50% - 1px), #111 0);
+  border: solid #111;
+  border-width: 1px 0 0 1px;
+}
+/* Two yellows in a checkerboard made a third, where there were few colors. */
+.strip {
+  margin: 0 -11px 7px;
+  background: conic-gradient(#ffd93b 25%, #fff09a 0 50%, #ffd93b 0 75%, #fff09a 0) 0 0 / 2px 2px;
+  border-bottom: 1px solid #111;
+  font: 700 12px/18px Arial, sans-serif;
+  text-align: center;
+}
+.strip span {
+  display: inline-block;
+  padding: 0 8px;
+  background: #ffe873;
+}

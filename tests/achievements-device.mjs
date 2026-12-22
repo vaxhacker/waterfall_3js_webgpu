@@ -13,8 +13,10 @@ async function bundle() {
       contents: `
         import './src/ui/achievements-browser'
         import { achievements } from './src/achievements/catalog'
+        import { lines } from './src/achievements/foreman'
         import { achievementProgress } from './src/achievements/progress'
-        Object.assign(window, { achievements, progress: achievementProgress() })
+        import { poses } from './src/ui/foreman-art'
+        Object.assign(window, { achievements, lines, poses, progress: achievementProgress() })
       `,
     },
     loader: { '.webp': 'dataurl', '.svg': 'text' },
@@ -23,7 +25,99 @@ async function bundle() {
   return outputFiles[0].text
 }
 
-async function browsing(page) {
+/** Opens every achievement. Gives the places the foreman and the beaker were
+ * in, and the achievements whose page had to scroll or whose note reached what
+ * he says. */
+const everyPage = (view) => view.evaluate(async (el) => {
+  const list = el.renderRoot.querySelector('record-list'), reader = el.renderRoot.querySelector('.reader')
+  const places = new Set(), cut = [], touching = []
+  for (const { id } of window.achievements) {
+    list.dispatchEvent(new CustomEvent('select-record', { detail: id }))
+    await el.updateComplete
+    const card = el.renderRoot.querySelector('achievement-card')
+    await card.updateComplete
+    const part = (name) => card.renderRoot.querySelector(name)
+    await part('brush-lettering').updateComplete
+    const { x, y } = card.getBoundingClientRect()
+    places.add(JSON.stringify(['clip-art-foreman', 'water-beaker'].map((name) => {
+      const box = part(name).getBoundingClientRect()
+      return [box.x - x, box.y - y, box.width, box.height].map((n) => Math.round(n * 10) / 10)
+    })))
+    if (reader.scrollHeight > reader.clientHeight + 1) cut.push([id, reader.scrollHeight - reader.clientHeight])
+    if (part('desk-note').getBoundingClientRect().bottom > part('brush-lettering').renderRoot.querySelector('.ink').getBoundingClientRect().top)
+      touching.push(id)
+  }
+  return { places: [...places], cut, touching }
+})
+
+/** The foreman: what he says, what he stands beside, and that he stands still. */
+async function foreman(page, view, still) {
+  const card = view.locator('achievement-card'), man = card.locator('clip-art-foreman')
+  const talk = card.getByRole('button', { name: /says the foreman$/ })
+  const line = async () => /“(.+)”/.exec(await talk.getAttribute('aria-label'))[1]
+  const open = (id) => view.locator(`record-list li[data-id="${id}"]`).click()
+  const lines = await page.evaluate(() => window.lines)
+
+  // Asking again gets another line, by mouse or by keyboard. He does not move.
+  await open('first-splash')
+  const first = await line(), place = await man.boundingBox()
+  assert.equal(first, lines.ready[0])
+  assert.equal(await card.locator('brush-lettering span').textContent(), first, 'the lettering is text as well')
+  await talk.click()
+  assert.equal(await line(), lines.ready[1])
+  await talk.press('Enter')
+  assert.equal(await line(), lines.ready[2])
+  assert.deepEqual(await man.boundingBox(), place)
+  await open('first-skip')
+  await open('first-splash')
+  assert.equal(await line(), first, 'he starts over with another achievement')
+
+  // A locked secret looks the same with anything done for it.
+  await open('dry')
+  assert.ok(lines.secret.includes(await line()))
+  assert.equal(await man.evaluate((el) => el.pose), 'guarding')
+  assert.equal(await card.getByRole('progressbar').getAttribute('aria-valuetext'), 'Secret')
+
+  // Only the smoke moves, and not when less motion is wanted.
+  assert.deepEqual(await man.evaluate((el) => el.renderRoot.getAnimations().map(({ effect }) => effect.target.getAttribute('class'))), still ? [] : ['smoke'])
+  // A pose changes his free arm and his face. The rest of him is where it was.
+  const fixed = await man.evaluate(async (el) => {
+    const seen = new Set()
+    for (const pose of Object.keys(window.poses)) {
+      el.pose = pose
+      await el.updateComplete
+      seen.add(JSON.stringify([...el.renderRoot.querySelectorAll('.shoe, .button, .wood, .badge')].map((part) => part.getBoundingClientRect())))
+    }
+    el.pose = 'guarding'
+    return seen.size
+  })
+  assert.equal(fixed, 1, 'a pose moves him')
+
+  // The tip of his pointer is on the top mark of the beaker.
+  const tip = await man.evaluate((el) => {
+    const { left, top } = el.renderRoot.querySelector('.wood').getBoundingClientRect()
+    const beaker = el.getRootNode().querySelector('water-beaker').getBoundingClientRect()
+    return [left - beaker.right, top - beaker.top]
+  })
+  assert.ok(tip[0] > -14 && tip[0] < -2 && Math.abs(tip[1] - 11.5) < 2, `the pointer misses the mark at ${tip}`)
+
+  await page.evaluate(() => window.progress.did('skip'))
+  await open('first-skip')
+  // The task and the lore can be read on the note.
+  const contrast = await card.evaluate((el) => {
+    const light = (color) => color.match(/[\d.]+/g).slice(0, 3).map((c) => c / 255)
+      .map((c) => c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0)
+    const note = el.renderRoot.querySelector('desk-note').renderRoot
+    const paper = light(getComputedStyle(note.querySelector('.sheet')).backgroundColor)
+    const strip = light(getComputedStyle(note.querySelector('.strip span')).backgroundColor)
+    const on = (back, node) => (back + 0.05) / (light(getComputedStyle(node).color) + 0.05)
+    return [on(paper, el.renderRoot.querySelector('p')), on(paper, el.renderRoot.querySelector('blockquote')), on(strip, note.querySelector('.strip span'))]
+  })
+  for (const ratio of contrast) assert.ok(ratio >= 4.5, `contrast on the note ${contrast}`)
+  await page.evaluate(() => window.progress.startOver())
+}
+
+async function browsing(page, still) {
   await page.evaluate(() => {
     document.body.innerHTML = '<div style="width:900px;height:736px"><achievements-browser></achievements-browser></div>'
   })
@@ -110,25 +204,22 @@ async function browsing(page) {
   await over.click()
   await view.getByText(`0 of ${total} unlocked`).waitFor()
 
-  for (const width of [900, 480, 300]) {
+  await foreman(page, view, still)
+
+  for (const width of [900, 480, 390, 300]) {
     await view.evaluate((el, size) => { el.parentElement.style.width = `${size}px` }, width)
     assert.equal(await view.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false, `overflows at ${width}`)
-    if (width === 900) {
-      // Unlocked ones have the most to show. The scene must still fit.
+    if (width === 900 || width === 390) {
+      const locked = await everyPage(view)
+      // Unlocked ones have the most to show.
       await page.evaluate(() => { for (const one of window.achievements) window.progress.write((saved) => (saved.unlocked[one.id] = 1)) })
-      const cut = await view.evaluate(async (el) => {
-        const list = el.renderRoot.querySelector('record-list'), reader = el.renderRoot.querySelector('.reader'), cut = []
-        for (const { id } of window.achievements) {
-          list.dispatchEvent(new CustomEvent('select-record', { detail: id }))
-          await el.updateComplete
-          await el.renderRoot.querySelector('achievement-card').updateComplete
-          if (reader.scrollHeight > reader.clientHeight + 1) cut.push([id, reader.scrollHeight - reader.clientHeight])
-        }
-        return cut
-      })
-      assert.deepEqual(cut, [], 'cut off at the usual window size')
+      const unlocked = await everyPage(view)
+      assert.equal(new Set([...locked.places, ...unlocked.places]).size, 1, `the foreman or the beaker moves at ${width}`)
+      assert.deepEqual([...locked.touching, ...unlocked.touching], [], `the note reaches his words at ${width}`)
+      if (width === 900) assert.deepEqual([...locked.cut, ...unlocked.cut], [], 'cut off at the usual window size')
     }
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}.png` })
+    await page.evaluate(() => window.progress.startOver())
   }
 }
 
@@ -143,11 +234,11 @@ export async function checkAchievements(browser) {
     await page.route('http://achievements.test/', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body>' }))
     await page.goto('http://achievements.test/')
     await page.addScriptTag({ content: code })
-    await browsing(page)
+    await browsing(page, reducedMotion === 'reduce')
     await context.close()
   }
   assert.deepEqual(errors, [])
-  console.log('Achievements: search, tabs, secrets, start over, three widths, with and without motion passed')
+  console.log('Achievements: search, tabs, secrets, start over, the foreman, four widths, with and without motion passed')
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

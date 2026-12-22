@@ -1,13 +1,20 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { categoryHue, sizes, type Achievement } from '../achievements/catalog'
+import { lineFor, moodOf, type Mood } from '../achievements/foreman'
 import { foundation } from './foundation'
 import { appGlyph } from './app-directory'
+import './brush-lettering'
 import './clip-art-foreman'
+import './desk-note'
+import type { Pose } from './foreman-art'
 import './pixel-icon'
 import './water-beaker'
 import styles from './styles/achievement-card.css'
 
 const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
+const poses: Record<Mood, Pose> = {
+  ready: 'grinning', going: 'talking', close: 'timing', done: 'laughing', grand: 'cheering', secret: 'guarding',
+}
 
 /** One achievement: what to do for it, how far along it is and, once it is
  * unlocked, its lore. A locked secret gives nothing away. */
@@ -17,6 +24,7 @@ export class AchievementCard extends LitElement {
     unlocked: { type: Number },
     done: { type: Number },
     goal: { type: Number },
+    turn: { state: true },
   }
   static override styles = [...foundation, styles]
   declare item: Achievement
@@ -24,32 +32,48 @@ export class AchievementCard extends LitElement {
   declare unlocked: number | undefined
   declare done: number
   declare goal: number
+  /** How often the foreman was asked for another line. */
+  declare private turn: number
 
   constructor() {
     super()
-    this.done = 0
+    this.done = this.turn = 0
     this.goal = 1
   }
-  protected override render() {
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('item') || changed.has('unlocked')) this.turn = 0
+  }
+  private scene(title: string, hidden: boolean) {
     const { item, unlocked, done, goal } = this
+    const mood = moodOf(item, !!unlocked, done, goal), line = lineFor(item.id, mood, this.turn)
+    const count = `${done.toLocaleString('en')} of ${goal.toLocaleString('en')}`
+    return html`<div class="scene">
+      <water-beaker .label=${`Progress on ${title}`} .max=${hidden ? 1 : goal} .value=${hidden ? 0 : done} .marks=${hidden ? 1 : goal}
+        .description=${hidden ? 'Secret' : count}></water-beaker>
+      <span class="mark" aria-hidden="true">${sizes[item.size]} L</span>
+      ${hidden || goal === 1 ? nothing : html`<strong aria-hidden="true">${count}</strong>`}
+      <button type="button" aria-label=${`“${line}” says the foreman`} title="Ask him again" @click=${() => this.turn++}>
+        <brush-lettering .text=${line}></brush-lettering>
+        <clip-art-foreman .pose=${poses[mood]}></clip-art-foreman>
+      </button>
+    </div>`
+  }
+  protected override render() {
+    const { item, unlocked } = this
     if (!item) return nothing
     const hidden = !!item.secret && !unlocked
     const title = hidden ? 'Secret' : item.title
-    return html`<article aria-label=${title} ?data-locked=${!unlocked}>
-      <pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>
-      <div class="text">
-        <header><h3>${title}</h3>
-          <small>${hidden ? '' : `${item.category} · `}${item.size} · ${sizes[item.size]} L</small>
-          ${unlocked ? html`<small>Unlocked ${date.format(unlocked)}</small>` : nothing}</header>
+    return html`<article aria-label=${title}>
+      <header>
+        <pixel-icon .art=${appGlyph(item.art)} .hue=${categoryHue(item.category)} .locked=${!unlocked} .secret=${hidden}></pixel-icon>
+        <div><h3>${title}</h3>
+          <small>${hidden ? '' : `${item.category} · `}${item.size} · ${sizes[item.size]} L</small></div>
+      </header>
+      <desk-note .heading=${unlocked ? `Unlocked ${date.format(unlocked)}` : hidden ? 'Not for circulation' : 'To do'}>
         <p>${hidden ? 'Nobody will say what this one is for.' : item.task}</p>
         ${unlocked ? html`<blockquote>${item.lore}</blockquote>` : nothing}
-        <div class="scene">
-          <water-beaker .label=${`Progress on ${title}`} .max=${hidden ? 1 : goal} .value=${hidden ? 0 : done} .marks=${hidden ? 1 : goal}
-            .description=${hidden ? 'Secret' : unlocked ? 'Full' : `${done} of ${goal}`}></water-beaker>
-          <clip-art-foreman></clip-art-foreman>
-          <strong>${hidden ? 'Fill it to here' : unlocked ? 'Full!' : goal > 1 ? `${done.toLocaleString('en')} of ${goal.toLocaleString('en')}` : 'Fill it to here'}</strong>
-        </div>
-      </div>
+      </desk-note>
+      ${this.scene(title, hidden)}
     </article>`
   }
 }

@@ -1,127 +1,134 @@
 :host {
   display: block;
   flex: none;
-  width: 160px;
+  width: 208px;
 }
 svg {
   display: block;
   width: 100%;
   overflow: visible;
 }
+/* The ink of a part, behind its color and a little away from the light. */
 .ink {
   stroke: #111;
-  stroke-width: 2.6;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transform: translate(0.8px, 0.9px);
+}
+.ink.thin {
+  stroke-width: 2.2;
+}
+.ink.fine {
+  stroke-width: 1.8;
+  transform: translate(0.4px, 0.5px);
+}
+path,
+circle {
+  fill: #111;
+}
+/* Spotted blacks run into the ink beside them without a hairline between. */
+.black {
+  stroke: #111;
+  stroke-width: 0.5;
   stroke-linejoin: round;
 }
-.ground {
-  fill: #0003;
+.seam {
+  stroke: #111;
+}
+.panel {
+  fill: #8fd0cd;
 }
 .skin {
-  fill: #f6bf95;
+  fill: #ffcc99;
 }
-.shirt,
-.sleeve,
-.white {
+.shade {
+  fill: #e0986a;
+}
+.nail {
+  fill: #fff0dc;
+}
+.tongue {
+  fill: #f08a86;
+}
+.suit {
+  fill: #6a4bc4;
+}
+.cuffs {
+  fill: #4a319c;
+}
+.hair {
+  fill: #a9b3c6;
+}
+.white,
+.hat {
   fill: #fff;
 }
-.cuff {
-  fill: #cfe0ff;
+.hollow {
+  fill: #b7c2d8;
 }
-.vest {
-  fill: #c4242f;
+.badge {
+  fill: #fff;
+  stroke: #111;
+  stroke-width: 1.4;
 }
-.trousers {
-  fill: #24378f;
+.drop {
+  fill: #2f7fe0;
 }
-.shoe,
-.black,
-.hair {
-  fill: #1a1512;
+.sweat {
+  fill: #aee6ff;
 }
-.tie {
-  fill: #ffcf33;
+.red {
+  fill: #e0252f;
+}
+.gold {
+  fill: #ffcc33;
+}
+.brass {
+  fill: #dd9a1c;
 }
 .button {
-  fill: #ffcf33;
+  fill: #ffcc33;
+  stroke: #111;
+  stroke-width: 1.2;
 }
-.felt {
-  fill: #4b3a2e;
+.shoe {
+  fill: #7a3f1d;
 }
-.ribbon {
-  fill: #c4242f;
+.polish {
+  fill: #ffd9a0;
+}
+.wood {
+  fill: #f6cf86;
+}
+.folder {
+  fill: #f4cf7e;
+}
+.spine {
+  fill: #d9a94e;
 }
 .leaf {
-  fill: #8a4f22;
+  fill: #8a4b22;
 }
-.band {
-  fill: #ffcf33;
+.sheen {
+  fill: #b87438;
 }
-.ember {
-  fill: #ff5a1f;
+.glow {
+  fill: #ff7a2e;
 }
-.cheek {
-  fill: #ec8a78;
-  opacity: 0.6;
+.ash {
+  fill: #dcdcdc;
 }
-.line,
-.brow,
-.chain,
-.glint {
-  fill: none;
-  stroke: #111;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-.brow {
-  stroke-width: 3.4;
-}
-.chain {
-  stroke: #ffcf33;
-}
-.glint {
-  stroke: #a78a74;
-}
-.smoke path {
-  fill: #fff;
-  stroke: #7b7d86;
-  stroke-width: 1.6;
-}
-.smoke path:nth-child(2) {
-  transform: translate(-3px, -19px);
-}
-.smoke path:nth-child(3) {
-  transform: translate(3px, -35px) scale(0.98);
-}
-.stick {
-  fill: none;
-  stroke: #111;
-  stroke-width: 3.2;
-  stroke-linecap: round;
-}
-.tip {
-  stroke: #c4242f;
-}
+/* Only the smoke moves. It leans, and stays where the cigar is. */
 @media (prefers-reduced-motion: no-preference) {
-  .smoke path {
-    animation: puff 3.6s linear infinite;
+  .smoke {
+    animation: drift 3.2s ease-in-out infinite alternate;
   }
-  .smoke path:nth-child(2) {
-    animation-delay: -1.2s;
-  }
-  .smoke path:nth-child(3) {
-    animation-delay: -2.4s;
-  }
-  @keyframes puff {
+  @keyframes drift {
     from {
-      opacity: 0;
-      transform: translate(3px, 6px);
-    }
-    20% {
-      opacity: 1;
+      transform: skewX(-6deg);
     }
     to {
-      opacity: 0;
-      transform: translate(-4px, -42px);
+      transform: skewX(7deg);
     }
   }
 }

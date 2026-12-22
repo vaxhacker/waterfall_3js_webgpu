@@ -2,89 +2,124 @@
   display: block;
   min-width: 0;
   height: 100%;
+  container: card / inline-size;
 }
+/* Tall enough for the longest text. So the scene at the bottom is always in
+   the same place, whatever is on the note. */
 article {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0 16px;
-  grid-auto-rows: max-content;
-  position: relative;
-  min-height: 100%;
-  padding: 3px 5px 190px;
-}
-pixel-icon {
-  width: 96px;
-}
-.text {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  min-height: max(100%, 488px);
+  padding: 0 5px 4px;
 }
 header {
   display: flex;
-  flex-direction: column;
-  align-items: start;
-  justify-content: center;
-  gap: 3px;
+  align-items: center;
+  gap: 13px;
+  min-height: 64px;
+  margin-bottom: 8px;
+}
+pixel-icon {
+  flex: none;
+  width: 64px;
 }
 h3 {
-  margin: 0 0 3px;
-  font-size: 21px;
+  margin: 0 0 2px;
+  font-size: 20px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 23px;
   overflow-wrap: anywhere;
   text-shadow: 0 1px #fff;
 }
-.text > :not(header) {
-  grid-column: 1 / -1;
-  margin: 16px 0 0;
-}
-p {
-  font-size: 16px;
-  line-height: 1.45;
-}
-blockquote {
-  color: var(--ui-muted);
-  font: italic 15px/1.5 Georgia, 'Times New Roman', serif;
-}
-/* He stands beside the beaker with his finger at its top mark. */
-/* Always in the same place, however long the text is. */
-.text > .scene {
-  position: absolute;
-  inset: auto 5px 5px;
-  margin: 0;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: end;
-  justify-items: start;
-}
-.scene water-beaker {
-  grid-area: 1 / 1;
-  width: 112px;
-  height: 150px;
-}
-.scene clip-art-foreman {
-  grid-area: 1 / 2;
-  width: min(148px, 100%);
-  margin-left: 3px;
-}
-/* A paper label on the glass. */
-.scene strong {
-  z-index: 1;
-  grid-area: 1 / 1;
-  align-self: center;
-  justify-self: center;
-  max-width: 88px;
-  margin-top: 40px;
-  padding: 3px 7px;
-  background: #fffdf0;
-  border: 1px solid #8a8053;
-  box-shadow: 1px 2px 2px #0005;
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.15;
-  text-align: center;
-}
 small {
+  display: block;
   color: var(--ui-muted);
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+desk-note {
+  min-height: 104px;
+}
+p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+/* Larger while there is only this to read. */
+p:only-child {
+  font-size: 17px;
+  line-height: 23px;
+}
+blockquote {
+  margin: 7px 0 0;
+  padding-top: 6px;
+  color: #22307f;
+  border-top: 1px solid #d9bd3a;
+  font: italic 15px/19px 'Times New Roman', Times, serif;
+}
+/* Everything in the scene has a fixed place in a box of one size. */
+.scene {
+  position: relative;
+  flex: none;
+  width: 304px;
+  height: 212px;
+  margin: auto auto 0;
+}
+.scene > * {
+  position: absolute;
+}
+water-beaker {
+  bottom: 0;
+  left: 0;
+  width: 112px;
+  height: 156px;
+}
+/* Under the top mark on the glass, where the pointer is. */
+.mark {
+  top: 69px;
+  right: 208px;
+  color: #17245c;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 15px;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 1px 2px #fff;
+}
+/* A paper label on the glass. */
+strong {
+  top: 128px;
+  left: 52px;
+  padding: 3px 8px;
+  color: #14151c;
+  background: #fffdf0;
+  border: 1px solid #111;
+  box-shadow: 1px 2px 2px #0005;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 18px;
+  white-space: nowrap;
+  transform: translateX(-50%) rotate(-2deg);
+}
+button {
+  inset: 0 0 0 96px;
+  display: block;
+  border-radius: 0;
+}
+button:where(:enabled):hover {
+  background: none;
+}
+button:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -1px;
+}
+brush-lettering {
+  position: absolute;
+  top: -1px;
+  left: -96px;
+  width: 170px;
+}
+@container card (max-width: 313px) {
+  .scene {
+    zoom: 0.8;
+  }
 }

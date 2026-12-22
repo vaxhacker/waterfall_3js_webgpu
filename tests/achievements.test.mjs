@@ -10,6 +10,9 @@ const { outputFiles } = await build({
       export * from './src/achievements/catalog'
       export { AchievementProgress, progressKey, target } from './src/achievements/progress'
       export { find, row, sorted, tallies } from './src/achievements/search'
+      export { lineFor, lines, moodOf } from './src/achievements/foreman'
+      export { brush, shape } from './src/ui/brush'
+      export { canLetter, layOut } from './src/ui/brush-letters'
       export { AchievementWatch } from './src/achievements/watch'
       export { crafts, choices, gateHolds } from './src/achievements/crafts'
       export { tourCraft } from './src/achievements/tour-craft'
@@ -586,4 +589,48 @@ test('the title bulges in one smooth curve, and its fullest point can move', () 
     assert.ok(widths[fullest] < widths[0], 'tall letters are wide as well')
   }
   assert.ok([0, 0.3, 1].every((u) => m.bulge(u, 0).top === 0 && m.bulge(u, 0).bottom === 1 || Object.is(m.bulge(u, 0).top, -0)))
+})
+
+test('the foreman has something to say at every stage, and it fits beside his head', () => {
+  const all = Object.values(m.lines).flat()
+  for (const [mood, some] of Object.entries(m.lines)) assert.ok(some.length >= 4, mood)
+  assert.equal(new Set(all.map((line) => line.toLowerCase())).size, all.length, 'a line repeats')
+  for (const line of all) {
+    assert.match(line, /^[A-Z][A-Za-z', ]+[!?]$/, line)
+    assert.ok(line.length <= 20 && line.split(' ').length <= 5, `${line} is too long to call out`)
+    assert.ok(m.canLetter(line), `${line} has a letter that is not drawn`)
+    assert.ok(m.layOut(line).size >= 18, `${line} is too small to read`)
+  }
+})
+
+test('the foreman says the same thing every time, and the next thing when asked again', () => {
+  achievements.forEach(({ id }, i) => {
+    for (const [mood, some] of Object.entries(m.lines)) {
+      const round = some.map((_, turn) => m.lineFor(id, mood, turn))
+      assert.deepEqual([...round].sort(), [...some].sort(), 'one round is all of them')
+      assert.equal(m.lineFor(id, mood), round[0])
+      assert.equal(m.lineFor(id, mood, some.length), round[0])
+      if (i) assert.notEqual(round[0], m.lineFor(achievements[i - 1].id, mood), 'neighbors say the same')
+    }
+  })
+})
+
+test('the foreman goes by progress and size, and keeps a secret', () => {
+  const chain = item('clock-chain')
+  assert.deepEqual([0, 1, 2].map((done) => m.moodOf(chain, false, done, 3)), ['ready', 'going', 'close'])
+  assert.equal(m.moodOf(chain, true, 3, 3), 'grand')
+  assert.equal(m.moodOf(item('first-skip'), true, 1, 1), 'done')
+  const words = (text) => text.toLowerCase().match(/[a-z]{5,}/g) ?? []
+  const said = m.lines.secret.flatMap(words)
+  for (const secret of achievements.filter((one) => one.secret)) {
+    for (const done of [0, 1, 8, 9]) assert.equal(m.moodOf(secret, false, done, 10), 'secret', 'shows how close it is')
+    const hints = words([secret.title, secret.task, secret.lore, secret.category, ...secret.tags].join(' '))
+    assert.deepEqual(said.filter((word) => hints.includes(word)), [], `hints at ${secret.id}`)
+  }
+})
+
+test('a shape keeps its corners, and a brush stroke has the width it was given', () => {
+  assert.equal(m.shape('0,0* 10,0* 10,10*'), 'M0 0L10 0L10 10L0 0Z')
+  const across = m.brush('0,0,4 10,0,4 20,0,4').match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2)
+  assert.deepEqual([Math.min(...across), Math.max(...across)], [-2, 2])
 })
