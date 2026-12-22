@@ -57,15 +57,14 @@ export class TrackBar extends LitElement {
           .step=${String(this.step)}
           .value=${String(this.value)}
           aria-valuetext=${this.text}
-          aria-describedby="hint"
+          aria-description=${this.hint}
           data-hint=${this.hint}
           @input=${(e: Event) => emit(this, 'adjust', (e.currentTarget as HTMLInputElement).valueAsNumber)}
         />
         <div class="ticks" aria-hidden="true">
           ${ticks.map((tick) => html`<i style=${`--at:${at(tick.at)}`}></i>${'label' in tick && tick.label ? html`<span style=${`--at:${at(tick.at)}`}>${tick.label}</span>` : ''}`)}
         </div>
-      </div>
-      <span id="hint" hidden>${this.hint}</span>`
+      </div>`
   }
   protected override updated() {
     this.toggleAttribute('named', this.ticks.some(({ label }) => label))

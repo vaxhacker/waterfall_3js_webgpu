@@ -43,11 +43,10 @@ export class ToolKey extends LitElement {
         aria-label=${this.label}
         aria-pressed=${this.toggle ? this.pressed : nothing}
         aria-current=${this.current ? 'page' : nothing}
-        aria-describedby="hint"
+        aria-description=${this.hint}
         data-hint=${this.hint}
         @click=${(e: Event) => this.disabled && e.stopPropagation()}
-      >${this.icon ? html`<pixel-icon .name=${this.icon}></pixel-icon>` : ''}<span>${this.label}</span></button>
-      <span id="hint" hidden>${this.hint}</span>`
+      >${this.icon ? html`<pixel-icon .name=${this.icon}></pixel-icon>` : ''}<span>${this.label}</span></button>`
   }
 }
 customElements.define('tool-key', ToolKey)

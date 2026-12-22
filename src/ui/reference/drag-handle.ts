@@ -77,7 +77,7 @@ export class DragHandle extends LitElement {
           .value=${String(this.value)}
           aria-label=${this.label}
           aria-valuetext=${this.text}
-          aria-describedby="hint"
+          aria-description=${this.hint}
           data-hint=${this.hint}
           @input=${(e: Event) => emit(this, 'adjust', (e.currentTarget as HTMLInputElement).valueAsNumber)}
           @pointerdown=${this.start}
@@ -85,8 +85,7 @@ export class DragHandle extends LitElement {
           @pointerup=${() => delete this.grab}
           @pointercancel=${() => delete this.grab}
         />
-      </div>
-      <span id="hint" hidden>${this.hint}</span>`
+      </div>`
   }
 }
 customElements.define('drag-handle', DragHandle)
