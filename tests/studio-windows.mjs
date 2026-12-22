@@ -1,3 +1,4 @@
+import { launcher } from './app-launcher.mjs'
 import { addEffect } from './rack-ui.mjs'
 import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
@@ -93,8 +94,8 @@ export async function checkStudioWindows(page) {
   assert.equal(await fader.inputValue(), '50')
   await trigger.click()
   await region.waitFor({ state: 'detached' })
-  assert.deepEqual(await app.locator('.utilities studio-launch').evaluateAll(nodes=>nodes.map(n=>n.kind)), ['simulation', 'explorer', 'mixer', 'input'])
-  await button('Mixer').click()
+  assert.deepEqual(await app.locator('.utilities studio-launch').evaluateAll(nodes=>nodes.map(n=>n.kind)), ['simulation', 'explorer'])
+  await launcher(app).choose('mixer')
   const desk = page.locator('studio-window#mixer')
   const consoleRow = desk.locator('.console:has(> .channels)')
   const stripRows = () =>

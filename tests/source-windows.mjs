@@ -90,7 +90,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     assert.equal(await root.evaluate((el, key) => el.lab.settings[key], key), 100)
     assert.equal((await state()).audio, false)
     await close(name)
-    await button('Mixer').click()
+    await launcher(root).choose('mixer')
     await strip(id).click()
     const read = () =>
       app('mixer')
@@ -104,7 +104,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     console.log(id, 'window and mixer have the same setting after Return A')
   }
   const power = app('mixer').getByRole('switch', { name: 'Master audio', exact: true })
-  await button('Mixer').click()
+  await launcher(root).choose('mixer')
   await power.click()
   await close('mixer')
   await button('Resume').click()
@@ -146,7 +146,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     console.log(id, 'real graph produces signal with the editor closed')
   }
   await button('Pause').click()
-  await button('Mixer').click()
+  await launcher(root).choose('mixer')
   await power.click()
   await close('mixer')
   assert.equal((await state()).audio, false)

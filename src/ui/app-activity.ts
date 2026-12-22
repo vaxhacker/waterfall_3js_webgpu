@@ -40,6 +40,7 @@ export function ownerIcon(key: Field, path = '') {
   return mixer ? sourceIcon(mixer.track, 14) : nothing
 }
 export function appBus(id: AppId) {
+  if (id === 'mixer') return 'Master'
   const app = appDirectory[id]
   return 'bus' in app ? app.bus : undefined
 }
@@ -112,6 +113,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
       return !s.bashBypass && s.glitch && zones.some(z => s[sendKey('glitch', z)]) ? 'Distortion' : ''
     case 'color': return grading(s)
     case 'sensor': return sceneMask(s) ? 'Scene routing' : ''
+    case 'input': return Object.values(s.routes).some(mask => (mask ?? 0) & 16) ? 'Sidechain routing' : ''
     case 'lfo': return Object.values(s.routes).some(mask => (mask ?? 0) & 15) ? 'LFO routing' : ''
     default: return ''
   }

@@ -51,6 +51,8 @@ export class InstrumentMenu extends LitElement {
     scope: { attribute: false },
     colorOpen: { type: Boolean },
     timelineOpen: { type: Boolean },
+    mixerOpen: { type: Boolean },
+    inputOpen: { type: Boolean },
     preview: { attribute: false },
     shown: { state: true },
     expanded: { type: Boolean, reflect: true },
@@ -65,6 +67,8 @@ export class InstrumentMenu extends LitElement {
   declare scope?: ScopeReader
   declare colorOpen?: boolean
   declare timelineOpen?: boolean
+  declare mixerOpen?: boolean
+  declare inputOpen?: boolean
   declare open?: ReadonlySet<AppId>
   declare private expanded: boolean
   declare private stars: ReadonlySet<AppId>
@@ -262,7 +266,8 @@ export class InstrumentMenu extends LitElement {
   }
   private row(id: AppId) {
     const active = this.results.ids[this.current] === id
-    const shown = id === 'color' ? this.colorOpen : id === 'timeline' ? this.timelineOpen : this.open?.has(id)
+    const shown = id === 'color' || id === 'timeline' || id === 'mixer' || id === 'input'
+      ? this[`${id}Open`] : this.open?.has(id)
     const bus = appBus(id)
     const reason = bus ? sourceStatus(this.settings, bus, undefined, id) : ''
     const effect = sceneActivity(id, this.settings)

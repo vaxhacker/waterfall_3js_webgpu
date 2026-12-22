@@ -76,7 +76,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await search.evaluate((el) => el.matches(':focus')), true)
   assert.deepEqual(
     (await options.evaluateAll((els) => els.map((el) => el.dataset.app))).sort(),
-    [...Object.keys(apps),'color','widget','timeline'].sort(),
+    [...Object.keys(apps),'color','widget','timeline','mixer','input'].sort(),
   )
   for (const width of [1420, 1080, 820]) {
     await page.setViewportSize({ width, height: width === 820 ? 560 : 810 })
@@ -127,6 +127,8 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await preview.locator('instrument-view').count()<=1,true)
   for (const [term, id] of [
     ['tour timeline', 'timeline'],
+    ['channel fader', 'mixer'],
+    ['microphone', 'input'],
     ['euclidean', 'agate'],
     ['eurorack', 'lfo'],
     ['grain film', 'darkroom'],
@@ -146,7 +148,7 @@ export async function checkLauncher(root, page, apps) {
   assert.equal(await options.count(), 0)
   await search.press('Escape')
   assert.equal(await search.inputValue(), '')
-  assert.equal(await options.count(), Object.keys(apps).length + 3)
+  assert.equal(await options.count(), Object.keys(apps).length + 5)
   await search.press('ArrowDown')
   const first = await search.getAttribute('aria-activedescendant')
   await search.press('ArrowUp')

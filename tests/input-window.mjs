@@ -1,3 +1,4 @@
+import { launcher } from './app-launcher.mjs'
 import { addEffect } from './rack-ui.mjs'
 import { strict as assert } from 'node:assert'
 
@@ -7,15 +8,15 @@ export async function checkInputWindow(app, page) {
   const input = app.locator('studio-window#input')
   const mixer = app.locator('studio-window#mixer')
   const button = (area, name) => area.getByRole('button',{ name, exact:true })
-  const launch = app.locator('.utilities studio-launch[kind=input] button')
+  const menu = launcher(app)
   const state = () => app.evaluate(el => ({
     mode:el.lab.chain.mode, audio:el.lab.audio.enabled, paused:el.lab.sim.paused,
     routes:el.lab.settings.routes, amounts:el.lab.settings.routeAmounts,
     gain:el.lab.settings.chainGain, key:el.lab.settings.audioGlueSource,
   }))
   const original = await state()
-  assert.equal(await launch.getAttribute('aria-keyshortcuts'),'O')
-  await launch.press('Enter')
+  assert.equal(await app.locator('studio-launch:is([kind=input],[kind=mixer])').count(),0)
+  await menu.choose('input')
   await button(input,'Add target').waitFor()
   assert.equal(await input.getAttribute('front'),'')
   assert.deepEqual(await state(),original)
@@ -34,7 +35,11 @@ export async function checkInputWindow(app, page) {
   assert.deepEqual(await state(),linked)
   await button(input,'Close Input').click()
   await input.waitFor({state:'detached'})
-  await launch.press('Space')
+  assert.ok(await menu.trigger.evaluate(el => el.matches(':focus')))
+  await menu.trigger.click()
+  assert.equal(await menu.dialog.locator('[data-app=input] i').count(),0)
+  await menu.search.fill('sidechain mic')
+  await menu.search.press('Enter')
   await button(input,'Undo Add Spray').click()
   assert.deepEqual(await state(),original)
   await input.getByRole('button',{name:/Back to targets/}).click()
