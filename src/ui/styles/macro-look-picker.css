@@ -37,13 +37,13 @@ header h2 { flex: none; font-size: 15px; }
 header small { flex: 1; color: var(--ui-muted); font-size: var(--ui-detail); }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, 162px);
-  justify-content: space-between;
+  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
   gap: 5px 0;
   padding: 1px 10px 12px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  scrollbar-gutter: stable;
 }
 [role='option'] {
   display: grid;
@@ -54,9 +54,9 @@ header small { flex: 1; color: var(--ui-muted); font-size: var(--ui-detail); }
   text-align: start;
   /* Tiles further down are drawn when they scroll into view. */
   content-visibility: auto;
-  contain-intrinsic-size: 162px 119px;
+  contain-intrinsic-size: 162px calc(156px * var(--tile, .58) + 28px);
 }
-[role='option'] look-sample { box-shadow: 0 0 0 1px #0007; }
+[role='option'] look-sample { --scale: var(--tile, .58); box-shadow: 0 0 0 1px #0007; }
 [role='option'] span { padding-inline: 3px; line-height: 1.25; }
 [role='option'] small { color: var(--ui-muted); font-weight: 400; }
 [role='option']:hover { background: none; }

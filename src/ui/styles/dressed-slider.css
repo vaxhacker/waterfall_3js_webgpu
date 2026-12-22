@@ -47,8 +47,13 @@
   color: var(--ink);
   background: color-mix(in srgb, var(--ink) 16%, transparent);
 }
-:host([dressed]) > .routing {
+/* The modulation sources have a line of their own, whether they always show
+   or open from the map button. Beside a control they would cover it. */
+:host([dressed]) > .routing,
+:host([dressed]) > .row > .channels {
   grid-column: 1 / -1;
+  flex-wrap: wrap;
+  justify-content: center;
   margin: 4px 0 2px;
   padding: 4px;
   gap: 3px;
@@ -79,11 +84,15 @@
 :host([dressed='dial']) control-face { margin-inline: -20px; }
 :host([dressed='dial']) control-face > input { touch-action: none; }
 :host([dressed='dial']) > .row > :is(.map, precise-value) { z-index: 1; }
+:host([dressed='dial']) > .row > precise-value { margin-top: 2px; }
 
+/* The value's column always has room for 100.0%, so a fader keeps its place
+   while its digits come and go. */
 :host([dressed='upright']) {
-  grid-template: 'face value' auto 'face .' 1fr 'face map' auto 'face edit' auto 'label label' auto / minmax(0, 1fr) auto;
+  grid-template: 'face value' auto 'face .' 1fr 'face map' auto 'face edit' auto 'label label' auto / minmax(0, 1fr) 52px;
   justify-items: center;
 }
+:host([dressed='upright']) > .row > precise-value { --value-pad: 1px 2px; --input-width: 52px; justify-self: end; }
 :host([dressed='upright']) > .row > label { width: 100%; justify-content: center; min-height: 28px; padding-top: 6px; text-align: center; }
 :host([dressed='upright']) control-face { justify-self: end; margin-right: 4px; }
 :host([dressed='upright']) control-face > input { writing-mode: vertical-lr; direction: rtl; touch-action: none; }
@@ -117,7 +126,10 @@
   box-shadow: 0 0 0 3px var(--wall-base, #0b1417), 0 0 0 7px var(--wall-base, #0b1417);
   border-radius: 8px;
 }
-:host([dressed='dial']) control-face:has(> input:focus-visible) { border-radius: 50%; }
+/* Between the printed scale and the number under it. */
+:host([dressed='dial']) control-face:has(> input:focus-visible) { border-radius: 50%; box-shadow: 0 0 0 6px var(--wall-base, #0b1417); }
+/* A round ring would cross the buttons beside a lever, so it draws its own. */
+:host([dressed='dial']) control-face[kind='Lever']:has(> input:focus-visible) { --held: 1; outline: none; box-shadow: none; }
 
 /* A forced palette would hide the drawings, so the ordinary slider and the
    plain name take over. */

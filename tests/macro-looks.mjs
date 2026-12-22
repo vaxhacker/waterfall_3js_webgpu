@@ -37,6 +37,7 @@ export async function checkMacroLooks(page) {
     await everyLook(page, rack)
     await everyShape(page, rack)
     await picker(page, rack)
+    await narrow(page, rack)
   } finally {
     await page.emulateMedia({ forcedColors: null })
     await page.locator('#looks').evaluate((el) => el.remove())
@@ -84,24 +85,41 @@ async function everyLook(page, rack) {
         const ratio = contrast(token(key), token('--wall-base'))
         if (!(ratio >= 4.5)) out.push(`${name}: ${key} is ${ratio.toFixed(1)}:1`)
       }
+      const body = win.shadowRoot.querySelector('#content')
       for (const width of [320, 560]) {
         win.style.setProperty('--window-width', `${width}px`)
         await new Promise(requestAnimationFrame)
         // The wallpaper runs to the edges of the window's body and no further.
-        const body = win.shadowRoot.querySelector('#content'), edge = surface.getBoundingClientRect(), frame = body.getBoundingClientRect()
+        const edge = surface.getBoundingClientRect(), frame = body.getBoundingClientRect()
         if (body.scrollWidth > body.clientWidth + 1) out.push(`${name}: wider than its ${width}px window`)
         if (Math.abs(edge.left - frame.left) > 1.5 || Math.abs(edge.width - body.clientWidth) > 3) out.push(`${name}: leaves a gap beside the wallpaper at ${width}px`)
       }
+      // With its modulation sources always showing, a control stays clear of them.
+      win.style.setProperty('--window-width', '320px')
+      panel.compactSliders = false
+      await panel.updateComplete
+      await Promise.all(sliders.map((slider) => slider.updateComplete))
+      if (body.scrollWidth > body.clientWidth + 1) out.push(`${name}: the sources stick out`)
+      for (const [i, slider] of sliders.entries()) {
+        const face = slider.shadowRoot.querySelector('control-face').getBoundingClientRect()
+        const sources = [...slider.shadowRoot.querySelectorAll('.channels button')].map((button) => button.getBoundingClientRect())
+        if (sources.length !== 5) out.push(`${name}: control ${i} has ${sources.length} sources`)
+        if (sources.some((box) => box.right > face.left && box.left < face.right && box.bottom > face.top && box.top < face.bottom)) out.push(`${name}: a source covers control ${i}`)
+      }
+      panel.compactSliders = true
       win.style.removeProperty('--window-width')
+      await panel.updateComplete
       // A moving control redraws neither its label, the wallpaper nor the picker.
       const seen = new MutationObserver(() => {}), still = [surface, ...sliders.map((s) => s.shadowRoot.querySelector('label-strip'))]
       for (const node of still) seen.observe(node.shadowRoot, { childList: true, subtree: true, attributes: true, characterData: true })
       await picker.updateComplete
       drawn = 0
-      await dress(look, { macro1: 73 })
+      const face = sliders[0].shadowRoot.querySelector('control-face'), { x } = face.getBoundingClientRect()
+      await dress(look, { macro1: 100 })
       await Promise.all([sliders[0].updateComplete, picker.updateComplete])
       if (seen.takeRecords().length || drawn) out.push(`${name}: redrawn by a moving fader`)
-      if (sliders[0].shadowRoot.querySelector('control-face').style.getPropertyValue('--at') !== '0.7300') out.push(`${name}: does not follow its value`)
+      if (face.style.getPropertyValue('--at') !== '1.0000') out.push(`${name}: does not follow its value`)
+      if (Math.abs(face.getBoundingClientRect().x - x) > 0.5) out.push(`${name}: shifts as its number grows`)
     }
     delete picker.performUpdate
     return out
@@ -142,8 +160,15 @@ async function everyShape(page, rack) {
       await slider.dblclick()
       assert.equal(await value(), 50)
     }
+    const before = await slider.boundingBox()
     await host.locator('precise-value').click()
     const field = host.locator('precise-value input')
+    await field.fill('99.95')
+    assert.ok(await field.evaluate((input) => input.scrollWidth <= input.clientWidth + 1), `${control} cuts off the number being typed`)
+    assert.deepEqual(await slider.boundingBox(), before, `${control} moves while its number is typed`)
+    const typed = await field.boundingBox()
+    assert.ok(typed.x >= before.x + before.width || typed.y >= before.y + before.height || typed.y + typed.height <= before.y,
+      `The number being typed covers the ${control}`)
     await field.fill('37.5')
     await field.press('Enter')
     assert.equal(await value(), 37.5)
@@ -166,6 +191,27 @@ async function everyShape(page, rack) {
   })
   assert.deepEqual(plain, ['1', true, true, 'none'])
   await page.emulateMedia({ forcedColors: null })
+}
+
+/** The samples fill the sheet, however much room there is for it. */
+async function narrow(page, rack) {
+  const sheet = page.getByRole('dialog', { name: 'Look of this panel' })
+  for (const width of [960, 600, 430, 320]) {
+    await page.setViewportSize({ width, height: 860 })
+    await rack.getByRole('button', { name: /^Look of this panel/ }).click()
+    await sheet.getByRole('option').first().waitFor()
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const [columns, spare, inside] = await sheet.evaluate((node) => {
+      const grid = node.querySelector('.grid'), edge = grid.getBoundingClientRect(), frame = node.getBoundingClientRect()
+      const tiles = [...grid.children], row = tiles.filter((tile) => tile.offsetTop === tiles[0].offsetTop)
+      const last = row.at(-1).querySelector('look-sample').getBoundingClientRect()
+      return [row.length, edge.left + grid.clientWidth - last.right, frame.left >= 0 && frame.right <= innerWidth && frame.bottom <= innerHeight]
+    })
+    assert.ok(columns >= 2 && spare > 8 && spare < 20, `${columns} samples in a row leave ${spare}px at ${width}px`)
+    assert.ok(inside, `The sheet leaves the ${width}px screen`)
+    await page.keyboard.press('Escape')
+    await sheet.waitFor({ state: 'hidden' })
+  }
 }
 
 async function picker(page, rack) {

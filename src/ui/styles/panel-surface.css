@@ -291,6 +291,7 @@
   --wall-ink: #fbefd0;
   --wall-mark: #ffcf6a;
   --wall-light: #ffffff30;
+  --plate: #16254bd9;
 }
 :host([kind='Star chart']) .wall {
   background:

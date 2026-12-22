@@ -90,6 +90,8 @@ text { text-anchor: middle; font-family: 'Helvetica Neue', Arial, sans-serif; fo
 :host([kind='Lever']) { width: calc(var(--dial, 66px) * 1.4); --sweep: 100deg; --ball: #b3261c; }
 :host([kind='Lever'][tone='1']) { --ball: #1c1d20; }
 :host([kind='Lever'][tone='2']) { --ball: #1d5a3c; }
+/* A ring that follows the fan. Whoever holds the range sets --held to show it. */
+.held { fill: var(--wall-base); stroke: var(--wall-ink); stroke-width: 3; stroke-linejoin: round; opacity: var(--held, 0); }
 .arm { transform-origin: 50% 88%; }
 .ball {
   position: absolute;

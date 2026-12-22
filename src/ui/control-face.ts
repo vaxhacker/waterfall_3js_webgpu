@@ -44,7 +44,7 @@ const sketched = (() => {
     return svg`<path transform=${`translate(${x} ${y}) rotate(${f(turn - 90)}) scale(.13)`} d=${underline(long, pen, 'tick' + i)}/>`
   })
   const digits = (['0', '10'] as const).map((n, i) => {
-    const [x, y] = at(i ? 131 : -131, 58)
+    const [x, y] = at(i ? 139 : -139, 68)
     return svg`<g transform=${`translate(${f(x - (i ? 4 : 5))} ${f(y - 8)}) scale(.13)`}>${
       write(n, { ...pen, width: 17 }, 'scale' + n)?.strokes.map(d => svg`<path d=${d}/>`)}</g>`
   })
@@ -124,6 +124,7 @@ const drawings: Readonly<Record<Exclude<ControlStyle, 'Slider'>, { shape: Contro
     const wide = (art: unknown, name = '') => html`<svg class=${name} viewBox="0 0 140 100">${art}</svg>`
     return html`
     ${wide(svg`<defs><linearGradient id="enamel" x2=".6" y2="1"><stop stop-color="#fffdf4"/><stop offset="1" stop-color="#ddd5bd"/></linearGradient></defs>
+      <path class="held" d=${sector(92, 33, 63)}/>
       <path d=${sector(84, 41, 59)} fill="#000" opacity=".4" transform="translate(2.4 3.6)"/>
       <path d=${sector(84, 41, 59)} fill="#8d6b2c"/><path d=${sector(84, 41, 59)} fill="none" stroke="#f1d897" stroke-width="1.2"/>
       <path d=${sector(80.6, 44.4, 57)} fill="url(#enamel)" stroke="#3b2c10" stroke-width=".8"/>

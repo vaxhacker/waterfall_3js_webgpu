@@ -14,6 +14,9 @@ export const nameList = {
 
 /** A small panel made of the same parts as the real one, so it is always a
  * true preview. It can also show only one part on the wallpaper. */
+/** The width of a whole sample at its natural size, as in look-sample.css. */
+export const sampleWidth = 264
+
 export class LookSample extends LitElement {
   static override styles = styles
   static override properties = {

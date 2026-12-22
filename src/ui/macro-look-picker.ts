@@ -6,7 +6,7 @@ import type { FaceChoice } from './face-picker'
 import './face-picker'
 import { foundation } from './foundation'
 import { icon } from './icons'
-import { nameList } from './look-sample'
+import { nameList, sampleWidth } from './look-sample'
 import styles from './styles/macro-look-picker.css'
 
 /** Room to stand beside the panel instead of over it. */
@@ -68,6 +68,15 @@ export class MacroLookPicker extends LitElement {
     const width = Math.min(526, side ? Math.max(left, right) : wide - 12)
     sheet.style.width = `${width}px`
     sheet.style.maxHeight = `${side ? high - 16 : Math.round(high * 0.62)}px`
+    // Two tiles in a row or more, each drawn as wide as its column. The grid
+    // has 10px of padding at either side, and a tile has 4px.
+    const grid = sheet.querySelector<HTMLElement>('.grid')
+    if (grid) {
+      const room = grid.clientWidth - 20
+      const columns = Math.max(2, Math.floor(room / 146))
+      grid.style.setProperty('--columns', String(columns))
+      grid.style.setProperty('--tile', String((room / columns - 8) / sampleWidth))
+    }
     const { height } = sheet.getBoundingClientRect()
     sheet.style.left = `${side ? (right >= left ? panel.right + 24 : panel.left - 24 - width)
       : Math.max(6, Math.min(wide - width - 6, panel.left - 15))}px`
