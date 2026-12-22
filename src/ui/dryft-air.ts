@@ -17,8 +17,9 @@ export interface LandingPoint { readonly x: number; readonly z: number; readonly
 
 /** Values per particle in a packed layer. */
 export const stride = 7
-/** Every particle of a thin layer, then one in ten. The rows give the counts. */
-const sampled = (n: number) => (n <= 140 ? n : Math.round(140 + (n - 140) / 10))
+/** Every particle of a thin layer, then one in ten up to a limit. The rows
+ * give the counts. */
+const sampled = (n: number) => (n <= 140 ? n : Math.min(260, Math.round(140 + (n - 140) / 10)))
 
 const lipX = -0.72
 const lipZ = -3.26
@@ -33,6 +34,8 @@ export class ChamberAir {
   private readonly motes = new MoteAir()
   private readonly packed = new Map<Family, Float32Array>()
   private at: AirSource | undefined
+  /** Counts the moments read, so that a paused scene redraws once per step. */
+  revision = 0
   surface!: ReturnType<typeof designSurface>
   landings: readonly LandingPoint[] = []
   /** Centre and half-width of the main landing, even while it is dry. */
@@ -47,6 +50,7 @@ export class ChamberAir {
     const now = this.source(), was = this.at
     if (was && was.live === now.live && was.seconds === now.seconds && was.quench?.out === now.quench?.out) return this
     this.at = { ...now, quench: now.quench && ({ ...now.quench.snapshot() } as Quench) }
+    this.revision++
     const s = now.live
     const surface = designSurface(s, now.seconds, now.transit)
     this.surface = surface

@@ -38,6 +38,7 @@ export class DryftStudio extends SettingsPanel {
   declare readTransit?: () => DesignTransit
   declare readQuench?: () => Quench
   declare private layer: Family
+  private drawn = -1
   private readonly air = new ChamberAir(() => ({
     settings: this.settings,
     live: this.live ?? this.settings,
@@ -50,8 +51,11 @@ export class DryftStudio extends SettingsPanel {
     super()
     this.layer = 'fog'
     this.compactSliders = true
-    // The two views draw on their own clock. Counts are read four times a second.
-    new VisibleMeter(this, 250, () => this.moving)
+    // The two views draw on their own clock while the scene runs. Counts are
+    // read four times a second, and a paused scene is followed step by step.
+    new VisibleMeter(this, 250, () => !this.preview, () => {
+      if (this.air.sync().revision !== this.drawn) this.requestUpdate()
+    })
   }
   private get moving() { return !!this.running && !this.preview }
 
@@ -124,13 +128,14 @@ export class DryftStudio extends SettingsPanel {
   protected override render() {
     const s = this.settings, { air } = this
     const readings = air.readings()
+    this.drawn = air.revision
     const live = readings.reduce((sum, item) => sum + item.live, 0)
     const set = readings.reduce((sum, item) => sum + item.configured, 0)
     const lip = air.landings.slice(0, 25)
     const figures = {
       wind: air.wind, ...air.plume(), misty: !!readings[0]?.live, frozen: (this.live ?? s).freeze >= 100,
       landings: lip.filter(({ cover }) => cover > 0.05).length / lip.length,
-      phase: readings.map(({ state }) => state).join(),
+      phase: this.moving ? readings.map(({ state }) => state).join() : String(air.revision),
     }
     return html`<article aria-label="DRYFT" ?inert=${this.preview}>
       ${guard([s], () => this.header())}

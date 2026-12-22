@@ -125,6 +125,15 @@ export async function checkDryft(page) {
     assert.equal(await row('Ground fog').getByRole('slider').inputValue(), '80')
     await set({})
 
+    // A paused scene follows single steps, in the picture as in the counts.
+    const picture = () => plan.evaluate(canvas => canvas.toDataURL())
+    const held = await picture()
+    await page.waitForTimeout(600)
+    assert.ok(await picture() === held, 'a held scene keeps its picture')
+    await app.evaluate(el => el.run(.5))
+    await page.waitForTimeout(600)
+    assert.ok(await picture() !== held, 'one step redraws a held scene')
+
     // Presets and reset leave the fire switch and the wind alone.
     const picker = role('combobox', 'Atmosphere preset')
     await picker.selectOption({ label: 'River fog' })
