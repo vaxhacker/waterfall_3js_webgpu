@@ -14,7 +14,7 @@ To make a version of your own, select the tour and open **Edit tour**. You can c
 
 ## Open an app
 
-[![The waterfall orb beside Input on the toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
+[![The Apps orb on the Preview 29 toolbar](reviews/studio-29/toolbar.webp)](reviews/MATERIAL-29.md)
 
 Tap the **waterfall** near the top right for Apps. The icon changes from an orb to a pixel tile on retro desktops. On a keyboard, focus **Apps** and press Enter or ↓. Search by name or function and use the arrows to move through the results. Hover over an entry to see its live controls, what it does, and a fictional line from the Waterfall Co. field guide. Click a keyword under the preview to filter on it. On touch screens, search and tap an entry to open it directly. Opening an app brings its window forward without changing your scene.
 

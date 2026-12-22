@@ -33,7 +33,7 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
       const data = await preview.evaluate((el) => {
         const fit = el.shadowRoot.querySelector('.screen')
         const outer = el.shadowRoot.querySelector('.device')
-        const device = outer.querySelector('instrument-view')?.shadowRoot?.firstElementChild ?? outer.querySelector('color-console')
+        const device = outer.querySelector('instrument-view')?.shadowRoot?.firstElementChild ?? outer.querySelector('color-console, side-chain, sound-mixer')
         const face = device?.getBoundingClientRect()
         const bounds = outer.getBoundingClientRect()
         const room = fit.getBoundingClientRect()
@@ -82,6 +82,8 @@ export async function auditPreviews(fixture, page, { samples, validate = true } 
           'grains',
           'orrery',
           'sensor',
+          'input',
+          'mixer',
           'spectra',
           'resort',
         ].includes(id)

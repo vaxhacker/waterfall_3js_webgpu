@@ -14,10 +14,11 @@ const position = (level: number) => Math.max(0, Math.min(100, ((level + 90) / 90
  * never the connection form or the window. */
 export class InputMeter extends LitElement {
   static override properties = {
-    chain: { attribute: false }, settings: { attribute: false }, session: { attribute: false },
+    passive: { type: Boolean }, chain: { attribute: false }, settings: { attribute: false }, session: { attribute: false },
     paused: { type: Boolean }, bands: { type: Boolean }, compression: { type: Boolean }, folded: { type: Boolean },
   }
   static override styles = [...foundation, styles]
+  declare passive: boolean
   declare chain: Sidechain
   declare settings: Settings
   declare session?: unknown
@@ -54,17 +55,21 @@ export class InputMeter extends LitElement {
     }
   }
   private stop() {
-    this.chain?.releaseMeter()
+    if (!this.passive) this.chain?.releaseMeter()
     this.release?.()
     this.release = undefined
   }
   private read() {
     const c = this.chain
-    if (this.bands && !this.release && c.mode && (!c.test || c.mode === 'Water')) this.release = c.watchLanes()
-    const raw = c.incoming
-    this.rms = raw?.rms ?? 0
-    this.hold = Math.max(this.hold, raw?.peak ?? 0)
-    c.test?.sample(this.settings, performance.now() / 1000)
+    // A passive copy follows the existing detector. It must never open a
+    // second audio tap, advance a test or retire the editor’s meter.
+    if (!this.passive) {
+      if (this.bands && !this.release && c.mode && (!c.test || c.mode === 'Water')) this.release = c.watchLanes()
+      const raw = c.incoming
+      this.rms = raw?.rms ?? 0
+      this.hold = Math.max(this.hold, raw?.peak ?? 0)
+      c.test?.sample(this.settings, performance.now() / 1000)
+    }
     this.trail.copyWithin(0, 1)
     this.trail[this.trail.length - 1] = (c.test ?? c).level
     this.phase += 0.05
@@ -113,12 +118,12 @@ export class InputMeter extends LitElement {
     const status = idle ? 'Ready for input · silent analysis' : this.status(raw, processed, threshold, source.level)
     return html`<div class="screen" aria-live="off">
       <div class="meters">
-        <div class="row">
+        ${this.passive ? nothing : html`<div class="row">
           <span>${water ? 'Energy' : 'Incoming'}</span><span class="level">
             <meter aria-label="${water ? 'Incoming energy' : 'Incoming level in dBFS'}" min="-90" max="0" .value=${raw}></meter>
             <i class="peak" style=${'left:' + position(db(this.hold)) + '%'}></i>
           </span><span>${water ? Math.round(100 * this.rms) + '%' : reading(raw) + ' dB'}</span>
-        </div>
+        </div>`}
         <div class="row">
           <span>Detector</span><span class="level">
             <meter aria-label="Detector input in dB" id="input" min="-90" max="0" .value=${processed}></meter>
@@ -134,9 +139,9 @@ export class InputMeter extends LitElement {
           <span>${source.reduction.toFixed(1)} dB</span>
         </div>` : nothing}
         <div class="stats">
-          <button ?disabled=${idle} aria-label="Reset peak hold" aria-description="Clear the highest incoming level measured since the last reset or source change." @click=${() => { this.hold = 0; this.requestUpdate() }}>
+          ${this.passive ? nothing : html`<button ?disabled=${idle} aria-label="Reset peak hold" aria-description="Clear the highest incoming level measured since the last reset or source change." @click=${() => { this.hold = 0; this.requestUpdate() }}>
             Peak ${water ? Math.round(100 * this.hold) + '%' : reading(db(this.hold)) + ' dB'} ↺
-          </button>
+          </button>`}
           <span>${s.chainAdsr ? 'Trigger' : 'Floor'} ${threshold} dB</span>
           <span>${phase} · Motion ${motion > 0 ? '+' : ''}${motion.toFixed(1)}%</span>
         </div>
@@ -148,7 +153,7 @@ export class InputMeter extends LitElement {
         </svg>`}
         <span>${test ? 'Spray preview' : 'Envelope · 2.6 s'}</span>
       </div>
-      <span class="status">${status}</span>
+      ${this.passive ? nothing : html`<span class="status">${status}</span>`}
       ${this.bands && !idle ? html`<chain-meters .chain=${bands}
         .adsr=${!!s.chainAdsr}></chain-meters>` : nothing}
     </div>`

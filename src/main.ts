@@ -1071,8 +1071,10 @@ export class CascadeLab extends LitElement {
     if(id === 'color') return html`<color-console .base=${this.editable} .sceneKey=${this.index}
       .settings=${lab.live} .reader=${lab.ready ? lab.readColorScope : undefined}></color-console>`
     if (id === 'mixer') return html`<sound-mixer .base=${this.editable} .settings=${lab.live} .audioState=${lab.audio.state}
+      .reader=${lab.audio.enabled ? lab.audio.meterLevels : undefined}
       .paused=${lab.sim.paused} .sampleRate=${lab.audio.sampleRate}></sound-mixer>`
-    if (id === 'input') return html`<side-chain .settings=${lab.live} .paused=${lab.sim.paused}></side-chain>`
+    if (id === 'input') return html`<side-chain .preview=${lab.chain} .settings=${lab.live}
+      .paused=${lab.sim.paused} .playing=${lab.audio.enabled}></side-chain>`
     // The material preview applies the blend once, after modulation.
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
@@ -1192,7 +1194,8 @@ export class CascadeLab extends LitElement {
       }
       const active = this.renderRoot.querySelector<StudioWindow>('#'+this.foreground)
       if (active) return active.focusHandle()
-      if (isInstrument(id) || !['macros', 'explorer'].includes(id)) return this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus({ preventScroll: true })
+      if (id !== 'macros' && id !== 'explorer')
+        return this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus({ preventScroll: true })
       const panel = this.renderRoot.querySelector('studio-launch[kind='+id+']')
       const key = id === 'macros' ? 'K' : 'Y'
       const target = panel?.shadowRoot?.querySelector<HTMLElement>(`[aria-keyshortcuts="${key}"]`)

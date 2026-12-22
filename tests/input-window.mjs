@@ -2,6 +2,42 @@ import { launcher } from './app-launcher.mjs'
 import { addEffect } from './rack-ui.mjs'
 import { strict as assert } from 'node:assert'
 
+// A passive Apps preview must never take ownership of the real input.
+async function checkInputPreview(app, page, input, menu) {
+  const size = page.viewportSize()
+  await page.setViewportSize({ width: 1440, height: 840 })
+  await input.getByRole('button', { name: 'Try example signal' }).click()
+  const stop = input.getByRole('button', { name: 'Stop test' })
+  await stop.waitFor()
+  const session = await app.evaluateHandle(el => el.lab.chain.test)
+  try {
+    await menu.trigger.click()
+    const preview = menu.dialog.locator('app-preview')
+    await menu.search.fill('microphone')
+    const meter = preview.locator('side-chain input-meter')
+    await meter.waitFor()
+    // Only the editor samples raw audio. The preview follows its detector.
+    assert.equal(await meter.locator('meter#signal').count(), 1)
+    assert.equal(await meter.locator('meter[aria-label="Incoming level in dBFS"]').count(), 0)
+    assert.equal(await input.locator('meter[aria-label="Incoming level in dBFS"]').count(), 1)
+    await page.screenshot({ path: '.cache/apps-preview-input.png' })
+    await menu.search.fill('channel fader')
+    await preview.locator('sound-mixer mix-strip').first().waitFor()
+    await page.screenshot({ path: '.cache/apps-preview-mixer.png' })
+    assert.ok(await app.evaluate((el, test) => el.lab.chain.test === test, session),
+      'Moving the pointer off the Input preview must leave the silent test running')
+    assert.ok(await menu.search.evaluate(el => el.matches(':focus')))
+    await menu.search.press('Escape')
+    await menu.search.press('Escape')
+    await menu.dialog.waitFor({ state: 'hidden' })
+    await stop.click()
+    assert.equal(await app.evaluate(el => el.lab.chain.testing), undefined)
+  } finally {
+    await session.dispose()
+    await page.setViewportSize(size)
+  }
+}
+
 // Exercise production handoffs with the full application tree. The shell
 // fixture omits firstUpdated to avoid starting a GPU or an audio engine.
 export async function checkInputWindow(app, page) {
@@ -20,6 +56,7 @@ export async function checkInputWindow(app, page) {
   await button(input,'Add target').waitFor()
   assert.equal(await input.getAttribute('front'),'')
   assert.deepEqual(await state(),original)
+  await checkInputPreview(app, page, input, menu)
   await button(input,'Add target').click()
   await input.getByLabel('Target',{exact:true}).selectOption('spray')
   await button(input,'Add Spray connection').click()

@@ -2,11 +2,18 @@ import { savedChoices } from '../sim/library-choices'
 import { searchEntry, searchQuery } from '../sim/library-search'
 import { appNotes } from './app-notes'
 import { toolAppIds, toolGlyphs } from './tool-catalog'
-import { instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
+import { instruments } from './instrument-catalog'
 
-export type AppId = InstrumentId | 'color' | 'widget' | 'timeline' | 'mixer' | 'input'
-export const appDirectory = {...instruments, timeline: {title:'Tour Editor',group:'Video'}, widget: {title:'Widget',group:'System'}, mixer: {title:'Mixer',group:'Sound'}, input: {title:'Input',group:'Sound'}, color: { title: 'K0LORS', group: 'Image' }}
-const appIds: readonly AppId[] = [...instrumentIds, 'color', 'widget', 'timeline', 'mixer', 'input']
+export const appDirectory = {
+  ...instruments,
+  color: { title: 'K0LORS', group: 'Image' },
+  widget: { title: 'Widget', group: 'System' },
+  timeline: { title: 'Tour Editor', group: 'Video' },
+  mixer: { title: 'Mixer', group: 'Sound' },
+  input: { title: 'Input', group: 'Sound' },
+} as const
+export type AppId = keyof typeof appDirectory
+const appIds = Object.keys(appDirectory) as AppId[]
 
 /** Search aliases and compact line drawings belong to the launcher. Device
  * titles, ports and editor ownership always come from the instrument catalog. */
