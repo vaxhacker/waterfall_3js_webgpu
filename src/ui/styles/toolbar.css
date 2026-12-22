@@ -185,6 +185,11 @@ a.brand:is(:hover, :focus-visible),
 .utilities button {
   width: 36px;
 }
+/* A held press slides the volume, so a finger here must not scroll. */
+.volume {
+  position: relative;
+  touch-action: none;
+}
 flow-inspector {
   position: absolute;
   top: 93px;

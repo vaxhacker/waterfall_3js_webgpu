@@ -30,9 +30,11 @@ import type { SceneProbe } from './ui/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import './ui/scene-macros'
 import './ui/mixer'
+import './ui/volume-panel'
 import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
+import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes } from './ui/loaded-scenes'
@@ -66,6 +68,7 @@ import './ui/tour-library'
 import { cueChooser, tourHold, tourLoop, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { cache } from 'lit/directives/cache.js'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
@@ -136,6 +139,7 @@ const help = [
   ['K0LORS · color EQ, palette, tone and zones', 'G'],
   ['Loupe · click to pin, wheel to zoom', '7'],
   ['Open the focused tool editor', 'Hold · ↓'],
+  ['Volume, from the sound button', 'Hold · ↓'],
   ['Probe · pin or drag a ramp', 'P'],
   ['Photo · up to 16K', 'Shift P'],
   ['Quick PNG', 'C'],
@@ -1507,6 +1511,16 @@ export class CascadeLab extends LitElement {
       this.hint('Fullscreen is unavailable in this browser.')
     }
   }
+  /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
+  private soundButton(label: string) {
+    const button = createRef<HTMLButtonElement>()
+    const open = () => {
+      if (button.value) this.renderRoot.querySelector<VolumePanel>('volume-panel')?.open(button.value)
+    }
+    return html`<button class="square volume" aria-label=${label} data-tip=${`${label} · Hold for volume`}
+      aria-description="Hold or press ↓ to set the volume." aria-haspopup="dialog" aria-expanded="false"
+      ${ref(button)} ${holdAction(open)} @click=${this.sound}>${icon(this.lab.audio.enabled ? 'sound' : 'mute', 19)}</button>`
+  }
   private sound = async () => {
     try {
       if (!this.lab.audio.enabled) {
@@ -1738,6 +1752,8 @@ export class CascadeLab extends LitElement {
   private top(live: Settings) {
     const full = !!document.fullscreenElement
     const enabled = this.lab.audio.enabled
+    const soundLabel = enabled ? 'Mute waterfall'
+      : this.lab.chain.mode === 'Mic' ? 'Disconnect mic and enable waterfall audio' : 'Enable waterfall audio'
     const tour = this.tour
     const showTours = this.popup === 'tours'
     return html`<header class=${this.presenting ? 'top presenting' : 'top'}
@@ -1830,7 +1846,7 @@ export class CascadeLab extends LitElement {
       </div>
       <div class="glass utilities">
         <div class="studio-actions">${this.sceneButtons()}<span class="line"></span></div>
-        ${action(enabled ? 'sound' : 'mute', enabled ? 'Mute waterfall' : this.lab.chain.mode === 'Mic' ? 'Disconnect mic and enable waterfall audio' : 'Enable waterfall audio', this.sound)}
+        ${this.soundButton(soundLabel)}
         ${this.presenting ? nothing : html`<studio-launch kind="simulation" .settings=${live} .expanded=${this.panel}
           @toggle-window=${this.togglePanel}></studio-launch>`}
         ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
@@ -2011,7 +2027,7 @@ export class CascadeLab extends LitElement {
         <div class="mobile-options">
           ${this.sceneButtons()}
           ${action('camera', 'Photo (Shift+P)', this.takePhoto)}
-          ${action(this.lab.audio.enabled ? 'sound' : 'mute', 'Toggle audio', this.sound)}
+          ${this.soundButton('Toggle audio')}
           ${action('expand', 'Toggle fullscreen', () => void this.fullscreen())}
           ${action('hide', 'Hide controls', () => this.hide())}
         </div>`}
@@ -2114,6 +2130,7 @@ export class CascadeLab extends LitElement {
         @contextmenu=${(e: Event) => e.preventDefault()}
       ></canvas>
       <studio-glass .watch=${lab.ready && !this.error && !clearView ? lab.watchGlass : undefined}></studio-glass>
+      <volume-panel .value=${this.editable.audioLevel} .muted=${!lab.audio.enabled} @tune=${this.change}></volume-panel>
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}
