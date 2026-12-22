@@ -4,7 +4,8 @@ import styles from './styles/water-beaker.css'
 
 /** Progress as water in a marked beaker. The level is in proportion, apart
  * from a few drops that show for anything above nothing. It takes the size
- * its styles give it. */
+ * its styles give it. A `water-level` event says how high above its foot the
+ * surface is, in its own pixels, whenever it has painted it at another height. */
 export class WaterBeaker extends LitElement {
   static override properties = {
     label: {}, max: { type: Number }, value: { type: Number }, description: {},
@@ -19,6 +20,7 @@ export class WaterBeaker extends LitElement {
   /** How many equal parts the scale has. */
   declare marks: number
   private level = 0
+  private surface = 0
   private at = 0
   private readonly picture = new MovingPicture(this, (pen, width, height, t) => this.paint(pen, width, height, t))
 
@@ -40,15 +42,25 @@ export class WaterBeaker extends LitElement {
     if (changed.has('value')) this.setAttribute('aria-valuenow', String(this.value))
     if (changed.has('description')) this.setAttribute('aria-valuetext', this.description)
   }
+  /** Whoever points at the water goes by what is painted, not by the value. */
+  private tell(surface: number) {
+    if (surface === this.surface) return
+    this.surface = surface
+    this.dispatchEvent(new CustomEvent('water-level', { detail: surface }))
+  }
   private paint(pen: CanvasRenderingContext2D, width: number, height: number, t: number) {
-    const share = this.max > 0 ? Math.max(0, Math.min(1, this.value / this.max)) : 0
-    // The water rises to its level at the same pace at any frame rate.
-    const passed = Math.min(0.1, Math.max(0, t - this.at))
-    this.at = t
-    this.level = this.picture.still ? share : this.level + (share - this.level) * (1 - Math.exp(-passed * 2.6))
     const left = 4, right = width - 5, base = height - 4
     const brim = 7, room = base - brim - 4
-    const top = base - (share > 0 ? Math.max(3, this.level * room) : 0)
+    const share = this.max > 0 ? Math.max(0, Math.min(1, this.value / this.max)) : 0
+    const goal = share > 0 ? Math.max(3 / room, share) : 0
+    // The water goes to its level at the same pace at any frame rate, and
+    // comes to rest there.
+    const passed = Math.min(0.1, Math.max(0, t - this.at))
+    this.at = t
+    const rest = (goal - this.level) * Math.exp(-passed * 2.6)
+    this.level = this.picture.still || Math.abs(rest) * room < 0.1 ? goal : goal - rest
+    const top = base - this.level * room
+    this.tell(height - top)
     const slosh = (x: number) => top + (Math.sin(x * 0.21 + t * 2.6) + Math.sin(x * 0.13 - t * 1.7)) * 0.7
     const inside = () => {
       pen.beginPath()
@@ -62,7 +74,7 @@ export class WaterBeaker extends LitElement {
     inside()
     pen.fillStyle = '#d8ecff24'
     pen.fill()
-    if (share > 0) {
+    if (this.level > 0) {
       pen.save()
       inside()
       pen.clip()

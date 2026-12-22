@@ -74,18 +74,22 @@ blockquote {
 .scene > * {
   position: absolute;
 }
-water-beaker {
+water-beaker,
+clip-art-checkbox {
   bottom: 0;
   left: 0;
   width: 112px;
+}
+water-beaker {
   height: 156px;
 }
-/* A paper label on the glass. A long count takes two lines. */
+/* A paper label on the glass, clear of the pointer at any level. A long count
+   takes two lines. */
 strong {
   top: 128px;
-  left: 52px;
-  max-width: 94px;
-  padding: 3px 8px;
+  left: 47px;
+  max-width: 82px;
+  padding: 3px 6px;
   color: #14151c;
   background: #fffdf0;
   border: 1px solid #111;

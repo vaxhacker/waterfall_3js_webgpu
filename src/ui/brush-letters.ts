@@ -40,7 +40,7 @@ const outlines = new Map<string, string>()
 /** The ink of a letter, made when it is first used. */
 function outlineOf(letter: string) {
   const [, ...strokes] = letters[letter] ?? [0]
-  const outline = outlines.get(letter) ?? strokes.map(brush).join('')
+  const outline = outlines.get(letter) ?? strokes.map((stroke) => brush(stroke)).join('')
   outlines.set(letter, outline)
   return outline
 }

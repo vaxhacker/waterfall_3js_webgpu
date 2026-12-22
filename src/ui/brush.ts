@@ -10,10 +10,25 @@ interface Point {
   readonly corner: boolean
 }
 
+/** Where a drawing goes: mirrored if need be, turned clockwise about its own
+ * 0,0 by so many degrees, then moved. The points move and not the finished
+ * picture, so the light still comes from the same side. */
+export interface Place {
+  readonly x: number
+  readonly y: number
+  readonly turn: number
+  readonly mirror?: boolean
+}
+/** Where a point of a drawing is, once the drawing is in its place. */
+export function placed({ x: right, y: down, turn, mirror }: Place, x: number, y: number) {
+  const angle = turn * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle), across = mirror ? -x : x
+  return { x: right + across * cos - y * sin, y: down + across * sin + y * cos }
+}
+
 const nowhere: Point = { x: 0, y: 0, width: 0, corner: true }
-const read = (points: string): Point[] => points.trim().split(/\s+/).map((point) => {
+const read = (points: string, place?: Place): Point[] => points.trim().split(/\s+/).map((point) => {
   const [x = 0, y = 0, width = 0] = point.replace('*', '').split(',').map(Number)
-  return { x, y, width, corner: point.endsWith('*') }
+  return { ...(place ? placed(place, x, y) : { x, y }), width, corner: point.endsWith('*') }
 })
 const pair = (x: number, y: number) => `${+x.toFixed(1)} ${+y.toFixed(1)}`
 
@@ -37,11 +52,11 @@ function outline(points: readonly Point[]) {
 }
 
 /** A flat shape. */
-export const shape = (points: string) => outline(read(points))
+export const shape = (points: string, place?: Place) => outline(read(points, place))
 
 /** One brush stroke, thick and thin along its middle. */
-export function brush(points: string) {
-  const middle = read(points)
+export function brush(points: string, place?: Place) {
+  const middle = read(points, place)
   // Halfway points keep a bend round between the few that are given.
   const line = middle.flatMap((from, i): Point[] => {
     const to = middle[i + 1]

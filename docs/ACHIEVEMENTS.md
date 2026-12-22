@@ -5,8 +5,8 @@ A few achievements come easily: splash, skip a stone, turn the sound on. The res
 Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one category, or search by name or task. Select one to read it, or move with the arrow keys. Sort by **Closest to done** to see what is nearly yours.
 
 - The yellow note says what to do. Once an achievement is unlocked, its lore is there too.
-- The beaker shows how far along you are. The foreman points at the line to reach and has something short to say about it. Click him for another line.
-- A locked secret shows only how hard it is. Search and the tabs do not give it away.
+- When there is something to count, a beaker fills up and the foreman points at the water. Otherwise he stands beside a check box, which gets its green mark when you are done. He has something short to say about it. Click him for another line.
+- A locked secret shows only how hard it is and an empty box. Search and the tabs do not give it away.
 - Each one is Easy, Medium, Hard or Expert.
 - Only what you do yourself counts. Tours, modulation and a scene that throws its own stones do not. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
 - Progress stays in this browser. It is not in scenes, links or exports. Start over at the bottom of the window.
@@ -23,14 +23,16 @@ Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, t
 | [Search](../src/achievements/search.ts) | Search and order |
 | [Foreman's lines](../src/achievements/foreman.ts) | What he says, by how far along you are |
 | [Browser](../src/ui/achievements-browser.ts), [card](../src/ui/achievement-card.ts), [pixel icon](../src/ui/pixel-icon.ts) | The window |
-| [Notebook](../src/ui/divider-notebook.ts), [record list](../src/ui/record-list.ts), [bent title](../src/ui/warp-title.ts), [small waterfall](../src/ui/falls-banner.ts), [beaker](../src/ui/water-beaker.ts), [foreman](../src/ui/clip-art-foreman.ts), [brush lettering](../src/ui/brush-lettering.ts), [yellow note](../src/ui/desk-note.ts), [pointer light](../src/ui/pointer-light.ts), [Warp colors](../src/ui/styles/warp.css) | Its parts. None of them know about achievements |
+| [Notebook](../src/ui/divider-notebook.ts), [record list](../src/ui/record-list.ts), [bent title](../src/ui/warp-title.ts), [small waterfall](../src/ui/falls-banner.ts), [beaker](../src/ui/water-beaker.ts), [check box](../src/ui/clip-art-checkbox.ts), [foreman](../src/ui/clip-art-foreman.ts), [brush lettering](../src/ui/brush-lettering.ts), [yellow note](../src/ui/desk-note.ts), [pointer light](../src/ui/pointer-light.ts), [Warp colors](../src/ui/styles/warp.css) | Its parts. None of them know about achievements |
 
 ## The foreman
 
-He and the beaker have one place in the window and never leave it, whatever the text. In a low or narrow window both are smaller. A pose changes only his free arm and his face. The end of his pointer is on the top line of the beaker.
+He, the beaker and the check box each have one place in the window and never leave it, whatever the text. In a low or narrow window they are smaller. A pose changes only his free arm and his face, and what he points at only the other arm.
 
-What he says is picked by the achievement's place in the catalog, not at random, so a page says the same thing each time it is opened. Add a line to [the list](../src/achievements/foreman.ts) and the tests check that it can be lettered and fits. There are letters, spaces and `! ? ' - . ,` but no digits yet.
+He is told how high to point, in pixels above the floor, and [that arm](../src/ui/foreman-arm.ts) works out the rest. The beaker says where it has painted the water each time that changes, and he points there. So the pointer rises and falls with the water, and the two cannot disagree. The check box has one height, the end of its mark. With nothing to point at he lowers the pointer.
 
-[The drawing](../src/ui/foreman-art.ts) and [the letters](../src/ui/brush-letters.ts) are lists of points, which [brush.ts](../src/ui/brush.ts) turns into outlines. `x,y` is a point of a closed shape, and `*` makes it a corner. `x,y,width` is a point of a brush stroke. Colors are flat and lie over their own ink, which sits a little lower and to the right.
+What he says is picked by the achievement's place in the catalog, not at random, so a page says the same thing each time it is opened. He only talks about the beaker or the box when it is there. Add a line to [the list](../src/achievements/foreman.ts) and the tests check that it can be lettered and fits. There are letters, spaces and `! ? ' - . ,` but no digits yet.
+
+[The drawing](../src/ui/foreman-art.ts), [his hands](../src/ui/foreman-hands.ts) and [the letters](../src/ui/brush-letters.ts) are lists of points, which [brush.ts](../src/ui/brush.ts) turns into outlines and [a pen](../src/ui/ink.ts) puts in place. `x,y` is a point of a closed shape, and `*` makes it a corner. `x,y,width` is a point of a brush stroke. Colors are flat and lie over their own ink, which sits a little lower and to the right.
 
 Tests: `node --test tests/achievements.test.mjs` for the rules and `node tests/achievements-device.mjs` for the elements.

@@ -592,10 +592,11 @@ test('the title bulges in one smooth curve, and its fullest point can move', () 
 })
 
 test('the foreman has something to say at every stage, and it fits beside his head', () => {
-  const all = Object.values(m.lines).flat()
-  for (const [mood, some] of Object.entries(m.lines)) assert.ok(some.length >= 4, mood)
-  assert.equal(new Set(all.map((line) => line.toLowerCase())).size, all.length, 'a line repeats')
-  for (const line of all) {
+  for (const [mood, some] of Object.entries(m.lines)) {
+    assert.ok(some.length >= 4, mood)
+    assert.equal(new Set(some).size, some.length, `a line repeats in ${mood}`)
+  }
+  for (const line of Object.values(m.lines).flat()) {
     assert.match(line, /^[A-Z][A-Za-z', ]+[!?]$/, line)
     assert.ok(line.length <= 20 && line.split(' ').length <= 5, `${line} is too long to call out`)
     assert.ok(m.canLetter(line), `${line} has a letter that is not drawn`)
@@ -603,27 +604,39 @@ test('the foreman has something to say at every stage, and it fits beside his he
   }
 })
 
+test('the foreman only talks about the beaker or the check box when it is there', () => {
+  const { ready, going, close, full, empty, checked, secret, grand } = m.lines
+  const about = (some, what) => some.filter((line) => what.test(line))
+  const beaker = /beaker|fill|volume|top it|\bline\b/i, box = /box|check|tick/i
+  assert.deepEqual(about([...empty, ...checked, ...secret, ...grand], beaker), [])
+  assert.deepEqual(about([...ready, ...going, ...close, ...full, ...grand], box), [])
+  assert.ok(about([...ready, ...close, ...full], beaker).length && about([...empty, ...checked, ...secret], box).length)
+})
+
 test('the foreman says the same thing every time, and the next thing when asked again', () => {
+  const moods = Object.keys(m.lines)
   achievements.forEach(({ id }, i) => {
-    for (const [mood, some] of Object.entries(m.lines)) {
-      const round = some.map((_, turn) => m.lineFor(id, mood, turn))
+    for (const mood of moods) {
+      const some = m.lines[mood], round = some.map((_, turn) => m.lineFor(id, mood, turn))
       assert.deepEqual([...round].sort(), [...some].sort(), 'one round is all of them')
       assert.equal(m.lineFor(id, mood), round[0])
       assert.equal(m.lineFor(id, mood, some.length), round[0])
-      if (i) assert.notEqual(round[0], m.lineFor(achievements[i - 1].id, mood), 'neighbors say the same')
+      if (i) assert.ok(!moods.some((other) => m.lineFor(achievements[i - 1].id, other) === round[0]), 'neighbors say the same')
     }
   })
 })
 
-test('the foreman goes by progress and size, and keeps a secret', () => {
+test('the foreman goes by progress and level, and keeps a secret', () => {
   const chain = item('clock-chain')
   assert.deepEqual([0, 1, 2].map((done) => m.moodOf(chain, false, done, 3)), ['ready', 'going', 'close'])
   assert.equal(m.moodOf(chain, true, 3, 3), 'grand')
-  assert.equal(m.moodOf(item('first-skip'), true, 1, 1), 'done')
+  assert.equal(m.moodOf(item('scenes-10'), true, 10, 10), 'full')
+  assert.deepEqual([false, true].map((unlocked) => m.moodOf(item('first-skip'), unlocked, +unlocked, 1)), ['empty', 'checked'])
+  assert.equal(m.moodOf(item('transits'), true, 1, 1), 'grand')
   const words = (text) => text.toLowerCase().match(/[a-z]{5,}/g) ?? []
   const said = m.lines.secret.flatMap(words)
   for (const secret of achievements.filter((one) => one.secret)) {
-    for (const done of [0, 1, 8, 9]) assert.equal(m.moodOf(secret, false, done, 10), 'secret', 'shows how close it is')
+    for (const [done, goal] of [[0, 1], [0, 10], [1, 10], [9, 10]]) assert.equal(m.moodOf(secret, false, done, goal), 'secret', 'shows how close it is')
     const hints = words([secret.title, secret.task, secret.lore, secret.category, ...secret.tags].join(' '))
     assert.deepEqual(said.filter((word) => hints.includes(word)), [], `hints at ${secret.id}`)
   }
@@ -632,5 +645,14 @@ test('the foreman goes by progress and size, and keeps a secret', () => {
 test('a shape keeps its corners, and a brush stroke has the width it was given', () => {
   assert.equal(m.shape('0,0* 10,0* 10,10*'), 'M0 0L10 0L10 10L0 0Z')
   const across = m.brush('0,0,4 10,0,4 20,0,4').match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2)
+  assert.deepEqual([Math.min(...across), Math.max(...across)], [-2, 2])
+})
+
+test('a drawing is mirrored, then turned, then moved, and its brush keeps its width', () => {
+  const corner = '0,0* 10,0* 10,5*'
+  assert.equal(m.shape(corner, { x: 20, y: 30, turn: 0 }), 'M20 30L30 30L30 35L20 30Z')
+  assert.equal(m.shape(corner, { x: 20, y: 30, turn: 90 }), 'M20 30L20 40L15 40L20 30Z')
+  assert.equal(m.shape(corner, { x: 20, y: 30, turn: 90, mirror: true }), 'M20 30L20 20L15 20L20 30Z')
+  const across = m.brush('0,0,4 10,0,4 20,0,4', { x: 0, y: 0, turn: 90 }).match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2 === 0)
   assert.deepEqual([Math.min(...across), Math.max(...across)], [-2, 2])
 })

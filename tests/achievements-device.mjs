@@ -25,14 +25,16 @@ async function bundle() {
   return outputFiles[0].text
 }
 
-/** Opens every achievement. Gives the places the foreman and the beaker were
- * in, and the achievements where something did not fit: the page scrolled, the
- * note scrolled, the note reached what he says, or the count was too small to
- * read or too wide for the glass. */
+/** Opens every achievement. Gives the places the foreman, the beaker and the
+ * check box were in, and the achievements where something is wrong: he stands
+ * beside the wrong one, the page scrolls, the note scrolls, the note reaches
+ * what he says, or the count is too small to read, too wide for the glass or
+ * under his pointer. */
 const everyPage = (view) => view.evaluate(async (el) => {
   const list = el.renderRoot.querySelector('record-list'), reader = el.renderRoot.querySelector('.reader')
   const scrolls = (node) => node.scrollHeight > node.clientHeight + 1
-  const places = new Set(), cut = [], noteCut = [], touching = [], miscounted = []
+  const places = { 'clip-art-foreman': new Set(), 'water-beaker': new Set(), 'clip-art-checkbox': new Set() }
+  const wrongProp = [], cut = [], noteCut = [], touching = [], miscounted = []
   for (const { id } of window.achievements) {
     list.dispatchEvent(new CustomEvent('select-record', { detail: id }))
     await el.updateComplete
@@ -40,25 +42,79 @@ const everyPage = (view) => view.evaluate(async (el) => {
     await card.updateComplete
     const part = (name) => card.renderRoot.querySelector(name)
     await part('brush-lettering').updateComplete
+    await part('clip-art-foreman').updateComplete
     const { x, y } = card.getBoundingClientRect()
-    places.add(JSON.stringify(['clip-art-foreman', 'water-beaker'].map((name) => {
-      const box = part(name).getBoundingClientRect()
-      return [box.x - x, box.y - y, box.width, box.height].map((n) => Math.round(n * 10) / 10)
-    })))
+    for (const [name, seen] of Object.entries(places)) {
+      const box = part(name)?.getBoundingClientRect()
+      if (box) seen.add([box.x - x, box.y - y, box.width, box.height].map((n) => Math.round(n * 10) / 10).join())
+    }
+    // Something to count is in the beaker. A secret does not say that it counts.
+    const beaker = card.goal > 1 && !(card.item.secret && !card.unlocked), box = part('clip-art-checkbox')
+    if (!!part('water-beaker') !== beaker || !!box === beaker || (box && box.checked !== !!card.unlocked)) wrongProp.push(id)
     if (scrolls(reader)) cut.push(id)
     if (scrolls(part('desk-note').renderRoot.querySelector('.page'))) noteCut.push(id)
     if (part('desk-note').getBoundingClientRect().bottom > part('brush-lettering').renderRoot.querySelector('.ink').getBoundingClientRect().top)
       touching.push(id)
-    const count = part('strong'), glass = part('water-beaker').getBoundingClientRect(), label = count?.getBoundingClientRect()
-    if (count && (parseFloat(getComputedStyle(count).fontSize) * count.currentCSSZoom < 11.9 || label.left < glass.left || label.right > glass.right))
-      miscounted.push(id)
+    const count = part('strong'), glass = part('water-beaker')?.getBoundingClientRect(), label = count?.getBoundingClientRect()
+    if (!!count !== beaker || (count && (parseFloat(getComputedStyle(count).fontSize) * count.currentCSSZoom < 11.9
+      || label.left < glass.left || label.right > part('clip-art-foreman').renderRoot.querySelector('.arm').getBoundingClientRect().left))) miscounted.push(id)
   }
-  return { places: [...places], cut, noteCut, touching, miscounted }
+  return { places: Object.fromEntries(Object.entries(places).map(([name, seen]) => [name, [...seen]])), wrongProp, cut, noteCut, touching, miscounted }
 })
 
-/** The foreman: what he says, what he stands beside, and that he stands still. */
+/** Puts the open achievement at each of these shares of its goal. Gives how far
+ * the tip of the pointer is from the water in the canvas, on the way there and
+ * at rest, in how many steps it went, how full the glass then is, how far the
+ * tip is inside it, and how far the arm is from the count. Lengths are in
+ * pixels of the screen. */
+const pointings = (view, goal, shares) => view.evaluate(async (el, [goal, shares]) => {
+  const card = el.renderRoot.querySelector('achievement-card'), part = (name) => card.renderRoot.querySelector(name)
+  const { goal: before, done, unlocked } = card
+  const frame = () => new Promise(requestAnimationFrame)
+  const tip = () => {
+    const man = part('clip-art-foreman').renderRoot, box = man.querySelector('svg').getBoundingClientRect(), scale = box.width / 208
+    const { x, y } = man.querySelector('.tip').getPointAtLength(0)
+    return { x: box.left + (x - 96) * scale, y: box.top + y * scale }
+  }
+  /** Where the water begins, on average over its waves, and how far up the
+   * scale that is. With no water it is where the glass ends. */
+  const water = () => {
+    const beaker = part('water-beaker'), box = beaker.getBoundingClientRect(), canvas = beaker.renderRoot.querySelector('canvas')
+    const dots = canvas.width / beaker.clientWidth, floor = canvas.height - 4 * dots, line = 11 * dots, tops = []
+    for (let x = 16; x < 90; x += 2) {
+      const column = canvas.getContext('2d').getImageData(Math.round(x * dots), 0, 1, canvas.height).data
+      let y = Math.round(10 * dots)
+      while (y < floor && column[y * 4 + 3] < 180) y++
+      tops.push(Math.min(y, floor))
+    }
+    const top = tops.reduce((sum, y) => sum + y, 0) / tops.length
+    return { y: box.top + top * box.height / canvas.height, full: (floor - top) / (floor - line) }
+  }
+  const found = []
+  for (const share of shares) {
+    const way = [], from = tip().y
+    Object.assign(card, { goal, done: Math.round(goal * share), unlocked: undefined })
+    // At rest once the pointer has not moved for a while.
+    for (let last = from, same = 0; same < 5; last = tip().y) {
+      await frame()
+      same = tip().y === last ? same + 1 : 0
+      if (!same) way.push(tip().y - water().y)
+    }
+    const { x, y } = tip(), at = water(), glass = part('water-beaker').getBoundingClientRect()
+    const arm = part('clip-art-foreman').renderRoot.querySelector('.arm').getBoundingClientRect()
+    found.push({
+      share: card.done / goal, off: Math.max(...[...way, y - at.y].map(Math.abs)), steps: way.length, full: at.full,
+      inside: glass.right - x, clear: arm.left - part('strong').getBoundingClientRect().right,
+    })
+  }
+  Object.assign(card, { goal: before, done, unlocked })
+  return found
+}, [goal, shares])
+
+/** The foreman: what he says, what he stands beside, what he points at, and
+ * that he stands still. */
 async function foreman(page, view, still) {
-  const card = view.locator('achievement-card'), man = card.locator('clip-art-foreman')
+  const card = view.locator('achievement-card'), man = card.locator('clip-art-foreman'), box = card.locator('clip-art-checkbox')
   const talk = card.getByRole('button', { name: /says the foreman$/ })
   const line = async () => /“(.+)”/.exec(await talk.getAttribute('aria-label'))[1]
   const open = (id) => view.locator(`record-list li[data-id="${id}"]`).click()
@@ -67,48 +123,90 @@ async function foreman(page, view, still) {
   // Asking again gets another line, by mouse or by keyboard. He does not move.
   await open('first-splash')
   const first = await line(), place = await man.boundingBox()
-  assert.equal(first, lines.ready[0])
+  assert.equal(first, lines.empty[0])
   assert.equal(await card.locator('brush-lettering span').textContent(), first, 'the lettering is text as well')
   await talk.click()
-  assert.equal(await line(), lines.ready[1])
+  assert.equal(await line(), lines.empty[1])
   await talk.press('Enter')
-  assert.equal(await line(), lines.ready[2])
+  assert.equal(await line(), lines.empty[2])
   assert.deepEqual(await man.boundingBox(), place)
   await open('first-skip')
   await open('first-splash')
   assert.equal(await line(), first, 'he starts over with another achievement')
 
-  // A locked secret looks the same with anything done for it.
+  // With nothing to count there is a check box. It is a picture: it is not
+  // announced, takes no focus, and does nothing under the mouse.
+  assert.equal(await card.getByRole('progressbar').count(), 0, 'progress without a count')
+  assert.equal(await card.getByRole('checkbox').count(), 0, 'the check box is announced as a control')
+  assert.deepEqual(await box.evaluate((el) => [el.tabIndex, el.renderRoot.querySelectorAll('[tabindex], input, button').length]), [-1, 0], 'the check box takes focus')
+  const look = async () => (await box.screenshot()).toString('base64'), idle = await look()
+  await box.hover({ position: { x: 30, y: 90 } })
+  assert.equal(await look(), idle, 'the check box looks different under the mouse')
+  await page.mouse.down()
+  assert.equal(await look(), idle, 'the check box looks pressed')
+  await page.mouse.up()
+  assert.equal(await line(), first)
+
+  // A locked secret looks the same whatever it takes and with anything done.
   await open('dry')
   assert.ok(lines.secret.includes(await line()))
-  assert.equal(await man.evaluate((el) => el.pose), 'guarding')
-  assert.equal(await card.getByRole('progressbar').getAttribute('aria-valuetext'), 'Secret')
+  assert.equal(await card.getByRole('progressbar').count(), 0)
+  const secrets = await card.evaluate(async (el) => {
+    const seen = new Set()
+    // The last one is how it really is.
+    for (const [goal, done] of [[10, 0], [10, 7], [7680, 7679], [1, 0]]) {
+      Object.assign(el, { goal, done })
+      await el.updateComplete
+      const parts = [...el.renderRoot.querySelectorAll('.scene *')]
+      await Promise.all(parts.map((part) => part.updateComplete))
+      seen.add(parts.map((part) => `${part.localName} ${part.getAttribute('aria-label')} ${part.renderRoot?.innerHTML}`).join('\n'))
+    }
+    return [...seen]
+  })
+  assert.equal(secrets.length, 1, 'a secret shows how far along it is')
+  assert.equal(await box.evaluate((el) => el.checked), false, 'a locked secret is checked')
 
   // Only the smoke moves, and not when less motion is wanted.
   assert.deepEqual(await man.evaluate((el) => el.renderRoot.getAnimations().map(({ effect }) => effect.target.getAttribute('class'))), still ? [] : ['smoke'])
-  // A pose changes his free arm and his face. The rest of him is where it was.
-  const fixed = await man.evaluate(async (el) => {
-    const seen = new Set()
-    for (const pose of window.poses) {
-      el.pose = pose
-      await el.updateComplete
-      seen.add(JSON.stringify([...el.renderRoot.querySelectorAll('.shoe, .button, .wood, .badge')].map((part) => part.getBoundingClientRect())))
+  // A pose changes his free arm and his face, and what he points at only the
+  // other arm. The rest of him is where it was.
+  const bodies = await man.evaluate(async (el) => {
+    const { pose, aim } = el, fixed = new Set(), seen = []
+    for (const name of window.poses) {
+      const rest = new Set()
+      for (const height of [undefined, 4, 40, 75, 110, 145]) {
+        Object.assign(el, { pose: name, aim: height })
+        await el.updateComplete
+        fixed.add(JSON.stringify([...el.renderRoot.querySelectorAll('.panel, .shoe, .button, .badge')].map((part) => part.getBoundingClientRect())))
+        const copy = el.renderRoot.querySelector('svg').cloneNode(true)
+        copy.querySelector('.arm').remove()
+        rest.add(copy.innerHTML)
+      }
+      seen.push(rest.size)
     }
-    el.pose = 'guarding'
-    return seen.size
+    Object.assign(el, { pose, aim })
+    return [fixed.size, ...seen]
   })
-  assert.equal(fixed, 1, 'a pose moves him')
-
-  // The tip of his pointer is on the top mark of the beaker.
-  const tip = await man.evaluate((el) => {
-    const { left, top } = el.renderRoot.querySelector('.wood').getBoundingClientRect()
-    const beaker = el.getRootNode().querySelector('water-beaker').getBoundingClientRect()
-    return [left - beaker.right, top - beaker.top]
-  })
-  assert.ok(tip[0] > -14 && tip[0] < -2 && Math.abs(tip[1] - 11.5) < 2, `the pointer misses the mark at ${tip}`)
+  assert.deepEqual([...new Set(bodies)], [1], 'more of him moves than his arms and his face')
 
   await page.evaluate(() => window.progress.did('skip'))
   await open('first-skip')
+  // Done: the box is checked, and the tip of his pointer touches the mark
+  // without covering any of it.
+  assert.equal(await box.evaluate((el) => el.checked), true)
+  assert.ok(lines.checked.includes(await line()))
+  const [gap, covered] = await card.evaluate((el) => {
+    const him = el.renderRoot.querySelector('clip-art-foreman').renderRoot, crate = el.renderRoot.querySelector('clip-art-checkbox').renderRoot
+    const from = him.querySelector('svg').getBoundingClientRect(), to = crate.querySelector('svg').getBoundingClientRect(), scale = from.width / 208
+    const mark = crate.querySelector('.mark'), tip = him.querySelector('.tip'), stick = him.querySelector('.wood')
+    const along = (path) => Array.from({ length: Math.ceil(path.getTotalLength()) }, (_, i) => path.getPointAtLength(i))
+    /** A point of his picture in the picture of the box. */
+    const there = ({ x, y }) => new DOMPoint(x - 96 + (from.left - to.left) / scale, y + (from.top - to.top) / scale)
+    const end = there(tip.getPointAtLength(0))
+    return [Math.min(...along(mark).map(({ x, y }) => Math.hypot(x - end.x, y - end.y))), along(stick).filter((point) => mark.isPointInFill(there(point))).length]
+  })
+  assert.ok(gap < 2, `the pointer is ${gap} from the mark`)
+  assert.equal(covered, 0, 'the pointer covers the mark')
   // The task and the lore can be read on the note.
   const contrast = await card.evaluate((el) => {
     const light = (color) => color.match(/[\d.]+/g).slice(0, 3).map((c) => c / 255)
@@ -185,8 +283,7 @@ async function browsing(page, still) {
 
   // Goals with steps say how far along they are.
   await read('stones-25')
-  const steps = card.getByRole('progressbar')
-  assert.equal(await steps.getAttribute('aria-valuetext'), '0 of 25')
+  assert.equal(await card.getByRole('progressbar').getAttribute('aria-valuetext'), '0 of 25')
 
   // A category shows how far along it is, and filters.
   const stones = view.getByRole('tab', { name: /^Stones, 1 of / })
@@ -222,7 +319,9 @@ async function browsing(page, still) {
     // Unlocked ones have the most to show.
     await page.evaluate(() => { for (const one of window.achievements) window.progress.write((saved) => (saved.unlocked[one.id] = 1)) })
     const unlocked = await everyPage(view), all = (key) => [...locked[key], ...unlocked[key]]
-    assert.equal(new Set(all('places')).size, 1, `the foreman or the beaker moves at ${size}`)
+    for (const name of ['clip-art-foreman', 'water-beaker', 'clip-art-checkbox'])
+      assert.equal(new Set([...locked.places[name], ...unlocked.places[name]]).size, 1, `${name} moves at ${size}`)
+    assert.deepEqual(all('wrongProp'), [], `he stands beside the wrong thing at ${size}`)
     assert.deepEqual(all('touching'), [], `the note reaches his words at ${size}`)
     assert.deepEqual(all('miscounted'), [], `the count does not fit at ${size}`)
     if (width === 900) assert.deepEqual(all('cut'), [], `the page scrolls at ${size}`)
@@ -251,6 +350,23 @@ async function browsing(page, still) {
     }
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}-${height}.png` })
     await page.evaluate(() => window.progress.startOver())
+
+    // He points at the water, wherever that is, and never over the count. With
+    // less motion both jump. Otherwise they go together, which takes a while.
+    if (!still && size !== '900 by 736') continue
+    await row('routes').click()
+    for (const goal of still ? [3, 20, 7680] : [20]) {
+      const shares = still ? Array.from({ length: 21 }, (_, i) => i / 20) : [0.65, 0, 1]
+      for (const { share, off, steps, full, inside, clear } of await pointings(view, goal, shares)) {
+        const at = `at ${share} of ${goal}, ${size}`
+        // Any progress at all shows as a few drops.
+        assert.ok(Math.abs(full - (share && Math.max(share, 0.021))) < 0.012, `the glass is ${full} full ${at}`)
+        assert.ok(off <= 2, `the pointer is ${off} from the water ${at}`)
+        assert.ok(inside > 4 && inside < 24, `the pointer is ${inside} inside the glass ${at}`)
+        assert.ok(clear >= 0, `the pointer is ${-clear} over the count ${at}`)
+        assert.ok(still ? steps <= 1 : steps > 5, `the pointer takes ${steps} steps ${at}`)
+      }
+    }
   }
 }
 

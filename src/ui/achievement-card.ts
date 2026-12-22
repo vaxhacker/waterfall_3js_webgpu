@@ -5,6 +5,7 @@ import { lineFor, moodOf, type Mood } from '../achievements/foreman'
 import { foundation } from './foundation'
 import { appGlyph } from './app-directory'
 import './brush-lettering'
+import { markHeight } from './clip-art-checkbox'
 import './clip-art-foreman'
 import './desk-note'
 import type { Pose } from './foreman-art'
@@ -14,7 +15,8 @@ import styles from './styles/achievement-card.css'
 
 const date = new Intl.DateTimeFormat('en', { dateStyle: 'medium' })
 const poses: Record<Mood, Pose> = {
-  ready: 'grinning', going: 'talking', close: 'timing', done: 'laughing', grand: 'cheering', secret: 'guarding',
+  ready: 'grinning', going: 'talking', close: 'timing', full: 'laughing',
+  empty: 'waiting', checked: 'laughing', grand: 'cheering', secret: 'guarding',
 }
 
 /** One achievement: what to do for it, how far along it is and, once it is
@@ -26,6 +28,7 @@ export class AchievementCard extends LitElement {
     done: { type: Number },
     goal: { type: Number },
     turn: { state: true },
+    water: { state: true },
   }
   static override styles = [...foundation, styles]
   declare item: Achievement
@@ -35,6 +38,8 @@ export class AchievementCard extends LitElement {
   declare goal: number
   /** How often the foreman was asked for another line. */
   declare private turn: number
+  /** How high the beaker has painted its water. */
+  declare private water: number | undefined
 
   constructor() {
     super()
@@ -44,17 +49,25 @@ export class AchievementCard extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('item') || changed.has('unlocked')) this.turn = 0
   }
+  /** What he stands beside. Something to count is water in a beaker. Anything
+   * else is a box to check, and so is every locked secret, whatever it takes. */
+  private prop(title: string, checkbox: boolean) {
+    const { unlocked, done, goal } = this
+    if (checkbox) return html`<clip-art-checkbox .checked=${!!unlocked}></clip-art-checkbox>`
+    const so = done.toLocaleString('en'), far = `of ${goal.toLocaleString('en')}`
+    return html`<water-beaker .label=${`Progress on ${title}`} .max=${goal} .value=${done} .marks=${goal} .description=${`${so} ${far}`}
+        @water-level=${({ detail }: CustomEvent<number>) => { this.water = detail }}></water-beaker>
+      <strong aria-hidden="true">${so} <span>${far}</span></strong>`
+  }
   private scene(title: string, hidden: boolean) {
     const { item, unlocked, done, goal } = this
     const mood = moodOf(item, !!unlocked, done, goal), line = lineFor(item.id, mood, this.turn)
-    const so = done.toLocaleString('en'), far = `of ${goal.toLocaleString('en')}`
+    const checkbox = hidden || goal === 1, mark = unlocked ? markHeight : undefined
     return html`<div class="scene">
-      <water-beaker .label=${`Progress on ${title}`} .max=${hidden ? 1 : goal} .value=${hidden ? 0 : done} .marks=${hidden ? 1 : goal}
-        .description=${hidden ? 'Secret' : `${so} ${far}`}></water-beaker>
-      ${hidden || goal === 1 ? nothing : html`<strong aria-hidden="true">${so} <span>${far}</span></strong>`}
+      ${this.prop(title, checkbox)}
       <button type="button" aria-label=${`“${line}” says the foreman`} title="Ask him again" @click=${() => this.turn++}>
         <brush-lettering .text=${line}></brush-lettering>
-        <clip-art-foreman .pose=${poses[mood]}></clip-art-foreman>
+        <clip-art-foreman .pose=${poses[mood]} .aim=${checkbox ? mark : this.water}></clip-art-foreman>
       </button>
     </div>`
   }
