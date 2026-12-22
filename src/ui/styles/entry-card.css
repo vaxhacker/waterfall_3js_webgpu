@@ -1,23 +1,21 @@
-:host { display: block; min-width: 0; color: #000; font: 12px/1.35 Arial, Helvetica, sans-serif; }
+:host { display: block; min-width: 0; font: 13px/1.4 var(--book-sans); }
 section { display: grid; gap: 8px; align-content: start; }
-.head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 8px; align-items: center; }
-.head pixel-icon { grid-row: 1 / span 2; --icon: 32px; }
-.head b { font: 700 19px/1.15 "Times New Roman", Times, "Liberation Serif", serif; }
-.head small { font-size: 11px; color: #404040; }
-p { margin: 0; font: calc(15px * var(--reading, 1))/1.38 "Times New Roman", Times, "Liberation Serif", serif; }
-.empty { font: 12px/1.35 Arial, Helvetica, sans-serif; color: #404040; }
+.head { display: grid; gap: 4px; }
+.head a { justify-self: start; color: var(--book-accent); font: 600 20px/1.15 var(--book-serif); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.head a:hover { text-decoration-thickness: 2px; }
+.head small { font-size: 12px; color: var(--book-muted); }
+p { margin: 0; font: calc(16px * var(--reading))/1.4 var(--book-serif); }
+.empty { font: 13px/1.4 var(--book-sans); color: var(--book-muted); }
 dl { display: grid; gap: 3px; margin: 0; }
 dl:empty { display: none; }
 dl div { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 6px; }
 dt { font-weight: 700; }
 dd { margin: 0; }
-tool-key { justify-self: start; }
 :host([wide]) section { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 5px 18px; }
 :host([wide]) .head { grid-column: 1; }
 :host([wide]) p { grid-column: 1; }
 :host([wide]) dl { grid-column: 2; grid-row: 1 / span 2; }
-:host([wide]) tool-key { grid-column: 1; }
 @container book (max-width: 700px) {
   :host([wide]) section { grid-template-columns: minmax(0, 1fr); }
-  :host([wide]) :is(.head, p, dl, tool-key) { grid-area: auto; }
+  :host([wide]) :is(.head, p, dl) { grid-area: auto; }
 }

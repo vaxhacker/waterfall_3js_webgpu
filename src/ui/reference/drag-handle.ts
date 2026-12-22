@@ -78,7 +78,7 @@ export class DragHandle extends LitElement {
           aria-label=${this.label}
           aria-valuetext=${this.text}
           aria-description=${this.hint}
-          data-hint=${this.hint}
+          data-tip=${this.hint}
           @input=${(e: Event) => emit(this, 'adjust', (e.currentTarget as HTMLInputElement).valueAsNumber)}
           @pointerdown=${this.start}
           @pointermove=${this.move}

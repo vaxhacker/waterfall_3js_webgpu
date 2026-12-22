@@ -30,6 +30,7 @@ const { outputFiles } = await build({
    import './src/ui/studio-window'
    import './src/ui/instrument-view'
    import './src/ui/encascada/encascada-book'
+   import { entries as encyclopediaEntries } from './src/encyclopedia/index'
    import {revealSetting} from './src/ui/reveal'
    import './src/ui/instrument-menu'
    import {createSteelPan} from './src/sim/steel-pan'
@@ -74,7 +75,7 @@ const { outputFiles } = await build({
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
-   window.model={Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'

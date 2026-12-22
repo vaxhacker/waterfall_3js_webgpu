@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { pathToFileURL } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { chromium } from 'playwright-core'
 
@@ -210,9 +211,12 @@ export async function transferTest(root = 'dist', mbps = 24) {
       assert.ok(!requests.some(r => r.path.includes('encascada-book-')), 'the book must not download at startup')
     }
     assert.equal(await page.evaluate(() => !!customElements.get('encascada-book')), false)
-    await (await import('./encascada-window.mjs')).checkBookWindow(page)
+    const { checkBookWindow, checkBookOffline } = await import('./encascada-window.mjs')
+    await checkBookWindow(page)
     assert.equal(requests.filter(r => r.path.includes('encascada-book-')).length, 1)
     assert.deepEqual(errors, [])
+    await page.close()
+    await checkBookOffline(browser, pathToFileURL(`${root}/offline.html`).href)
   } finally {
     await browser.close()
     server.close()

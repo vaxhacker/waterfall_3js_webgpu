@@ -1,0 +1,4 @@
+:host { display: block; min-width: 0; }
+figure-canvas { aspect-ratio: 16 / 9; }
+a { cursor: pointer; color: var(--book-accent); }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }

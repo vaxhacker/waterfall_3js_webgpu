@@ -2,6 +2,12 @@
 
 [Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.35 · Browse Encascada by topic or place
+
+- Apps → Encascada opens a searchable Contents page. Browse how waterfalls work and form, or pick a region. A–Z is available under Grouped.
+- Open any title in one click. Back restores your filters and position. Search by a local name such as Mosi-oa-Tunya and press Enter for the best match.
+- The reader gives more space to the text, maps and diagrams. All 83 articles and eight interactive diagrams are still here.
+
 ## 1.4.0-preview.34 · Explorer and Encascada
 
 - Press Y to open Explorer. Search settings, tag favorites and use Changed to compare an edit with the loaded scene. Reset one setting or the whole scene.

@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.0-preview.35",
+    "title": "Browse Encascada by topic or place",
+    "changes": [
+      "Apps → Encascada opens a searchable Contents page. Browse how waterfalls work and form, or pick a region. A–Z is available under Grouped.",
+      "Open any title in one click. Back restores your filters and position. Search by a local name such as Mosi-oa-Tunya and press Enter for the best match.",
+      "The reader gives more space to the text, maps and diagrams. All 83 articles and eight interactive diagrams are still here."
+    ]
+  },
+  {
     "version": "1.4.0-preview.34",
     "title": "Explorer and Encascada",
     "changes": [

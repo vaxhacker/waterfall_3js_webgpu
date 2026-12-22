@@ -1,9 +1,7 @@
-:host { display: block; min-width: 0; color: #000; font: 12px/1.35 Arial, Helvetica, sans-serif; }
-table { width: 100%; border-collapse: collapse; background: #fff; box-shadow: var(--desk-field); }
-caption { padding: 4px 8px; text-align: left; font-weight: 700; color: #fff; background: #000080; }
-tbody { display: block; padding: 3px; }
-tr { display: grid; grid-template-columns: 88px minmax(0, 1fr); }
-tr:nth-child(odd) { background: #e6ecf2; }
-th, td { padding: 4px 6px; text-align: left; vertical-align: top; }
-th { font-weight: 700; }
-small { display: block; margin-top: 1px; font-size: 11px; color: #404040; }
+:host { display: block; min-width: 0; font: calc(13px * var(--reading))/1.45 var(--book-sans); }
+table { width: 100%; border-collapse: collapse; }
+caption { padding-bottom: 6px; text-align: left; font: 600 18px var(--book-serif); }
+tr { border-top: 1px solid var(--book-rule); }
+th, td { padding: 6px 4px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { width: 31%; font-weight: 600; }
+small { display: block; margin-top: 2px; font-size: .92em; color: var(--book-muted); }

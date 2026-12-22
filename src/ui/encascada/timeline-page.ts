@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { entryOf } from '../../encyclopedia/index'
 import { earth, written, type Dated } from '../../encyclopedia/timeline'
 import { emit } from '../events'
@@ -35,22 +35,27 @@ export class TimelinePage extends BookPage {
   protected override render() {
     const { era = 'written' } = this.stop
     const { events, place, marks, note } = rulers[era]
-    const chosen = events.find((event) => key(event) === this.stop.chosen)
+    const chosen = events.find((event) => key(event) === this.stop.chosen) ?? events[0]
+    if (!chosen) return nothing
     const moments: Moment[] = events.map((event) => ({ id: key(event), at: place(event.at), when: event.when, title: event.title }))
-    return html`<page-frame icon="timeline" kicker="The falls in order of date" heading="Timeline">
+    return html`<page-frame heading="Timeline">
       <div class="page">
         <option-set
           row label="Show" .value=${era} .options=${Object.entries(eras).map(([id, { label, hint }]) => ({ id, label, hint }))}
           @choose=${(e: CustomEvent<Era>) => this.amend({ era: e.detail, chosen: '' })}
         ></option-set>
         <time-strip
-          label=${era === 'written' ? 'Events since 1500' : 'Events in rock and ice'} .moments=${moments} .marks=${marks} .chosen=${this.stop.chosen ?? ''}
+          label=${era === 'written' ? 'Events since 1500' : 'Events in rock and ice'} .moments=${moments} .marks=${marks} .chosen=${key(chosen)}
           @choose=${(e: CustomEvent<string>) => this.amend({ chosen: e.detail })}
-          @open=${(e: CustomEvent<string>) => emit(this, 'visit', events.find((event) => key(event) === e.detail)!.entry)}
+          @open=${(e: CustomEvent<string>) => {
+            const event = events.find((item) => key(item) === e.detail)
+            if (event) emit(this, 'visit', event.entry)
+          }}
         ></time-strip>
         <div class="card">
-          ${chosen ? html`<h3><span>${chosen.when}</span> ${chosen.title}</h3>` : ''}
-          <entry-card wide .entry=${chosen && entryOf(chosen.entry)} empty=${`Pick a date to read about it. ${note}`}></entry-card>
+          <h3><span>${chosen.when}</span> ${chosen.title}</h3>
+          <entry-card wide .entry=${entryOf(chosen.entry)}></entry-card>
+          <small>${note}</small>
         </div>
       </div>
     </page-frame>`

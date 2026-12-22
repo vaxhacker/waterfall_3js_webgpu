@@ -2,17 +2,17 @@
 figure {
   margin: 0;
   padding: 3px;
-  background: #fff;
+  background: var(--book-paper);
   box-shadow: var(--desk-field);
-  color: #000;
+  color: var(--book-ink);
 }
 .plate { position: relative; container: plate / inline-size; }
-.art { position: absolute; inset-inline: 0; overflow: hidden; outline: 1px solid #000; outline-offset: -1px; }
+.art { position: absolute; inset-inline: 0; overflow: hidden; outline: 1px solid var(--book-rule); outline-offset: -1px; }
 .art ::slotted(*) { position: absolute; inset: 0; }
 ::slotted([slot="over"]) { position: absolute; inset: 0; }
 figcaption {
   box-sizing: border-box;
   min-height: var(--caption, 52px);
   padding: 8px 9px 7px;
-  font: 13px/1.38 Arial, Helvetica, sans-serif;
+  font: 13px/1.4 var(--book-sans);
 }

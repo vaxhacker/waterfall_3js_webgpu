@@ -52,7 +52,7 @@ export class CalloutLayer extends LitElement {
             type="button"
             data-id=${id}
             aria-pressed=${id === this.chosen}
-            data-hint="Explains this part in the caption"
+            data-tip="Explains this part in the caption"
             @pointerenter=${(e: PointerEvent) => e.pointerType === 'mouse' && this.pick(e)}
             @focus=${this.pick}
             @click=${this.pick}

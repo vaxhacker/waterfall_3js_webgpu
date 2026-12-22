@@ -5,10 +5,11 @@
   height: 22px;
   margin: -11px;
   pointer-events: auto;
-  background: var(--desk-paper, silver);
-  box-shadow: var(--desk-button), 0 0 0 1px #fff, 2px 3px 3px #0008;
+  border-radius: 50%;
+  background: var(--book-paper);
+  box-shadow: 0 0 0 1px var(--book-ink), 0 2px 5px #10283255;
 }
-svg { position: absolute; inset: 1px; width: 20px; height: 20px; transform: rotate(var(--turn)); fill: #000; }
+svg { position: absolute; inset: 1px; width: 20px; height: 20px; transform: rotate(var(--turn)); fill: var(--book-accent); }
 input {
   position: absolute;
   inset: -11px;
@@ -20,7 +21,7 @@ input {
   touch-action: none;
 }
 input:active { cursor: grabbing; }
-.grip:has(:focus-visible) { outline: 2px solid #000; outline-offset: 2px; box-shadow: var(--desk-button), 0 0 0 5px #ff0; }
+.grip:has(:focus-visible) { outline: 2px solid var(--book-accent); outline-offset: 2px; box-shadow: 0 0 0 5px white; }
 @media (forced-colors: active) {
   .grip { border: 2px solid Highlight; }
 }

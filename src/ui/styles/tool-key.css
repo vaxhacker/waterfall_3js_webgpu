@@ -4,37 +4,42 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 6px;
   min-width: 0;
-  min-height: var(--key, 26px);
-  padding: 3px var(--side, 9px);
+  min-height: var(--key, 31px);
+  padding: 4px var(--side, 10px);
+  border: 1px solid var(--book-line);
+  border-radius: 5px;
+  color: var(--book-ink);
+  background: var(--book-paper);
+  font: 550 13px/1.15 var(--book-sans);
+  cursor: pointer;
+  outline-offset: -2px;
+}
+button span { min-width: 0; display: var(--words, inline); }
+b { font: 600 17px/1 var(--book-serif); }
+button:has(b), :host([compact]) button { padding: 4px 6px; border-color: transparent; background: transparent; }
+:host([compact]) button { min-width: 32px; }
+:host([compact]) button span { display: none; }
+button:hover:not([aria-disabled]), :host([pressed]) button { background: var(--book-tint); color: var(--book-accent); }
+button[aria-disabled] { cursor: default; opacity: .4; }
+:host([section]) button {
+  min-height: var(--bar-height, 46px);
+  padding-inline: 2px;
   border: 0;
   border-radius: 0;
-  cursor: pointer;
-  font: var(--label, 12px/1.15 Arial, Helvetica, sans-serif);
-  color: #000;
-  background: var(--desk-paper, silver);
-  box-shadow: var(--desk-button);
+  color: var(--book-muted);
+  font-size: var(--tab, 14px);
+  font-weight: 600;
+  white-space: nowrap;
 }
-button:active:not([aria-disabled]),
-:host([pressed]) button,
-:host([current]) button {
-  padding: 4px calc(var(--side, 9px) - 1px) 2px calc(var(--side, 9px) + 1px);
-  box-shadow: var(--desk-field);
+:host([current]) button, :host([section]) button:hover {
+  color: var(--book-accent);
+  box-shadow: inset 0 -3px currentColor;
 }
-/* A key that stays down shows the dotted fill of the time. */
-:host([pressed]) button,
-:host([current]) button { background: repeating-conic-gradient(#fff 0 25%, #c8c8c8 0 50%) 0 0 / 2px 2px; }
-button span { min-width: 0; display: var(--words, inline); }
-:host([compact]) button { padding: 3px 5px; }
-:host([compact]) button span { display: none; }
-button[aria-disabled] { cursor: default; color: #808080; text-shadow: 1px 1px #fff; }
-button[aria-disabled] pixel-icon { filter: grayscale(1) contrast(.35) brightness(1.35); }
-:focus-visible { outline: 1px dotted #000; outline-offset: -5px; }
 @media (forced-colors: active) {
-  button { border: 1px solid ButtonBorder; }
-  :host([current]) button, :host([pressed]) button { border: 2px solid Highlight; }
+  :host([current]) button, :host([pressed]) button { outline: 2px solid Highlight; }
 }
 @media (pointer: coarse) {
-  button { min-height: max(34px, var(--key, 26px)); }
+  button { min-height: max(36px, var(--key, 31px)); }
 }

@@ -38,7 +38,7 @@ export class AtlasPage extends BookPage {
     const { region = '', chosen = '' } = this.stop
     const here = falls.filter((fall) => !region || fall.region === region)
     const pins = here.map(({ id, title, at }) => ({ id, name: title, at }))
-    return html`<page-frame icon="atlas" kicker="Where the falls are" heading="Atlas">
+    return html`<page-frame heading="Atlas">
       <div class="page">
         <div class="map">
           <world-map

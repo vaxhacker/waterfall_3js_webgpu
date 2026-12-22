@@ -44,7 +44,7 @@ export class PictureKey extends LitElement {
     this.paint(ink, width, height)
   }
   protected override render() {
-    return html`<button type="button" data-hint=${this.hint}>
+    return html`<button type="button" data-tip=${this.hint}>
       <canvas aria-hidden="true"></canvas>
       <span><b>${this.label}</b>${this.note ? html`<small>${this.note}</small>` : ''}</span>
     </button>`

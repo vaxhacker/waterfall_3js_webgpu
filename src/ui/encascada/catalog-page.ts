@@ -1,97 +1,144 @@
 import { html } from 'lit'
-import { regions, subjects, type Region, type Subject } from '../../encyclopedia/entry'
-import { entries, entryOf } from '../../encyclopedia/index'
-import { find, letterOf } from '../../encyclopedia/search'
+import { contents, places, topics, type Order, type Scope } from '../../encyclopedia/contents'
+import { regions, subjects } from '../../encyclopedia/entry'
+import { entryOf } from '../../encyclopedia/index'
+import type { Preview } from '../browser'
 import { emit } from '../events'
-import type { FindList, ListItem } from '../reference/find-list'
+import { hotWords } from '../reference/linked-text'
+import { rememberPlace } from '../reference/page-frame'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/catalog-page.css'
 import { BookPage } from './book-page'
-import { screens } from './stops'
-import { subjectIcons } from './subject-icons'
-import './entry-card'
-import '../reference/choice-box'
-import '../reference/find-list'
-import '../reference/group-box'
-import '../reference/letter-strip'
-import '../reference/option-set'
-import '../reference/text-field'
-import '../reference/tool-key'
+import type { ArticleIndex } from './article-index'
+import type { Stop } from './stops'
+import './article-index'
+import './featured-fall'
+import '../reference/outline-list'
+import '../search-field'
 
-const every = { id: '', label: 'All' }
-const subjectChoices = [every, ...Object.entries(subjects).map(([id, { title }]) => ({ id, label: title }))]
-const placeChoices = [every, ...Object.entries(regions).map(([id, label]) => ({ id, label }))]
-const mediaChoices = [every, { id: 'diagram', label: 'With a diagram' }, { id: 'scene', label: 'With a scene' }]
+const sections = [
+  { id: '', title: 'All articles', level: 0 },
+  ...topics.map((id) => ({ id, title: subjects[id].title, level: 0 })),
+  ...places.map((id) => ({ id, title: regions[id], level: 1 })),
+]
 
-/** The list of articles. Contents runs from A to Z by subject. Find narrows
- * the same list by typed words, place and picture. */
+const starts = [
+  ['kinds', 'What counts as a waterfall'],
+  ['falling', 'How fast the water lands'],
+  ['measuring', 'Why one fall has two heights'],
+  ['behind-the-fall', 'What is behind the water'],
+  ['sound', 'What makes the roar'],
+  ['freezing', 'How a fall freezes'],
+] as const
+
+/** Search and browsing share one reading position and one set of filters. */
 export class CatalogPage extends BookPage {
   static override styles = [focus, scroll, styles]
-  private get found() {
-    const { query = '', subject, region, media } = this.stop
-    return find(entries, query, { subject: subject || undefined, region: region || undefined, media: media || undefined })
+  static override properties = { ...super.properties, renderer: { attribute: false }, preview: { type: Boolean } }
+  declare renderer?: Preview | undefined
+  declare preview: boolean
+
+  constructor() {
+    super()
+    // On a short landscape display the filters scroll with the whole page.
+    this.addEventListener('scroll', rememberPlace)
   }
-  /** Go straight to the box a reader came here to type in. */
+  private get search() { return this.renderRoot.querySelector<HTMLElement>('search-field') }
+  private get index() { return this.renderRoot.querySelector<ArticleIndex>('article-index') }
+  private get scroller(): HTMLElement {
+    for (const selector of ['.articles', '.results']) {
+      const panel = this.renderRoot.querySelector<HTMLElement>(selector)
+      if (panel && getComputedStyle(panel).overflowY === 'auto') return panel
+    }
+    return this
+  }
+  override get place() { return this.scroller.scrollTop }
+  override set place(top: number) { this.scroller.scrollTop = top }
   override focus() {
-    const field = this.renderRoot.querySelector<HTMLElement>('text-field')
-    if (field && !matchMedia('(pointer: coarse)').matches) field.focus()
-    else super.focus()
+    if (this.stop.chosen && this.index) this.index.focus({ preventScroll: true })
+    else if (!matchMedia('(pointer: coarse)').matches) this.search?.focus({ preventScroll: true })
   }
-  private narrow(change: { query?: string; subject?: Subject | ''; region?: Region | ''; media?: 'diagram' | 'scene' | '' }) {
+  private narrow(change: Pick<Stop, 'query' | 'scope' | 'media' | 'order'>) {
+    const region = this.scroller
+    if (region !== this) region.scrollTop = 0
     this.amend({ ...change, chosen: '' })
   }
-  /** Arrow keys work the list without leaving the box. */
+  private readonly read = (id: string) => {
+    this.amend({ chosen: id })
+    emit(this, 'visit', id)
+  }
   private readonly key = (event: KeyboardEvent) => {
-    if (event.isComposing || event.defaultPrevented) return
-    const list = this.renderRoot.querySelector<FindList>('find-list')
+    if (event.isComposing || event.defaultPrevented || event.altKey || event.metaKey || event.ctrlKey) return
+    if (!(event.composedPath()[0] instanceof HTMLInputElement)) return
+    const list = this.index
     if (!list) return
-    if (event.key === 'Escape') {
-      if (this.stop.query) this.narrow({ query: '' })
-      else super.focus()
-    } else if (event.key === 'ArrowDown') list.step(1)
-    else if (event.key === 'ArrowUp') list.step(-1)
-    else if (event.key === 'Enter') list.enter()
+    const first = list.chapters[0]?.articles[0]
+    const last = list.chapters.at(-1)?.articles.at(-1)
+    if (!first || !last) return
+    if (event.key === 'ArrowDown') list.focus()
+    else if (event.key === 'ArrowUp') list.select(last.id)
+    else if (event.key === 'Enter') this.read(this.stop.chosen || first.id)
     else return
     event.preventDefault()
     event.stopPropagation()
   }
-  private search() {
-    const { query = '', subject = '', region = '', media = '' } = this.stop
-    return html`<text-field label="Word or name" hint="Type a fall, a river, a country, a rock or any other word" .value=${query}
-        @type=${(e: CustomEvent<string>) => this.narrow({ query: e.detail })} @keydown=${this.key}></text-field>
-      <choice-box label="Subject" .options=${subjectChoices} .value=${subject} hint="Keeps one subject" @choose=${(e: CustomEvent<Subject | ''>) => this.narrow({ subject: e.detail })}></choice-box>
-      <choice-box label="Place" .options=${placeChoices} .value=${region} hint="Keeps the falls of one part of the world" @choose=${(e: CustomEvent<Region | ''>) => this.narrow({ region: e.detail })}></choice-box>
-      <choice-box label="Pictures" .options=${mediaChoices} .value=${media} hint="Keeps articles with a working diagram, or with a scene in the simulator" @choose=${(e: CustomEvent<'diagram' | 'scene' | ''>) => this.narrow({ media: e.detail })}></choice-box>
-      <tool-key label="Clear" hint="Empties the box and shows every article" ?disabled=${!(query || subject || region || media)} @click=${() => this.narrow({ query: '', subject: '', region: '', media: '' })}></tool-key>`
+  private filters(total: number) {
+    const { query = '', scope = '', media = '', order = 'grouped' } = this.stop
+    return html`<div class="filters" role="search" aria-label="Encyclopedia">
+      <search-field label="Search articles" .value=${query}
+        hint="Searches titles, local names and article text"
+        @search-change=${(e: CustomEvent<string>) => this.narrow({ query: e.detail })} @keydown=${this.key}></search-field>
+      <select aria-label="Topic or place" @change=${(e: Event) => this.narrow({ scope: (e.currentTarget as HTMLSelectElement).value as Scope })}>
+        <option value="" ?selected=${!scope}>Topics &amp; places</option>
+        <optgroup label="Topics">
+          ${topics.map((id) => html`<option value=${id} ?selected=${id === scope}>${subjects[id].title}</option>`)}
+        </optgroup>
+        <optgroup label="Places">
+          ${places.map((id) => html`<option value=${id} ?selected=${id === scope}>${regions[id]}</option>`)}
+        </optgroup>
+      </select>
+      <select aria-label="Illustrations" @change=${(e: Event) => this.narrow({ media: (e.currentTarget as HTMLSelectElement).value as Required<Stop>['media'] })}>
+        <option value="" ?selected=${!media}>All media</option>
+        <option value="diagram" ?selected=${media === 'diagram'}>Diagrams</option>
+        <option value="scene" ?selected=${media === 'scene'}>Scenes</option>
+      </select>
+      <select aria-label="Order" @change=${(e: Event) => this.narrow({ order: (e.currentTarget as HTMLSelectElement).value as Order })}>
+        <option value="grouped" ?selected=${order === 'grouped'}>${query.trim() ? 'Ranked' : 'Grouped'}</option>
+        <option value="alphabetical" ?selected=${order === 'alphabetical'}>A–Z</option>
+      </select>
+      <span role="status">${total} ${total === 1 ? 'article' : 'articles'}</span>
+    </div>`
   }
   protected override render() {
-    const { found, stop } = this
-    const chosen = found.find(({ id }) => id === stop.chosen) ?? found[0]
-    const searching = stop.screen === 'find'
-    const items: ListItem[] = found.map(({ id, title, summary, subject, scenes, diagram }) => ({
-      id, title, note: summary, icon: subjectIcons[subject], marks: [...(diagram ? ['diagrams' as const] : []), ...(scenes?.length ? ['scene' as const] : [])],
-    }))
-    const { title, icon } = screens[searching ? 'find' : 'contents']
-    return html`<page-frame .icon=${icon} kicker=${searching ? 'Search the encyclopedia' : 'Every article, from A to Z'} .heading=${title}>
-      <div class="page">
-        <div class="ask">
-          ${searching ? html`<group-box label="Look for">${this.search()}</group-box>` : html`<option-set
-            label="Subject" .options=${subjectChoices} .value=${stop.subject ?? ''} @choose=${(e: CustomEvent<Subject | ''>) => this.narrow({ subject: e.detail })}
-          ></option-set>`}
-          <dl class="legend" aria-label="Marks in the list"><div><dt><pixel-icon name="diagrams"></pixel-icon></dt><dd>Has a working diagram</dd></div><div><dt><pixel-icon name="scene"></pixel-icon></dt><dd>Has a scene in the simulator</dd></div></dl>
+    const { query, scope, media, order, chosen, feature } = this.stop
+    const chapters = contents(query, scope, media, order)
+    const total = chapters.reduce((count, chapter) => count + chapter.articles.length, 0)
+    return html`${this.filters(total)}
+      <div class="body">
+        <outline-list label="Browse" .items=${sections} .current=${scope ?? ''}
+          @jump=${(e: CustomEvent<Scope>) => this.narrow({ scope: e.detail })}></outline-list>
+        <div class="results" @scroll=${rememberPlace} ?data-filtered=${!!(query || scope || media)}>
+          <div class="articles" @scroll=${rememberPlace}>
+            ${total ? html`<article-index .chapters=${chapters} .chosen=${chosen ?? ''}
+              @choose=${(e: CustomEvent<string>) => this.index?.select(e.detail)}
+              @mark=${(e: CustomEvent<string>) => this.amend({ chosen: e.detail })}
+              @open=${(e: CustomEvent<string>) => this.read(e.detail)}></article-index>`
+              : html`<p>No article matches.</p>
+                <button type="button" @click=${() => {
+                  this.narrow({ query: '', scope: '', media: '' })
+                  this.search?.focus()
+                }}>Clear search and filters</button>`}
+          </div>
+          <aside aria-label="Featured reading">
+            <featured-fall .index=${feature ?? 0} .renderer=${this.renderer} .preview=${this.preview}></featured-fall>
+            <section>
+              <h3>Further reading</h3>
+              <ul>${starts.map(([id, words]) => html`<li>${hotWords(words, id, (target) => emit(this, 'visit', target), entryOf(id)?.title)}</li>`)}</ul>
+            </section>
+          </aside>
         </div>
-        <div class="list">
-          ${searching ? '' : html`<letter-strip .letters=${new Set(found.map(letterOf))} @letter=${(e: CustomEvent<string>) => this.amend({ chosen: found.find((entry) => letterOf(entry) === e.detail)!.id })}></letter-strip>`}
-          <p role="status">${found.length === 1 ? '1 article' : `${found.length} articles`}</p>
-          <find-list
-            label="Articles" empty="No article matches. Try fewer words, or press Clear." .items=${items} .chosen=${chosen?.id ?? ''}
-            @choose=${(e: CustomEvent<string>) => this.amend({ chosen: e.detail })} @open=${(e: CustomEvent<string>) => emit(this, 'visit', e.detail)}
-          ></find-list>
-        </div>
-        <entry-card .entry=${chosen && entryOf(chosen.id)}></entry-card>
-      </div>
-    </page-frame>`
+      </div>`
   }
 }
 customElements.define('catalog-page', CatalogPage)

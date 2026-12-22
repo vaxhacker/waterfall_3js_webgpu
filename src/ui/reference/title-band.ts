@@ -1,13 +1,10 @@
 import { html, LitElement } from 'lit'
 import styles from '../styles/title-band.css'
-import type { IconName } from './pixel-icon'
-import './pixel-icon'
 
-/** The title of a page on its colored band, with a small line above it. */
+/** A page title and its optional subject. */
 export class TitleBand extends LitElement {
   static override styles = styles
-  static override properties = { icon: {}, kicker: {}, heading: {} }
-  declare icon?: IconName
+  static override properties = { kicker: {}, heading: {} }
   declare kicker: string
   declare heading: string
 
@@ -21,7 +18,6 @@ export class TitleBand extends LitElement {
   }
   protected override render() {
     return html`<header>
-      ${this.icon ? html`<pixel-icon .name=${this.icon}></pixel-icon>` : ''}
       <div>${this.kicker ? html`<span>${this.kicker}</span>` : ''}<h2 tabindex="-1">${this.heading}</h2></div>
     </header>`
   }

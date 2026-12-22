@@ -52,7 +52,7 @@ export class ScalePage extends BookPage {
     const most = Math.max(20, ...all.map((bar) => bar.high))
     const top = this.stop.top ?? start[measure]
     const tall = measure === 'height'
-    return html`<page-frame icon="scale" kicker="Falls side by side" heading="To scale">
+    return html`<page-frame heading="To scale">
       <div class="page">
         <div class="keys">
           <option-set

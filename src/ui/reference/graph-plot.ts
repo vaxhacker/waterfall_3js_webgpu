@@ -11,7 +11,7 @@ export interface Trace {
   values: readonly number[]
 }
 /** Line colors and dashes in order. Each line is also named at its end. */
-const pens = ['#000080', '#a01010', '#006000'] as const
+const pens = ['#075978', '#983517', '#13612e'] as const
 const dashes = ['', '7 4', '2 3'] as const
 const markers = ['M-3.4-3.4h6.8v6.8h-6.8z', 'M0-4.4L4.2 3.4H-4.2Z', 'M-4 0L0-4L4 0L0 4Z'] as const
 const box = { left: 38, right: 12, top: 10, bottom: 34, width: 420, height: 190 } as const
@@ -113,7 +113,7 @@ export class GraphPlot extends LitElement {
           viewBox=${`0 0 ${box.width} ${box.height}`}
           tabindex="0"
           role="slider"
-          data-hint="Point at the chart, or use the arrow keys, to read a value"
+          data-tip="Point at the chart, or use the arrow keys, to read a value"
           aria-label=${this.label}
           aria-valuemin="1"
           aria-valuemax=${xs.length}

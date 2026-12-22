@@ -7,7 +7,7 @@ export function hotWords(words: unknown, target: string, follow: (target: string
   return html`<a
     role="link"
     tabindex="0"
-    data-hint=${hint}
+    data-tip=${hint}
     @click=${() => follow(target)}
     @keydown=${(e: KeyboardEvent) => {
       if (e.key !== 'Enter') return

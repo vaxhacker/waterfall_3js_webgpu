@@ -1,8 +1,8 @@
-:host { display: block; width: 250px; color: #000; font: 12px/1.35 Arial, Helvetica, sans-serif; }
-section { padding: 3px; background: var(--desk-paper, silver); box-shadow: var(--desk-bevel), 4px 5px 0 #00000040; }
+:host { display: block; width: min(268px, 95%); box-shadow: 0 8px 22px #122d3120; border-radius: 6px; }
+section { padding: 16px; background: var(--book-paper); border: 1px solid var(--book-line); border-radius: inherit; }
 section:focus { outline: none; }
-b { display: block; padding: 3px 6px; color: #fff; background: #000080; }
-div { display: grid; gap: 10px; padding: 10px; }
+b { display: block; font: 600 20px/1.2 var(--book-serif); }
+div { display: grid; gap: 12px; padding-top: 14px; }
 tool-key { justify-self: end; }
 @media (forced-colors: active) {
   section { border: 2px solid CanvasText; }

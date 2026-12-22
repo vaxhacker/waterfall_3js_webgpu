@@ -40,23 +40,29 @@ export async function checkEncascada(page) {
     return el?.textContent.trim() || el?.getAttribute('aria-label') || el?.localName
   })
   try {
-    // Home, and what the simulator is asked for.
-    await heading('An encyclopedia of waterfalls').waitFor()
-    assert.equal(await key('Home').getAttribute('aria-current'), 'page')
+    // Opening Contents leaves every article one click away.
+    const list = book.locator('article-index')
+    const articles = list.getByRole('link')
+    const byId = (id) => list.locator(`[data-id="${id}"]`)
+    const browse = book.getByRole('navigation', { name: 'Browse' })
+    const order = book.getByRole('combobox', { name: 'Order' })
+    const media = book.getByRole('combobox', { name: 'Illustrations' })
+    await list.getByRole('heading', { name: /How falls work/ }).waitFor()
+    assert.equal(await key('Contents').getAttribute('aria-current'), 'page')
     assert.ok(await key('Back').isDisabled() && await key('Forward').isDisabled())
     await book.locator('scene-thumb').first().waitFor()
     await page.waitForFunction(() => document.querySelector('#book-test').signals.some(([type]) => type === 'scene-picture'))
     assert.deepEqual(await requests(), [], 'opening the book asks the simulator for nothing but a picture')
 
     // Find by a local name, with the keyboard alone, and come back to it.
-    await key('Find').click()
-    const field = book.getByRole('textbox', { name: 'Word or name' })
-    assert.ok(await field.evaluate((el) => el.matches(':focus')), 'Find puts the caret in its box')
+    await key('Contents').click()
+    const field = book.getByRole('searchbox', { name: 'Search articles' })
+    assert.ok(await field.evaluate((el) => el.matches(':focus')), 'Contents puts the caret in its box')
     await field.pressSequentially('mosi oa tunya')
-    const list = book.getByRole('listbox', { name: 'Articles' })
-    await list.getByRole('option', { name: 'Victoria Falls', selected: true }).waitFor()
+    assert.equal(await articles.first().getAttribute('aria-label'), 'Victoria Falls')
     await field.press('Enter')
     await heading('Victoria Falls').waitFor()
+    await book.locator('title-band h2:focus').waitFor()
     assert.equal(await focused(), 'Victoria Falls', 'the new article is read out')
     await key('Back').click()
     assert.equal(await field.inputValue(), 'mosi oa tunya')
@@ -72,18 +78,64 @@ export async function checkEncascada(page) {
     await field.fill('kaieteur')
     await field.dispatchEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true, composed: true })
     assert.equal(await field.inputValue(), 'kaieteur', 'IME confirmation must not open an article')
-    await book.getByRole('button', { name: 'Clear', exact: true }).click()
+
+    // The focused link disappears before the next frame. Immediate Back must
+    // stay inside the reader, even when the heading is still being built.
+    const rapid = await field.evaluate(async el => {
+      const book = document.querySelector('#book-test')
+      const send = (target, key, altKey = false) => target.dispatchEvent(
+        new KeyboardEvent('keydown', { key, altKey, bubbles: true, composed: true, cancelable: true }))
+      send(el, 'Enter')
+      await book.updateComplete
+      const opened = book.stop.screen
+      let active = document.activeElement
+      while (active.shadowRoot?.activeElement) active = active.shadowRoot.activeElement
+      send(active, 'ArrowLeft', true)
+      await book.updateComplete
+      return [opened, book.stop.screen]
+    })
+    assert.deepEqual(rapid, ['article', 'contents'])
+    await byId('kaieteur').and(page.locator(':focus')).waitFor()
+    await book.getByRole('button', { name: 'Clear search', exact: true }).click()
     const count = Number((await book.getByRole('status').textContent()).split(' ')[0])
     assert.ok(count > 80, `${count} articles`)
 
-    // Contents: letters, arrows and Enter.
-    await key('Contents').click()
-    await book.getByRole('button', { name: /^K/ }).click()
-    await list.focus()
-    await list.press('ArrowDown')
-    const name = await list.getByRole('option', { selected: true }).textContent()
-    await list.press('Enter')
-    await heading(name.trim()).waitFor()
+    assert.equal(await articles.count(), count)
+    assert.equal(await list.getByRole('heading').count(), 10)
+    await browse.getByRole('button', { name: 'South America' }).click()
+    await byId('kaieteur').click()
+    await heading('Kaieteur Falls').waitFor()
+    await key('Back').click()
+    assert.equal(await browse.getByRole('button', { name: 'South America' }).getAttribute('aria-current'), 'location')
+    assert.equal(await byId('victoria').count(), 0)
+    await browse.getByRole('button', { name: 'All articles' }).click()
+    await media.selectOption('diagram')
+    assert.equal(await articles.count(), await page.evaluate(() => window.model.entries.filter(e => e.diagram).length))
+    for (const id of Object.values(models)) await byId(id).waitFor()
+    await media.selectOption('scene')
+    assert.equal(await articles.count(), await page.evaluate(() => window.model.entries.filter(e => e.scenes?.length).length))
+    await media.selectOption('')
+
+    // Optional A–Z, initials and arrow keys still work without a letter bar.
+    await order.selectOption('alphabetical')
+    assert.equal(await articles.count(), count)
+    await field.press('ArrowDown')
+    const current = list.locator('[role=link]:focus')
+    const title = () => current.getAttribute('aria-label')
+    assert.match(await title(), /^A/)
+    await current.press('k')
+    const firstK = await title()
+    assert.match(firstK, /^K/)
+    await current.press('ArrowDown')
+    const name = await title()
+    assert.notEqual(firstK, name)
+    await current.press('Enter')
+    await heading(name).waitFor()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await current.waitFor()
+    assert.equal(await title(), name)
+    assert.equal(await order.inputValue(), 'alphabetical')
+    assert.ok(await book.evaluate(el => el.page.place) > 100, 'the index kept its scroll position')
 
     // An article: its outline, its links and its picture box.
     await open('kaieteur')
@@ -153,7 +205,7 @@ async function checkScreens(page, book, key, heading) {
   const falls = book.getByRole('listbox', { name: 'Falls on the map' })
   const chosen = (list) => list.getByRole('option', { selected: true })
   await falls.getByRole('option', { name: 'Gullfoss' }).click()
-  await book.locator('entry-card').getByText('Gullfoss').first().waitFor()
+  await book.locator('entry-card').getByRole('link', { name: 'Gullfoss' }).waitFor()
   await book.getByRole('combobox', { name: 'Show' }).selectOption({ label: 'Oceania' })
   assert.ok((await falls.getByRole('option').count()) < 6)
   const pins = await map.evaluate(el => el.pins.map(pin => pin.name).sort())
@@ -403,13 +455,38 @@ async function checkPhone(page, book, open) {
     })
     assert.deepEqual(wide, [], name)
   }
-  for (const name of ['Home', 'Find', 'Contents', 'Atlas', 'To scale', 'Timeline', 'Diagrams']) {
+  await key(book, 'Contents').click()
+  const scope = book.getByRole('combobox', { name: 'Topic or place' })
+  const article = (name) => book.locator('article-index').getByRole('link', { name, exact: true })
+  const cover = book.locator('featured-fall')
+  await cover.getByRole('button', { name: 'Next picture' }).click()
+  await cover.getByRole('link', { name: 'Gullfoss' }).waitFor()
+  assert.ok((await article('Falling water').boundingBox()).y < 340)
+  await scope.selectOption('south-america')
+  await article('Kaieteur Falls').click()
+  await key(book, 'Back').click()
+  assert.equal(await scope.inputValue(), 'south-america')
+  await cover.getByRole('link', { name: 'Gullfoss' }).waitFor()
+  await book.getByRole('searchbox').fill('mosi oa tunya')
+  await book.getByRole('button', { name: 'Clear search and filters' }).click()
+  assert.equal(await scope.inputValue(), '')
+  assert.equal(await book.getByRole('searchbox').inputValue(), '')
+  await article('Victoria Falls').waitFor()
+  for (const name of ['Contents', 'Atlas', 'To scale', 'Timeline', 'Diagrams']) {
     await key(book, name).click()
     await fits(name)
   }
   for (const id of ['kaieteur', ...Object.values(models)]) {
     await open(id)
     await fits(id)
+    if (id === 'seasons') {
+      const ticks = await book.locator('play-strip .ticks span').evaluateAll(nodes => nodes.map(node => {
+        const { left, right } = node.getBoundingClientRect()
+        return { left, right }
+      }))
+      assert.equal(ticks.length, 12)
+      assert.ok(ticks.every((tick, i) => i === 0 || tick.left > ticks[i - 1].right), 'month labels must never overlap')
+    }
     const note = book.locator('plate-frame .print')
     if (!(await note.count())) continue
     const [{ y, height }, caption] = [await note.boundingBox(), await book.locator('plate-frame [slot="caption"]').boundingBox()]

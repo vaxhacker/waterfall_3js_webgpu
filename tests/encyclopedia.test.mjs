@@ -7,6 +7,7 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/encyclopedia/entry'
       export * from './src/encyclopedia/index'
+      export { contents, topics, places } from './src/encyclopedia/contents'
       export { find, letterOf } from './src/encyclopedia/search'
       export { written, earth } from './src/encyclopedia/timeline'
       export { coasts } from './src/encyclopedia/land'
@@ -28,7 +29,7 @@ const { outputFiles } = await build({
 const {
   entries, falls, entryOf, isFall, low, high, feet, sayLength, sayFlow, sayFigure,
   subjects, regions, diagrams, formulaNames,
-  find, letterOf, written, earth, coasts, workedFor, leapOf,
+  contents, topics, places, find, letterOf, written, earth, coasts, workedFor, leapOf,
   controls, presets, appDirectory, splitLinks, plainText, Trail, project, mapWidth, mapHeight,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -246,4 +247,31 @@ test('the way back remembers each stop', () => {
   trail.back()
   assert.equal(trail.current.id, 'niagara', 'the oldest stops are let go')
   assert.equal(trail.behind, undefined)
+})
+
+test('grouped Contents partitions all articles, preserving the author and regional reading orders', () => {
+  const groups = contents()
+  const ordered = groups.flatMap(group => group.articles)
+  assert.equal(ordered.length, entries.length)
+  assert.deepEqual(new Set(ordered), new Set(entries))
+  assert.deepEqual(groups.map(group => group.title), [subjects.water.title, subjects.rock.title, ...Object.values(regions)])
+  assert.equal(ordered[0].id, 'falling')
+  assert.deepEqual(contents('', '', '', 'alphabetical')[0].articles, entries)
+  for (const scope of [...topics, ...places]) {
+    const match = entries.filter(entry => entry.subject === scope || entry.region === scope)
+    for (const media of ['', 'diagram', 'scene']) {
+      const filtered = match.filter(e => !media || (media === 'diagram' ? e.diagram : e.scenes?.length))
+      assert.deepEqual(contents('', scope, media, 'alphabetical').flatMap(g => g.articles), filtered)
+      assert.deepEqual(new Set(contents('', scope, media).flatMap(g => g.articles)), new Set(filtered))
+    }
+  }
+})
+
+test('search returns the best article first even when its place is far down the index', () => {
+  for (const query of ['Mosi oa Tunya', 'bow', 'Vøringsfossen', 'Guyana', 'basalt']) {
+    assert.deepEqual(contents(query).flatMap(group => group.articles), find(entries, query))
+  }
+  assert.equal(contents('mosi oa tunya')[0].articles[0].id, 'victoria')
+  assert.deepEqual(contents('mosi oa tunya', 'europe'), [])
+  assert.deepEqual(contents('xylophone'), [])
 })

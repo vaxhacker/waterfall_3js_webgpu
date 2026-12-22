@@ -35,7 +35,6 @@ export class MediaBox extends LitElement {
   protected override render() {
     return html`<figure>
       <div class="picture"><slot></slot></div>
-      <figcaption><b>${this.label}</b>${this.caption ? html` ${this.caption}` : ''}</figcaption>
       <div class="keys">
         ${this.plays ? html`<tool-key compact icon=${this.playing ? 'pause' : 'play'} label=${this.playing ? 'Pause' : 'Play'} hint=${this.playing ? 'Holds the picture still' : 'Sets the picture moving'} @click=${() => emit(this, 'play', !this.playing)}></tool-key>` : ''}
         ${this.enlarges ? html`<tool-key compact icon="enlarge" label="Enlarge" hint="Opens the picture at full size" @click=${() => emit(this, 'enlarge', null)}></tool-key>` : ''}
@@ -46,6 +45,7 @@ export class MediaBox extends LitElement {
           <tool-key compact icon="forward" label="Next picture" hint="Shows the next picture" @click=${() => this.turn(1)}></tool-key>
         </span>` : ''}
       </div>
+      <figcaption><slot name="heading"><b>${this.label}</b></slot>${this.caption ? html`<span> ${this.caption}</span>` : ''}</figcaption>
     </figure>`
   }
 }

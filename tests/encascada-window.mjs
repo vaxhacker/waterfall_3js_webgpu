@@ -1,5 +1,14 @@
 import assert from 'node:assert/strict'
 
+async function sizeBook(page, app, width, height) {
+  // Keep the production window and keyboard handler, with a small main
+  // framebuffer for the software adapter. The preview is a real GPU canvas.
+  await app.evaluate(el => {
+    el.shadowRoot.querySelector('canvas').style.cssText = 'width:25vw;height:25vh;transform:scale(4);transform-origin:top left'
+  })
+  await page.setViewportSize({ width, height })
+}
+
 /** Exercise the complete route through the same window and controller used by
  * the Apps menu. The simulated waterfall stays paused during the checks. */
 export async function checkBookWindow(page) {
@@ -12,25 +21,41 @@ export async function checkBookWindow(page) {
   }
   const nav = name => book.getByRole('navigation', { name: 'Encyclopedia' }).getByRole('button', { name, exact: true })
   const article = async (query, name) => {
-    await nav('Find').click()
-    const field = book.getByRole('textbox', { name: 'Word or name' })
+    await nav('Contents').click()
+    const field = book.getByRole('searchbox', { name: 'Search articles' })
     await field.fill(query)
-    await book.getByRole('option', { name, selected: true }).waitFor()
+    await book.locator('article-index').getByRole('link', { name, exact: true }).waitFor()
     await field.press('Enter')
     await book.getByRole('heading', { level: 2, name }).waitFor()
   }
   const scene = () => app.evaluate(el => JSON.stringify([el.lab.index, el.editable]))
   const origin = () => app.evaluate(el => JSON.stringify([el.lab.index, el.loadedScene]))
-  // Keep the production window and keyboard handler, with a small main
-  // framebuffer for the software adapter. The preview is a real GPU canvas.
-  await app.evaluate(el => {
-    el.shadowRoot.querySelector('canvas').style.cssText = 'width:25vw;height:25vh;transform:scale(4);transform-origin:top left'
-  })
-  await page.setViewportSize({ width: 1100, height: 760 })
+  await sizeBook(page, app, 1100, 760)
   await app.evaluate(el => el.change(new CustomEvent('tune', { detail: { flow: 9.5 } })))
   const initial = await scene()
   await open()
+  // Contents uses a real still. Only an explicit Play should borrow the GPU stage.
+  const cover = book.locator('featured-fall')
+  await cover.locator('scene-thumb img').waitFor({ timeout: 90000 })
+  assert.equal(await cover.locator('live-scene canvas').count(), 0)
+  await page.mouse.move(0, 0)
+  await box.screenshot({ path: '.cache/encascada-contents.png', timeout: 90000 })
+  assert.equal(await scene(), initial)
+  const reopenAt = async (position) => {
+    await book.evaluate((el, top) => {
+      el.page.place = top
+      return new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    }, position)
+    assert.equal(await book.evaluate(el => el.page.place), position)
+    await box.getByRole('button', { name: 'Close Encascada' }).click()
+    await box.waitFor({ state: 'detached' })
+    await open()
+    await page.waitForFunction(({ el, top }) => Math.abs(el.page?.place - top) < 2,
+      { el: await book.elementHandle(), top: position })
+  }
+  await reopenAt(2048)
   await article('kaieteur', 'Kaieteur Falls')
+  await reopenAt(701)
   await book.locator('article-page article > p').first().click()
   await page.keyboard.press('ArrowRight')
   assert.equal(await scene(), initial, 'reading must keep the current edits')
@@ -92,4 +117,45 @@ export async function checkBookWindow(page) {
   await explorer.getByRole('button', { name: 'Reset all' }).click()
   assert.equal(await scene(), beforeEdit, 'reset restores the angle chosen in the diagram')
   console.log('Article focus, animation, fold, scene load, search and Explorer reset passed')
+}
+
+/** The downloaded edition must reach the same articles and diagram code
+ * without the hosted module or a populated browser cache. */
+export async function checkBookOffline(browser, url) {
+  const page = await browser.newPage({ viewport: { width: 384, height: 216 }, offline: true })
+  const errors = []
+  page.on('pageerror', e => errors.push(e.message))
+  page.setDefaultTimeout(120000)
+  try {
+    await page.goto(url)
+    const app = page.locator('cascade-lab')
+    await app.evaluate(el => { el.lab.sim.paused = true })
+    await page.waitForFunction(() => {
+      const el = document.querySelector('cascade-lab')
+      return el?.error || el?.lab.ready
+    })
+    assert.ok(!await app.evaluate(el => el.error))
+    await sizeBook(page, app, 1280, 800)
+    await app.evaluate(el => el.openInstrument('encascada'))
+    const box = app.locator('studio-window#encascada')
+    const book = box.locator('encascada-book')
+    const index = book.locator('article-index')
+    await index.getByRole('link').first().waitFor()
+    assert.equal(await index.getByRole('link').count(), 83)
+    await book.locator('featured-fall scene-thumb img').waitFor()
+    await page.mouse.move(0, 0)
+    await box.screenshot({ path: '.cache/encascada-offline.png' })
+    await book.getByRole('searchbox', { name: 'Search articles' }).fill('Mosi-oa-Tunya')
+    await index.getByRole('link', { name: 'Victoria Falls', exact: true }).click()
+    await book.getByRole('heading', { level: 2, name: 'Victoria Falls' }).waitFor()
+    await page.keyboard.press('Alt+ArrowLeft')
+    await index.getByRole('link', { name: 'Victoria Falls', exact: true }).waitFor()
+    await book.getByRole('button', { name: 'Diagrams', exact: true }).click()
+    await book.locator('diagrams-page').getByText('The bow in the spray', { exact: true }).click()
+    await book.locator('bow-model').waitFor()
+    assert.deepEqual(errors, [])
+    console.log('Offline Contents, Victoria Falls by local name, history and rainbow diagram passed')
+  } finally {
+    await page.close()
+  }
 }

@@ -286,7 +286,7 @@ export class WorldMap extends LitElement {
     return html`<canvas
       role=${this.fixed ? 'img' : 'group'} aria-roledescription=${this.fixed ? nothing : 'map'} aria-label=${this.label} tabindex=${this.fixed ? nothing : 0}
       aria-description=${this.fixed ? nothing : 'Arrow keys move the map. Plus and minus change its size.'}
-      data-hint=${this.fixed ? '' : 'Drag to move the map. Use the wheel, or plus and minus, to come closer. Click a pin to choose it'}
+      data-tip=${this.fixed ? '' : 'Drag to move the map. Use the wheel, or plus and minus, to come closer. Click a pin to choose it'}
       @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up} @pointerleave=${this.leave}
       @dblclick=${(e: MouseEvent) => !this.fixed && this.near(e) && emit(this, 'open', this.near(e))}
       @wheel=${{ handleEvent: this.wheel, passive: false }} @keydown=${this.key}

@@ -1,12 +1,5 @@
-:host { display: block; min-width: 0; color: #000; font: 12px/1.25 Arial, Helvetica, sans-serif; }
+:host { display: block; min-width: 0; font: 13px/1.4 var(--book-sans); }
 dl { display: grid; gap: 4px; margin: 0; }
-div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(92px, auto); align-items: center; gap: 8px; }
-dd {
-  margin: 0;
-  padding: 3px 6px 2px;
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  background: var(--desk-field-bg, #fff);
-  box-shadow: var(--desk-field);
-}
+div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 8px; }
+dt { color: var(--book-muted); }
+dd { margin: 0; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; font-weight: 600; }

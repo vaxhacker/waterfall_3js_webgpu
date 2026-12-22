@@ -1,5 +1,5 @@
-import type { Region, Subject } from '../../encyclopedia/entry'
-import type { IconName } from '../reference/pixel-icon'
+import type { Order, Scope } from '../../encyclopedia/contents'
+import type { Region } from '../../encyclopedia/entry'
 
 export const measures = {
   height: { label: 'Height', unit: 'm', hint: 'From the lip to the foot, all steps together' },
@@ -16,14 +16,12 @@ export type Era = keyof typeof eras
 
 /** The places the top bar leads to. */
 export const screens = {
-  home: { title: 'Home', icon: 'home', hint: 'Shows the subjects and a few places to start' },
-  find: { title: 'Find', icon: 'find', hint: 'Searches every article by word, subject, place and picture' },
-  contents: { title: 'Contents', icon: 'contents', hint: 'Lists every article from A to Z' },
-  atlas: { title: 'Atlas', icon: 'atlas', hint: 'Shows the falls on a map of the world' },
-  scale: { title: 'To scale', icon: 'scale', hint: 'Stands the falls side by side at one scale' },
-  timeline: { title: 'Timeline', icon: 'timeline', hint: 'Puts the story of the falls in order' },
-  diagrams: { title: 'Diagrams', icon: 'diagrams', hint: 'Opens the working diagrams' },
-} as const satisfies Record<string, { title: string; icon: IconName; hint: string }>
+  contents: { title: 'Contents', hint: 'Browse by subject or place, or search every article' },
+  atlas: { title: 'Atlas', hint: 'Shows the falls on a map of the world' },
+  scale: { title: 'To scale', hint: 'Stands the falls side by side at one scale' },
+  timeline: { title: 'Timeline', hint: 'Puts the story of the falls in order' },
+  diagrams: { title: 'Diagrams', hint: 'Opens the working diagrams' },
+} as const satisfies Record<string, { title: string; hint: string }>
 export type Screen = keyof typeof screens
 
 /** One place a reader has been, and what was chosen there. */
@@ -34,7 +32,9 @@ export interface Stop {
   /** The item the bar, pin or column is on. */
   chosen?: string
   query?: string
-  subject?: Subject | ''
+  scope?: Scope
+  order?: Order
+  feature?: number
   region?: Region | ''
   media?: 'diagram' | 'scene' | ''
   measure?: Measure

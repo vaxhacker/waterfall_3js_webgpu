@@ -22,7 +22,7 @@ export class ChoiceBox extends LitElement {
   }
   protected override render() {
     return html`<label><span>${this.label}</span>
-      <select .value=${live(this.value)} aria-description=${this.hint} data-hint=${this.hint} @change=${(e: Event) => emit(this, 'choose', (e.currentTarget as HTMLSelectElement).value)}>
+      <select .value=${live(this.value)} aria-description=${this.hint} data-tip=${this.hint} @change=${(e: Event) => emit(this, 'choose', (e.currentTarget as HTMLSelectElement).value)}>
         ${this.options.map(({ id, label }) => html`<option value=${id} ?selected=${id === this.value}>${label}</option>`)}
       </select>
     </label>`

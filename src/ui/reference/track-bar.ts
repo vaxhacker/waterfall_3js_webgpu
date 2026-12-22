@@ -58,7 +58,7 @@ export class TrackBar extends LitElement {
           .value=${String(this.value)}
           aria-valuetext=${this.text}
           aria-description=${this.hint}
-          data-hint=${this.hint}
+          data-tip=${this.hint}
           @input=${(e: Event) => emit(this, 'adjust', (e.currentTarget as HTMLInputElement).valueAsNumber)}
         />
         <div class="ticks" aria-hidden="true">

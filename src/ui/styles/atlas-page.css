@@ -1,12 +1,12 @@
-:host { display: block; min-width: 0; min-height: 0; height: 100%; color: #000; font: 12px/1.35 Arial, Helvetica, sans-serif; }
-.page { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 12px; min-height: 0; padding: 10px; }
+:host { display: block; min-width: 0; min-height: 0; height: 100%; color: var(--book-ink); font: 13px/1.35 var(--book-sans); }
+.page { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 12px; min-height: 0; padding: 0 var(--book-gutter) var(--book-gutter); }
 .map, .list { display: grid; gap: 8px; min-width: 0; min-height: 0; }
 .map { grid-template-rows: minmax(0, 1fr) auto; }
 .list { grid-template-rows: minmax(110px, 1fr) minmax(0, auto); }
 .keys { display: flex; flex-wrap: wrap; align-items: end; gap: 6px; }
 choice-box { width: 170px; }
-small { margin-left: auto; font-size: 11px; color: #303030; }
-entry-card { max-height: 320px; overflow: auto; padding: 10px; background: #fffdf2; box-shadow: var(--desk-field); }
+small { margin-left: auto; font-size: 11px; color: var(--book-muted); }
+entry-card { max-height: 320px; overflow: auto; padding: 10px; background: var(--book-page); box-shadow: var(--desk-field); }
 @container book (max-width: 860px) {
   .page { grid-template-columns: minmax(0, 1fr) 230px; }
 }

@@ -173,12 +173,12 @@ export class ScaleBars extends LitElement {
       <div class="marks" aria-hidden="true">${roundMarks(this.top).map(({ at: value, label }) => html`<span style=${`--at:${value / this.top}`}>${label}</span>`)}<b>${this.unit}</b></div>
       <div
         class="strip" tabindex="0" role="listbox" aria-orientation="horizontal" aria-label=${this.label} aria-activedescendant=${at < 0 ? '' : `bar-${at}`}
-        data-hint="Click a column, or use the arrow keys, to choose it. Enter opens its article"
+        data-tip="Click a column, or use the arrow keys, to choose it. Enter opens its article"
         @scroll=${this.slide} @keydown=${(e: KeyboardEvent) => rollKey(this, e, bars.map(({ id }) => id), chosen)}
       ><div class="roll" role="presentation" style=${`width:${bars.length * pitch}px`}>
         <canvas aria-hidden="true"></canvas>
         ${bars.map(({ id, name, text }, i) => html`<div
-          id=${`bar-${i}`} role="option" aria-selected=${id === chosen} style=${`left:${i * pitch}px`} data-hint=${`${name}, ${text}`}
+          id=${`bar-${i}`} role="option" aria-selected=${id === chosen} style=${`left:${i * pitch}px`} data-tip=${`${name}, ${text}`}
           @click=${() => id !== chosen && emit(this, 'choose', id)} @dblclick=${() => emit(this, 'open', id)}
         ><span>${name}</span><small>${text}</small></div>`)}
       </div></div>

@@ -10,7 +10,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Campfire and the field guide](reviews/FIELD-GUIDE-32.md). Search 70 apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
 
-- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Look up 65 real falls by name, place, map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
+- [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Browse Contents by topic or region, search by local name or sort by title. Look up 65 real falls by map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
 
 - [x] [Waterline in GR1PH4ND](reviews/WATERLINE-23.md). Dive, rise, look back through the moving surface or repeat a crossing. The shot shares the pool stage with the flood and tides. The glass dries and the listener follows the position of the lens.
 

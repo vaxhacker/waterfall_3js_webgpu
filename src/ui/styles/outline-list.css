@@ -1,34 +1,20 @@
-:host { display: block; min-width: 0; min-height: 0; color: #000; font: 12px/1.3 Arial, Helvetica, sans-serif; }
-nav { display: flex; flex-direction: column; height: 100%; gap: 4px; }
-nav > b { padding: 2px 2px 0; }
-ul {
-  flex: 1;
-  min-height: 0;
-  margin: 0;
-  padding: 4px;
-  overflow: auto;
-  list-style: none;
-  background: #fff;
-  box-shadow: var(--desk-field);
-}
+:host { display: block; min-width: 0; min-height: 0; color: var(--book-ink); }
+nav { display: flex; flex-direction: column; height: 100%; gap: 8px; }
+nav > b { padding-left: 10px; font: 600 17px/1.4 var(--book-serif); }
+ul { min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; }
 button {
-  appearance: none;
-  display: block;
+  box-sizing: border-box;
   width: 100%;
-  min-height: 22px;
-  padding: 3px 6px;
-  border: 0;
   text-align: left;
-  font: inherit;
-  color: inherit;
-  background: none;
+  border: none;
+  border-left: 2px solid transparent;
+  padding: 8px 6px 8px 9px;
+  background: transparent;
+  font: 550 13px/1.35 var(--book-sans);
+  color: var(--book-ink);
   cursor: pointer;
+  outline-offset: -2px;
 }
-.sub button { padding-left: 18px; }
-li:not(.sub) button { font-weight: 700; }
-button:hover { color: #0000c0; text-decoration: underline; }
-button[aria-current="location"] { color: #fff; background: #000080; text-decoration: none; }
-:focus-visible { outline: 1px dotted currentColor; outline-offset: -2px; }
-@media (forced-colors: active) {
-  button[aria-current="location"] { outline: 2px solid Highlight; outline-offset: -2px; }
-}
+.sub button { padding-left: 20px; color: var(--book-muted); font-weight: 450; }
+button:hover { color: var(--book-accent); background: var(--book-page); }
+button[aria-current="location"] { background: var(--book-tint); color: var(--book-accent); border-color: currentColor; }

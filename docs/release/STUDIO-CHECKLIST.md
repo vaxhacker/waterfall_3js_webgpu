@@ -6,6 +6,19 @@ This tracks the work in progress. A check marks the named result. Release and ha
 
 [Latest playtest](CHANGES.md) · [What remains for 1.4](#next-in-testing) · [Release checks](RELEASE-CHECKLIST.md) · [1.5 and 1.6](#remaining-work-by-release)
 
+## Preview 35 · Encascada reading and navigation
+
+- [x] Combine the opening page, full-text search and Contents. Keep A–Z as an option, the five featured scenes and all eight diagrams.
+- [x] Check every topic and place with both media filters. Each of the 83 articles appears once in the default order.
+- [x] Open titles directly. Restore the title, search, filters and scroll position with Back. Test Back before the new heading renders.
+- [x] Inspect every article at five viewport sizes and two text scales in Chromium. Check the month labels, controls and diagram captions at 320 px.
+- [x] Sweep 20 browser sizes across all five sections. Check that closing and reopening the window restores both a scrolled Contents list and a scrolled article. These are Chromium viewport checks.
+- [x] Pass 647 studio, 585 world and 91 simulation tests with no skips. Run the interface checks, all 344 toolbar layouts and the 589 catalog links.
+- [x] Check the production bundle. The book is 173,075 bytes compressed, down 3,811 bytes from Preview 34. Startup JavaScript grew by 140 bytes. Both measurements use Node gzip and exclude the unchanged terrain worker.
+- [x] In Chrome with software WebGPU and a 24 Mbps connection profile, check cold and cached startup. The book loaded once, only on opening. Play Kaieteur Falls, open both libraries, fold the window, load the scene, then send a sun angle from the rainbow diagram to the scene and reset an edit in Explorer.
+- [x] Start the standalone HTML in a fresh offline Chrome context. Check all 83 titles, find Victoria Falls by its local name, return to the results and open the rainbow diagram.
+- [ ] Verify the release on GitHub Pages against the tested files.
+
 ## Preview 34 · Explorer and Encascada · published
 
 - [x] Rename the settings window to [Explorer](../PARAMETERS.md#explorer). Check all 1,171 Simulation settings in Chrome. The folders show 1,119 directly and 52 open the relevant editor.

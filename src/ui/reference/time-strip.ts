@@ -66,7 +66,7 @@ export class TimeStrip extends LitElement {
     this.resize.disconnect()
   }
   protected override updated(changed: PropertyValues) {
-    if (changed.has('chosen') || changed.has('moments')) rollTo(this.renderRoot.querySelector('.strip')!, this.renderRoot.querySelector('[aria-selected="true"]'))
+    if (changed.has('chosen') || changed.has('moments') || changed.has('width')) rollTo(this.renderRoot.querySelector('.strip')!, this.renderRoot.querySelector('[aria-selected="true"]'))
   }
   protected override render() {
     const { moments, marks, chosen } = this
@@ -83,7 +83,7 @@ export class TimeStrip extends LitElement {
     const at = moments.findIndex(({ id }) => id === chosen)
     return html`<div
       class="strip" tabindex="0" role="listbox" aria-orientation="horizontal" aria-label=${this.label} aria-activedescendant=${at < 0 ? '' : `moment-${at}`}
-      data-hint="Click a date, or use the arrow keys, to choose it. Enter opens its article"
+      data-tip="Click a date, or use the arrow keys, to choose it. Enter opens its article"
       @keydown=${(e: KeyboardEvent) => rollKey(this, e, moments.map(({ id }) => id), chosen)}
     ><div class="roll" role="presentation" style=${`width:${total}px;height:${deep + 40}px`}>
       <svg viewBox=${`0 0 ${total} ${deep + 40}`} aria-hidden="true">
@@ -93,7 +93,7 @@ export class TimeStrip extends LitElement {
         ${moments.map(({ at: when, id }) => svg`<path class=${id === chosen ? 'spot chosen' : 'spot'} d=${`M${x(when) - 3.5} ${deep + 4}h7l-3.5 6z`} />`)}
       </svg>
       ${moments.map(({ id, at: when, when: date, title }, i) => html`<div
-        id=${`moment-${i}`} role="option" aria-selected=${id === chosen} data-hint=${title}
+        id=${`moment-${i}`} role="option" aria-selected=${id === chosen} data-tip=${title}
         style=${`left:${x(when)}px;top:${(most - 1 - rows![i]!) * row + 4}px;width:${card}px`}
         @click=${() => id !== chosen && emit(this, 'choose', id)} @dblclick=${() => emit(this, 'open', id)}
       ><b>${date}</b> <span>${title}</span></div>`)}

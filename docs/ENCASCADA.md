@@ -1,21 +1,29 @@
 # Encascada
 
-Open **Apps → Encascada** to read about waterfalls beside the running simulation. It holds 83 articles: 65 real falls, and 18 on how waterfalls form and work. Eight diagrams can be worked by hand. Reading, searching and dragging a diagram never change your scene.
+Open **Apps → Encascada**. The book covers 65 waterfalls and 18 topics in physics and geology. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
+
+![Encascada Contents with the topics and regions, the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 
 ## Look something up
 
-| Key | Use it to |
+**Contents** opens first. Pick **How falls work**, **How falls form** or one of eight regions. On a narrow screen, the same choices are under **Topics & places**. Select a title once to read it.
+
+Search by name, river, location or a word from the article. Try **Mosi-oa-Tunya** to find Victoria Falls. Press **Enter** for the top match. With a title focused, use the arrow keys or type an initial to move through the list. Choose **A–Z** in the order menu for alphabetical browsing.
+
+**All media** can narrow the list to articles with diagrams or simulator scenes. The **Diagrams** tab takes you straight to the eight models.
+
+| View | Use it to |
 | --- | --- |
-| **Find** | Type a fall, a river, a country, a rock or any other word. Older and local names work too. Try **Mosi-oa-Tunya** or **tepui**. Narrow the list by subject, place, or articles with a diagram or a scene. |
-| **Contents** | Go through every title from A to Z. |
 | **Atlas** | Pick a fall on a map of the world. Drag the map, scroll to zoom or choose a continent. |
 | **To scale** | Line the falls up by height, width or flow. Pale rock at the top of a column marks what sources disagree about. |
 | **Timeline** | Follow the falls from 1541 on, or their rock and ice from the 2.5-billion-year-old stone of Jog Falls onward. |
 | **Back** and **Forward** | Retrace your steps, with your search and your place on the page kept. **Alt+←** and **Alt+→** do the same. |
 
-Blue words lead to another article, a scene or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
+Links in the text lead to another article, a scene or a control. **Options** sets the size of the text and holds the pictures still. Closing the window keeps your place until you reload the page.
 
 ## Work a diagram
+
+![The eight working diagrams in Encascada](reviews/studio-35/diagrams.png)
 
 Drag the grip on a picture, move a slider or press **Play**. The figures and the graph follow. Point at a number on the picture, or Tab to it, to read what that part is. **Table** lists the values behind a graph.
 
@@ -40,7 +48,7 @@ All 20 [World falls](GUIDE.md#world-falls) have an article. Each one says what t
 
 ## Move the sun from the book to the scene
 
-1. In **Find**, type **The bow in the spray** and open the article. Drag the sun down to **12°**. Watch the top of the rainbow rise to about **30°**. The diagram leaves your current scene alone.
+1. Open **Diagrams → The bow in the spray**. Drag the sun down to **12°**. Watch the top of the rainbow rise to about **30°**. The diagram leaves your current scene alone.
 2. Under **See it on the set**, choose **The Sun at Your Back**. This loads the scene at **12°**. The diagram goes down to the horizon. The simulator’s lowest setting is **4°**.
 3. Close the book and press **Y** for [Explorer](PARAMETERS.md#explorer). Search for **Height of the sun**. **Sun elevation** reads **12°**. Drag it to **24°**. Try changing **Flow rate** too.
 4. Clear the search and select **Changed**. Use **Reset** beside Sun elevation to put the sun back at **12°** and keep your new flow. **Reset all** restores both values.
@@ -70,4 +78,4 @@ The words live apart from the parts that show them.
 
 A new diagram needs a model in [`src/encyclopedia/models/`](../src/encyclopedia/models) with [its sums tested](../tests/encyclopedia-models.test.mjs), a picture in [`src/ui/encascada/pictures/`](../src/ui/encascada/pictures) and an element in [`src/ui/encascada/models/`](../src/ui/encascada/models) that extends [`BenchModel`](../src/ui/reference/bench-model.ts). [`benches.ts`](../src/ui/encascada/benches.ts) gives it a place.
 
-Everything on screen is a small Lit element. The 29 in [`src/ui/reference/`](../src/ui/reference) know nothing about waterfalls and can be used by other apps: a map, a scale of bars, a strip of dates, a graph, a picture with labels and grips, lists, keys and frames. The 21 in [`src/ui/encascada/`](../src/ui/encascada) put them together. The [browser check](../tests/encascada-device.mjs) works every screen and diagram with the keyboard and pointer, down to a width of 320 px.
+The [Contents index](../src/encyclopedia/contents.ts) groups the two subject collections in reading order and the waterfalls by region. The [Lit reader](../src/ui/encascada) shares its [navigation, charts, maps and diagram controls](../src/ui/reference) between views. The [browser checks](../tests/encascada-device.mjs) cover search, keyboard and pointer navigation, history, phone layouts and every diagram. Run `npm run play -- --test --background --startup --network` to check that opening the book loads it once, that a diagram can send a setting to Explorer and that the [offline edition](../tests/encascada-window.mjs) can open an article and a diagram without a connection.

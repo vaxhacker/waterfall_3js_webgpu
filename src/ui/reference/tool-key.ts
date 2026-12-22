@@ -1,12 +1,15 @@
 import { html, LitElement, nothing } from 'lit'
 import focus from '../styles/focus.css'
 import styles from '../styles/tool-key.css'
-import type { IconName } from './pixel-icon'
-import './pixel-icon'
+import { icon, type Icon } from '../icons'
 
-/** A raised button with a small picture, a word, or both. `hint` is what the
- * status bar says about it. A key that has nothing left to do keeps the
- * focus, so that stepping to an end does not throw anyone off the page. */
+const glyphs = {
+  back: 'left', forward: 'right', play: 'play', pause: 'pause', enlarge: 'expand',
+  stepback: 'left', step: 'right',
+  scene: 'open', diagrams: 'sliders', atlas: 'pin', scale: 'layers', page: 'right',
+} as const satisfies Record<string, Icon>
+
+/** A disabled key keeps focus when stepping to either end of a sequence. */
 export class ToolKey extends LitElement {
   static override styles = [focus, styles]
   static override shadowRootOptions: ShadowRootInit = { ...LitElement.shadowRootOptions, delegatesFocus: true }
@@ -22,7 +25,7 @@ export class ToolKey extends LitElement {
   }
   declare label: string
   declare hint: string
-  declare icon?: IconName
+  declare icon?: keyof typeof glyphs | 'options'
   declare pressed: boolean
   /** The place this key leads to is the one on show. */
   declare current: boolean
@@ -37,6 +40,7 @@ export class ToolKey extends LitElement {
     this.pressed = this.current = this.toggle = this.disabled = this.compact = false
   }
   protected override render() {
+    const glyph = this.icon && this.icon !== 'options' && glyphs[this.icon]
     return html`<button
         type="button"
         aria-disabled=${this.disabled || nothing}
@@ -44,9 +48,9 @@ export class ToolKey extends LitElement {
         aria-pressed=${this.toggle ? this.pressed : nothing}
         aria-current=${this.current ? 'page' : nothing}
         aria-description=${this.hint}
-        data-hint=${this.hint}
+        data-tip=${this.hint}
         @click=${(e: Event) => this.disabled && e.stopPropagation()}
-      >${this.icon ? html`<pixel-icon .name=${this.icon}></pixel-icon>` : ''}<span>${this.label}</span></button>`
+      >${glyph ? icon(glyph, 18) : this.icon === 'options' ? html`<b aria-hidden="true">Aa</b>` : nothing}<span>${this.label}</span></button>`
   }
 }
 customElements.define('tool-key', ToolKey)

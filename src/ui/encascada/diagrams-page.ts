@@ -23,7 +23,7 @@ const notes: Record<Diagram, string> = {
 export class DiagramsPage extends BookPage {
   static override styles = [focus, scroll, styles]
   protected override render() {
-    return html`<page-frame paper icon="diagrams" kicker="Pictures that work" heading="Working diagrams">
+    return html`<page-frame paper heading="Working diagrams">
       <div class="page">
         <p>Each diagram is a small physical model drawn as a picture. Drag its handles or use its sliders, and the numbers beside it follow. Point at a label to read about that part. The formulas, limits and sources are in the article below each one.</p>
         <div class="keys">${(Object.keys(diagrams) as Diagram[]).map((id) => html`<picture-key

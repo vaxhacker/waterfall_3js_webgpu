@@ -1,24 +1,29 @@
 import { html, LitElement } from 'lit'
+import { emit } from '../events'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/page-frame.css'
-import type { IconName } from './pixel-icon'
 import type { TitleBand } from './title-band'
 import './title-band'
 
-/** A raised window with a title band and one page inside it. */
+/** The browser can report zero once a window has been detached. Store each
+ * visible reading position without scheduling a Lit render on scroll. */
+export function rememberPlace(event: Event) {
+  const element = event.currentTarget
+  if (element instanceof HTMLElement) emit(element, 'reading-position', element.scrollTop)
+}
+
+/** Shared scroll position and heading focus for the reference views. */
 export class PageFrame extends LitElement {
   static override styles = [focus, scroll, styles]
-  static override properties = { icon: {}, kicker: {}, heading: {}, paper: { type: Boolean, reflect: true } }
-  declare icon?: IconName
-  declare kicker: string
+  static override properties = { heading: {}, paper: { type: Boolean, reflect: true } }
   declare heading: string
-  /** A cream page that scrolls, instead of a gray panel of controls. */
+  /** Allow the whole page to scroll for long, illustrated content. */
   declare paper: boolean
 
   constructor() {
     super()
-    this.kicker = this.heading = ''
+    this.heading = ''
     this.paper = false
   }
   override focus() {
@@ -31,8 +36,8 @@ export class PageFrame extends LitElement {
     if (page) page.scrollTop = value
   }
   protected override render() {
-    return html`<div class="page">
-      <title-band .icon=${this.icon} .kicker=${this.kicker} .heading=${this.heading}></title-band>
+    return html`<div class="page" @scroll=${rememberPlace}>
+      <title-band .heading=${this.heading}></title-band>
       <div class="content"><slot></slot></div>
     </div>`
   }

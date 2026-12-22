@@ -28,8 +28,8 @@ export class OptionSet extends LitElement {
   protected override render() {
     return html`<fieldset>
       <legend>${this.label}</legend>
-      ${this.options.map(({ id, label, hint = '' }) => html`<label data-hint=${hint}>
-        <input type="radio" name="set" .value=${id} .checked=${id === this.value} aria-description=${hint} data-hint=${hint} @change=${() => emit(this, 'choose', id)} />
+      ${this.options.map(({ id, label, hint = '' }) => html`<label data-tip=${hint}>
+        <input type="radio" name="set" .value=${id} .checked=${id === this.value} aria-description=${hint} data-tip=${hint} @change=${() => emit(this, 'choose', id)} />
         <span>${label}</span>
       </label>`)}
     </fieldset>`

@@ -28,7 +28,7 @@ export class OutlineList extends LitElement {
   protected override render() {
     return html`<nav aria-label=${this.label}><b aria-hidden="true">${this.label}</b>
       <ul>${this.items.map(({ id, title, level }) => html`<li class=${level ? 'sub' : ''}>
-        <button type="button" aria-current=${id === this.current ? 'location' : 'false'} data-hint=${`Goes to ${title}`} @click=${() => emit(this, 'jump', id)}>${title}</button>
+        <button type="button" aria-current=${id === this.current ? 'location' : 'false'} data-tip=${`Goes to ${title}`} @click=${() => emit(this, 'jump', id)}>${title}</button>
       </li>`)}</ul>
     </nav>`
   }

@@ -70,7 +70,7 @@ export class ColumnChart extends LitElement {
         </table></div>` : html`<svg
           viewBox=${`0 0 ${box.width} ${box.height}`} tabindex="0" role="slider"
           aria-label=${this.label} aria-valuemin="1" aria-valuemax=${columns.length} aria-valuenow=${chosen + 1} aria-valuetext=${`${now.name}, ${now.text}`}
-          data-hint="Click a column, or use the arrow keys, to choose it"
+          data-tip="Click a column, or use the arrow keys, to choose it"
           @pointerdown=${this.point} @pointermove=${this.point} @keydown=${this.key}
         >
           <rect x=${box.left} y=${box.top} width=${right - box.left} height=${foot - box.top} class="area" />

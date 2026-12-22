@@ -5,12 +5,12 @@ import { emit } from '../events'
 import type { Fact } from '../reference/fact-table'
 import { hotWords, linkedText } from '../reference/linked-text'
 import type { OutlineItem } from '../reference/outline-list'
+import { rememberPlace } from '../reference/page-frame'
 import type { TitleBand } from '../reference/title-band'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/article-page.css'
 import { formulas } from './formulas'
-import { subjectIcons } from './subject-icons'
 import '../reference/fact-table'
 import '../reference/outline-list'
 import '../reference/title-band'
@@ -85,6 +85,7 @@ export class ArticlePage extends LitElement {
   }
   /** Mark the heading the reader has reached. */
   private readonly track = (event: Event) => {
+    rememberPlace(event)
     const page = event.currentTarget as HTMLElement
     const edge = page.getBoundingClientRect().top + 60
     let current = this.outline[0]!.id
@@ -102,10 +103,10 @@ export class ArticlePage extends LitElement {
     if (!entry) return html``
     return html`<outline-list .items=${this.outline} .current=${this.current} @jump=${(e: CustomEvent<string>) => this.jump(e.detail)}></outline-list>
       <div class="page" @scroll=${this.track}>
-        <title-band .icon=${subjectIcons[entry.subject]} .kicker=${subjects[entry.subject].title} .heading=${entry.title}></title-band>
+        <title-band .kicker=${subjects[entry.subject].title} .heading=${entry.title}></title-band>
         ${this.diagram ? html`<section class="bench">
           <p class="lead">${entry.summary}</p>
-          <h3 id="diagram" tabindex="-1">${this.diagram}</h3>
+          <h3 id="diagram" class=${this.diagram === entry.title ? 'sr' : ''} tabindex="-1">${this.diagram}</h3>
           <slot name="bench"></slot>
         </section>` : ''}
         <div class="columns">
@@ -126,7 +127,7 @@ export class ArticlePage extends LitElement {
         </div>
         <section class="sources">
           <h3 id="sources" tabindex="-1">Sources</h3>
-          <ol>${entry.sources.map(({ title, publisher, url }) => html`<li><a href=${url} target="_blank" rel="noreferrer" data-hint="Opens the source in a new tab">${title}</a>. ${publisher}.</li>`)}</ol>
+          <ol>${entry.sources.map(({ title, publisher, url }) => html`<li><a href=${url} target="_blank" rel="noreferrer" data-tip="Opens the source in a new tab">${title}</a>. ${publisher}.</li>`)}</ol>
         </section>
       </div>`
   }

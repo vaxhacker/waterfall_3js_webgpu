@@ -3,19 +3,14 @@ import { emit } from '../events'
 import focus from '../styles/focus.css'
 import scroll from '../styles/period-scroll.css'
 import styles from '../styles/find-list.css'
-import type { IconName } from './pixel-icon'
-import './pixel-icon'
 
 export interface ListItem {
   id: string
   title: string
   note?: string
-  icon?: IconName
-  /** Small pictures at the right, such as "has a scene". */
-  marks?: readonly IconName[]
 }
 
-/** A sunken white list. Arrow keys and letters move the bar, Enter or a
+/** A selectable list. Arrow keys and letters move the bar, Enter or a
  * double click opens the item. `choose` tells what the bar is on. */
 export class FindList extends LitElement {
   static override styles = [focus, scroll, styles]
@@ -96,10 +91,10 @@ export class FindList extends LitElement {
       role="listbox" tabindex="0" aria-label=${this.label}
       aria-activedescendant=${this.at < 0 ? '' : `item-${this.at}`}
       @keydown=${this.key}
-    >${items.map(({ id, title, note, icon, marks = [] }, i) => html`<li
-        id=${`item-${i}`} role="option" aria-selected=${id === chosen} data-hint=${note ?? title}
+    >${items.map(({ id, title, note }, i) => html`<li
+        id=${`item-${i}`} role="option" aria-selected=${id === chosen} data-tip=${note ?? title}
         @click=${() => { this.pick(i); emit(this, 'press', id) }} @dblclick=${() => this.open(id)}
-      >${icon ? html`<pixel-icon .name=${icon}></pixel-icon>` : ''}<span class="title">${title}</span>${marks.map((mark) => html`<pixel-icon class="mark" .name=${mark}></pixel-icon>`)}</li>`)}</ul>`
+      ><span class="title">${title}</span></li>`)}</ul>`
   }
 }
 customElements.define('find-list', FindList)
