@@ -212,8 +212,9 @@ async function browsing(page, still) {
 
   await foreman(page, view, still)
 
-  // The usual window, a low one, and narrow ones where the page scrolls.
-  for (const [width, height] of [[900, 736], [900, 600], [900, 540], [480, 736], [390, 736], [300, 736]]) {
+  // The usual window, one on a small laptop, a very low one, and narrow ones
+  // where the page scrolls.
+  for (const [width, height] of [[900, 736], [900, 615], [900, 540], [480, 736], [390, 736], [300, 736]]) {
     const size = `${width} by ${height}`
     await view.evaluate((el, [w, h]) => Object.assign(el.parentElement.style, { width: `${w}px`, height: `${h}px` }), [width, height])
     assert.equal(await view.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false, `overflows at ${size}`)
@@ -226,6 +227,8 @@ async function browsing(page, still) {
     assert.deepEqual(all('miscounted'), [], `the count does not fit at ${size}`)
     if (width === 900) assert.deepEqual(all('cut'), [], `the page scrolls at ${size}`)
     if (height === 736) assert.deepEqual(all('noteCut'), [], `the note scrolls at ${size}`)
+    // On a small laptop the longest lore may, but nothing that is still to do.
+    if (height === 615) assert.deepEqual([locked.noteCut, unlocked.noteCut.length < 12], [[], true], `too little fits on the note at ${size}`)
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}-${height}.png` })
     await page.evaluate(() => window.progress.startOver())
   }

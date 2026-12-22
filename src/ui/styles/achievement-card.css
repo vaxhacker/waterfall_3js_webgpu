@@ -136,23 +136,41 @@ brush-lettering {
   }
 }
 /* A parent that fixes the height says so with container-type: size. The scene
-   keeps its place there too. A long text scrolls on its note, and in a low
-   window the scene is smaller. */
+   keeps its place there too. In a lower window it is smaller, so that most
+   texts still fit on the note. The rest scroll there. */
 @container card (min-height: 0) {
   article {
     height: 100%;
     min-height: 0;
   }
 }
-@container card (max-height: 399px) {
+@container card (max-height: 479px) {
   .scene {
-    --zoom: 0.8;
+    --zoom: 0.85;
+  }
+}
+@container card (max-height: 429px) {
+  header {
+    min-height: 44px;
+  }
+  pixel-icon {
+    width: 32px;
   }
   desk-note {
     min-height: 80px;
   }
+  p:only-child {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .scene {
+    --zoom: 0.7;
+  }
 }
-@container card (max-height: 339px) {
+@container card (max-height: 344px) {
+  desk-note {
+    min-height: 48px;
+  }
   .scene {
     --zoom: 0.64;
   }
