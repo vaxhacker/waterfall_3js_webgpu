@@ -205,11 +205,10 @@ small {
 /* Encascada has a page that scrolls inside a fixed frame. */
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
-  top: clamp(8px, 100dvh - 800px, 64px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
 :host(#encascada) section:has(#content:not([hidden])) {
-  height: min(780px, 100dvh - 16px);
+  height: min(780px, var(--window-height));
 }
 :host(#encascada) #content:not([hidden]) {
   display: flex;

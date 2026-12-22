@@ -73,7 +73,7 @@ export class HomePage extends BookPage {
           </section>
         </div>
         <div class="rest">
-          <p>${falls.length} waterfalls, and ${entries.length - falls.length} articles on the water, rock, wildlife and people that go with them. Every figure names its source. ${Object.keys(diagrams).length} working diagrams show the physics, and many of the falls can be opened as scenes in the simulator.</p>
+          <p>${falls.length} waterfalls, and ${entries.length - falls.length} articles on the water, rock, wildlife and people that go with them. Each article lists its sources. ${Object.keys(diagrams).length} working diagrams show the physics, and ${falls.filter(({ scenes }) => scenes?.length).length} of the falls have a scene in the simulator.</p>
           <h3>Subjects</h3>
           <div class="keys">${(Object.keys(subjects) as Subject[]).map((id) => html`<picture-key
             .label=${subjects[id].title} .note=${`${subjects[id].note}. ${count(id)} articles.`} hint=${`Lists the articles in ${subjects[id].title}`} .paint=${subjectPictures[id]}

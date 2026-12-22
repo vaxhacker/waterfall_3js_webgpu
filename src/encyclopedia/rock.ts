@@ -172,7 +172,7 @@ const hangingValley: Entry = {
   scenes: ['Yosemite Falls', 'Sutherland Falls'],
   see: ['bridalveil', 'yosemite', 'takakkaw', 'sutherland', 'rjukanfossen', 'knickpoint'],
   sources: [
-    { title: 'U-shaped valleys, fjords and hanging valleys', publisher: 'National Park Service', url: 'https://home.nps.gov/articles/ushapedvalleysfjordshangingvalleys.htm' },
+    { title: 'U-shaped valleys, fjords and hanging valleys', publisher: 'National Park Service', url: 'https://www.nps.gov/articles/ushapedvalleysfjordshangingvalleys.htm' },
     { title: 'Geology, Yosemite National Park', publisher: 'US National Park Service', url: 'https://www.nps.gov/yose/learn/nature/geology.htm' },
     { title: 'Takakkaw Falls', publisher: 'The Canadian Encyclopedia', url: 'https://thecanadianencyclopedia.ca/en/article/takakkaw-falls' },
     { title: 'foss', publisher: 'Store norske leksikon', url: 'https://snl.no/foss' },
