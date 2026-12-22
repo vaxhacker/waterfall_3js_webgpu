@@ -13,18 +13,20 @@ export function readJSON(file: File) {
   return file.text()
 }
 
+export function saveJSON(text: string, label = '') {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  link.download = exportName('json', label)
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000)
+}
+
 /** Scene and tour editors both own the text. Read the current buffer only on
  * export, so a running simulation doesn't allocate blobs on every frame. */
 export function jsonFiles({ kind, text, read }: FileOptions) {
   const picker = createRef<HTMLInputElement>()
   const tour = kind === 'tour'
-  const save = () => {
-    const link = document.createElement('a')
-    link.href = URL.createObjectURL(new Blob([text()], { type: 'application/json' }))
-    link.download = exportName('json', tour ? 'tour' : '')
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(link.href), 30000)
-  }
+  const save = () => saveJSON(text(), tour ? 'tour' : '')
   const open = (event: Event) => {
     const field = event.currentTarget as HTMLInputElement
     const file = field.files?.[0]

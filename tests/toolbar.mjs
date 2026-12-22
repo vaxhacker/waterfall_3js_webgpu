@@ -39,6 +39,8 @@ try {
   await mkdir('.cache', { recursive: true })
   await (await import('./launch-browser.mjs')).checkLaunch(browser)
   await (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
+  const sharing = await import('./sharing-window.mjs')
+  await sharing.checkSharing(browser, await sharing.sharingFixture())
   const page = await browser.newPage({ viewport: { width: 820, height: 556 } })
   // The background run shares a small CPU set. Capturing overlapping
   // instrument windows also composites their translucent glass and the scene.

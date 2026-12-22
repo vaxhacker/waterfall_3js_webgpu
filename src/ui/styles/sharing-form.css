@@ -1,0 +1,182 @@
+/* One form style for everything in the Share window. Sizes follow the touch
+   plan: 44 px targets, 16 px in fields and no text under 12 px. */
+:host {
+  --field: 34px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  font-size: var(--ui-label);
+}
+:host([hidden]) {
+  display: none;
+}
+p {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--ui-muted);
+  overflow-wrap: anywhere;
+}
+a {
+  color: var(--aqua);
+  text-underline-offset: 3px;
+}
+label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+label > span {
+  color: var(--ui-muted);
+  line-height: 1.45;
+}
+label small {
+  font-size: var(--ui-detail);
+}
+input:is([type='text'], [type='url']),
+textarea {
+  width: 100%;
+  min-width: 0;
+  color: var(--desk-field-ink, inherit);
+  background: var(--desk-field-bg, #05131966);
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  font: inherit;
+  font-size: var(--ui-label);
+}
+input:is([type='text'], [type='url']) {
+  height: var(--field);
+  padding: 0 10px;
+}
+textarea {
+  display: block;
+  padding: 8px 10px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}
+::placeholder {
+  color: inherit;
+  opacity: 0.7;
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 10px;
+}
+.choices {
+  display: grid;
+  gap: 2px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 8px;
+  border-radius: var(--ui-radius);
+  cursor: pointer;
+}
+.choice:has(:checked) {
+  background: color-mix(in srgb, var(--aqua) 12%, transparent);
+}
+.choice span {
+  min-width: 0;
+}
+.choice :is(b, small) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.choice b {
+  color: var(--silver-ink, var(--desk-text, inherit));
+  font-weight: 600;
+}
+input[type='radio'] {
+  flex: none;
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  accent-color: var(--aqua);
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.buttons button {
+  flex: 1 1 auto;
+  min-height: var(--field);
+  padding: 6px 13px;
+  border: var(--ui-stroke);
+  font-size: var(--ui-label);
+}
+.buttons .primary {
+  color: var(--ui-on-accent);
+  background: var(--aqua);
+  font-weight: 600;
+}
+.buttons .primary:enabled:hover {
+  color: var(--ui-on-accent);
+  background: color-mix(in srgb, var(--aqua) 75%, white);
+}
+.buttons button:disabled {
+  opacity: 0.5;
+}
+.result:empty {
+  display: none;
+}
+.result p {
+  color: var(--silver-ink, var(--desk-text, inherit));
+  font-weight: 600;
+}
+.about,
+.kind {
+  font-size: var(--ui-detail);
+}
+.about + .about {
+  margin-top: -6px;
+}
+.made {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+copy-value {
+  --copy-size: var(--field);
+}
+.drop {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  border-radius: var(--ui-radius);
+}
+.drop[data-over] {
+  outline: 2px dashed var(--aqua);
+  outline-offset: 6px;
+}
+.found {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding-top: 12px;
+  border-top: var(--ui-stroke);
+}
+.found:focus {
+  outline: none;
+}
+@media (pointer: coarse) {
+  :host {
+    --field: 44px;
+  }
+  .choice {
+    min-height: 44px;
+  }
+  input:is([type='text'], [type='url']),
+  textarea {
+    font-size: 16px;
+  }
+}
+@media (width < 480px) {
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
