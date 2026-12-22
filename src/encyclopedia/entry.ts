@@ -90,6 +90,9 @@ export interface Fall extends Entry {
   names?: string
 }
 export const isFall = (entry: Entry): entry is Fall => entry.subject === 'falls'
+export type FallWithHeight = Fall & { height: Figure }
+export const hasHeight = (entry?: Entry): entry is FallWithHeight =>
+  !!entry && isFall(entry) && entry.height !== undefined
 
 export const low = (figure: Figure) => (typeof figure === 'number' ? figure : figure[0])
 export const high = (figure: Figure) => (typeof figure === 'number' ? figure : figure[1])

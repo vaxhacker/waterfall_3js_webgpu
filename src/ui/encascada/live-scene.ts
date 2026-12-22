@@ -25,7 +25,8 @@ export class LiveScene extends LitElement {
   }
   /** Scenes with lightning stay still, so that no page flashes by surprise. */
   static canPlay(index: number) {
-    return !!presets[index] && !presets[index]!.options.lightning
+    const scene = presets[index]
+    return !!scene && !scene.options.lightning
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -50,7 +51,10 @@ export class LiveScene extends LitElement {
     if (!changed.has('playing') && !changed.has('index') && !changed.has('renderer')) return
     this.halt()
     const canvas = this.renderRoot.querySelector('canvas')
-    if (this.playing && canvas && this.renderer && LiveScene.canPlay(this.index)) this.stop = this.renderer(canvas, this.index)
+    // The scene and tour libraries borrow the same GPU stage. A covered
+    // illustration yields it until the reader explicitly starts it again.
+    if (!this.renderer || !LiveScene.canPlay(this.index)) return this.quit()
+    if (this.playing && canvas) this.stop = this.renderer(canvas, this.index)
   }
   protected override render() {
     const name = presets[this.index]?.name ?? ''

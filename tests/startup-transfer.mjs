@@ -207,7 +207,12 @@ export async function transferTest(root = 'dist', mbps = 24) {
       assert.ok(data.gpu.requestAdapter < data.app)
       assert.equal(terrainRequests.length, visit === 'cold' ? 1 : 0)
       assert.equal(requests.filter((r) => r.path.endsWith('.bin')).length, visit === 'cold' ? 1 : 0)
+      assert.ok(!requests.some(r => r.path.includes('encascada-book-')), 'the book must not download at startup')
     }
+    assert.equal(await page.evaluate(() => !!customElements.get('encascada-book')), false)
+    await (await import('./encascada-window.mjs')).checkBookWindow(page)
+    assert.equal(requests.filter(r => r.path.includes('encascada-book-')).length, 1)
+    assert.deepEqual(errors, [])
   } finally {
     await browser.close()
     server.close()

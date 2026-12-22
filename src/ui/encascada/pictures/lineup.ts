@@ -1,4 +1,4 @@
-import { high, isFall, low, middle, sayFigure, type Fall } from '../../../encyclopedia/entry'
+import { hasHeight, high, low, middle, sayFigure, type FallWithHeight } from '../../../encyclopedia/entry'
 import { entryOf } from '../../../encyclopedia/index'
 import { fade, shape, texture, type Ink } from '../../reference/brush'
 import type { PaintBar, PaintGround } from '../../reference/scale-bars'
@@ -51,17 +51,17 @@ export const paintBlock: PaintBar = (c, { x, width, low, high, foot }) => {
 
 const known = ['rhine', 'gullfoss', 'niagara', 'victoria', 'jog', 'kaieteur', 'yosemite', 'angel'] as const
 /** Four well-known falls nearest in height to this one, for scale. */
-export function neighbors(fall: Fall): Fall[] {
-  const ratio = (other: Fall) => Math.abs(Math.log(middle(other.height!) / middle(fall.height!)))
-  return known.map((id) => entryOf(id)).filter((other): other is Fall => !!other && isFall(other) && other.id !== fall.id && other.height !== undefined)
-    .sort((a, b) => ratio(a) - ratio(b)).slice(0, 4).sort((a, b) => middle(a.height!) - middle(b.height!))
+export function neighbors(fall: FallWithHeight): FallWithHeight[] {
+  const ratio = (other: FallWithHeight) => Math.abs(Math.log(middle(other.height) / middle(fall.height)))
+  return known.map(entryOf).filter(hasHeight).filter(other => other.id !== fall.id)
+    .sort((a, b) => ratio(a) - ratio(b)).slice(0, 4).sort((a, b) => middle(a.height) - middle(b.height))
 }
 /** A few falls side by side on one small picture, with this one picked out. */
-export function paintBeside(c: Ink, { width, height }: { width: number; height: number }, falls: readonly Fall[], chosen: string) {
+export function paintBeside(c: Ink, { width, height }: { width: number; height: number }, falls: readonly FallWithHeight[], chosen: string) {
   const foot = height - 30
-  const top = Math.max(...falls.map((fall) => high(fall.height!))) * 1.16
+  const top = Math.max(...falls.map((fall) => high(fall.height))) * 1.16
   const y = (value: number) => foot - 7 - (value / top) * (foot - 22)
-  const row = [...falls].sort((a, b) => middle(a.height!) - middle(b.height!))
+  const row = [...falls].sort((a, b) => middle(a.height) - middle(b.height))
   paintGorge(c, width, height, foot, 4)
   c.fillStyle = '#fff'
   c.fillRect(0, foot, width, height - foot)
@@ -70,15 +70,15 @@ export function paintBeside(c: Ink, { width, height }: { width: number; height: 
   row.forEach(({ id, title, height: figure }, i) => {
     const wide = Math.min(40, pitch * 0.62)
     const x = i * pitch + (pitch - wide) / 2
-    const text = sayFigure(figure!, 'm')
-    paintCliff(c, { bar: { id, name: title, low: low(figure!), high: high(figure!), text }, x, width: wide, low: y(low(figure!)), high: y(high(figure!)), foot }, 4)
+    const text = sayFigure(figure, 'm')
+    paintCliff(c, { bar: { id, name: title, low: low(figure), high: high(figure), text }, x, width: wide, low: y(low(figure)), high: y(high(figure)), foot }, 4)
     const mid = x + wide / 2
     c.font = `${id === chosen ? '700 ' : ''}10px Arial, Helvetica, sans-serif`
     c.fillStyle = '#ffffe1e6'
     const say = c.measureText(text).width + 6
-    c.fillRect(mid - say / 2, y(high(figure!)) - 15, say, 12)
+    c.fillRect(mid - say / 2, y(high(figure)) - 15, say, 12)
     c.fillStyle = '#000'
-    c.fillText(text, mid, y(high(figure!)) - 5)
+    c.fillText(text, mid, y(high(figure)) - 5)
     const words = title.replace(' Falls', '').replace('–', '– ').split(' ')
     const half = words.length > 1 && c.measureText(words.join(' ')).width > pitch - 4 ? Math.ceil(words.length / 2) : words.length
     c.fillText(words.slice(0, half).join(' '), mid, foot + 12)

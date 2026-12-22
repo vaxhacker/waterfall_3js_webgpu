@@ -1,6 +1,9 @@
 import './altar'
 import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { until } from 'lit/directives/until.js'
+import type { Preview } from './browser'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { FallsAudio } from '../sim/sound'
@@ -72,9 +75,6 @@ import './rainmaker'
 import './sankyoku'
 import './carrier-studio'
 import './ditto'
-import { guard } from 'lit/directives/guard.js'
-import { until } from 'lit/directives/until.js'
-import type { Preview } from './browser'
 import './transport-controls'
 import './pour'
 import './splash'
@@ -255,9 +255,12 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start
       // with the simulator. Share the same module between the tile and window.
-      return guard([this.renderer, this.standalone], () => until(
+      const show = () => html`<encascada-book .renderer=${this.renderer} ?preview=${!this.standalone}></encascada-book>`
+      // Lending the preview renderer to a library must leave the page mounted.
+      if (customElements.get('encascada-book')) return show()
+      return guard([], () => until(
         import('./encascada/encascada-book').then(
-          () => html`<encascada-book .renderer=${this.renderer} ?preview=${!this.standalone}></encascada-book>`,
+          show,
           () => html`<p role="alert">Encascada could not load. Close and reopen it to retry.</p>`,
         ),
         html`<p role="status">Opening Encascada…</p>`,

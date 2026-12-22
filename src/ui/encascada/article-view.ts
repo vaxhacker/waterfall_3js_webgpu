@@ -1,5 +1,5 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import { diagrams, isFall, type Diagram, type Entry, type Fall } from '../../encyclopedia/entry'
+import { diagrams, hasHeight, isFall, type Diagram, type Entry, type Fall, type FallWithHeight } from '../../encyclopedia/entry'
 import { entryOf, titleOf } from '../../encyclopedia/index'
 import { coasts } from '../../encyclopedia/land'
 import { sceneIndex } from '../../sim/tours'
@@ -21,7 +21,11 @@ import '../reference/media-box'
 import '../reference/tool-key'
 import '../reference/world-map'
 
-type Picture = { kind: 'scene'; name: string } | { kind: 'diagram'; id: Diagram } | { kind: 'place' | 'height'; fall: Fall }
+type Picture =
+  | { kind: 'scene'; name: string }
+  | { kind: 'diagram'; id: Diagram }
+  | { kind: 'place'; fall: Fall }
+  | { kind: 'height'; fall: FallWithHeight }
 const frame = { width: 320, height: 180 } as const
 
 function picturesOf(entry: Entry): Picture[] {
@@ -29,7 +33,7 @@ function picturesOf(entry: Entry): Picture[] {
   if (!isFall(entry)) return pictures
   if (entry.diagram) pictures.push({ kind: 'diagram', id: entry.diagram })
   pictures.push({ kind: 'place', fall: entry })
-  if (entry.height !== undefined) pictures.push({ kind: 'height', fall: entry })
+  if (hasHeight(entry)) pictures.push({ kind: 'height', fall: entry })
   return pictures
 }
 
@@ -111,8 +115,8 @@ export class ArticleView extends LitElement {
         key: html`<tool-key slot="keys" icon="diagrams" label="Open diagram" hint=${`Opens the working diagram: ${diagrams[id]}`} @click=${() => this.open(`diagram:${id}`)}></tool-key>`,
       }
     }
-    const { fall } = picture
-    if (picture.kind === 'place') return {
+    const { kind, fall } = picture
+    if (kind === 'place') return {
       label: 'Where it is.', caption: `${fall.place}.`, plays: false,
       art: html`<world-map fixed label=${`Map with ${fall.title} marked, in ${fall.place}`} .land=${coasts} .words=${continents} .pins=${[{ id: fall.id, name: fall.title, at: fall.at }]} .chosen=${fall.id} .view=${{ at: fall.at, zoom: 2.4 }}></world-map>`,
       key: html`<tool-key slot="keys" icon="atlas" label="Open atlas" hint="Opens the map of the world at this fall" @click=${() => emit(this, 'go', { screen: 'atlas', chosen: fall.id, region: fall.region } satisfies Stop)}></tool-key>`,
