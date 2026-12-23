@@ -272,9 +272,9 @@ fn barkAt(part:u32,uv:vec3f,a:f32,s:f32,seed:f32)->Bark{
     let width=g.neonPalm.w;
     let thread=wireStroke(t*g.frond.y,length(ds)*g.frond.y/3.6,.5*width)*g.neonPalm.z;
     let line=sat(1.4-3.9*abs(dot(v.normal,view))/width)+.32*thread;
-    lit=luminous(lit,phosphor(g.neonHue.y),.62*sat(line),g.neonPalm.x);
+    lit=luminous(lit,phosphor(g.neonPalm.y),.62*sat(line),g.neonPalm.x);
   }
   if(modelView()){lit=modelSurface(p,n,view,color,lit,vec3f(1.));}
-  return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.plantGrade)),select(38.,39.,leaf)),
+  return gradeSample(vec4f(atmospheric(p,gradeTarget(lit,g.plantGrade)),select(113.,114.,leaf)),
     Z_PLANTS,p.y,wet,v.motion,v.pos.xy);
 }

@@ -80,6 +80,12 @@ test('nothing is built when off, and a drag grows one tree a frame behind the ol
     assert.ok(draw.active, 'old trees stay up')
     assert.ok(++frames < 90)
   }
+  // A picture taken in the middle of a drag holds the trees of its settings.
+  update({ rootSpread: .8 })
+  update({ rootSpread: .9 })
+  assert.ok(draw.growing)
+  draw.update({ ...s, ...settled }, terrain, 'here', palms, 1, true)
+  assert.equal(draw.growing, false)
   const { revision } = draw
   update(settled)
   assert.equal(draw.revision, revision)
@@ -119,6 +125,14 @@ test('mangrove roots leave the trunk above the water and end in the bed', () => 
     }
   }
   assert.ok(trees > 60)
+})
+
+test('picking a root names it, and lilies keep their own tags', () => {
+  const s = m.preset(0)
+  for (const [tag, label] of [[113, 'Tree root'], [114, 'Mangrove leaf'], [38, 'Lily pad'], [39, 'Water lily']]) {
+    assert.equal(m.identify(tag, s).label, label)
+    assert.equal(m.zoneForTag(tag), 'Plants')
+  }
 })
 
 test('every vertex keeps its part, its tree and its place on the bark', () => {

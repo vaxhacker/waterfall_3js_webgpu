@@ -499,12 +499,15 @@ function* mangrove(mesh: Mesh, s: Settings, terrain: Terrain, site: { x: number;
   }
 }
 
-/** The same number as hash() in common.wgsl. */
-function hash(x: number) {
-  const fract = (v: number) => v - Math.floor(v)
-  const p = [fract(x * 0.1031), fract(x * 0.103), fract(x * 0.0973)] as const
-  const d = p[0] * (p[1] + 33.33) + p[1] * (p[2] + 33.33) + p[2] * (p[0] + 33.33)
-  return fract((p[0] + p[1] + 2 * d) * (p[2] + d))
+/** The same number as hash() in common.wgsl. The last fract magnifies
+ * rounding, so every step is rounded to a 32-bit float as on the GPU. */
+function hash(value: number) {
+  const f = Math.fround
+  const fract = (v: number) => f(v - Math.floor(v))
+  const x = f(value), k = f(33.33)
+  const a = fract(f(x * f(0.1031))), b = fract(f(x * f(0.103))), c = fract(f(x * f(0.0973)))
+  const d = f(f(f(a * f(b + k)) + f(b * f(c + k))) + f(c * f(a + k)))
+  return fract(f(f(f(a + d) + f(b + d)) * f(c + d)))
 }
 
 /** A rounder trunk drawn over the plain one while its roots are on. The
@@ -563,7 +566,8 @@ function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: numbe
   const near = wet >= 0 && shore < 2.6
   // The trunk stands exactly where floraVS draws it.
   const seed = 13.71 * index + 0.7
-  const tall = (2.8 + 1.7 * hash(seed)) * s.palmHeight
+  // Rounded in the shader's order, or the hash lands elsewhere.
+  const tall = (2.8 + 1.7 * hash(Math.fround(Math.fround(13.71) * index) + Math.fround(0.7))) * s.palmHeight
   const swell = Math.min(1.25, 0.55 + 0.5 * amount)
   const phase = rand() * TAU
   // Its foot swells into the crown of the roots, with a rib for each bundle.

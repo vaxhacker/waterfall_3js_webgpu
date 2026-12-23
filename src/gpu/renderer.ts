@@ -248,6 +248,8 @@ class RenderAssets {
   private readonly blackCube:GPUTexture
   readonly fallbackCube:GPUTextureView
   halfReflections = false
+  /** A saved picture waits for trees that are still growing. */
+  finishTrees = false
   constructor(
     private readonly device: GPUDevice,
     readonly pipelines: ReturnType<typeof makePipelines>,
@@ -482,6 +484,9 @@ export class Renderer {
     return new Renderer(this.device, FLOAT, this.maps, s, this.assets, this.miniature, staged, prepared)
   }
   // Both sides of a blend share one choice.
+  set finishTrees(finish: boolean) {
+    this.assets.finishTrees = finish
+  }
   set halfReflections(half: boolean) {
     this.assets.halfReflections = half
   }
@@ -1243,7 +1248,8 @@ export class Renderer {
     const birdLevel = this.birdLevel(s, !!film)
     if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
       this.assets.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
-    this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0)
+    this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
+      !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)

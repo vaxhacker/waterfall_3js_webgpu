@@ -25,15 +25,16 @@ export class TreeRootDraw {
   constructor(private readonly upload: (data: Float32Array | Uint32Array) => GPUBuffer) {}
 
   /** A new scene grows its trees before its first frame. While a setting
-   * moves, the old trees stay up and the new ones grow one per frame. */
-  update(s: Settings, terrain: Terrain, area: string, palms: Float32Array, level: number) {
+   * moves, the old trees stay up and the new ones grow one per frame. A
+   * saved picture asks for the current trees at once. */
+  update(s: Settings, terrain: Terrain, area: string, palms: Float32Array, level: number, finish = false) {
     const on = hasTreeRoots(s)
     const place = on ? area + '/' + level : ''
     const key = on
       ? [place, hasMangroves(s), s.palmRoots && s.palms, s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
           ...Object.keys(treeRoots.defaults).map((k) => s[k as keyof typeof treeRoots.defaults])].join('/')
       : ''
-    const live = !!this.buffers && place === this.place
+    const live = !finish && !!this.buffers && place === this.place
     // Finish the trees under way before starting on a newer setting, so a
     // long drag still shows its progress.
     if (key !== this.key && !(live && this.growth)) {
