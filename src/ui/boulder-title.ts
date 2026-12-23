@@ -60,7 +60,7 @@ export class BoulderTitle extends LitElement {
       this.toggleAttribute('plain', !this.painter)
       box.append(this.canvas)
     }
-    this.painter?.paint(width, Math.round(width / titleShape), this.time, this.flow)
+    this.painter?.paint(width, Math.round(width / titleShape), this.time, this.flow, Math.min(1, Math.max(0, (this.clientWidth - 720) / 700)))
   }
   protected override updated() {
     this.paint()

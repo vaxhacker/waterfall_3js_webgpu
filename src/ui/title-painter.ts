@@ -12,6 +12,7 @@ export class TitlePainter {
   private readonly wet: Program
   private readonly joined: WebGLTexture
   private readonly map: WebGLTexture
+  private large = -1
 
   static make(canvas: HTMLCanvasElement) {
     const gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: true })
@@ -46,7 +47,7 @@ export class TitlePainter {
     gl.activeTexture(gl.TEXTURE0)
   }
 
-  private lay(width: number, height: number) {
+  private lay(width: number, height: number, large: number) {
     const { gl, canvas } = this, fine = 2, unit = width / titleStones.width
     canvas.width = width
     canvas.height = height
@@ -69,7 +70,7 @@ export class TitlePainter {
     gl.bindFramebuffer(gl.FRAMEBUFFER, done)
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.joined, 0)
     gl.viewport(0, 0, width, height)
-    this.join.use({ uSize: [width, height], uUnit: unit, uHollow: titleStones.hollow })
+    this.join.use({ uSize: [width, height], uUnit: unit, large, uHollow: titleStones.hollow })
     this.bind(this.join, { uStone: stone, uFacing: facing })
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     const pixels = new Uint8Array(width * height * 4)
@@ -81,12 +82,14 @@ export class TitlePainter {
     gl.deleteRenderbuffer(depth)
   }
 
-  paint(width: number, height: number, time: number, flow: number) {
+  /** `large` runs from 0 for a small title, which stays calm to be read, to 1. */
+  paint(width: number, height: number, time: number, flow: number, large: number) {
     const { gl, canvas, wet } = this
     if (gl.isContextLost()) return
-    if (canvas.width !== width || canvas.height !== height) this.lay(width, height)
+    if (canvas.width !== width || canvas.height !== height || this.large !== large) this.lay(width, height, large)
+    this.large = large
     gl.viewport(0, 0, width, height)
-    wet.use({ uSize: [width, height], uUnit: width / titleStones.width, uTime: time, uFlow: flow })
+    wet.use({ uSize: [width, height], uUnit: width / titleStones.width, uTime: time, uFlow: flow, large })
     this.bind(wet, { uJoined: this.joined, uMap: this.map })
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }

@@ -35,7 +35,7 @@ void main(){
 
 /** Fits the stones of the title together: dark joints, moss in them, and a
  * shadow under each. Alpha is what the stones cover. */
-export const joinFragment = `${head}uniform vec2 uSize,uHollow;uniform float uUnit;uniform sampler2D uStone,uFacing;out vec4 color;${noise}
+export const joinFragment = `${head}uniform vec2 uSize,uHollow;uniform float uUnit,large;uniform sampler2D uStone,uFacing;out vec4 color;${noise}
 void main(){
   vec2 uv=gl_FragCoord.xy/uSize,p=vec2(uv.x,1.-uv.y)*uSize/uUnit;
   vec4 s=texture(uStone,uv),f=texture(uFacing,uv);
@@ -49,16 +49,16 @@ void main(){
   vec3 c=s.rgb*s.rgb/max(.001,s.a*s.a);
   float crack=smoothstep(.12,.62,deep);
   // Small letters need even stones and shallow joints to be read.
-  float large=smoothstep(.7,2.2,uUnit),light=dot(c,vec3(.3,.55,.15));
-  c*=mix(1.,pow(.20/max(.03,light),.45),mix(.75,.30,large))*mix(1.25,1.,large);
+  float light=dot(c,vec3(.3,.55,.15));
+  c*=mix(1.,pow(.20/max(.03,light),.45),mix(.75,.30,large))*mix(1.7,1.,large);
   c*=mix(1.,mix(.45,.16,large),crack);
   // Moss grows in the joints and creeps out over the ledges.
   float up=f.r*2.-1.,patchy=f2(p*.075+3.),fuzz=n2(p*2.3)*.6+n2(p*5.1)*.4;
   float moss=smoothstep(.40,.62,patchy+.55*smoothstep(.03,.30,deep)*(1.-.5*crack)+.14*up-.25*open+.22*(fuzz-.5));
   moss*=smoothstep(.02,.16,deep+.10*max(0.,up));
-  c=mix(c,mix(vec3(.030,.075,.012),vec3(.30,.46,.075),fuzz*fuzz*1.25)*(.55+.6*max(0.,up)),moss*mix(.60,.92,large));
+  c=mix(c,mix(vec3(.030,.075,.012),vec3(.30,.46,.075),fuzz*fuzz*1.25)*(.55+.6*max(0.,up)),moss*mix(.42,.92,large));
   // A pothole that the river has ground into the O. Its far wall is lit.
-  vec2 q=(p-uHollow)/vec2(17.,23.);q+=.10*(vec2(n2(p*.13),n2(p*.13+9.))-.5);
+  vec2 q=(p-uHollow)/vec2(19.,25.);q+=.10*(vec2(n2(p*.13),n2(p*.13+9.))-.5);
   float d=length(q),wall=smoothstep(1.04,.94,d),lit=clamp(dot(q/max(.01,d),vec2(.55,.75))*.5+.5,0.,1.);
   c=mix(c,(c*.55+.03)*mix(.05,1.05,lit*smoothstep(.35,1.,d)),wall);
   c*=1.+.8*smoothstep(.09,0.,abs(d-1.07))*(1.-lit)+.0;
@@ -69,7 +69,7 @@ void main(){
 /** Water over the title. uMap holds, in units of the letters, how far a
  * point is below the top of its stones, below their foot, above the next
  * ones, and how near it is to any. */
-export const wetFragment = `${head}uniform vec2 uSize;uniform float uUnit,uTime,uFlow;uniform sampler2D uJoined,uMap;out vec4 color;${noise}
+export const wetFragment = `${head}uniform vec2 uSize;uniform float uUnit,uTime,uFlow,large;uniform sampler2D uJoined,uMap;out vec4 color;${noise}
 float line(float x,float w){return smoothstep(w,w*.35,abs(x));}
 void over(inout vec4 c,vec3 paint,float a){a=clamp(a,0.,1.);float all_=c.a+a*(1.-c.a);c=vec4((c.rgb*c.a*(1.-a)+paint*a)/max(.0001,all_),all_);}
 void main(){
@@ -79,7 +79,6 @@ void main(){
   // Plain color, with its cover in alpha until the end.
   vec4 c=vec4(.006,.010,.012,.88*smoothstep(.10,.75,near)*(1.-s.a));
   // The falls part at a letter and hurry past its sides.
-  float large=smoothstep(.7,2.2,uUnit);
   float rush=n2(vec2(p.x*.62,p.y*.040-t*1.3)),veil=n2(vec2(p.x*.30+4.,p.y*.03-t*.8));
   float past=smoothstep(.02,.35,near)*smoothstep(.98,.55,near)*smoothstep(4.,12.,under+step(40.,under+.2)*20.);
   over(c,mix(vec3(.45,.72,.82),vec3(.96,1.,1.),rush),past*smoothstep(.45,.85,.45*rush+.65*veil)*.34*large*uFlow);
@@ -88,12 +87,12 @@ void main(){
   float bend=1.6*(n2(vec2(p.x*.16,p.y*.09))-.5),x=p.x+bend*2.;
   float run=n2(vec2(x*.60,p.y*.050-t*1.25)),thin=n2(vec2(x*2.1,p.y*.085-t*2.1)),fed=n2(vec2(p.x*.085+9.,t*.16));
   float film=smoothstep(.50,.88,.58*run+.24*thin+.44*fed-.0030*crown)*uFlow;
-  r=mix(r,vec3(.74,.90,.97),film*mix(.26,.58,large));
+  r=mix(r,vec3(.74,.90,.97),film*mix(.20,.58,large));
   // It lands in some places more than in others, and boils there.
   float land=smoothstep(.34,.74,n2(vec2(p.x*.055+2.,t*.13))*.6+n2(vec2(p.x*.17,t*.5))*.5);
   float lap=1.+9.*land*(.35+.9*f2(vec2(p.x*.28,crown*.12-t*1.1)));
   float foam=smoothstep(lap,lap*.15,crown)*(.35+.75*f2(vec2(p.x*.55,crown*.42-t*2.4)))*uFlow;
-  r=mix(r,vec3(.93,.985,1.),clamp(foam*(.35+.85*land),0.,.92)*mix(.6,1.,large));
+  r=mix(r,vec3(.93,.985,1.),clamp(foam*(.35+.85*land),0.,.92)*mix(.5,1.,large));
   over(c,r,s.a);
   if(s.a<.98){
     float off=1.-s.a;
@@ -119,7 +118,7 @@ void main(){
         float fall=fract(t*(.55+.35*k)+h*7.),y=len*.7+(38.-len*.7)*fall*fall;
         q=max(q,live*smoothstep(.80,.25,length(vec2(p.x-at,(under-y)*.62)))*(1.-fall*fall)*.95);
       }
-      over(c,vec3(.86,.97,1.),off*q*uFlow*mix(.6,1.,large));
+      over(c,vec3(.86,.97,1.),off*q*uFlow*mix(.5,1.,large));
     }
   }
   vec3 shown=pow(clamp(c.rgb*1.12,0.,1.),vec3(.80));

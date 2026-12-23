@@ -182,6 +182,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     private readonly sample?: Listen,
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
+    private readonly ceiling?: () => number | undefined,
   ) {
     this.meters = meterBank(ctx)
     this.library = soundLibrary(ctx)
@@ -232,7 +233,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)

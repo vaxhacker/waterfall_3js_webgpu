@@ -185,14 +185,14 @@ export class BoulderStudio extends SettingsPanel {
           @rock-pick=${this.choose} @rock-edit=${this.edit} @rock-add=${this.drop} @rock-remove=${this.takeOut}></rock-falls>
         <div class="shade"></div>
         <boulder-title .flow=${problem || riverFlow(now) <= 0 ? 0 : 1} .running=${!!this.running && !this.preview}></boulder-title>
-        <div class="more"><button type="button" class="add" ?disabled=${!!problem || rocks.length >= rockLimit} @click=${this.add}><b aria-hidden="true">+</b> Add rock</button>
-          <output>${rocks.length} of ${rockLimit}</output></div>
+        <maker-mark></maker-mark>
         ${this.notice(problem)}
       </div>
       <stone-slab>
         <nav><div role="tablist" aria-label="Boulder pages">${tab('rocks', 'Rocks')}${tab('cliffs', 'Cliffs & minerals')}</div>
           ${this.page === 'rocks' && rocks.length > 1 ? html`<button type="button" class="clear" @click=${this.clear}>Clear all</button>` : nothing}
-          <maker-mark></maker-mark></nav>
+          <button type="button" class="add" ?disabled=${!!problem || rocks.length >= rockLimit} @click=${this.add}><span><b aria-hidden="true">+</b> Add rock</span>
+            <output>${rocks.length} of ${rockLimit}</output></button></nav>
         ${this.page === 'rocks' ? this.rocksPage(rocks)
           : html`<rock-formation-controls .settings=${s} .pins=${this.pins} compactSliders></rock-formation-controls>`}
       </stone-slab>

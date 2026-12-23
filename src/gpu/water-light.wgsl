@@ -55,7 +55,7 @@ fn spraySpectrum(view:vec3f,visibility:f32)->vec3f{
    let arc=bowPair(dot(view,moon));
    // Preserve a faint color separation in low light.
    let tint=mix(vec3f(dot(arc,vec3f(.21,.71,.08))),arc,.52);
-   l+=tint*vec3f(.69,.81,1.)*g.bounce.x*g.bowTrim.y;
+   l+=tint*vec3f(.69,.81,1.)*g.moonTone.rgb*g.bounce.x*g.bowTrim.y;
  }
  return l*gain;
 }

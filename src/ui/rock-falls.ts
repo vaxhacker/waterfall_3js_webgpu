@@ -123,7 +123,7 @@ export class RockFalls extends LitElement {
     const [low, high] = this.reach, [width] = this.size, whole = RockFalls.top
     if (!this.rocks.length || !this.size[1]) this.view = [0, whole]
     else if (afresh) {
-      const head = Math.min(.34, (width < 510 ? 62 : 96) / this.size[1]), bottom = low < .9 ? 0 : low - .5
+      const head = Math.min(.4, (width < 510 ? 84 : 138) / this.size[1]), bottom = low < .9 ? 0 : low - .5
       const span = Math.min(whole, Math.max(whole / closest, this.across, (high + .12 - bottom) / (1 - head)))
       const from = Math.min(bottom, whole - span)
       this.view = [from, from + span]
