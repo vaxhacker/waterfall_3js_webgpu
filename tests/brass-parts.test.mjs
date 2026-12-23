@@ -8,7 +8,8 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     resolveDir: process.cwd(),
-    contents: `export {wheelPositions} from './src/ui/numeral-wheel'
+    contents: `export * from './src/sim/value-scale'
+      export {controls} from './src/sim/settings'
       export * from './src/ui/settle'
       export {markSpan} from './src/ui/makers-mark'`,
   },
@@ -16,16 +17,25 @@ const { outputFiles } = await build({
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-test('Counter wheels carry only while the wheel to the right passes nine', () => {
-  const at = value => m.wheelPositions(value, 3, 2).map(n => Number(n.toFixed(3)))
-  assert.deepEqual(at(0), [0, 0, 0, 0, 0])
-  assert.deepEqual(at(12.34), [0, 1, 2, 3, 4])
-  assert.deepEqual(at(12.345), [0, 1, 2, 3, 4.5])
-  assert.deepEqual(at(12.395), [0, 1, 2, 3.5, 9.5])
-  assert.deepEqual(at(199.995), [1.5, 9.5, 9.5, 9.5, 9.5])
-  assert.deepEqual(at(-7.5), at(7.5))
-  // Past its last number the counter stops there.
-  assert.deepEqual(at(123456), [9, 9, 9, 9, 9])
+test('A dial travels its whole range and comes back to the same value', () => {
+  for (const scale of [m.valueScale(-180, 180, .1), m.valueScale(.1, 10000, .001, 'log'), m.valueScale(-.1, .1, .0001, 'signed')]) {
+    assert.equal(scale.to(scale.min), 0)
+    assert.equal(scale.to(scale.max), 1)
+    assert.equal(scale.to(scale.max * 2), 1)
+    let last = -Infinity
+    for (let p = 0; p <= 1; p += .05) {
+      const value = scale.from(p)
+      assert.ok(value > last)
+      assert.ok(Math.abs(scale.to(value) - p) < 1e-9)
+      last = value
+    }
+  }
+  // Slow rates get half of the travel on each side of rest.
+  const rate = m.settingScale('orreryRate')
+  assert.ok(Math.abs(rate.to(0) - .5) < 1e-9)
+  assert.ok(rate.to(.002) > .6)
+  assert.equal(rate.round(.00051), .0005)
+  assert.ok(Math.abs(m.settingScale('orreryYear').to(Math.sqrt(m.controls.orreryYear[1] * m.controls.orreryYear[2])) - .5) < 1e-9)
 })
 
 test('Nudged trim settles within its limit in under two seconds', () => {

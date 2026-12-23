@@ -1,307 +1,316 @@
 import { html, LitElement, nothing, svg } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { wrapDegrees } from '../sim/orrery'
-import { planAngle, steerPlan } from '../sim/orrery-plan'
-import type { VideoFeed } from '../gpu/video-monitor'
-import { fallsCrop, wholeScene } from '../sim/scene-crop'
-import type { Parameter, Settings } from '../sim/settings'
-import { setClock } from '../sim/sky-clock'
-import type { Body, SkyEdit } from '../sim/sky-edit'
-import { skyAt, type Sky, type SkyCamera } from '../sim/sky-state'
+import type { Settings } from '../sim/settings'
+import type { Body } from '../sim/sky-edit'
+import { cameraEdge, fromDisc, toDisc } from '../sim/sky-projection'
+import type { SkyCamera } from '../sim/sky-state'
 import { emit } from './events'
-import { foundation } from './foundation'
-import { epicycle, litDisc, meridianRing, plate, point, rim, rotate, scaleRing, spot, tracks } from './orrery-plate'
-import { readSky, signed, type SkyMark } from './orrery-positions'
-import { requiredElements } from './required-element'
-import './scene-glass'
+import { bezel, bezelDefs, horizonLine, hourHand, nameplate, parallels, pointer, trim, type DialView } from './orrery-bezel'
+import { bodyModel, readSky, signed, type SkyMark } from './orrery-positions'
+import { arc, diamond, jewel, metals, place, polar, rotate, ticks, times } from './round-parts'
 import { Settle } from './settle'
-import { VisibleMeter } from './visible-meter'
+import './sky-body'
+import part from './styles/console-part.css'
 import styles from './styles/orrery-dial.css'
+import { VisibleMeter } from './visible-meter'
 
-const deg = Math.PI / 180
-type Spot = { x: number, y: number }
-type Placed = SkyMark & { angle: number, at: Spot }
+/** One path for each body, so no two centers meet in a conjunction. The
+ * distances mean nothing. */
+const tracks: Readonly<Record<Body, number>> = { moon: 105, B: 128, sun: 151, C: 176, planet: 201, lunar: 224 }
+export type Reading = 'azimuth' | 'altitude' | 'time'
+type Kind = 'turn' | 'place' | 'lift' | 'wind'
 type Grab = {
-  pointer: number
-  target: HTMLElement
-  /** The ring winds the clock or turns the selected body. */
-  kind: 'body' | 'clock'
+  id: number
+  kind: Kind
   body: Body
-  center: Spot
+  start: { x: number, y: number }
+  /** From the pointer to the body in the horizon view. */
+  offset: { x: number, y: number }
   last: number
-  /** Where the hand has pulled to: degrees on the dial, or a model day. */
   goal: number
+  altitude: number
   moved: boolean
-  origin: Spot
-  orbit: boolean
-  original: SkyEdit
-}
-const keys = (edit: SkyEdit) => Object.keys(edit) as Parameter[]
-
-const metals = { sun: 'gilt', B: 'copper', C: 'steel', planet: 'enamel', moon: 'silver', lunar: 'pearl' } as const
-const rays = Array.from({ length: 12 }, (_, i) => `M${point(9.8, i * 30)}L${point(i % 2 ? 11.6 : 13.2, i * 30)}`).join('')
-
-/** A turned bead for each body. The Moon is a two-tone ball showing the
- * part that is lit. A body the scene does not draw is an empty setting. */
-function bead(mark: SkyMark, s: Settings) {
-  const { id, on, star, color, light } = mark
-  if (!on) return svg`<circle r="6.5" fill="#0c0908" stroke=${color} stroke-width="1.1" stroke-dasharray="2.4 2"/>`
-  const r = id === 'moon' || id === 'planet' ? 8.6 : id === 'sun' || id === 'lunar' ? 9 : 8
-  return svg`<circle r=${r + .8} cx=".8" cy="1.5" fill="#000" opacity=".55"/>
-    ${id === 'sun' ? svg`<path d=${rays} stroke="#f2c766" stroke-width="1.3" stroke-linecap="round"/>` : nothing}
-    ${id === 'planet' && s.rings > 0 ? svg`<path d="M-13 4.4A13.7 4 -19 0 1 13-4.4" stroke="#e9cf94" stroke-width="1.3" fill="none"/>` : nothing}
-    ${id === 'moon' ? svg`<circle r=${r} fill="#2a2724" stroke="#a9adb2" stroke-width=".7"/>${litDisc(r - .4, light, 'url(#silver)')}`
-      : svg`<circle r=${r} fill=${`url(#${metals[id]})`} stroke="#120c07" stroke-width=".5"/>`}
-    ${id === 'planet' && s.rings > 0 ? svg`<path d="M-13 4.4A13.7 4 -19 0 0 13-4.4" stroke="#f6e3ae" stroke-width="1.3" fill="none"/>` : nothing}
-    ${star && id !== 'sun' ? svg`<text y="3.7" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1a0e08">${id}</text>` : nothing}`
+  /** Pressed on the open face, not on a body or a grip. */
+  open: boolean
 }
 
-/** An arm from the arbor to its body, with a short counterweight. */
-const arm = (length: number) => `M-1.3 0L-.7 ${-length}H.7L1.3 0L2.1 14A2.3 2.3 0 0 1-2.1 14Z`
-
-/** The plan of the sky on a brass and ebony dial. Pegged by hand, each body
- * sits in a ring of holes. With orbits engaged an arm carries it along its
- * path. Navigation and selection write nothing. A drag edits one body. */
+/** The face of the clock around the live falls. It draws the sky and reports
+ * what a hand does to it: `turn-body`, `lift-body`, `place-body` and
+ * `wind-clock`, between `drag-start` and `drag-end` or `drag-cancel`. A click
+ * is `pick-body`, `use-reading` or `press-face`. It never writes a setting. */
 export class OrreryDial extends LitElement {
   static override properties = {
-    settings: { attribute: false }, base: { attribute: false }, selected: {}, clock: { type: Boolean },
-    running: { type: Boolean }, readTime: { attribute: false }, camera: { attribute: false }, watchVideo: { attribute: false },
+    settings: { attribute: false }, selected: {}, view: { reflect: true }, used: {}, guides: { type: Boolean, reflect: true }, compact: { type: Boolean, reflect: true },
+    camera: { attribute: false }, running: { type: Boolean }, readTime: { attribute: false },
   }
-  static override styles = [...foundation, styles]
-  /** The sky as drawn, after mapping. */
+  static override styles = [part, styles]
+  /** The sky on show, after mapping. */
   declare settings: Settings
-  /** The authored values an edit starts from. */
-  declare base?: Settings
   declare selected: Body
-  /** Print the ring in hours and wind the celestial day with it. */
-  declare clock?: boolean
-  declare running?: boolean
-  declare readTime?: () => number
-  /** The scene behind the dial, and the camera that finds the falls in it. */
-  declare watchVideo?: VideoFeed | undefined
+  declare view: DialView
+  /** The reading in use, drawn on the dial as well. */
+  declare used?: Reading | undefined
+  /** Keep the guide lines lit. */
+  declare guides?: boolean
+  declare compact: boolean
   declare camera?: SkyCamera | undefined
-  private readonly cut = (shape: number) => this.camera ? fallsCrop(this.camera, shape, 1.6) : wholeScene
-  private grab?: Grab
+  declare running?: boolean
+  declare readTime?: (() => number) | undefined
+  private grab: Grab | undefined
+  private seen = ''
   private readonly settle = new Settle(angle => {
     this.renderRoot.querySelector('.trim')?.setAttribute('transform', rotate(angle))
   })
-  private get source() { return this.base ?? this.settings }
-  private get seconds() { return this.readTime?.() ?? 0 }
 
   constructor() {
     super()
     this.selected = 'sun'
-    new VisibleMeter(this, 80, () => !!this.running && (this.settings.orreryEnabled
-      ? !!this.settings.orreryRate
-      : !!(this.settings.orbitSpeed && this.settings.planet || this.settings.moonSpeed && this.settings.moon)), () => {
-      // A held body stays under the finger while time carries the rest on.
+    this.view = 'orbit'
+    this.compact = false
+    new VisibleMeter(this, 80, () => this.moving || this.view === 'observatory' && !!this.camera, () => {
+      // A held body stays under the hand while time carries the rest on.
       if (this.grab?.moved) this.follow(this.grab)
-      this.requestUpdate()
+      if (this.moving || this.seen !== this.signature()) this.requestUpdate()
     })
   }
-  private select(body: Body) {
-    if (this.selected !== body) emit(this, 'select-body', body)
+  private get moving() {
+    const s = this.settings
+    return !!this.running && (s.orreryEnabled ? !!s.orreryRate : !!(s.orbitSpeed && s.planet || s.moonSpeed && s.moon))
   }
-  private apply(patch: SkyEdit) {
-    const s = this.source
-    for (const key of keys(patch)) if (s[key] === patch[key]) delete patch[key]
-    if (keys(patch).length) emit(this, 'tune', patch)
+  private get seconds() { return this.readTime?.() ?? 0 }
+  private get placing() { return this.view === 'observatory' && !this.settings.orreryEnabled }
+  private signature() {
+    if (!this.camera || this.view !== 'observatory') return ''
+    const { matrixWorld: { elements: m }, projectionMatrix: { elements: p } } = this.camera
+    return [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10], p[0], p[5], p[8], p[9]].map(n => (n ?? 0).toFixed(3)).join()
   }
 
-  private spotOf(s: Settings, id: Body, sky: Sky): Spot {
-    const angle = planAngle(s, id, sky)
-    if (id === 'planet' && sky.orbit && s.orrerySolar) {
-      const sun = this.spotOf(s, 'sun', sky), { x, y } = spot(epicycle, angle)
-      return { x: sun.x + x, y: sun.y + y }
-    }
-    return spot(tracks[id], angle)
+  private at(e: PointerEvent) {
+    const { left, top, width, height } = this.getBoundingClientRect()
+    return { x: 720 * (e.clientX - left) / width - 360, y: 720 * (e.clientY - top) / height - 360 }
   }
-  private point(e: PointerEvent): Spot {
-    const { left, top, width, height } = requiredElements(this.renderRoot)('.wheel').getBoundingClientRect()
-    return { x: 400 * (e.clientX - left) / width - 200, y: 400 * (e.clientY - top) / height - 200 }
-  }
-  private start(e: PointerEvent, body?: Body) {
-    // Keep the native range from jumping to a click inside the dial. Chrome
-    // also moves it on touchstart, which the input cancels by itself.
+  private down(e: PointerEvent, on?: { body?: Body, grip?: boolean }) {
+    // Keep the native range from jumping to a click inside the dial.
     e.preventDefault()
     if (this.grab || !e.isPrimary || e.button !== 0) return
-    const at = this.point(e)
-    const orbit = this.source.orreryEnabled
-    // The input covers the whole wheel. Only the enamel and ebony rings turn.
-    if (!body && (Math.hypot(at.x, at.y) < rim.dial || this.clock && !orbit)) return
+    const at = this.at(e), radius = Math.hypot(at.x, at.y)
+    if (!on && radius > 345) return
+    const kind: Kind = on?.grip ? 'lift' : this.view === 'clock' ? 'wind' : this.view === 'observatory' ? 'place' : 'turn'
+    const body = on?.body ?? this.selected
     const target = e.currentTarget as HTMLElement
     target.focus({ preventScroll: true })
-    if (body) this.select(body)
-    if (body && this.clock) return
-    const id = body ?? this.selected, s = this.source, sky = skyAt(s, this.seconds)
-    const center = id === 'planet' && sky.orbit && s.orrerySolar && body ? this.spotOf(s, 'sun', sky) : { x: 0, y: 0 }
     target.setPointerCapture(e.pointerId)
+    const { sky } = readSky(this.settings, this.seconds), place = sky.bodies[body]
+    const spot = toDisc(place.azimuth, place.altitude)
     this.grab = {
-      pointer: e.pointerId, target, body: id, center, origin: at, moved: false, orbit, original: {},
-      kind: this.clock ? 'clock' : 'body', last: Math.atan2(at.x - center.x, center.y - at.y) / deg,
-      goal: this.clock ? sky.frame.day : planAngle(s, id, sky),
+      id: e.pointerId, kind, body, start: { x: e.clientX, y: e.clientY }, last: Math.atan2(at.x, -at.y) * 180 / Math.PI,
+      goal: kind === 'wind' ? sky.frame.day : place.azimuth, altitude: place.altitude, moved: false, open: !on,
+      offset: on ? { x: spot.x - at.x, y: spot.y - at.y } : { x: 0, y: 0 },
     }
+    window.addEventListener('keydown', this.escape, true)
     window.addEventListener('blur', this.cancel)
   }
   private move(e: PointerEvent) {
     const g = this.grab
-    if (!g || g.pointer !== e.pointerId) return
-    const at = this.point(e)
-    if (!g.moved && Math.hypot(at.x - g.origin.x, at.y - g.origin.y) < 2.5) return
-    const x = at.x - g.center.x, y = g.center.y - at.y
-    if (Math.hypot(x, y) < 5) return
-    g.moved = true
-    const angle = Math.atan2(x, y) / deg
-    const turn = wrapDegrees(angle - g.last) * (e.shiftKey ? .1 : 1)
-    g.last = angle
-    g.goal += g.kind === 'clock' ? turn / 360 : turn
+    if (!g) return this.approach(e)
+    if (g.id !== e.pointerId) return
+    if (!g.moved) {
+      if (Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) < (e.pointerType === 'touch' ? 9 : 6)) return
+      if (g.kind === 'place' && !this.placing) return
+      g.moved = true
+      if (!g.open && g.kind !== 'lift') emit(this, 'pick-body', { id: g.body, dragging: true })
+      emit(this, 'use-reading', g.kind === 'wind' ? 'time' : g.kind === 'lift' ? 'altitude' : 'azimuth')
+      emit(this, 'drag-start', undefined)
+    }
+    const at = this.at(e)
+    if (g.kind === 'place') {
+      const p = fromDisc(at.x + g.offset.x, at.y + g.offset.y)
+      g.goal = p.azimuth
+      g.altitude = p.altitude
+    } else {
+      // Too near the center an angle means nothing.
+      if (Math.hypot(at.x, at.y) < 20) return
+      const angle = Math.atan2(at.x, -at.y) * 180 / Math.PI
+      const turn = wrapDegrees(angle - g.last) * (e.shiftKey ? .1 : 1)
+      g.last = angle
+      if (g.kind === 'lift') g.altitude = Math.min(90, Math.max(-90, g.altitude - turn))
+      else g.goal += g.kind === 'wind' ? turn / 360 : turn
+      this.settle.nudge(turn * 1.3)
+    }
     this.follow(g)
-    this.settle.nudge(turn * 1.3)
   }
   private follow(g: Grab) {
-    const s = this.source, seconds = this.seconds
-    const patch = g.kind === 'clock' ? setClock(s, seconds, g.goal)
-      : steerPlan(s, g.body, skyAt(s, seconds), g.goal, seconds)
-    for (const key of keys(patch)) g.original[key] ??= s[key]
-    this.apply(patch)
+    if (g.kind === 'wind') emit(this, 'wind-clock', g.goal)
+    else if (g.kind === 'lift') emit(this, 'lift-body', { id: g.body, altitude: g.altitude })
+    else if (g.kind === 'place') emit(this, 'place-body', { id: g.body, azimuth: g.goal, altitude: g.altitude })
+    else emit(this, 'turn-body', { id: g.body, azimuth: wrapDegrees(g.goal) })
   }
-  /** A slider set by assistive technology arrives as one value. */
-  private slide(value: number) {
-    const s = this.source, seconds = this.seconds
-    this.apply(this.clock ? setClock(s, seconds, value) : steerPlan(s, this.selected, skyAt(s, seconds), value, seconds))
-  }
-  private readonly release = (e?: PointerEvent) => {
+  private up(e: PointerEvent) {
     const g = this.grab
-    if (!g || (e && e.pointerId !== g.pointer)) return
-    delete this.grab
-    if (g.target.hasPointerCapture(g.pointer)) g.target.releasePointerCapture(g.pointer)
+    if (!g || g.id !== e.pointerId) return
+    this.release()
+    if (g.moved) return emit(this, 'drag-end', undefined)
+    if (!g.open) {
+      if (g.kind !== 'lift') emit(this, 'pick-body', { id: g.body })
+    } else if (g.kind === 'place' && this.placing) emit(this, 'press-face', { id: g.body, ...fromDisc(this.at(e).x, this.at(e).y) })
+    else emit(this, 'press-face', undefined)
+  }
+  private release() {
+    const g = this.grab
+    this.grab = undefined
+    window.removeEventListener('keydown', this.escape, true)
     window.removeEventListener('blur', this.cancel)
+    return g
   }
   private readonly cancel = () => {
-    const g = this.grab
-    this.release()
-    if (g && g.orbit === this.source.orreryEnabled) this.apply(g.original)
+    if (this.release()?.moved) emit(this, 'drag-cancel', undefined)
   }
-  private key(e: KeyboardEvent) {
-    if (e.key === 'Escape' && this.grab) {
-      this.cancel()
-      e.preventDefault()
-      e.stopPropagation()
-      return
-    }
+  private readonly escape = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    this.cancel()
+  }
+  /** Bring up the guides as the hand comes near them. */
+  private approach(e: PointerEvent) {
+    const { x, y } = this.at(e), r = Math.hypot(x, y)
+    const near = e.pointerType !== 'touch' && (this.view === 'observatory' ? r < 279 : this.view === 'clock' ? r > 225 && r < 345 : Math.abs(r - tracks[this.selected]) < 67)
+    this.toggleAttribute('near', near)
+  }
+  private key(e: KeyboardEvent, body = this.selected) {
     if (this.grab || e.ctrlKey || e.altKey || e.metaKey) return
-    const id = (e.target as HTMLElement).dataset.body as Body | undefined
-    const move = +(e.key === 'ArrowRight' || e.key === 'ArrowUp') - +(e.key === 'ArrowLeft' || e.key === 'ArrowDown')
-    const page = +(e.key === 'PageUp') - +(e.key === 'PageDown')
-    const s = this.source, seconds = this.seconds
-    if (this.clock && !id) {
-      if (!s.orreryEnabled || !(move || page || e.key === 'Home')) return
-      const sky = skyAt(s, seconds)
-      this.apply(setClock(s, seconds, e.key === 'Home' ? 0 : sky.frame.day + page + move * (e.shiftKey ? 1 / 240 : 1 / 24)))
+    const x = +(e.key === 'ArrowRight') - +(e.key === 'ArrowLeft'), y = +(e.key === 'ArrowUp') - +(e.key === 'ArrowDown')
+    const page = +(e.key === 'PageUp') - +(e.key === 'PageDown'), by = e.shiftKey ? 10 : 1
+    const { sky } = readSky(this.settings, this.seconds), now = sky.bodies[body]
+    if (this.view === 'clock') {
+      if (!(x || y || page || e.key === 'Home')) return
+      emit(this, 'use-reading', 'time')
+      emit(this, 'wind-clock', e.key === 'Home' ? 0 : sky.frame.day + page + (x + y) * by / 144)
     } else {
-      if (!move || this.clock) return
-      const body = id ?? this.selected
-      this.select(body)
-      const sky = skyAt(s, seconds)
-      this.apply(steerPlan(s, body, sky, planAngle(s, body, sky) + move * (e.shiftKey ? .1 : 1), seconds))
+      if (!(x || y)) return
+      if (body !== this.selected) emit(this, 'pick-body', { id: body, dragging: true })
+      emit(this, 'use-reading', x ? 'azimuth' : 'altitude')
+      if (x) emit(this, 'turn-body', { id: body, azimuth: wrapDegrees(now.azimuth + x * by * .1) })
+      else emit(this, 'lift-body', { id: body, altitude: Math.min(90, Math.max(-90, now.altitude + y * by * .1)) })
     }
-    this.settle.nudge(move * 4)
+    this.settle.nudge((x + y + page) * 4)
     e.preventDefault()
     e.stopPropagation()
   }
-  protected override updated() {
-    const g = this.grab
-    if (g && (g.orbit !== this.source.orreryEnabled || (g.kind === 'clock') !== !!this.clock ||
-      g.kind === 'body' && g.body !== this.selected)) this.release()
-  }
   override disconnectedCallback() {
-    this.release()
+    this.cancel()
     this.settle.stop()
     super.disconnectedCallback()
   }
 
-  /** Where the path comes closest and where it climbs through the plane of
-   * the year, marked for the one selected orbit. */
-  private apsides(s: Settings, id: Body, center: Spot) {
-    if (id !== 'moon' && id !== 'planet') return nothing
-    const name = id === 'moon' ? 'Moon' : 'Planet'
-    const node = s[`orrery${name}Node`], back = s[`orrery${name}Inclination`] > 90 ? -1 : 1
-    const r = id === 'planet' && s.orrerySolar ? epicycle : tracks[id]
-    return svg`<g class="apsides" transform=${`translate(${center.x.toFixed(2)} ${center.y.toFixed(2)})`} fill="#f6e3ae">
-      <path d="M0-3.2L2.3 0 0 3.2-2.3 0Z" transform=${`translate(${point(r, -node)}) ${rotate(-node)}`}/>
-      ${s[`orrery${name}Ecc`] ? svg`<circle r="1.9" transform=${`translate(${point(r, -(node + back * s[`orrery${name}Peri`]))})`}/>` : nothing}
-    </g>`
+  /** Dotted lines and the camera's frame over the horizon view. */
+  private horizon() {
+    const line = (points: readonly { azimuth: number, altitude: number }[]) => {
+      let path = '', last: { x: number, y: number } | undefined
+      for (const p of points) {
+        const to = toDisc(p.azimuth, p.altitude)
+        path += (last && Math.hypot(to.x - last.x, to.y - last.y) < 160 ? 'L' : 'M') + `${to.x.toFixed(1)} ${to.y.toFixed(1)}`
+        last = to
+      }
+      return path
+    }
+    const meridians = [-180, -90, 0, 90, 180].map(azimuth => line(times(37, i => ({ azimuth, altitude: 90 - i * 5 })))).join('')
+    const edge = this.camera ? cameraEdge(this.camera, 24) : []
+    const spots = edge.map(p => toDisc(p.azimuth, p.altitude))
+    // A bracket turns the corner along the two edges of the picture.
+    const corner = (i: number) => {
+      const c = spots[i * 24], along = [spots[(i * 24 + 3) % 96], spots[(i * 24 + 93) % 96]]
+      if (!c) return ''
+      const ends = along.map(p => {
+        if (!p) return c
+        const length = Math.hypot(p.x - c.x, p.y - c.y)
+        return length > 160 || !length ? c : { x: c.x + (p.x - c.x) * 18 / length, y: c.y + (p.y - c.y) * 18 / length }
+      })
+      return `M${ends[0]!.x.toFixed(1)} ${ends[0]!.y.toFixed(1)}L${c.x.toFixed(1)} ${c.y.toFixed(1)}L${ends[1]!.x.toFixed(1)} ${ends[1]!.y.toFixed(1)}`
+    }
+    return svg`<g class="grid" fill="none"><path d=${parallels + meridians} stroke="#dfe6df" stroke-width=".95" stroke-dasharray="3 6"/>
+        <path d=${edge.length ? line([...edge, edge[0]!]) : ''} stroke="#92dcef" stroke-width="1.4"/>
+        <path d=${times(37, k => { const { x } = toDisc((k - 18) * 10, 0), l = k % 3 ? 2.6 : 6; return `M${x.toFixed(1)} ${-l}V${l}` }).join('')} stroke="#ebc987" stroke-width="1.1"/></g>
+      <path class="frame" d=${[0, 1, 2, 3].map(corner).join('')} fill="none" stroke="#92dcef" stroke-width=${this.compact ? 3.2 : 2.2}/>${horizonLine}`
+  }
+  private sight(altitude: number) {
+    const a = 90 - altitude, tip = polar(263, a)
+    return svg`<g fill="none"><path d=${arc(263, 0, 180)} stroke="#05111c" stroke-width="10"/><path d=${arc(263, 0, 180)} stroke="#f2ce8e" stroke-width="1.3"/>
+      <path d=${ticks(267, times(37, i => i * 5).filter(i => i % 15), 5) + ticks(267, times(13, i => i * 15), 11)} stroke="#ebc987" stroke-width="1.25"/>
+      ${Math.abs(a - 90) > .1 ? svg`<path d=${arc(263, 90, a)} stroke="#92dcef" stroke-width="3"/>` : nothing}</g>
+      <path d=${diamond(6, 3, 262)} fill="#ebc987"/><g transform=${`translate(${tip.x.toFixed(2)} ${tip.y.toFixed(2)})`}>${jewel(this.compact ? 15 : 11)}</g>`
+  }
+  private marks(active: SkyMark) {
+    const { view, used, compact } = this, a = active.azimuth
+    if (view === 'orbit') {
+      const r = tracks[active.id]
+      return svg`<g class="guide" ?data-lit=${used === 'azimuth'} fill="none"><circle r=${r} stroke="#e6cf9d" stroke-width="1.1" opacity=".45"/>
+          <g transform=${rotate(a)}><path d=${arc(r, -37, 37)} stroke="#ffecbd" stroke-width="2"/>
+          ${[-1, 1].map(k => svg`<path d="M-6 3 0-3 6 3" stroke="#fff3d5" stroke-width="1.8" transform=${`${place(r, k * 37)} ${rotate(k * 127)}`}/>`)}</g></g>
+        <g transform=${rotate(a)}>${active.on ? pointer : svg`<path d=${diamond(6, 10, 0, -282)} fill="#ebc987"/>`}</g>
+        ${used === 'azimuth' ? svg`${Math.abs(a) > .1 ? svg`<path d=${arc(289, 0, a)} fill="none" stroke="#92dcef" stroke-width="2"/>` : nothing}
+          <g transform=${place(280, a)}>${jewel(compact ? 14 : 10)}</g>` : nothing}
+        ${used === 'altitude' ? this.sight(active.altitude) : nothing}`
+    }
+    if (view === 'observatory') {
+      const { x, y } = toDisc(a, active.altitude)
+      return svg`<g class=${used ? '' : 'guide'}><path d=${`M${x.toFixed(1)} ${y.toFixed(1)}V0`} stroke="#ebc987" stroke-width="1.2" stroke-dasharray="3 5"/>
+        <path d=${diamond(4, 6, x)} fill="#ebc987"/></g>`
+    }
+    return nothing
   }
 
   protected override render() {
-    const s = this.settings, seconds = this.seconds
-    const { sky, marks } = readSky(s, seconds)
-    const orbit = sky.orbit
-    const bodies: Placed[] = marks.filter(mark => mark.on || mark.id === this.selected || !mark.star && mark.id !== 'lunar')
-      .map(mark => ({ ...mark, angle: planAngle(s, mark.id, sky), at: this.spotOf(s, mark.id, sky) }))
-    // The selected body is drawn and reached on top in a conjunction.
-    const stack = [...bodies].sort((a, b) => +(a.id === this.selected) - +(b.id === this.selected))
-    const active = bodies.find(({ id }) => id === this.selected)
+    const s = this.settings, { view, compact } = this, seconds = this.seconds
+    this.seen = this.signature()
+    const { sky, marks } = readSky(s, seconds, this.camera), day = sky.frame.day
+    const active = marks.find(({ id }) => id === this.selected)
     if (!active) throw Error('Missing celestial body')
-    const sun = this.spotOf(s, 'sun', sky)
-    const solar = !!orbit && s.orrerySolar
-    const day = sky.frame.day
-    const pointer = this.clock ? (day - Math.floor(day)) * 360 : active.angle
-    const winds = !!this.clock && !!orbit
-    const how = orbit ? 'Drag it along its orbit.' : 'Drag it around the pool.'
-    const hint = `${how} Arrow keys move it by 1° and Shift by 0.1°. Escape cancels a drag.`
-    const ringLabel = this.clock ? 'Wind the celestial clock' : `Turn ${active.label}`
-    const ringHint = this.clock
-      ? orbit ? 'Drag the ring. One turn is one model day. Arrow keys wind one hour, Shift six minutes, Page keys one day and Home returns to day zero.'
-        : 'Engage the orbits to run the celestial clock.'
-      : `${orbit ? 'Drag the ring to move this body along its orbit.' : 'Drag the ring to turn this body around the pool.'} Shift for finer movement. Escape cancels.`
-    const track = (mark: Placed) => {
-      const around = solar && mark.id === 'planet'
-      const r = around ? epicycle : tracks[mark.id]
-      const chosen = mark === active
-      return svg`<circle r=${r} cx=${around ? sun.x.toFixed(2) : 0} cy=${around ? sun.y.toFixed(2) : 0}
-        class=${orbit ? 'path' : 'pegs'} pathLength=${orbit ? nothing : 360} ?data-active=${chosen}/>`
-    }
-    return html`<div class="wheel" ?data-orbit=${!!orbit} @pointermove=${this.move} @pointerup=${this.release}
-        @lostpointercapture=${this.release} @pointercancel=${this.cancel} @keydown=${this.key}>
-      <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut}></scene-glass>
-      <svg viewBox="-200 -200 400 400" aria-hidden="true">
-        ${plate}${scaleRing(this.clock ? 'hours' : orbit ? 'longitude' : 'bearing')}
-        <g class="trim">${meridianRing(sky.frame.meridian)}</g>
-        <g class="tracks" fill="none">${bodies.map(track)}</g>
-        ${orbit ? this.apsides(s, active.id, solar && active.id === 'planet' ? sun : { x: 0, y: 0 }) : nothing}
-        ${orbit ? stack.map(mark => {
-          if (solar && mark.id === 'planet') return svg`<path class="crank" d=${`M${sun.x.toFixed(2)} ${sun.y.toFixed(2)}L${mark.at.x.toFixed(2)} ${mark.at.y.toFixed(2)}`}/>`
-          return svg`<g transform=${rotate(mark.angle)} class="arm" ?data-active=${mark === active}>
-            <path d=${arm(tracks[mark.id])} transform="translate(1 1.4)" fill="#000" opacity=".5"/>
-            <path d=${arm(tracks[mark.id])} fill="url(#brass)" stroke="#2f1e0b" stroke-width=".3"/></g>`
-        }) : nothing}
-        ${winds ? svg`<g transform=${rotate(pointer)} class="hour">
-          <path d="M-1.7 0L-.45-139 0-145 .45-139 1.7 0 1.1 20H-1.1Z" fill="#000" opacity=".5" transform="translate(1.2 1.6)"/>
-          <path d="M-1.7 0L-.45-139 0-145 .45-139 1.7 0 1.1 20H-1.1Z" fill="#4c74ab" stroke="#152540" stroke-width=".4"/>
-        </g>` : nothing}
-        ${stack.map(mark => svg`<g transform=${`translate(${mark.at.x.toFixed(2)} ${mark.at.y.toFixed(2)})`} class="bead" ?data-off=${!mark.on}>
-          ${mark === active && !this.clock ? svg`<circle r="15" fill="none" stroke=${mark.color} stroke-width="1.2"/>` : nothing}${bead(mark, s)}</g>`)}
-        ${this.clock && !orbit ? nothing : svg`<g transform=${rotate(pointer)} class="cursor">
-          <path d="M-6-170H6L4.5-145H-4.5Z" fill="#fffdf3" fill-opacity=".2" stroke="url(#brass)" stroke-width="1.8" stroke-linejoin="round"/>
-          <path d="M0-168.5V-146" stroke=${this.clock ? '#2b5288' : '#a3271b'} stroke-width="1"/>
-        </g>`}
-      </svg>
-      <input type="range" min=${this.clock ? -365 : -180} max=${this.clock ? 365 : 180} step="any"
-        .value=${String(this.clock ? day : active.angle)} ?disabled=${!!this.clock && !orbit}
-        aria-label=${ringLabel} data-tip=${ringHint} aria-description=${ringHint}
-        aria-valuetext=${this.clock ? `Day ${signed(day, 3)}` : orbit ? `${wrapDegrees(-active.angle).toFixed(1)}° along its path from the equinox` : `${active.angle.toFixed(1)}° bearing`}
-        @input=${(e: Event) => this.slide((e.currentTarget as HTMLInputElement).valueAsNumber)}
-        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${(e: PointerEvent) => this.start(e)}>
-      <i class="face"></i>
-      ${repeat(bodies, ({ id }) => id, mark => {
-        const help = this.clock ? 'Select to read its place in the sky.' : (mark.on ? '' : mark.state + '. ') + hint
-        return html`<button type="button" class="marker" data-body=${mark.id} aria-pressed=${mark === active}
-          style=${`left:${(50 + mark.at.x / 4).toFixed(3)}%;top:${(50 + mark.at.y / 4).toFixed(3)}%;--body:${mark.color}`}
-          aria-label=${`${this.clock ? 'Select' : 'Move'} ${mark.label}`} aria-description=${help} data-tip=${`${mark.label} · ${help}`}
-          @pointerdown=${(e: PointerEvent) => this.start(e, mark.id)} @click=${() => this.select(mark.id)}></button>`
+    const clock = view === 'clock', plan = view !== 'observatory'
+    // The chosen body is drawn and reached on top in a conjunction.
+    const stack = marks.filter(({ id, on }) => on || id === this.selected && !clock)
+      .sort((a, b) => +(a.id === this.selected) - +(b.id === this.selected))
+    const how = clock ? 'One turn is one model day. Arrow keys wind ten minutes, Shift an hour and forty, Page keys a day and Home returns to day zero.'
+      : this.placing ? 'Press the sky to put the body there, or drag it.' : view === 'observatory' ? 'In orbit the sky is for looking. Switch to Manual to place a body.'
+      : sky.orbit ? 'Drag to move the body along its orbit.' : 'Drag to turn the body around the pool.'
+    const hint = clock ? how : `${how} Arrow keys move it by a tenth of a degree and Shift by a whole one. Escape cancels a drag.`
+    const label = clock ? 'Wind the celestial clock' : view === 'orbit' ? `Turn ${active.name}` : `Place ${active.name} in the sky`
+    return html`<svg viewBox="-360 -360 720 720" aria-hidden="true"><defs>${metals}${bezelDefs}</defs>
+        ${plan ? nothing : this.horizon()}${bezel(view, compact)}<g class="trim">${trim}</g>${compact ? nameplate.compact : nameplate.wide}
+        ${this.marks(active)}</svg>
+      <input type="range" class="ring" min=${clock ? -365 : -180} max=${clock ? 365 : 180} step="any" .value=${String(clock ? day : active.azimuth)}
+        ?data-idle=${!plan && !this.placing} ?data-place=${this.placing} aria-label=${label} aria-description=${hint}
+        aria-valuetext=${clock ? `Day ${signed(day, 3)}` : `${signed(active.azimuth)}° bearing, ${signed(active.altitude)}° altitude`}
+        @input=${(e: Event) => {
+          const to = (e.currentTarget as HTMLInputElement).valueAsNumber
+          if (clock) emit(this, 'wind-clock', to)
+          else emit(this, 'turn-body', { id: active.id, azimuth: to })
+        }}
+        @touchstart=${(e: TouchEvent) => e.preventDefault()} @pointerdown=${(e: PointerEvent) => this.down(e)} @pointermove=${this.move}
+        @pointerup=${this.up} @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @pointerleave=${() => { if (!this.grab) this.removeAttribute('near') }}
+        @keydown=${(e: KeyboardEvent) => this.key(e)}>
+      ${repeat(stack, ({ id }) => id, mark => {
+        const at = plan ? polar(tracks[mark.id], mark.azimuth) : toDisc(mark.azimuth, mark.altitude), chosen = mark.id === active.id
+        const style = `left:${(50 + at.x / 7.2).toFixed(3)}%;top:${(50 + at.y / 7.2).toFixed(3)}%`
+        const m = bodyModel(s, mark, sky)
+        const model = html`<sky-body .star=${mark.star} .surface=${m.surface} .tone=${m.tone} .lit=${mark.light} .right=${m.right} .flat=${m.flat}
+          .turn=${m.turn} .tilt=${m.tilt} .rings=${m.rings} .clouds=${m.clouds} .tint=${m.tint} .scale=${m.scale} .off=${!mark.on} .chosen=${chosen && !clock}></sky-body>`
+        if (clock) return html`<span class="body" data-body=${mark.id} style=${style}>${model}</span>`
+        return html`<button type="button" class="body" data-body=${mark.id} style=${style} aria-pressed=${chosen} ?data-off=${!mark.on}
+          ?data-still=${view === 'observatory' && !this.placing}
+          aria-label=${`${view === 'orbit' ? 'Turn' : this.placing ? 'Place' : 'Inspect'} ${mark.label}`} aria-description=${`${mark.state}. ${hint}`}
+          @pointerdown=${(e: PointerEvent) => this.down(e, { body: mark.id })} @pointermove=${this.move} @pointerup=${this.up}
+          @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @keydown=${(e: KeyboardEvent) => this.key(e, mark.id)}
+          @click=${(e: MouseEvent) => { if (!e.detail) emit(this, 'pick-body', { id: mark.id }) }}>${model}</button>`
       })}
-    </div>`
+      ${view === 'orbit' && this.used === 'altitude' ? html`<button type="button" class="grip" role="slider" aria-label=${`${active.name} altitude`}
+        aria-valuemin="-90" aria-valuemax="90" aria-valuenow=${active.altitude.toFixed(1)}
+        style=${(({ x, y }) => `left:${50 + x / 7.2}%;top:${50 + y / 7.2}%`)(polar(263, 90 - active.altitude))}
+        @pointerdown=${(e: PointerEvent) => this.down(e, { body: active.id, grip: true })} @pointermove=${this.move} @pointerup=${this.up}
+        @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @keydown=${(e: KeyboardEvent) => this.key(e)}></button>` : nothing}
+      ${clock ? html`<svg class="hand" viewBox="-360 -360 720 720" aria-hidden="true"><defs>${metals}</defs>
+        <g transform=${rotate((day - Math.floor(day)) * 360)}>${hourHand}</g>${jewel(10)}</svg>` : nothing}`
   }
 }
 customElements.define('orrery-dial', OrreryDial)

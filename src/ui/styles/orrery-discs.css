@@ -1,8 +1,0 @@
-:host { display: block; }
-svg { display: block; width: min(100%, 200px); margin: 12px auto; }
-dl { margin: 0; display: grid; grid-template-columns: 1fr auto; font: 12px/1.8 system-ui, sans-serif; }
-dt, dd { margin: 0; border-top: 1px solid #9a805573; }
-dt::before { content: ''; display: inline-block; width: 15px; vertical-align: middle; margin-right: 6px; border-top: 2px solid; }
-dt:nth-of-type(2)::before { border-top-style: dashed; }
-dt:last-of-type::before { border-top-style: dotted; }
-dd { text-align: right; font-variant-numeric: tabular-nums; color: #efdcc3; }

@@ -1,84 +1,67 @@
-:host { display: block; min-width: 0; }
-/* Spun metal, ebony and fired enamel are plain backgrounds. They are
-   painted once. Only the engraving above them holds moving parts. */
-.wheel {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background:
-    radial-gradient(closest-side,
-      #0000 72.5%, #cdbb95 73%, #f4ebd6 74.5%, #f1e6cd 81%, #d8c7a2 83.5%, #0000 84.1%),
-    conic-gradient(from 38deg,
-      #241c17, #15100e 17%, #2b221b 27%, #14100d 43%, #1f1814 56%, #120e0c 68%, #2d231c 80%, #17120f 91%, #241c17);
-  box-shadow: 0 10px 20px -6px #000c, 0 2px 4px #000a;
-}
-.wheel::before {
-  content: '';
+/* --d is one unit of the drawing, a 720th of the dial. */
+:host { position: relative; aspect-ratio: 1; container-type: size; }
+:host > *, svg { --d: calc(100cqw / 720); }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.figures { fill: #fff3d5; text-anchor: middle; font-family: var(--part-serif); }
+.guide { opacity: .095; transition: opacity .36s; }
+.grid { opacity: .015; transition: opacity .36s; }
+:host([near]) .guide, .guide[data-lit], :host([guides]) .guide { opacity: .85; transition-duration: .12s; }
+:host([near]) .grid { opacity: .52; transition-duration: .12s; }
+:host([guides]) .grid { opacity: .85; }
+.ring {
   position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(from 24deg,
-    #f8e7b8, #a97c3c 8%, #7b5526 15%, #e4c27d 24%, #fff0c4 28%, #b98c49 36%, #6f4b20 46%,
-    #cda560 54%, #fbe9bb 62%, #a27437 70%, #704c21 79%, #dcb870 90%, #f8e7b8);
-  mask: radial-gradient(closest-side,
-    #0000 71.9%, #000 72.2% 73.1%, #0000 73.4%,
-    #0000 83.5%, #000 83.8% 85.4%, #0000 85.7%,
-    #0000 96.3%, #000 96.6% 99.6%, #0000 100%);
-}
-/* The live falls lie under the engraving. The rim is shaded for the bodies. */
-scene-glass { position: absolute; inset: 13.75%; border-radius: 50%; }
-scene-glass::after { content: ''; position: absolute; inset: 0; background: radial-gradient(closest-side, #0000 40%, #0a0807a6 82%, #0a0807d9); }
-svg {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  font-family: Didot, 'Bodoni 72', 'Libre Bodoni', 'Bodoni MT', Georgia, 'Times New Roman', serif;
-}
-.path { stroke: #cda660; stroke-width: .7; opacity: .62; }
-.path[data-active] { stroke: #f3d995; stroke-width: 1.3; opacity: 1; }
-/* Peg holes: a body placed by hand stays in the hole it was given. */
-.pegs { stroke: #d2ad68; stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 0 5; opacity: .5; }
-.pegs[data-active] { stroke: #f3d995; opacity: .95; }
-.crank { stroke: #e0bd78; stroke-width: 1.5; }
-.arm { opacity: .74; }
-.arm[data-active] { opacity: 1; }
-input {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
+  inset: calc(17 * var(--d));
+  width: auto;
+  height: auto;
   border-radius: 50%;
   opacity: 0;
   cursor: grab;
   touch-action: none;
 }
-input:active { cursor: grabbing; }
-input:disabled { cursor: default; }
-.wheel:has(input:focus-visible) { outline: 2px solid #fff2c8; outline-offset: 3px; }
-/* Only the rings turn. A finger on the face scrolls the page. */
-.face { position: absolute; inset: 13.75%; border-radius: 50%; touch-action: pan-y; }
-.marker {
+/* An input keeps its own width unless told. */
+input.ring { width: calc(686 * var(--d)); height: calc(686 * var(--d)); }
+.ring:active { cursor: grabbing; }
+.ring[data-place] { cursor: crosshair; }
+.ring[data-idle] { cursor: default; }
+:host(:has(.ring:focus-visible))::after {
+  content: '';
   position: absolute;
-  width: max(24px, 7%);
-  aspect-ratio: 1;
-  padding: 0;
-  border: 0;
+  inset: calc(100cqw * 14 / 720);
   border-radius: 50%;
-  background: none;
-  box-shadow: none;
-  transform: translate(-50%, -50%);
+  border: 2px solid #9ee5ff;
+  pointer-events: none;
+}
+.body, .grip {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: calc(var(--hit) * var(--d));
+  height: calc(var(--hit) * var(--d));
+  translate: -50% -50%;
+  border-radius: 50%;
   touch-action: none;
   cursor: grab;
 }
-.marker[aria-pressed='true'] { z-index: 1; }
-.marker:hover { box-shadow: 0 0 0 1px var(--body); }
-.marker:focus-visible { outline: 2px solid #fff2c8; outline-offset: 2px; }
-.marker:active { cursor: grabbing; }
-@media (forced-colors: active) {
-  .wheel { border: 1px solid CanvasText; forced-color-adjust: none; }
-}
+.body { --hit: 58; --size: 74; }
+.body[data-body='planet'] { --hit: 76; --size: 94; }
+.body[aria-pressed='true'] { --hit: 90; --size: 100; }
+.body[aria-pressed='true'][data-body='planet'] { --hit: 136; --size: 158; }
+.body sky-body { width: calc(var(--size) * var(--d)); flex: none; }
+.body:active { cursor: grabbing; }
+.body[data-still] { cursor: pointer; }
+:host([view='observatory']) .body { --hit: 46; --size: 39; }
+:host([view='observatory']) .body[data-body='planet'] { --size: 47; }
+:host([view='observatory']) .body[aria-pressed='true'] { --hit: 60; --size: 63; }
+:host([view='observatory'][compact]) .body { --hit: 72; --size: 52; }
+:host([view='observatory'][compact]) .body[data-body='planet'] { --size: 62; }
+:host([view='observatory'][compact]) .body[aria-pressed='true'] { --hit: 80; --size: 83; }
+:host([compact]:not([view='observatory'])) .body { --hit: 80; }
+:host([compact]:not([view='observatory'])) .body[aria-pressed='true'] { --hit: 96; }
+:host([compact]:not([view='observatory'])) .body[aria-pressed='true'][data-body='planet'] { --hit: 136; }
+span.body, :host([compact]) span.body { --hit: 46; --size: 46; pointer-events: none; }
+span.body[data-body='planet'], :host([compact]) span.body[data-body='planet'] { --hit: 58; --size: 58; }
+.body:focus-visible, .grip:focus-visible { outline: 2px solid #ffe7b7; border-radius: 50%; }
+.grip { --hit: 40; cursor: ns-resize; }
+:host([compact]) .grip { --hit: 80; }
+@media (hover: hover) { .body:hover::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #ffe7b780; } }
+@media (prefers-reduced-motion: reduce) { .guide, .grid { transition: none; } }

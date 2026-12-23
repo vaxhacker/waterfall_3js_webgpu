@@ -8,7 +8,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-window']
+    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-projection']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' },
@@ -57,19 +57,32 @@ test('A dial drag tracks the pointer along each path and leaves the other bodies
   ]
   for (const s of skies) for (const id of m.bodyIds) for (const target of [-170, -20, 0, 77, 143]) {
     const before = m.skyAt(s, 41)
-    const patch = m.steerPlan(s, id, before, target, 41)
-    const next = { ...s, ...patch }
-    const after = m.skyAt(next, 41)
+    const patch = m.turnTo(s, id, before, target, 41)
+    const after = m.skyAt({ ...s, ...patch }, 41)
     const star = s.orreryEnabled && ['B', 'C', 'lunar'].includes(id)
+    // Near the Sun a planet on a solar orbit never reaches some bearings.
+    const solar = s.orreryEnabled && s.orrerySolar && id === 'planet'
+    // Titan's parent passes overhead and underfoot, where a path has only two bearings.
+    const overhead = s.orreryEnabled && Math.abs(after.bodies[id].altitude) > 89.9
     // A distant star can meet the lower limit of its altitude dial.
-    if (!star || !Object.keys(patch).some(k => patch[k] === m.controls[k][1]))
-      near(m.wrapDegrees(m.planAngle(next, id, after) - target), 0, s.orreryEnabled ? 1e-3 : .051, id)
+    if (!solar && !overhead && (!star || !Object.keys(patch).some(k => patch[k] === m.controls[k][1])))
+      near(m.wrapDegrees(after.bodies[id].azimuth - target), 0, s.orreryEnabled ? 2e-3 : .051, `${id} to ${target}`)
     const allowed = !s.orreryEnabled ? [m.bearings[id]] : id === 'sun' ? ['orrerySeason']
       : id === 'moon' ? ['orreryMoonMean'] : id === 'planet' ? ['orreryPlanetMean'] : Object.keys(patch).filter(k => /^(sun[BC]|lunar)/.test(k))
     assert.ok(Object.keys(patch).every(k => allowed.includes(k)), id + JSON.stringify(patch))
     if (id !== 'sun') for (const other of m.bodyIds)
       if (other !== id) assert.ok(apart(before.bodies[other], after.bodies[other]) < 1e-9, `${id} moved ${other}`)
-    assert.deepEqual(m.steerPlan(s, id, before, m.planAngle(s, id, before), 41), {})
+    assert.deepEqual(m.turnTo(s, id, before, before.bodies[id].azimuth, 41), {})
+  }
+})
+
+test('A planet around the Sun turns to every bearing it can reach', () => {
+  const s = { ...crowded, ...program('Earth clock'), orreryPlanetRadius: 3 }
+  assert.ok(s.orrerySolar)
+  for (let mean = -170; mean < 180; mean += 35) {
+    const goal = m.skyAt({ ...s, orreryPlanetMean: mean }, 41).bodies.planet.azimuth
+    const next = { ...s, ...m.turnTo(s, 'planet', m.skyAt(s, 41), goal, 41) }
+    near(m.wrapDegrees(m.skyAt(next, 41).bodies.planet.azimuth - goal), 0, 2e-3, String(mean))
   }
 })
 
@@ -185,26 +198,37 @@ test('The camera frame agrees with Three for bodies inside and outside the pictu
   }
 })
 
-test('The Observatory window matches the camera inside its picture and holds the whole sky around it', () => {
-  const pane = { left: 9, top: 9, width: 382, height: 334 }, picture = { left: 37, top: 80, width: 326, height: 200 }
-  for (const [position, target] of [[[0, 4, 16], [0, 3, 0]], [[9, 7, 12], [-1, 2, 0]], [[3, 1, 9], [1, 9, 0]]]) {
-    const camera = new PerspectiveCamera(40, 1.63, .1, 100)
-    camera.position.set(...position)
-    camera.lookAt(...target)
-    camera.updateMatrixWorld()
-    const window = m.skyWindow(camera, pane, picture, m.wholeScene)
-    let inside = 0
-    for (let azimuth = -180; azimuth < 180; azimuth += 9) for (let altitude = -85; altitude <= 85; altitude += 8.5) {
-      const axis = m.skyAxis(azimuth, altitude), to = window.project(axis)
-      assert.ok(to.x >= pane.left && to.x <= pane.left + pane.width && to.y >= pane.top && to.y <= pane.top + pane.height)
-      // Back from the window to the same direction, wherever it lies.
-      const back = window.direction(to)
-      assert.ok(Math.hypot(...axis.map((n, i) => n - back[i])) < 1e-5, `${azimuth} ${altitude}`)
-      if (!to.inside) continue
-      inside++
-      const seen = m.inPicture(camera, ...axis.map((n, i) => position[i] + 1000 * n))
-      assert.ok(Math.hypot(to.x - picture.left - seen.x * picture.width, to.y - picture.top - seen.y * picture.height) < 1e-3)
-    }
-    assert.ok(inside > 10)
+test('The horizon view gives back the direction it shows and frames what the camera sees', () => {
+  for (let azimuth = -175; azimuth <= 175; azimuth += 25) for (let altitude = -80; altitude <= 80; altitude += 16) {
+    const { x, y } = m.toDisc(azimuth, altitude), back = m.fromDisc(x, y)
+    assert.ok(Math.hypot(x, y) <= m.skyDisc + .001)
+    near(back.azimuth, azimuth, 1e-6)
+    near(back.altitude, altitude, 1e-6)
+  }
+  const camera = new PerspectiveCamera(40, 1.63, .1, 100)
+  camera.position.set(9, 7, 12)
+  camera.lookAt(-1, 2, 0)
+  camera.updateMatrixWorld()
+  const edge = m.cameraEdge(camera, 24)
+  assert.equal(edge.length, 96)
+  for (const [i, [across, down]] of [[0, [0, 0]], [12, [.5, 0]], [24, [1, 0]], [48, [1, 1]], [84, [0, .5]]]) {
+    const axis = m.skyAxis(edge[i].azimuth, edge[i].altitude)
+    const seen = m.inPicture(camera, 9 + 1000 * axis[0], 7 + 1000 * axis[1], 12 + 1000 * axis[2])
+    near(seen.x, across, 1e-4)
+    near(seen.y, down, 1e-4)
+  }
+})
+
+test('The large glass holds the falls at one place in its picture', () => {
+  const camera = new PerspectiveCamera(40, 1.63, .1, 100)
+  camera.position.set(2, 4, 24)
+  camera.lookAt(0, 4, 0)
+  camera.updateMatrixWorld()
+  for (const shape of [1100 / 704, 390 / 488]) {
+    const crop = m.fallsAt(camera, shape, 1.6, .5, .6)
+    assert.ok(crop.x - crop.width / 2 >= -1e-6 && crop.x + crop.width / 2 <= 1 + 1e-6)
+    assert.ok(crop.y - crop.height / 2 >= -1e-6 && crop.y + crop.height / 2 <= 1 + 1e-6)
+    near(crop.width * 1.63 / crop.height, shape, 1e-6)
+    near(crop.x, m.inPicture(camera, 0, 4, 0).x, .02)
   }
 })

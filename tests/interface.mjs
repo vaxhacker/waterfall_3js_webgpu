@@ -341,6 +341,7 @@ try {
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./scene-glass-device.mjs')).checkSceneGlass(page)
+  await (await import('./console-parts-device.mjs')).checkConsoleParts(page)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
@@ -843,22 +844,26 @@ try {
       }
       if (app === 'orrery') {
         const device = view.shadowRoot.querySelector('orrery-studio')
-        const tabs = device.shadowRoot.querySelector('studio-tabs')
+        const active = () => {
+          let node = document.activeElement
+          while (node.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
+          return node
+        }
+        // Each value stands alone in the console and brings its own mapping.
         for (const [orreryEnabled, orreryPhaseLock] of [[false, true], [true, true], [true, false]]) {
           view.settings = { ...inspector.settings, orreryEnabled, orreryPhaseLock }
           await view.updateComplete
           await device.updateComplete
-          for (const tab of tabs.shadowRoot.querySelectorAll('[role="tab"]')) {
-            tab.click()
+          for (const key of window.model.instruments.orrery.keys) {
+            if (!await device.reveal(key)) { issues.push('Orrery jump to ' + key); continue }
+            await collect(view.shadowRoot)
+            const entry = active()
+            if (!entry.getRootNode().host.matches('drag-value')) continue
+            entry.click()
             await device.updateComplete
-            // Each body brings its own controls.
-            const table = device.shadowRoot.querySelector('sky-table')
-            await table.updateComplete
-            for (const body of table.shadowRoot.querySelectorAll('button[data-body]')) {
-              body.click()
-              await device.updateComplete
-              await collect(view.shadowRoot)
-            }
+            const row = device.shadowRoot.querySelector('mapping-row')
+            await row?.updateComplete
+            if (row?.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(row.param)
           }
         }
       }

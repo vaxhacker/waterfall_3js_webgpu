@@ -54,11 +54,5 @@ export const arcMark = (radius: number, scale: number) => svg`<g class="maker" f
     transform=${`rotate(${(-at * scale / radius * 180 / Math.PI).toFixed(2)}) translate(${(-half * scale).toFixed(2)} ${(radius - 10 * scale).toFixed(2)}) scale(${scale})`}/>` : '')}
 </g>`
 
-/** The same mark on a straight rail, centered on x with its top at y. */
-export const railMark = (x: number, y: number, scale: number) => svg`<g class="maker" fill="url(#inlay)" stroke="#080605"
-  stroke-width=".34" paint-order="stroke" fill-rule="evenodd" transform=${`translate(${x} ${y}) scale(${scale})`}>
-  ${mark.letters.map(({ path, half, at }) => path ? svg`<path d=${path} transform=${`translate(${(at - half).toFixed(2)} 0)`}/>` : '')}
-</g>`
-
 /** Degrees of arc the mark covers, for the lines that run up to it. */
 export const markSpan = (radius: number, scale: number) => mark.width * scale / radius * 180 / Math.PI
