@@ -4,6 +4,7 @@ import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
 import { calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
+import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
@@ -60,6 +61,8 @@ export interface InstrumentSpec {
   voice?: VoiceId
   monitor?: MonitoredVoice
   keys: readonly string[]
+  /** The face covers its whole window, so only the title bar needs glass. */
+  opaque?: boolean
 }
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
@@ -74,6 +77,7 @@ export const instruments = {
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
+  spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
     title: 'LFO Studio',
@@ -155,6 +159,7 @@ export const instruments = {
 } as const satisfies Record<string, InstrumentSpec>
 export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
+export const isOpaque = (id: InstrumentId) => !!(instruments[id] as InstrumentSpec).opaque
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
 const owners = new Map<Field, InstrumentId>()
 const sources = new Map<Bus, InstrumentId>()

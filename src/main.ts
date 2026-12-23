@@ -98,7 +98,7 @@ import { handheldScreen } from './gpu/first-device'
 import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
 import type { SceneVisit } from './ui/encascada/scene-visit'
-import { instrumentEntry, instrumentFor, instruments, isInstrument, type InstrumentId } from './ui/instrument-catalog'
+import { instrumentEntry, instrumentFor, instruments, isInstrument, isOpaque, type InstrumentId } from './ui/instrument-catalog'
 import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -308,6 +308,7 @@ export class CascadeLab extends LitElement {
   private readonly readSimTime = () => this.lab.sim.time
   private readonly readTargetDistance = () => this.lab.camera.targetDistance
   private readonly readTransit = () => this.lab.sim.transit
+  private readonly readSpheres = () => this.lab.sim
   private pinned = false
   private pinnedScene = -1
   private pinning = false
@@ -1265,7 +1266,7 @@ export class CascadeLab extends LitElement {
       if (motor && await motor.reveal(field)) return
       const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
       if (designer && await designer.reveal(field)) return
-      const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand>('chroma-flow, grip-hand')
+      const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand | import('./ui/spheres-studio').SpheresStudio>('chroma-flow, grip-hand, spheres-studio')
       if (device && await device.reveal(field)) return
       const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
       if (beam && await beam.reveal(field)) return
@@ -2476,7 +2477,7 @@ export class CascadeLab extends LitElement {
                   </studio-window>` : nothing
                 }
                 ${this.presenting ? nothing : repeat(this.apps, id => id, id => html`<studio-window
-                    id=${id} class="instrument" ?tool=${isToolApp(id)} .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
+                    id=${id} class="instrument" ?tool=${isToolApp(id)} ?opaque=${isOpaque(id)} .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${cover}>
                     <instrument-view standalone .app=${id}
@@ -2491,6 +2492,7 @@ export class CascadeLab extends LitElement {
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' ? lab.camera : undefined}
+                      .readSpheres=${id === 'spheres' ? this.readSpheres : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip}

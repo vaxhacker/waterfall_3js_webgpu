@@ -366,6 +366,7 @@ try {
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
+  await (await import('./spheres-device.mjs')).checkSpheres(page)
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)
@@ -839,6 +840,14 @@ try {
               mapped.add(routes.param)
             }
           }
+        }
+      }
+      if (app === 'spheres') {
+        const device = view.shadowRoot.querySelector('spheres-studio')
+        for (const line of device.shadowRoot.querySelectorAll('nav button')) {
+          line.click()
+          await device.updateComplete
+          await collect(view.shadowRoot)
         }
       }
       if (app === 'orrery') {

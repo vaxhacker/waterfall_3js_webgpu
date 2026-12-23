@@ -230,6 +230,13 @@ input::-moz-range-thumb {
     }
   }
 }
+/* Spheres: a square stop on a dotted rule. */
+@container style(--control-chrome: sleeve) {
+  input { --track: repeating-linear-gradient(90deg, var(--desk-face) 0 2px, transparent 2px 4px); }
+  input::-webkit-slider-thumb { background: #ff326f; box-shadow: 0 0 0 1.5px var(--desk-face); }
+  input::-moz-range-thumb { height: 12px; background: #ff326f; border: 1.5px solid var(--desk-face); }
+  input:where(:hover)::-webkit-slider-thumb { background: #ff326f; }
+}
 /* System colors take the paint off the track and the thumb. Draw both with them. */
 @media (forced-colors: active) {
   input {

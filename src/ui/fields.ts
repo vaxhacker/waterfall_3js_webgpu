@@ -88,9 +88,9 @@ export class FlowSlider extends ParameterRoutes {
         @lostpointercapture=${this.rotary ? () => this.drag?.end() : nothing}
         @dblclick=${this.rotary ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
-    return html`<div class="row">
+    return html`<div class="row" part="row">
         <label part="label" data-tip=${description} for="v"><span>${label}</span></label>
-        <precise-value ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
+        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing

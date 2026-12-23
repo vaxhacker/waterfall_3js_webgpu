@@ -54,6 +54,13 @@
 :host([covered]) section.glass {
   backdrop-filter: none;
 }
+/* An opaque face hides what is behind it, so only the title bar is glass. A
+   blur behind the whole window is worked out again on every frame in which
+   anything on that face moves. */
+:host([opaque]) :is(.edge, section.glass) { backdrop-filter: none; }
+:host([opaque]:not([covered])) section.glass > header {
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
+}
 section {
   display: flex;
   flex-direction: column;
@@ -201,6 +208,26 @@ small {
     --works-top: clamp(26dvh, 100dvh - 535px, 34dvh);
     left: 8px;
   }
+}
+/* Keep the falls in view beside the sleeve, or above it on a phone. */
+:host(#spheres) {
+  --window-width: min(50vw, 640px);
+  --sleeve-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--sleeve-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--sleeve-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#spheres) {
+    --window-width: 100vw;
+    --sleeve-top: clamp(16dvh, 100dvh - 625px, 26dvh);
+    left: 8px;
+  }
+}
+/* The sleeve and its sheet run right up to the frame. */
+:host(#spheres.instrument) #content {
+  padding: 0;
+  border-top: 0;
 }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
