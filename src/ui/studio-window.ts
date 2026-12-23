@@ -1,11 +1,15 @@
 import { isInstrument } from './instrument-catalog'
 import { appIcon } from './app-activity'
 import './suno-mark'
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit } from './fields'
 import { foundation } from './foundation'
 import { icon } from './icons'
 import { overtaken } from './jump-line'
+import type { Wallpaper } from '../sim/macro-look'
+import { texture } from './panel-surface'
+import faces from './styles/window-face.css'
+import looks from './styles/panel-looks.css'
 import styles from './styles/studio-window.css'
 
 import { WindowMotion } from './window-motion'
@@ -13,17 +17,23 @@ import { WindowMotion } from './window-motion'
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
  * without handing the gesture to the camera or a water tool. */
 export class StudioWindow extends LitElement {
-  static override styles = [...foundation, WindowMotion.styles, styles]
+  static override styles = [...foundation, WindowMotion.styles, styles, looks, faces]
   static override properties = {
     heading: {},
     subtitle: {},
     folded: {type:Boolean,reflect:true},
+    face: {reflect:true},
   }
   declare heading: string
   declare subtitle?: string
   declare folded: boolean
+  /** The material of the panel inside, when the window is part of it. */
+  declare face?: Wallpaper | undefined
   private readonly motion = new WindowMotion(this)
 
+  protected override updated(changed: PropertyValues<this>) {
+    if (changed.has('face')) this.style.setProperty('--panel-grain', texture(this.face))
+  }
   protected override firstUpdated() {
     // Allocate once. Closing an earlier editor must never move the rest,
     // including a window currently being dragged or folded.

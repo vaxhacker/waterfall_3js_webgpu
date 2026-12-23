@@ -30,6 +30,7 @@ import { drawing } from '../sim/drawing'
 import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
+import { treeRoots } from '../sim/tree-roots'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -104,6 +105,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   effectChains: 'Choose the effects in each signal chain and drag their headers to change the processing order.',
   macroLibrary: 'Save named macro positions for this scene. Picking a preset moves the faders while keeping their assignments.',
   macroMap: 'Rename a master slider, choose its targets and shape each range.',
+  macroLook: 'Choose the wallpaper, controls and labels of the Macros panel for this scene.',
   ...lamps,
   ...moteAdvice,
   ...saverAdvice,
@@ -146,6 +148,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...neon.advice,
   ...syrup.advice,
   ...evergreen.advice,
+  ...treeRoots.advice,
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,

@@ -178,7 +178,7 @@ To make your own version, assign an LFO or sidechain to a macro, then choose **T
 
 Select **Macros** beside **Tours** or press **K**. Drag the title bar to move the window and use the dash to fold it. Each scene has eight macro slots for picture and sound. Connected slots have faders. Use **Assign slider…** to connect an empty slot to a setting. **Music** adds up to four more for the parts playing in that scene. Sound stays off until you enable it. **Center all** returns every position to 50%.
 
-![Scene and Music faders for Hidden Sanctuary](../renders/Scene-macros.png)
+![Taped-up faders for Hidden Sanctuary, with Scene and Music in their own rows](../renders/Scene-macros.png)
 
 1. Move **Discharge** in Hidden Sanctuary. Several water controls move together. Use the sliders icon on the right to see which ones.
 2. Rename a macro, edit its section heading and search for a parameter. Set the left and right values. Swap them for an inverse response. Changing a mapped control by hand sets a new reference point at the current macro position.
@@ -187,7 +187,13 @@ Select **Macros** beside **Tours** or press **K**. Drag the title bar to move th
 
 Use **+** next to the name to save up to 16 sets of positions in a scene. Enter an existing name to replace it. To delete one, select it and use **+** to open its name field.
 
-**Store setup** keeps the assignments, positions and named presets for this scene in this browser. **Recall setup** restores them when you return. **J → Copy URL** carries the whole scene across browsers. A library link always opens the factory scene.
+**Look** changes what the panel is made of. Every scene starts with one that suits its place and colors, such as masking tape on a mixing desk, enamel levers in a power station or chalk on wet slate. Choose one of 22, or mix a **Wallpaper**, **Controls** and **Labels** of your own. The panel changes at once and the list stays open, so you can compare. **Automatic** gives the scene its own look back. **Plain** is the simple panel with sliders. The look is part of the scene, so links, files, tours and stored setups keep it.
+
+- Turn a knob by dragging up or right. Hold **Shift** for fine changes. Double-click a drawn control to return it to 50%.
+- The mouse wheel turns the control you last clicked or tabbed to. Anywhere else it scrolls the panel.
+- Arrow keys, typed values, modulation and the sliders icon work the same with every look.
+
+**Store setup** keeps the assignments, positions, named presets and chosen look for this scene in this browser. **Recall setup** restores them when you return. **J → Copy URL** carries the whole scene across browsers. A library link always opens the factory scene.
 
 Each destination has its own response. **Auto** gives viscosity a logarithmic curve. Choose **Log** to spread small values, **S curve** for soft endpoints or **Stairs** for 2–64 steps per side. Try a stepped palette change on the same macro as a gradual increase in light. The [performance guide](reviews/MACROS.md) pairs two faders for every shot.
 

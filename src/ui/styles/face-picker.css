@@ -18,13 +18,24 @@ button {
   background: var(--desk-field-bg, #101e25);
   color: var(--desk-field-ink, #d1f6f3);
   cursor:pointer;
-  font: 600 var(--ui-label, 13px)/1.2 system-ui,sans-serif;
+  font: 600 var(--ui-label, 13px)/1.2 var(--field-type, system-ui),sans-serif;
 }
 button span {
   min-inline-size:0;
   white-space:nowrap;
   overflow:hidden;
   text-overflow:ellipsis;
+}
+button small {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+  font-size: var(--ui-detail, 12px);
+  font-weight: 400;
+  opacity: .72;
 }
 button svg {
   flex:none;
@@ -78,15 +89,15 @@ button:hover, button[aria-expanded="true"] {
   display:flex;
   align-items:center;
   gap:10px;
-  min-block-size:46px;
-  padding:6px 9px;
-  font:550 13px/1.2 system-ui,sans-serif;
+  min-block-size:var(--option-size, 46px);
+  padding:var(--option-pad, 6px) 9px;
+  font:var(--option-weight, 550) 13px/1.2 var(--field-type, system-ui),sans-serif;
   text-align:start;
   border-radius:var(--desk-corner,5px);
   cursor:pointer;
 }
 [role="option"] svg {flex:none;max-width:32%;pointer-events:none}
-[role="option"][aria-selected="true"] {font-weight:780}
+[role="option"][aria-selected="true"] {font-weight:780;color:var(--option-lit, inherit)}
 [role="option"][data-active] {
   background:color-mix(in srgb,currentColor 15%,transparent);
   box-shadow: inset 3px 0 currentColor;
@@ -94,7 +105,7 @@ button:hover, button[aria-expanded="true"] {
 .group {
   text-transform:uppercase;
   padding:10px 9px 4px;
-  font:650 10px/1.2 system-ui,sans-serif;
+  font:650 10px/1.2 var(--field-type, system-ui),sans-serif;
   letter-spacing:.1em;
 }
 app-preview {
