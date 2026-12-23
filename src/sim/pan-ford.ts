@@ -75,9 +75,13 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       envelope.gain.setValueAtTime(velocity * 10 ** (finger / 20), at)
       envelope.gain.setTargetAtTime(velocity, at + plucked + 0.02, 0.018)
     }
+    let muted = Infinity
     const note: Ringing = {
       at,
       mute(when) {
+        // A later note must not extend one that is already on its way out.
+        if (when >= muted) return
+        muted = when
         envelope.gain.cancelScheduledValues(when)
         envelope.gain.setTargetAtTime(0, when, 0.015)
         source.stop(when + 0.2)
@@ -151,10 +155,18 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       const index = notes.findIndex(note => note.step === step % steps)
       if (index < 0) return
       const { late, velocity, take, echo } = touchOf(s, notes, index, Math.floor(step / steps))
-      const { semitone, stroke } = notes[index]!, at = when + late, string = lowString(s.audioRoot, s.audioPanFordRoot + semitone)
-      if (!pluck(s, at, string, stroke, velocity, take, echo)) return
-      history.push({ at, note: index, string })
-      if (history.length > 6) history.shift()
+      // Behind the beat is a dial of its own here. Take the shared Swing back out.
+      const straight = when - (step % 2 ? duration * s.audioSwing / 100 : 0)
+      const { semitone, stroke } = notes[index]!, string = lowString(s.audioRoot, s.audioPanFordRoot + semitone)
+      const now = () => {
+        const at = Math.max(ctx.currentTime, straight + late)
+        if (!pluck(s, at, string, stroke, velocity, take, echo)) return false
+        history.push({ at, note: index, string })
+        if (history.length > 6) history.shift()
+        return true
+      }
+      // The first note of a scene may come before its recording has arrived.
+      if (!now()) void takes.ready.then(() => { if (current && !leaving && ctx.currentTime < straight + 0.25) now() })
     },
     play(note, velocity) {
       if (!current || leaving) return

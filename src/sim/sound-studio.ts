@@ -197,6 +197,11 @@ export function createStudio(
   const tails = sharedTail ? undefined : tailPool(ctx, destination)
   const tail = sharedTail ?? tails!.seat(() => gain(1))
   const panFord = mixer.strip('PanFord')
+  // Its bass recordings are finished. The drive, filters and peak guard that
+  // the other strips share would squash a deep note by 5 dB. Like its tail,
+  // the strip joins behind them, still under this deck's Master fader.
+  panFord.output.disconnect()
+  panFord.output.connect(output)
   const timeline = new PulseClock()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
   dryBus.output.connect(sum)

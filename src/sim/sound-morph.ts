@@ -421,7 +421,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     this.quiet = false
     const order = effectOrder(design, 'Master')
-    this.tailRoute ||= this.tails.sounding
+    this.tailRoute ||= this.tails.sounding || design.audioPanFord > 0
     const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (this.tailRoute && shapesDeck(design))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
