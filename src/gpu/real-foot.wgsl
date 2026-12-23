@@ -1,9 +1,6 @@
 // The landing of a small fall. Where the water meets the pool, splash and
 // fresh foam draw a thin, broken white line with darker water in front.
 
-// Scenes that leave Real falls at zero draw the falls with this off, so that
-// they do not pay for it.
-override realFalls:bool=true;
 // Strength of the landing, 0 to 1. Only photographic, liquid, moving water
 // has one. Taller falls hide theirs in mist.
 fn footLine()->f32{

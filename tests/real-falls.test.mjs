@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { m } from './gpu-commands.mjs'
@@ -18,7 +19,7 @@ const { outputFiles } = await build({
 const { realFalls, realFallsBank, realFallsUniforms, settingLocations } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(realFalls.defaults)
-const amounts = ['realFootLine', 'realVeil', 'realPlume', 'realGlow']
+const amounts = ['realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realFootLine', 'realVeil', 'realPlume', 'realGlow']
 const saved = (settings, index) => {
   const rig = new m.CameraRig()
   rig.frame(settings)
@@ -50,7 +51,10 @@ test('files and links made earlier open and save with the same bytes', async () 
 })
 
 test('a scene keeps the real falls it was saved with', async () => {
-  const changed = { ...m.preset(0), realFootLine: .6, realHeight: 60, realPlume: 1.2, realVeil: .4, realGlow: .8 }
+  const changed = {
+    ...m.preset(0), realHeight: 60, realLight: .9, realAir: 1.4, realShade: .7, realCoarsen: .3, realGaps: .45, realClumps: .6, realClumpSize: .8,
+    realFootLine: .6, realPlume: 1.2, realVeil: .4, realGlow: .8,
+  }
   const text = saved(changed, 0)
   const shared = await m.readShare(new URL(await m.shareURL(text, site)).hash)
   for (const file of [text, shared]) {
@@ -69,4 +73,24 @@ test('the panel, Explorer and presets cover the same settings', () => {
     assert.ok(value >= min && value <= max, name + ' ' + key)
   }
   assert.equal(realFallsUniforms(m.preset(0)).length % 4, 0)
+})
+
+test('the shaders read each setting from the place it is written to', async () => {
+  const files = ['common', 'real-foot', 'real-shape', 'white-water', 'mist', 'falls', 'nappe']
+  const text = (await Promise.all(files.map((f) => readFile(`src/gpu/${f}.wgsl`, 'utf8')))).join('\n')
+  const words = ['realLand', 'realMist', 'realBody', 'realClump'].flatMap((name) => ['x', 'y', 'z', 'w'].map((c) => `g.${name}.${c}`))
+  // Give every setting a value of its own, then look for it by position.
+  const s = m.preset(0)
+  keys.forEach((key, i) => { s[key] = i + 1 })
+  const sent = realFallsUniforms(s)
+  assert.equal(sent.length, words.length)
+  for (const [key, word] of Object.entries({
+    realFootLine: 'g.realLand.x', realHeight: 'g.realLand.y', realVeil: 'g.realLand.z', realPlume: 'g.realLand.w',
+    realPuffs: 'g.realMist.x', realGlow: 'g.realMist.y',
+    realLight: 'g.realBody.x', realAir: 'g.realBody.y', realShade: 'g.realBody.z', realCoarsen: 'g.realBody.w',
+    realGaps: 'g.realClump.x', realClumps: 'g.realClump.y', realClumpSize: 'g.realClump.z',
+  })) {
+    assert.equal(sent[words.indexOf(word)], s[key], key)
+    assert.ok(text.includes(word), `${key} is never read`)
+  }
 })
