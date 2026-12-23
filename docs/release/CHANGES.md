@@ -2,6 +2,17 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.4.0-preview.37 · Orrery, Moonbeamz, DRYFT and Upstream River
+
+- Four new instruments in Apps: Orrery, an astronomical clock around the live waterfall. Moonbeamz, for moonlight. DRYFT, for fog, mist and particles. Upstream River, a cutaway of the river above the falls.
+- Explorer opens the control for any setting and points it out.
+- The Macros panel has a slim bar and three looks.
+- Mangroves and palm roots join the trees.
+- Achievements and an OS/2 Warp theme.
+- Falling water breaks on rocks.
+- Opening a shared scene keeps your volume, your place and flash warnings.
+- Apps has a compact list view, and the mouse pointer shows the active tool.
+
 ## 1.4.0-preview.36 · Mobile startup, Explorer and faster tour scrubbing
 
 - iPhone and iPad start with smaller textures and terrain, then prepare shaders one at a time. Connecting an iPad trackpad keeps the same startup budget.

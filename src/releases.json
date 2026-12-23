@@ -1,5 +1,19 @@
 [
   {
+    "version": "1.4.0-preview.37",
+    "title": "Orrery, Moonbeamz, DRYFT and Upstream River",
+    "changes": [
+      "Four new instruments in Apps: Orrery, an astronomical clock around the live waterfall. Moonbeamz, for moonlight. DRYFT, for fog, mist and particles. Upstream River, a cutaway of the river above the falls.",
+      "Explorer opens the control for any setting and points it out.",
+      "The Macros panel has a slim bar and three looks.",
+      "Mangroves and palm roots join the trees.",
+      "Achievements and an OS/2 Warp theme.",
+      "Falling water breaks on rocks.",
+      "Opening a shared scene keeps your volume, your place and flash warnings.",
+      "Apps has a compact list view, and the mouse pointer shows the active tool."
+    ]
+  },
+  {
     "version": "1.4.0-preview.36",
     "title": "Mobile startup, Explorer and faster tour scrubbing",
     "changes": [
