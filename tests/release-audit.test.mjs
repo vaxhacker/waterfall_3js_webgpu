@@ -135,7 +135,7 @@ const { CascadeLab, landscapes, TourEditor, SceneStudio, GlassMonitor, SkyMonito
 
 function controller() {
   const shell = new CascadeLab()
-  shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
+  shell.renderRoot = { querySelector: () => ({ focus() {}, settle() {} }), querySelectorAll: () => [] }
   shell.style = { setProperty() {}, getPropertyValue() {} }
   const lab = shell.lab
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
@@ -1021,38 +1021,62 @@ test('Back to your own scene ends a tour that another one flowed into', () => {
   assert.deepEqual([shell.tour, lab.index, lab.settings.flow, run(9)], [null, 20, 3.21, '20'])
 })
 
-test('no tour that flows in is louder than the listener’s own slider', async () => {
+test('someone else’s scene keeps its volume limit until a tour of one’s own is there', async () => {
   const loud = (name, from) => {
     const tour = briefly(name, from, from + 2)
     for (const { settings } of tour.cues) settings.audioLevel = 100
     return tour
   }
-  for (const surprise of [false, true]) {
-    for (const muted of [false, true]) {
-      const { shell, lab, run } = watching()
-      const { audio } = lab
-      audio.toggle = async () => { audio.enabled = !audio.enabled }
-      audio.enabled = !muted
-      lab.settings = { ...lab.settings, audioLevel: 10 }
-      const level = () => [audio.ceiling, lab.settings.audioLevel]
-      shell.playTour(loud('First', 0))
-      run(0.5)
-      assert.equal(audio.ceiling, 10, 'from the first moment')
-      if (muted) await shell.sound()
-      assert.deepEqual(level(), [10, 10], 'on the way in')
-      run(2)
-      if (muted) await shell.sound()
-      shell.playNext(loud('Next', 5), surprise)
-      for (let i = 0; i < 100 && shell.tour.tour.name === 'First'; i++) run(0.1)
-      for (let i = 0; i < 15; i++) {
+  const opened = (muted = false) => {
+    const { shell, lab, run } = watching()
+    const { audio } = lab
+    audio.toggle = async () => { audio.enabled = !audio.enabled }
+    audio.enabled = !muted
+    lab.settings = { ...lab.settings, audioLevel: 10 }
+    audio.ceiling = 10
+    const arrive = () => {
+      for (let i = 0; i < 100 && shell.tour.entering; i++) {
+        assert.equal(audio.ceiling, 10, 'on the way in')
+        if (audio.enabled) assert.equal(lab.settings.audioLevel, 10)
         run(0.1)
-        assert.equal(audio.ceiling, 10)
-        if (!muted) assert.equal(lab.settings.audioLevel, 10)
       }
-      if (muted) await shell.sound()
-      assert.deepEqual([shell.tour.tour.name, shell.track.active, ...level()], ['Next', false, 10, 10])
+      assert.deepEqual([shell.tour.entering, audio.ceiling], [false, undefined])
+      if (!muted) assert.equal(lab.settings.audioLevel, 10, 'the slider stays')
     }
+    return { shell, lab, run, audio, arrive }
   }
+  for (const muted of [false, true]) {
+    const { shell, run, arrive } = opened(muted)
+    shell.playTour(loud('Mine', 0))
+    run(0.5)
+    if (muted) await shell.sound()
+    assert.ok(shell.tour.entering)
+    arrive()
+  }
+  for (const surprise of [false, true]) {
+    const { shell, run, audio, arrive } = opened()
+    shell.sharingHost.openTour(loud('Theirs', 0))
+    shell.playNext(loud('Next', 5), surprise)
+    for (let i = 0; i < 100 && shell.tour.tour.name === 'Theirs'; i++) {
+      assert.equal(audio.ceiling, 10)
+      run(0.1)
+    }
+    assert.equal(shell.tour.tour.name, 'Next')
+    arrive()
+  }
+  // Started again, the shared tour is still someone else's.
+  const again = opened()
+  const theirs = loud('Theirs', 0)
+  again.shell.sharingHost.openTour(theirs)
+  again.shell.playTour(theirs, true)
+  for (let i = 0; i < 30; i++) again.run(0.1)
+  assert.deepEqual([again.shell.tour.entering, again.audio.ceiling], [false, 10])
+  // A cut, as while paused, has no way in.
+  const cut = opened()
+  cut.shell.playTour(loud('Mine', 0))
+  cut.run(0.3)
+  cut.shell.jumpToCue(1)
+  assert.equal(cut.audio.ceiling, undefined)
 })
 
 test('Stop on the way in settles only the faders of a macro tour that is on screen', () => {

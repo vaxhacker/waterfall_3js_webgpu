@@ -34,9 +34,9 @@ export async function checkExplorerWindow(page) {
   assert.equal(await launcher.getAttribute('aria-label'), 'Explorer')
   assert.equal(await w.getByRole('region', { name: 'Explorer', exact: true }).isVisible(), true)
   for (const key of ['ArrowRight', 'ArrowLeft']) {
-    await x.getByRole('button', { name: 'Tags', exact: true }).press(key)
-    assert.equal(await index(), start, 'Tags must not switch scenes')
-    assert.equal(await app.evaluate((el) => el.editable.flow), 9.5, 'the edit survives navigation in Tags')
+    await x.getByRole('button', { name: /^Expand all below / }).press(key)
+    assert.equal(await index(), start, 'a button must not switch scenes')
+    assert.equal(await app.evaluate((el) => el.editable.flow), 9.5, 'the edit survives arrow keys on a button')
   }
   await w.getByRole('button', { name: 'Close Explorer' }).press('ArrowRight')
   assert.equal(await index(), start, 'the title bar belongs to the window, too')
@@ -68,9 +68,12 @@ export async function checkExplorerWindow(page) {
   await x.getByRole('button', { name: 'Restore π' }).click()
   assert.equal(await app.evaluate((el) => el.editable.pi), Math.PI)
 
-  // The open button brings up the owner with the control in focus.
+  // The selected setting's open button brings up the owner with the control
+  // in focus.
   await click('Apps › Droplets')
-  const open = x.getByRole('button', { name: 'Open Drop size in Droplets' })
+  const folder = x.locator('settings-folders')
+  await folder.getByRole('slider', { name: 'Drop size', exact: true }).focus()
+  const open = folder.getByRole('button', { name: 'Open Drop size in Droplets' })
   const field = await open.evaluate((el) => el.getRootNode().host.field)
   await open.click()
   const droplets = page.locator('studio-window#droplets')
@@ -81,6 +84,13 @@ export async function checkExplorerWindow(page) {
     return path.some((el) => el.closest('#droplets')) &&
       path.some((el) => [el.param, el.field, el.dataset?.setting, el.closest('[data-setting]')?.dataset.setting].includes(field))
   }, field)
+  await page.locator('setting-spotlight').waitFor()
+  assert.ok(await page.evaluate(() => {
+    const root = document.querySelector('cascade-lab').shadowRoot
+    const [a, b] = ['#explorer', '#droplets'].map((id) => root.querySelector(id).getBoundingClientRect())
+    const across = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+    return across <= 0 || Math.abs(b.right - innerWidth + 8) < 2 || Math.abs(b.left - 8) < 2
+  }), 'the opened window stands beside Explorer, or as far from it as the screen allows')
   await droplets.getByRole('button', { name: /^Close / }).click()
 
   // Follow an actual result into the picker. A preview must leave all

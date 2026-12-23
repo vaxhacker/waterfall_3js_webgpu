@@ -3,13 +3,11 @@ import { gistPage } from '../sim/gist'
 import { loadStars } from './library-controls'
 import { savedSceneNames, sceneStarsKey } from '../sim/scene-finder'
 import { presets } from '../sim/settings'
-import { shareURL, tourURL, type Credit } from '../sim/share'
-import { fileName, packText, readCredit, sceneText, tourText } from '../sim/shared-document'
+import { shareURL, tourURL } from '../sim/share'
+import { fileName, packText, sceneText, tourText } from '../sim/shared-document'
 import { presetIndex } from '../sim/config'
 import { sameTour, tourDuration, tours, type Tour } from '../sim/tours'
 import { beginCopy } from './clipboard'
-import './credit-fields'
-import type { CreditText } from './credit-fields'
 import { foundation } from './foundation'
 import './gist-short-link'
 import { icon } from './icons'
@@ -35,8 +33,6 @@ export class SharePanel extends LitElement {
     subject: { state: true },
     chosen: { state: true },
     picked: { state: true },
-    heading: { state: true },
-    maker: { state: true },
     notice: { state: true },
     manual: { state: true },
     pasting: { state: true },
@@ -50,8 +46,6 @@ export class SharePanel extends LitElement {
   declare private subject: Subject
   declare private chosen: Tour
   declare private picked: ReadonlySet<string>
-  declare private heading: string
-  declare private maker: string
   declare private notice: string
   declare private manual: string
   /** After a trip to GitHub, keep the field for the gist's address. */
@@ -65,7 +59,7 @@ export class SharePanel extends LitElement {
 
   constructor() {
     super()
-    this.scene = this.heading = this.maker = this.notice = this.manual = ''
+    this.scene = this.notice = this.manual = ''
     this.subject = 'scene'
     this.chosen = tours[0]!
     this.picked = new Set()
@@ -81,9 +75,8 @@ export class SharePanel extends LitElement {
       this.playing = this.tour && !known ? [this.tour] : []
       this.chosen = known ?? this.tour ?? this.saved[0] ?? tours[0]!
       this.picked = new Set(['scene', ...(own < 0 ? [] : ['tour-' + own])])
-      this.heading = ''
     }
-    const refresh = ['visit', 'scene', 'tour', 'subject', 'chosen', 'heading', 'maker'].some(key => changes.has(key))
+    const refresh = ['visit', 'scene', 'tour', 'subject', 'chosen'].some(key => changes.has(key))
     if (refresh) {
       // Ready before the click: the clipboard and the share sheet only
       // answer while the browser still counts it as one.
@@ -96,19 +89,15 @@ export class SharePanel extends LitElement {
       this.notice = this.manual = ''
     }
   }
-  private get credit(): Credit {
-    return readCredit(this.heading, this.maker)
-  }
   private get sceneName() {
     return presets[presetIndex(JSON.parse(this.scene).preset)]?.name ?? 'This scene'
   }
   private get name() {
-    if (this.credit.title) return this.credit.title
     return this.subject === 'tour' ? this.chosen.name : this.subject === 'pack' ? 'waterfall pack' : this.sceneName
   }
   private async makeURL() {
-    if (this.subject === 'scene') return shareURL(this.scene, shareBase(), this.credit)
-    if (this.subject === 'tour') return tourURL(this.chosen, shareBase(), this.credit)
+    if (this.subject === 'scene') return shareURL(this.scene, shareBase())
+    if (this.subject === 'tour') return tourURL(this.chosen, shareBase())
     return ''
   }
   private items(): PickItem[] {
@@ -124,13 +113,13 @@ export class SharePanel extends LitElement {
   }
   private text(format: 'gist' | 'file') {
     try {
-      if (this.subject === 'scene') return sceneText(this.scene, this.credit)
-      if (this.subject === 'tour') return tourText(this.chosen, this.credit, format)
+      if (this.subject === 'scene') return sceneText(this.scene)
+      if (this.subject === 'tour') return tourText(this.chosen, format)
       return packText({
         ...(this.picked.has('scene') ? { scene: this.scene } : {}),
         tours: this.saved.filter((_, i) => this.picked.has('tour-' + i)),
         favorites: this.picked.has('favorites') ? this.favorites : [],
-      }, this.credit)
+      })
     } catch (error) {
       this.notice = problemText(error, 'This selection could not be saved.')
       return undefined
@@ -225,11 +214,6 @@ export class SharePanel extends LitElement {
           this.picked = event.detail
         }}></pick-list>
         ${this.saved.length ? nothing : html`<p>You have no saved tours yet. Save one in the Tour Editor to add it here.</p>`}` : nothing}
-      <credit-fields .heading=${this.heading} .maker=${this.maker}
-        @edit-credit=${({ detail }: CustomEvent<CreditText>) => {
-          this.heading = detail.heading
-          this.maker = detail.maker
-        }}></credit-fields>
       <div class="buttons">
         ${pack ? nothing : html`<button type="button" class="primary" @click=${this.copyLink}>${icon('link', 16)}Copy link</button>`}
         ${sheet ? html`<button type="button" @click=${this.send}>${icon('share', 16)}Send…</button>` : nothing}

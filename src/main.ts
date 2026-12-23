@@ -4,7 +4,6 @@ import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
 import { riverView } from './sim/river-view'
-import { lookFor } from './sim/macro-schemes'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
 import { focusPatch } from './sim/close-focus'
@@ -12,6 +11,7 @@ import { ShotPath } from './sim/shot'
 import { positionShot } from './sim/tour-scrub'
 import { Crossfader, type Side } from './sim/crossfader'
 import './ui/crossfader'
+import { refreshMix } from './ui/mix-part'
 import './ui/studio-glass'
 import type { VoiceId } from './sim/voice'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
@@ -247,7 +247,10 @@ export class CascadeLab extends LitElement {
   private readonly sharingHost: SharingHost = {
     scene: () => this.lab.json(),
     openScene: json => this.applyShared(json),
-    openTour: tour => this.openTour(tour),
+    openTour: tour => {
+      this.lab.audio.ceiling = this.lab.ownLevel
+      this.openTour(tour)
+    },
     session: () => {
       const state = this.snapshot()
       return () => {
@@ -269,7 +272,7 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private applyShared(json: string) {
-    this.lab.applyScene(json, () => this.resetTrack())
+    this.lab.applyScene(json, () => this.resetTrack(), this.lab.ownLevel)
     const mix = this.lab.crossfader
     for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) this.loadedScenes.set(slot, slot.settings)
     this.inputScene = {}
@@ -281,6 +284,7 @@ export class CascadeLab extends LitElement {
     this.lab.keys.clear()
     void this.studio.open(mode, mode === 'json' ? this.lab.json() : '', (text) => {
       this.lab.applyScene(text, () => this.resetTrack())
+      this.leaveShared()
       this.inputScene = {}
       this.requestUpdate()
     })
@@ -292,6 +296,7 @@ export class CascadeLab extends LitElement {
     const { index, settings } = randomScene(this.lab.settings, e.detail)
     this.lab.index = index
     this.lab.settings = settings
+    this.leaveShared()
     this.lab.clear()
     this.requestUpdate()
   }
@@ -508,7 +513,7 @@ export class CascadeLab extends LitElement {
       this.resetTrack()
       this.tour = new TourPlayer(structuredClone(selected), true)
       this.tour.cued = true
-      this.enterTour()
+      this.enterTour(true)
     })
   }
   private startFromLibrary = (e: CustomEvent<Tour>) => {
@@ -532,6 +537,14 @@ export class CascadeLab extends LitElement {
     this.foreground = 'macros'
     this.panelFront = this.hiddenUI = false
   }
+  /** Someone else's scene or tour gives way to one's own, which has no volume limit. */
+  private leaveShared() {
+    this.leaving = false
+    this.lab.audio.ceiling = undefined
+    this.sharing.settle()
+  }
+  /** One's own tour flows in. A shared scene keeps its limit until it is off the screen. */
+  private leaving = false
   /** Let a transition on screen land first, so that nothing snaps. */
   private settle(then: () => void) {
     if (!this.track.active || this.lab.sim.paused || !this.lab.ready) return then()
@@ -541,12 +554,12 @@ export class CascadeLab extends LitElement {
   private landing: (() => void) | undefined
   /** Flow into the tour from the scene on screen, which runs on until the
    * first one is built. A tour picked while paused cuts, as Next does. */
-  private enterTour(restored = false) {
+  private enterTour(own: boolean, restored = false) {
     const { lab, tour: player } = this
     if (!player) return
+    this.leaving = own
     if (!restored && (!lab.ready || lab.sim.paused)) this.jumpToCue(0)
     else {
-      lab.guardVolume()
       const first = this.tourSound(player.current)
       player.enter(joinTours(lab.settings, first, this.calm.matches))
       const request = () => {
@@ -567,6 +580,8 @@ export class CascadeLab extends LitElement {
   }
   /** A tour from a link opens at its first scene. The others flow in. */
   private openTour(tour: Tour, presenting = false, flowing = false) {
+    // Playing or presenting the same tour again leaves nothing.
+    const own = flowing && !(this.tour && sameTour(this.tour.tour, tour))
     this.resetTrack()
     if (presenting && this.probing) this.toggleProbe()
     if (presenting) this.stopLoupe()
@@ -574,7 +589,7 @@ export class CascadeLab extends LitElement {
     this.tour = new TourPlayer(tour, presenting)
     this.achievements.progress.collect('tour', tour.name)
     if (!presenting) this.showTourMacros(tour)
-    if (flowing) this.enterTour()
+    if (flowing) this.enterTour(own)
     else this.jumpToCue(0)
     this.lab.sim.paused = false
     this.menu(null)
@@ -637,7 +652,6 @@ export class CascadeLab extends LitElement {
   }
   private jumpToCue = (position: number, offset?: number) => {
     const player = this.tour
-    if (player) this.lab.guardVolume()
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
     this.upcoming = undefined
@@ -646,6 +660,7 @@ export class CascadeLab extends LitElement {
     this.ahead = 0
     this.shown = undefined
     present(this.canvas)
+    if (this.leaving) this.leaveShared()
     this.lab.index = sceneIndex(player.current.scene)
     this.inputScene = {}
     const target = this.tourSound(player.current)
@@ -724,6 +739,8 @@ export class CascadeLab extends LitElement {
   private mixCollapsed = false
   private mixSide: Side | undefined
   private mixPicker: Side | undefined
+  /** What in Explorer asked for another scene. */
+  private mixAsked: HTMLElement | undefined
   private tourPicker: { editor: TourEditor; cue: number; scene: number } | undefined
   private originalScene: string | undefined
   private get fader() {
@@ -746,6 +763,7 @@ export class CascadeLab extends LitElement {
     if (!lab.crossfader || target !== undefined) {
       this.resetTrack()
       this.originalScene = lab.json()
+      this.sharing.settle()
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
@@ -766,12 +784,13 @@ export class CascadeLab extends LitElement {
       mix.stop()
       if (mix.position > 0 && mix.position < 1) this.achievements.did('mix')
       this.mixCollapsed = true
+      refreshMix()
       this.hint(keptMixHint)
     } else if (action === 'cancel' && originalScene) {
       // The cancel snapshot can predate a release. Validate it before
       // removing either deck, just as we would for an imported scene.
       try {
-        lab.applyScene(originalScene, () => this.resetTrack(), lab.audio.ceiling ?? null)
+        lab.applyScene(originalScene, () => this.resetTrack(), lab.audio.ceiling)
         this.inputScene = original
         // The original may differ from both decks after a swap or a
         // replacement. Only use its preset once the snapshot has validated.
@@ -794,6 +813,20 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
     this.renderRoot.querySelector<HTMLButtonElement>('.mix-launch')?.focus({ preventScroll: true })
   }
+  private chooseEndpoint = (e: CustomEvent<Side>) => {
+    this.mixPicker = e.detail
+    // The fader takes the keyboard after a choice there. Explorer gets it back.
+    const [scene] = e.composedPath()
+    this.mixAsked = scene instanceof HTMLElement && e.currentTarget !== this.fader ? scene : undefined
+    this.menu('presets')
+    if (!small())
+      void this.updateComplete.then(() =>
+        this.renderRoot
+          .querySelector('preset-browser')
+          ?.shadowRoot?.querySelector('input')
+          ?.focus(),
+      )
+  }
   private choosePreset(index: number) {
     if (this.tourPicker) {
       const { editor, cue } = this.tourPicker
@@ -803,10 +836,12 @@ export class CascadeLab extends LitElement {
     }
     const mix = this.lab.crossfader
     if (!mix || !this.mixPicker) return this.load(index)
+    this.sharing.settle()
     mix.choose(this.mixPicker, index)
     this.syncMix(this.mixPicker === mix.side ? 'active' : 'other')
     this.menu(null)
   }
+  private mixChanged = (e: CustomEvent<'active' | undefined>) => this.syncMix(e.detail)
   private syncMix(replace?: 'active' | 'other') {
     const { lab } = this
     const mix = lab.crossfader
@@ -819,7 +854,7 @@ export class CascadeLab extends LitElement {
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its
     // stats and theme, and changes inspector ownership at the midpoint.
-    this.fader?.requestUpdate()
+    refreshMix()
     if (this.mixSide !== mix.side || replace) this.requestUpdate()
     this.mixSide = mix.side
   }
@@ -873,6 +908,7 @@ export class CascadeLab extends LitElement {
     this.waitingForMorph = undefined
     this.afterMorph = undefined
     this.landing = undefined
+    this.leaving = false
     this.ahead = 0
     this.shown = undefined
     this.destination = null
@@ -943,6 +979,7 @@ export class CascadeLab extends LitElement {
       // The tour that waited takes over. Chosen late, it can still be loading:
       // the scene on screen runs on, and the way in starts when it is there.
       if (!playing?.loop) this.achievements.did('tour-end')
+      this.leaving = true
       this.waitingForMorph = landscapes.request(this.tourSound(this.tour.current))
       if (this.waitingForMorph) {
         this.tour.enter(this.tour.exit)
@@ -1035,6 +1072,7 @@ export class CascadeLab extends LitElement {
       this.destination = null
       this.upcoming = undefined
       if (this.tour) {
+        if (this.leaving) this.leaveShared()
         this.tour.advance()
         this.shown = undefined
         // The first fraction of this hold can fall inside the callback
@@ -1042,7 +1080,10 @@ export class CascadeLab extends LitElement {
         this.advanceShot(this.tour.current, 0, this.tour.elapsedHold)
         if (this.ahead) this.leaveFor(this.tour.position + this.ahead)
         this.ahead = 0
-      } else onward = this.afterMorph
+      } else {
+        onward = this.afterMorph
+        this.leaveShared()
+      }
       this.afterMorph = undefined
     }
     if (frame.swap) this.lab.invalidate()
@@ -1094,13 +1135,14 @@ export class CascadeLab extends LitElement {
     const arrived = !!tour?.next && this.track.arriving
     return {
       scene: this.lab.json(),
-      ceiling: this.lab.audio.ceiling ?? null,
+      ceiling: arrived && this.leaving ? undefined : this.lab.audio.ceiling,
       originalScene: this.originalScene,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
       tour: tour?.tour,
       // The scene on screen comes before all of its stops.
       entering: !!tour?.entering && !arrived,
+      leaving: this.leaving,
       position: tour && (arrived ? tour.coming : this.shown?.position ?? tour.position),
       elapsed: arrived ? 0 : this.shown?.elapsed ?? tour?.elapsedHold,
       manual: tour?.manual,
@@ -1117,7 +1159,7 @@ export class CascadeLab extends LitElement {
   private restoreSession(snapshot: string | object) {
     const updated = typeof snapshot === 'string'
     const state = updated ? JSON.parse(snapshot) : snapshot
-    this.lab.applyScene(state.scene, updated ? undefined : () => this.resetTrack(), state.ceiling)
+    this.lab.applyScene(state.scene, updated ? undefined : () => this.resetTrack(), state.ceiling ?? undefined)
     const mix = this.lab.crossfader
     this.inputScene = {}
     this.loadedScenes.restore(this.sceneOwners, state.loaded)
@@ -1139,9 +1181,8 @@ export class CascadeLab extends LitElement {
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
         player.cued = !!state.cued
         this.tour = player
-        this.lab.guardVolume()
         this.presenting = !!state.presenting
-        if (state.entering) this.enterTour(true)
+        if (state.entering) this.enterTour(!!state.leaving, true)
         this.surprises = state.surprises ?? []
         if (state.next === true) this.surprise()
         else if (state.next) this.playNext(readTourEntry(state.next))
@@ -1327,9 +1368,12 @@ export class CascadeLab extends LitElement {
     const picker = this.tourPicker
     if (this.popup === 'presets') {
       if (picker) this.tourPicker = undefined
-      else if (this.mixPicker) this.fader?.focusSlider()
+      else if (this.mixAsked) {
+        const asked = this.mixAsked
+        void this.updateComplete.then(() => asked.focus({ preventScroll: true }))
+      } else if (this.mixPicker) void this.fader?.focusSlider()
       else this.renderRoot.querySelector<HTMLButtonElement>('.scene')?.focus({ preventScroll: true })
-      this.mixPicker = undefined
+      this.mixPicker = this.mixAsked = undefined
     }
     const sameMenu = this.popup === name
     this.popup = sameMenu ? null : name
@@ -1441,7 +1485,18 @@ export class CascadeLab extends LitElement {
     // clearing an unrelated notice that has arrived in the meantime.
     this.dismissHint(this.guidance)
     this.guidance = ''
-    return this.jumps.run(place, go)
+    this.fromExplorer = this.explorerOpen && !this.panelFront && this.foreground === 'explorer'
+    return this.jumps.run(place, async (current) => {
+      await go(current)
+      // The editor may have arrived since and made the window taller.
+      if (current()) this.clearExplorer(this.renderRoot.querySelector<StudioWindow>('studio-window#' + place))
+    })
+  }
+  /** The last jump started in Explorer, which stays in view. */
+  private fromExplorer = false
+  private clearExplorer(panel: StudioWindow | null | undefined) {
+    const explorer = this.fromExplorer && this.explorerOpen && !small() ? this.renderRoot.querySelector('#explorer') : undefined
+    if (explorer && panel !== explorer) panel?.beside(explorer)
   }
   private openInstrument(id: InstrumentId, field?: Field) {
     return this.runJump(id, (current) => this.showInstrumentAt(id, field, current))
@@ -1457,6 +1512,7 @@ export class CascadeLab extends LitElement {
     await this.updateComplete
     const panel = this.renderRoot.querySelector<StudioWindow>('#' + id)
     await panel?.expand()
+    this.clearExplorer(panel)
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
       await view.updateComplete
@@ -1608,6 +1664,7 @@ export class CascadeLab extends LitElement {
     return this.runJump('input', async (current) => {
       const panel = await this.showStudio('input')
       if (!current()) return
+      this.clearExplorer(panel)
       const found = await panel?.querySelector<SideChain>('side-chain')?.reveal(destination)
       if (typeof destination === 'string' && current()) this.landed(destination, found)
     })
@@ -1669,6 +1726,7 @@ export class CascadeLab extends LitElement {
     return this.runJump(id, async (current) => {
       const panel = await this.showStudio(id)
       if (!field || !current()) return
+      this.clearExplorer(panel)
       const found = await reveal(panel, field)
       if (current()) this.landed(field, found)
     })
@@ -1754,13 +1812,16 @@ export class CascadeLab extends LitElement {
     else delete routes[key]
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
-  /** The listener moved the master volume. */
-  private tuneVolume(before: Settings, after: Settings) {
+  /** Any edit but the listener's own volume is work on the scene. */
+  private noteEdit(before: Settings, after: Settings) {
     const { audio } = this.lab
     if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
+    // Every edit brings a new clock.
+    if ((Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key]))
+      this.sharing.settle()
   }
   private setEdited(settings: Settings, restart = false) {
-    this.tuneVolume(this.editable, settings)
+    this.noteEdit(this.editable, settings)
     if (restart && !this.lab.crossfader) this.inputScene = {}
     // Camera commands and speed presets copy the controls without retuning
     // them. The completed feedback samples still belong to this scene.
@@ -1788,6 +1849,7 @@ export class CascadeLab extends LitElement {
       const perform = (s: Settings) => performMacros(s, patch, this.lab.sim.signalTime, this.lab.chain)
       const live = perform(base)
       if (live) {
+        this.sharing.settle()
         this.track.editVisible(perform)
         this.lab.settings = live
         this.lab.invalidate()
@@ -1802,7 +1864,7 @@ export class CascadeLab extends LitElement {
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
         this.lab.settings === base &&
         (appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {
-      this.tuneVolume(base, next)
+      this.noteEdit(base, next)
       this.lab.settings = carryFeedback(base, next)
       this.requestUpdate()
       return
@@ -1829,7 +1891,7 @@ export class CascadeLab extends LitElement {
     this.inputScene = {}
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
-    this.lab.audio.ceiling = undefined
+    this.leaveShared()
     this.lab.clear()
     this.achievements.visited(presets[this.index]?.name, this.lab.settings)
     this.menu(null)
@@ -2613,7 +2675,8 @@ export class CascadeLab extends LitElement {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
-          <settings-explorer .base=${this.editable} .origin=${loaded}
+          <settings-explorer .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader}
+            @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
             @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
@@ -2753,10 +2816,9 @@ export class CascadeLab extends LitElement {
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'macros'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
-                      .face=${lookFor(this.editable, presets[this.index]?.name).wallpaper}
                       ?hidden=${cover}>
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name}
-                      .tour=${this.tour?.tour.openMacros ? 'playing' : 'ready'} @toggle-tour=${this.toggleMacroTour}
+                      .tour=${this.tour?.tour.openMacros ? 'playing' : 'ready'} .tourName=${this.tour?.tour.name} @toggle-tour=${this.toggleMacroTour}
                       .base=${this.editable}
                       .settings=${separate ? editFrame() : live}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>
@@ -2862,18 +2924,8 @@ export class CascadeLab extends LitElement {
                         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
                         .notice=${this.message}
                         @mix-height=${(e:CustomEvent<number>) => this.style.setProperty('--mix-height', e.detail+'px')}
-                        @crossfade=${(e: CustomEvent<'active' | undefined>) => this.syncMix(e.detail)}
-                        @choose-endpoint=${(e: CustomEvent<Side>) => {
-                          this.mixPicker = e.detail
-                          this.menu('presets')
-                          if (!small())
-                            void this.updateComplete.then(() =>
-                              this.renderRoot
-                                .querySelector('preset-browser')
-                                ?.shadowRoot?.querySelector('input')
-                                ?.focus(),
-                            )
-                        }}
+                        @crossfade=${this.mixChanged}
+                        @choose-endpoint=${this.chooseEndpoint}
                         @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
                       ></scene-crossfader>`
                     : this.dock(live)

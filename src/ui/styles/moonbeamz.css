@@ -15,10 +15,6 @@
   --glass-ink: #eff7ff;
   --glass-lit: #ffc17b;
   --focus: #be5817;
-  --well: #343935;
-  --well-edge: 0 1px 1px 1px #fffef7, 0 -1px 1px 1px #807f78, inset 0 2px 3px #111611;
-  --key: linear-gradient(175deg, #f5f4ec, #dbdcd4 85%, #c5c5be);
-  --key-edge: inset 0 1px #fff, inset 0 -2px #abaea5, inset 1px 0 #fefef8, 0 1px 1px #10140f;
   display: block;
   height: 100%;
   font-family: var(--sans);
@@ -141,12 +137,7 @@ trim-wheel { left: calc(679 * var(--u)); top: calc(20 * var(--u)); width: calc(2
 /* What replaces the logo while the strip is open */
 .choices { left: calc(53 * var(--u)); top: calc(18 * var(--u)); width: calc(349 * var(--u)); height: calc(62 * var(--u)); display: flex; align-items: stretch; gap: calc(14 * var(--u)); }
 key-rack { flex: 1; font: 600 max(10px, 13 * var(--u))/1.15 var(--sans); --rack-figure: 500 max(11px, calc(15 * var(--u)))/1.4 var(--mono); }
-/* The shared mapping row as keys. Amount and range take the place of the meter and the wheel. */
-mapping-keys {
-  flex: 1; --signal: var(--amber); --ink: var(--amber-soft); --accent: var(--amber); --soft: #c0d5cb; --face-sans: var(--sans);
-  --key-face: var(--key); --key-ink: #212a29; --key-font: var(--mono); --key-well: var(--well); --key-well-edge: var(--well-edge);
-  --amount-left: calc(372 * var(--u)); --amount-top: calc(-10 * var(--u)); --amount-width: calc(416 * var(--u)); --amount-height: calc(92 * var(--u));
-}
+.mapping { flex: 1; display: grid; align-items: center; justify-content: center; text-shadow: none; }
 .single { flex: .56; }
 [data-open] .meter, [data-open] trim-wheel { top: calc(18 * var(--u)); }
 [data-open] .key.detail, [data-open] .key.map { top: calc(27 * var(--u)); }
@@ -160,15 +151,11 @@ small { color: inherit; }
 .choices > .key { flex: none; }
 .choices > :is(preset-strip, .data, .orbital, key-rack) { height: 100%; }
 preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --strip-gap: calc(12 * var(--u)); --print-width: calc(140 * var(--u)); --print-picture: calc(75 * var(--u)); --print-number: max(10px, calc(13 * var(--u)))/1.25 var(--mono); }
-[data-page='session'] preset-strip { flex: none; width: calc(186 * var(--u)); }
-.slot { flex: none; width: calc(150 * var(--u)); font: 600 calc(18 * var(--u))/1.3 var(--sans); }
-.slot small, .data small { display: block; font: max(10px, 12 * var(--u))/1.35 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+.data small { display: block; font: max(10px, 12 * var(--u))/1.35 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
 .data { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-around; font: max(11px, 16 * var(--u))/1.2 var(--mono); color: #a7edce; text-shadow: 0 0 7px #80efb433; white-space: nowrap; }
 .data button { min-height: 100%; padding: 0 calc(8 * var(--u)); border: 0; background: none; text-align: left; font: inherit; text-shadow: inherit; }
 .data button:hover { color: var(--glass-lit); background: none; }
 .data small { color: #c0d5cb; }
-.data.amber { color: #ffbc70; }
-.data.amber small { color: #ffe1ad; }
 .figures { flex: 432; }
 .water { flex: 181; }
 .orbital { flex: 211; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: calc(4 * var(--u)); color: #a4ffcd; text-shadow: 0 0 7px #80efb433; font: max(10px, 12.5 * var(--u))/1.3 var(--mono); white-space: nowrap; }
@@ -209,7 +196,6 @@ preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --st
 :host(:not([wide])) [data-open] trim-wheel { left: 48%; right: 78px; top: 60px; width: auto; height: 58px; }
 :host(:not([wide])) [data-open] .map { left: auto; right: 14px; top: 70px; width: 52px; }
 :host(:not([wide])) key-rack { font-size: 12px; letter-spacing: -.01em; --rack-figure: 500 12px/1.4 var(--mono); }
-:host(:not([wide])) mapping-keys { --amount-flow: block; --amount-left: 0; --amount-top: 0; --amount-width: 100%; --amount-height: 116px; --amount-pad: 8px 12px; }
 :host(:not([wide])) .jump { padding-right: 16px; font-size: 13px; }
 :host(:not([wide])) .jump small { font-size: 11px; }
 :host(:not([wide])) .jump svg { right: 0; width: 14px; }
@@ -219,9 +205,6 @@ preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --st
 :host(:not([wide])) [data-page='presets'] preset-strip { flex: none; width: calc(100% - 76px); height: 114px; }
 :host(:not([wide])) .choices > .key { padding: 0 3px; min-width: 60px; white-space: nowrap; font-size: 11px; letter-spacing: 0; }
 :host(:not([wide])) [data-page='presets'] .choices > .key { position: absolute; right: 0; bottom: 0; width: 66px; }
-:host(:not([wide])) [data-page='session'] preset-strip, :host(:not([wide])) .slot { flex: 0 1 auto; width: min(128px, calc(100% - 210px)); }
-:host(:not([wide])) .slot { font-size: 14px; }
-:host(:not([wide])) [data-page='session'] .data { flex: none; width: 100%; font-size: 14px; }
 :host(:not([wide])) [data-page='linked'] .data { flex: none; width: calc(100% - 76px); height: 114px; flex-wrap: wrap; justify-content: flex-start; font-size: 13px; }
 :host(:not([wide])) [data-page='linked'] .data button { width: 50%; min-height: 50%; overflow: hidden; text-overflow: ellipsis; }
 :host(:not([wide])) [data-page='linked'] .choices > .key { position: absolute; right: 0; bottom: 0; width: 66px; }

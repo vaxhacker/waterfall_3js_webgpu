@@ -31,13 +31,12 @@ const maxHash = 32768
 const tourPrefix = '#tour=1.'
 export const playSite = brand.homepage
 
-/** An optional name for what is shared, and who made it. Links without
- * either stay byte for byte what they were before these existed. */
+/** A name for what is shared, and who made it. The Share window asked for
+ * these once. Older links, files and gists still carry them. */
 export interface Credit {
   title?: string
   by?: string
 }
-const credited = (credit?: Credit): credit is Credit => !!(credit?.title || credit?.by)
 
 export function link(base: string, hash: string) {
   if (hash.length > maxHash) throw new RangeError('This link would be too long. Save a JSON file instead.')
@@ -79,16 +78,12 @@ async function decode(hash: string, head: string): Promise<unknown> {
   return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await transform(bytes, false)))
 }
 
-export async function tourURL(tour: Tour, base = playSite, credit?: Credit) {
+export async function tourURL(tour: Tour, base = playSite) {
   if (tour.cues.length > 512) throw Error('A tour link can contain up to 512 cues. Save a JSON file instead.')
-  const builtIn = !credited(credit) && tours.find((t) => sameTour(t, tour))
+  const builtIn = tours.find((t) => sameTour(t, tour))
   if (builtIn) return link(base, '#t=' + entryCode(builtIn.name))
   const checked = parseTour(JSON.stringify(tour))
-  const { title, by } = credit ?? {}
-  return link(
-    base,
-    tourPrefix + (await encode({ ...compactTour(checked), ...(title ? { title } : {}), ...(by ? { by } : {}) })),
-  )
+  return link(base, tourPrefix + (await encode(compactTour(checked))))
 }
 const previousTourCodes = new Map([
   ['3yus5b', entryCode('Light in Transit')],
@@ -144,7 +139,7 @@ function patched(index: number, patch: unknown) {
 // Use the named scene as a dictionary. Keep exact numeric overrides, including
 // those between slider steps after morphs. Transient throws and the GPU grid
 // stay in files. The persistent checker needs its flight and recent wakes.
-export async function shareURL(json: string, base: string, credit?: Credit) {
+export async function shareURL(json: string, base: string) {
   const camera = new CameraRig(),
     simulation = new Simulation()
   const { index, settings } = restoreScene(json, camera, simulation)
@@ -156,7 +151,6 @@ export async function shareURL(json: string, base: string, credit?: Credit) {
   const i = simulation.bodies.findIndex((b) => b.kind === 'Checkerball')
   const checker = i < 0 ? undefined : [physics.bodies[i], physics.wakes]
   const tail: unknown[] = [saved, transit, airMotion, remainder || undefined, checker, physics.sphereImpacts, physics.forge, physics.dye, physics.floor, physics.dripPhase, physics.floodMemory, physics.headworks]
-  if (credited(credit)) tail.push([credit.title ?? '', credit.by ?? ''])
   while (tail.length && tail.at(-1) == null) tail.pop()
   return link(
     base,

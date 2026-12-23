@@ -172,24 +172,24 @@ The solver uses moving ellipsoids. The rounded neck between merging neighbors is
 
 ### Scene macros
 
-[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) or press **K → Tour** for 13 scenes in just over three minutes. Watch the first two faders open the waterfall and tear the sheet into threads. Jump to **First Draw** for the **Slow pour** and **Coil up** pair. In **A Pocket of Air**, sweep **Fine focus** across the bubbles. **T** holds the current shot while its faders keep moving. **Space** freezes the whole scene.
+[**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) or press **K → … → Play tour** for 13 scenes in just over three minutes. Watch the first two faders open the waterfall and tear the sheet into threads. Jump to **First Draw** for the **Slow pour** and **Coil up** pair. In **A Pocket of Air**, sweep **Fine focus** across the bubbles. **T** holds the current shot while its faders keep moving. **Space** freezes the whole scene.
 
 Take hold of any fader to drive it for the rest of that shot. The other faders keep moving. Stop the tour to leave the controls where they are. Replay to hear and see the original moves again. **Present** keeps the picture clear and waits for your cue.
 
 To make your own version, assign an LFO or sidechain to a macro, then choose **Tours → Edit tour → + Current settings**. Enable **Open Macros on play** and save your tour. Macro Sessions uses LFO C and D with two different rates and envelope attacks. The assigned letters, amounts and target settings remain editable.
 
-Select **Macros** beside **Tours** or press **K**. Drag the title bar to move the window and use the dash to fold it. Each scene has eight macro slots for picture and sound. Connected slots have faders. Use **Assign slider…** to connect an empty slot to a setting. **Music** adds up to four more for the parts playing in that scene. Sound stays off until you enable it. **Center all** returns every position to 50%.
+Select **Macros** beside **Tours** or press **K**. Drag the title bar to move the window and use the dash to fold it. Each scene has eight macro slots for picture and sound. Connected slots have faders. Use **Assign slider…** to connect an empty slot to a setting. **Music** adds up to four more for the parts playing in that scene. Sound stays off until you enable it. The **Centered** preset returns every position to 50%.
 
-![Taped-up faders for Hidden Sanctuary, with Scene and Music in their own rows](../renders/Scene-macros.png)
+![Scene macros for Hidden Sanctuary, with Scene and Music in their own rows](../renders/Scene-macros.png)
 
 1. Move **Discharge** in Hidden Sanctuary. Several water controls move together. Use the sliders icon on the right to see which ones.
 2. Rename a macro, edit its section heading and search for a parameter. Set the left and right values. Swap them for an inverse response. Changing a mapped control by hand sets a new reference point at the current macro position.
 3. Use the modulation control to animate a master with an LFO or the sidechain. Each macro can hold up to sixteen assignments.
-4. Choose a **Macro preset**. Each little bar shows a fader in order, with a gap before Music. Browsing leaves the scene alone. Selecting a name moves the faders immediately and keeps your assignments.
+4. Choose a **Macro preset**. Each little bar shows a fader in order, with a gap before Music. Browsing leaves the scene alone. Selecting a name moves the faders immediately and keeps your assignments. The arrows at either end step through the list. While a tour plays the bar shows its name, until you choose a preset.
 
-Use **+** next to the name to save up to 16 sets of positions in a scene. Enter an existing name to replace it. To delete one, select it and use **+** to open its name field.
+Open **…** beside the name for everything else. **Save preset as…** names the positions you see, up to 16 sets in a scene. Enter an existing name to replace it. Select a preset of your own to rename, replace or delete it there. **Store setup** keeps the assignments, positions, presets and look of this scene in this browser, and **Recall setup** brings them back.
 
-**Look** changes what the panel is made of. Every scene starts with one that suits its place and colors, such as masking tape on a mixing desk, enamel levers in a power station or chalk on wet slate. Choose one of 22, or mix a **Wallpaper**, **Controls** and **Labels** of your own. The panel changes at once and the list stays open, so you can compare. **Automatic** gives the scene its own look back. **Plain** is the simple panel with sliders. The look is part of the scene, so links, files, tours and stored setups keep it.
+**… → Look…** changes what the panel is made of. Every scene starts with one that suits its place and colors, such as brushed metal, palm leaves by the sea or cracked lava. Choose one of 10, or mix a **Wallpaper**, **Controls** and **Labels** of your own. The panel changes at once and the window stays open, so you can compare. **Automatic** gives the scene its own look back. **Plain** is the simple panel with sliders. The look is part of the scene, so links, files, tours and stored setups keep it.
 
 - Turn a knob by dragging up or right. Hold **Shift** for fine changes. Double-click a drawn control to return it to 50%.
 - The mouse wheel turns the control you last clicked or tabbed to. Anywhere else it scrolls the panel.
@@ -758,14 +758,14 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 
 ### Trade scenes and tours
 
-Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together. A title and your name are optional.
+Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together.
 
 - **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.
 
-Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows the title, the maker and what is inside before anything changes. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. If you opened several things in a row, **Back** goes through them one at a time to your own scene. With sound on, an opened scene or a tour keeps your volume: mappings can lower it but never raise it above your slider. A scene picked from the gallery follows its own mappings again.
+Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows what is inside before anything changes, with the title and maker if the sender gave them. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. The button goes away when you close it or start changing what you opened. With sound on, a scene or tour you open here keeps your volume: its mappings can lower it but never raise it above your slider. Your own scenes and tours and the built-in ones have no such limit.
 
 The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
 

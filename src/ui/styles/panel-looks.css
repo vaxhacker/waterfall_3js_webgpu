@@ -1,22 +1,26 @@
-/* What each panel is made of. A window and the panel inside it share this
-   sheet, so the title bar, the keys and the knobs come out of one material.
+/* What the Macros panel is made of. The window around it is the ordinary one.
    One light, above and a little to the left: a raised edge is light on top,
    a recess is light at the bottom, and a seam is one dark and one light line.
 
-   --panel-wall, -rail, -deck   the case, its title bar and the strip of keys
+   --panel-wall, -deck          the wallpaper and the strip of keys
    --panel-plate, -frame        a module and its outline
    --panel-bar, -bar-ink        a module's heading
    --panel-ink, -mark           print, and the scale around a knob
    --panel-cut, -lip            the dark and the light line of a seam
    --panel-key, -key-ink        something to press
    --panel-slot, -slot-ink      something to read
-   --panel-scroll               the thumb and the track of a scrollbar
-   --panel-lamp                 the one colour that means live */
-:host(:where(:is([kind], [face]):not([kind='Plain'], [face='Plain']))) {
+   --panel-lamp                 the one colour that means live
+
+   The bar along the top uses only these and keeps the window's own theme, so
+   the list and the menu that open from it are the ordinary ones. */
+:host(:where([kind]:not([kind='Plain']))) {
   --panel-frame: 0 0 0 1px var(--panel-cut), inset 0 1px 0 var(--panel-lip);
   --panel-type: 'Helvetica Neue', Helvetica, 'Liberation Sans', Arial, sans-serif;
-  --panel-case: #000;
-  /* An instrument looks the same on every desktop theme. */
+  --panel-corner: 3px;
+  --panel-edge: inset 0 1px 0 #ffffff26;
+}
+/* The instrument below the bar looks the same on every desktop theme. */
+:host([kind]:not([kind='Plain'])) slot:not([name]) {
   --desk-style: initial; --desk-chrome: initial; --desk-face: var(--panel-ink); --desk-mid: var(--panel-ink);
   --desk-color: var(--panel-lamp); --desk-text: var(--panel-ink); --desk-inverse: initial; --desk-ink: initial;
   --desk-pick: var(--panel-lamp); --desk-pick-text: #0c0d0e; --desk-list: initial; --desk-list-ink: initial;
@@ -33,9 +37,8 @@
   --radius: 5px;
 }
 
-:host(:is([kind='Graphite'], [face='Graphite'])) {
+:host([kind='Graphite']) {
   --panel-wall: linear-gradient(#232527, #191a1c);
-  --panel-rail: linear-gradient(#3a3d40, #2a2c2e);
   --panel-plate: linear-gradient(#303235, #27292b);
   --panel-bar: linear-gradient(#18191a, #0e0f10);
   --panel-bar-ink: #c6cacc;
@@ -47,14 +50,12 @@
   --panel-key-ink: #e6e9ea;
   --panel-slot: #101112;
   --panel-slot-ink: #e9ecec;
-  --panel-scroll: #6a6f73 #0000;
   --panel-lamp: #ffa92e;
   --panel-grain-depth: .05;
 }
 
-:host(:is([kind='Champagne'], [face='Champagne'])) {
+:host([kind='Champagne']) {
   --panel-wall: linear-gradient(97deg, #b9b1a2, #dad3c6 24%, #e1dbcf 33%, #cbc3b5 58%, #beb6a7 82%, #c8c0b2);
-  --panel-rail: none;
   --panel-plate: none;
   --panel-bar: none;
   --panel-bar-ink: #1f1c18;
@@ -67,15 +68,13 @@
   --panel-key-ink: #1f1c18;
   --panel-slot: #191816;
   --panel-slot-ink: #f4ecdc;
-  --panel-scroll: #6e6659 #0000;
   --panel-lamp: #f0b35a;
   --panel-grain-depth: .1;
 }
 
-:host(:is([kind='Crimson'], [face='Crimson'])) {
+:host([kind='Crimson']) {
   --panel-wall: linear-gradient(#c3232c, #a01820 60%, #8d141b);
   --panel-deck: linear-gradient(#1a1b1d, #121314);
-  --panel-rail: linear-gradient(#34363a, #1d1e21);
   --panel-plate: none;
   --panel-frame: inset 0 0 0 1px #ffffffc4;
   --panel-bar: #fff;
@@ -90,7 +89,76 @@
   --panel-key-ink: #fff;
   --panel-slot: #0c0a0b;
   --panel-slot-ink: #fff;
-  --panel-scroll: #3a0408 #0000;
   --panel-lamp: #fff;
   --panel-grain-depth: .05;
+}
+
+/* Six pictures, each painted by hardware/scenery.ts. The wall colour here is
+   the picture's ground. Print stands straight on the picture, so there are no
+   modules, and the foot is left free for it. */
+:host(:is([kind='Tropical'], [kind='Space'], [kind='Ice'], [kind='Lava'], [kind='Ruins'], [kind='Neon'])) {
+  --panel-plate: none;
+  --panel-frame: none;
+  --panel-foot: 52px;
+  --panel-bar-span: start;
+  --panel-bar-shape: 2px;
+  --panel-mark: var(--panel-ink);
+  --panel-icon: var(--panel-ink);
+  --panel-blank: 1;
+  --panel-lip: #0000;
+}
+:host([kind='Tropical']) {
+  --panel-wall: #007d72;
+  --panel-bar: #ffd23f; --panel-bar-ink: #0b3a2e;
+  --panel-ink: #fff;
+  --panel-cut: #00332b;
+  --panel-key: #ffd23f; --panel-key-ink: #0b3a2e;
+  --panel-slot: #00291f; --panel-slot-ink: #fff;
+  --panel-lamp: #ffd23f;
+}
+:host([kind='Space']) {
+  --panel-wall: #080a12;
+  --panel-bar: #f1e3c4; --panel-bar-ink: #2b160a;
+  --panel-ink: #fff;
+  --panel-cut: #000;
+  --panel-key: #f1e3c4; --panel-key-ink: #2b160a;
+  --panel-slot: #05060b; --panel-slot-ink: #fff;
+  --panel-lamp: #ffb45c;
+}
+:host([kind='Ice']) {
+  --panel-wall: #a5d6e8;
+  --panel-bar: #06304d; --panel-bar-ink: #e6f5fa;
+  --panel-ink: #04263d;
+  --panel-cut: #06304d; --panel-cut-light: #ffffffb0;
+  --panel-key: #f3fafd; --panel-key-ink: #04263d;
+  --panel-slot: #06263c; --panel-slot-ink: #e9f7fc;
+  --panel-lamp: #6fe3ff;
+  --panel-pointer: #06304d;
+}
+:host([kind='Lava']) {
+  --panel-wall: #1a1110;
+  --panel-bar: #ff6a1f; --panel-bar-ink: #1a0c07;
+  --panel-ink: #fff;
+  --panel-cut: #000;
+  --panel-key: #ff6a1f; --panel-key-ink: #1a0c07;
+  --panel-slot: #0a0504; --panel-slot-ink: #ffe9d6;
+  --panel-lamp: #ff6a1f;
+}
+:host([kind='Ruins']) {
+  --panel-wall: #cfa468;
+  --panel-bar: #4a2a12; --panel-bar-ink: #f6e3bd;
+  --panel-ink: #26140a;
+  --panel-cut: #4a2a12; --panel-cut-light: #fff0cfa0;
+  --panel-key: #ecd3a2; --panel-key-ink: #26140a;
+  --panel-slot: #26140a; --panel-slot-ink: #f6e3bd;
+  --panel-lamp: #ffc46b;
+}
+:host([kind='Neon']) {
+  --panel-wall: #0c1119;
+  --panel-bar: #2ad4ff; --panel-bar-ink: #04141c;
+  --panel-ink: #fff;
+  --panel-cut: #000;
+  --panel-key: #ff5a45; --panel-key-ink: #1c0502;
+  --panel-slot: #04070c; --panel-slot-ink: #fff;
+  --panel-lamp: #2ad4ff;
 }

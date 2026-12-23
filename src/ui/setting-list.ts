@@ -23,6 +23,7 @@ export class SettingList extends SettingsPanel {
     changes: { attribute: false },
     located: { type: Boolean },
     hold: { type: Boolean },
+    selected: {},
   }
   static override styles = [...super.styles, controlStack]
   declare fields: readonly Field[]
@@ -34,6 +35,8 @@ export class SettingList extends SettingsPanel {
   /** Keep a row that leaves the list while a control in the list has focus,
    * so nothing moves under a drag. It goes when the list is next opened. */
   declare hold: boolean
+  /** The setting in use. */
+  declare selected?: Field | undefined
   private shown: readonly Field[] = []
   private readonly rows = new GrowingList(this)
 
@@ -68,7 +71,8 @@ export class SettingList extends SettingsPanel {
     const { settings, base, pins, changes, located } = this
     return html`${repeat(this.rows.visible(this.shown), (key) => key, (key) => html`<setting-row
         .field=${key} .path=${located ? pathFor(key) : inspectorPath(key, settings.riverLinked)} .located=${located}
-        .inactive=${base && inactiveSetting(base, key)} .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}></setting-row>`)}
+        .inactive=${base && inactiveSetting(base, key)} .settings=${settings} .pins=${pins} .tags=${this.tags.get(key) ?? none} .change=${changes.get(key)}
+        .selected=${key === this.selected}></setting-row>`)}
       ${this.rows.tail()}`
   }
 }

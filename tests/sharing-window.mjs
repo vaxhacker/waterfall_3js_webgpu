@@ -118,19 +118,16 @@ export async function checkSharing(browser, script) {
   assert.equal(await page.evaluate(() => window.copied.at(-1)), link)
   await page.keyboard.press('Escape')
 
-  // Title and maker travel along. Nothing has been sent to anyone so far.
+  // The window asks for no title or name. Nothing has been sent to anyone so far.
   await button('Share or open').first().click()
-  await page.getByLabel('Title').fill('  Red   evening ')
-  await page.getByLabel('Made by').fill('Ada')
+  assert.equal(await page.locator('share-panel input[type=text]').count(), 0)
   await button('Copy link').click()
   await page.waitForFunction(() => window.copied.length === 3)
-  const named = await page.evaluate(() => window.copied.at(-1))
-  assert.notEqual(named, link)
+  assert.equal(await page.evaluate(() => window.copied.at(-1)), link)
   await button('Share to Gist').click()
-  await status.getByText('Copied. On the GitHub page, paste it, name the file red-evening.json and save.').waitFor()
+  await status.getByText(/^Copied\. On the GitHub page, paste it, name the file [a-z0-9-]+\.json and save\.$/).waitFor()
   const text = await page.evaluate(() => window.copied.at(-1))
-  assert.deepEqual([JSON.parse(text).title, JSON.parse(text).by], ['Red evening', 'Ada'])
-  assert.match(text, /^\{\n {2}"title": "Red evening",\n/)
+  assert.ok(!('title' in JSON.parse(text)) && !('by' in JSON.parse(text)))
   assert.deepEqual(await page.evaluate(() => window.pages), [['https://gist.github.com/', '_blank', 'noopener,noreferrer']])
   await page.getByLabel(/Paste its address here/).fill('https://example.org/')
   await page.getByText('This is not the address of a gist.').waitFor()
@@ -150,7 +147,6 @@ export async function checkSharing(browser, script) {
   await button('Share or open').first().click()
   await dialog.waitFor()
   await button('Copy short link').waitFor({ state: 'detached' })
-  await page.getByLabel('Title').fill('Red evening')
   const tabsBeforeDeniedCopy = await page.evaluate(() => window.pages.length)
   await page.evaluate(() => {
     window.refuseCopy = true
@@ -158,7 +154,7 @@ export async function checkSharing(browser, script) {
   await button('Copy link').click()
   const manual = page.locator('manual-copy textarea')
   await manual.waitFor()
-  assert.equal(await manual.inputValue(), named)
+  assert.equal(await manual.inputValue(), link)
   assert.deepEqual(await manual.evaluate(el => [el.selectionStart, el.selectionEnd === el.value.length, el.matches(':focus')]), [0, true, true])
   await button('Share to Gist').click()
   await page.waitForFunction(() => document.querySelector('sharing-fixture').shadowRoot.querySelector('scene-sharing').shadowRoot.querySelector('share-panel').shadowRoot.querySelector('manual-copy')?.text.startsWith('{'))
@@ -244,9 +240,6 @@ export async function checkSharing(browser, script) {
   const tourName = await page.evaluate(() => window.catalog.tours[0].name)
   await choice.selectOption({ label: tourName })
   await shot('tour-wide')
-  // The maker's name stays filled in until the page closes. The title does not.
-  assert.deepEqual([await page.getByLabel('Title').inputValue(), await page.getByLabel('Made by').inputValue()], ['', 'Ada'])
-  await page.getByLabel('Made by').fill('')
   await button('Copy link').click()
   await status.getByText('Link copied.').waitFor()
   assert.match(await page.evaluate(() => window.copied.at(-1)), /#t=\w+$/)
@@ -404,18 +397,36 @@ async function checkWayBack(browser, script, names) {
   const base = JSON.parse(await app.evaluate(el => el.lab.json()))
   const shared = (index, settings = {}, more = {}) => JSON.stringify({ ...base, preset: names[index], settings: { ...base.settings, ...settings }, ...more })
 
-  // Own scene, then A, edited, then B: B leads to A as edited, A to one's own.
+  // Own scene, then A and B as they came: one step leads to one's own scene.
+  const bar = page.locator('go-back button')
   await change({ flow: 3.21 })
   const mine = await read()
   await open(shared(4, { flow: 5 }))
-  await change({ flow: 5.55 })
   await open(shared(7, { flow: 6 }))
-  assert.deepEqual([(await read()).scene, await button('Back to mine').count()], [7, 0])
-  await button('Back').click()
-  assert.deepEqual([(await read()).scene, (await read()).flow], [4, 5.55])
+  assert.equal((await read()).scene, 7)
   await button('Back to mine').click()
   assert.deepEqual(await read(), mine)
-  assert.equal(await page.locator('go-back button').count(), 0)
+  assert.equal(await bar.count(), 0)
+  // Working in A makes it one's own and closes the bar. B then leads back to
+  // it. The listener's volume is no such work.
+  await open(shared(4, { flow: 5 }))
+  await change({ audioLevel: 33 })
+  assert.equal(await bar.count(), 2)
+  // A macro can move the volume along with the rest.
+  await change({ audioLevel: 34, flow: 5.55 })
+  await bar.first().waitFor({ state: 'detached' })
+  await open(shared(7, { flow: 6 }))
+  await button('Back to mine').click()
+  assert.deepEqual([(await read()).scene, (await read()).flow], [4, 5.55])
+  // So does going on to another scene, a tour or an A/B mix.
+  for (const leave of ['load', 'playTour', 'openMix']) {
+    await open(shared(4))
+    await app.evaluate((el, name) => ({
+      load: () => el.load(12), playTour: () => el.playTour(window.catalog.tours[1]), openMix: () => { el.lab.ready = true; el.openMix(9); el.lab.ready = false },
+    })[name](), leave)
+    await bar.first().waitFor({ state: 'detached' })
+    await app.evaluate(el => el.resetTrack())
+  }
   // Keeping an opened scene makes it one's own.
   await open(shared(4))
   await button('Keep the opened scene').click()
@@ -457,7 +468,7 @@ async function checkWayBack(browser, script, names) {
   }
   // One's own mix comes back with each side at its own level.
   const uneven = { ...mix, a: { ...slot(4), patch: { audioLevel: 10 } }, b: { ...slot(5), patch: { audioLevel: 40 } }, position: 0 }
-  await app.evaluate((el, text) => el.lab.applyScene(text, undefined, null), shared(4, { audioLevel: 10 }, { crossfader: uneven }))
+  await app.evaluate((el, text) => el.lab.applyScene(text), shared(4, { audioLevel: 10 }, { crossfader: uneven }))
   await open(loud[1])
   await button('Back to mine').click()
   assert.deepEqual((await read()).sides, [10, 40])
@@ -507,18 +518,16 @@ export async function checkSteps(browser, script, names, only = []) {
       await edit({ flow: 5.55 })
       await follow(await link(shared(7, { flow: 6 })))
       assert.deepEqual(await flow(), [7, 6])
-      await back('Back')
+      await back('Back to mine')
       assert.deepEqual(await flow(), [4, 5.55])
       await follow('#t=' + await page.evaluate(() => window.catalog.entryCode(window.catalog.tours[0].name)))
-      await back('Back')
-      assert.deepEqual(await flow(), [4, 5.55])
       await back('Back to mine')
-      assert.equal((await flow())[1], 3.21)
+      assert.deepEqual(await flow(), [4, 5.55])
       // A link followed first of all leads back as well. The address then no
       // longer names it: it can be followed again, and a reload skips it.
       await follow(await link(shared(7, { flow: 6 })))
       await back('Back to mine')
-      assert.equal((await flow())[1], 3.21)
+      assert.deepEqual(await flow(), [4, 5.55])
       assert.equal(await page.evaluate(() => location.hash), '')
     },
     /** Reads the gain that carries the master volume to the speakers, all the
@@ -569,8 +578,7 @@ export async function checkSteps(browser, script, names, only = []) {
         if (peak > slider + 0.1 || shown > slider) louder.push(`${name}: played at ${peak.toFixed(1)}, slider shows ${shown}`)
         await app.evaluate(async (el, base) => {
           await el.lab.audio.resume()
-          el.sharing.opened = undefined
-          el.sharing.trail = []
+          el.sharing.settle()
           el.resetTrack()
           el.change({ detail: { audioLevel: 10 } })
           el.setEdited({ ...base })
@@ -608,35 +616,6 @@ export async function checkSteps(browser, script, names, only = []) {
         await follow(new URL(await page.evaluate(tour => window.catalog.tourURL(tour, 'https://cascade.test/'), tour('Linked'))).hash)
         await run(3)
       })
-      await listen('Scene JSON window', () => app.evaluate((el, text) => {
-        let apply
-        const { open } = el.studio
-        el.studio.open = (_mode, _text, done) => {
-          apply = done
-        }
-        el.open('json')
-        el.studio.open = open
-        apply(text)
-      }, shared(7, loud, { crossfader: mix })))
-      await listen('saved tour, Play', async () => {
-        await app.evaluate((el, tour) => el.startFromLibrary({ detail: tour }), tour('Saved'))
-        await run(6)
-      })
-      for (const surprise of [false, true]) await listen(surprise ? 'a surprise' : 'a tour that waited', async () => {
-        await app.evaluate((el, [first, next, surprise]) => {
-          el.playTour(first)
-          el.playNext(next, surprise)
-        }, [tour('First'), tour('Next'), surprise])
-        await run(9.5)
-        assert.deepEqual(await app.evaluate(el => [el.tour.tour.name, el.tour.position]), ['Next', 1])
-      })
-      await listen('sound switched on while a tour flows in', async () => {
-        await mute()
-        await app.evaluate((el, tour) => el.playTour(tour), tour('Muted'))
-        await run(1)
-        await unmute()
-        await run(5)
-      })
       await listen('Present', async () => {
         await paste(tour('Shown'))
         await app.evaluate(el => {
@@ -668,9 +647,10 @@ export async function checkSteps(browser, script, names, only = []) {
       await listen('Back to a shared scene', async () => {
         await mute()
         await paste(shared(7, loud))
+        await button('Keep the opened scene').click()
         await paste(shared(8, { ...base, ...mapped }))
         await unmute()
-        await back('Back')
+        await back('Back to mine')
       })
       await listen('restore after an update', async () => {
         await paste(tour('Kept'))
@@ -692,6 +672,48 @@ export async function checkSteps(browser, script, names, only = []) {
         await back('Back to mine')
         assert.equal(await app.evaluate(el => el.lab.settings.audioLevel), 60)
       }, 60)
+      // One's own and built-in tours and scenes follow their mappings, also
+      // right after something shared.
+      const free = async () => assert.ok(await page.evaluate(() => window.peak) > 90)
+      await listen('Scene JSON window', async () => {
+        await app.evaluate((el, text) => {
+          let apply
+          const { open } = el.studio
+          el.studio.open = (_mode, _text, done) => {
+            apply = done
+          }
+          el.open('json')
+          el.studio.open = open
+          apply(text)
+        }, shared(7, loud, { crossfader: mix }))
+        await page.waitForTimeout(400)
+        await free()
+      }, 100)
+      for (const [name, start] of [['saved tour, Play', 'startFromLibrary'], ['tour in the editor', 'cueTour']]) await listen(name, async () => {
+        await paste(shared(7, loud))
+        await app.evaluate((el, [tour, start]) => el[start]({ detail: tour }), [tour('Saved'), start])
+        // The shared scene keeps its limit until it is off the screen.
+        await run(0.5)
+        assert.ok(await app.evaluate(el => el.tour.entering))
+        const leaving = await page.evaluate(() => window.peak)
+        if (leaving > 10.1) louder.push(`${name}, on the way in: played at ${leaving.toFixed(1)}`)
+        await run(6)
+        await free()
+      }, 100)
+      for (const surprise of [false, true]) await listen(surprise ? 'a surprise' : 'a tour that waited', async () => {
+        await paste(tour('First'))
+        await app.evaluate((el, [next, surprise]) => el.playNext(next, surprise), [tour('Next'), surprise])
+        const there = () => app.evaluate(el => el.tour.tour.name === 'Next' && !el.tour.entering)
+        let leaving = 0
+        for (let i = 0; i < 24 && !await there(); i++) {
+          leaving = await page.evaluate(() => window.peak)
+          await run(0.5)
+        }
+        assert.ok(await there())
+        if (leaving > 10.1) louder.push(`${surprise ? 'a surprise' : 'a tour that waited'}, on the way in: played at ${leaving.toFixed(1)}`)
+        await run(0.8)
+        await free()
+      }, 100)
       // So do the mappings a person makes in a scene from the gallery.
       await listen('own mapping', async () => {
         await app.evaluate(el => el.load(12))
@@ -818,21 +840,10 @@ export async function checkSteps(browser, script, names, only = []) {
         for (const [clocks, key] of [[sim, 'signalTime'], [sim, 'time'], [camera, 'clock'], [camera, 'arrival']]) clocks[key] += 1
       })
       await open(shared(7))
-      await back('Back')
-      assert.deepEqual(await flow(), [4, 5.55])
       await back('Back to mine')
-      assert.equal((await flow())[1], 3.21)
+      assert.deepEqual(await flow(), [4, 5.55])
     },
-    async 'a step that cannot be restored'({ app, open, back, edit, flow, page, shared }) {
-      await edit({ flow: 3.21 })
-      await open(shared(4))
-      await app.evaluate(el => {
-        el.lab.camera.yaw = 1e9
-      })
-      await open(shared(7))
-      await back('Back')
-      assert.equal((await flow())[1], 3.21, 'the step before it opens instead')
-      assert.equal(await page.locator('go-back button').count(), 0)
+    async 'a step that cannot be restored'({ app, open, back, flow, page, shared }) {
       // Nothing to go to leaves everything as it is, the button included.
       await app.evaluate(el => {
         el.lab.camera.yaw = 1e9
@@ -865,14 +876,14 @@ export async function checkSteps(browser, script, names, only = []) {
       assert.equal(await original(), 5)
       await edit({ flow: 5.55 })
       await open(shared(7, { flow: 6 }))
-      await back('Back')
+      await back('Back to mine')
       assert.equal(await original(), 5)
       const side = (index, flow) => ({ preset: names[index], patch: { $mix: 1, flow } })
       await open(shared(4, { flow: 5 }, { crossfader: { a: side(4, 5), b: side(5, 7), position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false } }))
       assert.equal(await original(), 5)
       await app.evaluate(el => el.setEdited({ ...el.editable, flow: 5.5 }))
       await open(shared(7))
-      await back('Back')
+      await back('Back to mine')
       assert.equal(await original(), 5)
       // The side nobody has looked at yet keeps the sender's settings too.
       await app.evaluate(el => {
@@ -900,7 +911,7 @@ export async function checkSteps(browser, script, names, only = []) {
     },
     async 'a long tour'({ app, open, back, page, shared }) {
       const text = JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({ ...stop(3 + i % 2), patch: { $mix: 1, flow: 1 + i / 1000 } })) })
-      await open(text)
+      await app.evaluate((el, text) => el.playTour(window.catalog.parseTour(text)), text)
       await page.evaluate(() => {
         window.longest = 0
         const write = JSON.stringify
@@ -911,7 +922,7 @@ export async function checkSteps(browser, script, names, only = []) {
         }
       })
       await open(shared(7))
-      await back('Back')
+      await back('Back to mine')
       assert.deepEqual(await app.evaluate(el => [el.tour?.tour.cues.length, el.tour?.tour.cues[1999].settings.flow]), [2000, 2.999])
       const longest = await page.evaluate(() => window.longest)
       assert.ok(longest < 1e6, `going back wrote ${longest} characters at once`)

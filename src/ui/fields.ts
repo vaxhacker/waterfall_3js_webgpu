@@ -1,5 +1,6 @@
 import { logarithmicDial } from '../sim/dials'
 import { findMarks, type ControlMarks } from './control-marks'
+import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
@@ -13,7 +14,7 @@ import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
 import dressedStyles from './styles/dressed-slider.css'
-import type { ControlStyle, LabelStyle } from '../sim/macro-look'
+import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
 import { isKnob } from './control-face'
 import './tape-label'
 import { liquidSwatches } from './liquid-swatches'
@@ -26,6 +27,7 @@ import { advice } from './advice'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
+import { updateWindowStyle } from './window-theme'
 
 export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
 export type Field = SettingKey<number | string | boolean>
@@ -35,6 +37,8 @@ export type Field = SettingKey<number | string | boolean>
 export interface SliderDress {
   control: ControlStyle
   label: LabelStyle
+  /** The wallpaper behind it. */
+  wall?: Wallpaper
   /** Set into a panel that lends its material. A plain window keeps its own slider. */
   inlaid: boolean
   /** Names the scene and the control, so its tape is always the same strip. */
@@ -75,8 +79,10 @@ export class FlowSlider extends ParameterRoutes {
   static override styles = [...super.styles, rotaryStyles, dressedStyles]
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
+    // A wallpaper colours the panel. The popup keeps the window theme.
+    const { dress, sources } = this, popup = dress && this.renderRoot.querySelector<HTMLElement>('.amount')
+    if (popup && sources) updateWindowStyle(popup.style, sources)
     if (!changed.has('dress')) return
-    const { dress } = this
     if (dress) {
       this.setAttribute('dressed', isKnob(dress.control) ? 'knob' : dress.inlaid ? 'slider' : 'name')
       this.setAttribute('lettering', dress.label)
@@ -172,7 +178,7 @@ export class FlowSlider extends ParameterRoutes {
       </div>
       ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
         <span class="wheel" part="wheel"></span>${input}
-      </div>` : drawn ? html`<control-face .kind=${dress.control} .at=${pct}>${input}</control-face>` : input}
+      </div>` : drawn ? html`<control-face .kind=${dress.control} .wall=${dress.wall} .at=${pct}>${input}</control-face>` : input}
       ${this.compact || this.rotary ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
   }
 }
@@ -241,14 +247,6 @@ export class FlowSelect extends LitElement {
 }
 customElements.define('flow-select', FlowSelect)
 
-function concealed(frame: HTMLElement) {
-  // A covered window under native CSS blur still contributes its face.
-  // Only the shared glass actually hides the layer (see stage.css).
-  return frame.hidden || frame.hasAttribute('folded') ||
-    (frame.hasAttribute('covered') && !frame.hasAttribute('front') &&
-      !!frame.parentNode?.querySelector('studio-glass[active]'))
-}
-
 // Keep the controls in the owning panel's shadow root so layout, focus and
 // composed tune/map-lfo events work the same in standalone and nested panels.
 export abstract class SettingsPanel extends LitElement {
@@ -270,15 +268,10 @@ export abstract class SettingsPanel extends LitElement {
       const frame = this.parentElement
       if (frame?.localName === 'studio-window' && concealed(frame)) {
         if (!this.wake) {
-          this.wake = new MutationObserver(() => {
-            if (concealed(frame)) return
-            this.wake?.disconnect()
+          this.wake = onceShown(frame, () => {
             this.wake = undefined
             this.requestUpdate()
           })
-          this.wake.observe(frame, { attributes: true, attributeFilter: ['folded', 'hidden', 'front', 'covered'] })
-          const glass = frame.parentNode?.querySelector('studio-glass')
-          if (glass) this.wake.observe(glass, { attributes: true, attributeFilter: ['active'] })
         }
         return false
       }
