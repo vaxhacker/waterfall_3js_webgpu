@@ -310,7 +310,11 @@ export async function smokeTest(url) {
       await button('Close Splash').click()
       await (await import('./mic-controls.mjs')).checkMicControls(page)
       await (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab')).choose('mixer')
-      await page.getByRole('group', { name: 'Drone channel' }).waitFor()
+      // A quiet drone is hidden by the Active filter. Its power switch lives
+      // in the selected channel's signal chain.
+      await page.getByLabel('Mixer sources', { exact: true }).selectOption('All')
+      await page.getByRole('group', { name: 'Drone channel', exact: true })
+        .getByRole('button', { name: 'Select Drone channel', exact: true }).click()
       const drone = page.getByRole('switch', { name: 'Drone source', exact: true })
       if (await drone.getAttribute('aria-checked') !== 'true') await drone.click()
       assert.ok(await app.evaluate((el) => el.lab.settings.audioPad > 0))
@@ -326,8 +330,8 @@ export async function smokeTest(url) {
       await dryft.getByRole('button', { name: 'Presets', exact: true }).click()
       await dryft.getByRole('button', { name: 'Firestorm preset', exact: true }).click()
       assert.equal(await app.evaluate((el) => el.lab.settings.cinders), 690)
-      await button('Advance one step (.)').click()
       await button('Close DRYFT').click()
+      await button('Advance one step (.)').click()
       await button('World').click()
       await button('Campfire & steam').click()
       await button('Douse fire').click()
