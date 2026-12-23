@@ -1,0 +1,105 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: opium / inline-size;
+}
+article {
+  --aqua: #e6b3dc;
+  --desk-field-bg: #1f1626;
+  --desk-field-ink: #f7ecf4;
+  --desk-font: system-ui, sans-serif;
+  --desk-corner: 5px;
+  overflow: clip;
+  color: #f2e8f0;
+  border-radius: 10px;
+  background: #1a1220;
+  font-family: system-ui, sans-serif;
+}
+header, h2, h3 {
+  display: flex;
+  align-items: center;
+}
+header {
+  gap: 6px;
+  padding: 6px 12px;
+}
+h2 {
+  flex: 1;
+  gap: 8px;
+  margin: 0;
+  color: #fff3ef;
+  font: 500 25px/1.1 system-ui, sans-serif;
+  letter-spacing: .24em;
+}
+h2 svg { color: #ff8a73; }
+header face-picker { flex: 0 1 236px; }
+opium-picture { height: clamp(150px, 31cqi, 300px); }
+
+/* The slider of Bloom stage lies over the strip and draws nothing itself. */
+.life {
+  --life-height: 104px;
+  --life-inset: 12px;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 2px 32px;
+  padding: 10px 14px 6px;
+  background: #211729;
+}
+.life poppy-life { grid-column: 1 / -1; }
+.stage { --aqua: #ff9c88; }
+.stage flow-slider::part(track) {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  bottom: 24px;
+  width: calc(100% - 28px);
+  height: var(--life-height);
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  --desk-thumb: calc(2 * var(--life-inset));
+}
+.stage:focus-within ~ poppy-life { outline: 2px solid #ffd9d0; outline-offset: 2px; border-radius: 6px; }
+
+.groups {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 4px 2px 10px;
+}
+.groups section { min-width: 0; padding: 8px 12px 4px; }
+h3 {
+  justify-content: space-between;
+  min-height: 24px;
+  margin: 0 0 2px;
+  color: #fff3ef;
+  font: 650 14px/1.2 system-ui, sans-serif;
+}
+flow-slider {
+  color: #e6d9e4;
+  --desk-track: 4px;
+  --desk-thumb: 13px;
+}
+flow-slider + flow-slider { display: block; margin-top: 4px; }
+flow-slider::part(label) { font-size: 12.5px; }
+.groups face-picker { margin: 2px 0 6px; }
+output {
+  color: #ffb9aa;
+  font: 11px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+}
+@container opium (width < 770px) {
+  .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container opium (width < 508px) {
+  header { flex-wrap: wrap; }
+  h2 { flex-basis: 100%; }
+  header face-picker { flex: 1; }
+  opium-picture { height: 170px; }
+  .life { grid-template-columns: minmax(0, 1fr); }
+  .groups { grid-template-columns: minmax(0, 1fr); }
+}
+@media (forced-colors: active) {
+  article, .life { border: 1px solid CanvasText; }
+}

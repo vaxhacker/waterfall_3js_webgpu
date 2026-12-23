@@ -1,0 +1,23 @@
+:host {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+scene-glass {
+  position: absolute;
+  inset: 0;
+  background: #14181a;
+}
+.plant {
+  position: relative;
+  min-height: 44px;
+  padding: 0 24px;
+  border: 0;
+  border-radius: 22px;
+  color: #2a0d08;
+  background: #ff8a73;
+  box-shadow: 0 2px 14px #0008;
+  font: 650 15px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+.plant:hover { background: #ffa28f; }

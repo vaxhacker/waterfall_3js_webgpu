@@ -98,6 +98,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
+    case 'opium': return s.poppies ? 'Poppies' : ''
     case 'dryft': {
       const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
       return layers ? layers === 1 ? '1 layer' : `${layers} layers` : ''

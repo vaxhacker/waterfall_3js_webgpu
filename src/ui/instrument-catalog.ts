@@ -36,6 +36,7 @@ import { chantControls } from '../sim/chant-score'
 import { aviaryKeys } from '../sim/aviary'
 import { sensorKeys } from './sensor-layout'
 import { detailGate, growroomKeys } from './growroom-settings'
+import { opiumKeys } from './opium-settings'
 import { chromaKeys, gripKeys } from './motion-layout'
 import { forecastKeys } from '../sim/regional-weather'
 import { liquidGate, liquidKeys, walkerKeys } from './liquid-programs'
@@ -93,6 +94,7 @@ export const instruments = {
   suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
   moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
+  opium: { title: 'OPIUM', group: 'World', keys: opiumKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
   forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
