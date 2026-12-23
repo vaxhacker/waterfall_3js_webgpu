@@ -140,6 +140,8 @@ async function everyLook(page, rack) {
         await settled(sliders)
         if (body.scrollWidth > body.clientWidth + 1) out.push(`${name}: wider than its ${width}px window`)
         if (wallpaper !== 'Plain') {
+          const canvas = surface.shadowRoot.querySelector('canvas')
+          if (canvas && Math.abs(canvas.width / canvas.height - surface.clientWidth / surface.clientHeight) > 0.01) out.push(`${name}: the picture is stretched at ${width}px`)
           const least = overPicture(surface, sliders, getComputedStyle(surface).getPropertyValue('--panel-ink'))
           if (least < 4.5) out.push(`${name}: the picture leaves ${least.toFixed(2)}:1 at ${width}px`)
           if (least) painted[scheme.name] = Math.min(painted[scheme.name] ?? 22, least)
@@ -183,6 +185,18 @@ async function everyLook(page, rack) {
       if (control !== 'Slider' && face.at !== 1) out.push(`${name}: does not follow its value`)
       if (Math.abs(face.getBoundingClientRect().x - x) > 0.5) out.push(`${name}: shifts as its number grows`)
     }
+    // Another scene fills its panel in steps. The picture waits for the last one.
+    const { scene } = panel, surface = panel.shadowRoot.querySelector('panel-surface')
+    for (const [name, kind] of [['Periapsis', 'Space'], ['Caldera', 'Lava'], ['Midnight Spillway', 'Neon']]) {
+      panel.scene = name
+      await dress(undefined)
+      await settled([...panel.shadowRoot.querySelectorAll('flow-slider')])
+      const canvas = surface.shadowRoot.querySelector('canvas')
+      if (surface.kind !== kind) out.push(`${name} wears ${surface.kind}`)
+      if (Math.abs(canvas.width / canvas.height - surface.clientWidth / surface.clientHeight) > 0.01) out.push(`${name}: the picture is stretched`)
+    }
+    panel.scene = scene
+    await dress(undefined)
     delete picker.performUpdate
     if (popups.size !== 1) out.push(`Popups differ: ${[...popups].join(', ')}`)
     return { faults: out, painted }

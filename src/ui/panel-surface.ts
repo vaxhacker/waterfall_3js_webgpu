@@ -40,7 +40,11 @@ export class PanelSurface extends LitElement {
   }
   protected override updated() {
     this.style.setProperty('--panel-grain', texture(this.kind))
-    this.picture()
+    // What stands on the panel may still be on its way, so measuring now could
+    // paint for a size that never shows. Observing again always reports the
+    // size of the finished layout, even one that ends up as it was.
+    this.size.unobserve(this)
+    this.size.observe(this)
   }
   protected override render() {
     return html`${isPainted(this.kind) ? html`<canvas aria-hidden="true"></canvas>` : nothing}<slot></slot>`
