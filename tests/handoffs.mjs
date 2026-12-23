@@ -88,9 +88,36 @@ async function checkCoveredLaunch(app) {
   }
 }
 
+/** Windows spread their settings to try a change, and a spread sees only the
+ * keys an object holds itself. HEADWORKS must not hide the scene from it. */
+async function checkWorksSettings(app) {
+  const { before, off, on } = await app.evaluate(async el => {
+    const before = el.lab.settings
+    const seen = async worksEnabled => {
+      el.lab.settings = { ...before, liquidB: 'Methane', liquidMix: 50, worksEnabled }
+      el.requestUpdate()
+      await el.updateComplete
+      const { settings } = el.shadowRoot.querySelector('#hall instrument-view')
+      return { keys: Object.keys({ ...settings }).length, bays: { ...settings }.hallBays, works: settings.worksEnabled }
+    }
+    await el.openInstrument('hall')
+    try {
+      return { before: Object.keys(before).length, off: await seen(false), on: await seen(true) }
+    } finally {
+      el.lab.settings = before
+      el.toggleStudio('hall')
+      await el.updateComplete
+    }
+  })
+  assert.deepEqual(off, { keys: before, bays: off.bays, works: false })
+  assert.deepEqual(on, { ...off, works: true })
+  assert.equal(typeof on.bays, 'number')
+}
+
 export async function checkHandoffs(app, page) {
   await checkCoveredWindows(app)
   await checkCoveredLaunch(app)
+  await checkWorksSettings(app)
   // The fixture leaves out start-up, which is where the app begins to listen.
   await app.evaluate(el => {
     window.addEventListener('keydown', el.key)
@@ -102,5 +129,5 @@ export async function checkHandoffs(app, page) {
   } finally {
     await app.evaluate(el => window.removeEventListener('keydown', el.key))
   }
-  console.log('Covered windows, held keys and the Probe handoff passed')
+  console.log('Covered windows, settings beside HEADWORKS, held keys and the Probe handoff passed')
 }
