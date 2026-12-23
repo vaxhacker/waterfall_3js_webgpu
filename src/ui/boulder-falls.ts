@@ -30,20 +30,17 @@ const arrows: Partial<Record<string, readonly [number, number]>> = { ArrowLeft: 
  * place to place here, and every one is also a button for the keyboard.
  * @fires rocks-change with the pile as text, also while the hand still holds a boulder
  * @fires boulder-status when there is something else to say
- * @fires cliffs-leave when a boulder is tapped while the cliffs are looked at
  * @fires stones-drawn with a picture of each stone, by its name */
 export class BoulderFalls extends LitElement {
   static override styles = styles
   static override properties = {
-    layout: { attribute: false }, rocks: {}, cliffs: { attribute: false }, back: { type: Boolean },
+    layout: { attribute: false }, rocks: {}, cliffs: { attribute: false },
     closed: { type: Boolean }, running: { type: Boolean }, preview: { type: Boolean }, failed: { state: true },
   }
   declare layout: BoulderLayout
   /** The pile as it is saved. */
   declare rocks: string
   declare cliffs: CliffLook
-  /** Steps back for a look at the cliffs. */
-  declare back: boolean
   /** This scene takes no boulders. */
   declare closed: boolean
   declare running: boolean
@@ -68,7 +65,7 @@ export class BoulderFalls extends LitElement {
   constructor() {
     super()
     this.rocks = ''
-    this.back = this.closed = this.running = this.preview = this.failed = false
+    this.closed = this.running = this.preview = this.failed = false
     new VisibleMeter(this, 0, () => !this.failed && (this.awake > 0 || this.running && !this.preview && !this.reduced.matches),
       () => this.tick(), () => { this.last = 0 }, eachFrame)
   }
@@ -114,7 +111,6 @@ export class BoulderFalls extends LitElement {
   recut(material: RockMaterial) { this.bench?.recut(material) }
   clear() { this.bench?.clear() }
   bringBack(text: string) { this.bench?.bringBack(text) }
-  letAlone() { this.bench?.choose(undefined) }
 
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!this.layout) return
@@ -144,8 +140,8 @@ export class BoulderFalls extends LitElement {
       this.drop(false)
       this.sent.clear()
       bench.load(this.rocks)
-    } else if (this.press && this.back) this.drop(true)
-    if (['layout', 'rocks', 'cliffs', 'back', 'closed'].some(key => changed.has(key as keyof BoulderFalls))) this.awake = Math.max(this.awake, .6)
+    }
+    if (['layout', 'rocks', 'cliffs', 'closed'].some(key => changed.has(key as keyof BoulderFalls))) this.awake = Math.max(this.awake, .6)
   }
   private say() {
     this.wake()
@@ -192,7 +188,7 @@ export class BoulderFalls extends LitElement {
     if (!bench) return
     this.last = now
     bench.calm = this.reduced.matches
-    bench.frame(dt, this.back)
+    bench.frame(dt)
     try {
       this.paint()
     } catch (error) {
@@ -247,17 +243,15 @@ export class BoulderFalls extends LitElement {
     const { bench } = this, at = this.point(event)
     if (!bench || event.button || this.press || this.closed || at.y > bench.view.floor) return
     const piece = bench.hit(at, event.pointerType === 'touch' ? 6 : 1)
-    if (this.back) {
-      if (!piece) return
-      emit(this, 'cliffs-leave', undefined)
-      bench.choose(piece)
-      return
-    }
     this.begin(event, { piece })
     if (!piece) return
     bench.choose(piece)
     piece.pressed = true
     this.wake()
+  }
+  /** A finger on a boulder moves it. Anywhere else it scrolls the page. */
+  private readonly touched = (event: TouchEvent) => {
+    if (this.press?.piece) event.preventDefault()
   }
   private readonly hover = (event: PointerEvent) => {
     const { bench } = this
@@ -331,9 +325,9 @@ export class BoulderFalls extends LitElement {
 
   protected override render() {
     if (!this.layout) return
-    const { falls: view, w, h } = this.layout, standing = this.back || this.closed ? [] : this.bench?.standing ?? []
+    const { falls: view, w, h } = this.layout, standing = this.closed ? [] : this.bench?.standing ?? []
     return html`<canvas aria-hidden="true" style="width:${w}px;height:${h}px" @pointerdown=${this.down} @pointermove=${this.hover}
-        @webglcontextlost=${this.lost} @webglcontextrestored=${this.restored}></canvas>
+        @touchstart=${this.touched} @webglcontextlost=${this.lost} @webglcontextrestored=${this.restored}></canvas>
       ${this.failed ? html`<p role="alert">This drawing needs WebGL2, which this browser does not offer. The shelf and the stones still work.</p>` : ''}
       <div role="group" aria-label="Boulders in the falls" @keydown=${this.keys} @focusin=${this.focused}>${standing.map(({ boulder: b, place }, n) => {
         const { at: [x, y, z], by, cut, yaw } = seated(place, b), { X, Y } = outline(b.shape, cut > .5, yaw)

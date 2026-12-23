@@ -4,7 +4,7 @@ import { readRocks, rockLimit, writeRocks, type RockMaterial } from '../sim/plac
 import { places } from '../sim/rock-places'
 import { outline, type Drawn, type Picture, type Pose, type Ring } from './boulder-painter'
 import { apart, grips, onShelf, seated, shelfZ } from './boulder-poses'
-import { clamp, ease, screen, stepBack, world, type BoulderLayout, type View } from './boulder-view'
+import { clamp, ease, ledgeOf, screen, world, type BoulderLayout, type View } from './boulder-view'
 import { MovingBoulder } from './moving-boulder'
 
 export interface Point { x: number; y: number }
@@ -43,8 +43,6 @@ export class BoulderBench {
   now = 3.2
   view: View
   ledge: readonly [number, number, number, number]
-  /** How far the drawing has stepped back for the cliffs, 0 to 1. */
-  private out = 0
   private readonly pile = new BoulderPile<MovingBoulder>(rockLimit, apart)
   /** Boulders on their way back to the shelf. */
   private readonly leaving = new Set<MovingBoulder>()
@@ -56,11 +54,13 @@ export class BoulderBench {
   private readonly sprout = Object.fromEntries(boulderShapes.map(s => [s, { grow: 1, speed: 0 }])) as Record<BoulderShape, { grow: number; speed: number }>
 
   constructor(private layout: BoulderLayout, private readonly hooks: BenchHooks) {
-    ({ view: this.view, ledge: this.ledge } = stepBack(layout, 0))
+    this.view = layout.falls
+    this.ledge = ledgeOf(layout)
   }
   fit(layout: BoulderLayout) {
-    this.layout = layout;
-    ({ view: this.view, ledge: this.ledge } = stepBack(layout, this.out))
+    this.layout = layout
+    this.view = layout.falls
+    this.ledge = ledgeOf(layout)
   }
 
   get text() { return writeRocks(this.pile.at) }
@@ -354,14 +354,9 @@ export class BoulderBench {
     if (!this.calm) for (const q of this.pile.list) if (q !== b && Math.abs(q.at[0] - x) < 1.6) q.jolt(.35 / q.mass)
   }
 
-  /** Moves everything on by `dt` seconds. `back` is whether the cliffs are being looked at. */
-  frame(dt: number, back: boolean) {
+  /** Moves everything on by `dt` seconds. */
+  frame(dt: number) {
     if (!this.calm) this.now += dt
-    const out = this.calm ? +back : clamp(this.out + (back ? dt : -dt) / .36)
-    if (out !== this.out) {
-      this.out = out;
-      ({ view: this.view, ledge: this.ledge } = stepBack(this.layout, out))
-    }
     const { hand } = this
     if (hand) {
       hand.speed += (hand.moved / Math.max(dt, .001) - hand.speed) * .5
@@ -386,7 +381,6 @@ export class BoulderBench {
 
   /** What to draw. An empty shelf is for scenes that take no boulders. */
   picture(empty = false): Omit<Picture, 'cliffs'> {
-    const { out } = this
     const rocks = [...this.everyone].map((b): Drawn => {
       const dry = b.at[2] > 1.4, place = this.pile.place(b)
       return {
@@ -394,9 +388,9 @@ export class BoulderBench {
         chosen: b === this.chosen ? 2.4 : 0, back: clamp((.30 - (places[place]?.out ?? .4)) / .75), damp: dry ? .3 : .55,
       }
     })
-    const shelf = out > .98 || empty ? [] : boulderShapes.map((shape): Drawn => {
-      const grow = this.sprout[shape].grow * (1 - .5 * ease(out))
-      return { ...this.shelfAt(shape, .001 + clamp(grow, 0, 1.08)), material: this.material, dry: true, damp: .3, fade: clamp(grow * 2) * clamp(1 - out * 1.6) }
+    const shelf = empty ? [] : boulderShapes.map((shape): Drawn => {
+      const { grow } = this.sprout[shape]
+      return { ...this.shelfAt(shape, .001 + clamp(grow, 0, 1.08)), material: this.material, dry: true, damp: .3, fade: clamp(grow * 2) }
     })
     const ghosts = this.marks ? this.free.map((p): Drawn => ({ ...p, material: 'Slate', fade: this.marks })) : []
     return { rocks: [...rocks, ...shelf], rings: this.rings, ghosts, still: this.calm }

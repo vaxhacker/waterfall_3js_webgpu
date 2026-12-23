@@ -31,8 +31,6 @@ export interface BoulderLayout {
   /** Width of the controls beside the falls, or all of it. */
   right: number
   falls: View
-  /** For the cliffs the drawing steps back, so that they show and their controls have room. */
-  cliffs: View
   /** The shelf: where its boulders stand, the first one's middle and the step to the next. */
   ground: number
   first: number
@@ -50,21 +48,15 @@ export function boulderLayout(w: number, vw: number, vh: number): BoulderLayout 
   if (vw >= 560 && vw > vh && vh < 676) {
     const left = w * .48, k = left / 372, h = clamp(vh - 56, 250, 380), ground = h - 32, floor = ground - 52 * k, foot = floor - 26 * k
     const scale = Math.min(left / 6.3, (foot - 24 - 56 * k) / 3.32), falls = { scale, foot, floor, brink: foot - scale * 3.32, across: left / 2 }
-    return { phone: true, side: true, w, h, right: w - left, falls, cliffs: falls, ground, first: 45 * k, step: 70.5 * k, word: left * .93, names: ground + 20, lower: 0 }
+    return { phone: true, side: true, w, h, right: w - left, falls, ground, first: 45 * k, step: 70.5 * k, word: left * .93, names: ground + 20, lower: 0 }
   }
   const phone = vw < 720, across = w / 2, k = w / (phone ? 372 : 640), cut = clamp((phone ? 774 : 826) - vh, 0, phone ? 40 : 150)
   const falls = phone ? { scale: 62 * k - cut * .16, brink: 78 * k, foot: 280 * k - cut, floor: 312 * k - cut, across }
     : { scale: 92 * k - cut * .21, brink: 122, foot: 458 - cut, floor: 512 - cut, across }
-  const ground = phone ? 366 * k - cut : 590 - cut, names = ground + 20, lower = names + 8, h = lower + (phone ? 54 : 56) + 44 + 48
-  const floor = h - 48 - (phone ? 226 : 238), cliffs = { ...falls, scale: falls.scale * (phone ? .80 : .82), floor, foot: floor - (phone ? 26 : 44) }
+  const ground = phone ? 366 * k - cut : 590 - cut, names = ground + 20, lower = names + 8, h = lower + (phone ? 54 : 56) + 44 + 12
   const shelf = phone ? { first: 45 * k, step: 70.5 * k, word: w * .955 } : { first: 76 * k, step: 122 * k, word: 474 * k }
-  return { phone, side: false, w, h, right: w, falls, cliffs, ground, ...shelf, names, lower }
+  return { phone, side: false, w, h, right: w, falls, ground, ...shelf, names, lower }
 }
 
-/** The drawing on its way from the falls, at 0, to the cliffs, at 1. */
-export function stepBack(l: BoulderLayout, out: number) {
-  const k = ease(out), m = (a: number, b: number) => a + (b - a) * k, { falls: a, cliffs: b } = l
-  const view: View = { scale: m(a.scale, b.scale), foot: m(a.foot, b.foot), floor: m(a.floor, b.floor), brink: a.brink, across: a.across }
-  const shade = (l.phone ? 27 * l.w / 372 : 46) * (1 - k) + .001
-  return { view, ledge: [m(l.ground + 4, b.floor + 10), l.first, l.step, shade] as const }
-}
+/** The ledge: its ground line, and where the first shelf shape stands, how far apart and how wide they are. */
+export const ledgeOf = (l: BoulderLayout) => [l.ground + 4, l.first, l.step, l.phone ? 27 * l.w / 372 : 46] as const

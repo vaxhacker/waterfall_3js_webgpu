@@ -1,32 +1,26 @@
-import { html, nothing, type PropertyValues } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import type { BoulderShape } from '../sim/boulder-shapes'
 import type { CascadeTransit } from '../sim/cascade'
 import { riverFlow } from '../sim/discharge'
-import { assignable } from '../sim/modulation'
 import { readRocks, type RockMaterial } from '../sim/placed-rocks'
 import { rockProblem, RockViewer, type RockView } from '../sim/rock-view'
-import { controls, type Settings } from '../sim/settings'
+import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import type { BoulderFalls, BoulderStatus, RocksChange } from './boulder-falls'
 import type { CliffLook } from './boulder-painter'
 import type { ShapeGrab } from './boulder-shelf'
 import { boulderLayout, type BoulderLayout } from './boulder-view'
-import { cliffNames, type CliffKey } from './cliff-sliders'
-import { emit, SettingsPanel, type Field } from './fields'
-import { revealSetting } from './reveal'
+import { emit, SettingsPanel } from './fields'
 import type { LineAction } from './say-line'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/boulder-studio.css'
 import './boulder-falls'
 import './boulder-shelf'
-import './cliff-sliders'
 import './maker-mark'
-import './precise-value'
+import './rock-formation-controls'
 import './say-line'
 import './stone-chips'
 
-type Page = 'boulders' | 'cliffs'
-let page: Page = 'boulders'
 /** The scene whose first boulder turned Rock spray on, until someone moves
  * that setting. The window may be closed in between. */
 let sprayed: string | undefined
@@ -39,7 +33,7 @@ export class BoulderStudio extends SettingsPanel {
   static override properties = {
     live: { attribute: false }, sceneName: {}, running: { type: Boolean }, preview: { type: Boolean },
     readTerrain: { attribute: false }, readTransit: { attribute: false },
-    page: { state: true }, layout: { state: true }, status: { state: true }, touched: { state: true },
+    layout: { state: true }, status: { state: true },
     full: { state: true }, cleared: { state: true }, view: { state: true }, pictures: { state: true },
   }
   declare live?: Settings
@@ -48,11 +42,8 @@ export class BoulderStudio extends SettingsPanel {
   declare preview?: boolean
   declare readTerrain?: () => Terrain | undefined
   declare readTransit?: () => CascadeTransit
-  declare private page: Page
   declare private layout: BoulderLayout
   declare private status: BoulderStatus
-  /** The cliff setting that was used last. */
-  declare private touched: CliffKey | undefined
   /** Whether a tap has just found no free place. */
   declare private full: boolean
   /** The pile that Clear took away, until something else changes. */
@@ -69,7 +60,6 @@ export class BoulderStudio extends SettingsPanel {
 
   constructor() {
     super()
-    this.page = page
     this.layout = boulderLayout(640, innerWidth, innerHeight)
     this.status = { count: 0, material: 'Slate', returning: false }
     this.full = false
@@ -104,16 +94,6 @@ export class BoulderStudio extends SettingsPanel {
     this.view = terrain && transit ? this.viewer.read(this.live ?? this.settings, terrain, transit) : undefined
   }
 
-  /** Opens the page that has a setting. */
-  async reveal(field: Field) {
-    this.turn(field === 'rocks' ? 'boulders' : 'cliffs')
-    await this.updateComplete
-    return revealSetting(this, field)
-  }
-  private turn(next: Page) {
-    this.page = page = next
-    if (next === 'cliffs') this.falls?.letAlone()
-  }
   private get falls() { return this.renderRoot.querySelector<BoulderFalls>('boulder-falls') }
 
   private readonly change = ({ detail: { rocks } }: CustomEvent<RocksChange>) => {
@@ -141,19 +121,15 @@ export class BoulderStudio extends SettingsPanel {
     this.fullTimer = window.setTimeout(() => { this.full = false }, 2600)
   }
   private readonly act = ({ detail: id }: CustomEvent<string>) => {
-    const { falls, settings: s } = this
+    const { falls } = this
     if (id === 'turn') falls?.turn()
     if (id === 'back') falls?.putBack()
     if (id === 'spray') this.tune({ rockSpray: 1 })
     if (id === 'undo') falls?.bringBack(this.cleared)
     if (id === 'clear') {
-      const { rocks } = s
+      const { rocks } = this.settings
       falls?.clear()
       this.cleared = rocks
-    }
-    if (id === 'cliffs') {
-      this.touched = undefined
-      this.tune({ terrainSeed: (s.terrainSeed + 1) % (controls.terrainSeed[2] + 1) })
     }
   }
 
@@ -217,33 +193,21 @@ export class BoulderStudio extends SettingsPanel {
     return html`<stone-chips .value=${this.stone} .pictures=${this.pictures} @stone-pick=${(e: CustomEvent<RockMaterial>) => this.falls?.recut(e.detail)}></stone-chips>
       <say-line .text=${text} .note=${note} .actions=${actions} @line-act=${this.act}></say-line>`
   }
-  private cliffsLine() {
-    const { touched, settings: s } = this, routed = touched && assignable(touched)
-    // A phone has no room for the words. The slider's own name is lit.
-    const text = !routed ? 'Cliffs number' : this.layout.phone ? '' : `Move ${cliffNames[touched].toLowerCase()} with`
-    return html`<say-line quiet .text=${text}
-      .actions=${[{ id: 'cliffs', label: 'New cliffs' }]} data-setting="terrainSeed" @line-act=${this.act}>${routed ? this.routing(touched, cliffNames[touched])
-        : html`<precise-value .param=${'terrainSeed'} label="Cliffs number" .value=${s.terrainSeed} .text=${String(s.terrainSeed)}></precise-value>`}</say-line>`
-  }
 
   protected override render() {
-    const s = this.settings, problem = rockProblem(this.live ?? s), cliffs = this.page === 'cliffs', { layout } = this
-    const tab = (id: Page, label: string) => html`<button type="button" role="tab" aria-selected=${this.page === id} @click=${() => this.turn(id)}>${label}</button>`
+    const s = this.settings, problem = rockProblem(this.live ?? s), { layout } = this
     return html`<section class=${`boulder${layout.phone ? ' phone' : ''}${layout.side ? ' side' : ''}`} aria-label="Boulder"
-      style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px;--cliffs-top:${layout.side ? 6 : layout.cliffs.floor + 6}px">
-      <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .back=${cliffs} .closed=${!!problem}
-        .running=${!!this.running} .preview=${!!this.preview} @rocks-change=${this.change} @shape-tap=${this.add}
-        @boulder-status=${this.told} @cliffs-leave=${() => this.turn('boulders')}
+      style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px">
+      <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .closed=${!!problem}
+        .running=${!!this.running} .preview=${!!this.preview} @rocks-change=${this.change} @shape-tap=${this.add} @boulder-status=${this.told}
         @stones-drawn=${(e: CustomEvent<ReadonlyMap<RockMaterial, HTMLCanvasElement>>) => { this.pictures = e.detail }}></boulder-falls>
-      ${cliffs ? html`<cliff-sliders .settings=${s} .touched=${this.touched} @cliff-touch=${(e: CustomEvent<CliffKey>) => { this.touched = e.detail }}></cliff-sliders>`
-        : problem ? html`<p class="why">${problem}${s.rocks ? ' Your boulders are kept, but not shown.' : ''}</p>`
+      ${problem ? html`<p class="why">${problem}${s.rocks ? ' Your boulders are kept, but not shown.' : ''}</p>`
         : html`<boulder-shelf .layout=${layout} @shape-tap=${this.add}
-          @shape-grab=${({ detail: { event, shape } }: CustomEvent<ShapeGrab>) => this.falls?.fetch(event, shape)}></boulder-shelf>`}
-      <div class="lower">
-        ${cliffs ? this.cliffsLine() : problem ? nothing : this.bouldersLine()}
-        <div class="foot"><div role="tablist" aria-label="Boulder pages">${tab('boulders', 'Boulders')}${tab('cliffs', 'Cliffs')}</div><maker-mark></maker-mark></div>
-      </div>
-    </section>`
+          @shape-grab=${({ detail: { event, shape } }: CustomEvent<ShapeGrab>) => this.falls?.fetch(event, shape)}></boulder-shelf>
+        <div class="lower">${this.bouldersLine()}</div>`}
+    </section>
+    <rock-formation-controls .settings=${s} .pins=${this.pins}></rock-formation-controls>
+    <maker-mark></maker-mark>`
   }
 }
 customElements.define('boulder-studio', BoulderStudio)
