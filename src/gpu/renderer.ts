@@ -120,6 +120,8 @@ import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
+import { realFallsUniforms, reshapesFalls } from '../sim/real-falls'
+import { MistVolume, mistActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
@@ -370,7 +372,7 @@ export class Renderer {
   private readonly banks = [new BankView(false), new BankView(true)]
   private readonly windowBank = new BankView(false)
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mesh' | 'bind' | 'world' | 'print'> | undefined
+  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind' | 'world' | 'print'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -593,13 +595,16 @@ export class Renderer {
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     const rocky = falling && !this.miniature && canStrikeRock(s)
+    const real = photographic(s) && reshapesFalls(s)
+    if (falling && real) p.warm('realCurtain', shaped)
     if (rocky) {
-      p.warm('struckCurtain', shaped)
+      p.warm(real ? 'struckRealCurtain' : 'struckCurtain', shaped)
       if (s.spray) p.warm('struckSpray', shaped)
     }
     if (photographic(s)) {
-      if (falling && shareOf(s, 'Water') > 0) p.warm('glisten', shaped)
-      if (rocky && shareOf(s, 'Water') > 0) p.warm('struckGlisten', shaped)
+      if (falling && shareOf(s, 'Water') > 0) p.warm(real ? 'realGlisten' : 'glisten', shaped)
+      if (rocky && shareOf(s, 'Water') > 0) p.warm(real ? 'struckRealGlisten' : 'struckGlisten', shaped)
+      if (falling && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0) p.warmMist(rocky, shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         p.warm('leafEdges', shaped)
     }
@@ -844,6 +849,7 @@ export class Renderer {
     this.colorScope ??= new ColorScope(this.device)
     return this.colorScope.read(this.images.color, this.sampledGrade, picture)
   }
+  private mist: MistVolume | undefined
   private probe?: PixelProbe
   inspect(point: ProbeRequest, output: GPUTexture, camera: CameraRig, s: Settings, sim: Simulation) {
     if (!this.images || this.bindings?.rt !== this.images || !this.grid || this.probe?.busy) return
@@ -861,6 +867,7 @@ export class Renderer {
     this.history?.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
+    this.mist?.destroy()
     this.treeRoots?.destroy()
     this.poppies?.destroy()
     this.sunMap?.destroy()
@@ -1188,6 +1195,7 @@ export class Renderer {
       delete this.bindings
     }
     const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
+    const reshaped = photographic(s) && reshapesFalls(s)
     grid.advance(cmd, sim, s, steps, this.impact.land)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1307,6 +1315,12 @@ export class Renderer {
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, sim.fractionalTime, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
+    const misty = mistActive(s) && !this.miniature && photographic(s) && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
+      (flowing || sim.transit.lingering)
+    if (this.mist && !mistActive(s)) {
+      this.mist.destroy()
+      this.mist = undefined
+    }
     // The liquid forms already have a filtered, depth-aware view of the
     // surroundings. Reuse it instead of rendering a second cube every frame.
     const probeSide = mirrorSheet && !spheres?.capture ? (q === 2 ? 128 : 64) : 0
@@ -1828,9 +1842,14 @@ export class Renderer {
       // independent of any fields appended after the stability vector.
       photoOffset = values.length - 12
       const phases = phaseUniforms(s)
-      uniformLength = values.length + phases.length
+      const real = realFallsUniforms(s)
+      // Without the new mist the earlier banks keep their full strength.
+      if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
+      else real.fill(0, 2, 4)
+      uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
+      u.set(real, values.length + phases.length)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, uniformLength)
       if (mirrorPass) {
         // writeBuffer snapshots its input before we prepare the second camera.
@@ -1855,7 +1874,7 @@ export class Renderer {
       view: this.view(image),
       depthClearValue: 1,
       depthLoadOp: 'clear',
-      depthStoreOp: image === rt.mirrorZ ? 'discard' : 'store',
+      depthStoreOp: image === rt.mirrorZ && !misty ? 'discard' : 'store',
     })
     const shadowKey =
       s.shadows &&
@@ -2074,9 +2093,11 @@ export class Renderer {
     const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
-    const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
+    const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean, window = false) => {
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
-      pass.setPipeline(variant(struck ? p.struckSpray : p.spray))
+      const veiled = mistPlan && !mirror && !window
+      if (veiled) this.mist!.veil(pass, mistPlan)
+      pass.setPipeline(variant(veiled ? (struck ? p.struckMistSpray : p.mistSpray) : struck ? p.struckSpray : p.spray))
       pass.setIndexBuffer(this.assets.sprite, 'uint16')
       // sprayVS reserves separate instance ranges for spray, bubbles
       // and four pairs of drops. Keep both views on the same IDs.
@@ -2127,7 +2148,7 @@ export class Renderer {
       }
     }
     const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
-      pass.setPipeline(variant(struck ? p.struckCurtain : p.curtain))
+      pass.setPipeline(variant(p.falls('Curtain', struck, reshaped)))
       pass.setBindGroup(1, behind)
       pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
       // Write the river and the main jets to the depth buffer once.
@@ -2145,7 +2166,7 @@ export class Renderer {
       const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
       pass.drawIndexed(m * m * 6, opaque)
       if (layered) {
-        pass.setPipeline(variant(struck ? p.struckGlisten : p.glisten))
+        pass.setPipeline(variant(p.falls('Glisten', struck, reshaped)))
         pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
       }
       if (s.freeze > 0) {
@@ -2153,7 +2174,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mesh: meshSize, bind: bindView, world: (pass, vp) => {
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: uniformLength - 14, mesh: meshSize, bind: bindView, world: (pass, vp) => {
       const projected = this.field.project(s, vp, false)
       this.field.draw(pass, p.scanned, s.foliage, projected)
       treeRoots?.draw(pass, () => p.prop(treeRootProp))
@@ -2170,7 +2191,7 @@ export class Renderer {
       pass.setBindGroup(1, waterGroup)
       pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
       pass.drawIndexed(grid.n * grid.n * 6)
-      drawSpray(pass, ordinary, false)
+      drawSpray(pass, ordinary, false, true)
     }, print: (cmd, uniform, { color: picture, depth, glow, print }) => {
       const blank = bindings.galaxy
       const draw = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
@@ -2217,7 +2238,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
-          pass.setPipeline(struck ? p.struckCurtain : p.curtain)
+          pass.setPipeline(p.falls('Curtain', struck, reshaped))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -2242,7 +2263,16 @@ export class Renderer {
         pass.drawIndexed(grid.n*grid.n*6)
       }, mirrorScans === 'reflection')
     }
+    const mistPlan = misty ? p.mist(struck) : undefined
+    // Runs after the reflection, so the time of that pass stays comparable with mist off.
+    const stepMist = () => {
+      this.mist ??= new MistVolume(device)
+      this.mist.encode(cmd, mistPlan!, {
+        uniforms: this.uniforms, shared: this.shared, floor: this.floor ?? this.rockSpray?.buffer ?? this.bed,
+      }, q, mirrorPass && !formsOnly)
+    }
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
+      if (!i && misty && (!mirrorPass || formsOnly)) stepMist()
       const variant = i ? ordinary : primary
       let pass = cmd.beginRenderPass({
         // A cached sky leaves this as the first measured render pass.
@@ -2353,6 +2383,13 @@ export class Renderer {
         pass.draw(96 * 6, 8)
       }
       pass.end()
+      if (i && mistPlan) {
+        stepMist()
+        const layer = cmd.beginRenderPass({ label: 'Mist reflection', colorAttachments: [color(rt.mirror, 'load')] })
+        layer.setBindGroup(0, globals[1]!)
+        this.mist!.draw(layer, mistPlan, p.mistLayer, this.view(rt.mirrorZ), 1)
+        layer.end()
+      }
     }
     cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
     if (this.sunMap && rayInput && !sameLight) {
@@ -2380,6 +2417,8 @@ export class Renderer {
     water.setBindGroup(1, waterGroup)
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
     water.drawIndexed(grid.n * grid.n * 6)
+    // Mist lies over the pool and reads the depth of everything behind it.
+    if (mistPlan) this.mist!.draw(water, mistPlan, primary(p.mistLayer), this.view(rt.depth))
     water.end()
     // At full quality, the rear interface also sees the pool. The
     // cheaper path samples the opaque world with the waterfall intact.

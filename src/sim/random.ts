@@ -67,6 +67,7 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { neon } from './neon'
 import { whitewater } from './whitewater'
+import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
@@ -176,6 +177,7 @@ export const lockGroups = {
     ...keys(whitewater.defaults),
     ...keys(nappe.defaults),
     ...keys(rockSpray.defaults),
+    ...keys(realFalls.defaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),

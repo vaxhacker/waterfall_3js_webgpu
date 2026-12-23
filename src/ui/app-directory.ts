@@ -135,6 +135,10 @@ const entries = {
   skybox: ['sky landscape sunset galaxy panorama background horizon cloud haze backdrop digital', 'M2 5h20v14H2zM2 15l6-5 5 5 4-3 5 4M16 8.5a1 1 0 1 1 0 .1'],
   hall: ['architecture rooms liminal hallway', 'M3 21V3h18v18M3 3l6 5h6l6-5M3 21l6-5h6l6 5M9 8v8m6-8v8'],
   saver: ['screensaver flying toasters bubbles', 'M2 4h20v13H2zM8 21h8m-4-4v4M7 10l2-2 2 2-2 2zM14 13l3-4'],
+  onair: [
+    'on air utility twitch stream streaming live go live broadcast obs channel viewers',
+    'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a13 13 0 0 0 0 18M20 3a13 13 0 0 1 0 18',
+  ],
   textures: [
     'texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic',
     'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5M7 5l10 5M7 10l10-5',
@@ -253,7 +257,7 @@ const columns = [
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
     ['Educational', ['encascada']],
     ['Timekeeping', ['orbita']],
-    ['System', ['widget', 'achievements', 'ditto', 'interface']],
+    ['System', ['onair', 'widget', 'achievements', 'ditto', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

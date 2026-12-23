@@ -54,15 +54,16 @@ export function fieldsIn(node: ExplorerNode): readonly Field[] {
 export function foldersIn(node: ExplorerNode): string[] {
   return node.children?.length ? [node.id, ...node.children.flatMap(foldersIn)] : []
 }
-/** Only what leads to these settings, with the number found in each folder. */
-export function pruned(nodes: readonly ExplorerNode[], keys: ReadonlySet<Field>, scene: Settings): ExplorerNode[] {
+/** Only what leads to these settings, with the number found in each folder.
+ * The folder `kept` stays for other controls that it has. */
+export function pruned(nodes: readonly ExplorerNode[], keys: ReadonlySet<Field>, scene: Settings, kept?: string): ExplorerNode[] {
   const inserts = new Set([...keys].map((key) => missingInsert(scene, key)))
   const visit = (node: ExplorerNode): ExplorerNode | undefined => {
     if (node.field) return keys.has(node.field) ? node : undefined
     if (node.unused) return inserts.has(missingInsert(scene, node.unused)) ? node : undefined
     const children = (node.children ?? []).map(visit).filter((child) => !!child)
-    if (!children.length) return
     const { id, label, folder } = node
+    if (!children.length) return id === kept ? { id, label, ...(folder && { folder }) } : undefined
     return { id, label, children, count: children.reduce((n, child) => n + (child.count ?? 1), 0), ...(folder && { folder }) }
   }
   return nodes.map(visit).filter((node) => !!node)
@@ -70,6 +71,13 @@ export function pruned(nodes: readonly ExplorerNode[], keys: ReadonlySet<Field>,
 
 const leaf = (parent: string, key: Field, label: string): ExplorerNode => ({ id: leafId(parent, key), label, field: key, filled: true })
 const nameOf = (scene: Settings, key: Field, name: (key: Field) => string) => isMacro(key) ? macroLabel(scene, key) : name(key)
+
+/** The row with the controls that a folder has besides its settings. */
+export const wholeId = (folder: string) => `${folder}#`
+function wholeLabel({ label, pieces }: Folder) {
+  const place = pieces[0]?.place
+  return place === 'Sound' ? `Open ${label}` : place === 'Mix' ? 'Mix controls' : 'All controls together'
+}
 
 /** Thousands of settings have a row, but few are ever opened. A folder makes
  * the rows inside it when something first asks for them. */
@@ -91,8 +99,8 @@ class FolderNode implements ExplorerNode {
   get children(): readonly ExplorerNode[] {
     const { folder, scene, tools } = this
     this.inside ??= [
-      ...(tools && folder.pieces.length ? [{ id: `${folder.id}#`, whole: folder, filled: true,
-        label: folder.pieces[0]?.place === 'Sound' ? `Open ${folder.label}` : 'All controls together' }] : []),
+      ...(tools && folder.pieces.length ? [{ id: wholeId(folder.id), whole: folder, filled: true,
+        label: wholeLabel(folder) }] : []),
       ...folder.named.map((key) => leaf(folder.id, key, nameOf(scene, key, shortLabel))),
       ...folder.children.map((child) => new FolderNode(child as Folder, scene, tools)),
     ]

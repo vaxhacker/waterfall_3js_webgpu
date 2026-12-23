@@ -21,9 +21,11 @@ export interface PoppyShot {
 export interface PoppyFrame {
   s: Settings
   terrain: Terrain
-  /** The numbers every shader reads, and where those of a print begin. */
+  /** The numbers every shader reads, and where those of a print and the
+   * two amounts of rising mist begin. */
   globals: Float32Array
   photo: number
+  mist: number
   /** Cells along one side of the falling sheet. */
   mesh: number
   bind: (camera: GPUBuffer) => GPUBindGroup
@@ -131,6 +133,8 @@ export class PoppyMonitor {
       values[screenAt + 1] = height
       // One whole print, without the bars of a wide film or a scene blending in.
       values.set([1, 1, 0, 0, 1, 1], frame.photo)
+      // That mist is worked out for the eye of the scene. Its flat banks stand in here.
+      values.fill(0, frame.mist, frame.mist + 2)
       values[barsAt] = 0
       values[blendAt] = 0
       device.queue.writeBuffer(uniform, 0, values)

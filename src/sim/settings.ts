@@ -51,6 +51,7 @@ import { waterLight } from './water-light'
 import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
+import { realFalls } from './real-falls'
 import { rockSpray } from './rock-spray'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
@@ -197,6 +198,7 @@ export const motionDefaults = {
   ...whitewater.defaults,
   ...nappe.defaults,
   ...rockSpray.defaults,
+  ...realFalls.defaults,
   ...flightControls.defaults,
   ...dyeDefaults,
   ...waterLight.defaults,
@@ -644,6 +646,7 @@ export const controls = {
   ...whitewater.controls,
   ...nappe.controls,
   ...rockSpray.controls,
+  ...realFalls.controls,
   ...flightControls.controls,
   ...dye.controls,
   ...waterLight.controls,

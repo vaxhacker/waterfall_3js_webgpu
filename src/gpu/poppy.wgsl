@@ -125,7 +125,6 @@ fn popPetal(i:PoppyIn,head:PopStem,element:u32,us:f32,v0:f32,o:f32)->PopPoint{
   let v=hash(seed*71.+f32(k)*3.7);
   let layer=select(0.,1.,k<2u);
   let look=popKind(kind,2u);
-  let shape=popKind(kind,5u);
   // Creased and small inside the bud, then drawn smooth as it fills.
   let packed=1.-smoothstep(.22,.40,st);
   let inner=f32(k/4u);
@@ -1068,8 +1067,8 @@ fn popWater(v:Poppy,view:vec3f,geo:vec3f)->vec3f{
   let part=u32(v.info.x+.5)&7u;
   popNear=f32(u32(v.info.x+.5)>>3u);
   popVeil=vec3f(1.);
-  popGlint=select(select(20.,.15,part==4u||part==5u),.05,part==0u);
-  popSheen=select(20.,.15,part==0u&&popNear<2.5);
+  popGlint=select(select(20.,.15,part==POP_STEM||part==POP_LEAF),.05,part==POP_PETAL);
+  popSheen=select(20.,.15,popGlint<1.&&popNear<2.5);
   let raw=normalize(v.normal);
   let geo=select(-raw,raw,dot(raw,view)>=0.);
   var skin:PopSkin;
