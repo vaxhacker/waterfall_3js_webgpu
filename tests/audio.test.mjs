@@ -812,6 +812,8 @@ async function testMixer(page, context) {
       assert.deepEqual(await racks.locator('rack-device').evaluateAll(nodes=>nodes.map(el=>el.dataset.device)), ['Source','Tape','EQ','Glue'])
       assert.equal(await writes(), 0)
       assert.deepEqual(await master.boundingBox(), position)
+      // This face keeps its level a click away, in the same place.
+      if (id === 'PanFord') await editor.getByRole('button', { name: 'Level and sends' }).click()
       const levels = await levelKeys(sourceLevels(editor))
       assert.deepEqual(
         levels.filter((key) => sources.includes(key)).sort(),

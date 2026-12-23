@@ -33,11 +33,22 @@ There is no synthesized bass under the notes.
 
 **Depth**, **Harmonics** and **Touch** leave the recording alone at 50%. Depth takes away or adds weight below 60 Hz. Harmonics turns the string itself down or up. Touch makes the finger softer or harder. **Length** stops the string sooner. **Pulse** moves the level and **Rate** is its speed. **Hum** holds a synthesized drone of a root, a fifth and an octave under everything. It is off unless you raise it or choose Standing water.
 
-The rim of the glass is one phrase. The arcs are its notes. The three waves are recent samples of the harmonics, the fundamental and the tail, and their height follows the level in decibels. The falls behind them bend with the fundamental. With reduced motion the waves and the water hold still.
+## The console
+
+The glass shows the running waterfall. Over it lies one phrase, bar by bar: the notes in white, their harmonics in green and the tail in blue. They are drawn from the settings. The bright point is the live position and grows with the level of the bass. Bar, **Next note**, **Tail** and the pitch come from the sound that is playing.
+
+- Drag the amber handle sideways to move the first note and up or down for its **Depth**. Drag the mint one to stretch the tail.
+- **Generator**, **Synthesis**, **Movement** and **Tail** each open in the strip below. Press the heading again, press open water or press Escape to go back.
+- Drag a knob or a graph, step it with the arrow keys, or click its reading to type.
+- Press a control to see what moves it: LFO A to D, the sidechain, **Mod** for amount and range, and the pin. Under **First note**, **Strike** lets a kick, a splash or an LFO play a note.
+- The orange key plays one low note on the root and is named after it.
+- The wave button shows one line at a time. The button beside it has the level, mute, solo and sends.
+
+With reduced motion the display moves twice a second.
 
 ## The tail
 
-**Echoes** chooses how many notes go into the tail. A quarter sends every fourth note and leaves the others dry. **Space** is a wide hall. **Spring** sends each hit round and round, a little darker each time. With **Bar sync** on, **Return beats** sets the time between repeats. With it off, **Return time** sets it in seconds. A synced return never exceeds eight seconds.
+**Echoes** chooses how many notes go into the tail. A quarter sends every fourth note and leaves the others dry. **Space** is a wide hall. **Spring** sends each hit round and round, a little darker each time. **Returns** sets the time between repeats, in **Beats** or **Free** in seconds. A synced return never exceeds eight seconds.
 
 The tail listens after the strip's devices and pan. It follows the strip fader, mute and solo. It passes through the shared Master devices and limiter. The strip's send to Return B starts closed, since PAN•FORD brings its own reverb. Raising that send gives you a second reverb that ends with its scene, like any other.
 
@@ -47,7 +58,7 @@ The tail listens after the strip's devices and pan. It follows the strip fader, 
 | You load another scene by hand | Changes to the new settings | Rings on |
 | Level goes to zero | Fades in a moment | Rings on |
 | You jump to another cue in a tour | Stops with the cut | Ends with the cut |
-| You press **Clear tail** | Keeps playing | Ends. New notes start a fresh one |
+| You press **Clear** | Keeps playing | Ends. New notes start a fresh one |
 | You mute the PAN•FORD strip | Silent | Silent |
 | The next scene mutes the strip or solos another | Stops with its scene | Rings on |
 | You pause, stop or turn audio off | Silent | Ends. It does not come back when you resume |
@@ -72,4 +83,4 @@ Chrome rendered these through the full mixer at 24 kHz, 96 BPM and Level 60% wit
 
 Run `node --test tests/pan-ford.test.mjs` for phrases, presets and the two networks. Run `node tests/pan-ford-render.mjs` for the renders. [pan-ford-device.mjs](../../tests/pan-ford-device.mjs) checks the window.
 
-The figures, presets and tour are original. The bass recordings are Karoryfer's. The falls in the glass are a frame of Emerald Falls rendered by this app.
+The figures, presets and tour are original. The bass recordings are Karoryfer's.

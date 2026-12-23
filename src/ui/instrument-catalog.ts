@@ -61,6 +61,9 @@ export interface InstrumentSpec {
   voice?: VoiceId
   monitor?: MonitoredVoice
   keys: readonly string[]
+  /** The face has its own channel controls, so its window leaves out the
+   * strip and the rack. Both stay in the Mixer. */
+  console?: boolean
 }
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
@@ -153,7 +156,7 @@ export const instruments = {
     keys: [...Object.keys(didgeridoo.controls), 'audioDidgeridooStrike'],
   },
   panford: {
-    title: 'PAN•FORD', group: 'Sound', bus: 'PanFord', voice: 'PanFord',
+    title: 'PAN•FORD', group: 'Sound', bus: 'PanFord', voice: 'PanFord', console: true,
     keys: [...Object.keys(panFord.controls), 'audioPanFordStrike'],
   },
 } as const satisfies Record<string, InstrumentSpec>
