@@ -1,0 +1,10 @@
+/* Centered on the place its owner gives it with left and top. */
+:host { position: absolute; width: var(--grip-size, 46px); height: var(--grip-size, 46px); margin: calc(var(--grip-size, 46px) / -2); }
+button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; border-radius: 50%; background: none; cursor: move; touch-action: none; }
+:host([ways='side']) button { cursor: ew-resize; }
+svg { width: 42px; height: 42px; overflow: visible; filter: drop-shadow(0 1px 2px #08050ae0); transition: transform .2s, filter .2s; }
+button:hover svg, button:focus-visible svg, button:active svg { transform: scale(1.14); filter: brightness(1.18) drop-shadow(0 1px 3px #0c050f); }
+.arrows { filter: drop-shadow(0 1px 1px #1e0d29); }
+:host([asleep]) svg { filter: saturate(.25); opacity: .75; }
+:host([hidden]), [hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { svg { transition: none; } }

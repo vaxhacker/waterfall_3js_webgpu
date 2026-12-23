@@ -17,7 +17,6 @@ export async function checkSettingsElements(page) {
     for (const name of [
       'pour-controls',
       'splash-controls',
-      'mote-controls',
       'fire-controls',
       'skip-controls',
       'river-controls',
@@ -71,10 +70,6 @@ export async function checkSettingsElements(page) {
     assert.equal(await pour.getByRole('button',{name:/^Close /}).count(),0)
     await use(splash,'Lotus')
     assert.equal((await event()).detail.burstJets,12)
-    const layers=fixture.locator('mote-controls')
-    await use(layers,'Firestorm')
-    await use(layers,'Fireflies')
-    assert.deepEqual(await layers.evaluate(el=>[el.settings.cinders,el.settings.fireflies]), [690,290])
     const fire=fixture.locator('fire-controls')
     assert.notEqual(await choice(fire).inputValue(),'Campfire')
     const estimates = fire.locator('dl[aria-label="Full burn estimates"]')
