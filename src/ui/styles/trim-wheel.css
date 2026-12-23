@@ -1,0 +1,75 @@
+/* The drum turns by its value: the ribs slide with --at and the colored
+   mark travels from end to end. Size the element from outside. */
+:host {
+  position: relative;
+  display: block;
+  min-width: 0;
+  --inset: 4%;
+  --metal: linear-gradient(#797c77, #dedfd8 5%, #f7f8f4 22%, #b1b3af 48%, #505455 83%, #303234);
+}
+.drum {
+  position: absolute;
+  inset: 20% 0 11%;
+  border-radius: 6px;
+  background: #111313;
+  box-shadow: 0 0 0 1px #787b73, 0 1px 0 1px #f7f7ed, 0 2px 2px 1px #fffc;
+  overflow: hidden;
+}
+/* Printed scale above the drum. */
+:host::before {
+  content: '';
+  position: absolute;
+  inset: 0 var(--inset) 84%;
+  background:
+    repeating-linear-gradient(90deg, var(--wheel-ink, #474b47) 0 1.5px, transparent 1.5px calc((100% - 1.5px) / 4)) bottom / 100% 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--wheel-ink, #474b47) 0 1px, transparent 1px calc((100% - 1px) / 40)) bottom / 100% 38% no-repeat;
+}
+.drum::before, .drum::after { content: ''; position: absolute; }
+.drum::before {
+  inset: 0 3%;
+  background:
+    repeating-linear-gradient(90deg, #080a0ce3 0 2.4px, #020406ad 2.4px 3px, #f9f7f340 3px 4px, transparent 4px 5px),
+    linear-gradient(#141616, #595d5e 9%, #9a9d9b 25%, #6e7472 46%, #3f4344 70%, #222626 85%, #0e1010);
+  background-position-x: calc(var(--at) * 53px), 0;
+}
+.drum::after {
+  inset: 0;
+  background:
+    var(--metal) left / 2.4% 100% no-repeat,
+    var(--metal) right / 2.4% 100% no-repeat,
+    linear-gradient(90deg, #000d, #0002 14%, transparent 55%, #0001 84%, #000d);
+}
+i {
+  position: absolute;
+  z-index: 1;
+  top: -1px;
+  bottom: -1px;
+  left: calc(var(--inset) + var(--at) * (100% - 2 * var(--inset)) - 6px);
+  width: 12px;
+  background: linear-gradient(#bb4007, var(--wheel-mark, #ff7428) 16% 46%, #87310b) center / 4.6px 100% no-repeat, var(--metal) center / 9px 100% no-repeat, #100f0fd4;
+}
+.ends {
+  position: absolute;
+  inset: -16% 1% auto;
+  display: flex;
+  justify-content: space-between;
+  font: 600 12px/1.2 inherit;
+  color: var(--wheel-ink, #252c2b);
+}
+.ends b { font-weight: 600; }
+input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+input:active { cursor: grabbing; }
+:host(:not([data-pointer])) .drum:has(~ input:focus-visible) { outline: 2px solid var(--focus, #be5817); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .drum { border: 1px solid CanvasText; }
+  i { background: Highlight; forced-color-adjust: none; }
+}
