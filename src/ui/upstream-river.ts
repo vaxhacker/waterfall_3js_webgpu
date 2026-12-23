@@ -103,12 +103,12 @@ export class UpstreamRiver extends SettingsPanel {
       <summary aria-label="Index of signals and pins" data-tip="LFOs, sidechain, pins and the river's own water">Index</summary>
       <div class="leaf">
         <h2>Index</h2>
-        <section><h3>${linked ? 'Feed' : 'The river’s own water'}</h3>
-          ${(linked ? feed : water).map(([key, label]) => this.ruler(key, label))}
-          <p>${linked ? 'Unlink the river to give it a velocity, turbulence, chop and foam of its own.'
-            : 'These leave the falls alone.'}</p>
+        <section><h3>Feed</h3>
+          ${feed.map(([key, label]) => this.ruler(key, label, linked ? undefined : 'This feeds a linked river. Link it first.'))}
+          <h3>The river’s own water</h3>
+          ${water.map(([key, label]) => this.ruler(key, label, linked ? 'The river shares the waterfall’s water. Unlink it first.' : undefined))}
           <ul>${this.switch('riverEnabled', 'River channel')}${this.switch('riverLinked', 'Link to waterfall')}</ul></section>
-        <section><h3>Signals and pins</h3><ul>${[...shape, ...linked ? feed : water].map(([key, label]) => this.entry(key, label))}</ul></section>
+        <section><h3>Signals and pins</h3><ul>${[...shape, ...feed, ...water].map(([key, label]) => this.entry(key, label))}</ul></section>
       </div>
     </details>`
   }
@@ -119,8 +119,9 @@ export class UpstreamRiver extends SettingsPanel {
   private switch(key: 'riverEnabled' | 'riverLinked', label: string) {
     return this.pins ? html`<li><span>${label}</span>${this.pin(key, label)}</li>` : nothing
   }
-  private ruler(key: Parameter, label: string) {
-    return html`<flow-slider class="ruler" direct compact .param=${key} .label=${label} .value=${this.settings[key]} .sources=${this.settings}></flow-slider>`
+  /** `idle` says why a setting has no effect just now. It stays in the index with its value. */
+  private ruler(key: Parameter, label: string, idle?: string) {
+    return html`<flow-slider class="ruler" ?data-idle=${!!idle} .idleHint=${idle} direct compact .param=${key} .label=${label} .value=${this.settings[key]} .sources=${this.settings}></flow-slider>`
   }
   protected override render() {
     const s = this.live ?? this.settings, on = this.settings.riverEnabled
@@ -135,7 +136,7 @@ export class UpstreamRiver extends SettingsPanel {
       ${this.modes(on)}
       <div class="rulers">${shape.slice(5).map(([key, label]) => this.ruler(key, label))}</div>
       <footer class=${this.settings.riverLinked ? 'shared' : 'own'}>${this.settings.riverLinked
-        ? html`<em>Shared</em>${abroad.map(([key, label]) => this.away(key, label, text(s, key)))}`
+        ? html`<span>Feed ${this.exact('riverSpeed', 'Feed', s)}</span><em>Shared</em>${abroad.map(([key, label]) => this.away(key, label, text(s, key)))}`
         : water.map(([key, label]) => html`<span>${label} ${this.exact(key, label, s)}</span>`)}</footer>
     </article>`
   }

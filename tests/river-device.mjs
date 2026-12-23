@@ -111,13 +111,17 @@ export async function checkRiver(page) {
     const shape = ['meander', 'rapids', 'riverDepth', 'riverGrade', 'riverLength', 'riverRiffles', 'riverShear', 'riverSilt', 'riverWidth']
     const own = ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'], rulers = ['rapids', 'riverRiffles', 'riverShear', 'riverSilt']
     const signals = () => app.evaluate((el) => [...el.shadowRoot.querySelectorAll('parameter-routes')].map((s) => s.param).sort())
-    assert.deepEqual(await sliders(), [...rulers, 'riverSpeed'].sort())
-    assert.deepEqual(await signals(), [...shape, 'riverSpeed'].sort())
+    assert.deepEqual(await sliders(), [...rulers, 'riverSpeed', ...own].sort())
+    assert.deepEqual(await signals(), [...shape, 'riverSpeed', ...own].sort())
+    // Settings that rest in the present link state keep their value and say why.
+    const resting = () => app.evaluate((el) => [...el.shadowRoot.querySelectorAll('flow-slider')].filter((s) => s.shadowRoot.querySelector('input').disabled).map((s) => s.param).sort())
+    assert.deepEqual(await resting(), [...own].sort())
     await app.evaluate((el) => el.shadowRoot.querySelectorAll('.away').forEach((b) => b.click()))
     assert.deepEqual(await view.evaluate((el) => el.opened), ['flow', 'turbulence', 'chop', 'foam'])
     await link.uncheck()
-    assert.deepEqual(await sliders(), [...rulers, ...own].sort())
-    assert.deepEqual(await signals(), [...shape, ...own].sort())
+    assert.deepEqual(await resting(), ['riverSpeed'])
+    const named = await app.locator('precise-value').evaluateAll((all) => [...new Set(all.map((v) => v.param))].sort())
+    assert.deepEqual(named, [...shape, 'riverSpeed', ...own].sort())
     await link.check()
     const index = app.locator('.index'), tab = app.locator('summary')
     await tab.click()
