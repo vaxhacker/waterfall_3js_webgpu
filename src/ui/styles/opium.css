@@ -48,8 +48,8 @@ opium-picture { height: clamp(150px, 31cqi, 300px); }
   background: #211729;
 }
 .life poppy-life { grid-column: 1 / -1; }
-.stage { --aqua: #ff9c88; }
-.stage flow-slider::part(track) {
+[data-param=poppyStage] { --aqua: #ff9c88; }
+[data-param=poppyStage] flow-slider::part(track) {
   position: absolute;
   z-index: 1;
   left: 14px;
@@ -61,7 +61,7 @@ opium-picture { height: clamp(150px, 31cqi, 300px); }
   cursor: ew-resize;
   --desk-thumb: calc(2 * var(--life-inset));
 }
-.stage:focus-within ~ poppy-life { outline: 2px solid #ffd9d0; outline-offset: 2px; border-radius: 6px; }
+[data-param=poppyStage]:has(:focus-visible) ~ poppy-life { outline: 2px solid #ffd9d0; outline-offset: 2px; border-radius: 6px; }
 
 .groups {
   display: grid;
@@ -81,7 +81,9 @@ flow-slider {
   --desk-track: 4px;
   --desk-thumb: 13px;
 }
-flow-slider + flow-slider { display: block; margin-top: 4px; }
+.level + .level { margin-top: 4px; }
+.life .level + .level { margin-top: 0; }
+[data-idle] { opacity: .5; }
 flow-slider::part(label) { font-size: 12.5px; }
 .groups face-picker { margin: 2px 0 6px; }
 output {

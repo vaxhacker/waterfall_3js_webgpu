@@ -1,4 +1,4 @@
-import { html, nothing, type PropertyValues } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import type { CameraRig } from '../sim/camera'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { controls, type Parameter, type Settings } from '../sim/settings'
@@ -35,10 +35,11 @@ export class OpiumStudio extends InstrumentPanel {
     const value = this.live?.[key] ?? this.settings[key]
     const moving = !idle && value !== this.settings[key]
     const reading = displayValue(key, Number(value.toFixed(String(step).split('.')[1]?.length ?? 0)))
-    return this.slider(key, name, moving ? html`<output aria-live="off" aria-label=${'Live ' + name}>→ ${reading}</output>` : undefined, false, idle)
+    return html`<div class="level" data-param=${key} ?data-idle=${!!idle}>${this.slider(key, name, moving
+      ? html`<output aria-live="off" aria-label=${`Live ${name}`}>→ ${reading}</output>` : undefined, false, idle)}</div>`
   }
-  private group(name: string, keys: readonly Parameter[], more: unknown = nothing) {
-    return html`<section aria-label=${name} data-group=${name}><h3>${name}</h3>${more}${keys.map(key => this.level(key))}</section>`
+  private group(name: string, keys: readonly Parameter[]) {
+    return html`<section aria-label=${name} data-group=${name}><h3>${name}</h3>${keys.map(key => this.level(key))}</section>`
   }
   /** Mixing in another poppy starts with a third of the stems. */
   private mix(kind: PoppyKind | typeof none) {
@@ -51,15 +52,14 @@ export class OpiumStudio extends InstrumentPanel {
     return html`<article aria-label="OPIUM">
       <header>
         <h2>${opiumMark}OPIUM</h2>
-        <face-picker frames setting="poppyKind" label="Poppy" .value=${s.poppyKind} .options=${poppySamples.options}
+        <face-picker frames setting="poppyKind" label="Kind of poppy" .value=${s.poppyKind} .options=${poppySamples.options}
           @choose=${(e: CustomEvent<PoppyKind>) => this.tune({ poppyKind: e.detail })}></face-picker>
-        ${this.pin('poppyKind', 'Poppy')}
+        ${this.pin('poppyKind', 'Kind of poppy')}
       </header>
       <opium-picture .watchVideo=${this.watchVideo} .rig=${this.rig} .planted=${!!s.poppies || !!s.routes.poppies}
         @plant=${() => this.tune({ poppies: 60 })}></opium-picture>
       <section class="life" aria-label="Life of the poppy">
-        <div class="stage">${this.level('poppyStage')}</div>
-        <div class="ages">${this.level('poppyAges')}</div>
+        ${this.level('poppyStage')}${this.level('poppyAges')}
         <poppy-life .stage=${live.poppyStage} .mixed=${live.poppyAges} .set=${s.poppyAges}></poppy-life>
       </section>
       <div class="groups">

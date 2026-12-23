@@ -23,7 +23,7 @@ export class PoppyLife extends LitElement {
   private readonly pull = new PressDrag()
 
   private grab(event: PointerEvent, side: -1 | 1) {
-    const start = this.set, width = this.renderRoot.querySelector('.strip')!.clientWidth
+    const start = this.set, width = this.clientWidth
     const change = (value: number) => {
       const mixed = snap(value, 0, 100, 1)
       if (mixed !== this.set) emit(this, 'tune', { poppyAges: mixed })
