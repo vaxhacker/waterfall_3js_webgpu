@@ -12,7 +12,7 @@ import { paintEarth, paintFace, paintMeadow, paintMountains, paintShadow } from 
 import { cascade, paintFalls, paintSection, paintWater } from './river-block-water'
 import styles from './styles/river-block.css'
 import { VisibleMeter } from './visible-meter'
-import { riverFlow, riverVelocity } from '../sim/environment'
+import { riverFlow, riverSurface, riverVelocity } from '../sim/environment'
 
 /** The measurements printed around the block, in the order they are numbered. */
 const measures = [
@@ -26,6 +26,9 @@ const hints: Record<Stop, string> = {
 /** The settings a hand moves here or in another editor to change the plate. */
 const painted = ['riverEnabled', 'riverLinked', 'riverLength', 'meander', 'riverWidth', 'riverGrade', 'riverDepth', 'lip', 'rapids',
   'riverRiffles', 'riverShear', 'riverSilt', 'freeze', 'waterfallShape', 'fallStrength'] as const satisfies readonly (keyof Settings)[]
+/** What the plate shows of a scene. The water is the river's own once it is unlinked. */
+const traits = (s: Settings) => [...painted.map(name => s[name]), ...riverSurface(s)].map(value => typeof value === 'number' ? value.toFixed(3) : value)
+  .concat(riverFlow(s).toFixed(1), riverVelocity(s).toFixed(1)).join()
 /** The scene with one value changed, without copying a thousand others for every look. */
 const trial = (s: Settings, key: Parameter, value: number): Settings => Object.create(s, { [key]: { value } })
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -153,8 +156,7 @@ export class RiverBlock extends LivePicture {
   }
   private lay() {
     const s = this.water
-    const key = [...painted.map(name => typeof s[name] === 'number' ? s[name].toFixed(3) : s[name]), riverFlow(s).toFixed(1),
-      riverVelocity(s).toFixed(1), this.narrow, ...soundBed(s).map(depth => depth.toFixed(1))].join()
+    const key = [traits(s), this.narrow, ...soundBed(s).map(depth => depth.toFixed(1))].join()
     if (key === this.key && this.block) return false
     if (this.key) this.changed = performance.now()
     this.key = key
@@ -165,7 +167,7 @@ export class RiverBlock extends LivePicture {
   private authored = ''
   private rest = 0
   protected override updated() {
-    const hand = painted.map(name => this.settings[name]).join(), now = this.key + hand
+    const hand = traits(this.settings), now = this.key + hand
     if (now === this.seenKey) return
     this.seenKey = now
     // A person's edit is painted at once. Automation gets a new plate a few

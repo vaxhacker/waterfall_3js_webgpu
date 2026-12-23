@@ -1,4 +1,5 @@
 import { riverShoal } from '../sim/channel'
+import { riverSurface } from '../sim/environment'
 import { type Brush, between, clamp, mix, noise, type Point, wash } from './plate-brush'
 import { type Block, stationOf } from './river-block-map'
 import { plants } from './river-block-plants'
@@ -10,9 +11,12 @@ const stones = [[.67, .19, 2], [1.04, .25, 3], [1.39, .85, 2], [1.5, .2, 5], [1.
 
 /** The river from above: colour, bank shade, current, riffles and wakes.
  * `more` thins the strokes while something is being dragged. */
-export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: number) {
+export function* paintWater(b: Brush, { s, speed, river, at, reach }: Block, more: number) {
   const { c, reseed, rnd, rand, choose, lin, shape, line, segment, dot, soft, clip } = b
   const rough = s.rapids * 1.33, riffle = s.riverRiffles, drag = s.riverShear
+  // As in falls.wgsl, rapids carry the eddies and the chop, and still water has no white. A river that is off shows a flowing one.
+  const [turbulence, chop, foam] = riverSurface(s), current = s.riverEnabled ? clamp(Math.abs(speed)) : 1
+  const milk = foam / .85 * current, eddy = .007 + .028 * turbulence * s.rapids, wave = chop * s.rapids * current
   reseed(6047)
   shape(river, lin(211, 58, 230, 304, '#76a8a0', '#399eac', '#58bcb8', '#137885', '#5ec1be', '#168d99'), '#334d40', 1.2)
   clip(river)
@@ -49,14 +53,16 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
   for (let i = 0; i < 1530 * more; i++) {
     const t = rand(.05, 4), side = rand(-1, 1), v = .5 + side * .5 * (1 - drag * .3 * rnd())
     const length = rand(.008, .175) * (i < 60 ? 3 : 1) * (1 - drag * .6 * Math.abs(side))
-    line(reach(t, t + length, v, 8, 0, rand(-.014, .014) * (1 + drag)),
+    line(reach(t, t + length, v, 8, 0, rand(-eddy, eddy) * (1 + drag)),
       choose(['#fcfff1a0', '#d6faff8f', '#cefff9bd', '#84d7d781', '#0c4e676e', '#0a506e8d', '#cbfff494']),
       rand(.25, 1.03) * clamp(.42 + t * .25))
     if (i % 200 === 199) yield
   }
-  for (let i = 0; i < 810 * more; i++) {
-    const t = rand(.12, 4), [x, y] = at(t, rnd()), l = rand(.6, 5) * clamp(t)
-    segment(x - l * .4, y, x + l, y + rand(-.55, .55), choose(['#fffed6a1', '#e1fffe8a', '#e6fff9a1', '#0c546d87']), rand(.3, .82))
+  // Chop lifts the ripples into crests.
+  for (let i = 0; i < (650 + 640 * wave) * more; i++) {
+    const t = rand(.12, 4), [x, y] = at(t, rnd()), l = rand(.6, 5) * clamp(t), peak = Math.min(1.5, wave) * l * .4, tip = rand(-.55, .55)
+    line(Array.from({ length: 7 }, (_, k) => [x + l * (.233 * k - .4), y + tip * k / 6 - peak * Math.sin(Math.PI * k / 6)]),
+      choose(['#fffed6a1', '#e1fffe8a', '#e6fff9a1', '#0c546d87']), rand(.3, .82) * (1 + .4 * peak))
   }
   yield
   // Mud colours the current as well as the water under it.
@@ -65,10 +71,10 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
     shape(river, '#8f6b41')
     c.globalAlpha = 1
   }
-  // Rapids streak the whole river white along the current.
-  for (let i = 0; i < 1500 * s.rapids ** 1.5 * more; i++) {
+  // Rapids streak the whole river white along the current, and more so in turbulent water.
+  for (let i = 0; i < 1500 * s.rapids ** 1.5 * milk * (.7 + .3 * turbulence) * more; i++) {
     const t = rand(.03, 3.96), v = rand(.03, .97)
-    line(reach(t, t + rand(.015, .11), v, 6, 0, rand(-.012, .012)), choose(['#ffffffd9', '#f4fffbc4', '#e2fff9b0']), rand(.4, 1.9) * clamp(.42 + t * .25))
+    line(reach(t, t + rand(.015, .11), v, 6, 0, rand(-eddy, eddy)), choose(['#ffffffd9', '#f4fffbc4', '#e2fff9b0']), rand(.4, 1.9) * clamp(.42 + t * .25))
     if (i % 300 === 299) yield
   }
   // Riffles break over the same bars as in the scene, whiter in rough water.
@@ -77,7 +83,7 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
     if (rnd() > height * 1.5) continue
     const wide = rand(.02, .075), bow = rand(.004, .02), size = clamp(.42 + t * .25)
     line(Array.from({ length: 5 }, (_, k) => at(Math.min(4, t + Math.sin(Math.PI * k / 4) * bow), Math.min(1, v + wide * k / 4))),
-      choose(rnd() < .3 + s.rapids ? ['#ffffffe0', '#f6fffbd0'] : ['#c9f3e4a8', '#d9e8bd90']), rand(.5, 2.1) * size)
+      choose(rnd() < (.3 + s.rapids) * milk ? ['#ffffffe0', '#f6fffbd0'] : ['#c9f3e4a8', '#d9e8bd90']), rand(.5, 2.1) * size)
     if (i % 600 === 599) yield
   }
   const { boulder } = plants(b)
@@ -86,11 +92,11 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
     const r = size * rough, [x, y] = at(t, v)
     if (r < .35) continue
     soft(x, y, r * 2.4, r * 1.2, '#052b33ee')
-    for (const side of [-1, 1]) for (let j = 0; j < 7 * more; j++) {
+    for (const side of [-1, 1]) for (let j = 0; j < (4 + 3 * milk) * more; j++) {
       const offset = side * r / (t < 2 ? 54 : 97) * rand(.57, 1.54)
       line(reach(t - .014, t + rand(.034, .14), v + offset, 10, 0, side * rand(-.03, .02)), j < 4 ? '#17393d7a' : '#fffff7d4', rand(.39, 1.24))
     }
-    for (let j = 0; j < 52 * Math.min(1.5, rough) * more; j++) {
+    for (let j = 0; j < 52 * Math.min(1.5, rough) * milk * more; j++) {
       const [px, py] = at(t + rand(-.012, .15) * rnd(), v + rand(-.102, .102) * rnd())
       dot(px, py, rand(.22, 1.37), choose(['#fbfffbc4', '#c3fffdad', '#fffdf2c2']), rand(.2, .7))
     }
@@ -99,7 +105,7 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
   }
   yield
   line(river, '#b8eee4b3', 1.3)
-  for (let i = 0; i < 110 * more; i++) {
+  for (let i = 0; i < 110 * milk * more; i++) {
     const t = rand(0, 4), v = rnd() < .5 ? rand(.003, .045) : rand(.955, 1)
     line(reach(t, t + rand(.012, .14), v, 10, .21), '#ebfff4cd', rand(.32, 1.5))
   }
