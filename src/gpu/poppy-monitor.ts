@@ -147,7 +147,7 @@ export class PoppyMonitor {
       pass.setPipeline(frame.pipeline)
       if (close) {
         // The scene aims the same list again before its next frame.
-        bed.aim('camera', frame.s, vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 3)
+        bed.aim('camera', frame.s, vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 3, near)
         bed.draw(pass, 'camera', frame.s.poppyDew > 0)
         frame.world(pass, vp)
       } else bed.draw(pass, 'all', frame.s.poppyDew > 0, 2)

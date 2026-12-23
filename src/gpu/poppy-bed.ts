@@ -1,4 +1,4 @@
-import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
+import { Frustum, Sphere, Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4 } from 'three'
 import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
@@ -157,6 +157,7 @@ export class PoppyBed {
   private grown = ''
   private readonly frustum = new Frustum()
   private readonly sphere = new Sphere()
+  private readonly head = new Vector4()
   stems: readonly Stem[] = []
   /** Changes whenever the shadow of a still plant would. */
   revision = 0
@@ -205,8 +206,9 @@ export class PoppyBed {
     this.sort('all', stems.map((stem) => ({ stem, level: 0, far: 0 })))
   }
   /** Choose the stems in sight and how finely to draw each, nearest first.
-   * `pixels` is how many a metre covers at a distance of one metre. */
-  aim(view: 'camera' | 'mirror', s: Settings, vp: Matrix4, eye: Vector3, pixels: number, finest: number) {
+   * `pixels` is how many a metre covers at a distance of one metre. A picture
+   * may cut away what is nearer than `near`. */
+  aim(view: 'camera' | 'mirror', s: Settings, vp: Matrix4, eye: Vector3, pixels: number, finest: number, near = 0) {
     const cull = linearProjection(s), mirror = view === 'mirror'
     if (cull) {
       this.frustum.setFromProjectionMatrix(vp, WebGPUCoordinateSystem)
@@ -228,7 +230,12 @@ export class PoppyBed {
     // The finest mesh is for the few stems that fill the frame.
     let specimens = 0
     for (const one of chosen) if (one.level === 3 && ++specimens > 6) one.level = 2
-    this.sort(view, chosen)
+    this.sort(view, near ? chosen.filter(({ stem }) => !this.bare(stem, vp, near)) : chosen)
+  }
+  /** The cut takes the flower off this stem, and none of the flower is in sight. */
+  private bare(stem: Stem, vp: Matrix4, near: number) {
+    const { x, y, w } = this.head.set(...headOf(stem), 1).applyMatrix4(vp)
+    return w < near && (Math.max(Math.abs(x), Math.abs(y)) > w || w + .08 * stem.scale < near)
   }
   private sort(view: PoppyView, chosen: { stem: Stem; level: number; far: number }[]) {
     const order: Shape[] = ['bud', 'flower', 'full flower', 'pod'], runs: Run[] = []
