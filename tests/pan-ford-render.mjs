@@ -38,6 +38,7 @@ try {
   await checkRepeats(page)
   await checkEndings(page)
   await checkDecks(page)
+  await checkMaster(page)
   await checkLimit(page)
   assert.deepEqual(errors, [])
 } finally {
@@ -286,6 +287,24 @@ async function checkDecks(page) {
   console.log('Echo of the scene a morph is leaving, dB:', JSON.stringify(rows))
   assert.ok(rows.ringing > -70, `heard: ${rows.ringing}`)
   assert.ok(rows.stopped < rows.ringing - 60, `stopped: ${rows.stopped}`)
+}
+
+/** Master Tape and EQ shape the bass and its echo as they do the rest. */
+async function checkMaster(page) {
+  const rows = await page.evaluate(async () => {
+    const { scenes: { quiet, preset }, play, level } = window
+    const start = preset('Slow ford', { audioPanFordHum: 0 }), trim = { audioEqTrim: -12 }
+    const run = async (scene, plan = []) => {
+      const { ears } = await play(9, scene, plan)
+      return [level(ears, 0.5, 3), level(ears, 6, 9)]
+    }
+    const off = [4, 'set', { audioPanFord: 0 }]
+    return { flat: await run(start, [off]), cut: await run({ ...start, ...trim }, [off]),
+      tour: await run({ ...quiet, ...trim }, [[0.2, 'go', { ...start, ...trim }, 'Cut', 0]]), plain: await run(quiet, [[0.2, 'go', start, 'Cut', 0]]) }
+  })
+  console.log('Bass and echo, flat and with Master EQ 12 dB down, dB:', JSON.stringify(rows))
+  for (const [flat, cut] of [[rows.flat, rows.cut], [rows.plain, rows.tour]])
+    for (const i of [0, 1]) assert.ok(Math.abs(flat[i] - cut[i] - 12) < 0.5, `${flat[i]} dB flat, ${cut[i]} with the EQ`)
 }
 
 async function checkEndings(page) {
