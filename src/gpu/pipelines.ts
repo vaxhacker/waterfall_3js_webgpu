@@ -32,11 +32,13 @@ import hempShader from './hemp.wgsl'
 import treeRootShader from './tree-roots.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
+import whiteWater from './white-water.wgsl'
 import rainbowShader from './rainbow.wgsl'
 import silverShader from './silver.wgsl'
 import waterLightShader from './water-light.wgsl'
 import nappeShader from './nappe.wgsl'
 import realFoot from './real-foot.wgsl'
+import realShape from './real-shape.wgsl'
 import reliefShader from './reliefs.wgsl'
 import terraceShader from './terraces.wgsl'
 import foundryShader from './foundry.wgsl'
@@ -172,7 +174,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, treeRootShader, shiftShader,
     ),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, firShader, marine, motes, practicals,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.

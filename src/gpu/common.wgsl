@@ -269,6 +269,8 @@ struct Globals {
   dose:vec4f, // final A, B, C and D shares, or all zero on the original A/B path
   realLand:vec4f, // landing line, suggested height in metres, shed mist, rising plume
   realMist:vec4f, // puffs, drop glow, two words of the feed over the last 12 s
+  realBody:vec4f, // white water, trapped air, fold shading, strand growth
+  realClump:vec4f, // open columns, falling clumps, clump size, 0
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -398,6 +400,22 @@ fn poolSwell(p:vec2f)->vec3f {
 }
 fn openWater()->f32 {
   return ingredientShare(0.)*(1.-smoothstep(.04,.94,g.ice.x));
+}
+// Water that starts to freeze soon stops falling in clumps and foam, so ice
+// keeps its own look.
+fn whiteIce()->f32{return smoothstep(0.,.3,g.ice.x);}
+// How far the white water light replaces the older one: running water in the
+// photographic looks. Stylised looks keep their own.
+fn whiteLight()->f32{
+  let photo=g.style.x==3.||g.style.x==4.;
+  return select(0.,g.realBody.x*(1.-whiteIce()),photo);
+}
+// White water returns every colour alike. The cyan of the day sky and the
+// orange of a low sun are far stronger here than in real ones, so foam lit
+// by them takes only a part. At night the colour carries the mood.
+fn paleLight(c:vec3f)->vec3f{
+  let night=g.scene.y>1.5;
+  return mix(vec3f(dot(c,vec3f(.2126,.7152,.0722))),c,select(.3,.65,night));
 }
 // Liquid methane also makes a bow. Keep this optical fraction separate
 // from the water-specific foam, spray force and ice simulation.

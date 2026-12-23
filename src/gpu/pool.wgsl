@@ -813,6 +813,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
     foam=max(foam,drift*openWater()*sat(g.fx.y*2.));
     white+=drift*(.56*skyTint()+.081*lightColor());
   }
+  // Foam takes the same pale light as the falls that feed it.
+  let pale=whiteLight()*water;
+  if(pale>0.){white=mix(white,paleLight(white),pale);}
   let line=footLine();
   if(line>0.){
     let foot=footPool(white,foam,line,delta*vec2f(1.,g.impactAxis.z),v.roller.xy,lane.y,churn,.62*turbulence+.38*grainFoam,n,l);
