@@ -65,7 +65,9 @@
   inset:0;
   box-shadow:0 0 0 2px #03090d,inset 0 0 0 1px #ffffff60,inset 0 0 8px #0407089c;
 }
-.aim:focus-visible .glass-body::before {outline:2px solid var(--aqua);outline-offset:1px}
+@media (forced-colors: active) {
+  .aim:focus-visible .glass-body::before { outline:2px solid var(--aqua); outline-offset:1px; }
+}
 .glass-body[data-square] {border-radius:12px}
 canvas {
   display:block;

@@ -48,7 +48,7 @@ import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
 import { simulationEntry, takenOver } from './ui/simulation-entry'
-import { explain, spotlight } from './ui/setting-spotlight'
+import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
 import { AchievementWatch } from './achievements/watch'
@@ -1324,9 +1324,14 @@ export class CascadeLab extends LitElement {
     // clearing an unrelated notice that has arrived in the meantime.
     this.dismissHint(this.guidance)
     this.guidance = ''
-    this.fromExplorer = this.explorerOpen && !this.panelFront && this.foreground === 'explorer'
+    const fromExplorer = this.fromExplorer = this.explorerOpen && !this.panelFront && this.foreground === 'explorer'
     return this.jumps.run(place, async (current) => {
-      await go(current)
+      ringJump(fromExplorer)
+      try {
+        await go(current)
+      } finally {
+        if (current()) ringJump(false)
+      }
       // The editor may have arrived since and made the window taller.
       if (current()) this.clearExplorer(this.renderRoot.querySelector<StudioWindow>('studio-window#' + place))
     })

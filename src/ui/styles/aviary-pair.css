@@ -36,7 +36,6 @@ canvas {
   outline-offset: -4px;
 }
 .stage:active { cursor: grabbing; }
-.stage:focus-visible { outline-color: white; }
 .stage * { pointer-events: none; }
 .rail {
   --bird: clamp(30px, 7.4cqi, 66px);
@@ -120,9 +119,7 @@ canvas {
   transform: translate(-50%, -50%) rotate(45deg);
   box-shadow: 0 0 0 2px #102723;
 }
-.stage:is(:hover, :focus-visible) .center {
-  box-shadow: 0 0 0 2px #102723, 0 0 9px 3px #fbffb2;
-}
+.stage:hover .center { box-shadow: 0 0 0 2px #102723, 0 0 9px 3px #fbffb2; }
 .keys {
   bottom: 5px;
   left: 50%;

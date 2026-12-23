@@ -97,10 +97,6 @@ button[aria-selected='true'] {
     3px 3px 4px #0006;
   font-weight: 700;
 }
-button:focus-visible {
-  outline: 1px dotted #000;
-  outline-offset: -4px;
-}
 small {
   color: inherit;
   font-size: 12px;

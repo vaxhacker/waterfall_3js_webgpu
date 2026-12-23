@@ -153,9 +153,8 @@ strong {
   touch-action:none;
   cursor:ns-resize;
 }
-.plot:has(:focus-visible) {
-  outline:2px solid var(--aqua);
-  outline-offset:3px;
+@media (forced-colors: active) {
+  .plot:has(:focus-visible) { outline:2px solid var(--aqua); outline-offset:3px; }
 }
 .plot:hover .ruler i,.plot:focus-within .ruler i { filter:brightness(1.35); }
 .ticks {

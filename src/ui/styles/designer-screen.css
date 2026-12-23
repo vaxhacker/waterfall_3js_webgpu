@@ -59,10 +59,6 @@ canvas {
 [role='slider']:has(.xy) {
   cursor: move;
 }
-[role='slider']:focus-visible {
-  outline: 2px solid white;
-  border-radius: 50%;
-}
 span {
   position: absolute;
   padding: 5px;
@@ -143,10 +139,6 @@ canvas:active {
 canvas[data-probing] {
   cursor: crosshair;
 }
-canvas:focus-visible {
-  outline: 2px solid white;
-  outline-offset: -4px;
-}
 aside {
   position: absolute;
   right: 15px;
@@ -165,9 +157,6 @@ button {
   width: 28px;
   height: 28px;
   cursor: pointer;
-}
-button:focus-visible {
-  outline: 2px solid white;
 }
 button:hover {
   color: white;

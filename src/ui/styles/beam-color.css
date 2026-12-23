@@ -65,7 +65,6 @@ b, .source { color: var(--lamp); text-transform: capitalize; font-weight: 700; }
     conic-gradient(#ff233d, #ff9118, #fff439, #92ff51, #38f276, #16f7ad, #3ce9ff, #438aff, #5242ff, #9336ff, #ff3cf6, #ff3484, #ff233d);
   box-shadow: 0 0 0 2px #06091c, inset 0 1px 2px #fff5, inset 0 -1px 3px #0006;
 }
-.wheel:focus-visible { outline: 2px solid white; }
 .index {
   position: absolute;
   inset: 2px;

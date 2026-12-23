@@ -172,7 +172,7 @@ try {
   assert.ok(await inspector.evaluate((el) => el.settings.flow > window.model.defaults.flow))
   await inspector.evaluate((el) => (el.settings = { ...window.model.defaults, flow: 6.11, spray: 0.345 }))
   // The slider shares compiled CSS across instances, while each shadow root
-  // still inherits its scene color and provides a keyboard focus ring.
+  // still inherits its scene color. Nothing gets a border from the focus.
   const sliders = inspector.locator('flow-slider')
   assert.ok(
     await sliders.evaluateAll(([a, b]) => {
@@ -185,7 +185,8 @@ try {
   const mapButton = button('Map LFO · Flow rate')
   await page.keyboard.press('Tab')
   await mapButton.focus()
-  assert.equal(await mapButton.evaluate((el) => getComputedStyle(el).outlineStyle), 'solid')
+  assert.ok(await mapButton.evaluate((el) => el.matches(':focus-visible')))
+  assert.equal(await mapButton.evaluate((el) => getComputedStyle(el).outlineStyle), 'none')
   assert.equal(
     await sliders
       .first()
