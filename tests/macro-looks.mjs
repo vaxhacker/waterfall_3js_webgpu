@@ -22,7 +22,6 @@ export async function checkMacroLooks(page) {
     rack.scene = 'Hidden Sanctuary'
     window.dress = (macroLook, more = {}) => {
       rack.settings = rack.base = { ...window.model.preset(window.model.presets.findIndex((p) => p.name === rack.scene)), macroLook, ...more }
-      win.face = macroLook?.wallpaper ?? window.model.schemes[0].wallpaper
       return rack.updateComplete
     }
     window.patches = []
@@ -73,6 +72,13 @@ async function everyLook(page, rack) {
     const apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5
     const win = panel.closest('studio-window'), body = win.shadowRoot.querySelector('#content')
     const picker = panel.shadowRoot.querySelector('macro-look-picker'), draw = picker.performUpdate
+    // Every wallpaper hangs in the window that all other panels have.
+    const frame = () => ['.glass', 'header', 'h2', 'button.square', '#content'].map((part) => {
+      const { font, color, background, border, borderRadius, boxShadow } = getComputedStyle(win.shadowRoot.querySelector(part))
+      return JSON.stringify([part, font, color, background, border, borderRadius, boxShadow])
+    }).join()
+    await dress(schemes.at(-1))
+    const ordinary = frame()
     let drawn = 0
     picker.performUpdate = function () { ++drawn; return draw.call(this) }
     for (const scheme of schemes) for (const label of new Set([scheme.label, 'Masking tape'])) {
@@ -83,6 +89,7 @@ async function everyLook(page, rack) {
       if (sliders.length !== slots.filter((slot) => slot.targets.length).length) out.push(`${name}: ${sliders.length} controls`)
       const surface = root.querySelector('panel-surface')
       if (surface.kind !== wallpaper) out.push(`${name}: on ${surface.kind}`)
+      if (frame() !== ordinary) out.push(`${name}: the window has a frame of its own`)
       if (label === 'Plain') {
         if (sliders.some((slider) => slider.hasAttribute('dressed'))) out.push('Plain is dressed')
         continue

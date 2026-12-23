@@ -104,7 +104,8 @@ h3::after {
   opacity: .3;
 }
 
-/* On an instrument, everything in the window is one faceplate. */
+/* A wallpaper reaches the frame of the window. */
+:host([floating]) panel-surface:not([kind='Plain']) { margin: -12px -15px -14px; }
 panel-surface:not([kind='Plain']) {
   grid-column: 1 / -1;
   display: grid;
