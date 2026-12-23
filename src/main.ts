@@ -1251,6 +1251,8 @@ export class CascadeLab extends LitElement {
       if (device && await device.reveal(field)) return
       const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
       if (beam && await beam.reveal(field)) return
+      const ripplez = view.shadowRoot?.querySelector<import('./ui/ripplez').RipplezStudio>('ripplez-studio')
+      if (ripplez && await ripplez.reveal(field)) return
       // The windows edit the active A/B side, so its own switches decide
       // which control stands in for a setting that is out of play.
       const { focus, hint } = instrumentEntry(field, this.editable)
