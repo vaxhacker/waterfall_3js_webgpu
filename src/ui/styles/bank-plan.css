@@ -1,0 +1,5 @@
+:host { display: block; min-width: 0; }
+button { display: block; width: 100%; padding: 0; border: 0; border-radius: 8px; background: none; cursor: move; touch-action: none; }
+svg { display: block; width: 100%; height: var(--plan-height, 88px); }
+text { font-size: 14px; fill: #ffe1ad; }
+[hidden] { display: none; }

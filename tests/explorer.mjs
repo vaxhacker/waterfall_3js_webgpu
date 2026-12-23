@@ -519,7 +519,8 @@ async function everySettingIsReachable(page) {
   })
   assert.deepEqual(result.lost, [])
   assert.equal(result.edits, 0, 'looking around changed the scene')
-  assert.ok(result.all >= 1171, `${result.all} settings live in the Simulation panel`)
+  // The 58 particle settings live in DRYFT.
+  assert.ok(result.all >= 1113, `${result.all} settings live in the Simulation panel`)
   return result
 }
 
