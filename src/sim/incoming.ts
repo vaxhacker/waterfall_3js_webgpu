@@ -9,8 +9,18 @@ export type Incoming =
   | { kind: 'json' }
   | { kind: 'unknown' }
 
+// Punctuation around a link in a sentence. Counted from each end: a pattern
+// tied to the end of the text takes forever on thousands of brackets.
+function bare(word: string) {
+  let start = 0
+  let end = word.length
+  while (start < end && '<("\'“'.includes(word[start]!)) start++
+  while (end > start && '>)"\'”.,;:!?'.includes(word[end - 1]!)) end--
+  return word.slice(start, end)
+}
+
 function readAddress(word: string): Incoming | undefined {
-  const gist = parseGist(word)
+  const gist = /gist\.github/i.test(word) ? parseGist(word) : undefined
   if (gist) return { kind: 'gist', gist }
   // Which site a link was made on does not matter. Everything it holds is
   // after the #, and that is all this reads.
@@ -27,8 +37,7 @@ export function recognise(text: string): Incoming {
   if (/^[{[]/.test(start)) return { kind: 'json' }
   const words = start.slice(0, 100_000).split(/\s+/)
   for (const word of words) {
-    // A link copied out of a sentence brings its punctuation along.
-    const found = readAddress(word.replace(/^[<("'“]+|[>)"'”.,;:!?]+$/g, ''))
+    const found = readAddress(bare(word))
     if (found) return found
   }
   const [id = '', ...rest] = words.filter(Boolean)

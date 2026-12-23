@@ -1,0 +1,336 @@
+import assert from 'node:assert/strict'
+
+/** Drive the whole face against a running simulation. The tubes, the gauge,
+ * the handles on the picture and the open console must tell one story, and
+ * the console must never leave its place under the picture. */
+export async function checkDryft(page) {
+  const viewport = page.viewportSize()
+  await page.setViewportSize({ width: 1140, height: 900 })
+  const app = page.locator('#dryft-test'), station = app.locator('dryft-station')
+  const button = (name, root = app) => root.getByRole('button', { name, exact: true })
+  const slider = (name, root = app) => root.getByRole('slider', { name, exact: true })
+  const set = values => app.evaluate((el, values) => el.set(values), values)
+  const read = (...keys) => app.evaluate((el, keys) => keys.map(key => el.settings[key]), keys)
+  const take = () => app.evaluate(el => el.events.splice(0))
+  const settle = () => app.evaluate(async el => {
+    await el.updateComplete
+    await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+    await Promise.all(el.shadowRoot.getAnimations({ subtree: true }).map(a => a.finished.catch(() => {})))
+  })
+  const tube = id => app.locator(`glass-tube[data-layer=${id}]`)
+  const grip = id => app.locator(`picture-grip[data-grip=${id}]`)
+  const live = async id => Number((await tube(id).getByRole('slider').getAttribute('aria-valuetext')).match(/, (\d+) live/)[1])
+  const drag = async (target, dx, dy) => {
+    const box = await target.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx / 2, y + dy / 2)
+    await page.mouse.move(x + dx, y + dy)
+    await page.mouse.up()
+    await settle()
+    return { x: x + dx, y: y + dy }
+  }
+  const centre = async target => { const box = await target.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 } }
+  await page.evaluate(() => {
+    const { defaults, applyPatch, updateWindowStyle, Simulation, CameraRig } = window.model
+    const el = document.createElement('dryft-studio'), sim = new Simulation(), rig = new CameraRig()
+    Object.assign(el, {
+      id: 'dryft-test', sim, pins: [], events: [], log: { attached: 0, released: 0 }, camera: rig.camera,
+      readTime: () => sim.time, readQuench: () => sim.quench, readTransit: () => sim.transit,
+      watchVideo: (_, view) => { el.log.attached++; el.sceneView = view; return () => { el.log.released++ } },
+    })
+    el.style.cssText = 'position: fixed; top: 0; left: 0; width: 1100px; z-index: 9999; --dryft-room: 720px'
+    el.set = patch => {
+      el.settings = el.live = applyPatch(el.settings ?? defaults, patch)
+      updateWindowStyle(el.style, el.settings)
+    }
+    el.run = seconds => { for (let t = 0; t < seconds; t += .1) sim.advance(.1, el.live) }
+    el.look = turn => {
+      rig.camera.aspect = 1.6
+      rig.camera.position.set(-.72 + 17 * Math.sin(turn), 5.2, 17 * Math.cos(turn))
+      rig.camera.lookAt(-.72, 2.6, 0)
+      rig.camera.updateProjectionMatrix()
+      rig.camera.updateMatrixWorld()
+      el.sceneView?.drawn()
+    }
+    el.look(0)
+    for (const type of ['tune', 'map-lfo', 'route-amount', 'pin-setting', 'open-apps', 'open-section', 'open-instrument', 'hearth-action'])
+      el.addEventListener(type, ({ detail }) => {
+        el.events.push([type, detail])
+        if (type === 'tune') el.set(detail)
+        if (type === 'map-lfo') el.set({ routes: { ...el.settings.routes, [detail.key]: (el.settings.routes[detail.key] ?? 0) ^ detail.bit } })
+        if (type === 'pin-setting') el.pins = el.pins.includes(detail) ? el.pins.filter(key => key !== detail) : [...el.pins, detail]
+      })
+    el.set({ groundFog: 80, impactMist: 120, ash: 300, fire: true, fireAsh: 100, cinders: 200, flow: 15, wind: .5, surge: 0, flutter: 0 })
+    el.run(8)
+    document.body.append(el)
+  })
+  try {
+    await tube('fog').waitFor()
+    await settle()
+    const glass = await app.locator('dryft-picture').boundingBox()
+    /** Nothing but the picture's own parts lies over it. */
+    const covered = () => app.evaluate(el => {
+      const pane = el.shadowRoot.querySelector('dryft-picture'), box = pane.getBoundingClientRect(), over = new Set()
+      for (let i = 1; i < 12; i++) for (let j = 1; j < 8; j++) {
+        const hit = el.shadowRoot.elementFromPoint(box.x + box.width * i / 12, box.y + box.height * j / 8)
+        if (hit !== pane) over.add(hit?.localName ?? 'outside')
+      }
+      if (document.querySelector(':popover-open')) over.add('popover')
+      return [...over]
+    })
+
+    // Opening every page of the console and looking around writes nothing.
+    const stored = await app.evaluate(el => JSON.stringify(el.settings))
+    const pages = { fog: 3, mist: 3, ash: 1, fireAsh: 2, embers: 2, pollen: 1, flies: 1, glitter: 4 }
+    for (const [id, count] of Object.entries(pages)) {
+      await tube(id).getByRole('slider').click()
+      await settle()
+      assert.equal(await tube(id).getByRole('slider').getAttribute('aria-expanded'), 'true')
+      assert.equal(await station.locator('nav button').count(), count > 1 ? count : 0, id)
+      for (let i = 0; i < count; i++) {
+        if (count > 1) await station.locator('nav button').nth(i).click()
+        assert.ok(await station.locator('brass-regulator').count() > 0, `${id} page ${i}`)
+        assert.deepEqual(await covered(), [], `${id} page ${i}`)
+        assert.ok(await app.locator('maker-plate').isVisible())
+      }
+    }
+    await button('Mixer', station).click()
+    await settle()
+    assert.equal(await station.count(), 0)
+    for (const name of ['Presets', 'Engine settings']) {
+      await button(name).click()
+      await settle()
+      assert.deepEqual(await covered(), [], name)
+      assert.ok(await app.locator('maker-plate').isVisible())
+    }
+    for (const name of ['Sources', 'Explorer', 'Air']) await button(name, station).click()
+    await page.keyboard.press('Escape')
+    await settle()
+    assert.equal(await station.count(), 0, 'Escape goes back')
+    assert.deepEqual(await take(), [])
+    assert.equal(await app.evaluate(el => JSON.stringify(el.settings)), stored)
+
+    // The same tube, a press on the picture and Escape all lead back.
+    for (const leave of [() => tube('mist').getByRole('slider').click(), () => page.mouse.click(glass.x + glass.width * .5, glass.y + 40), () => page.keyboard.press('Escape')]) {
+      await tube('mist').getByRole('slider').click()
+      await settle()
+      assert.equal(await station.count(), 1)
+      await leave()
+      await settle()
+      assert.equal(await station.count(), 0)
+    }
+
+    // The gauge is the sum of the tubes.
+    let total = 0
+    for (const id of Object.keys(pages)) total += await live(id)
+    assert.equal(Number(await app.getByRole('meter', { name: 'Particles aloft' }).getAttribute('aria-valuenow')), total)
+    assert.ok(total > 500)
+
+    // A tube sets only its amount. A press alone does not.
+    await drag(tube('fog'), 0, -20)
+    let events = await take()
+    assert.ok((await read('groundFog'))[0] > 80)
+    assert.ok(events.length && events.every(([type, patch]) => type === 'tune' && Object.keys(patch).join() === 'groundFog'))
+    assert.equal(await station.count(), 0, 'a drag is not a press')
+    await slider('Ground fog amount').press('ArrowDown')
+    const [amount] = await read('groundFog')
+    assert.equal(await app.locator('.channel').first().locator('.set').innerText(), String(amount))
+
+    // Handles land where they are dropped, seen from two sides.
+    for (const turn of [0, .5]) {
+      await app.evaluate((el, turn) => el.look(turn), turn)
+      await settle()
+      for (const [id, dx, dy, keys] of [['bank', 44, 12, 'fogX,fogZ'], ['right', 24, 0, 'fogRadius'], ['plume', 0, -24, 'mistFan,mistRise'], ['spark', 14, -20, 'emberSpread,emberLift']]) {
+        await take()
+        const to = await drag(grip(id), dx, dy), at = await centre(grip(id))
+        assert.ok(Math.hypot(at.x - to.x, at.y - to.y) < 9, `${id} from ${turn}: ${JSON.stringify([at, to])}`)
+        assert.ok((await take()).every(([type, patch]) => type === 'tune' && keys.includes(Object.keys(patch).join())), id)
+      }
+    }
+    await app.evaluate(el => el.look(0))
+    // Escape during a drag puts the start back.
+    const held = await read('fogX', 'fogZ'), at = await centre(grip('bank'))
+    await page.mouse.move(at.x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(at.x + 60, at.y + 10, { steps: 4 })
+    assert.notDeepEqual(await read('fogX', 'fogZ'), held)
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.deepEqual(await read('fogX', 'fogZ'), held)
+
+    // Pressing a handle opens its layer with that setting in hand.
+    await settle()
+    await grip('plume').getByRole('button').click()
+    await settle()
+    assert.equal(await button('Decrease Mist lift', station).count(), 1)
+    const [lift] = await read('mistRise')
+    await button('Increase Mist lift', station).click()
+    assert.ok((await read('mistRise'))[0] > lift)
+    // The drawn part, the value and the keys edit the one setting.
+    await drag(slider('Mist fan', station), 0, -12)
+    const [fan] = await read('mistFan')
+    await slider('Mist fan', station).press('ArrowUp')
+    assert.ok((await read('mistFan'))[0] > fan)
+    await button('Edit value · Mist fan', station).click()
+    await station.getByRole('textbox').fill('1.25')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await read('mistFan'), [1.25])
+    assert.equal(await station.count(), 1, 'Enter stays in the console')
+
+    // Mapping, amount and pin belong to the setting in hand.
+    await take()
+    await button('LFO B · Mist fan', station).click()
+    await button('Pin Mist fan', station).click()
+    assert.deepEqual(await take(), [['map-lfo', { key: 'mistFan', bit: 2 }], ['pin-setting', 'mistFan']])
+    await settle()
+    assert.equal(await button('Unpin Mist fan', station).getAttribute('aria-pressed'), 'true')
+    await button('Amount and range · Mist fan', station).click()
+    await settle()
+    await station.getByRole('slider', { name: 'LFO B amount · Mist fan' }).fill('40')
+    assert.deepEqual((await take()).at(-1), ['route-amount', { key: 'mistFan', bit: 2, amount: .4 }])
+    assert.deepEqual(await covered(), [])
+    await page.keyboard.press('Escape')
+    await settle()
+    assert.equal(await station.locator('socket-row').count(), 1, 'Escape leaves the amount first')
+    await page.keyboard.press('Escape')
+    await settle()
+
+    // Stop the falls. Only the mist goes, and the reason opens its control.
+    await set({ flow: 0 })
+    await settle()
+    assert.deepEqual([await live('mist'), await live('fog')], [0, amount])
+    assert.equal(await tube('mist').getByRole('slider').getAttribute('aria-valuenow'), '120')
+    await tube('mist').getByRole('slider').click()
+    await settle()
+    await take()
+    await button('0 live · Falls stopped').click()
+    assert.deepEqual(await take(), [['open-apps', 'flow']])
+    await set({ flow: 15 })
+
+    // The sources are the scene's own. Back returns to the layer.
+    await button('Waterfall', station).click()
+    await settle()
+    const lever = name => station.getByRole('switch', { name, exact: true })
+    await lever('Waterfall').click()
+    assert.deepEqual(await take(), [['tune', { freeze: 100 }]])
+    await lever('Waterfall').click()
+    assert.deepEqual(await take(), [['tune', { freeze: 0 }]])
+    await lever('Campfire').click()
+    assert.deepEqual(await take(), [['tune', { fire: false }]])
+    await lever('Campfire').click()
+    await take()
+    await app.evaluate(el => { el.sim.quench.douse(el.settings); el.run(20); el.requestUpdate() })
+    await settle()
+    assert.deepEqual([await live('fireAsh'), await live('ash')], [0, 300])
+    await lever('Campfire').click()
+    assert.deepEqual(await take(), [['hearth-action', 'relight']])
+    await button('Back', station).click()
+    await settle()
+    assert.equal(await tube('mist').getByRole('slider').getAttribute('aria-expanded'), 'true')
+    await page.keyboard.press('Escape')
+    await settle()
+    // Other makers of vapor open where they live.
+    await button('Engine settings').click()
+    await button('Explorer', station).click()
+    for (const name of ['Precipitation Weather ↗', 'Liquid spray Waterfall ↗', 'Exhaust City ↗', 'Machine fog Fog machine ↗']) await station.locator('.router button').filter({ hasText: name.split(' ')[0] }).click()
+    events = await take()
+    assert.deepEqual(events.map(([, field]) => field), ['rain', 'spray', 'cityExhaust', 'fogClouds'])
+    assert.ok(events.every(([type]) => type === 'open-apps' || type === 'open-section'))
+    await page.keyboard.press('Escape')
+    await settle()
+
+    // Modulation moves the light and the handle. The collar stays authored.
+    const before = await centre(grip('bank'))
+    await app.evaluate(el => { el.live = { ...el.settings, groundFog: 20, fogX: -6 }; el.sceneView.drawn() })
+    await settle()
+    assert.equal(await live('fog'), 20)
+    assert.equal(await tube('fog').getByRole('slider').getAttribute('aria-valuenow'), String(amount))
+    assert.ok((await centre(grip('bank'))).x < before.x)
+    await set({})
+    await settle()
+
+    // The vane moves only what DRYFT owns. The scene keeps its wind.
+    await take()
+    await drag(app.locator('wind-vane'), 30, 0)
+    assert.ok((await read('moteWind'))[0] > 1)
+    assert.deepEqual(await read('wind'), [.5])
+
+    // Presets apply at once and leave the wind alone. So does the reset.
+    await button('Presets').click()
+    await button('River fog preset', station).click()
+    assert.equal(await button('River fog preset', station).getAttribute('aria-pressed'), 'true')
+    await button('Reset particles', station).click()
+    assert.deepEqual(await read('groundFog', 'fire', 'wind', 'moteWind'), [0, true, .5, 1])
+    await page.keyboard.press('Escape')
+    await settle()
+
+    // Guides can go, and nothing on the picture is left to press by mistake.
+    await button('Hide guides').click()
+    assert.equal(await app.locator('picture-grip').count(), 0)
+    await button('Show guides').click()
+    assert.ok(await app.locator('picture-grip').count() > 3)
+
+    // Every key has a home here, and a jump lands on it.
+    const lost = await app.evaluate(async el => {
+      const lost = [], keys = new Set([...window.model.moteLayers.flatMap(({ amount, keys }) => [amount, ...keys]), 'moteWind', 'moteTurbulence', 'moteSeed'])
+      for (const key of keys) if (!await el.reveal(key)) lost.push(key)
+      if (await el.reveal('flow')) lost.push('claimed flow')
+      return lost
+    })
+    assert.deepEqual(lost, [])
+
+    // No page spills over the edge at any width.
+    for (const width of [1100, 940, 600, 390, 360]) {
+      await app.evaluate((el, width) => { el.style.width = `${width}px`; el.style.setProperty('--dryft-room', width < 900 ? '800px' : '720px') }, width)
+      await settle()
+      for (const key of ['mistFan', 'emberTrail', 'glitterZ', 'fogX', 'moteSeed']) {
+        await app.evaluate((el, key) => el.reveal(key), key)
+        await settle()
+        const over = await app.evaluate(el => {
+          const over = [], box = el.getBoundingClientRect()
+          const walk = root => {
+            for (const node of root.querySelectorAll('button, input, h2, p')) {
+              const r = node.getBoundingClientRect()
+              if (r.width && (r.right > box.right + 1 || r.left < box.left - 1 || r.bottom > box.bottom + 1)) over.push(node.className || node.localName)
+            }
+            for (const node of root.querySelectorAll('*')) if (node.shadowRoot && node.localName !== 'preset-strip') walk(node.shadowRoot)
+          }
+          walk(el.shadowRoot)
+          return over
+        })
+        assert.deepEqual(over, [], `${key} at ${width}px`)
+        assert.ok(await app.locator('maker-plate').isVisible(), `the mark at ${width}px`)
+      }
+    }
+
+    // One feed while it is open, none after. The menu's preview is inert.
+    assert.deepEqual(await app.evaluate(el => [el.log.attached, el.log.released]), [1, 0])
+    await app.evaluate(el => { el.preview = true })
+    assert.ok(await app.locator('article').evaluate(el => el.inert))
+    assert.deepEqual(await app.evaluate(el => { el.remove(); return [el.log.attached, el.log.released] }), [1, 1])
+    console.log('DRYFT tubes, picture handles, console pages, mapping, sources, causes, reflow and feed passed')
+  } finally {
+    await page.evaluate(() => document.querySelector('#dryft-test')?.remove())
+    await page.setViewportSize(viewport)
+  }
+}
+
+/** The gauge on its own: round scales, clear counts and one accessible value. */
+export async function checkBrassGauge(page) {
+  const read = await page.evaluate(async () => {
+    const el = document.createElement('brass-gauge'), out = []
+    Object.assign(el, { label: 'Things', caption: 'THINGS' })
+    document.body.append(el)
+    for (const [value, room] of [[0, 0], [50, 100], [500, 2000], [3000, 2500], [17020, 17020]]) {
+      Object.assign(el, { value, room })
+      await el.updateComplete
+      const meter = el.shadowRoot.querySelector('[role=meter]')
+      out.push([meter.getAttribute('aria-valuemax'), el.shadowRoot.querySelector('.needle').getAttribute('style'), el.shadowRoot.querySelector('.count').textContent])
+    }
+    el.remove()
+    return out
+  })
+  assert.deepEqual(read, [['100', 'transform:rotate(-116deg)', '0000'], ['100', 'transform:rotate(0deg)', '0050'], ['2000', 'transform:rotate(-58deg)', '0500'],
+    ['4000', 'transform:rotate(58deg)', '3000'], ['20000', `transform:rotate(${232 * (.851 - .5)}deg)`, '17020']])
+}

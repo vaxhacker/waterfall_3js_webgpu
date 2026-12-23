@@ -21,7 +21,8 @@ export class PreciseValue extends LitElement {
   declare text: string
   declare editing: boolean
   private draft = ''
-  private async edit() {
+  /** Turn the figure into a text field. */
+  async edit() {
     this.draft = String(this.value)
     this.editing = true
     await this.updateComplete

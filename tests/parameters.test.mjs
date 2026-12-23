@@ -104,8 +104,12 @@ test('Beamz keeps the old inspector names, lamp prefixes and new direct labels s
     assert.deepEqual(searchPaths(key), ['Apps › SunO)))'])
   }
   for (const [name, key] of [
-    ['Moon shafts', 'moonShafts'], ['Moon beams', 'moonShafts'], ['Sun azimuth', 'sun'],
+    ['Moon shafts', 'moonShafts'], ['Moon beams', 'moonShafts'], ['Moonbow', 'bowMoon'], ['Moonlight', 'moonLight'],
   ]) {
+    assert.equal(searchSettings(name)[0], key, name)
+    assert.deepEqual(searchPaths(key), ['Apps › Moonbeamz'])
+  }
+  for (const [name, key] of [['Sun azimuth', 'sun']]) {
     assert.equal(searchSettings(name)[0], key, name)
     assert.deepEqual(searchPaths(key), ['Apps › Orrery'])
   }
@@ -191,7 +195,7 @@ test('search explains the river link when a control is hidden by the current mod
     const path = inspectorPath(key, linked)
     assert.match(path, /Link to waterfall/)
     assert.equal(inspectorGroup(path), undefined)
-    assert.equal(inspectorGroup(inspectorPath(key, !linked)).group, 'Upstream river')
+    assert.equal(inspectorPath(key, !linked), 'Apps › Upstream River')
   }
 })
 

@@ -15,6 +15,7 @@ import { weatherActive } from './sim/forecast-cycle'
 import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
+import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
 import type { PoolFeed, PoolMonitor } from './gpu/pool-monitor'
@@ -178,7 +179,25 @@ export class Lab {
       this.crossfader?.serialize(this.sim.signalTime),
     )
   }
-  applyScene(text: string, beforeReplace?: () => void) {
+  private get ownLevel() {
+    return this.audio.ceiling ?? (this.crossfader?.active.settings ?? this.settings).audioLevel
+  }
+  /** From here on nothing plays louder than the listener's own slider. */
+  guardVolume() {
+    this.audio.ceiling = this.ownLevel
+  }
+  /** With sound on, every slider shows the listener's own volume. */
+  holdVolume() {
+    const { audio: { ceiling, enabled }, crossfader } = this
+    if (!enabled || ceiling === undefined) return
+    const hold = (settings: Settings) =>
+      settings.audioLevel === ceiling ? settings : carryFeedback(settings, { ...settings, audioLevel: ceiling })
+    this.settings = hold(this.settings)
+    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = hold(slot.settings)
+  }
+  /** Any text may come from someone else, so it opens under the listener's
+   * volume. Pass null only for their own scene, kept earlier in this page. */
+  applyScene(text: string, beforeReplace?: () => void, ceiling: number | null = this.ownLevel) {
     const saved: unknown = JSON.parse(text)?.crossfader
     const mix = saved === undefined ? undefined : Crossfader.restore(saved)
     const { index, settings } = restoreScene(text, this.camera, this.sim)
@@ -189,6 +208,8 @@ export class Lab {
     this.crossfader = mix
     this.index = index
     this.settings = settings
+    this.audio.ceiling = ceiling ?? undefined
+    this.holdVolume()
     this.prepareSwitch(this.settings)
     this.renderer?.clear()
     this.invalidate()
@@ -348,21 +369,25 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor>()
-  readonly watchVideo: VideoFeed = (canvas, loupe) => {
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor>()
+  readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
-    const monitor = loupe ? new LoupeMonitor(canvas, loupe) : new VideoMonitor(canvas)
+    const scene = view && 'cut' in view ? view : undefined
+    const monitor = scene ? new SceneMonitor(canvas, scene)
+      : view && 'view' in view ? new LoupeMonitor(canvas, view) : new VideoMonitor(canvas)
     let visible = false
     let attached = true
     const sync = () => {
       if (attached && visible && !document.hidden && canvas.isConnected && !this.disposed) {
         this.videoMonitors.add(monitor)
         this.dirty = true
+        if (scene) scene.refresh = () => { this.dirty = true }
       } else {
         if (attached && !this.disposed && monitor instanceof LoupeMonitor) monitor.suspend()
         else monitor.close()
         this.videoMonitors.delete(monitor)
+        if (scene) delete scene.refresh
       }
     }
     const unwatch = watchMeter(canvas, showing => {
@@ -410,7 +435,7 @@ export class Lab {
   private get monitorBehind() {
     if (this.glass?.deferred) return true
     for (const monitor of this.videoMonitors)
-      if (monitor instanceof VideoMonitor && monitor.deferred) return true
+      if (!(monitor instanceof LoupeMonitor) && monitor.deferred) return true
     return false
   }
   prepareZones(key: string) {

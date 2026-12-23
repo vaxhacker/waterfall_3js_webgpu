@@ -267,6 +267,10 @@ export class SlideTrack {
     const next = edit(p[key])
     if (next) p[key] = next
   }
+  /** The destination is on screen, though its entrance is still running. */
+  get arriving() {
+    return !!this.passage?.swapped
+  }
   private finish() {
     this.elapsed = 0
     this.pace = 1

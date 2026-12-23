@@ -7,14 +7,16 @@ input {
   color: var(--aqua);
   font: inherit;
   font-size: var(--value-size, 12px);
-  font-weight: 550;
+  font-weight: var(--value-weight, 550);
+  text-decoration: var(--value-rule, none);
+  text-underline-offset: 2px;
   font-variant-numeric: tabular-nums;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 5px;
   padding: var(--value-pad, 2px 3px);
-  line-height: 15px;
-  text-align: right;
+  line-height: var(--value-line, 15px);
+  text-align: var(--value-align, right);
 }
 button {
   cursor: text;

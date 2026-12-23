@@ -45,6 +45,8 @@ export class ParameterRoutes extends LitElement {
   declare ranges?: Partial<Record<number, RouteRange>>
   declare sources?: Settings
   declare protected editing: number
+  /** The amount editor opens in the row's own place instead of above the page. */
+  protected get docked() { return false }
   private chain: Sidechain | undefined
   private readonly status = () => this.requestUpdate()
   private linkSource(visible: boolean) {
@@ -110,7 +112,7 @@ export class ParameterRoutes extends LitElement {
     if (!box || !target || !this.isConnected || this.editing !== bit) return
     // Auto popovers dismiss on the very pointerup that ends a long hold.
     // Keep the top layer and close on the next outside interaction instead.
-    if (box.showPopover) {
+    if (box.showPopover && !this.docked) {
       if(!box.matches(':popover-open'))box.showPopover()
       const { left, bottom, top } = target.getBoundingClientRect()
       const x = Math.min(window.innerWidth - box.offsetWidth - 8, left - 20)
@@ -122,11 +124,11 @@ export class ParameterRoutes extends LitElement {
     }
     box.querySelector<HTMLInputElement>('input')?.focus({ preventScroll: true })
   }
-  private closeAmount() {
+  protected closeAmount() {
     this.renderRoot.querySelector<HTMLButtonElement>(`[data-bit="${this.editing}"]`)?.focus({ preventScroll: true })
     this.editing = 0
   }
-  private routeButton(label: string, bit: number, channel?: Channel, inline = false) {
+  protected routeButton(label: string, bit: number, channel?: Channel, inline = false) {
     const name = channel ? 'LFO ' + channel : 'Sidechain'
     const color = channel ? lfoColors[channel] : '#fa91bc'
     const amount = Math.round((this.amounts?.[bit] ?? 1) * 100)
@@ -182,7 +184,7 @@ export class ParameterRoutes extends LitElement {
     const name = bit === 16 ? 'Sidechain' : 'LFO ' + channels[Math.log2(bit)]
     const value = Math.round((this.amounts?.[bit] ?? 1) * 100)
     return html`<div
-      class="amount" popover="manual" role="group" aria-label=${name + ' mapping · ' + label}
+      class="amount" popover=${this.docked ? nothing : 'manual'} role="group" aria-label=${name + ' mapping · ' + label}
       @toggle=${(event: ToggleEvent) => {
         if (event.newState === 'closed' && this.editing === bit) this.editing = 0
       }}

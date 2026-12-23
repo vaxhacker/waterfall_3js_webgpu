@@ -1,0 +1,20 @@
+/* Give the element a height. The glass keeps its proportions. */
+:host { display: block; }
+button {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: ns-resize;
+  touch-action: none;
+}
+svg { display: block; height: 100%; overflow: visible; pointer-events: none; }
+button:hover svg, button:active svg { filter: brightness(1.14); }
+.collar { filter: drop-shadow(0 1px 1px #18100f); }
+.scale { opacity: var(--tube-scale, .95); }
+[hidden] { display: none; }

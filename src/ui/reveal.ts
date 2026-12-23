@@ -3,7 +3,7 @@ import type { Field, FlowSlider, FlowSelect } from './fields'
 
 /** Follow a setting through a panel's nested Lit controls. This is only
  * used on an explicit jump from search, never in the render loop. */
-export async function revealSetting(panel: LitElement, field: Field) {
+export async function revealSetting(panel: LitElement, field: Field): Promise<boolean> {
   type Native = HTMLButtonElement | HTMLSelectElement | HTMLInputElement
   const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
   const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | Native | undefined> => {
@@ -18,6 +18,13 @@ export async function revealSetting(panel: LitElement, field: Field) {
     for (const item of host.shadowRoot.querySelectorAll<HTMLElement>('[data-setting]')) {
       if (item.dataset.setting !== field) continue
       if (native(item)) return item
+      // A console part marks the control that stands for its value.
+      for (const el of [item, ...item.querySelectorAll('*')]) {
+        if (!el.shadowRoot || !('updateComplete' in el)) continue
+        await (el as LitElement).updateComplete
+        const entry = el.shadowRoot.querySelector<Native>('[data-entry]')
+        if (entry) return entry
+      }
       // Video controls have an exact-value editor alongside the joystick.
       const value = item.querySelector<LitElement>('precise-value')
       if (value) {
@@ -56,6 +63,9 @@ export async function revealSetting(panel: LitElement, field: Field) {
   if (!slider.isConnected) return false
   slider.scrollIntoView({ block: 'center', inline: 'nearest' })
   const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input, select')
+  // A resting control leads to the switch that wakes it, and the switch stays the person's to press.
+  const wake = slider.dataset.wake as Field | undefined
+  if (wake && target?.matches(':disabled')) return revealSetting(panel, wake)
   target?.focus({ preventScroll: true })
   return true
 }

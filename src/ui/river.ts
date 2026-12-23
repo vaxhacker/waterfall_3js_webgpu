@@ -1,15 +1,10 @@
 import { html, nothing } from 'lit'
-import { riverFlow, riverProfiles, riverVelocity } from '../sim/environment'
+import { riverFlow, riverVelocity } from '../sim/environment'
 import { emit, SettingsPanel } from './fields'
 import './preset-picker'
+import { riverRecipes } from './river-settings'
 import controlStack from './styles/control-stack.css'
 import riverStyles from './styles/river.css'
-
-const profiles = Object.entries(riverProfiles).map(([name, profile]) => ({
-  name,
-  patch: { ...profile, riverEnabled: true, riverLinked: true },
-  description: `${profile.riverWidth} m across · ${profile.riverLength} m long`,
-}))
 
 export class RiverControls extends SettingsPanel {
   static override styles = [...super.styles, controlStack, riverStyles]
@@ -25,7 +20,7 @@ export class RiverControls extends SettingsPanel {
       <small>Applying a profile enables the river and links its flow to the waterfall. River view moves the camera.</small>
       <preset-picker
         subject="River"
-        .recipes=${profiles}
+        .recipes=${riverRecipes}
         .settings=${s}
       ></preset-picker>
       <small class="reading"

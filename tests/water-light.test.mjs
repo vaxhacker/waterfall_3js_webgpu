@@ -50,7 +50,8 @@ test('mercury is a conductor at the measured green wavelength, including the gra
 })
 
 test('the public water and metal controls support user modulation and reset a two-fluid mix', () => {
-  const fields = [...m.galliumKeys, ...m.lightBank.fields, ...m.lightBank.groups.flatMap((g) => g.fields)]
+  // The moonbow sits with the rest of the moon's light in Moonbeamz.
+  const fields = [...m.galliumKeys, ...m.moonbeamKeys, ...m.lightBank.fields, ...m.lightBank.groups.flatMap((g) => g.fields)]
   for (const key of Object.keys(m.waterLight.controls)) {
     assert.ok(m.assignable(key), key)
     assert.ok(m.waterLight.advice[key].length > 22)

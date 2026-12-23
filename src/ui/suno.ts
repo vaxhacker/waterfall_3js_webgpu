@@ -1,7 +1,7 @@
-import { html, nothing, type PropertyValues } from 'lit'
+import { html, type PropertyValues } from 'lit'
 import { icePrograms, skyboxEntry, sunlightPrograms, sunoKeys } from '../sim/skybox-programs'
-import { controls, skies, type Settings, type Parameter } from '../sim/settings'
-import { SettingsPanel } from './fields'
+import { skies, type Parameter } from '../sim/settings'
+import { LivePanel } from './live-panel'
 import { orreryKeys } from './sky-bodies'
 import './preset-picker'
 import './suno-sky'
@@ -11,19 +11,8 @@ import styles from './styles/suno.css'
 // Orrery owns manual placement, companion suns and the eclipse geometry.
 const skyFields = [...sunoKeys, ...orreryKeys]
 
-class SunoStudio extends SettingsPanel {
-  static override properties = {
-    live: { attribute: false }, running: { type: Boolean }, readTime: { attribute: false },
-  }
+class SunoStudio extends LivePanel {
   static override styles = [...super.styles, styles]
-  declare live?: Settings
-  declare running?: boolean
-  declare readTime?: () => number
-
-  constructor() {
-    super()
-    this.compactSliders = true
-  }
 
   protected override shouldUpdate(changes: PropertyValues<this>) {
     if (!super.shouldUpdate(changes)) return false
@@ -34,19 +23,10 @@ class SunoStudio extends SettingsPanel {
     return skyFields.some(key => previous[key] !== live[key])
   }
 
-  private field(key: Parameter, label: string = controls[key][0], dial = false) {
-    const s = this.live ?? this.settings
-    const tip = skyboxEntry(key, s)?.hint
-    const mapped = this.settings.routes[key] || s[key] !== this.settings[key]
-    const value = Number(s[key].toFixed(4)) + controls[key][4]
-    return html`<div class=${dial ? 'dial' : 'rail'} ?data-idle=${!!tip} data-tip=${tip ?? nothing}>
-      ${this.slider(key, label, undefined, dial)}
-      <output aria-live="off" data-tip=${mapped ? label + ' · live ' + value : nothing}>${mapped ? '→ ' + value : ''}</output>
-    </div>`
-  }
+  protected override idleReason(key: Parameter) { return skyboxEntry(key, this.shown)?.hint }
 
   protected override render() {
-    const s = this.live ?? this.settings
+    const s = this.shown
     return html`<article>
       <header>
         <h2 aria-label="SunO)))"><suno-mark faceplate></suno-mark></h2>

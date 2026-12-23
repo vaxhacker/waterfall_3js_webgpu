@@ -127,6 +127,17 @@ function alreadyPrinted(node: Element, message: string) {
   return false
 }
 
+/** A view whose picture must stay clear carries data-no-tips. Its controls
+ * keep their descriptions for assistive technology. */
+function muted(node: Element) {
+  for (let at: Element | undefined = node; at;) {
+    if (at.closest('[data-no-tips]')) return true
+    const root: Node = at.getRootNode()
+    at = root instanceof ShadowRoot ? root.host : undefined
+  }
+  return false
+}
+
 class ControlTip extends LitElement {
   static override properties = { settings: { attribute: false } }
   declare settings?: Settings
@@ -223,6 +234,7 @@ class ControlTip extends LitElement {
     this.hide()
     if (!node || (e.type === 'focusin' && receivingFocus(node)) || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
       return
+    if (muted(node)) return
     const hint = controlHint(node)
     if (!hint?.message) return
     if (alreadyPrinted(node, hint.message)) return
