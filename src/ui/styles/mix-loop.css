@@ -1,0 +1,123 @@
+/* Keep the pattern field and its picker at the same position in both
+   transport states. The pass time is shared by one-shot and loop playback. */
+.loop-strip {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(290px, 1.3fr) minmax(0, 1fr) minmax(0, 0.82fr);
+  gap: 4px 14px;
+  align-items: center;
+  padding-top: 7px;
+  border-top: var(--ui-stroke);
+  --diagram: 42px;
+  --caption: 39px;
+}
+.pattern,
+.timing label {
+  display: grid;
+  grid-template-columns: var(--caption) minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  font-size: var(--ui-detail);
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.field {
+  position: relative;
+  min-width: 0;
+}
+.pattern select {
+  width: 100%;
+  min-width: 0;
+  padding-inline-start: calc(var(--diagram) + 21px);
+  font: inherit;
+}
+.field > .option-diagram {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--desk-field-ink, var(--aqua));
+}
+.pattern .option-diagram {
+  width: var(--diagram);
+}
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .pattern .illustrated {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .pattern .illustrated::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    min-width: 0;
+    max-width: calc(100vw - 2 * var(--edge, 12px));
+    margin-block: 4px;
+  }
+  .pattern .illustrated option {
+    padding-inline: 8px;
+    gap: 10px;
+    font-size: var(--ui-detail);
+  }
+  .pattern .illustrated option:checked .option-diagram {
+    color: var(--desk-field-ink, var(--aqua));
+  }
+}
+.delay {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+.delay:disabled {
+  opacity: 0.58;
+}
+.timing label {
+  grid-template-columns: max-content minmax(0, 1fr) auto;
+}
+.timing input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  height: 36px;
+  accent-color: var(--aqua);
+}
+/* Keep both timing sliders usable in the last single-row layout. Use
+   a narrower pattern diagram and smaller gaps to make space. */
+@container (704px < width < 760px) {
+  .loop-strip {
+    grid-template-columns: minmax(270px, 1.2fr) minmax(0, 1fr) minmax(0, 0.75fr);
+    column-gap: 8px;
+    --diagram: 28px;
+    --caption: 34px;
+  }
+  .timing label { gap: 4px; }
+}
+@container (max-width: 704px) {
+  .loop-strip {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    column-gap: 12px;
+    --diagram: 35px;
+  }
+  .pattern {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 533px) {
+  .loop-strip {
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 5px;
+    row-gap: 2px;
+  }
+  .timing input {
+    height: 28px;
+  }
+  .delay:disabled {
+    display: none;
+  }
+}
+@container (max-width: 326px) {
+  .loop-strip {
+    --diagram: 30px;
+  }
+}

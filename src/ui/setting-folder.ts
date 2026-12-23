@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
+import type { Crossfader } from '../sim/crossfader'
 import type { Settings } from '../sim/settings'
 import type { Folder } from './explorer-nodes'
 import { SettingsPanel, type Field } from './fields'
@@ -21,6 +22,7 @@ export class SettingFolderView extends SettingsPanel {
     tags: { attribute: false },
     changes: { attribute: false },
     floodMonitor: { attribute: false },
+    mix: { attribute: false },
     paused: { type: Boolean },
   }
   static override styles = [...super.styles, controlStack]
@@ -30,6 +32,7 @@ export class SettingFolderView extends SettingsPanel {
   declare tags: ReadonlyMap<string, readonly string[]>
   declare changes: ReadonlyMap<Field, SettingChange>
   declare floodMonitor?: FloodMonitor | undefined
+  declare mix?: Crossfader | undefined
   declare paused: boolean
   private near = true
   private stale = false
@@ -75,7 +78,7 @@ export class SettingFolderView extends SettingsPanel {
     const { settings, base, pins, tags, changes } = this
     const { pieces, fields } = this.folder
     return html`${pieces.map(({ place, folder }) => html`<simulation-folder .place=${place} .folder=${folder} .settings=${settings}
-        .base=${base} .pins=${pins} .floodMonitor=${this.floodMonitor} .paused=${this.paused}></simulation-folder>`)}
+        .base=${base} .pins=${pins} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused}></simulation-folder>`)}
       ${fields.length ? html`<setting-list located .fields=${fields} .settings=${settings} .pins=${pins}
         .tags=${tags} .changes=${changes}></setting-list>` : nothing}`
   }

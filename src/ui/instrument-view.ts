@@ -3,6 +3,7 @@ import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { until } from 'lit/directives/until.js'
 import type { Preview } from './browser'
+import type { Broadcast } from './broadcast'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
 import type { FallsAudio } from '../sim/sound'
@@ -32,6 +33,7 @@ const elements = {
   encascada: literal`encascada-book`,
   achievements: literal`achievements-browser`,
   ditto: literal`ditto-editor`,
+  onair: literal`on-air`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
   gallium: literal`gallium-studio`,
@@ -116,6 +118,7 @@ export class InstrumentView extends AudioPanel {
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
     renderer: { attribute: false },
+    broadcast: { attribute: false },
     missing: { state: true },
   }
   static override styles = [...super.styles,rackStyles]
@@ -141,6 +144,7 @@ export class InstrumentView extends AudioPanel {
   declare watchVideo?: VideoFeed
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
+  declare broadcast?: Broadcast | undefined
   private declare missing: boolean
 
   constructor() {
@@ -219,8 +223,7 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
     if (this.app === 'dryft') return html`<dryft-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
-      .readQuench=${this.readQuench} .watchVideo=${this.watchVideo} .camera=${this.rig?.camera}
-      ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
+      .readQuench=${this.readQuench} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
@@ -242,6 +245,7 @@ export class InstrumentView extends AudioPanel {
     }
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
+    if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'gallium' || this.app === 'caldera') return html`<${tag}
