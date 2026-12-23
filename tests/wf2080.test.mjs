@@ -201,3 +201,12 @@ test('an unused WF-2080 leaves no trace in saved scenes', () => {
   assert.equal(m.validateSettings(saved).audioWf2080Sound, 1)
   assert.deepEqual(Object.keys(m.presetPatch(3, used)).filter(key => key.includes('Wf2080')).sort(), ['audioMixWf2080Dry', 'audioWf2080'])
 })
+
+test('files leave out each later setting while it is off, and keep it once used', () => {
+  // Written out here, so a change to the shared list shows up.
+  const off = { rockSpray: 0, magmaFire: 0, magmaFlame: 1, magmaSparks: 35, magmaBlue: 8, mangroves: 0, palmRoots: 0,
+    rootHeight: 0.85, rootSpread: 1, rootDensity: 1, rootReach: 1, audioWf2080: 0, audioMixWf2080TapeB: 3 }
+  const write = settings => JSON.parse(JSON.stringify({ cues: [{ settings }] }, m.skipUnused)).cues[0].settings
+  assert.deepEqual(write({ flow: 6, ...off }), { flow: 6 })
+  for (const [key, value] of Object.entries(off)) assert.deepEqual(write({ ...off, [key]: value + 1 }), { [key]: value + 1 }, key)
+})
