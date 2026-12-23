@@ -40,6 +40,7 @@ import waterLightShader from './water-light.wgsl'
 import nappeShader from './nappe.wgsl'
 import realFoot from './real-foot.wgsl'
 import realShape from './real-shape.wgsl'
+import surgeShader from './surge.wgsl'
 import reliefShader from './reliefs.wgsl'
 import terraceShader from './terraces.wgsl'
 import foundryShader from './foundry.wgsl'
@@ -90,6 +91,7 @@ import station from './station.wgsl'
 import illumination from './illumination.wgsl'
 import post from './post.wgsl'
 import videoFilters from './video-filters.wgsl'
+import type { FallsLook } from '../sim/real-falls'
 
 const blend: GPUBlendState = {
   color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
@@ -189,7 +191,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     ],
     env = shader('Landscape', ...landscape),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, surgeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -262,7 +264,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     opts: {
       drawing?: boolean
       flooding?: boolean
-      plainFalls?: boolean
+      falls?: FallsLook
       geometry?: boolean
       scanned?: boolean
       depth?: 'write' | 'read'
@@ -287,7 +289,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         constants: {
           ...(opts.drawing ? { drawing: 1 } : {}),
           ...(opts.flooding ? { flooding: 1 } : {}),
-          ...(opts.plainFalls ? { realFalls: 0 } : {}),
+          ...(opts.falls === '' ? { realFalls: 0 } : opts.falls === 'Real' ? { surges: 0 } : {}),
         },
         targets: [
           {
@@ -316,8 +318,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         : {}),
     }
   }
-  const sheet = (source: ShaderSource, depth: 'write' | 'read', real = false) =>
-    descriptor(source, 'fallsVS', 'fallsFS', { plainFalls: !real, depth, transparent: true, extra: curtainInputs })
+  const sheet = (source: ShaderSource, depth: 'write' | 'read', look: FallsLook = '') =>
+    descriptor(source, 'fallsVS', 'fallsFS', { falls: look, depth, transparent: true, extra: curtainInputs })
   const veiledSpray = (rock: Rock) =>
     descriptor(mistModule(rock), 'sprayVS', 'mistSprayFS', { depth: 'read', transparent: true, extra: mist(rock).spray })
   const variants = new CoveragePipelines(device)
@@ -462,17 +464,23 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     glisten: () => sheet(drops, 'read'),
-    realCurtain: () => sheet(drops, 'write', true),
-    realGlisten: () => sheet(drops, 'read', true),
-    // The same three passes where the main falls strike rock.
+    realCurtain: () => sheet(drops, 'write', 'Real'),
+    realGlisten: () => sheet(drops, 'read', 'Real'),
+    surgeCurtain: () => sheet(drops, 'write', 'Surge'),
+    surgeGlisten: () => sheet(drops, 'read', 'Surge'),
+    // The same passes where the main falls strike rock.
     struckCurtain: () => sheet(struckDrops(), 'write'),
     struckGlisten: () => sheet(struckDrops(), 'read'),
-    struckRealCurtain: () => sheet(struckDrops(), 'write', true),
-    struckRealGlisten: () => sheet(struckDrops(), 'read', true),
+    struckRealCurtain: () => sheet(struckDrops(), 'write', 'Real'),
+    struckRealGlisten: () => sheet(struckDrops(), 'read', 'Real'),
+    struckSurgeCurtain: () => sheet(struckDrops(), 'write', 'Surge'),
+    struckSurgeGlisten: () => sheet(struckDrops(), 'read', 'Surge'),
     partedCurtain: () => sheet(partedDrops(), 'write'),
     partedGlisten: () => sheet(partedDrops(), 'read'),
-    partedRealCurtain: () => sheet(partedDrops(), 'write', true),
-    partedRealGlisten: () => sheet(partedDrops(), 'read', true),
+    partedRealCurtain: () => sheet(partedDrops(), 'write', 'Real'),
+    partedRealGlisten: () => sheet(partedDrops(), 'read', 'Real'),
+    partedSurgeCurtain: () => sheet(partedDrops(), 'write', 'Surge'),
+    partedSurgeGlisten: () => sheet(partedDrops(), 'read', 'Surge'),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     mistLayer: () => descriptor(mistModule('clear'), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist('clear').view }),
@@ -687,9 +695,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('mistRockSplash')
     },
     /** The falls in two parts: the sheet that writes depth, then the strands in front. */
-    falls(part: 'Curtain' | 'Glisten', rock: Rock, real: boolean) {
-      if (rock !== 'clear') return effect(real ? `${rock}Real${part}` : `${rock}${part}`)
-      return real ? effect(`real${part}`) : part === 'Glisten' ? effect('glisten') : built.curtain
+    falls(part: 'Curtain' | 'Glisten', rock: Rock, look: FallsLook) {
+      if (rock !== 'clear') return effect(`${rock}${look}${part}`)
+      if (look) return effect(look === 'Real' ? `real${part}` : `surge${part}`)
+      return part === 'Glisten' ? effect('glisten') : built.curtain
     },
     mist,
     /** Everything the first frame with mist will ask for. */

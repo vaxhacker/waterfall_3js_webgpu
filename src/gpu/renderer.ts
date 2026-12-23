@@ -126,7 +126,7 @@ import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
-import { realFallsUniforms, reshapesFalls } from '../sim/real-falls'
+import { fallsLook, realFallsUniforms } from '../sim/real-falls'
 import { MistVolume, mistActive } from './mist'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
@@ -660,11 +660,11 @@ export class Renderer {
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
-    const real = photographic(s) && reshapesFalls(s)
+    const look = photographic(s) ? fallsLook(s) : ''
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
-    if (falling && real) p.warm('realCurtain', shaped)
+    if (falling && look) p.warm(look === 'Real' ? 'realCurtain' : 'surgeCurtain', shaped)
     if (rock !== 'clear') {
-      p.warm(real ? `${rock}RealCurtain` : `${rock}Curtain`, shaped)
+      p.warm(`${rock}${look}Curtain`, shaped)
       if (rock === 'parted') {
         p.warm('rockWater', shaped)
         p.warm('rockSheet', shaped)
@@ -673,8 +673,8 @@ export class Renderer {
       if (s.spray) p.warm(`${rock}Spray`, shaped)
     }
     if (photographic(s)) {
-      if (falling && shareOf(s, 'Water') > 0) p.warm(real ? 'realGlisten' : 'glisten', shaped)
-      if (rock !== 'clear' && shareOf(s, 'Water') > 0) p.warm(real ? `${rock}RealGlisten` : `${rock}Glisten`, shaped)
+      if (falling && shareOf(s, 'Water') > 0) p.warm(look === '' ? 'glisten' : look === 'Real' ? 'realGlisten' : 'surgeGlisten', shaped)
+      if (rock !== 'clear' && shareOf(s, 'Water') > 0) p.warm(`${rock}${look}Glisten`, shaped)
       if (misty) p.warmMist(rock, shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         p.warm('leafEdges', shaped)
@@ -1292,7 +1292,7 @@ export class Renderer {
     const parted = struck && !!this.stones?.any
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
     const strikes = struck ? this.rockSpray!.strikes : noStrikes
-    const reshaped = photographic(s) && reshapesFalls(s)
+    const look = photographic(s) ? fallsLook(s) : ''
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -2271,7 +2271,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
-          pass.setPipeline(p.falls('Curtain', rock, reshaped))
+          pass.setPipeline(p.falls('Curtain', rock, look))
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -2375,7 +2375,7 @@ export class Renderer {
           })
           pass.setBindGroup(0, globals[0]!)
         }
-        pass.setPipeline(variant(p.falls('Curtain', rock, reshaped)))
+        pass.setPipeline(variant(p.falls('Curtain', rock, look)))
         pass.setBindGroup(1, i ? bindings.curtain : curtain)
         pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
         // Write the river and the main jets to the depth buffer once.
@@ -2393,7 +2393,7 @@ export class Renderer {
         const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
         pass.drawIndexed(m * m * 6, opaque)
         if (layered) {
-          pass.setPipeline(variant(p.falls('Glisten', rock, reshaped)))
+          pass.setPipeline(variant(p.falls('Glisten', rock, look)))
           pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
         }
         if (parted) {
