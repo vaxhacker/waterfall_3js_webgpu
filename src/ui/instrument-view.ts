@@ -15,6 +15,7 @@ import { instruments, type InstrumentId, type InstrumentSpec } from './instrumen
 import type { CameraRig } from '../sim/camera'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
+import type { Quench } from '../sim/steam'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
@@ -53,6 +54,7 @@ const elements = {
   julia: literal`julia-fracter`,
   bash: literal`bash-studio`,
   campfire: literal`campfire-studio`,
+  dryft: literal`dryft-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
   drone: literal`drone-studio`,
@@ -109,6 +111,7 @@ export class InstrumentView extends AudioPanel {
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
     readBeamClock: { attribute: false },
+    readQuench: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
     renderer: { attribute: false },
@@ -132,6 +135,7 @@ export class InstrumentView extends AudioPanel {
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
   declare readBeamClock?: BeamClock
+  declare readQuench?: () => Quench
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
@@ -212,6 +216,10 @@ export class InstrumentView extends AudioPanel {
       .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
     if (this.app === 'campfire') return html`<campfire-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
+    if (this.app === 'dryft') return html`<dryft-studio .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
+      .readQuench=${this.readQuench} .watchVideo=${this.watchVideo} .camera=${this.rig?.camera}
+      ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
@@ -258,8 +266,10 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
-    if (this.app === 'orrery' || this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
+    if (this.app === 'orrery') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .watchVideo=${this.watchVideo}></${tag}>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}

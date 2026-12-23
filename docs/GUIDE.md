@@ -480,7 +480,7 @@ Click to pin the sample and open its color editor. GPU tags identify plants, mac
 
 ## Light and shape the scene
 
-For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and drag over the curtain diagram to aim the light. The **Air & water** page changes the way spray and water catch it. **Orrery** still moves the actual Sun and Moon.
+For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and drag over the curtain diagram to aim the light. The **Air & water** page changes the way spray and water catch it. **Orrery** still moves the actual Sun and Moon: drag them from above in **Orbit** or, on **Manual**, across the sky in **Observatory**.
 
 For a night scene, open **Apps → [Moonbeamz](MOONBEAMZ.md)**. Drag the grips on the live picture to shape the moon’s light, its shafts, the mist, the silver glint on the pool and the moonbow. Press a grip for the rest of its settings. A line on the glass says why an effect cannot appear, such as a moon below the horizon.
 
@@ -642,9 +642,9 @@ Aim **Pour** or **Splash** at the hearth in [Copper Mine](https://thewaterfall.c
 
 ## Creatures, particles and sky
 
-Open **Simulation → World → Particles & fog**. Choose **River fog** and press **Apply**. Add **Plunge cloud** the same way. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays.
+Open [**Apps → DRYFT**](DRYFT.md) and choose the **River fog** preset, then **Plunge cloud**. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays. Drag the fog across the lower half of the glass chamber, or drag up in the upper half to lift the mist.
 
-For drifting ash without fire, use **Ashfall**. **Firestorm** and **Last coals** also light the fire. In **Pollen & insects**, set **Firefly glow** to zero for dark gnats.
+For drifting ash without fire, use **Ashfall**. **Firestorm** and **Last coals** also light the fire. Choose **Fireflies** and set **Firefly glow** to zero for dark gnats.
 
 In **Mushrooms**, try Cubensis or Liberty cap. Look below the surface for fish, rays and moon jellies. For an 8K star field, choose the Milky Way panorama based on [Ernie Wright’s NASA star map](https://svs.gsfc.nasa.gov/4851/). Try **Stars & eclipses**, **Sundogs & halos** and **Render → Lens flare** to shape a backlit shot.
 
