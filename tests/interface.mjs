@@ -100,7 +100,8 @@ const { outputFiles } = await build({
    import {assignable} from './src/sim/modulation'
    import {schemes} from './src/sim/macro-schemes'
    import {macros} from './src/sim/macros'
-   Object.assign(window.model,{schemes,macros})
+   import {laterDefaults} from './src/sim/rock-spray'
+   Object.assign(window.model,{schemes,macros,laterDefaults})
    const inspector=document.querySelector('flow-inspector')
    inspector.settings={...defaults}
    inspector.time=1
@@ -1617,9 +1618,9 @@ try {
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
   assert.equal(await slides.locator('tour-sequence .clip').count(), 3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
-  // Files leave out Rock spray and the tree settings at their defaults, as
-  // they did before these existed.
-  const later = { rockSpray: 0, mangroves: 0, palmRoots: 0, rootHeight: 0.85, rootSpread: 1, rootDensity: 1, rootReach: 1 }
+  // Files leave out settings added later while they are at their defaults,
+  // as they did before these existed.
+  const later = await page.evaluate(() => window.model.laterDefaults)
   const filed = JSON.parse(JSON.stringify(tour, (key, value) => Object.hasOwn(later, key) && value === later[key] ? undefined : value))
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   const fileEvent = page.waitForEvent('download')

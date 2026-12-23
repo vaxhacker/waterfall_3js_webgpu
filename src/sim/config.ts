@@ -32,6 +32,7 @@ import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
+import { poppyKinds } from './poppies'
 import { laterDefaults } from './rock-spray'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
@@ -110,6 +111,8 @@ const choices = {
   horizonStyle: horizonStyles,
   plantLayout: plantLayouts,
   hempForm: hempForms,
+  poppyKind: poppyKinds,
+  poppyOther: poppyKinds,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,

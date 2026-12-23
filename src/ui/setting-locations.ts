@@ -424,6 +424,7 @@ export const settingLocations:Record<string,string>={
   "World › Pond life › Leaves & water beads": "lilyDiameter lilyHue lilyCurl lilyAge lilyDew",
   "World › Pond life › Lily flowers": "lilySize lilyOpen lilyPetalHue lilyBlush",
   "World › Pond life › Pond placement": "pondX pondZ pondSpread pondSeed",
+  "World › Poppies": "poppies poppyKind poppyOther poppyShare poppySide poppyHeight poppySize poppyStage poppyAges poppyCrumple poppyFringe poppyGlow poppySatin poppyWax poppyDew poppyCuts poppyCutShare poppyBeads poppySway poppyNod",
   "World › Power station": "windows windowCoverage windowKelvin windowVariation windowSpill",
   "World › Power station › Gates & chimneys": "gateLights gateKelvin stackBeacons stackHeight stationWear",
   "World › Power station › Glass & interiors": "hallDepth windowHaze windowReflection sashWidth",
