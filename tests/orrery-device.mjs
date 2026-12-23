@@ -595,13 +595,27 @@ async function checkObservatory(page) {
 
 /** Celestial time runs, reverses, holds and winds apart from the water. */
 async function checkClock(page) {
-  const o = await mount(page, { scene: 'Lunar Falls', running: true })
+  const o = await mount(page, { scene: 'Lunar Falls', running: true, patch: { moon: 4 } })
   await o.view('clock')
+  // On Manual the clock stands still, and nothing on it turns the orbits on.
+  const face = o.dial.getByRole('slider', { name: 'Wind the celestial clock' }), middle = await center(face), reach = middle.width * .44
+  await page.mouse.move(middle.x, middle.y - reach)
+  await page.mouse.down()
+  await page.mouse.move(middle.x + reach, middle.y, { steps: 8 })
+  await page.mouse.up()
+  for (const key of ['PageUp', 'ArrowRight', 'Home']) await face.press(key)
+  await o.click('.events button')
+  const controls = o.host.locator('transport-keys button, [data-reading="time"] button, fact-list button')
+  assert.ok(await controls.count() > 6)
+  for (const control of await controls.all()) assert.ok(await control.isDisabled())
+  await page.keyboard.press('Escape')
   assert.deepEqual(await o.writes(), [])
-  // Playing by hand engages the orbits from the sky on show.
-  await o.host.locator('transport-keys button').last().click()
+  // A speed is kept for them. They start from the sky on show, at that speed.
+  await o.button('Double speed').click()
+  assert.deepEqual(await o.writes(), [{ orreryRate: .001 }])
+  await o.motion()
   assert.match(await o.foot(), /^In orbit\./)
-  assert.equal(await o.read('orreryEnabled'), true)
+  assert.equal(await o.read('orreryRate'), .001)
   await o.preset('Earth clock')
   await o.jump(4000)
   await page.keyboard.press('Escape')
@@ -766,13 +780,13 @@ async function checkRouting(page) {
   for (const key of ['moonLight', 'moonShafts']) {
     assert.equal(await o.host.evaluate((el, field) => el.reveal(field), key), false, key)
   }
-  // By hand a pace engages the orbits, or nothing would move.
-  const hand = await mount(page, { scene: 'Lunar Falls' }), still = await hand.places()
+  // On Manual a pace is kept until the orbits are switched on.
+  const hand = await mount(page, { scene: 'Lunar Falls' })
   await hand.preset('Time lapse')
-  assert.match(await hand.foot(), /^In orbit\. Every body is where you left it\..*Undo$/)
-  assert.equal(Math.abs(await hand.read('orreryRate')), .02)
-  for (const [id, now] of Object.entries(await hand.places())) if (now[2] !== 'Not in the sky')
-    for (const i of [0, 1]) assert.ok(Math.abs(wrap(now[i] - still[id][i])) < .06, id)
+  assert.deepEqual(await hand.writes(), [{ orreryRate: .02 }])
+  assert.equal(await hand.button('Undo').count(), 0)
+  await hand.motion()
+  assert.equal(await hand.read('orreryRate'), .02)
 }
 
 /** Nothing redraws at rest. The trim sways only after a gesture. */

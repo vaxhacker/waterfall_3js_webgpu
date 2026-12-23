@@ -179,6 +179,8 @@ async function checkButtons(page) {
   const t = await mount(page, 'transport-keys', { direction: 0, subject: 'the tape' })
   for (const i of [0, 1, 2]) await t.host.locator('button').nth(i).click()
   assert.deepEqual(await t.heard(), [['transport', -1], ['transport', 0], ['transport', 1]])
+  await t.set({ disabled: true })
+  for (const i of [0, 1, 2]) assert.ok(await t.host.locator('button').nth(i).isDisabled())
   const f = await mount(page, 'fact-list', { label: 'Now', facts: [{ id: 'x', name: 'Eclipse', value: 'in 2 d', before: false, after: true }, { id: 'y', name: 'Tide', value: '0' }] })
   assert.ok(await f.host.getByRole('button', { name: 'Previous eclipse' }).isDisabled())
   await f.host.getByRole('button', { name: 'Next eclipse' }).click()

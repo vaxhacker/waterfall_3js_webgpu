@@ -85,6 +85,8 @@ export class OrreryDial extends LitElement {
   /** Every body where it is set, at this moment of an orbit or a drift. */
   private own() { return readSky(this.base ?? this.settings, this.seconds, this.camera) }
   private get placing() { return this.view === 'observatory' && !this.settings.orreryEnabled }
+  /** The clock turns the orbits, so on Manual it is for looking. */
+  private get winding() { return this.view === 'clock' && this.settings.orreryEnabled }
   private signature() {
     if (!this.camera || this.view !== 'observatory') return ''
     const { matrixWorld: { elements: m }, projectionMatrix: { elements: p } } = this.camera
@@ -123,7 +125,7 @@ export class OrreryDial extends LitElement {
     if (g.id !== e.pointerId) return
     if (!g.moved) {
       if (Math.hypot(e.clientX - g.start.x, e.clientY - g.start.y) < (e.pointerType === 'touch' ? 9 : 6)) return
-      if (g.kind === 'place' && !this.placing) return
+      if (g.kind === 'place' && !this.placing || g.kind === 'wind' && !this.winding) return
       g.moved = true
       if (!g.open && g.kind !== 'lift') emit(this, 'pick-body', { id: g.body, dragging: true })
       emit(this, 'use-reading', g.kind === 'wind' ? 'time' : g.kind === 'lift' ? 'altitude' : 'azimuth')
@@ -183,28 +185,28 @@ export class OrreryDial extends LitElement {
   /** Bring up the guides as the hand comes near them. */
   private approach(e: PointerEvent) {
     const { x, y } = this.at(e), r = Math.hypot(x, y)
-    const near = e.pointerType !== 'touch' && (this.view === 'observatory' ? r < 279 : this.view === 'clock' ? r > 225 && r < 345 : Math.abs(r - tracks[this.selected]) < 67)
+    const near = e.pointerType !== 'touch' && (this.view === 'observatory' ? r < 279 : this.view === 'clock' ? this.winding && r > 225 && r < 345 : Math.abs(r - tracks[this.selected]) < 67)
     this.toggleAttribute('near', near)
   }
   private key(e: KeyboardEvent, body = this.selected) {
     if (this.grab || e.ctrlKey || e.altKey || e.metaKey) return
     const x = +(e.key === 'ArrowRight') - +(e.key === 'ArrowLeft'), y = +(e.key === 'ArrowUp') - +(e.key === 'ArrowDown')
     const page = +(e.key === 'PageUp') - +(e.key === 'PageDown'), by = e.shiftKey ? 10 : 1
-    const { sky } = this.own(), now = sky.bodies[body]
-    if (this.view === 'clock') {
-      if (!(x || y || page || e.key === 'Home')) return
+    const { sky } = this.own(), now = sky.bodies[body], clock = this.view === 'clock'
+    if (!(x || y || clock && (page || e.key === 'Home'))) return
+    e.preventDefault()
+    e.stopPropagation()
+    if (clock) {
+      if (!this.winding) return
       emit(this, 'use-reading', 'time')
       emit(this, 'wind-clock', e.key === 'Home' ? 0 : sky.frame.day + page + (x + y) * by / 144)
     } else {
-      if (!(x || y)) return
       if (body !== this.selected) emit(this, 'pick-body', { id: body, dragging: true })
       emit(this, 'use-reading', x ? 'azimuth' : 'altitude')
       if (x) emit(this, 'turn-body', { id: body, azimuth: wrapDegrees(now.azimuth + x * by * .1) })
       else emit(this, 'lift-body', { id: body, altitude: Math.min(90, Math.max(-90, now.altitude + y * by * .1)) })
     }
     this.settle.nudge((x + y + page) * 4)
-    e.preventDefault()
-    e.stopPropagation()
   }
   override disconnectedCallback() {
     this.cancel()
@@ -286,7 +288,7 @@ export class OrreryDial extends LitElement {
     // The chosen body is drawn and reached on top in a conjunction.
     const stack = marks.filter(({ id, on }) => on || id === this.selected && !clock)
       .sort((a, b) => +(a.id === this.selected) - +(b.id === this.selected))
-    const how = clock ? 'One turn is one model day. Arrow keys wind ten minutes, Shift an hour and forty, Page keys a day and Home returns to day zero.'
+    const how = clock && !this.winding ? 'On Manual the clock is for looking. Switch to In orbit to wind it.' : clock ? 'One turn is one model day. Arrow keys wind ten minutes, Shift an hour and forty, Page keys a day and Home returns to day zero.'
       : this.placing ? 'Press the sky to put the body there, or drag it.' : view === 'observatory' ? 'In orbit the sky is for looking. Switch to Manual to place a body.'
       : sky.orbit ? 'Drag to move the body along its orbit.' : 'Drag to turn the body around the pool.'
     const hint = clock ? how : `${how} Arrow keys move it by a tenth of a degree and Shift by a whole one. Escape cancels a drag.`
@@ -296,7 +298,7 @@ export class OrreryDial extends LitElement {
         ${this.marks(active, set)}</svg><span id="how" hidden>${hint}</span>
       <!-- Described by hidden text, so the app's hover hint never covers the falls. -->
       <input type="range" class="ring" min=${clock ? -365 : -180} max=${clock ? 365 : 180} step="any" .value=${String(clock ? day : set.azimuth)}
-        ?data-idle=${!plan && !this.placing} ?data-place=${this.placing} aria-label=${label} aria-describedby="how"
+        ?data-idle=${clock ? !this.winding : !plan && !this.placing} aria-disabled=${clock && !this.winding ? 'true' : nothing} ?data-place=${this.placing} aria-label=${label} aria-describedby="how"
         aria-valuetext=${clock ? `Day ${signed(day, 3)}` : `${signed(set.azimuth)}° bearing, ${signed(set.altitude)}° altitude`}
         @input=${(e: Event) => {
           const to = (e.currentTarget as HTMLInputElement).valueAsNumber
