@@ -1,6 +1,6 @@
 # Preview 16 · what changed on screen
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene reviews](CATALOG-14.md)
+[Play](https://thewaterfall.co/) · [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene reviews](CATALOG-14.md)
 
 ## From the library to a moving scene
 
@@ -22,7 +22,7 @@ The [first-visit test](../../tests/tour-entry.mjs) opens a fresh profile, hovers
 
 ## Floating glass and metal
 
-At a fixed time and camera, the change is clearest inside the smaller reflected shapes. Follow the lower edges in [Nickel Orchard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16l4gbg) and look for the waterfall through the center of [Rain Made of Mirrors](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=di1xsl).
+At a fixed time and camera, the change is clearest inside the smaller reflected shapes. Follow the lower edges in [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) and look for the waterfall through the center of [Rain Made of Mirrors](https://thewaterfall.co/#p=di1xsl).
 
 | Before | Preview 16 |
 | --- | --- |

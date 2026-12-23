@@ -163,15 +163,15 @@ small {
 }
 /* Step new editors down the left edge so earlier title bars stay reachable. */
 :host(.instrument[tool]) {
-  --window-width: 386px;
+  --window-width: min(656px, 100vw - 32px - var(--tool-slot, 0) * 14px);
   --tool-top: calc(clamp(72px, 12vh, 108px) + var(--tool-slot, 0) * 34px);
-  --window-height: min(590px, 100dvh - var(--tool-top) - 104px);
+  --window-height: min(474px, 100dvh - var(--tool-top) - 104px);
   top: var(--tool-top);
   left: calc(clamp(8px, 1vw, 20px) + var(--tool-slot, 0) * 14px);
 }
 @media (max-width: 810px), (max-height: 550px) {
   :host(.instrument[tool]) {
-    --window-width: min(386px, 100vw - 16px);
+    --window-width: min(656px, 100vw - 16px);
     --window-height: min(510px, 50dvh);
     top: calc(100dvh - var(--window-height) - 90px);
     left: 8px;
@@ -179,13 +179,33 @@ small {
 }
 @media (max-height: 550px) and (orientation: landscape) {
   :host(.instrument[tool]) {
-    --window-width: min(360px, 53vw);
+    --window-width: min(638px, 100vw - 16px);
     top: 8px;
     --window-height: calc(100dvh - 91px);
   }
 }
 :host(#designer) {
   --window-width: 990px;
+}
+:host(#dryft) {
+  --window-width: 1102px;
+}
+:host(#dryft) #content { padding: 0; overflow-x: hidden; --dryft-room: calc(var(--window-height) - 46px); }
+/* The picture and the console stand on top of each other here. */
+@media (width <= 810px) {
+  :host(#dryft) { top: 8px; --window-height: calc(100dvh - 16px); }
+}
+/* One drawn face of 1100 by 724. A phone stretches its glass instead. */
+:host(#moonbeamz) {
+  --window-width: min(1100px, 100vw - 16px, max(760px, var(--drawing-room, (100dvh - 54px)) * 1100 / 724));
+  --window-height: calc(100dvh - 16px);
+  top: clamp(8px, (100dvh - 760px) / 2, 88px);
+}
+:host(#moonbeamz) #content { padding: 0; }
+@media (width < 716px) {
+  :host(#moonbeamz) section:has(#content:not([hidden])) { height: min(860px, 100dvh - 16px); }
+  :host(#moonbeamz) #content:not([hidden]) { flex: 1; display: flex; }
+  :host(#moonbeamz) ::slotted(instrument-view) { flex: 1; min-width: 0; }
 }
 /* Keep the centre of the falls visible while the operator moves the gate. */
 :host(#headworks) {
@@ -202,27 +222,50 @@ small {
     left: 8px;
   }
 }
-/* Encascada has a page that scrolls inside a fixed frame. */
+/* These have a page that scrolls inside a fixed frame. */
+:host(#achievements) {
+  --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
+  left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
+}
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
-:host(#encascada) section:has(#content:not([hidden])) {
+:is(:host(#encascada), :host(#achievements)) section:has(#content:not([hidden])) {
   height: min(780px, var(--window-height));
 }
-:host(#encascada) #content:not([hidden]) {
+:is(:host(#encascada), :host(#achievements)) #content:not([hidden]) {
   display: flex;
   flex: 1;
   overflow: hidden;
   padding: 0;
 }
-:host(#encascada) ::slotted(instrument-view) {
+:is(:host(#encascada), :host(#achievements)) ::slotted(instrument-view) {
   flex: 1;
   min-width: 0;
   min-height: 0;
 }
 ::slotted(instrument-view) {
   display: block;
+}
+/* The Orrery's face keeps its shape and fits the screen as one picture. */
+:host(#orrery) {
+  --window-width: min(1100px, 100vw - 16px, max(880px, var(--drawing-room, (100dvh - 64px)) * 1100 / 720));
+  top: clamp(8px, (100dvh - 764px) / 2, 72px);
+  left: max(8px, (100vw - var(--window-width)) / 2);
+}
+:host(#orrery) #content { padding: 0; }
+
+/* On desktop, reserve the Apps toolbar above both celestial instruments.
+   Size each drawing to the remaining room so folding and reopening the
+   window never leaves its title bar over the launcher. */
+@media (width > 810px) and (height >= 710px) {
+  :host(#moonbeamz), :host(#orrery) {
+    --face-top: 76px;
+    --window-height: calc(100dvh - var(--face-top) - 8px);
+    --drawing-room: calc(var(--window-height) - 48px);
+    top: var(--face-top);
+  }
 }
 
 :host(#input) {
@@ -267,6 +310,16 @@ small {
   padding: 10px 8px 8px 14px;
 }
 ::slotted(settings-explorer) { flex: 1; min-height: 0; }
+/* The tree and its settings, then the details as well, and still the falls. */
+@media (width >= 1024px) {
+  :host(#explorer) { --window-width: 580px; }
+}
+@media (width >= 1360px) {
+  :host(#explorer) { --window-width: 800px; }
+}
+@media (width >= 1700px) {
+  :host(#explorer) { --window-width: 940px; }
+}
 @media (width <= 810px), (height <= 550px) {
   :host(#explorer) { top: 58px; left: 8px; }
   :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 66px); }

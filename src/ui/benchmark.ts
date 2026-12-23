@@ -115,6 +115,10 @@ export class ScorePanel extends LitElement {
     this.status = ''
     this.requestUpdate()
   }
+  private applyReflections(event: CustomEvent<boolean>) {
+    this.lab.setHalfReflections(event.detail)
+    this.requestUpdate()
+  }
   // The Performance launcher is always a safe entry to the graphics settings.
   // Only the explicit link from the monitor can open the benchmark directly.
   open(view: View = 'Graphics') {
@@ -265,7 +269,7 @@ export class ScorePanel extends LitElement {
     lab.recordSize = undefined
     lab.audio.enabled = this.priorAudio
     lab.camera.reducedMotion = this.reduced
-    lab.applyScene(this.previous)
+    lab.applyScene(this.previous, undefined, lab.audio.ceiling ?? null)
     emit(this, 'end-score', null)
     lab.onStats()
     lab.invalidate()
@@ -380,6 +384,8 @@ export class ScorePanel extends LitElement {
     const { fit, budget, dimensions, sim, pacer, settings } = this.lab
     return html`<device-limits
       .limits=${budget.limits}
+      .halfReflections=${budget.halfReflections}
+      .reflectionsSaved=${this.lab.reflectionsSaved}
       .automatic=${!!fit}
       .assessment=${fit ? (sim.paused ? 'Resume to measure' : fit.phase) : ''}
       .measured=${fit?.fps ?? 0}
@@ -389,6 +395,7 @@ export class ScorePanel extends LitElement {
       .saved=${this.lab.limitsSaved}
       .temporary=${this.lab.liteStart}
       @limits-change=${this.applyLimits}
+      @half-reflections=${this.applyReflections}
     ></device-limits>`
   }
   private get current() {

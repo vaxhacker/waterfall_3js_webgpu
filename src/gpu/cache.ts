@@ -1,7 +1,12 @@
 import type { Settings } from '../sim/settings'
 import { LandscapeWorker } from './landscape-worker'
+import { appleMobile } from './mobile-start'
 import { prepare, type LandscapeData } from './preparation'
 import { fieldKey } from './field'
+
+export const landscapeBytes = (value: LandscapeData) =>
+  value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
+  value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0)
 
 type Request = { settings: Settings; key: string; selected: boolean }
 
@@ -14,21 +19,21 @@ export class LandscapeCache {
   private current: Request | undefined
   private disabled = false
   private bytes = 0
-  constructor(private readonly limit = 160 * 1024 * 1024) {}
+  constructor(private readonly limit = 160 * 1024 * 1024, readonly compact = false) {}
   has(s: Settings) {
     return this.cache.has(fieldKey(s))
   }
-  private store(key: string, entry: LandscapeData) {
-    const size = (value: LandscapeData) =>
-      value.vertices.buffer.byteLength + value.terrain.heights.byteLength + value.field.values.byteLength +
-      value.architecture.bounds.byteLength + (value.terrain.face?.byteLength ?? 0)
-    if (this.cache.has(key) || size(entry) > this.limit) return
-    while (this.cache.size && this.bytes + size(entry) > this.limit) {
+  private store(key: string, entry: LandscapeData, selected = false) {
+    const bytes = landscapeBytes(entry)
+    // A selected mesh larger than the mobile cache still needs to reach the
+    // renderer. Hand it over once instead of rebuilding on the UI thread.
+    if (this.cache.has(key) || (bytes > this.limit && !(this.compact && selected))) return
+    while (this.cache.size && this.bytes + bytes > this.limit) {
       const oldest = this.cache.keys().next().value!
-      this.bytes -= size(this.cache.get(oldest)!)
+      this.bytes -= landscapeBytes(this.cache.get(oldest)!)
       this.cache.delete(oldest)
     }
-    this.bytes += size(entry)
+    this.bytes += bytes
     this.cache.set(key, entry)
   }
   read(s: Settings, miniature = false, scratch?: Float32Array) {
@@ -37,10 +42,11 @@ export class LandscapeCache {
     const cached = this.cache.get(key)
     if (cached) {
       this.cache.delete(key)
-      this.cache.set(key, cached)
+      if (this.bytes > this.limit) this.bytes = 0
+      else this.cache.set(key, cached)
       return cached
     }
-    const data = prepare(s)
+    const data = prepare(s, false, undefined, this.compact)
     this.store(key, data)
     return data
   }
@@ -54,7 +60,8 @@ export class LandscapeCache {
     return () => this.current?.key === key || this.next?.key === key
   }
   prefetch(settings: Settings, selected = false) {
-    if (this.disabled || typeof Worker === 'undefined') return
+    // Touch devices build selected scenes, not an unrelated next scene.
+    if (this.disabled || (this.compact && !selected) || typeof Worker === 'undefined') return
     const key = fieldKey(settings)
     if (this.cache.has(key) || this.current?.key === key) return
     if (this.current) {
@@ -72,10 +79,10 @@ export class LandscapeCache {
   private start(request: Request, mark: string) {
     this.current = request
     const { key, settings } = request
-    return this.worker.build(settings, false).then((data) => {
+    return this.worker.build(settings, false, this.compact).then((data) => {
       if (this.disabled) return
       if (data) {
-        this.store(key, data)
+        if (!this.next || !this.compact) this.store(key, data, request.selected)
         performance.clearMarks(mark)
         performance.mark(mark)
       }
@@ -94,4 +101,4 @@ export class LandscapeCache {
     this.bytes = 0
   }
 }
-export const landscapes = new LandscapeCache()
+export const landscapes = appleMobile() ? new LandscapeCache(48 * 1024 * 1024, true) : new LandscapeCache()

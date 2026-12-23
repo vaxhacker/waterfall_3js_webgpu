@@ -38,6 +38,7 @@ export class SettingRow extends SettingsPanel {
     field: {},
     path: {},
     located: { type: Boolean },
+    unnamed: { type: Boolean, reflect: true },
     inactive: {},
     tags: { attribute: false },
     change: { attribute: false },
@@ -49,6 +50,9 @@ export class SettingRow extends SettingsPanel {
   /** The row is already in that place. Offer its window as a button, and
    * leave out the line that names the path. */
   declare located: boolean
+  /** Something right above already shows the name. It stays the control's
+   * name for assistive technology. */
+  declare unnamed: boolean
   declare inactive?: 'macro' | 'insert'
   declare tags: readonly string[]
   declare change?: SettingChange | undefined
@@ -56,7 +60,7 @@ export class SettingRow extends SettingsPanel {
   constructor() {
     super()
     this.path = ''
-    this.located = false
+    this.located = this.unnamed = false
     this.tags = []
   }
   // Live values arrive on every frame. Only this setting matters here.

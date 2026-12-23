@@ -230,6 +230,7 @@ export interface SlideFrame {
   incoming: boolean
 }
 
+const hurrySeconds = 0.5
 interface Passage {
   shape: TransitionShape
   from: Settings
@@ -240,11 +241,24 @@ interface Passage {
 export class SlideTrack {
   private elapsed = 0
   private passage: Passage | null = null
+  private pace = 1
+  private hurried = false
   get active() {
     return this.passage !== null
   }
   reset() {
     this.finish()
+  }
+  /** Land the running transition in about half a second. It gathers speed
+   * from wherever it is, so nothing on screen jumps. */
+  hurry() {
+    this.hurried = this.active
+  }
+  private paced(dt: number, left: number) {
+    if (!this.hurried) return dt
+    const brisk = Math.max(1, left / hurrySeconds)
+    this.pace = Math.max(this.pace, 1 + (brisk - 1) * Math.min(1, (this.pace - 1) / brisk + dt * 9))
+    return dt * this.pace
   }
   editVisible(edit: (settings: Settings) => Settings | undefined) {
     const p = this.passage
@@ -253,8 +267,14 @@ export class SlideTrack {
     const next = edit(p[key])
     if (next) p[key] = next
   }
+  /** The destination is on screen, though its entrance is still running. */
+  get arriving() {
+    return !!this.passage?.swapped
+  }
   private finish() {
     this.elapsed = 0
+    this.pace = 1
+    this.hurried = false
     this.passage = null
   }
   advance(
@@ -265,7 +285,7 @@ export class SlideTrack {
     destination?: number,
     arrival?: Settings,
   ): SlideFrame | undefined {
-    this.elapsed += dt
+    this.elapsed += this.paced(dt, options.hold + options.out + options.in - this.elapsed)
     if (this.elapsed < options.hold) return
     const { mode } = options
     const next = (this.passage?.next ?? destination ?? index + 1) % presets.length

@@ -4,19 +4,19 @@
 
 Aggregate numbers describe the full 1.2 run. The tables and downloads retain the scenes and cue sequences still in the library.
 
-Try [Dub at Low Water](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1vpbx2w) for five original dub techno arrangements, or [300% Electronica](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=z3asz8) for nine scenes with individual synth patterns and matching visual tempos. Open **Sound → Make sound**, start at a low level and enable audio. Some scenes flash or move quickly.
+Try [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) for five original dub techno arrangements, or [300% Electronica](https://thewaterfall.co/#t=z3asz8) for nine scenes with individual synth patterns and matching visual tempos. Open **Sound → Make sound**, start at a low level and enable audio. Some scenes flash or move quickly.
 
-All 417 scenes produced sound in the stereo test. The largest measured differences between consecutive scenes are now the two sides of [Signal Check](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10nt399). Its quiet droplets and bells leave space for microphone and tab audio during calibration. In the 55 tours, the same two changes were the only steps larger than 6 dB between stable holds.
+All 417 scenes produced sound in the stereo test. The largest measured differences between consecutive scenes are now the two sides of [Signal Check](https://thewaterfall.co/#p=10nt399). Its quiet droplets and bells leave space for microphone and tab audio during calibration. In the 55 tours, the same two changes were the only steps larger than 6 dB between stable holds.
 
 ## Where to listen
 
 | Open | What to listen for | Try this |
 | --- | --- | --- |
-| [Camp at Blue Hour](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1yq8lif) | Bird phrases over crickets and a low fire | Press **L** for the mixer. Solo Birds, Crickets or Fire. |
-| [Macaw Crossing](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=x5wqys) | Macaw calls moving with the flock | Under **Voices**, adjust call level and chance. A flyby can pass without a call. |
-| [Nothing but Rings](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=321m52) | A water tap aligned to the first skip in each group | Open **Rhythm**. The single hit repeats every 3⅓ seconds at 72 BPM. |
-| [First World.wrl](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1d0cnlc) | The keyboard line above filtered water grains | Compare Grains and Synth in the mixer. Check the change of room in [Worlds on a Wire](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=weotl3). |
-| [Heather Honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vfmdk9) | A low bed continuing between the drops | In **Water**, change the swell amount and listen to the gaps. |
+| [Camp at Blue Hour](https://thewaterfall.co/#p=1yq8lif) | Bird phrases over crickets and a low fire | Press **L** for the mixer. Solo Birds, Crickets or Fire. |
+| [Macaw Crossing](https://thewaterfall.co/#p=x5wqys) | Macaw calls moving with the flock | Under **Voices**, adjust call level and chance. A flyby can pass without a call. |
+| [Nothing but Rings](https://thewaterfall.co/#p=321m52) | A water tap aligned to the first skip in each group | Open **Rhythm**. The single hit repeats every 3⅓ seconds at 72 BPM. |
+| [First World.wrl](https://thewaterfall.co/#p=1d0cnlc) | The keyboard line above filtered water grains | Compare Grains and Synth in the mixer. Check the change of room in [Worlds on a Wire](https://thewaterfall.co/#t=weotl3). |
+| [Heather Honey](https://thewaterfall.co/#p=vfmdk9) | A low bed continuing between the drops | In **Water**, change the swell amount and listen to the gaps. |
 
 The **Fire** strip has separate flame, timber and ember levels. In **Voices → Fire**, change the activity or spread, or try Banked coals, Pine logs, Open furnace and Cold hearth. Fire sound is independent of the visual switch. This lets a scene keep a furnace offscreen or play just a few sparks. **Voices → Harmony** adjusts the stereo spread of the bells.
 
@@ -35,10 +35,10 @@ The [original jury](../reviews/JURY.md) used three model reviewers. Their scores
 | Scenes with channels over 2 dB apart | 22 | 0 | 0 |
 | Adjacent scene levels over 6 dB apart | 67 of 397 | 2 of 399 | 2 of 416 |
 
-* **Ice.** The previous mix of [Ice Cathedral](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16stvdc) fell silent at full freeze because its master followed the water completely. Follow scene now sits at 25%. The revised scene measured −28.13 dBFS RMS. A separate test with the water frozen solid still produced −28.88 dBFS RMS.
-* **Viscous liquids.** [Maple After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy) went from −31.50 to −27.63 dBFS RMS. A shallower swell and more continuous sound raised [Heather Honey](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vfmdk9) from −43.38 to −28.94 dBFS RMS.
+* **Ice.** The previous mix of [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) fell silent at full freeze because its master followed the water completely. Follow scene now sits at 25%. The revised scene measured −28.13 dBFS RMS. A separate test with the water frozen solid still produced −28.88 dBFS RMS.
+* **Viscous liquids.** [Maple After Rain](https://thewaterfall.co/#p=1l4doxy) went from −31.50 to −27.63 dBFS RMS. A shallower swell and more continuous sound raised [Heather Honey](https://thewaterfall.co/#p=vfmdk9) from −43.38 to −28.94 dBFS RMS.
 * **Treble.** In a 14-second passage from Customs on Europa through First World.wrl and Wireframe Island and back again, the loudest 100 ms of treble fell from −29.78 to −34.67 dBFS. The loudest full-band block fell from −15.42 to −20.63 dBFS. This check subtracts the output of a one-pole low-pass filter at 1.3 kHz. In a separate 24-second render of First World.wrl, grain energy between 1.3 and 4.6 kHz was 3.11 dB below the score before channel processing.
-* **Tours.** On [The Grand Tour](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=prot2o), the step into Venus fell from 11.77 to 3.50 dB. The step into Jupiter fell from 6.36 to 1.77 dB, and into Neptune from 13.00 to 5.04 dB. Factory tours now preserve your master level, including zero. User-authored cues retain their saved volume behavior.
+* **Tours.** On [The Grand Tour](https://thewaterfall.co/#t=prot2o), the step into Venus fell from 11.77 to 3.50 dB. The step into Jupiter fell from 6.36 to 1.77 dB, and into Neptune from 13.00 to 5.04 dB. Factory tours now preserve your master level, including zero. User-authored cues retain their saved volume behavior.
 
 ## How to read the numbers
 

@@ -1,0 +1,27 @@
+:host { display: contents; }
+.panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 92px;
+  padding: 12px 10px 9px;
+  border: 0;
+  --fader-length: clamp(96px, 32dvh, 168px);
+  color: var(--desk-face, #f2f9fb);
+  background-color: var(--desk-panel-color, #0b181ef5);
+  box-shadow: var(--desk-rim, 0 18px 64px #010b1099, inset 0 1px #ffffff18);
+  border-radius: var(--desk-corner, min(18px, var(--radius)));
+}
+.panel:popover-open {
+  display: grid;
+  gap: 5px;
+}
+.state {
+  text-align: center;
+  font-size: var(--ui-detail);
+  color: var(--ui-muted);
+}
+/* The fader sits over other controls, so its backing is always solid. */
+@supports (color: rgb(from red r g b)) {
+  .panel { background-color: rgb(from var(--desk-panel-color, #0b181e) r g b); }
+}

@@ -1,6 +1,7 @@
-// Run with node tests/loupe-browser.mjs. A real presentation texture keeps
+// Run with npm run play -- --test --loupe. A real presentation texture keeps
 // these checks independent of the terrain and material compilation path.
 import { strict as assert } from 'node:assert'
+import { launcher } from './app-launcher.mjs'
 import { mkdir } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
@@ -35,9 +36,12 @@ const browser = await chromium.launch({
 try {
   const errors = []
   const origin = 'https://cascade.test/'
+  // Readback and compositing can take longer than UI events on SwiftShader.
+  const capture = (page, name, scale = 'device') =>
+    page.screenshot({ path: '.cache/loupe-' + name + '.png', scale, timeout: 120000 })
   async function setup(width, height, touch = false) {
     const page = await browser.newPage({ viewport: {width,height}, hasTouch: touch, deviceScaleFactor:touch ? 2 : 1 })
-    page.setDefaultTimeout(7000)
+    page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 12000)
     page.on('pageerror', e => { console.log(e.message); errors.push(e.message) })
     page.on('console', m => {
       if (m.type() === 'error') console.log(m.text().slice(0,190))
@@ -133,14 +137,14 @@ try {
   assert.deepEqual([sky.x,sky.y],[584/1152,8/648])
   const sample = await glass.locator('.sample-point').boundingBox()
   assert.ok(sample && Math.abs(sample.x + sample.width / 2 - 584)<1 && Math.abs(sample.y + sample.height / 2 - 8)<1)
-  await page.screenshot({path:'.cache/loupe-sky.png'})
+  await capture(page, 'sky')
   await page.mouse.move(483,268)
   assert.equal((await read()).x,483/1152)
   await page.mouse.click(453,248)
   await page.mouse.move(620,351)
   assert.equal((await read()).x,453/1152)
   assert.equal((await read()).pinned,true)
-  await page.screenshot({path:'.cache/loupe-live.png'})
+  await capture(page, 'live')
   await page.mouse.move(452,251)
   await page.mouse.down()
   await page.mouse.move(528,293)
@@ -165,14 +169,14 @@ try {
   const current = await read()
   assert.deepEqual([current.mode,current.size,current.square,current.crosshair,current.pixels],['Split',256,true,false,true])
   await checkPlacement(app)
-  await page.screenshot({path:'.cache/loupe-controls.png'})
+  await capture(page, 'controls')
   await page.keyboard.press('Escape')
   assert.equal(await panel.count(),0)
   assert.equal(await glass.evaluate(el=>el.shadowRoot.activeElement?.className),'aim')
   await page.keyboard.press('Space')
   await page.waitForFunction(()=>document.querySelector('loupe-fixture').lab.sim.paused)
   await page.mouse.click(61,168)
-  await page.screenshot({path:'.cache/loupe-edge.png'})
+  await capture(page, 'edge')
   assert.deepEqual(await camera(),before)
   await page.keyboard.press('p')
   assert.equal(await active(),0)
@@ -188,6 +192,21 @@ try {
   assert.equal(await panel.count(),0)
   await app.locator('.dock .tool').first().click()
   assert.equal(await active(),0)
+  const apps = launcher(app)
+  for (let i = 0; i < 2; i++) {
+    await apps.choose('loupe')
+    await panel.waitFor()
+    // The editor is visible before IntersectionObserver attaches the video
+    // feed. Wait for a real presentation at the user's chosen sample size.
+    await glass.locator('canvas[width="256"]').waitFor()
+    assert.equal(await glass.count(), 1)
+    assert.equal(await active(), 1)
+    await checkPlacement(app)
+  }
+  await app.locator('#loupe').getByRole('button', { name: 'Close Loupe' }).click()
+  assert.equal(await glass.count(), 1)
+  await button.click()
+  assert.equal(await active(), 0)
   await app.evaluate(async el => {
     el.panel = true
     el.requestUpdate()
@@ -195,7 +214,7 @@ try {
   })
   await button.press('ArrowDown')
   await checkPlacement(app)
-  await page.screenshot({path:'.cache/loupe-inspector.png'})
+  await capture(page, 'inspector')
   await page.keyboard.press('7')
   assert.equal(await panel.count(),1)
   await app.getByRole('button',{name:'Close Loupe'}).click()
@@ -231,19 +250,19 @@ try {
   const overlay = narrow.app.locator('scene-loupe')
   await overlay.locator('canvas[width="496"]').waitFor()
   assert.equal(await narrow.app.locator('loupe-controls').count(),0)
-  await narrow.page.screenshot({path:'.cache/loupe-touch.png',scale:'css'})
+  await capture(narrow.page, 'touch', 'css')
   await narrow.page.touchscreen.tap(174,240)
   assert.ok(await overlay.evaluate(el=>el.options.pinned))
   assert.equal(await narrow.app.locator('loupe-controls').count(),0)
   await narrow.page.setViewportSize({width:320,height:568})
   await narrow.app.getByRole('button',{name:'Loupe · Magnifying glass'}).press('ArrowDown')
   await checkPlacement(narrow.app)
-  await narrow.page.screenshot({path:'.cache/loupe-small.png',scale:'css'})
+  await capture(narrow.page, 'small', 'css')
   await narrow.page.close()
   const landscape = await setup(740,320,true)
   await landscape.app.getByRole('button',{name:'Loupe · Magnifying glass'}).press('ArrowDown')
   await checkPlacement(landscape.app)
-  await landscape.page.screenshot({path:'.cache/loupe-wide.png',scale:'css'})
+  await capture(landscape.page, 'wide', 'css')
   await landscape.page.close()
   assert.deepEqual(errors,[])
   assert.deepEqual(failures,[])

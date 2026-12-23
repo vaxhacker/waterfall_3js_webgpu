@@ -19,6 +19,11 @@
   }
 }
 tool-trace { height: clamp(103px, 17dvh, 148px); }
+.tool-bank {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--popup-gap);
+}
 .tool-dials {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
@@ -31,7 +36,7 @@ tool-trace { height: clamp(103px, 17dvh, 148px); }
   box-shadow: inset 0 1px #fff2, 0 1px #fff2;
 }
 .tool-dials flow-slider { min-width: 0; }
-.tool-dials flow-slider::part(label) { min-height: 1.3em; line-height: 1.1; }
+.tool-dials flow-slider::part(label) { font-size: 12px; min-height: 1.3em; line-height: 1.1; }
 @media (max-width: 379px) {
   .tool-dials { column-gap: 2px; }
   .tool-dials flow-slider::part(label) { font-size: 11px; min-height: 2.3em; }

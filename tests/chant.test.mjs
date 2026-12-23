@@ -53,3 +53,19 @@ test('All Chant settings are routable and sidechain vowel motion keeps a silent 
   assert.notEqual(quiet.audioChantMouth, loud.audioChantMouth)
   assert.equal(loud.audioChant, 0)
 })
+
+test('The answer waits for the chosen pause without moving a note or the next question', () => {
+  for (const patch of Object.values(m.chantPresets)) {
+    const s = { audioTempo: 96, audioRoot: 110, ...patch }
+    assert.equal(s.audioChantPause, 1)
+    for (let line = 0; line < 8; line++) {
+      const written = m.chantLine(s, line)
+      for (const audioChantPause of [0.25, 4, 8]) {
+        const held = m.chantLine({ ...s, audioChantPause }, line)
+        assert.deepEqual(held.events, written.events)
+        assert.equal(held.pause, written.pause * (line % 2 ? 1 : audioChantPause))
+        assert.ok(held.pause > 0, 'a rest always closes the question')
+      }
+    }
+  }
+})

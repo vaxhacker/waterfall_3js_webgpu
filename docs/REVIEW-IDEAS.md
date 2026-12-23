@@ -2,7 +2,7 @@
 
 **[Pick ideas by number](IDEAS.md)** · [25 waterfall references](reviews/WATERFALL-REFERENCES.md)
 
-Use this page to find the decisions from the current review cycle. [Implementation and test checklist](release/STUDIO-CHECKLIST.md) · [Published features](FEATURES.md) · [Interaction principles](UX-PRINCIPLES.md) · [Public simulator](https://vaxhacker.github.io/waterfall_3js_webgpu/)
+Use this page to find the decisions from the current review cycle. [Implementation and test checklist](release/STUDIO-CHECKLIST.md) · [Published features](FEATURES.md) · [Interaction principles](UX-PRINCIPLES.md) · [Public simulator](https://thewaterfall.co/)
 
 **Live** describes public 1.3. **Local** describes a working copy under review. **Study** means a design recommendation. **Queue** is a question for independent evaluation. A study or a research report doesn't commit the project to adding every suggested feature.
 
@@ -61,12 +61,12 @@ Use this page to find the decisions from the current review cycle. [Implementati
 
 ## Drift particle instrument proposal
 
-The controls live in [Simulation → World → Particles & fog](GUIDE.md#creatures-particles-and-sky). A dedicated app would earn the move if it made two jobs easier.
+**Built** as [DRYFT](DRYFT.md). The brief below is what it was made from.
 
 - **Place the effect.** Drag a fog bank across a plan view of the pool. Lift the landing plume or spread it sideways in profile. The waterfall’s landing points anchor its mist. Use the same positions, wind and sizes already in the scene.
 - **Mix layers without losing track of the source.** Keep amounts for ground fog, impact mist, falling ash, pollen, campfire ash, embers, fireflies and glitter visible together. A row can show its configured amount and its live count. If nothing can appear, name the cause in that space. A quenched fire can leave a fading trail. A frozen fall can stop producing mist.
 
-Reuse [the current layer rules](../src/sim/motes.ts), [the shared controls](../src/ui/motes.ts) and [the renderer](../src/gpu/motes.wgsl). Leave precipitation, droplet physics, city exhaust and fog machine controls with their sources. Search should open the exact setting in its new home. Keep existing presets, saved links, modulation and particle seeds intact.
+Reuse [the current layer rules](../src/sim/motes.ts), [the instrument](../src/ui/dryft.ts) and [the renderer](../src/gpu/motes.wgsl). Leave precipitation, droplet physics, city exhaust and fog machine controls with their sources. Search should open the exact setting in its new home. Keep existing presets, saved links, modulation and particle seeds intact.
 
 The [particle tests](../tests/motes.test.mjs) already cover fog, quenching and saved scenes. To check the proposed interface, mix fog and mist, stop the fall and watch the mist clear while the fog stays. Douse a fire with both ash types active. Falling ash should continue as its campfire counterpart fades. Switching layers must leave unrelated particles in place.
 

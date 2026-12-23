@@ -150,11 +150,12 @@ export function createStudio(
   shared?: ReturnType<typeof soundLibrary>,
   edge?: EdgeReader,
   readKey?: KeyReader,
+  ceiling?: () => number | undefined,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
   const nodes = audioNodes(ctx)
-  const { set, gain, filter, oscillator } = nodes
+  const { set, gain, filter, oscillator, slowly } = nodes
   function saturate() {
     const limiter = ctx.createWaveShaper()
     limiter.curve = Float32Array.from({ length: 4097 }, (_, i) => Math.tanh((i / 2048 - 1) * 2) * 0.5)
@@ -218,7 +219,7 @@ export function createStudio(
   wave.connect(brightness)
   function waterStrip(bus: AudioNode) {
     const inlet = gain(1)
-    const foam = filter('lowpass', 5200)
+    const foam = slowly(filter('lowpass', 5200), 'frequency')
     swell.connect(inlet.gain)
     brightness.connect(foam.frequency)
     inlet.connect(foam).connect(bus)
@@ -261,7 +262,7 @@ export function createStudio(
   const metalBank = oscillatorBank(ctx, ({ oscillator, gain, filter }) => {
     const ring = gain(0)
     const carrier = oscillator(620, 'triangle')
-    const resonance = filter('bandpass', metalCenter)
+    const resonance = slowly(filter('bandpass', metalCenter), 'frequency')
     resonance.Q.value = metalDials.defaults.audioMetalFocus
     const sweep = oscillator(metalDials.defaults.audioMetalRate)
     const sweepDepth = gain(metalDials.defaults.audioMetalDepth)
@@ -497,7 +498,11 @@ export function createStudio(
     const follow = s.audioResponse / 100
     const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
-    set(output.gain, 0.014 * s.audioLevel * response)
+    // Every master volume passes here, whichever scene, mapping, macro or
+    // transition supplied it. The listener's own limit has the last word.
+    // It drops to that at once: a scene left at full level must not carry over.
+    const most = ceiling?.() ?? Infinity
+    set(output.gain, 0.014 * Math.min(s.audioLevel, most) * response, output.gain.value > 0.014 * most * response ? 0.004 : undefined)
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
     const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)

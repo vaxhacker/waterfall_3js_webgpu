@@ -1,6 +1,6 @@
 # Where a sheet splits
 
-[Open Red Maple Pass](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=jkjmwy). Choose **Fluid → Waterfall designer → Ribbons**. Follow the gaps down from the lip to the pool. The quieter patches in the white water sit between the streams. Changing the lip moves both.
+[Open Red Maple Pass](https://thewaterfall.co/#p=jkjmwy). Choose **Fluid → Waterfall designer → Ribbons**. Follow the gaps down from the lip to the pool. The quieter patches in the white water sit between the streams. Changing the lip moves both.
 
 ![The same red maple gorge with even ribbons, a worn lip, a rock cleft and silk rain](media/ribbons.webp)
 

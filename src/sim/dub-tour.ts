@@ -1,3 +1,4 @@
+import { once } from './once'
 import { sessionPresets } from './audio-design'
 import type { dubNotes } from './dub-sessions'
 import { presets, preset } from './settings'
@@ -8,19 +9,11 @@ import type { Cue, Tour } from './tours'
 function side(scene: string, mix: keyof typeof dubNotes): Cue {
   const index = presets.findIndex((p) => p.name === scene)
   if (index < 0) throw Error(`Unknown dub tour scene ${scene}`)
-  const base = preset(index)
   const patch = sessionPresets[mix]
   const bar = 240 / patch.audioTempo
-  return {
-    scene,
-    keepVolume: true,
-    mode: 'Soft morph',
-    hold: 14 * bar,
-    out: bar,
-    in: bar,
-    feather: 95,
-    warp: 5,
-    settings: {
+  const resolved = once(() => {
+    const base = preset(index)
+    return {
       ...base,
       ...patch,
       intro: 0,
@@ -32,6 +25,19 @@ function side(scene: string, mix: keyof typeof dubNotes): Cue {
         audioSynthTone: 8,
       },
       routeAmounts: { ...base.routeAmounts, audioSynthTone: { 8: 0.22 } },
+    }
+  })
+  return {
+    scene,
+    keepVolume: true,
+    mode: 'Soft morph',
+    hold: 14 * bar,
+    out: bar,
+    in: bar,
+    feather: 95,
+    warp: 5,
+    get settings() {
+      return resolved()
     },
   }
 }

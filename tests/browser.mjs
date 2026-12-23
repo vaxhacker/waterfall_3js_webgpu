@@ -310,7 +310,11 @@ export async function smokeTest(url) {
       await button('Close Splash').click()
       await (await import('./mic-controls.mjs')).checkMicControls(page)
       await (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab')).choose('mixer')
-      await page.getByRole('group', { name: 'Drone channel' }).waitFor()
+      // A quiet drone is hidden by the Active filter. Its power switch lives
+      // in the selected channel's signal chain.
+      await page.getByLabel('Mixer sources', { exact: true }).selectOption('All')
+      await page.getByRole('group', { name: 'Drone channel', exact: true })
+        .getByRole('button', { name: 'Select Drone channel', exact: true }).click()
       const drone = page.getByRole('switch', { name: 'Drone source', exact: true })
       if (await drone.getAttribute('aria-checked') !== 'true') await drone.click()
       assert.ok(await app.evaluate((el) => el.lab.settings.audioPad > 0))
@@ -321,11 +325,14 @@ export async function smokeTest(url) {
       await page.screenshot({ path: '.cache/sim-audio.png' })
       await button('Close Channel mixer').click()
       console.log('Seeded studio, splash, fake mic, silent WAV input and drone playback passed')
-      await button('World').click()
-      await button('Particles & fog').click()
-      await page.getByLabel('Particles and fog preset', { exact: true }).selectOption({ label: 'Firestorm' })
-      await button('Apply Particles and fog preset').click()
+      await (await import('./app-launcher.mjs')).launcher(page.locator('cascade-lab')).choose('dryft')
+      const dryft = page.locator('dryft-studio')
+      await dryft.getByRole('button', { name: 'Presets', exact: true }).click()
+      await dryft.getByRole('button', { name: 'Firestorm preset', exact: true }).click()
+      assert.equal(await app.evaluate((el) => el.lab.settings.cinders), 690)
+      await button('Close DRYFT').click()
       await button('Advance one step (.)').click()
+      await button('World').click()
       await button('Campfire & steam').click()
       await button('Douse fire').click()
       assert.ok(await app.evaluate((el) => el.lab.sim.quench.out))
@@ -548,7 +555,7 @@ export async function smokeTest(url) {
       // on software WebGPU. Wait for the real clock to move before skipping it.
       await page.waitForFunction(() => document.querySelector('cascade-lab').tour?.elapsedHold > 0.05)
       await button('Next cue').click()
-      // Second press lands immediately on the destination, even if a full
+      // A second press lands within a few frames, even if a full
       // software-rendered transition would take minutes.
       if (await page.locator('cascade-lab').evaluate((el) => el.tour?.departing)) await button('Next cue').click()
       await page.locator('.scene span').filter({ hasText: 'Blue Until Morning' }).waitFor()

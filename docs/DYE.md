@@ -1,6 +1,6 @@
 # Dye and flow prints
 
-Open [Before the Plunge](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1p0cm88) and choose **Apps › Chroma Flow › Kingfisher**. Watch the blue, amber and turquoise cross the lip together. At the foot of the fall the outer threads can travel in different directions.
+Open [Before the Plunge](https://thewaterfall.co/#p=1p0cm88) and choose **Apps › Chroma Flow › Kingfisher**. Watch the blue, amber and turquoise cross the lip together. At the foot of the fall the outer threads can travel in different directions.
 
 ![Three colors crossing a mossy river, pouring over the lip and turning in the pool](dye/travel.webp)
 
@@ -27,7 +27,7 @@ The three recipes enable the river and replace the dye controls. They keep the e
 
 ## Start with a river full of ink
 
-Open [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl). In **Chroma Flow**, set **Source › Dye lead-in** between zero and eight seconds. **Fill now** replaces the current trace. **Undo clear** brings the previous one back.
+Open [Carmine Returns](https://thewaterfall.co/#p=cblhfl). In **Chroma Flow**, set **Source › Dye lead-in** between zero and eight seconds. **Fill now** replaces the current trace. **Undo clear** brings the previous one back.
 
 The lead-in runs a short private copy of the transport clock. Waterfall time, camera and percussion stay put. It works for **Pulse** and **Continuous** feeds, including a held opening. Old arrivals stay silent and the first live pulse can still trigger a key. Clearing a print and saving the empty scene will keep the river clear on restore. For the full instrument see [Living Score](LIVING-SCORE.md).
 
@@ -41,7 +41,7 @@ Choose **Hold print** to stop the pigment, its feed and decay while the rest of 
 
 Both pictures are native 1152 × 648 WebGPU views at High quality. To try the first framing, use Kingfisher with **Dye width** 0.94 m, **Dye dose** 1.26×, **Source sweep** 21%, **Sweep period** 3.7 s and **Dye opacity** 92%. The manual camera looks at (−0.72, 3, −2.15) from 15.5 m, with 17° yaw and 48° pitch.
 
-For the print, start with [Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43) and Porcelain. Set **Fluid › Whirlpool** to X −0.5 m, Z 2.1 m, **Core radius** 1.42 m, **Swirl speed** −3.64 m/s, **Inward pull** 0.06 m/s and **Funnel depth** 0.04×. Use **Print view**, **Dye eddies** 33% and **Paper finish** 100%. Turn off **Ambient occlusion** and set **Spray**, **Mist density** and **Drifting leaves** to zero. Clear the dye and look for a print around 7.8 seconds later.
+For the print, start with [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) and Porcelain. Set **Fluid › Whirlpool** to X −0.5 m, Z 2.1 m, **Core radius** 1.42 m, **Swirl speed** −3.64 m/s, **Inward pull** 0.06 m/s and **Funnel depth** 0.04×. Use **Print view**, **Dye eddies** 33% and **Paper finish** 100%. Turn off **Ambient occlusion** and set **Spray**, **Mist density** and **Drifting leaves** to zero. Clear the dye and look for a print around 7.8 seconds later.
 
 ## Color and sound
 

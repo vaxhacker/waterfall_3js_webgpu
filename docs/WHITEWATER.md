@@ -1,6 +1,6 @@
 # Reading the plunge pool
 
-[Open Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43). Aim just below the foot of the fall and zoom in. In **Fluid → Whitewater**, choose **Sea glass**. Watch a patch travel past a stone. Fresh bubbles catch narrow highlights in the sun. Farther downstream the spaces between them widen as the film drains.
+[Open Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43). Aim just below the foot of the fall and zoom in. In **Fluid → Whitewater**, choose **Sea glass**. Watch a patch travel past a stone. Fresh bubbles catch narrow highlights in the sun. Farther downstream the spaces between them widen as the film drains.
 
 ![Water striking the pool in Hidden Sanctuary](media/whitewater.webp)
 
@@ -27,6 +27,14 @@ For a timestep *h*, old coverage decays by *exp(−h/τᶠ)*. Its liquid fractio
 The [film shader](../src/gpu/foam-detail.wgsl) starts with rounded pockets of different sizes. As they drain, nearby pockets cut off each other's expansion. The nearest two weighted distances describe the wall. Two overlapping samples follow the flow and take turns resetting while invisible. A smaller field fills gaps. Both layers account for motion and pixel size before drawing individual rims.
 
 A submerged stream can transmit light well beyond the visible end of its air boundary. The [pool shader](../src/gpu/pool.wgsl) fades from the visible jet to an estimated path through the basin. It reserves capillary rims for solid objects. The depth estimate uses a plane at the selected basin depth where the opaque buffer cannot see the floor.
+
+## Water on rock
+
+Open **Jog Falls** and set **Fluid → Whitewater → Rebound spray → Rock spray** to zero. The falls pass behind the boulders as if they weren't there. Turn it back up and the water breaks on the stone, runs down over it and throws mist from the hit. Seven scenes start with it on. Everywhere else it starts at zero.
+
+[The search](../src/sim/rock-contact.ts) follows 33 paths down the main curtain until each meets the rock. Stone that stands more than half a meter above the hit is a wall beside the water, so nothing lands on it. [The shader](../src/gpu/rock-spray.wgsl) lays the sheet over a slightly rounded copy of the rock and moves some of the pool's droplets up to the hit. The number of droplets stays the same.
+
+Scenes with a hard floor, a river or the shapes of Niagara, Victoria, Multnomah and Latourell don't use it. Neither do scenes whose rock is only a miniature.
 
 ## Bounds and tests
 

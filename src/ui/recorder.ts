@@ -1,3 +1,4 @@
+import { emit } from './events'
 import { brand, exportName } from '../brand'
 import dialogStyles from './styles/dialog.css'
 import recorderStyles from './styles/recorder.css'
@@ -156,6 +157,7 @@ export class ClipRecorder extends LitElement {
             const file = new Blob(chunks, { type: recorder.mimeType || format.type })
             const seconds = (performance.now() - start) / 1000
             this.clip = new MediaFile(file, exportName(format.extension), seconds)
+            emit(this, 'clip-ready', seconds)
             this.message = `Clip ready · ${(file.size / 1e6).toFixed(2)} MB`
           } else this.message = 'No frames were encoded. Try WebM or a smaller canvas.'
         }

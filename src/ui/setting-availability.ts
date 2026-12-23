@@ -34,6 +34,13 @@ export function missingInsert(scene: Settings, field: Field) {
   if (effect && !stripEffects(scene, address.track).includes(effect)) return `${address.track}/${effect}`
 }
 
+/** Why a saved setting would do nothing in this scene, if it would not. */
+export function inactiveSetting(scene: Settings, field: Field) {
+  if (unassignedMacro(scene, field)) return 'macro'
+  if (missingInsert(scene, field)) return 'insert'
+  return
+}
+
 /** Keep the best search match for each unavailable insert. Never collapse
  * individually saved favorites, tags or changes into one another. */
 export function searchRows(scene: Settings, matches: readonly Field[]) {

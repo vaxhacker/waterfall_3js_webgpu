@@ -100,4 +100,65 @@ export async function checkLaunch(browser) {
     resume()
     await page.close()
   }
+  await checkPhoneFailure(browser, origin)
+}
+
+// Distinguish an interrupted GPU launch from an application reload loop.
+// Keep the original high profile even when replaying a failure in this tab.
+async function checkPhoneFailure(browser, origin) {
+  const page = await browser.newPage({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X) AppleWebKit/605.1.15 Mobile Safari/604.1',
+    viewport: { width: 390, height: 844 }, hasTouch: true, reducedMotion: 'reduce',
+  })
+  const errors = []
+  const navigations = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) navigations.push(frame.url())
+  })
+  await page.route(`${origin}**`, route => {
+    const file = new URL(route.request().url()).pathname.slice(1)
+    return route.fulfill({ path: `dist/${file || 'index.html'}` })
+  })
+  const saved = JSON.stringify({ quality: 'Ultra', edge: 3840, fps: 0 })
+  await page.addInitScript(profile => {
+    if (!sessionStorage.getItem('initialized')) {
+      localStorage.setItem('cascade.device.v1', profile)
+      sessionStorage.setItem('initialized', 'true')
+    }
+    window.requests = []
+    Object.defineProperty(navigator, 'gpu', { value: {
+      requestAdapter: async (...args) => {
+        window.requests.push(args)
+        return null
+      },
+    } })
+  }, saved)
+  try {
+    const app = page.locator('cascade-lab')
+    const status = app.locator('launch-status')
+    await page.goto(origin)
+    for (const retry of [false, true]) {
+      const alert = status.getByRole('alert')
+      await alert.waitFor()
+      assert.match(await alert.innerText(), /2\/6 · Starting graphics/i)
+      assert.match(await alert.innerText(), /WebGPU did not provide a graphics device/i)
+      const state = await app.evaluate(({ lab }) => ({
+        calls: window.requests, lite: lab.liteStart, edge: lab.budget.limits.edge,
+        stored: localStorage.getItem('cascade.device.v1'),
+        marked: !!sessionStorage.getItem('waterfallsim.graphics-opening'),
+      }))
+      assert.deepEqual(state, { calls: [[]], lite: retry, edge: retry ? 640 : 3840, stored: saved, marked: true })
+      if (!retry) await Promise.all([
+        page.waitForEvent('domcontentloaded'),
+        status.getByRole('button', { name: 'Try again' }).click(),
+      ])
+    }
+    assert.deepEqual(navigations, [origin, origin])
+    assert.deepEqual(errors, [])
+    await page.screenshot({ path: '.cache/phone-retry.png' })
+    console.log('Apple startup error, single adapter request, retry budget and saved profile passed')
+  } finally {
+    await page.close()
+  }
 }

@@ -23,6 +23,16 @@ export function toggleStar<Id extends string>(key: string, saved: ReadonlySet<Id
   return next
 }
 
+/** Add several at once, from a shared list. False if nothing could be saved. */
+export function addStars<Id extends string>(key: string, saved: ReadonlySet<Id>, ids: Iterable<Id>) {
+  try {
+    localStorage.setItem(key, JSON.stringify([...saved, ...ids].filter((id, i, all) => all.indexOf(id) === i)))
+    return true
+  } catch {
+    return false
+  }
+}
+
 // Native buttons stay in the library's own shadow root. Scene tiles delegate
 // clicks to the gallery, while the Apps directory receives a local callback.
 export function favoriteButton(name: string, saved: boolean, click?: (event: MouseEvent) => void, tabIndex = 0) {

@@ -43,7 +43,7 @@ export class PowerModel extends BenchModel {
     const turbine = turbineFor(head)
     const taken = flow * part
     const power = megawatts(taken, head, efficiency)
-    const view = { share: part, head, turbine, spin: part ? 0.25 + 0.35 * part : 0 }
+    const view = { share: part, flow, head, turbine, spin: part ? 0.25 + 0.35 * part : 0 }
     const down = ([x, y]: readonly [number, number]) => [x, y + size.margin] as const
     const foot = plateHeight(size) - 16
     const callouts: Callout[] = [

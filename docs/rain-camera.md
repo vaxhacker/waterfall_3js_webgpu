@@ -1,6 +1,6 @@
 # The Rain Camera
 
-[Play The Rain Camera](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=6vopf1) or find it in **Tours**. Enable sound at a comfortable level. The eight exposures last four minutes and loop. Each dissolve takes two bars at 64 BPM. The first keyboard figure comes back in the last exposure, this time with a darker filter and longer notes.
+[Play The Rain Camera](https://thewaterfall.co/#t=6vopf1) or find it in **Tours**. Enable sound at a comfortable level. The eight exposures last four minutes and loop. Each dissolve takes two bars at 64 BPM. The first keyboard figure comes back in the last exposure, this time with a darker filter and longer notes.
 
 To explore a single exposure, search for `#the-rain-camera` in the scene browser. Narrow the selection with `#seven-fields-of-aphelion`, `#black-moth-super-rainbow` or `#biosphere`. Load a scene and press **K** for its eight faders and eight variations. Try the first variation, then move the fader in the table. Moving the eighth fader to the right opens the tone filter and increases reverb.
 

@@ -5,31 +5,45 @@ import { chromium } from 'playwright-core'
 import { brandPage } from './identity.mjs'
 
 await mkdir('.cache/identity', { recursive: true })
-const cover = process.argv.find(s => s.startsWith('--cover='))?.slice(8) ?? 'renders/Sanctuary.webp'
-const [icon, hero] = await Promise.all([readFile('public/icon.svg'), readFile(cover)])
+// Five worlds, left to right: the file and where its water stands, 0–100.
+const worlds = [
+  ['Ember-Grotto', 62], ['Earth', 48], ['Sanctuary', 53], ['Event-Horizon', 48], ['Grand-Canyon', 46],
+]
+const picture = async (name) => 'data:image/webp;base64,' + (await readFile(`renders/${name}.webp`)).toString('base64')
+const [icon, ...views] = await Promise.all([readFile('public/icon.svg'), ...worlds.map(([name]) => picture(name))])
 const render = await chromium.launch({ channel: 'chrome', headless: true })
 try {
-  const page = await render.newPage({ viewport: { width: 1280, height: 640 } })
+  const page = await render.newPage({ viewport: { width: 1200, height: 630 } })
   const vector = 'data:image/svg+xml;base64,' + icon.toString('base64')
   await page.setContent(`<style>body {margin:0}</style><img height="180" width="180" alt="" src="${vector}">`)
   await page.locator('img').screenshot({path:'.cache/identity/icon-180.png', omitBackground:true})
-  const mime = cover.endsWith('.png') ? 'png' : cover.endsWith('.webp') ? 'webp' : 'jpeg'
-  const image = 'data:image/'+mime+';base64,'+hero.toString('base64')
+  const address = new URL(JSON.parse(await readFile('src/brand.json', 'utf8')).homepage).host
+  // Slanted panes share their edges. Each is wider than its visible part, so
+  // the slope never uncovers a corner.
+  const lean = 70
+  const wide = (1200 + lean) / worlds.length
+  const panes = worlds.map(([, at], i) => {
+    const left = i * wide - lean
+    return `<div class="pane" style="left:${left}px;width:${wide + lean}px;clip-path:polygon(${lean + 2}px 0,100% 0,${wide - 2}px 100%,0 100%)">
+      <img alt="" src="${views[i]}" style="object-position:${at}% 50%"></div>`
+  }).join('')
   await page.setContent(brandPage(`<!doctype html><html lang="en"><meta charset="utf-8">
   <title>{{brand.name}}</title>
   <style>
-    body { margin:0;background:#061a21;color:#f7f8ec;font:21px system-ui,sans-serif }
-    .cover { position:absolute;inset:0 0 0 auto;width:79%;height:100%;object-fit:cover }
-    main { position:relative;box-sizing:border-box;height:100vh;padding:112px 0 60px 76px;
-      background:linear-gradient(90deg,#051a21 8%,#051a21f2 25%,#051a21ae 43%,#051a2100 68%) }
-    header { display:flex;gap:18px;align-items:center;font-size:17px;color:#99e6dc;font-weight:650;letter-spacing:.17em;text-transform:uppercase }
-    h1 { margin:46px 0 22px -4px;font-size:82px;line-height:1.05;letter-spacing:-.065em }
-    p { color:#d1e3df;line-height:1.5;width:490px;margin:0;font-size:22px;text-wrap:balance }
-    footer { margin-top:50px;display:flex;gap:15px;align-items:center;color:#ffc381;font-size:16px;font-weight:650;letter-spacing:.08em }
-    footer::before {content:"";width:44px;height:2px;background:currentColor}
-  </style><body><img class="cover" alt="" src="${image}">
-  <main><header><img width="76" height="76" src="${vector}" alt="">{{brand.company}}</header>
-  <h1>{{brand.wordmark}}</h1><p>{{brand.byline}}</p><footer>WATER　/　LIGHT　/　SOUND</footer></main></body></html>`))
+    body { margin:0;background:#dffaf5;color:#fff;font:21px system-ui,sans-serif;overflow:hidden }
+    .pane { position:absolute;top:0;height:630px }
+    .pane img { width:100%;height:100%;object-fit:cover;filter:saturate(1.16) contrast(1.05) }
+    main { position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;
+      padding-bottom:30px;background:linear-gradient(#0000 40%,#02121acc 70%,#02121af5) }
+    h1 { display:flex;align-items:center;gap:24px;margin:0;font-size:118px;line-height:1.1;letter-spacing:-.06em;text-shadow:0 4px 30px #000c }
+    h1 img { filter:drop-shadow(0 4px 16px #000a) }
+    p { margin:12px 0 0;font-size:27px;font-weight:600;letter-spacing:-.01em;white-space:nowrap;color:#e6fbf7;text-shadow:0 2px 12px #000 }
+    footer { display:flex;align-items:baseline;justify-content:center;gap:34px;margin-top:16px;font-size:21px;font-weight:600;color:#a9ded6 }
+    footer span { flex:1;white-space:nowrap }
+    footer span:first-child { text-align:right }
+    b { color:#ffc381;font-size:33px }
+  </style><body>${panes}<main><h1><img width="112" height="112" src="${vector}" alt="">{{brand.wordmark}}</h1>
+  <p>{{brand.slogan}}</p><footer><span>{{brand.company}}</span><b>${address}</b><span>All rights reserved.</span></footer></main></body></html>`))
   await page.evaluate(() => Promise.all([...document.images].map(img=>img.decode())))
   await page.screenshot({path:'.cache/identity/social.jpg',quality:94})
 } finally {

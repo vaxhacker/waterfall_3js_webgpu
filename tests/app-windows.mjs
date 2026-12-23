@@ -2,6 +2,7 @@ import { launcher, checkLauncher } from './app-launcher.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
+  achievements: 'achievements-browser',
   ditto: 'ditto-editor',
   encascada: 'encascada-book',
   orbita:'clock-studio',
@@ -27,6 +28,7 @@ export const apps = {
   beamz: 'beamz-studio',
   orrery: 'orrery-studio',
   suno: 'suno-studio',
+  moonbeamz: 'moonbeamz-studio',
   growroom: 'growroom-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',
@@ -61,6 +63,7 @@ export const apps = {
   chroma: 'chroma-flow',
   grip: 'grip-hand',
   campfire: 'campfire-studio',
+  dryft: 'dryft-studio',
   orbit: 'orbit-controls',
   skip: 'skip-controls',
   splash: 'splash-controls',
@@ -92,6 +95,12 @@ export async function checkAppWindows(fixture, page) {
     if (id === 'suno') {
       assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())
       assert.ok(await shell.locator('suno-studio suno-mark[faceplate]').isVisible())
+    }
+    if (id === 'orrery' || id === 'moonbeamz') {
+      const button = await menu.trigger.boundingBox()
+      const bounds = await shell.boundingBox()
+      assert.ok(bounds.y >= button.y + button.height, id + ' covers the Apps button')
+      assert.ok(bounds.y + bounds.height <= page.viewportSize().height)
     }
     if (id === 'designer') {
       const bounds = await shell.boundingBox()

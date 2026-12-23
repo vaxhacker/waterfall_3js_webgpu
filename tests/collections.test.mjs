@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { brand } from '../build/identity.mjs'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { m } from './gpu-commands.mjs'
@@ -16,8 +17,9 @@ test('each preset has one numbered review row with its live title and a unique p
     const bank = m.collections['bank' + String(i + 1).padStart(2, '0')]
     const titles = new Set()
     let reviewed = 0
-    const rows = section.matchAll(/^- \[([ x])\] (\d+) · \[(.+?)\]\(https:\/\/vaxhacker\.github\.io\/waterfall_3js_webgpu\/#p=([a-z0-9]+)\)(.*)$/gm)
-    for (const [, mark, number, title, link, note] of rows) {
+    const rows = section.matchAll(/^- \[([ x])\] (\d+) · \[(.+?)\]\((https:\/\/[^\s#]+)#p=([a-z0-9]+)\)(.*)$/gm)
+    for (const [, mark, number, title, site, link, note] of rows) {
+      assert.equal(site, brand.homepage)
       assert.equal(m.presets[Number(number) - 1]?.name, title)
       assert.ok(!seen.has(title), title)
       assert.ok(!links.has(link), link)
@@ -62,4 +64,15 @@ test('the scene review uses real edits, never a hidden action or a change to dev
     }
   }
   assert.equal(seen.size, Object.keys(m.performances).length)
+})
+
+test('public play links use HTTPS and preserve scene and tour codes across the domain move', async () => {
+  assert.equal(m.playSite, 'https://thewaterfall.co/')
+  const http = 'http://thewaterfall.co/?lite=ultra#old'
+  assert.equal(m.presetURL(0, http), m.presetURL(0))
+  assert.equal(await m.tourURL(m.tours[0], http), await m.tourURL(m.tours[0]))
+  const local = new URL(m.presetURL(0, 'http://localhost:8080/demo/?lite=ultra'))
+  assert.equal(local.origin + local.pathname, 'http://localhost:8080/demo/')
+  assert.equal(local.search, '')
+  assert.equal(local.hash, new URL(m.presetURL(0)).hash)
 })

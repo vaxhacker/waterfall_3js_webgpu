@@ -11,7 +11,8 @@ import { tidyRoutes } from './shoot'
 import { questScenes } from './quest'
 import { saverScenes } from './saver'
 import { chasingDaylight } from './chasing-daylight'
-import { presetIndex, presetPatch, readTourPatch, validateSettings } from './config'
+import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
+import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
 import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 
@@ -58,10 +59,13 @@ export function cue(
 function shot(c: Cue, settings: Partial<Settings>, feather = 80, warp = 18, swirl = 0): Cue {
   const index = sceneIndex(c.scene)
   if (index < 0) throw Error(`Missing tour scene ${c.scene}`)
+  const resolved = once(() => Object.assign(preset(index), { intro: 0 }, settings))
   return {
     ...c,
     ...(c.mode.endsWith('morph') ? { feather, warp, swirl } : {}),
-    settings: Object.assign(preset(index), { intro: 0 }, settings),
+    get settings() {
+      return resolved()
+    },
   }
 }
 
@@ -76,11 +80,11 @@ function locationShot(
 ): Cue {
   const c = cue(scene, seconds - transition, mode, transition / 2, transition / 2)
   const cascade = mode === 'Cascade morph'
-  return {
-    ...shot(c, camera, cascade ? 84 : 96, cascade ? 12 : 4),
+  // Assign to the shot. A spread would read its settings.
+  return Object.assign(shot(c, camera, cascade ? 84 : 96, cascade ? 12 : 4), {
     ...(mode.endsWith('morph') ? { waveRate: 0.35 } : {}),
     keepVolume: true,
-  }
+  })
 }
 
 // The current cue controls the exit. These six variations share a clock
@@ -94,13 +98,9 @@ function spiral(
   swirl: number,
   seconds: number,
 ): Cue {
-  const base = preset(sceneIndex(name))
-  return {
-    ...cue(name, 0, swirl < 0 ? 'Soft morph' : 'Cascade morph', seconds * 0.5, seconds * 0.5),
-    feather: 82,
-    warp: 44,
-    swirl,
-    settings: {
+  const resolved = once(() => {
+    const base = preset(sceneIndex(name))
+    return {
       ...base,
       detailGain: 0.8,
       detailLayers: 6,
@@ -112,6 +112,15 @@ function spiral(
       rateB: 0.037,
       depthB: 2,
       routes: { ...base.routes, juliaZoom: 2 },
+    }
+  })
+  return {
+    ...cue(name, 0, swirl < 0 ? 'Soft morph' : 'Cascade morph', seconds * 0.5, seconds * 0.5),
+    feather: 82,
+    warp: 44,
+    swirl,
+    get settings() {
+      return resolved()
     },
   }
 }
@@ -119,21 +128,23 @@ function spiral(
 // Keep catalog and saved cues small. Search reads through the preset's
 // prototype. Only playback, editing or full JSON export needs a flat copy.
 const overrides = new WeakMap<Cue, Partial<Settings>>()
+// Factory stops also have their routes tidied once they are resolved.
+const directedCues = new WeakSet<Cue>()
 function withOverrides(cue: Cue, patch: Partial<Settings>, directed: boolean): Cue {
   const index = sceneIndex(cue.scene)
   if (index < 0) throw Error(`Missing tour scene ${cue.scene}`)
-  let resolved: Settings | undefined
+  const resolved = once(() => {
+    const settings = Object.assign(preset(index), patch)
+    return directed ? tidyRoutes(settings) : settings
+  })
   const result = {
     ...cue,
     get settings() {
-      if (!resolved) {
-        const settings = Object.assign(preset(index), patch)
-        resolved = directed ? tidyRoutes(settings) : settings
-      }
-      return resolved
+      return resolved()
     },
   }
   overrides.set(result, patch)
+  if (directed) directedCues.add(result)
   return result
 }
 
@@ -633,14 +644,17 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
 // An imported or user-authored cue can still specify its own volume.
 export const tours: Tour[] = programs.map((tour) => ({
   ...tour,
-  cues: tour.cues.map(({ patch, ...c }) => {
-    c.keepVolume = true
+  cues: tour.cues.map((source) => {
+    // Taking a cue apart would read its settings.
+    source.keepVolume = true
+    if (!('patch' in source)) return source
+    const { patch, ...c } = source
     return patch ? withOverrides(c, patch, true) : c
   }),
 }))
 
 export function parseTour(source: string): Tour {
-  return validateTour(JSON.parse(source))
+  return readTourEntry(JSON.parse(source))
 }
 
 function validateTour(data: unknown, compact = false): Tour {
@@ -697,27 +711,56 @@ export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
   if (a.name !== b.name || a.loop !== b.loop || a.cues.length !== b.cues.length) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
-  const normalized = (t: Tour) => JSON.stringify(validateTour(t))
-  return normalized(a) === normalized(b)
+  if (!!a.openMacros !== !!b.openMacros) return false
+  // One stop at a time and compact, so that a long tour never writes out all
+  // of its settings. Only a stop that was authored by hand needs reading.
+  const others = compactTour(b).cues
+  const normalized = (stop: unknown) =>
+    JSON.stringify(compactTour(readTourEntry({ name: a.name, loop: a.loop, format: 2, shots: [stop] })).cues)
+  return compactTour(a).cues.every((stop, i) =>
+    JSON.stringify(stop) === JSON.stringify(others[i]) || normalized(stop) === normalized(others[i]))
 }
 
+// Taking a stop apart would build all of its settings.
+const withoutSettings = (stop: Cue) =>
+  Object.fromEntries((Object.keys(stop) as (keyof Cue)[]).filter(key => key !== 'settings').map(key => [key, stop[key]])) as unknown as Cue
+
 export function compactTour({ cues, ...tour }: Tour) {
+  // Building a preset is slow, and a long tour returns to the same few.
+  const originals = new Map<number, Settings>()
+  const original = (index: number) => {
+    const known = originals.get(index) ?? preset(index)
+    originals.set(index, known)
+    return known
+  }
   return {
     ...tour,
-    cues: cues.map(({ settings, ...cue }) =>
-      settings ? { ...cue, patch: presetPatch(sceneIndex(cue.scene), settings) } : cue,
-    ),
+    cues: cues.map(stop => {
+      const index = sceneIndex(stop.scene)
+      const edits = directedCues.has(stop) ? undefined : overrides.get(stop)
+      if (edits) return { ...withoutSettings(stop), patch: sparsePatch(index, edits) }
+      const { settings, ...cue } = stop
+      return settings ? { ...cue, patch: presetPatch(index, settings, original(index)) } : cue
+    }),
   }
 }
 
 // Use a distinct field for compact stops. An older app will preserve the
 // unknown record instead of opening it as a tour with its overrides stripped.
-function readEntry(entry: unknown) {
+export function readTourEntry(entry: unknown) {
   if (entry && typeof entry === 'object' && 'shots' in entry) {
     if (!('format' in entry) || entry.format !== 2 || 'cues' in entry) throw Error('Unknown saved tour')
     return validateTour({ ...entry, cues: entry.shots }, true)
   }
   return validateTour(entry)
+}
+
+/** The same tour in the least text: stops keep only what differs from their
+ * scene. Browser saves, gists and packs all use it. */
+export function tourEntry(tour: Tour) {
+  if (!tour.cues.some(cue => 'settings' in cue)) return tour
+  const { cues, ...header } = compactTour(tour)
+  return { ...header, format: 2, shots: cues }
 }
 
 // Preserve entries from other versions, even when one of their scenes
@@ -736,15 +779,51 @@ export function saveTour(source: string | null, tour: Tour) {
     if (!entry || typeof entry !== 'object' || !('name' in entry) ||
         typeof entry.name !== 'string' || entry.name.trim() !== tour.name) return true
     try {
-      readEntry(entry)
+      readTourEntry(entry)
       return false
     } catch {
       return true
     }
   })
-  if (!tour.cues.some(cue => 'settings' in cue)) return JSON.stringify([tour, ...stored])
-  const { cues, ...header } = compactTour(tour)
-  return JSON.stringify([{ ...header, format: 2, shots: cues }, ...stored])
+  return JSON.stringify([tourEntry(tour), ...stored])
+}
+
+/** Add tours from someone else. Unlike saveTour, a name already on the shelf
+ * is never replaced: the newcomer gets a number, and an exact copy is skipped. */
+export function addTours(source: string | null, incoming: readonly Tour[]) {
+  const entries = shelfEntries(source)
+  const taken = new Set(entries.map(entry =>
+    entry && typeof entry === 'object' && 'name' in entry && typeof entry.name === 'string' ? entry.name.trim() : ''))
+  // Tours match when their names and their stops do. Reading a tour in full is
+  // slow, so do it once each, and only when its name is on both sides.
+  const numbers = new Map<string, number>()
+  const contents = (tour: Tour) => {
+    const text = JSON.stringify({ ...tourEntry(readTourEntry(tourEntry(tour))), name: '' })
+    const number = numbers.get(text) ?? numbers.size
+    numbers.set(text, number)
+    return number
+  }
+  const names = new Set(incoming.map(tour => tour.name))
+  const base = (name: string) => name.replace(/ \(\d+\)$/, '')
+  const known = new Map<string, Set<number>>()
+  const learn = (name: string, number: number) => known.set(name, (known.get(name) ?? new Set()).add(number))
+  for (const own of tourShelf(source).tours)
+    if (names.has(own.name) || names.has(base(own.name))) learn(own.name, contents(own))
+  const added: Tour[] = []
+  for (const tour of incoming) {
+    const number = contents(tour)
+    let { name } = tour
+    let copy = known.get(name)?.has(number)
+    for (let n = 2; !copy && taken.has(name); n++) {
+      name = `${tour.name} (${n})`
+      copy = known.get(name)?.has(number)
+    }
+    if (copy) continue
+    taken.add(name)
+    learn(name, number)
+    added.push(name === tour.name ? tour : { ...tour, name })
+  }
+  return { added, text: JSON.stringify([...added.map(tourEntry), ...entries]) }
 }
 
 export function tourShelf(source: string | null) {
@@ -752,7 +831,7 @@ export function tourShelf(source: string | null) {
   const unavailable: unknown[] = []
   for (const entry of shelfEntries(source)) {
     try {
-      tours.push(readEntry(entry))
+      tours.push(readTourEntry(entry))
     } catch {
       unavailable.push(entry)
     }
@@ -806,8 +885,14 @@ export class TourPlayer {
   get current() {
     return this.tour.cues[this.index]!
   }
+  /** The cue a number of steps from here. A tour that ends has none past its last. */
+  later(steps: number): Cue | undefined {
+    const { cues, loop } = this.tour
+    const place = this.index + steps
+    return cues[loop ? place % cues.length : place]
+  }
   get next() {
-    return this.tour.cues[this.index + 1] ?? (this.tour.loop || this.wrapping ? this.tour.cues[0] : undefined)
+    return this.later(1) ?? (this.wrapping ? this.tour.cues[0] : undefined)
   }
   get held() {
     return this.manual || this.waiting

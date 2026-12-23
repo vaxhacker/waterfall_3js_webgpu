@@ -1,4 +1,3 @@
-import './altar'
 import { html, literal } from 'lit/static-html.js'
 import type { PropertyDeclarations } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -13,73 +12,12 @@ import { trackName } from '../sim/insert-design'
 import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
-import './droplets'
-import './sensor-studio'
-import './growroom'
-import './liquid-mixer'
-import './walker-house'
-import './local-forecast'
-import './dye'
-import './grip-hand'
 import type { CameraRig } from '../sim/camera'
 import type { DyeFlow } from '../sim/dye-flow'
-import './beamz'
 import type { BeamClock } from './beam-stage'
-import './orrery'
-import './suno'
-import './interface-studio'
-import './break-editor'
-import './infinity'
-import './rhythm'
-import './skybox'
-import './saver-studio'
-import './hall-studio'
-import './resort-studio'
-import './lens-controls'
-import './darkroom-studio'
-import './texture'
-import './philter'
-import './scene-exe'
-import './julia-fracter'
-import './bash'
-import './metal-studio'
-import './drone-studio'
-import './brin-studio'
-import './city-studio'
-import './choir-studio'
-import './bells-studio'
-import './falls-studio'
-import './fire-studio'
-import './campfire'
-import './aviary'
-import './mushikago'
-import './field-recorder'
-import './apollo-studio'
-import './scripture-studio'
-import './chant-studio'
-import './synth-studio'
-import './designer'
-import './headworks'
-import './caldera'
-import './gallium'
-import './clock-studio'
-import './lfo'
-import './spectra-scope'
-import type { DesignTransit } from './designer-flow'
-import './grain-studio'
-import './steel-pan'
-import './didgeridoo'
-import './spirit'
-import './tekher'
-import './rainmaker'
-import './sankyoku'
-import './carrier-studio'
-import './ditto'
-import './transport-controls'
-import './pour'
-import './splash'
-import './skipping'
-import './objects'
+import type { Quench } from '../sim/steam'
+import type { DesignTransit } from '../sim/designer-flow'
+import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
 
 const elements = {
@@ -92,6 +30,7 @@ const elements = {
   speed: literal`speed-controls`,
   lfo: literal`lfo-rack`,
   encascada: literal`encascada-book`,
+  achievements: literal`achievements-browser`,
   ditto: literal`ditto-editor`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
@@ -102,6 +41,7 @@ const elements = {
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
   suno: literal`suno-studio`,
+  moonbeamz: literal`moonbeamz-studio`,
   skybox: literal`skybox-studio`,
   saver: literal`saver-studio`,
   hall: literal`hall-studio`,
@@ -114,6 +54,7 @@ const elements = {
   julia: literal`julia-fracter`,
   bash: literal`bash-studio`,
   campfire: literal`campfire-studio`,
+  dryft: literal`dryft-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
   drone: literal`drone-studio`,
@@ -170,9 +111,11 @@ export class InstrumentView extends AudioPanel {
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
     readBeamClock: { attribute: false },
+    readQuench: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
     renderer: { attribute: false },
+    missing: { state: true },
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
@@ -192,14 +135,35 @@ export class InstrumentView extends AudioPanel {
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
   declare readBeamClock?: BeamClock
+  declare readQuench?: () => Quench
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
+  private declare missing: boolean
 
   constructor() {
     super()
     new PinController(this)
+  }
+
+  override connectedCallback() {
+    super.connectedCallback()
+    if (studiosReady()) return
+    this.missing = false
+    loadStudios().then(
+      () => this.requestUpdate(),
+      () => {
+        this.missing = true
+      },
+    )
+  }
+  /** Whoever opens a window at one of its controls waits for the editor too. */
+  protected override async getUpdateComplete() {
+    const settled = await super.getUpdateComplete()
+    if (studiosReady() || this.missing || !this.isConnected) return settled
+    await loadStudios().catch(() => {})
+    return super.getUpdateComplete()
   }
 
   private get spec(): InstrumentSpec {
@@ -218,6 +182,9 @@ export class InstrumentView extends AudioPanel {
     return this.spec.bus
   }
   protected override render() {
+    if (!studiosReady()) return this.missing
+      ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
+      : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
     if(!this.standalone || !track) return this.instrument()
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
@@ -249,6 +216,10 @@ export class InstrumentView extends AudioPanel {
       .readClock=${this.readBeamClock} .pins=${this.pins}></beamz-studio>`
     if (this.app === 'campfire') return html`<campfire-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
+    if (this.app === 'dryft') return html`<dryft-studio .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
+      .readQuench=${this.readQuench} .watchVideo=${this.watchVideo} .camera=${this.rig?.camera}
+      ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
@@ -268,6 +239,7 @@ export class InstrumentView extends AudioPanel {
         html`<p role="status">Opening Encascada…</p>`,
       ))
     }
+    if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
@@ -279,6 +251,9 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
+    if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
+      .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
+      .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
@@ -291,8 +266,10 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
-    if (this.app === 'orrery' || this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
+    if (this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
+    if (this.app === 'orrery') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .watchVideo=${this.watchVideo}></${tag}>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && (this.spec.group !== 'Sound' || this.audible)}
       .readTime=${this.readTime} .beatClock=${this.audio?.readStep} .readTick=${this.audio?.readTick}

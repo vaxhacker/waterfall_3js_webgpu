@@ -3,6 +3,7 @@
 // deliver an entire batch of completions about once every 100 ms.
 export class FramePacer {
   software = false
+  compact = false
   private sent = 0
   private retired = 0
   private due = 0
@@ -29,13 +30,13 @@ export class FramePacer {
   // Late promises need a longer window even on very fast adapters.
   // Keep actual outstanding work bounded if a device stops responding.
   get limit() {
-    if (this.software) return 2
+    if (this.software || this.compact) return 2
     return Math.min(18, Math.max(2, 1 + Math.ceil(112 / Math.max(this.refresh, this.interval))))
   }
   // A second startup frame on software can stall the compositor for
   // seconds before it gets to present the first one.
   capacity(ready: boolean) {
-    return ready ? this.limit : this.software ? 1 : 2
+    return ready ? this.limit : this.software || this.compact ? 1 : 2
   }
   allow(now: number, ready = true) {
     const delta = now - this.lastTick

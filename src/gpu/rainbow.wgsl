@@ -1,7 +1,8 @@
 // Evaluate the two light cones in a finite, depth-limited volume. A ray
 // through a scaled Gaussian is another Gaussian. A logistic CDF closely
 // approximates its integral between the lens and the first visible surface.
-fn prismColumn(dir:vec3f,stop:f32)->vec2f {
+// Path length through the cloud, and the distance to its middle.
+fn mistSpan(dir:vec3f,stop:f32)->vec2f {
   let v=dir*g.prismExtent.xyz;
   let q=(g.eye.xyz-g.prismCenter.xyz)*g.prismExtent.xyz;
   let rate=max(.001,length(v));
@@ -9,19 +10,38 @@ fn prismColumn(dir:vec3f,stop:f32)->vec2f {
   let d=q+t*v;
   let end=1./(1.+exp(-1.7*rate*(stop-t)));
   let start=1./(1.+exp(1.7*rate*t));
-  let path=max(0.,end-start)*exp(-.5*dot(d,d));
-  let spray=g.optics.w*.74+g.fx.z*.55*sqrt(max(.0,g.fluid.x)/10.5);
-  let rain=g.prismAir.w*(1.-exp(-.16*stop));
-  if(path*spray+rain<.001){return vec2f(0.);}
-  let p=g.eye.xyz+dir*clamp(t,.04,stop*.9);
+  return vec2f(max(0.,end-start)*exp(-.5*dot(d,d)),t);
+}
+fn airborneSpray()->f32 {return g.optics.w*.74+g.fx.z*.55*sqrt(max(.0,g.fluid.x)/10.5);}
+fn mistBillow(p:vec3f)->f32 {
+  if(g.prismCenter.w<=.001){return 1.;}
   let wind=g.eye.w*g.prismExtent.w;
   let samplePoint=p.xy+.38*p.zy+wind*vec2f(-1.,.15);
-  var density=1.;
-  if(g.prismCenter.w>.001){
-    let billow=fbm(samplePoint*.46+.08*vec2f(wind,0.));
-    let flecks=noise(samplePoint*3.2-vec2f(0.,wind*.83));
-    density=mix(1.,smoothstep(.25,.73,billow+.19*(flecks-.5))*1.48,g.prismCenter.w);
-  }
+  let billow=fbm(samplePoint*.46+.08*vec2f(wind,0.));
+  let flecks=noise(samplePoint*3.2-vec2f(0.,wind*.83));
+  return mix(1.,smoothstep(.25,.73,billow+.19*(flecks-.5))*1.48,g.prismCenter.w);
+}
+// The same cloud lit by the Moon, for the shafts in post.wgsl.
+fn moonMist(uv:vec2f)->f32 {
+  if(g.moonAir.x<=0.){return 0.;}
+  let screenUV=passUV(uv);
+  let dir=ray(screenUV);
+  let surface=g.inv*vec4f(screenUV*vec2f(2.,-2.)+vec2f(-1.,1.),sampleZ(uv),1.);
+  let stop=distance(surface.xyz/surface.w,g.eye.xyz);
+  let span=mistSpan(dir,stop);
+  let amount=span.x*airborneSpray();
+  if(amount<.001){return 0.;}
+  let p=g.eye.xyz+dir*clamp(span.y,.04,stop*.9);
+  return g.moonAir.x*(1.-exp(-1.6*amount*mistBillow(p)))*smoothstep(-.18,.22,p.y);
+}
+fn prismColumn(dir:vec3f,stop:f32)->vec2f {
+  let span=mistSpan(dir,stop);
+  let path=span.x;
+  let spray=airborneSpray();
+  let rain=g.prismAir.w*(1.-exp(-.16*stop));
+  if(path*spray+rain<.001){return vec2f(0.);}
+  let p=g.eye.xyz+dir*clamp(span.y,.04,stop*.9);
+  let density=mistBillow(p);
   let occlusion=.27+.73*shadow(p);
   let mist=path*spray*bowFluid()*density;
   // Only the primary owns the shadow map. A companion can illuminate
@@ -142,7 +162,7 @@ fn mistPrism(c:vec3f,uv:vec2f)->vec3f{
   var colors=prismPair(-dir,g.prismSource.xyz,tint,power,pixel);
   if(lunar>.0001){
     let moon=vec3f(sin(g.moon.y)*cos(g.moon.z),sin(g.moon.z),-cos(g.moon.y)*cos(g.moon.z));
-    colors+=prismPair(-dir,moon,vec3f(.58,.79,1.),lunar,pixel);
+    colors+=prismPair(-dir,moon,vec3f(.58,.79,1.)*g.moonTone.rgb,lunar,pixel);
   }
   if(companions>.0001){
     colors=colors*(column.x/weight)+companionPrisms(-dir,pixel);

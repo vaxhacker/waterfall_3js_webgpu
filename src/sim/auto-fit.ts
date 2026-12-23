@@ -91,16 +91,17 @@ export class AutoFit {
     hint?: number,
     handheld = false,
     label = '',
+    compact = false,
   ) {
-    // Start with full High detail on phones. Avoid promoting the output
-    // beyond 1080p just because a quiet scene briefly ran at 120 Hz.
-    this.ceiling = software ? 1 : handheld ? startStep : fitSteps.length - 1
-    const opening = handheld ? startStep : openingStep(label)
+    // A remembered fast frame is not a memory measurement. On iOS start
+    // at Battery and earn Laptop after measuring real frame completions.
+    this.ceiling = software ? 1 : compact ? 2 : handheld ? startStep : fitSteps.length - 1
+    const opening = compact ? 1 : handheld ? startStep : openingStep(label)
     // A fast measured result should survive reloads. On a discrete adapter
     // retry at least one rung higher if an earlier slow scene saved a low
     // estimate. Scene caps and explicitly saved profiles are handled upstream.
     const valid = hint !== undefined && Number.isInteger(hint) && hint >= 0 && hint < fitSteps.length
-    const remembered = valid ? hint : opening
+    const remembered = valid ? (compact ? Math.min(opening, hint) : hint) : opening
     const desktop = opening > startStep
     this.step = Math.min(this.ceiling, desktop ? Math.max(opening - 1, remembered) : remembered)
   }

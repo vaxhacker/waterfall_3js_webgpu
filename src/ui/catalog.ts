@@ -1,3 +1,4 @@
+import { once } from '../sim/once'
 import { calderaKeys, galliumKeys } from '../sim/material-studio'
 import { headworksKeys } from '../sim/headworks-design'
 import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
@@ -313,7 +314,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ),
   roofWorkers: 'power station substation factory mill rooftop workers people walking crew',
   roofInterval: 'power station substation factory mill rooftop workers walking crew cadence',
-  theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop DOS ASCII ANSI BBS VGA text mode terminal UNIX workstations CDE dtwm Solaris Sun OpenWindows Open Look NeWS Motif mwm NeXTSTEP SGI IRIX Indigo Magic 4Dwm',
+  theme: 'Interface Windows Workbench Amiga Atari ST GEOS Mac OS X macOS Macintosh XP Vista desktop DOS ASCII ANSI BBS VGA text mode terminal UNIX workstations CDE dtwm Solaris Sun OpenWindows Open Look NeWS Motif mwm NeXTSTEP SGI IRIX Indigo Magic 4Dwm OS/2 Warp Workplace Shell Presentation Manager',
   ...textureTerms,
   filter: 'PHiLTER video format JPEG GIF Interlaced BBS ANSI CRT Game Boy VHS Halftone DOS VGA',
   look: 'Guild classic Briarfall drawing style animation oils VRML shading',
@@ -361,7 +362,16 @@ const synonyms: Partial<Record<Field, string>> = {
   starlight: 'world celestial light',
   ambient: 'world celestial light',
   shafts: 'world celestial light sun solar god rays sunshine light shafts render light texture',
-  moonShafts: 'world celestial light lunar moonlight moon beams moon shafts rays',
+  moonShafts: 'world celestial light lunar moonlight moon beams moon shafts rays moonbeamz',
+  moonGlint: 'moonbeamz lunar moonlight reflection specular silver water',
+  moonCorona: 'moonbeamz lunar moonlight corona halo aureole',
+  moonRing: 'moonbeamz lunar moonlight ice halo 22 degree ring',
+  moonBeamWidth: 'moonbeamz lunar moon shafts rays spread',
+  moonBeamSoftness: 'moonbeamz lunar moon shafts rays edge blur',
+  moonBeamReach: 'moonbeamz lunar moon shafts rays length distance',
+  moonBeamShade: 'moonbeamz lunar moon shafts rays occlusion shadow',
+  moonBeamMist: 'moonbeamz lunar moon shafts rays spray scattering',
+  moonWarmth: 'moonbeamz lunar moonlight color temperature tint',
   lampFlare: 'render lens flare',
   audioTapeSaturation: 'tape distortion magnetic drive',
   audioTapeTubePre: 'preamp valve pre gain',
@@ -398,7 +408,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   sun: ['sun bearing'],
   elevation: ['sun height', 'height of the sun'],
   shafts: ['sun beams', 'sun shafts', 'god rays'],
-  moonShafts: ['moon shafts', 'lunar beams'],
+  moonShafts: ['moon shafts', 'lunar beams', 'moonbeamz', 'moonbeams'],
+  bowMoon: ['lunar rainbow'],
   orreryEnabled: ['orrery', 'antikythera', 'eclipse', 'planetary mechanics'],
   gradeMix: ['color', 'colour', 'color grading'],
   toneMix: ['tone', 'tone curve', 'print curve', 'curves', 'color tone'],
@@ -434,7 +445,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   wind: ['wind gusts', 'wind'],
   shapeA: ['lfo', 'low frequency oscillator'],
 }
-const index = fields.filter(key => !legacyColorKey(key)).map((key) => {
+const searchIndex = once(() => fields.filter(key => !legacyColorKey(key)).map((key) => {
   const label = normalize(settingLabel(key))
   const options = isChoice(key) ? choices[key][1].join(' ') : ''
   const qualified = searchPaths(key).map((path) => normalize(path) + ' ' + label)
@@ -444,7 +455,7 @@ const index = fields.filter(key => !legacyColorKey(key)).map((key) => {
     qualified.some(path => path.startsWith('apps gr1ph4nd')) ? 'motion camera travel grip hand griphand' : ''
   const text = normalize([...qualified, section, key, synonyms[key], beamAliases.get(key), ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
   return { key, label, qualified, text }
-})
+}))
 
 export function searchSettings(query: string, scene?: Settings) {
   const value = normalize(query)
@@ -454,7 +465,7 @@ export function searchSettings(query: string, scene?: Settings) {
   if (!words.length) return []
   // “mic” should find the microphone before “Mica glints” and “Micro normals”.
   const whole = ' ' + value + ' '
-  const score = ({ key, label, qualified, text }: (typeof index)[number]) => {
+  const score = ({ key, label, qualified, text }: ReturnType<typeof searchIndex>[number]) => {
     if (label === value || qualified.includes(value)) return -1
     if (startingControls[key]?.includes(value)) return 0
     if (label.startsWith(value + ' ')) return 1
@@ -464,7 +475,7 @@ export function searchSettings(query: string, scene?: Settings) {
     return label.includes(value) ? 5 : 6
   }
   const matches = (text: string) => words.every((word) => text.includes(word))
-  const results = index.filter(({ text, key }) =>
+  const results = searchIndex().filter(({ text, key }) =>
     matches(text) && (!scene || !unassignedMacro(scene, key)) &&
     (!scene || (key !== 'roofWorkers' && key !== 'roofInterval') || stationRoof(scene)))
   // Keep both the fixed slot number and its scene-specific name searchable.

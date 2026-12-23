@@ -1,0 +1,50 @@
+:host {
+  position: fixed;
+  z-index: 8;
+  top: calc(82px + env(safe-area-inset-top, 0px));
+  right: calc(8px + env(safe-area-inset-right, 0px));
+  left: calc(8px + env(safe-area-inset-left, 0px));
+  width: fit-content;
+  /* A long title counts at full length in fit-content, so cap it here. */
+  max-width: calc(100vw - 16px - env(safe-area-inset-right, 0px) - env(safe-area-inset-left, 0px));
+  margin-inline: auto;
+}
+.glass {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px 5px 14px;
+  border-radius: var(--desk-round, 12px);
+  font-size: var(--ui-label);
+}
+span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+button:not(.square) {
+  flex: none;
+  min-height: 34px;
+  padding: 0 12px;
+  color: var(--ui-on-accent);
+  background: var(--aqua);
+  font-weight: 600;
+}
+button:not(.square):hover {
+  color: var(--ui-on-accent);
+  background: color-mix(in srgb, var(--aqua) 75%, white);
+}
+@media (width <= 810px), (height <= 550px) {
+  :host {
+    /* Below the second row of buttons. */
+    top: calc(108px + env(safe-area-inset-top, 0px));
+  }
+}
+@media (pointer: coarse) {
+  button:not(.square),
+  button.square {
+    min-width: 44px;
+    height: 44px;
+  }
+}

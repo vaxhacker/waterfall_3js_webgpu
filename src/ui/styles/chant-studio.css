@@ -195,7 +195,7 @@ canvas {
   box-shadow: 0 0 11px var(--aqua);
 }
 .console {
-  grid-template-columns: minmax(221px, 31%) minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-columns: minmax(221px, 31%) repeat(2, minmax(0, 1fr));
   gap: 13px;
   align-items: start;
   padding-top: 8px;
@@ -269,16 +269,15 @@ p {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   row-gap: 6px;
 }
-.ensemble .bank { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .bank flow-slider + flow-slider {
   border-inline-start: 1px solid #f8d19c1c;
 }
 .source flow-slider:first-child, .ensemble { --ring: var(--aqua); }
-.voice flow-slider:nth-child(4), .ensemble flow-slider:nth-child(3) { border: 0; }
+.bank flow-slider:nth-child(4) { border: 0; }
 
 @container (width < 820px) {
   .cabinet { padding-inline: 11px; }
-  .console { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .console { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .phrase {
     grid-column: 1 / -1;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
@@ -328,8 +327,8 @@ p {
 }
 @container (width < 355px) {
   .bank { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .voice flow-slider:nth-child(4) { border-inline-start: 1px solid #f8d19c1c; }
-  .voice flow-slider:nth-child(odd) { border: 0; }
+  .bank flow-slider:nth-child(4) { border-inline-start: 1px solid #f8d19c1c; }
+  .bank flow-slider:nth-child(odd) { border: 0; }
   .hints .root { display: none; }
   .mark svg { display: none; }
   .ruler { padding-inline: 22px; }

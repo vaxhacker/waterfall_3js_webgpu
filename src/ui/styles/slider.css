@@ -134,7 +134,7 @@ input::-moz-range-thumb {
    coloured tracks on hue controls and the full input height for touch. */
 @container style(--control-chrome: cde) or style(--control-chrome: mwm) or
            style(--control-chrome: irix) or style(--control-chrome: nextstep) or
-           style(--control-chrome: openlook) or style(--control-chrome: news) {
+           style(--control-chrome: openlook) or style(--control-chrome: news) or style(--control-chrome: warp) {
   input {
     --grip:
       linear-gradient(90deg,transparent calc(50% - 1px),#000a calc(50% - 1px) 50%,#fffd 50% calc(50% + 1px),transparent calc(50% + 1px)),
@@ -230,14 +230,12 @@ input::-moz-range-thumb {
     }
   }
 }
-
-/* A forced palette drops backgrounds, and a track and a thumb are nothing else. */
+/* System colors take the paint off the track and the thumb. Draw both with them. */
 @media (forced-colors: active) {
-  input[type='range'] {
-    --aqua: Highlight;
-    --track: linear-gradient(90deg, Highlight var(--fill), CanvasText var(--fill));
+  input {
+    --track: linear-gradient(90deg, Highlight var(--fill), GrayText var(--fill));
     forced-color-adjust: none;
   }
-  input[type='range']::-webkit-slider-thumb { background: Highlight; box-shadow: 0 0 0 2px Canvas; }
-  input[type='range']::-moz-range-thumb { background: Highlight; border-color: Canvas; }
+  input::-webkit-slider-thumb { background: ButtonText; box-shadow: none; }
+  input::-moz-range-thumb { background: ButtonText; border: 0; }
 }

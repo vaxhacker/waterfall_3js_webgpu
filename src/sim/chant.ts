@@ -84,6 +84,7 @@ export function createChant(
     const singers = [0, -6.7, 3.6, 9.3, -2.8].map((detune, i) => {
       const voice = ctx.createOscillator()
       voice.setPeriodicWave(timbre)
+      nodes.slowly(voice, 'frequency', 'detune')
       voice.frequency.value = 0
       voice.detune.value = detune + (reply ? 1.7 : 0)
       const carrier = i === 4 ? companion : pitch

@@ -4,6 +4,7 @@ import { programBar } from './program-bar.mjs'
 import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
 import { checkExplorerWindow } from './explorer-window.mjs'
+import { checkAchievementsWindow } from './achievements-window.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -38,6 +39,7 @@ export async function checkStudioWindows(page) {
   assert.deepEqual(broken, [], 'Toolbar at [viewport, start, scene width, end, last, next, edge] ' + JSON.stringify(broken))
   await checkSimulationWindow(page)
   await checkExplorerWindow(page)
+  await checkAchievementsWindow(page)
   await checkColorWindow(page)
   const startFlow = await current('flow')
   await trigger.click()

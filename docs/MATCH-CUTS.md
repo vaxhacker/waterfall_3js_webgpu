@@ -1,6 +1,6 @@
 # Follow the water
 
-[Watch In One Breath](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=u843s) for a short tour of the camera moves. On a fresh visit the tour takes over after Hidden Sanctuary draws its first frame and ends in the meadow. Drag or scroll to take the camera, pick another scene or press **Esc** to leave. Sound and external inputs stay off until you choose them.
+[Watch In One Breath](https://thewaterfall.co/#t=u843s) for a short tour of the camera moves. On a fresh visit the tour takes over after Hidden Sanctuary draws its first frame and ends in the meadow. Drag or scroll to take the camera, pick another scene or press **Esc** to leave. Sound and external inputs stay off until you choose them.
 
 The automatic opening plays once. A link, a restored session, laptop mode, reduced motion, existing device settings or interaction during startup skips it. If the browser denies local storage, play it manually from **Tours**. Manual playback has the same loop option as all other tours.
 
@@ -10,7 +10,7 @@ The automatic opening plays once. A link, a restored session, laptop mode, reduc
 
 These are consecutive sides of a cut between **Milkweed at Noon** and **Blue Until Morning**. The shot on the right has a wider view. Scale lock brings its crest closer as the frame shifts to the same meeting point.
 
-1. Start with [Milkweed at Noon](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1mcirii). Open **A/B mix** with **/**. Put [Blue Until Morning](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=iwilm5) on B.
+1. Start with [Milkweed at Noon](https://thewaterfall.co/#p=1mcirii). Open **A/B mix** with **/**. Put [Blue Until Morning](https://thewaterfall.co/#p=iwilm5) on B.
 2. In **Settings → Blend** select **Match**, then open **Match controls**. **Horizon** lines up the crests. **Splash cut** targets their landings. **Mist to mist** holds the falling water in place for a longer dissolve.
 3. With **Dissolve** at zero, drag slowly through 50%. Raise it to 35% for a soft exchange. Try moving **Meet Y** to place the crest just above the upper third. **Lock time** sets how long the subjects stay together while the world changes.
 4. For a custom pair, pin a detail with **Probe**. Choose **Use probe** beside the corresponding landmark. Repeat for the other scene. The saved mark is a fixed point in the world. For a moving stream, **Impact** follows the pressure band as discharge, frost and wind change it.
@@ -25,7 +25,7 @@ The controls can guide the aim along the width of the curtain, approach or pull 
 
 ## Cut on a beat without waiting
 
-Play music in a tab, connect that tab through **Sidechain** and include its audio in the browser picker. Try [Music in Three Colours](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=ylgday). Its cues listen over the final 0.85 seconds. To use this in another tour, enable **Hold the drop** and adjust **Listen**.
+Play music in a tab, connect that tab through **Sidechain** and include its audio in the browser picker. Try [Music in Three Colours](https://thewaterfall.co/#t=ylgday). Its cues listen over the final 0.85 seconds. To use this in another tour, enable **Hold the drop** and adjust **Listen**.
 
 A fresh attack can start the exit a little early. A held note, a silent or disconnected input and a missed beat leave the original deadline in place. The feature never requests access. **Wait for presenter** and **T** remain explicit manual holds. They do wait until you advance or resume.
 

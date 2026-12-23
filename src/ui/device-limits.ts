@@ -43,6 +43,8 @@ const formatRate = (n: number) => (n ? n + ' FPS' : 'Off')
 export class DeviceLimitsPanel extends LitElement {
   static override properties = {
     limits: { attribute: false },
+    halfReflections: { attribute: false },
+    reflectionsSaved: { attribute: false },
     automatic: { type: Boolean },
     assessment: {},
     measured: { type: Number },
@@ -54,6 +56,8 @@ export class DeviceLimitsPanel extends LitElement {
   }
   static override styles = [...foundation, controls, style]
   declare limits: DeviceLimits
+  declare halfReflections: boolean
+  declare reflectionsSaved: boolean
   declare actual?: string
   declare automatic: boolean
   declare assessment: string
@@ -66,7 +70,8 @@ export class DeviceLimitsPanel extends LitElement {
   constructor() {
     super()
     this.limits = unrestricted
-    this.saved = true
+    this.saved = this.reflectionsSaved = true
+    this.halfReflections = false
   }
 
   private apply(patch: Partial<DeviceLimits>) {
@@ -174,6 +179,24 @@ export class DeviceLimitsPanel extends LitElement {
     </section>`
   }
 
+  // A picture choice, not a limit. Profiles and Auto fit leave it alone.
+  private reflections() {
+    const hint = 'Choose how sharply Ultra draws the pool reflection. Photos, screenshots and scored tests always use full size.'
+    return html`<section class="reflections" aria-label="Pool reflections">
+      <label title=${hint}>Ultra pool reflections
+        <select aria-label="Ultra pool reflections" aria-describedby="reflections-note" @change=${(e: Event) => {
+          if (!this.locked) emit(this, 'half-reflections', (e.currentTarget as HTMLSelectElement).selectedIndex === 1)
+        }}>
+          <option .selected=${!this.halfReflections}>Full size</option>
+          <option .selected=${this.halfReflections}>Half size (faster)</option>
+        </select>
+      </label>
+      <small id="reflections-note">Half is faster, but softens fine detail such as reflected grass.${
+        this.reflectionsSaved ? '' : ' This tab only.'
+      }</small>
+    </section>`
+  }
+
   protected override render() {
     const limits = this.limits
     return html`<fieldset ?disabled=${this.locked} aria-label="Device limits">
@@ -209,6 +232,7 @@ export class DeviceLimitsPanel extends LitElement {
         )}
       </section>
       ${this.scaling()}
+      ${this.reflections()}
       <section aria-labelledby="effects">
         <h3 id="effects">Allowed effects</h3>
         <div class="effects">

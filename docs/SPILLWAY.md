@@ -1,6 +1,6 @@
 # Carving the spillway
 
-| [The Big Drip](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=116i5pp) | [Water for Bones](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6q6k98) |
+| [The Big Drip](https://thewaterfall.co/#p=116i5pp) | [Water for Bones](https://thewaterfall.co/#p=6q6k98) |
 | --- | --- |
 | ![A crooked incisor hangs over a white cascade framed by four pairs of ribs in black ink](media/big-drip.webp) | ![A turquoise spring lights the teeth of a weathered skull above a slate pool](media/water-for-bones.webp) |
 

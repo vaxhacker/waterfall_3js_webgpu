@@ -17,6 +17,11 @@ export class LoadedScenes {
     }
     return loaded
   }
+  /** The loaded values if they are known. Asking does not record them, so a
+   * load that takes several steps can finish first. */
+  known(owner: object) {
+    return this.scenes.get(owner)
+  }
   set(owner: object, settings: Settings) {
     this.scenes.set(owner, { ...settings })
   }
@@ -24,6 +29,16 @@ export class LoadedScenes {
    * preset only when its original comparison point is gone. */
   usePresetIfMissing(owner: object, index: number, settings: Settings) {
     if (!this.scenes.has(owner)) this.scenes.set(owner, preset(index, settings))
+  }
+  /** The loaded values of several owners, for owners that take their place. */
+  saved(owners: readonly object[]) {
+    return owners.map(owner => this.scenes.get(owner))
+  }
+  restore(owners: readonly object[], saved: readonly (Settings | undefined)[] = []) {
+    owners.forEach((owner, i) => {
+      const loaded = saved[i]
+      if (loaded) this.scenes.set(owner, loaded)
+    })
   }
   /** The same scene goes on under another owner. */
   carry(from: object, to: object) {

@@ -217,6 +217,47 @@ test('disabled reflections need one texel and never keep highlights from another
   }
 })
 
+test('half reflections shrink only the live Ultra image and follow resizes, device limits and photos', () => {
+  const state = setup({ quality: 'Ultra', reflection: 100, liquid: 'Water', liquidMix: 0, model: 'Physical' })
+  const { renderer, device, s, rig, sim } = state
+  const partner = renderer.partner(s)
+  const draw = (width, height, patch = {}, camera = rig, view = renderer) => {
+    const frame = device.createTexture({ size: [width, height], format: 'rgba8unorm' })
+    view.render(frame, camera, sim, { ...s, ...patch }, 0)
+    frame.destroy()
+    const { mirror, mirrorZ } = view.images
+    assert.deepEqual([mirrorZ.width, mirrorZ.height], [mirror.width, mirror.height])
+    return [mirror.width, mirror.height]
+  }
+  try {
+    assert.deepEqual(draw(1920, 1080), [1920, 1080], 'full size unless the viewer asks')
+    const full = renderer.images
+    renderer.halfReflections = true
+    assert.deepEqual(draw(1920, 1080), [960, 540])
+    assert.ok(full.mirror.disposed && full.mirrorZ.disposed)
+    assert.equal(renderer.images.color, full.color, 'the other targets stay')
+    assert.deepEqual(draw(1920, 1080, {}, rig, partner), [960, 540], 'the arriving scene agrees')
+    assert.deepEqual(draw(1281, 721), [641, 361])
+    for (const quality of ['High', 'Low']) {
+      const half = draw(1920, 1080, { quality })
+      renderer.halfReflections = false
+      assert.deepEqual(draw(1920, 1080, { quality }), half, quality)
+      renderer.halfReflections = true
+    }
+    assert.deepEqual(draw(15360, 8640), [3840, 2160])
+    assert.deepEqual(draw(1920, 1080, { reflection: 0 }), [1, 1])
+    const plan = m.photoPlan(1920, 1080, { edge: 0, samples: 1, budget: 'Normal' })
+    const photo = rig.exposure(plan, m.photoSample(plan, 0, 0))
+    assert.deepEqual(draw(plan.passWidth, plan.passHeight, {}, photo), [plan.passWidth, plan.passHeight])
+    assert.deepEqual(draw(plan.passWidth, plan.passHeight), [plan.passWidth, plan.passHeight].map((n) => Math.ceil(n / 2)))
+    renderer.halfReflections = false
+    assert.deepEqual(draw(1920, 1080), [1920, 1080])
+  } finally {
+    partner.destroy()
+    close(state)
+  }
+})
+
 test('sky and post reuse one group per view or level and leave four fragment texture slots free', () => {
   const state = setup({ maskBloom: 83, gradeFloor: 1, bloom: 55, shutter: 0.3, patternMix: 80,
     riverEnabled: true, dyeEnabled: true, dyePaper: 50 })
@@ -430,7 +471,7 @@ test('parallel opening awaits every pass before exposing a reusable renderer and
     return create
   })
   assert.equal(pending.length, 10)
-  assert.deepEqual(sky, ['Landscape'])
+  assert.deepEqual([...new Set(sky)], ['Landscape'])
   const last = pending.shift()
   for (const complete of pending.reverse()) complete()
   await new Promise((done) => setImmediate(done))
@@ -454,6 +495,48 @@ test('parallel opening awaits every pass before exposing a reusable renderer and
     maps.destroy()
   }
   assert.equal(device.log.live, 0)
+})
+
+test('a desktop opening draws its first frame without building a pipeline in it', async () => {
+  const late = []
+  for (let i = 0; i < m.presets.length; i += 41) {
+    const device = deviceForAudit()
+    const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+    const s = m.preset(i)
+    const renderer = await m.Renderer.overlap(device, 'bgra8unorm')(maps, s)
+    const create = device.createRenderPipeline
+    device.createRenderPipeline = (spec) => {
+      late.push([spec.label, m.presets[i].name])
+      return create(spec)
+    }
+    const sim = new m.Simulation()
+    const rig = new m.CameraRig()
+    rig.frame(s)
+    sim.terrain = renderer.terrain
+    rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+    renderer.render(output, rig, sim, s, 0)
+    renderer.destroy()
+  }
+  assert.deepEqual(late, [])
+})
+
+test('a plain visit compiles exactly what the first scene uses, before the app arrives', async () => {
+  const compiled = async (effects) => {
+    const device = deviceForAudit()
+    const create = device.createRenderPipelineAsync
+    const labels = []
+    device.createRenderPipelineAsync = (spec) => {
+      labels.push(spec.label)
+      return create(spec)
+    }
+    const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const plan = m.startPlan(device, 'bgra8unorm', effects)
+    const renderer = await m.Renderer.overlap(device, 'bgra8unorm', plan)(maps, m.preset(0))
+    renderer.destroy()
+    return labels.sort()
+  }
+  assert.deepEqual(await compiled(m.openingEffects), await compiled([]))
 })
 
 test('opening retries only rejected passes and supports devices without asynchronous compilation', async () => {

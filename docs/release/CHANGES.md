@@ -1,6 +1,16 @@
 # WaterfallSim changes
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
+[Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
+
+## 1.4.0-preview.36 · Mobile startup, Explorer and faster tour scrubbing
+
+- iPhone and iPad start with smaller textures and terrain, then prepare shaders one at a time. Connecting an iPad trackpad keeps the same startup budget.
+- If graphics startup is interrupted, reopening the tab within five minutes tries a temporary lighter profile. The saved device profile stays intact.
+- Explorer shows the path, description, starting value, default and modulation sources for the selected setting.
+- Choose a tool in Apps to select it and open its editor. Wider windows put the live display beside the controls.
+- Tour Editor reuses nearby terrain and renders smaller previews while dragging. Release the ruler for the normal playback resolution.
+- Public scene and tour links use https://thewaterfall.co/.
+- In Apps, find Encascada under Educational, Tour Editor under Editors and the Орбита clock under Timekeeping.
 
 ## 1.4.0-preview.35 · Browse Encascada by topic or place
 

@@ -27,6 +27,10 @@ export class FallsAudio {
   private stopWatching: (() => void) | undefined
   private cancelRetire: (() => void) | undefined
   enabled = false
+  /** The loudest master volume the listener allows: their own slider, from the
+   * moment a scene or tour that others may have made opens. Unset, a scene
+   * from the gallery follows its own mappings. */
+  ceiling: number | undefined
   get state(): AudioContextState | 'interrupted' | 'off' | 'starting' {
     if (this.starting) return 'starting'
     return this.enabled && this.studio ? this.studio.ctx.state : 'off'
@@ -122,7 +126,7 @@ export class FallsAudio {
     if (!this.studio) {
       const ctx = playbackContext()
       try {
-        this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge)
+        this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling)
       } catch (error) {
         void ctx.close()
         throw error

@@ -88,10 +88,10 @@ export function emptyCube(device: GPUDevice) {
 export class LocalReflection {
   /** Precompile both filters once. An immediate cut can still install the
    * synchronous pair first, and a rejected hint never blocks drawing. */
-  static warm(device: GPUDevice) {
+  static warm(device: GPUDevice, inTurn = <T>(start: () => Promise<T>) => start()) {
     if (pipelineCache.has(device) || preparing.has(device) || !device.createRenderPipelineAsync) return
     preparing.add(device)
-    const passes = filters(device, (spec) => device.createRenderPipelineAsync(spec))
+    const passes = filters(device, (spec) => inTurn(() => device.createRenderPipelineAsync(spec)))
     void Promise.all([passes.record, passes.filter]).then(([record, filter]) => {
       if (!pipelineCache.has(device)) pipelineCache.set(device, { record, filter })
     }, () => {}).finally(() => preparing.delete(device))

@@ -1,0 +1,17 @@
+:host {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr);
+  align-items: center;
+  color: inherit;
+  font: 11px/1.2 system-ui, sans-serif;
+}
+div {
+  display: flex;
+  height: 14px;
+  border-radius: 3px;
+  overflow: clip;
+}
+i { flex: 1; }
+@media (forced-colors: active) {
+  i { forced-color-adjust: none; }
+}

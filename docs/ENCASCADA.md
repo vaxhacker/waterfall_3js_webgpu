@@ -1,6 +1,6 @@
 # Encascada
 
-Open **Apps → Encascada**. The book covers 65 waterfalls and 18 topics in physics and geology. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
+Open **Apps → Educational → Encascada**. The book covers 65 waterfalls and 18 topics in physics and geology. You can search the articles, play a picture or try any of eight interactive diagrams without changing the scene behind the book.
 
 ![Encascada Contents under its logo and the Waterfall Co. seal, with the reading list and a Victoria Falls preview](reviews/studio-35/contents.png)
 

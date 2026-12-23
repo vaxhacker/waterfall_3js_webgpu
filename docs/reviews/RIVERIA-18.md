@@ -29,4 +29,4 @@ Across 192 combinations on 16 host scenes, 1,294,972 sampled floor heights agree
 
 Terrain preparation depends on how much surrounding geometry survives. With both devices in Hidden Sanctuary median CPU preparation went from 53 to 23 ms. In Palm Springs the pool alone went from 58 to 77 ms. These measurements describe a rebuild when the landscape changes. They cannot predict sustained frame rate.
 
-[Open the simulator](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Liminal Spaces](../VIDEO.md#liminal-spaces) · [Studio map](../STUDIO-MAP.md)
+[Open the simulator](https://thewaterfall.co/) · [Liminal Spaces](../VIDEO.md#liminal-spaces) · [Studio map](../STUDIO-MAP.md)

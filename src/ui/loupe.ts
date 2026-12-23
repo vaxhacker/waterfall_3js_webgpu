@@ -90,15 +90,15 @@ class LoupeControls extends LitElement {
         <span>${+(this.options.size / this.options.zoom).toFixed(1)} px</span>
         <span>${this.options.size} px</span>
       </div>
+      <div class="dials" slot="primary">
+        ${this.slider('zoom', 'Zoom', 'Magnify the finished image. The wheel and plus or minus keys also adjust zoom.')}
+        ${this.slider('size', 'Size', 'Choose the loupe diameter. It shrinks to fit smaller screens.')}
+      </div>
       <div class="controls">
         <div class="segments" role="group" tabindex="-1" aria-label="Magnifier frame">
           ${(Object.keys(modes) as LoupeMode[]).map(mode => html`
             <button type="button" aria-pressed=${this.options.mode === mode} aria-description=${modes[mode]}
               @click=${() => this.change({ mode })}>${mode}</button>`)}
-        </div>
-        <div class="dials">
-          ${this.slider('zoom', 'Zoom', 'Magnify the finished image. The wheel and plus or minus keys also adjust zoom.')}
-          ${this.slider('size', 'Size', 'Choose the loupe diameter. It shrinks to fit smaller screens.')}
         </div>
         <div class="switches">
           ${this.toggle('pinned', 'Pin', pinHint)}

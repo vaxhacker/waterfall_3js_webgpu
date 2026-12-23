@@ -304,3 +304,25 @@ test('the optional scan loads once, shares its mips and casts a cutout shadow on
   }
   assert.equal(gpu.log.live, 0)
 })
+
+test('a new planting pattern, form or vegetation switch leaves the moving water alone', () => {
+  const { s, device, maps, output, rig, sim, renderer } = setup(garden)
+  try {
+    renderer.render(output, rig, sim, s, 1)
+    assert.equal(renderer.reset, false)
+    const planted = renderer.terrain
+    for (const patch of [{ plantLayout: 'Grove' }, { plantLayout: 'Waterside', hempForm: 'Indica' }, { foliage: false }, {}]) {
+      renderer.syncTerrain({ ...s, ...patch }, sim)
+      assert.equal(renderer.reset, false, JSON.stringify(patch))
+      assert.deepEqual(renderer.terrain.heights, planted.heights)
+    }
+    // Moving the ground still clears the water that stood on it.
+    renderer.syncTerrain({ ...s, basin: s.basin + 1 }, sim)
+    assert.equal(renderer.reset, true)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+    device.destroy?.()
+  }
+})

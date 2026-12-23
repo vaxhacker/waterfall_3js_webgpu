@@ -1,5 +1,6 @@
 import { updateStripes } from './title-stripes'
 import emblem from '../../public/icon.svg' with { type: 'text' }
+import { warpStyle } from './warp-theme'
 import { workstationStyle } from './workstation-theme'
 import { desktopFor, type Desktop } from '../sim/desktops'
 import type { Settings } from '../sim/settings'
@@ -76,7 +77,7 @@ function desktopTokens(s: Settings, d: Desktop) {
   const workbench = c === 'workbench'
   const mac = d.group === 'Macintosh'
   const flat = c === 'gem' || c === 'geos' || c === 'win1' || c === 'win2' || c === 'system'
-  const classic = c === 'classic' || c === 'motif' || c === 'win3' || c === 'platinum'
+  const classic = c === 'classic' || c === 'motif' || c === 'win3' || c === 'platinum' || c === 'warp'
   const windows = c === 'win3' || c === 'classic'
   const tahoma = s.theme === 'Windows Me' || s.theme === 'Windows 2000'
   const smooth = c === 'aqua' || c === 'brushed' || c === 'luna' || c === 'aero'
@@ -88,6 +89,7 @@ function desktopTokens(s: Settings, d: Desktop) {
     : dos && original ? '#55ffff'
     : windows && original && d.glass[2] === 0 ? '#000080'
     : tahoma && original ? '#0a246a'
+    : c === 'warp' && original ? '#10218c'
     : `hsl(${s.accentHue} ${dark ? '100% 77%' : '94% 18%'})`
   const inverse = dos ? '#000' : dark ? '#07111a' : '#fff'
   const list = !original ? accent
@@ -185,6 +187,7 @@ function desktopTokens(s: Settings, d: Desktop) {
     'desk-thumb': dos ? '8px' : flat || classic ? '11px' : '15px',
     'desk-open': `window-reveal ${s.desktopOpen}ms steps(4,end)`,
     ...workstationStyle(s, d),
+    ...warpStyle(s, d),
   }
 }
 

@@ -1,6 +1,6 @@
 # Place a light, cut a seal, bend the image
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Control guide](../GUIDE.md) · [All app windows](../STUDIO-MAP.md) · [Build checks](../release/STUDIO-CHECKLIST.md)
+[Play](https://thewaterfall.co/) · [Control guide](../GUIDE.md) · [All app windows](../STUDIO-MAP.md) · [Build checks](../release/STUDIO-CHECKLIST.md)
 
 | What to change | Open in Apps | First move |
 | --- | --- | --- |

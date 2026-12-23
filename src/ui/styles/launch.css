@@ -53,6 +53,8 @@ flow-progress::after {
   user-select: text;
 }
 [role=alert] strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   align-items: center;
   gap: 8px;

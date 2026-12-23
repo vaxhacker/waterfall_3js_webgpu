@@ -1,6 +1,6 @@
 # The video devices
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](STUDIO-MAP.md) · [Picture controls](GUIDE.md#controls)
+[Play](https://thewaterfall.co/) · [Studio map](STUDIO-MAP.md) · [Picture controls](GUIDE.md#controls)
 
 **To remove the tunnel or mirrored folds**, switch off **FX** in [SCENE.EXE](reviews/LIGHT-21.md#sceneexe). For a complex field of colored lines or glassy refraction, switch off **Orbit** in [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter). The surface ridges have their own strength control.
 

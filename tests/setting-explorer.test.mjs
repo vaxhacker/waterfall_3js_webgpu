@@ -24,7 +24,10 @@ const { outputFiles } = await build({
       export { folderTrail, placeOf, SettingTree } from './src/ui/setting-tree'
       export { cleanTag, SettingTags, tagLength } from './src/ui/setting-tags'
       export { LoadedScenes } from './src/ui/loaded-scenes'
+      export { KeepFocus } from './src/ui/keep-focus'
       export { openBodies, treeTrail } from './src/ui/tree-view'
+      export { ExplorerTree, fieldsIn, foldersIn, pruned, tagId, trailTo } from './src/ui/explorer-nodes'
+      export { settingLabel } from './src/ui/catalog'
     `,
     resolveDir: process.cwd(),
   },
@@ -61,7 +64,7 @@ test('every setting has one place in the tree, and Simulation settings keep thei
   assert.equal(new Set(all.map((node) => node.id)).size, all.length, 'Two folders share an id')
   assert.equal(all.filter((node) => node.unused).length, 0)
   const seen = new Map()
-  for (const node of all) for (const key of node.fields) {
+  for (const node of all) for (const key of simulation.includes(node.id.split(' › ')[0]) ? [] : node.fields) {
     assert.ok(!seen.has(key), `${key} is in ${seen.get(key)} and ${node.id}`)
     seen.set(key, node.id)
   }
@@ -71,7 +74,9 @@ test('every setting has one place in the tree, and Simulation settings keep thei
     assert.ok(home, `No folder for ${key}`)
     if (simulation.includes(trail[0].id)) {
       assert.ok(!seen.has(key), key)
-      assert.ok(home.pieces.length, `${home.id} has no controls for ${key}`)
+      assert.ok(home.named.includes(key), `${home.id} does not name ${key}`)
+      // A section inside a folder is a list. The folder above draws it too.
+      assert.ok(home.pieces.length || (home.inner && home.fields.includes(key)), `${home.id} has no controls for ${key}`)
     } else assert.equal(seen.get(key), home.id, key)
   }
   assert.equal(seen.size + settings.filter((key) => simulation.includes(m.placeOf(key).split(' › ')[0])).length, settings.length)
@@ -115,6 +120,19 @@ test('the tree has the folders of the Simulation panel, in its order', () => {
   }
 })
 
+test('a Simulation folder lists every control it draws, also those that belong to an app', () => {
+  const nodes = new Map(flat(tree().nodes(defaults)).map((node) => [node.id, node]))
+  const missing = []
+  for (const [path, keys] of Object.entries(m.settingLocations)) {
+    if (!simulation.includes(path.split(' › ')[0])) continue
+    // A material in a path, such as Kool-Aid, is a condition and no folder.
+    const node = nodes.get(path) ?? nodes.get(path.split(' › ')[0])
+    missing.push(...keys.split(' ').filter((key) => settings.includes(key) && !node.named.includes(key)).map((key) => `${path}: ${key}`))
+  }
+  assert.deepEqual(missing, [])
+  assert.deepEqual(nodes.get('Fluid').named.slice(0, 3), ['fluidity', 'vibrance', 'liquid'])
+})
+
 test('an effect outside its chain is one row until it is added', () => {
   const model = tree()
   const falls = (s) => model.nodes(s).find((top) => top.id === 'Mixer').children.find((strip) => strip.label === 'Falls')
@@ -151,6 +169,60 @@ test('search offers exactly one preview per missing insert across every strip, t
   assert.deepEqual(m.searchRows(added, matches), matches)
   const removed = applyPatch(added, m.editRack(added, 'Falls', { remove: 'Reverb' }))
   assert.deepEqual(m.searchRows(removed, matches), [matches[0]])
+})
+
+const explore = (base, more = {}) => ({ base, scene: [], changed: [], favorites: [], tags: [], whole: false, ...more })
+const every = (nodes) => nodes.flatMap((node) => [node, ...every(node.children ?? [])])
+
+test('one tree holds the branches and every folder, down to each setting', () => {
+  const model = new m.ExplorerTree()
+  const base = { ...defaults }
+  const nodes = model.nodes(explore(base, {
+    scene: ['flow', 'whirlSpeed'], changed: ['whirlSpeed'], favorites: ['bloom', 'whirlSpeed'],
+    tags: [{ name: 'Night › shoot #1', keys: ['whirlSpeed', 'wind'] }, { name: 'night', keys: ['flow'] }],
+  }))
+  assert.deepEqual(nodes.map((node) => node.label), ['This scene', 'Changed', 'Favorites', 'Tags', ...simulation, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
+  assert.deepEqual(nodes.slice(0, 4).map((node) => node.count), [2, 1, 2, 2])
+  const held = new m.ExplorerTree().nodes(explore(base, { changed: ['whirlSpeed', 'flow'], restored: new Set(['whirlSpeed']) }))[1]
+  assert.deepEqual([held.count, m.fieldsIn(held).length], [1, 2], 'a row that waits to go is not counted')
+  const all = every(nodes)
+  assert.equal(new Set(all.map((node) => node.id)).size, all.length, 'two rows share an id')
+  assert.equal(all.filter((node) => node.field === 'whirlSpeed').length, 5, 'one row in each branch and one in its folder')
+  for (const node of all) {
+    const trail = m.trailTo(nodes, node.id)
+    assert.equal(trail.at(-1), node, node.id)
+    if (node.field) assert.ok(!node.children, node.id)
+  }
+  const named = new Set(all.map((node) => node.field))
+  const hidden = settings.filter((key) => !named.has(key) && !m.missingInsert(base, key) && !m.macroKeys.includes(key))
+  assert.deepEqual(hidden, [], 'settings without a row')
+  assert.deepEqual(m.trailTo(nodes, 'Fluid › Whirlpool › Gone').map(({ id }) => id), ['Fluid', 'Fluid › Whirlpool'], 'what is gone ends at the folder above')
+  assert.deepEqual(m.fieldsIn(nodes[3]), ['whirlSpeed', 'wind', 'flow'])
+  assert.deepEqual(m.foldersIn(nodes[1]), ['~changed', '~changed › Fluid', '~changed › Fluid › Whirlpool'])
+})
+
+test('a branch keeps its rows until its settings change', () => {
+  const model = new m.ExplorerTree()
+  const before = model.nodes(explore({ ...defaults }, { changed: ['flow'] }))
+  assert.equal(model.nodes(explore({ ...defaults, flow: 12 }, { changed: ['flow'] })), before)
+  const after = model.nodes(explore({ ...defaults, flow: 12 }, { changed: ['flow', 'wind'] }))
+  assert.deepEqual(after.flatMap((node, i) => node === before[i] ? [] : [node.id]), ['~changed'])
+  assert.equal(model.inside(defaults, ['whirlSpeed', 'whirlRadius', 'bloom']).get('Fluid'), 2)
+})
+
+test('one column offers the tools of a folder that are no setting', () => {
+  const whole = every(new m.ExplorerTree().nodes(explore({ ...defaults }, { whole: true }))).filter((node) => node.whole)
+  const wide = every(new m.ExplorerTree().nodes(explore({ ...defaults }))).filter((node) => node.whole)
+  assert.equal(wide.length, 0)
+  assert.equal(whole.length, new Set([...simulationPieces].flatMap(([top, pieces]) => pieces.map(({ folder }) => `${top}/${top === 'Input' || top === 'Mixer' ? '' : folder}`))).size)
+})
+
+test('a search leaves the folders that hold matches, with their numbers', () => {
+  const nodes = new m.ExplorerTree().nodes(explore({ ...defaults }, { favorites: ['whirlSpeed'] }))
+  const found = m.pruned(nodes, new Set(['whirlSpeed', 'whirlRadius', 'audioFxFallsReverbMix']), defaults)
+  assert.deepEqual(found.map(({ label, count }) => [label, count]), [['Favorites', 1], ['Fluid', 2], ['Mixer', 1]])
+  assert.equal(every(found).at(-1).label, 'Reverb insert', 'an insert that is not in use stands for its settings')
+  assert.deepEqual(m.pruned(nodes, new Set(), defaults), [])
 })
 
 test('only open folders are given bodies', () => {
@@ -335,6 +407,14 @@ test('a scene is remembered as it loaded, by side, and HDR the display refused i
   assert.equal(loaded.of(later, first).flow, preset(5).flow)
 })
 
+test('asking for a known scene lets a load of several steps finish', () => {
+  const loaded = new m.LoadedScenes(() => true)
+  const owner = {}
+  assert.equal(loaded.known(owner), undefined)
+  assert.equal(loaded.of(owner, { ...preset(5), elevation: 57 }).elevation, 57)
+  assert.equal(loaded.known(owner).elevation, 57)
+})
+
 test('recovering a snapshot only falls back to the preset for a missing owner', () => {
   const loaded = new m.LoadedScenes(() => true)
   const [original, restored, withoutOriginal] = [{}, {}, {}]
@@ -347,4 +427,33 @@ test('recovering a snapshot only falls back to the preset for a missing owner', 
   assert.deepEqual(m.sceneChanges(loaded.of(restored, edit), edit), ['flow'])
   loaded.carry(restored, withoutOriginal)
   assert.equal(loaded.of(withoutOriginal, edit).flow, preset(0).flow, 'older snapshots can fall back to deck A')
+})
+
+test('reopening Explorer within a frame leaves a single focus check and closing cancels it', (t) => {
+  const frames = new Map()
+  let id = 0
+  const stubs = {
+    Element: EventTarget,
+    requestAnimationFrame: (fn) => { frames.set(++id, fn); return id },
+    cancelAnimationFrame: (key) => frames.delete(key),
+  }
+  for (const [name, value] of Object.entries(stubs)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name)
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original)
+      else delete globalThis[name]
+    })
+    globalThis[name] = value
+  }
+  const host = Object.assign(new EventTarget(), { addController() {} })
+  const focus = new m.KeepFocus(host, () => assert.fail('closed window tried to take focus'))
+  for (let i = 0; i < 2; ++i) {
+    focus.hostConnected()
+    host.dispatchEvent(new Event('focusin'))
+    focus.hostUpdated()
+    focus.hostUpdated()
+    assert.equal(frames.size, 1)
+    focus.hostDisconnected()
+    assert.equal(frames.size, 0)
+  }
 })

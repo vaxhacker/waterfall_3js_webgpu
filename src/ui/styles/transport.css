@@ -31,7 +31,8 @@
   user-select: none;
   -webkit-touch-callout: none;
 }
-.tool[data-holding]::after {
+.tool[data-holding]::after,
+.volume[data-holding]::after {
   content: '';
   position: absolute;
   inset: auto 12% 3px;
@@ -45,7 +46,8 @@
   to { transform: scaleX(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tool[data-holding]::after { animation: none; }
+  .tool[data-holding]::after,
+  .volume[data-holding]::after { animation: none; }
 }
 .dock .line {
   height: 35px;

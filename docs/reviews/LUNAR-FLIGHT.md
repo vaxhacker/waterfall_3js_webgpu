@@ -1,6 +1,6 @@
 # What happens to water in Lunar Falls?
 
-[Open Lunar Falls](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1408fv5) · [Orrery](ORRERY.md) · [Studio map](../STUDIO-MAP.md)
+[Open Lunar Falls](https://thewaterfall.co/#p=1408fv5) · [Orrery](ORRERY.md) · [Studio map](../STUDIO-MAP.md)
 
 [![Earth hangs above a dark ridge beside a pale waterfall. The lower fringes whiten as the water cools.](../studio/lunar.webp)](../studio/lunar.webp)
 

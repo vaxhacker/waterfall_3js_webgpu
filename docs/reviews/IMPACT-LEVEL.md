@@ -1,6 +1,6 @@
 # Holding the waterline in Nothing but Rings
 
-The [scene](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=321m52) starts with a quiet pool, drizzle and a low throw every two simulated seconds. Repeated drops pulled the visible surface below the floating objects. The abrupt return to zero on the solid cells left a staircase around the bank.
+The [scene](https://thewaterfall.co/#p=321m52) starts with a quiet pool, drizzle and a low throw every two simulated seconds. Repeated drops pulled the visible surface below the floating objects. The abrupt return to zero on the solid cells left a staircase around the bank.
 
 | Original, after 29 simulated seconds | Same run with balanced impulses |
 | --- | --- |

@@ -1,6 +1,6 @@
 # WaterfallSim feature checklist
 
-Checked features are implemented. The notes identify the model used and the remaining limits. [Play WaterfallSim](https://vaxhacker.github.io/waterfall_3js_webgpu/) or see the [run guide](../README.md) for controls and the quality budget.
+Checked features are implemented. The notes identify the model used and the remaining limits. [Play WaterfallSim](https://thewaterfall.co/) or see the [run guide](../README.md) for controls and the quality budget.
 
 [Follow the release checklist](release/RELEASE-CHECKLIST.md) for current implementation, acceptance tests, deployment and deferred items.
 
@@ -11,6 +11,8 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] [Looks for the Macros panel](GUIDE.md#scene-macros). Each scene has a fitting one, from masking tape on a mixing desk to enamel levers on a dam board. Choose from 22 or mix a wallpaper, a control and a label. The choice travels with the scene. All of it is drawn in the page, without picture or font files.
 
 - [x] [Campfire and the field guide](reviews/FIELD-GUIDE-32.md). Search 70 apps by function or keyword, keep favorites per browser and read the Waterfall Co. notes below desktop previews. Hold a tool to edit it. Campfire exposes 52 existing settings, five fire recipes and the scene’s douse and relight actions.
+
+- [x] [Achievements](ACHIEVEMENTS.md). A few easy ones and a few dozen difficult ones, in 12 categories. Search them, open a category and read the lore of each one you unlock. Progress stays in this browser.
 
 - [x] [Encascada](ENCASCADA.md), an encyclopedia of waterfalls. Browse Contents by topic or region, search by local name or sort by title. Look up 65 real falls by map, size or date, and read 18 articles on how waterfalls form and work. Eight diagrams respond to grips, sliders and the keyboard, and state their assumptions. Article pictures are live scenes. Every article lists its sources.
 
@@ -43,7 +45,7 @@ Checked features are implemented. The notes identify the model used and the rema
 - [x] Reshape the source, crest and plunge using shared coordinates and an arrival profile. Maintain contact on steep banks and under ice. Simulate free droplets with gravity, wind and drag. Measure the launch direction at the moving edge.
 - [x] [Light in water](GUIDE.md#photograph-a-drop) adds foam cells, depth, edge transmission, spray rainbows and a dim secondary arc. The solar footprint uses separate red, green and blue rays on High and Ultra. Low uses one ray.
 - [x] Mercury uses a complex refractive index that controls reflectivity from normal to grazing incidence. The old Liquid metal name and links continue to work.
-- [x] [Inside the Drop](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
+- [x] [Inside the Drop](https://thewaterfall.co/#t=16c248b) has nine close views. Use a pinned probe to move the lens, then adjust magnification, rail, focus travel and exposure. [Weightless Records](https://thewaterfall.co/#t=1nc6c3q) uses 43 settings for its [liquid lenses](GUIDE.md#suspend-a-liquid-lens).
 - [x] [Mixer](GUIDE.md#mix-the-channels) opens on L. There are 15 channel strips with separate tone, pan, room and level controls. Fire, crickets and birds have their own strips. The EQ graph, faders and routing controls use reusable Lit elements.
 - [x] [Auto fit](GUIDE.md#device-limits) uses frame timing, saved local limits and eight operating levels. Optional 50–85% rendering rebuilds the image in WebGPU after both views of a blend. All global device choices stay out of shared scenes.
 - [x] [90 paired views](reviews/SCENES.md) show composition, scale, materials and moving water across the revised collections. The [original scores](reviews/JURY.md) cover 400 scenes. Each new scene adds a public catalog link.
@@ -60,6 +62,7 @@ Checked features are implemented. The notes identify the model used and the rema
 
 - [x] [Per-browser limits](GUIDE.md#device-limits) on longest edge, quality, frame rate and expensive effects. Startup, Auto resolution, both sides of a blend, captures and the score panel respect the local budget. No device preferences are included in scenes.
 
+- [x] [Share window](GUIDE.md#trade-scenes-and-tours) for links, files, packs and GitHub Gists, with a preview before opening and a way back.
 - [x] Eight editable scene macros per preset, sixteen assignments per macro, LFO and sidechain routing, a local store and shareable mappings. [Illustrated example](GUIDE.md#scene-macros)
 - [x] Reusable floating Lit panel, keyboard controls, live route labels and a Help button to copy the version.
 - [x] Smooth A/B scrubbing. Coalesce hand input per displayed frame, preserve fractional light and lens values, and share the glide setting with the scene.

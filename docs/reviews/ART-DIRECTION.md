@@ -1,6 +1,6 @@
 # WaterfallSim · Illustrated worlds
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Release checklist](../release/RELEASE-CHECKLIST.md) · [All features](../FEATURES.md)
+[Play](https://thewaterfall.co/) · [Release checklist](../release/RELEASE-CHECKLIST.md) · [All features](../FEATURES.md)
 
 Click the scene name to open **Scene library** and search by artist or title. To play a sequence, open **Tours** and search by artist or tour name. The artist links lead to visual references. The scenes are original studies of technique, unaffiliated with the artists and publishers.
 

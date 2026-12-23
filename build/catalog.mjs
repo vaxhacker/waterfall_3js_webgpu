@@ -32,7 +32,7 @@ const {
   macros,
   macroPresets,
   controls,
-  sceneCatalog,
+  sceneCatalog: getSceneCatalog,
   tourDuration,
   tours,
   playSite,
@@ -41,6 +41,7 @@ const {
   preset,
   note,
 } = await import(moduleUrl)
+const sceneCatalog = getSceneCatalog()
 
 function cell(value) {
   return String(value).replaceAll('|', '&#124;').replaceAll('\n', ' ').trim()
@@ -113,7 +114,7 @@ assert.equal(releases[0].version, pkg.version, 'Record the changes in src/releas
 assert.equal(new Set(releases.map(r => r.version)).size, releases.length)
 const notes = [
   '# WaterfallSim changes', '',
-  '[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)', '',
+  `[Play](${playSite}) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)`, '',
   ...releases.flatMap(r => [
     `## ${r.version} · ${r.title}`, '', ...r.changes.map(item => '- ' + item), '',
   ]),

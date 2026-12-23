@@ -1,6 +1,6 @@
 # Reviewing a scene library
 
-[Open the gallery](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Scene numbers](CATALOG.md#scenes) · [Review history](reviews/JURY.md)
+[Open the gallery](https://thewaterfall.co/) · [Scene numbers](CATALOG.md#scenes) · [Review history](reviews/JURY.md)
 
 There are two ways to review the pictures. The [browser test](../tests/quality.mjs) runs the app in Chrome, including screen size, display configuration and real image decoding. The [offscreen test](../tests/gallery-native.mjs) runs WebGPU locally to compare frames at a known simulation time. Neither writes pictures into the app. The library, tour previews and hover view render in the browser from current settings.
 

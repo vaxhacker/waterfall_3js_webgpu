@@ -29,8 +29,10 @@ export type { Shuffle } from './random'
 import { readDye } from './dye-flow'
 import { dyeFeeds } from './dye'
 import { waterfallShapes } from './designer'
+import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
+import { laterDefaults } from './rock-spray'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -64,6 +66,7 @@ import {
   paths,
   presets,
   preset,
+  presetView,
   regions,
   sizes,
   skies,
@@ -215,7 +218,7 @@ export function restorePatch(index: number, patch: unknown, invalid: () => Error
   if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const settings = { ...base, hardFloor: false, ...returnPower(values), ...values }
+  const settings = { ...base, hardFloor: false, ...laterDefaults, ...returnPower(values), ...values }
   if (!independent) {
     inheritGate(settings, values)
     inheritStrips(settings, values)
@@ -235,7 +238,7 @@ export function validateSettings(input: unknown): Settings {
     filmBypass: defaults.filmBypass,
     ...palace.defaults,
     ...lava.defaults, ...ingredientDials.defaults,
-    ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...returnPower(values), ...values,
+    ...analog.defaults, ...infinity.defaults, ...motionDefaults, ...stoneDefaults, ...laterDefaults, ...returnPower(values), ...values,
   }
   inheritGate(o, values)
   inheritStrips(o, values)
@@ -247,7 +250,8 @@ export function validateSettings(input: unknown): Settings {
 export function readTourPatch(patch: unknown): Partial<Settings> {
   const { $mix, ...values } = record(patch)
   if ($mix !== 1) throw Error('Unsupported tour settings')
-  const clean = activeFields(migrateRoom(values))
+  // A stop saved before its scene gained a new setting keeps the look it had.
+  const clean = { ...laterDefaults, ...activeFields(migrateRoom(values)) }
   const keys = Object.keys(clean)
   if (keys.some(key => !Object.hasOwn(defaults, key))) throw Error('Unknown tour setting')
   return validateFields(clean, keys)
@@ -340,15 +344,47 @@ export function randomScene(current: Settings, options: Shuffle, random = Math.r
   return generateScene(current, options, choices, random)
 }
 
+const isLater = (key: string): key is keyof typeof laterDefaults => Object.hasOwn(laterDefaults, key)
+
+/** Whether settings read from a link or file differ from their scene. */
+export function differsFromPreset(index: number, settings: Settings) {
+  const { $mix, lfoClock, ...changes } = presetPatch(index, settings)
+  const original = preset(index)
+  return Object.keys(changes).some((key) => !isLater(key)) ||
+    Object.keys(laterDefaults).some((key) => isLater(key) && settings[key] !== original[key])
+}
+
+/** For JSON.stringify. Leaves out later settings that are off, so files made
+ * before them keep their bytes. */
+export const skipUnused = (key: string, value: unknown) =>
+  isLater(key) && value === laterDefaults[key] ? undefined : value
+
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
-export function presetPatch(index: number, settings: Settings): Partial<Settings> & { $mix: 1 } {
-  const original = preset(index)
+export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = preset(index)): Partial<Settings> & { $mix: 1 } {
+  return changes(settings, Object.keys(settings) as (keyof Settings)[], original)
+}
+
+const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key, i])))
+/** The same result for settings known to be the preset plus a few edits. It
+ * looks at those edits only, so a tour of many stops needs no full copies. */
+export function sparsePatch(index: number, edits: Partial<Settings>) {
+  const original = presetView(index)
+  // Later settings are written whenever they are on, edited or not.
+  const keys = new Set([...Object.keys(edits), ...Object.keys(laterDefaults)] as (keyof Settings)[])
+  if (original.hardFloor) keys.add('hardFloor')
+  const order = fieldOrder()
+  const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)
+  return changes(Object.assign(presetView(index), edits), sorted, original)
+}
+
+function changes(settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
   const values = Object.fromEntries(
-    (Object.keys(settings) as (keyof Settings)[])
+    keys
       .filter((k) => {
         if (k === 'hardFloor' && original.hardFloor) return true
         const value = settings[k]
+        if (isLater(k)) return value !== laterDefaults[k]
         if (value === original[k]) return false
         return typeof value !== 'object' || JSON.stringify(value) !== JSON.stringify(original[k])
       })
@@ -363,6 +399,17 @@ export function presetPatch(index: number, settings: Settings): Partial<Settings
 // direction is zero or negative. Save the wet bands of the running gate.
 function keepFlood(settings: Settings, sim: Simulation) {
   return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
+}
+
+// A clock can run past what a file may hold, and the scene could then
+// not be opened again. Save it at the limit.
+const capped = (time: number) => Math.min(time, 1e6)
+const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
+function saveValue(key: string, value: unknown) {
+  if (clocks.has(key) && typeof value === 'number') return capped(value)
+  if (key !== 'lfoClock' || !value) return skipUnused(key, value)
+  const clock = value as Settings['lfoClock']
+  return { ...clock, time: capped(clock.time), triggers: clock.triggers.map(capped) }
 }
 
 export function sceneJSON(
@@ -389,7 +436,7 @@ export function sceneJSON(
       dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
     },
     physics: {
-      time: sim.time,
+      time: capped(sim.time),
       speed: settings.timeScale,
       signalTime: sim.signalTime,
       remainder: sim.remainder,
@@ -425,7 +472,7 @@ export function sceneJSON(
         wet: h.wet,
       },
     },
-  })
+  }, saveValue)
 }
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))

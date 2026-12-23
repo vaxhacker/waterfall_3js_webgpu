@@ -6,6 +6,7 @@ import dialogStyles from './styles/dialog.css'
 import studioStyles from './styles/studio.css'
 import { foundation } from './foundation'
 import { shareURL, playSite } from '../sim/share'
+import { prettyScene } from '../sim/shared-document'
 import { LitElement, html } from 'lit'
 import { randomScene, type Shuffle } from '../sim/config'
 import { colorHex, colorTargets } from '../sim/color'
@@ -75,8 +76,7 @@ export class SceneStudio extends LitElement {
     this.dialog.scrollTop = 0
   }
   private pretty(text: string) {
-    const scene = JSON.parse(text)
-    return JSON.stringify(scene, null, scene.physics?.bodies?.length > 100 ? 0 : 2)
+    return prettyScene(JSON.parse(text))
   }
   private async copyLink() {
     const current = this.currentCopy()

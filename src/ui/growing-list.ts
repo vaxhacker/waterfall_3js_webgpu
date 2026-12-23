@@ -15,7 +15,9 @@ export class GrowingList implements ReactiveController {
       this.limit += this.chunk
       this.host.requestUpdate()
     },
-    { rootMargin: '160px' },
+    // Inside a scrolled area only the second margin reaches past its edge.
+    // Browsers without it build the next rows as the end comes into view.
+    { rootMargin: '160px', scrollMargin: '160px' } as IntersectionObserverInit,
   )
 
   constructor(private readonly host: LitElement, private readonly chunk = 16) {

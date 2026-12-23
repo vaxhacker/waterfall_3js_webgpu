@@ -90,6 +90,20 @@ export async function checkDeviceLimits(page) {
     }
   }
   console.log('Every profile keeps the dialog and its controls stationary')
+  // The reflection choice belongs to no profile, and no profile resets it.
+  const reflections = option('Ultra pool reflections')
+  const half = () => app.evaluate(({ lab }) => [lab.budget.halfReflections, localStorage.getItem('cascade.reflections.v1')])
+  assert.equal(await reflections.inputValue(), 'Full size')
+  await reflections.selectOption({ index: 1 })
+  for (const choice of ['Unrestricted', 'Auto fit', 'Laptop']) {
+    await selectProfile(choice)
+    await settle()
+    assert.equal(await profiles.inputValue(), choice)
+    assert.deepEqual(await half(), [true, 'half'], choice)
+  }
+  assert.equal(await app.evaluate(({ lab }) => /halfReflections|cascade\.reflections/.test(lab.json())), false)
+  await reflections.selectOption({ index: 0 })
+  assert.deepEqual(await half(), [false, null])
   await check([1280, 'Low'], 'Laptop')
   assert.equal(await option('Frame cap').inputValue(), '30')
   await view('Benchmark')

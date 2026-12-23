@@ -81,6 +81,7 @@ export const chantDefaults = {
   audioChantGroup: 2,
   audioChantHarmony: 0,
   audioChantReply: 88,
+  audioChantPause: 1,
   audioChantWidth: 32,
 }
 export type Chant = typeof chantDefaults
@@ -100,6 +101,7 @@ export const chantControls = {
   audioChantGroup: ['Singers per side', 1, 4, 1, ''],
   audioChantHarmony: ['Harmony level', 0, 100, 1, '%'],
   audioChantReply: ['Answer level', 0, 100, 1, '%'],
+  audioChantPause: ['Pause before the answer', 0.25, 8, 0.25, '×'],
   audioChantWidth: ['Choir separation', 0, 100, 1, '%'],
 } as const
 export const chantAdvice: Record<keyof Chant, string> = {
@@ -118,6 +120,7 @@ export const chantAdvice: Record<keyof Chant, string> = {
   audioChantGroup: 'Layer up to four slightly detuned voices on each side of the exchange.',
   audioChantHarmony: 'Bring in a companion at the interval set by the selected phrase.',
   audioChantReply: 'Balance the second phrase against the first. Zero leaves silence where the answer was.',
+  audioChantPause: 'Stretch the silence between the question and its answer. 1× keeps the rest written in the phrase.',
   audioChantWidth: 'Place the call to the left and the answer to the right. Zero keeps both centred.',
 }
 
@@ -203,5 +206,6 @@ export function chantLine(s: ChantSettings, index: number) {
     const shape = mouth - 46
     return { pitch, shape, vowel: chantVowel(s, shape), duration: beats * beat }
   })
-  return { reply, events, pause: rest * beat, harmony: style.companion }
+  const wait = reply ? 1 : s.audioChantPause
+  return { reply, events, pause: rest * wait * beat, harmony: style.companion }
 }

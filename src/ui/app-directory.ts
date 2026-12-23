@@ -8,7 +8,7 @@ export const appDirectory = {
   ...instruments,
   color: { title: 'K0LORS', group: 'Image' },
   widget: { title: 'Widget', group: 'System' },
-  timeline: { title: 'Tour Editor', group: 'Video' },
+  timeline: { title: 'Tour Editor', group: 'Editors' },
   mixer: { title: 'Mixer', group: 'Sound' },
   input: { title: 'Input', group: 'Sound' },
 } as const
@@ -35,8 +35,12 @@ const entries = {
   speed: ['simulation speed slow motion time rate', toolGlyphs.step],
   timeline: ['tour editor tours timeline slides scenes cues sequences arrange transitions slideshow presentation', 'M2 5h20M2 9h6v10H2zM11 9h11v10H11zM14 3v18'],
   encascada: [
-    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn',
+    'encascada encyclopedia encyclopaedia reference book articles waterfalls falls facts atlas world map timeline diagrams physics geology history learn education study',
     'M12 6q-4-3-9-1v14q5-2 9 1q4-3 9-1V5q-5-2-9 1zM12 6v14M6 9h3m-3 4h3m6-5v8m3-8v8',
+  ],
+  achievements: [
+    'achievements trophies trophy medals awards badges unlock progress goals secrets lore collection',
+    'M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3q0 5 4 6M17 5h4q0 5-4 6M12 15v4M7 21h10M9.5 19h5',
   ],
   ditto: ['ditto notepad notes comment text editor write document preset', 'M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5'],
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
@@ -103,6 +107,10 @@ const entries = {
   suno: [
     'suno sun solar sunlight lighting shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion',
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
+  ],
+  moonbeamz: [
+    'moonbeams moonlight moonbow lunar optics silver glint reflection moonlit mist corona night telescope',
+    'M13 2a8 8 0 1 0 6 12A7 7 0 0 1 13 2ZM15 15l5 7M11 17l2 5M6 16l-2 6',
   ],
   orrery: [
     'planet solar sun moon tide sky orbit position elevation bearing size radius eclipse moonlight antikythera',
@@ -201,6 +209,10 @@ const entries = {
     'camp campfire scouting scout bonfire wood campsite visual fireplace embers warmth flames relight douse quench sparks smoke steam',
     'M3 21l18-5M3 16l18 5M12 2C13 7 8 7 8 11c-1-1-2-2-2-4-3 5 0 8 6 8s8-5 4-10c0 3-1 4-2 4 0-3-1-5-2-7Z',
   ],
+  dryft: [
+    'drift dryft particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite',
+    'M8 2h8M9 2v3Q4 8 4 13v8h16v-8q0-5-5-8V2M7 17q2.5-2.5 5 0t5 0M8 13h.1m4-3h.1m3 3h.1',
+  ],
   fire: [
     'firesound crackle audio flame embers logs combustion',
     'M11 2q2 6-4 10l-1-4Q-2 20 12 22q12-1 7-14l-2 3q0-6-6-9Zm0 19q-3-4 2-7 3 5-1 7',
@@ -215,11 +227,12 @@ const entries = {
 const columns = [
   [
     ['Water', ['designer', 'headworks', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
+    ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
-    ['Video', ['timeline', 'bash', 'demo', 'julia', 'saver']],
+    ['Video', ['bash', 'demo', 'julia', 'saver']],
+    ['Editors', ['timeline']],
     ['Tools', toolAppIds],
   ],
   [
@@ -230,7 +243,9 @@ const columns = [
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
-    ['System',['orbita','widget','encascada','ditto','interface']],
+    ['Educational', ['encascada']],
+    ['Timekeeping', ['orbita']],
+    ['System', ['widget', 'achievements', 'ditto', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

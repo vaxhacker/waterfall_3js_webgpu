@@ -1,5 +1,10 @@
+import { touchScreen } from '../sim/texture-budget'
+import { appleMobile } from './mobile-start'
+import type { startPlan } from './pipelines'
+
 // The hosted build can acquire its single GPU device while the script is in
 // flight. Offline, dev, and restrictive CSP pages take the same path in Lab.
+type Plan = ReturnType<typeof startPlan>
 interface Graphics {
   adapter: GPUAdapter
   device: GPUDevice
@@ -7,11 +12,22 @@ interface Graphics {
 interface Pending {
   graphics?: Promise<Graphics>
   terrain?: Worker
+  pipelines?: Promise<Plan | undefined>
 }
 type Page = typeof globalThis & { waterfallOpening?: Pending }
 
-export async function requestGraphics(): Promise<Graphics> {
-  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: 'high-performance' })
+export async function requestGraphics(mobile = appleMobile()): Promise<Graphics> {
+  const gpu = navigator.gpu
+  if (mobile) {
+    if (!gpu?.requestAdapter)
+      throw Error('WebGPU is unavailable. Open the HTTPS site in Safari on iOS or iPadOS 26 or later.')
+    // The phone path has no need for a 16K canvas, a discrete GPU or
+    // optional timestamp queries. Request only the WebGPU baseline.
+    const adapter = await gpu.requestAdapter()
+    if (!adapter) throw Error('WebGPU did not provide a graphics device. Close other graphics tabs and try again.')
+    return { adapter, device: await adapter.requestDevice() }
+  }
+  const adapter = await gpu?.requestAdapter({ powerPreference: 'high-performance' })
   if (!adapter)
     throw new Error(
       'WebGPU is unavailable. Enable hardware acceleration in a WebGPU browser and open this page over HTTPS or localhost.',
@@ -24,7 +40,9 @@ export async function requestGraphics(): Promise<Graphics> {
 }
 
 export function startOpening() {
-  if (!navigator.gpu?.requestAdapter || location.protocol === 'file:') return
+  // On mobile, establish the recovery marker and budget before GPU or
+  // worker creation. The normal Lab path acquires the same single device.
+  if (!navigator.gpu?.requestAdapter || location.protocol === 'file:' || appleMobile()) return
   const page = globalThis as Page
   const pending: Pending = { graphics: requestGraphics() }
   page.waterfallOpening = pending
@@ -71,4 +89,33 @@ export function takeTerrainWorker() {
   const worker = early?.terrain
   if (worker) delete early.terrain
   return worker
+}
+
+/** Software adapters compile and draw on the processor, one thing at a time. */
+export function softwareAdapter({ info }: GPUAdapter) {
+  const label = info?.description || [info?.vendor, info?.architecture].filter(Boolean).join(' ')
+  return !!info?.isFallbackAdapter || /llvmpipe|swiftshader|software rasterizer/i.test(label)
+}
+
+export const handheldScreen = () => appleMobile() ||
+  touchScreen(screen.width, screen.height, matchMedia('(pointer: coarse)').matches,
+    matchMedia('(hover: hover)').matches)
+
+/** Compiling shaders is most of a first visit, and needs only the graphics
+ * device. Begin before the app has arrived, unless it already took over.
+ * Phones and tablets compile later and one at a time, within their memory. */
+export function startPipelines(start: (device: GPUDevice) => Plan) {
+  const early = (globalThis as Page).waterfallOpening
+  if (!early?.graphics || handheldScreen()) return
+  early.pipelines = early.graphics.then(
+    ({ adapter, device }) => softwareAdapter(adapter) ? undefined : start(device),
+    () => undefined,
+  )
+}
+
+export function takePipelines() {
+  const early = (globalThis as Page).waterfallOpening
+  const plan = early?.pipelines
+  if (plan) delete early.pipelines
+  return plan
 }

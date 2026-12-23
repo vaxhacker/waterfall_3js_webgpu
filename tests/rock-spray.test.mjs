@@ -1,0 +1,257 @@
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { test } from 'node:test'
+import { deflateSync, inflateSync } from 'node:zlib'
+import { build } from 'esbuild'
+import { shaderProof } from './shader-proof.mjs'
+import { deviceForAudit, m, setup } from './gpu-commands.mjs'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { RockSpray } from './src/gpu/rock-spray'
+      export { contactLanes, RockContact } from './src/sim/rock-contact'
+      export { readDocument } from './src/sim/shared-document'
+      export { settingLocations } from './src/ui/setting-locations'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const { contactLanes, RockContact, RockSpray, readDocument, settingLocations } = await import(
+  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+// Every scene that strikes rock: its highest hit in meters and how many lanes land.
+const scenes = [
+  ['Jog Falls', 2.52, 14], ['Jade Monsoon', 1.28, 8], ['The Gilded Shoal', 2.63, 13], ['Milkweed at Noon', 2.9, 13],
+  ['Bản Giốc–Detian Falls', 2.08, 7], ['Through the Ferns', 1.4, 8], ['Death Valley · Badwater Break', 2.78, 12],
+]
+const indexOf = (name) => m.presets.findIndex((p) => p.name === name)
+const height = (t) => 6.48 * (1 - t * t)
+
+/** A scene's rock and the water falling past it. */
+function water(name) {
+  const s = { ...m.preset(indexOf(name)) }
+  const { terrain } = m.landscapes.read(s)
+  const transit = (flow) => {
+    const falling = new m.CascadeTransit()
+    falling.profile.fill(m.riverFlow({ ...s, flow }))
+    return falling
+  }
+  return { s, terrain, transit }
+}
+/** Lanes that land, with their height and strength. */
+const landings = ({ lanes }) => Array.from({ length: contactLanes }, (_, i) => i)
+  .filter((i) => lanes[4 * i + 1] > .05)
+  .map((lane) => ({ lane, y: height(lanes[4 * lane]), cover: lanes[4 * lane + 1] }))
+
+test('the seven scenes strike the rocks that stand under their falls', () => {
+  assert.deepEqual(m.presets.filter((_, i) => m.preset(i).rockSpray > 0).map((p) => p.name).sort(),
+    scenes.map(([name]) => name).sort())
+  for (const [name, top, count] of scenes) {
+    const { s, terrain, transit } = water(name)
+    const contact = new RockContact(), again = new RockContact()
+    const falling = transit(s.flow)
+    contact.update(s, terrain, falling)
+    assert.equal(contact.active, true, name)
+    const found = landings(contact)
+    assert.ok(Math.abs(found.length - count) <= 1, `${name} lands ${found.length} lanes`)
+    assert.ok(Math.abs(Math.max(...found.map((l) => l.y)) - top) < .08, `${name} ${Math.max(...found.map((l) => l.y))}`)
+    assert.ok(contact.data.every(Number.isFinite), name)
+    for (let k = 0; k < contact.lanes.length; k += 4) {
+      if (!contact.lanes[k + 1]) assert.equal(contact.runs[k], 0, name + ' dry lane ' + k / 4)
+    }
+    again.update({ ...s }, terrain, falling)
+    assert.deepEqual(again.data, contact.data, name + ' repeats')
+    // Looking again with nothing changed is not a new contact.
+    contact.update(s, terrain, falling)
+    assert.equal(contact.revision, 1)
+  }
+})
+
+test('modulating spray leaves terrain and contacts in place, including across bypass', () => {
+  const { s, terrain, transit } = water('Jog Falls')
+  const falling = transit(s.flow), contact = new RockContact()
+  contact.update(s, terrain, falling)
+  const changed = { ...s, rockSpray: .375 }
+  contact.update(changed, terrain, falling)
+  assert.equal(contact.data[0], changed.rockSpray)
+  assert.equal(contact.revision, 1)
+  const writes = [], copy = new Float32Array(contact.data.length)
+  const gpu = new RockSpray({
+    createBuffer: () => ({ destroy() {} }),
+    queue: { writeBuffer(_, start, data, offset = 0, count = data.length - offset) {
+      copy.set(data.subarray(offset, offset + count), start / data.BYTES_PER_ELEMENT)
+      writes.push(count * data.BYTES_PER_ELEMENT)
+    } },
+  })
+  const draw = (settings, ground = terrain) => {
+    contact.update(settings, ground, falling)
+    assert.equal(gpu.update(settings, ground, falling), contact.active)
+    if (contact.active) assert.deepEqual(copy, contact.data)
+  }
+  draw(s)
+  draw(s)
+  draw({ ...s, rockSpray: 0 })
+  draw(changed)
+  const narrower = { ...changed, lip: s.lip - .01 }
+  draw(narrower)
+  const other = Object.assign(Object.create(terrain), { face: terrain.face.slice() })
+  other.face[0] += .04
+  draw(narrower, other)
+  gpu.destroy()
+  assert.deepEqual(writes, [contact.data.byteLength, 4, contact.drape.byteOffset, contact.data.byteLength])
+})
+
+test('one percent of flow never moves the spray by more than a small step', () => {
+  for (const [name] of scenes) {
+    const { s, terrain, transit } = water(name)
+    const contact = new RockContact()
+    let before
+    for (let k = 80; k <= 120; k++) {
+      const flow = s.flow * k / 100
+      contact.update({ ...s, flow }, terrain, transit(flow))
+      const strength = landings(contact).reduce((sum, l) => sum + l.cover, 0) / contactLanes
+      if (before !== undefined) assert.ok(Math.abs(strength - before) < .08, `${name} at ${k}%: ${before} to ${strength}`)
+      before = strength
+    }
+  }
+})
+
+test('rock beside the water is a wall, not a landing', () => {
+  const { s, terrain, transit } = water('Jog Falls')
+  const raised = Object.assign(Object.create(terrain), { face: terrain.face.map((y) => y > .5 ? y + 3 : y) })
+  const contact = new RockContact()
+  contact.update(s, raised, transit(s.flow))
+  assert.ok([...contact.lanes].some((v, i) => i % 4 === 0 && v > 0), 'the water still meets the wall')
+  assert.deepEqual(landings(contact).filter((l) => l.y > .6), [])
+})
+
+test('rock spray stays off where the falls cannot strike rock', () => {
+  const { s, terrain, transit } = water('Jog Falls')
+  const contact = new RockContact(), falling = transit(s.flow)
+  for (const change of [{ rockSpray: 0 }, { hardFloor: true }, { riverEnabled: true }, { fallDirection: -1 },
+    { waterfallShape: 'Horseshoe' }, { freeze: 100 }]) {
+    contact.update({ ...s, ...change }, terrain, falling)
+    assert.equal(contact.active, false, JSON.stringify(change))
+  }
+  contact.update(s, terrain, falling)
+  assert.equal(contact.active, true, 'and comes back')
+})
+
+test('only a scene with rock spray compiles, stores or draws it', async () => {
+  const opened = async (index) => {
+    const device = deviceForAudit(), built = [], buffers = []
+    const { createRenderPipelineAsync, createBuffer } = device
+    device.createRenderPipelineAsync = (spec) => (built.push(spec), createRenderPipelineAsync(spec))
+    device.createBuffer = (spec) => (buffers.push(spec), createBuffer(spec))
+    const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+    const s = m.preset(index), renderer = await m.Renderer.overlap(device, 'bgra8unorm')(maps, s)
+    const late = [], { createRenderPipeline } = device
+    device.createRenderPipeline = (spec) => (late.push(spec.label), createRenderPipeline(spec))
+    const sim = new m.Simulation(), rig = new m.CameraRig()
+    rig.frame(s)
+    sim.terrain = renderer.terrain
+    rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+    renderer.render(output, rig, sim, s, 0)
+    renderer.destroy()
+    return { late, struck: built.filter((p) => p.vertex.module.label === 'Rock spray').length,
+      field: buffers.filter((b) => b.label === 'Rock under the falls') }
+  }
+  const plain = await opened(0)
+  assert.deepEqual([plain.struck, plain.field.length], [0, 0])
+  for (const [name] of scenes) {
+    const { late, struck, field } = await opened(indexOf(name))
+    assert.deepEqual(late, [], name + ' builds nothing inside its first frame')
+    assert.ok(struck >= 2, name)
+    assert.equal(field.length, 1)
+    assert.ok(field[0].size <= 130_000)
+  }
+})
+
+// What this app wrote before rock spray existed: the same text without the setting.
+const before = (text) => {
+  const data = JSON.parse(text)
+  delete data.settings.rockSpray
+  return JSON.stringify(data)
+}
+const saved = (settings, index) => {
+  const rig = new m.CameraRig()
+  rig.frame(settings)
+  return m.sceneJSON(settings, rig, new m.Simulation(), index)
+}
+const unpack = (url) => JSON.parse(inflateSync(Buffer.from(new URL(url).hash.replace(/^#\w+=1\./, ''), 'base64url')))
+const pack = (kind, data) => `#${kind}=1.` + deflateSync(JSON.stringify(data)).toString('base64url')
+
+test('files, links and tours made earlier keep the old look and the same bytes', async () => {
+  const site = 'https://example.org/'
+  for (const name of [...scenes.map(([scene]) => scene), m.presets[0].name]) {
+    const index = indexOf(name)
+    for (const change of [{}, { flow: 7.25 }]) {
+      const old = before(saved({ ...m.preset(index), ...change }, index))
+      const restored = m.restoreScene(old, new m.CameraRig(), new m.Simulation())
+      assert.equal(restored.settings.rockSpray, 0, name)
+      assert.equal(saved(restored.settings, index), old, name + ' writes the same file')
+      const link = await m.shareURL(old, site)
+      const opened = await m.readShare(new URL(link).hash)
+      assert.equal(JSON.parse(opened).settings.rockSpray ?? 0, 0, name)
+      assert.equal(await m.shareURL(opened, site), link, name + ' writes the same link')
+      assert.ok(!JSON.stringify(unpack(link)).includes('rockSpray'), name + ' leaves unused settings out')
+      const tour = { name: 'Old', loop: true, cues: [
+        { scene: name, hold: 6, mode: 'Cut', out: 0, in: 0, settings: { ...m.preset(index), ...change, rockSpray: 0 } },
+        { scene: name, hold: 6, mode: 'Cut', out: 0, in: 0 },
+      ] }
+      const tourLink = await m.tourURL(tour, site)
+      const cues = (await m.readTour(pack('tour', unpack(tourLink)))).cues
+      if (cues[0].settings) assert.equal(cues[0].settings.rockSpray ?? 0, 0, name)
+      assert.equal(await m.tourURL(await m.readTour(new URL(tourLink).hash), site), tourLink)
+    }
+  }
+})
+
+test('a scene saved with rock spray keeps it', async () => {
+  const index = indexOf('Jog Falls')
+  for (const [at, rockSpray] of [[index, 1], [index, 0], [index, .4], [0, 1.5]]) {
+    const text = saved({ ...m.preset(at), rockSpray }, at)
+    assert.equal(m.restoreScene(text, new m.CameraRig(), new m.Simulation()).settings.rockSpray, rockSpray)
+    const shared = await m.readShare(new URL(await m.shareURL(text, 'https://example.org/')).hash)
+    assert.equal(JSON.parse(shared).settings.rockSpray ?? 0, rockSpray)
+    assert.equal(readDocument(text).scene.changed, rockSpray !== m.preset(at).rockSpray)
+  }
+})
+
+test('Rock spray sits beside Return spray in Explorer', () => {
+  const dials = settingLocations['Fluid › Whitewater › Rebound spray'].split(' ')
+  assert.equal(dials[dials.indexOf('toeLift') + 1], 'rockSpray')
+})
+
+if (process.env.CASCADE_DAWN)
+  test('the last dry lane keeps its position and lighting beside a wet one on the GPU', async () => {
+    const shader = await readFile('src/gpu/rock-spray.wgsl', 'utf8')
+    // A flat ledge at y=0. The penultimate lane hits it, the outer one
+    // misses it. Leave a nonzero runoff in both to exercise the GPU guard.
+    const code = shader.slice(0, shader.indexOf('fn rockTear(')) + `
+      fn sat(x:f32)->f32 {return clamp(x,0.,1.);}
+      struct Ribbon { source:vec3f, coords:vec3f, world:vec3f }
+      @group(0) @binding(0) var<storage,read_write> floorField:array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u) {
+        if(id.x!=0u){return;}
+        floorField[0]=vec4f(1.);
+        floorField[32]=vec4f(.3,1.,0.,0.);
+        floorField[33]=vec4f(.3,0.,0.,0.);
+        floorField[65]=vec4f(1.,1.,0.,0.);
+        floorField[66]=floorField[65];
+        let p=vec3f(-4.,-.5,-4.5);
+        let own=vec3f(1.,0.,0.);
+        let dry=rockDrape(p,.5,1.,0.);
+        let lit=rockNormal(Ribbon(vec3f(0.),vec3f(.5,0.,1.),p),own);
+        let wet=rockDrape(p,.46875,1.,0.);
+        floorField[0]=vec4f(length(dry-p),length(lit-own),wet.y-p.y,wet.z-p.z);
+      }`
+    const size = 1 + 2 * contactLanes + new RockContact().drape.length / 4
+    const [offset, turn, lift, reach] = await shaderProof(process.env.CASCADE_DAWN, code, size, 1)
+    assert.deepEqual([offset, turn], [0, 0])
+    assert.ok(lift > .3 && reach > 1, 'the neighboring lane rises and slides over the rock')
+  })

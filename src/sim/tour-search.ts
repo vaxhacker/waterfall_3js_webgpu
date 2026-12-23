@@ -1,7 +1,8 @@
+import { once } from './once'
 import { sceneCatalog, sceneEntry, searchEntry, searchQuery } from './scene-search'
 import { cueView, tours, type Tour } from './tours'
 
-const byName = new Map(sceneCatalog.map((scene) => [scene.name, scene]))
+const byName = once(() => new Map(sceneCatalog().map((scene) => [scene.name, scene])))
 
 // Environments replaces the sound design of its source scenes. Searching
 // for that reference should lead to the mix that actually plays it.
@@ -77,7 +78,7 @@ function indexTour(tour: Tour) {
   const shots = tour.cues.map(cue => {
     const { scene } = cue
     const settings = cueView(cue)
-    const source = byName.get(scene)
+    const source = byName().get(scene)
     if (!source) return searchEntry(scene, [])
     return settings ? sceneEntry(source, settings) : source
   })

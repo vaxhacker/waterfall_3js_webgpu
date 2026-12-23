@@ -20,8 +20,13 @@ export const toolIds = {
   Drop: 'drop',
 } as const satisfies Record<Tool, string>
 
-// A tool window edits the same fields as the inspector. Launching it must
-// not change field ownership, the current pointer mode or the active scene.
+// Keep the inverse lookup local to the launcher. Inspecting a preview or
+// revealing a setting from search should never arm a canvas interaction.
+const pointerTools = new Map<string, Tool>(
+  (Object.keys(toolIds) as Tool[]).map(tool => [toolIds[tool], tool]),
+)
+export const toolForApp = (id: ToolApp) => pointerTools.get(id)
+
 export const toolApps = {
   orbit: { title: 'Orbit', group: 'Tools', keys: [] },
   pour: { title: 'Pour', group: 'Tools', keys: [] },

@@ -206,7 +206,7 @@ export class FlowSelect extends LitElement {
   }
   protected override render() {
     return html`<div class="row">
-        <label data-tip=${advice[this.field]} for="v">${this.label}</label><slot></slot>
+        <label part="label" data-tip=${advice[this.field]} for="v">${this.label}</label><slot></slot>
       </div>
       <div class="input" data-tip=${advice[this.field]}>
         ${this.swatches ? html`<span aria-hidden="true" class="liquid-drop" style=${this.swatches[this.value]}></span>` : nothing}
@@ -268,7 +268,7 @@ export abstract class SettingsPanel extends LitElement {
     return true
   }
   private wake: MutationObserver | undefined
-  private marks: ControlMarks | undefined
+  protected marks: ControlMarks | undefined
   override connectedCallback() {
     super.connectedCallback()
     this.marks = this.findMarks()

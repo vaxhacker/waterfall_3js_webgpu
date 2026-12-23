@@ -9,6 +9,7 @@ import { saverDefaults } from './saver'
 import { moteDefaults } from './motes'
 import { oilDefaults } from './oil'
 import { illuminationDefaults } from './illumination'
+import { moonlight } from './moonlight'
 import { skyDefaults } from './sky'
 import { splashDefaults } from './splash'
 import { insertDefaults } from './insert-design'
@@ -64,6 +65,7 @@ import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { neon } from './neon'
 import { whitewater } from './whitewater'
+import { rockSpray } from './rock-spray'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -171,6 +173,7 @@ export const lockGroups = {
     'riverLength',
     ...keys(whitewater.defaults),
     ...keys(nappe.defaults),
+    ...keys(rockSpray.defaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
@@ -348,6 +351,7 @@ export const lockGroups = {
     ...keys(lampDefaults),
     ...keys(waterLight.defaults).filter((key) => !key.startsWith('metal')),
     ...keys(illuminationDefaults),
+    ...keys(moonlight.defaults),
     'moonLight',
     'planetLight',
     'starlight',
@@ -906,6 +910,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',
+  ...keys(moonlight.defaults),
   ...keys(orreryDefaults),
   ...keys(flightControls.defaults),
   ...input,

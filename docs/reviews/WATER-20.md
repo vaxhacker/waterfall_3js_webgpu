@@ -1,6 +1,6 @@
 # Shape the liquid and the shot
 
-[Start in Hidden Sanctuary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cwmo43) · [All controls](../GUIDE.md) · [Release checks](../release/STUDIO-CHECKLIST.md)
+[Start in Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) · [All controls](../GUIDE.md) · [Release checks](../release/STUDIO-CHECKLIST.md)
 
 **Apps → Water** brings the liquid, the dye and the landing together. **Image** includes the camera. **Scene** holds the plants. You can also type a setting name in Simulation search. The results go to the same controls, including saved routes and pins.
 
@@ -30,7 +30,7 @@ The 19 settings here include material choice, optical properties and marbling. T
 
 ![Walker House shows a wound strand of maple syrup and the controls for heat, viscosity, light and the landing](../studio/walker-20.webp)
 
-Open [Maple After Rain](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1l4doxy). Choose **Amber maple** to start from a single material. Adjust **Bath** for temperature, then change **Folds** and **Mound**. The 18 syrup controls share a window with eight adjustments that affect other materials too. A maple sample labeled **Preview only** means the waterfall currently contains no syrup. The [syrup guide](../SYRUP.md) explains transmission and thermal thinning.
+Open [Maple After Rain](https://thewaterfall.co/#p=1l4doxy). Choose **Amber maple** to start from a single material. Adjust **Bath** for temperature, then change **Folds** and **Mound**. The 18 syrup controls share a window with eight adjustments that affect other materials too. A maple sample labeled **Preview only** means the waterfall currently contains no syrup. The [syrup guide](../SYRUP.md) explains transmission and thermal thinning.
 
 ### What happens to the small bubbles
 
@@ -58,11 +58,11 @@ Drag the plan to orbit and the profile to change elevation. The arrow keys work 
 
 ## Growroom
 
-![Growroom with a greenhouse bank, a magnified leaf and the shade to backlight color study](../studio/growroom-20.webp)
+![Growroom with a planted glasshouse beside a potting bench. A Northern Lights plant in flower stands under the lamp](../studio/growroom-36.webp)
 
-The bank shows the planting pattern. The sample on the right shows a leaf up close, including when the bank is off. **Classic fans** has a fixed finish. Other forms let you change leaf details. Sheen needs flowers. The strip under the density controls shows the leaf from shade to backlight. Palms keep their separate count. Plant movement stays in **Simulation → Motion**.
+The glasshouse shows the planting pattern, the density of each kind of plant and the wind from **Simulation → Motion → Plant movement**. The potted plant shows the leaf and the flower up close, including when the bank is off. **Classic fans** has a fixed finish and no flowers. Other forms let you change the details. Sheen needs flowers. The strips under the density controls run from shade to backlight. Palms keep their separate count.
 
-Growroom has 16 settings. Its illustration uses the scene’s plant profiles and color multipliers. The lighting and arrangement in the illustration are a study of the controls. They can differ from the final landscape.
+Growroom has 16 settings. The drawing uses the pigments and proportions of the scene’s plants. It is drawn in code from the current settings, so automation moves it too. Its light and arrangement are a study of the controls and can differ from the final landscape. A new pattern or form keeps the water moving.
 
 ## Checks and limits
 

@@ -7,9 +7,12 @@ export async function checkExplorerWindow(page) {
   const w = page.locator('studio-window#explorer')
   const x = w.locator('settings-explorer')
   const launcher = app.locator('.utilities studio-launch[kind=explorer] button')
-  const tab = (name) => x.getByRole('tab', { name, exact: true })
   const item = (id) => x.locator(`[role=treeitem][data-id="${id}"]`)
-  const click = (id) => item(id).locator('> .row').click()
+  const row = (id) => item(id).locator('> .row')
+  const click = (id) => row(id).click()
+  const twist = (id) => row(id).locator('.twist').click()
+  const changed = (n) => row('~changed').locator('.count').getByText(String(n), { exact: true }).waitFor()
+  // On a wide screen the tree, the settings and the details are side by side.
   const index = () => app.evaluate((el) => el.lab.index)
   const scene = () => app.evaluate((el) => JSON.stringify(el.editable))
   const edit = (patch) => app.evaluate((el, detail) => el.change(new CustomEvent('tune', { detail })), patch)
@@ -37,36 +40,36 @@ export async function checkExplorerWindow(page) {
   }
   await w.getByRole('button', { name: 'Close Explorer' }).press('ArrowRight')
   assert.equal(await index(), start, 'the title bar belongs to the window, too')
-  await tab('Changed 1').click()
+  await changed(1)
+  await click('~changed')
   await x.getByText('1 setting changed since').click()
   await page.keyboard.press('ArrowLeft')
   assert.equal(await index(), start, 'clicking plain text must not send arrow keys to the scene')
   assert.equal(await app.evaluate((el) => el.editable.flow), 9.5)
   await x.getByRole('button', { name: 'Reset all' }).click()
-  await tab('Changed').waitFor()
+  await changed(0)
 
   // Looking around never edits the scene, moves to another or runs a command.
   const before = await scene()
-  await tab('All').click()
   await item('Fluid').focus()
   for (const key of ['ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowLeft', 'm', 'r', 'End', 'Home', ' ', ' '])
     await page.keyboard.press(key)
   await click('Apps')
+  await twist('Apps')
   await click('Apps › Droplets')
-  await tab('All').press('ArrowRight')
-  await tab('All').click()
   assert.equal(await index(), start, 'arrow keys stay in the explorer')
   assert.equal(await app.evaluate((el) => el.math), false)
   assert.equal(await scene(), before)
 
   // A button inside a Simulation folder reaches the scene from here as well.
   await edit({ pi: 3 })
-  await click('Motion')
+  await twist('Motion')
   await click('Motion › Experimental math')
   await x.getByRole('button', { name: 'Restore π' }).click()
   assert.equal(await app.evaluate((el) => el.editable.pi), Math.PI)
 
   // The open button brings up the owner with the control in focus.
+  await click('Apps › Droplets')
   const open = x.getByRole('button', { name: 'Open Drop size in Droplets' })
   const field = await open.evaluate((el) => el.getRootNode().host.field)
   await open.click()
@@ -100,25 +103,55 @@ export async function checkExplorerWindow(page) {
   await x.locator('setting-row').first().getByRole('slider').first().press('ArrowRight')
   assert.equal(await mixValue(), initialMix + 1)
   assert.equal(await index(), start)
-  await x.getByRole('tab', { name: /^Changed/ }).click()
+  await search.fill('')
+  await click('~changed')
   await x.getByRole('button', { name: 'Reset all' }).click()
-  await tab('Changed').waitFor()
+  await changed(0)
   await search.fill('falls reverb mix')
   await preview.waitFor()
-  await tab('All').click()
+  await search.fill('')
+
+  // Hiding the interface with H and showing it again changes nothing here.
+  await click('Fluid')
+  await twist('Fluid')
+  const place = () => x.evaluate(async (el) => {
+    await el.updateComplete
+    // Scroll events come with a frame, and a software adapter has few.
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    const top = (name) => Math.round(el.shadowRoot.querySelector(name).scrollTop)
+    return { at: el.current, open: [...el.open], tree: top('.scroll'), settings: top('.settings') }
+  })
+  await page.waitForFunction(() => {
+    const area = document.querySelector('cascade-lab').shadowRoot.querySelector('settings-explorer').shadowRoot.querySelector('.settings')
+    return area.scrollHeight > area.clientHeight + 100
+  })
+  await x.evaluate((el) => {
+    el.shadowRoot.querySelector('.scroll').scrollTop = 60
+    el.shadowRoot.querySelector('.settings').scrollTop = 90
+  })
+  const shown = await place()
+  assert.ok(shown.tree > 0 && shown.settings > 0, JSON.stringify(shown))
+  // A letter on a row of the tree finds a name. Elsewhere H is the app's.
+  await launcher.focus()
+  await page.keyboard.press('h')
+  await x.waitFor({ state: 'hidden' })
+  await page.keyboard.press('h')
+  await x.waitFor()
+  assert.deepEqual(await place(), shown)
 
   // Each A/B side is compared with its own scene, and Cancel brings back the
   // scene from before the mix together with its changes.
   await edit({ flow: 8.25 })
-  await tab('Changed 1').waitFor()
+  await changed(1)
   await app.evaluate((el) => el.openMix(el.lab.index + 1))
   await w.getByText('Editing A').waitFor()
-  await tab('Changed 1').waitFor()
+  await changed(1)
   await app.evaluate((el) => { el.lab.crossfader.seek(1); el.syncMix() })
   await w.getByText('Editing B').waitFor()
-  await tab('Changed').waitFor()
+  await changed(0)
   await edit({ wind: 3.5 })
-  await tab('Changed 1').click()
+  await changed(1)
+  await click('~changed')
   assert.deepEqual(await x.locator('setting-row').evaluateAll((rows) => rows.map((row) => row.field)), ['wind'])
   // Save the same two edited scenes from both ends of the crossfader.
   const bookmarks = await app.evaluate(async (el) => {
@@ -145,9 +178,9 @@ export async function checkExplorerWindow(page) {
     await w.getByText(i ? 'Editing B' : 'Editing A').waitFor()
     assert.deepEqual(await changes(), i ? ['wind'] : ['flow'], 'the restored inactive side keeps its preset')
     await x.getByRole('button', { name: 'Reset all' }).click()
-    await tab('Changed').waitFor()
+    await changed(0)
     await app.evaluate((el) => el.finishMix('cancel'))
-    await tab('Changed 1').waitFor()
+    await changed(1)
     assert.deepEqual(await changes(), ['flow'], 'Cancel restores the original edit and reset point')
   }
   // A performance score sets a mix aside and brings it back as new sides.
@@ -173,13 +206,13 @@ export async function checkExplorerWindow(page) {
   assert.deepEqual(await sides(), reference, 'both sides keep the values they started from')
   await app.evaluate((el) => el.finishMix('cancel'))
   await app.evaluate((el) => el.load(el.lab.index + 1))
-  await tab('Changed').waitFor()
+  await changed(0)
 
   // Escape closes it like its peers, and focus returns to the launcher.
   await search.fill('wind')
   await page.keyboard.press('Escape')
   assert.equal(await search.inputValue(), '')
-  await tab('This scene').click()
+  await click('~scene')
   await page.keyboard.press('Escape')
   await w.waitFor({ state: 'detached' })
   assert.equal(await launcher.evaluate((el) => el.matches(':focus')), true)

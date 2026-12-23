@@ -4,7 +4,6 @@
   gap: 8px;
   min-width: 0;
   min-height: 0;
-  container-type: inline-size;
 }
 .tools {
   display: flex;
@@ -15,7 +14,9 @@ search-field {
   flex: 1;
 }
 .tags,
-.all {
+.all,
+.spread button,
+.more {
   flex: none;
   gap: 6px;
   padding-inline: 10px;
@@ -34,9 +35,94 @@ search-field {
 tag-shelf {
   flex: none;
 }
-studio-tabs {
+.panes {
+  display: flex;
   flex: 1;
-  --tab-basis: auto;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+}
+.panes:not([data-shape='one']) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+}
+.side,
+.middle {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+.middle {
+  padding-inline-start: 6px;
+}
+crumb-trail {
+  flex: none;
+}
+.spread {
+  display: flex;
+  flex: none;
+  gap: 5px;
+}
+.spread button {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 26px;
+  padding-inline: 7px;
+  white-space: nowrap;
+}
+.spread button:disabled {
+  opacity: 0.5;
+}
+.note {
+  flex: none;
+  padding-inline: 2px;
+}
+.scroll,
+.settings,
+aside {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
+}
+.scroll,
+.settings {
+  flex: 1;
+  min-height: 0;
+}
+.scroll {
+  padding-bottom: 8px;
+}
+.settings {
+  padding: 2px 8px 12px 4px;
+  scrollbar-gutter: stable;
+}
+.settings:focus-visible {
+  outline-offset: -2px;
+}
+aside {
+  position: relative;
+  flex: none;
+  max-height: 46%;
+  padding: 10px 6px 8px 2px;
+  border-top: var(--ui-stroke);
+}
+[data-shape='three'] > aside {
+  max-height: none;
+  padding: 4px 6px 8px 8px;
+  border-top: 0;
+}
+.shut {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  float: right;
+  width: 28px;
+  min-height: 28px;
 }
 .view {
   display: grid;
@@ -45,6 +131,16 @@ studio-tabs {
 }
 setting-list {
   gap: 16px;
+}
+/* The control under its row, in a single column. */
+[slot] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.more {
+  justify-self: start;
+  min-height: 26px;
 }
 .changed {
   display: flex;
@@ -65,11 +161,16 @@ tag-editor {
 }
 @media (pointer: coarse) {
   .tags,
-  .all {
-    min-height: 40px;
+  .all,
+  .more,
+  .spread button {
+    min-height: 44px;
+  }
+  .shut {
+    width: 44px;
+    min-height: 44px;
   }
 }
-/* On a short screen the window scrolls as one, so the tabs may leave. */
 @media (max-height: 460px) {
   :host {
     gap: 5px;

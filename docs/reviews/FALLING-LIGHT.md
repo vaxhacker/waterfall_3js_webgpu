@@ -1,6 +1,6 @@
 # Light in a moving waterfall
 
-[Play The Two Operators](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=3g0aqz) · [Bring up Nickel Orchard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16l4gbg) · [Play Neon Current](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=fggje8)
+[Play The Two Operators](https://thewaterfall.co/#p=3g0aqz) · [Bring up Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) · [Play Neon Current](https://thewaterfall.co/#t=fggje8)
 
 ![Two different lamps shine through the same falling water](../studio/operators.webp)
 
@@ -16,7 +16,7 @@ The Key, Fill and Rim fixtures are shared with the rest of the scene. A lamp’s
 
 ## Reflect the gorge
 
-| [Nickel Orchard](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=16l4gbg) | [A Ribbon with One Side](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=g2t6df) |
+| [Nickel Orchard](https://thewaterfall.co/#p=16l4gbg) | [A Ribbon with One Side](https://thewaterfall.co/#p=g2t6df) |
 | --- | --- |
 | ![Violet spheres reflecting both banks](../studio/nickel.webp) | ![A twisted mercury ribbon above the sunlit pool](../studio/ribbon.webp) |
 
@@ -32,9 +32,9 @@ The probe has one point of view. A surface hidden behind a bank cannot be recove
 
 ![A fan of gold and pink water over a perspective grid, with palms and a sliced sun](../studio/coast.webp)
 
-Load [Coast Road FM](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=i6d1ui). **Simulation → Render → Neon contours** controls the distant peaks, banks, sun, falling water, pool and palms separately. The falling lines use the moving sheet coordinates, so changing the waterfall shape bends the drawing. The final two cues in **Neon Current** trade the wire landscape for a moonlit cascade and low sunlight. **Motion → Heat shimmer** controls the wavering air in [Fields of Perihelion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ns7ac0).
+Load [Coast Road FM](https://thewaterfall.co/#p=i6d1ui). **Simulation → Render → Neon contours** controls the distant peaks, banks, sun, falling water, pool and palms separately. The falling lines use the moving sheet coordinates, so changing the waterfall shape bends the drawing. The final two cues in **Neon Current** trade the wire landscape for a moonlit cascade and low sunlight. **Motion → Heat shimmer** controls the wavering air in [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0).
 
-| [A Slower Signal](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=18mvck6) | [Fields of Perihelion](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=ns7ac0) |
+| [A Slower Signal](https://thewaterfall.co/#p=18mvck6) | [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0) |
 | --- | --- |
 | ![Colored filament streams cross each other over the water](../studio/signal.webp) | ![Warm evening light at the lip of a broad fall](../studio/perihelion.webp) |
 

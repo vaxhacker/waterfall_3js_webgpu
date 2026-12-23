@@ -1,6 +1,6 @@
 # Living Score
 
-[Play all nine scenes](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=h2cw0q). Press **L** to open **Mixer** and switch on **Audio** in Master. In the first scene, new patches on the wet rock trigger Synth notes. In the next, listen as the leaves open. Cut the water at the source of a colored pulse and listen again. The grains and percussion keep time while the pigment notes fall silent.
+[Play all nine scenes](https://thewaterfall.co/#t=h2cw0q). Press **L** to open **Mixer** and switch on **Audio** in Master. In the first scene, new patches on the wet rock trigger Synth notes. In the next, listen as the leaves open. Cut the water at the source of a colored pulse and listen again. The grains and percussion keep time while the pigment notes fall silent.
 
 The first shot uses the splash of the waterfall to wake up a colony of cells on the rock. You can play any one shot for as long as you like. The scene files contain the same sources, sliders and pink-dot connections you can edit in the app.
 
@@ -10,15 +10,15 @@ The first shot uses the splash of the waterfall to wake up a colony of cells on 
 
 | Open a shot | Look and listen | Try this |
 | --- | --- | --- |
-| [Green Counterpoint](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=81vjdq) | The impact at the foot of the waterfall lights up the wet wall. New growth plays the next note. | Solo **Synth**, then turn up the **Grains** send to hear the tail of the water. |
-| [The Bell in the Leaf](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1de9d59) | Each new branch can pluck a note. A short cut of waterfall noise makes the leaves more translucent. | Raise **Retrigger delay** to thin the notes. |
-| [The Blue Tributary](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=10jiv4e) | A grain opens the dye nozzle. As the ink reaches the pool, the grain reader moves. | Change **Source upstream**. Count the seconds from the bend to the next sound. |
-| [Carmine Returns](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=cblhfl) | The front of a magenta pulse strikes a low key. A reversed phrase answers it. | Choose **Manual** under **Dye feed**. Wait for the last pulse to arrive, then play with **Dose now**. |
-| [Porcelain Eddy](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=b48aos) | Three pigments swirl over pale paper. Their concentration bends the pitch. | Use **Hold dye** to keep a print. Release it to let the pitch move again. |
-| [The Violet Bank](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=l5mx3z) | A field of violet cells scans a recording backwards. Each patch of new growth lengthens the echo. | Turn down **Curve mix** in **Color → Tone** to compare the highlights. |
-| [The Third Shift](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=6yws5) | A climbing vine plays keys against a lit pier. Raindrops open the filter. | Change **Growth head start**. New shoots can play. Already open forks stay silent. |
-| [A Scale of Ice](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vhk6yk) | Pool impacts move the grain window. The player sends small ripples back through the ice. | Press **3** and splash close to the plunge. |
-| [Gold at the Outcrop](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=rkziy5) | Drizzle feeds the wet film. Its spread stretches the percussion, and new colonies play the bass. | Reduce **Scene depth**, then bring it back slowly. |
+| [Green Counterpoint](https://thewaterfall.co/#p=81vjdq) | The impact at the foot of the waterfall lights up the wet wall. New growth plays the next note. | Solo **Synth**, then turn up the **Grains** send to hear the tail of the water. |
+| [The Bell in the Leaf](https://thewaterfall.co/#p=1de9d59) | Each new branch can pluck a note. A short cut of waterfall noise makes the leaves more translucent. | Raise **Retrigger delay** to thin the notes. |
+| [The Blue Tributary](https://thewaterfall.co/#p=10jiv4e) | A grain opens the dye nozzle. As the ink reaches the pool, the grain reader moves. | Change **Source upstream**. Count the seconds from the bend to the next sound. |
+| [Carmine Returns](https://thewaterfall.co/#p=cblhfl) | The front of a magenta pulse strikes a low key. A reversed phrase answers it. | Choose **Manual** under **Dye feed**. Wait for the last pulse to arrive, then play with **Dose now**. |
+| [Porcelain Eddy](https://thewaterfall.co/#p=b48aos) | Three pigments swirl over pale paper. Their concentration bends the pitch. | Use **Hold dye** to keep a print. Release it to let the pitch move again. |
+| [The Violet Bank](https://thewaterfall.co/#p=l5mx3z) | A field of violet cells scans a recording backwards. Each patch of new growth lengthens the echo. | Turn down **Curve mix** in **Color → Tone** to compare the highlights. |
+| [The Third Shift](https://thewaterfall.co/#p=6yws5) | A climbing vine plays keys against a lit pier. Raindrops open the filter. | Change **Growth head start**. New shoots can play. Already open forks stay silent. |
+| [A Scale of Ice](https://thewaterfall.co/#p=vhk6yk) | Pool impacts move the grain window. The player sends small ripples back through the ice. | Press **3** and splash close to the plunge. |
+| [Gold at the Outcrop](https://thewaterfall.co/#p=rkziy5) | Drizzle feeds the wet film. Its spread stretches the percussion, and new colonies play the bass. | Reduce **Scene depth**, then bring it back slowly. |
 
 ## Make a new exchange
 

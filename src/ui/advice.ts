@@ -10,6 +10,7 @@ import { cycleHelp } from '../sim/forecast-cycle'
 import { diveAdvice } from '../sim/dive-design'
 import { frameAdvice } from '../sim/framing'
 import { illuminationAdvice } from '../sim/illumination'
+import { moonlight } from '../sim/moonlight'
 import { night, terminal } from '../sim/night-effects'
 import { reliefs } from '../sim/reliefs'
 import { terraces } from '../sim/terraces'
@@ -44,6 +45,7 @@ import { waterLight } from '../sim/water-light'
 import { dyeAdvice } from '../sim/dye'
 import { flightControls } from '../sim/decompression'
 import { nappe } from '../sim/nappe'
+import { rockSpray } from '../sim/rock-spray'
 import { whitewater } from '../sim/whitewater'
 import { veil } from '../sim/veil'
 import { sandAdvice } from '../sim/sand'
@@ -116,6 +118,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...stationAdvice,
   ...waterfrontAdvice,
   ...illuminationAdvice,
+  ...moonlight.advice,
   ...night.advice,
   ...altarDials.advice,
   altarForm: 'Change the stone silhouette on the same foundation in the pool.',
@@ -158,6 +161,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...sceneMasters.advice,
   ...whitewater.advice,
   ...nappe.advice,
+  ...rockSpray.advice,
   ...flightControls.advice,
   ...dyeAdvice,
   ...waterLight.advice,

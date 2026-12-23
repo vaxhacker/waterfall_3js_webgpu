@@ -1,6 +1,6 @@
 # WaterfallSim · Preview 17
 
-[Play](https://vaxhacker.github.io/waterfall_3js_webgpu/) · [Review all 459 scenes](CATALOG-14.md) · [Current checklist](../release/STUDIO-CHECKLIST.md)
+[Play](https://thewaterfall.co/) · [Review all 459 scenes](CATALOG-14.md) · [Current checklist](../release/STUDIO-CHECKLIST.md)
 
 ## How the last three groups changed
 
@@ -8,27 +8,27 @@ The last 89 openings complete the scene review. Of these, 66 changed and 23 stay
 
 | Scene and change | Before | After |
 | --- | --- | --- |
-| [The Offshore Hours](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=15nn91t) · Softer contrast lets the dark edge of the rock arch read against the night sky. | ![Dark arch](../studio/offshore-17-before.webp) | ![Blue light on the arch](../studio/offshore-17-after.webp) |
-| [Coral Interval](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1e0o60z) · Leave sky above the peak. The proportion of pixels above luma 247 fell from 4.81% to 2.45%. | ![Summit touching the frame](../studio/coral-interval-17-before.webp) | ![Sky above the summit](../studio/coral-interval-17-after.webp) |
-| [The Flooded Ballcourt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1plpr89) · Let the green mountain and rain separate the carved walls from the falls. | ![Amber court](../studio/ballcourt-17-before.webp) | ![Rainy court and turquoise water](../studio/ballcourt-17-after.webp) |
-| [Rain Debt](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=1drzqxk) · Pull back to show the upper windows, all six outlets and their landing points. | ![Close industrial outlets](../studio/rain-debt-17-before.webp) | ![Industrial basin in context](../studio/rain-debt-17-after.webp) |
-| [Amber Lens](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=vkkcm4) · Frame the illuminated ring between the pylons. | ![Lens close to the edge](../studio/amber-lens-17-before.webp) | ![Framed lens and pylons](../studio/amber-lens-17-after.webp) |
-| [Plum Receiver](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=mfpbm4) · Bring out the banks beside the paired violet streams. | ![Violet streams with dark banks](../studio/plum-receiver-17-before.webp) | ![Blue and violet highlights along the bank](../studio/plum-receiver-17-after.webp) |
-| [The White Cut](https://vaxhacker.github.io/waterfall_3js_webgpu/#p=137thip) · Line up the ceiling lights so the falling water becomes the brightest vertical feature. | ![Asymmetric ceiling lights](../studio/white-cut-17-before.webp) | ![Light and reflection lead into the fall](../studio/white-cut-17-after.webp) |
+| [The Offshore Hours](https://thewaterfall.co/#p=15nn91t) · Softer contrast lets the dark edge of the rock arch read against the night sky. | ![Dark arch](../studio/offshore-17-before.webp) | ![Blue light on the arch](../studio/offshore-17-after.webp) |
+| [Coral Interval](https://thewaterfall.co/#p=1e0o60z) · Leave sky above the peak. The proportion of pixels above luma 247 fell from 4.81% to 2.45%. | ![Summit touching the frame](../studio/coral-interval-17-before.webp) | ![Sky above the summit](../studio/coral-interval-17-after.webp) |
+| [The Flooded Ballcourt](https://thewaterfall.co/#p=1plpr89) · Let the green mountain and rain separate the carved walls from the falls. | ![Amber court](../studio/ballcourt-17-before.webp) | ![Rainy court and turquoise water](../studio/ballcourt-17-after.webp) |
+| [Rain Debt](https://thewaterfall.co/#p=1drzqxk) · Pull back to show the upper windows, all six outlets and their landing points. | ![Close industrial outlets](../studio/rain-debt-17-before.webp) | ![Industrial basin in context](../studio/rain-debt-17-after.webp) |
+| [Amber Lens](https://thewaterfall.co/#p=vkkcm4) · Frame the illuminated ring between the pylons. | ![Lens close to the edge](../studio/amber-lens-17-before.webp) | ![Framed lens and pylons](../studio/amber-lens-17-after.webp) |
+| [Plum Receiver](https://thewaterfall.co/#p=mfpbm4) · Bring out the banks beside the paired violet streams. | ![Violet streams with dark banks](../studio/plum-receiver-17-before.webp) | ![Blue and violet highlights along the bank](../studio/plum-receiver-17-after.webp) |
+| [The White Cut](https://thewaterfall.co/#p=137thip) · Line up the ceiling lights so the falling water becomes the brightest vertical feature. | ![Asymmetric ceiling lights](../studio/white-cut-17-before.webp) | ![Light and reflection lead into the fall](../studio/white-cut-17-after.webp) |
 
 ## What to listen for
 
-**[∞](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=7k9ry9).** The second kick at the transition was arriving a fraction of a beat late. When both loops share tempo and swing, the arriving deck now finds the common downbeat and enters its recording at the elapsed sample. In a 95-second stereo render the four handoffs were within 0.04 ms of their grid. Previously they were 9.8 to 39.1 ms late. The clock leaves different tempos, different swing settings, free edits and manual A/B blends alone.
+**[∞](https://thewaterfall.co/#t=7k9ry9).** The second kick at the transition was arriving a fraction of a beat late. When both loops share tempo and swing, the arriving deck now finds the common downbeat and enters its recording at the elapsed sample. In a 95-second stereo render the four handoffs were within 0.04 ms of their grid. Previously they were 9.8 to 39.1 ms late. The clock leaves different tempos, different swing settings, free edits and manual A/B blends alone.
 
-**[Neon Runoff](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=efon7h).** Listen for passing traffic from 2815 behind the water in Blackwater Exchange and Rain Debt. All 41 cities and synthetic landscapes received a 12-second stereo check. Fourteen also received a longer 48 kHz check. The seven tours used shortened holds to exercise all 41 handoffs, including the returns to the beginning. The largest change in level was 3.56 dB.
+**[Neon Runoff](https://thewaterfall.co/#t=efon7h).** Listen for passing traffic from 2815 behind the water in Blackwater Exchange and Rain Debt. All 41 cities and synthetic landscapes received a 12-second stereo check. Fourteen also received a longer 48 kHz check. The seven tours used shortened holds to exercise all 41 handoffs, including the returns to the beginning. The largest change in level was 3.56 dB.
 
-**[The Rain Camera](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=6vopf1).** Plum Receiver follows the previous scene at almost the same level. It keeps its 64 BPM pulse. The revised keys, choir and wooden hits brought the opening from −31.7 to −21.6 LUFS. The measurements below compare adjacent windows of audio. A negative number means the next scene is quieter.
+**[The Rain Camera](https://thewaterfall.co/#t=6vopf1).** Plum Receiver follows the previous scene at almost the same level. It keeps its 64 BPM pulse. The revised keys, choir and wooden hits brought the opening from −31.7 to −21.6 LUFS. The measurements below compare adjacent windows of audio. A negative number means the next scene is quieter.
 
 | Transition | Before | After |
 | --- | ---: | ---: |
 | The Rain Camera into Plum Receiver | −12.45 dB | −1.17 dB |
 | The Rain Camera out of Plum Receiver | +13.22 dB | +1.99 dB |
-| [In One Breath](https://vaxhacker.github.io/waterfall_3js_webgpu/#t=u843s) into Plum Receiver | −9.71 dB | −0.14 dB |
+| [In One Breath](https://thewaterfall.co/#t=u843s) into Plum Receiver | −9.71 dB | −0.14 dB |
 | In One Breath out of Plum Receiver | +10.42 dB | −0.25 dB |
 
 The print, painting and growth review covered 44 scenes at both 32 and 48 kHz. Eight full tours exercised 50 changes, with a maximum step of 3.94 dB. All nine Living Score settings were preserved. Browser renders can test level, timing, clipping and routing. The perceived balance still depends on the listener’s speakers.

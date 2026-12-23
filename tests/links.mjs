@@ -32,7 +32,7 @@ export async function linksTest(page) {
     await button('Copy ' + kind + ' link').click()
     await page.waitForFunction(() => window.shareLink)
     const url = new URL(await page.evaluate(() => window.shareLink))
-    assert.equal(url.origin, 'https://vaxhacker.github.io')
+    assert.equal(url.origin, 'https://thewaterfall.co')
     assert.equal(url.search, '')
     assert.match(url.hash, new RegExp('^#' + tag + '=[a-z0-9]{1,7}$'))
     await page.evaluate((hash) => {

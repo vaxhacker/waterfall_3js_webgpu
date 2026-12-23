@@ -1,42 +1,36 @@
 :host {
   display: block;
   position: relative;
-  height: clamp(146px, 23cqi, 222px);
+  height: clamp(168px, 30cqi, 276px);
   overflow: clip;
   contain: strict;
   background: #0a342b;
+  /* It is a picture. System colors would strip the paint from its boards. */
+  forced-color-adjust: none;
 }
-:host([sample]) {
-  height: auto;
-  aspect-ratio: 1.56;
-}
-canvas {
-  display: block;
-  position: absolute;
-  inset: 0;
-  width: 100%;
+div {
+  display: grid;
+  grid-template: 100% / minmax(0, 63fr) minmax(0, 37fr);
   height: 100%;
 }
-.specimen {
-  inset: 50% 2% auto auto;
-  transform: translateY(-50%);
-  height: auto;
-  width: 43%;
-  max-height: 85.7%;
-  object-fit: contain;
-  object-position: right;
+section {
+  position: relative;
+  min-width: 0;
 }
-@media (prefers-reduced-motion: no-preference) {
-  :host([moving]) .bank {
-    transform-origin: 50% 89%;
-    animation: sway var(--period) ease-in-out infinite;
-  }
-  @keyframes sway {
-    23% { transform: skewX(var(--bend)); }
-    53% { transform: skewX(calc(-0.45 * var(--bend))); }
-    72% { transform: skewX(calc(0.33 * var(--bend))); }
-  }
+potting-bench { box-shadow: -1px 0 #d8b571, -7px 0 12px -3px #000a; }
+/* The shape of the preview pane beside a menu, and below one on a phone. */
+:host([sample]) {
+  height: auto;
+  aspect-ratio: 1.42;
+}
+@media (width < 596px) {
+  :host([sample]) { aspect-ratio: 2; }
+}
+:host([sample=plant]) div { grid-template-columns: minmax(0, 48fr) minmax(0, 52fr); }
+:host([sample=pattern]) div { grid-template-columns: 100%; }
+@container growroom (width < 508px) {
+  :host(:not([sample])) div { grid-template-columns: minmax(0, 56fr) minmax(0, 44fr); }
 }
 @media (height < 800px) {
-  :host(:not([sample])) { height: clamp(140px, 20cqi, 182px); }
+  :host(:not([sample])) { height: clamp(156px, 24cqi, 222px); }
 }

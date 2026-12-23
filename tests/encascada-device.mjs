@@ -33,6 +33,9 @@ export async function checkEncascada(page) {
   const open = async (id) => {
     await book.evaluate((el, article) => el.go({ screen: 'article', id: article }), id)
     await book.locator('article-page article').waitFor()
+    // The page before it also has an article. Scroll only once the new page
+    // has been put in its own place.
+    await page.waitForFunction((el) => !el.arrived && !el.settling, await book.elementHandle())
   }
   const focused = () => page.evaluate(() => {
     let el = document.activeElement
@@ -431,6 +434,8 @@ async function checkRetreat(page, book, open) {
 async function checkQuickBack(page, book, open) {
   await open('victoria')
   await open('niagara')
+  // A new page settles at its top one frame after it opens.
+  await page.waitForFunction(() => !document.querySelector('#book-test').settling)
   await book.evaluate(async (el) => { el.page.place = 600; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))) })
   assert.equal(await book.evaluate((el) => el.page.place), 600)
   await open('retreat')
