@@ -37,10 +37,12 @@ const elements = {
   gallium: literal`gallium-studio`,
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
+  river: literal`upstream-river`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
   suno: literal`suno-studio`,
+  moonbeamz: literal`moonbeamz-studio`,
   skybox: literal`skybox-studio`,
   saver: literal`saver-studio`,
   hall: literal`hall-studio`,
@@ -247,9 +249,14 @@ export class InstrumentView extends AudioPanel {
       .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
+    if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
+      .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
+      .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}

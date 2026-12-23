@@ -260,6 +260,9 @@ struct Globals {
   filterAxis:vec4f, // world-space polarizer axis or graduated plate equation
   caldera:vec4f, // cooling distance, fissure width, inverse plate scale and heat pulse
   lavaFire:vec4f, // burning gas, flame height, sparks and blue flame
+  moonRays:vec4f, // inverse width, softness and reach of the shafts, light past obstacles
+  moonAir:vec4f, // light in mist, glow, ice ring, specular reflection
+  moonTone:vec4f, // RGB multiplier on moonlight
   photoUV:vec4f, // film UV to pass UV, scale then bias
   sampling:vec4f, // output pixel pitch, samples, foliage pass, mirror mode (scene 0, fixed 1, screen -1, screen + forms -2)
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
@@ -449,11 +452,11 @@ fn satelliteTint(body:vec4f)->vec3f{
  let warm=body.w==0.||body.w==2.||(body.w>=6.&&body.w<=10.);
  return select(vec3f(.53,.74,1.),vec3f(1.,.65,.37),warm);
 }
-fn satelliteLight(body:vec4f,power:f32,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
+fn moonTint()->vec3f{return satelliteTint(g.moon)*g.moonTone.rgb;}
+fn satelliteLight(body:vec4f,tint:vec3f,power:f32,glint:f32,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  if(power==0.){return vec3f(0.);}
  let d=vec3f(sin(body.y)*cos(body.z),sin(body.z),-cos(body.y)*cos(body.z));
- let tint=satelliteTint(body);
- return tint*power*(c*sat(dot(n,d))+pow(sat(dot(n,normalize(v+d))),mix(118.,6.,rough))*(1.-rough));
+ return tint*power*(c*sat(dot(n,d))+pow(sat(dot(n,normalize(v+d))),mix(118.,6.,rough))*((1.-rough)*glint));
 }
 // A finite orange source at the hearth and a smaller, hotter source at
 // the die. Evaluate the same emitters on stone, metal and the water plane.
@@ -489,7 +492,7 @@ fn lampVector(id:u32,p:vec3f)->vec3f{
 }
 fn rig(p:vec3f,n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
  var light=c*vec3f(.41,.57,1.)*g.ambient.w*(.6+.4*n.y);
- light+=satelliteLight(g.moon,g.bounce.x,n,v,c,rough)+satelliteLight(g.planet,g.bounce.y,n,v,c,rough);
+ light+=satelliteLight(g.moon,moonTint(),g.bounce.x,g.moonAir.w,n,v,c,rough)+satelliteLight(g.planet,satelliteTint(g.planet),g.bounce.y,1.,n,v,c,rough);
  light+=shardSpill(p,n,v,c,rough);
  light+=foundrySpill(p,n,v,c,rough);
  light+=hallSpill(p,n,v,c,rough);

@@ -569,6 +569,13 @@ async function checkRouting(page) {
   await o.click('.light button')
   await o.click('.routes button[data-id="suno"]')
   assert.deepEqual(await o.signals(), [['open-instrument', 'suno']])
+  await o.pick('moon')
+  await o.click('.light button')
+  await o.click('.routes button[data-id="moonbeamz"]')
+  assert.deepEqual(await o.signals(), [['open-instrument', 'moonbeamz']])
+  for (const key of ['moonLight', 'moonShafts']) {
+    assert.equal(await o.host.evaluate((el, field) => el.reveal(field), key), false, key)
+  }
 }
 
 /** Nothing redraws at rest. The trim sways only after a gesture. */

@@ -123,6 +123,7 @@ fn skyRadiance(dir:vec3f,rough:f32)->vec3f {
   if(g.halo.x+g.halo.y+g.iceLight.z+g.iceLight.w>0.){
     color+=iceOptics(dir,rough);
   }
+  if(g.moonAir.y+g.moonAir.z>0.){color+=lunarAir(dir,rough);}
   if(modelView()){
     let level=round(sat(abs(dir.y)*1.77)*g.vrSky.w)/g.vrSky.w;
     let wash=.5+.49*cos(g.vrSky.z+vec3f(0.,-2.0944,2.0944));
