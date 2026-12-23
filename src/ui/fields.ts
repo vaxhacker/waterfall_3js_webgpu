@@ -13,7 +13,7 @@ import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
 import dressedStyles from './styles/dressed-slider.css'
-import type { ControlStyle, LabelStyle } from '../sim/macro-look'
+import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
 import { isKnob } from './control-face'
 import './tape-label'
 import { liquidSwatches } from './liquid-swatches'
@@ -36,6 +36,8 @@ export type Field = SettingKey<number | string | boolean>
 export interface SliderDress {
   control: ControlStyle
   label: LabelStyle
+  /** The wallpaper behind it. */
+  wall?: Wallpaper
   /** Set into a panel that lends its material. A plain window keeps its own slider. */
   inlaid: boolean
   /** Names the scene and the control, so its tape is always the same strip. */
@@ -157,7 +159,7 @@ export class FlowSlider extends ParameterRoutes {
       </div>
       ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
         <span class="wheel" part="wheel"></span>${input}
-      </div>` : drawn ? html`<control-face .kind=${dress.control} .at=${pct}>${input}</control-face>` : input}
+      </div>` : drawn ? html`<control-face .kind=${dress.control} .wall=${dress.wall} .at=${pct}>${input}</control-face>` : input}
       ${this.compact || this.rotary ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
   }
 }

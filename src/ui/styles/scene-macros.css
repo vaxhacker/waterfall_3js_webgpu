@@ -110,7 +110,7 @@ panel-surface:not([kind='Plain']) {
   grid-column: 1 / -1;
   display: grid;
   gap: 9px;
-  padding: 9px 9px 10px;
+  padding: 9px 9px var(--panel-foot, 10px);
   --ui-stroke: 1px solid var(--panel-cut);
   --ui-radius: 3px;
   --field-type: var(--panel-type);
@@ -201,7 +201,7 @@ panel-surface[data-shape='knob'] .group section { margin-bottom: 7px; }
   letter-spacing: .025em;
   text-transform: uppercase;
   text-wrap: balance;
-  opacity: .72;
+  opacity: var(--panel-blank, .72);
 }
 [data-shape='knob'] .assign > tape-label { grid-row: 1; align-self: end; }
 .assign > tape-label + span {

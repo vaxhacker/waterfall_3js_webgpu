@@ -45,9 +45,8 @@ const mixed = { wallpaper: 'Graphite', control: 'Slider', label: 'Masking tape' 
 const save = (settings, index = 0) => m.sceneJSON(settings, new m.CameraRig(), new m.Simulation(), index)
 const load = (text) => m.restoreScene(text, new m.CameraRig(), new m.Simulation())
 
-test('every ready-made look has a wallpaper and a control of its own', () => {
-  assert.equal(new Set(schemes.map((s) => s.name)).size, schemes.length)
-  for (const part of ['wallpaper', 'control'])
+test('every ready-made look has a wallpaper of its own', () => {
+  for (const part of ['name', 'wallpaper'])
     assert.equal(new Set(schemes.map((s) => s[part])).size, schemes.length, `Two looks share a ${part}`)
   for (const scheme of schemes) {
     assert.deepEqual(m.readMacroLook(parts(scheme)), parts(scheme))
@@ -74,7 +73,15 @@ test('each scene finds a fitting look of its own, and keeps it while it is edite
   const used = new Set(worn.values())
   assert.equal(used.size, schemes.length - 1, 'Every drawn look is somebody’s own')
   for (const scheme of used)
-    assert.ok([...worn.values()].filter((s) => s === scheme).length < 2 * presets.length / used.size, `${scheme.name} is everywhere`)
+    assert.ok([...worn.values()].filter((s) => s === scheme).length < presets.length / 3, `${scheme.name} is everywhere`)
+  // The names of these worlds say what belongs on their walls.
+  const worlds = {
+    Tropical: ['Palm Spring', 'The Dreaming Reef', 'The Manta Garden', 'Vacancy in Flamingo Pink'],
+    Space: ['Periapsis', 'Saturn · Between the Rings', 'Lunar Falls'], Ice: ['First Snow', 'Blue by Degrees', 'Ice Cathedral'],
+    Lava: ['Caldera', 'Ember Grotto', 'The Red Mountain'], Ruins: ['The Sunken Forum', 'Orchid Gate', 'Giza · Nile Above the Stars'],
+    Neon: ['Midnight Spillway', 'Into K-Space', '300% Electronica'],
+  }
+  for (const [look, scenes] of Object.entries(worlds)) for (const name of scenes) assert.equal(worn.get(name)?.name, look, name)
   // Its colours and subject decide, so drawings and power stations get theirs.
   const index = presets.findIndex((p, i) => preset(i).region === 'Power station' && !m.sceneLooks[p.name])
   assert.ok(['Graphite', 'Crimson'].includes(automaticScheme(presets[index].name).name))

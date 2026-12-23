@@ -42,7 +42,7 @@
 .unit > :only-child, .unit > action-menu:only-child::part(key) { border-radius: var(--round); }
 
 .display { position: relative; flex: 1; display: flex; min-width: 0; }
-face-picker { flex: 1; --option-size: 33px; --option-pad: 3px; --option-weight: 500; --option-lit: var(--panel-lamp, var(--aqua)); }
+face-picker { flex: 1; --option-size: 33px; --option-pad: 3px; --option-weight: 500; --option-lit: var(--panel-pick, var(--panel-lamp, var(--aqua))); }
 /* What opens is dark on every panel, whatever the scrollbar of the window is. */
 face-picker, action-menu { scrollbar-color: color-mix(in srgb, var(--desk-field-ink, #d1f6f3) 45%, #0000) #0000; }
 form { margin: 0; }
@@ -52,8 +52,8 @@ input, .name, face-picker::part(trigger) {
   padding: 0 10px 0 11px;
   border: 0;
   border-radius: inherit;
-  color: var(--desk-field-ink, #d1f6f3);
-  background: var(--desk-field-bg, #101e25);
+  color: var(--panel-slot-ink, var(--desk-field-ink, #d1f6f3));
+  background: var(--panel-slot, var(--desk-field-bg, #101e25));
   box-shadow: inset 0 1px 3px #000c, inset 0 0 0 1px #0006;
   font: 600 13px/var(--bar) var(--field-type, inherit);
 }
@@ -68,8 +68,8 @@ input::placeholder { color: inherit; opacity: .62; font-weight: 400; }
   display: flex;
   align-items: center;
   padding: 0 10px;
-  color: var(--desk-field-ink, #d1f6f3);
-  background: var(--desk-field-bg, #101e25);
+  color: var(--panel-slot-ink, var(--desk-field-ink, #d1f6f3));
+  background: var(--panel-slot, var(--desk-field-bg, #101e25));
   font-size: var(--ui-detail);
   line-height: 1.2;
   pointer-events: none;

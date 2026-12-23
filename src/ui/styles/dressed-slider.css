@@ -48,7 +48,7 @@
   min-height: 0 !important;
   margin: 0 !important;
   border-radius: 3px !important;
-  color: color-mix(in srgb, var(--print) 72%, transparent) !important;
+  color: var(--panel-icon, color-mix(in srgb, var(--print) 72%, transparent)) !important;
   background: none !important;
 }
 :host([dressed]) > .row > .map:hover, :host([dressed]) ::slotted(.pin:hover) {

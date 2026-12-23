@@ -68,7 +68,7 @@ export class SceneMacros extends SettingsPanel {
     if (key !== this.dressed) {
       this.dressed = key
       const inlaid = wallpaper !== 'Plain'
-      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, inlaid, seed: `${this.scene}/${name}` }))
+      this.dresses = macroKeys.slice(0, count).map(name => ({ control, label, wall: wallpaper, inlaid, seed: `${this.scene}/${name}` }))
     }
     return this.dresses
   }

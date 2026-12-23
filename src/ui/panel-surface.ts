@@ -1,12 +1,15 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import type { Wallpaper } from '../sim/macro-look'
+import { Density } from './hardware/density'
 import { grain } from './hardware/grain'
+import { isPainted, paint } from './hardware/scenery'
 import looks from './styles/panel-looks.css'
 import styles from './styles/panel-surface.css'
 
 /** The texture each material has, down to single pixels of the screen. */
 export const texture = (kind: Wallpaper | undefined) =>
-  !kind || kind === 'Plain' ? 'none' : grain(kind === 'Champagne' ? 'brushed' : 'painted', Math.min(3, devicePixelRatio))
+  !kind || kind === 'Plain' || isPainted(kind) ? 'none'
+    : grain(kind === 'Champagne' ? 'brushed' : 'painted', Math.min(3, devicePixelRatio))
 
 /** What a panel is made of. It fills the space behind its content and hands
  * down the colours for print, keys, fields and lights. */
@@ -14,11 +17,33 @@ export class PanelSurface extends LitElement {
   static override styles = [looks, styles]
   static override properties = { kind: { reflect: true } }
   declare kind: Wallpaper
+  private readonly density = new Density(this)
+  /** A picture is painted once for each size of the panel, before it shows. */
+  private readonly size = new ResizeObserver(() => this.picture())
+  private painted = ''
+
+  override connectedCallback() {
+    super.connectedCallback()
+    this.size.observe(this)
+  }
+  override disconnectedCallback() {
+    this.size.disconnect()
+    super.disconnectedCallback()
+  }
+  private picture() {
+    const canvas = this.renderRoot.querySelector('canvas'), { kind, clientWidth: w, clientHeight: h, density: { now } } = this
+    if (!canvas || !w || !h) return
+    const key = [kind, w, h, now].join('/')
+    if (key === this.painted) return
+    this.painted = key
+    paint(canvas, kind, w, h, now)
+  }
   protected override updated() {
     this.style.setProperty('--panel-grain', texture(this.kind))
+    this.picture()
   }
   protected override render() {
-    return html`<slot></slot>`
+    return html`${isPainted(this.kind) ? html`<canvas aria-hidden="true"></canvas>` : nothing}<slot></slot>`
   }
 }
 customElements.define('panel-surface', PanelSurface)

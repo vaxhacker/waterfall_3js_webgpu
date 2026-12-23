@@ -75,6 +75,7 @@ html`<panel-surface .kind=${'Walnut'} data-shape="dial">
 ```
 
 - [PanelSurface](../panel-surface.ts) paints a wallpaper and its screws or trim behind whatever you put inside. It hands readable colors down as `--wall-ink`, `--wall-mark`, `--wall-base` and `--wall-light`. The list at the top of [its stylesheet](panel-surface.css) explains each one. A new wallpaper needs an ink and a mark of at least 4.5:1 against its base.
+- [Scenery](../hardware/scenery.ts) paints the wallpapers that are pictures, on a canvas, once for each size of the panel. Keep every colour above the foot at 4.5:1 against the panel's ink. No control stands in the foot, so only there may a picture be brighter or darker. The knobs take colours to match from `coats` in [knobs](../hardware/knobs.ts).
 - [ControlFace](../control-face.ts) draws a knob, fader or lever. Set `--at` from 0 to 1 to move it, and put a native range inside. The native range keeps the keyboard, the name and the value. `controlShape(kind)` tells you whether it is a dial, an upright fader or a level one.
 - [LabelStrip](../label-strip.ts) writes a name on tape, a plate or the panel. The same `seed` always tears the tape and forms the letters the same way. Strips with the same `roll` come off one roll. It is hidden from assistive technology, so keep a real label beside it.
 - [FlowSlider](../fields.ts) puts these together when it has a `dress`. Without one it looks as it always did. A dial turns with a drag up or right. The wheel moves a drawn control only while it has the focus.

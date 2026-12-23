@@ -85,3 +85,76 @@
   --panel-lamp: #fff;
   --panel-grain-depth: .05;
 }
+
+/* Six pictures, each painted by hardware/scenery.ts. The wall colour here is
+   the picture's ground. Print stands straight on the picture, so there are no
+   modules, and the foot is left free for it. What opens over the panel is the
+   same on all of them. */
+:host(:is([kind='Tropical'], [kind='Space'], [kind='Ice'], [kind='Lava'], [kind='Ruins'], [kind='Neon'])) {
+  --panel-plate: none;
+  --panel-frame: none;
+  --panel-foot: 52px;
+  --panel-bar-span: start;
+  --panel-bar-shape: 2px;
+  --panel-mark: var(--panel-ink);
+  --panel-icon: var(--panel-ink);
+  --panel-blank: 1;
+  --panel-lip: #0000;
+  --panel-pick: #fff;
+  --desk-field-bg: #101112; --desk-field-ink: #e9ecec;
+}
+:host([kind='Tropical']) {
+  --panel-wall: #007d72;
+  --panel-bar: #ffd23f; --panel-bar-ink: #0b3a2e;
+  --panel-ink: #fff;
+  --panel-cut: #00332b;
+  --panel-key: #ffd23f; --panel-key-ink: #0b3a2e;
+  --panel-slot: #00291f; --panel-slot-ink: #fff;
+  --panel-lamp: #ffd23f;
+}
+:host([kind='Space']) {
+  --panel-wall: #080a12;
+  --panel-bar: #f1e3c4; --panel-bar-ink: #2b160a;
+  --panel-ink: #fff;
+  --panel-cut: #000;
+  --panel-key: #f1e3c4; --panel-key-ink: #2b160a;
+  --panel-slot: #05060b; --panel-slot-ink: #fff;
+  --panel-lamp: #ffb45c;
+}
+:host([kind='Ice']) {
+  --panel-wall: #bfe1ee;
+  --panel-bar: #06304d; --panel-bar-ink: #e6f5fa;
+  --panel-ink: #04263d;
+  --panel-cut: #06304d; --panel-cut-light: #ffffffb0;
+  --panel-key: #f3fafd; --panel-key-ink: #04263d;
+  --panel-slot: #06263c; --panel-slot-ink: #e9f7fc;
+  --panel-lamp: #6fe3ff;
+  --panel-pointer: #06304d;
+}
+:host([kind='Lava']) {
+  --panel-wall: #1a1110;
+  --panel-bar: #ff6a1f; --panel-bar-ink: #1a0c07;
+  --panel-ink: #fff;
+  --panel-cut: #000;
+  --panel-key: #ff6a1f; --panel-key-ink: #1a0c07;
+  --panel-slot: #0a0504; --panel-slot-ink: #ffe9d6;
+  --panel-lamp: #ff6a1f;
+}
+:host([kind='Ruins']) {
+  --panel-wall: #cfa468;
+  --panel-bar: #4a2a12; --panel-bar-ink: #f6e3bd;
+  --panel-ink: #26140a;
+  --panel-cut: #4a2a12; --panel-cut-light: #fff0cfa0;
+  --panel-key: #ecd3a2; --panel-key-ink: #26140a;
+  --panel-slot: #26140a; --panel-slot-ink: #f6e3bd;
+  --panel-lamp: #ffc46b;
+}
+:host([kind='Neon']) {
+  --panel-wall: #0c1119;
+  --panel-bar: #2ad4ff; --panel-bar-ink: #04141c;
+  --panel-ink: #fff;
+  --panel-cut: #000;
+  --panel-key: #ff5a45; --panel-key-ink: #1c0502;
+  --panel-slot: #04070c; --panel-slot-ink: #fff;
+  --panel-lamp: #2ad4ff;
+}

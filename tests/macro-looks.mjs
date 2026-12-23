@@ -54,8 +54,8 @@ export async function checkMacroLooks(page) {
 }
 
 async function everyLook(page, rack) {
-  const faults = await rack.evaluate(async (panel) => {
-    const out = [], { schemes, macros } = window.model
+  const { faults, painted } = await rack.evaluate(async (panel) => {
+    const out = [], painted = {}, popups = new Set(), { schemes, macros } = window.model
     const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     const light = (css) => {
       paint.fillStyle = css
@@ -72,6 +72,29 @@ async function everyLook(page, rack) {
     const apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5
     const win = panel.closest('studio-window'), body = win.shadowRoot.querySelector('#content')
     const picker = panel.shadowRoot.querySelector('macro-look-picker'), draw = picker.performUpdate
+    // The least contrast of the panel's own print against the very pixels of a
+    // picture behind it: names, the LFO and assignment buttons and the marks.
+    const overPicture = (surface, sliders, ink) => {
+      const canvas = surface.shadowRoot.querySelector('canvas')
+      if (!canvas) return
+      const context = canvas.getContext('2d'), edge = surface.getBoundingClientRect(), dense = canvas.width / edge.width
+      const boxes = sliders.flatMap((slider) => [
+        ...slider.lastElementChild ? [slider.lastElementChild] : [], ...slider.shadowRoot.querySelectorAll('.row > label > span, .row > .map'),
+      ]).map((node) => node.getBoundingClientRect()).filter((box) => box.width > 2)
+      const shade = light(ink), known = new Map()
+      let least = 22
+      for (const box of boxes) {
+        const { data } = context.getImageData(Math.floor((box.left - edge.left) * dense), Math.floor((box.top - edge.top) * dense),
+          Math.ceil(box.width * dense), Math.ceil(box.height * dense))
+        for (let i = 0; i < data.length; i += 4) {
+          const key = data[i] << 16 | data[i + 1] << 8 | data[i + 2]
+          if (!known.has(key)) known.set(key, light(`rgb(${data[i]} ${data[i + 1]} ${data[i + 2]})`))
+          const ground = known.get(key)
+          least = Math.min(least, Math.max(shade / ground, ground / shade))
+        }
+      }
+      return least
+    }
     // Every wallpaper hangs in the window that all other panels have.
     const frame = () => ['.glass', 'header', 'h2', 'button.square', '#content'].map((part) => {
       const { font, color, background, border, borderRadius, boxShadow } = getComputedStyle(win.shadowRoot.querySelector(part))
@@ -117,10 +140,18 @@ async function everyLook(page, rack) {
         await settled(sliders)
         if (body.scrollWidth > body.clientWidth + 1) out.push(`${name}: wider than its ${width}px window`)
         if (wallpaper !== 'Plain') {
+          const least = overPicture(surface, sliders, getComputedStyle(surface).getPropertyValue('--panel-ink'))
+          if (least < 4.5) out.push(`${name}: the picture leaves ${least.toFixed(2)}:1 at ${width}px`)
+          if (least) painted[scheme.name] = Math.min(painted[scheme.name] ?? 22, least)
           // The panel runs to the edges of the window and no further.
           const edge = surface.getBoundingClientRect(), frame = body.getBoundingClientRect()
           if (Math.abs(edge.left - frame.left) > 1.5 || Math.abs(edge.width - body.clientWidth) > 3) out.push(`${name}: leaves a gap beside the panel at ${width}px`)
         }
+      }
+      // What opens over a picture is the same on every one.
+      if (surface.shadowRoot.querySelector('canvas')) {
+        const { color, backgroundColor } = getComputedStyle(picker.shadowRoot.querySelector('#sheet'))
+        popups.add(`${color} on ${backgroundColor}`)
       }
       // With its sources always showing, a control and its number stay clear of them.
       win.style.setProperty('--window-width', '320px')
@@ -153,9 +184,12 @@ async function everyLook(page, rack) {
       if (Math.abs(face.getBoundingClientRect().x - x) > 0.5) out.push(`${name}: shifts as its number grows`)
     }
     delete picker.performUpdate
-    return out
+    if (popups.size !== 1) out.push(`Popups differ: ${[...popups].join(', ')}`)
+    return { faults: out, painted }
   })
   assert.deepEqual(faults, [])
+  assert.equal(Object.keys(painted).length, 6)
+  console.log('Least contrast on the painted pixels:', Object.entries(painted).map(([name, least]) => `${name} ${least.toFixed(2)}`).join(', '))
 }
 
 async function everyControl(page, rack) {
