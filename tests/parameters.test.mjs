@@ -195,7 +195,7 @@ test('search explains the river link when a control is hidden by the current mod
     const path = inspectorPath(key, linked)
     assert.match(path, /Link to waterfall/)
     assert.equal(inspectorGroup(path), undefined)
-    assert.equal(inspectorGroup(inspectorPath(key, !linked)).group, 'Upstream river')
+    assert.equal(inspectorPath(key, !linked), 'Apps › Upstream River')
   }
 })
 
