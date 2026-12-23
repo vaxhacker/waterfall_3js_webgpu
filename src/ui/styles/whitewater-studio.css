@@ -24,6 +24,8 @@ page-rocker { flex: none; }
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   margin-right: 18px;
   white-space: nowrap;
   font-size: 12px;
@@ -43,7 +45,7 @@ water-fader :is(button.pin, .beside) {
   background: #041448;
   color: #c5d9ff;
 }
-water-fader button.pin:is(:hover, [aria-pressed='true']) { color: #ff8a5c; }
+water-fader button.pin:is(:hover, [aria-pressed='true']) { background: #041448; color: #ff8a5c; }
 
 /* Under the drops of a summer advertisement: the name again in katakana, and
    one line that says "Bathe in the waterfall". */

@@ -84,6 +84,8 @@ export function foldPages(pages: readonly Page[], size: number): readonly Page[]
   const flat = pages.flatMap(({ title, fields }) => fields.map((field) => ({ title, field })))
   return Array.from({ length: Math.ceil(flat.length / size) }, (_, i) => {
     const start = Math.min(i * size, flat.length - size), part = flat.slice(start, start + size)
-    return { title: [...new Set(part.map(({ title }) => title))].join(' · '), fields: part.map(({ field }) => field) }
+    // Name a page after what is new on it.
+    const fresh = part.slice(i * size - start)
+    return { title: [...new Set(fresh.map(({ title }) => title))].join(' · '), fields: part.map(({ field }) => field) }
   })
 }
