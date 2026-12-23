@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { deviceForAudit, m } from './gpu-commands.mjs'
+import { deviceForAudit, m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -214,4 +214,41 @@ test('a paused scene settles when a drag returns to the mesh that just finished'
   assert.equal(draw.revision, initial + 1, 'the completed mesh already matches')
   assert.equal(draw.growing, false, 'the paused scene must stop requesting frames')
   draw.destroy()
+})
+
+test('a paused A/B mix finishes both visible trees after crossing the midpoint', () => {
+  const { s, rig, sim, renderer, device, maps, output } = setup({ mangroves: 4 })
+  const stage = new m.Stage()
+  stage.sim = sim
+  stage.camera = rig
+  stage.attach(renderer)
+  try {
+    sim.paused = true
+    const mix = new m.Crossfader({ index: 0, settings: s }, 0)
+    mix.mode = 'Match'
+    mix.shape = { ...mix.shape, matchBlend: 90 }
+    const draw = (position) => {
+      mix.seek(position)
+      const frame = mix.frame()
+      stage.scrub(frame)
+      return stage.draw(output, frame.settings, 0, 0, 0)
+    }
+    draw(0.48)
+    mix.edit({ ...s, rootSpread: 1.65 })
+    draw(0.48)
+    assert.ok(renderer.growing)
+    assert.ok(draw(0.52), 'crossing to B must keep drawing the unfinished A side')
+    assert.equal(stage.arriving.renderer, renderer)
+    assert.equal(stage.renderer.growing, false)
+    assert.equal(draw(1), false, 'an invisible side must not keep the scene awake')
+    let frames = 0
+    while (draw(0.52)) assert.ok(++frames < 80, 'both sides should settle')
+    assert.equal(renderer.growing, false)
+    assert.equal(draw(0.52), false)
+  } finally {
+    stage.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+  assert.equal(device.log.live, 0)
 })
