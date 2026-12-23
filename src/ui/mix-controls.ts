@@ -1,4 +1,4 @@
-import { html } from 'lit'
+import { html, type PropertyDeclarations } from 'lit'
 import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 import './mix-blend'
@@ -19,7 +19,10 @@ export const namesMix = (query: string) => names.test(query.toLowerCase().replac
  * @fires start-mix
  */
 export class MixControls extends MixPart {
+  static override properties: PropertyDeclarations = { ready: { type: Boolean } }
   static override styles = [...super.styles, layout, styles]
+  /** The scene is on screen, so a mix can start. */
+  declare ready: boolean
   private near = true
   private wake: MutationObserver | undefined
   private readonly watch = new IntersectionObserver((entries) => {
@@ -71,7 +74,7 @@ export class MixControls extends MixPart {
     const { mix } = this
     if (!mix)
       return html`<p>No A/B mix is open.</p>
-        <button class="start" @click=${() => emit(this, 'start-mix', null)}>Start A/B mix</button>`
+        <button class="start" ?disabled=${!this.ready} @click=${() => emit(this, 'start-mix', null)}>Start A/B mix</button>`
     return html`<section aria-label="A/B mix controls">
         <mix-scene side="A" .mix=${mix}></mix-scene>
         <mix-fader .mix=${mix}></mix-fader>
