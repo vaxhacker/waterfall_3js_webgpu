@@ -22,5 +22,4 @@ text { font: 700 var(--rock-tag, 15px)/1 var(--rock-font, system-ui, sans-serif)
 .tag { fill: #0b0d0ee8; stroke: #ffd21c; stroke-width: 1.25; }
 .knob { fill: #ffd21c; stroke: #0c0c08; stroke-width: 2.5; }
 [data-grip] path { fill: none; stroke: #141308; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.turn { fill: none; stroke: #ffd21c; stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 0 1.5px #000); }
 .ghost { fill: #ffd21c59; stroke: #ffd21c; stroke-width: 3; stroke-dasharray: 8 6; pointer-events: none; }

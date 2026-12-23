@@ -24,6 +24,11 @@ export const rockMaterialNames = Object.keys(rockMaterials) as RockMaterial[]
 export const rockBed = (material: RockMaterial) =>
   material === 'Rubber' ? 99 : beds.indexOf(material)
 
+/** Sounds the scene already has: the forge's bell, the beat's drum and the
+ * steel pan. New ones go at the end, up to sixteen. */
+export const rockSounds = ['Off', 'Bell', 'Drum', 'Steel pan'] as const
+export type RockSound = (typeof rockSounds)[number]
+
 /** Meters, from the front: across follows the scene, height is above the
  * pool, size runs from the center to an edge. The falls decide how far out
  * a rock stands, so it is always under them. */
@@ -34,8 +39,10 @@ export interface Rock {
   y: number
   size: number
   tilt: number
-  /** 0 picks a note from the size. Bouncer plays them once hits make sound. */
+  /** 0 picks a note from the size. */
   note: number
+  /** What plays when water strikes it. */
+  sound: RockSound
 }
 export const rockLimit = 8
 type Dial = 'x' | 'y' | 'size' | 'tilt'
@@ -53,7 +60,7 @@ export function fitRock(rock: Rock): Rock {
 }
 
 // Seven letters a rock: 3 bits of shape, 5 of material, 8 of across, 7 of
-// height, 5 of size, 6 of tilt, 4 of note and 4 to spare.
+// height, 5 of size, 6 of tilt, 4 of note and 4 of sound.
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 const parts = [[3, 0, 1], [5, 0, 1], [8, -6.4, .05], [7, 0, .05], [5, .2, .05], [6, -80, 5], [4, 0, 1], [4, 0, 1]] as const
 const letters = 7
@@ -62,7 +69,7 @@ export function writeRocks(rocks: readonly Rock[]) {
   if (!rocks.length) return ''
   if (rocks.length > rockLimit) throw Error('Too many rocks')
   return '1' + rocks.map(rock => {
-    const values = [rockShapes.indexOf(rock.shape), rockMaterialNames.indexOf(rock.material), rock.x, rock.y, rock.size, rock.tilt, rock.note, 0]
+    const values = [rockShapes.indexOf(rock.shape), rockMaterialNames.indexOf(rock.material), rock.x, rock.y, rock.size, rock.tilt, rock.note, rockSounds.indexOf(rock.sound)]
     let bits = 0n
     parts.forEach(([width, low, step], i) => {
       const n = Math.max(0, Math.min(2 ** width - 1, Math.round((values[i]! - low) / step)))
@@ -85,10 +92,10 @@ function readRock(text: string): Rock {
     values[i] = Number((low + step * Number(bits & (1n << BigInt(width)) - 1n)).toFixed(2))
     bits >>= BigInt(width)
   }
-  const [shapeAt, materialAt, x, y, size, tilt, note, spare] = values as [number, number, number, number, number, number, number, number]
-  const shape = rockShapes[shapeAt], material = rockMaterialNames[materialAt]
-  if (!shape || !material || spare) throw Error('Invalid rocks')
-  return { shape, material, x, y, size, tilt, note }
+  const [shapeAt, materialAt, x, y, size, tilt, note, soundAt] = values as [number, number, number, number, number, number, number, number]
+  const shape = rockShapes[shapeAt], material = rockMaterialNames[materialAt], sound = rockSounds[soundAt]
+  if (!shape || !material || !sound) throw Error('Invalid rocks')
+  return { shape, material, x, y, size, tilt, note, sound }
 }
 
 /** Refuses anything this app would not have written. */
@@ -98,23 +105,6 @@ export function readRocks(text: unknown): Rock[] {
     (text.length - 1) % letters || text.length > 1 + letters * rockLimit) throw Error('Invalid rocks')
   return Array.from({ length: (text.length - 1) / letters }, (_, i) => readRock(text.slice(1 + letters * i, 1 + letters * (i + 1))))
 }
-
-const rock = (shape: RockShape, material: RockMaterial, x: number, y: number, size: number, tilt = 0, note = 0): Rock =>
-  ({ shape, material, x, y, size, tilt, note })
-/** Ready arrangements, in the falls' own meters. */
-export const rockSets = [
-  { name: 'As found', description: 'Only the rocks that belong to the scene.', rocks: [] },
-  { name: 'Two shelves', description: 'Two ledges catch the falls one after the other.', rocks: [
-    rock('Ledge', 'Slate', -1.3, 4, .9, -10), rock('Ledge', 'Slate', .1, 2.2, 1, 10)] },
-  { name: 'Tuned steps', description: 'Five steel steps from high to low.', rocks: [
-    rock('Ledge', 'Brushed steel', -2.2, 4.6, .55, -5, 1), rock('Ledge', 'Brushed steel', -1.4, 3.9, .5, -5, 3), rock('Ledge', 'Brushed steel', -.6, 3.2, .45, -5, 4),
-    rock('Ledge', 'Brushed steel', .1, 2.5, .4, -5, 6), rock('Ledge', 'Brushed steel', .75, 1.8, .35, -5, 8)] },
-  { name: 'Pinball', description: 'Seven rubber domes. The water never falls straight.', rocks: [
-    rock('Dome', 'Rubber', -1.45, 4.9, .4), rock('Dome', 'Rubber', 0, 4.7, .4), rock('Dome', 'Rubber', -2.2, 3.9, .35),
-    rock('Dome', 'Rubber', -.75, 3.6, .4), rock('Dome', 'Rubber', .8, 3.7, .35), rock('Dome', 'Rubber', -1.6, 2.4, .4), rock('Dome', 'Rubber', .15, 2.2, .45)] },
-  { name: 'Umbrella', description: 'One marble dome spreads the falls into a bell.', rocks: [rock('Dome', 'Marble', -.7, 3, 1.3)] },
-  { name: 'Splitter', description: 'An obsidian wedge parts the falls in two.', rocks: [rock('Wedge', 'Obsidian', -.7, 2.2, 1.1, 70)] },
-].map(set => ({ ...set, text: writeRocks(set.rocks) }))
 
 export const placedDefaults = { rocks: '' }
 export const placedAdvice = {
@@ -151,7 +141,7 @@ export interface PlacedRock extends Rock {
   under: Float32Array
 }
 export type RockPose = Rock & { z: number }
-export function rockReach(pose: RockPose, points: ArrayLike<number>): PlacedRock {
+export function rockReach(pose: RockPose, points: ArrayLike<number>, faces: ArrayLike<number>): PlacedRock {
   let left = Infinity, right = -Infinity, near = -Infinity, far = Infinity, top = -Infinity
   for (let i = 0; i < points.length; i += 3) {
     left = Math.min(left, points[i]!)
@@ -161,10 +151,17 @@ export function rockReach(pose: RockPose, points: ArrayLike<number>): PlacedRock
     far = Math.min(far, points[i + 2]!)
   }
   const crown = new Float32Array(bins).fill(-Infinity), under = new Float32Array(bins).fill(Infinity)
-  for (let i = 0; i < points.length; i += 3) {
-    const bin = Math.round((points[i]! - left) / (right - left) * (bins - 1)), y = points[i + 1]!
-    crown[bin] = Math.max(crown[bin]!, y)
-    under[bin] = Math.min(under[bin]!, y)
+  const column = (right - left) / (bins - 1)
+  // Sides of the faces, not only their corners. A flat rock has columns that
+  // hold no corner at all.
+  for (let i = 0; i < faces.length; i++) {
+    const a = 3 * faces[i]!, b = 3 * faces[i % 3 === 2 ? i - 2 : i + 1]!
+    const ax = (points[a]! - left) / column, bx = (points[b]! - left) / column, ay = points[a + 1]!, by = points[b + 1]!
+    for (let bin = Math.ceil(Math.min(ax, bx) - 1e-3); bin <= Math.max(ax, bx) + 1e-3; bin++) {
+      const f = ax === bx ? 0 : Math.min(1, Math.max(0, (bin - ax) / (bx - ax))), y = ay + (by - ay) * f
+      crown[bin] = Math.max(crown[bin]!, y)
+      under[bin] = Math.min(under[bin]!, y)
+    }
   }
   return { ...pose, left, right, top, deep: (near - far) / 2, crown, under }
 }

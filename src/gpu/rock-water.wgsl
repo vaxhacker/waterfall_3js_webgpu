@@ -200,10 +200,14 @@ struct Splash {
   let side_=placedRock(at,2u);
   let size=rock.w;
   let age=t*period;
+  // A clump that plays a sound throws up what leaves the stone with it.
+  let strike=placedRock(at,3u).y;
+  let since=g.eye.w-age-strike;
+  let burst=step(.001,strike)*smoothstep(-.03,.02,since)*(1.-smoothstep(.10,.28,since));
   // More water and a longer drop both hit harder.
   let flow=sqrt(arrivalFlow(.8)*flowPulse(g.cascadePhase.x-.8*g.physics.z-age)/10.5);
   let power=sat(flow);
-  let force=min(1.6,sqrt(flow)*sqrt(max(.1,side_.w)/4.6))*(.8+.2*size);
+  let force=min(1.6,sqrt(flow)*sqrt(max(.1,side_.w)/4.6))*(.8+.2*size)*(1.+.75*burst);
   let side=select(-1.,1.,r.x>.5);
   let spread=2.*r.y-1.;
   var p=vec3f(0.);
@@ -226,7 +230,7 @@ struct Splash {
     velocity=select(vec3f(1.9*out+1.3*spread,1.5+2.7*r.z*r.z,.35+.7*r.w),
       vec3f(side*(1.2+1.7*r.z),.35+1.8*r.z*r.w,.15+.5*r.y),shoulder);
   }
-  if(hash(k+round*1.7+29.)>share||power<=0.){return none;}
+  if(hash(k+round*1.7+29.)>share*(1.+burst)||power<=0.){return none;}
   velocity*=force*mix(1.,sqrt(rockAmount()),step(1.,rockAmount()));
   let mist=kind==MIST;
   let drag=select(select(1.5,.9,kind==BEAD),2.6,mist);

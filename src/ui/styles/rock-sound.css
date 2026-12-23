@@ -1,0 +1,9 @@
+:host { display: grid; align-content: start; gap: 3px; min-width: 0; font: 700 16px/1.2 var(--rock-font, system-ui, sans-serif); color: #f4f3ea; }
+span { text-shadow: 0 -1px #000d, 0 1px #ffffff30; }
+div { display: flex; gap: 4px; }
+button { appearance: none; flex: 1 1 auto; min-width: 0; height: 28px; margin: 0; padding: 0 6px; border: 1px solid #ffffff30; border-radius: 4px; background: #0a0d0ecc; color: inherit; font: 700 13px/1 var(--rock-font, system-ui, sans-serif); white-space: nowrap; cursor: pointer; }
+button:hover:enabled { background: #22282b; }
+button:focus-visible { outline: 3px solid #fff; outline-offset: 1px; }
+button:disabled { opacity: .45; cursor: default; }
+[aria-pressed="true"] { border: 2px solid #ffd21c; background: #1b1a10; color: #ffd21c; }
+@media (pointer: coarse) { button { height: 40px; padding: 0 4px; } }

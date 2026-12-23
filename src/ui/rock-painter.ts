@@ -10,6 +10,8 @@ export interface DrawnRock extends Pick<Rock, 'shape' | 'material' | 'tilt'> {
   size: number
   wide: number
   tall: number
+  /** Whether it is the one being edited, which the water never hides. */
+  picked: boolean
 }
 /** Where the falls stand on the drawing, in CSS pixels. */
 export interface FallsLayout {
@@ -163,14 +165,15 @@ export class RockPainter {
     gl.clearColor(0, 0, 0, 0)
     gl.clear(gl.COLOR_BUFFER_BIT)
     gl.enable(gl.DEPTH_TEST)
-    rocks.forEach(rock => {
+    // The picked rock comes last, so that no other hides it.
+    ;[...rocks].sort((a, b) => +a.picked - +b.picked).forEach(rock => {
       const mesh = this.mesh(rock.shape)
       // A lower rock stands further out, so it covers what is above it.
       gl.clear(gl.DEPTH_BUFFER_BIT)
       this.programs.rock.use({
         uSize: size, uRock: [rock.x, rock.y, rock.size, rock.tilt * Math.PI / 180], uHalf: rock.tall / rock.size,
         uColor: wetColor(rockMaterials[rock.material].color), uGloss: glossy[rock.material] ?? 0,
-        uOffset: rock.shape.length,
+        uOffset: rock.shape.length, uPicked: rock.picked ? 1 : 0,
       })
       gl.bindVertexArray(mesh.array)
       gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0)

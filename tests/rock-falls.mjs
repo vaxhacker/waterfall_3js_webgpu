@@ -10,9 +10,10 @@ const { outputFiles } = await build({
       import './src/ui/rock-shelf'
       import './src/ui/rock-list'
       import './src/ui/water-slider'
+      import './src/ui/rock-sound'
       import './src/ui/stone-slab'
       import './src/ui/hewn-title'
-      const rock = (shape, material, x, y, size, tilt = 0) => ({ shape, material, x, y, size, tilt, note: 0 })
+      const rock = (shape, material, x, y, size, tilt = 0) => ({ shape, material, x, y, size, tilt, note: 0, sound: 'Off' })
       window.sent = []
       const add = (name, values, ...events) => {
         const el = Object.assign(document.createElement(name), values)
@@ -25,6 +26,7 @@ const { outputFiles } = await build({
       add('rock-shelf', { material: 'Jade', style: 'width:600px' }, 'shape-pick', 'shape-drag', 'material-pick')
       add('rock-list', { rocks, pick: 1, style: 'width:600px' }, 'rock-pick', 'rock-copy', 'rock-remove')
       add('water-slider', { label: 'Height', unit: ' m', value: 2, range: [0, 5.6, .05], style: 'width:300px' }, 'slide')
+      add('rock-sound', { sound: 'Bell', style: 'width:300px' }, 'sound-pick')
       add('stone-slab', { style: 'width:300px;height:100px' })
       add('hewn-title', { style: 'width:300px' })
     `,
@@ -69,15 +71,28 @@ try {
   await take()
   assert.equal(await page.locator('rock-falls').evaluate((e) => e.hasAttribute('plain')), false, 'the picture is drawn')
 
-  // 440 px of drawing shows 5.8 m above the pool.
-  const meter = (440 - 14 - 30 - 8) / 5.8, last = (sent) => Object.assign({}, ...sent.filter(([type]) => type === 'rock-edit').map(([, patch]) => patch))
-  let sent = await drag('rock-falls [data-grip=move] .reach', meter, -meter / 2)
+  // The scale on the screen, from the drawing's own answer for two points.
+  const scale = () => page.locator('rock-falls').evaluate((e) => {
+    const b = e.getBoundingClientRect(), [low, high] = [300, 200].map((y) => e.meters(b.left + 320, b.top + y).y)
+    return 100 / (high - low)
+  })
+  const meter = await scale(), whole = (440 - 14 - 30 - 8) / 5.8
+  assert.ok(meter > whole * 1.05 && meter < whole * 1.5 + .01, `the rocks fill the drawing: ${meter}`)
+  // Handles stand beside the picked rock, and its body takes the drag.
+  const body = await page.locator('rock-falls [data-rock="1"] .body').boundingBox()
+  for (const grip of ['size', 'tilt']) {
+    const b = await page.locator(`rock-falls [data-grip=${grip}] .knob`).boundingBox()
+    assert.ok(b.x >= body.x + body.width - 14 || b.x + b.width <= body.x + 14, `${grip} covers the rock`)
+  }
+  const last = (sent) => Object.assign({}, ...sent.filter(([type]) => type === 'rock-edit').map(([, patch]) => patch))
+  let sent = await drag('rock-falls [data-rock="1"] .body', meter, -meter / 2)
   assert.deepEqual(Object.keys(last(sent)).sort(), ['x', 'y'])
   near(last(sent).x, 1.5)
   near(last(sent).y, 2.5)
-  assert.ok(last(await drag('rock-falls [data-grip=size] .reach', 12, 10)).size > .8)
-  assert.ok(last(await drag('rock-falls [data-grip=tilt] .reach', 25, 20)).tilt >= 15)
-  assert.deepEqual(last(await drag('rock-falls [data-grip=move] .reach', 3000, 3000)), { x: 2.6, y: 0 }, 'it stops at the end of its range')
+  const out = Math.sign((await middle('rock-falls [data-grip=size] .knob'))[0] - body.x - body.width / 2)
+  assert.ok(last(await drag('rock-falls [data-grip=size] .reach', 30 * out, 0)).size > .8, 'away from the rock is larger')
+  assert.ok(Math.abs(last(await drag('rock-falls [data-grip=tilt] .reach', 0, 60)).tilt) >= 15)
+  assert.deepEqual(last(await drag('rock-falls [data-rock="1"] .body', 3000, 3000)), { x: 2.6, y: 0 }, 'it stops at the end of its range')
 
   // Pressing another rock picks it and moves it in one go.
   sent = await drag('rock-falls [data-rock="0"]', 0, meter)
@@ -90,7 +105,7 @@ try {
   sent = await take()
   assert.equal(sent[0][0], 'rock-add')
   near(sent[0][1].x, spot.x, 1e-6)
-  near(sent[0][1].y, (396 - 340) / meter, .02)
+  near(sent[0][1].y, spot.y, .02)
   await page.mouse.click(left + 12, top + 200)
   assert.deepEqual(await take(), [])
 
@@ -121,6 +136,21 @@ try {
   await page.getByRole('button', { name: 'Copy' }).click()
   await page.getByRole('button', { name: 'Remove' }).click()
   assert.deepEqual((await take()).map(([type]) => type), ['rock-pick', 'rock-copy', 'rock-remove'])
+
+  assert.equal(await page.locator('rock-sound [aria-pressed=true]').innerText(), 'Bell')
+  await page.locator('rock-sound [data-sound=Drum]').click()
+  assert.deepEqual(await take(), [['sound-pick', 'Drum']])
+
+  // Rocks near one height come closer, but never past half again, and the
+  // view goes back when they spread out.
+  const show = (rocks) => page.locator('rock-falls').evaluate((e, rocks) => { e.rocks = rocks; return e.updateComplete }, rocks)
+  const one_ = { shape: 'Cobble', material: 'Slate', x: 0, y: 2, size: .6, tilt: 0, note: 0, sound: 'Off' }
+  await show([one_])
+  near(await scale(), whole * 1.5, 1)
+  await show([{ ...one_, y: 5.6 }])
+  assert.ok(await page.locator('rock-falls .body').evaluate((e) => e.getBoundingClientRect().bottom - e.ownerSVGElement.getBoundingClientRect().top > 20), 'a rock on its way stays in view')
+  await show([one_, { ...one_, y: 0 }, { ...one_, y: 5.6 }])
+  near(await scale(), whole, 1)
 
   const slider = page.getByRole('slider', { name: 'Height' })
   assert.equal(await slider.getAttribute('aria-valuetext'), '2.00 m')

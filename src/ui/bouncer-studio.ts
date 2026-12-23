@@ -1,7 +1,8 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { CascadeTransit } from '../sim/cascade'
 import { riverFlow } from '../sim/discharge'
-import { fitRock, readRocks, rockLimit, rockRanges, rockSets, writeRocks, type Rock, type RockMaterial } from '../sim/placed-rocks'
+import { fitRock, readRocks, rockLimit, rockRanges, writeRocks, type Rock, type RockMaterial, type RockSound } from '../sim/placed-rocks'
+import { rockNote, rockNotes } from '../sim/rock-sound'
 import type { RockShape } from '../sim/rock-shapes'
 import { fallsEdges, openSpot, rockProblem, RockViewer, type RockView } from '../sim/rock-view'
 import type { Settings } from '../sim/settings'
@@ -17,6 +18,7 @@ import './maker-mark'
 import './rock-formation-controls'
 import './rock-list'
 import './rock-shelf'
+import './rock-sound'
 import './stone-slab'
 import './water-slider'
 
@@ -28,13 +30,15 @@ let page: Page = 'rocks'
 export class BouncerStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
+    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean }, audible: { type: Boolean },
     readTerrain: { attribute: false }, readTransit: { attribute: false },
-    page: { state: true }, pick: { state: true }, armed: { state: true }, stone: { state: true }, ghost: { state: true },
+    page: { state: true }, pick: { state: true }, armed: { state: true }, stone: { state: true }, ghost: { state: true }, cleared: { state: true },
   }
   declare live?: Settings
   declare running?: boolean
   declare preview?: boolean
+  /** Whether the scene can be heard. */
+  declare audible?: boolean
   declare readTerrain?: () => Terrain | undefined
   declare readTransit?: () => CascadeTransit
   declare private page: Page
@@ -44,6 +48,8 @@ export class BouncerStudio extends SettingsPanel {
   /** What the next rock is cut from when none is picked. */
   declare private stone: RockMaterial
   declare private ghost: Rock | undefined
+  /** The rocks that Clear all took away, until the next change. */
+  declare private cleared: string
   private readonly viewer = new RockViewer()
   private view: RockView | undefined
   private read: { text: string; rocks: readonly Rock[] } = { text: '', rocks: [] }
@@ -55,6 +61,7 @@ export class BouncerStudio extends SettingsPanel {
     this.page = page
     this.pick = 0
     this.stone = 'Slate'
+    this.cleared = ''
     new VisibleMeter(this, 250, () => !this.preview, () => this.look())
   }
   /** Which rocks the water reaches, from the renderer's own contacts. */
@@ -75,6 +82,7 @@ export class BouncerStudio extends SettingsPanel {
     const patch: Partial<Settings> = { rocks: writeRocks(rocks) }
     // The first rock turns on the setting that makes water break on it.
     if (!this.rocks.length && rocks.length && !this.settings.rockSpray) patch.rockSpray = 1
+    this.cleared = ''
     this.pick = Math.max(0, Math.min(rocks.length - 1, pick))
     this.tune(patch)
   }
@@ -84,7 +92,7 @@ export class BouncerStudio extends SettingsPanel {
   /** The next rock: the shape waiting on the shelf, or one like the picked rock. */
   private next(shape = this.armed): Rock {
     const like = this.rocks[this.pick]
-    return { shape: shape ?? like?.shape ?? 'Cobble', material: like?.material ?? this.stone, x: -.6, y: 1.6, size: like?.size ?? .7, tilt: shape ? 0 : like?.tilt ?? 0, note: 0 }
+    return { shape: shape ?? like?.shape ?? 'Cobble', material: like?.material ?? this.stone, x: -.6, y: 1.6, size: like?.size ?? .7, tilt: shape ? 0 : like?.tilt ?? 0, note: 0, sound: 'Off' }
   }
   private put(rock: Rock) {
     if (this.rocks.length >= rockLimit) return
@@ -116,11 +124,12 @@ export class BouncerStudio extends SettingsPanel {
     this.ghost = stage === 'move' ? rock : undefined
     if (stage === 'drop' && rock) this.put(rock)
   }
-  private readonly arrange = (event: Event) => {
-    const menu = event.target as HTMLSelectElement, set = rockSets[Number(menu.value)]
-    menu.value = ''
-    if (set) this.write(readRocks(set.text), 0)
+  private readonly clear = () => {
+    const { rocks } = this.settings
+    this.write([])
+    this.cleared = rocks
   }
+  private readonly restore = () => { if (this.cleared) this.write(readRocks(this.cleared), 0) }
   private readonly turn = (next: Page) => {
     this.page = page = next
   }
@@ -129,6 +138,8 @@ export class BouncerStudio extends SettingsPanel {
     super.willUpdate(changed)
     // Moving a rock leaves the falls where they are.
     const before = changed.get('settings')
+    // Undo is for the scene the rocks came from, until something else changes.
+    if (this.cleared && before && !before.rocks && Object.keys(before).some(key => before[key as keyof Settings] !== this.settings[key as keyof Settings])) this.cleared = ''
     if (!this.edges || (changed.has('settings') && before?.rocks === this.settings.rocks)) this.edges = fallsEdges(this.settings, 7, RockFalls.top)
     if (this.pick >= this.rocks.length) this.pick = Math.max(0, this.rocks.length - 1)
   }
@@ -147,12 +158,15 @@ export class BouncerStudio extends SettingsPanel {
       return line(rocks.length >= rockLimit ? 'Eight rocks are in the falls. Remove one to make room.' : `Tap the falls to place a ${armed}.`,
         rock && rock.shape !== armed ? html`<button type="button" @click=${() => { this.armed = undefined; this.alter({ shape: armed }) }}>Change rock ${this.pick + 1} to it</button>` : nothing, false)
     }
+    if (!rocks.length && this.cleared) return line('The rocks are gone.', html`<button type="button" @click=${this.restore}>Undo</button>`, false)
     if (!rocks.length) return line('Drag a rock from the shelf onto the falls.', nothing, false)
     if (!s.rockSpray) return line('Rock spray is off, so the falls pass through the rocks.',
       html`<button type="button" @click=${() => this.tune({ rockSpray: 1 })}>Turn it on</button>`)
     if (riverFlow(this.live ?? s) <= 0) return line('No water is falling.')
     const wet = this.view?.wet
     if (wet?.length === rocks.length && wet[this.pick]! < .02) return line(`No water reaches rock ${this.pick + 1}. Move it under the falls.`)
+    if (this.audible === false && rocks[this.pick]!.sound !== 'Off') return line('Sound is off.',
+      html`<button type="button" @click=${() => emit(this, 'toggle-audio', null)}>Turn it on</button>`, false)
     return nothing
   }
 
@@ -163,7 +177,10 @@ export class BouncerStudio extends SettingsPanel {
       <rock-list .rocks=${rocks} .pick=${this.pick} @rock-pick=${this.choose} @rock-copy=${this.copy} @rock-remove=${this.takeOut}></rock-list>
       <div class="dials" role="group" aria-label="This rock">${dials.map(([key, label, unit, digits]) => html`<water-slider data-dial=${key}
         label=${label} unit=${unit} .digits=${digits} .range=${rockRanges[key]} .value=${rock?.[key] ?? rockRanges[key][0]} .disabled=${!rock}
-        @slide=${(e: CustomEvent<number>) => this.alter({ [key]: e.detail })}></water-slider>`)}</div>`
+        @slide=${(e: CustomEvent<number>) => this.alter({ [key]: e.detail })}></water-slider>`)}
+        <rock-sound .sound=${rock?.sound ?? 'Off'} .disabled=${!rock} @sound-pick=${(e: CustomEvent<RockSound>) => this.alter({ sound: e.detail })}></rock-sound>
+        <water-slider label="Note" .digits=${0} lowest=${`${rock ? rockNote({ ...rock, note: 0 }) : ''}, from size`} .range=${[0, rockNotes, 1]} .value=${Math.min(rockNotes, rock?.note ?? 0)}
+          .disabled=${!rock || rock.sound === 'Off'} @slide=${(e: CustomEvent<number>) => this.alter({ note: e.detail })}></water-slider></div>`
   }
 
   protected override render() {
@@ -182,8 +199,7 @@ export class BouncerStudio extends SettingsPanel {
       </div>
       <stone-slab>
         <nav><div role="tablist" aria-label="Bouncer pages">${tab('rocks', 'Rocks')}${tab('cliffs', 'Cliffs & minerals')}</div>
-          <select aria-label="Ready sets of rocks" title="Ready sets of rocks. One takes the place of the rocks you have." @change=${this.arrange} ?disabled=${!!problem}><option value="" selected hidden>Sets</option>
-            ${rockSets.map(({ name, description }, i) => html`<option value=${i} title=${description}>${name}</option>`)}</select>
+          ${this.page === 'rocks' && rocks.length > 1 ? html`<button type="button" class="clear" @click=${this.clear}>Clear all</button>` : nothing}
           <maker-mark></maker-mark></nav>
         ${this.page === 'rocks' ? this.rocksPage(rocks)
           : html`<rock-formation-controls .settings=${s} .pins=${this.pins} compactSliders></rock-formation-controls>`}

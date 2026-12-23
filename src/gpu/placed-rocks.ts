@@ -17,7 +17,7 @@ export function placeRocks(poses: readonly RockPose[], land: Terrain) {
     const { vertices, indices } = rockMesh(pose.shape), matrix = transform(pose), count = vertices.length / 8
     const coords = new Float32Array(count * 3)
     for (let k = 0; k < count; k++) v.fromArray(vertices, k * 8).applyMatrix4(matrix).toArray(coords, k * 3)
-    const rock = rockReach(pose, coords)
+    const rock = rockReach(pose, coords, indices)
     // Only a rock that reaches the pool turns its waves. The map holds one
     // height a column, so a rock in the air would be a pillar in it.
     if (Math.min(...rock.under) < .05) terrain.addIndexed(coords, indices, 0, 0, indices.length)

@@ -3,6 +3,7 @@ import { watchMeter } from './ui/window-stack'
 import { handheldScreen, softwareAdapter, takeGraphics, takePipelines } from './gpu/first-device'
 import { appleMobile, mobileStart, type MobileStart } from './gpu/mobile-start'
 import { diveAudio } from './sim/dive-audio'
+import { rockStrikes } from './sim/rock-sound'
 import { Crossfader } from './sim/crossfader'
 import { FramePacer } from './sim/frame-pacing'
 import { FrameLog, type FrameSample } from './sim/benchmark'
@@ -143,6 +144,7 @@ export class Lab {
       settings,
       time: sim.time,
       impact: sim.forge.sound(settings, sim.time),
+      rocks: rockStrikes(settings, sim.time, stage.renderer?.rocksWet ?? [], riverFlow(settings) / 10.5),
       distance: camera.radius,
       listener: diveAudio(settings, camera.dive),
       area: needsArea(settings) ? areaResponse(settings, sim.terrain, camera.camera) : undefined,
@@ -1141,6 +1143,7 @@ export class Lab {
           this.crossfader,
           this.sim.forge.sound(audible, this.sim.time),
           diveAudio(audible, this.camera.dive),
+          rockStrikes(audible, this.sim.time, this.renderer?.rocksWet ?? [], riverFlow(audible) / 10.5),
         )
       if (now - this.report >= 400) {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {

@@ -8,17 +8,18 @@ import styles from './styles/rock-falls.css'
 import { VisibleMeter } from './visible-meter'
 
 export type RockPatch = Partial<Pick<Rock, 'x' | 'y' | 'size' | 'tilt'>>
-type Grip = 'move' | 'size' | 'tilt'
+type Grip = 'size' | 'tilt'
 type Edges = readonly (readonly [number, number])[]
 
-const lip = 14, slack = 6
+const lip = 14, slack = 6, closest = 1.5
+const mix = (a: number, b: number, f: number) => a + (b - a) * f
 const signs = {
-  move: 'M-11 0H11M0-11V11M-7.5-3.5-11 0-7.5 3.5M7.5-3.5 11 0 7.5 3.5M-3.5-7.5 0-11 3.5-7.5M-3.5 7.5 0 11 3.5 7.5',
   size: 'M-8-8 8 8M8 1V8H1M-8-1V-8H-1', tilt: 'M-9 4A10 10 0 0 1 9 4M9-3V4H2M-9-3V4H-2',
 }
 
-/** The whole of the falls from the front, to scale, with the placed rocks in
- * them. Drag a rock, its size or its tilt, or tap the falls for another.
+/** The falls from the front, to scale, with the placed rocks in them. It
+ * shows the stretch the rocks stand in, up to half again as large as the
+ * whole falls. Drag a rock, its size or its tilt, or tap the falls for another.
  * @fires rock-pick with the number of a rock
  * @fires rock-edit with the values to change on the picked rock, at most once a frame
  * @fires rock-add with the place in meters
@@ -53,9 +54,11 @@ export class RockFalls extends LitElement {
     const { width, height } = entry!.contentRect
     this.size = [Math.round(width), Math.round(height)]
   })
+  /** Lowest and highest meter in view. */
+  private view: readonly [number, number] = [0, RockFalls.top]
   private time = 40
   private last = 0
-  private drag: { grip: Grip; id: number; x: number; y: number; from: Rock } | undefined
+  private drag: { grip: Grip | 'move'; id: number; x: number; y: number; from: Rock; up: number } | undefined
   private tap: { id: number; x: number; y: number } | undefined
   private pending: RockPatch | undefined
   private frame = 0
@@ -88,17 +91,43 @@ export class RockFalls extends LitElement {
   }
 
   private get layout(): FallsLayout & { meter: number; middle: number } {
-    const [width, height] = this.size, scale = width < 510 ? .72 : 1
-    const pool = height - lip - (scale < 1 ? 20 : 30), meter = Math.max(1, Math.min((pool - 8) / 5.8, width / 7))
-    const low = this.edges[0]!, high = this.edges.at(-1)!, middle = (low[0] + low[1]) / 2
+    const [width, height] = this.size, scale = width < 510 ? .72 : 1, floor = height - lip - (scale < 1 ? 20 : 30)
+    const [bottom, top] = this.view, meter = Math.max(1, Math.min((floor - 8) / (top - bottom), width / 7 * closest))
+    const pool = floor + bottom * meter, low = this.edges[0]!, high = this.edges.at(-1)!, middle = (low[0] + low[1]) / 2
     const band = ([a, b]: readonly [number, number]) => [width / 2 + ((a + b) / 2 - middle) * meter, (b - a) / 2 * meter] as const
-    return { width, height, pool, meter, middle, scale, foot: band(low), head: band(high) }
+    const foot = band(low), at = band(high), up = pool / (RockFalls.top * meter)
+    // The painter wants the falls' sides at the top of the drawing.
+    return { width, height, pool, meter, middle, scale, foot, head: [mix(foot[0], at[0], up), Math.max(8, mix(foot[1], at[1], up))] }
+  }
+  /** Heights the rocks take up, with room above for the buttons and below
+   * for what the water does next. */
+  private get reach(): readonly [number, number] {
+    const ends = this.rocks.map(rock => {
+      const { tall, size } = this.place(rock), half = tall / size * rock.size
+      return [rock.y - half, rock.y + half] as const
+    })
+    return ends.length ? [Math.min(...ends.map(e => e[0])), Math.max(...ends.map(e => e[1]))] : [0, RockFalls.top]
+  }
+  /** Moves the view when a rock comes or goes, and otherwise only to keep
+   * every rock in it. A rock on its way never sees the falls jump. */
+  private look(afresh: boolean) {
+    const [low, high] = this.reach, whole = RockFalls.top
+    if (!this.rocks.length || !this.size[1]) this.view = [0, whole]
+    else if (afresh) {
+      const head = Math.min(.3, 58 / this.size[1]), bottom = low < 1.1 ? 0 : low - .7
+      const span = Math.min(whole, Math.max(whole / closest, (high + .2 - bottom) / (1 - head)))
+      const from = Math.min(bottom, whole - span)
+      this.view = [from, from + span]
+    } else {
+      const [bottom, top] = this.view
+      if (low < bottom + .1 || high > top - .05) this.view = [low < bottom + .1 ? Math.max(0, low - .3) : bottom, Math.min(whole, Math.max(top, high + .1))]
+    }
   }
   /** A point on the screen in the falls' meters, or nothing off the falls. */
   meters(clientX: number, clientY: number) {
     const box = this.getBoundingClientRect(), { width, height, pool, meter, middle } = this.layout
     const px = (clientX - box.left) / box.width * width, py = (clientY - box.top) / box.height * height
-    if (!meter || px < 0 || py < 0 || px > width || py > pool + 20) return
+    if (!meter || px < 0 || py < 0 || px > width || py > Math.min(height, pool + 20)) return
     const x = middle + (px - width / 2) / meter, y = Math.max(0, (pool - py) / meter)
     const at = Math.min(1, y / RockFalls.top) * (this.edges.length - 1), i = Math.min(this.edges.length - 2, Math.floor(at)), f = at - i
     const [left, right] = [0, 1].map(k => this.edges[i]![k as 0] * (1 - f) + this.edges[i + 1]![k as 0] * f) as [number, number]
@@ -133,15 +162,20 @@ export class RockFalls extends LitElement {
       this.painter = RockPainter.make(this.canvas)
       this.toggleAttribute('plain', !this.painter)
     }
-    const drawn = this.rocks.map((rock): DrawnRock => {
+    const drawn = this.rocks.map((rock, i): DrawnRock => {
       const { x, y, size, wide, tall } = this.place(rock)
-      return { shape: rock.shape, material: rock.material, tilt: rock.tilt, x, y, size, wide, tall }
+      return { shape: rock.shape, material: rock.material, tilt: rock.tilt, x, y, size, wide, tall, picked: i === this.pick && !this.still }
     })
     this.painter?.paint(this.layout, drawn, this.cliff,
       { time: this.time, flow: this.flow, breaks: this.breaks }, Math.min(2, devicePixelRatio || 1))
   }
+  protected override willUpdate(changed: PropertyValues) {
+    const before = changed.get('rocks') as readonly Rock[] | undefined
+    if (changed.has('size') || (changed.has('rocks') && before?.length !== this.rocks.length)) this.look(true)
+    else if (changed.has('rocks')) this.look(false)
+  }
   protected override updated(changed: PropertyValues<this>) {
-    if (!(changed.size === 1 && (changed.has('pick') || changed.has('ghost')))) this.paint()
+    if (!(changed.size === 1 && changed.has('ghost'))) this.paint()
   }
 
   private send(patch: RockPatch) {
@@ -152,6 +186,11 @@ export class RockFalls extends LitElement {
       this.pending = undefined
       if (next) emit(this, 'rock-edit', next)
     })
+  }
+  /** Meters above the pool at a point of the drawing. */
+  private height(y: number) {
+    const { pool, meter } = this.layout
+    return (pool - y) / meter
   }
   private point(event: PointerEvent) {
     const box = this.getBoundingClientRect(), [width, height] = this.size
@@ -171,7 +210,7 @@ export class RockFalls extends LitElement {
     }
     if (found !== this.pick) emit(this, 'rock-pick', found)
     this.renderRoot.querySelector<SVGElement>(`[data-rock="${found}"]`)?.focus({ preventScroll: true })
-    this.drag = { grip: grip ?? 'move', id: event.pointerId, ...at, from: rock }
+    this.drag = { grip: grip ?? 'move', id: event.pointerId, ...at, from: rock, up: this.height(at.y) - rock.y }
   }
   private readonly pull = (event: PointerEvent) => {
     const { drag, tap } = this, at = this.point(event)
@@ -179,7 +218,7 @@ export class RockFalls extends LitElement {
     if (drag?.id !== event.pointerId) return
     const { from, grip } = drag, { meter } = this.layout, c = this.place(from)
     if (grip === 'move') {
-      const { x, y } = fitRock({ ...from, x: from.x + (at.x - drag.x) / meter, y: from.y - (at.y - drag.y) / meter })
+      const { x, y } = fitRock({ ...from, x: from.x + (at.x - drag.x) / meter, y: this.height(at.y) - drag.up })
       this.send({ x, y })
     } else if (grip === 'size') {
       const more = Math.hypot(at.x - c.x, at.y - c.y) - Math.hypot(drag.x - c.x, drag.y - c.y)
@@ -216,24 +255,27 @@ export class RockFalls extends LitElement {
     this.send(Object.fromEntries(Object.keys(patch).map(key => [key, fitted[key as keyof RockPatch]])) as RockPatch)
   }
 
-  private grip(kind: Grip, x: number, y: number, r: number, label = '') {
-    const { width } = this.layout, w = label.length * (width < 510 ? 6.9 : 8.2) + r + 14, side = x + w > width - 4 ? -1 : 1, h = width < 510 ? 26 : 30
+  private grip(kind: Grip, x: number, y: number, r: number, side: 1 | -1, label: string) {
+    const { width } = this.layout, w = label.length * (width < 510 ? 6.9 : 8.2) + r + 14, h = width < 510 ? 26 : 30
     return svg`<g data-grip=${kind} transform=${`translate(${x.toFixed(1)} ${y.toFixed(1)})`}>
-      ${label ? svg`<rect class="tag" x=${side > 0 ? 0 : -w} y=${-h / 2} width=${w} height=${h} rx=${h / 2}/>
-        <text x=${side * (r + 8)} y="1" text-anchor=${side > 0 ? 'start' : 'end'}>${label}</text>` : nothing}
-      <circle class="reach" r="22"/><circle class="knob" r=${r}/><path transform=${`scale(${r / 20})`} d=${signs[kind]}/></g>`
+      <rect class="tag" x=${side > 0 ? 0 : -w} y=${-h / 2} width=${w} height=${h} rx=${h / 2}/>
+        <text x=${side * (r + 8)} y="1" text-anchor=${side > 0 ? 'start' : 'end'}>${label}</text>
+      <rect class="reach" x="-22" y=${kind === 'tilt' ? -26 : -18} width="44" height="44"/><circle class="knob" r=${r}/><path transform=${`scale(${r / 20})`} d=${signs[kind]}/></g>`
   }
+  /** Size and tilt stand beside the rock, never on it. */
   private handles(rock: Rock) {
-    const c = this.place(rock), { width, height, scale } = this.layout, r = scale < 1 ? 13 : 16, far = Math.max(30, c.size)
-    const keep = (n: number, high: number) => Math.min(high - r - 3, Math.max(r + 3, n))
-    const angle = (-52 + rock.tilt) * Math.PI / 180, reach = Math.max(far * 1.16, 44)
-    const tx = keep(c.x + Math.cos(angle) * reach, width), ty = keep(c.y + Math.sin(angle) * reach, height - lip)
-    const sx = keep(c.x + Math.max(c.wide * .86, 34), width), sy = keep(Math.max(c.y + c.tall * .8, c.y + 28, ty + 2 * r + 4), height - lip)
-    const ends = [-.3, .3].map(d => `${(c.x + Math.cos(angle + d) * reach).toFixed(1)} ${(c.y + Math.sin(angle + d) * reach).toFixed(1)}`)
-    return svg`<g class="grips"><path class="turn" d=${`M${ends[0]}A${reach} ${reach} 0 0 1 ${ends[1]}`}/>
-      ${this.grip('move', c.x, c.y, Math.max(11, Math.min(scale < 1 ? 16 : 20, c.size * .45)))}
-      ${this.grip('size', sx, sy, r, `Size ${rock.size.toFixed(2)} m`)}
-      ${this.grip('tilt', tx, ty, r, `Tilt ${rock.tilt}°`)}</g>`
+    const c = this.place(rock), { width, height, scale } = this.layout, r = scale < 1 ? 13 : 16, tag = scale < 1 ? 104 : 124
+    const others = this.rocks.filter(other => other !== rock).map(other => this.place(other))
+    const y = Math.min(height - lip - 2 * r - 8, Math.max(2 * r + 8, c.y))
+    // On the side with room, away from the other rocks when there is a choice.
+    const crowd = (side: 1 | -1) => {
+      const x = c.x + side * (c.wide + r + 9), [left, right] = side > 0 ? [x - r, x + tag] : [x - tag, x + r]
+      return (left < 4 || right > width - 4 ? 100 : 0) + others.filter(o => o.x + o.wide > left && o.x - o.wide < right && Math.abs(o.y - y) < o.tall + 2 * r + 5).length
+    }
+    const side = crowd(-1) < crowd(1) ? -1 : 1, x = Math.min(width - r - 3, Math.max(r + 3, c.x + side * (c.wide + r + 9)))
+    return svg`<g class="grips">
+      ${this.grip('tilt', x, y - r - 5, r, side, `Tilt ${rock.tilt}°`)}
+      ${this.grip('size', x, y + r + 5, r, side, `Size ${rock.size.toFixed(2)} m`)}</g>`
   }
   private stone(rock: Rock, i: number) {
     const c = this.place(rock), on = i === this.pick && !this.still
@@ -242,6 +284,7 @@ export class RockFalls extends LitElement {
       aria-label=${`Rock ${i + 1}, ${rock.shape}, ${rock.material.toLowerCase()}, ${rock.x.toFixed(2)} m across, ${rock.y.toFixed(2)} m up, size ${rock.size.toFixed(2)} m, tilt ${rock.tilt}°`}
       aria-description="Arrow keys move it, with Shift further. Plus and minus resize. Square brackets tilt. Delete removes it."
       @keydown=${this.press}>
+      ${on ? svg`<circle class="reach" cx=${c.x.toFixed(1)} cy=${c.y.toFixed(1)} r="22"/>` : nothing}
       <polygon class="body" style=${`--stone:${rockMaterials[rock.material].color}`} points=${points}/>
       ${on || this.still ? nothing : svg`<g class="badge" transform=${`translate(${c.x.toFixed(1)} ${(c.y + c.tall * .3).toFixed(1)})`}><circle r="11"/><text y="1" text-anchor="middle">${i + 1}</text></g>`}
     </g>`

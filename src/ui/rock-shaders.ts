@@ -89,7 +89,7 @@ void main(){
   gl_Position=vec4(p.x/uSize.x*2.-1.,1.-p.y/uSize.y*2.,-at.z*.3,1);
 }`
 export const rockFragment = `${head}in vec3 vAt,vNormal;in float vHeight;
-uniform vec4 uRock;uniform vec3 uColor;uniform float uGloss,uOffset;
+uniform vec4 uRock;uniform vec3 uColor;uniform float uGloss,uOffset,uPicked;
 layout(location=0) out vec4 color;layout(location=1) out vec4 facing;${noise}
 // Stone breaks in shallow scoops that meet in sharp ridges.
 float scoop(vec3 q){vec3 i=floor(q),f=q-i;float a=9.;
@@ -111,7 +111,7 @@ void main(){
   float ao=(.30+.70*crackle(ps))*(.50+.75*min(1.,scoop((ps+.09*(n3(ps*5.)-.5))*vec3(1.7,2.0,1.7)+3.)*1.6));
   vec3 r=uColor*mix(.45,1.35,t*.7+grain*.3)*(2.5*dif*vec3(1.,.97,.9)+(max(0.,n.y)*.5+.12)*vec3(.6,.85,1.)+.10)*ao;
   r+=mix(vec3(.86,.95,1.),uColor*3.,uGloss*.6)*shine*mix(.62,1.1,uGloss)+vec3(.42,.70,.82)*(rim*.34+sheen*.24*max(0.,n.y+.4));
-  color=vec4(sqrt(clamp(r,0.,1.)),1);facing=vec4(n.y*.5+.5,clamp(vHeight,-1.2,1.2)/2.4+.5,0,1);
+  color=vec4(sqrt(clamp(r,0.,1.)),1);facing=vec4(n.y*.5+.5,clamp(vHeight,-1.2,1.2)/2.4+.5,uPicked,1);
 }`
 
 export const rockSlots = 8
@@ -177,9 +177,11 @@ void main(){
   }
   for(int n=0;n<uCount;n++){vec4 r=uRocks[n];
     c*=mix(.45,1.,smoothstep(.75,1.35,length((p-r.xy)/r.zw-vec2(.10,.12))));}
-  vec4 s=texture(uStone,uv);
+  vec4 s=texture(uStone,uv),seen=vec4(0);
   if(s.a>0.){
     vec4 f=texture(uFacing,uv)/s.a;vec3 r=s.rgb/s.a;r*=r;
+    // The picked rock shows through the water, a little brighter than it is.
+    seen=vec4(r*1.7+vec3(.030,.040,.046),.85*f.z*s.a);
     float up=f.x*2.-1.,hgt=f.y*2.4-1.2,wet=uBreak*uFlow*smoothstep(span(p.y).y*1.1,span(p.y).y*.75,abs(p.x-span(p.y).x));
     float run=n2(vec2(p.x*.24/k+3.*n2(p*.03/k),p.y*.025/k-uTime*1.6)),runs=smoothstep(.60,.84,run+.16*max(0.,hgt)-.03);
     r=mix(r,vec3(.70,.88,.95),runs*.58*smoothstep(-1.1,.5,hgt)*wet);
@@ -207,6 +209,7 @@ void main(){
   c=mix(c,vec3(.80,.92,.96),uFlow*clamp(smoothstep(1.35,.3,abs(X))*exp(-max(0.,-yy)*.034)*smoothstep(38.,-4.,yy)*(roll*1.9-.18),0.,.94));
   float foam=smoothstep(1.4,.5,abs(X))*exp(-abs(yy-3.)*.085)*(n2(vec2(p.x*.13/k,yy*.34+uTime))+roll);
   c=mix(c,vec3(.97,1.,1.),uFlow*smoothstep(.50,1.0,foam)*.94);
+  c=mix(c,seen.rgb,seen.a);
   c=mix(c,still.rgb,still.a);
   color=vec4(finished(c,p,uSize.x,uDpr),1);
 }`
