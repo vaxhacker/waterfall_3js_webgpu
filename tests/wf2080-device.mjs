@@ -73,7 +73,7 @@ export async function checkWf2080(page) {
     assert.deepEqual(await tuned(), [], 'a double click does not stop what it started')
     await page.waitForTimeout(650)
     await button('Drone').click()
-    assert.deepEqual(await tuned(), [{ audioWf2080: 0 }])
+    assert.deepEqual(await tuned(), [{ audioWf2080: 0, audioMixWf2080Solo: 0 }])
     const put = volume => page.locator('#wf-test').evaluate(async (el, audioWf2080) => {
       el.settings = { ...el.settings, audioWf2080 }
       await el.updateComplete
@@ -88,11 +88,23 @@ export async function checkWf2080(page) {
     await page.waitForTimeout(650)
     await button('Drone').click()
     await button('Both').click()
-    assert.deepEqual(await tuned(), [{ audioWf2080: 0 }, { audioWf2080Sound: 2, audioWf2080: 40 }])
+    assert.deepEqual(await tuned(), [{ audioWf2080: 0, audioMixWf2080Solo: 0 }, { audioWf2080Sound: 2, audioWf2080: 40 }])
     // That volume is used once. A drag to zero afterwards ends it.
     await put(0)
     await button('Drone').click()
     assert.deepEqual(await tuned(), [{ audioWf2080Sound: 0, audioWf2080: 72 }])
+    // It joins a strip on Solo and leaves with its own Solo off, or every
+    // other strip would be silent once that one is released.
+    await page.locator('#wf-test').evaluate(el => { el.settings = { ...el.settings, audioWf2080: 0, audioMixDroneSolo: 1 } })
+    await button('Drone').click()
+    assert.equal((await tuned())[0].audioMixWf2080Solo, 1)
+    await page.waitForTimeout(650)
+    await button('Drone').click()
+    const left = await page.locator('#wf-test').evaluate(el => [el.settings.audioWf2080, el.settings.audioMixWf2080Solo])
+    assert.deepEqual([await tuned(), left], [[{ audioWf2080: 0, audioMixWf2080Solo: 0 }], [0, 0]])
+    await page.locator('#wf-test').evaluate(el => { el.settings = { ...el.settings, audioMixDroneSolo: 0 } })
+    await button('Drone').click()
+    assert.equal((await tuned())[0].audioWf2080, 72)
     // A press maps the sound on the strip, but the wheel never holds it.
     await rack.getByRole('slider', { name: 'Value · WF-2080 brightness', exact: true }).waitFor()
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 sound' }).waitFor()
