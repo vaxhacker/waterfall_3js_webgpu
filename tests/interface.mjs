@@ -11,8 +11,9 @@ import { exerciseMacros } from './scene-macros.mjs'
 import { checkMacroLooks } from './macro-looks.mjs'
 import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
-import { chromium } from 'playwright-core'
+import { runSideBySide } from './side-by-side.mjs'
 
+if (process.argv.includes('--background')) await import('./background.mjs')
 const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
@@ -118,15 +119,14 @@ const { outputFiles } = await build({
   write: false,
   target: 'es2022',
 })
-const browser = await chromium.launch({ channel: 'chrome', headless: true })
-try {
-  await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
-  await (await import('./audio-modules-device.mjs')).checkAudioModules(browser)
-  await (await import('./explorer.mjs')).checkExplorer(browser)
-  await (await import('./achievements-device.mjs')).checkAchievements(browser)
-  const jumps = await import('./setting-jumps.mjs')
-  await jumps.checkSettingJumps(browser)
-  await jumps.checkJumpCases(browser)
+// The page styles of the app, for everything after the inspector's own checks.
+const dress =
+  'body{--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123}'
+
+/** Gives a part of the suite its own page with the inspector on it. Unless it
+ * is `bare`, the page is as the inspector's own checks leave it, with the page
+ * styles and one pin. */
+const bench = (check, { bare = false } = {}) => async (browser) => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))
@@ -140,7 +140,34 @@ try {
     }),
   )
   await page.goto(origin)
+  if (!bare) await page.evaluate(() => localStorage.setItem('cascade.pins.v1', '["attackD"]'))
   await page.addScriptTag({ content: outputFiles[0].text })
+  if (!bare) await page.addStyleTag({ content: dress })
+  page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 5000)
+  await check(page, browser)
+  assert.deepEqual(errors, [])
+  await page.close()
+}
+
+async function sound(browser) {
+  await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
+  await (await import('./audio-modules-device.mjs')).checkAudioModules(browser)
+}
+
+async function explorer(browser) {
+  await (await import('./explorer.mjs')).checkExplorer(browser)
+}
+
+async function jumps(browser) {
+  await (await import('./achievements-device.mjs')).checkAchievements(browser)
+  const jumps = await import('./setting-jumps.mjs')
+  await jumps.checkSettingJumps(browser)
+  await jumps.checkJumpCases(browser)
+}
+
+const performanceStudies = bench(async (page, browser) => {
+  // As patient as Playwright is by itself.
+  page.setDefaultTimeout(30000)
   if (process.argv.includes('--color-performance')) {
     const { profileColor } = await import('./color-performance.mjs')
     await profileColor(page)
@@ -150,7 +177,9 @@ try {
     console.log('Chrome', browser.version())
     await profileInterface(page)
   }
-  page.setDefaultTimeout(process.argv.includes('--background') ? 25000 : 5000)
+}, { bare: true })
+
+const panel = bench(async (page, browser) => {
   const inspector = page.locator('flow-inspector')
   await (await import('./active-strips.mjs')).checkActiveStrips(page)
   await (await import('./lfo-device.mjs')).checkLfoStudio(page)
@@ -318,10 +347,7 @@ try {
   assert.equal(await find.inputValue(), '')
   await button('Quick').click()
   await mkdir('.cache', { recursive: true })
-  await page.addStyleTag({
-    content:
-      'body{--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123}',
-  })
+  await page.addStyleTag({ content: dress })
   await inspector.screenshot({ path: '.cache/quick.png' })
   assert.ok(
     await inspector.evaluate((panel) =>
@@ -330,6 +356,9 @@ try {
       ),
     ),
   )
+}, { bare: true })
+
+const glass = bench(async (page, browser) => {
   await (await import('./light-panel.mjs')).checkLightPanel(page)
   await (await import('./beam-device.mjs')).checkBeam(page, browser, outputFiles[0].text)
   await (await import('./infinity-device.mjs')).checkInfinity(page)
@@ -338,6 +367,9 @@ try {
   await (await import('./blkhole-browser.mjs')).checkHole(page)
   await (await import('./face-picker.mjs')).checkFacePicker(page)
   await (await import('./rack-ui.mjs')).checkRack(page)
+})
+
+const instruments = bench(async (page) => {
   await (await import('./analog-ui.mjs')).checkAnalogUI(page)
   await (await import('./reverb-device.mjs')).checkReverbDevice(page)
   await (await import('./return-devices.mjs')).checkReturnDevices(page)
@@ -350,9 +382,15 @@ try {
   await (await import('./rainmaker-device.mjs')).checkRainmaker(page)
   await (await import('./sankyoku-device.mjs')).checkSankyoku(page)
   await (await import('./pan-ford-device.mjs')).checkPanFord(page)
+})
+
+const tapes = bench(async (page) => {
   await (await import('./brin-device.mjs')).checkBrin(page)
   await (await import('./scripture-device.mjs')).checkScripture(page)
   await (await import('./apollo-device.mjs')).checkApollo(page)
+})
+
+const city = bench(async (page, browser) => {
   await (await import('./city-device.mjs')).checkCity(page)
   await (await import('./wf2080-device.mjs')).checkWf2080(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
@@ -360,23 +398,38 @@ try {
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
+})
+
+const weather = bench(async (page, browser) => {
   await (await import('./forecast-device.mjs')).checkForecast(page, browser, outputFiles[0].text)
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./scene-glass-device.mjs')).checkSceneGlass(page)
   await (await import('./console-parts-device.mjs')).checkConsoleParts(page)
+})
+
+const sky = bench(async (page, browser) => {
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
   await (await import('./maker-plate-device.mjs')).checkMakerPlate(await browser.newContext())
+})
+
+const moon = bench(async (page) => {
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
+})
+
+const designer = bench(async (page, browser) => {
   await (await import('./encascada-motion.mjs')).checkDiagramsInMotion(browser, outputFiles[0].text)
   await (await import('./designer-device.mjs')).checkDesigner(page)
   await (await import('./menu-activity.mjs')).checkMenuActivity(page)
   await (await import('./spectra-device.mjs')).checkSpectra(page)
   await (await import('./skybox-device.mjs')).checkSkyboxDevice(page)
   await (await import('./aviary-device.mjs')).checkAviary(page)
+})
+
+const voices = bench(async (page) => {
   await (await import('./mushikago-device.mjs')).checkMushikago(page)
   await (await import('./field-recorder-device.mjs')).checkFieldRecorder(page)
   await (await import('./grain-device.mjs')).checkGrainDevice(page)
@@ -386,6 +439,9 @@ try {
   await (await import('./drone-device.mjs')).checkDrone(page)
   await (await import('./choir-device.mjs')).checkChoir(page)
   await (await import('./bells-device.mjs')).checkBells(page)
+})
+
+const halls = bench(async (page) => {
   await (await import('./falls-device.mjs')).checkFalls(page)
   await (await import('./fire-device.mjs')).checkFire(page)
   await (await import('./saver-device.mjs')).checkSaver(page)
@@ -394,14 +450,26 @@ try {
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
   await (await import('./flood-device.mjs')).checkFlood(page)
   await (await import('./wrlds-device.mjs')).checkWrlds(page)
+})
+
+const river = bench(async (page) => {
   await (await import('./river-device.mjs')).checkRiver(page)
   await (await import('./icicle-device.mjs')).checkIcicle(page)
   await (await import('./spheres-device.mjs')).checkSpheres(page)
+})
+
+const foam = bench(async (page) => {
   await (await import('./foam-device.mjs')).checkFoam(page)
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)
+})
+
+async function boulder(browser) {
   await (await import('./boulder-device.mjs')).checkBoulder(browser)
+}
+
+const dryft = bench(async (page, browser) => {
   const { checkBrassGauge, checkDryft } = await import('./dryft-device.mjs')
   await checkBrassGauge(page)
   await checkDryft(page)
@@ -410,6 +478,9 @@ try {
   await (await import('./post-device.mjs')).checkPost(page)
   await (await import('./flood-panel.mjs')).checkFloodPanel(page)
   await (await import('./palace-panel.mjs')).checkPalacePanel(page)
+})
+
+const darkroom = bench(async (page) => {
   await (await import('./darkroom-device.mjs')).checkDarkroom(page)
   await (await import('./lens-device.mjs')).checkLens(page)
   await (await import('./bash-device.mjs')).checkBashDevice(page)
@@ -419,15 +490,28 @@ try {
   await (await import('./break-device.mjs')).checkBreakDevice(page)
   await checkTapePanel(page)
   await (await import('./pressure-panel.mjs')).checkFlightPressure(page)
+})
+
+const macros = bench(async (page) => {
+  const inspector = page.locator('flow-inspector')
   await checkParameterHints(page, inspector)
   await exerciseMacros(inspector)
   await checkMacroLooks(page)
   await checkProbeHold(page)
   await (await import('./probe-browser.mjs')).checkProbeControls(page)
+})
+
+const color = bench(async (page, browser) => {
   await checkColorConsole(page)
   await (await import('./color-journeys.mjs')).checkColorTouch(browser, outputFiles[0].text)
   await checkEqPanel(page)
-  const result = await page.evaluate(async () => {
+})
+
+let result
+const settings = bench(async (page) => {
+  const inspector = page.locator('flow-inspector')
+  const button = (name) => inspector.getByRole('button', { name, exact: true })
+  result = await page.evaluate(async () => {
     const seen = new Set(),
       mapped = new Set(),
       labels = new Set()
@@ -1130,25 +1214,6 @@ try {
       labels: labels.size,
     }
   })
-  const { locations } = result
-  delete result.locations
-  if (process.argv.includes('--write-paths')) {
-    const groups = {}
-    const others = []
-    for (const [key, [path, ...more]] of Object.entries(locations)) {
-      groups[path] ??= []
-      groups[path].push(key)
-      if (more.length) others.push(`  ${JSON.stringify(key)}: ${JSON.stringify(more)},`)
-    }
-    const data = Object.entries(groups)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([path, keys]) => `  ${JSON.stringify(path)}: ${JSON.stringify(keys.join(' '))},`)
-      .join('\n')
-    await writeFile(
-      'src/ui/setting-locations.ts',
-      `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const otherLocations:Record<string,string[]>={\n${others.sort().join('\n')}\n}\n`,
-    )
-  }
   const { issues, hints, missing, missingRoutes } = result
   assert.deepEqual({ issues, empty: hints.empty, missing, missingRoutes }, {
     issues: [], empty: [], missing: [], missingRoutes: [],
@@ -1187,6 +1252,9 @@ try {
   assert.equal(await inspector.getByRole('button', { name: 'Glitch & bash' }).count(), 0)
   assert.equal(await inspector.getByRole('button', { name: 'Bash image' }).count(), 0)
   await (await import('./settings-elements.mjs')).checkSettingsElements(page)
+})
+
+const equations = bench(async (page) => {
   const bg = (await readFile('public/preview.webp')).toString('base64')
   await page.addStyleTag({
     content: `body{margin:0;--tint:194 44%;--aqua:#62eed8;--blur:21px;--radius:15px;--opacity:.76;--sheen:.14;--rim:.19;background:#123 url(data:image/webp;base64,${bg}) center/cover fixed}
@@ -1206,6 +1274,7 @@ try {
     Object.assign(panel, { settings: base, base, paused: true, time: 9.999, particles: 10, skips: 1 })
     document.body.replaceChildren(panel)
   })
+  const chooser = (label) => page.getByLabel(label, { exact: true })
   const math = page.locator('live-math')
   const tab = (name) => math.getByRole('tab', { name, exact: true })
   assert.equal(await math.locator('dt').count(), 6)
@@ -1748,8 +1817,34 @@ try {
   assert.deepEqual(overflow, [])
   await slides.evaluate((el) => el.remove())
   console.log('Stable equation layouts, responsive library and transition controls passed')
-  assert.deepEqual(errors, [])
-  console.log('Lit controls passed', result)
-} finally {
-  await browser.close()
+})
+
+// These listen to sound as it plays or measure time, so they run alone.
+await runSideBySide({ sound })
+if (process.argv.some((flag) => ['--color-performance', '--ui-performance'].includes(flag)))
+  await runSideBySide({ performanceStudies })
+// The longest first, so that the short ones fill the gaps at the end.
+await runSideBySide({
+  explorer, jumps, panel, glass, instruments, tapes, city, weather, sky, moon, designer, voices, halls, river, foam,
+  boulder, dryft, darkroom, macros, color, settings, equations,
+})
+const { locations } = result
+delete result.locations
+if (process.argv.includes('--write-paths')) {
+  const groups = {}
+  const others = []
+  for (const [key, [path, ...more]] of Object.entries(locations)) {
+    groups[path] ??= []
+    groups[path].push(key)
+    if (more.length) others.push(`  ${JSON.stringify(key)}: ${JSON.stringify(more)},`)
+  }
+  const data = Object.entries(groups)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([path, keys]) => `  ${JSON.stringify(path)}: ${JSON.stringify(keys.join(' '))},`)
+    .join('\n')
+  await writeFile(
+    'src/ui/setting-locations.ts',
+    `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const otherLocations:Record<string,string[]>={\n${others.sort().join('\n')}\n}\n`,
+  )
 }
+console.log('Lit controls passed', result)
