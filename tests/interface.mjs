@@ -120,6 +120,7 @@ const { outputFiles } = await build({
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
+  await (await import('./audio-modules-device.mjs')).checkAudioModules(browser)
   await (await import('./explorer.mjs')).checkExplorer(browser)
   await (await import('./achievements-device.mjs')).checkAchievements(browser)
   const jumps = await import('./setting-jumps.mjs')
