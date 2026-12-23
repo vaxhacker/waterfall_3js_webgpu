@@ -28,6 +28,7 @@ import { SettingFeed } from './setting-feed'
 import { findSettings, known, settingsTagged } from './setting-finder'
 import type { SettingList } from './setting-list'
 import type { SettingMarks } from './setting-marks'
+import { jumpTo } from './setting-place'
 import type { SettingChange } from './setting-row'
 import { cleanTag, TagController, tagLength, type TagMap } from './setting-tags'
 import { byPlace } from './setting-tree'
@@ -139,8 +140,8 @@ export class SettingsExplorer extends SettingsPanel {
   })
 
   private readonly tagged = new TagController(this)
-  private readonly beside = new ControlMarks(this, (field, label) => html`<setting-marks .field=${field} .label=${label}
-    .tags=${this.tagged.tags.of(field)} .was=${this.changes.get(field)?.was} .path=${pathFor(field)}></setting-marks>`)
+  private readonly beside = new ControlMarks(this, (field, label) => html`<setting-marks .scene=${this.base} .field=${field} .label=${label}
+    .tags=${this.tagged.tags.of(field)} .was=${this.changes.get(field)?.was}></setting-marks>`)
   private changes: ReadonlyMap<Field, SettingChange> = new Map()
   private structure: readonly string[] = []
   /** How many of the changes are in each folder. */
@@ -462,7 +463,7 @@ export class SettingsExplorer extends SettingsPanel {
   private readonly chooseRow = async ({ detail: id }: CustomEvent<string>) => {
     const node = trailTo(this.nodes, id).at(-1)
     if (node?.id !== id) return
-    if (node.unused) return void emit(this, 'open-mixer', node.unused)
+    if (node.unused) return void jumpTo(this, node.unused)
     this.go(id)
     this.scoped = !node.field
     await this.updateComplete
@@ -643,6 +644,14 @@ export class SettingsExplorer extends SettingsPanel {
     // While searching, the only number is that of the matches.
     return folder && !unused && !isBranch(id) && !this.searching ? html`<folder-brief .feed=${this.feed} .folder=${folder.id}></folder-brief>` : undefined
   }
+  // Beside the setting, or on the row whose control is not open under it.
+  private readonly jump = ({ field, label }: ExplorerNode) =>
+    field && html`<setting-jump look="compact" .scene=${this.base} unreached .field=${field} .label=${label}></setting-jump>`
+  private readonly jumpRow = ({ detail: id }: CustomEvent<string>) => {
+    const node = trailTo(this.nodes, id).at(-1)
+    const field = node?.field ?? node?.unused
+    if (node?.id === id && field) jumpTo(this, field)
+  }
   private navigation() {
     const { nodes } = this
     const place = this.trail.at(-1)
@@ -657,7 +666,7 @@ export class SettingsExplorer extends SettingsPanel {
         : one && (place?.id === branches.changed || place?.id === branches.tags) ? html`<div class="note">${this.heading(fieldsIn(place))}</div>` : nothing}
       <div class="scroll" @focusin=${this.follow} @click=${this.follow}>
         ${nodes.length ? html`<tree-view label="Settings" ?picks=${!one} .nodes=${nodes} .expanded=${this.open} .selected=${this.searching && !this.scoped ? '' : this.current}
-          .symbol=${nodeIcon} .detail=${this.detail} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
+          .symbol=${nodeIcon} .detail=${this.detail} .action=${this.jump} @act-node=${this.jumpRow} @toggle-node=${this.openRow} @choose-node=${this.chooseRow}>
           ${repeat(this.bodies, ({ id }) => id, (node) => this.body(node))}
         </tree-view>` : html`<small>Nothing to show in the folders.</small>`}
       </div>
