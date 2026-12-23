@@ -412,10 +412,10 @@ function register(kernel: typeof wfKernel, name: string) {
           arrivals++
         } else if ('sound' in data) {
           this.next = undefined
+          this.score.length = 0
           if (data.sound === this.sound) return deck?.update(data.frame, data.notes)
           this.next = data
           this.hurried = currentTime < this.free
-          this.score.length = 0
         } else if ('frame' in data) {
           // A dial leaves the chords in the queue alone.
           if (this.next) this.next.frame = data.frame
