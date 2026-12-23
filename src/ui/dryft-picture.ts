@@ -53,6 +53,8 @@ export class DryftPicture extends LitElement {
     this.size = { width: box.width, height: box.height }
     this.frame()
     this.place()
+    // A paused scene draws again only when it is asked.
+    this.renderRoot.querySelector<LitElement>('particle-chamber')?.requestUpdate()
   })
 
   constructor() {
@@ -74,8 +76,8 @@ export class DryftPicture extends LitElement {
   private frame() {
     const { camera } = this, { width, height } = this.size, middle = -1, room = Math.max(6.4, 11.5 * height / width)
     camera.aspect = width / height
-    camera.position.set(middle, room / 2 + 1.4, 4 + room / 2 / Math.tan(camera.fov / 2 * Math.PI / 180))
-    camera.lookAt(middle, room / 2 - .7, 1)
+    camera.position.set(middle, room / 2 + .8, 4 + room / 2 / Math.tan(camera.fov / 2 * Math.PI / 180))
+    camera.lookAt(middle, room / 2 - 1.3, 1)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
   }

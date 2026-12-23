@@ -43,6 +43,9 @@ export class ChamberAir {
   get settings() { return this.source().settings }
   get seconds() { return this.source().seconds }
 
+  /** A fire that is switched on and was put out by water. */
+  get doused() { return this.settings.fire && !!this.source().quench?.out }
+
   sync() {
     const now = this.source(), was = this.at
     if (was && was.live === now.live && was.seconds === now.seconds && was.quench?.out === now.quench?.out) return this

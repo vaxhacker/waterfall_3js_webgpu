@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { assignable, editMapping, liveSettings } from './src/sim/modulation'
       export { macros, makeTarget } from './src/sim/macros'
       export { ChamberAir, mistClimb, mistTravel } from './src/ui/dryft-air'
+      export { grains, mote } from './src/ui/particle-motion'
       export { readGuides } from './src/ui/dryft-guides'
       export { desk, findView, parts } from './src/ui/dryft-desk'
       export { inPicture, fitCrop, pictureAspect, wholeScene } from './src/sim/scene-crop'
@@ -419,3 +420,37 @@ if (process.env.CASCADE_DAWN) {
     }
   })
 }
+
+test('the chamber answers every setting of every layer, over the whole range', () => {
+  const air = { site: { x: -.7, z: -1, half: 2 } }
+  const scene = { ...defaults, fire: true, wind: 1, emberBurst: 1, flyBlink: 1, moteTurbulence: .3 }
+  const drawn = (id, patch) => JSON.stringify(Array.from({ length: 40 }, (_, i) => m.mote(id, i, { ...scene, ...patch }, 7.3, air)))
+  for (const { id, pages } of m.desk) for (const key of new Set(pages.flatMap(page => page.keys))) {
+    // A hue ends where it starts.
+    const [, min, top] = m.controls[key], max = key.endsWith('Hue') ? top / 2 : top
+    assert.notEqual(drawn(id, { [key]: min }), drawn(id, { [key]: max }), `${id} ignores ${key}`)
+  }
+  // A brighter setting always looks brighter, up to the top.
+  const glow = (id, patch) => Array.from({ length: 200 }, (_, i) => m.mote(id, i, { ...scene, ...patch }, 7.3, air).glow).reduce((a, b) => a + b)
+  for (const [id, key] of [['embers', 'emberGlow'], ['flies', 'flyGlow'], ['pollen', 'pollenLight'], ['glitter', 'glitterGain'], ['ash', 'ashLight'], ['fireAsh', 'ashLight']]) {
+    const max = m.controls[key][2], steps = [0, .25, .5, .75, 1].map(part => glow(id, { [key]: max * part }))
+    assert.ok(steps.every((value, i) => !i || value > steps[i - 1]), `${key}: ${steps}`)
+  }
+  const amounts = [0, 1, 60, 200, 201, 800, 1600, 4000].map(m.grains)
+  assert.ok(amounts.every((value, i) => !i || value >= amounts[i - 1]) && amounts.at(-1) > amounts.at(-2) && amounts.at(-2) > amounts.at(-3))
+})
+
+test('chamber grains fade out before they cross to the other side', () => {
+  const air = { site: { x: 0, z: 0, half: 1 } }, s = { ...defaults, wind: 4, moteTurbulence: 0, ashFlutter: 0 }
+  for (const id of ['ash', 'pollen']) for (let i = 0; i < 60; i++) for (let t = 0; t < 12; t += .05) {
+    const a = m.mote(id, i, s, t, air), b = m.mote(id, i, s, t + .05, air)
+    if (Math.abs(a.x - b.x) > 6) assert.ok(a.glow < .35 && b.glow < .35, `${id} ${i} jumps at ${a.glow}, ${b.glow}`)
+  }
+})
+
+test('longer ember trails draw longer streaks', () => {
+  const air = { site: { x: 0, z: 0, half: 1 } }
+  const streak = emberTrail => { const { x, y, z, tail } = m.mote('embers', 3, { ...defaults, fire: true, emberTrail }, 5, air); return Math.hypot(x - tail.x, y - tail.y, z - tail.z) }
+  assert.equal(streak(0), 0)
+  assert.ok(streak(.5) > 0 && streak(1) > streak(.5) && streak(6) >= streak(1))
+})

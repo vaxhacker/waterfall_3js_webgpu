@@ -134,12 +134,24 @@ export class DryftStudio extends SettingsPanel {
     else emit(this, instrumentFor(field) ? 'open-apps' : 'open-section', field)
   }
 
-  /** Embers and their ash rise from the campfire. Asking for them lights it. */
+  /** The amounts before a drag that lit the fire. */
+  private unlit: Pick<Settings, 'cinders' | 'fireAsh'> | undefined
+  private readonly settled = () => { this.unlit = undefined }
+  /** Embers and their ash rise from the campfire. Asking for them lights it,
+   * and taking the same drag back puts it out. A reset or a preset sends more
+   * than the one amount and is left alone. */
   private readonly light = (event: CustomEvent<Partial<Settings>>) => {
-    const { cinders = 0, fireAsh = 0 } = event.detail, s = this.settings
-    if (s.fire || 'fire' in event.detail || !(cinders > s.cinders || fireAsh > s.fireAsh)) return
+    const [key, more] = Object.keys(event.detail), s = this.settings
+    if (more || (key !== 'cinders' && key !== 'fireAsh')) return
+    const amount = event.detail[key]!, back = this.unlit?.[key] === amount
+    if (s.fire && !back) {
+      if (amount > s[key] && this.air.doused) emit(this, 'hearth-action', 'relight')
+      return
+    }
+    if (!s.fire && amount <= s[key]) return
+    this.unlit = s.fire ? undefined : { cinders: s.cinders, fireAsh: s.fireAsh }
     event.stopPropagation()
-    emit(this, 'tune', { ...event.detail, fire: true })
+    emit(this, 'tune', { ...event.detail, fire: !s.fire })
   }
 
   private why({ state, cause, live }: LayerReading) {
@@ -189,7 +201,7 @@ export class DryftStudio extends SettingsPanel {
     this.drawn = air.revision
     const total = readings.reduce((sum, item) => sum + item.live, 0), set = readings.reduce((sum, item) => sum + item.configured, 0)
     const hue = view.at === 'layer' ? deskLayer(view.layer).hue : '#d4adff'
-    return html`<article aria-label="DRYFT" @tune=${this.light} ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
+    return html`<article aria-label="DRYFT" @tune=${this.light} @pointerdown=${this.settled} @pointerup=${this.settled} ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
       @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
       @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
       <div class="rim"><dryft-picture .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}
