@@ -69,12 +69,15 @@ export abstract class SimulationPanel extends SettingsPanel {
     floodMonitor: { attribute: false },
     mix: { attribute: false },
     paused: { type: Boolean },
+    ready: { type: Boolean },
   }
   /** Authored values, for editors that must not follow automation. */
   declare base?: Settings
   declare floodMonitor?: FloodMonitor
   /** The open A/B mix. Only Explorer has a folder for it. */
   declare mix?: Crossfader | undefined
+  /** The scene is on screen, so a mix can start. */
+  declare ready?: boolean
   declare paused: boolean
 
   private bank(spec: ParameterBankSpec, content: unknown = nothing) {
@@ -221,7 +224,7 @@ export abstract class SimulationPanel extends SettingsPanel {
       { body: (p) => html`${p.control('model')}${p.control('trace')}${p.control('aa')}${p.control('ao')}` },
     ],
     // The controls of an A/B mix are not scene settings.
-    Mix: [{ body: (p) => html`<mix-controls .mix=${p.mix}></mix-controls>` }],
+    Mix: [{ body: (p) => html`<mix-controls .mix=${p.mix} .ready=${p.ready}></mix-controls>` }],
   }
 }
 

@@ -288,6 +288,8 @@ export async function checkExplorerMix(page) {
     return was
   })
   await x.waitFor()
+  // The tree draws only the rows in view. Folders left open push this one out.
+  await x.evaluate((el) => { el.open = new Set() })
   const scene = await app.evaluate((el) => JSON.stringify(el.editable))
 
   // Without a mix the folder says so, and still has its settings.
@@ -302,10 +304,28 @@ export async function checkExplorerMix(page) {
   }
   await twelve()
   assert.equal(await app.evaluate((el) => JSON.stringify(el.editable)), scene, 'looking edits nothing')
+  // Like the button in the toolbar, Start waits for the first picture.
+  const ready = (on) => app.evaluate((el, on) => {
+    Object.defineProperty(el.lab, 'ready', on ? { value: true, writable: true } : { get: () => false, set() {}, configurable: true })
+    el.requestUpdate()
+  }, on)
+  await ready(false)
+  await app.locator('.mix-launch:disabled').waitFor()
+  assert.equal(await button('Start A/B mix').isDisabled(), true)
+  await ready(true)
   await button('Start A/B mix').click()
   await panel.waitFor()
   await mine('Scene crossfader').waitFor()
   await twelve()
+
+  // Escape in the scene library leads back to the button that opened it.
+  for (const side of ['A', 'B']) {
+    await x.locator('mix-controls').getByRole('button', { name: `Choose scene ${side}` }).press('Enter')
+    await page.locator('preset-browser').waitFor()
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('cascade-lab').popup)
+    assert.match(await focused(page) ?? '', new RegExp(`^Choose scene ${side}`), `the keyboard is back at ${side}`)
+  }
 
   // The fader, with the keyboard and with a real drag from each side.
   await mine('Scene crossfader').press('Shift+ArrowRight')
