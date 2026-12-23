@@ -568,6 +568,37 @@ test('inverted rolled camera still picks its target and motion eases to rest', (
   assert.equal(camera.advance(0.01, profile, keys), false)
 })
 
+test('a touch while a scene opens never makes the picture jump', () => {
+  const keys = new Set()
+  let glides = 0
+  for (const [i, { name }] of presets.entries()) {
+    const scene = preset(i)
+    if (!scene.intro) continue
+    glides++
+    for (const seconds of [0.5, 1, 2]) {
+      const camera = new CameraRig()
+      camera.frame(scene)
+      const step = () => {
+        camera.advance(1 / 60, scene, keys)
+        camera.update(16 / 9, scene.fov, 0, scene)
+      }
+      for (let t = 0; t < 60 * seconds; t++) step()
+      camera.orbitBy(1, 0)
+      let worst = 0
+      for (let t = 0; t < 60; t++) {
+        // Follow what is 120 m away in the middle of a 1280 x 720 picture.
+        const eye = camera.camera.position
+        const far = new Vector3(0, 0, 0.5).applyMatrix4(camera.inverse).sub(eye).setLength(120).add(eye)
+        step()
+        far.applyMatrix4(camera.vp)
+        worst = Math.max(worst, Math.hypot(far.x * 640, far.y * 360))
+      }
+      assert.ok(worst < 6, `${name}: ${worst.toFixed(1)} px in one frame, ${seconds} s after opening`)
+    }
+  }
+  assert.ok(glides > 100)
+})
+
 test('the stick only targets a lit campfire and never switches it on', () => {
   const sim = new Simulation()
   const { hearth } = sim
