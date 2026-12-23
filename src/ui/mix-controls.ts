@@ -10,22 +10,9 @@ import './mix-transport'
 import styles from './styles/mix-controls.css'
 import layout from './styles/mix-layout.css'
 
-/** What people call the controls here, for a search. */
-const names = ['A/B fader', 'Scene crossfader', 'Scene A', 'Scene B', 'Sweep', 'Loop pattern', 'Loop range', 'Time per pass',
-  'Loop delay', 'Fader glide', 'Morph style', 'Blend', 'Soft morph', 'Cascade morph', 'Match', 'Through water', 'Material zones',
-  'Morph shape', 'Match controls', 'Swap scenes', 'Capture to A', 'Capture to B']
-const words = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-/** The controls of an A/B mix that a search names, or all of them for “A/B”. */
-export function findMixControls(query: string): readonly string[] {
-  const asked = words(query)
-  const joined = asked.join(' ')
-  if (joined.length < 2) return []
-  if (['ab', 'a b', 'a b mix', 'ab mix', 'mix'].includes(joined)) return names
-  return names.filter((name) => {
-    const own = words(name)
-    return asked.every((word) => own.some((part) => part.startsWith(word)))
-  })
-}
+const names = /^(a ?b( mix)?|mix|crossfader|sweep|loop)$/
+/** Whether a search asks for the A/B mix. */
+export const namesMix = (query: string) => names.test(query.toLowerCase().replace(/[^a-z]+/g, ' ').trim())
 
 /** The controls of the open A/B mix together, or a way to start one.
  *
@@ -84,9 +71,7 @@ export class MixControls extends MixPart {
     const { mix } = this
     if (!mix)
       return html`<p>No A/B mix is open.</p>
-        <button class="start" @click=${() => emit(this, 'start-mix', null)}>Start A/B mix</button>
-        <small>Once it is open, this folder has the two scenes, the A/B fader with Sweep, Loop and Swap, the loop pattern, range,
-          time per pass and delay, and the blend with its glide, shape and Capture.</small>`
+        <button class="start" @click=${() => emit(this, 'start-mix', null)}>Start A/B mix</button>`
     return html`<section aria-label="A/B mix controls">
         <mix-scene side="A" .mix=${mix}></mix-scene>
         <mix-fader .mix=${mix}></mix-fader>

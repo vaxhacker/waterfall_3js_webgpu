@@ -19,7 +19,7 @@ const { outputFiles } = await build({
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
       export { simulationPieces } from './src/ui/simulation-folders'
-      export { findMixControls } from './src/ui/mix-controls'
+      export { namesMix } from './src/ui/mix-controls'
       export { mixerAddress } from './src/ui/mixer-address'
       export { settingLocations } from './src/ui/setting-locations'
       export { folderTrail, placeOf, SettingTree } from './src/ui/setting-tree'
@@ -236,12 +236,9 @@ test('the A/B folder has the controls of the mix besides its settings', () => {
   assert.deepEqual([row.id, row.label], ['A/B#', 'Mix controls'])
 })
 
-test('a search knows the mix controls by name', () => {
-  assert.deepEqual(m.findMixControls('glide'), ['Fader glide'])
-  assert.deepEqual(m.findMixControls('Loop'), ['Loop pattern', 'Loop range', 'Loop delay'])
-  assert.deepEqual(m.findMixControls('crossfader'), ['Scene crossfader'])
-  assert.ok(m.findMixControls('A/B').length > 15)
-  for (const query of ['', 'a', 'flow', 'whirlpool', 'glide speed']) assert.deepEqual(m.findMixControls(query), [], query)
+test('only a search for the mix finds it', () => {
+  for (const query of ['A/B', 'ab', 'a/b mix', 'Mix', 'crossfader', 'sweep', ' Loop ']) assert.ok(m.namesMix(query), query)
+  for (const query of ['', 'a', 'flow', 'water', 'scene', 'material', 'time', 'loop range', 'mixer']) assert.ok(!m.namesMix(query), query)
   const nodes = new m.ExplorerTree().nodes(explore({ ...defaults }))
   assert.deepEqual(m.pruned(nodes, new Set(), defaults, 'A/B').map(({ id, count }) => [id, count]), [['A/B', undefined]])
 })

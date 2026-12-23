@@ -383,11 +383,10 @@ export async function checkExplorerMix(page) {
   await staysInUse(page, { app, x, mine, button, mix })
   await drawsWhatMoves(page, { app, x, mine, theirs, mix })
 
-  // The search names the controls and lands on their folder.
-  for (const [query, label] of [['glide', 'A/B mix · Fader glide'], ['loop', 'A/B mix · Loop pattern, Loop range, Loop delay'],
-    ['crossfader', 'A/B mix · Scene crossfader'], ['a/b', 'A/B mix controls']]) {
+  // A search for the mix leads to its folder. Others don't bring it up.
+  const found = x.getByRole('button', { name: 'A/B mix controls', exact: true })
+  for (const query of ['a/b', 'crossfader', 'loop']) {
     await search.fill(query)
-    const found = x.getByRole('button', { name: label, exact: true })
     await found.waitFor()
     assert.equal(await folder.count(), 1, `${query} keeps the folder in the tree`)
     await found.click()
@@ -395,16 +394,18 @@ export async function checkExplorerMix(page) {
     assert.equal(await search.inputValue(), '')
     assert.equal(await x.evaluate((el) => el.current), 'A/B')
   }
-  await search.fill('whirlpool')
-  await x.locator('.settings setting-row').first().waitFor()
-  assert.equal(await x.locator('.settings').getByRole('button', { name: /^A\/B mix/ }).count(), 0)
+  for (const query of ['whirlpool', 'water']) {
+    await search.fill(query)
+    await x.locator('.settings setting-row').first().waitFor()
+    assert.equal(await found.count(), 0, query)
+  }
   await search.fill('')
 
   // In one column the controls open under a row of their own.
   await page.setViewportSize({ width: 390, height: 844 })
   await x.evaluate((el) => el.updateComplete)
-  await search.fill('glide')
-  await x.getByRole('button', { name: 'A/B mix · Fader glide', exact: true }).click()
+  await search.fill('a/b')
+  await found.click()
   await x.locator('[role=treeitem][data-id="A/B#"]').getByText('Mix controls').waitFor()
   await mine('Scene crossfader').press('Shift+ArrowLeft')
   assert.equal(await agree('Scene crossfader'), 11)

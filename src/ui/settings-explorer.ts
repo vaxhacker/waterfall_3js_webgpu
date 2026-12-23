@@ -18,7 +18,7 @@ import type { FloodMonitor } from './flood'
 import { icon } from './icons'
 import { KeepFocus } from './keep-focus'
 import { KeepScroll } from './keep-scroll'
-import { findMixControls } from './mix-controls'
+import { namesMix } from './mix-controls'
 import { pathFor } from './paths'
 import { PinController } from './pins'
 import { recipeKeys } from './recipe-keys'
@@ -302,7 +302,7 @@ export class SettingsExplorer extends SettingsPanel {
     this.all = this.model.nodes({ base, ...this.held, restored: new Set(this.held.changed.filter((key) => !this.changes.has(key))),
       favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
-    this.nodes = matches ? pruned(this.all, new Set(matches), base, this.mixMatches.length ? mixFolder : undefined) : this.all
+    this.nodes = matches ? pruned(this.all, new Set(matches), base, this.asksForMix ? mixFolder : undefined) : this.all
     const trail = trailTo(this.all, this.current)
     const chosen = trail.at(-1)
     if (!chosen) this.current = branches.scene
@@ -427,9 +427,9 @@ export class SettingsExplorer extends SettingsPanel {
     const both = new Set(only)
     return searchRows(base, only ? found.filter((key) => both.has(key)) : found)
   }
-  /** Controls of the A/B mix that the search names. They have no tags. */
-  private get mixMatches() {
-    return this.picked.size ? [] : findMixControls(this.query)
+  /** The search is for the A/B mix, which has no tags. */
+  private get asksForMix() {
+    return !this.picked.size && namesMix(this.query)
   }
   private fields(matches: readonly Field[] | undefined): readonly Field[] | undefined {
     const place = this.trail.at(-1)
@@ -624,14 +624,12 @@ export class SettingsExplorer extends SettingsPanel {
       await this.tree?.showNode(id)
     }
   }
-  /** The mix controls that a search names. In their own folder they show. */
+  /** The way to the mix from a search for it. In its own folder it shows. */
   private foundMix() {
-    const names = this.mixMatches
     const at = this.scoped ? this.trail.at(-1)?.id : undefined
-    if (!names.length || (at && at !== mixFolder)) return
+    if (!this.asksForMix || (at && at !== mixFolder)) return
     if (at) return html`<simulation-folder place="Mix" .settings=${this.settings} .mix=${this.mix}></simulation-folder>`
-    return html`<button class="replay" aria-description="Go to the A/B folder." @click=${this.showMix}>${
-      names.length > 3 ? 'A/B mix controls' : `A/B mix · ${names.join(', ')}`}</button>`
+    return html`<button class="replay" aria-description="Go to the A/B folder." @click=${this.showMix}>A/B mix controls</button>`
   }
   private heading(list: readonly Field[]) {
     const { scene } = this
