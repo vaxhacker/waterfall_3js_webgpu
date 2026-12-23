@@ -258,8 +258,8 @@ export async function checkDryft(page) {
 
     // Presets apply at once and leave the wind alone. So does the reset.
     await button('Presets').click()
-    await button('River fog', station).click()
-    assert.equal(await button('River fog', station).getAttribute('aria-pressed'), 'true')
+    await button('River fog preset', station).click()
+    assert.equal(await button('River fog preset', station).getAttribute('aria-pressed'), 'true')
     await button('Reset particles', station).click()
     assert.deepEqual(await read('groundFog', 'fire', 'wind', 'moteWind'), [0, true, .5, 1])
     await page.keyboard.press('Escape')

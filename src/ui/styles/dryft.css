@@ -102,7 +102,7 @@ glass-tube { height: 118px; }
 .identity h2 button { padding: 0 10px; color: #f9e9ce; font: inherit; letter-spacing: inherit; }
 .identity h2 button:hover { color: var(--hue); background: none; }
 .identity p { display: flex; align-items: center; gap: 5px; margin: 0; color: #e9decc; font-size: 14px; }
-.identity brass-regulator { --value-size: 14px; }
+.identity brass-regulator { --value-size: 14px; --aqua: #f9ead8; }
 .identity p > :last-child { margin-left: 9px; }
 .identity .live::before, .reason::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor; }
 .reason { gap: 0; padding: 0 4px; color: #e7c28e; font-size: inherit; }
@@ -129,8 +129,8 @@ dryft-station::before { content: ''; position: absolute; left: -6px; top: 0; bot
 [data-phone] .rack { inset: 80px 2px auto; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 146px); }
 [data-phone] .channel { padding-top: 6px; }
 [data-phone] glass-tube { height: 87px; }
-[data-phone] .label { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; column-gap: 6px; min-height: 46px; font-size: 12px; line-height: 18px; }
-[data-phone] .label b { grid-column: 1 / -1; font-size: 12px; line-height: 20px; }
+[data-phone] .label { flex-flow: row wrap; justify-content: center; align-content: center; column-gap: 6px; min-height: 46px; font-size: 12px; line-height: 18px; }
+[data-phone] .label b { flex: 0 0 100%; font-size: 12px; line-height: 20px; }
 [data-phone] .label .set::after { content: '/'; margin-left: 6px; color: #978f9d; }
 [data-phone] .label [data-silent] { letter-spacing: -.25px; }
 [data-phone][data-open] .meter { display: none; }

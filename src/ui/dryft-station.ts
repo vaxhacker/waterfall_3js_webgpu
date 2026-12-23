@@ -126,7 +126,7 @@ export class DryftStation extends SettingsPanel {
     const { pages, hue, id } = deskLayer(view.layer), page = pages[view.page] ?? pages[0]!
     const source = id === 'mist' ? 'Waterfall' : id === 'fireAsh' || id === 'embers' ? 'Campfire' : ''
     return html`${this.heading(pages.map(item => item.name), view.page, next => this.go({ ...view, page: next }), pages.length > 1 ? '' : page.name,
-      source ? html`<button type="button" class="source" @click=${() => this.go({ at: 'engine', page: 1, from: view })}>${icon(source === 'Waterfall' ? 'droplet' : 'star', 16)}${source}${icon('right', 14)}</button>` : nothing)}
+      source ? html`<button type="button" class="source" @click=${() => this.go({ at: 'engine', page: 1, from: view })}>${icon(source === 'Waterfall' ? 'droplet' : 'flame', 16)}${source}${icon('right', 14)}</button>` : nothing)}
       ${this.controls(page, hue)}`
   }
 
