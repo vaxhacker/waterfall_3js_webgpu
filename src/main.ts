@@ -3,6 +3,7 @@ import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
+import { lookFor } from './sim/macro-schemes'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
 import { focusPatch } from './sim/close-focus'
@@ -484,6 +485,7 @@ export class CascadeLab extends LitElement {
     : defaultSlides
   private readonly track = new SlideTrack()
   private tour: TourPlayer | null = null
+  private pendingMacroPlay = false
   private readonly shotPath = new ShotPath()
   private upcoming: { cue: Cue; settings: Settings; sound: boolean } | undefined
   private presenting = false
@@ -503,14 +505,17 @@ export class CascadeLab extends LitElement {
     if (player.held) player.toggleHold()
     this.achievements.progress.collect('tour', player.tour.name)
     this.lab.sim.paused = false
-    if (player.tour.openMacros) {
-      this.macrosOpen = true
-      this.foreground = 'macros'
-      this.hiddenUI = false
-    }
+    this.showTourMacros(player.tour)
     this.menu(null)
     this.updateLayout()
     this.canvas.focus({ preventScroll: true })
+  }
+  private showTourMacros(tour: Tour) {
+    this.pendingMacroPlay = false
+    if (!tour.openMacros) return
+    this.macrosOpen = true
+    this.foreground = 'macros'
+    this.panelFront = this.hiddenUI = false
   }
   private playTour(tour: Tour, presenting = false) {
     this.resetTrack()
@@ -520,11 +525,7 @@ export class CascadeLab extends LitElement {
     this.presenting = presenting
     this.tour = new TourPlayer(tour, presenting)
     this.achievements.progress.collect('tour', tour.name)
-    if (tour.openMacros && !presenting) {
-      this.macrosOpen = true
-      this.foreground = 'macros'
-      this.hiddenUI = false
-    }
+    if (!presenting) this.showTourMacros(tour)
     this.jumpToCue(0)
     this.lab.sim.paused = false
     this.menu(null)
@@ -772,6 +773,7 @@ export class CascadeLab extends LitElement {
         this.lab.invalidate()
       }
       this.tour = null
+      this.pendingMacroPlay = false
       if (this.presenting) this.exitPresentation()
     }
     this.manualOptions = undefined
@@ -1518,9 +1520,14 @@ export class CascadeLab extends LitElement {
   private playFromMarker = ({ detail }: CustomEvent<PlayTourAt>) => {
     const { tour, index, offset } = detail
     if (!Number.isInteger(index) || !tour.cues[index] || !Number.isFinite(offset)) return
+    // The editor starts playback here. Scrubbing and seeking within a tour
+    // should not bring the panel back after someone has closed it.
+    const starting = this.tour?.tour !== tour || this.pendingMacroPlay
     this.resetTrack()
     this.presenting = false
     this.tour = new TourPlayer(tour)
+    if (starting && !detail.paused) this.showTourMacros(tour)
+    else if (starting) this.pendingMacroPlay = !!tour.openMacros
     this.jumpToCue(index, offset)
     this.lab.sim.paused = !!detail.paused
     this.updateLayout()
@@ -1757,6 +1764,7 @@ export class CascadeLab extends LitElement {
   private pause() {
     const sim = this.lab.sim
     sim.paused = !sim.paused
+    if (!sim.paused && this.pendingMacroPlay && this.tour) this.showTourMacros(this.tour.tour)
     if (sim.paused && this.magnifying) this.lab.invalidate()
     this.lab.camera.auto = false
     this.requestUpdate()
@@ -2594,17 +2602,13 @@ export class CascadeLab extends LitElement {
                       @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio}
                       ?front=${this.foreground === 'macros'}
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
+                      .face=${lookFor(this.editable, presets[this.index]?.name).wallpaper}
                       ?hidden=${cover}>
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name}
-                      ?performing=${!!this.tour?.tour.openMacros}
+                      .tour=${this.tour?.tour.openMacros ? 'playing' : 'ready'} @toggle-tour=${this.toggleMacroTour}
                       .base=${this.editable}
                       .settings=${separate ? editFrame() : live}
-                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
-                      <flow-action slot="transport" symbol=${this.tour?.tour.openMacros ? 'pause' : 'play'}
-                        variant="text" label=${this.tour?.tour.openMacros ? 'Stop' : 'Tour'}
-                        hint=${this.tour?.tour.openMacros ? 'Stop this tour and keep the current faders.' : 'Play Macro Sessions with moving faders. Take over any slider as you go.'}
-                        @click=${this.toggleMacroTour}></flow-action>
-                    </scene-macros>
+                      @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>
                   </studio-window>` : nothing
                 }
                 ${this.presenting ? nothing : repeat(this.apps, id => id, id => html`<studio-window

@@ -148,7 +148,7 @@ Use **Loupe** or **7** to magnify a detail without moving the camera. Click to p
 
 [**Play Macro Sessions**](https://thewaterfall.co/#t=1vd71rc) to see two controls move together in each of 13 shots. Grab a moving fader and it stays yours for that shot. In **First Draw**, slow the syrup and tighten the coil. **Two Bodies, One Shadow** lets you stretch a pair of liquid lenses until their surfaces meet.
 
-Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, raise **Discharge** and sweep **Shred** across the middle to break the sheet into streams. With sound on, try **Canopy distance** in the Music section. The bars under **Macro preset** show the exact fader positions. Choosing one moves them together. [Try a pair for each scene](docs/reviews/MACROS.md), [edit a mapping](docs/GUIDE.md#scene-macros) or press **/** to blend two live scenes.
+Open **Macros** beside **Tours** or press **K**. In Hidden Sanctuary, raise **Discharge** and sweep **Shred** across the middle to break the sheet into streams. With sound on, try **Canopy distance** in the Music section. The bars under **Macro preset** show the exact fader positions. Choosing one moves them together. The panel suits its scene, from masking tape on a mixing desk to brass astrolabes. Press **Look** to choose another or mix one. [Try a pair for each scene](docs/reviews/MACROS.md), [edit a mapping](docs/GUIDE.md#scene-macros) or press **/** to blend two live scenes.
 
 [![Scene macros for Hidden Sanctuary](renders/Scene-macros.png)](https://thewaterfall.co/#p=cwmo43)
 

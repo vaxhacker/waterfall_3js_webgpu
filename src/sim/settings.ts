@@ -41,6 +41,7 @@ import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { emptyLibrary, type MacroLibrary } from './macro-library'
 import { sceneMasters, type SceneMacro } from './macro-dials'
+import type { MacroLook } from './macro-look'
 import { growth } from './growth'
 import { wetPatterns } from './wet-patterns'
 import { stability } from './stability'
@@ -187,6 +188,7 @@ export const motionDefaults = {
   effectChains: emptyChains,
   macroMap: [],
   macroLibrary: emptyLibrary,
+  macroLook: undefined,
   ...whitewater.defaults,
   ...nappe.defaults,
   ...rockSpray.defaults,
@@ -1044,6 +1046,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     effectChains: EffectChains
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
+    macroLook: MacroLook | undefined
     lfoClock: LfoClock
     mushroom: (typeof mushrooms)[number]
     routeAmounts: Partial<Record<Parameter, Partial<Record<number, number>>>>

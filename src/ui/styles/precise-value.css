@@ -15,6 +15,7 @@ input {
   border: 1px solid transparent;
   border-radius: 5px;
   padding: var(--value-pad, 2px 3px);
+  width: var(--value-width, auto);
   line-height: var(--value-line, 15px);
   text-align: var(--value-align, right);
 }
@@ -25,6 +26,9 @@ button {
 button:hover,
 button:focus-visible {
   border-color: color-mix(in srgb, var(--aqua) 55%, transparent);
+}
+:focus-visible {
+  outline-color: var(--value-focus, var(--aqua));
 }
 input {
   box-sizing:border-box;
