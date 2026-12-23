@@ -53,6 +53,7 @@ import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
+import { poppies, poppyChoices } from './poppies'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -410,6 +411,8 @@ export const lockGroups = {
   Plants: [
     ...keys(evergreen.defaults),
     ...keys(treeRoots.defaults),
+    ...keys(poppies.defaults),
+    ...keys(poppyChoices),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
     ...keys(webWorld.defaults),
@@ -901,6 +904,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(altarDefaults),
   ...keys(relics.defaults),
   ...keys(treeRoots.defaults),
+  ...keys(poppies.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -1081,7 +1085,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
 
   if (wild) {
     for (const key of keys(choices))
-      if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key))
+      if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
+        !Object.hasOwn(poppyChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (
