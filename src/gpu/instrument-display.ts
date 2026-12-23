@@ -17,8 +17,6 @@ struct Point {
 interface Comparison {
   reference?: GPUTexture
   params: Float32Array<ArrayBuffer>
-  /** Shows ordinary range, though the picture holds more. */
-  plain?: true
 }
 
 export type DisplayBounds = Pick<DOMRect, 'left' | 'top' | 'right' | 'bottom'>
@@ -56,7 +54,7 @@ export class InstrumentDisplay {
     const {canvas, label} = this
     if (width !== canvas.width) canvas.width = width
     if (height !== canvas.height) canvas.height = height
-    const hdr = !!view && !view.plain && texture.format === 'rgba16float'
+    const hdr = !!view && texture.format === 'rgba16float'
     if (this.connection?.device !== device || this.connection.hdr !== hdr || !!this.connection.crop !== !!view) {
       this.close()
       this.connection = connect(device, canvas, label, this.fragment, hdr, !!view)

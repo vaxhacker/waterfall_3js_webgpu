@@ -24,6 +24,8 @@ export interface PoppyFrame {
   /** The numbers every shader reads, and where those of a print begin. */
   globals: Float32Array
   photo: number
+  /** Cells along one side of the falling sheet. */
+  mesh: number
   bind: (camera: GPUBuffer) => GPUBindGroup
   layout: GPUBindGroupLayout
   pipeline: GPURenderPipeline
@@ -53,12 +55,12 @@ const plain = 'pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2))'
 const fastest = 24
 const widest = 2048
 const backdrop = [.0075, .0052, .0085, 1]
-// Where the shaders keep the eye, the sun, the sky, the mirror and daylight.
-const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, barsAt = 154
+// Where the shaders keep each number that a second picture changes.
+const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, focusAt = 152, irisAt = 153, barsAt = 154, blendAt = 299
 /** The near and far planes of the scene's camera, which its shaders know. */
 const nearest = .07, farthest = 160
 /** How far a young bud hangs below the top of its stem. */
-const hang = (stage: number) => .06 * Math.min(1, Math.max(0, (24 - stage) / 8))
+const hang = ({ stage, scale }: Stem) => .06 * scale * Math.min(1, Math.max(0, (24 - stage) / 8))
 /** Far above the scene, clear of its shadows and its air. */
 const aloft = 60
 
@@ -116,12 +118,14 @@ export class PoppyMonitor {
       vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       values.set(vp.elements)
       values.set(camera.position.toArray(), eyeAt)
+      values[detailAt + 1] = frame.mesh
       values[detailAt + 2] = 0
       values[screenAt] = 2 * width
       values[screenAt + 1] = 2 * height
-      // One whole print, without the bars of a wide film.
+      // One whole print, without the bars of a wide film or a scene blending in.
       values.set([1, 1, 0, 0, 1, 1], frame.photo)
       values[barsAt] = 0
+      values[blendAt] = 0
       device.queue.writeBuffer(uniform, 0, values)
       if (this.bound?.bind !== frame.bind) this.bound = { bind: frame.bind, group: frame.bind(uniform) }
 
@@ -156,22 +160,28 @@ export class PoppyMonitor {
    * stays in the picture while it ages. */
   private closeUp(stems: readonly Stem[], { s, terrain }: PoppyFrame, aspect: number) {
     const { camera, subject, target } = this
+    // Turned a little from the falls, which then stand beside the flower.
+    const side = ({ x, z }: Stem) => .3 * Math.atan2(x, z)
     let stem = subject?.terrain === terrain ? stems.find(({ x, z }) => x === subject.x && z === subject.z) : undefined
     if (!stem) {
-      const cost = ({ x, z, stage }: Stem) => Math.abs(stage - s.poppyStage) / 12 + Math.abs(z - 4) / 3 + Math.abs(x)
+      // One of the common age, near the water, that faces this way.
+      const cost = (one: Stem) => Math.abs(one.stage - s.poppyStage) / 12 + Math.abs(one.z - 4) / 3 + Math.abs(one.x) -
+        Math.sin(one.yaw + side(one))
       stem = stems.reduce((best, one) => cost(one) < cost(best) ? one : best)
       this.subject = { terrain, x: stem.x, z: stem.z }
     }
-    const { x, z, lean, height, scale } = stem, y = stem.y + height - 1.8 * hang(stem.stage)
+    const { x, z, lean, height, scale } = stem, y = stem.y + height - 1.8 * hang(stem)
     target.set(x + lean[0] * height, y, z + lean[1] * height)
-    // Turned a little from the falls, which then stand beside the flower.
-    const away = .3 * Math.atan2(target.x, target.z), size = Math.max(.8, scale) * .5
+    const away = side(stem), size = Math.max(1, scale) * .5
     camera.position.set(target.x + size * Math.sin(away), y + .25 * size, target.z + size * Math.cos(away))
     camera.fov = 26
     camera.aspect = aspect
     // What grows between the eye and the flower is cut away.
     camera.near = .84 * size
     camera.lookAt(target.x, y - .02, target.z)
+    // The lens of the scene, focused on this flower. So close it would melt all the rest.
+    this.values[focusAt] = camera.position.distanceTo(target)
+    this.values[irisAt]! *= .2
   }
 
   /** Shafts of light start where the sun stands in this picture. */
@@ -185,21 +195,21 @@ export class PoppyMonitor {
   /** One stem of each age in a row, every flower above its place on the strip. */
   private ages(device: GPUDevice, { s, layout }: PoppyFrame, across: number, down: number, inset: number, key: string) {
     const { camera, values } = this, room = across - 2 * inset
-    const tall = .165, metre = down / tall, count = Math.max(3, Math.round(room / down / .8))
+    const tall = .355, metre = down / tall, count = Math.max(3, Math.round(room / down / .8))
     if (!this.row || key !== this.rowKey) {
       this.row ??= new PoppyBed(device, layout)
       const look = { ...s, poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0 }
       const roots = Array.from({ length: count }, (_, i) => ({
-        x: ((i + .5) / count - .5) * room / metre, y: 0, z: 0, lean: [0, 0] as const, yaw: 2.4 * i, seed: (i * .37 + .11) % 1,
+        x: ((i + .5) / count - .5) * room / metre, y: 0, z: 0, lean: [0, 0] as const, yaw: Math.PI / 2 + (i % 2 ? .35 : -.35), seed: (i * .37 + .11) % 1,
         ahead: ((i + .5) / count * 100 - 50) / 85, size: .5, kind: 1, height: .5, cut: 0, wax: .5,
       }))
-      this.row.stand(poppyStems(look, [roots]).map(stem => ({ ...stem, y: aloft - stem.height + hang(stem.stage) })))
+      this.row.stand(poppyStems(look, [roots]).map(stem => ({ ...stem, y: aloft - stem.height + hang(stem) })))
       this.row.dress(look)
     }
     // Plain daylight from the left, so the row reads the same in every scene.
     values.set([-.48, .62, .62], sunAt)
     values[skyAt] = 0
-    values[dayAt] = 1
+    values[dayAt] = .72
     values[detailAt + 3] = 0
     camera.fov = 6
     camera.aspect = across / down

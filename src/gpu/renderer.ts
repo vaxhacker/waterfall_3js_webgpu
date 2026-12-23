@@ -370,7 +370,7 @@ export class Renderer {
   private readonly banks = [new BankView(false), new BankView(true)]
   private readonly windowBank = new BankView(false)
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'bind' | 'world' | 'print'> | undefined
+  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mesh' | 'bind' | 'world' | 'print'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -2153,7 +2153,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source || mix ? undefined : { s, photo: photoOffset, bind: bindView, world: (pass, vp) => {
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mesh: meshSize, bind: bindView, world: (pass, vp) => {
       pass.setVertexBuffer(0, this.stone)
       this.drawBanks(pass, count, density, false, ordinary, this.windowBank.project(this.architecture.bounds, s, vp))
       const projected = this.field.project(s, vp, false)
