@@ -1055,6 +1055,19 @@ test('no tour that flows in is louder than the listener’s own slider', async (
   }
 })
 
+test('Turn on pressed twice while the sound starts leaves it on', async () => {
+  const { shell, lab: { audio } } = controller()
+  let started
+  const ctx = { state: 'suspended', currentTime: 0, resume: () => new Promise(done => { started = done }) }
+  audio.studio = { ctx, beginVoice() {}, cancelTransition() {}, silence() {} }
+  const presses = [1, 2].map(() => shell.wakeVoice({ detail: 'PanFord' }))
+  assert.equal(audio.state, 'starting')
+  ctx.state = 'running'
+  started()
+  await Promise.all(presses)
+  assert.deepEqual([audio.enabled, audio.state], [true, 'running'])
+})
+
 test('Stop on the way in settles only the faders of a macro tour that is on screen', () => {
   const { shell, lab, run } = watching()
   lab.settings = { ...lab.settings, routes: { ...lab.settings.routes, macro1: 1 } }
