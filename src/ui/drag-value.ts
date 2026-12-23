@@ -172,12 +172,11 @@ export class DragValue extends LitElement {
     const { min, max } = this.scale
     const start = this.entry ?? String(this.value)
     return html`<label ?data-wrong=${this.wrong}><input data-entry type="text" inputmode=${min < 0 || this.parse ? 'text' : 'decimal'} autocomplete="off" spellcheck="false"
-      .defaultValue=${start} aria-label=${'Exact value · ' + this.label} aria-invalid=${this.wrong}
-      aria-description=${this.parse ? this.help ?? nothing : `From ${min} to ${max}. Enter applies and Escape cancels.`}
-      style=${`width:${start.length + .6}ch`}
+      .defaultValue=${start} aria-label=${'Exact value · ' + this.label} aria-invalid=${this.wrong} aria-describedby="range"
+      style=${`width:${start.length + .25}ch`}
       @input=${(e: Event) => {
         const input = e.currentTarget as HTMLInputElement
-        input.style.width = Math.max(1, input.value.length) + .6 + 'ch'
+        input.style.width = Math.max(1, input.value.length) + .25 + 'ch'
         this.wrong = false
       }}
       @pointerdown=${(e: PointerEvent) => {
@@ -188,6 +187,7 @@ export class DragValue extends LitElement {
         void this.finish(false, true)
       }}
       @blur=${() => this.finish(true)} @keydown=${this.type}><i>${this.unit}</i></label>
+      <span id="range" hidden>${this.parse ? this.help : `From ${min} to ${max}. Enter applies and Escape cancels.`}</span>
       ${this.wrong ? html`<small role="alert">${this.parse ? this.help : `${min} to ${max}`}</small>` : nothing}`
   }
 }

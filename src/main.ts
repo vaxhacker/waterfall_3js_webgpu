@@ -2500,7 +2500,7 @@ export class CascadeLab extends LitElement {
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
-                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'panford' ? lab.camera : undefined}
+                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'panford' || id === 'orrery' ? lab.camera : undefined}
                       @toggle-playback=${this.pause} @wake-voice=${this.wakeVoice} @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
