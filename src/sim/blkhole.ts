@@ -1,17 +1,10 @@
+import { audioModule } from './audio-module'
 import { audioNodes } from './audio-nodes'
 import { atAudioTime } from './audio-timing'
 import { holeFields, type HoleFrame } from './blkhole-design'
 import { holeProcessor, holeSource } from './blkhole-processor'
 
-const modules = new WeakMap<BaseAudioContext, Promise<void>>()
-async function install(ctx: BaseAudioContext) {
-  const url = URL.createObjectURL(new Blob([holeSource()], { type: 'text/javascript' }))
-  try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+const install = audioModule(holeSource)
 
 /** Load only when inserted and wet. The dry route remains available on
  * failure. A moving rack crossfades sends into one shared, persistent tank. */
@@ -61,8 +54,7 @@ export function blkholeInsert(destination: AudioNode) {
   async function load(token: number) {
     meters.state = 'loading'
     try {
-      if (!modules.has(ctx)) modules.set(ctx, install(ctx))
-      await modules.get(ctx)
+      await install(ctx)
       if (token !== generation || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, holeProcessor, {
         channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2], processorOptions: current,

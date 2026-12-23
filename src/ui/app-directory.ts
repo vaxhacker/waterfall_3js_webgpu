@@ -62,9 +62,25 @@ const entries = {
     'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
     'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
   ],
+  ripplez: [
+    'ripplez ripples rings waves swell interference pool surface wavelength spacing damping travel chop tap drop splash',
+    'M12 12h.1M12 8a4 4 0 1 0 .1 0M12 3a9 9 0 1 0 .1 0',
+  ],
+  whitewater: [
+    'whitewater rapids aeration air bubbles froth breakup threads strands crest lip impact plunge plume rebound splash',
+    'M3 4h6q6 1 6 13M3 8h4q4 1 4 9M2 20q2-2 5 0t5 0 5 0 5 0M18 15q2-5 3-1M8 15Q5 10 4 15M18 9h.1M21 7h.1',
+  ],
   river: [
     'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
     'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
+  ],
+  icicle: [
+    'icicle ice frozen waterfall freeze winter cold frost thaw melt glacier snow',
+    'M2 4h20M4 4l2 9 2-9M9 4l3 17 3-17M16 4l2 7 2-7',
+  ],
+  spheres: [
+    'spheres suspended orbs balls beads droplets floating chrome mercury lens glass ribbons mobius möbius band torus tether satellites dripping refraction pearls',
+    'M10 3a7 7 0 1 0 .01 0M7 8a3 3 0 0 1 3-2M19 15a3 3 0 1 0 .01 0M20 4.5a1.5 1.5 0 1 0 .01 0',
   ],
   sensor: [
     'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment',
@@ -111,6 +127,10 @@ const entries = {
   suno: [
     'suno sun solar sunlight lighting shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion',
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
+  ],
+  wrlds: [
+    'wrlds vrml wrl sgi irix cosmo virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d',
+    'M12 2l8 4.5v11L12 22l-8-4.5v-11zM4 6.5l8 4.5 8-4.5M12 11v11',
   ],
   moonbeamz: [
     'moonbeams moonlight moonbow lunar optics silver glint reflection moonlit mist corona night telescope',
@@ -170,6 +190,10 @@ const entries = {
   synth: ['synthesizer bass acid step sequence', 'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5'],
   bells: ['chime hammer campanology', 'M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1'],
   drone: ['pads ambient chord sustained', 'M2 9q5-7 10 0t10 0M2 13q5-7 10 0t10 0M2 17q5-7 10 0t10 0'],
+  wf2080: [
+    'waterfall 2080 synthesizer module synth rack 1990s nineties digital drone strings pad ambient chords shoegaze',
+    'M2 6h20v12H2zM5 9h8v6H5zM16 10h3M16 14h3',
+  ],
   city: [
     'midnight neon city ambient synthwave wet streets asphalt cars traffic tires spray sirens chords skyline',
     'M2 17V9h5v8m0-9V5h5v12m0-6h5v6m0-11h4v11M3 20h7m3 0h8M9 5V2m10 4V4',
@@ -188,6 +212,10 @@ const entries = {
   sankyoku: [
     '三曲 japanese classical trio koto shamisen shakuhachi shime daiko polyrhythm strings flute 筝 箏 三味線 尺八',
     'M12 2 2 10q5 3 7 10h6q2-7 7-10ZM12 3v16M8 6l2 11m6-11-2 11M8 21h8',
+  ],
+  panford: [
+    'bass drone dub reggae sub motif generator boom reverb spring tail deep ambient',
+    'M12 3a9 9 0 1 0 .1 0M5 12q2-5 4.7 0t4.7 0 4.7 0M12 3v2.5',
   ],
   rainmaker: ['rainstick beads rattle', 'M15 2 2 15l7 7L22 9zM5 12l7 7M12 5l7 7m-7-1h.1m1.9 3h.1m-5-1h.1'],
   spirit: [
@@ -230,8 +258,8 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'river', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
+    ['Water', ['designer', 'headworks', 'river', 'whitewater', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
@@ -242,7 +270,7 @@ const columns = [
   [
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
-    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier']],
+    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford']],
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],

@@ -108,7 +108,8 @@ export async function tourPerformanceTest() {
       // before the runner has a chance to read the results.
       await page.waitForFunction(lap => window.samples.some(frame =>
         frame.lap === lap && frame.position === 5 && frame.phase === 'end'), lap, {timeout: 540000})
-      await app.evaluate(root=>{window.lap=0;root.stopTour()})
+      // Paused, so that the next lap also starts with a cut.
+      await app.evaluate(root=>{window.lap=0;root.stopTour();root.lab.sim.paused=true})
       const results = await page.evaluate(() => window.samples)
       await writeFile(
         prewarm ? '.cache/tour-prewarm.json' : '.cache/tour-profile.json',

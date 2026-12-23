@@ -250,6 +250,18 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (!this.quiet) this.lead?.playVoice(id, note, velocity)
   }
+  private beginning: { id: VoiceId; until: number } | undefined
+  /** Start a voice from its first note. A voice that was silent until now is
+   * built by the next update, and starts there. */
+  readonly beginVoice = (id: VoiceId) => {
+    this.beginning = { id, until: this.ctx.currentTime + 2 }
+  }
+  private begins() {
+    const { beginning: waiting, lead } = this
+    if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
+  }
+  /** Let PAN•FORD's echo go now, on purpose. */
+  readonly clearTail = () => this.lead?.clearTail()
   readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
   readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
   readonly readField = () => this.quiet ? undefined : this.lead?.readField()
@@ -410,6 +422,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const timing = retiring && mixTiming(design, retiring.timing)
       if (timing) retiring?.align(timing)
       active.update(flow, distance, design, time, area, impact, timing)
+      this.begins()
       this.view.refresh()
       return
     }

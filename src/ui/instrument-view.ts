@@ -5,6 +5,7 @@ import { until } from 'lit/directives/until.js'
 import type { Preview } from './browser'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
+import type { PoolFeed } from '../gpu/pool-monitor'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
@@ -19,6 +20,7 @@ import type { Quench } from '../sim/steam'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
+import type { SphereFeed } from './spheres-layout'
 
 const elements = {
   orbit: literal`orbit-controls`,
@@ -37,7 +39,12 @@ const elements = {
   gallium: literal`gallium-studio`,
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
+  ripplez: literal`ripplez-studio`,
+  whitewater: literal`whitewater-studio`,
+  wrlds: literal`wrlds-studio`,
   river: literal`upstream-river`,
+  icicle: literal`icicle-studio`,
+  spheres: literal`spheres-studio`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
@@ -61,6 +68,7 @@ const elements = {
   drone: literal`drone-studio`,
   brin: literal`brin-studio`,
   city: literal`city-studio`,
+  wf2080: literal`wf2080-studio`,
   choir: literal`choir-studio`,
   bells: literal`bells-studio`,
   falls: literal`falls-studio`,
@@ -92,6 +100,7 @@ const elements = {
   tekher: literal`tekher-studio`,
   spirit: literal`spirit-studio`,
   didgeridoo: literal`wind-drone`,
+  panford: literal`pan-ford-studio`,
 } satisfies Record<InstrumentId, ReturnType<typeof literal>>
 
 /** This is an editor of the selected scene's state. Generators stay on the
@@ -111,9 +120,12 @@ export class InstrumentView extends AudioPanel {
     readTime: { attribute: false },
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
+    readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
+    readSails: { attribute: false },
     readQuench: { attribute: false },
     watchSky: { attribute: false },
+    watchPool: { attribute: false },
     watchVideo: { attribute: false },
     renderer: { attribute: false },
     missing: { state: true },
@@ -135,9 +147,12 @@ export class InstrumentView extends AudioPanel {
   declare readTime: () => number
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
+  declare readSpheres?: SphereFeed
   declare readBeamClock?: BeamClock
+  declare readSails?: () => number | undefined
   declare readQuench?: () => Quench
   declare watchSky?: SkyFeed
+  declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
@@ -187,7 +202,7 @@ export class InstrumentView extends AudioPanel {
       ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
-    if(!this.standalone || !track) return this.instrument()
+    if(!this.standalone || !track || this.spec.console) return this.instrument()
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${this.instrument()}
       ${this.effects.channel(track, {
@@ -249,8 +264,18 @@ export class InstrumentView extends AudioPanel {
       .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .watchPool=${this.watchPool} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.standalone && this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
+    if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .pins=${this.pins}></${tag}>`
+    if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'spheres') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.playing} .readSpheres=${this.readSpheres} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
@@ -271,6 +296,11 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
     if (this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
+    if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
+      .pins=${this.pins} .running=${this.playing && this.audible}
+      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
+      .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
+      @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
     if (this.app === 'orrery') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .watchVideo=${this.watchVideo}></${tag}>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}

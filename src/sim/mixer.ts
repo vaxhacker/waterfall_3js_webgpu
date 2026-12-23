@@ -72,6 +72,9 @@ type MixerKey = `audioMix${Bus}${Dial}`
 type MixerSettings = Record<MixerKey, number>
 type MixerFrame = (MixerSettings | (MixerSettings & TapeDesign)) & { effectChains?: EffectChains }
 export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
+/** Return B where a strip starts apart from the usual −6 dB. WF-2080 is written
+ * for a hall. PAN•FORD brings its own echo and stays out until asked for. */
+const roomSends: Partial<Record<Bus, number>> = { Wf2080: 3, PanFord: -60 }
 export const mixerDefaults = {} as MixerSettings
 export const mixerControls = {} as Record<MixerKey, readonly [string, number, number, number, string]>
 export const mixerOwners = new Map<string, Bus>()
@@ -82,7 +85,7 @@ for (const { id, name } of mixerBuses) {
     mixerOwners.set(key, id)
     const [label, lo, hi, step, unit, tip] = fields[dial]
     mixerDefaults[key] =
-      dial === 'TapeA' ? -60 : dial === 'TapeB' ? -6 : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
+      dial === 'TapeA' ? -60 : dial === 'TapeB' ? (roomSends[id] ?? -6) : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
     mixerControls[key] = [name + ' · ' + label, lo, hi, step, unit]
     mixerAdvice[key] = tip
   }
@@ -129,7 +132,7 @@ function blend(values: Partial<Record<Bus, Balance>>) {
     const [dry, pan, room] = values[id] ?? values[splitStrips[id] ?? id] ?? [0, 0, 0]
     patch[mixKey(id, 'Dry')] = dry
     patch[mixKey(id, 'Pan')] = pan
-    patch[mixKey(id, 'TapeB')] = Math.max(-60, room - 6)
+    patch[mixKey(id, 'TapeB')] = Math.max(-60, room + mixerDefaults[mixKey(id, 'TapeB')])
   }
   return patch
 }
@@ -324,6 +327,8 @@ export function createMixer(
       pan: balance.pan,
       dryKey: mixKey(id, 'Dry'),
       panKey: mixKey(id, 'Pan'),
+      balance,
+      output: dry,
     }
   })
   let first = true
@@ -374,6 +379,9 @@ export function createMixer(
   return { inputs, update, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
+    /** For an instrument with its own echo: the strip behind its devices and
+     * pan, and its fader. */
+    strip: (id: Bus) => strips.find(strip => strip.id === id)!,
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},
     align(plan: MixTiming) {

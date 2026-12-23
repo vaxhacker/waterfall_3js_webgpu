@@ -35,7 +35,8 @@ export async function checkAnalogUI(page) {
   const mix = (el,field) => el.locator(`[data-setting="audioMixDrone${field}"]`)
   const writes = () => bench.evaluate(el=>el.writes)
   try {
-    assert.equal(await mixer.locator('.console mix-strip').count(),29)
+    // Every source strip, both returns and Master.
+    assert.equal(await mixer.locator('.console mix-strip').count(), await page.evaluate(() => window.model.mixerBuses.length) + 3)
     assert.equal(await mixer.locator('.console strip-tone, .console .feeds').count(),0)
     assert.equal(await mixer.locator('strip-tone').count(),1)
     await bank.locator('.owner').click()

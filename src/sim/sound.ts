@@ -38,8 +38,11 @@ export class FallsAudio {
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (this.state === 'running') this.studio?.playVoice(id, note, velocity)
   }
+  /** Start a voice from its first note, now or as soon as sound runs. */
+  readonly beginVoice = (id: VoiceId) => this.studio?.beginVoice(id)
   readonly holdGrain = (pitch: number) => this.state === 'running' ? this.studio?.holdGrain(pitch) : undefined
   readonly grainMeter = () => this.state === 'running' ? this.studio?.grainMeter() : undefined
+  readonly clearTail = () => this.studio?.clearTail()
   readonly readField = () => this.state === 'running' ? this.studio?.readField() : undefined
   readonly tapeMeter = (id: TapeId) => this.state === 'running' ? this.studio?.tapeMeter(id) : undefined
   readonly tapMeter = () => this.state === 'running' ? this.studio?.tapMeter() : undefined

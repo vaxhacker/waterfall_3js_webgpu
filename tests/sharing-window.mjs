@@ -547,6 +547,8 @@ export async function checkSteps(browser, script, names, only = []) {
       await app.evaluate(async el => {
         const { audio } = el.lab
         await audio.resume()
+        // Nothing is drawn here. Tours still flow in, and wait for no landscape.
+        el.lab.ready = true
         window.peak = 0
         window.play = () => {
           if (!audio.enabled) return
@@ -556,6 +558,7 @@ export async function checkSteps(browser, script, names, only = []) {
         setInterval(window.play, 15)
         window.run = async seconds => {
           for (let i = 0; i < seconds * 20; i++) {
+            el.waitingForMorph = undefined
             el.advanceTour(0.05)
             window.play()
             if (i % 4 === 0) await new Promise(done => setTimeout(done, 15))
@@ -579,6 +582,8 @@ export async function checkSteps(browser, script, names, only = []) {
           el.resetTrack()
           el.change({ detail: { audioLevel: 10 } })
           el.setEdited({ ...base })
+          // No limit is set yet, as after a scene from the gallery.
+          el.lab.audio.ceiling = undefined
           history.replaceState(null, '', '/')
         }, base)
         await page.waitForTimeout(350)
@@ -617,7 +622,7 @@ export async function checkSteps(browser, script, names, only = []) {
           el.playTour(structuredClone(el.tour.tour), true)
           el.tour.toggleHold()
         })
-        await run(3)
+        await run(6)
       })
       await listen('loop', async () => {
         await paste(tour('Round', { mode: 'Soft morph', out: 0.5, in: 0.5 }))
@@ -687,7 +692,26 @@ export async function checkSteps(browser, script, names, only = []) {
       for (const [name, start] of [['saved tour, Play', 'startFromLibrary'], ['tour in the editor', 'cueTour']]) await listen(name, async () => {
         await paste(shared(7, loud))
         await app.evaluate((el, [tour, start]) => el[start]({ detail: tour }), [tour('Saved'), start])
-        await run(3)
+        // The shared scene keeps its limit until it is off the screen.
+        await run(0.5)
+        assert.ok(await app.evaluate(el => el.tour.entering))
+        const leaving = await page.evaluate(() => window.peak)
+        if (leaving > 10.1) louder.push(`${name}, on the way in: played at ${leaving.toFixed(1)}`)
+        await run(6)
+        await free()
+      }, 100)
+      for (const surprise of [false, true]) await listen(surprise ? 'a surprise' : 'a tour that waited', async () => {
+        await paste(tour('First'))
+        await app.evaluate((el, [next, surprise]) => el.playNext(next, surprise), [tour('Next'), surprise])
+        const there = () => app.evaluate(el => el.tour.tour.name === 'Next' && !el.tour.entering)
+        let leaving = 0
+        for (let i = 0; i < 24 && !await there(); i++) {
+          leaving = await page.evaluate(() => window.peak)
+          await run(0.5)
+        }
+        assert.ok(await there())
+        if (leaving > 10.1) louder.push(`${surprise ? 'a surprise' : 'a tour that waited'}, on the way in: played at ${leaving.toFixed(1)}`)
+        await run(0.8)
         await free()
       }, 100)
       // So do the mappings a person makes in a scene from the gallery.
@@ -772,6 +796,33 @@ export async function checkSteps(browser, script, names, only = []) {
       const longest = await page.evaluate(() => window.longest)
       assert.ok(longest < 2e6, `opening Share wrote ${longest} characters at once`)
       assert.equal(await app.evaluate(el => el.sharing.shadowRoot.querySelector('share-panel').playing.length), 0, 'the saved copy is recognized')
+    },
+    async 'a tour that flowed into another'({ app, open, back, edit, flow, shared }) {
+      const tour = (name, ...scenes) => ({ name, loop: true, cues: scenes.map(index => ({ ...stop(index), hold: 1 })) })
+      const run = seconds => app.evaluate((el, seconds) => {
+        for (let i = 0; i < seconds * 20; i++) {
+          el.waitingForMorph = undefined
+          el.advanceTour(0.05)
+        }
+        const { tour, position, elapsedHold, follow } = el.tour
+        return [tour.name, position, Math.round(elapsedHold * 100) / 100, follow?.tour.name]
+      }, seconds)
+      await edit({ flow: 3.21 })
+      await open(JSON.stringify(tour('Opened', 3, 6)))
+      await app.evaluate((el, [next, last]) => {
+        el.playNext(next)
+        el.tour.follow.begin = () => el.playNext(last)
+      }, [tour('Next', 8, 12), tour('Last', 3)])
+      assert.deepEqual(await run(6.5), ['Next', 1, 0.5, 'Last'])
+      await open(shared(7, { flow: 6 }))
+      assert.deepEqual(await flow(), [7, 6])
+      await back('Back')
+      assert.equal((await flow())[0], 12)
+      assert.deepEqual(await run(0.2), ['Next', 1, 0.7, 'Last'])
+      assert.equal((await run(4))[0], 'Last')
+      await back('Back to mine')
+      assert.equal((await flow())[1], 3.21)
+      assert.equal(await app.evaluate(el => el.tour), null)
     },
     async 'a tour named Showcase'({ app, open, back, shared }) {
       await app.evaluate((el, tour) => el.playTour(tour), { name: 'Showcase', loop: true, cues: [stop(3), stop(6)] })

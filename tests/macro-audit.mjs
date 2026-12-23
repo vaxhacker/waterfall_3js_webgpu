@@ -131,6 +131,17 @@ function voiceControls(s) {
 }
 
 export function macroAudit(m) {
+  /** How many players this scene can use without two of them sharing a control. */
+  function separateParts(s) {
+    const taken = new Set()
+    let parts = 0
+    for (const [gate, ...links] of Object.values(m.players)) {
+      if (!gate(s) || links.some(([key]) => taken.has(key))) continue
+      for (const [key] of links) taken.add(key)
+      parts++
+    }
+    return parts
+  }
   const { applyPatch, macros, macroKeys, preset, presets } = m
   const positions = (fn) => Object.fromEntries(macroKeys.map((key, i) => [key, fn(i)]))
   const rates = new Set([
@@ -195,7 +206,9 @@ export function macroAudit(m) {
           keys.add(key)
         }
       }
-      assert.ok(voiced.length >= 3, name)
+      // Three faders play the sound, or every separate part of a scene that
+      // has fewer. A fader for a source at zero would do nothing.
+      assert.ok(voiced.length >= Math.min(3, separateParts(s)), name)
       assert.deepEqual(voiced.sort(), Object.keys(parts).sort(), name)
       checkSubjects(s, keys)
       // Reordering or renaming the same set of assignments is insufficient.

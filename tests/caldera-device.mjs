@@ -48,7 +48,7 @@ export async function checkCaldera(page) {
     await front.waitFor()
     assert.equal(await power.getAttribute('aria-checked'), 'false')
     assert.equal(await display.locator('.sample').count(), 1)
-    assert.equal(await app.locator('flow-slider').count(), 8)
+    assert.equal(await app.locator('flow-slider').count(), 11)
     assert.equal(await preset.locator('option').count(), 7)
     assert.equal(await control('slider', 'Viscosity').getAttribute('aria-valuetext'), '18000.0 mPa·s')
     const programs = await app.locator('preset-picker').evaluate(el => el.recipes)
@@ -119,6 +119,8 @@ export async function checkCaldera(page) {
     assert.equal(await read('magmaFront'), 0)
     await power.click()
     assert.equal(await read('liquid'), 'Water')
+    for (const name of ['Lava fire', 'Flame height', 'Sparks']) await control('slider', name).press('End')
+    const fire = { magmaFire: 100, magmaFlame: 2.5, magmaSparks: 100 }
     for (const program of programs) {
       const total = await changes()
       await preset.selectOption(program.name)
@@ -127,6 +129,7 @@ export async function checkCaldera(page) {
       assert.equal(await read('liquid'), 'Magma')
       const values = await app.evaluate((el, keys) => Object.fromEntries(keys.map(k => [k, el.settings[k]])), keys)
       assert.deepEqual(values, program.patch)
+      for (const [key, value] of Object.entries(fire)) assert.equal(await read(key), value, program.name + ' leaves ' + key)
       assert.deepEqual(await app.boundingBox(), home)
     }
     await patch({ liquid: 'Water', liquidB: 'Magma', liquidMix: 33 })
@@ -162,6 +165,7 @@ export async function checkCaldera(page) {
     const before = await changes()
     const { deltas, dark } = await app.evaluate(sampleLava)
     for (const key of keys) assert.ok(deltas[key] > 1000, key)
+    assert.ok(deltas.magmaFire > 1000, 'the picture shows the fire')
     assert.ok(dark[0] > dark[1] && dark[1] > dark[2], 'moving the front downstream must expose hotter lava')
     assert.equal(await display.locator('.live').evaluate(line => line.style.top), '100%')
     assert.equal(await front.inputValue(), '46')
@@ -196,7 +200,7 @@ async function sampleLava(el) {
   const deltas = {}
   for (const [key, value] of Object.entries({
     magmaHeat: .35, crust: .12, viscosity: 560, fluidity: .48,
-    magmaPlate: 87, magmaFracture: 5, magmaPulse: 100, magmaFront: 100,
+    magmaPlate: 87, magmaFracture: 5, magmaPulse: 100, magmaFront: 100, magmaFire: 80,
   })) {
     const pixels = await image({ [key]: value })
     let changed = 0
@@ -292,7 +296,8 @@ async function checkWindow(page, app, display, power, changes) {
     await page.setViewportSize({ width, height })
     assert.ok(await pane.evaluate(frame => {
       const body = frame.shadowRoot.querySelector('#content')
-      const field = frame.querySelector('caldera-studio').shadowRoot.querySelector('caldera-display')
+      const root = frame.querySelector('caldera-studio').shadowRoot
+      const field = root.querySelector('caldera-display')
       return body.clientWidth >= body.scrollWidth && field.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom
         && (innerHeight < 500 || body.clientHeight >= body.scrollHeight)
     }), `window at ${width} × ${height}`)

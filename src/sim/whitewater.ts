@@ -695,6 +695,27 @@ export const waterRecipes = {
   'Natural spray': {},
 } satisfies Record<string, Partial<typeof whitewater.defaults & Pick<Settings, 'foamLife'>>>
 
+/** The falling sheet and its impact. WHITEWATER edits these. */
+export const curtainKeys = [
+  'crestRoll', 'crestClarity', 'crestRefract', 'crestGlint', 'fallThickness', 'fallScatter',
+  'sheetLocal', 'sheetBlur', 'sheetRipple', 'sheetHaze', 'sheetLuster', 'sheetTessellation',
+  'airPath', 'airPockets', 'frothSize', 'foamJoin',
+  'fallChunks', 'fallLace', 'fallGrain', 'fallRoll', 'fallBells', 'fallScale',
+  'threadScale', 'fallShear', 'threadSoftness', 'rollWater', 'sideJets',
+  'plumeHeight', 'plumeSpread', 'impactWidth', 'impactSurge',
+  'toeLift', 'rockSpray', 'toeReach', 'sprayGrain', 'plumeDensity',
+] as const satisfies readonly (keyof Settings)[]
+/** WHITEWATER's recipes: the ones that shape the falls. Each sets every value
+ * of the falls and leaves the foam on the pool alone. */
+export const curtainRecipes = Object.fromEntries(([
+  'Crystal brink', 'Silver veil', 'Boiling plunge', 'Fine lace', 'Flood mist', 'Silk veil', 'Broken glass',
+  'Natural spray',
+] as const).map((name) => {
+  const full: Partial<Settings> = { ...whitewater.defaults, ...waterRecipes[name] }
+  // Rock spray depends on the rocks of a scene, so it has no default here.
+  return [name, Object.fromEntries(curtainKeys.filter((key) => key in full).map((key) => [key, full[key]]))]
+})) as Record<string, Partial<Settings>>
+
 // Reduced form of sculptFall at the pool. For a twisted jet, rotate
 // the impact axes and compress the span with the same bounded z travel.
 export function landingShape(s: Settings, shape = designerUniforms(s)) {

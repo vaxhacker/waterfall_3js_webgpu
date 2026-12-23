@@ -697,6 +697,8 @@ async function picker(page, rack) {
   await page.keyboard.press('Escape')
   // On a phone it becomes a sheet at the foot of the screen.
   await page.setViewportSize({ width: 390, height: 780 })
+  // A resize closes an open menu, so let it arrive before opening one.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   await open()
   await page.waitForFunction(() => {
     const sheet = document.querySelector('#looks scene-macros').shadowRoot.querySelector('macro-look-picker').shadowRoot.querySelector('#sheet')

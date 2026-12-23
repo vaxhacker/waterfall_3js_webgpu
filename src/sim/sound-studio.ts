@@ -17,6 +17,7 @@ import { createGrains } from './grain-player'
 export { grainPitch, grainShape } from './grain-player'
 import { createChant } from './chant'
 import { createCarrier } from './carrier'
+import { createTail } from './pan-ford-tail'
 import { createSequencer } from './sequencer'
 import { echoPlayer } from './echo'
 import { createInsert, sameOrder } from './insert'
@@ -192,6 +193,16 @@ export function createStudio(
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, dryBus.input, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
+  const panFord = mixer.strip('PanFord')
+  const tail = createTail(nodes, panFord.balance, panFord.output)
+  // The drive, filters and peak guard that the other strips share would bend
+  // its sines and pull a deep note down whenever the water is loud. The strip
+  // joins behind them at this deck's Master level. That level is there from
+  // the start: fading in with the water softens the first note.
+  const bass = gain(0)
+  let bassFirst = true
+  panFord.output.disconnect()
+  panFord.output.connect(bass).connect(destination)
   const timeline = new PulseClock()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
   dryBus.output.connect(sum)
@@ -436,6 +447,7 @@ export function createStudio(
 
   function silence() {
     infinity.stop()
+    tail.clear()
     padEntry.pause(ctx.currentTime)
     instruments.silence()
     ping.stop()
@@ -502,7 +514,14 @@ export function createStudio(
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
     const most = ceiling?.() ?? Infinity
-    set(output.gain, 0.014 * Math.min(s.audioLevel, most) * response, output.gain.value > 0.014 * most * response ? 0.004 : undefined)
+    const loudness = 0.014 * Math.min(s.audioLevel, most) * response
+    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? 0.004 : undefined
+    set(output.gain, loudness, drop(output.gain))
+    // The voice closes itself when sound stops, so this stays at its level.
+    if (bassFirst) nodes.initialize(bass.gain, loudness)
+    else set(bass.gain, loudness, drop(bass.gain))
+    bassFirst = false
+    tail.update(s, instruments.echo('PanFord'))
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
     const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)
@@ -528,6 +547,7 @@ export function createStudio(
     }
   }
   function close() {
+    tail.close()
     silence()
     pending.abort()
     chant?.stop()
@@ -543,6 +563,7 @@ export function createStudio(
     master.close()
     tone.close()
     output.disconnect()
+    bass.disconnect()
     if (!shared) library.close()
   }
   const meterLevels: MeterReader = (id, stage) => {
@@ -553,7 +574,7 @@ export function createStudio(
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
   return {
-    get ready() { return Promise.all([ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
@@ -565,7 +586,9 @@ export function createStudio(
       if (id === 'Synth') return timer === undefined ? undefined : sequencer.read()
       return instruments.read(id)
     },
+    clearTail: tail.clear,
     playVoice: instruments.play,
+    beginVoice: instruments.begin,
     insert:mixer.insert,
     setMasterOrder,
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
