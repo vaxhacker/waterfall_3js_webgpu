@@ -84,6 +84,13 @@ export async function checkExplorerWindow(page) {
     return path.some((el) => el.closest('#droplets')) &&
       path.some((el) => [el.param, el.field, el.dataset?.setting, el.closest('[data-setting]')?.dataset.setting].includes(field))
   }, field)
+  await page.locator('setting-spotlight').waitFor()
+  assert.ok(await page.evaluate(() => {
+    const root = document.querySelector('cascade-lab').shadowRoot
+    const [a, b] = ['#explorer', '#droplets'].map((id) => root.querySelector(id).getBoundingClientRect())
+    const across = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+    return across <= 0 || Math.abs(b.right - innerWidth + 8) < 2 || Math.abs(b.left - 8) < 2
+  }), 'the opened window stands beside Explorer, or as far from it as the screen allows')
   await droplets.getByRole('button', { name: /^Close / }).click()
 
   // Follow an actual result into the picker. A preview must leave all
