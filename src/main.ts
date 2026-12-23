@@ -1334,6 +1334,7 @@ export class CascadeLab extends LitElement {
     this.apps = new Set(this.apps).add(id)
     this.achievements.progress.collect('app', id)
     this.foreground = id
+    if (id === 'flood' || id === 'headworks') this.lab.prepareFlood()
     this.requestUpdate()
     await this.updateComplete
     const panel = this.renderRoot.querySelector<StudioWindow>('#' + id)

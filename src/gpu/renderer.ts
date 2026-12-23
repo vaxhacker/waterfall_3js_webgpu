@@ -383,6 +383,9 @@ export class Renderer {
   private width = 0
   private height = 0
   private flooded = false
+  // Set once a dry frame is shown. Wet rock then waits for its passes.
+  private dry = false
+  private wetting: Promise<void> | undefined
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -494,6 +497,25 @@ export class Renderer {
   // assets, allocating maps, changing settings or waiting for the GPU.
   prepareWaterReveal(s: Settings) {
     if (!coverageUniforms(s)[0]) this.hint(s, false, false, 'zones')
+  }
+  /** Compile the wet rock before flooding is switched on. */
+  prepareFlood(s: Settings) {
+    const sends = coverageUniforms(s)
+    return this.p.warmFlood(this.architecture.start < this.architecture.end, sends[0] ? !!sends[1] : undefined)
+  }
+  // Compiling these passes takes seconds. A live scene keeps its dry rock until
+  // they are ready. A first frame or a photo draws the right rock at once.
+  private wetRock(s: Settings, photo: boolean, shaped?: boolean) {
+    if (!floodActive(s)) {
+      this.dry = true
+      return false
+    }
+    if (!this.dry || photo) return true
+    this.wetting ??= this.p.warmFlood(this.architecture.start < this.architecture.end, shaped).finally(() => {
+      this.dry = false
+      this.wetting = undefined
+    })
+    return false
   }
   prepareZones(s: Settings, key: string) {
     const layout = coverageForEdit(s, key)
@@ -1013,8 +1035,6 @@ export class Renderer {
     const world = layer?.source === false ? layer.image : undefined
     const q = detail.indexOf(s.quality)
     const { device, p } = this
-    this.flooded = floodActive(s)
-    const scanned = this.flooded ? p.floodScanned : p.scanned
     const w = layer?.source ? layer.width : output.width,
       h = layer?.source ? layer.height : output.height
     this.syncTerrain(s, sim)
@@ -1063,6 +1083,8 @@ export class Renderer {
     const reflect = needsReflection && (!compactReflection || formsOnly)
     this.setup(w, h, q, reflect, !!film)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
+    this.flooded = this.wetRock(s, !!film, sends[0] ? !!sends[1] : undefined)
+    const scanned = this.flooded ? p.floodScanned : p.scanned
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
     const wetReveal = !!mix?.shape.waterReveal && Math.abs(mix.progress) > 0 && Math.abs(mix.progress) < 1

@@ -470,6 +470,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get leafEdges() {
       return effect('leafEdges')
     },
+    /** Every pass that draws wet rock, compiled without holding up a frame. */
+    async warmFlood(built: boolean, shaped?: boolean) {
+      if (!device.createRenderPipelineAsync) return
+      for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : [])] as const)
+        warm(key, effects[key], shaped)
+      await variants.settled()
+    },
     warmDrawing: (target: GPUTextureFormat) => warm('art:' + target, () => drawing(target)),
     drawingOutput: (target: GPUTextureFormat) => optional('art:' + target, () => drawing(target)),
     get extended() {
