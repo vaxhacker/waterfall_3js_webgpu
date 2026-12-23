@@ -29,12 +29,6 @@ const { outputFiles } = await build({
    import './src/ui/color-console'
    import './src/ui/studio-window'
    import './src/ui/scene-glass'
-   import './src/ui/drawer-button'
-   import './src/ui/fact-list'
-   import './src/ui/mapping-row'
-   import './src/ui/setting-bank'
-   import './src/ui/sky-body'
-   import './src/ui/transport-keys'
    import './src/ui/instrument-view'
    import './src/ui/encascada/encascada-book'
    import { entries as encyclopediaEntries } from './src/encyclopedia/index'
@@ -91,6 +85,12 @@ const { outputFiles } = await build({
    Object.assign(window.model, {CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
+   import './src/ui/drawer-button'
+   import './src/ui/fact-list'
+   import './src/ui/mapping-row'
+   import './src/ui/setting-bank'
+   import './src/ui/sky-body'
+   import './src/ui/transport-keys'
    import {showPicture} from './src/ui/live-picture'
    Object.assign(window.model,{showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
@@ -351,9 +351,9 @@ try {
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./scene-glass-device.mjs')).checkSceneGlass(page)
   await (await import('./console-parts-device.mjs')).checkConsoleParts(page)
-  await (await import('./maker-plate-device.mjs')).checkMakerPlate(await browser.newContext())
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
+  await (await import('./maker-plate-device.mjs')).checkMakerPlate(await browser.newContext())
   await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
   await (await import('./encascada-motion.mjs')).checkDiagramsInMotion(browser, outputFiles[0].text)
