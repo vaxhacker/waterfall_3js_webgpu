@@ -115,6 +115,8 @@ function createRoom({ ctx, gain, initialize, set }: VoiceNodes, from: AudioNode,
 /** `echo` opens the way in, note by note. */
 export function createTail(nodes: VoiceNodes, from: AudioNode, to: AudioNode) {
   let room: Room | undefined
+  /** When PAN•FORD last played. */
+  let fed = 0
   /** Every deliberate end goes through here: Stop echo, pause and off. */
   function clear() {
     room?.fade()
@@ -122,14 +124,18 @@ export function createTail(nodes: VoiceNodes, from: AudioNode, to: AudioNode) {
   }
   return {
     update(s: TailDesign, echo: AudioNode | undefined) {
-      const shape = shapeOf(s), mix = s.audioPanFordSpace
-      if (room && !room.fits(shape)) clear()
+      const shape = shapeOf(s), mix = s.audioPanFordSpace, now = nodes.ctx.currentTime
+      if (s.audioPanFord > 0) fed = now
+      // By then the last repeat is 90 dB down.
+      const over = now - fed > 1.5 * shape.decay + (shape.spring ? shape.time : 0.2)
+      if (room && (over || !room.fits(shape))) clear()
       // With Volume at zero the last echo rings out.
       if (!room && s.audioPanFord > 0 && mix > 0) room = createRoom(nodes, from, to, shape, mix)
       room?.openWith(echo)
       room?.tune(shape, mix)
     },
     clear,
+    get rings() { return !!room },
     get ready() { return room?.ready },
     close() {
       room?.close()

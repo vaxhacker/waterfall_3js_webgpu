@@ -182,8 +182,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private eqSolo: EQSolo | undefined
   private readonly view: ReturnType<typeof followEQ>
   private listening: { id: Bus } | undefined
-  /** PAN•FORD has played since the last cut or morph. Its echo may still ring. */
-  private joined = false
   constructor(
     readonly ctx: C,
     private readonly sample?: Listen,
@@ -350,7 +348,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private begin(from: Settings, to: Settings, kind: Passage['kind'], progress: number, complete: boolean) {
     this.endMonitor()
     this.cancelTransition()
-    this.joined = from.audioPanFord > 0
     if (!samePatch(from, to))
       this.passage = { from, to, kind, progress, complete, opened: false, entered: false }
   }
@@ -401,8 +398,12 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     this.quiet = false
     const order = effectOrder(design, 'Master')
-    this.joined ||= [design, this.passage?.from, this.passage?.to].some(s => s && s.audioPanFord > 0)
-    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (this.joined && shapesDeck(design))
+    // Tape and EQ go back when the bass and its last echo are over. A scene
+    // that a cut replaces no longer counts.
+    const { passage } = this, going = passage?.kind === 'cut' ? undefined : passage
+    const bass = [design, going?.from, going?.to].some(s => s && s.audioPanFord > 0) ||
+      (passage?.kind !== 'cut' && !!this.voices[this.active]?.bass)
+    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (bass && shapesDeck(design))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
       const previous = this.route

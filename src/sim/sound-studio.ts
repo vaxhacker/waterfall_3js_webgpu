@@ -18,6 +18,7 @@ export { grainPitch, grainShape } from './grain-player'
 import { createChant } from './chant'
 import { createCarrier } from './carrier'
 import { createTail } from './pan-ford-tail'
+import { bassHeadroom } from './bass-headroom'
 import { createSequencer } from './sequencer'
 import { echoPlayer } from './echo'
 import { createInsert, sameOrder } from './insert'
@@ -202,7 +203,8 @@ export function createStudio(
   const bass = gain(0)
   let bassFirst = true
   panFord.output.disconnect()
-  panFord.output.connect(bass).connect(destination)
+  panFord.output.connect(bass)
+  const headroom = bassHeadroom(nodes, bass, output, destination)
   const timeline = new PulseClock()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
   dryBus.output.connect(sum)
@@ -521,6 +523,7 @@ export function createStudio(
     if (bassFirst) nodes.initialize(bass.gain, loudness)
     else set(bass.gain, loudness, drop(bass.gain))
     bassFirst = false
+    headroom.update(s.audioPanFord > 0, Math.min(s.audioLevel, most))
     tail.update(s, instruments.echo('PanFord'))
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
@@ -548,6 +551,7 @@ export function createStudio(
   }
   function close() {
     tail.close()
+    headroom.close()
     silence()
     pending.abort()
     chant?.stop()
@@ -574,7 +578,7 @@ export function createStudio(
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
   return {
-    get ready() { return Promise.all([ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, waterPlayer.ready, tape.ready, grains.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     get timing(){return mixer.timing},
     align: mixer.align,
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
@@ -587,6 +591,8 @@ export function createStudio(
       return instruments.read(id)
     },
     clearTail: tail.clear,
+    /** PAN•FORD plays, or its last echo still rings. */
+    get bass() { return design.audioPanFord > 0 || tail.rings },
     playVoice: instruments.play,
     beginVoice: instruments.begin,
     insert:mixer.insert,

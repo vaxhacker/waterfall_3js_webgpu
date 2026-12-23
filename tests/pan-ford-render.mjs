@@ -39,6 +39,8 @@ try {
   await checkEndings(page)
   await checkDecks(page)
   await checkMaster(page)
+  await checkReturn(page)
+  await checkHeadroom(page)
   await checkLimit(page)
   assert.deepEqual(errors, [])
 } finally {
@@ -305,6 +307,46 @@ async function checkMaster(page) {
   console.log('Bass and echo, flat and with Master EQ 12 dB down, dB:', JSON.stringify(rows))
   for (const [flat, cut] of [[rows.flat, rows.cut], [rows.plain, rows.tour]])
     for (const i of [0, 1]) assert.ok(Math.abs(flat[i] - cut[i] - 12) < 0.5, `${flat[i]} dB flat, ${cut[i]} with the EQ`)
+}
+
+/** Tape and EQ move for the bass, and go back once its last echo is over. */
+async function checkReturn(page) {
+  const rows = await page.evaluate(async () => {
+    const { scenes: { quiet }, play, level } = window
+    // Tape drives the water hard and Master is low, so the place of Tape shows.
+    const water = { ...quiet, audioRoar: 60, audioSpray: 30, audioLevel: 30, audioTapeBypass: 0, audioTapeMix: 100, audioTapeSaturation: 80 }
+    const still = { audioPanFordNotes: 0, audioPanFordHum: 0, audioPanFordTailDecay: 0.5 }
+    const run = async plan => {
+      const { ears } = await play(11, { ...water, ...still }, plan)
+      return [level(ears, 1.5, 3), level(ears, 6, 11)]
+    }
+    const on = [1, 'set', { audioPanFord: 60 }]
+    return {
+      never: await run([]), off: await run([on, [3, 'set', { audioPanFord: 0 }]]),
+      cut: await run([on, [3, 'go', { ...water, audioSpray: 31 }, 'Cut', 0]]),
+    }
+  })
+  console.log('Water under a hard Master Tape, while PAN•FORD is on and after it, dB:', JSON.stringify(rows))
+  for (const name of ['off', 'cut']) assert.ok(Math.abs(rows[name][1] - rows.never[1]) < 0.5, `${name}: ${rows[name][1]} dB after it, ${rows.never[1]} without`)
+}
+
+/** Master at full turns the bass down before the output guard would clip it. */
+async function checkHeadroom(page) {
+  const rows = await page.evaluate(async () => {
+    const { scenes: { preset }, play, level, ford } = window
+    const water = { audioRoar: ford.defaults.audioRoar, audioSpray: ford.defaults.audioSpray }
+    const run = async (audioLevel, patch) => (await play(12, preset('Slow ford', { audioPanFord: 80, audioLevel, ...patch }))).ears
+    // The guard passes 0.68 unchanged and bends what is louder.
+    const clipped = ears => 100 * ears.reduce((sum, ear) => sum + ear.filter(x => Math.abs(x) > 0.681).length, 0) / ears[0].length / 2
+    const loud = { audioPanFord: 100 }
+    return {
+      alone: clipped(await run(100)), over: clipped(await run(100, { ...water, audioResponse: 100 })), flood: clipped(await run(100, water)),
+      usual: level(await run(55, loud), 0, 11) - level(await run(40, loud), 0, 11),
+    }
+  })
+  console.log('Clipped at Master 100, %, by itself, over the water and over loud water, and Master 55 against 40, dB:', JSON.stringify(rows))
+  assert.ok(rows.alone < 0.05 && rows.over < 0.05 && rows.flood < 1, 'the bass fits')
+  assert.ok(Math.abs(rows.usual - 20 * Math.log10(55 / 40)) < 0.05, `Master 55 plays it as it is: ${rows.usual} dB`)
 }
 
 async function checkEndings(page) {
