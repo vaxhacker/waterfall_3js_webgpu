@@ -63,24 +63,25 @@ export class StreamHealth {
 // About two minutes. A router restart fits inside it.
 const waits = [1, 2, 4, 8, 15, 15, 30, 30]
 
-const pause = (seconds: number, signal: AbortSignal) => new Promise<void>(resolve => {
-  const done = () => {
-    clearTimeout(limit)
-    signal.removeEventListener('abort', done)
-    resolve()
-  }
-  const limit = setTimeout(done, seconds * 1000)
-  signal.addEventListener('abort', done)
-})
-
-/** Page timers slow to a crawl when a page is hidden. A worker's do not. */
-function steadyTimer(fps: number, tick: () => void) {
-  const address = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${1000 / fps})`], { type: 'text/javascript' }))
+/** Page timers slow to a crawl when a page is hidden, some to once a minute.
+ * A worker's do not. */
+function steadyTimer(ms: number, tick: () => void) {
+  const address = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' }))
   const worker = new Worker(address)
   URL.revokeObjectURL(address)
   worker.onmessage = tick
   return () => worker.terminate()
 }
+
+const pause = (seconds: number, signal: AbortSignal) => new Promise<void>(resolve => {
+  const done = () => {
+    cancel()
+    signal.removeEventListener('abort', done)
+    resolve()
+  }
+  const cancel = steadyTimer(seconds * 1000, done)
+  signal.addEventListener('abort', done)
+})
 
 /** Browsers let a secure page call only secure addresses, or this computer. */
 export function streamAddress(text: string) {
@@ -101,7 +102,7 @@ export class Broadcast extends EventTarget {
   sound = true
   since = 0
   reading: StreamReading | undefined
-  /** The last stream was up and ended by itself. `message` says why. */
+  /** The last stream ended by itself, unseen. `message` says why. */
   failed = false
   private health = new StreamHealth()
   private stall: (() => void) | undefined
@@ -159,6 +160,16 @@ export class Broadcast extends EventTarget {
   readonly canShowWindow = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia && 'CropTarget' in globalThis
 
   private changed() { this.dispatchEvent(new Event('change')) }
+  /** Say something in passing. While live, the news must come back after it. */
+  private note(message: string) {
+    this.message = message
+    this.changed()
+    setTimeout(() => {
+      if (this.state !== 'live' || this.message !== message) return
+      this.message = ''
+      this.changed()
+    }, 8000)
+  }
 
   /** Called with every picture the simulator draws. */
   readonly drawScene = (canvas: HTMLCanvasElement) => {
@@ -182,7 +193,7 @@ export class Broadcast extends EventTarget {
    * it is only a choice, and the browser asks when the stream starts. */
   async setView(view: StreamView) {
     if (view === this.view) return
-    if (view === 'window' && this.active && !await this.shareTab()) return this.changed()
+    if (view === 'window' && this.active && !await this.shareTab()) return this.note(this.message)
     this.view = view
     if (view === 'scene') {
       this.releaseTab()
@@ -227,7 +238,7 @@ export class Broadcast extends EventTarget {
     run.signal.addEventListener('abort', () => this.picture.release(video))
     this.timer = window.setInterval(this.tick, 500)
     // Always on: a covered window does not say that it is hidden.
-    if (this.picture.background) this.stopHidden = steadyTimer(streamSizes[this.size].fps, () => this.drawHidden())
+    if (this.picture.background) this.stopHidden = steadyTimer(1000 / streamSizes[this.size].fps, () => this.drawHidden())
     addEventListener('beforeunload', this.warn)
     document.addEventListener('visibilitychange', this.follow)
     this.follow()
@@ -243,6 +254,10 @@ export class Broadcast extends EventTarget {
 
   stop() {
     if (this.run) this.finish(this.run, '')
+  }
+  /** The scene cannot draw any more. Do not leave viewers on its last picture. */
+  sceneLost() {
+    if (this.run) this.finish(this.run, 'The graphics stopped working, so the stream has ended. Reload the page to stream again.')
   }
 
   private async keepUp(url: string, key: string, video: MediaStreamTrack, run: AbortController) {
@@ -324,8 +339,8 @@ export class Broadcast extends EventTarget {
     this.context = undefined
     this.reading = undefined
     this.stall = undefined
-    // Trouble before it was up shows in the window, which is still open.
-    this.failed = !!message && this.state !== 'connecting'
+    // Trouble before it was up shows in the window, if that is still open.
+    this.failed = !!message && (this.state !== 'connecting' || !this.watched)
     this.state = 'idle'
     this.message = message
     this.changed()
@@ -354,11 +369,15 @@ export class Broadcast extends EventTarget {
         preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'exclude',
       } as DisplayMediaStreamOptions)
     } catch {
-      this.message = 'The tab was not shared, so viewers cannot see the UI.'
+      if (run === this.run) this.message = 'The tab was not shared, so viewers cannot see the UI.'
       return false
     }
     const [track] = stream.getVideoTracks()
-    if (!track || run !== this.run || track.getSettings().displaySurface !== 'browser') {
+    if (run !== this.run) {
+      for (const item of stream.getTracks()) item.stop()
+      return false
+    }
+    if (!track || track.getSettings().displaySurface !== 'browser') {
       for (const item of stream.getTracks()) item.stop()
       this.message = 'Choose this tab to show the UI. Windows and screens stay private.'
       return false
@@ -381,8 +400,7 @@ export class Broadcast extends EventTarget {
       this.releaseTab()
       this.view = 'scene'
       this.refresh()
-      this.message = 'Tab sharing ended. Viewers now see the scene only.'
-      this.changed()
+      this.note('Tab sharing ended. Viewers now see the scene only.')
     })
     await video.play().catch(() => {})
     return true

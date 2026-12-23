@@ -754,7 +754,7 @@ export class CascadeLab extends LitElement {
     this.mixSide = mix.side
   }
   /** Nobody is watching. Viewers of a stream still are when the tab is hidden. */
-  private get away() { return document.hidden && !this.broadcast.showingScene }
+  private get away() { return document.hidden && !this.broadcast.active }
   /** Step through the scenes, from the one a morph is heading for. */
   private stepScene(direction: -1 | 1) {
     if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction)
@@ -1182,6 +1182,7 @@ export class CascadeLab extends LitElement {
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
     this.lab.onError = (message) => {
       console.error(message)
+      this.broadcast.sceneLost()
       this.error = message
       this.stopLoupe()
       if (launch) launch.failure = message
