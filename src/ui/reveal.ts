@@ -31,17 +31,10 @@ function wholeControl(found: HTMLElement, field: Field): HTMLElement {
   return whole
 }
 
-/** Explorer marks the chosen setting in its own list. */
-const inExplorer = (el: Element): boolean => {
-  if (el.closest('settings-explorer')) return true
-  const root = el.getRootNode()
-  return root instanceof ShadowRoot && inExplorer(root.host)
-}
-
 /** Follow a setting through a panel's nested Lit controls. This is only
  * used on an explicit jump, never in the render loop. The control gets the
- * keyboard and, outside Explorer, a ring around it. `option` picks one of a
- * row of radio buttons by its name. Without it, that is the one switched on. */
+ * keyboard and a ring around it. `option` picks one of a row of radio buttons
+ * by its name. Without it, that is the one switched on. */
 export async function revealSetting(panel: LitElement, field: Field, option?: string): Promise<Landing> {
   type Native = HTMLButtonElement | HTMLSelectElement | HTMLInputElement
   const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
@@ -109,7 +102,7 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
     slider.shadowRoot?.querySelector<HTMLElement>('button:enabled')
   // Its tooltip would cover the control. It comes back on the next move.
   if (target) focusWindow(target)
-  if (!inExplorer(slider)) spotlight(native(slider) ? wholeControl(slider, field) : slider)
+  spotlight(native(slider) ? wholeControl(slider, field) : slider)
   const idle = 'idleHint' in slider ? slider.idleHint : undefined
   return idle ? `${settingLabel(field)} is idle here · ${idle}.` : true
 }

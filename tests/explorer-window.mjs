@@ -68,16 +68,6 @@ export async function checkExplorerWindow(page) {
   await x.getByRole('button', { name: 'Restore π' }).click()
   assert.equal(await app.evaluate((el) => el.editable.pi), Math.PI)
 
-  // Choosing a setting here puts no box around it.
-  await twist('Motion › Experimental math')
-  await click('Motion › Experimental math#pi')
-  await page.waitForFunction(() => {
-    let at = document.activeElement
-    while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement
-    return at?.matches('input') && at.getRootNode().host?.param === 'pi'
-  })
-  assert.equal(await page.locator('setting-spotlight').count(), 0, 'Explorer boxed its own setting')
-
   // The open button brings up the owner with the control in focus.
   await click('Apps › Droplets')
   const open = x.getByRole('button', { name: 'Open Drop size in Droplets' })
