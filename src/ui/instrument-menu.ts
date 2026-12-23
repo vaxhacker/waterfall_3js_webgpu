@@ -11,6 +11,7 @@ import './app-caption'
 import type { ScopeReader } from '../gpu/color-scope'
 import './kolors-mark'
 import './suno-mark'
+import './link-lamp'
 import { loadView, saveView, type View } from './view-switch'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -372,6 +373,7 @@ export class InstrumentMenu extends LitElement {
         }}>
         <waterfall-orb finish=${finish} aria-hidden="true" ?flow=${this.expanded}></waterfall-orb>
       </button>
+      <link-lamp @lamp-press=${() => this.choose('mcp')}></link-lamp>
       <div class="glass" id="launcher" popover="auto" role="dialog" aria-label="Apps" tabindex="-1"
           @toggle=${this.toggle} @keydown=${this.key}>
         ${this.expanded ? this.directory() : nothing}

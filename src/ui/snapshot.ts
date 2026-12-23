@@ -29,9 +29,44 @@ export async function copyImage(image: Blob | Promise<Blob>) {
   }
 }
 
+/** What the renderer needs from whoever asked for the next frame. */
+export interface FrameRequest {
+  /** Take the frame at the size on screen, without the scene file inside. */
+  readonly clipboard: boolean
+  cancel(message?: string): void
+  encode(canvas: HTMLCanvasElement, scene: () => string): void
+}
+
+/** The next frame as a small JPEG, for a program rather than a file. */
+export class FrameStill implements FrameRequest {
+  readonly clipboard = true
+  private resolve!: (image: string) => void
+  private reject!: (reason: Error) => void
+  /** Base64, without the data URL in front. */
+  readonly image = new Promise<string>((resolve, reject) => {
+    this.resolve = resolve
+    this.reject = reject
+  })
+  constructor(private readonly size: number) {}
+  cancel(message = 'The frame could not be captured.') {
+    this.reject(Error(message))
+  }
+  encode(source: HTMLCanvasElement) {
+    const scale = Math.min(1, this.size / Math.max(source.width, source.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(source.width * scale)
+    canvas.height = Math.round(source.height * scale)
+    const ctx = canvas.getContext('2d', { alpha: false })
+    if (!ctx) return this.cancel()
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height)
+    this.resolve(canvas.toDataURL('image/jpeg', 0.9).split(',')[1]!)
+  }
+}
+
 /** The next presented frame is requested in SDR even when the display is HDR.
  * Register the clipboard write synchronously to preserve the user activation. */
-export class FrameCapture {
+export class FrameCapture implements FrameRequest {
   private resolveFrame!: (image: Blob) => void
   private rejectFrame!: (reason: Error) => void
   private fileName = `${brand.name}.png`

@@ -24,6 +24,16 @@ const destination = develop ? '.cache/dev' : balanceTest ? '.cache/balance' : 'd
 await mkdir(destination, { recursive: true })
 await cp('public', destination, { recursive: true })
 await cp('LICENSE', destination + '/LICENSE.txt')
+// The MCP helper is one file with no dependencies. The page offers it for download.
+await build({
+  entryPoints: ['mcp/main.mjs'],
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  target: 'node20',
+  define: { WATERFALL_VERSION: JSON.stringify(version) },
+  outfile: destination + '/waterfall-mcp.mjs',
+})
 const options = {
   plugins: [litStyles],
   entryPoints: ['src/main.ts'],
@@ -182,6 +192,7 @@ if (balanceTest) {
       'preview.webp',
       'intro.webm',
       'version.json',
+      'waterfall-mcp.mjs',
       'LICENSE.txt',
       'THIRD-PARTY-NOTICES.txt',
       workerName,
@@ -206,6 +217,8 @@ if (balanceTest) {
   else if (test && process.argv.includes('--loupe')) await import('./tests/loupe-browser.mjs')
   else if (test && (process.argv.includes('--toolbar') || process.argv.includes('--tools')))
     await import('./tests/toolbar.mjs')
+  else if (test && process.argv.includes('--remote'))
+    await (await import('./tests/remote-browser.mjs')).checkRemote({ picture: process.argv.includes('--pictures') })
   else if (test && process.argv.includes('--switch'))
     await import('./tests/scene-switch-browser.mjs')
   else if (test && process.argv.includes('--loop-transfer'))

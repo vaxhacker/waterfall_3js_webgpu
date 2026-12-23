@@ -1,0 +1,16 @@
+:host { position: absolute; right: -5px; bottom: -5px; z-index: 1; }
+button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+/* A dark rim keeps the lamp readable over the orb and over bright water. */
+i { --lamp: #5cff8f; box-sizing: border-box; width: 13px; height: 13px; border: 2px solid #06131a; border-radius: 50%; background: var(--lamp); box-shadow: 0 0 7px 1px var(--lamp); }
+[data-state='looking'] i { --lamp: #ffb347; animation: wait 2s ease-in-out infinite alternate; }
+[data-state='blocked'] i { --lamp: #ff5f52; }
+i[data-working] { animation: blink 0.36s linear infinite; }
+@keyframes blink { 0%, 45% { background: #0b3a22; box-shadow: none; } 50%, 100% { background: #d5ffe2; box-shadow: 0 0 12px 3px var(--lamp); } }
+@keyframes wait { from { opacity: 1; } to { opacity: 0.45; } }
+/* Keep the signal without flashing. */
+@media (prefers-reduced-motion: reduce) {
+  [data-state='looking'] i { animation: none; }
+  i[data-working] { animation: soft 1.2s ease-in-out infinite; }
+  @keyframes soft { 50% { opacity: 0.4; } }
+}
+@media (forced-colors: active) { i { border-color: CanvasText; background: Highlight; } }

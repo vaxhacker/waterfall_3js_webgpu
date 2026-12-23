@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert'
 export const apps = {
   achievements: 'achievements-browser',
   ditto: 'ditto-editor',
+  mcp: 'remote-control',
   encascada: 'encascada-book',
   orbita:'clock-studio',
   textures:'texture-studio',

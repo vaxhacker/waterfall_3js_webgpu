@@ -1,0 +1,170 @@
+[
+  {
+    "name": "status",
+    "title": "Read the simulator",
+    "description": "What WaterfallSim is showing: scene, tour, pause, sound, camera and open apps. Start here.",
+    "inputSchema": { "type": "object", "properties": {} },
+    "annotations": { "readOnlyHint": true }
+  },
+  {
+    "name": "find_settings",
+    "title": "Search settings",
+    "description": "Search every setting by name, place or option, for example \"flow rate\", \"moon\" or \"reverb\". Returns each key with its current value and its range or options.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+      },
+      "required": ["query"]
+    },
+    "annotations": { "readOnlyHint": true }
+  },
+  {
+    "name": "get_settings",
+    "title": "Read settings",
+    "description": "Read settings by key. Shows the saved value, and the live value where an LFO, macro or the sidechain is moving it.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "keys": { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 200 } },
+      "required": ["keys"]
+    },
+    "annotations": { "readOnlyHint": true }
+  },
+  {
+    "name": "change_settings",
+    "title": "Change settings",
+    "description": "Change one or more settings of the scene, for example {\"flow\": 18, \"rain\": 0.4}. Nothing changes if any key or value is invalid. Returns the values afterwards. Changing a setting during a tour ends the tour.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "settings": { "type": "object", "additionalProperties": { "type": ["number", "string", "boolean"] }, "minProperties": 1 }
+      },
+      "required": ["settings"]
+    }
+  },
+  {
+    "name": "find_scenes",
+    "title": "Search scenes",
+    "description": "Search the scene library by name, description or #tag. An empty query lists from the start.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string", "default": "" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+      }
+    },
+    "annotations": { "readOnlyHint": true }
+  },
+  {
+    "name": "load_scene",
+    "title": "Load a scene",
+    "description": "Load a library scene by its exact name. This replaces the current scene and any unsaved changes to it. Use read_scene first to keep a copy.",
+    "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] },
+    "annotations": { "destructiveHint": true }
+  },
+  {
+    "name": "read_scene",
+    "title": "Copy the scene",
+    "description": "The whole scene as JSON: settings, camera and physics. Pass it to open_scene to come back to it.",
+    "inputSchema": { "type": "object", "properties": {} },
+    "annotations": { "readOnlyHint": true }
+  },
+  {
+    "name": "open_scene",
+    "title": "Open scene JSON",
+    "description": "Open a scene from the JSON that read_scene returned. This replaces the current scene.",
+    "inputSchema": { "type": "object", "properties": { "json": { "type": "string" } }, "required": ["json"] },
+    "annotations": { "destructiveHint": true }
+  },
+  {
+    "name": "find_tours",
+    "title": "Search tours",
+    "description": "Search the built-in tours by name or by the scenes in them. An empty query lists from the start.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": { "type": "string", "default": "" },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100, "default": 20 }
+      }
+    },
+    "annotations": { "readOnlyHint": true }
+  },
+  {
+    "name": "play_tour",
+    "title": "Play a tour",
+    "description": "Play a built-in tour by its exact name. This replaces the current scene.",
+    "inputSchema": { "type": "object", "properties": { "name": { "type": "string" } }, "required": ["name"] },
+    "annotations": { "destructiveHint": true }
+  },
+  {
+    "name": "control_tour",
+    "title": "Control the tour",
+    "description": "Move through the tour that is playing. hold stops at the current scene and resume carries on.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "action": { "enum": ["next", "previous", "hold", "resume", "stop"] } },
+      "required": ["action"]
+    }
+  },
+  {
+    "name": "list_apps",
+    "title": "List apps",
+    "description": "Every app window in WaterfallSim, what it is for and whether it is open.",
+    "inputSchema": { "type": "object", "properties": {} },
+    "annotations": { "readOnlyHint": true }
+  },
+  {
+    "name": "set_app",
+    "title": "Open or close an app",
+    "description": "Open or close an app window by the id from list_apps. Settings can be changed without opening their app.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "id": { "type": "string" }, "open": { "type": "boolean" } },
+      "required": ["id", "open"]
+    }
+  },
+  {
+    "name": "act",
+    "title": "Do something in the scene",
+    "description": "splash, skip (a stone) and drop (the object in the \"ball\" setting) play in the pool. pause, resume and step (1/120 second) control time. sound_on and sound_off control sound. douse and relight control the fire. reset_view returns to the scene's own camera.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "action": {
+          "enum": ["splash", "skip", "drop", "pause", "resume", "step", "sound_on", "sound_off", "douse", "relight", "reset_view"]
+        },
+        "x": { "type": "number", "minimum": -10, "maximum": 10, "description": "Metres right of the falls, for splash and drop." },
+        "z": { "type": "number", "minimum": -3, "maximum": 15, "description": "Metres in front of the falls, for splash and drop." }
+      },
+      "required": ["action"]
+    }
+  },
+  {
+    "name": "move_camera",
+    "title": "Move the camera",
+    "description": "Point the camera. Leave out what should stay. This takes over from an automatic camera path. status returns the current view in the same units.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "azimuth": { "type": "number", "description": "Degrees around the target." },
+        "elevation": { "type": "number", "minimum": -31, "maximum": 88, "description": "Degrees above the target." },
+        "distance": { "type": "number", "minimum": 0.45, "maximum": 37, "description": "Metres from the target." },
+        "target": {
+          "type": "array", "items": { "type": "number", "minimum": -20, "maximum": 20 }, "minItems": 3, "maxItems": 3,
+          "description": "Point to look at: x, height, z in metres."
+        }
+      }
+    }
+  },
+  {
+    "name": "take_picture",
+    "title": "See the picture",
+    "description": "The next frame as an image, without windows or buttons. Use it to check what a change looks like. The WaterfallSim tab has to be visible.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "size": { "type": "integer", "minimum": 256, "maximum": 2048, "default": 1024, "description": "Longest edge in pixels." } }
+    },
+    "annotations": { "readOnlyHint": true }
+  }
+]

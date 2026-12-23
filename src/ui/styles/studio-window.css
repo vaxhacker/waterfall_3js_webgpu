@@ -346,3 +346,4 @@ small {
 @media (height < 380px) {
   :host(#timeline) { top: 8px; --window-height: calc(100dvh - 16px); }
 }
+:host(#mcp) { --window-width: 500px; }
