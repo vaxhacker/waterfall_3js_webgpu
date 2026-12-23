@@ -16,7 +16,6 @@ import './key-rack'
 import type { RackKey } from './key-rack'
 import { LivePanel } from './live-panel'
 import './maker-plate'
-import './mapping-keys'
 import './moon-glass'
 import { trimText, type MoonGlass } from './moon-glass'
 import { glyph, moonEmblem, moonLogo, type Glyph } from './moon-marks'
@@ -55,7 +54,7 @@ const degree = (n: number) => n.toFixed(1) + '°'
 export class MoonbeamzStudio extends LivePanel {
   static override properties = {
     ...super.properties, rig: { attribute: false }, watchVideo: { attribute: false },
-    page: { state: true }, optic: { state: true }, param: { state: true }, depth: { state: true }, wide: { type: Boolean, reflect: true },
+    page: { state: true }, optic: { state: true }, param: { state: true }, wide: { type: Boolean, reflect: true },
   }
   static override styles = [...super.styles, styles]
   declare rig?: CameraRig | undefined
@@ -63,8 +62,6 @@ export class MoonbeamzStudio extends LivePanel {
   declare private page: Page
   declare private optic: Optic
   declare private param: MoonbeamKey
-  /** The amount of a route is open in place of the meter and the wheel. */
-  declare private depth: boolean
   declare wide: boolean
   private state!: MoonState
   private view: MoonView | undefined
@@ -81,7 +78,6 @@ export class MoonbeamzStudio extends LivePanel {
     this.page = ''
     this.optic = 'beams'
     this.param = 'moonBeamWidth'
-    this.depth = false
     this.wide = true
     new VisibleMeter(this, 160, () => {
       const s = this.shown
@@ -131,7 +127,6 @@ export class MoonbeamzStudio extends LivePanel {
     const from = event?.composedPath()[0]
     if (!this.page && from instanceof HTMLElement) this.opener = from
     this.page = page
-    this.depth = false
   }
   private readonly back = (event: Event) => {
     if (!this.page) this.go('detail', event)
@@ -222,10 +217,7 @@ export class MoonbeamzStudio extends LivePanel {
         <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15 15 3M4 3h11v11"/></svg></button>` : nothing}`
   }
   private mapping() {
-    const { param, settings: s } = this, label = controls[param][0]
-    return html`<mapping-keys wide .param=${param} .label=${label} .value=${s[param]} .mask=${s.routes[param] ?? 0} .sources=${s}
-      .amounts=${s.routeAmounts[param]} .ranges=${s.routeRanges[param]} .pinned=${this.pins?.includes(param)}
-      @amount-open=${(e: CustomEvent<boolean>) => { this.depth = e.detail }}>${this.marks?.draw(param, label) ?? nothing}</mapping-keys>`
+    return html`<div class="inset mapping">${this.routing(this.param)}</div>`
   }
   /** Settings of other apps that decide how this light looks. */
   private links(): readonly (readonly [string, string, Field])[] {
@@ -307,7 +299,7 @@ export class MoonbeamzStudio extends LivePanel {
         ${open ? html`<div class="choices">${page === 'detail' ? this.optics() : page === 'map' ? this.mapping() : page === 'linked' ? this.linked()
           : page === 'orrery' ? this.orbit() : this.shelf()}</div>
           <maker-plate></maker-plate>` : this.brand()}
-        ${!open || this.tuning && !this.depth ? this.meter() : nothing}
+        ${!open || this.tuning ? this.meter() : nothing}
         ${this.tuning && assignable(this.param) ? html`<button type="button" class="key map" aria-expanded=${page === 'map'} ?data-mapped=${mapped}
           aria-label=${`Map ${controls[this.param][0]}`} @click=${() => this.go(page === 'map' ? 'detail' : 'map')}>
           <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M5 14v-3c0-4 5-3 5-5V4M5 11c0-3 13 0 13-5V4"/><circle cx="5" cy="16" r="2.4"/><circle cx="10" cy="3" r="2.3"/><circle cx="18" cy="3" r="2.3"/></svg>Map</button>` : nothing}
