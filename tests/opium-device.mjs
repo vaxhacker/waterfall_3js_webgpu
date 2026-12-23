@@ -44,6 +44,7 @@ export async function checkOpium(page) {
     await button('Plant poppies').click()
     assert.deepEqual(await asked(), [{ poppies: 60 }])
     assert.equal(await button('Plant poppies').count(), 0)
+    assert.ok(await slider('Bloom stage').evaluate(el => el.matches(':focus')), 'the strip has the focus once the button is gone')
 
     // The strip takes the keyboard and the pointer as one slider.
     const stage = slider('Bloom stage'), strip = panel.locator('poppy-life')

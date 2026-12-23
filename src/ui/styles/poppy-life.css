@@ -2,6 +2,7 @@
    the strip, so both keep half a thumb free at either end. */
 :host {
   display: block;
+  container-type: inline-size;
   --inset: var(--life-inset, 12px);
   --room: calc(100% - 2 * var(--inset));
 }
@@ -81,6 +82,13 @@ i::before {
   white-space: nowrap;
 }
 .names [data-now] { color: #fff3f1; font-weight: 600; }
+/* A narrow strip has no room for the two short ages. Each takes the place of
+   the green pod while it is the present one. */
+@container (width < 440px) {
+  .names :is(:nth-child(3), :nth-child(5)):not([data-now]),
+  .names:has(:is(:nth-child(3), :nth-child(5))[data-now]) :nth-child(4) { display: none; }
+  .names :last-child { left: auto; right: 0; translate: none; }
+}
 @media (forced-colors: active) {
   i, .end::after { background: Highlight; forced-color-adjust: none; }
 }
