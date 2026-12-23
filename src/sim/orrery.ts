@@ -442,30 +442,38 @@ export function matchCurrentSky(s: Settings, seconds:number): Orrery & Pick<Sett
   // the companion suns and large moon also start at their visible angles.
   const maxRate = 365 / Math.max(1, Math.abs(seconds))
   const clock = clamp(s.orreryRate || orreryDefaults.orreryRate,-maxRate,maxRate)
-  const day = 0
+  const day = 0, orrerySpin = s.orrerySpin || orreryDefaults.orrerySpin
+  // The Sun climbs on a slant to its noon and sets on the other side, as it
+  // does in the middle latitudes. Overhead its bearing would stand still for
+  // hours and then flip half a turn. A higher Sun starts at its noon.
+  const orreryLatitude = Math.min(45, 90 - Math.abs(star.altitude)), slant = orreryLatitude * rad
+  const hour = -Math.sign(clock * orrerySpin) * Math.acos(clamp(Math.sin(star.altitude * rad) / Math.cos(slant)))
+  const north = star.azimuth - Math.atan2(-Math.sin(hour), -Math.sin(slant) * Math.cos(hour)) / rad
   const patch = {
     ...orreryDefaults, orreryEnabled:true, orreryPhaseLock:true, orreryDay:-seconds*clock,
     sunBTrack:s.sunBPower && !s.sunBTrack ? 1 : s.sunBTrack,
     sunCTrack:s.sunCPower && !s.sunCTrack ? 1 : s.sunCTrack,
     orreryLunarTrack:s.orreryLunarTrack,
-    orreryRate:clock, orreryTilt:s.orreryTilt, orrerySpin:s.orrerySpin||orreryDefaults.orrerySpin, orreryYear:s.orreryYear,
+    orreryRate:clock, orreryTilt:s.orreryTilt, orrerySpin, orreryYear:s.orreryYear,
     orreryMoonPeriod:s.orreryMoonPeriod, orreryPlanetPeriod:s.orreryPlanetPeriod,
-    orreryLatitude:0, orreryBearing:wrapDegrees(star.azimuth-90),
+    orreryLatitude, orreryBearing:wrapDegrees(north),
     orrerySeason:advance(0,-day/s.orreryYear),
-    orreryHour:advance(star.altitude-90,-day*s.orrerySpin),
+    orreryHour:advance(hour/rad,-day*orrerySpin),
     orrerySun:clamp(star.radius,.01,9)
   }
   const {horizontal} = observer(patch,day)
   const x=horizontal([1,0,0]), y=horizontal([0,1,0]), z=horizontal([0,0,1])
   for (const body of ['Planet','Moon'] as const) {
     const {axis,radius} = body==='Planet'?planet:moon
-    const angle = Math.asin(clamp(dot(axis,z)))/rad
+    // The highest or lowest point of a path that leans no more than it has
+    // to, so the body sets off sideways and a drag takes it that way too.
+    const lean = Math.asin(clamp(dot(axis,z)))/rad, end = lean < 0 ? -90 : 90
     patch[`orrery${body}Radius`] = radius
     patch[`orrery${body}Ecc`] = 0
     patch[`orrery${body}Peri`] = 0
-    patch[`orrery${body}Node`] = Math.atan2(dot(axis,y),dot(axis,x))/rad
-    patch[`orrery${body}Inclination`] = 90
-    patch[`orrery${body}Mean`] = advance(angle,-day/patch[`orrery${body}Period`])
+    patch[`orrery${body}Node`] = wrapDegrees(Math.atan2(dot(axis,y),dot(axis,x))/rad-end)
+    patch[`orrery${body}Inclination`] = Math.abs(lean)
+    patch[`orrery${body}Mean`] = advance(end,-day/patch[`orrery${body}Period`])
   }
   return patch
 }

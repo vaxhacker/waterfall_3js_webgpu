@@ -49,6 +49,29 @@ test('Leaving orbits names each body that returns to its hand-placed position', 
   assert.ok(!moves.some(({ id }) => !before.bodies[id].on && !after.bodies[id].on))
 })
 
+test('Orbits set off sideways, so no body flips over the zenith or is thrown up the sky by a drag', () => {
+  // Follow the Sun of every height in the gallery through a day, two degrees at
+  // a time. The higher it stands at noon, the faster its bearing goes by.
+  const heights = new Map(m.presets.map((_, i) => {
+    const s = { ...m.preset(i), orreryEnabled: false }
+    return [Math.round(Math.abs(m.skyAt(s, 0).bodies.sun.altitude)), s]
+  }))
+  for (const [height, s] of heights) if (height < 75) {
+    const running = { ...s, ...m.matchCurrentSky(s, 0) }, step = 2 / 360 / Math.abs(running.orreryRate * running.orrerySpin)
+    const bearings = Array.from({ length: 181 }, (_, i) => m.skyAt(running, i * step).bodies.sun.azimuth), most = 2.5 / Math.cos(Math.max(45, height) * Math.PI / 180)
+    for (const [i, to] of bearings.entries()) if (i) near(m.wrapDegrees(to - bearings[i - 1]), 0, most, `${height}° high, step ${i}`)
+  }
+  for (const name of named) {
+    const s = scene(name), running = { ...s, ...m.matchCurrentSky({ ...s, orreryEnabled: false }, 41) }, before = m.skyAt(running, 41)
+    for (const id of ['sun', 'moon', 'planet']) if (before.bodies[id].on) {
+      const { azimuth, altitude } = before.bodies[id]
+      const after = m.skyAt({ ...running, ...m.turnTo(running, id, before, azimuth + 20, 41) }, 41).bodies[id]
+      near(m.wrapDegrees(after.azimuth - azimuth), 20, .01, id)
+      near(after.altitude, altitude, 7, `${name} ${id}`)
+    }
+  }
+})
+
 test('Whatever moves a body by itself is named, and letting go leaves the body where it is set', () => {
   let moved = 0
   for (const [i, { name }] of m.presets.entries()) {
