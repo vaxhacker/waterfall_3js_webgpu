@@ -11,7 +11,7 @@ import styles from './styles/wrlds-studio.css'
 import './thumb-wheel'
 import './world-icon'
 import './world-view'
-import { isWorldKey, type ModelId, modelIds, modelKeys, wheelKeys, worldChanged, type WorldKey, worldKeys, worldTabs, worldText } from './wrlds-settings'
+import { drawnAmount, isWorldKey, type ModelId, modelIds, modelKeys, wheelKeys, worldChanged, type WorldKey, worldKeys, worldTabs, worldText } from './wrlds-settings'
 
 const hues = new Set<WorldKey>(['vrSailDye', 'vrMachHue'])
 const amount = (key: WorldKey, s: Settings) => worldText(key, s[key])
@@ -64,7 +64,7 @@ export class WrldsStudio extends SettingsPanel {
     super.willUpdate(changed)
     // Open on a model the scene already has.
     if (!this.hasUpdated && this.settings && !this.settings.vrMill) {
-      const there = modelIds.find(id => this.settings[modelKeys[id]] > 0)
+      const there = modelIds.find(id => drawnAmount(id, this.settings) > 0)
       if (there) this.pick(there)
     }
   }
