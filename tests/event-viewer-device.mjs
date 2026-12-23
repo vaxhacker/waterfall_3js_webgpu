@@ -2,7 +2,15 @@ import assert from 'node:assert/strict'
 
 /** The Event Viewer in a browser. tests/event-log.test.mjs covers the log. */
 export async function checkEventViewer(page) {
-  await page.evaluate(() => {
+  await page.evaluate(async () => {
+    // Open it as the Apps menu does, which loads it.
+    const app = document.createElement('instrument-view')
+    app.app = 'events'
+    app.settings = window.model.defaults
+    app.standalone = true
+    document.body.append(app)
+    await customElements.whenDefined('event-viewer')
+    app.remove()
     const host = document.createElement('div')
     host.id = 'event-check'
     host.style.cssText = 'position:fixed;left:2px;top:2px;width:640px;height:420px;z-index:9999'
