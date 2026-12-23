@@ -754,11 +754,9 @@ function displays(t) {
   return { lab, glass, video, sky, draws, draw }
 }
 
-const windowBox = { left: 10, top: 20, right: 50, bottom: 60 }
-
-test('live edits keep the ordinary monitor cadence and glass scissor, resize and paused changes paint immediately', async t => {
+test('live edits keep the ordinary monitor cadence, resize and paused changes paint immediately', async t => {
   const { lab, glass, sky, video, draws, draw } = displays(t)
-  glass.resize(120, 80, windowBox)
+  glass.resize(120, 80)
   lab.watchGlass(glass)
   lab.watchSky(sky)
   lab.videoMonitors.add(video)
@@ -770,7 +768,6 @@ test('live edits keep the ordinary monitor cadence and glass scissor, resize and
   }
   assert.equal(draws.stage.length, 16)
   for (const name of ['glass', 'video', 'sky']) assert.deepEqual(draws[name], [0, 50, 100, 150])
-  assert.deepEqual(glass.painted, { left: 6, top: 16, right: 54, bottom: 64 })
   lab.canvas.clientWidth = 1024
   draw(151)
   lab.sim.paused = true
@@ -782,11 +779,27 @@ test('live edits keep the ordinary monitor cadence and glass scissor, resize and
   for (const times of Object.values(draws)) assert.deepEqual(times.slice(-3), [151, 152, 153])
 })
 
+test('the shared glass samples the whole stage and never gives way to the CSS filter once it shows', async t => {
+  const { lab, draw } = displays(t)
+  const reveals = [], areas = []
+  const glass = new GlassMonitor({}, shown => reveals.push(shown))
+  glass.display.draw = (_device, _picture, width, height, ...rest) => areas.push([width, height, rest.filter(Boolean)])
+  glass.resize(120, 80)
+  lab.watchGlass(glass)
+  for (let now = 0; now <= 200; now += 50) {
+    draw(now)
+    await Promise.resolve()
+    if (now === 100) glass.resize(130, 80)
+  }
+  assert.deepEqual(reveals, [true])
+  assert.deepEqual(areas, [[120, 80, []], [120, 80, []], [120, 80, []], [130, 80, []], [130, 80, []]])
+})
+
 for (const name of ['glass', 'video', 'sky']) {
   test(`a paused camera settling between samples updates the ${name} monitor once and goes idle`, async t => {
     const { lab, glass, sky, video, draws, draw } = displays(t)
     if (name === 'glass') {
-      glass.resize(120, 80, windowBox)
+      glass.resize(120, 80)
       lab.watchGlass(glass)
     } else if (name === 'sky') lab.watchSky(sky)
     else lab.videoMonitors.add(video)
@@ -806,9 +819,9 @@ for (const name of ['glass', 'video', 'sky']) {
   })
 }
 
-test('a reopened monitor and moving or resized glass refresh independently of other live screens', async t => {
+test('a reopened monitor and resized glass refresh independently of other live screens', async t => {
   const { lab, glass, video, draws, draw } = displays(t)
-  glass.resize(120, 80, windowBox)
+  glass.resize(120, 80)
   lab.watchGlass(glass)
   const panel = Object.assign(new EventTarget(), { hasAttribute: () => false })
   const canvas = { isConnected: true, getRootNode: () => null, closest: () => panel }
@@ -818,13 +831,12 @@ test('a reopened monitor and moving or resized glass refresh independently of ot
   screen.display.draw = video.display.draw
   draw(0)
   // Resize before the first glass submission has finished.
-  assert.ok(glass.resize(130, 80, windowBox))
+  assert.ok(glass.resize(130, 80))
   draw(1)
   await Promise.resolve()
   draw(50)
-  assert.ok(glass.painted)
   canvas.intersect(false)
-  assert.equal(glass.resize(130, 80, { ...windowBox, left: 9 }), false)
+  assert.equal(glass.resize(130, 80), false)
   draw(51)
   canvas.intersect(true)
   draw(52)
@@ -835,10 +847,8 @@ test('a reopened monitor and moving or resized glass refresh independently of ot
   labDocument.dispatchEvent(new Event('visibilitychange'))
   draw(54)
   draw(100)
-  assert.equal(glass.painted, undefined)
   draw(150)
-  assert.equal(glass.painted.left, 5)
-  assert.ok(glass.resize(130, 80, { ...windowBox, right: 105 }))
+  assert.ok(glass.resize(140, 80))
   draw(151)
   disconnect()
   lab.sim.paused = true
