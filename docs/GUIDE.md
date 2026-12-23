@@ -749,7 +749,7 @@ Choose the share icon in the toolbar. On a phone it is in the row of icons under
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.
 
-Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows the title, the maker and what is inside before anything changes. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had.
+Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows the title, the maker and what is inside before anything changes. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. If you opened several things in a row, **Back** goes through them one at a time to your own scene. With sound on, an opened scene or a tour keeps your volume: mappings can lower it but never raise it above your slider. A scene picked from the gallery follows its own mappings again.
 
 The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
 

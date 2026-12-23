@@ -1,9 +1,9 @@
 import type { Preview } from './browser'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { cueView, flashes, sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
+import { tourFlashes } from '../sim/flashes'
+import { sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
 import { searchTours } from '../sim/tour-search'
-import { presets } from '../sim/settings'
 import { emit } from './fields'
 import { icon } from './icons'
 import { foundation } from './foundation'
@@ -35,9 +35,8 @@ export class TourPreview extends LitElement {
     if (!canvas || !opener || !this.renderer) return
     delete canvas.dataset.time
     const index = sceneIndex(opener.scene)
-    const edited = cueView(opener)
     if (index < 0 || document.hidden || this.motion.matches ||
-        (edited ?? presets[index]?.options)?.lightning) return
+        tourFlashes({ cues: [opener], loop: false })) return
     // Only one active preview. Fast pointer movement, muted flashes and
     // reduced motion stay on the existing thumbnail without a GPU start.
     this.delay = window.setTimeout(() => {
@@ -84,7 +83,7 @@ export class TourPreview extends LitElement {
         <span class="timing" aria-hidden="true">
           ${cues.slice(0, 36).map(cue => html`<i style=${'flex:' + Math.max(0.5,cue.hold+cue.out+cue.in)}></i>`)}
         </span>
-        ${flashes(this.tour) ? html`<span class="warning">Flashes</span>` : nothing}
+        ${tourFlashes(this.tour) ? html`<span class="warning">Flashes</span>` : nothing}
       </footer>`
   }
 }
