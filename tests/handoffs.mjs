@@ -22,6 +22,28 @@ async function checkHeldKeys(app, page) {
   assert.equal((await hold('[')).index, start.index)
 }
 
+/** Space pauses after a click on a button. It presses one reached by Tab. */
+async function checkSpace(app, page) {
+  const state = () => app.evaluate(el => ({ paused: el.lab.sim.paused, index: el.index, popup: el.popup }))
+  const press = async key => {
+    await page.keyboard.press(key)
+    await settle(app)
+    return state()
+  }
+  await app.getByRole('button', { name: 'Previous preset', exact: true }).click()
+  await settle(app)
+  const start = await state()
+  assert.deepEqual(await press('Space'), { ...start, paused: !start.paused }, 'Space pauses after a click')
+  assert.deepEqual(await press('Space'), start)
+  await press('Tab')
+  assert.deepEqual(await press('Space'), { ...start, popup: 'presets' }, 'Space presses a button reached by Tab')
+  await app.evaluate(el => {
+    el.menu(null)
+    el.stepScene(1)
+  })
+  await settle(app)
+}
+
 /** The Probe takes the canvas away from a pour in progress. */
 async function checkProbeStopsPour(app, page) {
   const pour = () => app.evaluate(el => ({ at: !!el.lab.sim.pourAt, fingers: el.lab.pointers.size }))
@@ -164,6 +186,7 @@ export async function checkHandoffs(app, page) {
   })
   try {
     await checkHeldKeys(app, page)
+    await checkSpace(app, page)
     await checkProbeStopsPour(app, page)
     await checkInterruptedTyping(app, page)
   } finally {
