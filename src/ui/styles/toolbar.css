@@ -231,6 +231,62 @@ canvas.probing {
   margin-left: 3px;
   color: var(--silver-ink, #c0cece);
 }
+/* Written on the scene, below the toolbar. The shadow keeps it readable
+   over snow and white water. */
+.next-tour {
+  position: absolute;
+  grid-area: 1 / 2 / 2 / 3;
+  inset: calc(100% - 7px) 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  color: #ebf4f2;
+  font-size: var(--ui-label);
+  font-weight: 550;
+  filter: drop-shadow(0 0 1px black) drop-shadow(0 1px 4px #000c);
+  pointer-events: none;
+}
+.next-tour [role='status'] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.next-tour .square {
+  position: relative;
+  pointer-events: auto;
+}
+/* For a finger, larger to the side and below. The toolbar is above. */
+@media (pointer: coarse) {
+  .next-tour .square {
+    width: 44px;
+  }
+  .next-tour .square::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 -10px;
+  }
+}
+/* Beside the readouts, or below them where a name would not fit. */
+@media (max-width: 810px), (max-height: 550px) {
+  .next-tour {
+    grid-column: 1 / -1;
+    top: 100%;
+    left: 310px;
+    justify-content: end;
+  }
+}
+@media (max-width: 475px) {
+  .next-tour {
+    left: 200px;
+  }
+}
+@media (max-width: 375px) {
+  .next-tour {
+    top: calc(100% + 42px);
+    left: 0;
+  }
+}
 .mix-launch {
   height: 34px;
   gap: 3px;

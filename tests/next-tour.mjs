@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import { contrast } from './desktop-ink.mjs'
+
+// The line below the toolbar and its two buttons in Tours, on a touch screen.
+// Without a GPU the tour stands still, so every state holds.
+export async function checkNextTour(browser, script) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, isMobile: true })
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.stack || error.message))
+  try {
+    const url = 'https://cascade.test/'
+    await page.route(url, (route) => route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0"><toolbar-fixture></toolbar-fixture>',
+    }))
+    await page.goto(url)
+    await page.addScriptTag({ content: script })
+    const app = page.locator('toolbar-fixture')
+    const button = (name) => app.getByRole('button', { name, exact: true })
+    const option = (name) => app.getByRole('option', { name, exact: true })
+    const line = app.locator('.next-tour')
+    const says = (words) => line.getByRole('status').filter({ hasText: new RegExp(`^${words}$`) }).waitFor({ state: 'attached' })
+    const focused = (target) => target.evaluate((node) => node.matches(':focus'))
+    await app.evaluate(async (shell) => {
+      shell.full = true
+      shell.panel = false
+      await shell.setTour('idle')
+      const sheet = document.createElement('style')
+      sheet.textContent = '.loading{display:none}'
+      shell.shadowRoot.append(sheet)
+    })
+
+    // Without a tour there is nothing to come after.
+    await button('Choose a tour').click()
+    assert.equal(await button('Play after this one').count() + await button('Surprise me').count(), 0)
+    await button('Close tours').click()
+    await app.evaluate((shell) => shell.setTour('tour'))
+    await button('Choose a tour').click()
+    assert.ok(await button('Play after this one').isDisabled(), 'that tour is on screen')
+    await option('Moonfall').click()
+
+    const faint = []
+    for (const theme of ['Lagoon', 'DOS ASCII', 'Windows 95', 'Windows 11', 'Amiga Workbench', 'NeXTSTEP']) {
+      await app.evaluate((shell, theme) => shell.setTheme(theme), theme)
+      const targets = ['Present', 'Play after this one', 'Surprise me'].map((name) => [name, button(name)])
+      for (const [name, count, ratio] of await contrast(page, targets))
+        if (count < 10 || ratio < 4.5) faint.push(`${theme}: ${name} ${ratio}`)
+    }
+    assert.deepEqual(faint, [])
+
+    await button('Play after this one').press('Enter')
+    await says('Next: Moonfall')
+    assert.ok(await focused(button('Choose a tour')))
+    await button('Choose a tour').click()
+    await option('The Orchard Above the Storm').click()
+    await button('Play after this one').click()
+    await says('Next: The Orchard Above the Storm')
+
+    // Close to the toolbar and clear of everything else, with room for a finger.
+    for (const [width, height] of [[320, 640], [360, 740], [375, 667], [376, 740], [390, 844], [475, 900], [476, 900], [600, 900],
+      [810, 900], [811, 760], [844, 390], [1160, 760], [1440, 900]]) {
+      await page.setViewportSize({ width, height })
+      const found = await app.evaluate((shell) => {
+        const box = (query) => shell.shadowRoot.querySelector(query)?.getBoundingClientRect()
+        const text = box('.next-tour span')
+        const cross = box('.next-tour button')
+        const area = { left: text.left, top: Math.min(text.top, cross.top), right: cross.right, bottom: cross.top + 44 }
+        const over = ['.brand', '.mobile-help', '.chooser', '.utilities', '.readouts', '.dock'].filter((query) => {
+          const other = box(query)
+          return other?.width && other.left < area.right && other.right > area.left && other.top < area.bottom && other.bottom > area.top
+        })
+        return { over, inside: area.left >= 0 && area.right <= innerWidth, named: text.width > 80, wide: cross.width >= 44 }
+      })
+      assert.deepEqual(found, { over: [], inside: true, named: true, wide: true }, `${width} × ${height}`)
+    }
+
+    // A finger just below the cross still meets it. The keyboard stays in the toolbar.
+    const cross = await button('Cancel next tour').boundingBox()
+    await page.touchscreen.tap(cross.x + 22, cross.y + cross.height + 6)
+    await says('')
+    assert.equal(await button('Cancel next tour').count(), 0)
+    assert.ok(await focused(button('Choose a tour')))
+    await button('Choose a tour').click()
+    await button('Surprise me').click()
+    await says('Next: Surprise')
+    await app.evaluate((shell) => shell.setTour('manual'))
+    assert.deepEqual(errors, [])
+    console.log('Next tour: names, focus, ink in six looks and room at 13 sizes passed')
+  } finally {
+    await page.close()
+  }
+}

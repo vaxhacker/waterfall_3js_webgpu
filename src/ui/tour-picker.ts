@@ -1,7 +1,7 @@
 import type { Preview } from './browser'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { cueView, sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
+import { cueView, flashes, sceneIndex, tours, tourDuration, type Tour } from '../sim/tours'
 import { searchTours } from '../sim/tour-search'
 import { presets } from '../sim/settings'
 import { emit } from './fields'
@@ -84,7 +84,7 @@ export class TourPreview extends LitElement {
         <span class="timing" aria-hidden="true">
           ${cues.slice(0, 36).map(cue => html`<i style=${'flex:' + Math.max(0.5,cue.hold+cue.out+cue.in)}></i>`)}
         </span>
-        ${cues.some((c) => (cueView(c) ?? presets[sceneIndex(c.scene)]?.options)?.lightning) ? html`<span class="warning">Flashes</span>` : nothing}
+        ${flashes(this.tour) ? html`<span class="warning">Flashes</span>` : nothing}
       </footer>`
   }
 }

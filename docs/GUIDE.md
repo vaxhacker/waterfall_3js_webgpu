@@ -126,9 +126,11 @@ The hosted edition checks for a new release once a minute while visible. A notif
 
 ## Give someone a tour
 
-Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the opening and closing shots. Select [Opening night](https://thewaterfall.co/#t=qniljl) in the list to cue its first scene. The shot stays put while the water flows. Choose **Play tour** to run the sequence, **Present** to advance manually or **Edit tour** to change the shots. Use **← →** to step between scenes. **Esc** leaves presentation view. **Stop tour** keeps the current scene.
+Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the opening and closing shots. Select [Opening night](https://thewaterfall.co/#t=qniljl) in the list to cue its first scene. It flows in from the scene on screen when the menu closes, and stays put while the water flows. Choose **Play tour** to run the sequence, **Present** to advance manually or **Edit tour** to change the shots. Use **← →** to step between scenes. **Esc** leaves presentation view. **Stop tour** keeps the current scene. A tour opened from a link starts with its first scene at once.
 
 **Loop** is on by default for built-in tours. Change it beside **Play tour** or use the repeat icon on the transport. With looping off, playback rests on the last shot. Turning Loop off during a return transition lets that transition finish.
+
+While a tour plays, select another one and choose **Play after this one**. The tour on screen finishes its last scene, even with Loop on, and flows into the next. The line below the toolbar names it. Press × there to cancel, or choose another tour to replace it. **Surprise me** picks one at random and names it when it starts. Then it picks another, until you cancel or choose a tour. Tours with lightning are left out.
 
 [![Choose a tour and preview its first and last shots](studio/tours-1440.webp)](CATALOG.md#tours)
 

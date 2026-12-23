@@ -17,6 +17,7 @@ import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import { skipUnused } from '../sim/config'
 import { emit } from './fields'
 import { icon } from './icons'
+import { action } from './shared'
 import { presets, type Settings } from '../sim/settings'
 import {
   cue,
@@ -28,6 +29,7 @@ import {
   saveTour,
   tours,
   type Cue,
+  type NextTour,
   type Tour,
   type TourPlayer,
 } from '../sim/tours'
@@ -38,12 +40,12 @@ import { fadeVisibility, minHold, type TransitionShape, transitions, type Transi
 const storageKey = 'cascade.tours.v1'
 
 export function cueChooser(player: TourPlayer, jump: (position: number) => void) {
-  const { position, held, departing, current, remaining, progress, tour } = player
+  const { position, held, departing, current, exit, remaining, progress, tour } = player
   const count = `${position + 1}/${tour.cues.length}`
   return html`<label class="scene cues" title=${`${tour.name} · Go to cue`}>
     <b>${count}</b>
     <span aria-live="polite">${current.scene}</span>
-    <small>${departing ? current.mode : held ? 'Live' : Math.ceil(remaining) + ' s'}</small>
+    <small>${departing ? exit.mode : held ? 'Live' : Math.ceil(remaining) + ' s'}</small>
     ${icon('down', 15)}
     <i style=${`transform:scaleX(${progress})`}></i>
     <select
@@ -81,6 +83,14 @@ export function tourLoop(loop: boolean, toggle: () => void) {
   >
     ${icon('repeat', 16)}<span>Loop</span>
   </button>`
+}
+
+/** One line below the toolbar: the tour that waits, and a way to call it off. */
+export function tourNext(next: NextTour | undefined, cancel: () => void) {
+  return html`<div class="next-tour">
+    <span role="status">${next ? `Next: ${next.surprise ? 'Surprise' : next.tour.name}` : nothing}</span>
+    ${next ? action('close', 'Cancel next tour', cancel, 13) : nothing}
+  </div>`
 }
 
 export function firstTour() {
