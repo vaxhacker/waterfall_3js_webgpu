@@ -38,7 +38,13 @@ export class RockStudio extends SettingsPanel {
    * second, so a drag spends its time on the falls and not on this drawing. */
   private look() {
     const terrain = this.readTerrain?.(), transit = this.readTransit?.()
-    if (!terrain || !transit) return
+    if (!terrain || !transit) {
+      // A new scene has no land until the renderer has prepared it.
+      if (!this.land) return
+      this.view = this.land = undefined
+      this.requestUpdate()
+      return
+    }
     const view = this.viewer.read(this.live ?? this.settings, terrain, transit), land = terrain.bare ?? terrain
     if (view === this.view && land === this.land) return
     this.view = view
@@ -67,6 +73,7 @@ export class RockStudio extends SettingsPanel {
   private status(problem: string) {
     const s = this.settings, { view } = this
     if (problem) return html`<p class="status" data-warn>${problem}${s.boulder ? ' Your rock is kept, but not shown.' : ''}</p>`
+    if (!this.land) return html`<p class="status">This scene is still loading.</p>`
     if (!s.boulder) return html`<p class="status">No rock yet.${s.rockSpray ? '' : ' Adding one also turns on Rock spray, so the water breaks on it.'}</p>`
     if (!s.rockSpray) return html`<p class="status" data-warn>Rock spray is off, so the main falls pass through the rock.
       <button type="button" class="turn-on" @click=${() => this.tune({ rockSpray: 1 })}>Turn on Rock spray</button></p>`
@@ -87,7 +94,7 @@ export class RockStudio extends SettingsPanel {
         ${this.status(problem)}
         ${this.settings.boulder
           ? html`<button type="button" class="place" data-setting="boulder" @click=${this.takeOut}>Remove rock</button>`
-          : html`<button type="button" class="place" data-setting="boulder" data-primary ?disabled=${!!problem} @click=${this.add}>Put a rock in the falls</button>`}
+          : html`<button type="button" class="place" data-setting="boulder" data-primary ?disabled=${!!problem || !land} @click=${this.add}>Put a rock in the falls</button>`}
       </header>
       <div class="views">${view('plan')}${view('profile')}</div>
       <div class="controls">
