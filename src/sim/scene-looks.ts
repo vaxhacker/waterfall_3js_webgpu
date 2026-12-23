@@ -19,6 +19,7 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Motor Oil Mirage': 'Champagne',
   'Mercury Loop': 'Champagne',
   'Mirror Test': 'Champagne',
+  'Lissajous Falls': 'Champagne',
   'Bees in the Amp': 'Champagne',
   'The Diner at Light Speed': 'Champagne',
   'Radio at the Narrows': 'Champagne',
@@ -26,6 +27,9 @@ export const sceneLooks: Readonly<Record<string, SchemeName>> = {
   'Mint Condition': 'Graphite',
 
   // Woods, weather and people who measure them
+  'Steam in the Cedars': 'Champagne',
+  'Yellowstone · Sky Vent': 'Champagne',
+  'Hot Springs': 'Graphite',
   'First Draw': 'Champagne',
   'Red Maple Pass': 'Champagne',
   'The Last Ferryman': 'Champagne',

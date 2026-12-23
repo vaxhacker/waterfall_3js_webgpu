@@ -41,6 +41,7 @@ export async function checkMacroLooks(page) {
   const rack = page.locator('#looks scene-macros')
   try {
     await everyLook(page, rack)
+    await comeBack(rack)
     await everyControl(page, rack)
     // Buttons fade into another theme's colours, and are read at rest.
     await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -58,6 +59,24 @@ export async function checkMacroLooks(page) {
     await page.setViewportSize(previous)
   }
   console.log('Macro looks, drawn controls, the program bar and the look picker passed')
+}
+
+/** A picture is there again after another look, at the same size. */
+async function comeBack(rack) {
+  const blank = await rack.evaluate(async (panel) => {
+    const out = [], look = (name) => window.model.schemes.find((scheme) => scheme.name === name)
+    const inked = () => {
+      const canvas = panel.shadowRoot.querySelector('panel-surface').shadowRoot.querySelector('canvas')
+      return !!canvas?.width && canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((byte) => byte)
+    }
+    for (const between of ['Graphite', 'Plain', 'Tropical']) for (const name of ['Space', between, 'Space']) {
+      await dress(look(name))
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      if (name === 'Space' && !inked()) out.push(`Space around ${between}`)
+    }
+    return out
+  })
+  assert.deepEqual(blank, [])
 }
 
 async function everyLook(page, rack) {
