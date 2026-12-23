@@ -190,7 +190,7 @@ export class RiverBlock extends LivePicture {
     const scale = Math.min(3, Math.max(width / sheetWidth, height / sheetHeight) * density)
     if (!this.scenery || Math.abs(this.scenery.scale / scale - 1) >= .15) this.scenery = sceneryAt(scale)
     const { scenery } = this
-    const title = () => [width, height, density, scenery.scale, this.block?.print].join()
+    const title = () => [width, height, density, scenery.scale, this.key].join()
     // An empty sheet gets a sketch first, on thin scenery if need be.
     if (!plates.has(title()) && !this.hasAttribute('painted')) {
       draft ??= new Scenery(1, .15)

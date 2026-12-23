@@ -42,7 +42,7 @@ function sill(x: number, d: number) {
   return z0 - d + (0.115 * Math.sin(x * 2.11) + 0.053 * Math.sin(x * 5.18)) * (1 - smooth(d / 1.45))
 }
 
-function relief(s: Pick<Settings, 'riverRiffles'>, d: number, u: number) {
+function relief(s: Settings, d: number, u: number) {
   const ledge = Math.sin(4.6 * u + d * 0.67)
   const bar = Math.cos(5.1 * u - d * 1.32)
   const across = d + 0.48 * ledge + u * 0.65 + 0.24 * bar
@@ -167,7 +167,7 @@ export function riverCut(s: Settings, d: number, across = 0) {
 }
 
 /** How far a riffle breaks the surface at one place, across as in riverPoint. */
-export const riverShoal = (s: Pick<Settings, 'riverRiffles'>, d: number, across: number) => relief(s, d, 2 * across)
+export const riverShoal = (s: Settings, d: number, across: number) => relief(s, d, 2 * across)
 
 function laneX(s: Settings, d: number, u: number) {
   const cross = section(s, d)

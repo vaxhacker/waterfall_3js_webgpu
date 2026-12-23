@@ -36,10 +36,6 @@ function sound(s: Settings, i: number) {
 /** The bed under the cut. It answers to the falls as well as to the river. */
 export const soundBed = (s: Settings) => Array.from({ length: soundings }, (_, i) => sound(s, i))
 
-/** The only settings a painter can read. Everything else reaches it as laid out. */
-const inksOf = ({ rapids, riverRiffles, riverShear, riverSilt, freeze, riverLinked, riverLength }: Settings) =>
-  ({ rapids, riverRiffles, riverShear, riverSilt, freeze, riverLinked, riverLength })
-
 /**
  * The rendered channel laid out on the plate. Bends, widths, length and bed
  * come from channel.ts in metres and go through one perspective, so a straight
@@ -128,9 +124,7 @@ function layRiver(s: Settings, narrow: boolean) {
     riverLength: point(.995, .5), meander: point(.33, .5), riverWidth: point(.62, 1), far: point(.62, 0),
     riverGrade: [slopeX, bedY(slopeX) + 3] as Point, riverDepth: [depthX, bedY(depthX)] as Point,
   }
-  /** Every number the plate is drawn from, once the whole bed is sounded. */
-  const print = () => [narrow, tilt, ...X, ...Y, ...U, ...V, ...Array.from({ length: soundings }, (_, i) => deep(i))].join()
-  return { print, narrow, point, at, reach, cutY, topY, bedY, end, back, corner, stops, rise, slopeX }
+  return { s, narrow, point, at, reach, cutY, topY, bedY, end, back, corner, stops, rise, slopeX }
 }
 export type Stop = keyof ReturnType<typeof layRiver>['stops']
 /** Where one stop would stand. A dragged stop asks many times over. */
@@ -148,9 +142,9 @@ export function layBlock(s: Settings, narrow = false) {
   const cut: Point[] = [...face, back, far]
   const land: Point[] = [face[0] ?? [46, 246], ...ridge, far, back, corner, ...[...face].reverse()]
   const right = reach(0, 4, 0, 420, 1.05), left = reach(4, 0, 1, 420, 1.05)
-  const speed = riverVelocity(s), flow = riverFlow(s), inks = inksOf(s)
+  const speed = riverVelocity(s)
   return {
-    ...river, s: inks, speed, flow, print: [speed, flow, ...Object.values(inks), river.print()].join(), hill, face, cut, land,
+    ...river, speed, flow: riverFlow(s), hill, face, cut, land,
     right, left, river: right.concat(left), foot: [[46, 328], [144, 370], [406, 418], [573, 338]] as Point[],
     tail: slopeX + 65,
   }
