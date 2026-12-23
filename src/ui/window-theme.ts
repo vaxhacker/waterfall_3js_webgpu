@@ -170,7 +170,6 @@ function desktopTokens(s: Settings, d: Desktop) {
     'desk-ruler': `1px solid ${trim}`,
     'desk-motion': sunken,
     'desk-paper': paper,
-    'desk-heading': paper,
     'desk-panel-color': paper,
     'desk-panel': `${pattern}${shine},${tint}`,
     'desk-bar': dos ? tint : d.bar,
