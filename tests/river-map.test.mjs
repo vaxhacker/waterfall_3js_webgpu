@@ -40,10 +40,10 @@ test('every stop moves one way over the whole range of its setting', () => {
   }
 })
 
-test('River view shows the whole river, clear of its window where there is room', () => {
+test('River view shows the whole river, clear of the open windows where there is room', () => {
   const missed = []
-  for (const [aspect, left] of [[1.74, -.06], [1.33, .2], [.75, .2], [.46, -.92]]) for (const riverLength of [4, 12, 20]) for (const riverGrade of [.03, .14]) for (const meander of [-3, 3]) {
-    const s = river({ riverLength, riverGrade, meander, riverWidth: 5 }), view = riverView(s, { aspect, fov: 42, offset: 0 }, left)
+  for (const [aspect, left, right = .92] of [[1.74, -.02], [1.74, -.02, .54], [1.74, -.92, .54], [1.33, .2], [.75, .2], [.46, -.92]]) for (const riverLength of [4, 12, 20]) for (const riverGrade of [.03, .14]) for (const meander of [-3, 3]) {
+    const s = river({ riverLength, riverGrade, meander, riverWidth: 5 }), view = riverView(s, { aspect, fov: 42, offset: 0 }, left, right)
     for (const key of ['frameX', 'frameY', 'frameZ', 'frameRadius', 'framePitch']) assert.ok(view[key] >= controls[key][1] && view[key] <= controls[key][2], `${key} ${view[key]}`)
     const rig = new CameraRig(), framed = { ...s, ...view, intro: 0, breath: 0 }
     rig.frame(framed)
@@ -51,7 +51,7 @@ test('River view shows the whole river, clear of its window where there is room'
     for (const d of [0, .25, .5, .75, 1]) for (const side of [-.5, .5]) {
       const at = riverPoint(s, d * riverLength, side).applyMatrix4(rig.vp)
       // A squarer screen may need the room behind the window.
-      if (!(at.x > (aspect > 1.6 ? left : -.92) - .04 && at.x < .96 && at.y < .8 && at.y > -.92)) missed.push(`${[aspect, riverLength, riverGrade, meander, d]} ${JSON.stringify(view)}: ${at.x}, ${at.y}`)
+      if (!(at.x > (aspect > 1.6 ? left : -.92) - .04 && at.x < right + .04 && at.y < .8 && at.y > -.92)) missed.push(`${[aspect, riverLength, riverGrade, meander, d]} ${JSON.stringify(view)}: ${at.x}, ${at.y}`)
     }
   }
   assert.deepEqual(missed, [])

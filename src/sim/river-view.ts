@@ -5,7 +5,7 @@ const deg = Math.PI / 180, pitch = 46
 /** What the camera sees through, and where its middle falls. */
 export interface Film { readonly aspect: number; readonly fov: number; readonly offset: number }
 const wall: Film = { aspect: 1.6, fov: 42, offset: 0 }
-const clear = { right: .92, top: .76, bottom: -.88 }
+const clear = { side: .92, top: .76, bottom: -.88 }
 
 /** The camera steepens by this many degrees as it backs away. See CameraRig. */
 const lift = (s: Settings, radius: number) => {
@@ -16,7 +16,7 @@ const limit = (key: 'frameX' | 'frameY' | 'frameZ' | 'frameRadius', value: numbe
   Math.min(controls[key][2], Math.max(controls[key][1], value))
 
 /** The nearest camera at one bearing that has the whole river in the clear part. */
-function frameRiver(s: Settings, film: Film, left: number, yaw: number) {
+function frameRiver(s: Settings, film: Film, left: number, right: number, yaw: number) {
   const turn = yaw * deg, tilt = pitch * deg, tall = 1 / Math.tan(film.fov * deg / 2), wide = tall / film.aspect
   const back = [Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(turn) * Math.cos(tilt)] as const
   const side = [Math.cos(turn), 0, -Math.sin(turn)] as const
@@ -44,7 +44,7 @@ function frameRiver(s: Settings, film: Film, left: number, yaw: number) {
     let across = 0, over = 0
     for (let i = 0; i < 24; i++) {
       const { x0, x1, y0, y1 } = bounds(across, over, deep, distance)
-      across += ((x0 + x1) - (left + clear.right)) / 2 * distance / wide
+      across += ((x0 + x1) - (left + right)) / 2 * distance / wide
       over += ((y0 + y1) - (clear.bottom + clear.top)) / 2 * distance / tall
     }
     const goal = [0, 1, 2].map(i => side[i]! * across + up[i]! * over + back[i]! * deep)
@@ -53,7 +53,7 @@ function frameRiver(s: Settings, film: Film, left: number, yaw: number) {
     const radius = limit('frameRadius', distance - slide)
     const target = [limit('frameX', goal[0]! + back[0] * slide), limit('frameY', goal[1]! + back[1] * slide), limit('frameZ', goal[2]! + back[2] * slide)] as const
     const { x0, x1, y0, y1 } = bounds(dot(target, side), dot(target, up), dot(target, back), radius)
-    return { target, radius, inside: x0 >= left - .02 && x1 <= clear.right + .02 && y0 >= clear.bottom - .02 && y1 <= clear.top + .02 }
+    return { target, radius, inside: x0 >= left - .02 && x1 <= right + .02 && y0 >= clear.bottom - .02 && y1 <= clear.top + .02 }
   }
   for (let distance = 8; distance <= 60; distance += .5) {
     const { target: [frameX, frameY, frameZ], radius, inside } = aim(distance)
@@ -63,15 +63,19 @@ function frameRiver(s: Settings, film: Film, left: number, yaw: number) {
 }
 
 /** A camera on the whole river, from its source to the falls, seen from the side
- * that Upstream River draws. `left` is where the clear part of the picture
- * starts, from -1 to 1, so that an open window does not cover the river. A long
- * river may need a straighter look, or some of the room behind the window. */
-export function riverView(s: Settings, film: Film = wall, left = -.92) {
-  const looks = [left, (left - .92) / 2, -.92].flatMap(edge => (edge > -.92 ? [-35, -25, -15] : [-35, -25, -15, 0, 15, 30, 45]).map(yaw => [edge, yaw] as const))
+ * that Upstream River draws. `left` and `right` are the edges of the clear part
+ * of the picture, from -1 to 1, so that no open window covers the river. A long
+ * river may need a straighter look, or some of the room behind the windows. */
+export function riverView(s: Settings, film: Film = wall, left = -clear.side, right = clear.side) {
+  const looks = [0, .5, 1].flatMap(behind => [-35, -25, -15, 0, 15, 30, 45]
+    .map(yaw => [left + (-clear.side - left) * behind, right + (clear.side - right) * behind, yaw] as const))
   let view: ReturnType<typeof frameRiver>
-  for (const [edge, yaw] of looks) if (view ??= frameRiver(s, film, edge, yaw)) break
+  for (const look of looks) {
+    view = frameRiver(s, film, ...look)
+    if (view) break
+  }
   // A long lens cannot take in the whole river. Center what it can.
-  view ??= frameRiver(s, { ...film, fov: wall.fov }, -.92, -15)
+  view ??= frameRiver(s, { ...film, fov: wall.fov }, -clear.side, clear.side, -15)
   return {
     path: 'Manual', roll: 0, inverted: false,
     ...view ?? { frameRadius: 34, frameYaw: -15, framePitch: 20, frameX: -.72, frameY: 6, frameZ: -10 },

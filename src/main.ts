@@ -1716,10 +1716,16 @@ export class CascadeLab extends LitElement {
   }
   private goUpstream = () => {
     const { camera } = this.lab.camera
-    // On a wide screen the app's window covers the left side.
+    // The part of the picture that no open window covers, with room for the falls on their right. On a phone they cover all of it.
+    let left = -.92, right = .92
+    if (!small()) for (const panel of this.renderRoot.querySelectorAll(':is(flow-inspector, studio-window):not([folded], [hidden])')) {
+      const box = panel.getBoundingClientRect(), from = 2 * box.left / innerWidth - 1.08, to = 2 * box.right / innerWidth - .96
+      if (from + to < 0) left = Math.max(left, to)
+      else right = Math.min(right, from)
+    }
     this.setEdited(applyPatch(this.editable, riverView(this.editable, {
       aspect: camera.aspect, fov: camera.fov, offset: camera.projectionMatrix.elements[8] ?? 0,
-    }, innerWidth > 810 ? Math.min(.2, 1410 / innerWidth - 1) : -.92)))
+    }, left, right)))
     this.lab.camera.frame(this.editable)
     this.lab.camera.arrival = this.editable.settle
     this.updateLayout()
