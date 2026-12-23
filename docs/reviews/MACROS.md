@@ -603,7 +603,7 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 </details>
 
 <details>
-<summary><strong>501–513</strong> · Flood by Appointment to The Pier Keeps Time</summary>
+<summary><strong>501–515</strong> · Flood by Appointment to The Far Bank</summary>
 
 | Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |
 | --- | --- | --- | --- |
@@ -620,6 +620,8 @@ Use the edit button on a macro to see each slider, range and curve. After moving
 | 511 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) | Neon signs + City windows | **1 Neon signs** · ↑ Beat accent, ↑ Swing | **Behind three walls** · Shift the two neon colours apart. Sweep the rain across the opening. |
 | 512 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) | Rim light + Glitter | **1 Rim light** · ↑ Beat accent, ↑ Swing | **Hands off the lights** · Trace the silhouette with a coloured rim. Thicken the sheet inside the frame. |
 | 513 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) | Signal lamp + Over the edge | **1 Signal lamp** · ↑ Key spread, ↑ Tape wow, ↑ FM attack | **One turn a bar** · Light the coloured signal. Bring a coloured key light across the subject. |
+| 514 · [Slack Tide](https://thewaterfall.co/#p=1ezutqp) | Still pool + Rim light | **1 Still pool** · ↓ Tidal swell, ↓ Wave period | **Before the boom** · Calm the waves and lengthen the reflection. Let mist drift across the landing. |
+| 515 · [The Far Bank](https://thewaterfall.co/#p=1g25i3x) | Fine strands + Lift the horizon | **3 Discharge** · ↑ Tidal swell, ↓ Wave period | **What the water kept** · Lift the sky and burn off the haze. Broaden the sunlight across the water. |
 
 </details>
 
@@ -629,9 +631,9 @@ The 1.2.1 review covered the subject, framing, movement and light of the first 4
 
 Two of those checks changed the mapping. At full travel, **Hard edges** turned the city walls and fog in [Channel 85](https://thewaterfall.co/#p=1rh7wh7) the same grey. Keeping five levels per colour channel preserves the signs. In **A Pocket of Air**, the focus pull barely registered inside the band of sharp detail. **Focus travel** now tightens the frame a little as the sweep widens.
 
-- 513 scenes have 5,621 macro slots linking to 1,065 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
-- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,104 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,512 links. A small change can be subtle in the final image.
-- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,429,854 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
-- The [preset checks](../../tests/macro-presets.mjs) compare all 4,104 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
+- 515 scenes have 5,637 macro slots linking to 1,065 different public sliders. Each bank has a distinct set of visual destinations even when the labels and their order are ignored.
+- The [sweep tests](../../tests/macros.test.mjs) check 128 controller positions on each of the 4,120 picture faders. Every one produces 128 distinct sets of visual values. Tests also check the endpoints on each of the 25,586 links. A small change can be subtle in the final image.
+- The [combination tests](../../tests/macro-audit.mjs) cover every single endpoint, every pair and every simultaneous extreme for each scene’s actual fader count. That gives 1,430,622 control states. They also exercise LFO and sidechain motion, hand edits, stored pivots, A/B swaps, both morph modes and scene links.
+- The [preset checks](../../tests/macro-presets.mjs) compare all 4,120 sets of positions and the resulting slider values, including three samples with each scene’s own modulation active. Each picture fader has seven distinct moves away from centre and one at centre.
 
 - The [Music tests](../../tests/music-macros.mjs) check the signal paths from each source through mute, solo, dry, sends and returns. [The scene checklist](SCENE-FINAL.md) separately tracks listening and visual review.

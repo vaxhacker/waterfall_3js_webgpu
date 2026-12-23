@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 513** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 515** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -771,3 +771,8 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 511 · [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) · 1 tour — Pending
 - [ ] 512 · [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) · 1 tour — Pending
 - [ ] 513 · [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) · 1 tour — Pending
+
+### Sounding Line
+
+- [ ] 514 · [Slack Tide](https://thewaterfall.co/#p=1ezutqp) · 1 tour — Pending
+- [ ] 515 · [The Far Bank](https://thewaterfall.co/#p=1g25i3x) · 1 tour — Pending

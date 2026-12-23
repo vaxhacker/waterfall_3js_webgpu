@@ -84,12 +84,13 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [The Water Clocks In](https://thewaterfall.co/#t=1y78px1) | 2 min 43 s | 11 | Flood by Appointment | Each Skip a Lantern |
 | [Colourfast](https://thewaterfall.co/#t=bin093) | 2 min 50 s | 12 | One Red Stitch | One Red Stitch |
 | [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) | 2 min | 8 | Sodium Over the Cut | No Clocks Downstairs |
+| [Sounding Line](https://thewaterfall.co/#t=14y748e) | 1 min 10 s | 2 | Slack Tide | The Far Bank |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 513 scenes across 78 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 515 scenes across 79 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -993,3 +994,10 @@ Use Find in your browser to search 513 scenes across 78 collections. Numbers mat
 | 511 | [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) | Water | Ultra photorealistic | Rain falls on an amber canal. For one bar in every eight, somebody opens the club door. |
 | 512 | [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) | Water | Ultra photorealistic | A red curtain flares on two and four, and the mirror ball answers on one and three. The acid line takes eight bars to open. |
 | 513 | [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) | Water | Ultra photorealistic | The lamp turns in time and a beam crosses the city once a bar. A horn answers every eight. |
+
+### Sounding Line
+
+| No. | Open scene | Liquid | Look | What to watch |
+| ---: | --- | --- | --- | --- |
+| 514 | [Slack Tide](https://thewaterfall.co/#p=1ezutqp) | Water | Ultra photorealistic | Someone on the other side has a bass, and is leaving most of it out. |
+| 515 | [The Far Bank](https://thewaterfall.co/#p=1g25i3x) | Water | Ultra photorealistic | They have stopped playing. The last note is still arriving over here. |
