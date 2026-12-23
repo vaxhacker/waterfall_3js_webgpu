@@ -26,6 +26,9 @@ i {
   border: 2px solid #ffc88a;
   box-shadow: 0 0 0 2px #06141c;
 }
+/* Where labels meet, the chosen one stays readable. */
+[data-chosen] { z-index: 1; }
+button[data-chosen] b { background: #06141c; }
 [data-chosen] i {
   inset: 11px;
   background: #ff9a3c;
