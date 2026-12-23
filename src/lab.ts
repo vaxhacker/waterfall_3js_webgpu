@@ -1370,7 +1370,10 @@ export class Lab {
   }
   wheel = (e: WheelEvent) => {
     e.preventDefault()
-    this.camera.zoomBy(e.deltaY)
+    // A trackpad pinch arrives as Ctrl and small wheel steps. Follow the
+    // fingers, but never by more than one notch of a wheel at a time.
+    const pinch = e.ctrlKey && Math.abs(e.deltaY) < 100
+    this.camera.zoomBy(pinch ? Math.max(-100, Math.min(100, e.deltaY * 7.7)) : e.deltaY)
     this.invalidate()
   }
 }
