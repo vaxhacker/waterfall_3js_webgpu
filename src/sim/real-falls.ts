@@ -7,6 +7,9 @@ export const realFalls = defineDials({
     'Draw a thin, broken white line where the falls meet the pool, with darker water in front. Best on small falls. Try half when the camera is close.'],
 })
 
+/** Whether the falls need the shader that carries these settings. */
+export const reshapesFalls = (s: Settings) => s.realFootLine > 0
+
 export function realFallsUniforms(s: Settings) {
   return [s.realFootLine, 0, 0, 0]
 }
