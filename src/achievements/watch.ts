@@ -3,8 +3,8 @@ import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Settings } from '../sim/settings'
 import type { Tour } from '../sim/tours'
 import type { Body } from '../sim/dynamics'
-import type { Deed, Feat } from './catalog'
-import { choices, craftNames, crafts, gateHolds, type Readings } from './crafts'
+import { shapeSkips, type Deed, type Feat } from './catalog'
+import { choices, craftNames, crafts, gateHolds, movedTargets, splitHolds, type Readings } from './crafts'
 import { tourCraft } from './tour-craft'
 import { achievementProgress } from './progress'
 
@@ -45,8 +45,8 @@ export class AchievementWatch implements ReactiveController {
   private measuring = 0
   /** What recipes have set since each scene loaded. */
   private readonly given = new WeakMap<Settings, Partial<Settings>>()
-  private level = { seconds: 0, time: 0 }
-  private stone: { body: Body; low: number; high: number; good: boolean } | undefined
+  private level: { loaded: Settings; time: number; gate?: number; split?: number } | undefined
+  private stone: { body: Body; low: number; high: number; recorded: number } | undefined
 
   constructor(
     host: ReactiveControllerHost,
@@ -68,7 +68,7 @@ export class AchievementWatch implements ReactiveController {
     this.stone = undefined
     this.untouched = 0
     const work = this.work()
-    this.level = { seconds: 0, time: work?.live.time ?? 0 }
+    this.level = undefined
     this.baseline = work && { loaded: work.loaded, settings: { ...work.now } }
   }
   private readonly receive = ({ key }: StorageEvent) => this.progress.receive(key)
@@ -90,7 +90,7 @@ export class AchievementWatch implements ReactiveController {
     this.syncRound()
     const work = document.hidden ? undefined : this.work()
     if (!work) {
-      this.level.seconds = 0
+      this.level = undefined
       return
     }
     const { now, loaded, live } = work
@@ -99,10 +99,16 @@ export class AchievementWatch implements ReactiveController {
     for (const name of craftNames) this.progress.reach(name, crafts[name](now, baseline, live), this.round)
     // Slow motion and a pause must not make holding the level easier, and
     // neither must fast motion.
-    const passed = Math.min(1, Math.max(0, live.time - this.level.time))
-    const seconds = gateHolds(now, start, live) ? this.level.seconds + passed : 0
-    this.level = { seconds, time: live.time }
-    this.progress.reach('gateSeconds', Math.floor(seconds), this.round)
+    const previous = this.level?.loaded === loaded && live.time >= this.level.time ? this.level : undefined
+    const passed = previous ? Math.min(1, live.time - previous.time) : 0
+    // Only count an interval when the readings at both ends qualify.
+    const elapsed = (held?: number) => held === undefined ? 0 : held + passed
+    const level: NonNullable<typeof this.level> = { loaded, time: live.time }
+    if (gateHolds(now, start, live)) level.gate = elapsed(previous?.gate)
+    if (splitHolds(now, start, live)) level.split = elapsed(previous?.split)
+    this.level = level
+    this.progress.reach('gateSeconds', Math.floor(level.gate ?? 0), this.round)
+    this.progress.reach('splitSeconds', Math.floor(level.split ?? 0), this.round)
   }
   hostConnected() {
     this.timer = window.setInterval(this.tick, minute)
@@ -131,7 +137,7 @@ export class AchievementWatch implements ReactiveController {
   played(play: Play, live: Settings, body?: Body) {
     if (play === 'splash' || play === 'skip') this.did(play)
     this.syncRound()
-    if (play === 'skip') this.stone = body && { body, low: live.gravity, high: live.gravity, good: false }
+    if (play === 'skip') this.stone = body && { body, low: live.gravity, high: live.gravity, recorded: 0 }
     if (play === 'drop') {
       this.progress.collect('object', live.ball)
       if (live.ball === 'Rubber duck') this.did('duck-dive')
@@ -147,13 +153,16 @@ export class AchievementWatch implements ReactiveController {
     const { skips } = stone.body
     stone.low = Math.min(stone.low, gravity)
     stone.high = Math.max(stone.high, gravity)
+    if (skips <= stone.recorded) return
     this.progress.reach('skips', skips, this.round)
     if (stone.high <= moonGravity) this.progress.reach('moonSkips', skips, this.round)
     if (stone.low >= heavyGravity) this.progress.reach('heavySkips', skips, this.round)
-    if (skips >= goodStone && !stone.good) {
-      stone.good = true
-      this.progress.did('good-stone', this.round)
-    }
+    if (skips >= goodStone && stone.recorded < goodStone) this.progress.did('good-stone', this.round)
+    // The shape belongs to the stone at release, even if the next throw
+    // is being set up while this one is still in flight.
+    if (skips >= shapeSkips && stone.recorded < shapeSkips && stone.body.stone)
+      this.progress.collectInRound(this.round, 'stoneShape', stone.body.stone.skipShape)
+    stone.recorded = skips
   }
   /** Follow the stick. It counts when it goes from the fire to the river while
    * it still glows. */
@@ -165,14 +174,18 @@ export class AchievementWatch implements ReactiveController {
       this.glowing = false
     } else if (heat < 0.2) this.glowing = false
   }
-  tuned(patch: Partial<Settings>, base: Settings, loaded: Settings | undefined) {
+  tuned(patch: Partial<Settings>, base: Settings, loaded: Settings | undefined, next: Settings) {
     this.syncRound()
     // The scene is still loading, and this is part of it.
     if (!loaded) return
-    if (choices(base, patch) > byHand) {
-      if (this.baseline?.loaded === loaded) Object.assign(this.baseline.settings, patch)
-      this.given.set(loaded, { ...this.given.get(loaded), ...patch })
-      return
+    const recipe = choices(base, patch) > byHand
+    const followers = movedTargets(next, base).filter(key => patch[key] === undefined && next[key] !== base[key])
+    if (recipe || followers.length) {
+      const given: Partial<Settings> = recipe ? { ...patch } : {}
+      for (const key of followers) given[key] = next[key]
+      if (this.baseline?.loaded === loaded) Object.assign(this.baseline.settings, given)
+      this.given.set(loaded, { ...this.given.get(loaded), ...given })
+      if (recipe) return
     }
     // The rest hold a whole macro map or a set of connections.
     this.progress.collect('setting', ...Object.keys(patch).filter((key) => typeof patch[key as keyof Settings] !== 'object'))

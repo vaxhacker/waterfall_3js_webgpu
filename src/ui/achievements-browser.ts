@@ -56,19 +56,17 @@ export class AchievementsBrowser extends LitElement {
     this.renderRoot.querySelector<SearchField>('search-field')?.focus(options)
   }
 
-  private get dividers() {
+  private dividers(unlocked: number) {
     const chapters = tallies(this.watched.progress)
-    const sum = (key: 'done' | 'total') => chapters.reduce((all, chapter) => all + chapter[key], 0)
-    return [{ name: '', done: sum('done'), total: sum('total') }, ...chapters].map(({ name, done, total }, i) => ({
+    // Only the All tab lists every secret, just like the headline.
+    return [{ name: '', done: unlocked, total: achievements.length }, ...chapters].map(({ name, done, total }, i) => ({
       id: name, name: name || 'All', note: `${done}/${total}`, spoken: `${done} of ${total}`,
       ...(i && { hue: categoryHue(name) }),
     }))
   }
-  private summary() {
-    const { progress } = this.watched
-    const unlocked = achievements.filter((item) => progress.unlockedAt(item))
+  private summary(unlocked: number) {
     return html`<header><falls-banner><warp-title text="Waterfall Co. Achievements"></warp-title></falls-banner>
-      <strong>${unlocked.length} of ${achievements.length} unlocked</strong></header>`
+      <strong>${unlocked} of ${achievements.length} unlocked</strong></header>`
   }
   private record(item: Achievement): ListRecord {
     const { progress } = this.watched
@@ -130,8 +128,9 @@ export class AchievementsBrowser extends LitElement {
     const items = sorted(found, this.order, progress)
     // Keep reading the same one while it is in the list.
     const selected = items.some(({ id }) => id === this.selected) ? this.selected : items[0]?.id ?? ''
-    return html`${this.summary()}${this.tools()}
-      <divider-notebook label="Categories" .dividers=${this.dividers} .selected=${this.chapter}
+    const unlocked = achievements.filter((item) => progress.unlockedAt(item)).length
+    return html`${this.summary(unlocked)}${this.tools()}
+      <divider-notebook label="Categories" .dividers=${this.dividers(unlocked)} .selected=${this.chapter}
         @change-divider=${(e: CustomEvent<string>) => (this.chapter = e.detail)}>
         <div class="spread">
           <div class="index"><h3 role="status">${found.length} ${noun[found.length === 1 ? 0 : 1]}</h3>

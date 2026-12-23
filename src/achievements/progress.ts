@@ -132,6 +132,10 @@ export class AchievementProgress extends EventTarget {
     }, round)
   }
   collect(shelf: Shelf, ...names: readonly string[]) {
+    this.collectInRound(undefined, shelf, ...names)
+  }
+  /** A throw can finish after another tab has started over. */
+  collectInRound(round: number | undefined, shelf: Shelf, ...names: readonly string[]) {
     const fresh = (saved: Saved) => {
       const have = saved.sets[shelf] ?? []
       return names.filter((name) => counts(shelf, name) && !have.includes(name)).slice(0, Math.max(0, (room.get(shelf) ?? 0) - have.length))
@@ -142,7 +146,7 @@ export class AchievementProgress extends EventTarget {
       const added = fresh(saved)
       saved.sets[shelf] = [...(saved.sets[shelf] ?? []), ...added]
       return added.length > 0
-    })
+    }, round)
   }
   reach(feat: Feat, value: number, round?: number) {
     if (value <= (this.saved.best[feat] ?? 0)) return

@@ -1,5 +1,6 @@
 import type { AppId } from '../ui/app-directory'
 import { balls, regions } from '../sim/settings'
+import { stoneShapes } from '../sim/stone'
 import { craftNames } from './crafts'
 
 /** Things a person can do any number of times. Each one is recorded where the
@@ -11,12 +12,12 @@ export const deeds = [
 export type Deed = (typeof deeds)[number]
 
 /** Things that only count once each. */
-export const shelves = ['scene', 'region', 'app', 'setting', 'object', 'tour', 'day', 'postcard', 'style'] as const
+export const shelves = ['scene', 'region', 'app', 'setting', 'object', 'tour', 'day', 'postcard', 'style', 'stoneShape'] as const
 export type Shelf = (typeof shelves)[number]
 
 /** The best single attempt. */
 export const feats = [
-  'skips', 'moonSkips', 'heavySkips', 'gateSeconds', 'cues', 'moves', 'transitions', 'tourMinutes', 'photoWidth', 'clipSeconds',
+  'skips', 'moonSkips', 'heavySkips', 'gateSeconds', 'splitSeconds', 'cues', 'moves', 'transitions', 'tourMinutes', 'minuteLoop', 'photoWidth', 'clipSeconds',
   ...craftNames,
 ] as const
 export type Feat = (typeof feats)[number]
@@ -55,6 +56,7 @@ export interface Achievement {
 
 const once = (count: Deed): Goal => ({ count, goal: 1 })
 const all = (collect: Shelf, of: readonly string[]): Goal => ({ collect, goal: of.length, of })
+export const shapeSkips = 14
 
 /** Ids are saved in people's browsers. Change anything else, but never an id. */
 export const achievements: readonly Achievement[] = [
@@ -122,12 +124,21 @@ export const achievements: readonly Achievement[] = [
   { id: 'stones-25', title: 'Never the Same Stone', category: 'Stones', level: 'Hard', tags: ['skill'], art: 'skip',
     goal: { count: 'good-stone', goal: 25 }, task: 'Throw 25 stones that each skip 12 times or more.',
     lore: 'Anyone can do it once. The herons have started bringing their families.' },
+  { id: 'six-stones', title: 'Six Ways Across', category: 'Stones', level: 'Expert', tags: ['skill', 'collector', 'skip'], art: 'skip',
+    goal: all('stoneShape', stoneShapes), task: `Throw by hand. Get ${shapeSkips} or more skips with each of the six stone shapes.`,
+    lore: 'Six empty spots in the foreman’s rock collection.' },
   { id: 'liquids', title: 'Cocktail Hour', category: 'Water', level: 'Hard', tags: ['liquids'], art: 'liquid',
     goal: { best: 'liquids', goal: 3 }, task: 'Add 3 more liquids to the falls of one scene.',
     lore: 'Shaken by the drop, stirred by the pool. The bartender asks only that you do not name it after them.' },
+  { id: 'ten-parts', title: 'Ten Parts', category: 'Water', level: 'Hard', tags: ['liquids', 'science', 'blend'], art: 'liquid',
+    goal: { best: 'tenParts', goal: 1 }, task: 'Mix four different liquids in Liquid Love. Aim for 10.0%, 20.0%, 30.0% and 40.0% in A–D order.',
+    lore: 'Stir once. The falls will take it from here.' },
   { id: 'gate', title: 'Steady as She Flows', category: 'Water', level: 'Expert', tags: ['dam', 'science', 'skill'], art: 'headworks',
     goal: { best: 'gateSeconds', goal: 30 }, task: 'With HEADWORKS running and a flow rate of at least 16 m³/s, size the intake and its gate so that the reservoir holds within 10 cm of 1 m for 30 seconds.',
     lore: 'For half a minute the needle did not move. Somebody in the control room took a photograph of the needle.' },
+  { id: 'split-decision', title: 'Split Decision', category: 'Water', level: 'Expert', tags: ['dam', 'headworks', 'skill'], art: 'headworks',
+    goal: { best: 'splitSeconds', goal: 20 }, task: 'Split at least 18 m³/s evenly with the flow divider. Hold Pool rise at 0.50 m ± 2 cm for 20 seconds.',
+    lore: 'The crews still argue over the odd drop.' },
   { id: 'every-object', title: 'Lost Property', category: 'Water', level: 'Hard', tags: ['objects', 'collector'], art: 'drop',
     goal: all('object', balls), task: 'Throw in every kind of object, from the cork to the oil drum.',
     lore: 'There is a shelf at the bottom of the pool with a neat label for each item. No one has asked who writes the labels.' },
@@ -137,6 +148,9 @@ export const achievements: readonly Achievement[] = [
   { id: 'transits', title: 'Two Beads on the Sun', category: 'Light', level: 'Expert', tags: ['sky', 'science'], art: 'orrery',
     goal: { best: 'transits', goal: 1 }, task: 'In Orrery, put the Moon and the planet in front of the sun at once, side by side, each entirely inside its disc and above the horizon.',
     lore: 'The almanac gives the next one in the year 69163. The almanac does not know about you.' },
+  { id: 'annular', title: 'A Ring of Daylight', category: 'Light', level: 'Expert', tags: ['sky', 'eclipse', 'science'], art: 'orrery',
+    goal: { best: 'annular', goal: 1 }, task: 'In Orrery, let the Moon alone cover 90–95% of the Sun. Keep a full ring above the horizon.',
+    lore: 'Every hole in the cook’s sieve cast a tiny ring.' },
   { id: 'bands', title: 'A Full Box of Crayons', category: 'Color', level: 'Hard', tags: ['grading'], art: 'color',
     goal: { best: 'bands', goal: 6 }, task: 'Grade 6 more hue bands of one scene in K0LORS.',
     lore: 'The lab found its first sunset in the tin. It was under the green, where nobody had looked.' },
@@ -149,6 +163,9 @@ export const achievements: readonly Achievement[] = [
   { id: 'strips', title: 'Front of House', category: 'Sound', level: 'Hard', tags: ['music', 'mixer'], art: 'mixer',
     goal: { best: 'strips', goal: 10 }, task: 'Set the level, pan or sends of 10 mixer channels in one scene.',
     lore: 'The best seat is behind the desk, with a cold tea and a pencil that has been chewed by three generations of engineers.' },
+  { id: 'stereo-pairs', title: 'Opposite Banks', category: 'Sound', level: 'Hard', tags: ['music', 'stereo', 'mixer'], art: 'mixer',
+    goal: { best: 'stereoPairs', goal: 3 }, task: 'Pan three audible pairs to ±25%, ±50% and ±75%. Match Dry gain within each pair.',
+    lore: 'Both banks played. The bridge took a bow.' },
   { id: 'listeners', title: 'The Water Is Listening', category: 'Sound', level: 'Expert', tags: ['music', 'modulation'], art: 'input',
     goal: { best: 'listeners', goal: 6 }, task: 'Connect an input and let its sidechain move 6 more settings in one scene.',
     lore: 'Clap once. Now watch the far bank. It heard you, and it is thinking about what to say.' },
@@ -212,6 +229,9 @@ export const achievements: readonly Achievement[] = [
   { id: 'feature', title: 'Feature Length', category: 'Directing', level: 'Expert', tags: ['tours', 'time'], art: 'saver',
     goal: { best: 'tourMinutes', goal: 5 }, task: 'Save a tour with at least 5 minutes of your own stops, none held longer than 15 seconds.',
     lore: 'There is an intermission. The ice cream is waterfall flavored, which is to say, cold.' },
+  { id: 'minute-loop', title: 'On the Minute', category: 'Directing', level: 'Expert', tags: ['tours', 'time', 'loop'], art: 'timeline',
+    goal: { best: 'minuteLoop', goal: 1 }, task: 'Save your own 60.00 s loop with 8 distinct scenes and 4 transition types. No presenter waits or Hold the drop.',
+    lore: 'The stationmaster sets his watch by your tour.' },
   { id: 'tours-25', title: 'Follow the Umbrella', category: 'Directing', level: 'Hard', tags: ['tours', 'collector'], art: 'timeline',
     goal: { collect: 'tour', goal: 25 }, task: 'Start 25 different tours.',
     lore: 'The guide holds the umbrella up so that you can find them. It has never once been open.' },

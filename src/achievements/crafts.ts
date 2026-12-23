@@ -1,7 +1,8 @@
-import { blendNames } from '../sim/liquid-mix'
+import type { WorksReadout } from '../sim/headworks'
+import { blendFractions, blendNames } from '../sim/liquid-mix'
 import { macroKeys } from '../sim/macro-dials'
 import { macros } from '../sim/macros'
-import { busAudible, mixerBuses, mixKey } from '../sim/mixer'
+import { anySolo, busAudible, mixerBuses, mixKey } from '../sim/mixer'
 import { orreryAt } from '../sim/orrery'
 import { sceneChanges } from '../sim/scene-changes'
 import { frequency } from '../sim/modulation'
@@ -15,7 +16,7 @@ export interface Readings {
   /** The sidechain is connected. */
   readonly input: boolean
   readonly sound: boolean
-  readonly works: { readonly active: boolean; readonly head: number; readonly supply: number; readonly release: number }
+  readonly works: Readonly<Pick<WorksReadout, 'active' | 'head' | 'supply' | 'release' | 'bypass' | 'level'>>
 }
 type Measure = (now: Settings, start: Settings, live: Readings) => number
 
@@ -40,6 +41,20 @@ function sky(s: Settings, time: number) {
   return { star, moon: { radius: moon.radius, gap }, planet, solarGap, planetGap, planetBehind: behindSun }
 }
 const mixDials = ['Dry', 'Pan', 'TapeA', 'TapeB'] as const
+
+/** Each mirrored pan position counts once. The pair must be in the direct
+ * mix, and both pans must have moved since this scene loaded. */
+function stereoPairs(now: Settings, start: Settings, { sound }: Readings) {
+  if (!sound || !now.audioLevel) return 0
+  const solo = anySolo(now)
+  const channels = mixerBuses.flatMap(({ id, sources }) => {
+    const pan = mixKey(id, 'Pan'), dry = now[mixKey(id, 'Dry')]
+    if (now[pan] === start[pan] || dry <= -60 || !busAudible(now, id, solo) || !sources.some(key => now[key] > 0)) return []
+    return [{ pan: now[pan], dry }]
+  })
+  return [25, 50, 75].filter(width => channels.some(left =>
+    left.pan === -width && channels.some(right => right.pan === width && right.dry === left.dry))).length
+}
 
 const lfos = [['A', 1], ['B', 2], ['C', 4], ['D', 8]] as const
 type Lfo = (typeof lfos)[number]
@@ -90,17 +105,34 @@ function clockChain(s: Settings) {
 }
 const sourceDials = new Set<string>(mixerBuses.flatMap(({ sources }) => sources))
 
+/** A macro is one edit, no matter how many dials follow it. */
+export function movedTargets(now: Settings, start: Settings) {
+  if (!macroKeys.some(key => now[key] !== start[key])) return []
+  return macros(now).flatMap(({ targets }, i) => {
+    const key = macroKeys[i]
+    return key && now[key] !== start[key] ? targets.map(target => target.key) : []
+  })
+}
+
 /** Things to build in one scene. Each is measured against the scene as it was
  * loaded, plus any preset applied since, so only a person's own work counts. */
 export const crafts = {
   changes(now, start) {
-    // One turn of a macro moves all of its targets.
-    const moved = new Set<string>(macros(now).flatMap(({ targets }, i) =>
-      now[macroKeys[i]!] === start[macroKeys[i]!] ? [] : targets.map(({ key }) => key)))
+    const moved = new Set<string>(movedTargets(now, start))
     return sceneChanges(start, now).filter((key) => !moved.has(key)).length
   },
   liquids: added((s) => blendNames(s).length),
+  // Judge the final volume shares to the same decimal place as Liquid Love.
+  tenParts: added((s) => Number(blendNames(s).length === 4 &&
+    blendFractions(s).every((share, i) => (share * 100).toFixed(1) === `${(i + 1) * 10}.0`))),
   lamps: added(coloredLamps),
+  annular: added((s, { time }) => {
+    if (!s.orreryEnabled || !s.sunlight) return 0
+    const { star, moon, planet, solarGap, planetGap, behindSun, hidden } = orreryAt(s, time)
+    const clear = behindSun || !planet.radius || planetGap >= star.radius + planet.radius
+    return Number(clear && star.altitude > star.radius && solarGap + moon.radius < star.radius &&
+      hidden >= 0.9 && hidden <= 0.95)
+  }),
   transits: added((s, { time }) => {
     if (!s.orreryEnabled) return 0
     const { star, moon, planet, solarGap, planetGap, planetBehind } = sky(s, time)
@@ -113,6 +145,7 @@ export const crafts = {
   materials: added((s) => zones.filter((id) => s[`zone${id}Shift`] || s[`zone${id}Brightness`] || s[`zone${id}Saturation`]).length),
   sources: added((s, { sound }) => !sound ? 0 : mixerBuses.filter(({ id, sources }) => busAudible(s, id) && sources.some((key) => s[key] > 0)).length),
   strips: (now, start) => mixerBuses.filter(({ id }) => mixDials.some((dial) => now[mixKey(id, dial)] !== start[mixKey(id, dial)])).length,
+  stereoPairs,
   listeners: added((s, { input }) => input ? masks(s).filter((mask) => mask & sidechain).length : 0),
   routes: added((s) => masks(s).filter(Boolean).length),
   /** What the least busy of the four oscillators moves. */
@@ -158,6 +191,19 @@ export function gateHolds(now: Settings, start: Settings, { works }: Readings) {
   const strong = (s: Settings) => s.worksEnabled && s.flow >= 16
   return strong(now) && !strong(start) && works.active && Math.abs(works.head - 1) <= 0.1 &&
     Math.abs(works.release - works.supply) <= 0.03 * works.supply
+}
+
+/** Both paths have to carry half the actual supply. Two equal trickles
+ * while the reservoir is filling do not qualify. */
+export function splitHolds(now: Settings, start: Settings, { works }: Readings) {
+  if (!now.worksEnabled || !now.worksDivider || now.hardFloor || !works.active || works.supply < 18) return false
+  const adjusted = !start.worksEnabled || !start.worksDivider || start.worksGate !== now.worksGate ||
+    start.worksWidth !== now.worksWidth || start.worksCd !== now.worksCd || start.worksCrest !== now.worksCrest ||
+    start.worksSpill !== now.worksSpill || start.worksOutlet !== now.worksOutlet || start.worksSill !== now.worksSill ||
+    start.flow !== now.flow
+  const half = works.supply / 2
+  return adjusted && near(works.release, half, 0.01) && near(works.bypass, half, 0.01) &&
+    works.level >= 0.48 && works.level <= 0.52
 }
 
 const entries = (value: object | undefined) => new Map(Object.entries(value ?? {}).map(([key, one]) => [key, JSON.stringify(one)]))

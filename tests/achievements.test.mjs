@@ -14,14 +14,17 @@ const { outputFiles } = await build({
       export { brush, shape } from './src/ui/brush'
       export { canLetter, layOut } from './src/ui/brush-letters'
       export { AchievementWatch } from './src/achievements/watch'
-      export { crafts, choices, gateHolds } from './src/achievements/crafts'
+      export { crafts, choices, gateHolds, splitHolds } from './src/achievements/crafts'
       export { tourCraft } from './src/achievements/tour-craft'
       export { Simulation } from './src/sim/dynamics'
+      export { stoneShapes } from './src/sim/stone'
+      export { blendFractions } from './src/sim/liquid-mix'
       export { orreryAt } from './src/sim/orrery'
       export { looks } from './src/sim/settings'
       export { photoEdges } from './src/sim/photo'
       export { mixerBuses, mixKey } from './src/sim/mixer'
       export { macros, makeTarget } from './src/sim/macros'
+      export { applyPatch } from './src/sim/recipe'
       export { macroKeys } from './src/sim/macro-dials'
       export { assignable, modulate, oscillator } from './src/sim/modulation'
       export { bulge, spread } from './src/ui/lettering'
@@ -29,7 +32,8 @@ const { outputFiles } = await build({
       export { Vector3 } from 'three'
       export { appDirectory } from './src/ui/app-directory'
       export { balls, controls, defaults, presets, regions, preset } from './src/sim/settings'
-      export { tours } from './src/sim/tours'
+      export { tours, parseTour } from './src/sim/tours'
+      export { tourTiming } from './src/sim/tour-timing'
     `,
     resolveDir: process.cwd(),
   },
@@ -69,7 +73,7 @@ test('every achievement is complete, distinct and possible', () => {
   const most = {
     scene: m.presets.length, region: m.regions.length, app: Object.keys(m.appDirectory).length,
     setting: Object.keys(m.controls).length, object: m.balls.length, tour: m.tours.length, day: Infinity,
-    postcard: m.regions.length, style: m.looks.length,
+    postcard: m.regions.length, style: m.looks.length, stoneShape: m.stoneShapes.length,
   }
   for (const { id, title, task, lore, tags, goal, art } of achievements) {
     assert.match(id, /^[a-z\d-]+$/)
@@ -215,7 +219,7 @@ test('a category and a search narrow the list together', () => {
   assert.deepEqual(search(progress, 'flat rock', 'Water'), [])
 })
 
-const quiet = { time: 0, input: false, sound: false, works: { active: false, head: 1, supply: 0, release: 0 } }
+const quiet = { time: 0, input: false, sound: false, works: { active: false, head: 1, supply: 0, release: 0, bypass: 0, level: 0 } }
 const loud = { ...quiet, input: true, sound: true }
 /** A watch over one scene that a test edits as the app would. */
 function studio(run) {
@@ -226,8 +230,9 @@ function studio(run) {
     const watch = new m.AchievementWatch({ addController() {} }, () => true, () => at, open(globalThis.localStorage).progress)
     const { progress } = watch
     const edit = (patch) => {
-      watch.tuned(patch, at.now, at.loaded)
-      at.now = { ...at.now, ...patch }
+      const next = { ...at.now, ...patch }
+      watch.tuned(patch, at.now, at.loaded, next)
+      at.now = next
       watch.measure()
     }
     run({ watch, at, edit, progress, got: (id) => !!progress.unlockedAt(item(id)), done: (id) => progress.steps(item(id)).done })
@@ -256,7 +261,7 @@ test('a stick counts once when it goes from the fire to the river still glowing'
 
 test('the last steps of a scene load are not work by hand', () => {
   studio(({ watch, progress, done }) => {
-    watch.tuned({ flow: 0, elevation: 57 }, m.defaults, undefined)
+    watch.tuned({ flow: 0, elevation: 57 }, m.defaults, undefined, m.defaults)
     assert.equal(progress.steps(item('settings-10')).done, 0)
     assert.equal(done('dry'), 0)
   })
@@ -371,11 +376,25 @@ test('a stone cannot write through another tab’s reset before the storage even
   })
 })
 
+test('a shape earned in flight cannot cross a reset in another tab', () => {
+  studio(({ watch, done }) => {
+    const other = open(globalThis.localStorage).progress
+    const stone = { skips: 0, stone: { skipShape: 'Disc' } }
+    watch.played('skip', m.defaults, stone)
+    other.startOver()
+    stone.skips = m.shapeSkips
+    watch.follow(m.defaults)
+    other.receive(progressKey)
+    assert.equal(done('six-stones'), 0)
+    assert.equal(other.steps(item('six-stones')).done, 0)
+  })
+})
+
 test('Start over clears partial timers and counts only new scene edits', () => {
   studio(({ at, watch, progress, edit, got, done }) => {
     const works = { active: true, head: 1, supply: 18, release: 18 }
     edit({ worksEnabled: true, flow: 18 })
-    for (let time = 1; time <= 29; time++) {
+    for (let time = 0; time <= 29; time++) {
       at.live = { ...loud, time, works }
       watch.measure()
     }
@@ -442,6 +461,77 @@ test('crafts can all be finished one choice at a time', () => {
   assert.equal(m.crafts.changes({ ...turned, [first]: 90 }, m.defaults, quiet), 1, 'the macro counts, what it moves does not')
 })
 
+test('Ten Parts uses four distinct liquids and the displayed shares after bias and both doses', () => {
+  const recipe = { liquidMix: 66.7, mixDoseC: 100, mixDoseD: 133.3 }
+  const s = { ...m.defaults, ...recipe }
+  assert.deepEqual(m.blendFractions(s).map(f => (100 * f).toFixed(1)), ['10.0', '20.0', '30.0', '40.0'])
+  for (const change of [{ liquidD: s.liquidB }, { mixBias: 0.1 }, { mixDoseD: 134 }])
+    assert.equal(m.crafts.tenParts({ ...s, ...change }, m.defaults, quiet), 0)
+  assert.equal(m.crafts.tenParts(s, s, quiet), 0)
+  studio(({ edit, got }) => {
+    edit({ ...s })
+    assert.equal(got('ten-parts'), false, 'the recipe did the work')
+  })
+  studio(({ edit, got }) => {
+    for (const [key, value] of Object.entries(recipe)) edit({ [key]: value })
+    assert.ok(got('ten-parts'))
+  })
+})
+
+test('a single macro cannot claim a hand-mixed Ten Parts recipe', () => {
+  studio(({ watch, at, got }) => {
+    const [knob] = m.macroKeys
+    const targets = Object.entries({ liquidMix: 66.7, mixDoseC: 100, mixDoseD: 133.3 })
+      .map(([key, high]) => ({ ...m.makeTarget(m.defaults, knob, key), high }))
+    const macroMap = m.macros(m.defaults).map(({ label }, i) => ({ label, targets: i ? [] : targets }))
+    at.now = at.loaded = { ...m.defaults, macroMap }
+    const patch = { [knob]: 100 }
+    const next = m.applyPatch(at.now, patch)
+    assert.equal(m.crafts.tenParts(next, at.loaded, quiet), 1, 'the resulting mix has the right proportions')
+    watch.tuned(patch, at.now, at.loaded, next)
+    at.now = next
+    watch.measure()
+    assert.equal(got('ten-parts'), false)
+  })
+})
+
+test('A Ring of Daylight requires an unbroken annular eclipse with the planet clear', () => {
+  const ring = { orreryEnabled: true, orreryRate: 0, orrerySun: 2, orreryMoonEcc: 0,
+    orreryMoonMean: 0, orreryMoonNode: 0, orreryMoonRadius: 1.92 }
+  const s = { ...m.defaults, ...ring }
+  assert.ok(Math.abs(m.orreryAt(s, 0).hidden - 0.9216) < 1e-9)
+  assert.equal(m.crafts.annular(s, s, quiet), 0)
+  for (const patch of [{ orreryMoonRadius: 1.8 }, { orreryMoonRadius: 1.98 }, { orreryHour: 150 },
+    { orreryMoonNode: 0.1 }, { orreryPlanetMean: 0, orreryPlanetNode: 0, orreryPlanetRadius: 0.5 }, { sunlight: 0 }])
+    assert.equal(m.crafts.annular({ ...s, ...patch }, m.defaults, quiet), 0, JSON.stringify(patch))
+  studio(({ edit, got }) => {
+    for (const [key, value] of Object.entries(ring)) edit({ [key]: value })
+    assert.ok(got('annular'))
+  })
+})
+
+test('Opposite Banks needs three different matched, audible pairs set up in one scene', () => {
+  studio(({ edit, got, done, at }) => {
+    const pans = [-25, 25, -50, 50, -75, 75]
+    for (const [i, pan] of pans.entries()) {
+      const { id, sources } = m.mixerBuses[i]
+      edit({ [sources[0]]: 20, [m.mixKey(id, 'Pan')]: pan, [m.mixKey(id, 'Dry')]: i === 5 ? -4 : -3 })
+      assert.equal(done('stereo-pairs'), Math.min(2, Math.floor((i + 1) / 2)))
+    }
+    const { id, sources } = m.mixerBuses[5]
+    const dry = m.mixKey(id, 'Dry')
+    const s = { ...at.now, [dry]: -3 }
+    for (const patch of [{ [m.mixKey(id, 'Mute')]: 1 }, { [sources[0]]: 0 }, { [dry]: -60 },
+      { [m.mixKey(id, 'Pan')]: 50 }, { [m.mixKey(id, 'Solo')]: 1 }])
+      assert.ok(m.crafts.stereoPairs({ ...s, ...patch }, m.defaults, loud) < 3)
+    assert.equal(m.crafts.stereoPairs(s, m.defaults, quiet), 0)
+    assert.equal(m.crafts.stereoPairs(s, s, loud), 0)
+    assert.equal(got('stereo-pairs'), false)
+    edit({ [dry]: -3 })
+    assert.ok(got('stereo-pairs'))
+  })
+})
+
 test('both bodies must fit on the sun, apart, and above the horizon', () => {
   const s = { ...m.defaults, orreryEnabled: true, orrerySun: 9, orreryMoonRadius: 0.5, orreryPlanetRadius: 0.5 }
   const both = (t) => m.crafts.transits(t, m.defaults, quiet)
@@ -484,6 +574,71 @@ test('the reservoir can be held level by hand, for as long as the goal asks', ()
   assert.ok(run({ ...intake, worksGate: 0.3 }) < 1, 'too little gate and it backs up')
 })
 
+test('Split Decision measures both flows and the downstream pool on the simulation clock', () => {
+  const settings = { worksEnabled: true, worksDivider: true, flow: 18, worksWidth: 9, worksGate: 1.1, worksOutlet: 19.4 }
+  studio(({ at, edit, got, done, watch }) => {
+    const sim = new m.Simulation()
+    for (const [key, value] of Object.entries(settings)) edit({ [key]: value })
+    for (let second = 1; second <= 50; second++) {
+      for (let i = 0; i < 120; i++) sim.tick(at.now)
+      at.live = { ...quiet, works: sim.works, time: sim.time }
+      watch.measure()
+      if (second < 20) assert.equal(got('split-decision'), false)
+    }
+    assert.equal(done('split-decision'), 20)
+    assert.ok(got('split-decision'))
+    assert.equal(m.splitHolds(at.now, at.now, at.live), false, 'a loaded scene cannot earn the split')
+    const { supply, release, bypass, level, active } = sim.works
+    for (const patch of [{ supply: 17 }, { bypass: 8 }, { release: 8 }, { release: 5, bypass: 5 }, { level: 0.53 }])
+      assert.equal(m.splitHolds(at.now, m.defaults, { ...quiet, works: { supply, release, bypass, level, active, ...patch } }), false)
+  })
+  studio(({ at, edit, watch, done, got }) => {
+    for (const [key, value] of Object.entries(settings)) edit({ [key]: value })
+    const works = { active: true, supply: 18, release: 9, bypass: 9, level: 0.5 }
+    const sample = (time, level = 0.5) => {
+      at.live = { ...quiet, works: { ...works, level }, time }
+      watch.measure()
+    }
+    for (let i = 0; i <= 15; i++) sample(i)
+    for (let i = 0; i < 10; i++) sample(15)
+    assert.equal(done('split-decision'), 15, 'paused')
+    sample(16, 0.55)
+    for (let i = 17; i <= 30; i++) sample(i)
+    at.loaded = { ...m.defaults }
+    for (let i = 31; i <= 41; i++) sample(i)
+    assert.equal(got('split-decision'), false, 'neither a broken hold nor two scenes add up')
+    sample(42, 0.55)
+    for (let i = 43; i <= 62; i++) sample(i)
+    assert.equal(done('split-decision'), 19, 'the first good sample starts the clock')
+    sample(63)
+    assert.equal(got('split-decision'), true)
+  })
+})
+
+test('Six Ways Across counts a real 14-skip throw with each shape, once, by its release shape', () => {
+  const speeds = { Pebble: 11, Disc: 11, Oval: 20, Wedge: 11, Tile: 15, Cobble: 13 }
+  studio(({ watch, done, got }) => {
+    const almost = { stone: { skipShape: 'Cobble' }, skips: m.shapeSkips - 1 }
+    watch.played('skip', m.defaults, almost)
+    watch.follow(m.defaults)
+    assert.equal(done('six-stones'), 0)
+    for (const [i, skipShape] of m.stoneShapes.entries()) {
+      const sim = new m.Simulation()
+      const s = { ...m.defaults, flow: 0, spray: 0, spin: 60, skipHeight: 0.08, skipShape, force: speeds[skipShape] }
+      sim.skip(new m.Vector3(0, 0, 9), new m.Vector3(0, 0, -1), s)
+      const body = sim.bodies.at(-1)
+      watch.played('skip', s, body)
+      for (let n = 0; n < 600 && body.skips < m.shapeSkips; n++) sim.tick(s)
+      assert.ok(body.skips >= m.shapeSkips, skipShape)
+      watch.follow(m.defaults)
+      watch.follow(m.defaults)
+      assert.equal(done('six-stones'), i + 1)
+      assert.equal(got('six-stones'), i + 1 === m.stoneShapes.length)
+    }
+    assert.equal(open(globalThis.localStorage).progress.steps(item('six-stones')).done, m.stoneShapes.length)
+  })
+})
+
 test('the difficult stones are possible at the speeds and heights on offer', () => {
   const throwOne = (s) => {
     const sim = new m.Simulation(), live = { ...m.defaults, flow: 0, spray: 0, ...s }
@@ -517,11 +672,32 @@ test('a stone keeps the gravity it flew through', () => {
 
 test('only stops of your own count in a tour', () => {
   const [tour] = m.tours.filter(({ cues }) => cues.length > 5)
-  assert.deepEqual(m.tourCraft(structuredClone(tour)), { cues: 0, moves: 0, transitions: 0, tourMinutes: 0 })
+  assert.deepEqual(m.tourCraft(structuredClone(tour)), { cues: 0, moves: 0, transitions: 0, tourMinutes: 0, minuteLoop: 0 })
   const cue = (hold, mode = 'Fade') => ({ scene: 'First Snow', hold, mode, in: 1, out: 1 })
   assert.equal(m.tourCraft({ name: 'Mine', loop: false, cues: [...tour.cues, cue(9.3), cue(8.7, 'Cut')] }).cues, 2)
   assert.equal(m.tourCraft({ name: 'Long', loop: false, cues: [cue(180), cue(170)] }).tourMinutes, 0)
   assert.ok(m.tourCraft({ name: 'Feature', loop: false, cues: Array.from({ length: 24 }, (_, i) => cue(12 + i / 10)) }).tourMinutes >= 5)
+})
+
+test('On the Minute follows the Tour Editor ruler including the last exit and rejects early or manual cues', () => {
+  const modes = ['Fade', 'Iris', 'Wipe', 'Soft morph']
+  const tour = m.parseTour(JSON.stringify({ name: 'Station break', loop: true, cues: m.presets.slice(0, 8).map(({ name }, i) =>
+    ({ scene: name, mode: modes[i % modes.length], hold: 5.5, in: 1, out: 1 })) }))
+  assert.equal(m.tourTiming(tour).total, 60)
+  const misses = [
+    { wait: true }, { accentWindow: 0.2 }, { scene: tour.cues[0].scene }, { in: 0.99 }, { hold: 5.51 },
+  ]
+  for (const change of misses) {
+    const copy = structuredClone(tour)
+    Object.assign(copy.cues.at(-1), change)
+    assert.equal(m.tourCraft(copy).minuteLoop, 0, JSON.stringify(change))
+  }
+  assert.equal(m.tourCraft({ ...tour, loop: false }).minuteLoop, 0)
+  assert.equal(m.tourCraft({ ...tour, cues: tour.cues.map(cue => ({ ...cue, mode: 'Iris' })) }).minuteLoop, 0)
+  studio(({ watch, got }) => {
+    watch.toured(tour)
+    assert.ok(got('minute-loop'))
+  })
 })
 
 const wire = (s, key, bit, amount = 1, extra = {}) => ({

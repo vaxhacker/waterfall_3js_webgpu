@@ -11,6 +11,19 @@ Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one categ
 - Only what you do yourself counts. Tours, modulation and a scene that throws its own stones do not. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
 - Progress stays in this browser. It is not in scenes, links or exports. Start over at the bottom of the window.
 
+## Six challenges to try
+
+The notebook has 75 achievements. These six reward precision. Search for their titles in **Apps → ACHIEV~1.EXE**.
+
+| Achievement | What to watch |
+| --- | --- |
+| Six Ways Across · Expert | Get 14 skips or more with each of the six stone shapes. Throw by hand and let the stone finish before throwing another. Try changing the release height as you switch shapes. |
+| Ten Parts · Hard | Use four different liquids. Match the final percentages in Liquid Love to 10.0, 20.0, 30.0 and 40.0 in order. The last two doses bring the total above 100 mL. |
+| Split Decision · Expert | In HEADWORKS, set Supply to at least 18 m³/s. Use the flow divider to keep Release and Bypass each within 1% of half the supply and Pool rise between 0.48 and 0.52 m for 20 seconds. |
+| A Ring of Daylight · Expert | In Orrery, aim for 90–95% solar eclipse with the Moon entirely inside the Sun. Keep the planet clear and the whole Sun above the horizon. Stop the clock to fine-tune the alignment. |
+| Opposite Banks · Hard | Turn on sound. Pan six active channels into pairs at −25% and +25%, −50% and +50%, −75% and +75%. Each pair needs matching Dry gain. Muted and silent channels do not count. |
+| On the Minute · Expert | Save a loop with at least eight distinct scenes and four transition types, using only your own stops. Fit the whole trip, including the last transition, into exactly 60.00 seconds. Turn off **Wait for presenter** and **Hold the drop**. |
+
 ## Add one
 
 Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, the task, its lore, category, level, words to find it by, an app whose drawing goes on the icon, and a goal. A goal counts a deed, collects different names, or asks for a best attempt. Something to build in one scene is a craft: a function that measures the settings now and as they were given. For something new to count, add a deed and call `achievements.did(…)` where the app carries it out. Ids are saved in browsers, so never change one.

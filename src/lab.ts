@@ -1276,6 +1276,7 @@ export class Lab {
       this.onPlay('splash', this.live)
     }
     if (action === 'Skip') {
+      const next = this.sim.bodies.length
       if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.live)
       else if (clicked && point.y > 5) {
         // Aim a tap down the current. Dragging still sets a custom heading.
@@ -1285,8 +1286,10 @@ export class Lab {
         start.y = this.sim.poolLevel(this.live, start.x, start.z)
         this.sim.skip(start, point.sub(start), this.live)
       } else this.sim.skip(point, dir, this.live)
-      const body = this.sim.bodies.at(-1)
-      this.onPlay('skip', this.live, body?.kind === 'stone' ? body : undefined)
+      // A full pool or a rejected lens shot cannot claim the previous
+      // stone, which could even belong to an automatic throw.
+      const body = this.sim.bodies[next]
+      if (body?.kind === 'stone') this.onPlay('skip', this.live, body)
     }
     this.invalidate()
     this.onStats()

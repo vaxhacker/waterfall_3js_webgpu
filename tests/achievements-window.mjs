@@ -24,8 +24,22 @@ export async function checkAchievementsWindow(page) {
   assert.match(download.suggestedFilename(), /\.png$/)
   assert.equal(await unlocked('picture'), true)
 
+  // Credit the fractions after dosing via the same edits as Liquid Love.
+  // Restore the original controls for the next window test.
+  const mix = await app.evaluate(el => {
+    const [liquidB, liquidC, liquidD] = ['Water', 'Honey', 'Oil', 'Maple syrup'].filter(name => name !== el.lab.settings.liquid)
+    const patch = { liquidB, liquidC, liquidD, mixBias: 0, liquidMix: 66.7, mixDoseC: 100, mixDoseD: 133.3 }
+    const original = Object.fromEntries(Object.keys(patch).map(key => [key, el.lab.settings[key]]))
+    for (const [key, value] of Object.entries(patch)) el.change({ detail: { [key]: value } })
+    return original
+  })
+  await page.waitForFunction(() => 'ten-parts' in document.querySelector('cascade-lab').achievements.progress.saved.unlocked)
+  await app.evaluate((el, detail) => el.change({ detail }), mix)
+
   const before = await scene()
   await app.evaluate((el) => el.openInstrument('achievements'))
+  await w.getByRole('option', { name: /^Ten Parts, unlocked/ }).click()
+  await w.locator('achievement-card[data-id="ten-parts"] blockquote').waitFor()
   const row = w.getByRole('option', { name: /^Getting Your Feet Wet, unlocked/ })
   await row.click()
   await w.locator('achievement-card[data-id="first-splash"] blockquote').waitFor()

@@ -640,7 +640,7 @@ export class CascadeLab extends LitElement {
     const original = this.inputScene
     if (action === 'keep') {
       mix.stop()
-      this.achievements.did('mix')
+      if (mix.position > 0 && mix.position < 1) this.achievements.did('mix')
       this.mixCollapsed = true
       this.hint('Mix kept · Select A/B to adjust it')
     } else if (action === 'cancel' && originalScene) {
@@ -1513,7 +1513,6 @@ export class CascadeLab extends LitElement {
       this.hint(this.lab.hdrMessage)
       return
     }
-    this.achievements.tuned(patch, this.editable, this.track.active ? this.editable : this.loadedScenes.known(this.sceneOwner))
     const base = this.editable
     if (this.tour?.tour.openMacros && !this.lab.crossfader) {
       const perform = (s: Settings) => performMacros(s, patch, this.lab.sim.signalTime, this.lab.chain)
@@ -1527,6 +1526,7 @@ export class CascadeLab extends LitElement {
       }
     }
     const next = applyPatch(base, patch)
+    this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&

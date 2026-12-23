@@ -251,6 +251,7 @@ async function browsing(page, still) {
   await read('first-skip')
   await card.getByText(lore).waitFor()
   await view.getByText(`2 of ${total} unlocked`).waitFor()
+  await view.getByRole('tab', { name: `All, 2 of ${total}`, exact: true }).waitFor()
 
   // The arrow keys read on, and the row in use is always in view.
   await list.focus()
@@ -327,7 +328,10 @@ async function browsing(page, still) {
     if (width === 900) assert.deepEqual(all('cut'), [], `the page scrolls at ${size}`)
     if (height === 736) assert.deepEqual(all('noteCut'), [], `the note scrolls at ${size}`)
     // On a small laptop the longest lore may, but nothing that is still to do.
-    if (height === 615) assert.deepEqual([locked.noteCut, unlocked.noteCut.length < 12], [[], true], `too little fits on the note at ${size}`)
+    if (height === 615) {
+      assert.deepEqual(locked.noteCut, [], `task scrolls at ${size}`)
+      assert.ok(unlocked.noteCut.length < 12, `too little fits on the note at ${size} for ${unlocked.noteCut.join(', ')}`)
+    }
     if (height === 540) {
       // A long text scrolls here, and the next one begins at its top.
       const sheet = view.locator('achievement-card desk-note .page'), open = (id) => view.locator(`record-list li[data-id="${id}"]`).click()
