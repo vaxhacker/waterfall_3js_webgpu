@@ -1673,6 +1673,15 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
   }
 })
 
+test('typed values take a decimal comma but not a thousands separator', () => {
+  for (const [key, input, value] of [
+    ['flow', '1.5', 1.5], ['flow', '1,5', 1.5], ['flow', ' 0,125 ', 0.125], ['flow', ',5', 0.5], ['wind', '-1,5', -1.5],
+  ]) assert.equal(exactValue(key, input), value, input)
+  const wide = Object.keys(controls).find((key) => controls[key][1] <= 1 && controls[key][2] >= 1500 && controls[key][3] !== 1)
+  assert.equal(exactValue(wide, '1500'), 1500)
+  for (const input of ['1,500', '1,2,3', '1.2,3', ',', 'abc', ' ']) assert.equal(exactValue(wide, input), undefined, input)
+})
+
 test('mapping ranges scale, shape, reverse and mix with legacy relative LFO and sidechain connections', () => {
   const range = { min: 4, max: 12, curve: 2, scale: 4 }
   const mapped = (state, bit, amount, r = range, key = 'flow') => ({
