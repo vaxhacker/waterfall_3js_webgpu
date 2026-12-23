@@ -3,6 +3,7 @@ import { legacyColorKey } from './material-edits'
 import { retiredSetting } from './legacy'
 import { assignable } from './destinations'
 import { readLibrary } from './macro-library'
+import { readMacroLook } from './macro-look'
 import {
   isMacro,
   macroKeys,
@@ -225,6 +226,7 @@ export function packMacros(s: Settings) {
     })),
     positions: macros(s).map((_, i) => s[macroKeys[i]!]),
     library: s.macroLibrary.takes.length ? s.macroLibrary : undefined,
+    look: s.macroLook,
   })
 }
 
@@ -240,6 +242,8 @@ export function unpackMacros(text: string): Partial<Settings> {
     macroMap,
     macroLibrary:readLibrary('library' in value ? value.library : undefined),
   }
+  // A bank stored without a look leaves the panel as it is.
+  if ('look' in value) patch.macroLook = readMacroLook(value.look)
   macroMap.forEach((slot, i) => {
     const key = macroKeys[i]!
     const position: unknown = positions[i]

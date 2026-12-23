@@ -13,20 +13,3 @@
 .path:empty {
   display: none;
 }
-
-button.path {
-  justify-self: start;
-  min-height: 24px;
-  text-wrap: pretty;
-  appearance: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-  border: 0;
-  background: transparent;
-  padding: 2px 0;
-  color: var(--aqua);
-}
-button.path:is(:hover, :focus-visible) {
-  text-decoration: underline;
-}

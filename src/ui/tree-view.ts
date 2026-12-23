@@ -59,6 +59,7 @@ interface Row {
  *
  * @fires toggle-node {id, open}
  * @fires choose-node id
+ * @fires act-node id
  */
 export class TreeView extends LitElement {
   static override properties: PropertyDeclarations = {
@@ -69,6 +70,7 @@ export class TreeView extends LitElement {
     selected: {},
     symbol: { attribute: false },
     detail: { attribute: false },
+    action: { attribute: false },
     active: { state: true },
   }
   static override styles = [...foundation, treeStyles]
@@ -83,6 +85,9 @@ export class TreeView extends LitElement {
   /** Draws what belongs at the end of a row. It is read after the name. For
    * a value that changes often, return an element that updates itself. */
   declare detail?: (node: TreeNode, open: boolean) => unknown
+  /** Draws a button for the end of a row. It shows on the row in use, so keep
+   * it out of the Tab order. Shift+Enter reports `act-node` for it. */
+  declare action?: (node: TreeNode) => unknown
   declare private active: string
   private readonly growing = new GrowingList(this, 90)
   private typed = ''
@@ -165,6 +170,7 @@ export class TreeView extends LitElement {
     else this.toggle(node)
   }
   private press(event: Event, node: TreeNode) {
+    if ((event.target as Element).closest('.action')) return
     if ((event.target as Element).closest('.twist') && this.opens(node)) this.toggle(node)
     else this.activate(node)
   }
@@ -195,7 +201,8 @@ export class TreeView extends LitElement {
       for (const other of rows)
         if (other.parent === parent && this.opens(other.node) && !this.expanded.has(other.node.id))
           emit(this, 'toggle-node', { id: other.node.id, open: true })
-    } else if (e.key === 'Enter' || (e.key === ' ' && !this.typing(e))) this.activate(node)
+    } else if (e.key === 'Enter' && e.shiftKey && this.action) emit(this, 'act-node', node.id)
+    else if (e.key === 'Enter' || (e.key === ' ' && !this.typing(e))) this.activate(node)
     else if (e.key.length === 1 && (/[\p{L}\p{N}]/u.test(e.key) || e.key === ' ')) go(this.typeahead(e, rows.map((r) => r.node), at))
     else return
     e.preventDefault()
@@ -238,13 +245,16 @@ export class TreeView extends LitElement {
       // A place in the tree, so it stays unique if a label is there twice.
       const key = `${path}-${i}`
       const detail = this.detail?.(node, open)
+      const action = this.action?.(node)
       return html`<li role="treeitem" data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
-          aria-selected=${this.picks ? id === this.selected : nothing} tabindex=${id === this.active ? 0 : -1}>
+          aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action ? 'Shift+Enter' : nothing}
+          tabindex=${id === this.active ? 0 : -1}>
         <div class="row" @click=${(e: Event) => this.press(e, node)}
-          @dblclick=${(e: Event) => { if (this.picks && !(e.target as Element).closest('.twist')) this.toggle(node) }}>
+          @dblclick=${(e: Event) => { if (this.picks && !(e.target as Element).closest('.twist, .action')) this.toggle(node) }}>
           <span class="twist">${folder ? icon('right', 14) : nothing}</span>${this.symbol?.(node) ?? nothing}
           <span class="label" id=${key} title=${this.picks ? label : nothing}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>
+          ${action ? html`<span class="action">${action}</span>` : nothing}
           ${detail ? html`<span class="detail" id=${`${key}-more`}>${detail}</span>` : nothing}
           ${count !== undefined ? html`<small class="count" aria-hidden="true">${count}</small>` : nothing}
         </div>

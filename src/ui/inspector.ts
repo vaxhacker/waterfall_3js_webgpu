@@ -1,4 +1,3 @@
-import { worksRunning } from '../sim/headworks-design'
 import { unassignedMacro } from '../sim/macros'
 import { missingInsert, searchRows } from './setting-availability'
 import { WindowMotion } from './window-motion'
@@ -13,6 +12,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { findsAudioInput, searchSettings, settingLabel } from './catalog'
 import { inspectorGroup, inspectorPath } from './paths'
+import { overtaken } from './jump-line'
 import { revealSetting } from './reveal'
 import { PinController } from './pins'
 import { sectionHint } from './parameter-help'
@@ -20,6 +20,7 @@ import { SimulationPanel } from './simulation-folders'
 import { emit, type Field } from './fields'
 import { icon } from './icons'
 import { action } from './shared'
+import { simulationEntry, takenOver } from './simulation-entry'
 
 const tabs = ['Quick', 'Fluid', 'World', 'Motion', 'Sound', 'Render'] as const
 const tabHelp = {
@@ -117,26 +118,35 @@ export class FlowInspector extends SimulationPanel {
     this.search()
     this.renderRoot.querySelector('input')?.focus()
   }
-  async openSection(event: CustomEvent<Field>) {
+  /** Show a setting. If another one hides it, show that one, and return what
+   * to say about it. */
+  async openSection(event: CustomEvent<Field>): Promise<string | undefined> {
     const requested = event.detail
-    const field = requested.startsWith('flood') && !worksRunning(this.settings) && !this.settings.floodEnabled && !this.settings.hardFloor
-      ? 'floodEnabled' : requested
-    const path = inspectorPath(field, this.settings.riverLinked)
+    // The control that brings this one back is in an app.
+    if (takenOver(requested, this.base ?? this.settings)) return void emit(this, 'open-apps', requested)
+    const { focus: field, hint } = simulationEntry(requested, this.base ?? this.settings)
+    const { riverEnabled, riverLinked } = this.base ?? this.settings
+    const path = inspectorPath(field, riverEnabled && riverLinked)
     const group = inspectorGroup(path)
-    const tab = group?.tab ?? tabs.find(name => name === path)
+    // A path such as “World › Vortex” names a control that sits loose in its tab.
+    const tab = group?.tab ?? tabs.find(name => name === path.split(' › ')[0])
     this.folded = this.favorites = false
     if (tab) {
       this.search()
       this.tab = tab
       this.expanded = group?.group ?? ''
       await this.updateComplete
-      if (await revealSetting(this, field)) return
+      if (await revealSetting(this, field)) return hint
     }
+    if (overtaken(this)) return
     // A conditional group can omit a slider in the current material.
     // Search exposes that control without enabling any scene effects.
     this.search(settingLabel(field))
     await this.updateComplete
-    if (!await revealSetting(this, field)) this.renderRoot.querySelector('input')?.focus()
+    if (await revealSetting(this, field)) return hint
+    if (overtaken(this)) return
+    this.renderRoot.querySelector('input')?.focus()
+    return `${settingLabel(requested)} has no control on show in this scene right now.`
   }
   private renderResults() {
     const searching = !!this.query.trim()
@@ -163,7 +173,7 @@ export class FlowInspector extends SimulationPanel {
         (key) => key,
         (key) => {
           const preview = !!missingInsert(this.base ?? this.settings, key)
-          return html`<control-path .field=${key} .path=${inspectorPath(key, this.settings.riverLinked)} .preview=${preview}
+          return html`<control-path .scene=${this.base ?? this.settings} .field=${key} .path=${inspectorPath(key, this.settings.riverLinked)} .preview=${preview}
             @open-section=${this.openSection}>${!preview ? this.control(key)
               : this.pins.includes(key) ? html`<small>${settingLabel(key)} ${this.pin(key, settingLabel(key))}</small>` : nothing}</control-path>`
         },
