@@ -2,7 +2,7 @@ import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from '
 import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { bankPosition, plantSite } from './planting'
+import { plantSite } from './planting'
 import { buildPoppies, type Shape } from './poppy-mesh'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
@@ -48,7 +48,15 @@ export interface Stem {
 
 /** Stems on one bank at 100 %. With every poppy moved to one bank there are twice as many. */
 const bankful = 220
-const drift = 9
+const drift = 11
+/** Larger than life, or the flowers are specks from where the scenes stand. */
+const grand = { flower: 2.15, stem: 1.15 }
+
+/** Where the bank leaves the water, looking out from the middle of the pool. */
+function shoreline(terrain: Terrain, side: number, z: number) {
+  for (let out = .4; out < 9; out += .05) if (terrain.at(-.5 + side * out, z) > .06) return -.5 + side * out
+  return -.5 + side * 3
+}
 
 /** Every place a poppy can stand, for each bank, in the order they come up.
  * Only the ground decides them, so no poppy setting ever moves a stem. */
@@ -62,23 +70,28 @@ export function poppyRoots(s: Settings, terrain: Terrain) {
   return [-1, 1].map((side) => {
     const roots: Root[] = [], drifts: { x: number; z: number; tone: number }[] = []
     for (let i = 0; i < 2 * bankful; i++) {
-      // A new drift opens every few stems. The rest fill the ones that stand.
+      // Drifts follow the waterline, spread along the stretch that the scenes
+      // look across. A new one opens every few stems, the rest fill those standing.
       if (i % drift === 0) {
-        const z = -2.4 + 11.8 * random()
-        drifts.push({ x: bankPosition(s, side * (2.3 + 3.3 * random()) - .6, z), z, tone: random() })
+        const z = -.9 + 8.6 * ((.41 + .618034 * drifts.length) % 1) + .4 * (random() - .5)
+        drifts.push({ x: shoreline(terrain, side, z) + side * (.15 + .95 * random() ** 1.6), z, tone: random() })
       }
-      const home = drifts[i % drift < 6 ? drifts.length - 1 : Math.floor(random() * drifts.length)]!
-      const angle = 2 * Math.PI * random(), far = .75 * Math.sqrt(random()) * (.4 + 1.3 * random())
+      const home = drifts[i % drift < 7 ? drifts.length - 1 : Math.floor(random() * drifts.length)]!
+      const angle = 2 * Math.PI * random(), far = .62 * Math.sqrt(random()) * (.4 + 1.2 * random())
       const lean = [.34 * (random() - .5), .34 * (random() - .5)] as const
       const own = {
-        yaw: 2 * Math.PI * random(), seed: random(), ahead: .65 * (random() + random() - 1) + .35 * (2 * home.tone - 1),
+        seed: random(), ahead: .65 * (random() + random() - 1) + .35 * (2 * home.tone - 1),
         size: random(), kind: random(), height: random(), cut: random(), wax: random(),
       }
-      const x = rows ? bankPosition(s, side * (2.4 + .42 * (i % 8)) - .6, 0) + .3 * lean[0] : home.x + Math.cos(angle) * far
-      const z = rows ? -2.2 + .21 * Math.floor(i / 8) + .3 * lean[1] : home.z + Math.sin(angle) * far
+      const row = -.9 + .24 * Math.floor(i / 6)
+      const x = rows ? shoreline(terrain, side, row) + side * (.3 + .32 * (i % 6)) + .3 * lean[0] : home.x + Math.cos(angle) * far
+      const z = rows ? row + .3 * lean[1] : home.z + Math.sin(angle) * far
       const site = plantSite(terrain, x, z, 'poppy', s, 6, roots)
-      if (!site) continue
-      roots.push({ ...own, x: site.x, y: site.y - .02, z: site.z, lean: [lean[0] - .12 * site.dx, lean[1] - .12 * site.dz] })
+      // Not on the wall beside the falls.
+      if (!site || (site.z < .4 && site.y > .9)) continue
+      // Open flowers turn to the water, where the light and the scenes' cameras are.
+      const yaw = Math.atan2(10 - site.z, -1.5 - site.x) + 1.5 * (random() - .5)
+      roots.push({ ...own, yaw, x: site.x, y: site.y - .02, z: site.z, lean: [lean[0] - .12 * site.dx, lean[1] - .12 * site.dz] })
     }
     return roots
   })
@@ -95,8 +108,8 @@ export function poppyStems(s: Settings, banks: readonly (readonly Root[])[]): St
       const left = 1 - (stage - poppyLife.falls) / (poppyLife.bare - poppyLife.falls)
       return {
         x, y, z, lean, yaw, seed, kind, stage,
-        height: s.poppyHeight * .85 * tall * (.70 + .52 * root.height) * (.62 + .38 * Math.min(1, stage / 30)),
-        scale: s.poppySize * (.84 + .34 * root.size),
+        height: s.poppyHeight * grand.stem * tall * (.70 + .52 * root.height) * (.62 + .38 * Math.min(1, stage / 30)),
+        scale: s.poppySize * grand.flower * (.84 + .34 * root.size),
         petals: Math.ceil(petals * Math.min(1, Math.max(0, left))),
         wax: .75 + .5 * root.wax,
         cuts: opium && 100 * root.cut < s.poppyCutShare ? s.poppyCuts : 0,
