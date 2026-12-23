@@ -12,7 +12,8 @@ export const texture = (kind: Wallpaper | undefined) =>
     : grain(kind === 'Champagne' ? 'brushed' : 'painted', Math.min(3, devicePixelRatio))
 
 /** What a panel is made of. It fills the space behind its content and hands
- * down the colours for print, keys, fields and lights. */
+ * down the colours for print, keys, fields and lights. What is in its `bar` slot
+ * keeps the theme of the window for the lists and menus that open from it. */
 export class PanelSurface extends LitElement {
   static override styles = [looks, styles]
   static override properties = { kind: { reflect: true } }
@@ -47,7 +48,7 @@ export class PanelSurface extends LitElement {
     this.size.observe(this)
   }
   protected override render() {
-    return html`${isPainted(this.kind) ? html`<canvas aria-hidden="true"></canvas>` : nothing}<slot></slot>`
+    return html`${isPainted(this.kind) ? html`<canvas aria-hidden="true"></canvas>` : nothing}<slot name="bar"></slot><slot></slot>`
   }
 }
 customElements.define('panel-surface', PanelSurface)

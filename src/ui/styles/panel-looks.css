@@ -9,11 +9,18 @@
    --panel-cut, -lip            the dark and the light line of a seam
    --panel-key, -key-ink        something to press
    --panel-slot, -slot-ink      something to read
-   --panel-lamp                 the one colour that means live */
+   --panel-lamp                 the one colour that means live
+
+   The bar along the top uses only these and keeps the window's own theme, so
+   the list and the menu that open from it are the ordinary ones. */
 :host(:where([kind]:not([kind='Plain']))) {
   --panel-frame: 0 0 0 1px var(--panel-cut), inset 0 1px 0 var(--panel-lip);
   --panel-type: 'Helvetica Neue', Helvetica, 'Liberation Sans', Arial, sans-serif;
-  /* An instrument looks the same on every desktop theme. */
+  --panel-corner: 3px;
+  --panel-edge: inset 0 1px 0 #ffffff26;
+}
+/* The instrument below the bar looks the same on every desktop theme. */
+:host([kind]:not([kind='Plain'])) slot:not([name]) {
   --desk-style: initial; --desk-chrome: initial; --desk-face: var(--panel-ink); --desk-mid: var(--panel-ink);
   --desk-color: var(--panel-lamp); --desk-text: var(--panel-ink); --desk-inverse: initial; --desk-ink: initial;
   --desk-pick: var(--panel-lamp); --desk-pick-text: #0c0d0e; --desk-list: initial; --desk-list-ink: initial;
@@ -88,8 +95,7 @@
 
 /* Six pictures, each painted by hardware/scenery.ts. The wall colour here is
    the picture's ground. Print stands straight on the picture, so there are no
-   modules, and the foot is left free for it. What opens over the panel is the
-   same on all of them. */
+   modules, and the foot is left free for it. */
 :host(:is([kind='Tropical'], [kind='Space'], [kind='Ice'], [kind='Lava'], [kind='Ruins'], [kind='Neon'])) {
   --panel-plate: none;
   --panel-frame: none;
@@ -100,8 +106,6 @@
   --panel-icon: var(--panel-ink);
   --panel-blank: 1;
   --panel-lip: #0000;
-  --panel-pick: #fff;
-  --desk-field-bg: #101112; --desk-field-ink: #e9ecec;
 }
 :host([kind='Tropical']) {
   --panel-wall: #007d72;

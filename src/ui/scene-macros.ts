@@ -328,16 +328,16 @@ export class SceneMacros extends SettingsPanel {
     ]
     const title = (i: number) => hasSections ? html`<h3>${heading(i)}</h3>` : nothing
     return html`<panel-surface .kind=${look.wallpaper} data-shape=${plain ? 'plain' : isKnob(look.control) ? 'knob' : 'slider'}>
-      <div class="deck">${keyed(scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
+      <div class="deck" slot="bar">${keyed(scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
         .playing=${playing ? macroTour.name : undefined} .notice=${this.notice}
         .actions=${rows} @tune=${guard} @choose=${() => this.say()}
         @act=${this.act}></macro-preset-picker>`)}</div>
       ${repeat(starts, key, (from, n) => html`<div class="group">
         ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
       </div>`)}
-      <macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
-        .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>
-    </panel-surface>`
+    </panel-surface>
+    <macro-look-picker .look=${this.base.macroLook} .scene=${scene} @tune=${guard}
+      .names=${slots.slice(0, 2).map(slot => slot.label)}></macro-look-picker>`
   }
 }
 customElements.define('scene-macros', SceneMacros)
