@@ -32,6 +32,7 @@ const elements = {
   encascada: literal`encascada-book`,
   achievements: literal`achievements-browser`,
   ditto: literal`ditto-editor`,
+  mcp: literal`remote-control`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
   gallium: literal`gallium-studio`,
@@ -242,6 +243,7 @@ export class InstrumentView extends AudioPanel {
     }
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
+    if (this.app === 'mcp') return html`<remote-control></remote-control>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
     if (this.app === 'gallium' || this.app === 'caldera') return html`<${tag}

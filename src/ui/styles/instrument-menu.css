@@ -1,6 +1,7 @@
 :host {
   display: block;
   flex: none;
+  position: relative;
 }
 .trigger {
   --orb-size: 56px;

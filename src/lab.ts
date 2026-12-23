@@ -32,7 +32,7 @@ import { sceneJSON, restoreScene } from './sim/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from './sim/photo'
 import type { PhotoProof } from './sim/photo-proof'
 import { renderPhoto } from './gpu/photo'
-import { FrameCapture } from './ui/snapshot'
+import { FrameCapture, FrameStill, type FrameRequest } from './ui/snapshot'
 import { Vector3 } from 'three'
 import { materialSide } from './sim/texture-budget'
 import { loadRock, streamedMaps } from './gpu/materials'
@@ -298,7 +298,7 @@ export class Lab {
   private device?: GPUDevice
   private maps?: GPUTexture
   recordSize: { width: number; height: number } | undefined
-  private capture: FrameCapture | undefined
+  private capture: FrameRequest | undefined
   private pendingSteps = 0
   private disposed = false
   private frame = 0
@@ -880,6 +880,24 @@ export class Lab {
     if (request.delivered) this.onPicture(this.live)
     if (!this.disposed) this.onNotice(message)
     return message
+  }
+  /** The next frame as base64 JPEG, for a remote controller. */
+  async still(size: number) {
+    if (this.exporting || this.disposed || this.photoOpen || this.exposure || this.recordSize) throw Error('A capture is already in progress.')
+    if (document.hidden) throw Error('The tab is in the background, so it is not drawing. Bring it to the front.')
+    this.exporting = true
+    const request = new FrameStill(size)
+    this.capture = request
+    this.invalidate()
+    // A tab can go to the background while it waits, and then draws nothing.
+    const timer = setTimeout(() => request.cancel('No frame was drawn in time. Is the tab visible?'), 10_000)
+    try {
+      return await request.image
+    } finally {
+      clearTimeout(timer)
+      if (this.capture === request) this.capture = undefined
+      this.exporting = false
+    }
   }
   step() {
     this.sim.paused = true

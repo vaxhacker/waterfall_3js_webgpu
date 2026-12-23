@@ -149,6 +149,12 @@ export class ScorePanel extends LitElement {
   showWidget() {
     if(!this.monitor && !this.running) this.watch()
   }
+  get widgetShown() {
+    return this.monitor
+  }
+  hideWidget() {
+    if (this.monitor) this.watch()
+  }
   private watch = () => {
     this.monitor = !this.monitor
     if (this.monitor) this.dialog?.close()

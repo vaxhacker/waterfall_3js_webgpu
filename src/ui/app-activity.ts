@@ -5,6 +5,7 @@ import { sceneMask } from '../sim/scene-signals'
 import { syrupShare } from '../sim/syrup'
 import { displayActive } from '../sim/philter'
 import { html, nothing } from 'lit'
+import { remoteLink } from '../remote/link'
 import { activeFilter, activeProfile } from '../sim/lens-profiles'
 import { colorTargets } from '../sim/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
@@ -124,6 +125,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'sensor': return sceneMask(s) ? 'Scene routing' : ''
     case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''
     case 'lfo': return Object.values(s.routes).some(mask => (mask ?? 0) & 15) ? 'LFO routing' : ''
+    case 'mcp': return remoteLink().state === 'on' ? 'Remote control' : ''
     default: return ''
   }
 }

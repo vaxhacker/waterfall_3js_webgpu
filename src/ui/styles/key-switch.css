@@ -1,0 +1,6 @@
+:host { display: block; width: 120px; }
+button { display: block; width: 100%; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+svg { display: block; width: 100%; height: auto; }
+.key { transform-origin: 60px 96px; transition: transform 0.28s cubic-bezier(0.3, 1.4, 0.6, 1); }
+:host([on]) .key { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .key { transition: none; } }

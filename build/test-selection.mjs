@@ -1,7 +1,7 @@
 // The dispatcher in build.mjs, smokeTest and checkBalance all have early
 // returns. Fail before building if an earlier return would hide a selection.
 const dedicated = [
-  '--balance', '--audio', '--audio-soak', '--environmental', '--artwork', '--window-performance', '--toolbar', '--tools', '--loupe', '--switch',
+  '--balance', '--audio', '--audio-soak', '--environmental', '--artwork', '--window-performance', '--toolbar', '--tools', '--loupe', '--switch', '--remote',
   '--loop-transfer', '--theme-switch', '--startup', '--tab-audio', '--quality', '--tour-performance',
 ]
 const smoke = [
@@ -46,7 +46,7 @@ export function checkTestSelection(args) {
     if (journey === '--pictures') allow('--preview-study')
   }
   const sourceGraph = suite === '--window-performance' && journey === '--source-windows'
-  if (!runSmoke && !isBalance && !sourceGraph && journey) throw Error(`Cannot run ${journey} with ${suite}`)
+  if (!runSmoke && !isBalance && !sourceGraph && !(suite === '--remote' && journey === '--pictures') && journey) throw Error(`Cannot run ${journey} with ${suite}`)
   if (suite === '--window-performance' && !journey) allow('--tool-windows')
   if (suite === '--quality') allow('--baseline', '--gallery', '--pan', '--timed', '--small')
   if (suite === '--tour-performance') allow('--prewarm')
@@ -55,6 +55,7 @@ export function checkTestSelection(args) {
     allow('--first-frame', '--network')
   }
   if (suite === '--switch') allow('--opening')
+  if (suite === '--remote') allow('--pictures')
   if (isBalance && !journey) allow('--dry')
   if (isBalance && journey === '--library') allow('--listen', '--long-listen', '--resume', '--rate=44100')
   if (isBalance && journey === '--sound-patches') allow('--voices', '--listen', '--long-listen', '--rate=44100')

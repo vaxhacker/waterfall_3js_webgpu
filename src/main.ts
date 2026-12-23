@@ -62,6 +62,8 @@ import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingE
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
+import { remoteLink } from './remote/link'
+import type { RemoteHost, View } from './remote/run-tool'
 import { readCredit } from './sim/shared-document'
 import './ui/link-button'
 import { resumeAfterReload, version, versionLabel } from './ui/release'
@@ -287,6 +289,85 @@ export class CascadeLab extends LitElement {
     this.lab.settings = settings
     this.lab.clear()
     this.requestUpdate()
+  }
+  /** What an MCP client may do once the key is turned. Every entry goes
+   * through the method that the matching button or key uses. */
+  private readonly remoteHost: RemoteHost = ((shell: CascadeLab) => ({
+    get ready() { return shell.lab.ready && !shell.error },
+    get scene() { return presets[shell.lab.crossfader?.active.index ?? shell.index]?.name ?? '' },
+    get paused() { return shell.lab.sim.paused },
+    get sound() { return shell.lab.audio.enabled ? shell.lab.audio.state : 'off' },
+    get tour() {
+      const { tour } = shell
+      return tour ? { name: tour.tour.name, cue: tour.position + 1, cues: tour.tour.cues.length, held: tour.held } : undefined
+    },
+    get settings() { return shell.editable },
+    get live() { return shell.lab.live },
+    get apps() { return shell.openApps },
+    get view() { return shell.view },
+    set view(view: View) { shell.view = view },
+    change: patch => shell.change(new CustomEvent('tune', { detail: patch })),
+    loadScene: index => shell.load(index),
+    json: () => shell.lab.json(),
+    openScene: json => shell.applyShared(json),
+    playTour: tour => shell.playTour(tour),
+    controlTour(action) {
+      if (action === 'stop') shell.stopTour()
+      else if (action === 'next' || action === 'previous') shell.stepCue(action === 'next' ? 1 : -1)
+      else if (shell.tour && shell.tour.held !== (action === 'hold')) shell.holdTour()
+    },
+    setApp(id, open) {
+      if (open) shell.openApp(id)
+      else if (id === 'widget') shell.score.hideWidget()
+      else if (shell.openApps.has(id)) shell.toggleStudio(id)
+    },
+    async act(action, x, z) {
+      const { lab } = shell
+      const { sim } = lab
+      if (action === 'splash') shell.testSplash(x, z)
+      else if (action === 'skip') shell.testSkip()
+      else if (action === 'drop') {
+        sim.float(new Vector3(x ?? 0, 0, z ?? 3), lab.live)
+        lab.invalidate()
+      } else if (action === 'pause' || action === 'resume') {
+        if (sim.paused !== (action === 'pause')) shell.pause()
+      } else if (action === 'step') {
+        lab.step()
+        lab.invalidate()
+      } else if (action === 'sound_on' || action === 'sound_off') {
+        if (lab.audio.enabled !== (action === 'sound_on')) await shell.sound()
+      } else if (action === 'reset_view') shell.home()
+      else shell.hearthAction(new CustomEvent('hearth-action', { detail: action }))
+    },
+    picture: size => shell.lab.still(size),
+  }))(this)
+  private get openApps(): ReadonlySet<AppId> {
+    const { timelineOpen: timeline, colorOpen: color, mixerOpen: mixer, inputOpen: input } = this
+    const widget = this.score.widgetShown
+    return new Set<AppId>([
+      ...this.apps, ...Object.entries({ timeline, color, mixer, input, widget }).filter(([, open]) => open).map(([id]) => id as AppId),
+    ])
+  }
+  private get view(): View {
+    const { yaw, pitch, radius, target } = this.lab.camera
+    const degrees = (angle: number) => Number((angle * 180 / Math.PI).toFixed(2))
+    const metres = (value: number) => Number(value.toFixed(3))
+    return {
+      azimuth: degrees(yaw), elevation: degrees(pitch), distance: metres(radius),
+      target: [metres(target.x), metres(target.y), metres(target.z)],
+    }
+  }
+  /** Taking the camera by hand ends its automatic path, as a drag does. */
+  private set view({ azimuth, elevation, distance, target }: View) {
+    const { camera } = this.lab
+    if (this.editable.path !== 'Manual') this.change(new CustomEvent('tune', { detail: { path: 'Manual' } }))
+    camera.auto = false
+    camera.arrival = Math.max(camera.arrival, this.editable.settle)
+    camera.yaw = azimuth * Math.PI / 180
+    camera.pitch = elevation * Math.PI / 180
+    camera.radius = distance
+    camera.target.set(...target)
+    this.lab.invalidate()
   }
   private flip() {
     this.setEdited({ ...this.editable, inverted: !this.editable.inverted })
@@ -1158,6 +1239,9 @@ export class CascadeLab extends LitElement {
     }
     this.updateLayout()
     window.addEventListener('hashchange', this.readLink)
+    const link = remoteLink()
+    link.host = this.remoteHost
+    link.resume()
     const startup = async () => {
       if (!resumed) await this.readLink()
       if (this.isConnected) await this.lab.start(this.canvas)
@@ -1291,25 +1375,20 @@ export class CascadeLab extends LitElement {
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
-      @open-instrument=${(e: CustomEvent<AppId>) => {
-        if(e.detail === 'widget'){
-          this.menu(null)
-          this.hiddenUI=false
-          this.score.showWidget()
-        } else if (e.detail === 'timeline') void this.editTour()
-        else if (e.detail === 'color') {
-          this.menu(null)
-          this.hiddenUI = false
-          void this.showColor()
-        } else if (e.detail === 'mixer' || e.detail === 'input') {
-          // An open window can still be behind the scene library or Help.
-          this.menu(null)
-          this.hiddenUI = false
-          void this.showStudio(e.detail)
-        }
-        else if (isToolApp(e.detail)) this.editTool(e.detail)
-        else void this.openInstrument(e.detail)
-      }}></instrument-menu>`
+      @open-instrument=${(e: CustomEvent<AppId>) => this.openApp(e.detail)}></instrument-menu>`
+  }
+  private openApp(id: AppId) {
+    if (isToolApp(id)) return this.editTool(id)
+    if (isInstrument(id)) return void this.openInstrument(id)
+    // An open window can still be behind the scene library or Help.
+    if (id !== 'timeline') {
+      this.menu(null)
+      this.hiddenUI = false
+    }
+    if (id === 'widget') this.score.showWidget()
+    else if (id === 'timeline') void this.editTour()
+    else if (id === 'color') void this.showColor()
+    else void this.showStudio(id)
   }
   /** Jumps in the order they were asked for. */
   private readonly jumps = new JumpLine()
@@ -1600,8 +1679,8 @@ export class CascadeLab extends LitElement {
   }
   private startTour = (event: CustomEvent<Tour>) => this.playTour(event.detail)
   private showInstrument = (event: CustomEvent<InstrumentId>) => this.openInstrument(event.detail)
-  private testSplash = () => {
-    this.lab.sim.splash(new Vector3(-0.5, 0, 3.35), this.lab.live)
+  private testSplash = (x = -0.5, z = 3.35) => {
+    this.lab.sim.splash(new Vector3(x, 0, z), this.lab.live)
     if (this.lab.sim.paused) this.lab.step()
     this.lab.invalidate()
   }
@@ -2474,7 +2553,7 @@ export class CascadeLab extends LitElement {
             @open-instrument=${this.showInstrument}
             @open-macros=${this.openMacros} @open-mixer=${this.openMixer}
             @restart-recipe=${this.restartRecipe}
-            @test-splash=${this.testSplash} @test-skip=${this.testSkip}
+            @test-splash=${() => this.testSplash()} @test-skip=${this.testSkip}
             @reset-patterns=${this.resetPatterns} @hearth-action=${this.hearthAction}
             @play-tour=${this.startTour} @upstream=${this.goUpstream}
             @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}>
@@ -2531,7 +2610,7 @@ export class CascadeLab extends LitElement {
                         .base=${this.editable}
                         .scene=${presets[this.index]?.name}
                         @restart-recipe=${this.restartRecipe}
-                        @test-splash=${this.testSplash}
+                        @test-splash=${() => this.testSplash()}
                         @reset-patterns=${this.resetPatterns}
                         @test-skip=${this.testSkip}
                         @hearth-action=${this.hearthAction}
@@ -2630,7 +2709,7 @@ export class CascadeLab extends LitElement {
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' ? lab.camera : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
-                      @test-splash=${this.testSplash} @test-skip=${this.testSkip} @upstream=${this.goUpstream}
+                      @test-splash=${() => this.testSplash()} @test-skip=${this.testSkip} @upstream=${this.goUpstream}
                       .dye=${id === 'chroma' ? sim.dye : undefined}
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
