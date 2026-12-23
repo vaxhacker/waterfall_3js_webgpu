@@ -520,7 +520,13 @@ try {
       for (const picker of fields('[data-setting]')) {
         capture(picker, picker.dataset.setting)
         if (window.schema.includes(picker.dataset.setting)) seen.add(picker.dataset.setting)
-        if (!picker.ariaLabel || (picker.matches('button') && !picker.getAttribute('aria-description')))
+        // A console value can be a whole gauge. Check the native control
+        // reached by search, including the selected item of a named group.
+        const part = picker.querySelector(':scope > drag-value') ?? picker
+        const entry = part.shadowRoot?.querySelector('[data-entry]') ?? picker
+        const group = entry.closest('[role="group"]')
+        const namedChoice = group?.ariaLabel && entry.matches('button[aria-pressed="true"]') && entry.textContent.trim()
+        if (!(entry.ariaLabel || namedChoice) || (entry.matches('button') && !hints.description(entry)))
           issues.push(picker.dataset.setting)
       }
       for (const slider of fields('flow-slider')) {

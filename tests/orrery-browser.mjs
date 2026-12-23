@@ -40,11 +40,8 @@ export async function checkOrreryBrowser(page) {
   const path = inspector.getByRole('button', { name: 'Apps › Orrery · Orrery', exact: true })
   await path.click()
   assert.equal(await shell.count(), 1)
-  await page.waitForFunction(() => {
-    let node = document.activeElement
-    while (node.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
-    return node.dataset.setting === 'orreryEnabled'
-  })
+  // The setting belongs to the switch. Its native button receives focus.
+  await app.locator('slide-switch[data-setting="orreryEnabled"] button[role="switch"][data-entry]:focus').waitFor()
   assert.deepEqual(await state(), initial)
   await press('.preset button')
   while (!await app.locator('.presets button[data-id="Ring of fire"]').count()) await press('.presets [aria-label="Next page"]')
