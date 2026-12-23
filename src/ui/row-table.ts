@@ -33,7 +33,8 @@ export function sortRows<T extends TableRow>(rows: readonly T[], { value }: Tabl
 
 /** Any list of records as a table: sorted by a click on a heading, one row
  * selected. It knows nothing about what the rows are. Style a cell from the
- * outside through its part, which is the id of its column.
+ * outside through its part, which is the id of its column. Its heading's part
+ * has `head-` in front.
  *
  * @fires select-row a row's id, clicked or moved to with the keys
  */
@@ -88,7 +89,7 @@ export class RowTable extends LitElement {
     const rows = this.growing.visible(this.sorted)
     const active = rows.some(({ id }) => id === selected)
     return html`<table role="grid" aria-label=${this.label} aria-rowcount=${this.rows.length + 1}>
-        <thead><tr>${columns.map((column) => html`<th scope="col" ?data-wide=${column.wide}
+        <thead><tr>${columns.map((column) => html`<th scope="col" part=${`head-${column.id}`} ?data-wide=${column.wide}
           aria-sort=${column.id === this.sort ? (this.down ? 'descending' : 'ascending') : nothing}>
           <button type="button" @click=${() => this.sortBy(column)}>${column.name}</button></th>`)}</tr></thead>
         <tbody tabindex="0" aria-label=${this.label} aria-activedescendant=${active ? `row-${selected}` : nothing} @keydown=${this.keys}>

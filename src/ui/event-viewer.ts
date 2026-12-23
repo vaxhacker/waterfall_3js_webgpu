@@ -17,7 +17,7 @@ const plural = { Error: 'Errors', Warning: 'Warnings', Information: 'Information
 const mark = (level: Level) => html`<i data-level=${level}>${icon(marks[level], 15)}</i>`
 
 const columns: readonly TableColumn<Line>[] = [
-  { id: 'level', name: 'Level', value: ({ level }) => levels.indexOf(level), cell: ({ level }) => html`<span part=${level}>${icon(marks[level], 15)}</span> ${level}` },
+  { id: 'level', name: 'Level', value: ({ level }) => levels.indexOf(level), cell: ({ level }) => html`<span part=${level}>${icon(marks[level], 15)}</span><span part="word"> ${level}</span>` },
   { id: 'time', name: 'Time', value: ({ at }) => at, cell: ({ at }) => html`<time datetime=${new Date(at).toISOString()}>${clockTime(at)}</time>`, down: true },
   { id: 'source', name: 'Source', value: ({ source }) => source },
   { id: 'message', name: 'Event', value: ({ message }) => message, wide: true,

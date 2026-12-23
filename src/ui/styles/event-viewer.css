@@ -122,5 +122,16 @@ pre {
   }
   select {
     flex: 1;
+    min-width: 0;
+  }
+  .levels button {
+    min-width: 40px;
+    padding-inline: 6px;
+  }
+  /* The mark stands for the level, and the details below name the source. */
+  row-table::part(word),
+  row-table::part(source),
+  row-table::part(head-source) {
+    display: none;
   }
 }

@@ -11,6 +11,7 @@
 table {
   width: 100%;
   border-spacing: 0;
+  color: inherit;
   font-size: var(--ui-label);
   font-variant-numeric: tabular-nums;
 }
