@@ -1534,6 +1534,11 @@ async function details(browser, code, errors) {
     await page.mouse.move(1, 1)
     await tip.waitFor({ state: 'detached' })
   }
+  // Boulders have no slider, only the way to their window.
+  await x.evaluate((el) => el.reveal('rocks'))
+  await x.locator('[role=treeitem][data-id$="#rocks"]').last().locator('> .row').click()
+  await about.getByRole('button', { name: 'no boulders · Boulder ↗' }).waitFor()
+  assert.equal(await about.locator('flow-slider').count(), 0)
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
   await x.evaluate(async (el) => { el.opened = false; await settle(el) })
