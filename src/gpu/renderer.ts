@@ -80,6 +80,8 @@ import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
+import { TreeRootDraw, treeRootProp } from './tree-root-draw'
+import { hasTreeRoots } from '../sim/tree-roots'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -247,6 +249,8 @@ class RenderAssets {
   private readonly blackCube:GPUTexture
   readonly fallbackCube:GPUTextureView
   halfReflections = false
+  /** A saved picture waits for trees that are still growing. */
+  finishTrees = false
   constructor(
     private readonly device: GPUDevice,
     readonly pipelines: ReturnType<typeof makePipelines>,
@@ -331,6 +335,7 @@ export class Renderer {
   private readonly frameData = new Float32Array(4096)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
+  private treeRoots?: TreeRootDraw
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -355,6 +360,7 @@ export class Renderer {
   private readonly shared: GPUBindingResource[]
   private sunGroup?: GPUBindGroup
   private fanSun?: GPUBindGroup
+  private treeSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   private counts: number[]
@@ -479,6 +485,9 @@ export class Renderer {
     return new Renderer(this.device, FLOAT, this.maps, s, this.assets, this.miniature, staged, prepared)
   }
   // Both sides of a blend share one choice.
+  set finishTrees(finish: boolean) {
+    this.assets.finishTrees = finish
+  }
   set halfReflections(half: boolean) {
     this.assets.halfReflections = half
   }
@@ -525,6 +534,7 @@ export class Renderer {
     const prepare = (item: SceneProp) => p.warmProp(item, shaped)
     if (staged) this.assets.props.warm(s, this.birdLevel(s), prepare)
     else for (const prop of sceneProps) if (prop.instances(s) > 0) prepare(prop)
+    if (hasTreeRoots(s)) prepare(treeRootProp)
     const falling = s.flow > 0 || s.worksEnabled || s.freeze > 0 || s.riverEnabled
     if (shaped !== undefined) {
       for (const pipeline of [p.rocks, p.scanned, p.sky, p.pool]) p.warmCoverage(pipeline, shaped)
@@ -542,6 +552,7 @@ export class Renderer {
       p.warm('shadow')
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
+      if (hasTreeRoots(s)) p.warm('treeShadow')
     }
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
@@ -799,6 +810,10 @@ export class Renderer {
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
   }
+  /** Mangroves and palm roots are still catching up with their settings. */
+  get growing() {
+    return !!this.treeRoots?.growing
+  }
   get beamClock(): Readonly<Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>> {
     return this.optics
   }
@@ -827,6 +842,7 @@ export class Renderer {
     this.history?.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
+    this.treeRoots?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1232,6 +1248,11 @@ export class Renderer {
     const mirrorGrid = Math.min(meshSize, this.miniature ? 32 : [44, 88, 152][q]!)
     const subdivisions = [meshSize, Math.ceil(mirrorGrid * 0.52)]
     const birdLevel = this.birdLevel(s, !!film)
+    if (hasTreeRoots(s)) this.treeRoots ??= new TreeRootDraw((data) =>
+      this.assets.upload(data, data instanceof Uint32Array ? GPUBufferUsage.INDEX : GPUBufferUsage.VERTEX))
+    this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
+      !!film || this.assets.finishTrees)
+    const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photographic(s)
@@ -1837,6 +1858,7 @@ export class Renderer {
         s.vineWind,
         s.vineFruit,
         branches?.revision,
+        treeRoots?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -1947,6 +1969,11 @@ export class Renderer {
         pass.setBindGroup(0, this.fanSun)
       }
       this.bankVertices(pass, count, density, start)
+      if (treeRoots) {
+        this.treeSun ??= this.group(p.treeShadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
+        pass.setBindGroup(0, this.treeSun)
+        treeRoots.draw(pass, () => p.treeShadow)
+      }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
       pass.end()
@@ -2081,6 +2108,7 @@ export class Renderer {
         const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
         this.drawBanks(pass, count, density, false, ordinary, hidden)
         this.field.draw(pass, p.scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
+        treeRoots?.draw(pass, () => p.prop(treeRootProp))
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim)
@@ -2146,6 +2174,7 @@ export class Renderer {
       }
       const projected = this.field.project(s, vp, !!i)
       this.field.draw(pass, variant(p.scanned), s.foliage, projected, i ? mirrorScans : 'all')
+      treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
