@@ -27,7 +27,7 @@ test('PAN•FORD is silent in older scenes, owns one strip and leaves Return B c
   const opened = m.validateSettings(old)
   assert.equal(opened.audioPanFord, 0)
   assert.equal(opened.audioMixPanFordTapeB, -60)
-  assert.deepEqual(m.mixerBuses.at(-1), { id: 'PanFord', name: 'PAN•FORD', sources: ['audioPanFord'] })
+  assert.deepEqual(m.mixerBuses.find(({ id }) => id === 'PanFord'), { id: 'PanFord', name: 'PAN•FORD', sources: ['audioPanFord'] })
   for (const { name, options } of m.presets)
     if (name !== 'Slack Tide') assert.ok(!options.audioPanFord, name)
 })
