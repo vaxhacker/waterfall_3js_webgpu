@@ -128,6 +128,8 @@ fn fallsVent(i:u32,time:f32)->Vent{
   let feed=mix(.6,1.,seamFire(lavaCrust(q*vec2f(.9,2.48)*g.caldera.z,t,.008),r.z));
   vent.fuel=gas*feed*smoothstep(.34,.6,g.river.z)*mix(.12,1.,smoothstep(.06,.45,sheet))*smoothstep(.1,.5,side);
   vent.p=body.p;
+  // Below the lip, fire that clings to the strands takes over up close.
+  vent.fuel*=1.-fallsNear(body.p)*smoothstep(.06,.16,t);
   return vent;
 }
 
@@ -152,8 +154,8 @@ fn noFlame()->LavaFlame{
   let tall=(.32+.68*pow(fract(s*37.7),1.6))*select(1.,1.25,onFalls);
   let reach=tall*(1.+.35*vent.fresh);
   let sway=.82+.36*noise(vec2f(time*1.7+s*83.,s*31.));
-  let blue=smoothstep(-.025,.025,g.lavaFire.w-fract(s*91.3))*step(.001,g.lavaFire.w)*(1.-.8*vent.fresh);
-  let h=g.lavaFire.y*reach*sway*sqrt(vent.fuel)*mix(1.,.5,blue);
+  let blue=smoothstep(-.025,.025,g.lavaFire.w-fract(s*91.3))*step(.001,g.lavaFire.w);
+  let h=g.lavaFire.y*reach*sway*sqrt(vent.fuel);
   // The falls drag their gas down, and the flames stream back up long and thin.
   let half=h*mix(.34,.6,fract(s*13.1))*select(1.,.62,onFalls)+.03;
   if(i<FIRE_POOL){
@@ -162,6 +164,8 @@ fn noFlame()->LavaFlame{
     let p=warp(vent.p+vec3f(r.x,0.,r.y)*(1.5*h+.1)+vec3f(0.,.012,0.));
     return LavaFlame(clip(p),p,r,vec4f(h,half,vent.fuel,blue),vec4f(1.,s,f32(Z_POOL),0.));
   }
+  // Connected fire replaces the flames of the pool near the camera.
+  if(i<FIRE_RIVER){vent.fuel*=1.-poolNear(vent.p);if(vent.fuel<.03){return noFlame();}}
   let rise=1.5*sqrt(g.physics.x*max(.05,h));
   let wind=fireWind(rise);
   // Air dragged down with the falls pushes their flames off the sheet.
@@ -203,8 +207,7 @@ fn throughHaze(p:vec3f,c:vec3f)->vec3f{
     let r=dot(v.uv,v.uv);
     if(r>=1.){discard;}
     let fall=pow(1.-r,2.)/(1.+9.*r);
-    let tone=mix(vec3f(1.,.27,.035),vec3f(.03,.12,.5),v.body.w);
-    let light=tone*fall*v.body.z*.12;
+    let light=vec3f(1.,.27,.035)*fall*v.body.z*.12;
     // A two percent cover keeps this an added light under any blend.
     return gradeSample(vec4f(gradeTarget(throughHaze(v.world,light),g.fireGrade)*50.,.02),zone,v.world.y,0.,0.,v.pos.xy);
   }
@@ -237,12 +240,10 @@ fn throughHaze(p:vec3f,c:vec3f)->vec3f{
   // Soot glows hottest a little above the seam and cools on the way up.
   let heat=1500.+400.*core-230.*y+120.*fray;
   let soot=glowColor(heat)*pow(heat/1700.,5.)*(.8+2.5*core)*streak*smoothstep(-.06,.2,y+.1*core);
-  let edge=body*(1.-.72*core);
-  let gas=vec3f(.01,.22,1.);
-  let yellow=soot+gas*edge*exp(-12.*y)*.16*sat(g.lavaFire.w*2.);
-  let cold=gas*(.3+.8*edge)*(1.1-.6*y)*streak;
-  let light=mix(yellow,cold,v.body.w);
-  let cover=(1.-exp(-body*mix(.45+1.7*core,.55,v.body.w)))*sat(.8+.5*fine);
+  // Now and then the foot of a flame burns clear blue.
+  let clean=v.body.w*(1.-smoothstep(.04,.34,y));
+  let light=soot*(1.-.75*clean)+vec3f(.012,.2,1.)*.75*clean;
+  let cover=(1.-exp(-body*(.45+1.7*core)))*sat(.8+.5*fine);
   return gradeSample(vec4f(gradeTarget(throughHaze(v.world,light),g.fireGrade),cover*sat(v.body.z*1.6)),
     zone,v.world.y,0.,0.,v.pos.xy);
 }

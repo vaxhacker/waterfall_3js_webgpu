@@ -78,7 +78,7 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
-import { lavaBurning, lavaFireDraws, lavaFireUniforms } from './lava-fire'
+import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { WaveGrid } from './solver'
@@ -331,6 +331,7 @@ export class Renderer {
   private readonly frameData = new Float32Array(4096)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
+  private fireMap?: FireMap
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -568,7 +569,10 @@ export class Renderer {
       p.warm('bubble', shaped)
       p.warm('vapor', shaped)
     }
-    if (lavaBurning(s)) p.warm('lavaFlame', shaped)
+    if (lavaBurning(s)) {
+      p.warm('lavaMap')
+      for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) p.warm(key, shaped)
+    }
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
@@ -828,6 +832,7 @@ export class Renderer {
     this.history?.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
+    this.fireMap?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -2036,7 +2041,7 @@ export class Renderer {
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of
     // distant water replace it wherever a gap opens between the logs.
-    const drawHeat = (pass: GPURenderPassEncoder, variant:Variant) => {
+    const drawHeat = (pass: GPURenderPassEncoder, variant: Variant, fireMap?: FireMap) => {
       if (s.oreForge) {
         pass.setPipeline(variant(p.forgeSparks))
         if (s.forgeHeat > 0) {
@@ -2063,6 +2068,15 @@ export class Renderer {
       if (burning) {
         pass.setPipeline(variant(p.lavaFlame))
         for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
+        if (fireMap) {
+          if (flowing) {
+            pass.setPipeline(variant(p.lavaStrands))
+            pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
+          }
+          pass.setPipeline(variant(p.lavaBlaze))
+          pass.setBindGroup(1, fireMap.inputs)
+          pass.draw(nearFire.boxVertices, nearFire.boxes)
+        }
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
@@ -2277,6 +2291,10 @@ export class Renderer {
     if (spheres && q && !this.miniature) {
       cmd.copyTextureToTexture({ texture: rt.color }, { texture: rt.opaque }, [w, h])
     }
+    if (burning) {
+      this.fireMap ??= new FireMap(device, p.fireInputs)
+      this.fireMap.draw(cmd, globals[0]!, p.lavaMap)
+    }
     // All overlays share color and depth. Preserve draw order without
     // storing and reloading both attachments between effects.
     const drops = bodyCount - solidCount
@@ -2289,7 +2307,7 @@ export class Renderer {
       })
       pass.setBindGroup(0, globals[0]!)
       if (spheres) spheres.draw(pass, primary(p.sphere))
-      if (flames) drawHeat(pass, primary)
+      if (flames) drawHeat(pass, primary, burning ? this.fireMap : undefined)
       // Composite airborne particles over the pool. In the refraction
       // source their transparent pixels were overwritten at the waterline.
       drawSpray(pass, primary, false)

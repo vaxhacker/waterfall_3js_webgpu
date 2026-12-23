@@ -1,5 +1,5 @@
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { calderaKeys } from '../sim/material-studio'
+import { calderaFireKeys, calderaKeys } from '../sim/material-studio'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { calderaRenderer, frame } from './caldera-lava'
 import { emit } from './events'
@@ -8,7 +8,7 @@ import { VisibleMeter } from './visible-meter'
 
 const drop = `--lip:${100 * frame.lip / frame.height}%;--drop:${100 * (frame.pool - frame.lip) / frame.height}%`
 const tip = 'Drag between the lip and the pool to set where the lava forms a crust. Use the arrow keys for 1% steps. Double-click to reset.'
-const changed = (a?: Settings, b?: Settings) => a !== b && (!a || !b || calderaKeys.some(key => a[key] !== b[key]))
+const changed = (a?: Settings, b?: Settings) => a !== b && (!a || !b || [...calderaKeys, ...calderaFireKeys].some(key => a[key] !== b[key]))
 
 /** The moving sample is a separate meter. Keep the control under the
  * pointer even when a live mapping moves the solidification boundary. */

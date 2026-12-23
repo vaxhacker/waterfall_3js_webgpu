@@ -165,6 +165,7 @@ export async function checkCaldera(page) {
     const before = await changes()
     const { deltas, dark } = await app.evaluate(sampleLava)
     for (const key of keys) assert.ok(deltas[key] > 1000, key)
+    assert.ok(deltas.magmaFire > 1000, 'the picture shows the fire')
     assert.ok(dark[0] > dark[1] && dark[1] > dark[2], 'moving the front downstream must expose hotter lava')
     assert.equal(await display.locator('.live').evaluate(line => line.style.top), '100%')
     assert.equal(await front.inputValue(), '46')
@@ -199,7 +200,7 @@ async function sampleLava(el) {
   const deltas = {}
   for (const [key, value] of Object.entries({
     magmaHeat: .35, crust: .12, viscosity: 560, fluidity: .48,
-    magmaPlate: 87, magmaFracture: 5, magmaPulse: 100, magmaFront: 100,
+    magmaPlate: 87, magmaFracture: 5, magmaPulse: 100, magmaFront: 100, magmaFire: 80,
   })) {
     const pixels = await image({ [key]: value })
     let changed = 0
@@ -297,10 +298,8 @@ async function checkWindow(page, app, display, power, changes) {
       const body = frame.shadowRoot.querySelector('#content')
       const root = frame.querySelector('caldera-studio').shadowRoot
       const field = root.querySelector('caldera-display')
-      const fire = root.querySelector('.fire')
       return body.clientWidth >= body.scrollWidth && field.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom
-        // On a phone the fire faders, the last row, may need a scroll.
-        && (innerHeight < 500 || body.clientHeight >= body.scrollHeight - (innerWidth < 500 ? fire.offsetHeight : 0))
+        && (innerHeight < 500 || body.clientHeight >= body.scrollHeight)
     }), `window at ${width} × ${height}`)
   }
   const next = frames => page.waitForFunction(count => document.querySelector('#caldera-test').frames > count, frames)

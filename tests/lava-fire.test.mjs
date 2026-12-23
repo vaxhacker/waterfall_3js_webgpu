@@ -36,6 +36,15 @@ test('the draws and the shader divide the flames at the same places', async () =
   for (const [i, [, end]] of spans.entries()) assert.ok(end <= limits[i], `range ${i} stays inside its own numbers`)
 })
 
+test('the fire near the camera is counted the same in the draws and the shader', async () => {
+  const shader = await readFile('src/gpu/lava-blaze.wgsl', 'utf8')
+  const read = (name) => Number(shader.match(new RegExp(`const ${name}=(\\d+)u;`))?.[1])
+  assert.equal(f.nearFire.boxes, read('FIRE_CELLS') ** 2)
+  assert.equal(f.nearFire.strandVertices, 6 * read('STRAND_ACROSS') * read('STRAND_DOWN'))
+  assert.equal(f.nearFire.streams, read('FIRE_STREAMS'))
+  assert.equal(f.nearFire.layers, read('STRAND_LAYERS'))
+})
+
 test('fire needs lava, and ice puts it out', () => {
   const lit = { ...magma, magmaFire: 80 }
   assert.equal(f.lavaBurning(magma), false, 'off unless asked for')
@@ -58,11 +67,14 @@ test('fire that is off adds no draw, and fire that is on reaches the card', () =
       return data.map((u) => readGlobal(u, 'lavaFire'))
     }
     const flames = () => device.log.draws.filter(([vertex]) => vertex === 'lavaFlameVS')
+    const near = () => new Set(device.log.draws.map(([vertex]) => vertex).filter((v) => /^lava(Map|Blaze|Strand)VS$/.test(v)))
     for (const value of frame(s)) assert.equal(value[0], 0)
     assert.equal(flames().length, 0)
+    assert.equal(near().size, 0)
     for (const value of frame({ ...s, magmaFire: 50, magmaFlame: 2, magmaSparks: 25, magmaBlue: 75 }))
       assert.deepEqual(value, [.5, 2, .25, .75])
     assert.ok(flames().length >= 3)
+    assert.equal(near().size, 3)
   } finally {
     renderer.destroy()
     output.destroy()
