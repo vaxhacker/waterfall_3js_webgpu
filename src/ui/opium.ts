@@ -49,6 +49,12 @@ export class OpiumStudio extends InstrumentPanel {
     if (kind === none) this.tune({ poppyShare: 0 })
     else this.tune({ poppyOther: kind, ...(this.settings.poppyShare ? {} : { poppyShare: 30 }) })
   }
+  /** The slider of Bloom stage draws nothing, so the strip shows its focus. */
+  private readonly ring = (event: FocusEvent) => {
+    const track = event.composedPath()[0] as Element, level = event.target as Element
+    this.renderRoot.querySelector('poppy-life')?.toggleAttribute('data-focus',
+      event.type === 'focusin' && track.matches('input:focus-visible') && !!level.closest('[data-param=poppyStage]'))
+  }
 
   protected override render() {
     const s = this.settings, live = this.live ?? s
@@ -61,7 +67,7 @@ export class OpiumStudio extends InstrumentPanel {
       </header>
       <opium-picture .watchVideo=${this.watchVideo} .rig=${this.rig} .planted=${!!s.poppies || !!s.routes.poppies}
         @plant=${() => this.tune({ poppies: 60 })}></opium-picture>
-      <section class="life" aria-label="Life of the poppy">
+      <section class="life" aria-label="Life of the poppy" @focusin=${this.ring} @focusout=${this.ring}>
         ${this.level('poppyStage')}${this.level('poppyAges')}
         <poppy-life .stage=${live.poppyStage} .mixed=${live.poppyAges} .set=${s.poppyAges}>
           <poppy-glass shot="ages" inset="12" .watchVideo=${this.watchVideo} label="A poppy from bud to dry pod"></poppy-glass>

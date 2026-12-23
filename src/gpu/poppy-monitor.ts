@@ -88,13 +88,14 @@ export class PoppyMonitor {
     this.deferred = (still || !force) && performance.now() - this.last < (still ? 1000 : 1000 / fastest)
     if (this.deferred) return
     try {
-      if (!(across > 0 && down > 0) || (close && !frame.bed?.stems.length)) return
+      if (!(across > 0 && down > 0)) return
       const scale = Math.min(1, widest / 2 / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
       const { color, depth, uniform } = this.targets(device, 2 * width, 2 * height)
       this.values.set(frame.globals)
-      const bed = close ? this.closeUp(frame, across / down) : this.ages(device, frame, across, down, inset, key)
-      if (!bed) return
+      const bed = close ? frame.bed : this.ages(device, frame, across, down, inset, key)
+      if (!bed?.stems.length) return
+      if (close) this.closeUp(bed.stems, frame, across / down)
       const { camera, values, vp } = this
       camera.updateProjectionMatrix()
       camera.updateMatrixWorld()
@@ -122,7 +123,7 @@ export class PoppyMonitor {
       bed.draw(pass, view, frame.s.poppyDew > 0, close ? undefined : 2)
       pass.end()
       device.queue.submit([cmd.finish()])
-      this.params.set([width, height, ...(close ? [frame.s.exposure, .6] : [1, 0])])
+      this.params.set([width, height, ...(close ? [1.4 * frame.s.exposure, .9] : [1, 0])])
       this.display.draw(device, color, width, height, true, { params: this.params, plain: true })
       this.last = performance.now()
       this.rowKey = key
@@ -136,9 +137,9 @@ export class PoppyMonitor {
 
   /** Stand beside one flower and look past it to the falls. The same plant
    * stays in the picture while it ages. */
-  private closeUp({ s, bed, terrain }: PoppyFrame, aspect: number) {
-    const { camera, target } = this, stems = bed!.stems
-    let stem = this.subject?.terrain === terrain ? stems.find(({ x, z }) => x === this.subject!.x && z === this.subject!.z) : undefined
+  private closeUp(stems: readonly Stem[], { s, terrain }: PoppyFrame, aspect: number) {
+    const { camera, subject, target } = this
+    let stem = subject?.terrain === terrain ? stems.find(({ x, z }) => x === subject.x && z === subject.z) : undefined
     if (!stem) {
       const cost = ({ x, z, stage }: Stem) => Math.abs(stage - s.poppyStage) / 12 + Math.abs(z - 4) / 3 + Math.abs(x)
       stem = stems.reduce((best, one) => cost(one) < cost(best) ? one : best)
@@ -155,7 +156,6 @@ export class PoppyMonitor {
     camera.near = .84 * size
     camera.far = 200
     camera.lookAt(target.x, y - .02, target.z)
-    return bed
   }
 
   /** One stem of each age in a row, every flower above its place on the strip. */

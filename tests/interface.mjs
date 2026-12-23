@@ -354,6 +354,7 @@ try {
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
   await (await import('./growroom-device.mjs')).checkGrowroom(page)
+  await (await import('./opium-device.mjs')).checkOpium(page)
   await (await import('./motion-device.mjs')).checkMotion(browser, outputFiles[0].text)
   await (await import('./forecast-device.mjs')).checkForecast(page, browser, outputFiles[0].text)
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
