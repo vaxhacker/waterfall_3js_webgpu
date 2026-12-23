@@ -52,4 +52,3 @@ i { position: absolute; left: calc(100% * var(--at)); width: 1px; height: 4px; b
   overflow: hidden;
   clip-path: inset(50%);
 }
-input:focus-visible { outline-offset: 0; }

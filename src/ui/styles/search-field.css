@@ -11,9 +11,9 @@
   border: 1px solid #ffffff24;
   border-radius: var(--ui-radius);
 }
-:host(:focus-within) {
-  color: var(--aqua);
-  border-color: currentColor;
+:host(:focus-within) { color: var(--aqua); }
+@media (forced-colors: active) {
+  :host(:focus-within) { border-color: currentColor; }
 }
 input {
   flex: 1;

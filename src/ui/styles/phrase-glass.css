@@ -87,7 +87,6 @@ b { font-size: 23px; font-weight: 500; }
   cursor: pointer;
 }
 .on:hover { background: #12333a; color: #fff; }
-:is(.power, .on):focus-visible { outline: 2px solid var(--focus, #ffcc76); outline-offset: 2px; }
 .legend { position: absolute; right: 15px; top: 45px; display: flex; gap: 18px; margin: 0; padding: 5px 10px; border-radius: 12px; background: #010b1299; color: #e2edf0; font: 500 13px/1 var(--face, Inter, Arial, sans-serif); text-shadow: 0 0 6px #030c10, 0 0 6px #030c10; pointer-events: none; }
 .legend span::before { content: ''; display: inline-block; width: 17px; height: 2px; margin-right: 8px; vertical-align: 4px; background: var(--line); }
 p[role='status'] { margin: 0; padding: 5px 12px; border-radius: 5px; background: #010b12a8; color: #cfe6e4; font: 500 14px/1.2 var(--face, Inter, Arial, sans-serif); white-space: nowrap; }

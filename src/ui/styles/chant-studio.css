@@ -107,10 +107,6 @@ header {
   cursor: crosshair;
   -webkit-tap-highlight-color: transparent;
 }
-.pad:focus-visible {
-  outline-offset: 5px;
-  outline-color: var(--aqua);
-}
 .hints {
   padding: 8px 17px 0;
   justify-content: space-between;

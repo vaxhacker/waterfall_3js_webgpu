@@ -45,9 +45,8 @@ li[aria-selected='true'] > .row {
   background: color-mix(in srgb, var(--aqua) 15%, transparent);
   box-shadow: inset 2px 0 var(--aqua);
 }
-li:focus-visible > .row {
-  outline: 2px solid var(--aqua, Highlight);
-  outline-offset: -2px;
+@media (forced-colors: active) {
+  li:focus-visible > .row { outline: 2px solid var(--aqua, Highlight); outline-offset: -2px; }
 }
 li[aria-level='1'] > .row {
   font-weight: 600;

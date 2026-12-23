@@ -38,9 +38,6 @@ button:hover {
   opacity: 1;
   border-color: currentColor;
 }
-button:focus-visible {
-  outline-offset: -2px;
-}
 #view {
   min-width: 0;
 }
@@ -54,9 +51,6 @@ button:focus-visible {
   scrollbar-color: var(--ui-muted) transparent;
   padding: 2px 6px 8px 2px;
   margin: 0;
-}
-#view:focus-visible {
-  outline-offset: -2px;
 }
 @container (max-width: 455px) {
   nav {

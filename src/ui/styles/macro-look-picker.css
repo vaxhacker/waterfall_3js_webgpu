@@ -52,7 +52,6 @@ header small { flex: 1; color: color-mix(in srgb, currentColor 72%, transparent)
 [role='option']:hover look-sample { box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 60%, transparent); }
 [role='option'][aria-selected='true'] { color: var(--aqua); font-weight: 650; }
 [role='option'][aria-selected='true'] look-sample { box-shadow: 0 0 0 3px var(--aqua); }
-[role='option']:focus-visible { outline-offset: -1px; }
 footer {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

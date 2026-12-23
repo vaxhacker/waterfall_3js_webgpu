@@ -1,9 +1,6 @@
 .tile {
   min-width: 0;
 }
-.tile button:focus-visible {
-  outline-offset: -3px;
-}
 .actions {
   display: flex;
   gap: 4px;
@@ -99,9 +96,7 @@ footer .mix {
   );
   z-index: -1;
 }
-.card:is(:hover, :focus-visible)::after {
-  box-shadow: inset 0 0 0 2px #edffffc4;
-}
+.card:hover::after { box-shadow: inset 0 0 0 2px #edffffc4; }
 .card[aria-pressed='true']::after {
   box-shadow: inset 0 0 0 2px var(--aqua);
 }

@@ -64,9 +64,8 @@ input {
   opacity: 0;
 }
 input:active { cursor: grabbing; }
-.picture:has(.plane:focus-visible)::after {
-  outline: 3px solid var(--line);
-  outline-offset: -4px;
+@media (forced-colors: active) {
+  .picture:has(.plane:focus-visible)::after { outline: 3px solid var(--line); outline-offset: -4px; }
 }
 .meter {
   grid-area: 1 / 1 / span 2;

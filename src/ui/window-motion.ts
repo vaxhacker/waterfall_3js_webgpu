@@ -136,6 +136,16 @@ export class WindowMotion implements ReactiveController {
     this.place(x, y)
     if (first) emit(host, 'dock-change', false)
   }
+  /** Move off another window, to the side with more room. The part of the
+   * other window nearest that edge is covered only if both cannot fit. */
+  beside(other: DOMRect) {
+    const host = this.panel
+    if (!host) return
+    const { left, top, right, bottom, width } = host.getBoundingClientRect(), gap = 8
+    if (!width || left >= other.right || right <= other.left || top >= other.bottom || bottom <= other.top) return
+    const after = innerWidth - other.right >= other.left
+    this.float(after ? Math.min(other.right + gap, innerWidth - width - gap) : Math.max(gap, other.left - width - gap), top)
+  }
   private readonly begin = (event: PointerEvent) => {
     if (!this.panel || !event.isPrimary || event.button !== 0) return
     const { left, top } = this.panel.getBoundingClientRect()

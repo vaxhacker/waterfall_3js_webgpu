@@ -57,9 +57,6 @@ nav button[aria-selected='true'] {
   scrollbar-color: #cbf1ef47 transparent;
   padding: 4px 9px 14px 16px;
 }
-[role='tabpanel']:focus-visible {
-  outline-offset: -3px;
-}
 dl,
 dd {
   margin: 0;

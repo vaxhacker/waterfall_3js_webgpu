@@ -76,7 +76,6 @@ select {
   color: var(--sun);
   --bar: var(--sun);
 }
-.stem:focus-visible { outline-color: #fafafa; z-index: 1; }
 .stem > * { pointer-events: none; }
 .track {
   position: relative;

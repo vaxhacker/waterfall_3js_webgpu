@@ -19,7 +19,6 @@ table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nu
 th, td { padding: 3px 7px; border: 1px solid var(--book-rule); text-align: right; font-weight: 400; }
 thead th { position: sticky; top: 0; background: var(--book-tint); font-weight: 600; }
 th:first-child { text-align: left; }
-:focus-visible { outline: 2px solid var(--book-accent); outline-offset: 1px; }
 @media (forced-colors: active) {
   svg { forced-color-adjust: none; background: #fff; }
 }

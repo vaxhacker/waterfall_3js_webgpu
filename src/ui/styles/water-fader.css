@@ -91,10 +91,6 @@ input[part='track'] {
   cursor: ew-resize;
   touch-action: pan-y;
 }
-input[part='track']:focus-visible {
-  outline: 2px solid #ffde55;
-  outline-offset: 0;
-}
 input[part='track']::-webkit-slider-runnable-track {
   height: 27px;
   background: none;

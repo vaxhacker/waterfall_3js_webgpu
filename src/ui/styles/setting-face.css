@@ -23,4 +23,6 @@ input {
   touch-action: none;
 }
 input[aria-orientation='horizontal'] { cursor: ew-resize; }
-:host(:has(input:focus-visible)) { outline: 2px solid var(--focus, #ffcc76); outline-offset: 2px; }
+@media (forced-colors: active) {
+  :host(:has(input:focus-visible)) { outline: 2px solid var(--focus, #ffcc76); outline-offset: 2px; }
+}

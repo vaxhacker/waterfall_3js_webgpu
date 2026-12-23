@@ -101,9 +101,6 @@ aside {
   padding: 2px 8px 12px 4px;
   scrollbar-gutter: stable;
 }
-.settings:focus-visible {
-  outline-offset: -2px;
-}
 aside {
   position: relative;
   flex: none;

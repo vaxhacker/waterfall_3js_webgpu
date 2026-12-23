@@ -36,7 +36,6 @@ article::before {
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .29 0 0 0 0 .25 .9 .9 0 0 -.55'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)'/%3E%3C/svg%3E");
 }
 button { display: block; font: inherit; color: inherit; margin: 0; cursor: pointer; }
-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; z-index: 1; }
 svg { fill: none; stroke: currentColor; stroke-width: 1.6; }
 p { margin: 0; }
 
@@ -69,7 +68,6 @@ moon-glass {
 .position { display: block; color: #cfe7f4; font: max(11px, 13 * var(--u))/1.8 var(--mono); letter-spacing: .03em; }
 .presets:hover, .orrery:hover { background: none; }
 .presets:hover, .presets[aria-expanded='true'], .orrery:hover .link, .orrery[aria-expanded='true'] .link { color: var(--glass-lit); }
-.presets:focus-visible, .orrery:focus-visible { outline-color: #f9ba65; }
 .notice { left: calc(33 * var(--u)); top: calc(68 * var(--u)); color: #ffcd8c; font-size: max(11px, 14 * var(--u)); line-height: 1.4; pointer-events: none; }
 
 /* The strip */

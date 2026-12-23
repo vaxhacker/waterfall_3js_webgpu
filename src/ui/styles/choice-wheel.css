@@ -21,4 +21,3 @@ button {
 }
 .name { color: var(--wheel-ink, #b2ffeb); }
 button:hover { color: #fff; background: #bcdbde14; }
-button:focus-visible { outline: 2px solid var(--focus, #ffcc76); outline-offset: 1px; }

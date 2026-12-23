@@ -10,4 +10,3 @@
   -webkit-user-select: none;
 }
 [part='target']:focus { outline: none; }
-[part='target']:focus-visible { outline: 2px solid var(--focus, #f9ba65); outline-offset: 1px; }

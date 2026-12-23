@@ -36,19 +36,14 @@ button {
   border: 1px solid #ffffff26;
   border-radius: var(--ui-radius, 8px);
 }
-button:focus-visible {
-  outline-offset: -2px;
-}
 .head button {
   padding: 9px 3px 7px;
   border: none;
   border-radius: 0;
   border-bottom: 2px solid transparent;
 }
-button:is([aria-selected='true'],:hover,:focus-visible):enabled {
-  border-color: currentColor;
-  color: var(--aqua);
-}
+button:is([aria-selected='true'],:hover,:focus-visible):enabled { color: var(--aqua); }
+button:is([aria-selected='true'], :hover):enabled { border-color: currentColor; }
 button[aria-pressed='true']:enabled {
   color: var(--ui-on-accent);
   background: var(--aqua);
