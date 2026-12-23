@@ -1,0 +1,44 @@
+:host {
+  position: relative;
+  min-width: 0;
+  font: 400 calc(var(--value-size, 40) * var(--part-u)) / 1.15 var(--part-serif);
+  white-space: nowrap;
+}
+:host([active]) { color: var(--part-accent); }
+button, label {
+  display: flex;
+  align-items: var(--value-cross, baseline);
+  justify-content: var(--value-align, start);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+button { cursor: ew-resize; touch-action: none; user-select: none; position: relative; }
+output { display: block; padding-bottom: calc(var(--value-foot, 6) * var(--part-u)); }
+label { color: #ffdea4; }
+input { min-width: 1ch; max-width: 100%; caret-color: #ffe5ae; padding-bottom: calc(var(--value-foot, 6) * var(--part-u)); }
+input::selection { color: #fff3d8; background: #29516a; }
+input:focus-visible { outline: none; }
+i { font-style: normal; white-space: pre; }
+[data-wrong] { color: #ffac98; }
+:host::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: max(1px, calc(1 * var(--part-u)));
+  background: linear-gradient(90deg, transparent, var(--part-accent) 22% 78%, transparent);
+  opacity: 0;
+  transition: opacity .15s;
+  pointer-events: none;
+}
+:host([active])::after { opacity: 1; background: var(--part-accent); }
+@media (hover: hover) { :host(:hover)::after { opacity: 1; } }
+small {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  inset-inline: 0;
+  color: #ffac98;
+  font: 500 calc(13 * var(--part-u)) / 1.3 var(--part-sans);
+  text-align: var(--value-text-align, start);
+}

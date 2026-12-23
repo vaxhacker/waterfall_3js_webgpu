@@ -1,4 +1,6 @@
 import { blendNames, shareOf } from '../sim/liquid-mix'
+import { moteLayers } from '../sim/mote-layers'
+import { moteCounts } from '../sim/motes'
 import { sceneMask } from '../sim/scene-signals'
 import { syrupShare } from '../sim/syrup'
 import { displayActive } from '../sim/philter'
@@ -84,6 +86,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
       return lamps ? lamps === 1 ? '1 lamp' : `${lamps} lamps` : ''
     }
     case 'suno': return s.sunlight ? s.sky : ''
+    case 'moonbeamz': return (s.orreryEnabled ? s.orreryMoonRadius : s.moon) && s.moonLight ? s.moonShafts ? 'Moon beams' : 'Moonlight' : ''
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
@@ -94,6 +97,10 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'altar': return !s.altar ? '' : s.sigil ? s.altarMark : s.altarForm
     case 'droplets': return s.flow && s.spray ? 'Spray' : ''
     case 'growroom': return !s.foliage ? '' : s.hemp ? s.hempForm : s.shrubs || s.grass || s.foreground ? 'Banks' : ''
+    case 'dryft': {
+      const layers = moteCounts(s).slice(0, moteLayers.length).filter(Boolean).length
+      return layers ? layers === 1 ? '1 layer' : `${layers} layers` : ''
+    }
     case 'campfire': return s.fire ? 'Campfire' : ''
     case 'forecast': return s.weather !== 'Clear' && s.rain ? s.weather : s.lightning ? 'Lightning' : ''
     case 'skybox': return s.backdrop === 'Landscape' ? '' : s.backdrop

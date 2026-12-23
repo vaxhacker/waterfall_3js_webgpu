@@ -9,6 +9,7 @@ import { channels, lfoDials, type Parameter, type Settings } from '../sim/settin
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
 import { campfireKeys } from './campfire-design'
+import { moteKeys } from '../sim/mote-layers'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
@@ -18,6 +19,7 @@ import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
 import { skyboxEntry, skyboxKeys, sunoKeys } from '../sim/skybox-programs'
+import { moonbeamKeys, moonEntry } from '../sim/moonlight'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
 import { resortKeys } from '../sim/resort'
@@ -86,6 +88,7 @@ export const instruments = {
   beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
   suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
+  moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
@@ -101,6 +104,7 @@ export const instruments = {
   julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
   campfire: { title: 'Campfire', group: 'World', keys: campfireKeys },
+  dryft: { title: 'DRYFT', group: 'World', keys: moteKeys },
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
@@ -227,7 +231,7 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
   }
   if (instrumentFor(key) === 'altar' && darkInscription(s, key))
     return { focus: 'sigil', hint: 'Raise Altar glow to show the engraving and edge light.' }
-  const sky = skyboxEntry(key, s)
+  const sky = skyboxEntry(key, s) ?? moonEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {
     return { focus: 'filter', hint: 'Choose a display format in PHiLTER to edit strength and pixel size.' }
