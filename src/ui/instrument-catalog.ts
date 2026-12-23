@@ -6,6 +6,7 @@ import { designerKeys } from './designer-programs'
 import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
 import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
+import { floodKeys } from './flood-cycle'
 import { ripplezKeys } from '../sim/ripples'
 import { curtainKeys } from '../sim/whitewater'
 import { foamAppKeys } from './foam-settings'
@@ -91,6 +92,7 @@ export const instruments = {
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), ...calderaFireKeys, 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
+  flood: { title: 'Flood Memory', group: 'Water', keys: floodKeys, opaque: true },
   ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
   whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
   foam: { title: 'Foam', group: 'Water', keys: foamAppKeys, opaque: true },

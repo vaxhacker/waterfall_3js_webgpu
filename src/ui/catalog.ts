@@ -3,6 +3,7 @@ import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studi
 import { sphereKeys } from './spheres-layout'
 import { worldKeys } from './wrlds-settings'
 import { headworksKeys } from '../sim/headworks-design'
+import { floodKeys } from './flood-cycle'
 import { icicleKeys } from './ice-forms'
 import { ripplezKeys } from '../sim/ripples'
 import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
@@ -334,7 +335,8 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(ripplezKeys.map(key => [key, 'ripplez fluid ripples waves swell hydrodynamics advanced physics pool shoreline surface'])),
   ...Object.fromEntries(worldKeys.map(key => [key, 'wrlds wrl vrml sgi irix virtual world model'])),
   ...Object.fromEntries(headworksKeys.map(key => [key, 'headworks hydraulics engineering reservoir dam sluice weir flood control river storage outlet volume overflow'])),
-  floodEnabled: 'surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
+  ...Object.fromEntries(floodKeys.map(key => [key, 'flood memory high water waterline wet rock drying'])),
+  floodEnabled: 'flood memory surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
   hardFloor: 'solid dry ground collision bounce puddles checkerboard',
   floorRelief: 'hard floor depression puddles',
   floorDrain: 'hard floor drainage flooding runoff drain',

@@ -265,6 +265,25 @@ small {
     left: 8px;
   }
 }
+/* Keep the falls in view beside the flood, or above it on a phone. */
+:host(#flood) {
+  --window-width: min(50vw, 640px);
+  --flood-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--flood-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--flood-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#flood) {
+    --window-width: 100vw;
+    --flood-top: clamp(16dvh, 100dvh - 625px, 26dvh);
+    left: 8px;
+  }
+}
+:host(#flood.instrument) #content {
+  padding: 0;
+  border-top: 0;
+}
 /* Keep the falls in view beside the ice, or above it on a phone. */
 :host(#icicle) {
   --window-width: min(50vw, 640px);

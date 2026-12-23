@@ -49,7 +49,7 @@ import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
-import { simulationEntry, takenOver } from './ui/simulation-entry'
+import { heldInSimulation, simulationEntry, takenOver } from './ui/simulation-entry'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
@@ -1514,6 +1514,7 @@ export class CascadeLab extends LitElement {
     this.apps = new Set(this.apps).add(id)
     this.achievements.progress.collect('app', id)
     this.foreground = id
+    if (id === 'flood' || id === 'headworks') this.lab.prepareFlood()
     this.requestUpdate()
     await this.updateComplete
     const panel = this.renderRoot.querySelector<StudioWindow>('#' + id)
@@ -1611,6 +1612,7 @@ export class CascadeLab extends LitElement {
   private instrumentFromSearch(event: CustomEvent<Field>) {
     const id = takenOver(event.detail, this.editable) ?? appFor(event.detail, this.editable)
     if (id) void this.openInstrument(id, event.detail)
+    else if (heldInSimulation(event.detail, this.editable)) void this.sectionFromInstrument(event)
   }
   private remainingWindow(): StudioId | InstrumentId {
     return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.explorerOpen ? 'explorer' : 'macros')
@@ -2848,7 +2850,8 @@ export class CascadeLab extends LitElement {
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
-                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' ? lab.camera : undefined}
+                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' ? lab.camera : undefined}
+                      .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .readSpheres=${id === 'spheres' ? this.readSpheres : undefined}

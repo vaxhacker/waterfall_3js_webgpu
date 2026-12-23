@@ -62,6 +62,10 @@ const entries = {
     'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
     'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
   ],
+  flood: [
+    'flood memory pool rise high water tide mark wet rock stain moss drying drawdown soak surge shore waterline',
+    'M2 8h20M5 8V4M19 8V4M2 13q2.5-2 5 0t5 0t5 0t5 0M2 18q2.5-2 5 0t5 0t5 0t5 0M12 2v4M10 4l2-2 2 2',
+  ],
   ripplez: [
     'ripplez ripples rings waves swell interference pool surface wavelength spacing damping travel chop tap drop splash',
     'M12 12h.1M12 8a4 4 0 1 0 .1 0M12 3a9 9 0 1 0 .1 0',
@@ -262,7 +266,7 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'river', 'whitewater', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Water', ['designer', 'headworks', 'flood', 'river', 'whitewater', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [

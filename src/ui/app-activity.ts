@@ -93,6 +93,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'wrlds': return modelIds.filter(model => s[modelKeys[model]] > 0).map(model => sliderLabel(modelKeys[model])).join(' + ')
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
+    case 'flood': return s.floodEnabled && !s.hardFloor ? 'Flood cycle' : ''
     case 'whitewater': return s.flow ? 'Falling water' : ''
     case 'foam': return s.flow && s.foam ? 'Pool foam' : ''
     case 'river': return !s.riverEnabled ? '' : s.riverLinked ? 'River channel' : 'Independent river'

@@ -115,10 +115,10 @@ export abstract class SimulationPanel extends SettingsPanel {
         ? html`<small>Hard floor uses its own water volume. Pool &amp; shoreline controls the floor.</small>`
         : worksRunning(p.settings) ? html`
           <small>HEADWORKS sets the waterline</small>
-          ${p.sliders('floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss')}
+          ${p.sliders('floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss', 'floodLife')}
         ` : p.bank(floodBank, p.settings.floodEnabled ? html`
           <flood-gauge .settings=${p.settings} .monitor=${p.floodMonitor} .paused=${p.paused}></flood-gauge>
-          ${p.sliders('floodBase', 'floodPulse', 'floodPeriod', 'floodHold', 'floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss')}
+          ${p.sliders('floodBase', 'floodPulse', 'floodPeriod', 'floodHold', 'floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss', 'floodLife')}
         ` : nothing) },
       { title: 'Pressure & flight', body: (p) => html`<flight-pressure .settings=${p.settings} .pins=${p.pins}></flight-pressure>` },
       { title: 'Falling water', body: (p) => p.bank(nappeBank) },

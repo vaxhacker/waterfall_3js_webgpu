@@ -27,6 +27,7 @@ import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import growthShader from './growth.wgsl'
 import hempShader from './hemp.wgsl'
+import shoreShader from './shore.wgsl'
 import treeRootShader from './tree-roots.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
@@ -170,7 +171,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const env = shader(
       'Landscape',
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, treeRootShader, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, scene, treeRootShader, shiftShader,
     ),
     cascade = [
       airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
@@ -221,6 +222,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     fs: string,
     opts: {
       drawing?: boolean
+      flooding?: boolean
       geometry?: boolean
       scanned?: boolean
       depth?: 'write' | 'read'
@@ -243,6 +245,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         module,
         entryPoint: fs,
         ...(opts.drawing ? { constants: { drawing: 1 } } : {}),
+        ...(opts.flooding ? { constants: { flooding: 1 } } : {}),
         targets: [
           {
             format: opts.output ?? FLOAT,
@@ -405,6 +408,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
     floor: () => descriptor(env, 'floorVS', 'rockFS', { depth: 'write', extra: bankPhase }),
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
+    floodRocks: () =>
+      descriptor(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+    floodBuilt: () =>
+      descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     glisten: () => descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
     // The same three passes where the main falls strike rock.
@@ -479,6 +487,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get leafEdges() {
       return effect('leafEdges')
+    },
+    /** Every pass that draws wet rock, compiled without holding up a frame. */
+    async warmFlood(built: boolean, shaped?: boolean) {
+      if (!device.createRenderPipelineAsync) return
+      for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : [])] as const)
+        warm(key, effects[key], shaped)
+      await variants.settled()
     },
     warmDrawing: (target: GPUTextureFormat) => warm('art:' + target, () => drawing(target)),
     drawingOutput: (target: GPUTextureFormat) => optional('art:' + target, () => drawing(target)),
@@ -564,6 +579,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get built() {
       return effect('built')
+    },
+    get floodRocks() {
+      return effect('floodRocks')
+    },
+    get floodBuilt() {
+      return effect('floodBuilt')
+    },
+    get floodScanned() {
+      return effect('floodScanned')
     },
     get ice() {
       return effect('ice')

@@ -246,6 +246,7 @@ struct Globals {
   resortWater:vec4f, // volume RGB, amount
   resortShape:vec4f, // corner radius, lamp pitch, bezel radius, slope length per metre
   flood:vec4f, // level above tide, wet sheen strength, moss depth, enabled
+  shore:vec4f, // low water, highest flood, shells and lichen, reserved
   highWater:array<vec4f,18>, // exposed and sheltered pairs, from -0.24 m in 6 cm bands
   dive:vec4f, // active, local water level, signed depth below surface, immersion
   diveGlass:vec4f, // residual film, seconds above water, entrained air, dry time

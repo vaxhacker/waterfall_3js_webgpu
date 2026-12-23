@@ -14,6 +14,7 @@ import rackStyles from './styles/app-rack.css'
 import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import type { CameraRig } from '../sim/camera'
+import type { Terrain } from '../sim/terrain'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
@@ -39,6 +40,7 @@ const elements = {
   gallium: literal`gallium-studio`,
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
+  flood: literal`flood-studio`,
   ripplez: literal`ripplez-studio`,
   whitewater: literal`whitewater-studio`,
   foam: literal`foam-studio`,
@@ -116,6 +118,7 @@ export class InstrumentView extends AudioPanel {
     playing: { type: Boolean },
     audible: { type: Boolean },
     rig: { attribute: false },
+    terrain: { attribute: false },
     dye: { attribute: false },
     traceRevision: { attribute: false },
     readTime: { attribute: false },
@@ -143,6 +146,7 @@ export class InstrumentView extends AudioPanel {
   declare audible: boolean
   declare loupe?: LoupeSettings
   declare rig?: CameraRig
+  declare terrain?: Terrain | undefined
   declare dye?: DyeFlow
   declare traceRevision?: number
   declare readTime: () => number
@@ -264,6 +268,9 @@ export class InstrumentView extends AudioPanel {
       .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'flood') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .terrain=${this.terrain} .watchVideo=${this.watchVideo}
+      ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .watchPool=${this.watchPool} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}

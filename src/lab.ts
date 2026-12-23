@@ -436,6 +436,9 @@ export class Lab {
       if (!(monitor instanceof LoupeMonitor) && monitor.deferred) return true
     return false
   }
+  prepareFlood() {
+    if (this.ready && !this.disposed) void this.renderer?.prepareFlood(this.budget.render(this.live))
+  }
   prepareZones(key: string) {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareZones(this.budget.render(this.live), key)
