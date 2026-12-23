@@ -253,7 +253,7 @@ export class InstrumentView extends AudioPanel {
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'bouncer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
-      .readTransit=${this.readTransit} .audible=${this.audible} .pins=${this.pins}></${tag}>`
+      .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`

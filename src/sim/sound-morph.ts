@@ -9,7 +9,6 @@ import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
 import type { TapeId } from './tape-design'
 import type { EchoTest } from './echo'
 import type { HammerBlow } from './forge-bell'
-import type { RockStrike } from './rock-sound'
 import { audioDefaults } from './audio-design'
 import { masterLimiter } from './limiter'
 import type { KeyReader } from './bus-glue'
@@ -37,7 +36,6 @@ export type Listen = (
       distance: number
       area: AreaResponse | undefined
       impact?: HammerBlow | undefined
-      rocks?: readonly RockStrike[] | undefined
       listener?: DiveAudio | undefined
     }
   | undefined
@@ -371,7 +369,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     mix?: Crossfader,
     impact?: HammerBlow,
     listener?: DiveAudio,
-    rocks?: readonly RockStrike[],
   ) {
     if (this.idle !== undefined) {
       this.idle()
@@ -411,7 +408,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
       const retiring = this.releaseAt > 0 ? this.voices[this.other] : undefined
       const timing = retiring && mixTiming(design, retiring.timing)
       if (timing) retiring?.align(timing)
-      active.update(flow, distance, design, time, area, impact, timing, undefined, rocks)
+      active.update(flow, distance, design, time, area, impact, timing)
       this.view.refresh()
       return
     }
@@ -437,12 +434,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
         stage?.impact,
         timing,
         entering && deck === incoming ? active.breakEntry(s) : undefined,
-        stage?.rocks,
       )
     }
     // A cut or a fade through black can discard the previous stage early.
     // Keep its last listener position and let the old notes ring out.
-    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact, timing, undefined, rocks)
+    if (p.kind === 'cut') incoming.update(flow, distance, design, time, area, impact, timing)
     else {
       if (live) render(active, p.from, first)
       render(incoming, p.to, second)

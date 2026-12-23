@@ -10,10 +10,9 @@ const { outputFiles } = await build({
       import './src/ui/rock-shelf'
       import './src/ui/rock-list'
       import './src/ui/water-slider'
-      import './src/ui/rock-sound'
       import './src/ui/stone-slab'
       import './src/ui/hewn-title'
-      const rock = (shape, material, x, y, size, tilt = 0) => ({ shape, material, x, y, size, tilt, note: 0, sound: 'Off' })
+      const rock = (shape, material, x, y, size, tilt = 0) => ({ shape, material, x, y, size, tilt })
       window.sent = []
       const add = (name, values, ...events) => {
         const el = Object.assign(document.createElement(name), values)
@@ -26,7 +25,6 @@ const { outputFiles } = await build({
       add('rock-shelf', { material: 'Jade', style: 'width:600px' }, 'shape-pick', 'shape-drag', 'material-pick')
       add('rock-list', { rocks, pick: 1, style: 'width:600px' }, 'rock-pick', 'rock-copy', 'rock-remove')
       add('water-slider', { label: 'Height', unit: ' m', value: 2, range: [0, 5.6, .05], style: 'width:300px' }, 'slide')
-      add('rock-sound', { sound: 'Bell', style: 'width:300px' }, 'sound-pick')
       add('stone-slab', { style: 'width:300px;height:100px' })
       add('hewn-title', { style: 'width:300px' })
     `,
@@ -137,14 +135,11 @@ try {
   await page.getByRole('button', { name: 'Remove' }).click()
   assert.deepEqual((await take()).map(([type]) => type), ['rock-pick', 'rock-copy', 'rock-remove'])
 
-  assert.equal(await page.locator('rock-sound [aria-pressed=true]').innerText(), 'Bell')
-  await page.locator('rock-sound [data-sound=Drum]').click()
-  assert.deepEqual(await take(), [['sound-pick', 'Drum']])
 
   // Rocks near one height come closer, but never past half again, and the
   // view goes back when they spread out.
   const show = (rocks) => page.locator('rock-falls').evaluate((e, rocks) => { e.rocks = rocks; return e.updateComplete }, rocks)
-  const one_ = { shape: 'Cobble', material: 'Slate', x: 0, y: 2, size: .6, tilt: 0, note: 0, sound: 'Off' }
+  const one_ = { shape: 'Cobble', material: 'Slate', x: 0, y: 2, size: .6, tilt: 0 }
   await show([one_])
   near(await scale(), whole * 1.5, 1)
   await show([{ ...one_, y: 5.6 }])

@@ -24,11 +24,6 @@ export const rockMaterialNames = Object.keys(rockMaterials) as RockMaterial[]
 export const rockBed = (material: RockMaterial) =>
   material === 'Rubber' ? 99 : beds.indexOf(material)
 
-/** Sounds the scene already has: the forge's bell, the beat's drum and the
- * steel pan. New ones go at the end, up to sixteen. */
-export const rockSounds = ['Off', 'Bell', 'Drum', 'Steel pan'] as const
-export type RockSound = (typeof rockSounds)[number]
-
 /** Meters, from the front: across follows the scene, height is above the
  * pool, size runs from the center to an edge. The falls decide how far out
  * a rock stands, so it is always under them. */
@@ -39,10 +34,6 @@ export interface Rock {
   y: number
   size: number
   tilt: number
-  /** 0 picks a note from the size. */
-  note: number
-  /** What plays when water strikes it. */
-  sound: RockSound
 }
 export const rockLimit = 8
 type Dial = 'x' | 'y' | 'size' | 'tilt'
@@ -60,16 +51,16 @@ export function fitRock(rock: Rock): Rock {
 }
 
 // Seven letters a rock: 3 bits of shape, 5 of material, 8 of across, 7 of
-// height, 5 of size, 6 of tilt, 4 of note and 4 of sound.
+// height, 5 of size, 6 of tilt and 8 to spare.
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
-const parts = [[3, 0, 1], [5, 0, 1], [8, -6.4, .05], [7, 0, .05], [5, .2, .05], [6, -80, 5], [4, 0, 1], [4, 0, 1]] as const
+const parts = [[3, 0, 1], [5, 0, 1], [8, -6.4, .05], [7, 0, .05], [5, .2, .05], [6, -80, 5], [8, 0, 1]] as const
 const letters = 7
 
 export function writeRocks(rocks: readonly Rock[]) {
   if (!rocks.length) return ''
   if (rocks.length > rockLimit) throw Error('Too many rocks')
   return '1' + rocks.map(rock => {
-    const values = [rockShapes.indexOf(rock.shape), rockMaterialNames.indexOf(rock.material), rock.x, rock.y, rock.size, rock.tilt, rock.note, rockSounds.indexOf(rock.sound)]
+    const values = [rockShapes.indexOf(rock.shape), rockMaterialNames.indexOf(rock.material), rock.x, rock.y, rock.size, rock.tilt, 0]
     let bits = 0n
     parts.forEach(([width, low, step], i) => {
       const n = Math.max(0, Math.min(2 ** width - 1, Math.round((values[i]! - low) / step)))
@@ -92,10 +83,10 @@ function readRock(text: string): Rock {
     values[i] = Number((low + step * Number(bits & (1n << BigInt(width)) - 1n)).toFixed(2))
     bits >>= BigInt(width)
   }
-  const [shapeAt, materialAt, x, y, size, tilt, note, soundAt] = values as [number, number, number, number, number, number, number, number]
-  const shape = rockShapes[shapeAt], material = rockMaterialNames[materialAt], sound = rockSounds[soundAt]
-  if (!shape || !material || !sound) throw Error('Invalid rocks')
-  return { shape, material, x, y, size, tilt, note, sound }
+  const [shapeAt, materialAt, x, y, size, tilt, spare] = values as [number, number, number, number, number, number, number]
+  const shape = rockShapes[shapeAt], material = rockMaterialNames[materialAt]
+  if (!shape || !material || spare) throw Error('Invalid rocks')
+  return { shape, material, x, y, size, tilt }
 }
 
 /** Refuses anything this app would not have written. */

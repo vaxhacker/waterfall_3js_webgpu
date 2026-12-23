@@ -8,8 +8,6 @@ import { createVoiceRack, voiceBuilders } from './voice-rack'
 import { createInfinity, infinityEntry } from './infinity'
 import { playBreak } from './break-score'
 import { forgeBell, type HammerBlow } from './forge-bell'
-import { rockPlayer } from './rock-player'
-import type { RockStrike } from './rock-sound'
 import { atAudioTime, audioNodes, noiseBuffer } from './audio-nodes'
 import type { EdgeReader } from './scene-sensors'
 import { whitewater } from './audio-water'
@@ -342,10 +340,6 @@ export function createStudio(
   const hammer = forgeBell((first, last, seconds, level, position) =>
     strike(inputs.Bells, ctx.currentTime + 0.004, first, last, seconds, level, position),
   )
-  const stones = rockPlayer(
-    (bus, first, last, seconds, level, position) => strike(inputs[bus], ctx.currentTime + 0.004, first, last, seconds, level, position),
-    () => library.voices.Steel(nodes, inputs.Steel),
-  )
   function hit(time: number, snare: boolean, level: number) {
     const src = ctx.createBufferSource()
     src.buffer = noise
@@ -443,7 +437,6 @@ export function createStudio(
     infinity.stop()
     padEntry.pause(ctx.currentTime)
     instruments.silence()
-    stones.silence()
     ping.stop()
     master.scope.monitor()
     if (timer !== undefined) {
@@ -467,7 +460,6 @@ export function createStudio(
     impact?: HammerBlow,
     timing?: MixTiming,
     origin?: number,
-    rocks?: readonly RockStrike[],
   ) {
     design = s
     mixer.update(s, timing, area)
@@ -525,7 +517,6 @@ export function createStudio(
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
     hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot)
-    stones.update(s, sceneTime, rocks)
     if (timer === undefined) {
       schedule(ctx.currentTime, origin)
       timer = 'startRendering' in ctx ? -1 : window.setInterval(schedule, 40)
@@ -538,7 +529,6 @@ export function createStudio(
     carrierPair?.stop()
     waterPlayer.close()
     instruments.close()
-    stones.close()
     padBank.close()
     metalBank.close()
     nodes.stop()

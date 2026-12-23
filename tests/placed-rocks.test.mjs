@@ -10,8 +10,6 @@ const { outputFiles } = await build({
       export { contactLanes, RockContact, rockStride } from './src/sim/rock-contact'
       export { placeRocks, shapeOutline } from './src/gpu/placed-rocks'
       export * from './src/sim/placed-rocks'
-      export { lastStrike, rockNote, rockStrikes } from './src/sim/rock-sound'
-      export { rockPlayer } from './src/sim/rock-player'
       export { rockForms, rockMesh, rockShapes } from './src/sim/rock-shapes'
       export { seatKey, seatRocks } from './src/sim/rock-seat'
       export { fallsEdges, openSpot, rockProblem, RockViewer } from './src/sim/rock-view'
@@ -30,7 +28,7 @@ const scene = { ...m.preset(at), rockSpray: 1 }
 const { terrain: land } = m.landscapes.read(scene)
 const falling = new m.CascadeTransit()
 falling.profile.fill(m.riverFlow(scene))
-const rock = (x, y, size, shape = 'Cobble', tilt = 0, material = 'Slate') => ({ shape, material, x, y, size, tilt, note: 0, sound: 'Off' })
+const rock = (x, y, size, shape = 'Cobble', tilt = 0, material = 'Slate') => ({ shape, material, x, y, size, tilt })
 const low = rock(-.7, .9, 1.15)
 const withRocks = (...rocks) => ({ ...scene, rocks: r.writeRocks(rocks) })
 const placed = (s) => r.placeRocks(r.seatRocks(s), land)
@@ -43,16 +41,15 @@ const taken = (c) => c.strikes.reduce((sum, n, i) => sum + (i % 4 === 2 ? n : 0)
 const share = (c, i) => c.placed[i * r.rockStride + 12]
 
 test('rocks survive as short text, and nothing else is accepted', () => {
-  const all = r.rockShapes.map((shape, i) => ({ ...rock(-3.6 + .8 * i, .65 * i, .2 + .15 * i, shape, -80 + 20 * i, r.rockMaterialNames[i + 4]), note: i, sound: r.rockSounds[i % 4] }))
+  const all = r.rockShapes.map((shape, i) => ({ ...rock(-3.6 + .8 * i, .65 * i, .2 + .15 * i, shape, -80 + 20 * i, r.rockMaterialNames[i + 4]) }))
   const text = r.writeRocks(all)
   assert.equal(text.length, 57)
   assert.match(text, /^1[\w-]+$/, 'it goes into a link as it is')
   assert.deepEqual(r.readRocks(text), all.map(r.fitRock))
   assert.deepEqual(r.readRocks(''), [])
-  assert.notEqual(r.seatKey(r.seatRocks(withRocks(low))), r.seatKey(r.seatRocks(withRocks({ ...low, sound: 'Bell' }))), 'a new sound reaches the picture')
   assert.throws(() => r.writeRocks([...all, low]), /Too many/)
   const one = r.writeRocks([low])
-  for (const bad of ['1', '2' + one.slice(1), one + 'A', one.slice(0, -1), text + one.slice(1), one.replace(/.$/, 'E'), '1______A', ' ' + one, null, 1, [], undefined])
+  for (const bad of ['1', '2' + one.slice(1), one + 'A', one.slice(0, -1), text + one.slice(1), one.replace(/.$/, 'B'), '1______A', ' ' + one, null, 1, [], undefined])
     assert.throws(() => r.readRocks(bad), JSON.stringify(bad))
 })
 
@@ -133,7 +130,6 @@ test('moving a rock never rebuilds the land', () => {
   const s = withRocks(low), moved = withRocks({ ...low, x: 0 })
   assert.equal(r.fieldKey(s), r.fieldKey(scene))
   assert.equal(r.bedKey(s), r.bedKey(scene))
-  assert.notEqual(r.seatKey(r.seatRocks(s)), r.seatKey(r.seatRocks(moved)))
   assert.equal(r.seatKey(r.seatRocks(scene)), '')
 })
 
@@ -184,50 +180,4 @@ test('a flat rock has an outline over its whole width', () => {
     for (let i = 0; i < 16; i++) assert.ok(stone.crown[i] >= stone.under[i] && stone.crown[i] < 3.2 && stone.under[i] > .8, `${shape} ${i}`)
     for (let i = 3; i < 13; i++) assert.ok(Math.abs(stone.under[i] - (stone.under[i - 1] + stone.under[i + 1]) / 2) < .12, `${shape} column ${i} sticks out`)
   }
-})
-
-test('rocks saved before sounds stay silent and keep their letters', () => {
-  const old = '1wGmQ48ApH9UpIA42oS1AA', read = r.readRocks(old)
-  assert.ok(read.every(({ sound }) => sound === 'Off'))
-  assert.equal(r.writeRocks(read), old)
-  assert.deepEqual(r.rockStrikes({ ...scene, rocks: old }, 3, [1, 1, 1], 1), [])
-})
-
-test('a sounding rock is struck again and again, the same way every time', () => {
-  const s = { ...scene, rocks: r.writeRocks([low, { ...low, sound: 'Bell' }, { ...low, size: .3, sound: 'Drum' }]) }
-  const listen = (wet, flow) => {
-    const heard = new Map()
-    for (let t = 0; t < 30; t += 1 / 60) for (const one of r.rockStrikes(s, t, wet, flow)) heard.set(`${one.rock} ${one.at.toFixed(4)}`, one)
-    return [...heard.values()]
-  }
-  const all = listen([1, 1, 1], 1), bells = all.filter((one) => one.rock === 1)
-  assert.deepEqual(all, listen([1, 1, 1], 1))
-  assert.ok(all.every(({ rock }) => rock))
-  assert.ok(bells.length > 18 && bells.length < 28, `${bells.length} in 30 s`)
-  for (let i = 1; i < bells.length; i++) assert.ok(bells[i].at - bells[i - 1].at > .3)
-  assert.ok(all.every(({ level, pan }) => level > .1 && level <= 1 && Math.abs(pan) <= 1))
-  assert.ok(all.find((one) => one.rock === 2).note > bells[0].note, 'a small rock is higher')
-  assert.deepEqual(listen([1, 0, 0], 1), [], 'nothing where no water lands')
-  assert.deepEqual(listen([1, 1, 1], 0), [], 'nothing without water')
-  assert.ok(listen([1, 1, 1], .3)[0].level < all[0].level)
-})
-
-test('each strike plays once, on the channel of its sound', () => {
-  const notes = [], steel = []
-  let levels
-  const player = r.rockPlayer((bus) => notes.push(bus), () => ({
-    update: (s) => { levels = [s.audioSteel, s.audioSteelHits, s.audioRoot] }, play: (note, level) => steel.push([note, level]), silence() {}, close() {},
-  }))
-  const live = Object.create({ audioRoot: 98, audioSteel: 0, audioSteelHits: 7 })
-  const hit = (rock, sound, at = 1) => ({ rock, at, sound, note: 4, level: .5, pan: 0, ring: 1 })
-  player.update(live, 1, [hit(0, 'Bell'), hit(1, 'Drum')])
-  assert.equal(levels, undefined, 'no steel pan is made before a rock asks for one')
-  for (const t of [1, 1.01]) player.update(live, t, [hit(0, 'Bell'), hit(1, 'Drum'), hit(2, 'Steel pan')])
-  assert.deepEqual(notes, ['Bells', 'Bells', 'Bells', 'Drums'])
-  assert.deepEqual(steel, [[4, .5]])
-  assert.deepEqual(levels, [60, 0, 98])
-  player.update(live, 3, [hit(1, 'Drum', 3)])
-  assert.equal(notes.length, 5)
-  player.update(live, 3, [hit(1, 'Bell', 3)])
-  assert.equal(notes.length, 8, 'a new sound is heard at once')
 })

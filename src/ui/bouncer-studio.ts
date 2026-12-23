@@ -1,8 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { CascadeTransit } from '../sim/cascade'
 import { riverFlow } from '../sim/discharge'
-import { fitRock, readRocks, rockLimit, rockRanges, writeRocks, type Rock, type RockMaterial, type RockSound } from '../sim/placed-rocks'
-import { rockNote, rockNotes } from '../sim/rock-sound'
+import { fitRock, readRocks, rockLimit, rockRanges, writeRocks, type Rock, type RockMaterial } from '../sim/placed-rocks'
 import type { RockShape } from '../sim/rock-shapes'
 import { fallsEdges, openSpot, rockProblem, RockViewer, type RockView } from '../sim/rock-view'
 import type { Settings } from '../sim/settings'
@@ -18,7 +17,6 @@ import './maker-mark'
 import './rock-formation-controls'
 import './rock-list'
 import './rock-shelf'
-import './rock-sound'
 import './stone-slab'
 import './water-slider'
 
@@ -30,15 +28,13 @@ let page: Page = 'rocks'
 export class BouncerStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean }, audible: { type: Boolean },
+    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
     readTerrain: { attribute: false }, readTransit: { attribute: false },
     page: { state: true }, pick: { state: true }, armed: { state: true }, stone: { state: true }, ghost: { state: true }, cleared: { state: true },
   }
   declare live?: Settings
   declare running?: boolean
   declare preview?: boolean
-  /** Whether the scene can be heard. */
-  declare audible?: boolean
   declare readTerrain?: () => Terrain | undefined
   declare readTransit?: () => CascadeTransit
   declare private page: Page
@@ -92,7 +88,7 @@ export class BouncerStudio extends SettingsPanel {
   /** The next rock: the shape waiting on the shelf, or one like the picked rock. */
   private next(shape = this.armed): Rock {
     const like = this.rocks[this.pick]
-    return { shape: shape ?? like?.shape ?? 'Cobble', material: like?.material ?? this.stone, x: -.6, y: 1.6, size: like?.size ?? .7, tilt: shape ? 0 : like?.tilt ?? 0, note: 0, sound: 'Off' }
+    return { shape: shape ?? like?.shape ?? 'Cobble', material: like?.material ?? this.stone, x: -.6, y: 1.6, size: like?.size ?? .7, tilt: shape ? 0 : like?.tilt ?? 0 }
   }
   private put(rock: Rock) {
     if (this.rocks.length >= rockLimit) return
@@ -165,8 +161,6 @@ export class BouncerStudio extends SettingsPanel {
     if (riverFlow(this.live ?? s) <= 0) return line('No water is falling.')
     const wet = this.view?.wet
     if (wet?.length === rocks.length && wet[this.pick]! < .02) return line(`No water reaches rock ${this.pick + 1}. Move it under the falls.`)
-    if (this.audible === false && rocks[this.pick]!.sound !== 'Off') return line('Sound is off.',
-      html`<button type="button" @click=${() => emit(this, 'toggle-audio', null)}>Turn it on</button>`, false)
     return nothing
   }
 
@@ -177,10 +171,7 @@ export class BouncerStudio extends SettingsPanel {
       <rock-list .rocks=${rocks} .pick=${this.pick} @rock-pick=${this.choose} @rock-copy=${this.copy} @rock-remove=${this.takeOut}></rock-list>
       <div class="dials" role="group" aria-label="This rock">${dials.map(([key, label, unit, digits]) => html`<water-slider data-dial=${key}
         label=${label} unit=${unit} .digits=${digits} .range=${rockRanges[key]} .value=${rock?.[key] ?? rockRanges[key][0]} .disabled=${!rock}
-        @slide=${(e: CustomEvent<number>) => this.alter({ [key]: e.detail })}></water-slider>`)}
-        <rock-sound .sound=${rock?.sound ?? 'Off'} .disabled=${!rock} @sound-pick=${(e: CustomEvent<RockSound>) => this.alter({ sound: e.detail })}></rock-sound>
-        <water-slider label="Note" .digits=${0} lowest=${`${rock ? rockNote({ ...rock, note: 0 }) : ''}, from size`} .range=${[0, rockNotes, 1]} .value=${Math.min(rockNotes, rock?.note ?? 0)}
-          .disabled=${!rock || rock.sound === 'Off'} @slide=${(e: CustomEvent<number>) => this.alter({ note: e.detail })}></water-slider></div>`
+        @slide=${(e: CustomEvent<number>) => this.alter({ [key]: e.detail })}></water-slider>`)}</div>`
   }
 
   protected override render() {

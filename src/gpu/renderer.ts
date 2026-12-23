@@ -334,8 +334,6 @@ export class Renderer {
   private readonly frameData = new Float32Array(4096)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
-  /** How much of each placed rock the falls cover in the last frame. */
-  rocksWet: readonly number[] = []
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -511,7 +509,7 @@ export class Renderer {
    * it does not hold up a frame. */
   prepareRocks(s: Settings) {
     if (rockBlocked(s) || this.stones) return
-    const rocks = s.rocks || writeRocks([fitRock({ shape: 'Cobble', material: 'Slate', x: -.7, y: 1.6, size: .7, tilt: 0, note: 0, sound: 'Off' })])
+    const rocks = s.rocks || writeRocks([fitRock({ shape: 'Cobble', material: 'Slate', x: -.7, y: 1.6, size: .7, tilt: 0 })])
     // Live settings read through a prototype, which a spread would lose.
     this.hint(Object.assign(Object.create(s) as Settings, { rocks, rockSpray: s.rockSpray || 1 }), false)
   }
@@ -1193,8 +1191,7 @@ export class Renderer {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }
-    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit, sim.time)
-    this.rocksWet = struck ? this.rockSpray!.wet : []
+    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
     const parted = struck && !!this.stones?.any
     const strikes = struck ? this.rockSpray!.strikes : noStrikes
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)

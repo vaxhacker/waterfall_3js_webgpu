@@ -4,7 +4,6 @@ import type { EchoTest } from './echo'
 import type {ChannelId, TrackId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
-import type { RockStrike } from './rock-sound'
 import { audioDefaults } from './audio-design'
 import { playbackContext, playbackStats } from './audio-playback'
 import { watchPlayback } from './audio-lifecycle'
@@ -177,14 +176,13 @@ export class FallsAudio {
     mix?: Crossfader,
     impact?: HammerBlow,
     listener?: DiveAudio,
-    rocks?: readonly RockStrike[],
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running')
-      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener, rocks)
+      this.studio.update(flow, distance, design, sceneTime, area, mix, impact, listener)
   }
 
   capture() {
