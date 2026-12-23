@@ -2,7 +2,8 @@ import { html, LitElement, type PropertyValues } from 'lit'
 import { orbitDials } from '../sim/post-programs'
 import { draftFrame, type Settings } from '../sim/settings'
 import { emit } from './events'
-import { budget, dragScreen, orbitGrid, reshape, ScreenStudy } from './post-study'
+import { type OrbitPixels, OrbitRaster } from './orbit-raster'
+import { budget, dragScreen, orbitGrid, orbitPlan, reshape, ScreenStudy } from './post-study'
 import { watchMeter } from './window-stack'
 import styles from './styles/orbit-display.css'
 
@@ -33,8 +34,7 @@ export class OrbitDisplay extends LitElement {
   private tick = 0
   private time = 0
   private rough?: Raster
-  private fine?: Raster
-  private moving?: Raster
+  private readonly painter = new OrbitRaster()
   private grip: Grip | undefined
 
   override connectedCallback() {
@@ -65,6 +65,7 @@ export class OrbitDisplay extends LitElement {
     if (this.tick) clearTimeout(this.tick)
     this.pending = this.tick = 0
     if (!this.isConnected || !this.visible || document.hidden) {
+      this.painter.close()
       this.stop()
       return
     }
@@ -78,7 +79,7 @@ export class OrbitDisplay extends LitElement {
   }
 
   // Input always preempts the previous refinement. Complete a low-res
-  // pass immediately and spend at most a few ms per frame on its detail.
+  // pass immediately. A worker draws the detail, beside the waterfall.
   // Follow transport time only while the visible plane actually rotates.
   private paint(input: boolean) {
     const pen = this.renderRoot.querySelector('canvas')?.getContext('2d')
@@ -96,28 +97,25 @@ export class OrbitDisplay extends LitElement {
     if (input) {
       this.rough ??= raster(160, 90)
       const { study, image } = this.rough
-      const fast = study.orbitRows(image.data, s, this.time)
-      while (!fast.next().done) { /* complete one interactive pass */ }
+      study.orbit(image.data, s, this.time)
       show(image)
     }
     // Use a smaller pass during clock-driven rotation. A stopped clock
     // and each completed edit get the full resolution.
-    this.fine ??= raster(480, 270)
-    const width = budget(s) > 60 ? 224 : 288
-    if (!input && this.moving?.image.width !== width) this.moving = raster(width, width * 9 / 16)
-    const { study, image } = input || !this.moving ? this.fine : this.moving
-    const rows = study.orbitRows(image.data, s, this.time)
+    const width = input ? 480 : budget(s) > 60 ? 224 : 288
+    const job = { plan: orbitPlan(s, this.time), width, height: width * 9 / 16 }
+    let frames = 0, drawn: OrbitPixels | undefined
     const refine = () => {
-      const until = performance.now() + 3
-      do {
-        if (rows.next().done) {
-          show(image)
-          this.pending = 0
-          if (this.running && this.readTime && s.detailDrift) this.tick = window.setTimeout(this.drift, 8)
-          return
-        }
-      } while (performance.now() < until)
-      this.pending = requestAnimationFrame(refine)
+      if (frames || this.painter.draw(job, result => { drawn = result })) frames++
+      // Take a frame for every 3 ms of drawing. The plane turns at an even
+      // pace on any display, and the worker rests between pictures.
+      if (!drawn || drawn.spent > 3 * frames) {
+        this.pending = requestAnimationFrame(refine)
+        return
+      }
+      show(new ImageData(drawn.pixels, width))
+      this.pending = 0
+      if (this.running && this.readTime && s.detailDrift) this.tick = window.setTimeout(this.drift, 8)
     }
     this.pending = requestAnimationFrame(refine)
   }
