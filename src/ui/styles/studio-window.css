@@ -187,6 +187,18 @@ small {
 :host(#designer) {
   --window-width: 990px;
 }
+/* One drawn face of 1100 by 724. A phone stretches its glass instead. */
+:host(#moonbeamz) {
+  --window-width: min(1100px, 100vw - 16px, max(760px, (100dvh - 54px) * 1100 / 724));
+  --window-height: calc(100dvh - 16px);
+  top: clamp(8px, (100dvh - 760px) / 2, 88px);
+}
+:host(#moonbeamz) #content { padding: 0; }
+@media (width < 716px) {
+  :host(#moonbeamz) section:has(#content:not([hidden])) { height: min(860px, 100dvh - 16px); }
+  :host(#moonbeamz) #content:not([hidden]) { flex: 1; display: flex; }
+  :host(#moonbeamz) ::slotted(instrument-view) { flex: 1; min-width: 0; }
+}
 /* Keep the centre of the falls visible while the operator moves the gate. */
 :host(#headworks) {
   --window-width: min(46vw, 700px);

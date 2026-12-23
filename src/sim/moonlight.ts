@@ -65,11 +65,16 @@ export function moonTone(warmth: number): Axis {
   return [1 + (far[0] - 1) * t, 1 + (far[1] - 1) * t, 1 + (far[2] - 1) * t]
 }
 
+/** Surfaces that the renderer lights in a warm color. */
+export function warmMoon(surface: Settings['moonType']) {
+  const type = planetTypes.indexOf(surface)
+  return type === 0 || type === 2 || type >= 6 && type <= 10
+}
+
 /** The color a moon reflects before that trim, from its surface. The same
  * split as common.wgsl:satelliteTint. */
 export function moonColor(s: Pick<Settings, 'moonType' | 'moonWarmth'>): Axis {
-  const type = planetTypes.indexOf(s.moonType), warm = type === 0 || type === 2 || type >= 6 && type <= 10
-  const body: Axis = warm ? [1, .65, .37] : [.53, .74, 1], tone = moonTone(s.moonWarmth)
+  const body: Axis = warmMoon(s.moonType) ? [1, .65, .37] : [.53, .74, 1], tone = moonTone(s.moonWarmth)
   return [body[0] * tone[0], body[1] * tone[1], body[2] * tone[2]]
 }
 
@@ -220,13 +225,17 @@ export function moonEntry(key: string, s: Settings): { focus: Parameter; hint?: 
 }
 
 type Program = Partial<Pick<Settings, MoonbeamKey>>
-const plain = { ...moonlight.defaults, moonShafts: 0 }
+const silver = {
+  ...moonlight.defaults, moonLight: 8, moonShafts: 130, bowMoon: 3, moonBeamWidth: .8, moonGlint: 1.6, moonBeamMist: 1.4, moonCorona: .6, moonRing: .5,
+}
 /** Trims only. None of them moves the moon or changes the water. */
 export const moonbeamPrograms = {
-  'Plain moonlight': plain,
-  'Silver shafts': { ...plain, moonShafts: 130, moonBeamWidth: 1.35, moonBeamReach: 1.4, moonGlint: 1.6, moonCorona: .4 },
-  'Through the canopy': { ...plain, moonShafts: 165, moonBeamWidth: .62, moonBeamSoftness: .55, moonBeamReach: 1.25, moonBeamMist: .6 },
-  'Mist lantern': { ...plain, moonShafts: 80, moonBeamWidth: 2.1, moonBeamSoftness: 2, moonBeamMist: 2.4, moonCorona: .9 },
-  'Ice ring': { ...plain, moonWarmth: -.35, moonRing: 1.4, moonCorona: .55 },
-  'Harvest light': { ...plain, moonWarmth: .75, moonShafts: 60, moonBeamSoftness: 1.8, moonGlint: 1.9, moonCorona: 1.1 },
+  'Silver Falls': silver,
+  'Copper Veil': { ...silver, moonWarmth: .34, moonCorona: .46, moonRing: .7 },
+  'Still Silver': {
+    ...silver, moonWarmth: -.22, moonLight: 5.2, moonShafts: 54, moonBeamWidth: 1.21, moonBeamMist: .84, moonGlint: 2.36, bowMoon: 1.18,
+  },
+  'High Spray': { ...silver, moonLight: 9.8, moonShafts: 163, moonBeamWidth: 1.16, moonBeamMist: 2.1, moonGlint: .72, bowMoon: 3.48, moonRing: .33 },
 } satisfies Record<string, Program>
+/** Every trim at rest. The brightness of the moon stays where it is. */
+export const plainMoonlight: Program = { ...moonlight.defaults, moonShafts: 0 }

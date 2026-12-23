@@ -1254,7 +1254,8 @@ export class CascadeLab extends LitElement {
       // which control stands in for a setting that is out of play.
       const { focus, hint } = instrumentEntry(field, this.editable)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
-      const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
+      const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio>('moonbeamz-studio')
+      const found = pages ? await pages.reveal(focus) : await revealSetting(view, focus)
       // The window was closed, or its editor could not load and says so.
       if (!view.isConnected || !studiosReady()) return
       if (!found) this.missed(field)
@@ -2459,7 +2460,7 @@ export class CascadeLab extends LitElement {
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
-                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' ? lab.camera : undefined}
+                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'moonbeamz' ? lab.camera : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip}

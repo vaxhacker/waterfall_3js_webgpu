@@ -105,10 +105,10 @@ test('the drawing shows the phase, eclipse and horizon of the shared sky', () =>
   const clear = m.moonState(scene({ ...program('Copper moon'), orreryShadow: 0 }), 0)
   assert.equal(face(clear).umbra, 0)
   assert.ok(clear.gain > copper.gain)
-  const { horizon, disc } = m.scene
-  near(m.discAt({ altitude: 0, azimuth: 0, radius: 5 }).y, horizon)
-  assert.ok(m.discAt({ altitude: -5, azimuth: 0, radius: 5 }).y - disc >= horizon, 'a set moon leaves the sky')
-  assert.ok(m.discAt({ altitude: 40, azimuth: 0, radius: 5 }).y < m.discAt({ altitude: 10, azimuth: 0, radius: 5 }).y)
+  for (const [own, name] of [
+    [full, 'Full moon'], [crescent, 'Waxing crescent'], [waning, 'Waning crescent'], [dark, 'New moon'], [copper, 'Partial eclipse'],
+    [state({ moonPhase: 60 }), 'Waxing gibbous'], [state({ moonPhase: -90 }), 'Last quarter'], [state({ moonY: -9 }), 'Below horizon'], [state({ moon: 0 }), 'No moon'],
+  ]) assert.equal(m.moonName(own), name)
 })
 
 test('each effect says why it cannot appear, and the drawing leaves it out', () => {
@@ -141,10 +141,45 @@ test('each effect says why it cannot appear, and the drawing leaves it out', () 
   assert.equal(m.effectState(s, own, 'bow', facing).reason, 'Turn away from the moon')
 })
 
+test('the glass projects the fan that the trims describe', () => {
+  const plan = m.glassPlan(1052, 586, false), s = { moonBeamWidth: 1, moonBeamSoftness: 1, moonBeamReach: 1, moonBeamShade: 1, moonWarmth: 0 }
+  const profile = patch => m.fanProfile({ ...s, ...patch }, plan), sum = a => a.reduce((t, v) => t + v, 0)
+  const wide = p => p.reduce((n, v) => n + (v > .2), 0), roughness = p => p.reduce((t, v, i) => t + Math.abs(v - (p[i - 1] ?? 0)), 0)
+  assert.ok(wide(profile({ moonBeamWidth: 3 })) > 1.5 * wide(profile({ moonBeamWidth: .3 })))
+  assert.ok(roughness(profile({ moonBeamSoftness: .2 })) > 1.5 * roughness(profile({ moonBeamSoftness: 3 })), 'soft edges are smoother')
+  assert.ok(sum(profile({ moonBeamShade: 0 })) > sum(profile({})), 'less shadow lets more light through')
+  for (const at of [0, .25, .7, 1]) near(m.spreadAt(m.spreadFor(at)), at, 1e-9)
+  // The diamonds slide outward with the width, and every grip stays in the glass.
+  for (const [w, h, phone] of [[1052, 586, false], [362, 632, true], [320, 420, true], [430, 700, true]]) for (const moonBeamWidth of [.3, 1, 3]) {
+    const own = m.glassPlan(w, h, phone), { beams, grips, halo } = m.glassLayout(own, { ...m.defaults, moonBeamWidth })
+    for (const [x, y] of [...beams, ...Object.values(grips), halo]) assert.ok(x > 10 && x < w - 10 && y > 10 && y < h - 10, `${w} ${x} ${y}`)
+  }
+  const spread = moonBeamWidth => m.glassLayout(plan, { ...m.defaults, moonBeamWidth }).beams
+  assert.ok(spread(3)[0][0] < spread(.3)[0][0] && spread(3)[1][0] > spread(.3)[1][0])
+  // Every setting belongs to one light, and each light starts with its level.
+  assert.deepEqual(Object.values(m.opticKeys).flat().sort(), [...m.moonbeamKeys].sort())
+  assert.equal(m.snap(.8149, .3, 3, .01), .81)
+})
+
+test('the crop puts the lip and the foot of the falls at fixed heights', () => {
+  const rig = new m.CameraRig()
+  for (const [i, { name }] of m.presets.entries()) {
+    const s = m.preset(i)
+    rig.frame(s)
+    rig.arrival = s.settle
+    rig.update(16 / 9, s.fov, 0, s)
+    const cut = m.framedFalls(rig.camera, 2.24, .3, .787)
+    for (const v of Object.values(cut)) assert.ok(Number.isFinite(v), name)
+    assert.ok(cut.width > 0 && cut.width <= 1 + 1e-9 && cut.height > 0, name)
+    assert.ok(cut.x - cut.width / 2 > -1e-9 && cut.x + cut.width / 2 < 1 + 1e-9, name)
+    assert.ok(cut.y + cut.height / 2 < 1 + 1e-6, `${name} reads below the frame`)
+  }
+})
+
 test('presets, links and modulation change only the light of the moon', () => {
   const start = m.validateSettings({ ...m.preset(5), sunHalo: 1.7, halo: .4, keyPower: 12, lampMist: .3, shafts: 60 })
   const others = [...m.instruments.suno.keys, ...m.instruments.beamz.keys, ...m.instruments.orrery.keys]
-  for (const [name, patch] of Object.entries(m.moonbeamPrograms)) {
+  for (const [name, patch] of Object.entries({ ...m.moonbeamPrograms, Plain: m.plainMoonlight })) {
     for (const key of Object.keys(patch)) assert.ok(m.moonbeamKeys.includes(key), `${name} sets ${key}`)
     const next = m.applyPatch(start, patch)
     for (const key of others) assert.deepEqual(next[key], start[key], `${name} changed ${key}`)

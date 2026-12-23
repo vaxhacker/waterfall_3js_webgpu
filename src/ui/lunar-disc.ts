@@ -1,25 +1,27 @@
 import { hostShade, type MoonState } from '../sim/moonlight'
 
-// The near side of the Moon, computed once from its geography. Longitude,
-// latitude and radius are in degrees, with north up and Crisium on the right.
-const seas = [
-  // Imbrium, Serenitatis, Tranquillitatis, Crisium, Fecunditatis, Nectaris
-  [-16, 34, 19, 1], [18, 28, 11.5, 1], [31, 8, 13.5, 1.06], [59, 17, 7, 1.05], [51, -6, 11, .84], [35, -15, 5.5, .82],
-  // Nubium, Cognitum, Humorum, Insularum, Vaporum, Sinus Medii
-  [-16, -21, 11.5, .84], [-23, -10, 6, .82], [-39, -24, 6.6, 1], [-31, 6, 8, .72], [4, 13, 5, .8], [1, 2, 4, .62],
-  // Procellarum in three parts, then Frigoris as a chain along the north
-  [-55, 17, 19, 1], [-45, -2, 16, .92], [-57, 39, 12, .86], [-37, 20, 9, .8], [-46, 30, 9, .8], [-32, 57, 6, .7], [-12, 58, 6, .66], [8, 57, 6, .66], [27, 55, 5.5, .62],
+// The near side of the Moon, computed once from its geography: dark seas as
+// tilted ellipses, craters stamped in the plane that touches the sphere, and
+// the ray systems of the young ones. Coordinates run from -1 to 1 with south
+// at the bottom, so y is down as in the picture.
+type Sea = readonly [x: number, y: number, width: number, height: number, turn: number]
+const seas: readonly Sea[] = [
+  [-.239, -.532, .302, .23, -.16], [-.29, -.45, .315, .208, .52], [-.41, -.59, .147, .114, 0], [-.56, -.316, .196, .28, -.76], [-.668, -.2, .147, .326, .33],
+  [-.72, -.092, .155, .314, -.29], [-.58, .09, .258, .126, .43], [-.41, .09, .137, .145, .34], [-.481, -.156, .199, .096, .18], [-.237, .025, .131, .152, -.34],
+  [-.29, .307, .173, .17, .57], [-.215, .396, .14, .135, 0], [-.105, .251, .055, .14, .7], [-.526, .366, .14, .131, 0], [-.64, .432, .08, .078, 0],
+  [.041, -.198, .14, .106, -.51], [.264, -.435, .2, .178, -.29], [.4, -.237, .136, .124, 0], [.515, -.115, .203, .182, -.58], [.403, -.178, .176, .152, .87],
+  [.517, .239, .119, .117, 0], [.587, .1, .073, .141, .33], [.758, .074, .117, .205, -.27], [.775, .034, .139, .103, 0], [.831, -.288, .092, .144, -.25],
+  [.363, -.724, .189, .085, .44], [.041, -.824, .263, .063, .07], [-.336, -.795, .187, .044, -.23], [-.739, .553, .044, .035, 0],
+]
+/** Position, radius, ray length and brightness: Tycho, Copernicus, Kepler... */
+const young = [
+  [-.127, .684, .024, .99, 1.08], [-.315, -.162, .028, .435, 1.35], [-.593, -.12, .012, .298, 1.21],
+  [-.7075, -.347, .012, .169, 1.18], [.537, -.654, .012, .313, .76], [.748, .431, .019, .402, .92],
 ] as const
-// Longitude, latitude, radius, depth and ray length of the named craters:
-// Tycho, Copernicus, Kepler, Aristarchus, Proclus, Langrenus, Petavius...
-const craters = [
-  [-11.4, -43.3, 1.7, 1.2, 46], [-20, 9.6, 1.8, 1.1, 17], [-38, 8.1, .8, 1, 11], [-47.5, 23.7, .9, 1.3, 9], [46.8, 16.1, .7, 1, 9],
-  [61, -8.9, 2.3, 1, 5], [60.4, -25.3, 3, .9, 0], [26.4, -11.4, 1.8, 1, 0], [24, -13.4, 1.7, .7, 0], [-14.4, -58.4, 3.9, .8, 0],
-  [-9.3, 51.6, 1.8, .5, 0], [-68.3, -5.2, 3, .4, 0], [-1.9, -9.3, 2.6, .6, 0], [-2.8, -13.4, 2, .7, 0], [-1.9, -18.2, 1.7, .8, 0],
-  [-4, 29.7, 1.4, .8, 0], [44.4, 46.7, 1.6, .8, 0], [17.4, 50.2, 1.5, .9, 0], [-39.9, -17.6, 1.9, .7, 0], [-54, -44, 3.7, .6, 0],
-  [-21.6, -49.6, 2.4, .7, 0], [14, -41.1, 2, .8, 0], [6, -33, 2.3, .7, 0], [-6, -33, 2.4, .7, 0], [30.1, 31.8, 1, .8, 0], [39, 7.2, .9, .9, 8],
+const old = [
+  [-.13, -.773, .031, 1.02, 0], [.346, .217, .031, .99, .07], [-.12, .85, .052, .78, 0], [.608, .588, .054, .93, 0],
 ] as const
-const rad = Math.PI / 180
+
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 const smooth = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a))
@@ -34,161 +36,134 @@ export function sequence(seed: number) {
   }
 }
 
-/** Smooth noise from a repeating table. The same picture on every device. */
-export function grain(seed: number) {
-  const random = sequence(seed)
-  const table = Float32Array.from({ length: 65536 }, () => random() - .5)
-  const at = (x: number, y: number) => table[(x & 255) + ((y & 255) << 8)] ?? 0
-  const one = (x: number, y: number) => {
-    const ix = Math.floor(x), iy = Math.floor(y), a = x - ix, b = y - iy
-    const u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b)
-    const top = at(ix, iy) + (at(ix + 1, iy) - at(ix, iy)) * u
-    const low = at(ix, iy + 1) + (at(ix + 1, iy + 1) - at(ix, iy + 1)) * u
-    return top + (low - top) * v
-  }
-  return (x: number, y: number, octaves = 1) => {
-    let sum = 0, scale = 1
-    for (let i = 0; i < octaves; i++) {
-      sum += one(x * scale + i * 37, y * scale + i * 91) / scale
-      scale *= 2.03
-    }
-    return sum
-  }
-}
-
-interface LunarMap { size: number; normal: Float32Array; tone: Float32Array }
+interface LunarMap { size: number, height: Float32Array, tone: Float32Array }
 let cached: LunarMap | undefined
 
 function survey(size: number): LunarMap {
-  const noise = grain(1972), random = sequence(4711)
-  const cells = size * size
-  const height = new Float32Array(cells), tone = new Float32Array(cells), mare = new Float32Array(cells)
-  const half = size / 2
-  const vector = (longitude: number, latitude: number) => [
-    Math.sin(longitude * rad) * Math.cos(latitude * rad), Math.sin(latitude * rad), Math.cos(longitude * rad) * Math.cos(latitude * rad),
-  ] as const
-  const basins = seas.map(([a, b, r, depth]) => ({ at: vector(a, b), r: r * rad, depth }))
-  for (let i = 0; i < cells; i++) {
-    const x = ((i % size) + .5) / half - 1, y = 1 - (Math.floor(i / size) + .5) / half
-    const rr = x * x + y * y
-    if (rr >= 1.02) continue
-    const z = Math.sqrt(Math.max(.0004, 1 - rr))
-    // Stereographic coordinates keep texture from bunching at the limb.
-    const u = 60 + 26 * x / (1 + z), v = 60 + 26 * y / (1 + z)
-    const coast = noise(u * .55, v * .55, 4)
-    let sea = 0
-    for (const { at, r, depth } of basins) {
-      const angle = Math.acos(clamp(x * at[0] + y * at[1] + z * at[2], -1, 1))
-      sea = Math.max(sea, depth * smooth(1.16, .84, angle / r + coast * .46))
-    }
-    mare[i] = sea
-    const rough = noise(u * 2.4, v * 2.4, 4)
-    height[i] = rough * (.021 - .017 * Math.min(1, sea)) - .012 * sea
-    tone[i] = (.7 + .2 * noise(u * .8 + 9, v * .8, 3) + .13 * rough) * (1 - .5 * Math.min(1.06, sea)) + .05 * sea * noise(u * 1.4, v * 1.4, 3)
+  const radius = (size - 4) / 2, middle = size / 2, cells = size * size
+  const height = new Float32Array(cells), tone = new Float32Array(cells), relief = new Float32Array(cells)
+  const random = sequence(23593)
+  const table = Float32Array.from({ length: 65536 }, () => random() - .5)
+  const noise = (px: number, py: number) => {
+    const i = Math.floor(px), j = Math.floor(py), p = i + (j << 8) & 65535
+    let x = px - i, y = py - j
+    x = x * x * (3 - 2 * x)
+    y = y * y * (3 - 2 * y)
+    const top = table[p]! * (1 - x) + table[p + 1 & 65535]! * x
+    return top * (1 - y) + (table[p + 256 & 65535]! * (1 - x) + table[p + 257 & 65535]! * x) * y
   }
-  // Stamp each crater in the plane that touches the sphere at its center,
-  // so it narrows by itself toward the limb.
-  const stamp = (longitude: number, latitude: number, degrees: number, depth: number, rays: number) => {
-    const c = vector(longitude, latitude), r = degrees * rad
-    const reach = Math.max(1.75 * r, rays * rad), box = Math.ceil(Math.min(1, reach) * half) + 1
-    const cx = Math.round((c[0] + 1) * half), cy = Math.round((1 - c[1]) * half)
-    const phase = random() * 9
-    const east = [c[2], 0, -c[0]] as const
-    for (let py = Math.max(0, cy - box); py < Math.min(size, cy + box); py++) {
-      for (let px = Math.max(0, cx - box); px < Math.min(size, cx + box); px++) {
-        const x = (px + .5) / half - 1, y = 1 - (py + .5) / half, rr = x * x + y * y
-        if (rr >= 1) continue
-        const z = Math.sqrt(1 - rr), i = py * size + px
-        const chord = Math.hypot(x - c[0], y - c[1], z - c[2]), d = chord / r
-        if (d < 1.75) {
-          const wall = d < 1 ? -depth * (1 - Math.max(.16, d * d)) * 1.15 : 0
-          const rim = .42 * depth * Math.exp(-((d - 1) ** 2) * 24)
-          height[i] = (height[i] ?? 0) + (wall + rim) * r * .42
-          tone[i] = (tone[i] ?? 0) * (1 + .1 * rim) + (rays ? .22 * Math.exp(-d * d * .8) : 0)
-        }
-        if (rays && d >= .9) {
-          const angle = Math.atan2(y - c[1], (x - c[0]) * east[0] + (z - c[2]) * east[2])
-          const along = chord / (rays * rad)
-          // Fine streaks of unequal length, broken up along the way.
-          const spoke = noise(40 + 13 * Math.cos(angle) + phase, 40 + 13 * Math.sin(angle), 3)
-          const broken = .55 + .9 * noise(x * 24 + phase, y * 24, 2)
-          const apron = .13 * (1 - smooth(1, 4.5, d))
-          tone[i] = (tone[i] ?? 0) + apron + smooth(.06, .5, spoke) * broken * .3 * (1 - smooth(.2, .72 + spoke * .5, along)) * smooth(1, 3, d)
-        }
+  const basins = seas.map(([x, y, w, h, turn]) => ({ x, y, w: 1 / w, h: 1 / h, cos: Math.cos(turn), sin: Math.sin(turn) }))
+  for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+    const x = (i - middle) / radius, y = (j - middle) / radius, k = j * size + i
+    if (x * x + y * y > 1.022) continue
+    const a = noise(x * 4.5, y * 4.5), b = noise(x * 11, y * 11), c = noise(x * 28, y * 28), d = noise(x * 68, y * 68)
+    const e = noise(x * 145, y * 145), f = noise(x * 290, y * 290), g = random() - .5
+    const u = x + .147 * a + .063 * b + .033 * c + .018 * d + .01 * e + .005 * f
+    const v = y + .142 * noise(x * 6 + 14, y * 6) + .069 * noise(x * 15 + 13, y * 15) + .04 * noise(x * 32 + 13, y * 32) +
+      .019 * noise(x * 74 + 6, y * 74) + .012 * f + .006 * g
+    let shore = 4
+    for (const s of basins) {
+      const mx = u - s.x, my = v - s.y
+      if (mx * mx + my * my > .16) continue
+      shore = Math.min(shore, ((mx * s.cos + my * s.sin) * s.w) ** 2 + ((my * s.cos - mx * s.sin) * s.h) ** 2)
+    }
+    const sea = smooth(1.31, .64, shore - .32 * c - .24 * d - .21 * f - .12 * g), hills = 1 - sea * .83
+    tone[k] = .913 - .346 * sea + a * .08 + noise(9 * y + 2.3 * x, 8 * x - 2 * y) * .135 + b * .112 + c * .118 + d * .068 +
+      (.086 * e + .087 * f + .1 * g) * (.98 - sea * .51)
+    height[k] = (.96 * a + .56 * b + .49 * c + .35 * d + .26 * e + .213 * f + .164 * g) * hills - .19 * sea
+    relief[k] = hills
+  }
+  const stamp = (cx: number, cy: number, r: number, power: number, fresh: number) => {
+    const out = Math.hypot(cx, cy) || .001, z = Math.sqrt(Math.max(.012, 1 - out * out)), sx = cx / out, sy = cy / out
+    const px = r * radius, x0 = cx * radius + middle, y0 = cy * radius + middle, reach = px * 1.6 + 1
+    for (let j = Math.max(0, Math.floor(y0 - reach)); j <= Math.min(size - 1, y0 + reach); j++) {
+      for (let i = Math.max(0, Math.floor(x0 - reach)); i <= Math.min(size - 1, x0 + reach); i++) {
+        const a = (i - x0) / px, b = (j - y0) / px, k = j * size + i
+        const t = Math.hypot((a * sx + b * sy) / z, a * sy - b * sx) + noise(i * .173, j * .173) * .093
+        if (t > 1.6) continue
+        const taper = smooth(1.48, 1, t), inside = smooth(1, .66, t)
+        const wall = -inside * .45 + .36 * Math.exp(-((t - .96) ** 2) / .025) + (px > 4 ? .24 * smooth(.23, .031, t) : 0)
+        height[k] = height[k]! * (1 - inside * power * .38) + wall * power * Math.min(2.1, .32 * px)
+        tone[k]! += (taper * .09 - inside * .18) * power + fresh * (.177 * taper + .23 * smooth(.33, .03, t))
       }
     }
   }
-  for (let i = 0; i < 2300; i++) {
-    const longitude = (random() * 2 - 1) * 88, latitude = Math.asin(random() * 1.96 - .98) / rad
-    const p = vector(longitude, latitude)
-    const cell = Math.round((1 - p[1]) * half) * size + Math.round((p[0] + 1) * half)
-    const smoothSea = (mare[cell] ?? 0) > .35
+  for (let i = 0; i < 15800; i++) {
+    const a = random() * 6.283, d = Math.sqrt(1 - random() ** 2), x = d * Math.cos(a), y = d * Math.sin(a)
+    const r = .00165 / (random() + .003) ** .57
     // Lava buried most of the older craters in the seas.
-    if (smoothSea && random() > .16) continue
-    stamp(longitude, latitude, .34 + random() ** 7 * (smoothSea ? .9 : 3), .5 + random() * .6, 0)
+    if (random() > relief[Math.round(x * radius + middle) + Math.round(y * radius + middle) * size]! + .011) continue
+    stamp(x, y, r, .31 + random() * .68, random() * .25)
   }
-  for (const [longitude, latitude, size, depth, rays] of craters) stamp(longitude, latitude, size, depth, rays)
-  const normal = new Float32Array(cells * 3)
-  for (let i = 0; i < cells; i++) {
-    const x = ((i % size) + .5) / half - 1, y = 1 - (Math.floor(i / size) + .5) / half, rr = x * x + y * y
-    if (rr >= 1.02) continue
-    const z = Math.sqrt(Math.max(.0004, 1 - rr)), h = height[i] ?? 0
-    // Foreshortened slopes would explode at the limb. Fade them there.
-    const relief = half * .9 * smooth(0, .32, z)
-    const dx = ((height[i + 1] ?? h) - (height[i - 1] ?? h)) * .5 * relief
-    const dy = ((height[i - size] ?? h) - (height[i + size] ?? h)) * .5 * relief
-    const nx = x - dx, ny = y - dy, scale = 1 / Math.hypot(nx, ny, z)
-    normal[i * 3] = nx * scale
-    normal[i * 3 + 1] = ny * scale
-    normal[i * 3 + 2] = z * scale
+  for (const [x, y, r, reach, bright] of young) {
+    const spokes = new Float32Array(512)
+    for (let i = 0; i < 72; i++) {
+      const at = Math.floor(random() * 512), power = random() ** 1.5, width = random() * 4 + .54
+      for (let l = -13; l <= 13; l++) spokes[at + l + 512 & 511]! += Math.exp(-l * l / width / width) * power
+    }
+    for (let j = 0; j < size; j++) for (let i = 0; i < size; i++) {
+      const dx = (i - middle) / radius - x, dy = (j - middle) / radius - y, d = Math.sqrt(dx * dx + dy * dy)
+      if (d > reach * 1.75) continue
+      const t = Math.atan2(dy, dx) * 81.487 + 256 + noise(i * .13, j * .13) * 1.54 + noise(i * .055, j * .055) * 2.54
+      const f = Math.floor(t), m = t - f, edge = spokes[f & 511]! * (1 - m) + spokes[f + 1 & 511]! * m
+      tone[j * size + i]! += bright * (.158 * Math.exp(-d / r / 2.8) + .257 * edge * Math.exp(-d / reach * 2.54)) *
+        (1 + noise(i * .23, j * .23) + noise(i * .05, j * .05) * .65)
+    }
+    stamp(x, y, r, 1.16, 1)
   }
-  return { size, normal, tone }
+  for (const [x, y, r, power, fresh] of old) stamp(x, y, r, power, fresh)
+  return { size, height, tone }
+}
+
+const detail = 684
+/** The survey takes a quarter of a second, once. Ask before painting and do
+ * it after the window has opened. */
+export const discSurveyed = () => !!cached
+export function surveyDisc(): LunarMap {
+  cached ??= survey(detail)
+  return cached
 }
 
 export type Tint = readonly [number, number, number]
 type Lit = Pick<MoonState, 'sun' | 'shadow' | 'star' | 'radius'>
 
-/** Average light on a coarse grid of the painted disc. The pictures use the
- * same two functions, so a test can compare the drawing with the model. */
-export function discLight(state: Lit, x: number, y: number) {
+/** Sunlight and the host's shadow at a point of the disc, right and up. The
+ * painting uses it for every pixel, so a test can compare the drawing with
+ * the model. */
+export function discLight(state: Lit, x: number, y: number, relief = 0) {
   const z = Math.sqrt(Math.max(0, 1 - x * x - y * y))
   const incidence = x * state.sun[0] + y * state.sun[1] + z * state.sun[2]
-  return { sunlit: smooth(-.02, .09, incidence), umbra: hostShade(state, x, y) }
+  return { sunlit: smooth(-.05, .08, incidence + .049 * relief), umbra: hostShade(state, x, y) }
 }
 
-const limb = 520
 /** Paint the disc at its full resolution. The caller scales the canvas. */
-export function paintDisc(canvas: HTMLCanvasElement, state: Lit, tint: Tint) {
-  cached ??= survey(limb)
-  const { size, normal, tone } = cached
-  canvas.width = canvas.height = size
+export function paintDisc(canvas: HTMLCanvasElement, state: Lit, tint: Tint = [1, 1, 1]) {
+  const { size, height, tone } = surveyDisc()
   const c = canvas.getContext('2d')
   if (!c) return
+  canvas.width = canvas.height = size
   const image = c.createImageData(size, size), { data } = image
-  const [lx, ly, lz] = state.sun
-  const half = size / 2
-  for (let i = 0; i < size * size; i++) {
-    const x = ((i % size) + .5) / half - 1, y = 1 - (Math.floor(i / size) + .5) / half
-    const r = Math.sqrt(x * x + y * y)
-    if (r > 1) continue
-    const { sunlit, umbra } = discLight(state, x, y)
-    const nx = normal[i * 3] ?? 0, ny = normal[i * 3 + 1] ?? 0, nz = normal[i * 3 + 2] ?? 1
+  const [lx, up, lz] = state.sun, ly = -up
+  const radius = (size - 4) / 2, middle = size / 2, bend = .89
+  for (let j = 1; j < size - 1; j++) for (let i = 1; i < size - 1; i++) {
+    const x = (i - middle) / radius, y = (j - middle) / radius, q = x * x + y * y
+    if (q > 1.008) continue
+    const k = j * size + i, z = Math.sqrt(Math.max(.00001, 1 - q)), h = height[k]!, albedo = tone[k]!
+    const a = height[k - 1]! - height[k + 1]!, b = height[k - size]! - height[k + size]!, slope = x * a + y * b
+    const nx = x + bend * (a - slope * x), ny = y + bend * (b - slope * y), nz = z * (1 - bend * slope)
+    const { sunlit, umbra } = discLight(state, x, -y, h)
+    const face = Math.max(0, (lx * nx + ly * ny + lz * nz) / Math.sqrt(nx * nx + ny * ny + nz * nz))
     // Lunar soil returns light toward its source, so a full moon stays
     // bright to the limb and relief stands out along the terminator.
-    const mu = Math.max(0, nx * lx + ny * ly + nz * lz)
-    const flat = Math.max(0, lz)
-    const light = sunlit * (mu / (mu + .34 * Math.max(.12, nz))) * (1.24 + .1 * flat)
-    const albedo = tone[i] ?? 0
-    const direct = albedo * light * (1 - umbra)
+    const scatter = .58 * (2 * face / (face + nz + .047)) ** .7 + .42 * face ** .53
+    const v = albedo * sunlit * (.078 + scatter * .922) * 246
+    const dark = 1 - smooth(0, .27, lx * x + ly * y + lz * z), earth = dark * (albedo - .6)
     // Sunlight bent through the host's air fills the umbra with copper.
-    const copper = albedo * sunlit * umbra * (.32 + .24 * (r * r))
-    const earthshine = albedo * .05 * (1 - .4 * r)
-    const cover = Math.round(255 * clamp((1 - r) * half))
-    const j = i * 4
-    data[j] = 255 * clamp(direct * tint[0] + copper * 1.32 + earthshine * .62) ** .86
-    data[j + 1] = 255 * clamp(direct * tint[1] + copper * .47 + earthshine * .82) ** .86
-    data[j + 2] = 255 * clamp(direct * tint[2] + copper * .23 + earthshine * 1.25) ** .86
-    data[j + 3] = cover
+    const deep = umbra * umbra
+    data[k * 4] = (9 + v * .997 * tint[0] + earth * 22) * (1 - .28 * umbra - .3 * deep) + 15 * umbra
+    data[k * 4 + 1] = (15 + v * tint[1] + earth * 30) * (1 - .62 * umbra - .22 * deep) + 6 * umbra
+    data[k * 4 + 2] = (26 + v * .987 * tint[2] + earth * 41) * (1 - .72 * umbra - .2 * deep) + 8 * umbra
+    data[k * 4 + 3] = clamp((1 - q) * radius * .54 + .54) * 255
   }
   c.putImageData(image, 0, 0)
 }

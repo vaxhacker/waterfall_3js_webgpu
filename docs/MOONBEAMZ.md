@@ -2,17 +2,29 @@
 
 Moonbeamz shapes the light of the moon. Open **Apps → Moonbeamz**, or search for a setting such as **Moonbow** or **Moon beams**.
 
-[Orrery](STUDIO-MAP.md) places the moon and sets its size, phase and eclipses. Moonbeamz reads that moon and never moves it. If the picture says **No moon** or **Below horizon**, the link beside those words opens the control that brings it back.
+[Orrery](STUDIO-MAP.md) places the moon and sets its size, phase and eclipses. Moonbeamz reads that moon and never moves it.
 
-![Moonbeamz over a full moon: the observation window, telemetry, effect lamps and two banks of dials](studio/moonbeamz.webp)
+![Moonbeamz: the live falls under an enlarged moon, a fan of beams with two amber grips, and an ivory strip with the meter, the trim wheel and the Detail key](studio/moonbeamz.webp)
+
+The glass shows the running scene. The moon above the lip of the falls is an enlarged drawing in the phase, tilt and shadow of the scene’s own moon. The beams, glow and halo around it are projected at the same enlarged size. The water, mist, moonbow and glint are the picture itself.
 
 ## Try it
 
 1. Load [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq). The pale bow is already lit by the moon.
-2. In **Apps → Orrery → Moon**, move the moon into view.
-3. In Moonbeamz, choose **Through the canopy**. Drag **Moon beams** in the picture, then **Moonlit mist**.
+2. Open Moonbeamz and press the preset name on the glass. Choose **Silver Falls**.
+3. Drag either amber diamond. Up is stronger, outward is wider.
+4. Press a diamond, or **Detail**, for the edge, reach and shadow of the beams.
 
-Every grip in the picture has a dial below it. Focus a grip and use the arrow keys for small steps.
+## Use it
+
+- **Grips.** Drag **Moonlight**, **Mist**, **Moonbow** or **Glint** upward for more. Drag Moonlight sideways for its glow. The large moon is a grip as well. Hold Shift for fine movement.
+- **Keys.** Press a grip and the strip below shows its settings. Drag a key, turn the wheel, use the arrow keys or press the digits to type.
+- **Back.** Press the same grip, clear glass, **Back** or Escape.
+- **Map.** Connect LFO **A** to **D** or the sidechain (**SC**) to the setting on the meter. Drag a connected key for its amount. Press it once to see the amount and again to disconnect. **LFO** opens that oscillator and **Pin** keeps the control in your favorites.
+- **Presets.** The four prints show the current scene in each setting. **Session** holds one set of your own until you reload. **Plain** returns every trim to rest.
+- **Orrery.** The readout at the top right is the moon of the scene. Press it for the figures. Each one opens the control that sets it.
+
+An amber line on the glass says when an effect cannot appear in the scene, and why.
 
 ## Controls
 
@@ -28,12 +40,12 @@ Every grip in the picture has a dial below it. Focus a grip and use the arrow ke
 | Moonlit mist | How strongly the cloud of spray around the falls catches the beams. |
 | Beam width | A few broad shafts or many narrow ones. |
 | Beam softness | The blur between a shaft and the dark gap beside it. |
-| Reach | How far the shafts carry across the picture. |
-| Shadow depth | How much ridges, trees and falling water block them. |
+| Beam reach | How far the shafts carry across the picture. |
+| Beam shadow | How much ridges, trees and falling water block them. |
 
-The lamps under the picture say whether each effect reaches the scene. An amber lamp has a value but cannot appear, and names the reason. Press a lamp to go to its dial.
+The strip uses short names: **Tone**, **Glow**, **Halo** (lunar ring), **Spread** (width), **Edge** (softness), **Reach** and **Shadow**.
 
-Moon phase and an eclipse are different things. A phase is the angle of the sunlight. In an eclipse the disc is fully lit from the front and the host's shadow crosses it, with a copper umbra and a soft penumbra. The picture draws both from the same figures as the renderer. It is a diagram: sizes and spacing are not to scale, and it shows the moonbow in the same view as the moon.
+Moon phase and an eclipse are different things. A phase is the angle of the sunlight. In an eclipse the disc is fully lit from the front and the host’s shadow crosses it, with a copper umbra and a soft penumbra. The enlarged disc shows both from the same figures as the renderer. Its geography is always that of our own Moon, whatever surface Orrery uses.
 
 ## Which app owns what
 

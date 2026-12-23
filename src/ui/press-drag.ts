@@ -36,15 +36,18 @@ export class PressDrag {
     const { grab } = this
     if (grab?.id !== event.pointerId) return
     const dx = event.clientX - grab.x, dy = event.clientY - grab.y
+    let scale = event.shiftKey ? .12 : 1
     if (!grab.moved) {
-      if (Math.hypot(dx, dy) < grab.slack) return
+      // Only the part past the slack counts, so the value starts from where
+      // it is, and a quick flick on a slow page still arrives.
+      const distance = Math.hypot(dx, dy)
+      if (distance < grab.slack) return
+      scale *= 1 - grab.slack / distance
       grab.moved = true
       grab.gesture.begin?.()
-    } else {
-      const fine = event.shiftKey ? .12 : 1
-      grab.across += dx * fine
-      grab.down += dy * fine
     }
+    grab.across += dx * scale
+    grab.down += dy * scale
     grab.x = event.clientX
     grab.y = event.clientY
     grab.gesture.move(grab.across, grab.down)
