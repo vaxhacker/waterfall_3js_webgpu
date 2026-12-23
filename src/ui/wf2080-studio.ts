@@ -64,7 +64,7 @@ export class Wf2080Studio extends InstrumentPanel {
   /** Pressed while the app's sound was off: lit until it runs. */
   private declare waking: boolean
   private wakeTimer = 0
-  private wokenAt = -Infinity
+  private startedAt = -Infinity
   private volume = usual
   private readonly fit = new ResizeObserver(([entry]) => {
     if (entry?.contentRect.width) this.phone = entry.contentRect.width < 560
@@ -143,9 +143,10 @@ export class Wf2080Studio extends InstrumentPanel {
     this.choose('audioWf2080Sound')
     if (on && Math.round(s.audioWf2080Sound) === index) {
       // The second half of a double click must not stop what the first began.
-      if (performance.now() - this.wokenAt > 600) this.tune({ audioWf2080: 0 })
+      if (performance.now() - this.startedAt > 600) this.tune({ audioWf2080: 0 })
       return
     }
+    this.startedAt = performance.now()
     this.tune({
       audioWf2080Sound: index,
       ...(s.audioWf2080 ? {} : { audioWf2080: this.volume }),
@@ -158,7 +159,6 @@ export class Wf2080Studio extends InstrumentPanel {
     })
     if (this.running || this.waking) return
     this.waking = true
-    this.wokenAt = performance.now()
     clearTimeout(this.wakeTimer)
     this.wakeTimer = window.setTimeout(() => { this.waking = false }, 2000)
     emit(this, 'wake-voice', 'Wf2080')

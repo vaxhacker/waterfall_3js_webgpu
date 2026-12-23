@@ -101,16 +101,17 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
   function arrange(quick: boolean) {
     for (let tone = 0; tone < 4; tone++) {
       const t = frame.tones[tone]!, wanted = t.level > 0 ? notes[tone]! : []
-      const wave = waves[t.wave]
+      const wave = waves[t.wave], partner = tone ? undefined : waves[frame.tones[1]!.wave]
       for (const v of voices) {
         if (v.tone !== tone || !v.held || wanted.includes(v.pitch)) continue
         v.held = false
         v.release = quick ? Math.min(0.7, t.release) : 0
       }
-      if (!wave) continue
+      // Drone may hold this note for good, so it starts with its ring or waits.
+      if (!wave || (!tone && frame.ring > 0 && !partner)) continue
       wanted.forEach((pitch, order) => {
         if (voices.some(v => v.tone === tone && v.held && v.pitch === pitch)) return
-        voices.push(voice(tone, pitch, wave, tone ? undefined : waves[frame.tones[1]!.wave], order, quick ? Math.min(frame.entry, t.attack) : 0))
+        voices.push(voice(tone, pitch, wave, partner, order, quick ? Math.min(frame.entry, t.attack) : 0))
       })
     }
     // Long releases under short chords pile up. Hurry the oldest along so

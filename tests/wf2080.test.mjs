@@ -17,7 +17,7 @@ const base = { ...m.wf2080.defaults, audioWf2080: 100, audioRoot: 110 }
 const compute = new Function(`return ${m.computeWave.toString()}`)()
 const waves = m.waveNames.map((_, i) => compute(i, m.loopRate))
 
-function processor() {
+function processor(order = waves.keys()) {
   let Module
   const scope = {
     sampleRate: rate, currentTime: 0, registerProcessor: (_, made) => { Module = made },
@@ -27,9 +27,10 @@ function processor() {
   run(scope)
   const node = new Module({ processorOptions: { sourceRate: m.loopRate } })
   const send = data => node.port.onmessage({ data })
-  for (const [wave, zones] of waves.entries()) send({ wave, zones })
+  const load = wave => send({ wave, zones: waves[wave] })
+  for (const wave of order) load(wave)
   return {
-    send,
+    send, load,
     set(s, bar = 0) {
       const sound = m.soundOf(s)
       send({ sound: m.wfSounds.indexOf(sound), frame: m.wfFrame(sound, s), notes: m.wfNotes(sound, s, bar) })
@@ -81,6 +82,24 @@ test('Strings are heard within half a second, and changing sounds never clicks o
   p.send('rest')
   p.play(3)
   assert.equal(rms(p.play(0.5).l), 0)
+})
+
+test('Drone keeps its ring when the loops arrive one at a time', () => {
+  const s = { ...base, audioWf2080Sound: 0 }, [first, ring] = m.wfSounds[0].layers.map(m.waveOf)
+  const take = drop => {
+    const p = processor([])
+    p.set(s)
+    p.load(first)
+    p.play(0.2)
+    p.load(ring)
+    // Only the first layer, with or without the ring in its frame.
+    const frame = m.wfFrame(m.wfSounds[0], s)
+    frame.tones.forEach((tone, i) => { if (i) tone.level = 0 })
+    p.send({ sound: 0, frame: drop ? { ...frame, ring: 0 } : frame, notes: m.wfNotes(m.wfSounds[0], s, 0) })
+    return p.play(3).l
+  }
+  const rung = take(false), plain = take(true)
+  assert.ok(rms(rung.map((v, i) => v - plain[i])) > rms(plain) * 0.1)
 })
 
 test('every setting changes the sound', () => {
