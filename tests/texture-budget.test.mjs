@@ -176,8 +176,8 @@ test('the 512 atlas shares one completion fence and stays on the starter mips un
   gpu.queue.copyExternalImageToTexture = (_source, dest) => uploaded.push(dest.origin[2])
   const browser = {
     window: { setTimeout },
-    Image: class { async decode() {} },
-    createImageBitmap: async (_image, options) => ({
+    fetch: async () => ({ blob: async () => ({}) }),
+    createImageBitmap: async (_file, options) => ({
       width: options.resizeWidth ?? 1536, height: options.resizeHeight ?? 1024, close() {},
     }),
   }
@@ -208,6 +208,113 @@ test('the 512 atlas shares one completion fence and stays on the starter mips un
     assert.equal(stream.detailed, true)
     assert.notEqual(stream.view, starter)
     assert.deepEqual(redraw, [4095])
+  } finally {
+    stream.stop()
+    texture.destroy()
+  }
+})
+
+// Stand in for the browser while one stream loads. Every bitmap must be closed.
+function pictures(t, size, load = async () => {}) {
+  const open = new Set(), sources = []
+  const browser = {
+    window: { setTimeout, clearTimeout },
+    Image: class { async decode() {} },
+    fetch: async (src, options) => {
+      await load(src, options)
+      return { blob: async () => new Blob([src]) }
+    },
+    createImageBitmap: async (source, options) => {
+      sources.push(source)
+      const image = { width: options.resizeWidth ?? size[0], height: options.resizeHeight ?? size[1], close: () => open.delete(image) }
+      open.add(image)
+      return image
+    },
+  }
+  for (const [name, value] of Object.entries(browser)) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, name, previous)
+      else delete globalThis[name]
+    })
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+  }
+  return { open, sources }
+}
+
+test('every texture is decoded from its file, never from an <img> on the page thread', async t => {
+  const { open, sources } = pictures(t, [1536, 1536])
+  const gpu = deviceForAudit()
+  gpu.queue.onSubmittedWorkDone = async () => {}
+  gpu.queue.copyExternalImageToTexture = () => {}
+  const texture = m.atlas(gpu, 1024)
+  const stream = new m.MaterialStream(gpu, texture, () => {})
+  try {
+    await stream.prepare()
+    stream.request({ ...m.defaults, backdrop: m.horizons[9] })
+    await stream.settle(new AbortController().signal)
+    assert.equal(stream.detailed, true)
+    assert.ok(stream.galaxyView)
+    assert.ok(sources.length > 13)
+    assert.ok(sources.every((source) => source instanceof Blob))
+    assert.equal(open.size, 0)
+  } finally {
+    stream.stop()
+    texture.destroy()
+  }
+})
+
+test('the Milky Way is copied in strips and appears only when all of it has arrived', async t => {
+  const { open } = pictures(t, [8192, 4096])
+  const gpu = deviceForAudit()
+  const strips = []
+  gpu.queue.copyExternalImageToTexture = (source, dest, size) => {
+    if (size[0] === 8192) strips.push([source.origin?.[1] ?? 0, dest.origin?.[1] ?? 0, size[1]])
+  }
+  const texture = m.atlas(gpu, 512)
+  const stream = new m.MaterialStream(gpu, texture, () => {})
+  gpu.queue.onSubmittedWorkDone = async () => {
+    if (strips.length) assert.equal(stream.galaxyView, undefined)
+  }
+  try {
+    stream.request({ ...m.defaults, backdrop: m.horizons[9] })
+    await stream.settle(new AbortController().signal)
+    assert.equal(strips.length, 16)
+    let row = 0
+    for (const [from, to, rows] of strips) {
+      assert.deepEqual([from, to], [row, row])
+      row += rows
+    }
+    assert.equal(row, 4096)
+    assert.ok(stream.galaxyView)
+    assert.equal(open.size, 0)
+  } finally {
+    stream.stop()
+    texture.destroy()
+  }
+})
+
+test('a texture that takes fifteen seconds is tried once more, then given up', async t => {
+  const warnings = t.mock.method(console, 'warn', () => {})
+  const loads = []
+  pictures(t, [512, 512], async (src, { signal }) => {
+    loads.push(src)
+    signal.throwIfAborted()
+  })
+  const gpu = deviceForAudit()
+  gpu.queue.onSubmittedWorkDone = async () => {}
+  gpu.queue.copyExternalImageToTexture = () => {}
+  const texture = m.atlas(gpu, 512)
+  const stream = new m.MaterialStream(gpu, texture, () => {})
+  try {
+    await stream.prepare()
+    loads.length = 0
+    const limits = t.mock.method(AbortSignal, 'timeout', () => AbortSignal.abort(new DOMException('Too slow', 'TimeoutError')))
+    await stream.settle(new AbortController().signal)
+    assert.equal(loads.length, 24, 'twelve layers, twice each')
+    assert.deepEqual(new Set(limits.mock.calls.map((call) => call.arguments[0])), new Set([15_000]))
+    assert.equal(warnings.mock.callCount(), 24)
+    assert.equal(stream.mask, 0)
   } finally {
     stream.stop()
     texture.destroy()

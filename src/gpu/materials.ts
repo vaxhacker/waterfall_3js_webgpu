@@ -44,34 +44,28 @@ export function streamedMaps(maps: GPUTexture) {
 }
 
 async function decode(src: string, side = 0) {
-  const image = new Image()
-  image.decoding = 'async'
-  image.src = src
-  const limit = window.setTimeout(() => {
-    image.removeAttribute('src')
-  }, 15000)
+  // Browsers decode a file off the page thread. createImageBitmap(<img>)
+  // decodes a second time on that thread, which stops the page.
+  const file = await (await fetch(src, { priority: 'low', signal: AbortSignal.timeout(15_000) })).blob()
+  const image = await createImageBitmap(file, { premultiplyAlpha: 'none' })
+  if (!side || (image.width === side && image.height === side)) return image
   try {
-    await image.decode()
+    const bitmap = await createImageBitmap(file, {
+      premultiplyAlpha: 'none', resizeHeight: side, resizeWidth: side, resizeQuality: 'high',
+    })
+    if (bitmap.width === side && bitmap.height === side) return bitmap
+    // Some browsers accept resize options without applying them. Copying a
+    // smaller rectangle of that bitmap would crop the texture at the corner.
+    bitmap.close()
+    const small = document.createElement('canvas')
+    small.width = small.height = side
+    const ctx = small.getContext('2d')
+    if (!ctx) throw Error('Cannot resize material')
+    ctx.drawImage(image, 0, 0, side, side)
+    return await createImageBitmap(small, { premultiplyAlpha: 'none' })
   } finally {
-    clearTimeout(limit)
+    image.close()
   }
-  const resize = side > 0 && (image.naturalHeight !== side || image.naturalWidth !== side)
-  const bitmap = await createImageBitmap(image, {
-    premultiplyAlpha: 'none',
-    ...(resize
-      ? { resizeHeight: side, resizeWidth: side, resizeQuality: 'high' }
-      : {}),
-  })
-  if (!resize || (bitmap.width === side && bitmap.height === side)) return bitmap
-  // Some browsers accept resize options without applying them. Copying a
-  // smaller rectangle of that bitmap would crop the texture at the corner.
-  bitmap.close()
-  const small = document.createElement('canvas')
-  small.width = small.height = side
-  const ctx = small.getContext('2d')
-  if (!ctx) throw Error('Cannot resize material')
-  ctx.drawImage(image, 0, 0, side, side)
-  return createImageBitmap(small, { premultiplyAlpha: 'none' })
 }
 
 // Downsample on the GPU. Each invocation covers four adjacent texels.
@@ -217,10 +211,15 @@ export class MaterialStream {
             GPUTextureUsage.RENDER_ATTACHMENT,
         })
         this.panorama = texture
-        this.device.queue.copyExternalImageToTexture({ source: image }, { texture }, [
-          image.width,
-          image.height,
-        ])
+        // Copying the whole sheet at once stops the page for a tenth of a second.
+        const rows = image.height / 16
+        for (let y = 0; y < image.height; y += rows) {
+          this.device.queue.copyExternalImageToTexture(
+            { source: image, origin: [0, y] }, { texture, origin: [0, y] }, [image.width, rows],
+          )
+          await this.device.queue.onSubmittedWorkDone()
+          if (this.stopped) return
+        }
         this.mipmaps(0, 1, 0, texture)
         this.galaxyView = texture.createView()
         this.redraw()
