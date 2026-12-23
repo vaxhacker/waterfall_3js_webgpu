@@ -1246,8 +1246,8 @@ test('every palette is complete and scene transitions take the short hue path', 
     assert.equal(settings.theme, theme)
     validateSettings(settings)
   }
-  const mid = morph({ ...s, accentHue: 355 }, { ...s, accentHue: 5 }, 0.5, false)
-  close(mid.accentHue, 0)
+  const mid = morph({ ...s, skipHue: 355 }, { ...s, skipHue: 5 }, 0.5, false)
+  close(mid.skipHue, 0)
 })
 test('all pour recipes follow gravity and pulse timing across pause and release', () => {
   assert.equal(Object.keys(pourRecipes).length, nozzles.length)
