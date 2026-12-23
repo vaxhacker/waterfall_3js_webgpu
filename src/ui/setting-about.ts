@@ -8,10 +8,11 @@ import { emit, SettingsPanel, type Field, type FlowSlider } from './fields'
 import { icon } from './icons'
 import { displayValue } from './parameter-help'
 import { lfoColors } from './parameter-routes'
-import { inspectorPath } from './paths'
+import { appPath, inspectorPath } from './paths'
 import { besideSetting, movedBy, moversOf, shortLabel, type Mover } from './setting-facts'
+import { jumpTo } from './setting-place'
 import type { SettingChange } from './setting-row'
-import './control-path'
+import './setting-jump'
 import './tag-chips'
 import styles from './styles/setting-about.css'
 
@@ -25,8 +26,7 @@ const nearby = 6
  * @fires reset-setting the field
  * @fires choose-setting another field
  * @fires pick-tag a tag
- * @fires open-macros a macro that moves this setting
- * @fires open-section and the open events of control-path
+ * @fires the open events of setting-jump
  */
 export class SettingAbout extends SettingsPanel {
   static override properties: PropertyDeclarations = {
@@ -68,7 +68,7 @@ export class SettingAbout extends SettingsPanel {
     emit(this, 'reset-setting', this.field)
   }
   private edit(mover: Mover) {
-    if (mover.kind === 'macro') emit(this, 'open-macros', mover.key)
+    if (mover.kind === 'macro') jumpTo(this, mover.key)
     else void this.renderRoot.querySelector<FlowSlider>('flow-slider')?.openAmount(mover.bit)
   }
   private mover(mover: Mover) {
@@ -88,8 +88,9 @@ export class SettingAbout extends SettingsPanel {
   protected override render() {
     const { field, base, origin, tags, change, label } = this
     const movers = moversOf(base, field)
-    return html`<control-path link .field=${field} .path=${inspectorPath(field, base.riverLinked)}></control-path>
+    return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked))}</small>
       <header><h3 tabindex="-1">${label}</h3>${isChoice(field) || isSwitch(field) ? nothing : this.pin(field, label)}</header>
+      <setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>
       <p>${advice[field]}</p>
       ${this.editor()}
       <dl><dt>This scene</dt><dd>${displayValue(field, origin[field])}</dd>

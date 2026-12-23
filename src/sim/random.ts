@@ -52,6 +52,7 @@ import { glassDefaults, glassKeys } from './lens-profiles'
 import { closeFocus } from './close-focus'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
+import { treeRoots } from './tree-roots'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -410,6 +411,7 @@ export const lockGroups = {
   ],
   Plants: [
     ...keys(evergreen.defaults),
+    ...keys(treeRoots.defaults),
     ...keys(orbits.defaults),
     ...keys(industrial.defaults),
     ...keys(webWorld.defaults),
@@ -621,6 +623,7 @@ export const lockGroups = {
     'desktopOpen',
     'desktopShade',
     'lettering',
+    'macroLook',
     ...tips,
   ],
 } satisfies Record<string, (keyof Settings)[]>
@@ -899,6 +902,7 @@ const fixed = new Set<keyof Settings>([
   // Keep the seeded draw order for older scenes. Altar and glow still roll.
   ...keys(altarDefaults),
   ...keys(relics.defaults),
+  ...keys(treeRoots.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,

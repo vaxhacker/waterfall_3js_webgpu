@@ -27,6 +27,7 @@ import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import growthShader from './growth.wgsl'
 import hempShader from './hemp.wgsl'
+import treeRootShader from './tree-roots.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
 import rainbowShader from './rainbow.wgsl'
@@ -166,7 +167,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     new ShaderSource(device, label, common, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const landscape = [
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, treeRootShader, shiftShader,
     ],
     env = shader('Landscape', ...landscape),
     cascade = [
@@ -385,6 +386,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       vertex: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'hempSun', buffers: [geo] },
       fragment: { module: env.module('hempSun', 'fanCutout'), entryPoint: 'fanCutout', targets: [] },
     }),
+    treeShadow: (): GPURenderPipelineDescriptor => ({
+      ...shadowDescriptor(false),
+      label: 'Tree root sun shadow',
+      vertex: { module: env.module('treeSun'), entryPoint: 'treeSun', buffers: [geo] },
+    }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
     rayLight: () => descriptor(surface, 'rayVS', 'rayFS', { transparent: true, extra: rays }),
@@ -487,6 +493,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get hempShadow() {
       return effect('hempShadow')
+    },
+    get treeShadow() {
+      return effect('treeShadow')
     },
     get scanShadow() {
       return effect('scanShadow')

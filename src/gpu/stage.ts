@@ -228,6 +228,7 @@ export class Stage {
       aa: film.plan.samples === 1 && active.aa,
     })
   }
+  /** Return whether a visible renderer needs another frame to finish its trees. */
   draw(
     destination: GPUTexture,
     settings: Settings,
@@ -237,7 +238,7 @@ export class Stage {
     budgetScale = 1,
     display?: DisplayPass,
     film?: Exposure,
-  ) {
+  ): boolean {
     const output = display?.image ?? destination
     const renderer = this.renderer!
     const format = film ? 'rgba8unorm' : output.format
@@ -287,7 +288,7 @@ export class Stage {
           : undefined
         renderer.render(output, camera, sim, settings, steps, undefined, format, undefined, display,
           image ? { source: false, coverage: frame.coverage, progress: frame.progress, image } : undefined)
-        return
+        return renderer.growing || (!!image && next.renderer!.growing)
       }
       this.image ??= renderer.compositeTarget(output.width, output.height, scale, !!film)
       const matching = frame.mode === 'Match'
@@ -331,17 +332,9 @@ export class Stage {
           display,
         )
       }
-    } else
-      renderer.render(
-        output,
-        camera,
-        sim,
-        settings,
-        steps,
-        undefined,
-        format,
-        this.effect,
-        display,
-      )
+      return renderer.growing || next.renderer!.growing
+    }
+    renderer.render(output, camera, sim, settings, steps, undefined, format, this.effect, display)
+    return renderer.growing
   }
 }

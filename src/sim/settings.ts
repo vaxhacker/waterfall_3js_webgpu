@@ -32,6 +32,7 @@ import { drawing } from './drawing'
 import { neon } from './neon'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
+import { treeRoots } from './tree-roots'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -41,6 +42,7 @@ import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { emptyLibrary, type MacroLibrary } from './macro-library'
 import { sceneMasters, type SceneMacro } from './macro-dials'
+import type { MacroLook } from './macro-look'
 import { growth } from './growth'
 import { wetPatterns } from './wet-patterns'
 import { stability } from './stability'
@@ -171,6 +173,7 @@ export const motionDefaults = {
   ...neon.defaults,
   ...syrup.defaults,
   ...evergreen.defaults,
+  ...treeRoots.defaults,
   ...airjet.defaults,
   ...orbits.defaults,
   ...checker.defaults,
@@ -188,6 +191,7 @@ export const motionDefaults = {
   effectChains: emptyChains,
   macroMap: [],
   macroLibrary: emptyLibrary,
+  macroLook: undefined,
   ...whitewater.defaults,
   ...nappe.defaults,
   ...rockSpray.defaults,
@@ -621,6 +625,7 @@ export const controls = {
   ...neon.controls,
   ...syrup.controls,
   ...evergreen.controls,
+  ...treeRoots.controls,
   ...airjet.controls,
   ...orbits.controls,
   ...checker.controls,
@@ -1046,6 +1051,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     effectChains: EffectChains
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
+    macroLook: MacroLook | undefined
     lfoClock: LfoClock
     mushroom: (typeof mushrooms)[number]
     routeAmounts: Partial<Record<Parameter, Partial<Record<number, number>>>>

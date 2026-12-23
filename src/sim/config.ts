@@ -12,6 +12,7 @@ import { inheritStrips } from './strip-migration'
 import { palace } from './palace'
 import { activeFields } from './legacy'
 import { readLibrary } from './macro-library'
+import { readMacroLook } from './macro-look'
 import { firstSceneLane, scoreSource, sensorIndex } from './scene-signals'
 import { readMacros } from './macros'
 import { readAirMotion } from './air-motion'
@@ -273,6 +274,7 @@ function validateFields(o: Record<string, unknown>, keys: string[]): Partial<Set
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)
+    else if (key === 'macroLook') result[key] = readMacroLook(value)
     else if (key === 'lfoClock') {
       const clock = record(value)
       const vector = (field: string, lo: number, hi: number) => {

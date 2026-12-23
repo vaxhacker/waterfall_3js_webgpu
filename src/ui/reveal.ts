@@ -1,9 +1,41 @@
 import type { LitElement } from 'lit'
+import { settingLabel } from './catalog'
+import { focusWindow } from './events'
 import type { Field, FlowSlider, FlowSelect } from './fields'
+import { overtaken } from './jump-line'
+import { spotlight } from './setting-spotlight'
+
+/** How a jump ended: on the control, or not at all. Words say what stands in
+ * for the control, or keeps it idle, and what to do about it. */
+export type Landing = boolean | string
+
+const others = '[data-setting], flow-slider, flow-select'
+/** The control someone sees around an input: its dial, name and readout. */
+function wholeControl(found: HTMLElement, field: Field): HTMLElement {
+  const item = found.closest<HTMLElement>(`[data-setting="${field}"]`) ?? found
+  const root = item.getRootNode()
+  if (root instanceof ShadowRoot) {
+    const part = root.host.closest<HTMLElement>(`[data-setting="${field}"]`)
+    if (part) return part
+    const { param, key, field: named } = root.host as HTMLElement & { param?: string; key?: string; field?: string }
+    if (param === field || key === field || named === field) return root.host as HTMLElement
+  }
+  let whole = item
+  const { width } = item.getBoundingClientRect()
+  for (let up = item.parentElement; up && !up.matches('section, details, fieldset, form'); up = up.parentElement) {
+    const box = up.getBoundingClientRect()
+    if (box.height > 180 || box.width > Math.max(260, width * 1.6)) break
+    if ([...up.querySelectorAll(others)].some((el) => el !== item && !item.contains(el))) break
+    whole = up
+  }
+  return whole
+}
 
 /** Follow a setting through a panel's nested Lit controls. This is only
- * used on an explicit jump from search, never in the render loop. */
-export async function revealSetting(panel: LitElement, field: Field) {
+ * used on an explicit jump, never in the render loop. The control gets the
+ * keyboard and a ring around it. `option` picks one of a row of radio buttons
+ * by its name. Without it, that is the one switched on. */
+export async function revealSetting(panel: LitElement, field: Field, option?: string): Promise<Landing> {
   type Native = HTMLButtonElement | HTMLSelectElement | HTMLInputElement
   const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
   const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | Native | undefined> => {
@@ -17,6 +49,7 @@ export async function revealSetting(panel: LitElement, field: Field) {
     }
     for (const item of host.shadowRoot.querySelectorAll<HTMLElement>('[data-setting]')) {
       if (item.dataset.setting !== field) continue
+      if (item instanceof HTMLInputElement && item.type === 'radio' && !(option ? item.ariaLabel === option : item.checked)) continue
       if (native(item)) return item
       // A console part marks the control that stands for its value.
       for (const el of [item, ...item.querySelectorAll('*')]) {
@@ -50,7 +83,7 @@ export async function revealSetting(panel: LitElement, field: Field) {
     }
   }
   const slider = await visit(panel)
-  if (!slider) return false
+  if (!slider || overtaken(panel)) return false
   for (let el: Element | null = slider; el && el !== panel; ) {
     if (el instanceof HTMLDetailsElement) el.open = true
     if (el.localName === 'settings-details') {
@@ -60,9 +93,16 @@ export async function revealSetting(panel: LitElement, field: Field) {
     el = el.parentElement ?? (el.getRootNode() as ShadowRoot).host
   }
   if (!(native(slider))) await slider.updateComplete
-  if (!slider.isConnected) return false
+  if (!slider.isConnected || overtaken(panel)) return false
+  // A resting slider has a separate switch that makes it editable.
+  const wake = slider.dataset.wake as Field | undefined
+  if (wake && slider.shadowRoot?.querySelector('input:disabled')) return revealSetting(panel, wake)
   slider.scrollIntoView({ block: 'center', inline: 'nearest' })
-  const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input, select')
-  target?.focus({ preventScroll: true })
-  return true
+  const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input:enabled, select:enabled') ??
+    slider.shadowRoot?.querySelector<HTMLElement>('button:enabled')
+  // Its tooltip would cover the control. It comes back on the next move.
+  if (target) focusWindow(target)
+  spotlight(native(slider) ? wholeControl(slider, field) : slider)
+  const idle = 'idleHint' in slider ? slider.idleHint : undefined
+  return idle ? `${settingLabel(field)} is idle here · ${idle}.` : true
 }

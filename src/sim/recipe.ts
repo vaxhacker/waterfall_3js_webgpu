@@ -41,7 +41,7 @@ export type EditableKey = {
 }[keyof Settings]
 const selectors = ['theme', 'liquid', 'path'] as const
 const editable = (Object.keys(defaults) as (keyof Settings)[]).filter(
-  (key): key is EditableKey => typeof defaults[key] !== 'object' && !selectors.some((id) => id === key),
+  (key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !selectors.some((id) => id === key),
 )
 
 // Recipe order matters. Choosing a material, theme or camera path can set

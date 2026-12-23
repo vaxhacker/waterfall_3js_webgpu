@@ -12,6 +12,10 @@ export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
+import dressedStyles from './styles/dressed-slider.css'
+import type { ControlStyle, LabelStyle } from '../sim/macro-look'
+import { isKnob } from './control-face'
+import './tape-label'
 import { liquidSwatches } from './liquid-swatches'
 import samples from './styles/selection-swatches.css'
 import selectStyles from './styles/select.css'
@@ -28,9 +32,23 @@ import { icon, type Icon } from './icons'
 export type SettingKey<T> = { [K in Exclude<keyof Settings, 'rocks'>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, 'rocks'>]
 export type Field = SettingKey<number | string | boolean> | 'rocks'
 
+/** A drawn control and label for a slider. The range input, the exact value,
+ * the routes and the spoken name are the same with or without it. */
+export interface SliderDress {
+  control: ControlStyle
+  label: LabelStyle
+  /** Set into a panel that lends its material. A plain window keeps its own slider. */
+  inlaid: boolean
+  /** Names the scene and the control, so its tape is always the same strip. */
+  seed: string
+}
+
 export class FlowSlider extends ParameterRoutes {
-  static override properties = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {} }
+  static override properties = {
+    rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false },
+  }
   declare rotary: boolean
+  declare dress?: SliderDress | undefined
   declare idleHint?: string
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
@@ -45,7 +63,16 @@ export class FlowSlider extends ParameterRoutes {
     const summary = labels.length ? `Moves ${labels.join(', ')}${more}.` : 'No sliders assigned yet.'
     return `${summary} In Macros (K), use the sliders button beside this fader to edit assignments.`
   }
-  static override styles = [...super.styles, rotaryStyles]
+  static override styles = [...super.styles, rotaryStyles, dressedStyles]
+  protected override updated(changed: PropertyValues<this>) {
+    super.updated(changed)
+    if (!changed.has('dress')) return
+    const { dress } = this
+    if (dress) {
+      this.setAttribute('dressed', isKnob(dress.control) ? 'knob' : dress.inlaid ? 'slider' : 'name')
+      this.setAttribute('lettering', dress.label)
+    } else for (const name of ['dressed', 'lettering']) this.removeAttribute(name)
+  }
   protected override render() {
     const [name, min, max, step, unit] = controls[this.param]
     const label = this.label ?? name
@@ -61,13 +88,25 @@ export class FlowSlider extends ParameterRoutes {
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
+    const { dress } = this
+    const drawn = !!dress && isKnob(dress.control)
+    const turning = this.rotary || drawn
     const routing = mappable && (this.rotary || !this.compact || this.mapping)
       ? this.routeRow(label, this.rotary)
       : nothing
     const description = this.idleHint ?? this.sliderHint()
-    const hint = this.rotary
-      ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
-      : description
+    const resets = turning || isMacro(this.param)
+    const hint = turning
+      ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
+      : resets ? `${description} Double-click to center.` : description
+    const start = (e: PointerEvent) => {
+      this.drag ??= new RotaryDrag()
+      this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
+    }
+    const wheel = (e: WheelEvent) => {
+      this.drag ??= new RotaryDrag()
+      this.drag.wheel(e)
+    }
     const input = html`<input
         part="track"
         id="v"
@@ -82,16 +121,15 @@ export class FlowSlider extends ParameterRoutes {
         aria-description=${this.idleHint ?? hint}
         style="--fill:${pct * 100}%"
         @input=${set}
-        @pointerdown=${this.rotary ? (e: PointerEvent) => {
-          this.drag ??= new RotaryDrag()
-          this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
-        } : nothing}
-        @pointermove=${this.rotary ? (e: PointerEvent) => this.drag?.move(e) : nothing}
-        @lostpointercapture=${this.rotary ? () => this.drag?.end() : nothing}
-        @dblclick=${this.rotary ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
+        @pointerdown=${turning ? start : nothing}
+        @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
+        @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
+        @wheel=${drawn ? wheel : nothing}
+        @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row">
-        <label part="label" data-tip=${description} for="v"><span>${label}</span></label>
+        <label part="label" data-tip=${description} for="v"><span>${label}</span>${
+          dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
         <precise-value ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
@@ -118,7 +156,7 @@ export class FlowSlider extends ParameterRoutes {
       </div>
       ${this.rotary ? html`<div class="rotor" part="knob" style=${'--turn:' + pct * 270 + 'deg'}>
         <span class="wheel" part="wheel"></span>${input}
-      </div>` : input}
+      </div>` : drawn ? html`<control-face .kind=${dress.control} .at=${pct}>${input}</control-face>` : input}
       ${this.compact || this.rotary ? routing : nothing} ${mappable && this.editing ? this.amountEditor(label) : nothing}`
   }
 }
@@ -285,10 +323,12 @@ export abstract class SettingsPanel extends LitElement {
   /** Off-state devices may audition defaults before the first committed edit. */
   protected get dialValues(): Settings { return this.settings }
 
-  protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string) {
+  protected slider(key: Parameter, label: string = controls[key][0], action?: TemplateResult, rotary = false, idleHint?: string,
+    dress?: SliderDress) {
     return html`<flow-slider
       .param=${key}
       .label=${label}
+      .dress=${dress}
       .rotary=${rotary}
       .idleHint=${idleHint}
       .direct=${this.directEdits}

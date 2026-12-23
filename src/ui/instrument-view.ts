@@ -39,6 +39,7 @@ const elements = {
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
   boulder: literal`boulder-studio`,
+  river: literal`upstream-river`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
@@ -255,6 +256,8 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'boulder') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
+    if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`

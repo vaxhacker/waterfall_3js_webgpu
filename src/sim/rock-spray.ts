@@ -1,5 +1,6 @@
 import { defineDials } from './dials'
 import { placedDefaults } from './placed-rocks'
+import { treeRoots } from './tree-roots'
 
 export const rockSpray = defineDials({
   rockSpray: [0, 'Rock spray', 0, 2, .01, '×',
@@ -8,4 +9,4 @@ export const rockSpray = defineDials({
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
-export const laterDefaults = { ...rockSpray.defaults, ...placedDefaults }
+export const laterDefaults = { ...rockSpray.defaults, ...treeRoots.defaults, ...placedDefaults }
