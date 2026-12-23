@@ -33,6 +33,7 @@ function processor(order = waves.keys()) {
   return {
     send, load,
     decks: () => node.decks.length,
+    sound: () => node.sound,
     /** Time taken by the audio thread's own work. */
     spent: () => spent,
     set(s, bar = 0) {
@@ -121,6 +122,22 @@ test('a stream of sound changes costs little, never clicks and ends on the last 
   assert.ok(after.ms < 1.5 * steady.ms, `after ${after.ms}, steady ${steady.ms}`)
   assert.equal(p.decks(), 1)
   assert.ok(Math.abs(rms(after.out.l) / usual - 1) < 0.35, 'back to Strings')
+})
+
+test('a pause during a waiting sound change does not delay the sound on resume', () => {
+  const p = processor(), drone = { ...base, audioWf2080Sound: 0 }
+  p.set(base)
+  p.play(3)
+  p.set({ ...base, audioWf2080Sound: 2 })
+  p.play(0.02)
+  p.set(drone)
+  p.play(0.02)
+  assert.equal(p.sound(), 2, 'the last change still waits')
+  p.send('rest')
+  p.play(0.02)
+  p.set(drone)
+  p.play(0.01)
+  assert.equal(p.sound(), 0)
 })
 
 test('every picture gets drawn, wherever the four layers meet', () => {

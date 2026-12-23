@@ -380,6 +380,7 @@ function register(kernel: typeof wfKernel, name: string) {
         else if (data === 'rest') {
           this.score.length = 0
           this.next = undefined
+          this.free = 0
           for (const each of this.decks) each.kernel.rest(0.1)
         } else if ('zones' in data) {
           this.waves[data.wave] = data.zones
