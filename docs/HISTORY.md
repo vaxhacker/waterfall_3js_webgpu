@@ -38,13 +38,16 @@ Selecting a step leaves the scene alone. Times are to the second. A drag also sa
 - Undo works while a tour or morph is running. It ends there and returns to the scene before it.
 - The camera, open windows, image quality and output size are not part of the history.
 - A text field keeps its own undo while you type in it.
-- History holds 1,000 steps. After that the oldest ones are joined together. It starts again when you reload the page.
+- History stays when you reload the page. You return to the scene, the step and the versions you had. Water and objects start fresh, and an open A/B mix goes on as the side you were editing.
+- Each tab has a history of its own, kept in this browser. A new tab starts with an empty one. **Clear** forgets every step and leaves the scene alone.
+- It holds 10,000 steps. After that the oldest ones are joined together.
 
 ## In the code
 
 | File | Purpose |
 | --- | --- |
 | [Edit history](../src/sim/edit-history.ts) | The steps and the versions. Each step keeps only the settings it changed |
+| [Store](../src/ui/history-store.ts) | Keeps each step in the browser as it is made |
 | [Controller](../src/ui/edit-history-controller.ts) | Compares the scene after each update, records steps and moves between them |
 | [Gesture watch](../src/ui/gesture-watch.ts) | Makes one drag one step, and notes where it was made |
 | [Step words](../src/ui/step-words.ts) | Names a step |

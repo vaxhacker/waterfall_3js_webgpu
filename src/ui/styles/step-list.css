@@ -1,6 +1,13 @@
 :host {
   display: block;
+  box-sizing: border-box;
+  overflow: auto;
   min-width: 0;
+  height: 100%;
+  padding-block: 4px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
   --lane: 18px;
 }
 ul {
@@ -12,11 +19,12 @@ ul {
 ul:focus-visible {
   outline: none;
 }
-li {
+li[data-id] {
   display: flex;
+  box-sizing: border-box;
   align-items: center;
   gap: 8px;
-  min-height: 32px;
+  height: 32px;
   padding-inline: 4px 10px;
   border-radius: min(6px, var(--ui-radius));
   font-size: var(--ui-label);
@@ -24,7 +32,7 @@ li {
   user-select: none;
   scroll-margin-block: 6px;
 }
-li:hover {
+li[data-id]:hover {
   background: var(--ui-hover);
 }
 li[aria-selected='true'] {
@@ -137,8 +145,8 @@ time {
   font-weight: 650;
 }
 @media (pointer: coarse) {
-  li {
-    min-height: 44px;
+  li[data-id] {
+    height: 44px;
   }
 }
 @media (forced-colors: active) {

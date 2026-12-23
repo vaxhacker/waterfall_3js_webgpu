@@ -29,6 +29,13 @@ p {
   font-size: var(--ui-detail);
   font-variant-numeric: tabular-nums;
 }
+header .clear {
+  flex: none;
+  min-height: 30px;
+  padding-inline: 9px;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+}
 header small {
   padding-inline-end: 4px;
 }
@@ -50,16 +57,17 @@ p {
   border-inline-start: var(--ui-stroke);
 }
 .list,
-.sheet,
+.sheet {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
 step-details {
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--ui-muted) transparent;
-}
-.list {
-  padding-block: 4px;
 }
 step-details {
   --facts: none;

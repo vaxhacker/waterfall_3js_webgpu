@@ -177,6 +177,14 @@ for (const [seed, limit] of [[5, 40], [77, 5000], [901, 90], [31337, 20]])
     let { history, now } = start(0, limit)
     const { line } = history
     const copies = new Map([[0, now]])
+    const stored = new Map()
+    let saved
+    const save = () => {
+      const { put, drop, history: rest } = history.take()
+      for (const id of drop) stored.delete(id)
+      for (const step of put) stored.set(step.id, structuredClone(step))
+      saved = structuredClone(rest)
+    }
     const travel = (id) => {
       if (id === undefined) return
       now = history.state(id, now)
@@ -201,9 +209,20 @@ for (const [seed, limit] of [[5, 40], [77, 5000], [901, 90], [31337, 20]])
       copies.set(line.at, now)
       matches(history.state(line.at, now), now)
       assert.ok(history.size <= limit + 1)
+      if (i % 7 === 0) save()
       assert.ok(history.trail(line.tip).includes(line.at))
     }
+    // Store it in pieces, as the app does, and read it back.
+    const before = history.line.at
+    save()
+    const read = EditHistory.restore(saved, [...stored.values()], now, limit)
+    assert.deepEqual([read.size, read.line.at, read.line.tip, read.line.visit.index], [history.size, before, line.tip, line.visit.index])
+    assert.deepEqual(read.trail(read.line.tip), history.trail(line.tip))
     const kept = [...history.children().values()].flat()
+    for (const { id } of kept) matches(read.state(id, now), history.state(id, now), `step ${id} after a reload`)
+    const fresh = applyPatch(read.line.seen, { flow: 12.5 })
+    read.edit(read.line, fresh)
+    assert.ok(!history.step(read.line.at), 'a new step never takes the number of an old one')
     for (const { id, parent } of kept) {
       assert.ok(!parent || history.step(parent), 'no step lost the one it was made from')
       matches(copies.get(id), history.state(id, now), `step ${id} at the end`)

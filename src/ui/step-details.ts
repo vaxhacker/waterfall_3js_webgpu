@@ -6,7 +6,7 @@ import { foundation } from './foundation'
 import { GrowingList } from './growing-list'
 import './setting-jump'
 import { pathFor } from './paths'
-import { clockTime } from './step-list'
+import { stepTime } from './step-list'
 import { amount, describeInput, sceneName, stepWords } from './step-words'
 import styles from './styles/step-details.css'
 
@@ -39,7 +39,7 @@ export class StepDetails extends LitElement {
     const { visit, origin } = step ?? { visit: history.root, origin: {} }
     const from = history.children().get(this.step)?.length ?? 0
     const facts: [string, string][] = [
-      ['Time', clockTime(step?.at ?? history.began)],
+      ['Time', stepTime(step?.at ?? history.began)],
       ['Made in', origin.place ?? ''],
       ['Control', origin.control ?? ''],
       ['By', describeInput(origin)],

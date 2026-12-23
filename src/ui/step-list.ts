@@ -2,14 +2,19 @@ import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValu
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { GrowingList } from './growing-list'
 import type { HistoryRow } from './history-rows'
 import { icon } from './icons'
 import { rowForKey } from './row-keys'
+import { RowWindow } from './row-window'
 import styles from './styles/step-list.css'
 
 export const clockTime = (at: number) =>
   new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+/** The time, with the day if that was not today. */
+export const stepTime = (at: number) => {
+  const day = new Date(at)
+  return (day.toDateString() === new Date().toDateString() ? '' : day.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ') + clockTime(at)
+}
 
 /** Steps from the newest down, joined by a line that shows where versions part.
  *
@@ -25,7 +30,7 @@ export class StepList extends LitElement {
   declare selected: string
   /** Search results. They do not follow each other, so no line joins them. */
   declare loose: boolean
-  private readonly growing = new GrowingList(this, 60)
+  private readonly window = new RowWindow(this, 32)
 
   constructor() {
     super()
@@ -38,10 +43,7 @@ export class StepList extends LitElement {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('selected')) return
-    this.growing.reach(this.rows.findIndex(({ id }) => id === this.selected))
-  }
-  protected override updated(changed: PropertyValues<this>) {
-    if (changed.has('selected')) this.renderRoot.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+    this.window.reach(this.rows.findIndex(({ id }) => id === this.selected))
   }
   private readonly keys = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
@@ -71,8 +73,10 @@ export class StepList extends LitElement {
   }
   protected override render() {
     const active = this.rows.findIndex(({ id }) => id === this.selected)
+    const { rows, from, before, after } = this.window.slice(this.rows)
     return html`<ul role="tree" tabindex="0" aria-label="Steps, newest first" aria-activedescendant=${active < 0 ? nothing : `row-${active}`}
-      @keydown=${this.keys}>${repeat(this.growing.visible(this.rows), ({ id }) => id, (row, i) => this.row(row, i))}</ul>${this.growing.tail()}`
+      @keydown=${this.keys}><li role="none" style=${`height:${before}px`}></li>
+      ${repeat(rows, ({ id }) => id, (row, i) => this.row(row, from + i))}<li role="none" style=${`height:${after}px`}></li></ul>`
   }
 }
 customElements.define('step-list', StepList)

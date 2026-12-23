@@ -1238,7 +1238,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.updateLayout()
     window.addEventListener('hashchange', this.readLink)
     const startup = async () => {
-      if (!resumed) await this.readLink()
+      // A slow disk must not hold up the falls.
+      const kept = await Promise.race([
+        this.edits.recover(this.lab.settings), new Promise<undefined>((done) => setTimeout(done, 4000)),
+      ])
+      if (kept && !resumed && kept.link === location.hash) {
+        this.lab.audio.ceiling = kept.ceiling
+        this.arrive(kept)
+        this.edits.recovered()
+      } else if (!resumed) await this.readLink()
       if (this.isConnected) await this.lab.start(this.canvas)
     }
     void startup().catch((error) => this.lab.onError(String(error)))
@@ -2739,6 +2747,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .history=${id === 'history' ? this.edits.history : undefined}
                       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
                       @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
+                      @history-clear=${() => this.edits.clear()}
                       @history-move=${(e: CustomEvent<number>) => (e.detail < 0 ? this.edits.undo() : this.edits.redo())}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip} @upstream=${this.goUpstream}

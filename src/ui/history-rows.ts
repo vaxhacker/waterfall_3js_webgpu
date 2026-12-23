@@ -31,6 +31,7 @@ const row = (step: Step, level: number): HistoryRow => {
 export function historyRows(history: EditHistory, open: ReadonlySet<string>): HistoryRow[] {
   const next = history.children()
   const { at, tip } = history.line
+  const done = new Set(history.trail(at))
   const rows: HistoryRow[] = []
   const count = (step: Step): number => (next.get(step.id) ?? []).reduce((sum, child) => sum + count(child), 1)
   const others = (from: number, along: number | undefined, level: number) => {
@@ -52,7 +53,7 @@ export function historyRows(history: EditHistory, open: ReadonlySet<string>): Hi
       others(step.id, along, level)
       rows.push({
         ...row(step, level), tip: along === undefined, joins: step.id === first,
-        ...(level ? {} : step.id === at ? { state: 'now' } : step.id > at && !history.trail(at).includes(step.id) ? { state: 'undone' } : {}),
+        ...(level ? {} : step.id === at ? { state: 'now' } : step.id > at && !done.has(step.id) ? { state: 'undone' } : {}),
       })
       along = step.id
       if (step.id === first) return

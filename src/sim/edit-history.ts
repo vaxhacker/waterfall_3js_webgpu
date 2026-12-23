@@ -1,6 +1,7 @@
 import { isMacro } from './macro-dials'
 import { macroLabel } from './macros'
-import { defaults, preset, type Settings } from './settings'
+import { presetIndex } from './config'
+import { defaults, preset, presets, type Settings } from './settings'
 
 export type Values = { readonly [K in keyof Settings]?: Settings[K] | undefined }
 
@@ -36,6 +37,21 @@ export interface Step {
 }
 export const opens = ({ kind }: Pick<Step, 'kind'>) => kind !== 'edit' && kind !== 'mix'
 
+/** A scene by its name, which outlives its place in the library. */
+interface SavedVisit {
+  readonly scene: string
+  readonly loaded: Values
+}
+/** A step to store. Only one that opens a scene says which. */
+export type SavedStep = Omit<Step, 'visit'> & { readonly visit?: SavedVisit }
+export interface SavedHistory {
+  readonly root: SavedVisit
+  readonly began: number
+  readonly count: number
+  readonly at: number
+  readonly tip: number
+}
+
 /** A place in the history. Each side of an A/B mix has its own. Going back
  * moves `at`. `tip` is the end of the version being followed, for Redo. */
 export interface Line {
@@ -52,6 +68,14 @@ export interface Line {
 // rewrite their clock to stay in phase. None of them is an edit.
 const outside = new Set<string>(['lfoClock', 'size', 'quality', 'hdr'])
 const keys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) => !outside.has(key))
+const saveVisit = ({ index, loaded }: Visit): SavedVisit => ({ scene: presets[index]?.name ?? '', loaded })
+/** Settings can go between versions of the app. */
+const present = (values: Values) => Object.fromEntries(Object.entries(values).filter(([key]) => Object.hasOwn(defaults, key))) as Values
+function readVisit({ scene, loaded }: SavedVisit): Visit {
+  const index = presetIndex(scene)
+  if (index < 0) throw Error('A scene of this history is gone')
+  return { index, loaded: present(loaded) }
+}
 const same = (a: unknown, b: unknown) =>
   a === b || (typeof a === 'object' && typeof b === 'object' && JSON.stringify(a) === JSON.stringify(b))
 
@@ -77,12 +101,15 @@ export class EditHistory extends EventTarget {
   private readonly steps = new Map<number, Step>()
   private readonly lines = new Set<Line>()
   private count = 0
+  /** Steps to store, and to remove, since `take`. */
+  private readonly fresh = new Set<number>()
+  private readonly gone = new Set<number>()
   /** The position on screen. During a mix, the side being edited. */
   line: Line
-  readonly root: Visit
-  readonly began: number
+  root: Visit
+  began: number
 
-  constructor(index: number, now: Settings, at = Date.now(), private readonly limit = 1000) {
+  constructor(index: number, now: Settings, at = Date.now(), private readonly limit = 10_000) {
     super()
     this.root = this.visit(index, now)
     this.began = at
@@ -93,6 +120,55 @@ export class EditHistory extends EventTarget {
   }
   step(id: number) {
     return this.steps.get(id)
+  }
+  private keep(step: Step) {
+    this.steps.set(step.id, step)
+    this.fresh.add(step.id)
+    this.gone.delete(step.id)
+  }
+  private drop(id: number) {
+    this.steps.delete(id)
+    this.fresh.delete(id)
+    this.gone.add(id)
+  }
+  /** Store every step with the next `take`. */
+  all() {
+    for (const id of this.steps.keys()) this.fresh.add(id)
+  }
+  /** What changed since this was last asked, to store it. */
+  take() {
+    const put = [...this.fresh].flatMap((id): SavedStep[] => {
+      const step = this.steps.get(id)
+      if (!step) return []
+      const { visit, ...rest } = step
+      return [opens(step) ? { ...rest, visit: saveVisit(visit) } : rest]
+    })
+    const drop = [...this.gone]
+    this.fresh.clear()
+    this.gone.clear()
+    const { began, count, line: { at, tip } } = this
+    return { put, drop, history: { root: saveVisit(this.root), began, count, at, tip } satisfies SavedHistory }
+  }
+  /** Go on with a stored history. Throws if it does not hold together. */
+  static restore(saved: SavedHistory, steps: readonly SavedStep[], display: Settings, limit?: number) {
+    const history = new EditHistory(0, preset(0, display), saved.began, limit)
+    history.root = readVisit(saved.root)
+    for (const { visit: opened, ...rest } of [...steps].sort((a, b) => a.id - b.id)) {
+      const visit = opened ? readVisit(opened) : rest.parent ? history.steps.get(rest.parent)?.visit : history.root
+      if (!visit || (rest.parent && !history.steps.has(rest.parent))) throw Error('A step of this history is missing')
+      history.steps.set(rest.id, {
+        id: rest.id, parent: rest.parent, at: rest.at, kind: rest.kind, visit, before: present(rest.before), after: present(rest.after),
+        origin: rest.origin, ...(rest.macro ? { macro: rest.macro } : {}),
+      })
+    }
+    history.count = Math.max(saved.count, steps.reduce((most, { id }) => Math.max(most, id), 0))
+    const { line } = history
+    for (const id of [saved.at, saved.tip]) if (id && !history.steps.has(id)) throw Error('The place in this history is missing')
+    line.at = saved.at
+    line.tip = history.trail(saved.tip).includes(saved.at) ? saved.tip : history.newest(saved.at)
+    line.visit = history.steps.get(saved.at)?.visit ?? history.root
+    line.seen = history.state(saved.at, display)
+    return history
   }
   follow(line: Line) {
     this.lines.add(line)
@@ -109,7 +185,7 @@ export class EditHistory extends EventTarget {
   }
   private push(line: Line, step: Omit<Step, 'id' | 'parent'>) {
     const full: Step = { id: ++this.count, parent: line.at, ...step }
-    this.steps.set(full.id, full)
+    this.keep(full)
     line.at = line.tip = full.id
     line.visit = step.visit
     this.prune()
@@ -124,7 +200,7 @@ export class EditHistory extends EventTarget {
     const last = this.steps.get(line.at)
     // Going through the scenes one by one is one step while nothing is edited.
     if (kind === 'browse' && last?.kind === 'browse' && line.at === line.tip) {
-      this.steps.set(last.id, { ...last, at, visit, origin })
+      this.keep({ ...last, at, visit, origin })
       line.visit = visit
       this.changed()
       return
@@ -151,10 +227,10 @@ export class EditHistory extends EventTarget {
       const after = { ...last.after, ...change.after }
       const left = (Object.keys(after) as (keyof Settings)[]).filter((key) => !same(before[key], after[key]))
       const pick = (values: Values) => Object.fromEntries(left.map((key) => [key, values[key]])) as Values
-      if (left.length) this.steps.set(last.id, { ...last, at, before: pick(before), after: pick(after) })
+      if (left.length) this.keep({ ...last, at, before: pick(before), after: pick(after) })
       else {
         // It is back where it started, so nothing happened.
-        this.steps.delete(last.id)
+        this.drop(last.id)
         line.at = line.tip = last.parent
       }
       this.changed()
@@ -261,8 +337,8 @@ export class EditHistory extends EventTarget {
       })
       const after = old && only(old)
       if (old && after) {
-        this.steps.delete(old.id)
-        this.steps.set(after.id, {
+        this.drop(old.id)
+        this.keep({
           ...after, parent: old.parent,
           ...(opens(after) ? {} : { before: { ...after.before, ...old.before }, after: { ...old.after, ...after.after } }),
         })
@@ -271,7 +347,7 @@ export class EditHistory extends EventTarget {
       // Only scenes and forks are left. The oldest end nobody stands on goes.
       const end = [...this.steps.values()].find(({ id }) => !next.has(id) && !held.has(id))
       if (!end) return
-      this.steps.delete(end.id)
+      this.drop(end.id)
     }
   }
 }

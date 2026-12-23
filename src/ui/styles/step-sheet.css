@@ -1,6 +1,11 @@
 :host {
   display: block;
+  overflow: auto;
   min-width: 0;
+  height: 100%;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
   --rule: 1px solid color-mix(in srgb, currentColor 13%, transparent);
 }
 table {
@@ -57,11 +62,11 @@ td:is([data-column='step'], [data-column='changes'], [data-column='from']) {
 td[data-column='name'] {
   font-weight: 600;
 }
-tbody tr {
+tr[data-id] {
+  height: 28px;
   cursor: pointer;
-  scroll-margin-block: 32px 6px;
 }
-tbody tr:hover {
+tr[data-id]:hover {
   background: var(--ui-hover);
 }
 tr[aria-selected='true'] {

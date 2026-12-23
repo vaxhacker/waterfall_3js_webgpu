@@ -1,8 +1,10 @@
+import { validateSettings } from '../sim/config'
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import type { Crossfader, SceneSlot, Side } from '../sim/crossfader'
 import { difference, EditHistory, opens, type Line, type StepKind } from '../sim/edit-history'
 import { preset, type Settings } from '../sim/settings'
 import { GestureWatch } from './gesture-watch'
+import { HistoryStore } from './history-store'
 import { sceneName, stepWords } from './step-words'
 
 /** The scene as the shell holds it now. */
@@ -35,6 +37,11 @@ export interface HistoryShell extends ReactiveControllerHost {
   morphInto(arrival: Required<Arrival>): void
   say(message: string): void
 }
+/** A session that was found again after a reload. */
+export interface Recovered extends Required<Arrival> {
+  readonly link: string
+  readonly ceiling: number | undefined
+}
 interface Place {
   owner: object
   line: Line
@@ -63,38 +70,121 @@ export class EditHistoryController implements ReactiveController {
   private adrift = false
   private last = { serial: -1, at: 0 }
   private volume: number | undefined
+  private store: HistoryStore | undefined
+  /** Replace what is stored with the next save. */
+  private whole = false
+  private saving = 0
 
   constructor(private readonly shell: HistoryShell) {
     shell.addController(this)
   }
   hostConnected() {
     this.gesture.connect()
+    window.addEventListener('pagehide', this.save)
   }
   hostDisconnected() {
     this.gesture.disconnect()
+    window.removeEventListener('pagehide', this.save)
+    this.save()
   }
   hostUpdated() {
     if (!this.gesture.held) this.look()
+  }
+
+  /** Find the history this tab had before a reload. It is in place at once.
+   * The shell decides whether to show its scene. */
+  async recover(display: Settings): Promise<Recovered | undefined> {
+    try {
+      const { store, kept } = await HistoryStore.open()
+      this.store = store
+      // Too late to go back if someone is already at work.
+      if (!kept || this.history) {
+        this.whole = true
+        this.later()
+        return
+      }
+      // A copy of another tab's session is new here. So is one that does not fit.
+      this.whole = kept.session.id !== store.id
+      const { session: { link, ceiling }, steps, session } = kept
+      let history: EditHistory
+      try {
+        history = EditHistory.restore(session, steps, display)
+        // The app may have changed since. Never open what it cannot show.
+        validateSettings(history.line.seen)
+      } catch {
+        this.whole = true
+        return
+      }
+      const { line } = history
+      if (ceiling !== undefined) line.seen = { ...line.seen, audioLevel: Math.min(ceiling, line.seen.audioLevel) }
+      this.begin(history, {})
+      if (this.whole) history.all()
+      return { index: line.visit.index, settings: line.seen, loaded: history.loaded(line.visit, line.seen), link, ceiling }
+    } catch {
+      // Private windows and full disks keep nothing. Undo lasts as long as the page.
+      return
+    }
+  }
+  /** The recovered scene is on screen. */
+  recovered() {
+    const { place, shell: { edited } } = this
+    if (!place) return
+    place.owner = edited.owner
+    place.line.seen = edited.settings
+    this.volume = edited.heldVolume
+  }
+  private begin(history: EditHistory, owner: object) {
+    this.history?.removeEventListener('change', this.later)
+    this.history = history
+    history.addEventListener('change', this.later)
+    this.place = { owner, line: history.line }
+    this.volume = this.shell.edited.heldVolume
+    this.later()
+  }
+  /** Forget every step and go on from the scene as it is. */
+  clear() {
+    const { edited } = this.shell
+    if (!this.history || edited.mix || edited.moving) return this.shell.say('Finish the mix, tour or morph first')
+    this.whole = true
+    this.adrift = false
+    this.begin(new EditHistory(edited.index, edited.settings), edited.owner)
+    this.shell.requestUpdate()
+  }
+  /** A drag or a held key makes many changes. Store them together. */
+  private readonly later = () => {
+    this.saving ||= window.setTimeout(this.save, 250)
+  }
+  private readonly save = () => {
+    clearTimeout(this.saving)
+    this.saving = 0
+    const { store, history, whole } = this
+    // Whichever of the two comes last asks again.
+    if (!store || !history) return
+    this.whole = false
+    const { put, drop, history: saved } = history.take()
+    store.save({ ...saved, link: location.hash, ceiling: this.shell.edited.heldVolume }, put, drop, whole)
+      // Everything is still here. Try once more from the start with the next step.
+      .catch(() => { this.whole = true; history.all() })
   }
 
   /** Record what changed since the last look. */
   look() {
     const scene = this.shell.edited
     if (this.paused || !scene.ready) return
-    if (!this.history) {
-      this.history = new EditHistory(scene.index, scene.settings)
-      this.place = { owner: scene.owner, line: this.history.line }
-      this.volume = scene.heldVolume
+    let { history } = this
+    if (!history) {
+      history = new EditHistory(scene.index, scene.settings)
+      this.begin(history, scene.owner)
       if (!scene.mix) return
     }
     if (scene.moving) {
       if (scene.moving !== 'score') this.moved = scene.moving
       return
     }
-    if (scene.mix) this.lookAtMix(this.history, scene.mix)
+    if (scene.mix) this.lookAtMix(history, scene.mix)
     else {
-      if (this.sides) this.mixApplied(this.history, scene.owner)
-      if (this.place) this.compare(this.history, this.place, scene, scene.owner)
+      if (this.sides) this.mixApplied(history, scene.owner)
+      if (this.place) this.compare(history, this.place, scene, scene.owner)
     }
     this.expect = this.moved = this.toward = undefined
     this.volume = scene.heldVolume

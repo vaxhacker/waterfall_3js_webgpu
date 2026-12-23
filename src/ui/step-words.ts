@@ -30,9 +30,9 @@ const leading: readonly Field[] = ['theme', 'liquid', 'path', 'region', 'look']
 
 function edited(step: Step): StepWords {
   // Only what a step changed is known. The rest is equal on both sides.
-  const from: Settings = Object.assign({ ...defaults }, step.before)
-  const to: Settings = Object.assign({ ...defaults }, step.after)
-  const changes = describeChanges(from, to)
+  const from: Settings = Object.assign(Object.create(defaults), step.before)
+  const to: Settings = Object.assign(Object.create(defaults), step.after)
+  const changes = describeChanges(from, to, Object.keys(step.after))
   const structure = structureChanges(from, to)
   const count = changes.size + structure.length
   const moved = ({ was, now }: SettingChange) => (was === now ? 'automation changed' : `${was} → ${now}`)

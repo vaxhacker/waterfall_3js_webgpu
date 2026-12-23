@@ -151,7 +151,7 @@ export async function checkHistory(page, picture = async () => {}) {
   await settle()
   await picture('history-open')
   const total = (await now()).size
-  assert.equal(await list.locator('li:not([data-fork])').count(), total + 1, 'every step and the start are in the list once')
+  assert.equal(await list.locator('[data-id]:not([data-fork])').count(), total + 1, 'every step and the start are in the list once')
   const here = (await now()).at
   await list.locator(`[data-id="${drag}"]`).click()
   assert.equal((await now()).at, here, 'selecting a step leaves the scene alone')
@@ -163,7 +163,7 @@ export async function checkHistory(page, picture = async () => {}) {
   // The sheet has a line for every step. It sorts, and shares the selection.
   const sheet = w.locator('step-sheet')
   const line = (id) => sheet.locator(`tbody tr[data-id="${id}"]`)
-  assert.equal(await sheet.locator('tbody tr').count(), total + 1)
+  assert.equal(await sheet.locator('tbody [data-id]').count(), total + 1)
   assert.equal(await line(drag).getAttribute('aria-selected'), 'true')
   const cells = await line(drag).locator('td').allInnerTexts()
   assert.match(cells[1], /\d:\d\d:\d\d/, 'times have seconds')
@@ -298,4 +298,81 @@ export async function checkHistory(page, picture = async () => {}) {
 
   // Leave the scene as it was found.
   await app.evaluate((el, id) => el.edits.go(id), start.at)
+}
+
+/** The history of a tab outlives a reload. It takes a tab of its own. */
+export async function checkHistoryReload(context, url, picture = async () => undefined) {
+  const errors = []
+  const open = async (page, go) => {
+    await go(page)
+    await page.waitForFunction(() => document.querySelector('cascade-lab')?.edits?.history && document.querySelector('cascade-lab').lab.ready, undefined, { timeout: 120_000 })
+  }
+  const now = (page) => page.evaluate(() => {
+    const { edits: { history }, lab } = document.querySelector('cascade-lab')
+    const steps = [...history.children().values()].flat().map(({ id, parent, kind, at }) => [id, parent, kind, at]).sort((a, b) => a[0] - b[0])
+    const { lfoClock, ...settings } = lab.settings
+    return { at: history.line.at, tip: history.line.tip, steps, index: lab.index, settings: JSON.stringify(settings) }
+  })
+  /** As a hand does it, one gesture for each change. */
+  const work = (page) => page.evaluate(async () => {
+    const el = document.querySelector('cascade-lab')
+    const tune = (detail) => { el.edits.gesture.serial++; el.change({ detail }); el.edits.look() }
+    const load = (index) => { el.edits.gesture.serial++; el.load(index); el.edits.look() }
+    tune({ flow: 5 })
+    tune({ mist: 0.4 })
+    load(el.lab.index + 3)
+    tune({ flow: 9 })
+    tune({ flow: 11 })
+    el.edits.undo()
+    tune({ mist: 0.7 })
+    tune({ mist: 0.9 })
+    el.edits.undo()
+  })
+  const stored = (page) => page.waitForTimeout(700)
+
+  const page = await context.newPage()
+  page.on('pageerror', (error) => errors.push(error.message))
+  let copy
+  try {
+    await open(page, (p) => p.goto(url))
+    assert.equal((await now(page)).steps.length, 0, 'a new tab starts with an empty history')
+    await work(page)
+    const before = await now(page)
+    assert.equal(before.steps.length, 7)
+    assert.notEqual(before.at, before.tip)
+    await stored(page)
+    await open(page, (p) => p.reload())
+    assert.deepEqual(await now(page), before, 'a reload returns to the same scene, step and versions')
+
+    // Undo and redo go on from there, and a second reload keeps that too.
+    await page.evaluate(() => { const { edits } = document.querySelector('cascade-lab'); edits.redo(); edits.look() })
+    const after = await now(page)
+    assert.equal(after.at, before.tip)
+    // Without a pause: leaving the page stores what is left.
+    await open(page, (p) => p.reload())
+    assert.deepEqual(await now(page), after, 'the last moment before a reload is kept')
+
+    // A second tab that starts as a copy goes its own way.
+    const id = await page.evaluate(() => sessionStorage.getItem('waterfall:history'))
+    copy = await context.newPage()
+    copy.on('pageerror', (error) => errors.push(error.message))
+    await copy.addInitScript((value) => { if (!sessionStorage.getItem('waterfall:history')) sessionStorage.setItem('waterfall:history', value) }, id)
+    await open(copy, (p) => p.goto(url))
+    assert.deepEqual((await now(copy)).steps, after.steps)
+    assert.notEqual(await copy.evaluate(() => sessionStorage.getItem('waterfall:history')), id)
+    await copy.evaluate(() => document.querySelector('cascade-lab').edits.clear())
+    await stored(copy)
+    await open(copy, (p) => p.reload())
+    const cleared = await now(copy)
+    assert.deepEqual([cleared.steps, cleared.settings], [[], after.settings], 'Clear forgets the steps and leaves the scene')
+    await copy.close()
+    copy = undefined
+    await open(page, (p) => p.reload())
+    assert.deepEqual(await now(page), after, 'clearing one tab leaves the other alone')
+    await picture('history-reloaded', page)
+    assert.deepEqual(errors, [])
+  } finally {
+    await copy?.close()
+    await page.close()
+  }
 }
