@@ -2,7 +2,7 @@ import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { atAudioTime, immediate, mixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
-import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
+import { channelIds, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
 import { blkhole } from './blkhole-design'
 import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
@@ -18,13 +18,11 @@ import { riverFlow } from './discharge'
 import { areaResponse, needsArea, type AreaResponse } from './environmental-acoustics'
 import type { SpaceLibrary } from './reverb-insert'
 import { hasMacroRoute } from './macro-dials'
-import { busAudible, type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
+import { type Bus, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from './mixer'
 import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
 import type { SoundScene } from './soundscape'
 import { createStudio, soundLibrary } from './sound-studio'
-import { tailPool, withTail, type TailSeat } from './pan-ford-tail'
-import { eqProbe } from './insert-path'
 
 // The renderer owns the two simulations. Read their clocks, listener
 // positions and terrain here without importing a renderer into audio.
@@ -93,10 +91,6 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
   }
   return false
 }
-// A tail joins the mix after both decks. When Master Tape or EQ is shaping
-// the sound, move them to the shared bus so they shape the tail as well.
-const masterEQ = eqProbe(deviceKeys('Master'))
-const shapesDeck = (s: SoundScene) => masterEQ(s) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
 function masterRoute(order: readonly RackEffect[], crossed = false) {
   const local = (name: RackEffect) => name === 'Tape' || name === 'EQ'
   const deck = crossed ? [] : order.filter(local)
@@ -128,22 +122,13 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
       const p = Math.max(0, i / 1024 - 1)
       return Math.sin(((reverse ? 1 - p : p) * Math.PI) / 2)
     })
-    position.connect(curve)
-    function gate() {
-      const gain = ctx.createGain()
-      gain.gain.value = 0
-      curve.connect(gain.gain)
-      return gain
-    }
-    const port = gate()
-    port.connect(monitor)
-    // A second gate on the same curve, for what a deck sends past its port.
-    // The decks that take turns on this side share it.
-    let beside: GainNode | undefined
-    return { port, aside: () => beside ??= gate() }
+    const gain = ctx.createGain()
+    gain.gain.value = 0
+    position.connect(curve).connect(gain.gain)
+    gain.connect(monitor)
+    return gain
   }
-  const sides = [side(true), side(false)] as const
-  const ports = [sides[0].port, sides[1].port] as const
+  const ports = [side(true), side(false)] as const
   position.start()
   let last = 0,
     end = 0
@@ -171,7 +156,7 @@ function fader(ctx: BaseAudioContext, library: SpaceLibrary, key?: KeyReader) {
     monitor.disconnect()
     output.disconnect()
   }
-  return { move, output, monitor, master, limiter, limit, ports, sides, dive, close }
+  return { move, output, monitor, master, limiter, limit, ports, dive, close }
 }
 
 // Each cue keeps its own voices, note clock, mixer, effects and room tail.
@@ -192,11 +177,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private eqSolo: EQSolo | undefined
   private readonly view: ReturnType<typeof followEQ>
   private listening: { id: Bus } | undefined
-  private readonly tails: ReturnType<typeof tailPool>
-  private readonly seats: [TailSeat | undefined, TailSeat | undefined] = [undefined, undefined]
-  /** The PAN•FORD strip as this scene last left it. */
-  private strip: { open: boolean; level: number } | undefined
-  private tailRoute = false
   constructor(
     readonly ctx: C,
     private readonly sample?: Listen,
@@ -207,7 +187,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.meters = meterBank(ctx)
     this.library = soundLibrary(ctx)
     this.fade = fader(ctx, this.library, key)
-    this.tails = tailPool(ctx, this.fade.monitor)
     // Both sides of a transition hear the same momentary solo request.
     // The editor follows the leading cue, just like the channel meters.
     this.view = followEQ(
@@ -254,9 +233,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
-      const seat = this.tails.seat(this.fade.sides[index].aside)
-      this.seats[index] = seat
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, seat, this.ceiling)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)
@@ -269,20 +246,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   readonly readTick = () => this.lead?.readTick()
   readonly readStep = () => this.lead?.readStep() ?? -1
-  readonly readVoice = (id: MonitoredVoice) => {
-    if (this.quiet) return
-    const reading = this.lead?.readVoice(id)
-    return id === 'PanFord' && !this.leadSeat?.active ? withTail(reading, this.tails.read()) : reading
-  }
-  private get leadSeat() {
-    return this.seats[this.voices[0] === this.lead ? 0 : 1]
-  }
-  /** Tails being played or still ringing. */
-  get tailCount() {
-    return this.tails.count
-  }
-  /** Let the tail go now, on purpose. */
-  readonly clearTail = () => this.tails.clear()
+  readonly readVoice = (id: MonitoredVoice) => !this.quiet ? this.lead?.readVoice(id) : undefined
   readonly playVoice = (id: VoiceId, note: number, velocity: number) => {
     if (!this.quiet) this.lead?.playVoice(id, note, velocity)
   }
@@ -296,6 +260,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const { beginning: waiting, lead } = this
     if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
   }
+  /** Let PAN•FORD's echo go now, on purpose. */
+  readonly clearTail = () => this.lead?.clearTail()
   readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
   readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
   readonly readField = () => this.quiet ? undefined : this.lead?.readField()
@@ -357,8 +323,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   }
   private settle(incoming: boolean, seconds: number) {
     if (incoming) this.active = this.other
-    this.voices[this.active]?.leave(false)
-    this.strip = undefined
     this.fade.move(this.active, seconds)
     this.releaseAt = this.ctx.currentTime + seconds + 0.012
     // A slow or hidden scene may stop drawing after the crossfade.
@@ -375,15 +339,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private begin(from: Settings, to: Settings, kind: Passage['kind'], progress: number, complete: boolean) {
     this.endMonitor()
     this.cancelTransition()
-    this.tailRoute = this.tails.sounding
     if (!samePatch(from, to))
       this.passage = { from, to, kind, progress, complete, opened: false, entered: false }
-  }
-  /** The listener moved to another place in the tour, so the sound of the
-   * place they left goes with its cut. A tour that plays on uses transition. */
-  seek(from: Settings, to: Settings) {
-    this.tails.clear(0.03)
-    this.jump(from, to)
   }
   jump(from: Settings, to: Settings) {
     this.begin(from, to, 'cut', 1, true)
@@ -432,8 +389,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     this.quiet = false
     const order = effectOrder(design, 'Master')
-    this.tailRoute ||= this.tails.sounding || design.audioPanFord > 0
-    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (this.tailRoute && shapesDeck(design))
+    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet)
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
       const previous = this.route
@@ -446,14 +402,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     this.fade.master.updateMaster(design, this.route.shared, toShared, area)
     this.fade.limiter.update(design)
-    this.tails.follow(Math.min(design.audioLevel, this.ceiling?.() ?? Infinity), !!this.listening && this.listening.id !== 'PanFord')
-    if (!this.passage && !this.releaseAt) {
-      // Closing the strip by hand silences a tail left by an earlier scene.
-      // A mute that arrives with a scene leaves it alone.
-      const open = busAudible(design, 'PanFord'), level = design.audioPanFord
-      if (this.strip?.open && !open && this.strip.level === level) this.tails.hush()
-      this.strip = { open, level }
-    }
     if (mix) this.scrub(mix)
     else if (this.passage?.kind === 'ab') this.cancelTransition()
     const p = this.passage
@@ -480,7 +428,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     const incoming = this.open(this.other)
     const entering = !p.opened && p.kind === 'tour' && !p.entered
-    if (!p.opened && p.kind !== 'ab') active.leave(true)
     p.opened = true
     const live = p.kind !== 'cut' && (!p.entered || p.kind === 'ab')
     const first = live ? this.sample?.(p.from, p.entered) : undefined
@@ -519,7 +466,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.endMonitor()
     if (this.quiet) return
     this.quiet = true
-    this.tails.clear()
     this.meters.clear()
     this.view.refresh()
     this.fade.master.scope.monitor()
@@ -550,8 +496,6 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.fade.limiter.retire()
     for (const voice of this.voices) voice?.close()
     this.voices.fill(undefined)
-    this.seats.fill(undefined)
-    this.tails.close()
     this.passage = undefined
     this.releaseAt = 0
   }

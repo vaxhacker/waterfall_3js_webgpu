@@ -142,7 +142,7 @@ export const panFordPresets = [
     audioPanFordInterval: 1, audioPanFordBars: 24, audioPanFordNotes: 1,
     audioPanFordHum: 45, audioPanFordPulse: 14, audioPanFordRate: 0.1, audioPanFordEcho: 0,
   }),
-  program('Far bank', 'One note in twenty-four bars with a long dark hall behind it that carries into the next scene.', 'Tails', {
+  program('Far bank', 'One note in twenty-four bars with a long dark hall behind it.', 'Tails', {
     audioPanFordInterval: 1, audioPanFordBars: 24, audioPanFordNotes: 1, audioPanFordHum: 0,
     audioPanFordTailDecay: 16,
   }),

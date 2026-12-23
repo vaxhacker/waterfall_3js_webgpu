@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'pan-ford-tour', 'reels', 'tours', 'settings', 'config', 'mixer', 'modulation']
+      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'settings', 'config', 'mixer', 'modulation']
         .map(name => `export * from './src/sim/${name}'`),
       "export { traceHeight } from './src/ui/pan-ford-trace'",
     ].join('\n'),
@@ -28,8 +28,7 @@ test('PAN•FORD is silent in older scenes, owns one strip and leaves Return B c
   assert.equal(opened.audioPanFord, 0)
   assert.equal(opened.audioMixPanFordTapeB, -60)
   assert.deepEqual(m.mixerBuses.find(({ id }) => id === 'PanFord'), { id: 'PanFord', name: 'PAN•FORD', sources: ['audioPanFord'] })
-  for (const { name, options } of m.presets)
-    if (name !== 'Slack Tide') assert.ok(!options.audioPanFord, name)
+  for (const { name, options } of m.presets) assert.ok(!options.audioPanFord, name)
 })
 
 test('every preset recalls the whole instrument but not its level', () => {
@@ -162,21 +161,6 @@ test('synced returns follow the tempo and stay inside the delay line', () => {
   assert.equal(m.returnSeconds(s, 90), 1)
   assert.equal(m.returnSeconds({ ...s, audioPanFordBeats: 16 }, 40), m.longestReturn)
   assert.equal(m.returnSeconds({ ...s, audioPanFordSync: 0, audioPanFordTime: 0.33 }, 90), 0.33)
-})
-
-test('Sounding Line plays three notes, and only the last one crosses the cut', () => {
-  assert.equal(m.reels.at(-1).name, 'Sounding Line')
-  assert.deepEqual(m.presets.slice(-2).map(preset => preset.name), ['Slack Tide', 'The Far Bank'])
-  const { cues } = m.tours.find(tour => tour.name === 'Sounding Line')
-  const [first, second] = cues.map(cue => m.cueSettings(cue, m.preset(0)))
-  const { steps, notes } = m.fordPhrase(first), step = 15 / first.audioTempo
-  const heard = [0, 1].flatMap(cycle => notes.map((note, i) => ({
-    at: (cycle * steps + note.step) * step, ...m.touchOf(first, notes, i, cycle),
-  }))).filter(({ at }) => at < cues[0].hold)
-  assert.deepEqual(heard.map(({ velocity, echo }) => `${velocity > 0.7 ? 'full' : 'small'} ${echo}`), ['full false', 'small false', 'full true'])
-  const rest = cues[0].hold - heard[2].at
-  assert.ok(cues[0].mode === 'Cut' && rest > 2 && rest < 4, `${rest} s before the cut`)
-  assert.equal(second.audioPanFord, 0)
 })
 
 test('the display shows a height in decibels', () => {

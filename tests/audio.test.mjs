@@ -1500,7 +1500,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
   test('SCRIPTURE renders the dry voice, stereo echoes, long pauses and its own strip in Chrome', async () => {
     await import('./scripture-render.mjs')
   })
-  test('PAN•FORD keeps its tail through cuts and morphs, stays bounded and ends on request in Chrome', async () => {
+  test('PAN•FORD fades its echo with its scene, stays bounded and ends on request in Chrome', async () => {
     await import('./pan-ford-render.mjs')
   })
   test('Chrome edits the channel mixer, shared devices and pinned Master', async (context) => {
