@@ -56,6 +56,7 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
 - [SettingJump](../setting-jump.ts) opens a setting in its own window, as a button with the window's name, a small icon for a row, or a path. Give it a `field`. [setting-place](../setting-place.ts) knows the window for every setting, and `jumpTo` goes there from anywhere else.
 - [SettingSpotlight](../setting-spotlight.ts) rings any element with `spotlight(element)`. It follows the element, takes no focus or pointer, and leaves by itself. [revealSetting](../reveal.ts) calls it, so every jump ends with a ring.
+- [JumpLine](../jump-line.ts) puts jumps in order. A later jump wins: a slow one still loading gives up its focus and ring. After anything slow in a jump, check `overtaken(this)` first.
 - [KeepFocus](../keep-focus.ts) is for any panel whose controls come and go. If the one in use is removed, disabled or hidden, it calls you to put the keyboard somewhere that stays, so the next arrow key does not load another scene.
 - [SimulationPanel.folders](../simulation-folders.ts) holds the content of every Simulation folder. The side panel and Explorer both draw from it, so add a control there and not in `inspector.ts`.
 
@@ -64,6 +65,7 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 An illustration that follows the settings is drawn in code. Nothing pre-rendered ships with the app. [Growroom](../growroom-view.ts) is made of these parts.
 
 - [LivePicture](../live-picture.ts) is the base for a canvas that depends on settings. Write `*paint({ width, height, density })` and `yield` between strokes. The element repaints when its settings, size or screen change and while it can be seen. [Brushwork](../brushwork.ts) spreads the work over frames, and the old picture stays up until the new one is whole. `updateComplete` resolves when it is on screen.
+- `lift(panel)` from [lift](../lift.ts) brings a panel that lies under the windows over them until someone turns to something else.
 - [Sway](../sway.ts) leans a stack of layers in the wind. Speed and reach change without a jump, a pause holds the pose and reduced motion turns it off.
 - [HempMark](../hemp-mark.ts) is the mark of Waterfall Co. Hemp. Set `--mark-size`. Fine lines drop out below 40 pixels. `plain` prints it in the current color. [HempSign](../hemp-sign.ts) puts it on a painted board with the letters of [signLetters](../sign-letters.ts).
 - [ClayPot](../clay-pot.ts), [GrowLamp](../grow-lamp.ts), [GrowerTag](../grower-tag.ts), [HashJar](../hash-jar.ts), [HempSack](../hemp-sack.ts) and [StencilCrate](../stencil-crate.ts) take the width of their place. [ToneStrip](../tone-strip.ts) shows a row of colors.

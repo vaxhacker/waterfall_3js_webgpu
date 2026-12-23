@@ -51,11 +51,14 @@ export function inspectorPath(key: Field, linked: boolean) {
   return home
 }
 
+// A folder such as Spray & droplets may hold only settings that live elsewhere.
+const sections = new Set([...Object.keys(settingLocations), ...Object.values(otherLocations).flat()])
+
 // Only the four tabs with expandable groups use the second path segment
 // as a section button. A prerequisite such as “Fluid › Kool-Aid” is just a hint.
 export function inspectorGroup(path: string) {
   const [tab, group] = path.split(' › ')
-  if (!group || !Object.hasOwn(settingLocations, path)) return
+  if (!group || !sections.has(path)) return
   if (tab === 'Fluid' || tab === 'World' || tab === 'Motion' || tab === 'Render')
     return { tab, group } as const
 }

@@ -115,6 +115,7 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
   if (/^macro1[12]$/.test(key) && /does not use/.test(hint)) return
   if (!around) return 'no ring around a control'
   // The A/B button sits in the toolbar, and is off while no scene is drawn.
+  if (place.window === 'mix' && covered) return 'something covers the A/B button'
   if (place.window === 'mix') return hint ? undefined : 'nothing says how to start a mix'
   if (front !== (place.app ?? place.window)) return `${front} is in front`
   if (!focused) return 'the control does not have the keyboard'
@@ -130,7 +131,7 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
 const sample = [
   'flow', 'dropTaper', 'filter', 'skipShape', 'whirlSpeed', 'orreryPhaseLock',
   'floodPeriod', 'roofWorkers', 'celSteps', 'orreryYear', 'dropHertz', 'worksCrest', 'divisionA',
-  'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'revealLevel', 'pourX',
+  'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'audioMixFallsMute', 'revealLevel', 'pourX',
 ]
 
 /** Scenes where another choice hides or replaces the control, and what the

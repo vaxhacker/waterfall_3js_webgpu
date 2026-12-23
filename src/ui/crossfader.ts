@@ -6,6 +6,7 @@ import type { Coverage } from '../sim/zone-effects'
 import { settingLabel } from './catalog'
 import { focusWindow } from './events'
 import { overtaken } from './jump-line'
+import { lift } from './lift'
 import { revealSetting, type Landing } from './reveal'
 import { spotlight } from './setting-spotlight'
 import { revealFields } from './zone-sends'
@@ -58,7 +59,6 @@ export class SceneCrossfader extends LitElement {
   }
   override disconnectedCallback() {
     this.heightObserver.disconnect()
-    this.settle()
     super.disconnectedCallback()
   }
 
@@ -78,20 +78,10 @@ export class SceneCrossfader extends LitElement {
   focusSlider() {
     this.renderRoot.querySelector<ABSlider>('ab-slider')?.focusSlider()
   }
-  /** The mix lies under the windows. A jump lifts it over them until someone
-   * turns to something else. */
-  private readonly settle = (event?: Event) => {
-    if (event instanceof FocusEvent ? !event.relatedTarget || event.relatedTarget === this : event?.composedPath().includes(this)) return
-    this.toggleAttribute('front', false)
-    window.removeEventListener('pointerdown', this.settle, { capture: true })
-    this.removeEventListener('focusout', this.settle)
-  }
   /** Show a control of the second scene. Each blend has its own. For one
    * that this blend leaves out, that is the choice of blend. */
   async reveal(field: Field): Promise<Landing> {
-    this.toggleAttribute('front', true)
-    window.addEventListener('pointerdown', this.settle, { capture: true })
-    this.addEventListener('focusout', this.settle)
+    lift(this)
     this.expanded = true
     await this.updateComplete
     if (await revealSetting(this, field)) return true

@@ -43,6 +43,7 @@ import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes } from './ui/loaded-scenes'
 import { JumpLine } from './ui/jump-line'
+import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
 import { explain, spotlight } from './ui/setting-spotlight'
@@ -1320,6 +1321,8 @@ export class CascadeLab extends LitElement {
   }
   private offerMix() {
     const button = this.renderRoot.querySelector<HTMLElement>('.mix-launch')
+    const bar = button?.closest<HTMLElement>('.top')
+    if (bar) lift(bar)
     if (button) spotlight(button)
     if (button) focusWindow(button)
     this.hint('Start an A/B mix to set this.')

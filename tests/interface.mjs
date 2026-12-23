@@ -108,7 +108,9 @@ try {
   await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
   await (await import('./explorer.mjs')).checkExplorer(browser)
   await (await import('./achievements-device.mjs')).checkAchievements(browser)
-  await (await import('./setting-jumps.mjs')).checkSettingJumps(browser)
+  const jumps = await import('./setting-jumps.mjs')
+  await jumps.checkSettingJumps(browser)
+  await jumps.checkJumpCases(browser)
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))

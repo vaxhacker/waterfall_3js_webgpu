@@ -331,6 +331,10 @@ studio-window#mixer:has(> sound-mixer[short]) {
 scene-probe:is([sampling], [compact]) ~ :is(.top, .corner, .info, .dock, flow-inspector, studio-window, scene-crossfader) {
   visibility: hidden;
 }
+/* A jump to the A/B button, which a window can cover. */
+.top[front] {
+  z-index: 8;
+}
 /* Compare changes only the grade. Keep the editor under the pointer. */
 @media (max-width: 1000px) {
   :is(flow-inspector, .top):has(~ studio-window#color color-console[watching]),
