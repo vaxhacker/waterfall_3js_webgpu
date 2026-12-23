@@ -1659,6 +1659,23 @@ test('the shared glass samples the whole stage and never gives way to the CSS fi
   assert.deepEqual(areas, [[120, 80, []], [120, 80, []], [120, 80, []], [130, 80, []], [130, 80, []]])
 })
 
+test('the canvas is measured after a resize, not before every draw', t => {
+  const { lab, draw } = displays(t)
+  let reads = 0, width = 1280
+  Object.defineProperty(lab.canvas, 'clientWidth', { get: () => { reads++; return width } })
+  // The browser reports to this observer. Here the test clears the size as it would.
+  lab.watchSize = { disconnect() {} }
+  for (let time = 0; time <= 100; time += 10) draw(time)
+  assert.equal(reads, 1)
+  width = 1024
+  lab.shown = undefined
+  for (let time = 110; time <= 200; time += 10) draw(time)
+  assert.equal(reads, 2)
+  lab.invalidate()
+  draw(210)
+  assert.equal(reads, 3)
+})
+
 for (const name of ['glass', 'video', 'sky']) {
   test(`a paused camera settling between samples updates the ${name} monitor once and goes idle`, async t => {
     const { lab, glass, sky, video, draws, draw } = displays(t)
