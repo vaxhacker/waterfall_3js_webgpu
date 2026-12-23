@@ -128,7 +128,7 @@ export async function inspectDesktopInk(fixture, page) {
   )
   const check = [
     'DOS ASCII','Windows 3.11','Windows 98','Windows Me','Windows XP','Windows 7','Windows 11',
-    'CDE','Solaris OpenWindows','Sun NeWS','OSF/Motif','NeXTSTEP','SGI IRIX',themeName,
+    'CDE','Solaris OpenWindows','Sun NeWS','OSF/Motif','NeXTSTEP','SGI IRIX','OS/2 Warp',themeName,
   ]
   for (const name of check) {
     await theme.selectOption(name)

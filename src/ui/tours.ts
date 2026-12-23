@@ -379,6 +379,7 @@ export class TourEditor extends LitElement {
       }
       localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), tour))
       this.saved = this.draft
+      emit(this, 'tour-saved', tour)
       this.message = `Saved “${tour.name}” in this browser.`
     } catch (error) {
       this.message = error instanceof Error ? error.message : String(error)
