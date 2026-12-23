@@ -10,6 +10,7 @@ import { cycleHelp } from '../sim/forecast-cycle'
 import { diveAdvice } from '../sim/dive-design'
 import { frameAdvice } from '../sim/framing'
 import { illuminationAdvice } from '../sim/illumination'
+import { moonlight } from '../sim/moonlight'
 import { night, terminal } from '../sim/night-effects'
 import { reliefs } from '../sim/reliefs'
 import { terraces } from '../sim/terraces'
@@ -116,6 +117,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...stationAdvice,
   ...waterfrontAdvice,
   ...illuminationAdvice,
+  ...moonlight.advice,
   ...night.advice,
   ...altarDials.advice,
   altarForm: 'Change the stone silhouette on the same foundation in the pool.',

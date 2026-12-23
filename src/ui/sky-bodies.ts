@@ -15,7 +15,7 @@ export const skyBodies = {
   planet: ['planetType','planet','longitude','latitude','rotation','earthLongitude','earthTilt','earthClouds',
     'planetPhase','rings','ringTilt','orbitSpeed','planetLight','orrerySolar', ...Object.keys(planetarium.defaults)
       .filter(key=>!['aerialHaze','hazeHue','hazeAltitude','hazeClouds','moonClearance'].includes(key))],
-  moon: ['moonType','moon','moonX','moonY','moonPhase','moonSpeed','craters','moonLight','moonShafts','moonClearance','orreryShadow','orreryTide'],
+  moon: ['moonType','moon','moonX','moonY','moonPhase','moonSpeed','craters','moonClearance','orreryShadow','orreryTide'],
   lunar: [...greatMoonKeys, 'orreryLunarTrack'],
 }
 export { bearings, bodyIds, type Body } from '../sim/sky-edit'
