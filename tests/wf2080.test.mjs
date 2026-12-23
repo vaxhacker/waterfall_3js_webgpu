@@ -202,6 +202,39 @@ test('Root bends the notes that sound and never piles them up', async () => {
   assert.ok(thrown.most <= 100, `${thrown.most} voices`)
 })
 
+test('a scene change finds the loops ready', async () => {
+  for (const sound of [0, 1, 2]) {
+    const c = context(), s = { ...base, audioWf2080Sound: sound }, first = c.deck()
+    first.update(s)
+    await first.ready
+    assert.deepEqual([c.asked.length, c.workers()], [4, 1])
+    c.play(4)
+    const next = c.deck()
+    next.update(s)
+    await next.ready
+    assert.equal(next.read().state, 'active')
+    // The second deck alone, with nothing asked for again.
+    first.close()
+    assert.ok(rms(c.play(0.5)) > 0.001, `${m.wfSounds[sound].name} is heard`)
+    assert.deepEqual([c.asked.length, c.workers()], [4, 1])
+    next.update({ ...s, audioWf2080Sound: (sound + 1) % 3 })
+    await new Promise(done => setTimeout(done, 20))
+    assert.equal(next.read().sound, (sound + 1) % 3)
+    assert.equal(new Set(c.asked).size, c.asked.length)
+    next.close()
+  }
+  // A deck that closes before its loops are done leaves them for the next.
+  const c = context(), gone = c.deck()
+  gone.update(base)
+  await new Promise(done => setTimeout(done))
+  gone.close()
+  const next = c.deck()
+  next.update(base)
+  await next.ready
+  assert.equal(next.read().state, 'active')
+  assert.ok(rms(c.play(1)) > 0.001)
+})
+
 test('a stream of sound changes costs little, never clicks and ends on the last one', () => {
   const p = processor(), cost = work => {
     const before = p.spent()

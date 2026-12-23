@@ -18,22 +18,54 @@ const script = (source: string) => URL.createObjectURL(new Blob([source], { type
 
 const install = audioModule(wfSource)
 
+interface Deck {
+  send(message: WfMessage, transfer?: Transferable[]): void
+  loaded(): void
+  fail(): void
+}
+
 /** Compute loops away from the page and the audio thread. The result moves
- * straight on to the audio thread, so only one copy of a wave ever exists. */
-function waveWorker(receive: (wave: number, zones: LoopZone[]) => void, fail: () => void) {
-  const url = script(`const wave=${computeWave.toString()};onmessage=({data})=>{` +
-    `const zones=wave(data,${loopRate});postMessage({wave:data,zones},zones.map(z=>z.data.buffer))}`)
-  const worker = new Worker(url)
-  worker.onmessage = ({ data }: MessageEvent<{ wave: number; zones: LoopZone[] }>) => receive(data.wave, data.zones)
-  worker.onerror = fail
+ * straight on to the audio thread, where every deck of the context finds it,
+ * so only one copy of a wave ever exists. */
+function createLoops() {
+  const asked = new Set<number>(), arrived = new Set<number>(), decks = new Set<Deck>()
+  let worker: Worker | undefined, url = ''
+  function stop() {
+    worker?.terminate()
+    URL.revokeObjectURL(url)
+    worker = undefined
+    for (const wave of asked) if (!arrived.has(wave)) asked.delete(wave)
+  }
+  function open() {
+    url = script(`const wave=${computeWave.toString()};onmessage=({data})=>{` +
+      `const zones=wave(data,${loopRate});postMessage({wave:data,zones},zones.map(z=>z.data.buffer))}`)
+    const opened = new Worker(url)
+    opened.onmessage = ({ data }: MessageEvent<{ wave: number; zones: LoopZone[] }>) => {
+      [...decks].at(-1)?.send(data, data.zones.map(z => z.data.buffer))
+      arrived.add(data.wave)
+      if (arrived.size === asked.size) stop()
+      for (const deck of decks) deck.loaded()
+    }
+    opened.onerror = () => {
+      stop()
+      for (const deck of decks) deck.fail()
+    }
+    return opened
+  }
   return {
-    ask: (wave: number) => worker.postMessage(wave),
-    close() {
-      worker.terminate()
-      URL.revokeObjectURL(url)
+    arrived, join: (deck: Deck) => { decks.add(deck) },
+    ask(wave: number) {
+      if (asked.has(wave)) return
+      asked.add(wave)
+      worker ??= open()
+      worker.postMessage(wave)
+    },
+    leave(deck: Deck) {
+      if (decks.delete(deck) && !decks.size && worker) stop()
     },
   }
 }
+const shared = new WeakMap<BaseAudioContext, ReturnType<typeof createLoops>>()
 
 /** The voice rack builds this when Volume first leaves zero. Until then no
  * loop is computed and no code reaches the audio thread. */
@@ -43,7 +75,8 @@ export function createWf2080(
   const bus = gain(0)
   bus.connect(destination)
   const current = {} as Wf2080Settings
-  const asked = new Set<number>(), arrived = new Set<number>()
+  const loops = shared.get(ctx) ?? createLoops()
+  shared.set(ctx, loops)
   const reading: WfReading = { state: 'loading', time: 0, sound: 0, bar: 0 }
   let node: AudioWorkletNode | undefined
   let bar = Math.max(0, Math.floor((clock?.points.at(-1)?.step ?? 0) / 16))
@@ -52,35 +85,32 @@ export function createWf2080(
   let ready: Promise<void> | undefined
 
   const send = (message: WfMessage, transfer: Transferable[] = []) => node?.port.postMessage(message, transfer)
+  let settle = () => {}
   function fail() {
     reading.state = 'unavailable'
+    loops.leave(deck)
     node?.disconnect()
     node = undefined
+    settle()
   }
-  let settle = () => {}
-  const loops = waveWorker((wave, zones) => {
-    send({ wave, zones }, zones.map(z => z.data.buffer))
-    arrived.add(wave)
-    if (arrived.size < asked.size) return
-    reading.state = 'active'
-    if (playing !== soundOf(current)) refresh()
-    settle()
-  }, () => {
-    fail()
-    settle()
-  })
+  const here = () => soundOf(current).layers.every(layer => loops.arrived.has(waveOf(layer)))
+  const deck: Deck = {
+    send, fail,
+    loaded() {
+      if (!here()) return
+      reading.state = 'active'
+      if (playing !== soundOf(current)) refresh()
+      settle()
+    },
+  }
 
   /** Send the sound and its chord. */
   function refresh() {
     if (!node) return
-    const wanted = soundOf(current), waves = wanted.layers.map(waveOf)
-    for (const wave of waves) {
-      if (asked.has(wave)) continue
-      asked.add(wave)
-      loops.ask(wave)
-    }
+    const wanted = soundOf(current)
+    for (const layer of wanted.layers) loops.ask(waveOf(layer))
     // Keep the old sound until all four loops of the new one are here.
-    if (!playing || waves.every(wave => arrived.has(wave))) playing = wanted
+    if (!playing || here()) playing = wanted
     reading.sound = wfSounds.indexOf(playing)
     reading.bar = bar
     send({ sound: reading.sound, frame: wfFrame(playing, current), notes: wfSteps(playing, current, bar) })
@@ -96,8 +126,10 @@ export function createWf2080(
       node.onprocessorerror = fail
       node.connect(bus)
       const loaded = new Promise<void>(done => { settle = done })
+      loops.join(deck)
       refresh()
       if (resting) send('rest')
+      deck.loaded()
       await loaded
     } catch {
       fail()
@@ -140,7 +172,7 @@ export function createWf2080(
       if (closed) return
       closed = true
       settle()
-      loops.close()
+      loops.leave(deck)
       send('close')
       node?.disconnect()
       node?.port.close()

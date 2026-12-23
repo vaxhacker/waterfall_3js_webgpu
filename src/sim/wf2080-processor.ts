@@ -378,8 +378,11 @@ type Options = { processorOptions: { sourceRate: number } }
 declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
 
 function register(kernel: typeof wfKernel, name: string) {
+  /** Every deck of this context plays the same loops, whichever asked. */
+  const waves: LoopZone[][] = []
+  let arrivals = 0
   class Module extends AudioWorkletProcessor {
-    private readonly waves: LoopZone[][] = []
+    private entered = arrivals
     /** The sound that plays, after the one before it. A deck loses `fall` of
      * its gain with every sample. */
     private decks: { kernel: ReturnType<typeof kernel>; gain: number; fall: number }[] = []
@@ -405,8 +408,8 @@ function register(kernel: typeof wfKernel, name: string) {
           this.free = 0
           for (const each of this.decks) each.kernel.rest(0.1)
         } else if ('zones' in data) {
-          this.waves[data.wave] = data.zones
-          deck?.enter()
+          waves[data.wave] = data.zones
+          arrivals++
         } else if ('sound' in data) {
           this.next = undefined
           if (data.sound === this.sound) return deck?.update(data.frame, data.notes)
@@ -427,7 +430,7 @@ function register(kernel: typeof wfKernel, name: string) {
         for (const each of this.decks) if (each !== old) each.fall = Math.max(each.fall, 1 / (0.01 * sampleRate))
         old?.kernel.rest(2.4)
         if (old && this.hurried) old.fall = 1 / (0.06 * sampleRate)
-        const next = kernel(sampleRate, sourceRate, frame, this.waves)
+        const next = kernel(sampleRate, sourceRate, frame, waves)
         next.update(frame, notes)
         this.decks.push({ kernel: next, gain: 1, fall: 0 })
         this.sound = sound
@@ -437,6 +440,10 @@ function register(kernel: typeof wfKernel, name: string) {
     }
     process(_: Float32Array[][], [[outL, outR]]: [[Float32Array, Float32Array]]) {
       if (!this.active) return false
+      if (this.entered !== arrivals) {
+        this.entered = arrivals
+        this.decks.at(-1)?.kernel.enter()
+      }
       if (this.next && currentTime >= this.free) this.change(this.next)
       while (!this.next && this.score[0] && this.score[0].when <= currentTime) this.decks.at(-1)?.kernel.chord(this.score.shift()!.notes)
       if (this.decks.length > 1) {
