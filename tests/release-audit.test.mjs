@@ -689,7 +689,9 @@ test('a waiting tour follows the last scene as if both were one tour, with Loop 
     for (const scenes of [1, 3]) {
       for (const dt of [1 / 60, 0.173]) {
         const first = briefly('First', 0, scenes, loop)
-        const both = [watching(first, long), watching({ ...first, loop: true, cues: [...first.cues, ...long.cues] })]
+        // It ends in another morph, which must not lead in.
+        const next = { ...long, cues: long.cues.with(-1, { ...long.cues.at(-1), mode: 'Cascade morph', out: 3, in: 3 }) }
+        const both = [watching(first, next), watching({ ...first, loop: true, cues: [...first.cues, ...next.cues] })]
         for (let time = 0; time < 2 * scenes + 4.8; time += dt) {
           const [a, b] = both.map(({ shell, lab }) => {
             shell.advanceTour(dt)

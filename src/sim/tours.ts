@@ -1004,10 +1004,12 @@ export class TourPlayer {
   private leave(rest = 0) {
     const { onward } = this
     if (onward) {
-      this.tour = onward.tour
+      // The way out belongs to the tour that ends. Read it before the change.
+      const { tour, exit, begin } = onward
+      this.tour = tour
       this.follow = undefined
-      this.enter(onward.exit, rest)
-      onward.begin?.()
+      this.enter(exit, rest)
+      begin?.()
       return
     }
     // The way back to the first scene owns both ends. It finishes, whatever
