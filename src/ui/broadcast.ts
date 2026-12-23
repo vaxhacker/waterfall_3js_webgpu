@@ -41,7 +41,7 @@ function steadyTimer(fps: number, tick: () => void) {
 /** One outgoing stream. It belongs to the app rather than to a window, so
  * closing the window leaves it running. Nothing starts it but `start`. */
 export class Broadcast extends EventTarget {
-  readonly picture = new StreamPicture()
+  private frame: StreamPicture | undefined
   state: StreamState = 'idle'
   message = ''
   view: StreamView = 'scene'
@@ -71,6 +71,11 @@ export class Broadcast extends EventTarget {
 
   constructor(private readonly audio: () => FallsAudio) { super() }
 
+  /** Made when ON AIR first opens. Most visits never need it. */
+  get picture() {
+    this.frame ??= new StreamPicture()
+    return this.frame
+  }
   get active() { return this.state !== 'idle' }
   /** Viewers are watching the scene itself, so menus should not freeze it. */
   get showingScene() { return this.active && this.view === 'scene' }

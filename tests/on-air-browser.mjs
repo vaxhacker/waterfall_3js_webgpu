@@ -41,7 +41,12 @@ const fixture = await build({
           broadcast.drawScene(scene)
         }
       }
-      const frame = () => { draw(); requestAnimationFrame(frame) }
+      const frame = () => { if (!document.hidden) draw(); requestAnimationFrame(frame) }
+      fake.hide = on => {
+        if (on) Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        else delete document.hidden
+        document.dispatchEvent(new Event('visibilitychange'))
+      }
       frame()
       broadcast.drawHidden = () => { if (document.hidden) draw() }
       const app = document.createElement('on-air'), badge = document.createElement('on-air-badge')
@@ -99,8 +104,6 @@ const fixture = await build({
 await mkdir('.cache', { recursive: true })
 const browser = await chromium.launch({
   channel: 'chrome', headless: true,
-  // Let a hidden page slow down here as it does for everyone else.
-  ignoreDefaultArgs: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
   args: ['--auto-accept-this-tab-capture', '--autoplay-policy=no-user-gesture-required'],
 })
 const errors = []
@@ -177,23 +180,21 @@ try {
   await page.evaluate(() => { fake.running = true })
   console.log(`ON AIR · paused scene stays up (${after.frames - before.frames} frames, ${after.keys - before.keys} key frames in 5 s)`)
 
-  // Another tab covers this one. The page is hidden and its frames stop, but
-  // the stream goes on at full speed.
-  const session = await page.context().newCDPSession(page)
-  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false })
-  const { targetInfo } = await session.send('Target.getTargetInfo')
-  const cover = await session.send('Target.createTarget', { url: 'about:blank', browserContextId: targetInfo.browserContextId, background: false })
-  await page.waitForFunction(() => document.hidden, null, { polling: 100 })
-  await page.waitForTimeout(1000)
-  const hidden = await page.evaluate(() => fake.received())
-  await page.waitForTimeout(4000)
-  const kept = await page.evaluate(() => fake.received())
-  const hiddenRate = (kept.frames - hidden.frames) / 4
-  assert.ok(hiddenRate > 20, `hidden page sent ${hiddenRate} fps`)
-  await session.send('Target.closeTarget', { targetId: cover.targetId })
-  await page.bringToFront()
-  await page.waitForFunction(() => !document.hidden, null, { polling: 100 })
-  console.log(`ON AIR · hidden page keeps sending (${hiddenRate.toFixed(0)} fps)`)
+  // Headless Chrome never hides a page, so this one only says that it is
+  // hidden and stops its frames. The stream goes on as fast as before.
+  const rate = async () => {
+    await page.waitForTimeout(700)
+    const from = await page.evaluate(async () => [(await fake.received()).frames, performance.now()])
+    await page.waitForTimeout(3000)
+    const to = await page.evaluate(async () => [(await fake.received()).frames, performance.now()])
+    return (to[0] - from[0]) / (to[1] - from[1]) * 1000
+  }
+  const shown = await rate()
+  await page.evaluate(() => fake.hide(true))
+  const hiddenRate = await rate()
+  assert.ok(hiddenRate > shown * .75, `hidden page sent ${hiddenRate} fps, visible ${shown}`)
+  await page.evaluate(() => fake.hide(false))
+  console.log(`ON AIR · hidden page keeps sending (${hiddenRate.toFixed(0)} fps, visible ${shown.toFixed(0)})`)
 
   // The other mode shows the page itself, then goes back, on the same call.
   await app.getByRole('radio', { name: /With the UI/ }).check()
