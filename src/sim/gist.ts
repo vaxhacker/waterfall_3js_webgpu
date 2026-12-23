@@ -26,7 +26,10 @@ export function parseGist(address: string): GistRef | undefined {
   if (!/^https?:$/.test(url.protocol) || !['gist.github.com', 'gist.githubusercontent.com'].includes(url.hostname)) return
   const parts = url.pathname.split('/').filter(Boolean)
   const ids = parts.slice(0, 2).map(part => part.toLowerCase().replace(/\.git$/, ''))
-  const index = ids[1] && gistID.test(ids[1]) ? 1 : 0
+  // Either OWNER/ID or ID/REVISION. An owner can look like an ID, but only a
+  // revision has 40 digits.
+  const [first = '', second = ''] = ids
+  const index = gistID.test(second) && !(second.length === 40 && gistID.test(first)) ? 1 : 0
   const id = ids[index]
   if (!id || !gistID.test(id)) return
   // Raw links can include a revision. Use the named file in the current

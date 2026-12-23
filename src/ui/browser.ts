@@ -414,9 +414,9 @@ export class PresetBrowser extends LitElement {
           : this.endpoint ? `Use this preset as scene ${this.endpoint}.` : nothing}
         aria-pressed=${i === this.index}
       >
-        <scene-thumb class="picture" .index=${i} data-preview=${scene.lightning ? nothing : i}></scene-thumb>
+        <scene-thumb class="picture" .index=${i} data-preview=${scene.flashes ? nothing : i}></scene-thumb>
         ${i === this.index ? html`<span class="mark">${icon('check', 15)}</span>` : nothing}
-        ${scene.lightning ? html`<span class="warning">Flashes</span>` : nothing}
+        ${scene.flashes ? html`<span class="warning">Flashes</span>` : nothing}
         <span class="caption"><strong>${scene.name}</strong><small>${why ? why.join(' · ') : scene.description}</small></span>
       </button>
       <div class="picks">
