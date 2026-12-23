@@ -35,18 +35,25 @@ export class IceFace extends LitElement {
   private readonly blades = new IceBlades()
   private readonly painted = new Map<Layer, string>()
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)')
+  private readonly meter: VisibleMeter
   private cutting = false
+  /** The scene moved on while nobody could see the face. */
+  private stale = false
   private moved = 0
   private clock = 0
   private drip = 0
 
   constructor() {
     super()
-    new VisibleMeter(this, beat, () => !this.preview && !!this.layout && (this.cutting || this.flows), () => this.tick())
+    this.meter = new VisibleMeter(this, beat, () => !this.preview && !!this.layout && (this.stale || this.cutting || this.flows), () => this.tick())
   }
-  private get flows() { return this.running && !this.still.matches && this.live.freeze < 99.5 }
+  private get flows() {
+    const { live } = this
+    return this.running && !this.still.matches && live.freeze < 99.5 && (live.iceDrip > 0 || riverFlow(live) > 0)
+  }
 
   private tick() {
+    if (this.stale) this.draw(true)
     if (this.flows) {
       this.clock += beat
       this.drip += beat * this.live.iceDrip
@@ -85,12 +92,17 @@ export class IceFace extends LitElement {
     this.cutting = !this.preview
   }
   protected override updated(changed: PropertyValues<this>) {
+    if (!this.layout) return
+    if (this.preview || this.meter.shown || !this.painted.size) this.draw(this.stale || changed.has('live') || changed.has('layout'))
+    else this.stale = true
+  }
+  private draw(scene: boolean) {
     const { layout, live, settings } = this
-    if (!layout) return
+    this.stale = false
     const { falls } = layout, size = `${layout.width} ${layout.height}`
     this.layer('chest', ctx => paintChest(ctx, layout), size)
     this.layer('falls', ctx => paintFalls(ctx, falls), size)
-    if (changed.has('live') || changed.has('layout')) {
+    if (scene) {
       // The first picture is rough and complete. The fine cut follows.
       if (!this.painted.has('blades')) while (this.blades.work(falls, live, false, 1000));
       this.layer('blades', ctx => this.blades.paint(ctx, falls, live))

@@ -129,6 +129,30 @@ export async function checkIcicle(page) {
     await patch({ freeze: 100, airTemp: -12 })
     assert.match(await now(), /^Now 100%/)
 
+    // The water beats while it runs. A face that cannot be seen, or has
+    // nothing moving on it, paints nothing and catches up when it returns.
+    const paints = action => view.locator('ice-face').evaluate(async (face, action) => {
+      const { layer } = face, view = face.getRootNode().host.getRootNode().host, wait = ms => new Promise(done => setTimeout(done, ms))
+      if (action.set) view.set(action.set)
+      if (action.hide) view.style.display = 'none'
+      await wait(700)
+      const names = []
+      face.layer = function (name, paint, key) { return layer.call(this, name, ctx => { names.push(name); paint(ctx) }, key) }
+      if (action.hide) view.set(action.hide)
+      await wait(400)
+      const away = names.splice(0)
+      if (action.hide) view.style.display = 'block'
+      await wait(400)
+      delete face.layer
+      return [away, names]
+    }, action)
+    const [running] = await paints({ set: { freeze: 40, iceDrip: 1, riverEnabled: true } })
+    assert.ok(running.filter(name => name === 'running').length > 2, running.join())
+    const [away, back] = await paints({ hide: { freeze: 55, frost: 90 } })
+    assert.deepEqual(away, [])
+    for (const name of ['running', 'blades', 'glass', 'grips']) assert.ok(back.includes(name), name)
+    assert.deepEqual((await paints({ set: { flow: 0, iceDrip: 0, riverEnabled: false } }))[0], [])
+
     // At a phone's width every name and value stays on the face.
     await page.setViewportSize({ width: 390, height: 844 })
     await view.evaluate(el => { el.style.width = '360px' })
