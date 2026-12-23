@@ -135,6 +135,7 @@ maker-mark {
 .leaf li { display: flex; align-items: center; justify-content: space-between; min-height: 32px; border-bottom: 1px solid #d9d0b4; }
 .leaf .ruler { width: auto; margin-bottom: 5px; }
 .ruler[data-wake] { opacity: .55; }
+.leaf parameter-routes { --aqua: #5aa2e6; }
 .leaf parameter-routes::part(socket) { color: var(--ink); border-bottom: 2px solid var(--signal); }
 .leaf parameter-routes::part(connected) { color: #101820; background: var(--signal); }
 
