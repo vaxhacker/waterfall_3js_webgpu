@@ -56,7 +56,7 @@ export async function checkIcicle(page) {
     assert.deepEqual(keys.sort(), await page.evaluate(() => [...window.model.instruments.icicle.keys].sort()))
     assert.equal(keys.length, 14)
     assert.equal(await view.evaluate(el => el.edits.length), 0)
-    assert.equal(await view.locator('maker-mark').textContent(), await page.evaluate(() => window.model.brand.name))
+    assert.equal(await view.locator('maker-mark').getAttribute('aria-label'), 'Waterfall Co.')
     // Cold exposure adds ice. Both amounts are on show.
     assert.equal(await role('button', 'Edit value · Frozen fraction').textContent().then(text => text.trim()), '45%')
     assert.equal(await now(), '52%')
@@ -105,7 +105,7 @@ export async function checkIcicle(page) {
     near((await drag('iceHours', 0, -12))[1], -12)
     assert.ok(await base('iceHours') > 4.1)
     await patch({ iceHours: 4.1, iceGlaze: .8 })
-    assert.match(await view.locator('ice-reason').textContent(), /4\.1 h at -12 °C added 7%/)
+    assert.match(await view.locator('ice-reason p').textContent(), /4\.1 h at -12 °C added 7%/)
     await role('slider', 'Frost').focus()
     assert.equal(await shelf(), 'Detail')
 
@@ -116,9 +116,9 @@ export async function checkIcicle(page) {
     assert.equal(await now(), '0%')
     await patch({ iceHours: 4.1 })
     assert.equal(await now(), '25%')
-    assert.match(await view.locator('ice-reason').textContent(), /alone freezes 25%/)
+    assert.match(await view.locator('ice-reason p').textContent(), /alone freezes 25%/)
     await patch({ freeze: 60, airTemp: 5 })
-    assert.match(await view.locator('ice-reason').textContent(), /melted/)
+    assert.match(await view.locator('ice-reason p').textContent(), /melted/)
     await patch({ freeze: 100, airTemp: -12 })
     assert.equal(await state(), 'Frozen solid')
 

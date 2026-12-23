@@ -85,8 +85,7 @@ const { outputFiles } = await build({
    import {oscillator,frequency,retune} from './src/sim/modulation'
    import {showPicture} from './src/ui/live-picture'
    import * as iceLayout from './src/ui/ice-layout'
-   import {brand} from './src/brand'
-   Object.assign(window.model,iceLayout,{brand,showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
+   Object.assign(window.model,iceLayout,{showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
