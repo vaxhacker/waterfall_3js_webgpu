@@ -6,7 +6,7 @@ import { LivePicture, type Sheet } from './live-picture'
 import { brush, clamp, type Point } from './plate-brush'
 import './precise-value'
 import { Nursery, paintEdge, paintShore, paintTrees } from './river-block-banks'
-import { type Block, layBlock, layStop, sheetHeight, sheetWidth, type Stop } from './river-block-map'
+import { type Block, layBlock, layStop, sheetHeight, sheetWidth, soundBed, type Stop } from './river-block-map'
 import { paintCurrent, paintLeaders } from './river-block-marks'
 import { paintEarth, paintFace, paintMeadow, paintMountains, paintShadow } from './river-block-scenery'
 import { cascade, paintFalls, paintSection, paintWater } from './river-block-water'
@@ -23,11 +23,9 @@ const hints: Record<Stop, string> = {
   riverWidth: 'Drag sideways to move the banks.', far: 'Drag sideways to move the banks.',
   riverGrade: 'Drag up for a steeper bed.', riverDepth: 'Drag down for deeper water.',
 }
-/** What the painted land and water depend on. */
+/** The settings a hand moves here or in another editor to change the plate. */
 const painted = ['riverEnabled', 'riverLinked', 'riverLength', 'meander', 'riverWidth', 'riverGrade', 'riverDepth', 'lip', 'rapids',
   'riverRiffles', 'riverShear', 'riverSilt', 'freeze', 'waterfallShape', 'fallStrength'] as const satisfies readonly (keyof Settings)[]
-/** Every exact value in one plate. */
-const printOf = ({ s, flow, speed, narrow }: Block) => [flow, speed, narrow, ...painted.map(name => s[name])].join()
 /** The scene with one value changed, without copying a thousand others for every look. */
 const trial = (s: Settings, key: Parameter, value: number): Settings => Object.create(s, { [key]: { value } })
 const still = matchMedia('(prefers-reduced-motion: reduce)')
@@ -120,7 +118,6 @@ export class RiverBlock extends LivePicture {
   private readonly lines = createRef<HTMLCanvasElement>()
   private block: Block | undefined
   private key = ''
-  private print = ''
   private changed = 0
   private finish = 0
   private scenery: Scenery | undefined
@@ -157,12 +154,11 @@ export class RiverBlock extends LivePicture {
   private lay() {
     const s = this.water
     const key = [...painted.map(name => typeof s[name] === 'number' ? s[name].toFixed(3) : s[name]), riverFlow(s).toFixed(1),
-      riverVelocity(s).toFixed(1), this.narrow].join()
+      riverVelocity(s).toFixed(1), this.narrow, ...soundBed(s).map(depth => depth.toFixed(1))].join()
     if (key === this.key && this.block) return false
     if (this.key) this.changed = performance.now()
     this.key = key
     this.block = layBlock(s, this.narrow)
-    this.print = printOf(this.block)
     return true
   }
   private seenKey = ''
@@ -194,7 +190,7 @@ export class RiverBlock extends LivePicture {
     const scale = Math.min(3, Math.max(width / sheetWidth, height / sheetHeight) * density)
     if (!this.scenery || Math.abs(this.scenery.scale / scale - 1) >= .15) this.scenery = sceneryAt(scale)
     const { scenery } = this
-    const title = () => [width, height, density, scenery.scale, this.print].join()
+    const title = () => [width, height, density, scenery.scale, this.block?.print].join()
     // An empty sheet gets a sketch first, on thin scenery if need be.
     if (!plates.has(title()) && !this.hasAttribute('painted')) {
       draft ??= new Scenery(1, .15)
@@ -203,14 +199,13 @@ export class RiverBlock extends LivePicture {
     }
     const stock = yield* scenery.ready()
     // While something moves, a lighter sketch keeps up with it.
-    const moving = !!this.changed && performance.now() - this.changed < 260, { print, block } = this
+    const moving = !!this.changed && performance.now() - this.changed < 260
     const key = title(), old = plates.get(key)
     clearTimeout(this.finish)
     if (moving && !old) this.finish = window.setTimeout(() => this.repaint(), 300)
     const plate = old ?? (yield* this.plate(stock, width, height, moving ? 1 : density, moving ? .3 : 1))
     if (!plate) return
-    // Automation may have moved the scene on while it was painted.
-    if (old || !moving && block && printOf(block) === print) keepPlate(key, plate)
+    if (old || !moving) keepPlate(key, plate)
     this.show(plate)
   }
   private *plate(stock: Stock, width: number, height: number, density: number, more: number) {

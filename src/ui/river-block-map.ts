@@ -25,6 +25,21 @@ export const stationOf = (t: number) => {
   return mix(reaches[i] ?? 0, reaches[i + 1] ?? 0, clamp(t, 0, 4) - i)
 }
 
+/** Where the cut lets go of the near bank. */
+const sliceOf = (length: number) => Math.min(.5, .155 * middle / .845 / length)
+const soundings = 24
+/** Water depth in drawing units at one of the soundings along the cut. */
+function sound(s: Settings, i: number) {
+  const cut = riverCut(s, i / (soundings - 1) * sliceOf(s.riverLength) * s.riverLength, -.5)
+  return 44 * Math.max(.02, cut.surface - cut.bed) ** .75
+}
+/** The bed under the cut. It answers to the falls as well as to the river. */
+export const soundBed = (s: Settings) => Array.from({ length: soundings }, (_, i) => sound(s, i))
+
+/** The only settings a painter can read. Everything else reaches it as laid out. */
+const inksOf = ({ rapids, riverRiffles, riverShear, riverSilt, freeze, riverLinked, riverLength }: Settings) =>
+  ({ rapids, riverRiffles, riverShear, riverSilt, freeze, riverLinked, riverLength })
+
 /**
  * The rendered channel laid out on the plate. Bends, widths, length and bed
  * come from channel.ts in metres and go through one perspective, so a straight
@@ -79,8 +94,7 @@ function layRiver(s: Settings, narrow: boolean) {
     U[i] = (right[0] - left[0]) / 2
     V[i] = (right[1] - left[1]) / 2
   }
-  /** Where the cut lets go of the near bank. */
-  const slice = Math.min(.5, .155 * middle / .845 / length)
+  const slice = sliceOf(length)
 
   const read = (list: Float64Array, station: number) => {
     const n = clamp(station) * count, i = Math.min(count - 1, Math.floor(n))
@@ -104,16 +118,9 @@ function layRiver(s: Settings, narrow: boolean) {
     ? topY(144) - (144 - x) * .102 + wash(x / 14, 9) * 2.5
     : cutY(x) - 17 * ease((end - x) / 58) + (x < end - 6 ? wash(x / 12, 3) * 2 : 0)
   const depths: number[] = []
-  const deep = (i: number) => {
-    const known = depths[i]
-    if (known !== undefined) return known
-    const cut = riverCut(s, i / 23 * slice * length, -.5)
-    const depth = 44 * Math.max(.02, cut.surface - cut.bed) ** .75
-    depths[i] = depth
-    return depth
-  }
+  const deep = (i: number) => depths[i] ??= sound(s, i)
   const bedY = (x: number) => {
-    const n = clamp((corner[0] - x) / Math.max(1, corner[0] - end)) * 23, i = Math.min(22, Math.floor(n))
+    const n = clamp((corner[0] - x) / Math.max(1, corner[0] - end)) * (soundings - 1), i = Math.min(soundings - 2, Math.floor(n))
     return cutY(x) + mix(deep(i), deep(i + 1), n - i) * ease((x - end + 26) / 68) + wash(x / 12, 5) * 1.4
   }
   const back = point(0, 0), slopeX = mix(end, corner[0], .19), depthX = mix(end, corner[0], .62)
@@ -121,7 +128,9 @@ function layRiver(s: Settings, narrow: boolean) {
     riverLength: point(.995, .5), meander: point(.33, .5), riverWidth: point(.62, 1), far: point(.62, 0),
     riverGrade: [slopeX, bedY(slopeX) + 3] as Point, riverDepth: [depthX, bedY(depthX)] as Point,
   }
-  return { s, narrow, point, at, reach, cutY, topY, bedY, end, back, corner, stops, rise, slopeX }
+  /** Every number the plate is drawn from, once the whole bed is sounded. */
+  const print = () => [narrow, tilt, ...X, ...Y, ...U, ...V, ...Array.from({ length: soundings }, (_, i) => deep(i))].join()
+  return { print, narrow, point, at, reach, cutY, topY, bedY, end, back, corner, stops, rise, slopeX }
 }
 export type Stop = keyof ReturnType<typeof layRiver>['stops']
 /** Where one stop would stand. A dragged stop asks many times over. */
@@ -139,9 +148,9 @@ export function layBlock(s: Settings, narrow = false) {
   const cut: Point[] = [...face, back, far]
   const land: Point[] = [face[0] ?? [46, 246], ...ridge, far, back, corner, ...[...face].reverse()]
   const right = reach(0, 4, 0, 420, 1.05), left = reach(4, 0, 1, 420, 1.05)
-  const speed = riverVelocity(s)
+  const speed = riverVelocity(s), flow = riverFlow(s), inks = inksOf(s)
   return {
-    ...river, speed, flow: riverFlow(s), hill, face, cut, land,
+    ...river, s: inks, speed, flow, print: [speed, flow, ...Object.values(inks), river.print()].join(), hill, face, cut, land,
     right, left, river: right.concat(left), foot: [[46, 328], [144, 370], [406, 418], [573, 338]] as Point[],
     tail: slopeX + 65,
   }

@@ -1,4 +1,4 @@
-import { riverCut } from '../sim/channel'
+import { riverShoal } from '../sim/channel'
 import { type Brush, between, clamp, mix, noise, type Point, wash } from './plate-brush'
 import { type Block, stationOf } from './river-block-map'
 import { plants } from './river-block-plants'
@@ -73,7 +73,7 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
   }
   // Riffles break over the same bars as in the scene, whiter in rough water.
   for (let i = 0; i < 5200 * riffle * more; i++) {
-    const t = rand(.03, 3.96), v = rand(.02, .98), height = riverCut(s, stationOf(t) * s.riverLength, .5 - v).shoal
+    const t = rand(.03, 3.96), v = rand(.02, .98), height = riverShoal(s, stationOf(t) * s.riverLength, .5 - v)
     if (rnd() > height * 1.5) continue
     const wide = rand(.02, .075), bow = rand(.004, .02), size = clamp(.42 + t * .25)
     line(Array.from({ length: 5 }, (_, k) => at(Math.min(4, t + Math.sin(Math.PI * k / 4) * bow), Math.min(1, v + wide * k / 4))),

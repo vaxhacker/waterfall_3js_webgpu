@@ -1,33 +1,61 @@
 import assert from 'node:assert/strict'
 
-/** Pointing at the river in the Apps panel makes a new plate each time. It
- * must never show arrows over an empty sheet, and a second one opens whole. */
+/** Pointing at the river in the Apps panel makes a new plate each time. An
+ * empty sheet stays bare until a sketch is on it, and a plate still kept opens
+ * whole. A plate painted for anything else is never shown again. */
 async function checkOpening(view) {
-  const open = () => view.evaluate(async (host) => {
+  const open = (patch = {}, { width = 600, density = 1, next } = {}) => view.evaluate(async (host, { patch, width, density, next }) => {
+    const { applyPatch } = window.model, base = applyPatch(host.base, { riverEnabled: true })
     const el = document.createElement('river-block'), frame = () => new Promise(requestAnimationFrame)
-    el.settings = host.base
-    el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:600px;height:440px;z-index:10000'
-    document.body.append(el)
-    const ink = (at) => {
-      const c = el.shadowRoot.querySelectorAll('canvas')[at]
-      return !!c?.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v)
+    const own = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio')
+    Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: density })
+    try {
+      el.settings = applyPatch(base, patch)
+      el.style.cssText = `display:block;position:fixed;left:0;top:0;width:${width}px;height:440px;z-index:10000`
+      document.body.append(el)
+      const layer = (at) => el.shadowRoot.querySelectorAll('canvas')[at]
+      const pixels = (c) => c?.width ? c.getContext('2d').getImageData(0, 0, c.width, c.height).data : []
+      const look = () => `${layer(0).width} ${pixels(layer(0)).reduce((sum, v) => Math.imul(sum, 31) + v | 0, 0)}`
+      const loose = () => pixels(layer(2)).some((v) => v) ||
+        [...el.shadowRoot.querySelectorAll('.call, figure-grip')].some((e) => getComputedStyle(e).opacity !== '0')
+      let frames = 0, bare = 0
+      for (; frames < 2000 && !pixels(layer(0)).some((v) => v); frames++) {
+        if (loose()) bare++
+        await frame()
+      }
+      const early = look(), marked = loose()
+      await el.updateComplete
+      if (next) {
+        el.settings = applyPatch(base, next)
+        await new Promise((done) => setTimeout(done, 900))
+        await el.updateComplete
+      }
+      return { frames, bare, marked, early, picture: look() }
+    } finally {
+      el.remove()
+      Object.defineProperty(window, 'devicePixelRatio', own)
     }
-    let frames = 0, bare = 0
-    for (; frames < 2000 && !ink(0); frames++) {
-      if (ink(2)) bare++
-      await frame()
-    }
-    const arrows = ink(2)
-    await el.updateComplete
-    const c = el.shadowRoot.querySelector('canvas'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
-    el.remove()
-    return { frames, bare, arrows, picture: data.reduce((sum, v) => Math.imul(sum, 31) + v | 0, 0) }
-  })
+  }, { patch, width, density, next })
   const first = await open(), again = await open()
-  assert.equal(first.bare, 0, `arrows lay on an empty sheet for ${first.bare} frames`)
-  assert.ok(first.arrows && again.arrows)
+  assert.equal(first.bare, 0, `something lay on an empty sheet for ${first.bare} frames`)
+  assert.ok(first.marked && again.marked)
+  assert.notEqual(first.early, first.picture, 'a sketch comes first')
   assert.ok(again.frames <= 4, `a second plate took ${again.frames} frames`)
-  assert.equal(again.picture, first.picture)
+  assert.deepEqual([again.early, again.picture], [first.picture, first.picture])
+
+  // Reach moves the bed under the lip without being a river setting.
+  const reach = { reach: 1.9 }, far = await open(reach)
+  assert.notEqual(far.picture, first.picture, 'a changed Reach repaints the bed')
+  // Two other sizes push every older plate and scenery out.
+  const wide = await open({}, { width: 800 }), sharp = await open({}, { density: 2 })
+  assert.equal(new Set([first, wide, sharp].map((o) => o.picture)).size, 3)
+  for (const [name, old, ...how] of [['Reach', far, reach], ['plain', first, {}], ['wide', wide, {}, { width: 800 }], ['sharp', sharp, {}, { density: 2 }]]) {
+    const fresh = await open(...how)
+    assert.notEqual(fresh.early, fresh.picture, `the ${name} plate outlived two newer ones`)
+    assert.equal(fresh.picture, old.picture, `the ${name} plate differs from a fresh painting`)
+  }
+  // A view that is already open follows it too.
+  assert.equal((await open({}, { next: reach })).picture, far.picture)
 }
 
 /** The river window through the same .base and .settings split as the desktop.
