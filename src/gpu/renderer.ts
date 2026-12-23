@@ -86,6 +86,7 @@ import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { noStrikes } from '../sim/rock-contact'
+import { Looks, type Look } from './looks'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
@@ -260,6 +261,8 @@ class RenderAssets {
   private fanMaps?: GPUTextureView
   private readonly blackCube:GPUTexture
   readonly fallbackCube:GPUTextureView
+  /** What Looks has compiled on this device. */
+  readonly looks = new Set<string>()
   halfReflections = false
   /** A saved picture waits for trees that are still growing. */
   finishTrees = false
@@ -412,12 +415,7 @@ export class Renderer {
   private width = 0
   private height = 0
   private flooded = false
-  // Set once a dry frame is shown. Wet rock then waits for its passes.
-  private dry = false
-  private wetting: Promise<void> | undefined
-  // Set by the first frame without lava fire. The fire then waits for its passes once.
-  private unlit: boolean | undefined
-  private kindling: Promise<void> | undefined
+  private readonly looks: Looks
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -457,6 +455,7 @@ export class Renderer {
   ) {
     assets.retain()
     this.p = assets.pipelines
+    this.looks = new Looks(assets.looks)
     this.lamp.coordinateSystem = WebGPUCoordinateSystem
     this.lamp.updateProjectionMatrix()
 
@@ -539,34 +538,10 @@ export class Renderer {
     return this.warmFlood(sends[0] ? !!sends[1] : undefined)
   }
   private warmFlood(shaped?: boolean) {
-    return this.p.warmFlood(this.architecture.start < this.architecture.end, !!this.stones?.any, shaped)
+    return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, shaped)
   }
-  // Compiling these passes takes seconds. A live scene keeps its dry rock until
-  // they are ready. A first frame or a photo draws the right rock at once.
-  private wetRock(s: Settings, photo: boolean, shaped?: boolean) {
-    if (!floodActive(s)) {
-      this.dry = true
-      return false
-    }
-    if (!this.dry || photo) return true
-    this.wetting ??= this.warmFlood(shaped).finally(() => {
-      this.dry = false
-      this.wetting = undefined
-    })
-    return false
-  }
-  // Lava without fire goes on the same way, once. Compiled passes stay.
-  private litLava(s: Settings, photo: boolean, shaped?: boolean) {
-    if (!lavaBurning(s)) {
-      this.unlit ??= true
-      return false
-    }
-    if (!this.unlit || photo) return true
-    this.kindling ??= this.p.warmFire(shaped).finally(() => {
-      this.unlit = false
-      this.kindling = undefined
-    })
-    return false
+  private get hasArchitecture() {
+    return this.architecture.start < this.architecture.end
   }
   /** Compile lava's fire before its slider first moves. */
   prepareFire(s: Settings) {
@@ -620,7 +595,7 @@ export class Renderer {
       if (s.freeze < 100 && (s.spray || (s.maskScale && s.maskDrips))) p.warmCoverage(p.spray, shaped)
     }
     // During a manual cut the new bank may still be in the worker.
-    const built = staged ? this.architecture.start < this.architecture.end :
+    const built = staged ? this.hasArchitecture :
       s.cityBasin || s.citySluice || s.cityTowers || s.cityWorks || s.citySigns || s.cityPipes ||
       s.outfallCount || s.barrelCount || s.resortEnabled || (!s.hallBypass && s.hallBays) || s.maskScale || s.signalTower || s.tideWheel ||
       s.skiff || s.jetty || s.palaceHeight || machinePresent(s)
@@ -915,9 +890,9 @@ export class Renderer {
     if (!latest || !this.images || this.bindings?.rt !== this.images) return
     screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format }, force)
   }
-  /** Mangroves, palm roots, wet rock or lava's fire are still catching up with their settings. */
+  /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
   get growing() {
-    return !!(this.treeRoots?.growing || this.wetting || this.kindling)
+    return !!(this.treeRoots?.growing || this.looks.pending)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1207,7 +1182,10 @@ export class Renderer {
     const reflect = needsReflection && (!compactReflection || formsOnly)
     this.setup(w, h, q, reflect, !!film)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
-    this.flooded = this.wetRock(s, !!film, sends[0] ? !!sends[1] : undefined)
+    const shaped = sends[0] ? !!sends[1] : undefined
+    const shows = (look: Look, on: boolean, compile: () => Promise<unknown>, kind = '') =>
+      this.looks.shows(look, on, `${kind} ${shaped}`, !!film, compile)
+    this.flooded = shows('wet rock', floodActive(s), () => this.warmFlood(shaped), `${this.hasArchitecture} ${!!this.stones?.any}`)
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     // Reuse the existing fractional spray and sheet attachments. No
@@ -2244,7 +2222,7 @@ export class Renderer {
     const hearth = s.fire || sim.hearth.state !== 'Ready'
     const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100
     const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
-    const burning = this.litLava(s, !!film, sends[0] ? !!sends[1] : undefined)
+    const burning = shows('lava fire', lavaBurning(s), () => p.warmFire(shaped))
     const flames = burning || s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of

@@ -1,0 +1,28 @@
+/** Looks whose passes take a second or more to compile. */
+export type Look = 'wet rock' | 'lava fire'
+
+/** A live scene keeps the look it has until the passes of a new one are
+ * compiled. A first frame or a photo draws the right look at once. */
+export class Looks {
+  /** Set by a frame without the look. */
+  private readonly without = new Set<Look>()
+  private readonly compiling = new Map<Look, Promise<unknown>>()
+  /** `ready` belongs to the device, like the passes. */
+  constructor(private readonly ready: Set<string>) {}
+  /** Settles when the looks that were asked for can be drawn. */
+  get pending() {
+    return this.compiling.size ? Promise.all(this.compiling.values()) : undefined
+  }
+  /** Whether this frame draws the look. Another kind of it has other passes. */
+  shows(look: Look, on: boolean, kind: string, photo: boolean, compile: () => Promise<unknown>) {
+    if (!on) this.without.add(look)
+    if (!on || photo || !this.without.has(look)) return on
+    const key = `${look} ${kind}`, ready = this.ready.has(key)
+    if (ready) this.without.delete(look)
+    else if (!this.compiling.has(look)) this.compiling.set(look, compile().finally(() => {
+      this.ready.add(key)
+      this.compiling.delete(look)
+    }))
+    return ready
+  }
+}
