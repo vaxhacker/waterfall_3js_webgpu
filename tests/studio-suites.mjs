@@ -2,6 +2,7 @@
 // module caches are released before the next suite starts.
 import './window-regions.test.mjs'
 import './tool-pointer.test.mjs'
+import './window-opening.test.mjs'
 import './spectra.test.mjs'
 import './carrier.test.mjs'
 import './chant.test.mjs'
