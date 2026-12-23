@@ -81,7 +81,7 @@ export function iceReason(asked: Settings, now: Settings, time: number, running:
     return 'Moving with an LFO or sidechain'
   const hours = asked.iceHours + time * asked.iceGrowth
   const lapse = asked.iceGrowth && asked.airTemp ? running ? ', time lapse running' : ', time lapse paused' : ''
-  if (!hours) return 'No cold exposure' + lapse
+  if (!hours) return `No cold exposure${lapse}`
   // Exposure alone can freeze the falls again, however little was asked for.
   const least = Math.round(500 * iceThickness({ ...asked, freeze: 0 }, time))
   const spell = `${hours < 100 ? hours.toFixed(1) : Math.round(hours)} h at ${asked.airTemp} °C`

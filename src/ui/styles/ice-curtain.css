@@ -2,7 +2,7 @@
   display: block;
   position: relative;
   container-type: inline-size;
-  aspect-ratio: 640 / 340;
+  aspect-ratio: 640 / 306;
   overflow: hidden;
   user-select: none;
   --book-paper: #0c1c27;
@@ -30,8 +30,10 @@ svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 @media (prefers-reduced-motion: reduce) {
   :host([running]) :is(.run path, .drip) { animation: none; }
 }
-.edge, .tips, .caliper { fill: none; stroke: var(--asked); stroke-width: 1.7; }
-.edge, .tips { stroke-dasharray: 6 5; }
+.edge, .held, .reach { fill: none; stroke: var(--asked); stroke-width: 1.7; }
+.edge { stroke-dasharray: 6 5; }
+.held { stroke-width: 1.4; }
+.reach { stroke-width: 2.2; }
 .stored { opacity: .5; }
 .tag, .state {
   position: absolute;
@@ -45,6 +47,6 @@ svg { position: absolute; inset: 0; width: 100%; height: 100%; }
   pointer-events: none;
 }
 .frozen { bottom: 3%; transform: translateX(-50%); }
-.length { left: 1.5%; transform: translateY(-50%); }
-.radius { right: 1.5%; top: 24%; }
-.state { right: 1.5%; top: 3%; color: #eaf6fb; }
+.length { left: 1.5%; transform: translateY(calc(-50% - 24px)); }
+.radius { right: 1.5%; top: 4%; }
+.state { right: 1.5%; bottom: 3%; color: #eaf6fb; }

@@ -213,7 +213,7 @@ small {
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#icicle) {
     --window-width: 100vw;
-    --ice-top: clamp(26dvh, 100dvh - 535px, 34dvh);
+    --ice-top: clamp(26dvh, 100dvh - 490px, 42dvh);
     left: 8px;
   }
 }

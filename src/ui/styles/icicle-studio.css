@@ -32,10 +32,8 @@ article {
   font-variant-numeric: tabular-nums;
   letter-spacing: normal;
 }
-header { display: flex; align-items: center; gap: 6px 22px; padding: 9px var(--pad); }
-h1, h2 { margin: 0; }
-h1 { display: flex; align-items: center; gap: 9px; font: 700 24px/1 var(--desk-font); letter-spacing: -.02em; }
-ice-balance { flex: 1; }
+/* The result stays in sight while a setting further down changes it. */
+header { position: sticky; top: 0; z-index: 2; padding: 6px var(--pad); background: #12222d; }
 .controls {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -43,13 +41,8 @@ ice-balance { flex: 1; }
   padding: 12px var(--pad) 16px;
 }
 section { min-width: 0; }
-h2 { font-size: 14px; font-weight: 650; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid #2c4552; }
+h2 { margin: 0; font-size: 14px; font-weight: 650; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid #2c4552; }
 flow-slider { margin-top: 5px; }
-@container (max-width: 470px) {
-  header { padding-block: 6px; gap: 6px 14px; }
-  h1 { font-size: 0; gap: 0; }
-  h1 svg { width: 24px; height: 21px; }
-}
-@container (max-width: 330px) {
+@container (max-width: 430px) {
   .controls { grid-template-columns: minmax(0, 1fr); }
 }
