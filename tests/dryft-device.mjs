@@ -253,7 +253,8 @@ export async function checkDryft(page) {
     assert.deepEqual(await take(), [['open-apps', 'flow']])
     await set({ flow: 15 })
 
-    // The page reports the sources and changes nothing. Back returns to the layer.
+    // The page reports the sources and changes nothing. A sentence opens the
+    // control it names. Back returns to the layer.
     await button('Waterfall', station).click()
     await settle()
     const states = () => station.locator('.states p').evaluateAll(all => all.map(p => [...p.childNodes].filter(({ nodeType }) => nodeType !== 8).map(node => node.textContent).join(' · ')))
@@ -262,10 +263,16 @@ export async function checkDryft(page) {
     await set({ freeze: 100, fire: false })
     await settle()
     assert.deepEqual(await states(), ['Waterfall · Frozen · Frozen fraction is in World → Ice waterfall', 'Campfire · Fire out · Its switch is in Apps → Campfire'])
+    await button('Frozen fraction is in World → Ice waterfall', station).click()
+    await button('Its switch is in Apps → Campfire', station).click()
+    assert.deepEqual(await take(), [['open-section', 'freeze'], ['open-apps', 'fire']])
     await set({ freeze: 0, flow: 0, fire: true })
     await app.evaluate(el => { el.sim.quench.douse(el.settings); el.run(20); el.requestUpdate() })
     await settle()
     assert.deepEqual(await states(), ['Waterfall · Stopped · Flow rate is in Apps → Waterfall Designer', 'Campfire · Doused · Relight is in Apps → Campfire'])
+    await button('Flow rate is in Apps → Waterfall Designer', station).click()
+    await button('Relight is in Apps → Campfire', station).click()
+    assert.deepEqual(await take(), [['open-apps', 'flow'], ['open-apps', 'fire']])
     assert.deepEqual([await live('fireAsh'), await live('ash')], [0, 300])
     await set({ flow: 15 })
     await app.evaluate(el => { el.sim.quench.relight(); el.run(8); el.requestUpdate() })

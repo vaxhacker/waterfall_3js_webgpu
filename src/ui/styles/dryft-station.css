@@ -31,7 +31,7 @@ parameter-routes { --aqua: var(--window-accent, #6be3cc); }
 .states { flex: 1; display: flex; align-items: center; }
 .states p { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; margin: 0; padding: 0 6px; color: #faecd7; font-size: 15px; text-align: center; }
 .states span { color: var(--ink); font-size: 13px; }
-.states small { color: #c3b7b4; font-size: 12px; }
+.states button { justify-content: center; padding: 0 4px; color: #e7c28e; font-size: 12px; font-weight: 450; white-space: normal; }
 dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; text-align: center; font-size: 13px; color: #f9e9ce; }
 dd { margin: 4px 0 0; color: var(--ink); }
 .status { display: flex; align-items: center; justify-content: center; min-height: 36px; margin: 0 8px; color: #c3b7b4; font-size: 12px; text-align: center; }

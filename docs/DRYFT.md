@@ -42,7 +42,7 @@ Press a tube, a name or a handle to open that layer beside the tubes. The pictur
 - The row at the bottom is for the setting in your hand: a step down or up, LFOs **A** to **D**, the sidechain **SC** and the pin. Hold a source, or press **↓** on it, to open its amount and range.
 - Ground fog has a plan view. Campfire ash and embers fly on the same settings. Both kinds of ash share their flakes. The console names the layer that moves along.
 - **Presets** shows what each one leaves in the tubes and applies it at once. **Reset** restores the original particles and leaves the fire and the wind of the scene alone.
-- **Engine** holds wind, eddies and seed. **Sources** says whether the falls and the campfire are running, counts what they feed and names the place of the setting when one is off. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
+- **Engine** holds wind, eddies and seed. **Sources** says whether the falls and the campfire are running and counts what they feed. When one is off, press the sentence under it to go to its setting. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
 
 On a phone the console stands under the picture and everything else is the same.
 

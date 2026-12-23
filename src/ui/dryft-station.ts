@@ -119,11 +119,11 @@ export class DryftStation extends SettingsPanel {
 
   private sources() {
     const { live, sources: { falls, fire } } = this.air
-    const water = falls ? ['Flowing'] : live.freeze >= 100 ? ['Frozen', 'Frozen fraction is in World → Ice waterfall']
-      : worksRunning(live) ? ['Gate shut', 'The gate is in Apps → HEADWORKS'] : ['Stopped', 'Flow rate is in Apps → Waterfall Designer']
-    const hearth = fire ? ['Burning'] : live.fire ? ['Doused', 'Relight is in Apps → Campfire'] : ['Fire out', 'Its switch is in Apps → Campfire']
-    return html`<div class="states">${[['Waterfall', '#9cdaff', ...water], ['Campfire', '#ffac71', ...hearth]].map(([name, hue, state, where]) =>
-        html`<p style=${`--ink:${where ? '#d1c8c4' : hue}`}>${name}<span>${state}</span>${where ? html`<small>${where}</small>` : nothing}</p>`)}</div>
+    const water = falls ? ['Flowing'] : live.freeze >= 100 ? ['Frozen', 'Frozen fraction is in World → Ice waterfall', 'freeze']
+      : worksRunning(live) ? ['Gate shut', 'The gate is in Apps → HEADWORKS', 'worksGate'] : ['Stopped', 'Flow rate is in Apps → Waterfall Designer', 'flow']
+    const hearth = fire ? ['Burning'] : live.fire ? ['Doused', 'Relight is in Apps → Campfire', 'fire'] : ['Fire out', 'Its switch is in Apps → Campfire', 'fire']
+    return html`<div class="states">${[['Waterfall', '#9cdaff', ...water], ['Campfire', '#ffac71', ...hearth]].map(([name, hue, state, where, field]) =>
+        html`<p style=${`--ink:${where ? '#d1c8c4' : hue}`}>${name}<span>${state}</span>${where ? html`<button type="button" @click=${() => emit(this, 'open-cause', field as Field)}>${where}</button>` : nothing}</p>`)}</div>
       <dl>${(['mist', 'fireAsh', 'embers'] as const).map(id => {
         const { name, hue } = deskLayer(id)
         return html`<div style=${`--ink:${hue}`}><dt>${name}</dt><dd>${this.live(id)} live</dd></div>`
