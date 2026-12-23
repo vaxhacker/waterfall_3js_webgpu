@@ -8,6 +8,7 @@ import { bankBlades } from './blades'
 import { hempPlant } from './hemp'
 import { placeTerrain } from './place-terrain'
 import { outcrops } from './outcrops'
+import { needle } from './needles'
 import { cavern } from './cavern'
 import type { Terrain } from '../sim/terrain'
 import { IcosahedronGeometry } from 'three'
@@ -295,6 +296,13 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     // The forge is cut into the banks. Keep the river shelf and lip
     // supports but clear loose stone from the wheel pit and furnace.
     if (forgeSize && !onRiver && forgePit(forgeSize, x, z)) return
+    // Of all rocks only the basalt needles are this square.
+    if (area === 4 && k === 0.28) {
+      const bundle = needle(x, y, z, rx, ry, rz, tilt, s, shade, scaleAt, lightGround)
+      if (local && !fitBank(site, bundle.points, bundle.points.length, scaleAt)) return
+      for (const [a, b, c, tone] of bundle.faces) tri(a, b, c, 0, tone)
+      return
+    }
     const avg = Math.cbrt(rx * ry * rz)
     const detail = details[avg < 0.19 ? 0 : avg < 0.6 ? 1 : avg < 1.4 ? 2 : 3]!
     let template = templates.get(detail)
