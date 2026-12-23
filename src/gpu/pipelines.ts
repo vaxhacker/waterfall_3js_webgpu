@@ -13,6 +13,7 @@ import mistShader from './mist.wgsl'
 import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
 import frogShader from './frog.wgsl'
+import birdShader from './macaw.wgsl'
 import waterline from './waterline.wgsl'
 import floatingSurface from './floating-surface.wgsl'
 import pondFilm from './pond-film.wgsl'
@@ -173,6 +174,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const env = shader(
       'Landscape',
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, treeRootShader, shiftShader,
+      birdShader,
     ),
     cascade = [
       airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, palmShader, firShader, marine, motes, practicals,
