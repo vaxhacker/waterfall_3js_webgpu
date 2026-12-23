@@ -29,7 +29,7 @@ async function checkLauncherFinishes(host) {
     const rows = []
     try {
       for (const theme of ['Windows 3.11', 'Atari ST', 'Amiga Workbench', 'DOS ASCII', 'Windows 7', 'Lagoon',
-        'CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX']) {
+        'CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp']) {
         menu.settings = { ...initial, theme }
         await menu.updateComplete
         await mark.updateComplete
@@ -47,7 +47,7 @@ async function checkLauncherFinishes(host) {
   })
   assert.deepEqual(results.map(row => row[0]), [
     'pixel', 'mono', 'workbench', 'dos', 'glass', 'glass',
-    'workstation', 'workstation', 'mono', 'workstation', 'workstation', 'workstation',
+    'workstation', 'workstation', 'mono', 'workstation', 'workstation', 'workstation', 'pixel',
   ])
   // Catch a shared tile style overriding the real desktop palettes.
   assert.equal(new Set(results.slice(0, 4).map(row => row[5])).size, 4)

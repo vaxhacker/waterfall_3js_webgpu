@@ -135,7 +135,7 @@ input::-moz-range-thumb {
    coloured tracks on hue controls and the full input height for touch. */
 @container style(--control-chrome: cde) or style(--control-chrome: mwm) or
            style(--control-chrome: irix) or style(--control-chrome: nextstep) or
-           style(--control-chrome: openlook) or style(--control-chrome: news) {
+           style(--control-chrome: openlook) or style(--control-chrome: news) or style(--control-chrome: warp) {
   input {
     --grip:
       linear-gradient(90deg,transparent calc(50% - 1px),#000a calc(50% - 1px) 50%,#fffd 50% calc(50% + 1px),transparent calc(50% + 1px)),
