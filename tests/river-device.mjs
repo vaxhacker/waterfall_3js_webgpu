@@ -1,5 +1,35 @@
 import assert from 'node:assert/strict'
 
+/** Pointing at the river in the Apps panel makes a new plate each time. It
+ * must never show arrows over an empty sheet, and a second one opens whole. */
+async function checkOpening(view) {
+  const open = () => view.evaluate(async (host) => {
+    const el = document.createElement('river-block'), frame = () => new Promise(requestAnimationFrame)
+    el.settings = host.base
+    el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:600px;height:440px;z-index:10000'
+    document.body.append(el)
+    const ink = (at) => {
+      const c = el.shadowRoot.querySelectorAll('canvas')[at]
+      return !!c?.width && c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v)
+    }
+    let frames = 0, bare = 0
+    for (; frames < 2000 && !ink(0); frames++) {
+      if (ink(2)) bare++
+      await frame()
+    }
+    const arrows = ink(2)
+    await el.updateComplete
+    const c = el.shadowRoot.querySelector('canvas'), data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data
+    el.remove()
+    return { frames, bare, arrows, picture: data.reduce((sum, v) => Math.imul(sum, 31) + v | 0, 0) }
+  })
+  const first = await open(), again = await open()
+  assert.equal(first.bare, 0, `arrows lay on an empty sheet for ${first.bare} frames`)
+  assert.ok(first.arrows && again.arrows)
+  assert.ok(again.frames <= 4, `a second plate took ${again.frames} frames`)
+  assert.equal(again.picture, first.picture)
+}
+
 /** The river window through the same .base and .settings split as the desktop.
  * The unlink rule itself is in river-link.test.mjs. */
 export async function checkRiver(page) {
@@ -50,6 +80,7 @@ export async function checkRiver(page) {
   try {
     // Opening edits nothing, and direct feed takes the stops away.
     await app.locator('river-block[painted]').waitFor()
+    await checkOpening(view)
     assert.equal(await app.locator('figure-grip').count(), 0)
     assert.ok(await shot.isDisabled())
     assert.equal(await view.evaluate((el) => el.edits.length), 0)

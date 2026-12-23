@@ -21,6 +21,7 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
     soft(x, y, rand(18, 89), rand(10, 35),
       choose(['#7bedea9a', '#c4f5d292', '#08456698', '#25698998', '#0966829c', '#77d5c298']), rand(-.48, .34))
   }
+  yield
   if (s.riverSilt > .02) {
     c.globalAlpha = s.riverSilt * .62
     shape(river, '#a3834c')
@@ -36,8 +37,8 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
       const z = rnd() * .21, [x, y] = at(rand(.45, near ? 2.76 : 3.96), near ? 1 - z : z), r = rand(.4, 3.4)
       dot(x, y, r, choose(['#abd1995f', '#062f3b61', '#709a7153', '#d5d18d60']), r * rand(.4, .85))
     }
+    yield
   }
-  yield
   for (let i = 0; i < 236 * more; i++) {
     const t = rand(.02, 3.91), v = rand(.02, .98), n = rand(.08, .83), z = rand(.015, .1)
     shape(reach(t, t + n, v, 20, 0, rand(-.03, .03)).concat(reach(t + n, t, v, 20, 0, (rnd() < .5 ? -1 : 1) * z)),
@@ -137,6 +138,7 @@ export function* paintSection(b: Brush, { s, end, cutY, bedY }: Block, more: num
     dot(x, y, r, choose(['#674e34', '#ab8553', '#dbad70', '#e3cea5', '#ad7041', '#806443']), r * rand(.33, .88), rand(-.7, .9), '#322e209c', .48)
     if (r > 1.8) segment(x - r * .4, y - r * .44, x + r * .44, y - r * .39, '#fff5b89a', .52)
   }
+  yield
   const middle = (end + 406) / 2, basin = surface.concat([...bed].reverse())
   shape(basin, lin(middle, cutY(middle) - 3, middle - .18 * depth, cutY(middle) + depth + 6,
     '#b7f6e8', '#4cbbb3', '#188490', '#145470', '#143c48'), '#123f4c', 1)
@@ -150,6 +152,7 @@ export function* paintSection(b: Brush, { s, end, cutY, bedY }: Block, more: num
     const x = rand(from, 410), y = cutY(x) + rand(0, depth * 1.12)
     segment(x, y, x + rand(2, 18), y + rand(.2, 2.9), choose(['#00446566', '#bef8ea71', '#84eadd55']), rand(.3, .76))
   }
+  yield
   const span = 407 - from
   for (let i = 0; i < span * .6; i++) {
     const x = rand(from, 412)
@@ -250,6 +253,7 @@ export function* paintFalls(b: Brush, block: Block, more: number) {
     soft(x + rand(-11, 11), Math.min(y + rand(-4, 12), 431), rand(7, 27), rand(7, 22),
       choose(['#b6e0e99b', '#fff9edd4', '#fcfffac4', '#e9fbffcf']))
   }
+  yield
   for (let i = 0; i < 103 * more; i++) {
     const [x, y] = nappe(rnd(), rand(.41, 1.016), rand(-6, 10), rand(-15, 21), 4), z = rand(.18, 1)
     for (let j = 0; j < 7; j++) {
@@ -265,6 +269,7 @@ export function* paintFalls(b: Brush, block: Block, more: number) {
     c.quadraticCurveTo(x + s * .6, y - h, x + s, y + rand(-h * .9, 7))
     paint(null, choose(['#fffef4cb', '#f7fff8', '#84c6d1bb', '#ecfffa']), rand(.32, 1.2))
   }
+  yield
   soft(455, 424, 22, 18, '#fff9e9ff')
   soft(461, 425, 17, 13, '#f1fcfaff')
   for (let i = 0; i < 34; i++) {

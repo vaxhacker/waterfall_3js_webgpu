@@ -26,9 +26,74 @@ const hints: Record<Stop, string> = {
 /** What the painted land and water depend on. */
 const painted = ['riverEnabled', 'riverLinked', 'riverLength', 'meander', 'riverWidth', 'riverGrade', 'riverDepth', 'lip', 'rapids',
   'riverRiffles', 'riverShear', 'riverSilt', 'freeze', 'waterfallShape', 'fallStrength'] as const satisfies readonly (keyof Settings)[]
+/** Every exact value in one plate. */
+const printOf = ({ s, flow, speed, narrow }: Block) => [flow, speed, narrow, ...painted.map(name => s[name])].join()
 /** The scene with one value changed, without copying a thousand others for every look. */
 const trial = (s: Settings, key: Parameter, value: number): Settings => Object.create(s, { [key]: { value } })
 const still = matchMedia('(prefers-reduced-motion: reduce)')
+
+interface Stock { mountains: OffscreenCanvas; meadow: OffscreenCanvas; earth: OffscreenCanvas; nursery: Nursery }
+
+const blank = (width: number, height: number) => {
+  const canvas = new OffscreenCanvas(width, height), c = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
+  c.lineCap = c.lineJoin = 'round'
+  return { canvas, c }
+}
+const probe = new OffscreenCanvas(1, 1), drop = probe.getContext('2d')
+/** Browsers put off the real work of a drawing until it is copied. Copy a dot
+ * at every pause, so that no single frame has to finish all of it. */
+function* steadily(canvas: OffscreenCanvas, strokes: Iterable<unknown>) {
+  const settle = () => {
+    drop?.drawImage(canvas, 0, 0, 1, 1)
+    probe.transferToImageBitmap().close()
+  }
+  for (const _ of strokes) yield settle()
+  settle()
+}
+
+/** The parts that do not depend on the river, painted once for each size. A
+ * window that closes halfway leaves its work for the next one to finish. */
+class Scenery {
+  stock: Stock | undefined
+  private readonly work: Iterator<unknown>
+  constructor(readonly scale: number, more = 1) { this.work = this.grow(more) }
+  private *grow(more: number) {
+    const { scale } = this, nursery = new Nursery(scale)
+    const sheet = () => {
+      const { canvas, c } = blank(Math.ceil(sheetWidth * scale), Math.ceil(sheetHeight * scale))
+      c.scale(scale, scale)
+      return { canvas, b: brush(c) }
+    }
+    const mountains = sheet(), meadow = sheet(), earth = sheet()
+    yield* steadily(mountains.canvas, paintMountains(mountains.b, more))
+    yield* steadily(meadow.canvas, paintMeadow(meadow.b, more))
+    yield* steadily(earth.canvas, paintEarth(earth.b, more))
+    yield* nursery.grow(more)
+    this.stock = { mountains: mountains.canvas, meadow: meadow.canvas, earth: earth.canvas, nursery }
+  }
+  *ready() {
+    while (!this.stock) yield this.work.next()
+    return this.stock
+  }
+}
+/** How many sizes of scenery, and how many finished plates, outlive their window. */
+const kept = 2
+const sceneries: Scenery[] = []
+const plates = new Map<string, OffscreenCanvas>()
+/** Thin scenery for the first sketch at any size. */
+let draft: Scenery | undefined
+function sceneryAt(scale: number) {
+  const known = sceneries.findIndex(scenery => scenery.scale === scale)
+  const scenery = sceneries.splice(known, known < 0 ? 0 : 1)[0] ?? new Scenery(scale)
+  sceneries.unshift(scenery)
+  sceneries.length = Math.min(kept, sceneries.length)
+  return scenery
+}
+function keepPlate(key: string, plate: OffscreenCanvas) {
+  plates.delete(key)
+  plates.set(key, plate)
+  for (const old of plates.keys()) if (plates.size > kept) plates.delete(old)
+}
 
 /** Glints on the current, some on the river and the rest on the falls. */
 const glints = (() => {
@@ -55,9 +120,10 @@ export class RiverBlock extends LivePicture {
   private readonly lines = createRef<HTMLCanvasElement>()
   private block: Block | undefined
   private key = ''
+  private print = ''
   private changed = 0
   private finish = 0
-  private stock: { scale: number; mountains: ImageBitmap; meadow: ImageBitmap; earth: ImageBitmap; nursery: Nursery } | undefined
+  private scenery: Scenery | undefined
   private time = 0
   private last = 0
 
@@ -96,6 +162,7 @@ export class RiverBlock extends LivePicture {
     if (this.key) this.changed = performance.now()
     this.key = key
     this.block = layBlock(s, this.narrow)
+    this.print = printOf(this.block)
     return true
   }
   private seenKey = ''
@@ -123,74 +190,76 @@ export class RiverBlock extends LivePicture {
     this.mark()
   }
 
-  /** Paint the parts that do not depend on the river, once for each size. */
-  private *prepare(scale: number) {
-    if (this.stock && Math.abs(this.stock.scale / scale - 1) < .15) return this.stock
-    const sheet = () => {
-      const canvas = new OffscreenCanvas(Math.ceil(sheetWidth * scale), Math.ceil(sheetHeight * scale))
-      const c = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
-      c.scale(scale, scale)
-      c.lineCap = c.lineJoin = 'round'
-      return { canvas, b: brush(c) }
+  protected override *paint({ width, height, density }: Sheet) {
+    const scale = Math.min(3, Math.max(width / sheetWidth, height / sheetHeight) * density)
+    if (!this.scenery || Math.abs(this.scenery.scale / scale - 1) >= .15) this.scenery = sceneryAt(scale)
+    const { scenery } = this
+    const title = () => [width, height, density, scenery.scale, this.print].join()
+    // An empty sheet gets a sketch first, on thin scenery if need be.
+    if (!plates.has(title()) && !this.hasAttribute('painted')) {
+      draft ??= new Scenery(1, .15)
+      const sketch = yield* this.plate(scenery.stock ?? (yield* draft.ready()), width, height, 1, .3)
+      if (sketch) this.show(sketch)
     }
-    const mountains = sheet(), meadow = sheet(), earth = sheet(), nursery = new Nursery(scale)
-    yield* paintMountains(mountains.b)
-    yield* paintMeadow(meadow.b)
-    yield* paintEarth(earth.b)
-    yield* nursery.grow()
-    this.stock = { scale, mountains: mountains.canvas.transferToImageBitmap(), meadow: meadow.canvas.transferToImageBitmap(),
-      earth: earth.canvas.transferToImageBitmap(), nursery }
-    return this.stock
-  }
-  protected override *paint({ width, height, density: sharp }: Sheet) {
-    const stock = yield* this.prepare(Math.min(3, Math.max(width / sheetWidth, height / sheetHeight) * sharp))
-    const { block, land } = this
-    if (!block || !land.value) return
+    const stock = yield* scenery.ready()
     // While something moves, a lighter sketch keeps up with it.
-    const age = performance.now() - this.changed, more = this.changed && age < 260 ? .3 : 1, density = more < 1 ? 1 : sharp
+    const moving = !!this.changed && performance.now() - this.changed < 260, { print, block } = this
+    const key = title(), old = plates.get(key)
     clearTimeout(this.finish)
-    if (more < 1) this.finish = window.setTimeout(() => this.repaint(), 300)
-    const sheet = () => {
-      const canvas = new OffscreenCanvas(Math.round(width * density), Math.round(height * density))
-      const c = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
-      c.lineCap = c.lineJoin = 'round'
-      return { canvas, c }
-    }
-    // Browsers put off the real work of a drawing until it is copied. Lay the
-    // plate down in parts, so that no single frame has to finish all of it.
+    if (moving && !old) this.finish = window.setTimeout(() => this.repaint(), 300)
+    const plate = old ?? (yield* this.plate(stock, width, height, moving ? 1 : density, moving ? .3 : 1))
+    if (!plate) return
+    // Automation may have moved the scene on while it was painted.
+    if (old || !moving && block && printOf(block) === print) keepPlate(key, plate)
+    this.show(plate)
+  }
+  private *plate(stock: Stock, width: number, height: number, density: number, more: number) {
+    const { block } = this
+    if (!block) return
+    const sheet = () => blank(Math.round(width * density), Math.round(height * density))
+    // Lay the plate down in parts.
     const plate = sheet(), part = sheet(), { c } = part, b = brush(c)
     c.scale(part.canvas.width / sheetWidth, part.canvas.height / sheetHeight)
     const lay = () => {
       plate.c.drawImage(part.canvas, 0, 0)
       c.clearRect(0, 0, sheetWidth, sheetHeight)
     }
-    c.drawImage(stock.mountains, 0, 0, sheetWidth, sheetHeight)
-    b.clip(block.land)
-    c.drawImage(stock.meadow, 0, 0, sheetWidth, sheetHeight)
-    c.restore()
-    paintShadow(b, block)
-    yield* paintFace(b, block, stock.earth)
-    yield* paintShore(b, block, more)
-    yield lay()
-    yield* paintWater(b, block, more)
-    yield lay()
-    yield* paintSection(b, block, more)
-    yield lay()
-    yield* paintFalls(b, block, more)
-    yield lay()
-    yield* paintEdge(b, block, stock.nursery, false, more)
-    yield* paintTrees(b, block, stock.nursery, more)
-    yield* paintEdge(b, block, stock.nursery, true, more)
-    yield lay()
-    const face = land.value
-    if (face.width !== plate.canvas.width || face.height !== plate.canvas.height) {
-      face.width = plate.canvas.width
-      face.height = plate.canvas.height
+    const strokes = function* () {
+      c.drawImage(stock.mountains, 0, 0, sheetWidth, sheetHeight)
+      b.clip(block.land)
+      c.drawImage(stock.meadow, 0, 0, sheetWidth, sheetHeight)
+      c.restore()
+      paintShadow(b, block)
+      yield
+      yield* paintFace(b, block, stock.earth)
+      yield* paintShore(b, block, more)
+      yield lay()
+      yield* paintWater(b, block, more)
+      yield lay()
+      yield* paintSection(b, block, more)
+      yield lay()
+      yield* paintFalls(b, block, more)
+      yield lay()
+      yield* paintEdge(b, block, stock.nursery, false, more)
+      yield* paintTrees(b, block, stock.nursery, more)
+      yield* paintEdge(b, block, stock.nursery, true, more)
+      yield lay()
     }
-    const paper = face.getContext('2d')
-    if (paper) paper.globalCompositeOperation = 'copy'
-    paper?.drawImage(plate.canvas, 0, 0)
+    yield* steadily(part.canvas, strokes())
+    return plate.canvas
+  }
+  private show(plate: OffscreenCanvas) {
+    const face = this.land.value, paper = face?.getContext('2d')
+    if (!face || !paper) return
+    if (face.width !== plate.width || face.height !== plate.height) {
+      face.width = plate.width
+      face.height = plate.height
+    }
+    paper.globalCompositeOperation = 'copy'
+    paper.drawImage(plate, 0, 0)
+    if (this.hasAttribute('painted')) return
     this.toggleAttribute('painted', true)
+    this.mark()
   }
 
   private canvas(canvas: HTMLCanvasElement | undefined, density: number) {
@@ -206,7 +275,8 @@ export class RiverBlock extends LivePicture {
   /** Arrows, leader lines and dimensions follow the pointer at once. */
   private mark() {
     const { block } = this, density = Math.max(2, devicePixelRatio), c = this.canvas(this.lines.value, density)
-    if (!block || !c) return
+    // Nothing floats over a sheet that is still empty.
+    if (!block || !c || !this.hasAttribute('painted')) return
     c.scale(density, density)
     const x = this.clientWidth / sheetWidth, y = this.clientHeight / sheetHeight, frame = this.getBoundingClientRect()
     const place = ([a, b]: Point): Point => [a * x, b * y]
@@ -220,7 +290,7 @@ export class RiverBlock extends LivePicture {
   private clear() { this.canvas(this.light.value, 1) }
   private readonly shine = () => {
     const { block } = this, now = performance.now(), c = this.canvas(this.light.value, 1.5)
-    if (!block || !c) return
+    if (!block || !c || !this.hasAttribute('painted')) return
     c.scale(c.canvas.width / sheetWidth, c.canvas.height / sheetHeight)
     this.time += Math.min(80, now - this.last) * .001 * this.pace
     this.last = now
