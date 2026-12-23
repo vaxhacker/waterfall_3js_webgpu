@@ -63,6 +63,7 @@ export const apps = {
   chroma: 'chroma-flow',
   grip: 'grip-hand',
   campfire: 'campfire-studio',
+  dryft: 'dryft-studio',
   orbit: 'orbit-controls',
   skip: 'skip-controls',
   splash: 'splash-controls',
