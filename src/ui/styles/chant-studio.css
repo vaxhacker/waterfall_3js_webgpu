@@ -186,6 +186,7 @@ canvas {
     linear-gradient(#fce195 3%, #ba7751 45%, #a25e42 50%, #f1c379 78%, #985539);
   box-shadow: inset 0 1px #ffe8ce, 0 0 0 1px #341014, 0 2px 4px #08050a;
 }
+/* The two moving marks have their own layers, so the panel is not painted again for each step. */
 .sounding {
   top: -15px;
   width: 9px;
@@ -193,6 +194,7 @@ canvas {
   background: var(--aqua);
   transform: translate(-50%, -50%) rotate(45deg);
   box-shadow: 0 0 11px var(--aqua);
+  will-change: opacity;
 }
 .console {
   grid-template-columns: minmax(221px, 31%) repeat(2, minmax(0, 1fr));
@@ -250,6 +252,7 @@ h3::after {
   width: 2px;
   background: #fff6f1;
   box-shadow: 0 0 7px #fffeac;
+  will-change: opacity;
 }
 .call { color: var(--gold); fill: currentColor; }
 .answer { color: var(--aqua); fill: currentColor; }
