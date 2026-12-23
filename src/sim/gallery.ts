@@ -46,7 +46,7 @@ const originals = {
     'Lantern Hollow': 'Fine rain falls through the sparks rising from the left bank.',
     'Emerald Falls': 'The original cedar ravine in crisp, simple shapes.',
     'Last Light': 'A grainy widescreen shot drifts through bamboo at sundown.',
-    'Neon Negative': 'The fire blooms red as a damaged tape slips out of sync.',
+    'Neon Negative': 'The pool shows the negative, a teal fire and amber falls, as a damaged tape slips out of sync.',
   },
   Ruins: {
     'Sunken Keep': 'Ink hatching traces the old arch above a sandstone pool.',
