@@ -355,9 +355,11 @@ export function differsFromPreset(index: number, settings: Settings) {
 }
 
 /** For JSON.stringify. Leaves out later settings that are off, so files made
- * before them keep their bytes. */
-export const skipUnused = (key: string, value: unknown) =>
-  isLater(key) && value === laterDefaults[key] ? undefined : value
+ * before them keep their bytes. Routes and lanes use the same names for other
+ * numbers, so look only at an object that holds settings. */
+export function skipUnused(this: object, key: string, value: unknown) {
+  return isLater(key) && value === laterDefaults[key] && 'routes' in this ? undefined : value
+}
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
@@ -405,9 +407,9 @@ function keepFlood(settings: Settings, sim: Simulation) {
 // not be opened again. Save it at the limit.
 const capped = (time: number) => Math.min(time, 1e6)
 const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
-function saveValue(key: string, value: unknown) {
+function saveValue(this: object, key: string, value: unknown) {
   if (clocks.has(key) && typeof value === 'number') return capped(value)
-  if (key !== 'lfoClock' || !value) return skipUnused(key, value)
+  if (key !== 'lfoClock' || !value) return skipUnused.call(this, key, value)
   const clock = value as Settings['lfoClock']
   return { ...clock, time: capped(clock.time), triggers: clock.triggers.map(capped) }
 }

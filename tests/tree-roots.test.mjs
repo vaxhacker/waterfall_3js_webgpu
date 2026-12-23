@@ -56,6 +56,25 @@ test('saved scenes keep their bytes, and older ones open with the trees off', ()
   }
 })
 
+test('LFO A and Input lane 1 on a root setting survive saving', () => {
+  // Both are stored as 1, which is also where these three settings rest.
+  const keys = ['rootSpread', 'rootDensity', 'rootReach']
+  const s = {
+    ...m.preset(0),
+    routes: Object.fromEntries(keys.map((key) => [key, 17])),
+    chainLanes: Object.fromEntries(keys.map((key) => [key, 1])),
+  }
+  for (const settings of [s, { ...s, routes: { rootSpread: 1, rootDensity: 1, rootReach: 1 }, chainLanes: {} }]) {
+    assert.deepEqual(m.validateSettings(settings), settings)
+    const scene = JSON.parse(m.sceneJSON(settings, new m.CameraRig(), new m.Simulation(), 0)).settings
+    const tour = JSON.parse(JSON.stringify({ cues: [{ settings }] }, m.skipUnused)).cues[0].settings
+    for (const saved of [scene, tour]) {
+      assert.ok(!keys.some((key) => key in saved), 'the settings themselves are off')
+      assert.deepEqual(m.validateSettings(saved), settings)
+    }
+  }
+})
+
 test('nothing is built when off, and a drag grows one tree a frame behind the old mesh', () => {
   const { s, terrain, palms } = grow('Palm Spring')
   const buffers = []
