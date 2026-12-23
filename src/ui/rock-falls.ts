@@ -11,7 +11,7 @@ export type RockPatch = Partial<Pick<Rock, 'x' | 'y' | 'size' | 'tilt'>>
 type Grip = 'size' | 'tilt'
 type Edges = readonly (readonly [number, number])[]
 
-const lip = 14, slack = 6, closest = 1.5
+const lip = 14, slack = 6, closest = 1.75
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
 const signs = {
   size: 'M-8-8 8 8M8 1V8H1M-8-1V-8H-1', tilt: 'M-9 4A10 10 0 0 1 9 4M9-3V4H2M-9-3V4H-2',
@@ -108,19 +108,29 @@ export class RockFalls extends LitElement {
     })
     return ends.length ? [Math.min(...ends.map(e => e[0])), Math.max(...ends.map(e => e[1]))] : [0, RockFalls.top]
   }
+  /** The fewest meters from floor to top that leave room for the rocks at the sides. */
+  private get across() {
+    const { width, middle, scale } = this.layout, floor = this.size[1] - lip - (scale < 1 ? 20 : 30)
+    const far = Math.max(...this.rocks.map(rock => {
+      const { wide, size } = this.place(rock)
+      return Math.abs(rock.x - middle) + wide / size * rock.size
+    }))
+    return (floor - 8) * (far + .1) / Math.max(1, width / 2)
+  }
   /** Moves the view when a rock comes or goes, and otherwise only to keep
    * every rock in it. A rock on its way never sees the falls jump. */
   private look(afresh: boolean) {
-    const [low, high] = this.reach, whole = RockFalls.top
+    const [low, high] = this.reach, [width] = this.size, whole = RockFalls.top
     if (!this.rocks.length || !this.size[1]) this.view = [0, whole]
     else if (afresh) {
-      const head = Math.min(.3, 58 / this.size[1]), bottom = low < 1.1 ? 0 : low - .7
-      const span = Math.min(whole, Math.max(whole / closest, (high + .2 - bottom) / (1 - head)))
+      const head = Math.min(.34, (width < 510 ? 62 : 96) / this.size[1]), bottom = low < .9 ? 0 : low - .5
+      const span = Math.min(whole, Math.max(whole / closest, this.across, (high + .12 - bottom) / (1 - head)))
       const from = Math.min(bottom, whole - span)
       this.view = [from, from + span]
     } else {
       const [bottom, top] = this.view
-      if (low < bottom + .1 || high > top - .05) this.view = [low < bottom + .1 ? Math.max(0, low - .3) : bottom, Math.min(whole, Math.max(top, high + .1))]
+      const from = low < bottom + .1 ? Math.max(0, low - .3) : bottom, to = Math.min(whole, Math.max(top, high + .1, from + this.across))
+      if (from !== bottom || to !== top) this.view = [from, to]
     }
   }
   /** A point on the screen in the falls' meters, or nothing off the falls. */

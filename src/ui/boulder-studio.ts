@@ -11,8 +11,8 @@ import type { CliffLook } from './rock-painter'
 import { RockFalls, type RockPatch } from './rock-falls'
 import type { ShapeDrag } from './rock-shelf'
 import { VisibleMeter } from './visible-meter'
-import styles from './styles/bouncer-studio.css'
-import './hewn-title'
+import styles from './styles/boulder-studio.css'
+import './boulder-title'
 import './maker-mark'
 import './rock-formation-controls'
 import './rock-list'
@@ -25,7 +25,7 @@ type Page = 'rocks' | 'cliffs'
 let page: Page = 'rocks'
 
 /** Up to eight rocks to stand in the falls, and the cliffs around them. */
-export class BouncerStudio extends SettingsPanel {
+export class BoulderStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
@@ -178,18 +178,19 @@ export class BouncerStudio extends SettingsPanel {
     const s = this.settings, now = this.live ?? s, problem = rockProblem(now), { rocks } = this
     const cliff: CliffLook = [s.rockHeight, s.rockWidth, s.rockTilt, s.strata, s.terrainSeed]
     const tab = (id: Page, label: string) => html`<button type="button" role="tab" aria-selected=${this.page === id} @click=${() => this.turn(id)}>${label}</button>`
-    return html`<section class="bouncer" aria-label="Bouncer" data-setting="rocks">
+    return html`<section class="boulder" aria-label="Boulder" data-setting="rocks">
       <div class="stage">
         <rock-falls .rocks=${problem ? [] : rocks} .pick=${this.pick} .edges=${this.edges} .cliff=${cliff} .ghost=${this.ghost}
           .flow=${riverFlow(now) > 0 ? 1 : 0} .breaks=${s.rockSpray > 0} .running=${!!this.running} .still=${!!this.preview || !!problem}
           @rock-pick=${this.choose} @rock-edit=${this.edit} @rock-add=${this.drop} @rock-remove=${this.takeOut}></rock-falls>
-        <hewn-title></hewn-title>
+        <div class="shade"></div>
+        <boulder-title .flow=${problem || riverFlow(now) <= 0 ? 0 : 1} .running=${!!this.running && !this.preview}></boulder-title>
         <div class="more"><button type="button" class="add" ?disabled=${!!problem || rocks.length >= rockLimit} @click=${this.add}><b aria-hidden="true">+</b> Add rock</button>
           <output>${rocks.length} of ${rockLimit}</output></div>
         ${this.notice(problem)}
       </div>
       <stone-slab>
-        <nav><div role="tablist" aria-label="Bouncer pages">${tab('rocks', 'Rocks')}${tab('cliffs', 'Cliffs & minerals')}</div>
+        <nav><div role="tablist" aria-label="Boulder pages">${tab('rocks', 'Rocks')}${tab('cliffs', 'Cliffs & minerals')}</div>
           ${this.page === 'rocks' && rocks.length > 1 ? html`<button type="button" class="clear" @click=${this.clear}>Clear all</button>` : nothing}
           <maker-mark></maker-mark></nav>
         ${this.page === 'rocks' ? this.rocksPage(rocks)
@@ -198,4 +199,4 @@ export class BouncerStudio extends SettingsPanel {
     </section>`
   }
 }
-customElements.define('bouncer-studio', BouncerStudio)
+customElements.define('boulder-studio', BoulderStudio)

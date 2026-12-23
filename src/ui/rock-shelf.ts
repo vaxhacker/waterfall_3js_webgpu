@@ -7,6 +7,12 @@ import styles from './styles/rock-shelf.css'
 
 export interface ShapeDrag { shape: RockShape; x: number; y: number; stage: 'move' | 'drop' | 'cancel' }
 
+/** A stone of its own for each shape on the shelf, so that they are easy to
+ * tell apart. The marked shape shows the stone it will really have. */
+const samples: Readonly<Record<RockShape, RockMaterial>> = {
+  Pebble: 'Slate', Disc: 'Sandstone', Oval: 'Marble', Wedge: 'Lava rock', Tile: 'Mossy basalt', Cobble: 'Sandstone', Ledge: 'Slate', Dome: 'Mossy basalt',
+}
+
 /** Every shape to grab and every stone to cut it from.
  * @fires shape-pick when a shape is tapped
  * @fires shape-drag while one is dragged off the shelf, in screen pixels
@@ -61,7 +67,7 @@ export class RockShelf extends LitElement {
         ${rockShapes.map(shape => html`<button type="button" data-shape=${shape} aria-pressed=${shape === this.shape}
           title=${rockHints[shape]} aria-description=${`${rockHints[shape]} Drag it onto the falls, or choose it and then tap the falls.`}
           @pointerdown=${this.grab} @pointermove=${this.pull} @pointerup=${this.release} @pointercancel=${this.release} @click=${this.tap}>
-          <rock-picture .shape=${shape} .material=${this.material}></rock-picture><span>${shape}</span></button>`)}
+          <rock-picture .shape=${shape} .material=${shape === this.shape ? this.material : samples[shape]}></rock-picture><span>${shape}</span></button>`)}
       </div>
       <div class="stones"><div class="balls" role="group" aria-label="Stone">
         ${rockMaterialNames.map(name => html`<button type="button" style=${`--stone:${rockMaterials[name].color}`} data-material=${name}

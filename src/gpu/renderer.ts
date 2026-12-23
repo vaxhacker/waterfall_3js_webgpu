@@ -505,7 +505,7 @@ export class Renderer {
     const layout = coverageForEdit(s, key)
     if (layout) this.hint(s, false, false, layout)
   }
-  /** Compile what a first placed rock needs while Bouncer opens, so adding
+  /** Compile what a first placed rock needs while Boulder opens, so adding
    * it does not hold up a frame. */
   prepareRocks(s: Settings) {
     if (rockBlocked(s) || this.stones) return

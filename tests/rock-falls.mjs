@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
-// Bouncer's drawing, shelf, list and slider, without WebGPU: node tests/rock-falls.mjs
+// Boulder's drawing, shelf, list and slider, without WebGPU: node tests/rock-falls.mjs
 const { outputFiles } = await build({
   stdin: {
     contents: `
@@ -11,7 +11,7 @@ const { outputFiles } = await build({
       import './src/ui/rock-list'
       import './src/ui/water-slider'
       import './src/ui/stone-slab'
-      import './src/ui/hewn-title'
+      import './src/ui/boulder-title'
       const rock = (shape, material, x, y, size, tilt = 0) => ({ shape, material, x, y, size, tilt })
       window.sent = []
       const add = (name, values, ...events) => {
@@ -26,7 +26,7 @@ const { outputFiles } = await build({
       add('rock-list', { rocks, pick: 1, style: 'width:600px' }, 'rock-pick', 'rock-copy', 'rock-remove')
       add('water-slider', { label: 'Height', unit: ' m', value: 2, range: [0, 5.6, .05], style: 'width:300px' }, 'slide')
       add('stone-slab', { style: 'width:300px;height:100px' })
-      add('hewn-title', { style: 'width:300px' })
+      add('boulder-title', { style: 'width:300px' })
     `,
     resolveDir: process.cwd(),
   },
@@ -152,7 +152,7 @@ try {
   await slider.press('ArrowRight')
   assert.deepEqual(await take(), [['slide', 2.05]])
   assert.deepEqual(errors, [])
-  console.log('Bouncer drawing, shelf, list and slider pass')
+  console.log('Boulder drawing, shelf, list and slider pass')
 } finally {
   await browser.close()
 }

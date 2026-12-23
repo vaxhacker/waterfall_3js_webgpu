@@ -1,7 +1,7 @@
-import { formationKeys } from './bouncer-settings'
+import { formationKeys } from './boulder-settings'
 import { SettingsPanel } from './fields'
 
-/** The nine settings that shape every rock on both banks. Bouncer and
+/** The nine settings that shape every rock on both banks. Boulder and
  * World › Rock formations show this same group. */
 export class RockFormationControls extends SettingsPanel {
   protected override render() {

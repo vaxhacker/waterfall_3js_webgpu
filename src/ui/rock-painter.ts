@@ -27,11 +27,12 @@ export interface FallsLayout {
 /** Height, width, tilt and layers of the cliffs, and their number. */
 export type CliffLook = readonly [number, number, number, number, number]
 
-const glossy: Partial<Record<Rock['material'], number>> = { Copper: 1, 'Brushed steel': 1, Obsidian: .4, Rubber: .3, Jade: .3, 'Glacial ice': .3 }
+export const glossy: Partial<Record<Rock['material'], number>> = { Copper: 1, 'Brushed steel': 1, Obsidian: .4, Rubber: .3, Jade: .3, 'Glacial ice': .3 }
 /** Wet stone is darker than its color says, and dark stone more so. */
 const wetColor = (color: string) => [1, 3, 5].map(i => .55 * (parseInt(color.slice(i, i + 2), 16) / 255) ** 2.75)
 
-class Program {
+/** A pair of shaders and the places of their values. */
+export class Program {
   private readonly places = new Map<string, WebGLUniformLocation | null>()
   private readonly program: WebGLProgram
   constructor(private readonly gl: WebGL2RenderingContext, vertex: string, fragment: string) {
@@ -56,6 +57,7 @@ class Program {
       if (typeof value === 'number') gl.uniform1f(at, value)
       else if (value.length === 2) gl.uniform2fv(at, value)
       else if (value.length === 3) gl.uniform3fv(at, value)
+      else if (value.length === 9) gl.uniformMatrix3fv(at, false, value)
       else gl.uniform4fv(at, value)
     }
   }

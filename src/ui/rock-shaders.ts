@@ -1,7 +1,7 @@
-// Bouncer's drawing of the falls. Lengths are CSS pixels from the top left
+// Boulder's drawing of the falls. Lengths are CSS pixels from the top left
 // of the drawing unless a name says otherwise.
 
-const noise = `
+export const noise = `
 // Whole numbers, so that neighboring cells agree on their shared corners.
 float h1(vec2 p){uvec2 q=uvec2(ivec2(p*8.))*1664525u+1013904223u;q.x+=q.y*1664525u;q.y+=q.x*1664525u;q^=q>>16;q.x+=q.y*1664525u;return float((q.x^(q.x>>16))>>8)/16777216.;}
 vec2 h2(vec2 p){return vec2(h1(p),h1(p+17.7));}
@@ -14,7 +14,17 @@ float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 float f2(vec2 p){return .5*n2(p)+.26*n2(p*2.1+7.)+.14*n2(p*4.3+3.)+.1*n2(p*8.9);}
 float f3(vec3 p){return .5*n3(p)+.26*n3(p*2.1+7.)+.14*n3(p*4.3+3.)+.1*n3(p*8.9);}
 `
-const head = '#version 300 es\nprecision highp float;precision highp int;\n'
+/** Needs the noise above it. */
+export const relief = `
+// Stone breaks in shallow scoops that meet in sharp ridges.
+float scoop(vec3 q){vec3 i=floor(q),f=q-i;float a=9.;
+  for(int z=-1;z<2;z++)for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec3 g=vec3(x,y,z),o=g+.05+.9*vec3(h3(i+g),h3(i+g+7.3),h3(i+g+13.1))-f;a=min(a,dot(o,o));}
+  return a;}
+float crackle(vec3 q){float a=abs(n3(q*1.7+vec3(3,1,0))+.16*n3(q*9.)-.60);return smoothstep(0.,.022,a);}
+float fine(vec3 q){vec3 w=q+.09*(n3(q*5.)-.5);
+  return .17*scoop(w*vec3(1.7,2.0,1.7)+3.)+.046*scoop(w*vec3(4.6,5.6,4.6)+11.)+.013*scoop(w*13.)+.030*crackle(q)+.016*f3(q*17.);}
+`
+export const head = '#version 300 es\nprecision highp float;precision highp int;\n'
 
 export const screenVertex = '#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3:-1,gl_VertexID==2?3:-1,0,1);}'
 
@@ -91,14 +101,7 @@ void main(){
 export const rockFragment = `${head}in vec3 vAt,vNormal;in float vHeight;
 uniform vec4 uRock;uniform vec3 uColor;uniform float uGloss,uOffset,uPicked;
 layout(location=0) out vec4 color;layout(location=1) out vec4 facing;${noise}
-// Stone breaks in shallow scoops that meet in sharp ridges.
-float scoop(vec3 q){vec3 i=floor(q),f=q-i;float a=9.;
-  for(int z=-1;z<2;z++)for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec3 g=vec3(x,y,z),o=g+.05+.9*vec3(h3(i+g),h3(i+g+7.3),h3(i+g+13.1))-f;a=min(a,dot(o,o));}
-  return a;}
-float crackle(vec3 q){float a=abs(n3(q*1.7+vec3(3,1,0))+.16*n3(q*9.)-.60);return smoothstep(0.,.022,a);}
-float fine(vec3 q){vec3 w=q+.09*(n3(q*5.)-.5);
-  return .17*scoop(w*vec3(1.7,2.0,1.7)+3.)+.046*scoop(w*vec3(4.6,5.6,4.6)+11.)+.013*scoop(w*13.)+.030*crackle(q)+.016*f3(q*17.);}
-void main(){
+${relief}void main(){
   vec3 ps=vAt+uOffset*vec3(3.1,1.7,2.3),n=normalize(vNormal);vec2 e=vec2(.006,-.006);
   vec3 g=(e.xyy*fine(ps+e.xyy)+e.yyx*fine(ps+e.yyx)+e.yxy*fine(ps+e.yxy)+e.xxx*fine(ps+e.xxx))/(4.*e.x*e.x);
   n=normalize(n-.62*(g-n*dot(g,n)));
@@ -136,9 +139,8 @@ vec4 falls(vec2 p){
     if(g<1.)continue;
     float e=abs(X)/g;
     if(e<1.){
-      // Behind the stone, and below it the water that runs off its front.
-      if(p.y<c.y+c.w*.4)return vec4(0);
-      own=1.;thin=min(thin,.80);x=c.x+X*.85;pile+=.25;continue;
+      // A little finds its way behind the stone, and below it runs off its front.
+      own=1.;thin=min(thin,mix(.45,.80,smoothstep(.2,.9,(p.y-c.y)/c.w)));x=c.x+X*.85;pile+=.25;continue;
     }
     float far=max(1.,X*X-g*g*.93);x=c.x+sign(X)*sqrt(far);pile+=clamp(abs(X)/sqrt(far)-1.,0.,1.1);
   }
@@ -180,11 +182,11 @@ void main(){
   vec4 s=texture(uStone,uv),seen=vec4(0);
   if(s.a>0.){
     vec4 f=texture(uFacing,uv)/s.a;vec3 r=s.rgb/s.a;r*=r;
-    // The picked rock shows through the water, a little brighter than it is.
-    seen=vec4(r*1.7+vec3(.030,.040,.046),.85*f.z*s.a);
+    // Rocks show through the water, the picked one most of all.
+    seen=vec4(r*1.7+vec3(.030,.040,.046),mix(.50,.85,f.z)*s.a);
     float up=f.x*2.-1.,hgt=f.y*2.4-1.2,wet=uBreak*uFlow*smoothstep(span(p.y).y*1.1,span(p.y).y*.75,abs(p.x-span(p.y).x));
     float run=n2(vec2(p.x*.24/k+3.*n2(p*.03/k),p.y*.025/k-uTime*1.6)),runs=smoothstep(.60,.84,run+.16*max(0.,hgt)-.03);
-    r=mix(r,vec3(.70,.88,.95),runs*.58*smoothstep(-1.1,.5,hgt)*wet);
+    r=mix(r,vec3(.70,.88,.95),runs*.40*smoothstep(-1.1,.5,hgt)*wet);
     float crown=smoothstep(.40,.95,up+.34*(f2(p*.12/k-vec2(0,uTime*2.))-.5)*2.)*smoothstep(.10,.60,hgt+.25*(f2(p*.07/k)-.5));
     r=mix(r,vec3(.90,.97,1.)*(.72+.42*f2(p*.16/k)),crown*.92*wet);
     r*=mix(1.,.28,smoothstep(pool-20.*k,pool+4.,p.y));

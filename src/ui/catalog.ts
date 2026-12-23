@@ -222,7 +222,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(liquidKeys.map(key => [key, 'fluid liquid mixer'])),
   ...Object.fromEntries(filmKeys.map(key => [key, 'fluid liquid mixer oil rainbow film iridescence slick'])),
   ...Object.fromEntries(walkerKeys.map(key => [key, 'fluid honey maple molasses syrups'])),
-  rocks: 'bouncer boulder stone stones obstacle drop place under falls splash',
+  rocks: 'boulder bouncer stone stones obstacle drop place under falls splash',
   altar: 'world altar and bats shrine temple alt4r stepped stone monument',
   altarForm: 'shrine altar silhouette pillars arch altar structure sculpture',
   altarStone: 'shrine altar material stone finish surface metal patina',

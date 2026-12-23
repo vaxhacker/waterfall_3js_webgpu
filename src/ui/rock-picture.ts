@@ -1,10 +1,21 @@
+import { shapeOutline } from '../gpu/placed-rocks'
 import { LitElement, html } from 'lit'
 import { rockMaterials, type RockMaterial } from '../sim/placed-rocks'
-import { rockMesh, type RockShape } from '../sim/rock-shapes'
+import { rockForms, type RockShape } from '../sim/rock-shapes'
+import { StoneBench } from './stone-bench'
 import styles from './styles/rock-picture.css'
 
 const pictures = new Map<string, HTMLCanvasElement>()
-const wide = 176, high = 120, reach = 82
+const wide = 176, high = 120
+// One context draws every picture. Browsers allow few at a time.
+let studio: { canvas: OffscreenCanvas; bench: StoneBench } | undefined
+function open() {
+  if (studio) return studio
+  const canvas = new OffscreenCanvas(2 * wide, 2 * high), gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: true })
+  if (!gl) return
+  canvas.addEventListener('webglcontextlost', () => { studio = undefined }, { once: true })
+  return studio = { canvas, bench: new StoneBench(gl) }
+}
 
 /** The shape's own mesh, seen a little from above and lit from the left. */
 function draw(shape: RockShape, material: RockMaterial, tilt: number) {
@@ -14,54 +25,25 @@ function draw(shape: RockShape, material: RockMaterial, tilt: number) {
   const canvas = document.createElement('canvas')
   canvas.width = wide
   canvas.height = high
-  const context = canvas.getContext('2d')!, image = context.createImageData(wide, high), depth = new Float32Array(wide * high).fill(-9)
-  const { vertices, indices } = rockMesh(shape), count = vertices.length / 8, at = new Float32Array(count * 3), light = new Float32Array(count * 2)
-  const a = tilt * Math.PI / 180, [ca, sa] = [Math.cos(a), Math.sin(a)], [cy, sy] = [Math.cos(.42), Math.sin(.42)], [cx, sx] = [Math.cos(.38), Math.sin(.38)]
-  const turn = (x: number, y: number, z: number) => {
-    const X = x * cy + z * sy, Z = z * cy - x * sy, Y = y * cx - Z * sx
-    return [ca * X + sa * Y, ca * Y - sa * X, y * sx + Z * cx] as const
-  }
-  for (let i = 0; i < count; i++) {
-    const [x, y, z] = turn(vertices[i * 8]!, vertices[i * 8 + 1]!, vertices[i * 8 + 2]!)
-    const [nx, ny, nz] = turn(vertices[i * 8 + 3]!, vertices[i * 8 + 4]!, vertices[i * 8 + 5]!)
-    at.set([wide / 2 + x * reach, high / 2 - y * reach, z], i * 3)
-    const lit = Math.max(0, -.5 * nx + .7 * ny + .5 * nz)
-    light.set([.14 + 1.02 * lit * lit + .14 * lit, 74 * Math.max(0, -.28 * nx + .48 * ny + .83 * nz) ** 14], i * 2)
-  }
-  const base = rockMaterials[material].color, color = [1, 3, 5].map(i => Math.max(34, parseInt(base.slice(i, i + 2), 16)))
-  for (let k = 0; k < indices.length; k += 3) {
-    const [p, q, r] = [indices[k]!, indices[k + 1]!, indices[k + 2]!]
-    const [x0, y0, x1, y1, x2, y2] = [at[p * 3]!, at[p * 3 + 1]!, at[q * 3]!, at[q * 3 + 1]!, at[r * 3]!, at[r * 3 + 1]!]
-    const area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
-    if (!area) continue
-    const left = Math.max(0, Math.floor(Math.min(x0, x1, x2))), right = Math.min(wide - 1, Math.ceil(Math.max(x0, x1, x2)))
-    const top = Math.max(0, Math.floor(Math.min(y0, y1, y2))), low = Math.min(high - 1, Math.ceil(Math.max(y0, y1, y2)))
-    for (let y = top; y <= low; y++) for (let x = left; x <= right; x++) {
-      const v = ((x - x0) * (y2 - y0) - (x2 - x0) * (y - y0)) / area, w = ((x1 - x0) * (y - y0) - (x - x0) * (y1 - y0)) / area, u = 1 - v - w
-      if (u < 0 || v < 0 || w < 0) continue
-      const z = u * at[p * 3 + 2]! + v * at[q * 3 + 2]! + w * at[r * 3 + 2]!, i = y * wide + x
-      if (z <= depth[i]!) continue
-      depth[i] = z
-      const lit = u * light[p * 2]! + v * light[q * 2]! + w * light[r * 2]!, shine = u * light[p * 2 + 1]! + v * light[q * 2 + 1]! + w * light[r * 2 + 1]!
-      image.data.set([color[0]! * lit + shine, color[1]! * lit + shine, color[2]! * lit + shine, 255], i * 4)
-    }
-  }
-  context.putImageData(image, 0, 0)
-  // A soft shadow under it, drawn behind.
-  context.globalCompositeOperation = 'destination-over'
-  context.fillStyle = '#0009'
-  context.filter = 'blur(4px)'
+  const context = canvas.getContext('2d')!, flat = rockForms[shape][1], lean = flat < .3 ? .52 : .36, room = open()
+  context.fillStyle = '#000b'
+  context.filter = 'blur(5px)'
   context.beginPath()
-  context.ellipse(wide / 2 + 4, high / 2 + rockBottom(at) + 4, 66, 10, 0, 0, 2 * Math.PI)
+  context.ellipse(wide / 2 + 3, high / 2 + 16 + 34 * flat, 68, 11, 0, 0, 2 * Math.PI)
   context.fill()
+  context.filter = 'none'
+  if (room) {
+    room.bench.draw([{ shape, material, x: wide, y: high - 4, wide: 158, tilt, yaw: .42, pitch: lean, front: 0, grain: 158 }], 2 * wide, 2 * high)
+    context.drawImage(room.canvas, 0, 0, wide, high)
+  } else {
+    context.fillStyle = rockMaterials[material].color
+    context.beginPath()
+    for (const [x, y] of shapeOutline(shape)) context.lineTo(wide / 2 + 79 * x, high / 2 - 79 * y)
+    context.fill()
+  }
   if (pictures.size > 160) pictures.clear()
   pictures.set(key, canvas)
   return canvas
-}
-function rockBottom(at: Float32Array) {
-  let low = 0
-  for (let i = 1; i < at.length; i += 3) low = Math.max(low, at[i]! - high / 2)
-  return Math.min(low, high / 2 - 14)
 }
 
 /** A small picture of a rock, drawn from its real shape. */

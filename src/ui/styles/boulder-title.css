@@ -1,0 +1,6 @@
+:host { display: block; pointer-events: none; }
+.stones { position: relative; width: 100%; container-type: inline-size; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* Without WebGL the word stands in for the stones. */
+b { display: none; }
+:host([plain]) b { display: block; padding: 5cqw 2cqw; font: 900 17cqw/1 system-ui, sans-serif; color: #aab4b6; text-shadow: 0 3px 4px #000; }
