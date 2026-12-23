@@ -1,5 +1,6 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
+import type { Crossfader } from '../sim/crossfader'
 import type { Settings } from '../sim/settings'
 import { folderIcon } from './explorer-icon'
 import type { Folder } from './explorer-nodes'
@@ -34,6 +35,7 @@ export class SettingsFolders extends SettingsPanel {
     tags: { attribute: false },
     changes: { attribute: false },
     floodMonitor: { attribute: false },
+    mix: { attribute: false },
     paused: { type: Boolean },
     selected: {},
     stray: { state: true },
@@ -45,6 +47,7 @@ export class SettingsFolders extends SettingsPanel {
   declare tags: ReadonlyMap<string, readonly string[]>
   declare changes: ReadonlyMap<Field, SettingChange>
   declare floodMonitor?: FloodMonitor | undefined
+  declare mix?: Crossfader | undefined
   declare paused: boolean
   /** The setting in use. */
   declare selected?: Field | undefined
@@ -103,7 +106,7 @@ export class SettingsFolders extends SettingsPanel {
       ${repeat(this.growing.visible(this.sections), ({ id }) => id, (section) => html`<section>
         ${section.id === folder.id ? nothing : this.heading(section)}
         <setting-folder .folder=${section} .settings=${settings} .base=${base} .pins=${pins} .tags=${tags}
-          .changes=${changes} .floodMonitor=${this.floodMonitor} .paused=${this.paused} .selected=${this.selected}></setting-folder>
+          .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused} .selected=${this.selected}></setting-folder>
       </section>`)}
       ${this.growing.tail()}`
   }
