@@ -347,7 +347,7 @@ export function macroAudit(m) {
     assert.equal(macros(legacy)[2].label, 'Petrol blue')
     assert.equal(legacy.flow, 12.75)
     assert.equal(legacy.slickCurl, 1.18)
-    assert.deepEqual(JSON.parse(m.packMacros(legacy)), bank)
+    assert.deepEqual(JSON.parse(m.packMacros(legacy)), { ...bank, look: null })
     const json = m.sceneJSON(legacy, new m.CameraRig(), new m.Simulation(), i)
     const hash = new URL(await m.shareURL(json, m.playSite)).hash
     const { settings } = m.restoreScene(await m.readShare(hash), new m.CameraRig(), new m.Simulation())

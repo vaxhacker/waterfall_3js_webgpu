@@ -99,8 +99,13 @@ test('a scene without a choice saves nothing new', () => {
   for (let i = 0; i < presets.length; i += 37) assert.equal('macroLook' in m.presetPatch(i, preset(i)), false)
   const s = preset(4)
   assert.ok(!save(s, 4).includes('macroLook'))
-  assert.ok(!m.packMacros(s).includes('look'))
-  assert.equal('macroLook' in m.unpackMacros(m.packMacros(s)), false)
+  // A stored setup says that the look was automatic, so that it comes back.
+  const recalled = m.unpackMacros(m.packMacros(s))
+  assert.ok('macroLook' in recalled)
+  assert.equal(m.applyPatch({ ...s, macroLook: chosen }, recalled).macroLook, undefined)
+  // One from before there were looks leaves the panel as it is.
+  const { look: _, ...older } = JSON.parse(m.packMacros(s))
+  assert.equal('macroLook' in m.unpackMacros(JSON.stringify(older)), false)
   assert.equal(load(save(s, 4)).settings.macroLook, undefined)
 })
 
