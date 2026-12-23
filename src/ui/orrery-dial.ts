@@ -41,12 +41,15 @@ type Grab = {
  * is `pick-body`, `use-reading` or `press-face`. It never writes a setting. */
 export class OrreryDial extends LitElement {
   static override properties = {
-    settings: { attribute: false }, selected: {}, view: { reflect: true }, used: {}, guides: { type: Boolean, reflect: true }, compact: { type: Boolean, reflect: true },
+    settings: { attribute: false }, base: { attribute: false }, selected: {}, view: { reflect: true }, used: {}, guides: { type: Boolean, reflect: true }, compact: { type: Boolean, reflect: true },
     camera: { attribute: false }, running: { type: Boolean }, readTime: { attribute: false },
   }
   static override styles = [part, styles]
   /** The sky on show, after mapping. */
   declare settings: Settings
+  /** The sky as set, before mapping. Without it the same one. A body goes
+   * where the hand puts it, and what moves it carries it from there. */
+  declare base?: Settings | undefined
   declare selected: Body
   declare view: DialView
   /** The reading in use, drawn on the dial as well. */
@@ -79,6 +82,8 @@ export class OrreryDial extends LitElement {
     return !!this.running && (s.orreryEnabled ? !!s.orreryRate : !!(s.orbitSpeed && s.planet || s.moonSpeed && s.moon))
   }
   private get seconds() { return this.readTime?.() ?? 0 }
+  /** Every body where it is set, at this moment of an orbit or a drift. */
+  private own() { return readSky(this.base ?? this.settings, this.seconds, this.camera) }
   private get placing() { return this.view === 'observatory' && !this.settings.orreryEnabled }
   private signature() {
     if (!this.camera || this.view !== 'observatory') return ''
@@ -101,7 +106,8 @@ export class OrreryDial extends LitElement {
     const target = e.currentTarget as HTMLElement
     target.focus({ preventScroll: true })
     target.setPointerCapture(e.pointerId)
-    const { sky } = readSky(this.settings, this.seconds), place = sky.bodies[body]
+    // The hand takes a body where it is now. The ring and the grip start from where it is set.
+    const { sky } = on && !on.grip ? readSky(this.settings, this.seconds) : this.own(), place = sky.bodies[body]
     const spot = toDisc(place.azimuth, place.altitude)
     this.grab = {
       id: e.pointerId, kind, body, start: { x: e.clientX, y: e.clientY }, last: Math.atan2(at.x, -at.y) * 180 / Math.PI,
@@ -161,6 +167,8 @@ export class OrreryDial extends LitElement {
     this.grab = undefined
     window.removeEventListener('keydown', this.escape, true)
     window.removeEventListener('blur', this.cancel)
+    // What moves the body takes it over again.
+    if (g?.moved) this.requestUpdate()
     return g
   }
   private readonly cancel = () => {
@@ -182,7 +190,7 @@ export class OrreryDial extends LitElement {
     if (this.grab || e.ctrlKey || e.altKey || e.metaKey) return
     const x = +(e.key === 'ArrowRight') - +(e.key === 'ArrowLeft'), y = +(e.key === 'ArrowUp') - +(e.key === 'ArrowDown')
     const page = +(e.key === 'PageUp') - +(e.key === 'PageDown'), by = e.shiftKey ? 10 : 1
-    const { sky } = readSky(this.settings, this.seconds), now = sky.bodies[body]
+    const { sky } = this.own(), now = sky.bodies[body]
     if (this.view === 'clock') {
       if (!(x || y || page || e.key === 'Home')) return
       emit(this, 'use-reading', 'time')
@@ -241,17 +249,17 @@ export class OrreryDial extends LitElement {
       ${Math.abs(a - 90) > .1 ? svg`<path d=${arc(263, 90, a)} stroke="#92dcef" stroke-width="3"/>` : nothing}</g>
       <path d=${diamond(6, 3, 262)} fill="#ebc987"/><g transform=${`translate(${tip.x.toFixed(2)} ${tip.y.toFixed(2)})`}>${jewel(this.compact ? 15 : 11)}</g>`
   }
-  private marks(active: SkyMark) {
+  private marks(active: SkyMark, set: SkyMark) {
     const { view, used, compact } = this, a = active.azimuth
     if (view === 'orbit') {
-      const r = tracks[active.id]
+      const r = tracks[active.id], home = set.azimuth
       return svg`<g class="guide" ?data-lit=${used === 'azimuth'} fill="none"><circle r=${r} stroke="#e6cf9d" stroke-width="1.1" opacity=".45"/>
           <g transform=${rotate(a)}><path d=${arc(r, -37, 37)} stroke="#ffecbd" stroke-width="2"/>
           ${[-1, 1].map(k => svg`<path d="M-6 3 0-3 6 3" stroke="#fff3d5" stroke-width="1.8" transform=${`${place(r, k * 37)} ${rotate(k * 127)}`}/>`)}</g></g>
         <g transform=${rotate(a)}>${active.on ? pointer : svg`<path d=${diamond(6, 10, 0, -282)} fill="#ebc987"/>`}</g>
-        ${used === 'azimuth' ? svg`${Math.abs(a) > .1 ? svg`<path d=${arc(289, 0, a)} fill="none" stroke="#92dcef" stroke-width="2"/>` : nothing}
-          <g transform=${place(280, a)}>${jewel(compact ? 14 : 10)}</g>` : nothing}
-        ${used === 'altitude' ? this.sight(active.altitude) : nothing}`
+        ${used === 'azimuth' ? svg`${Math.abs(home) > .1 ? svg`<path d=${arc(289, 0, home)} fill="none" stroke="#92dcef" stroke-width="2"/>` : nothing}
+          <g transform=${place(280, home)}>${jewel(compact ? 14 : 10)}</g>` : nothing}
+        ${used === 'altitude' ? this.sight(set.altitude) : nothing}`
     }
     if (view === 'observatory') {
       const { x, y } = toDisc(a, active.altitude)
@@ -264,9 +272,12 @@ export class OrreryDial extends LitElement {
   protected override render() {
     const s = this.settings, { view, compact } = this, seconds = this.seconds
     this.seen = this.signature()
-    const { sky, marks } = readSky(s, seconds, this.camera), day = sky.frame.day
-    const active = marks.find(({ id }) => id === this.selected)
-    if (!active) throw Error('Missing celestial body')
+    const { sky, marks: live } = readSky(s, seconds, this.camera), own = this.own(), day = own.sky.frame.day
+    // A body in the hand stands where the hand sets it.
+    const held = this.grab?.moved && this.grab.kind !== 'wind' ? this.grab.body : undefined
+    const marks = live.map((mark, i) => mark.id === held ? own.marks[i] ?? mark : mark)
+    const active = marks.find(({ id }) => id === this.selected), set = own.marks.find(({ id }) => id === this.selected)
+    if (!active || !set) throw Error('Missing celestial body')
     const clock = view === 'clock', plan = view !== 'observatory'
     // The chosen body is drawn and reached on top in a conjunction.
     const stack = marks.filter(({ id, on }) => on || id === this.selected && !clock)
@@ -278,11 +289,11 @@ export class OrreryDial extends LitElement {
     const label = clock ? 'Wind the celestial clock' : view === 'orbit' ? `Turn ${active.name}` : `Place ${active.name} in the sky`
     return html`<svg viewBox="-360 -360 720 720" aria-hidden="true"><defs>${metals}${bezelDefs}</defs>
         ${plan ? nothing : this.horizon()}${bezel(view, compact)}<g class="trim">${trim}</g>${compact ? nameplate.compact : nameplate.wide}
-        ${this.marks(active)}</svg><span id="how" hidden>${hint}</span>
+        ${this.marks(active, set)}</svg><span id="how" hidden>${hint}</span>
       <!-- Described by hidden text, so the app's hover hint never covers the falls. -->
-      <input type="range" class="ring" min=${clock ? -365 : -180} max=${clock ? 365 : 180} step="any" .value=${String(clock ? day : active.azimuth)}
+      <input type="range" class="ring" min=${clock ? -365 : -180} max=${clock ? 365 : 180} step="any" .value=${String(clock ? day : set.azimuth)}
         ?data-idle=${!plan && !this.placing} ?data-place=${this.placing} aria-label=${label} aria-describedby="how"
-        aria-valuetext=${clock ? `Day ${signed(day, 3)}` : `${signed(active.azimuth)}° bearing, ${signed(active.altitude)}° altitude`}
+        aria-valuetext=${clock ? `Day ${signed(day, 3)}` : `${signed(set.azimuth)}° bearing, ${signed(set.altitude)}° altitude`}
         @input=${(e: Event) => {
           const to = (e.currentTarget as HTMLInputElement).valueAsNumber
           if (clock) emit(this, 'wind-clock', to)
@@ -306,8 +317,8 @@ export class OrreryDial extends LitElement {
           @click=${(e: MouseEvent) => { if (!e.detail) emit(this, 'pick-body', { id: mark.id }) }}>${model}</button>`
       })}
       ${view === 'orbit' && this.used === 'altitude' ? html`<button type="button" class="grip" role="slider" aria-label=${`${active.name} altitude`}
-        aria-valuemin="-90" aria-valuemax="90" aria-valuenow=${active.altitude.toFixed(1)}
-        style=${(({ x, y }) => `left:${50 + x / 7.2}%;top:${50 + y / 7.2}%`)(polar(263, 90 - active.altitude))}
+        aria-valuemin="-90" aria-valuemax="90" aria-valuenow=${set.altitude.toFixed(1)}
+        style=${(({ x, y }) => `left:${50 + x / 7.2}%;top:${50 + y / 7.2}%`)(polar(263, 90 - set.altitude))}
         @pointerdown=${(e: PointerEvent) => this.down(e, { body: active.id, grip: true })} @pointermove=${this.move} @pointerup=${this.up}
         @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @keydown=${(e: KeyboardEvent) => this.key(e)}></button>` : nothing}
       ${clock ? html`<svg class="hand" viewBox="-360 -360 720 720" aria-hidden="true"><defs>${metals}</defs>

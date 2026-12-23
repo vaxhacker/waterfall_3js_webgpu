@@ -14,7 +14,7 @@ const wrap = angle => ((angle % 360) + 540) % 360 - 180
 async function mount(page, { scene = '', patch = {}, time = 41, running = false, width = 1100 } = {}) {
   await page.evaluate(({ scene, patch, time, running, width }) => {
     document.getElementById('orrery-test')?.remove()
-    const { defaults, presets, preset, applyPatch } = window.model
+    const { defaults, presets, preset, applyPatch, modulate } = window.model
     const index = presets.findIndex(p => p.name === scene)
     if (scene && index < 0) throw Error('No scene ' + scene)
     const el = document.createElement('orrery-studio')
@@ -23,9 +23,12 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
     el.settings = { ...(scene ? preset(index) : defaults), ...patch }
     Object.assign(el, { pins: [], running, moment: time, reads: 0, writes: [], signals: [] })
     el.readTime = () => { el.reads++; return el.moment }
+    // Where the oscillators have everything now. The app works it out for every frame.
+    el.swing = () => { el.live = modulate(el.settings, el.moment) }
     el.addEventListener('tune', ({ detail }) => {
       el.writes.push(detail)
       el.settings = applyPatch(el.settings, detail)
+      if (el.live) el.swing()
     })
     for (const type of ['pin-setting', 'map-lfo', 'open-instrument', 'get-audio', 'toggle-audio'])
       el.addEventListener(type, ({ detail }) => el.signals.push([type, detail]))
@@ -67,6 +70,7 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
     /** Move time and have the face look at it now, not at its next tick. */
     jump: time => host.evaluate(async (el, to) => {
       el.moment = to
+      if (el.live) el.swing()
       for (const part of [el, el.shadowRoot.querySelector('orrery-dial')]) {
         part.requestUpdate()
         await part.updateComplete
@@ -90,11 +94,12 @@ const center = async locator => {
 }
 
 /** Drag a body by an angle around a point, or cancel with Escape. */
-async function turn(page, handle, hub, degrees, cancel = false) {
+async function turn(page, handle, hub, degrees, cancel = false, pressed = () => {}) {
   const p = await center(handle)
   const x = p.x - hub.x, y = p.y - hub.y
   await page.mouse.move(p.x, p.y)
   await page.mouse.down()
+  await pressed()
   const to = angle => {
     const a = angle * Math.PI / 180
     return { x: hub.x + x * Math.cos(a) - y * Math.sin(a), y: hub.y + y * Math.cos(a) + x * Math.sin(a) }
@@ -113,12 +118,12 @@ export async function checkOrrery(page) {
   const size = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 800 })
   try {
-    for (const check of [checkMotion, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkRouting, checkIdle, checkLayouts]) await check(page)
+    for (const check of [checkMotion, checkHand, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkRouting, checkIdle, checkLayouts]) await check(page)
   } finally {
     await page.evaluate(() => document.getElementById('orrery-test')?.remove())
     await page.setViewportSize(size)
   }
-  console.log('Orrery motion, pages, jumps, dial, touch, observatory, clock, routing, idle drawing and layouts passed')
+  console.log('Orrery motion, grip, pages, jumps, dial, touch, observatory, clock, routing, idle drawing and layouts passed')
 }
 
 /** Engaging and leaving orbits in the named scenes. */
@@ -154,6 +159,64 @@ async function checkMotion(page) {
   // An edit from elsewhere retires the offer to undo.
   await o.set({ orreryEnabled: true })
   assert.equal(await o.button('Undo').count(), 0)
+}
+
+/** A body and its number stay under the hand, whatever else moves the body. */
+async function checkHand(page) {
+  const run = (o, each) => o.host.evaluate((el, by) => { el.clockwork = setInterval(() => { el.moment += by; if (el.live) el.swing(); el.requestUpdate() }, 40) }, each)
+  const rest = o => o.host.evaluate(el => clearInterval(el.clockwork))
+  const o = await mount(page, { scene: 'Hidden Sanctuary', patch: { routes: { sun: 1 }, routeAmounts: { sun: { 1: .6 } } } })
+  await o.host.evaluate(el => el.swing())
+  const lag = await turn(page, o.body('sun'), await center(o.dial), -40, false, () => run(o, .15))
+  assert.ok(lag < 2, `An oscillator pulls the Sun ${lag.toFixed(1)}px off the hand`)
+  await rest(o)
+  // The ring and the altitude grip start from where it is set as well.
+  await o.set({ routes: { sun: 1, elevation: 1 } })
+  await o.host.evaluate(el => el.swing())
+  const from = await o.read('sun'), hub = await center(o.dial), r = hub.width * .42
+  await page.mouse.move(hub.x, hub.y - r)
+  await page.mouse.down()
+  await page.mouse.move(hub.x + r, hub.y, { steps: 8 })
+  await page.mouse.up()
+  assert.ok(Math.abs(wrap(await o.read('sun') - from - 90)) < 1, `The ring turned the Sun from ${from} to ${await o.read('sun')}`)
+  await o.host.evaluate(el => { el.used = 'altitude' })
+  const height = await o.read('elevation')
+  await turn(page, o.dial.getByRole('slider', { name: 'Sun altitude' }), hub, -10)
+  assert.ok(Math.abs(await o.read('elevation') - height - 10) < .3, `The grip raised the Sun from ${height} to ${await o.read('elevation')}`)
+  // The number follows the hand from where the Sun is set, step by step.
+  await run(o, .15)
+  const start = await o.read('sun'), p = await center(o.host.locator('.azimuth drag-value')), read = []
+  const look = async () => read.push(number(await o.host.locator('.azimuth drag-value').evaluate(async el => { await el.updateComplete; return el.text })))
+  await page.mouse.move(p.x, p.y)
+  await page.mouse.down()
+  for (let i = 1; i <= 6; i++) {
+    await page.mouse.move(p.x + i * 10, p.y)
+    await page.waitForTimeout(40)
+    await look()
+  }
+  await page.waitForTimeout(200)
+  await look()
+  await page.mouse.up()
+  await look()
+  await rest(o)
+  for (const [i, value] of read.entries()) assert.ok(Math.abs(wrap(value - start - Math.min(6, i + 1) * 5)) < .2, `${start} → ${read}`)
+  // Held in the hand on a drifting planet, a number stays where it was put.
+  const d = await mount(page, { scene: 'Lunar Falls', running: true, patch: { orbitSpeed: 2 } })
+  await d.pick('planet')
+  await run(d, .1)
+  const q = await center(d.host.locator('.azimuth drag-value'))
+  await page.mouse.move(q.x, q.y)
+  await page.mouse.down()
+  await page.mouse.move(q.x + 50, q.y, { steps: 4 })
+  await page.waitForTimeout(150)
+  const [put] = await d.place(), stays = []
+  for (let i = 0; i < 4; i++) {
+    await page.waitForTimeout(130)
+    stays.push((await d.place())[0])
+  }
+  await page.mouse.up()
+  await rest(d)
+  for (const value of stays) assert.ok(Math.abs(wrap(value - put)) < 1, `${put} → ${stays}`)
 }
 
 /** Every page opens in place, goes back three ways and writes nothing. */

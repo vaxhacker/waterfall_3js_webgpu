@@ -144,6 +144,8 @@ export class OrreryStudio extends SettingsPanel {
   private speed = cruise
   /** What a drag has changed so far, to give back when it is cancelled. */
   private saved: Partial<Settings> | undefined
+  /** Puts a held body back under the hand while time carries it on. */
+  private hold: (() => void) | undefined
   private readonly sizes: Partial<Record<Parameter, number>> = {}
   private readonly found = new Map<SkyEventKind, Found>()
   private basis: readonly unknown[] = []
@@ -170,6 +172,7 @@ export class OrreryStudio extends SettingsPanel {
     this.compact = this.amount = false
     this.said = ''
     new VisibleMeter(this, 100, () => !!this.rig || this.moving, () => {
+      this.hold?.()
       // The camera can turn while the sky stands still.
       if (this.moving || this.status !== this.sight().text) this.requestUpdate()
     })
@@ -220,10 +223,10 @@ export class OrreryStudio extends SettingsPanel {
     this.tune(edit)
   }
   private readonly start = () => { this.saved = {} }
-  private readonly end = () => { this.saved = undefined }
+  private readonly end = () => { this.saved = this.hold = undefined }
   private readonly cancel = () => {
     const saved = this.saved
-    this.saved = undefined
+    this.saved = this.hold = undefined
     if (saved && Object.keys(saved).length) this.tune(saved)
   }
   private turn(id: Body, azimuth: number) {
@@ -389,12 +392,12 @@ export class OrreryStudio extends SettingsPanel {
   }
 
   // What the console says.
+  /** The chosen body where it is now, and where it is set. */
   private sight() {
-    const { marks } = readSky(this.shown, this.seconds, this.rig?.camera)
-    const mark = marks.find(({ id }) => id === this.body)
-    if (!mark) throw Error('Missing celestial body')
+    const [mark, set] = [this.shown, this.settings].map(s => readSky(s, this.seconds, this.rig?.camera).marks.find(({ id }) => id === this.body))
+    if (!mark || !set) throw Error('Missing celestial body')
     const text = !mark.on ? 'Off · Show' : mark.state + (!mark.star && mark.state !== 'Below horizon' && mark.state !== 'Out of frame' ? ` · ${(mark.light * 100).toFixed(0)}% lit` : '')
-    return { mark, text }
+    return { mark, set, text }
   }
   /** The setting a reading stands for, if one setting carries it. */
   private param(of: Reading): Parameter | undefined {
@@ -498,11 +501,14 @@ export class OrreryStudio extends SettingsPanel {
       <button type="button" class="eye lit" ?data-seen=${mark.on && mark.state === 'In frame'} aria-pressed=${mark.on} aria-label=${`${mark.on ? 'Hide' : 'Show'} ${mark.name}, ${text}`}
         @click=${this.see}>${glyph(mark.on ? 'eye' : 'hidden', 1.75)}<span>${text}</span></button><hr>`
   }
+  /** A drag or a key starts from where the body is set. A number in use
+   * shows that place, so nothing else can move it under the hand. */
   private position(of: 'azimuth' | 'altitude') {
-    const { mark } = this.sight(), high = of === 'altitude', value = Number(mark[of].toFixed(3))
+    const { mark, set } = this.sight(), high = of === 'altitude', value = Number(set[of].toFixed(3))
+    const shown = this.saved || this.used === of ? value : Number(mark[of].toFixed(3))
     const [label, note] = readings[of], direct = this.param(of), plain = !this.orbit || !['sun', 'moon', 'planet'].includes(this.body)
     const key = plain && direct && !(this.orbit && direct) ? direct : undefined
-    const text = (Math.abs(value) < .005 ? '0' : signed(value, this.moving || Number(value.toFixed(1)) === value ? 1 : 2).replace(/^([+−]\d+\.\d)0$/, '$1')) + '°'
+    const text = (Math.abs(shown) < .005 ? '0' : signed(shown, this.moving || Number(shown.toFixed(1)) === shown ? 1 : 2).replace(/^([+−]\d+\.\d)0$/, '$1')) + '°'
     return html`<div class=${`reading ${of}`} ?data-on=${this.used === of}><h4>${label}</h4>
       <drag-value data-reading=${of} data-setting=${plain && direct ? direct : nothing} .label=${`${mark.name} ${of}`} .value=${value} .text=${text} unit="°" .entry=${(value > 0 ? '+' : '') + value}
         .scale=${high ? arch : circle} .active=${this.used === of} .help=${`${note}. Drag it, use the arrow keys, or click to type.`}
@@ -515,13 +521,16 @@ export class OrreryStudio extends SettingsPanel {
         @value-input=${(e: CustomEvent<number>) => {
           // Exact in, exact out: a typed position by hand is stored as typed.
           if (key && !this.saved) this.apply({ [key]: Math.min(controls[key][2], Math.max(controls[key][1], e.detail)) })
-          else if (high) this.lift(this.body, e.detail)
-          else this.turn(this.body, e.detail)
+          else {
+            const put = () => high ? this.lift(this.body, e.detail) : this.turn(this.body, e.detail)
+            put()
+            if (this.saved) this.hold = put
+          }
         }}
         @value-use=${() => { this.used = of }} @value-done=${() => { this.used = undefined }} @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}></drag-value>
       <svg viewBox="-14 -14 28 28" aria-hidden="true" fill="none" stroke="#ebc987">${high
-        ? svg`<path d="M-11 6H11" stroke-width="1.2"/><g transform=${`translate(-5 6) ${rotate(90 - value)}`}><path d="M0 0V-16" stroke-width="1.6"/><circle cy="-16" r="2.2" fill="#ebc987" stroke="none"/></g>`
-        : svg`<circle r="10" stroke-width="1.2"/><path d="M-3 0 0-13 3 0 0 6Z" fill="#e0b46b" stroke="none" transform=${rotate(value)}/>`}</svg></div>`
+        ? svg`<path d="M-11 6H11" stroke-width="1.2"/><g transform=${`translate(-5 6) ${rotate(90 - shown)}`}><path d="M0 0V-16" stroke-width="1.6"/><circle cy="-16" r="2.2" fill="#ebc987" stroke="none"/></g>`
+        : svg`<circle r="10" stroke-width="1.2"/><path d="M-3 0 0-13 3 0 0 6Z" fill="#e0b46b" stroke="none" transform=${rotate(shown)}/>`}</svg></div>`
   }
   private bankView() {
     const subject = this.view === 'clock' && this.page === 'mechanics' ? 'Clock' : this.sight().mark.name
@@ -646,7 +655,7 @@ export class OrreryStudio extends SettingsPanel {
     return html`<div class="face" data-page=${page} data-view=${view} ?data-used=${!!used} ?data-amount=${this.amount && !!used}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
-      <orrery-dial .settings=${this.shown} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
+      <orrery-dial .settings=${this.shown} .base=${this.settings} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
         .camera=${this.rig?.camera} .running=${this.running} .readTime=${this.readTime}
         @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}
         @pick-body=${(e: CustomEvent<{ id: Body, dragging?: boolean }>) => this.pick(e.detail)}
