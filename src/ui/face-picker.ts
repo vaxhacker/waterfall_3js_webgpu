@@ -133,6 +133,10 @@ export class FacePicker<T extends string = string> extends LitElement {
       node = node.assignedSlot ?? node.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
     }
     window.addEventListener('scroll', this.place, opts)
+    // Focus can move away without a click, as a jump to a setting does.
+    this.addEventListener('focusout', ({ relatedTarget }) => {
+      if (relatedTarget && relatedTarget !== this) this.dismiss()
+    }, opts)
     const resize = new ResizeObserver(this.place)
     resize.observe(this.trigger)
     resize.observe(this.picker)
