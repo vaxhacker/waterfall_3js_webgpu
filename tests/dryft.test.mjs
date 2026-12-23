@@ -454,3 +454,9 @@ test('longer ember trails draw longer streaks', () => {
   assert.equal(streak(0), 0)
   assert.ok(streak(.5) > 0 && streak(1) > streak(.5) && streak(6) >= streak(1))
 })
+
+test('doused embers cool in the chamber instead of vanishing', () => {
+  const s = { ...defaults, fire: true }, lit = cooling => Array.from({ length: 120 }, (_, i) => m.mote('embers', i, s, 9, { site: { x: 0, z: 0, half: 1 }, cooling })).filter(({ glow }) => glow > 0).length
+  assert.ok(lit(-1) > lit(.5) && lit(.5) > lit(1.5) && lit(1.5) > 0)
+  assert.equal(lit(60), 0)
+})

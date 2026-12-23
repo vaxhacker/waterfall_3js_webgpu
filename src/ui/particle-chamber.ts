@@ -62,7 +62,7 @@ export class ParticleChamber extends LitElement {
     if (state === this.drawn) return
     this.drawn = state
     this.dispatchEvent(new CustomEvent('chamber-frame'))
-    const scale = Math.min(2, devicePixelRatio), c = canvas.getContext('2d')!
+    const scale = Math.min(1.5, devicePixelRatio), c = canvas.getContext('2d')!
     if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {
       canvas.width = Math.round(width * scale)
       canvas.height = Math.round(height * scale)
@@ -70,10 +70,10 @@ export class ParticleChamber extends LitElement {
     c.setTransform(scale, 0, 0, scale, 0, 0)
     c.clearRect(0, 0, width, height)
     const unit = Math.abs((inPicture(camera, 1, 1, 0)?.x ?? 0) - (inPicture(camera, 0, 1, 0)?.x ?? 0)) * width
-    const edge = 14, { falls, fire } = air.sources
+    const edge = 14, { falls } = air.sources
     for (const { id, amount, hue } of desk) {
-      // A layer whose source is off reads zero live, and has nothing here.
-      if (id === 'mist' ? !falls : (id === 'embers' || id === 'fireAsh') && !fire) continue
+      // A layer whose source is off has nothing here. Doused embers cool first.
+      if (id === 'mist' ? !falls : (id === 'embers' || id === 'fireAsh') && !s.fire) continue
       const shown = grains(s[amount]), soft = id === 'fog' || id === 'mist', dim = this.noted && this.noted !== id ? .3 : 1
       c.fillStyle = c.strokeStyle = hue
       c.globalCompositeOperation = soft || id === 'ash' || id === 'fireAsh' ? 'source-over' : 'lighter'
@@ -95,7 +95,7 @@ export class ParticleChamber extends LitElement {
           c.fill()
           continue
         }
-        const halo = w * (id === 'flies' ? 2.6 : id === 'glitter' ? 1.9 : 3.4) * (m.bloom ?? 1)
+        const halo = Math.min(34, w * (id === 'flies' ? 2.6 : id === 'glitter' ? 1.9 : 3.4) * (m.bloom ?? 1))
         c.drawImage(puff(m.tint ?? hue), x - halo, y - halo, 2 * halo, 2 * halo)
         const from = m.tail && inPicture(camera, m.tail.x, m.tail.y, m.tail.z)
         if (from) {

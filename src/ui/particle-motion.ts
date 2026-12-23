@@ -39,10 +39,10 @@ function tint(hue: number) {
 }
 /** Grains drawn for an amount. Past the first few hundred each step adds
  * fewer, so a full tube still looks fuller than a half one. */
-export const grains = (amount: number) => Math.round(amount <= 200 ? amount : 200 + 440 * Math.log(amount / 200) / Math.log(20))
+export const grains = (amount: number) => Math.round(amount <= 200 ? amount : 200 + 240 * Math.log(amount / 200) / Math.log(20))
 
 /** One particle at one moment, moved as moteVS moves it in the scene. */
-export function mote(id: Family, i: number, s: Settings, t: number, air: Pick<ChamberAir, 'site'>): Mote {
+export function mote(id: Family, i: number, s: Settings, t: number, air: Pick<ChamberAir, 'site'> & { readonly cooling?: number }): Mote {
   const k = i * .37439 + s.moteSeed * 4.719 + desk.findIndex(layer => layer.id === id) * 31.7
   const r = [hash(k + 1.42), hash(k + 8.72), hash(k + 3.04), hash(k + 9.19)] as const
   const wind = s.wind * s.moteWind, phase = r[0] * turn, g = Math.sqrt(s.gravity / 9.81)
@@ -84,8 +84,8 @@ export function mote(id: Family, i: number, s: Settings, t: number, air: Pick<Ch
       const [a, b, c] = eddy(x, y, z, t)
       return { x: x + .21 * a * free, y: y + .21 * b * free, z: z + .21 * c * free }
     }
-    const burst = s.emberBurst ? .37 + 1.13 * (.5 + .5 * Math.cos(turn * s.emberBurst * (t - age))) ** 5 : 1
-    const glow = ramp(0, .07, u) * (1 - ramp(.63, 1, u)) * burst
+    const alive = Number(age >= (air.cooling ?? -1)), burst = s.emberBurst ? .37 + 1.13 * (.5 + .5 * Math.cos(turn * s.emberBurst * (t - age))) ** 5 : 1
+    const glow = alive * ramp(0, .07, u) * (1 - ramp(.63, 1, u)) * burst
     const size = ash ? mm(s.ashSize) * (.45 + r[1]) : mm(s.emberSize) * (.67 + .76 * r[2]) * 2.25, spin = phase + t * s.ashFlutter * (1.4 + 3 * r[1])
     if (ash) return { ...at(age), wide: size, tall: size * (.2 + .8 * Math.abs(Math.cos(spin))), spin, glow: glow * (.25 + .75 * s.ashLight) }
     // The streak covers the flight of one short exposure, as in moteVS.

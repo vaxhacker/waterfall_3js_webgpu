@@ -134,24 +134,26 @@ export class DryftStudio extends SettingsPanel {
     else emit(this, instrumentFor(field) ? 'open-apps' : 'open-section', field)
   }
 
-  /** The amounts before a drag that lit the fire. */
-  private unlit: Pick<Settings, 'cinders' | 'fireAsh'> | undefined
-  private readonly settled = () => { this.unlit = undefined }
-  /** Embers and their ash rise from the campfire. Asking for them lights it,
-   * and taking the same drag back puts it out. A reset or a preset sends more
-   * than the one amount and is left alone. */
+  /** The amounts and the fire as a drag found them. */
+  private held: Pick<Settings, 'cinders' | 'fireAsh' | 'fire'> & { doused: boolean } | undefined
+  private readonly grasp = () => {
+    const { cinders, fireAsh, fire } = this.settings
+    this.held = { cinders, fireAsh, fire, doused: this.air.doused }
+  }
+  private readonly settled = () => { this.held = undefined }
+  /** Embers and their ash rise from the campfire. Asking for more lights it.
+   * A drag that is taken back leaves the fire as it was. A reset or a preset
+   * sends more than the one amount and is left alone. */
   private readonly light = (event: CustomEvent<Partial<Settings>>) => {
-    const [key, more] = Object.keys(event.detail), s = this.settings
+    const [key, more] = Object.keys(event.detail), { held, settings: s } = this
     if (more || (key !== 'cinders' && key !== 'fireAsh')) return
-    const amount = event.detail[key]!, back = this.unlit?.[key] === amount
-    if (s.fire && !back) {
-      if (amount > s[key] && this.air.doused) emit(this, 'hearth-action', 'relight')
-      return
-    }
-    if (!s.fire && amount <= s[key]) return
-    this.unlit = s.fire ? undefined : { cinders: s.cinders, fireAsh: s.fireAsh }
+    const amount = event.detail[key]!, asked = amount > (held ?? s)[key]
+    const fire = asked || (held && amount === held[key] ? held.fire : s.fire)
+    if (asked && this.air.doused) emit(this, 'hearth-action', 'relight')
+    if (held?.doused && amount === held[key] && !this.air.doused) emit(this, 'hearth-action', 'douse')
+    if (fire === s.fire) return
     event.stopPropagation()
-    emit(this, 'tune', { ...event.detail, fire: !s.fire })
+    emit(this, 'tune', { ...event.detail, fire })
   }
 
   private why({ state, cause, live }: LayerReading) {
@@ -201,7 +203,7 @@ export class DryftStudio extends SettingsPanel {
     this.drawn = air.revision
     const total = readings.reduce((sum, item) => sum + item.live, 0), set = readings.reduce((sum, item) => sum + item.configured, 0)
     const hue = view.at === 'layer' ? deskLayer(view.layer).hue : '#d4adff'
-    return html`<article aria-label="DRYFT" @tune=${this.light} @pointerdown=${this.settled} @pointerup=${this.settled} ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
+    return html`<article aria-label="DRYFT" @tune=${this.light} @pointerdown=${this.grasp} @pointerup=${this.settled} ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
       @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
       @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
       <div class="rim"><dryft-picture .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}

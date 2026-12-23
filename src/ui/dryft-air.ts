@@ -1,6 +1,6 @@
 import type { Quench } from '../sim/steam'
 import { MoteAir } from '../sim/mote-air'
-import { moteSources } from '../sim/motes'
+import { moteSources, sinceDousing } from '../sim/motes'
 import { type LayerReading, readLayers } from '../sim/mote-layers'
 import type { Settings } from '../sim/settings'
 import { designSurface, type DesignTransit } from '../sim/designer-flow'
@@ -45,6 +45,11 @@ export class ChamberAir {
 
   /** A fire that is switched on and was put out by water. */
   get doused() { return this.settings.fire && !!this.source().quench?.out }
+  /** Seconds since then. What had already risen fades as it cools. */
+  get cooling() {
+    const { quench } = this.source()
+    return quench ? sinceDousing({ quench }) : -1
+  }
 
   sync() {
     const now = this.source(), was = this.at
