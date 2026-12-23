@@ -13,10 +13,14 @@ export function loadStars<Id extends string>(key: string, decode: (data: string 
   }
 }
 
-export function toggleStar<Id extends string>(key: string, saved: ReadonlySet<Id>, id: Id) {
+export function toggleStar<Id extends string>(key: string, saved: ReadonlySet<Id>, id: Id, decode: (data: string | null) => Set<Id>) {
   const next = toggleChoice(saved, id)
+  // Another tab may have saved more since this one read the list.
+  const stored = loadStars(key, decode)
+  if (next.has(id)) stored.add(id)
+  else stored.delete(id)
   try {
-    localStorage.setItem(key, JSON.stringify([...next]))
+    localStorage.setItem(key, JSON.stringify([...stored]))
   } catch {
     // Keep the temporary set until the document closes.
   }

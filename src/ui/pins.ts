@@ -16,9 +16,11 @@ export class PinController implements ReactiveController {
     event.stopPropagation()
     const key = (event as CustomEvent<Field>).detail
     const current = this.host.pins ?? []
-    const pins = current.includes(key) ? current.filter((k) => k !== key) : [...current, key]
-    writePins(pins)
-    shared.dispatchEvent(new CustomEvent('pins', { detail: pins }))
+    const pinned = current.includes(key)
+    const edit = (pins: readonly Field[]) => [...pins.filter((k) => k !== key), ...(pinned ? [] : [key])]
+    // Another tab may have pinned more since this one read them.
+    writePins(edit(readPins()))
+    shared.dispatchEvent(new CustomEvent('pins', { detail: edit(current) }))
   }
   hostConnected() {
     this.host.pins = readPins()
