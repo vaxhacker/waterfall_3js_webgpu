@@ -1,156 +1,208 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import { guard } from 'lit/directives/guard.js'
+import type { VideoFeed } from '../gpu/video-monitor'
+import type { DesignTransit } from '../sim/designer-flow'
 import type { Family } from '../sim/mote-air'
-import { airKeys, layerFor, moteLayers } from '../sim/mote-layers'
-import { moteDefaults, moteRecipes } from '../sim/motes'
+import type { PictureCamera } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import type { Quench } from '../sim/steam'
-import type { DesignTransit } from '../sim/designer-flow'
-import { ChamberAir, type Readings } from './dryft-air'
-import './dryft-chamber'
-import './dryft-flow'
-import './dryft-layer'
-import { dryftPlate } from './dryft-plate'
-import { emit, SettingsPanel, type Field } from './fields'
-import { icon } from './icons'
+import './brass-gauge'
+import './brass-regulator'
+import { ChamberAir, type LayerReading, type Readings } from './dryft-air'
+import { desk, deskLayer, type DeskView, findView } from './dryft-desk'
+import './dryft-picture'
+import type { OpenLayer } from './dryft-picture'
+import { pipework, type Tap } from './dryft-pipes'
+import { type DryftStation, tubeCurve } from './dryft-station'
+import { emit, type Field, SettingsPanel } from './fields'
+import './glass-tube'
 import { instrumentFor } from './instrument-catalog'
-import './log-gauge'
-import './preset-picker'
+import './maker-plate'
 import { revealSetting } from './reveal'
-import { VisibleMeter } from './visible-meter'
 import styles from './styles/dryft.css'
+import { VisibleMeter } from './visible-meter'
 
-const airNames = { moteWind: 'Wind', moteTurbulence: 'Eddies', moteSeed: 'Seed' } as const
+const mix: DeskView = { at: 'mix' }
+/** Below this width the console stacks under the picture. */
+const narrow = 900
 
-/** DRYFT edits the particle layers of the scene. Its chamber shows them where
- * the scene has them. The rows set how many, the bench beside them the shape. */
+/** DRYFT edits the particle layers of the scene. The running scene stays in
+ * view behind the glass. Eight tubes set how many, and the console beside
+ * them opens the controls of one layer at a time. */
 export class DryftStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
+    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean }, watchVideo: { attribute: false }, camera: { attribute: false },
     readTime: { attribute: false }, readTransit: { attribute: false }, readQuench: { attribute: false },
-    layer: { state: true },
+    view: { state: true }, active: { state: true }, noted: { state: true }, phone: { state: true },
   }
   declare live?: Settings
   declare running?: boolean
   declare preview?: boolean
+  declare watchVideo?: VideoFeed
+  declare camera?: PictureCamera
   declare readTime?: () => number
   declare readTransit?: () => DesignTransit
   declare readQuench?: () => Quench
-  declare private layer: Family
+  declare private view: DeskView
+  declare private active: Parameter | undefined
+  /** The layer of the handle under the pointer. */
+  declare private noted: Family | undefined
+  declare private phone: boolean
   private drawn = -1
+  private width = 0
   private readonly air = new ChamberAir(() => ({
-    settings: this.settings,
-    live: this.live ?? this.settings,
-    seconds: this.readTime?.() ?? 0,
-    quench: this.readQuench?.(),
-    transit: this.readTransit?.(),
+    settings: this.settings, live: this.live ?? this.settings, seconds: this.readTime?.() ?? 0, quench: this.readQuench?.(), transit: this.readTransit?.(),
   }))
+  private readonly resize = new ResizeObserver(entries => {
+    const width = entries.at(-1)?.contentRect.width ?? 0
+    if (!width || width === this.width) return
+    this.width = width
+    this.phone = width < narrow
+    this.requestUpdate()
+  })
 
   constructor() {
     super()
-    this.layer = 'fog'
-    this.compactSliders = true
-    // The two views draw on their own clock while the scene runs. Counts are
-    // read four times a second, and a paused scene is followed step by step.
+    this.view = mix
+    this.phone = false
+    // Counts are read four times a second. The tubes redraw on a change.
     new VisibleMeter(this, 250, () => !this.preview, () => {
       if (this.air.sync().revision !== this.drawn) this.requestUpdate()
     })
   }
-  private get moving() { return !!this.running && !this.preview }
-
-  /** Modulation reaches the picture and the counts through their clocks. */
+  override connectedCallback() {
+    super.connectedCallback()
+    this.resize.observe(this)
+  }
+  override disconnectedCallback() {
+    this.resize.disconnect()
+    super.disconnectedCallback()
+  }
+  /** Modulation reaches the counts through the meter, and the handles with
+   * every picture. */
   protected override shouldUpdate(changes: PropertyValues<this>) {
-    if (this.hasUpdated && changes.size === 1 && changes.has('live') && (this.moving || this.preview)) return false
+    if (this.hasUpdated && changes.size === 1 && changes.has('live') && (this.running || this.preview)) return false
     return super.shouldUpdate(changes)
   }
 
   async reveal(field: Field) {
-    const layer = layerFor(field, this.layer)
-    if (!layer && !(airKeys as readonly string[]).includes(field)) return false
-    if (layer) this.layer = layer.id
-    await this.updateComplete
+    const view = findView(field, this.view)
+    if (!view) return false
+    await this.open(view, view.at === 'layer' && deskLayer(view.layer).amount === field ? undefined : field as Parameter)
     return revealSetting(this, field)
   }
+  private get tubes() { return [...this.renderRoot.querySelectorAll<HTMLElement>('glass-tube')] }
 
-  /** On a phone the shape controls sit below the rows, so bring them up. */
-  private async shape(layer: Family) {
-    this.layer = layer
+  /** Change what the console shows. The tubes slide to their new places. */
+  private async open(view: DeskView, active?: Parameter) {
+    const moves = (view.at === 'mix') !== (this.view.at === 'mix') || view.at !== this.view.at ||
+      (view.at === 'layer' && this.view.at === 'layer' && view.layer !== this.view.layer)
+    const still = !moves || matchMedia('(prefers-reduced-motion: reduce)').matches
+    const before = still ? [] : this.tubes.map(tube => tube.getBoundingClientRect())
+    this.view = view
+    this.active = active
+    this.noted = undefined
     await this.updateComplete
-    this.renderRoot.querySelector('.bank')?.scrollIntoView({ block: 'nearest' })
+    if (still) return
+    this.tubes.forEach((tube, i) => {
+      const from = before[i], to = tube.getBoundingClientRect()
+      if (!from?.height || !to.height) return
+      const x = from.x + from.width / 2 - to.x - to.width / 2, y = from.bottom - to.bottom
+      tube.animate([{ transform: `translate(${x}px, ${y}px) scale(${from.height / to.height})` }, { transform: 'none' }], { duration: 245, easing: 'cubic-bezier(.22,.68,.22,1)' })
+    })
   }
-
-  private openCause(event: CustomEvent<Parameter | 'fire'>) {
-    const field = event.detail
+  /** One level up, with focus on the control that opened this one. */
+  private async close() {
+    const { view } = this
+    if (view.at === 'mix') return
+    if (view.at === 'engine' && view.from) return this.open(view.from)
+    const focused = this.shadowRoot?.activeElement
+    await this.open(mix)
+    const opener = view.at === 'layer' ? this.renderRoot.querySelector(`glass-tube[data-layer=${view.layer}]`)?.shadowRoot?.querySelector('button')
+      : this.renderRoot.querySelector('dryft-picture')?.shadowRoot?.querySelectorAll<HTMLElement>('.corners button')[view.at === 'presets' ? 0 : 1]
+    // A press on the picture leaves the focus where it was.
+    if (focused?.localName !== 'dryft-picture') opener?.focus({ preventScroll: true })
+  }
+  private readonly keys = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || this.view.at === 'mix') return
+    event.stopPropagation()
+    if (!this.renderRoot.querySelector<DryftStation>('dryft-station')?.back()) void this.close()
+  }
+  private press(layer: Family) {
+    const { view } = this
+    void (view.at === 'layer' && view.layer === layer ? this.close() : this.open({ at: 'layer', layer, page: 0 }))
+  }
+  private openCause(field: Field) {
     if (instrumentFor(field) === 'dryft') void this.reveal(field)
     // Its owner may be another app or a folder of settings.
     else emit(this, instrumentFor(field) ? 'open-apps' : 'open-section', field)
   }
 
-  private header() {
-    return html`<header>
-      ${dryftPlate}
-      <div class="recipe"><preset-picker subject="Atmosphere" instant compact .recipes=${moteRecipes} .settings=${this.settings}></preset-picker>
-      <button type="button" class="reset" aria-label="Reset particles"
-        aria-description="Restore the original particle settings. Keep the fire switch and scene wind unchanged."
-        @click=${() => this.tune(moteDefaults)}>${icon('reset', 17)}</button></div>
-    </header>`
+  private why({ state, cause, live }: LayerReading) {
+    return state === 'closed' ? 'Closed' : cause && !live ? cause[0]!.toUpperCase() + cause.slice(1) : ''
   }
-
-  private sources(readings: Readings) {
-    const { falls, fire } = this.air.sources
-    return html`<div class="rows" @select-layer=${(e: CustomEvent<Family>) => void this.shape(e.detail)}
-        @open-cause=${this.openCause}>
-        ${moteLayers.map((item, i) => {
-          const reading = readings[i]
-          return reading && html`<dryft-layer .layer=${item} .reading=${reading} ?selected=${item.id === this.layer}>
-            ${guard([this.settings, this.pins], () => this.slider(item.amount, item.name))}
-          </dryft-layer>`
-        })}
-      </div>
-      <dryft-flow .readings=${readings} ?falls=${falls} ?fire=${fire}></dryft-flow>`
+  private tube(readings: Readings, i: number) {
+    const { id, name, amount, hue } = desk[i]!, reading = readings.find(item => item.id === id)!, { view } = this
+    const chosen = view.at === 'layer' && view.layer === id, why = this.why(reading)
+    return html`<div class="channel" ?data-chosen=${chosen} ?data-noted=${this.noted === id} style=${`--hue:${hue}`} data-name=${name}>
+      <glass-tube data-layer=${id} .param=${amount} .value=${reading.configured} .live=${reading.live} .label=${name} .note=${why}
+        .hue=${hue} .curve=${tubeCurve} ?open=${chosen} @open-tube=${() => this.press(id)}></glass-tube>
+      ${view.at === 'mix' ? html`<button type="button" class="label" tabindex="-1" @click=${() => this.press(id)}><b>${name}</b>
+        <span class="set">${reading.configured}</span><span class="live" ?data-silent=${!!why}>${why ? `${reading.live} · ${why}` : reading.live}</span></button>` : nothing}
+    </div>`
   }
-
-  private bank() {
-    const layer = moteLayers.find(({ id }) => id === this.layer)
-    if (!layer) return nothing
-    const shared = layer.id === 'ash' || layer.id === 'fireAsh'
-    return html`<section class="bank" aria-label=${`${layer.name} shape`}>
-      <h2>${layer.name}</h2>
-      ${shared ? html`<small>Both kinds of ash share these flakes.</small>` : nothing}
-      ${layer.id === 'flies' ? html`<small>For dark gnats, turn Firefly glow down to zero.</small>` : nothing}
-      ${layer.source === 'Fire' ? html`<button type="button" class="link" @click=${() => emit(this, 'open-instrument', 'campfire')}
-        aria-description="Open the fire itself. Douse, relight and shape the flame there.">Open Campfire ↗</button>` : nothing}
-      <div class="shape">${this.sliders(...layer.keys)}</div>
-    </section>`
+  /** The name and the two readings of what the console shows. */
+  private identity(readings: Readings, set: number, total: number) {
+    const { view } = this
+    if (view.at !== 'layer') return html`<div class="identity"><h2>${view.at === 'presets' ? 'Presets' : 'Atmosphere'}</h2>
+      <p>${this.phone ? nothing : html`<span>${set} set</span>`}<span class="live">${total} live</span></p></div>`
+    const { name, amount, hue } = deskLayer(view.layer), reading = readings.find(item => item.id === view.layer)!, why = this.why(reading)
+    return html`<div class="identity" style=${`--hue:${hue}`}>
+      <h2><button type="button" @click=${() => void this.close()} aria-label=${`${name}, back to the mixer`}>${name}</button></h2>
+      <p><brass-regulator bare .param=${amount} .value=${this.settings[amount]} label="" .hue=${'#f9ead8'}></brass-regulator><span>set</span>
+        ${reading.field && why ? html`<button type="button" class="reason" title="" @click=${() => this.openCause(reading.field!)}>${reading.live} live · ${why}</button>`
+          : html`<span class=${why ? 'reason' : 'live'}>${reading.live} live${why ? ` · ${why}` : ''}</span>`}</p></div>`
+  }
+  /** Taps stand over the tubes, which share the rack evenly. */
+  private pipes(readings: Readings) {
+    const { view, width } = this
+    if (this.phone || !width) return nothing
+    const mixing = view.at === 'mix', left = mixing ? 246 : 224, room = mixing ? width - 19 - left : 324
+    const open = desk.findIndex(({ id }) => view.at === 'layer' && view.layer === id), wide = open < 0 ? 0 : 72
+    const each = (room - wide) / (open < 0 ? 8 : 7)
+    let x = left
+    const taps = desk.map(({ id, hue }, i): Tap => {
+      const w = i === open ? wide : each
+      x += w
+      return { x: x - w / 2, hue, live: !!readings.find(item => item.id === id)?.live, chosen: i === open || id === this.noted }
+    })
+    const flowing = taps.some(tap => tap.live), level = mixing || open >= 0 ? 10 : 51
+    return html`<svg class="pipes" aria-hidden="true">${pipework(taps, 189, level, tap => mixing ? 23 : tap.chosen && open >= 0 ? 21 : 75, flowing)}</svg>`
   }
 
   protected override render() {
-    const s = this.settings, { air } = this
-    const readings = air.readings()
+    const { settings: s, air, view, phone } = this, readings = air.readings(), live = this.live ?? s
     this.drawn = air.revision
-    const live = readings.reduce((sum, item) => sum + item.live, 0)
-    const set = readings.reduce((sum, item) => sum + item.configured, 0)
-    const lip = air.landings.slice(0, 25)
-    const figures = {
-      wind: air.wind, ...air.plume(), misty: !!readings[0]?.live, frozen: (this.live ?? s).freeze >= 100,
-      landings: lip.filter(({ cover }) => cover > 0.05).length / lip.length,
-      phase: this.moving ? readings.map(({ state }) => state).join() : String(air.revision),
-    }
-    return html`<article aria-label="DRYFT" ?inert=${this.preview}>
-      ${guard([s], () => this.header())}
-      <div class="bench">
-        <section class="sources" aria-label="Particle layers">${this.sources(readings)}</section>
-        <dryft-chamber .settings=${s} .air=${air} .figures=${figures} ?running=${this.moving}></dryft-chamber>
-        <aside>
-          <log-gauge label="Particles aloft" caption="ALOFT" .value=${live} .marker=${set} .top=${20000}
-            .text=${`${live} aloft, ${set} set`}
-            hint="Long hand: particles aloft in all eight layers. Violet mark: the total you have set. Each decade takes the same arc."></log-gauge>
-          ${guard([s, this.pins, this.layer], () => this.bank())}
-        </aside>
-        ${guard([s, this.pins], () => html`<section class="currents" aria-label="Shared air currents">
-          ${airKeys.map((key) => this.dial(key, airNames[key]))}</section>`)}
-      </div>
+    const total = readings.reduce((sum, item) => sum + item.live, 0), set = readings.reduce((sum, item) => sum + item.configured, 0)
+    const hue = view.at === 'layer' ? deskLayer(view.layer).hue : '#d4adff'
+    return html`<article aria-label="DRYFT" ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
+      @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
+      @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
+      <div class="rim"><dryft-picture .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}
+        .camera=${this.camera} .watchVideo=${this.watchVideo}
+        @open-layer=${(e: CustomEvent<OpenLayer>) => void this.open({ at: 'layer', layer: e.detail.layer, page: 0 }, e.detail.key)}
+        @open-vane=${() => void (view.at === 'engine' ? this.close() : this.open({ at: 'engine', page: 0 }, 'moteWind'))}
+        @open-desk=${(e: CustomEvent<'presets' | 'engine'>) => void (view.at === e.detail ? this.close() : this.open(e.detail === 'engine' ? { at: 'engine', page: 0 } : { at: 'presets' }))}
+        @note-layer=${(e: CustomEvent<Family | undefined>) => { this.noted = e.detail }}></dryft-picture></div>
+      <section class="deck" aria-label="Airborne particles">
+        <div class="meter"><brass-gauge ?strip=${phone} label="Particles aloft" caption="ALOFT" .value=${total} .room=${set}>
+          ${phone ? html`<span class="key">Set <i>/</i> <em>Live</em></span>` : nothing}</brass-gauge></div>
+        <maker-plate></maker-plate>
+        ${view.at === 'mix' ? html`<div class="key"><span>Set</span><span>Live</span></div>` : nothing}
+        <div class="rack">${desk.map((_, i) => this.tube(readings, i))}</div>${this.pipes(readings)}
+        ${view.at === 'mix' ? nothing : html`${this.identity(readings, set, total)}
+          <dryft-station .settings=${s} .pins=${this.pins} .view=${view} .active=${this.active} .air=${air} .readings=${readings} .phone=${phone}></dryft-station>`}
+      </section>
     </article>`
   }
 }

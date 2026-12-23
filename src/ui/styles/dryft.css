@@ -1,127 +1,148 @@
-:host { display: block; min-width: 0; container-type: inline-size; }
-article {
-  --aqua: #e7bd77;
-  --silver-ink: #f3e3c3;
-  --ui-muted: #cdb893;
-  --desk-font: system-ui, sans-serif;
-  --desk-style: dark;
-  --desk-corner: 3px;
-  --desk-round: 3px;
-  --desk-field-bg: #150c07;
-  --desk-field-ink: #f6e4bd;
-  --desk-mid: #c2a678;
-  --desk-face: linear-gradient(90deg, #7d5629, #ffe5a6 35%, #c4934c 60%, #6c4720);
-  --desk-inverse: #1d1008;
-  --desk-button-surface: linear-gradient(#5b3b20, #331d0f);
-  --desk-highlight: linear-gradient(#ffe0a0, #b98545);
-  --desk-bevel: inset 0 1px 0 #ffe2ab40, 0 1px 2px #0008;
-  --desk-field: inset 0 1px 3px #000b;
-  --desk-control: none;
-  --desk-thumb: 13px;
-  --desk-track: 4px;
-  --ui-stroke: 1px solid #9c7440a6;
-  --desk-ruler: var(--ui-stroke);
-  --desk-pick: #e7bd77;
-  --desk-pick-text: #1d1008;
-  --knob: 36px;
-  --value-pad: 1px 3px;
-  --gap: 12px;
-  color: var(--silver-ink);
+/* The look of DRYFT in one place. Shared parts take their sizes and inks
+   from the variables below. The picture and the open console have their own
+   sheets, which use the same names. */
+:host {
+  --dryft-serif: Georgia, 'Times New Roman', 'Liberation Serif', serif;
+  --gauge-serif: var(--dryft-serif);
+  --dryft-height: 720px;
+  --dryft-deck: 229px;
+  display: block;
   color-scheme: dark;
-  font: 12.5px/1.35 var(--desk-font);
-  padding: 9px 14px 14px;
-  border-radius: 6px;
-  /* Varnished walnut: stretched noise for the figure, then lamp light. */
-  background:
-    radial-gradient(ellipse 60% 34% at 50% 0, #ffd69a2b, transparent),
-    linear-gradient(#140903a6, #0b0502d9),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='420'%3E%3Cfilter id='w' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.0035 .11' numOctaves='4' seed='8' stitchTiles='stitch'/%3E%3CfeColorMatrix values='.9 0 0 0 -.17 .52 0 0 0 -.12 .27 0 0 0 -.07 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='900' height='420' filter='url(%23w)'/%3E%3C/svg%3E") #34190c;
-  box-shadow: inset 0 0 0 1px #140803, inset 0 0 0 2px #a87a42, inset 0 0 0 4px #1d0d06, inset 0 0 26px #0009;
 }
-h1 { margin: 0; line-height: 0; }
-h1 svg { width: 100%; height: auto; filter: drop-shadow(0 2px 3px #000a); }
-h1 text { font: 700 7.4px Georgia, "Times New Roman", serif; letter-spacing: .2em; text-anchor: middle; fill: #2b180a; }
-.reset {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  color: #2a180a;
-  background: radial-gradient(circle at 38% 28%, #ffedba, #cb9a50 48%, #7b5427);
-  border: 1px solid #1d1008;
-  border-radius: 50%;
-  box-shadow: 0 2px 4px #0009;
-  cursor: pointer;
-}
-.reset:hover { filter: brightness(1.1); }
-/* The vessel stands the full height of the case, between the maker's plate
-   and the dial. */
 article {
-  display: grid;
-  grid-template-columns: minmax(0, 304px) minmax(0, 1fr) minmax(0, 226px);
-  grid-template-rows: auto auto 1fr;
-  grid-template-areas: "plate chamber recipe" "sources chamber shape" "sources currents shape";
-  gap: var(--gap);
-  align-items: start;
+  /* The face is painted, so it keeps its own ink under every window theme. */
+  --aqua: var(--hue);
+  --desk-font: Inter;
+  --desk-mid: #c3b7b4;
+  --desk-field-bg: #0d0a13;
+  --desk-field-ink: #f9e9ce;
+  --ui-hover: #edce9c13;
+  position: relative;
+  isolation: isolate;
+  height: clamp(480px, var(--dryft-height), var(--dryft-room, 100dvh - 62px));
+  background: radial-gradient(140% 130% at 15% 3%, #37323b 1%, #16151d 54%, #0e0d13 100%);
+  box-shadow: inset 0 2px 1px #5a5352, inset 0 -4px 5px #020208;
+  color: #f6f1e6;
+  font: 14px/1.4 Inter, 'Segoe UI', Arial, sans-serif;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
 }
-header, .bench { display: contents; }
-h1 { grid-area: plate; width: 248px; }
-.recipe { grid-area: recipe; display: grid; grid-template-columns: minmax(0, 1fr) 34px; align-items: end; gap: 8px; }
-.sources { grid-area: sources; display: grid; grid-template-columns: minmax(0, 1fr) 56px; margin-right: -12px; }
-.rows { display: grid; grid-auto-rows: 1fr; gap: 6px; min-width: 0; }
-dryft-flow { height: 100%; }
-dryft-chamber { grid-area: chamber; }
-aside { grid-area: shape; display: grid; gap: 10px; min-width: 0; }
-log-gauge { width: min(100%, 190px); margin: -4px auto 0; }
-flow-slider { min-width: 0; font-size: 12px; }
-flow-slider::part(label) { font-size: 12px; line-height: 16px; }
-flow-slider::part(track) { margin-top: 0; }
-/* Blued steel knobs look borrowed beside brass. */
-flow-slider::part(knob) { filter: sepia(1) saturate(1.9) hue-rotate(-12deg) brightness(1.12); }
-/* The row already carries the name. Keep the label for assistive tools. */
-dryft-layer flow-slider::part(label) { font-size: 0; }
-dryft-layer flow-slider::part(label)::before { content: "Set"; font: 11.5px/16px system-ui, sans-serif; color: #ccb794; }
-.bank, .currents {
-  min-width: 0;
-  padding: 8px 10px 9px;
-  border-radius: 4px;
-  background: linear-gradient(#2c190de0, #1b0f08e0);
-  box-shadow: inset 0 1px 0 #ffdca026, inset 0 0 0 1px #7d5a2f8c, 0 1px 2px #0008;
+.rim {
+  position: absolute;
+  inset: 13px 14px calc(var(--dryft-deck) + 9px);
+  border-radius: 42px 42px 19px 19px;
+  box-shadow: 0 0 0 1px #100d11, 0 0 0 2px #d1aa70, 0 0 0 3px #674528, 0 0 0 5px #08060b, 0 0 0 6px #5d4a3b, 0 6px 9px #050308;
 }
-.shape { display: grid; gap: 3px; }
-h2 { margin: 0 0 4px; font: 600 15px/1.2 Georgia, "Times New Roman", serif; letter-spacing: .02em; color: #ffe2a8; }
-small { display: block; margin: -1px 0 6px; font-size: 11.5px; line-height: 1.35; color: var(--ui-muted); }
-.link {
-  margin: 0 0 6px;
-  padding: 3px 0;
-  color: #ffc58a;
-  font: inherit;
-  background: none;
-  border: 0;
-  text-decoration: underline 1px;
-  text-underline-offset: 3px;
-  cursor: pointer;
+.deck {
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--dryft-deck);
+  background: radial-gradient(73% 98% at 43% 10%, #36303e50, transparent), linear-gradient(175deg, #201d24, #110f18 86%, #14111a);
+  box-shadow: inset 0 9px 12px -10px #000, inset 0 -8px 10px -8px #020206;
 }
-.currents { grid-area: currents; margin-inline: 5px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 12px; padding-block: 5px 6px; }
-@container (width < 860px) {
-  article {
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr);
-    grid-template-rows: none;
-    grid-template-areas: "plate recipe" "chamber chamber" "currents currents" "sources shape";
+.deck::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='262' height='253'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' opacity='.46' d='M0 0h262v253H0z'/%3E%3C/svg%3E");
+  opacity: .15;
+  mix-blend-mode: luminosity;
+}
+.meter { position: absolute; left: 16px; top: 9px; width: 178px; }
+.meter brass-gauge { pointer-events: none; }
+maker-plate {
+  position: absolute;
+  left: 7px;
+  bottom: 10px;
+  width: 196px;
+  --maker-size: 12px;
+  --maker-metal: linear-gradient(100deg, #8a5a32, #d9b070 18%, #f4dca2 31%, #b98a52 58%, #d6af70 82%, #7d5030);
+  --maker-edge: #5a3a20;
+  --maker-ink: #24160d;
+}
+.pipes { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.key { position: absolute; left: 198px; bottom: 0; width: 48px; display: flex; flex-direction: column; align-items: flex-end; padding: 0 8px 16px 0; color: #dbcbba; font-size: 13px; font-weight: 480; letter-spacing: .3px; line-height: 22px; }
+.key span { display: flex; align-items: center; gap: 6px; }
+.key span::before { content: ''; width: 8px; height: 3px; border-radius: 1px; background: #e4bb7a; }
+.key span + span::before { width: 6px; height: 6px; border-radius: 50%; background: #e5c1ff; box-shadow: 0 0 7px #b969ff; }
+.rack { position: absolute; inset: 0 19px 0 246px; z-index: 2; display: flex; }
+.channel { position: relative; flex: 1 1 0; min-width: 0; padding-top: 21px; }
+.channel::before { content: ''; position: absolute; top: 21px; left: -.5px; width: 1px; height: 84%; background: linear-gradient(#fff0d000, #fff0d010, #fff0d01f, #fff0d000); }
+.channel:first-child::before { display: none; }
+.channel[data-chosen] { background: radial-gradient(ellipse closest-side at 50% 55%, color-mix(in srgb, var(--hue) 13%, transparent), transparent); }
+glass-tube { height: 118px; }
+.label { flex-direction: column; gap: 0; width: 100%; border-radius: 5px; line-height: 22px; font-size: 14px; font-weight: 520; white-space: nowrap; }
+.label:hover { background: #dfc8ff0d; }
+.label b { color: #ece5dc; font-size: 13px; font-weight: 550; letter-spacing: -.14px; line-height: 30px; }
+.set { color: #faeed9; }
+.live { color: var(--hue); }
+[data-silent] { color: #bbb1be; font-size: 12px; font-weight: 450; }
+.channel[data-noted] .label b { color: var(--hue); }
+.channel[data-noted] glass-tube { filter: brightness(1.22); }
+
+/* Open: the tubes gather on the left and the console takes the rest. */
+[data-open] .rack { inset: 8px auto auto 224px; width: 324px; height: 141px; }
+[data-open] .channel { display: flex; flex-direction: column; justify-content: flex-end; padding: 0; }
+[data-open] .channel::before { display: none; }
+[data-open] .channel[data-chosen] { flex: 0 0 72px; }
+[data-open] glass-tube { height: 80px; --tube-scale: .37; opacity: .64; filter: saturate(.68); }
+[data-open] glass-tube:is(:hover, :focus-within) { opacity: 1; filter: none; }
+[data-open] [data-chosen] glass-tube { height: 130px; --tube-scale: .95; opacity: 1; filter: none; }
+@media (hover: hover) {
+  [data-open] .channel:not([data-chosen]):has(glass-tube:is(:hover, :focus-within))::after {
+    content: attr(data-name); position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); padding: 4px 7px; border-radius: 8px;
+    background: #17131fe6; color: #f9e9ce; font-size: 12px; white-space: nowrap; pointer-events: none;
   }
-  dryft-chamber { width: min(100%, 560px); margin-inline: auto; }
-  .sources { margin-right: 0; --flow-side: none; --flow-top: inline; }
 }
-@container (width < 560px) {
-  article {
-    --gap: 10px;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "plate" "recipe" "chamber" "sources" "shape" "currents";
-    padding: 8px 9px 10px;
-  }
-  h1 { justify-self: center; }
+.identity { position: absolute; left: 224px; bottom: 9px; width: 324px; height: 71px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.identity h2 { margin: 0; color: #fff0c9; font: 24px/1.24 var(--dryft-serif); letter-spacing: .4px; text-shadow: 0 1px 3px #090511; }
+.identity h2 button { padding: 0 10px; color: #f9e9ce; font: inherit; letter-spacing: inherit; }
+.identity h2 button:hover { color: var(--hue); background: none; }
+.identity p { display: flex; align-items: center; gap: 5px; margin: 0; color: #e9decc; font-size: 14px; }
+.identity brass-regulator { --value-size: 14px; }
+.identity p > :last-child { margin-left: 9px; }
+.identity .live::before, .reason::before { content: ''; display: inline-block; width: 5px; height: 5px; margin-right: 7px; border-radius: 50%; background: currentColor; box-shadow: 0 0 7px currentColor; }
+.reason { gap: 0; padding: 0 4px; color: #e7c28e; font-size: inherit; }
+.reason::before { background: none; border: 1px solid; box-shadow: none; }
+dryft-station { position: absolute; left: 568px; right: 18px; top: 6px; bottom: 6px; z-index: 3; }
+dryft-station::before { content: ''; position: absolute; left: -6px; top: 0; bottom: 0; width: 1px; background: linear-gradient(transparent, #ebc69850, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  dryft-station, .identity { animation: rise .24s ease-out; }
 }
-@media (forced-colors: active) {
-  article { background: Canvas; }
-}
+@keyframes rise { from { opacity: .45; transform: translateY(5px); } }
+
+/* Narrow: the console stacks under the picture. The plate has the ledge
+   between them, so it stays in every state. */
+[data-phone] { --dryft-deck: 382px; --dryft-height: 800px; }
+[data-phone] .rim { inset: 8px 8px calc(var(--dryft-deck) + 4px); border-radius: 28px 28px 14px 14px; box-shadow: 0 0 0 1px #090714, 0 0 0 2px #ba945e, 0 0 0 4px #06060a, 0 0 0 5px #574437; }
+[data-phone] .deck { background: #15131d; }
+[data-phone] maker-plate { inset: 2px 0 auto; width: auto; }
+[data-phone] .meter { left: 0; top: 26px; width: 100%; height: 50px; }
+[data-phone] .meter brass-gauge { height: 100%; margin: 0 5px; padding: 0 16px; border-bottom: 1px solid #ebce9e43; }
+[data-phone] .meter .key { position: static; width: auto; display: block; padding: 0; color: #f4e3c6; font-size: 12px; }
+[data-phone] .meter .key::before { display: none; }
+[data-phone] .meter em { color: #e3bdff; font-style: normal; }
+[data-phone] .deck > .key { display: none; }
+[data-phone] .rack { inset: 80px 2px auto; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 146px); }
+[data-phone] .channel { padding-top: 6px; }
+[data-phone] glass-tube { height: 87px; }
+[data-phone] .label { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; column-gap: 6px; min-height: 46px; font-size: 12px; line-height: 18px; }
+[data-phone] .label b { grid-column: 1 / -1; font-size: 12px; line-height: 20px; }
+[data-phone] .label .set::after { content: '/'; margin-left: 6px; color: #978f9d; }
+[data-phone] .label [data-silent] { letter-spacing: -.25px; }
+[data-phone][data-open] .meter { display: none; }
+[data-phone][data-open] .rack { inset: 76px 2px auto; display: flex; width: auto; height: 96px; }
+[data-phone][data-open] .channel { flex: 1; min-width: 44px; padding: 0; }
+[data-phone][data-open] .channel[data-chosen] { flex: 1.58; }
+[data-phone][data-open] glass-tube { height: 68px; }
+[data-phone][data-open] [data-chosen] glass-tube { height: 96px; }
+[data-phone] .identity { left: 83px; right: 10px; top: 26px; bottom: auto; width: auto; height: 50px; flex-direction: row; justify-content: space-between; }
+[data-phone] .identity h2 { font-size: 19px; letter-spacing: 0; white-space: nowrap; }
+[data-phone] .identity h2 button { min-height: 44px; padding: 0; }
+[data-phone] .identity p { gap: 3px; font-size: 12px; white-space: nowrap; }
+[data-phone] .identity p > :last-child { margin-left: 4px; }
+[data-phone] dryft-station { left: 4px; right: 4px; top: 173px; bottom: 2px; }
+[data-phone] dryft-station::before { display: none; }

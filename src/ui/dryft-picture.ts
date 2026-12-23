@@ -1,317 +1,226 @@
+import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
+import type { VideoFeed } from '../gpu/video-monitor'
 import type { Family } from '../sim/mote-air'
-import { PIT } from '../sim/hearth'
-import type { Settings } from '../sim/settings'
-import { type ChamberAir, stride } from './dryft-air'
+import { fitCrop, inPicture, type PictureCamera, pictureAspect, type SceneCrop, wholeScene } from '../sim/scene-crop'
+import { controls, type Parameter, type Settings } from '../sim/settings'
+import type { ChamberAir, Readings } from './dryft-air'
+import { deskLayer, type DeskView, parts } from './dryft-desk'
+import { type Grip, type GripId, type Guides, readGuides } from './dryft-guides'
+import { dryftMark } from './dryft-mark'
+import { emit } from './events'
+import { icon } from './icons'
+import './picture-grip'
+import type { GripPlace } from './picture-grip'
+import { PressDrag } from './press-drag'
+import './scene-glass'
+import { reading, travel } from './setting-step'
+import focus from './styles/focus.css'
+import styles from './styles/dryft-picture.css'
+import './wind-vane'
 
-/** Both views share one width in metres, so a bank in the plan stands under
- * the same bank in the profile. */
-export const field = { left: -12.5, width: 25, sky: 10.6, bed: 0.9, back: -6.4, front: 14.4 } as const
-export const profileRatio = field.width / (field.sky + field.bed)
-export const planRatio = field.width / (field.front - field.back)
-export type View = 'profile' | 'plan'
-const tau = 2 * Math.PI
+const nowhere: Guides = { grips: [], traces: [], dots: [] }
+/** Pressing a handle opens its layer at the setting it moves up and down. */
+export interface OpenLayer { readonly layer: Family; readonly key: Parameter }
 
-export function project(view: View, w: number) {
-  const k = w / field.width
-  return {
-    k,
-    x: (x: number) => (x - field.left) * k,
-    y: view === 'plan' ? (_y: number, z: number) => (z - field.back) * k : (y: number, _z: number) => (field.sky - y) * k,
+/** The running scene behind glass, with a handle on every layer that has a
+ * place in it. The handles follow the camera with each picture. */
+export class DryftPicture extends LitElement {
+  static override properties = {
+    settings: { attribute: false }, live: { attribute: false }, air: { attribute: false }, readings: { attribute: false }, view: { attribute: false },
+    camera: { attribute: false }, watchVideo: { attribute: false }, phone: { type: Boolean, reflect: true }, active: {},
+    guides: { state: true }, near: { state: true }, held: { state: true }, clean: { state: true },
+  }
+  static override styles = [focus, styles]
+  declare settings: Settings
+  declare live: Settings
+  declare air: ChamberAir
+  declare readings: Readings
+  declare view: DeskView
+  declare camera?: PictureCamera | undefined
+  declare watchVideo?: VideoFeed | undefined
+  declare phone: boolean
+  declare active: Parameter | undefined
+  declare private guides: Guides
+  declare private near: GripId | undefined
+  declare private held: boolean
+  declare private clean: boolean
+  private crop: SceneCrop = wholeScene
+  private placed = ''
+  private size = { width: 1, height: 1 }
+  private hold: { grip: Grip, start: Partial<Settings>, move: ReturnType<Grip['grab']> } | undefined
+  private readonly resize = new ResizeObserver(entries => {
+    const box = entries.at(-1)?.contentRect
+    if (!box?.width) return
+    this.size = { width: box.width, height: box.height }
+    this.place()
+  })
+
+  constructor() {
+    super()
+    this.view = { at: 'mix' }
+    this.guides = nowhere
+    this.phone = this.held = this.clean = false
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    this.resize.observe(this)
+  }
+  override disconnectedCallback() {
+    this.resize.disconnect()
+    super.disconnectedCallback()
+  }
+
+  /** As much of the picture as the glass can show, low enough that the
+   * landing and the bank in front of it are both in view. */
+  private readonly cut = (shape: number) => {
+    const { camera } = this
+    if (!camera) return wholeScene
+    const { site } = this.air, foot = inPicture(camera, site.x, 1.1, site.z + 1.2)
+    const inside = foot && foot.x > -0.2 && foot.x < 1.2 && foot.y > 0 && foot.y < 1.3
+    return fitCrop(pictureAspect(camera), shape, inside && this.phone ? foot.x : 0.5, inside ? foot.y : 0.5)
+  }
+  /** Follow the camera, the water and the settings. Draw only a change. */
+  private readonly place = () => {
+    const { camera } = this, { width, height } = this.size
+    if (!camera || !this.air) return
+    this.air.sync()
+    this.crop = this.cut(width / height)
+    const guides = readGuides({ camera, crop: this.crop, width, height, settings: this.settings, live: this.live, air: this.air, view: this.view, phone: this.phone })
+    const placed = JSON.stringify([guides, width, height], (_, value) => typeof value === 'number' ? Math.round(value * 2) / 2 : value)
+    // Handles also carry the authored values a drag starts from.
+    this.latest = guides
+    if (placed === this.placed) return
+    this.placed = placed
+    this.guides = guides
+  }
+  private latest: Guides = nowhere
+
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if ((['settings', 'live', 'view', 'camera', 'phone'] as const).some(name => changed.has(name))) this.place()
+    if (changed.has('view')) this.near = undefined
+  }
+
+  private at({ x, y }: GripPlace) {
+    const box = this.getBoundingClientRect()
+    return { x: x - box.left, y: y - box.top }
+  }
+  private grab(id: GripId, place: GripPlace) {
+    const grip = this.latest.grips.find(item => item.id === id)
+    if (!grip) return
+    const start = Object.fromEntries(grip.keys.flatMap(key => key ? [[key, this.settings[key]]] : [])) as Partial<Settings>
+    this.hold = { grip, start, move: grip.grab(this.at(place)) }
+    this.near = id
+    this.held = true
+  }
+  private drag(place: GripPlace) {
+    const patch = this.hold?.move?.(this.at(place))
+    if (patch) this.set(patch)
+  }
+  private set(patch: Partial<Settings>) {
+    const changed = (Object.keys(patch) as Parameter[]).filter(key => patch[key] !== this.settings[key])
+    if (!changed.length) return
+    if (this.view.at === 'layer') emit(this, 'pick-setting', changed.at(-1))
+    emit(this, 'tune', patch)
+  }
+  private drop() {
+    this.hold = undefined
+    this.held = false
+  }
+  private undo() {
+    if (this.hold) this.set(this.hold.start)
+  }
+  private step({ keys: [kx, ky], id, down }: Grip, { x, y }: GripPlace) {
+    const move = (key: Parameter, by: number) => ({ [key]: travel(key, this.settings[key], by * controls[key][3]) })
+    if (id === 'left' || id === 'right') this.set(move(kx, x * (id === 'left' ? -1 : 1) + y))
+    else if (x) this.set(move(kx, x))
+    else if (ky) this.set(move(ky, down ? -y : y))
+  }
+  private open({ layer, keys }: Grip) {
+    const key = keys[1] ?? keys[0], { view } = this
+    if (view.at === 'layer' && view.layer === layer) emit(this, 'pick-setting', this.active === key ? undefined : key)
+    else emit<OpenLayer>(this, 'open-layer', { layer, key })
+  }
+
+  /** The bank, the plume and the air around a handle can be dragged too. */
+  private readonly pull = new PressDrag()
+  private readonly start = (event: PointerEvent) => {
+    // Handles, the vane and the corner buttons answer for themselves.
+    if (event.composedPath().some(node => node instanceof HTMLButtonElement)) return
+    const { clientX: x, clientY: y } = event, id = this.clean ? undefined : this.under(this.at({ x, y }), event.pointerType === 'touch' ? 56 : 80)
+    this.pull.start(event, {
+      press: () => emit(this, 'close-desk', undefined),
+      begin: () => { if (id) this.grab(id, { x, y }) },
+      move: (across, down) => this.drag({ x: x + across, y: y + down }),
+      undo: () => this.undo(),
+      end: () => this.drop(),
+    })
+  }
+  private under({ x, y }: GripPlace, reach: number): GripId | undefined {
+    const { grips, ring } = this.guides
+    const [near] = grips.map(grip => ({ id: grip.id, d: Math.hypot(this.inside(grip).x - x, this.inside(grip).y - y) })).sort((a, b) => a.d - b.d)
+    if (near && near.d < reach) return near.id
+    return ring && Math.hypot((x - ring.x) / ring.rx, (y - ring.y) / ring.ry) < 1.05 ? 'bank' : undefined
+  }
+  private readonly hover = (event: PointerEvent) => {
+    if (this.held || event.pointerType === 'touch') return
+    const near = this.clean ? undefined : this.under(this.at({ x: event.clientX, y: event.clientY }), 96)
+    if (near === this.near) return
+    this.near = near
+    emit(this, 'note-layer', this.guides.grips.find(({ id }) => id === near)?.layer)
+  }
+  private readonly leave = () => {
+    if (this.held || !this.near) return
+    this.near = undefined
+    emit(this, 'note-layer', undefined)
+  }
+
+  /** A handle whose place is outside the glass waits at its edge. */
+  private inside({ x, y }: GripPlace) {
+    const { width, height } = this.size, edge = 24
+    return { x: Math.min(width - edge, Math.max(edge, x)), y: Math.min(height - edge, Math.max(edge, y)) }
+  }
+  private handle(grip: Grip) {
+    const { layer, keys: [kx, ky], id } = grip, spot = this.inside(grip), { name, hue } = deskLayer(layer)
+    const state = this.readings.find(item => item.id === layer)?.state, side = id === 'left' || id === 'right'
+    const which = side ? ` · ${id}` : '', values = [kx, ky].flatMap(key => key ? [`${controls[key][0]} ${reading(key, this.settings[key])}.`] : []).join(' ')
+    return html`<picture-grip data-grip=${id} style=${`left:${spot.x}px;top:${spot.y}px`} .hue=${hue} .ways=${side ? 'side' : 'all'}
+      .label=${`${name} · ${[kx, ky].flatMap(key => key ? [parts[key]?.[0]] : []).join(' and ')}${which}`} .text=${values}
+      ?asleep=${state === 'closed' || state === 'blocked'} ?large=${this.view.at !== 'mix'} ?data-away=${spot.x !== grip.x || spot.y !== grip.y}
+      @grip-grab=${(e: CustomEvent<GripPlace>) => this.grab(id, e.detail)} @grip-move=${(e: CustomEvent<GripPlace>) => this.drag(e.detail)}
+      @grip-end=${this.drop} @grip-cancel=${this.undo} @grip-step=${(e: CustomEvent<GripPlace>) => this.step(grip, e.detail)}
+      @grip-tap=${() => this.open(grip)} @focusin=${() => { this.near = id }}></picture-grip>`
+  }
+  /** Names and values of what the hand is on. */
+  private words(grip: Grip) {
+    return grip.keys.flatMap(key => key ? [`${parts[key]?.[0]} ${reading(key, this.settings[key])}`] : [])
+  }
+  private notes() {
+    const grip = this.guides.grips.find(({ id }) => id === this.near)
+    if (!grip) return nothing
+    if (!this.held) return html`<p class="legend" aria-hidden="true"><b>${deskLayer(grip.layer).name}</b>${this.words(grip).map((text, i) => html`<span>${i ? '↕' : '↔'} ${text}</span>`)}</p>`
+    const { x, y } = this.inside(grip)
+    return html`<p class="read" aria-hidden="true" style=${`left:clamp(110px,${x}px,calc(100% - 110px));top:${y < 130 ? y + 46 : y - 46}px`}>${this.words(grip).join('   ·   ')}</p>`
+  }
+  private button(at: 'presets' | 'engine', name: string, symbol: 'layers' | 'sliders', hint: string) {
+    return html`<button type="button" class="corner" aria-label=${hint} aria-expanded=${this.view.at === at}
+      @click=${() => emit(this, 'open-desk', at)}>${icon(symbol, 16)}<span>${name}</span></button>`
+  }
+  protected override render() {
+    const { guides, near, settings } = this, family = guides.grips.find(({ id }) => id === near)?.layer
+    const { pull, clean, view } = this, vane = view.at === 'mix' || view.at === 'presets' || (view.at === 'engine' && !view.page)
+    return html`<div class="glass" ?data-clean=${clean} @pointerdown=${this.start} @pointermove=${(e: PointerEvent) => { pull.move(e); this.hover(e) }}
+        @pointerup=${pull.end} @pointercancel=${pull.cancel} @pointerleave=${this.leave} @keydown=${pull.escape}>
+      <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} label="The scene, live, with its airborne particles" @scene-frame=${this.place}></scene-glass>
+      <div class="tint"></div>${dryftMark}<div class="glint"></div>
+      ${clean ? nothing : html`<svg class="traces" aria-hidden="true">
+          ${guides.traces.map(({ layer, d, dash }) => svg`<path d=${d} ?data-lit=${layer === family} stroke-dasharray=${dash ? '3 5' : 'none'}/>`)}
+          ${guides.dots.map(({ x, y }) => svg`<circle cx=${x} cy=${y} r="2.3" ?data-lit=${!!family}/>`)}</svg>
+        ${guides.grips.map(grip => this.handle(grip))}
+        ${vane ? html`<wind-vane param="moteWind" .value=${settings.moteWind} .wind=${this.live.wind * this.live.moteWind}></wind-vane>` : nothing}
+        ${this.notes()}
+        <div class="corners">${this.button('presets', 'Presets', 'layers', 'Presets')}${this.button('engine', 'Engine', 'sliders', 'Engine settings')}</div>`}
+      <button type="button" class="corner eye" aria-label=${clean ? 'Show guides' : 'Hide guides'} @click=${() => { this.clean = !clean }}>${icon(clean ? 'hide' : 'eye', 18)}</button>
+    </div>`
   }
 }
-export type Projection = ReturnType<typeof project>
-
-// Repeatable scatter for the engraving and the billows. No clock, no seed.
-function scatter(seed: number) {
-  let n = seed
-  return () => {
-    n = (n * 16807) % 2147483647
-    return n / 2147483647
-  }
-}
-
-/** A few overlapping soft discs, so that a billow has shoulders. */
-function billow(seed: number, tint: string) {
-  const size = 96, c = document.createElement('canvas')
-  c.width = c.height = size
-  const g = c.getContext('2d'), next = scatter(seed)
-  if (!g) return c
-  for (let i = 0; i < 9; i++) {
-    const turn = next() * tau, reach = 21 * Math.sqrt(next()), r = 15 + 14 * next()
-    const x = size / 2 + Math.cos(turn) * reach, y = size / 2 + Math.sin(turn) * reach
-    const shade = g.createRadialGradient(x, y, 0, x, y, r)
-    shade.addColorStop(0, `rgb(${tint} / .34)`)
-    shade.addColorStop(0.55, `rgb(${tint} / .15)`)
-    shade.addColorStop(1, `rgb(${tint} / 0)`)
-    g.fillStyle = shade
-    g.fillRect(0, 0, size, size)
-  }
-  return c
-}
-let billows: Record<'fog' | 'mist', HTMLCanvasElement[]> | undefined
-const vapour = () => (billows ??= {
-  fog: [11, 29, 47].map((n) => billow(n, '196 203 216')),
-  mist: [13, 31, 53].map((n) => billow(n, '222 238 246')),
-})
-
-function puffs(g: CanvasRenderingContext2D, at: Projection, view: View, family: 'fog' | 'mist', list: Float32Array) {
-  const images = vapour()[family]
-  for (let i = 0; i < list.length; i += stride) {
-    const alpha = list[i + 5] ?? 0
-    if (alpha < 0.004) continue
-    // Half-sizes. From above a strand is as deep as it is wide.
-    const w = (list[i + 3] ?? 0) * at.k * 1.25
-    const h = view === 'plan' ? w * 0.86 : (list[i + 4] ?? 0) * at.k * 1.35
-    const x = at.x(list[i] ?? 0), y = at.y(list[i + 1] ?? 0, list[i + 2] ?? 0)
-    const image = images[(i / stride) % images.length]
-    if (!image) continue
-    g.globalAlpha = Math.min(1, alpha * 2.1)
-    g.drawImage(image, x - w, y - h, 2 * w, 2 * h)
-  }
-  g.globalAlpha = 1
-}
-
-const inks: Record<Exclude<Family, 'fog' | 'mist'>, (s: Settings, detail: number) => string> = {
-  ash: (s, d) => `hsl(30 5% ${22 + 58 * s.ashLight * (0.5 + 0.5 * d)}%)`,
-  fireAsh: (s, d) => `hsl(24 14% ${24 + 52 * s.ashLight * (0.5 + 0.5 * d)}%)`,
-  pollen: (s, d) => `hsl(${s.pollenHue} 82% ${58 + 14 * d}%)`,
-  glitter: (s, d) => `hsl(${s.glitterHue + 360 * s.glitterSpread * (d - 0.5)} 78% ${46 + 46 * d}%)`,
-  flies: (s, d) => (s.flyGlow ? `hsl(74 96% ${26 + 44 * d}%)` : '#8d8674'),
-  embers: (_, d) => `hsl(${10 + 32 * d} 100% ${38 + 34 * d}%)`,
-}
-const glows: Partial<Record<Family, string>> = { embers: '255 120 40', flies: '190 255 70' }
-
-/** Specks are too small to see at this scale. Keep their order of size and
- * give each at least a pixel. */
-function specks(g: CanvasRenderingContext2D, at: Projection, s: Settings, family: Exclude<Family, 'fog' | 'mist'>, list: Float32Array) {
-  const ink = inks[family]
-  const halo = family === 'flies' && !s.flyGlow ? undefined : glows[family]
-  for (let i = 0; i < list.length; i += stride) {
-    const alpha = list[i + 5] ?? 0
-    if (alpha < 0.01) continue
-    const x = at.x(list[i] ?? 0), y = at.y(list[i + 1] ?? 0, list[i + 2] ?? 0), d = list[i + 6] ?? 0
-    const r = 0.55 + Math.min(1.5, (list[i + 3] ?? 0) * 26)
-    g.globalAlpha = Math.min(1, alpha * (halo ? 1 : 0.85))
-    if (halo && d > 0.12) {
-      g.fillStyle = `rgb(${halo} / ${(0.2 * d).toFixed(2)})`
-      g.beginPath()
-      g.arc(x, y, r * 3.4, 0, tau)
-      g.fill()
-    }
-    g.fillStyle = ink(s, d)
-    g.beginPath()
-    if (family === 'ash' || family === 'fireAsh') g.ellipse(x, y, r * 1.25, Math.max(0.5, r * 0.7), d * tau, 0, tau)
-    else g.arc(x, y, r, 0, tau)
-    g.fill()
-  }
-  g.globalAlpha = 1
-}
-
-/** Rock beside and behind the falls, engraved. It is scenery for scale. */
-export function cliff(g: CanvasRenderingContext2D, view: View, w: number, h: number) {
-  const at = project(view, w), next = scatter(977)
-  const base = g.createLinearGradient(0, 0, 0, h)
-  if (view === 'plan') {
-    base.addColorStop(0, '#17131a')
-    base.addColorStop(0.2, '#0f1319')
-    base.addColorStop(1, '#0b1016')
-  } else {
-    base.addColorStop(0, '#0c0b13')
-    base.addColorStop(0.55, '#14151f')
-    base.addColorStop(1, '#101820')
-  }
-  g.fillStyle = base
-  g.fillRect(0, 0, w, h)
-  const crest: [number, number][] = []
-  for (let x = field.left; x <= field.left + field.width + 0.5; x += 0.5) {
-    const lip = Math.min(1, Math.max(0, (Math.abs(x + 0.72) - 2.1) / 2.6))
-    crest.push([x, view === 'plan'
-      ? -3.35 + lip * (0.5 * Math.sin(x * 1.9) + 0.32 * Math.sin(x * 4.3) + 0.5)
-      : 6.42 + lip * (0.75 + 0.55 * Math.sin(x * 1.13 + 1) + 0.3 * Math.sin(x * 3.1))])
-  }
-  const edge = (v: number) => (view === 'plan' ? at.y(0, v) : at.y(v, 0))
-  g.beginPath()
-  g.moveTo(0, view === 'plan' ? 0 : at.y(0, 0))
-  for (const [x, v] of crest) g.lineTo(at.x(x), edge(v))
-  g.lineTo(w, view === 'plan' ? 0 : at.y(0, 0))
-  g.closePath()
-  const stone = g.createLinearGradient(0, 0, 0, view === 'plan' ? at.y(0, -2.6) : at.y(0, 0))
-  stone.addColorStop(0, view === 'plan' ? '#2b2526' : '#3a3233')
-  stone.addColorStop(1, view === 'plan' ? '#3b3130' : '#1b191f')
-  g.fillStyle = stone
-  g.fill()
-  g.save()
-  g.clip()
-  g.lineWidth = 0.7
-  for (let i = 0; i < 420; i++) {
-    const x = field.left + next() * field.width
-    const v = view === 'plan' ? -6.5 + 4 * next() : 7.8 * next()
-    const long = 0.25 + 0.9 * next(), lean = view === 'plan' ? 0.05 : 0.16
-    g.strokeStyle = i % 3 ? '#0a090d66' : '#d8b98a1c'
-    g.beginPath()
-    const y = view === 'plan' ? at.y(0, v) : at.y(v, 0)
-    g.moveTo(at.x(x), y)
-    g.lineTo(at.x(x + (view === 'plan' ? long : lean * long)), y + (view === 'plan' ? lean : long) * at.k)
-    g.stroke()
-  }
-  g.restore()
-  g.strokeStyle = '#d9b67a55'
-  g.lineWidth = 1
-  g.beginPath()
-  crest.forEach(([x, v], i) => { if (i) g.lineTo(at.x(x), edge(v)); else g.moveTo(at.x(x), edge(v)) })
-  g.stroke()
-  if (view === 'profile') {
-    const pool = g.createLinearGradient(0, at.y(0, 0), 0, h)
-    pool.addColorStop(0, '#29444b')
-    pool.addColorStop(1, '#0c181d')
-    g.fillStyle = pool
-    g.fillRect(0, at.y(0, 0), w, h)
-    g.fillStyle = '#b9dfe088'
-    g.fillRect(0, at.y(0, 0), w, 0.8)
-  } else {
-    // Contour strokes stand for open water. They mark no shoreline.
-    g.strokeStyle = '#9cc7d016'
-    for (let z = -1.6; z < field.front; z += 1.1) {
-      g.beginPath()
-      for (let x = 0; x <= w; x += 6) {
-        const y = at.y(0, z) + 1.6 * Math.sin(x * 0.045 + z * 2.3) + Math.sin(x * 0.11 - z)
-        if (x) g.lineTo(x, y); else g.moveTo(x, y)
-      }
-      g.stroke()
-    }
-  }
-  scale(g, view, at, w, h)
-}
-
-/** Engraved divisions at every metre, longer at every fifth. */
-function scale(g: CanvasRenderingContext2D, view: View, at: Projection, w: number, h: number) {
-  g.fillStyle = '#e0c08a'
-  g.font = '10px Georgia, serif'
-  g.textBaseline = 'middle'
-  const [from, to] = view === 'plan' ? [-6, 14] : [0, 10]
-  for (let v = from; v <= to; v++) {
-    const y = view === 'plan' ? at.y(0, v) : at.y(v, 0)
-    const major = v % 5 === 0
-    g.globalAlpha = major ? 0.75 : 0.32
-    g.fillRect(0, y - 0.4, major ? 9 : 5, 0.8)
-    g.fillRect(w, y - 0.4, major ? -9 : -5, 0.8)
-    if (major && y > 9 && y < h - 6) g.fillText(`${v}`.replace('-', '−'), 12, y)
-  }
-  for (let x = -12; x <= 12; x++) {
-    const major = x % 5 === 0
-    g.globalAlpha = major ? 0.75 : 0.32
-    const y = view === 'plan' ? 0 : h
-    g.fillRect(at.x(x) - 0.4, y, 0.8, (major ? 7 : 4) * (view === 'plan' ? 1 : -1))
-  }
-  g.globalAlpha = 1
-}
-
-/** The mean sheet, cut from the same surface as Waterfall Designer. Dashes
- * run at the speed of the falling water and stop with the clock. */
-export function falls(g: CanvasRenderingContext2D, air: ChamberAir, w: number) {
-  const { surface } = air, s = air.live, at = project('profile', w), ice = s.freeze / 100
-  const rows = Array.from({ length: 13 }, (_, i) => surface.station(i / 12))
-  g.save()
-  g.globalCompositeOperation = 'lighter'
-  g.lineCap = 'round'
-  for (let lane = 0; lane < (surface.side ? 5 : 1); lane++) {
-    const count = lane ? 5 : 26
-    for (let i = 0; i <= count; i++) {
-      const trace = surface.filament(i / count - 0.5, lane)
-      const path = new Path2D()
-      let open = false, cover = 0
-      for (const row of rows) {
-        const p = trace(row)
-        if (p.cover < 0.04 && !ice) { open = false; continue }
-        cover = Math.max(cover, p.cover)
-        const x = at.x(p.x - 0.72), y = at.y(6.48 * (1 - p.y / 6.4), 0)
-        if (open) path.lineTo(x, y); else path.moveTo(x, y)
-        open = true
-      }
-      const strength = Math.max(ice * 0.8, cover)
-      if (!strength) continue
-      const width = (lane ? 0.17 : 0.15) * at.k
-      g.strokeStyle = `rgb(${ice > 0.5 ? '150 200 235' : '150 188 208'} / ${(0.2 * strength).toFixed(3)})`
-      g.lineWidth = width * 1.7
-      g.setLineDash([])
-      g.stroke(path)
-      if (ice >= 1) continue
-      const k = at.k * (0.35 + 0.8 * Math.abs(Math.sin(i * 7.7 + lane)))
-      g.setLineDash([k, k * 1.4])
-      g.lineDashOffset = -(surface.cycles * 14 * at.k * 0.45 + i * 5.3) % (k * 2.4)
-      g.strokeStyle = `rgb(232 246 250 / ${(0.42 * strength * (1 - ice)).toFixed(3)})`
-      g.lineWidth = Math.max(0.6, width * 0.45)
-      g.stroke(path)
-    }
-  }
-  g.restore()
-}
-
-/** Where the active ribbons strike. Dry parts of the lip leave no mark. */
-export function landings(g: CanvasRenderingContext2D, air: ChamberAir, view: View, w: number) {
-  const at = project(view, w)
-  for (const { x, z, cover } of air.landings) {
-    if (cover < 0.05) continue
-    g.globalAlpha = 0.35 + 0.65 * cover
-    g.fillStyle = '#f7e3b4'
-    const px = at.x(x), py = at.y(0, z)
-    g.beginPath()
-    if (view === 'plan') g.arc(px, py, 1.7, 0, tau)
-    else { g.moveTo(px, py + 1); g.lineTo(px - 2.2, py + 5.5); g.lineTo(px + 2.2, py + 5.5) }
-    g.fill()
-  }
-  g.globalAlpha = 1
-}
-
-export function hearth(g: CanvasRenderingContext2D, air: ChamberAir, view: View, w: number, burn: number) {
-  const s = air.live
-  if (!s.fire) return
-  const at = project(view, w), x = at.x(PIT.x), y = at.y(PIT.y, PIT.z)
-  if (burn) {
-    const r = (view === 'plan' ? 1.3 : 0.9 + 0.6 * s.flame) * at.k
-    const glow = g.createRadialGradient(x, y, 0, x, y, r * 1.4)
-    glow.addColorStop(0, `rgb(255 164 72 / ${0.55 * burn})`)
-    glow.addColorStop(1, 'rgb(255 110 30 / 0)')
-    g.fillStyle = glow
-    g.fillRect(x - r * 1.5, y - r * 1.5, r * 3, r * 3)
-  }
-  if (view === 'plan') {
-    g.fillStyle = burn ? '#ffc171' : '#55494a'
-    g.strokeStyle = '#b48f5d'
-    g.lineWidth = 1.2
-    g.beginPath()
-    g.arc(x, y, Math.max(2.6, s.flameRadius * at.k), 0, tau)
-    g.fill()
-    g.stroke()
-    return
-  }
-  const h = s.flame * at.k * burn, r = Math.max(2, s.flameRadius * at.k)
-  if (h > 1) {
-    const flame = g.createLinearGradient(0, y, 0, y - h)
-    flame.addColorStop(0, '#ffd98c')
-    flame.addColorStop(0.5, '#ff9b3d')
-    flame.addColorStop(1, '#e2541c22')
-    g.fillStyle = flame
-    g.beginPath()
-    g.moveTo(x - r, y)
-    g.bezierCurveTo(x - r * 1.2, y - h * 0.45, x - r * 0.2, y - h * 0.6, x, y - h)
-    g.bezierCurveTo(x + r * 0.5, y - h * 0.6, x + r * 1.2, y - h * 0.4, x + r, y)
-    g.fill()
-  }
-  g.strokeStyle = burn ? '#5b3b27' : '#4d4648'
-  g.lineWidth = Math.max(1.6, at.k * 0.13)
-  g.beginPath()
-  g.moveTo(x - r * 1.3, y + 1.5)
-  g.lineTo(x + r * 1.3, y - 0.5)
-  g.moveTo(x - r * 1.3, y - 0.5)
-  g.lineTo(x + r * 1.3, y + 1.5)
-  g.stroke()
-}
-
-export function atmosphere(g: CanvasRenderingContext2D, air: ChamberAir, view: View, w: number) {
-  const at = project(view, w), s = air.live
-  puffs(g, at, view, 'mist', air.particles('mist'))
-  puffs(g, at, view, 'fog', air.particles('fog'))
-  for (const family of ['ash', 'pollen', 'fireAsh', 'glitter', 'embers', 'flies'] as const)
-    specks(g, at, s, family, air.particles(family))
-}
+customElements.define('dryft-picture', DryftPicture)

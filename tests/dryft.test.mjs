@@ -17,7 +17,12 @@ const { outputFiles } = await build({
       export { shareURL, readShare } from './src/sim/share'
       export { assignable, editMapping, liveSettings } from './src/sim/modulation'
       export { macros, makeTarget } from './src/sim/macros'
-      export { ChamberAir, mistClimb, mistTravel, stride } from './src/ui/dryft-air'
+      export { ChamberAir, mistClimb, mistTravel } from './src/ui/dryft-air'
+      export { readGuides } from './src/ui/dryft-guides'
+      export { desk, findView, parts } from './src/ui/dryft-desk'
+      export { inPicture, fitCrop, pictureAspect, wholeScene } from './src/sim/scene-crop'
+      export { levelHit, uprightHit, pictureRight, intoCrop, outOfCrop } from './src/sim/picture-ray'
+      export { travel, reading, keyed } from './src/ui/setting-step'
       export { instruments, instrumentFor } from './src/ui/instrument-catalog'
       export { settingLocations, otherLocations } from './src/ui/setting-locations'
     `,
@@ -47,6 +52,10 @@ function bench(settings, sim = new Simulation()) {
     set(patch) { scene.settings = scene.live = applyPatch(scene.settings, patch) },
     get settings() { return scene.settings },
     advance(seconds) { run(sim, scene.live, seconds) },
+    /** x, y, z of every particle the renderer is asked to draw. */
+    places(family) {
+      return Array.from({ length: air.motes.released(family) }, (_, i) => { const p = air.motes.place(family, i); return [p.x, p.y, p.z] })
+    },
     read() { return Object.fromEntries(air.readings().map(row => [row.id, row])) },
   }
 }
@@ -79,14 +88,14 @@ test('stopping the falls clears the mist and leaves the fog where it was', () =>
   assert.equal(rows.fog.state, 'live')
   assert.ok(rows.mist.live > 60 && rows.mist.live <= 120, String(rows.mist.live))
   assert.ok(m.moteCounts(b.settings, b.sim).includes(120))
-  const wisps = [...b.air.particles('fog')]
-  assert.equal(wisps.length, 80 * m.stride)
+  const wisps = b.places('fog')
+  assert.equal(wisps.length, 80)
   b.set({ flow: 0 })
   rows = b.read()
   assert.deepEqual([rows.mist.configured, rows.mist.live, rows.mist.cause, rows.mist.field], [120, 0, 'falls stopped', 'flow'])
-  assert.equal(b.air.particles('mist').length, 0)
+  assert.equal(b.places('mist').length, 0)
   assert.equal(rows.fog.live, 80)
-  assert.deepEqual([...b.air.particles('fog')], wisps)
+  assert.deepEqual(b.places('fog'), wisps)
   assert.deepEqual(b.air.sources, { falls: false, fire: false })
   b.set({ flow: 30, freeze: 100 })
   assert.deepEqual([b.read().mist.cause, b.read().mist.field, b.read().fog.live], ['falls frozen', 'freeze', 80])
@@ -139,7 +148,7 @@ test('one layer edits nothing else, and a hidden or closed layer says which it i
   const asked = m.moteCounts(full.settings, full.sim)
   m.families.forEach((id, i) => {
     assert.ok(full.read()[id].live <= asked[i], id)
-    assert.ok(full.air.particles(id).every(Number.isFinite), id)
+    assert.ok(full.places(id).flat().every(Number.isFinite), id)
   })
 })
 
@@ -147,7 +156,7 @@ test('fog stays inside its bank and mist starts at the landing', () => {
   const b = bench(applyPatch(quiet, { groundFog: 200, impactMist: 200, fogX: 3, fogZ: 6, fogRadius: 2, moteWind: 0, moteTurbulence: 0, mistFan: 0, flow: 30 }))
   b.advance(5)
   b.read()
-  const at = (family, axis) => [...b.air.particles(family)].filter((_, i) => i % m.stride === axis)
+  const at = (family, axis) => b.places(family).map(p => p[axis])
   const mean = list => list.reduce((sum, n) => sum + n, 0) / list.length
   assert.ok(Math.abs(mean(at('fog', 0)) - 3) < .6)
   assert.ok(Math.abs(mean(at('fog', 2)) - 6) < .6)
@@ -157,6 +166,103 @@ test('fog stays inside its bank and mist starts at the landing', () => {
   assert.ok(wide.length < .1 * at('mist', 0).length, String(wide.length))
   const { width, height } = b.air.plume()
   assert.ok(Math.abs(width - 2 * half) < 1e-9 && height > .08)
+})
+
+/** The handles over the picture of a real camera, in a window of this size. */
+function glass(b, { width = 1072, height = 469, aspect = 1.6, yaw = 0, view = { at: 'mix' }, phone = false } = {}) {
+  const rig = new m.CameraRig()
+  rig.camera.aspect = aspect
+  rig.frame(b.settings)
+  rig.yaw += yaw
+  rig.camera.position.set(rig.target.x + rig.radius * Math.sin(rig.yaw), rig.target.y + 3, rig.target.z + rig.radius * Math.cos(rig.yaw))
+  rig.camera.lookAt(rig.target)
+  rig.camera.updateProjectionMatrix()
+  rig.camera.updateMatrixWorld()
+  const { camera } = rig, crop = m.fitCrop(m.pictureAspect(camera), width / height)
+  const read = () => {
+    b.read()
+    return m.readGuides({ camera, crop, width, height, settings: b.settings, live: b.settings, air: b.air, view, phone })
+  }
+  return { camera, crop, width, height, read, grip: id => read().grips.find(item => item.id === id) }
+}
+
+test('a place in the picture and the scene point under it lead back to each other', () => {
+  const { camera, crop } = glass(bench(quiet), { yaw: .5 })
+  for (const [x, z] of [[-3, 1], [0, 4], [2.5, -2]]) {
+    const at = m.inPicture(camera, x, .05, z), back = m.levelHit(camera, at.x, at.y, .05)
+    assert.ok(Math.hypot(back.x - x, back.z - z) < 1e-6)
+    const right = m.pictureRight(camera), up = m.inPicture(camera, x + 1.3 * right.x, 2.4, z + 1.3 * right.z)
+    const wall = m.uprightHit(camera, up.x, up.y, { x, y: 0, z })
+    assert.ok(Math.abs(wall.across - 1.3) < 1e-6 && Math.abs(wall.y - 2.4) < 1e-6)
+    const inside = m.intoCrop(crop, at.x, at.y), out = m.outOfCrop(crop, inside.x, inside.y)
+    assert.ok(Math.hypot(out.u - at.x, out.v - at.y) < 1e-12)
+  }
+  assert.equal(m.levelHit(camera, .5, -4, .05), undefined, 'nothing lies on the ground above the horizon')
+})
+
+test('a handle on the picture lands under the pointer from every side', () => {
+  for (const options of [{}, { yaw: .7 }, { yaw: -.6 }, { width: 374, height: 408, aspect: 390 / 844, phone: true }]) {
+    const b = bench(applyPatch(quiet, { groundFog: 60, impactMist: 100, cinders: 200, fire: true, flow: 20, fogX: 0, fogZ: 4, fogRadius: 3, surge: 0, flutter: 0 }))
+    b.advance(4)
+    const pane = glass(b, options)
+    for (const [id, dx, dy, keys] of [['bank', 40, 18, ['fogX', 'fogZ']], ['right', 30, 0, ['fogRadius']], ['left', -22, 0, ['fogRadius']],
+      ['plume', pane.grip('plume').x > pane.grip('spark').x ? 24 : -24, -30, ['mistFan', 'mistRise']], ['spark', 16, -24, ['emberSpread', 'emberLift']]]) {
+      const from = pane.grip(id), before = b.settings
+      assert.deepEqual(from.keys.filter(Boolean), keys)
+      const move = from.grab(from), to = { x: from.x + dx, y: from.y + dy }
+      // Holding still changes nothing.
+      assert.deepEqual(Object.values(move(from)), keys.map(key => before[key]))
+      const patch = move(to)
+      assert.deepEqual(Object.keys(patch), keys)
+      b.set(patch)
+      const now = pane.grip(id)
+      assert.ok(Math.abs(now.x - to.x) < 6, `${id} ${JSON.stringify(options)} x ${now.x} ${to.x}`)
+      if (dy) assert.ok(Math.abs(now.y - to.y) < 6, `${id} ${JSON.stringify(options)} y ${now.y} ${to.y}`)
+      b.set(Object.fromEntries(keys.map(key => [key, before[key]])))
+    }
+  }
+})
+
+test('a layer behind the camera has no handle, and every page has one', () => {
+  const b = bench(applyPatch(quiet, { groundFog: 60, impactMist: 100, fire: true }))
+  const pane = glass(b)
+  assert.ok(pane.grip('bank'))
+  b.set({ fogZ: 14 })
+  pane.camera.position.set(0, 2, 8)
+  pane.camera.lookAt(0, 2, 0)
+  pane.camera.updateMatrixWorld()
+  assert.equal(pane.grip('bank'), undefined)
+  b.set({ fogZ: 3.8 })
+  for (const { id, pages } of m.desk) pages.forEach((item, page) => {
+    const { grips, traces, dots } = glass(b, { view: { at: 'layer', layer: id, page } }).read()
+    assert.ok(grips.some(({ keys }) => keys[0] === item.axes[0] && keys[1] === item.axes[1]), `${id} ${item.name}`)
+    assert.ok(grips.every(grip => grip.layer === id && [grip.x, grip.y].every(Number.isFinite)))
+    assert.ok(traces.length && dots.every(dot => Number.isFinite(dot.x)))
+  })
+})
+
+test('every setting has one short name, one part and a page that shows it', () => {
+  assert.deepEqual(m.desk.map(({ id }) => id).sort(), moteLayers.map(({ id }) => id).sort())
+  for (const key of moteKeys) {
+    const view = m.findView(key, { at: 'mix' })
+    assert.ok(view, key)
+    const item = m.desk.find(({ id }) => id === view.layer), page = item?.pages[view.page]
+    assert.ok(view.at === 'engine' || item.amount === key || page.keys.includes(key), key)
+    if (item?.amount !== key) assert.ok(m.parts[key], key)
+  }
+  // A shared setting stays with the layer that is open.
+  assert.deepEqual(m.findView('ashSize', { at: 'layer', layer: 'fireAsh', page: 0 }), { at: 'layer', layer: 'fireAsh', page: 1 })
+  assert.deepEqual(m.findView('emberLift', { at: 'layer', layer: 'fireAsh', page: 0 }), { at: 'layer', layer: 'fireAsh', page: 0 })
+  assert.equal(m.findView('flow', { at: 'mix' }), undefined)
+})
+
+test('keys and small pulls stay on the steps of a setting', () => {
+  assert.equal(m.travel('fogX', 1.23, .04), 1.23)
+  assert.equal(m.travel('fogX', 1.23, .1), 1.3)
+  assert.equal(m.travel('fogX', 11.9, 5), 12)
+  const press = (key, shiftKey = false) => m.keyed({ key, shiftKey }, 'groundFog', 90)
+  assert.deepEqual([press('ArrowUp'), press('ArrowLeft'), press('ArrowUp', true), press('Home'), press('End'), press('a')], [91, 89, 100, 0, 180, undefined])
+  assert.deepEqual([m.reading('mistFan', 1.5), m.reading('groundFog', 90), m.reading('pollenHue', 46)], ['1.50 m/s', '90', '46°'])
 })
 
 test('particle settings survive files, links, macros and all four LFOs', async () => {

@@ -1,0 +1,90 @@
+:host { display: flex; flex-direction: column; min-width: 0; --row-ink: #e5d6bd; }
+header { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 12px; height: 43px; padding: 0 10px; }
+button { min-height: 34px; border-radius: 18px; color: var(--row-ink); font-size: 13px; font-weight: 520; white-space: nowrap; }
+button:where(:enabled):hover { background: #edce9c13; color: #fff; }
+h2 { margin: 0; color: #fff0c9; font: 20px/1.24 var(--dryft-serif); letter-spacing: .4px; }
+.back, .source { gap: 5px; padding: 0 10px; }
+.back { padding-left: 3px; }
+.source { padding-right: 3px; }
+.source.reset { padding-right: 10px; }
+.source svg:first-child { color: var(--hue); }
+nav { display: flex; gap: 2px; border-radius: 20px; background: #0c09127d; box-shadow: 0 1px 1px #ccabc427, 0 1px 3px #0008 inset; }
+nav button { padding: 0 14px; gap: 3px; color: #cfc3bd; background: none; }
+nav button[aria-pressed='true'] { color: #f9e9ce; background: linear-gradient(#41343f, #2c2531); box-shadow: inset 0 0 0 1px #b8915e8f, 0 2px 4px #09060b66; }
+nav button[aria-pressed='true']::before { content: ''; width: 5px; height: 5px; margin-right: 3px; border-radius: 50%; background: var(--hue); box-shadow: 0 0 6px var(--hue); }
+.tray { flex: 1; display: flex; align-items: center; justify-content: space-evenly; min-height: 0; }
+.tray > brass-regulator { flex: 1; max-width: 158px; }
+.chart { flex: 1.8; min-width: 0; max-width: 300px; }
+.chart > div { display: flex; justify-content: center; gap: 22px; }
+.chart brass-regulator { --regulator-target: 28px; }
+.foot { position: relative; flex: none; min-height: 41px; margin: 0 11px; }
+.foot::before { content: ''; position: absolute; inset: 0 0 auto; height: 1px; background: linear-gradient(90deg, transparent, #dec19a38 21%, #dec19a38 79%, transparent); }
+.cue { display: flex; align-items: center; justify-content: center; gap: 7px; color: #c3b7b4; font-size: 12px; }
+.cue svg { color: #ddb97e; }
+.cue em { margin-left: 8px; padding-left: 12px; border-left: 1px solid #dec19a38; color: var(--hue); font-style: normal; }
+.tray[inert] { visibility: hidden; }
+.hand { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.nudge { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.nudge button { justify-content: center; width: 34px; padding: 0; }
+.nudge span { min-width: 72px; color: var(--hue); font-size: 13px; text-align: center; white-space: nowrap; }
+/* Round brass sockets. A connected one takes the color of its source. */
+mapping-row {
+  flex: 0 0 278px;
+  --socket-gap: 0;
+  --socket-size: 29px;
+  --socket-rim: #ba946290;
+  --socket-face: linear-gradient(150deg, #362f38, #1d1922 60%);
+  --socket-ink: #f9e9ce;
+  --socket-on-rim: #edcc91;
+  --socket-on-ink: #150e1c;
+  --socket-on-face: radial-gradient(ellipse at 50% 30%, #fffcf5, var(--signal, var(--hue)) 68%, #100a16);
+  --socket-lamp: none;
+  --accent: #edcc91;
+  --ink: #f9e9ce;
+  --amount-room: 136;
+}
+.switches { flex: 1; display: flex; align-items: center; }
+.switches brass-switch { flex: 1; }
+dl { display: grid; grid-template-columns: repeat(3, 1fr); margin: 0; text-align: center; font-size: 13px; color: #f9e9ce; }
+dd { margin: 4px 0 0; color: var(--ink); }
+.status { display: flex; align-items: center; justify-content: center; min-height: 36px; margin: 0 8px; color: #c3b7b4; font-size: 12px; text-align: center; }
+.status strong { color: #dfc4ff; font-weight: 540; }
+preset-strip {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 520;
+  --print-width: 98px;
+  --print-ink: #f9e9ce;
+  --print-lit: #dfc4ff;
+  --print-paper: none;
+  --print-hover: none;
+  --print-down: none;
+  --print-corner: 16px 16px 7px 7px;
+  --print-frame: 0 0 0 1px #100b15, 0 0 0 2px #ac8356, 0 0 0 4px #0c0910, 0 4px 7px #040308a3;
+  --print-chosen: 0 0 0 2px #dfc4ff, 0 1px 9px #d7b4ff4f;
+}
+.index { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; padding: 4px 0; }
+.index button { flex-direction: column; gap: 5px; min-height: 44px; color: #f6e9d7; }
+.index button::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 8px var(--ink); }
+.index button:hover { color: var(--ink); }
+.router { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; padding: 4px 15px; box-shadow: 0 -1px #c79f653d; }
+.router button { justify-content: space-between; min-height: 27px; padding: 0 6px; color: #d4c6c0; font-size: 12px; font-weight: 450; }
+.router span { color: #edcc91; }
+
+:host([phone]) { --regulator-height: 54px; --regulator-size: 12px; --plan-height: 69px; --row-size: 44px; --row-inset: 5px; --regulator-target: 44px; }
+:host([phone]) header { position: static; justify-content: center; gap: 12px; height: 44px; padding: 0; }
+:host([phone]) button { min-height: 44px; }
+:host([phone]) .back { position: absolute; left: 4px; top: -147px; gap: 2px; padding-left: 4px; }
+:host([phone]) h2 { font-size: 18px; letter-spacing: 0; }
+:host([phone]) nav button { padding: 0 11px; }
+:host([phone]) .foot { min-height: 45px; margin: 0; justify-content: center; }
+:host([phone]) .chart > div { gap: 4px; }
+:host([phone]) .chart brass-regulator { --regulator-target: 44px; }
+:host([phone]) .nudge span { display: none; }
+:host([phone]) mapping-row { flex: 1; --socket-size: 36px; }
+:host([phone]) .status { min-height: 33px; margin: 0; padding: 0 4px; }
+:host([phone]) preset-strip { --print-width: 92px; font-size: 12px; }
+:host([phone]) .index { padding: 0; }
+:host([phone]) .index button { font-size: 12px; }
+:host([phone]) .router { gap: 0 10px; padding: 0 4px; }
+:host([phone]) .router button { min-height: 44px; }

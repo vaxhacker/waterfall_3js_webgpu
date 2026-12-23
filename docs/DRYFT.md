@@ -2,46 +2,56 @@
 
 Open **Apps → DRYFT** to place fog and mist and to mix ash, embers, pollen, fireflies and glitter. It holds every setting that used to sit in **World → Particles & fog**. Saved scenes, links, macros and LFO routes keep working, because the settings are the same ones. Opening the app changes nothing.
 
-![DRYFT with a fog bank over the pool, mist at the falls and embers above the fire](studio/dryft.webp)
+![DRYFT with the running scene behind its glass, handles on the fog, mist and embers, and eight glass tubes below](studio/dryft.webp)
 
-## The glass chamber
+## The picture
 
-The chamber draws the scene you are watching. The dome shows it from the front and the base shows it from above, to one scale in metres. A bank in the lower view stands directly under the same bank in the upper one.
+The glass shows the scene as it runs. Handles stand where the fog bank, the landing and the campfire are, and they follow the camera.
 
-| Do this | What changes |
+| Drag | What changes |
 | --- | --- |
-| Drag in the lower view | **Fog center X** and **Fog center Z** |
-| Drag the grip on the dashed circle | **Fog radius** |
-| Drag the grip at the left of the upper view | **Fog height** |
-| Drag up in the upper view | **Mist lift** |
-| Drag away from the falls in the upper view | **Mist fan** |
+| The violet handle | **Fog center X** and **Fog center Z** |
+| Either end of the fog ring | **Fog radius** |
+| The blue handle, sideways and up | **Mist fan** and **Mist lift** |
+| The orange handle, sideways and up | **Ember spread** and **Ember lift** |
+| The wind arrow, sideways | **Particle wind** |
 
-A drag moves a value from where it was, so a click alone changes nothing. Arrow keys work in both views, with **Shift** for fine steps. The exact controls on the right follow every drag.
+A drag moves a value from where it was, so a press alone changes nothing. Hold **Shift** to drag finely. Arrow keys move the handle that has the focus. **Escape** during a drag puts the old value back.
 
-Pale marks show where the falling sheet meets the pool. The brass collar gives the wind the particles feel, the width and height the mean billow reaches in one lifetime, and how much of the lip lands. With many particles the chamber draws a sample. The counts always cover all of them.
+When something is out of the picture, its handle waits at the edge. When it is behind the camera, there is no handle. The eye hides all of them.
 
-## Eight sources
+The wind arrow shows the wind the particles feel, which is the wind of the scene times **Particle wind**. In still air it stays at zero. The wind itself belongs to **Local Forecast**.
 
-Each row has a slider for the amount you **set** and a count of what is **aloft**. Choose a name to open the controls that shape that layer. This only changes the view.
+## The tubes
 
-When a layer cannot appear, its row says why: **falls stopped**, **falls frozen**, **gate shut**, **fire off**, **fire doused** or **opacity zero**. Select the reason to open the control behind it. The cocks on the pipes show the same thing for the falls and the fire.
+Drag a tube up or down to set an amount. The brass collar is what you **set**. The light is what is there **now**. The scale is a square one, so small amounts have room in a range that reaches 4,000.
 
-The dial adds up the eight counts on a logarithmic scale. The violet mark is the total you have set. It measures particles, not pressure.
+When a layer cannot appear, its tube says why: **falls stopped**, **falls frozen**, **gate shut**, **fire off**, **fire doused** or **opacity zero**. Open the layer and press the reason to go to the control behind it.
+
+The gauge adds up all eight layers. Its scale changes with the total you have set. It counts particles, not pressure.
 
 The graphics card reports no counts, so DRYFT works them out from the same rules, seed and clock. Mist and the two campfire layers have members waiting to be released or already faded, and those are left out. Very near and very distant particles that the camera fades still count.
 
+## The console
+
+Press a tube, a name or a handle to open that layer beside the tubes. The picture stays clear. Press the same tube, the picture or **Mixer** to go back, or press **Escape**.
+
+- Drag a part, or use the arrow keys. Press its value to type. Double-click a part to reset it.
+- The row at the bottom is for the setting in your hand: a step down or up, LFOs **A** to **D**, the sidechain **SC** and the pin. The wave button opens the amount and the range of a source.
+- Ground fog has a plan view. Campfire ash and embers fly on the same settings. Both kinds of ash share their flakes. The console names the layer that moves along.
+- **Presets** shows what each one leaves in the tubes and applies it at once. **Reset** restores the original particles and leaves the fire and the wind of the scene alone.
+- **Engine** holds wind, eddies and seed. **Sources** freezes or frees the falls and puts out or lights the campfire. These are settings of the scene. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
+
 ## Try it
 
-1. Set **Impact mist** to 120 and **Ground fog** to 80. Turn **Flow rate** down to zero. The mist clears and the fog stays.
-2. Light the fire and raise both **Falling ash** and **Campfire ash**. Choose **Open Campfire** and douse it. Campfire ash fades over a few seconds. Falling ash carries on.
-3. Send an LFO to **Fog center X** with the wave button. The bank moves in the chamber and in the scene. The dashed circle stays at the value you stored.
-
-Rain and snow are in **Local Forecast**. Liquid spray, city exhaust and the fog machine keep their own controls.
+1. Set **Impact mist** to 120 and **Ground fog** to 80. Open **Engine → Sources** and freeze the waterfall. The mist clears and the fog stays.
+2. Light the fire and raise both **Falling ash** and **Campfire ash**. Open **Campfire** and douse it. Campfire ash fades over a few seconds. Falling ash carries on.
+3. Open **Ground fog**, press the value of **X** and connect LFO **A**. The bank and its handle move together. The value stays where you set it.
 
 ## Drawing cost
 
-The two views redraw at most 15 times a second, stop when the scene is paused or the window is folded, and hold still when your system asks for reduced motion. They use the 2D canvas and send nothing to the renderer, so **Quality** has no effect on them. On 22 December 2026, on a busy desktop with a software canvas, redrawing both views took a median of 10 ms with 960 particles set and 22 ms with every source at its limit. An empty chamber took 3 ms.
+The picture is a copy of a frame the scene has already drawn, at most 24 times a second. It stops when the window is folded, covered or closed. Counts are read four times a second, and a tube draws again only when its number changes.
 
 ## Tests
 
-[Node tests](../tests/dryft.test.mjs) cover ownership, stopped and frozen falls, dousing, files, links, macros and LFOs. Set `CASCADE_DAWN` to a Dawn Node module to compare the chamber's positions, sizes and counts with the renderer's own shader. [Browser tests](../tests/dryft-device.mjs) cover the gestures, the reasons and the narrow layouts.
+[Node tests](../tests/dryft.test.mjs) cover ownership, the handles from several camera angles, stopped and frozen falls, dousing, files, links, macros and LFOs. Set `CASCADE_DAWN` to a Dawn Node module to compare positions, sizes and counts with the renderer's own shader. [Browser tests](../tests/dryft-device.mjs) cover every page of the console, the gestures, mapping, the reasons and the narrow layouts.

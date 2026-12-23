@@ -216,7 +216,8 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .doused=${!!this.doused} ?preview=${!this.standalone} .pins=${this.pins}></campfire-studio>`
     if (this.app === 'dryft') return html`<dryft-studio .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit}
-      .readQuench=${this.readQuench} ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
+      .readQuench=${this.readQuench} .watchVideo=${this.watchVideo} .camera=${this.rig?.camera}
+      ?preview=${!this.standalone} .pins=${this.pins}></dryft-studio>`
     if (this.app === 'forecast') return html`<local-forecast .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .sceneName=${this.sceneName} .pins=${this.pins}></local-forecast>`
