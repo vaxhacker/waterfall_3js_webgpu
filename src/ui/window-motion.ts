@@ -87,8 +87,8 @@ export class WindowMotion implements ReactiveController {
     const host = this.panel
     if (!host || this.panelSelector || !this.host.folded) return
     const root = host.getRootNode()
-    const button = root instanceof ShadowRoot && root.querySelector('.utilities instrument-menu')?.getBoundingClientRect()
-    if (!button || !button.width) return
+    const button = root instanceof ShadowRoot ? root.querySelector('.utilities instrument-menu')?.getBoundingClientRect() : undefined
+    if (!button?.width) return
     if (left >= button.right || left + host.offsetWidth <= button.left) return
     if (top >= button.bottom || top + host.offsetHeight <= button.top) return
     return Math.ceil(button.bottom) + 8
