@@ -65,6 +65,7 @@ export class Lab {
   liteStart = false
   fit: AutoFit | undefined
   private measuredScene = -1
+  private gpuIdle = false
   private stopLiteStart() {
     if (!this.liteStart) return
     this.liteStart = false
@@ -119,7 +120,7 @@ export class Lab {
       fit.suspend()
       return
     }
-    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale)
+    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle)
     if(update==='resize') this.budgetFor(fit.limits)
     if(update==='remember') {
       this.limitsSaved=saveFitHint(fit.level) && this.limitsSaved
@@ -1162,6 +1163,7 @@ export class Lab {
           }
         }
         this.frames++
+        this.gpuIdle = this.pacer.idle(this.governor.target)
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
         if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
@@ -1207,7 +1209,7 @@ export class Lab {
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
-          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto')
+          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle)
         this.frames = 0
         this.report = now
 

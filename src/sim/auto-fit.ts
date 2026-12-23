@@ -74,6 +74,7 @@ export class AutoFit {
   private warmUntil = 0
   private intervals: number[] = []
   private elapsed = 0
+  private idleFrames = 0
   private windows = 0
   private upgrades = 0
   private slow = 0
@@ -122,7 +123,7 @@ export class AutoFit {
   }
   private resetWindow() {
     this.intervals.length = 0
-    this.elapsed = 0
+    this.elapsed = this.idleFrames = 0
   }
   private move(next: number, now: number): FitUpdate {
     if (next === this.step) return
@@ -146,7 +147,7 @@ export class AutoFit {
     this.suspend()
     return 'resize'
   }
-  sample(now: number, gpuMs = 0, scale = 1): FitUpdate {
+  sample(now: number, gpuMs = 0, scale = 1, idle = false): FitUpdate {
     if (!Number.isFinite(now)) return
     const delta = now - this.last
     if (delta < 0) this.suspend()
@@ -165,7 +166,7 @@ export class AutoFit {
     this.longFrames = delta > 1000 / 15 ? this.longFrames + 1 : 0
     this.fastestLongFrame = this.longFrames > 1 ? Math.min(this.fastestLongFrame, delta) : delta
     if (now <= this.warmUntil) return
-    if (this.longFrames >= 3 && this.step > 0) {
+    if (!idle && this.longFrames >= 3 && this.step > 0) {
       // At single-digit frame rates, 1080p reconstruction can be as
       // costly as the current view. Move to a cheaper mesh and output
       // together. Give each new profile a clean measurement.
@@ -177,6 +178,7 @@ export class AutoFit {
     // A stream of very long frames still triggers an immediate rescue.
     this.intervals.push(Math.min(delta, 250))
     this.elapsed += Math.min(delta, 250)
+    if (idle) this.idleFrames++
     if (this.elapsed < 650 || this.intervals.length < 5) return
     this.intervals.sort((a, b) => a - b)
     const count = this.intervals.length
@@ -185,12 +187,14 @@ export class AutoFit {
     const typical = (this.elapsed - this.intervals[count - 1]!) / (count - 1)
     const fps = 1000 / Math.max(median * 0.94, typical)
     this.fps = Math.round(fps)
+    // A lighter picture cannot help an idle GPU.
+    const busy = this.idleFrames * 2 <= count
     this.resetWindow()
     this.windows++
     const target = this.limits.target || 60
-    const under = fps + 0.05 < target * 0.8 || (scale <= 0.65 && fps < 0.94 * target)
+    const under = busy && (fps + 0.05 < target * 0.8 || (scale <= 0.65 && fps < 0.94 * target))
     this.slow = under ? this.slow + 1 : 0
-    if (this.step > 0 && (this.slow >= 2 || fps < target * 0.42)) {
+    if (this.step > 0 && (this.slow >= 2 || (busy && fps < target * 0.42))) {
       const drop = fps < target * 0.42 ? 2 : 1
       return this.move(Math.max(0, this.step - drop), now)
     }
