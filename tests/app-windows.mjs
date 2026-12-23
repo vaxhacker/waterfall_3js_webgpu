@@ -58,6 +58,7 @@ export const apps = {
   liquid: 'liquid-mixer',
   headworks: 'headworks-studio',
   ripplez: 'ripplez-studio',
+  whitewater: 'whitewater-studio',
   river: 'upstream-river',
   icicle: 'icicle-studio',
   spheres: 'spheres-studio',

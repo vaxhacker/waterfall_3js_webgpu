@@ -695,6 +695,43 @@ export const waterRecipes = {
   'Natural spray': {},
 } satisfies Record<string, Partial<typeof whitewater.defaults & Pick<Settings, 'foamLife'>>>
 
+/** The falling sheet and its impact. WHITEWATER edits these. */
+export const curtainKeys = [
+  'crestRoll', 'crestClarity', 'crestRefract', 'crestGlint', 'fallThickness', 'fallScatter',
+  'sheetLocal', 'sheetBlur', 'sheetRipple', 'sheetHaze', 'sheetLuster', 'sheetTessellation',
+  'airPath', 'airPockets', 'frothSize', 'foamJoin',
+  'fallChunks', 'fallLace', 'fallGrain', 'fallRoll', 'fallBells', 'fallScale',
+  'threadScale', 'fallShear', 'threadSoftness', 'rollWater', 'sideJets',
+  'plumeHeight', 'plumeSpread', 'impactWidth', 'impactSurge',
+  'toeLift', 'rockSpray', 'toeReach', 'sprayGrain', 'plumeDensity',
+] as const satisfies readonly (keyof Settings)[]
+/** Foam floating on the pool, edited in Fluid > Whitewater. */
+export const foamKeys = [
+  'foamDrift', 'foamCurl', 'foamRaft', 'foamLife', 'foamVeins',
+  'foamFilm', 'foamFeed', 'foamDrain', 'foamRenew', 'foamBreak', 'foamBurst',
+  'foamCell', 'foamSpread', 'foamGrowth', 'foamStretch', 'foamCluster', 'foamRise',
+  'foamSort', 'foamPores', 'foamThickness', 'foamChop',
+  'foamJets', 'foamImpact', 'foamLace', 'foamShear', 'foamCoast',
+  'foamScatter', 'foamWall', 'foamGlint', 'foamShade', 'foamUnder', 'foamCool',
+] as const satisfies readonly (keyof Settings)[]
+
+// Rock spray depends on the rocks of a scene. Recipes leave it alone.
+const recipeBase: Partial<Settings> = { ...whitewater.defaults, foamLife: 1 }
+function recipesFor(keys: readonly (keyof Settings)[], names: readonly (keyof typeof waterRecipes)[]) {
+  return Object.fromEntries(names.map((name) => {
+    const full: Partial<Settings> = { ...recipeBase, ...waterRecipes[name] }
+    return [name, Object.fromEntries(keys.filter((key) => key in full).map((key) => [key, full[key]]))]
+  })) as Record<string, Partial<Settings>>
+}
+/** Each recipe sets every value of its own part and nothing of the other. */
+export const curtainRecipes = recipesFor(curtainKeys, [
+  'Crystal brink', 'Silver veil', 'Boiling plunge', 'Fine lace', 'Flood mist', 'Silk veil', 'Broken glass',
+  'Natural spray',
+])
+export const foamRecipes = recipesFor(foamKeys, [
+  'Spindrift', 'Sea glass', 'Fresh snow', 'Boiling plunge', 'Natural spray',
+])
+
 // Reduced form of sculptFall at the pool. For a twisted jet, rotate
 // the impact axes and compress the span with the same bounded z travel.
 export function landingShape(s: Settings, shape = designerUniforms(s)) {

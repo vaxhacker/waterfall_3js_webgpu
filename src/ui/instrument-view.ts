@@ -40,6 +40,7 @@ const elements = {
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
   ripplez: literal`ripplez-studio`,
+  whitewater: literal`whitewater-studio`,
   river: literal`upstream-river`,
   icicle: literal`icicle-studio`,
   spheres: literal`spheres-studio`,
@@ -260,6 +261,8 @@ export class InstrumentView extends AudioPanel {
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .owner=${this.owner} .watchPool=${this.watchPool} .pins=${this.pins}></${tag}>`
+    if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.standalone && this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}

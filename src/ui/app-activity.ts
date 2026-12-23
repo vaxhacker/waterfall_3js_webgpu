@@ -90,6 +90,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
+    case 'whitewater': return s.flow ? 'Falling water' : ''
     case 'river': return !s.riverEnabled ? '' : s.riverLinked ? 'River channel' : 'Independent river'
     case 'icicle': return s.freeze > 0 ? 'Ice' : ''
     case 'spheres': return s.orbCount >= .5 ? 'Suspended spheres' : ''

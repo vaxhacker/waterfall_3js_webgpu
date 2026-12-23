@@ -42,11 +42,13 @@ export interface SliderDress {
 }
 
 export class FlowSlider extends ParameterRoutes {
-  static override properties = {
-    rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false },
+  static override properties: PropertyDeclarations = {
+    rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
   }
   declare rotary: boolean
   declare dress?: SliderDress | undefined
+  /** Shorter text for a narrow face. The full label stays the name. */
+  declare caption?: string
   declare idleHint?: string
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
@@ -113,6 +115,7 @@ export class FlowSlider extends ParameterRoutes {
         max=${log ? 1000 : max}
         step=${log ? 1 : step}
         .value=${String(log ? Math.round(pct * 1000) : value)}
+        aria-label=${this.caption ? label : nothing}
         aria-valuetext=${display}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
@@ -126,7 +129,7 @@ export class FlowSlider extends ParameterRoutes {
         @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row" part="row">
-        <label part="label" data-tip=${description} for="v"><span>${label}</span>${
+        <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
         <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${

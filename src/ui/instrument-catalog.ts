@@ -7,6 +7,7 @@ import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../si
 import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
 import { ripplezKeys } from '../sim/ripples'
+import { curtainKeys } from '../sim/whitewater'
 import { settingLabel } from './catalog'
 import { riverKeys } from './river-settings'
 import { icicleKeys } from './ice-forms'
@@ -84,6 +85,7 @@ export const instruments = {
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), ...calderaFireKeys, 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
+  whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
   river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
   icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
   spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },
