@@ -1,8 +1,8 @@
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { eventLog, levels, type EventLog, type Level, type LoggedEvent } from '../sim/event-log'
+import { eventMark } from './event-mark'
 import { clockTime, eventText, findEvents } from './event-words'
 import { foundation } from './foundation'
-import { icon } from './icons'
 import './link-button'
 import './row-table'
 import type { TableColumn } from './row-table'
@@ -12,12 +12,10 @@ import styles from './styles/event-viewer.css'
 interface Line extends Omit<LoggedEvent, 'id'> {
   readonly id: string
 }
-const marks = { Error: 'failure', Warning: 'warning', Information: 'info' } as const
 const plural = { Error: 'Errors', Warning: 'Warnings', Information: 'Information' } as const
-const mark = (level: Level) => html`<i data-level=${level}>${icon(marks[level], 15)}</i>`
 
 const columns: readonly TableColumn<Line>[] = [
-  { id: 'level', name: 'Level', value: ({ level }) => levels.indexOf(level), cell: ({ level }) => html`<span part=${level}>${icon(marks[level], 15)}</span><span part="word"> ${level}</span>` },
+  { id: 'level', name: 'Level', value: ({ level }) => levels.indexOf(level), cell: ({ level }) => html`${eventMark(level)}<span part="word"> ${level}</span>` },
   { id: 'time', name: 'Time', value: ({ at }) => at, cell: ({ at }) => html`<time datetime=${new Date(at).toISOString()}>${clockTime(at)}</time>`, down: true },
   { id: 'source', name: 'Source', value: ({ source }) => source },
   { id: 'message', name: 'Event', value: ({ message }) => message, wide: true,
@@ -25,7 +23,8 @@ const columns: readonly TableColumn<Line>[] = [
 ]
 
 /** The log of this tab: what the app did, what went wrong and what the
- * browser console was told. It reads the log and changes nothing else. */
+ * browser console was told. It reads the log and changes nothing else.
+ * Dressed as the one in Windows NT 4.0, in any theme. */
 export class EventViewer extends LitElement {
   static override properties: PropertyDeclarations = {
     log: { attribute: false },
@@ -78,9 +77,14 @@ export class EventViewer extends LitElement {
   private details(event: LoggedEvent) {
     const { level, source, message, detail, at, since, count } = event
     return html`<article aria-label="Selected event">
-      <header>${mark(level)}<h3>${message}</h3><copy-value label="Copy this event" .item=${eventText(event)}></copy-value></header>
-      <p>${level} · ${source} · ${count > 1 ? `${count} times, ${clockTime(since)} to ${clockTime(at)}` : clockTime(at)}</p>
-      ${detail ? html`<pre>${detail}</pre>` : nothing}</article>`
+      <dl>
+        <div><dt>Time:</dt><dd>${count > 1 ? `${clockTime(since)} to ${clockTime(at)}, ${count} times` : clockTime(at)}</dd></div>
+        <div><dt>Source:</dt><dd>${source}</dd></div>
+        <div><dt>Type:</dt><dd>${level}</dd></div>
+      </dl>
+      <copy-value label="Copy this event" .item=${eventText(event)}></copy-value>
+      <h3>Description:</h3>
+      <div class="field" tabindex="0" role="group" aria-label="Description"><p>${message}</p>${detail ? html`<pre>${detail}</pre>` : nothing}</div></article>`
   }
   protected override render() {
     const { log, off, source, query, preview } = this
@@ -91,7 +95,7 @@ export class EventViewer extends LitElement {
     return html`<header>
         <div class="levels" role="group" aria-label="Levels">${levels.map((level) => html`<button type="button" aria-pressed=${!off.has(level)}
           aria-label=${`${plural[level]}, ${found.filter((event) => event.level === level).length}`} data-tip=${plural[level]} @click=${() => this.toggle(level)}>
-          ${mark(level)}${found.filter((event) => event.level === level).length}</button>`)}</div>
+          ${eventMark(level)}${found.filter((event) => event.level === level).length}</button>`)}</div>
         <select aria-label="Source" .value=${source} @change=${(e: Event) => { this.source = (e.currentTarget as HTMLSelectElement).value }}>
           <option value="">All sources</option>${sources.map((name) => html`<option value=${name} ?selected=${name === source}>${name}</option>`)}</select>
         <search-field label="Search events" .value=${query} @search-change=${(e: CustomEvent<string>) => { this.query = e.detail }}></search-field>
@@ -102,7 +106,8 @@ export class EventViewer extends LitElement {
           .rows=${shown.map((event): Line => ({ ...event, id: String(event.id) })).reverse()}
           @select-row=${(e: CustomEvent<string>) => { this.selected = e.detail }}></row-table>`
         : html`<p role="status">${log.events.length ? 'No events match.' : 'Nothing has happened yet.'}</p>`}</div>
-      ${selected && !preview ? this.details(selected) : nothing}`
+      ${selected && !preview ? this.details(selected) : nothing}
+      <footer><span>${shown.length === log.events.length ? `${shown.length} events` : `${shown.length} of ${log.events.length} events`}</span></footer>`
   }
 }
 customElements.define('event-viewer', EventViewer)

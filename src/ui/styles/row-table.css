@@ -6,7 +6,6 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--ui-muted) transparent;
-  --rule: 1px solid color-mix(in srgb, currentColor 13%, transparent);
 }
 table {
   width: 100%;
@@ -46,7 +45,7 @@ th button {
 }
 td {
   padding: 5px 8px;
-  border-bottom: var(--rule);
+  border-bottom: var(--row-rule, 1px solid color-mix(in srgb, currentColor 13%, transparent));
   vertical-align: top;
   white-space: nowrap;
 }
@@ -62,10 +61,11 @@ tbody tr {
   scroll-margin-block: 32px 6px;
 }
 tbody tr:hover {
-  background: var(--ui-hover);
+  background: var(--row-hover, var(--ui-hover));
 }
-tr[aria-selected='true'] {
-  background: color-mix(in srgb, var(--aqua) 17%, transparent);
+tbody tr[aria-selected='true'] {
+  background: var(--row-chosen, color-mix(in srgb, var(--aqua) 17%, transparent));
+  color: var(--row-chosen-ink, inherit);
 }
 /* The highlighted line shows where the keys are. */
 tbody:focus-visible {

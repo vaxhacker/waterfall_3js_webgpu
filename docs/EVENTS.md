@@ -1,6 +1,6 @@
 # Event Viewer
 
-**Apps → Event Viewer** lists what the app did in this tab, what went wrong and when. The newest event is on top.
+**Apps → Event Viewer** lists what the app did in this tab, what went wrong and when. The newest event is on top. It is dressed as the Event Viewer of Windows NT 4.0. The title bar follows your theme, and **Windows NT 4.0** is one of them.
 
 | To | Do this |
 | --- | --- |

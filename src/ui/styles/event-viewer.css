@@ -1,16 +1,25 @@
-/* The table and the selected event scroll on their own inside a fixed frame. */
+/* Windows NT 4.0 inside the ordinary window: gray panels with hard edges, a
+   sunken white list and a navy selection. The frame around it follows the
+   chosen theme. The table and the description scroll on their own. */
 :host {
+  --face: #c0c0c0;
+  --raised: inset -1px -1px #000, inset 1px 1px #fff, inset -2px -2px #808080, inset 2px 2px #dfdfdf;
+  --pressed: inset -1px -1px #fff, inset 1px 1px #808080, inset -2px -2px #dfdfdf, inset 2px 2px #000;
+  --groove: inset 1px 1px #808080, inset -1px -1px #fff;
+  --type: 'MS Sans Serif', 'Microsoft Sans Serif', Tahoma, Arial, sans-serif;
   display: flex;
   flex-direction: column;
   gap: 6px;
   box-sizing: border-box;
   min-width: 0;
   height: 100%;
-  padding: 8px;
+  padding: 6px;
   container-type: inline-size;
-  --error: var(--desk-text, #ff9d94);
-  --warning: var(--desk-text, #ffd27a);
-  --information: var(--ui-muted);
+  color-scheme: light;
+  background: var(--face);
+  color: #000;
+  font: 12px/1.35 var(--type);
+  letter-spacing: 0;
 }
 header {
   display: flex;
@@ -18,97 +27,185 @@ header {
   align-items: center;
   gap: 6px;
 }
-search-field {
-  flex: 1;
-}
 .levels {
   display: flex;
-  gap: 2px;
+}
+button,
+button:hover {
+  height: 26px;
+  padding-inline: 10px;
+  border-radius: 0;
+  background: var(--face);
+  box-shadow: var(--raised);
+  color: #000;
+  font: inherit;
 }
 .levels button {
   gap: 5px;
-  min-width: 46px;
-  height: 34px;
-  padding-inline: 8px;
-  font-size: var(--ui-label);
+  min-width: 48px;
+  padding-inline: 7px;
   font-variant-numeric: tabular-nums;
 }
-.levels [aria-pressed='true'] {
-  color: inherit;
+/* A pressed key of a toolbar: sunken, on a fine check of gray and white. */
+.levels [aria-pressed='true'],
+.levels [aria-pressed='true']:hover {
+  background: repeating-conic-gradient(#fff 0 25%, var(--face) 0 50%) 0 0 / 2px 2px;
+  box-shadow: var(--pressed);
+  color: #000;
 }
-.levels [aria-pressed='false'] {
-  opacity: 0.45;
+button:enabled:active {
+  box-shadow: var(--pressed);
+}
+/* The dotted line of the keyboard, inside the key. */
+:is(button, select, .field):focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -5px;
 }
 select {
-  height: 34px;
+  height: 26px;
   max-width: 130px;
-  padding-inline: 8px;
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  font-size: var(--ui-label);
+  padding-inline: 6px 2px;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: var(--pressed);
+  color: #000;
+  font: inherit;
 }
-.clear {
-  height: 34px;
-  padding-inline: 11px;
-  border: var(--ui-stroke);
-  font-size: var(--ui-label);
+select option {
+  background: #fff;
+  color: #000;
 }
-[data-level='Error'],
-row-table::part(Error) {
-  color: var(--error);
+search-field {
+  flex: 1;
+  height: 26px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: var(--pressed);
+  color: #404040;
+  --ui-label: 12px;
+  --silver-ink: #000;
+  --desk-mid: #606060;
 }
-[data-level='Warning'],
-row-table::part(Warning) {
-  color: var(--warning);
-}
-[data-level='Information'],
-row-table::part(Information) {
-  color: var(--information);
-}
-row-table::part(time),
-row-table::part(source) {
-  color: var(--ui-muted);
+copy-value {
+  --copy-size: 26px;
+  --aqua: #000;
+  --ui-stroke: 0;
+  --ui-radius: 0;
+  --ui-hover: transparent;
+  --desk-face: #000;
+  background: var(--face);
+  box-shadow: var(--raised);
 }
 .table {
   flex: 1;
   min-height: 0;
-  border-top: var(--ui-stroke);
+  padding: 2px;
+  background: #fff;
+  box-shadow: var(--pressed);
 }
-p {
-  margin: 12px;
-  color: var(--ui-muted);
-  font-size: var(--ui-label);
+row-table {
+  --row-rule: 0;
+  --row-hover: transparent;
+  --row-chosen: #000080;
+  --row-chosen-ink: #fff;
+  --desk-paper: var(--face);
+  --ui-stroke: 0;
+  --ui-hover: transparent;
+  --ui-label: 12px;
+  --ui-muted: #000;
+  --aqua: #000;
+  color-scheme: light;
+  color: #000;
+  font: inherit;
+}
+row-table::part(head) {
+  box-shadow: var(--raised);
+}
+row-table::part(cell) {
+  padding-block: 1px;
+  line-height: 18px;
+  user-select: none;
+}
+.table > p {
+  margin: 8px;
+}
+row-table,
+.field {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+row-table::-webkit-scrollbar,
+.field::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+  background: repeating-conic-gradient(#fff 0 25%, var(--face) 0 50%) 0 0 / 2px 2px;
+}
+row-table::-webkit-scrollbar-thumb,
+.field::-webkit-scrollbar-thumb {
+  background: var(--face);
+  box-shadow: var(--raised);
 }
 article {
+  position: relative;
+  display: flex;
   flex: none;
-  overflow: auto;
-  max-height: 45%;
-  padding: 10px 4px 4px;
-  border-top: var(--ui-stroke);
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--ui-muted) transparent;
+  flex-direction: column;
+  max-height: 46%;
+  padding: 8px;
+  box-shadow: inset 0 0 0 1px #808080, inset 2px 2px #fff, 1px 1px #fff;
 }
-article header {
-  align-items: flex-start;
+article copy-value {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+  min-height: 26px;
+  align-items: center;
+  margin: 0;
+  padding-inline-end: 36px;
+}
+dl div {
+  display: flex;
+  gap: 6px;
+}
+dd {
+  margin: 0;
 }
 h3 {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 650;
-  overflow-wrap: anywhere;
+  margin: 4px 0 2px;
+  font: inherit;
 }
-article p {
-  margin: 4px 0 0;
-  font-size: var(--ui-detail);
+.field {
+  overflow: auto;
+  min-height: 44px;
+  padding: 5px 7px;
+  background: #fff;
+  box-shadow: var(--pressed);
+}
+.field p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 pre {
-  margin: 10px 0 0;
-  font: var(--ui-detail) / 1.5 ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  margin: 6px 0 0;
+  font: 12px/1.35 'Courier New', 'Liberation Mono', monospace;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+footer {
+  flex: none;
+}
+footer span {
+  display: block;
+  padding: 3px 6px;
+  box-shadow: var(--groove);
+  font-variant-numeric: tabular-nums;
 }
 /* On a phone the search takes a row of its own. */
 @container (width < 560px) {
@@ -125,13 +222,30 @@ pre {
     min-width: 0;
   }
   .levels button {
-    min-width: 40px;
-    padding-inline: 6px;
+    min-width: 42px;
+  }
+  dl {
+    gap: 2px 14px;
   }
   /* The mark stands for the level, and the details below name the source. */
   row-table::part(word),
   row-table::part(source),
   row-table::part(head-source) {
     display: none;
+  }
+}
+/* Room for a finger, with the same edges. */
+@media (pointer: coarse) {
+  button,
+  button:hover,
+  select,
+  search-field {
+    height: 36px;
+  }
+  copy-value {
+    --copy-size: 36px;
+  }
+  row-table::part(cell) {
+    padding-block: 7px;
   }
 }

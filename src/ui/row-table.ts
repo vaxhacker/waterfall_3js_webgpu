@@ -34,7 +34,7 @@ export function sortRows<T extends TableRow>(rows: readonly T[], { value }: Tabl
 /** Any list of records as a table: sorted by a click on a heading, one row
  * selected. It knows nothing about what the rows are. Style a cell from the
  * outside through its part, which is the id of its column. Its heading's part
- * has `head-` in front.
+ * has `head-` in front. `cell` and `head` are all of them. `--row-*` sets the colors.
  *
  * @fires select-row a row's id, clicked or moved to with the keys
  */
@@ -52,7 +52,6 @@ export class RowTable extends LitElement {
   declare down: boolean
   private sorted: readonly TableRow[] = []
   private readonly growing = new GrowingList(this, 60)
-  private following = false
 
   constructor() {
     super()
@@ -66,10 +65,9 @@ export class RowTable extends LitElement {
     const column = this.columns.find(({ id }) => id === this.sort)
     this.sorted = column ? sortRows(this.rows, column, this.down) : this.rows
   }
-  protected override updated() {
-    if (!this.following) return
-    this.following = false
-    this.renderRoot.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+  protected override updated(changed: PropertyValues<this>) {
+    // Also after a click. Whatever opens for the row can leave less room here.
+    if (changed.has('selected')) this.renderRoot.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
   }
   private sortBy({ id, down = false }: TableColumn) {
     this.down = id === this.sort ? !this.down : down
@@ -79,7 +77,6 @@ export class RowTable extends LitElement {
     const next = rowForKey(event, this.sorted, this.selected)
     if (!next) return
     this.growing.reach(this.sorted.indexOf(next))
-    this.following = true
     emit(this, 'select-row', next.id)
     event.preventDefault()
     event.stopPropagation()
@@ -89,13 +86,13 @@ export class RowTable extends LitElement {
     const rows = this.growing.visible(this.sorted)
     const active = rows.some(({ id }) => id === selected)
     return html`<table role="grid" aria-label=${this.label} aria-rowcount=${this.rows.length + 1}>
-        <thead><tr>${columns.map((column) => html`<th scope="col" part=${`head-${column.id}`} ?data-wide=${column.wide}
+        <thead><tr>${columns.map((column) => html`<th scope="col" part=${`head head-${column.id}`} ?data-wide=${column.wide}
           aria-sort=${column.id === this.sort ? (this.down ? 'descending' : 'ascending') : nothing}>
           <button type="button" @click=${() => this.sortBy(column)}>${column.name}</button></th>`)}</tr></thead>
         <tbody tabindex="0" aria-label=${this.label} aria-activedescendant=${active ? `row-${selected}` : nothing} @keydown=${this.keys}>
           ${repeat(rows, ({ id }) => id, (row) => html`<tr id=${`row-${row.id}`} aria-selected=${row.id === selected}
             @click=${() => emit(this, 'select-row', row.id)}>
-            ${columns.map((column) => html`<td part=${column.id} ?data-wide=${column.wide}>${column.cell ? column.cell(row) : column.value(row)}</td>`)}</tr>`)}</tbody>
+            ${columns.map((column) => html`<td part=${`cell ${column.id}`} ?data-wide=${column.wide}>${column.cell ? column.cell(row) : column.value(row)}</td>`)}</tr>`)}</tbody>
       </table>${this.growing.tail()}`
   }
 }

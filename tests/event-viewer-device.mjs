@@ -35,9 +35,9 @@ export async function checkEventViewer(page) {
     await rows.first().click()
     assert.match(await viewer.locator('article pre').innerText(), /Error: Test failure/)
     await page.keyboard.press('ArrowDown')
-    assert.equal(await viewer.locator('article h3').innerText(), 'A console warning')
+    assert.equal(await viewer.locator('article .field p').innerText(), 'A console warning')
     await page.keyboard.press('End')
-    assert.equal(await viewer.locator('article h3').innerText(), 'Opened scene 0')
+    assert.equal(await viewer.locator('article .field p').innerText(), 'Opened scene 0')
     assert.equal(await viewer.locator('tr[aria-selected=true]').evaluate((row) => {
       const table = row.getRootNode().host.getBoundingClientRect(), { top, bottom } = row.getBoundingClientRect()
       return top >= table.top && bottom <= table.bottom + 1
