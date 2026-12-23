@@ -83,6 +83,7 @@ import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
+import { PoppyBed } from './poppy-bed'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -176,9 +177,9 @@ const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.q
 
 function shadowFrame(s: Settings, time: number, miniature: boolean) {
   if (s.space !== 'Gorge' || s.pattern !== 'None') return time
-  const plants = s.foliage && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
+  const plants = (s.foliage || s.poppies) && (s.sway || (s.fanPower && s.fanPulse && s.fanHz))
   const moving = s.skiff || (s.tideWheel && s.tideDrive) || (s.machineRobot && s.machineCycle)
-  if (!plants && !moving) return 0
+  if (!plants && !moving && !(s.poppies && s.poppyNod)) return 0
   return Math.floor(time * plantShadowRate(s, miniature))
 }
 
@@ -337,6 +338,8 @@ export class Renderer {
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
   private treeRoots?: TreeRootDraw
+  /** The poppies on the banks, while a scene grows any. */
+  poppies?: PoppyBed
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -362,6 +365,7 @@ export class Renderer {
   private sunGroup?: GPUBindGroup
   private fanSun?: GPUBindGroup
   private treeSun?: GPUBindGroup
+  private poppySun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   private readonly windowBank = new BankView(false)
@@ -557,7 +561,9 @@ export class Renderer {
       p.warm('scanShadow')
       if (s.foliage && s.hemp > 0 && s.hempForm !== 'Classic fans') p.warm('hempShadow')
       if (hasTreeRoots(s)) p.warm('treeShadow')
+      if (s.poppies > 0) p.warm('poppyShadow')
     }
+    if (s.poppies > 0) p.warm('poppies', shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -853,6 +859,7 @@ export class Renderer {
     this.floor?.destroy()
     this.rockSpray?.destroy()
     this.treeRoots?.destroy()
+    this.poppies?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1263,6 +1270,14 @@ export class Renderer {
     this.treeRoots?.update(s, this.terrain, this.area, this.roots, q && !this.miniature ? 1 : 0,
       !!film || this.assets.finishTrees)
     const treeRoots = this.treeRoots?.active ? this.treeRoots : undefined
+    // Automation can cross zero often, so a mapped bed waits for its return.
+    if (s.poppies > 0) this.poppies ??= new PoppyBed(device, p.poppyFrame)
+    else if (this.poppies && !s.routes.poppies) {
+      this.poppies.destroy()
+      delete this.poppies
+    }
+    this.poppies?.plant(s, this.terrain, this.area)
+    const poppies = this.poppies?.stems.length ? this.poppies : undefined
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photographic(s)
@@ -1869,6 +1884,7 @@ export class Renderer {
         s.vineFruit,
         branches?.revision,
         treeRoots?.revision,
+        poppies?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -1904,7 +1920,7 @@ export class Renderer {
         s.bearing,
         // windSample only displaces foliage. A crosswind animating the
         // fire and spray can't change the depth of the bare landscape.
-        s.foliage ? s.wind : 0,
+        s.foliage || poppies ? s.wind : 0,
         s.sway,
         s.gust,
         s.gustPeriod,
@@ -1983,6 +1999,12 @@ export class Renderer {
         this.treeSun ??= this.group(p.treeShadow.getBindGroupLayout(0), [{ buffer: this.uniforms[0]! }])
         pass.setBindGroup(0, this.treeSun)
         treeRoots.draw(pass, () => p.treeShadow)
+      }
+      if (poppies) {
+        this.poppySun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        pass.setPipeline(p.poppyShadow)
+        pass.setBindGroup(0, this.poppySun)
+        poppies.draw(pass, 'all', false, 1)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2137,6 +2159,10 @@ export class Renderer {
         this.drawBanks(pass, count, density, false, ordinary, hidden)
         this.field.draw(pass, p.scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
+        if (poppies) {
+          pass.setPipeline(p.poppies)
+          poppies.draw(pass, 'all', false, 0)
+        }
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim)
@@ -2203,6 +2229,13 @@ export class Renderer {
       const projected = this.field.project(s, vp, !!i)
       this.field.draw(pass, variant(p.scanned), s.foliage, projected, i ? mirrorScans : 'all')
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
+      if (poppies) {
+        const finest = this.miniature ? 1 : i ? q : q ? 3 : 2
+        const pixels = (i ? rt.mirror.height : fullHeight) / (2 * Math.tan((camera.camera.fov * Math.PI) / 360))
+        poppies.aim(i ? 'mirror' : 'camera', s, vp, camera.camera.position, pixels * [.6, 1, 1.4][q]!, finest)
+        pass.setPipeline(variant(p.poppies))
+        poppies.draw(pass, i ? 'mirror' : 'camera', s.poppyDew > 0)
+      }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))

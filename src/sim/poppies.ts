@@ -8,6 +8,15 @@ export const poppyKinds = [
 export const poppyChoices = { poppyKind: 'Lilac' as PoppyKind, poppyOther: 'Corn poppy' as PoppyKind }
 export type PoppyKind = (typeof poppyKinds)[number]
 
+/** Where the life of a poppy turns, in the units of Bloom stage. The shader
+ * folds, opens and dries its parts around the same numbers. */
+export const poppyLife = { opens: 24, falls: 58, bare: 68, dry: 92 } as const
+
+/** The stage of one stem. `ahead` runs from -1 to 1 through a mixed bank. */
+export function stemStage(s: { poppyStage: number; poppyAges: number }, ahead: number) {
+  return Math.min(100, Math.max(2, s.poppyStage + 0.85 * s.poppyAges * ahead))
+}
+
 /** Poppies start at zero, so every scene keeps its present banks until they are raised. */
 export const poppies = defineDials({
   poppies: [0, 'Poppies', 0, 100, 1, '%',
