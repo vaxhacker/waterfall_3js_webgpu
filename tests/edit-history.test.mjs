@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
+
+const { outputFiles } = await build({
+  plugins: [litStyles],
+  stdin: {
+    contents: `
+      export { EditHistory, difference, opens } from './src/sim/edit-history'
+      export { applyPatch } from './src/sim/recipe'
+      export { controls, defaults, preset, presets } from './src/sim/settings'
+      export { macroKeys } from './src/sim/macro-dials'
+      export { choices } from './src/ui/catalog'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.webp': 'dataurl' },
+  platform: 'node',
+  bundle: true,
+  format: 'esm',
+  write: false,
+  target: 'es2022',
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { EditHistory, applyPatch, preset } = m
+const matches = (a, b, message) => assert.deepEqual(m.difference(a, b).after, {}, message)
+const start = (index = 0, limit) => {
+  const now = preset(index)
+  return { history: new EditHistory(index, now, 0, limit), now }
+}
+
+test('undo and redo follow the edits, and going back deletes nothing', () => {
+  const { history, now } = start()
+  const { line } = history
+  const states = [now]
+  for (const flow of [3, 5, 7]) {
+    states.push(applyPatch(states.at(-1), { flow }))
+    history.edit(line, states.at(-1))
+  }
+  assert.equal(history.back(), 2)
+  assert.equal(history.ahead(), undefined)
+  for (const id of [2, 1]) {
+    history.go(line, id, states[id])
+    matches(history.state(id, now), states[id])
+  }
+  assert.equal(history.ahead(), 2, 'Redo goes one step')
+  const other = applyPatch(states[1], { mist: 77 })
+  history.edit(line, other)
+  assert.deepEqual(history.trail(line.at), [4, 1, 0])
+  assert.equal(history.size, 4, 'the steps left behind are kept')
+  matches(history.state(3, now), states[3])
+  // Standing on the version left behind makes Redo follow that one.
+  history.go(line, 2, states[2])
+  assert.equal(history.ahead(), 3)
+  history.go(line, 1, states[1])
+  assert.equal(history.ahead(), 2)
+  history.go(line, 4, other)
+  history.go(line, 1, states[1])
+  assert.equal(history.ahead(), 4, 'Redo returns to the version last followed')
+})
+test('opening a scene is a step, and undo brings back the edits of the scene before', () => {
+  const { history, now } = start(4)
+  const { line } = history
+  const edited = applyPatch(now, { flow: 11, theme: 'Polar' })
+  history.edit(line, edited)
+  history.open(line, 9, preset(9), 'open')
+  assert.deepEqual([line.visit.index, history.back()], [9, 1])
+  assert.deepEqual(line.visit.loaded, {}, 'a library scene is stored by its name alone')
+  matches(history.state(1, now), edited)
+  history.go(line, 1, edited)
+  assert.equal(line.visit.index, 4)
+  matches(history.loaded(line.visit, now), preset(4))
+  // Browsing is one step, however many scenes go by.
+  for (const index of [5, 6, 7]) history.open(line, index, preset(index), 'browse')
+  assert.equal(history.size, 3)
+  assert.equal(history.back(), 1)
+  matches(history.state(line.at, now), preset(7))
+})
+test('edits that belong together join, and one that ends where it began leaves nothing', () => {
+  const { history, now } = start()
+  const { line } = history
+  const at = (flow) => applyPatch(now, { flow })
+  for (const flow of [1, 2, 3]) history.edit(line, at(flow), { join: true })
+  assert.equal(history.size, 1)
+  assert.deepEqual(history.step(1).after, { flow: 3 })
+  assert.equal(history.step(1).before.flow, now.flow)
+  history.edit(line, { ...line.seen, mist: 88 }, { join: true })
+  assert.equal(history.size, 2, 'another setting is another step')
+  history.go(line, 1, at(3))
+  history.edit(line, at(4), { join: true })
+  assert.equal(history.size, 3, 'an edit after going back starts a version')
+  history.edit(line, at(3), { join: true })
+  assert.deepEqual([history.size, line.at], [2, 1])
+})
+test('the display and the clock of the oscillators are not edits', () => {
+  const { history, now } = start()
+  history.edit(history.line, { ...now, quality: 'Low', size: '4K', hdr: true, lfoClock: { ...now.lfoClock, time: 9 } })
+  assert.equal(history.size, 0)
+  const louder = { ...now, audioLevel: now.audioLevel + 5 }
+  history.edit(history.line, louder, { skip: 'audioLevel' })
+  assert.equal(history.size, 0)
+  assert.equal(history.state(0, { ...now, quality: 'Low' }).quality, 'Low', 'an old state keeps the display in use')
+})
+test('a macro is one step with everything it moved, under its own name', () => {
+  const { history, now } = start()
+  const [key] = m.macroKeys
+  const next = applyPatch(now, { [key]: now[key] > 50 ? 5 : 95 })
+  history.edit(history.line, next)
+  const step = history.step(1)
+  assert.ok(Object.keys(step.after).length > 1)
+  assert.ok(step.macro)
+  matches(history.state(0, now), now)
+  matches(history.state(1, now), next)
+})
+test('both sides of a mix have their own undo', () => {
+  const { history, now } = start()
+  const a = history.line
+  const edited = applyPatch(now, { flow: 9 })
+  history.edit(a, edited)
+  const b = history.fork(a, 12, preset(12))
+  assert.equal(history.back(b), undefined, 'undo stays on its side')
+  history.edit(b, applyPatch(preset(12), { mist: 60 }))
+  const again = applyPatch(edited, { flow: 10 })
+  history.edit(a, again, { join: true })
+  assert.deepEqual([history.back(b), history.back(a)], [2, 1], 'a step the other side starts from never changes')
+  matches(history.state(b.at, now), applyPatch(preset(12), { mist: 60 }))
+  matches(history.state(a.at, now), again)
+})
+
+/** A small generator, so a failure can be run again. */
+function random(seed) {
+  let s = seed
+  return () => {
+    s = (s + 0x6d2b79f5) | 0
+    let t = Math.imul(s ^ (s >>> 15), 1 | s)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+for (const [seed, limit] of [[5, 40], [77, 5000], [901, 90], [31337, 20]])
+  test(`every state can be rebuilt after random work (seed ${seed}, limit ${limit})`, () => {
+    const next = random(seed)
+    const pick = (list) => list[Math.floor(next() * list.length)]
+    const sliders = Object.keys(m.controls)
+    let { history, now } = start(0, limit)
+    const { line } = history
+    const copies = new Map([[0, now]])
+    const travel = (id) => {
+      if (id === undefined) return
+      now = history.state(id, now)
+      matches(copies.get(id), now, `step ${id}`)
+      history.go(line, id, now)
+    }
+    for (let i = 0; i < 350; i++) {
+      const roll = next()
+      if (roll < 0.5) {
+        const key = roll < 0.1 ? pick(m.macroKeys) : pick(sliders)
+        const [, low, high] = m.controls[key]
+        now = applyPatch(now, roll > 0.44 ? { theme: pick(m.choices.theme[1]) } : { [key]: low + (high - low) * next() })
+        history.edit(line, now, { join: roll < 0.2 })
+      } else if (roll < 0.58) {
+        const index = Math.floor(next() * m.presets.length)
+        now = preset(index, now)
+        if (roll > 0.55) now = applyPatch(now, { flow: 24 * next() })
+        history.open(line, index, now, roll > 0.55 ? 'shuffle' : pick(['open', 'browse']))
+      } else if (roll < 0.76) travel(history.back())
+      else if (roll < 0.82) travel(history.ahead())
+      else travel(pick([0, ...[...history.children().values()].flat().map(({ id }) => id)]))
+      copies.set(line.at, now)
+      matches(history.state(line.at, now), now)
+      assert.ok(history.size <= limit + 1)
+      assert.ok(history.trail(line.tip).includes(line.at))
+    }
+    const kept = [...history.children().values()].flat()
+    for (const { id, parent } of kept) {
+      assert.ok(!parent || history.step(parent), 'no step lost the one it was made from')
+      matches(copies.get(id), history.state(id, now), `step ${id} at the end`)
+    }
+  })
