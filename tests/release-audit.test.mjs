@@ -298,6 +298,24 @@ test('frozen orbit persists on the active A/B camera when the fader moves', () =
   assert.equal(lab.crossfader.frame().settings.path, 'Manual')
 })
 
+test('a trackpad pinch zooms as far as the fingers spread', () => {
+  const zoom = (ctrlKey, deltas) => {
+    const { lab } = controller()
+    const { radius } = lab.camera
+    for (const deltaY of deltas) lab.wheel({ ctrlKey, deltaY, preventDefault() {} })
+    for (let i = 0; i < 180; i++) lab.camera.advance(1 / 60, lab.settings, new Set())
+    return radius / lab.camera.radius
+  }
+  // Browsers report a pinch as Ctrl and wheel steps that add up to 100 ln(scale).
+  const spread = (scale) => zoom(true, Array(20).fill((-100 * Math.log(scale)) / 20))
+  for (const scale of [2, 1.25, 0.8, 0.5]) {
+    const zoomed = spread(scale)
+    assert.ok(Math.abs(zoomed / scale - 1) < 0.01, `fingers ${scale}x apart zoom ${zoomed.toFixed(2)}x`)
+  }
+  // One notch is 100 or 120, depending on the system.
+  for (const notch of [-100, -120, 120]) assert.equal(zoom(true, [notch]), zoom(false, [notch]), 'Ctrl and a mouse wheel')
+})
+
 test('a rejected lens throw cannot take credit for an earlier automatic stone', () => {
   const { lab } = controller()
   const eye = lab.camera.camera.position
