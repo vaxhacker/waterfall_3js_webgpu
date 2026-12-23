@@ -15,7 +15,7 @@ th {
   z-index: 1;
   top: 0;
   padding: 0;
-  background: var(--sheet-head, #10201f);
+  background: color-mix(in srgb, var(--aqua) 10%, #0e0e0e);
   border-bottom: var(--ui-stroke);
   border-inline-end: var(--rule);
   text-align: start;

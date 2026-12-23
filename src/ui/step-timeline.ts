@@ -5,7 +5,7 @@ import { foundation } from './foundation'
 import { clockTime } from './step-list'
 import { sceneName, stepWords } from './step-words'
 import styles from './styles/step-timeline.css'
-import { timeline, type Timeline } from './timeline-layout'
+import { timeline, type Timeline, type TimelineDot } from './timeline-layout'
 
 const top = 27, gap = 16
 
@@ -69,12 +69,17 @@ export class StepTimeline extends LitElement {
     const now = dots.find(({ id }) => id === at)
     // Long sessions scroll. Every step keeps enough room to be hit.
     const stretch = Math.max(1, dots.length / 80)
-    let labeled = -1
-    const times = dots.filter(({ x }) => {
-      if (labeled >= 0 && x - labeled < 0.13 / stretch) return false
-      labeled = x
-      return true
-    })
+    const spaced = (list: readonly TimelineDot[], room: number) => {
+      let last = -1
+      return list.filter(({ x }) => {
+        if (last >= 0 && x - last < room / stretch) return false
+        last = x
+        return true
+      })
+    }
+    const times = spaced(dots, 0.13)
+    // A phone has room for fewer. The style leaves out the rest.
+    const few = new Set(spaced(times, 0.32))
     const name = (id: number) => {
       const step = history.step(id)
       if (!step) return `${sceneName(history.root)}, session began`
@@ -83,7 +88,8 @@ export class StepTimeline extends LitElement {
     }
     return html`<div><svg role="img" aria-label=${`Timeline of ${dots.length - 1} steps`} height=${down(lanes - 1) + 13}
         style=${`width: ${(stretch * 100).toFixed(1)}%`} @pointerdown=${this.pick} @pointermove=${this.pick} @dblclick=${this.choose}>
-      ${times.map(({ x, at }) => svg`<text x=${across(x)} y="10" text-anchor=${x < 0.03 ? 'start' : x > 0.95 ? 'end' : 'middle'}>${clockTime(at)}</text>`)}
+      ${times.map((dot) => svg`<text ?data-extra=${!few.has(dot)} x=${across(dot.x)} y="10"
+        text-anchor=${dot.x < 0.03 ? 'start' : dot.x > 0.95 ? 'end' : 'middle'}>${clockTime(dot.at)}</text>`)}
       ${dots.map(({ id, x, lane, from }) => from ? svg`<g data-state=${state(id)}>
         ${from.lane === lane ? nothing : svg`<line x1=${across(from.x)} x2=${across(from.x)} y1=${down(from.lane)} y2=${down(lane)}></line>`}
         <line x1=${across(from.x)} x2=${across(x)} y1=${down(lane)} y2=${down(lane)}></line></g>` : nothing)}
