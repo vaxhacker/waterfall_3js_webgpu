@@ -8,6 +8,7 @@ import { checkEqPanel } from './eq-panel.mjs'
 import { checkProbeHold } from './probe-listen.mjs'
 import { checkColorConsole } from './color-browser.mjs'
 import { exerciseMacros } from './scene-macros.mjs'
+import { checkMacroLooks } from './macro-looks.mjs'
 import { checkParameterHints } from './parameter-hints.mjs'
 import { litStyles } from '../build/styles.mjs'
 import { chromium } from 'playwright-core'
@@ -98,6 +99,9 @@ const { outputFiles } = await build({
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
+   import {schemes} from './src/sim/macro-schemes'
+   import {macros} from './src/sim/macros'
+   Object.assign(window.model,{schemes,macros})
    const inspector=document.querySelector('flow-inspector')
    inspector.settings={...defaults}
    inspector.time=1
@@ -407,6 +411,7 @@ try {
   await (await import('./pressure-panel.mjs')).checkFlightPressure(page)
   await checkParameterHints(page, inspector)
   await exerciseMacros(inspector)
+  await checkMacroLooks(page)
   await checkProbeHold(page)
   await (await import('./probe-browser.mjs')).checkProbeControls(page)
   await checkColorConsole(page)
@@ -1599,7 +1604,8 @@ try {
   await slides.getByRole('button', { name: '+ Current settings', exact: true }).click()
   await slides.evaluate((el) => el.addEventListener('play-tour-at', (e) => (window.played = e.detail.tour)))
   await slides.getByRole('button', { name: 'Play tour', exact: true }).click()
-  const tour = await page.evaluate(() => window.played)
+  // As a file holds it: a scene that picks its own panel look leaves that out.
+  const tour = JSON.parse(await page.evaluate(() => JSON.stringify(window.played)))
   assert.equal(tour.cues[0].scene, 'Black Mass')
   assert.equal(tour.cues[0].hold, 2.5)
   const first = tour.cues[0]

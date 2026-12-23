@@ -124,7 +124,8 @@ test('saving a captured scene keeps unrelated, legacy and unreadable entries int
   const initial = JSON.stringify([legacy, null, future, example])
   const saved = saveTour(initial, tour)
   assert.equal(JSON.parse(saved)[0].format, 2)
-  assert.deepEqual(JSON.parse(saved).slice(1), [legacy, null, future])
+  // Unset settings are not written, so compare with what was stored.
+  assert.deepEqual(JSON.parse(saved).slice(1), JSON.parse(initial).slice(0, 3))
   const { tours: loaded, unavailable } = tourShelf(saved)
   assert.deepEqual(unavailable, [null, future])
   assert.equal(loaded.length, 2)
@@ -142,7 +143,7 @@ test('saving a captured scene keeps unrelated, legacy and unreadable entries int
     { ...shots[0], patch: { $mix: 1, routes: { unknown: 1 } } },
     { ...shots[0], settings },
   ].map(shot => ({ name: tour.name, loop: false, format: 2, shots: [shot] }))
-  assert.deepEqual(tourShelf(JSON.stringify(invalid)), { tours: [], unavailable: invalid })
+  assert.deepEqual(tourShelf(JSON.stringify(invalid)), { tours: [], unavailable: JSON.parse(JSON.stringify(invalid)) })
 })
 
 test('manual presentation holds animated scenes and plays the programmed exit on advance', () => {

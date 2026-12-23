@@ -1,0 +1,65 @@
+/* A corner of the panel at its natural size, drawn smaller. Set --scale and
+   the size of the picture follows. */
+:host {
+  --scale: .58;
+  --wide: 264px;
+  --high: 150px;
+  position: relative;
+  display: block;
+  flex: none;
+  width: calc(var(--wide) * var(--scale));
+  height: calc(var(--high) * var(--scale));
+  overflow: hidden;
+  border-radius: 4px;
+  /* The plain surface is the window's own, so it needs an edge to be seen. */
+  outline: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  outline-offset: -1px;
+  pointer-events: none;
+  contain: strict;
+}
+:host([only]) { --scale: .5; --wide: 132px; --high: 84px; }
+:host([only='label']) { --scale: .8; --wide: 122px; --high: 34px; }
+panel-surface {
+  display: grid;
+  grid-template: 22px minmax(0, 1fr) / 1fr 1fr;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--wide);
+  height: var(--high);
+  transform: scale(var(--scale));
+  transform-origin: 0 0;
+}
+panel-surface[bare] { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+/* The strip along the top, as the window has. */
+hr {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  background: var(--panel-deck, var(--panel-rail, #ffffff14));
+  box-shadow: 0 1px 0 var(--panel-cut, #0004), 0 2px 0 var(--panel-lip, #0000);
+}
+div { display: grid; justify-items: center; gap: 5px; }
+/* A name of two lines leaves its knob in line with the other. */
+div:has(control-face) { align-self: end; padding-bottom: 14px; }
+b {
+  max-width: 124px;
+  font: 500 13px/18px var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
+}
+b:is(.Print, .Engraved) { padding: 3px 0 2px; font: 700 10.5px/13px var(--panel-type, inherit); letter-spacing: .025em; text-transform: uppercase; }
+b.Engraved { text-shadow: 0 1px 0 var(--panel-cut-light, #0000); }
+/* The plain slider. */
+i {
+  width: 108px;
+  height: 14px;
+  background:
+    radial-gradient(circle at 50%, currentColor 6px, #0000 6.6px) calc(var(--at) * (100% + 14px) - 7px) 0 / 14px 14px no-repeat,
+    linear-gradient(90deg, currentColor calc(var(--at) * 100%), color-mix(in srgb, currentColor 34%, transparent) 0) 0 50% / 100% 3px no-repeat;
+}
+@media (forced-colors: active) {
+  :host { display: none; }
+}

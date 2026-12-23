@@ -1575,7 +1575,7 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
       screen.name,
     )
   for (const [k, v] of Object.entries(defaults))
-    if (typeof v !== 'object') assert.equal(searchSettings(k).includes(k), !legacyColorKey(k), 'Search visibility ' + k)
+    if (typeof v !== 'object' && v !== undefined) assert.equal(searchSettings(k).includes(k), !legacyColorKey(k), 'Search visibility ' + k)
   for (const [name, target] of catalogue()) {
     let state = defaults
     // Set fader positions with the slots empty before assigning children.
