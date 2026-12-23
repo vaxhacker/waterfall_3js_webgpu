@@ -12,6 +12,7 @@ export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
+import { HeldValue } from './held-value'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle } from '../sim/macro-look'
 import { isKnob } from './control-face'
@@ -52,6 +53,7 @@ export class FlowSlider extends ParameterRoutes {
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
   private drag?: RotaryDrag
+  private readonly hand = new HeldValue(this)
 
   private sliderHint() {
     if (!this.sources || !isMacro(this.param)) return advice[this.param]
@@ -62,6 +64,11 @@ export class FlowSlider extends ParameterRoutes {
     return `${summary} In Macros (K), use the sliders button beside this fader to edit assignments.`
   }
   static override styles = [...super.styles, rotaryStyles, dressedStyles]
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    // A hold belongs to one setting of one scene. Each scene has its own routes.
+    if (changed.has('param') || (changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes)) this.hand.end()
+  }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
     if (!changed.has('dress')) return
@@ -74,7 +81,7 @@ export class FlowSlider extends ParameterRoutes {
   protected override render() {
     const [name, min, max, step, unit] = controls[this.param]
     const label = this.label ?? name
-    const value = this.value
+    const value = this.hand.value ?? this.value
     const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
     const digits = String(step).split('.')[1]?.length ?? 0
@@ -82,7 +89,9 @@ export class FlowSlider extends ParameterRoutes {
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
       const raw = log ? min * (max / min) ** (x / 1000) : x
-      emit(this, 'tune', { [this.param]: Number(raw.toFixed(digits)) })
+      const next = Number(raw.toFixed(digits))
+      this.hand.move(next)
+      emit(this, 'tune', { [this.param]: next })
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
@@ -98,6 +107,8 @@ export class FlowSlider extends ParameterRoutes {
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
+      this.hand.press(e, value)
+      if (!turning) return
       this.drag ??= new RotaryDrag()
       this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
     }
@@ -119,7 +130,9 @@ export class FlowSlider extends ParameterRoutes {
         aria-description=${this.idleHint ?? hint}
         style="--fill:${pct * 100}%"
         @input=${set}
-        @pointerdown=${turning ? start : nothing}
+        @pointerdown=${start}
+        @keydown=${(e: KeyboardEvent) => this.hand.key(e, value)}
+        @blur=${this.hand.end}
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
         @wheel=${drawn ? wheel : nothing}
