@@ -41,6 +41,7 @@ socket-row {
   --accent: #edcc91;
   --ink: #f9e9ce;
   --amount-room: 136;
+  --amount-reach: 170px;
 }
 .switches { flex: 1; display: flex; align-items: center; }
 .switches brass-switch { flex: 1; }
@@ -76,6 +77,7 @@ preset-strip {
   nav button { padding: 0 8px; }
   .source { padding: 0 2px; }
   .source svg:first-child, .nudge span { display: none; }
+  socket-row { --amount-reach: 60px; }
 }
 
 :host([phone]) { --regulator-height: 54px; --regulator-size: 12px; --plan-height: 69px; --row-size: 44px; --row-inset: 5px; --regulator-target: 44px; }
@@ -88,7 +90,7 @@ preset-strip {
 :host([phone]) .chart > div { gap: 4px; }
 :host([phone]) .chart brass-regulator { --regulator-target: 44px; }
 :host([phone]) .nudge span { display: none; }
-:host([phone]) socket-row { flex: 1; --socket-size: 36px; }
+:host([phone]) socket-row { flex: 1; --socket-size: 36px; --amount-reach: 80px; }
 :host([phone]) .status { min-height: 33px; margin: 0; padding: 0 4px; }
 :host([phone]) preset-strip { --print-width: 92px; font-size: 12px; }
 :host([phone]) .index { padding: 0; }
