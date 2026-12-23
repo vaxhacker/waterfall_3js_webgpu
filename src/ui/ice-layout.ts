@@ -1,5 +1,6 @@
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { clamp, mix } from './ice-brush'
+import type { IcicleKey } from './ice-forms'
 
 interface Point { x: number; y: number }
 /** A round control turns. A lever travels up from `from` to `to`, or to the
@@ -83,6 +84,19 @@ export function ticketsOf(at: Falls, s: Settings) {
     icicles: phone ? { x: Math.min(stem.x - 15, radius - 142), y: tip + 52 > height ? tip - 36 : tip + 34 } : { x: beside, y: inside(tip) },
     iceRidge: { x: radius, y: inside(belly.y - (phone ? 33 : 40)) },
   }
+}
+/** The box around a setting's name, control and value, for a jump to ring. */
+export function boundsOf({ falls: at, glass, rail, margin, phone, parts }: Chest, key: IcicleKey, s: Settings) {
+  const box = (left: number, top: number, right: number, bottom: number) => ({ x: left, y: top, width: right - left, height: bottom - top })
+  if (key === 'freeze') return box(margin + 2, rail.y - 20, rail.to + 8, rail.y + (phone ? 23 : 18))
+  if (key === 'icicles' || key === 'iceRidge') {
+    const { x, y } = ticketsOf(at, s)[key], [w, h] = phone ? [72, 16] : [84, 19]
+    return box(glass.x + x - w, glass.y + y - h, glass.x + x + w, glass.y + y + h)
+  }
+  const part = parts[key], { name, value } = part
+  if (part.kind === 'slide') return box(name.x - 4, name.y - 14, value.x + 33, part.y + 14)
+  const half = part.kind === 'thermometer' ? Math.max(part.r + 2, 50) : 37
+  return box(part.x - half, name.y - (key === 'translucency' && !phone ? 25 : 14), part.x + half, Math.max(value.y + 11, 'r' in part ? part.y + part.r : 0))
 }
 export const tipOf = ({ stem }: Falls, s: Settings) => mix(stem.from, stem.to, fraction('icicles', s.icicles))
 export const halfOf = ({ belly }: Falls, s: Settings) => mix(belly.from, belly.to, fraction('iceRidge', s.iceRidge))

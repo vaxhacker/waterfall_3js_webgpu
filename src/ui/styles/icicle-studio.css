@@ -147,6 +147,8 @@ flow-slider::part(value) {
 .ticket flow-slider::part(value) { background: none; border-radius: 0; box-shadow: inset 0 0 0 2px var(--cream), inset 0 0 0 3px #785a2866; }
 .ticket { --aqua: var(--navy); --value-size: 17px; --value-pad: 7px 3px; }
 
+[data-ring] { position: absolute; }
+
 /* A pilot light on a control that an LFO or the sidechain moves. */
 .lamp {
   position: absolute;

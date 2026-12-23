@@ -4,7 +4,7 @@ import { sliderLabel } from './catalog'
 import { emit, SettingsPanel } from './fields'
 import './ice-face'
 import { iceChanged, iceReason, type IcicleKey } from './ice-forms'
-import { chest, fraction, halfOf, type PanelKey, panelKeys, ticketsOf, tipOf } from './ice-layout'
+import { boundsOf, chest, fraction, halfOf, type PanelKey, panelKeys, ticketsOf, tipOf } from './ice-layout'
 import './maker-mark'
 import './reference/drag-handle'
 import styles from './styles/icicle-studio.css'
@@ -75,9 +75,11 @@ export class IcicleStudio extends SettingsPanel {
    * name and its value; the numbers come from the layout. */
   private spot(key: IcicleKey, kind: string, place: Record<string, number>) {
     const style = Object.entries(place).map(([name, value]) => `--${name}:${value.toFixed(1)}px`).join(';')
+    const ring = boundsOf(this.layout, key, this.settings)
     return html`<div class=${`spot ${kind}`} data-key=${key} style=${style}>
       <flow-slider .param=${key} .label=${sliderLabel(key)} .rotary=${kind === 'knob' || kind === 'thermometer'} .compact=${true} .direct=${true}
         .mask=${0} .value=${this.settings[key]}></flow-slider>
+      <i data-ring style=${`left:${ring.x}px;top:${ring.y}px;width:${ring.width}px;height:${ring.height}px`}></i>
       ${this.settings.routes[key] ? html`<i class="lamp" title="Mapped"></i>` : nothing}
     </div>`
   }

@@ -167,10 +167,27 @@ export async function checkIcicle(page) {
         })).map(dial => dial.param)
       }), [], `${icicles} ${iceRidge}`)
     }
-    for (const key of await page.evaluate(() => window.model.instruments.icicle.keys))
-      assert.ok(await view.locator('icicle-studio').evaluate((el, key) => window.model.revealSetting(el, key), key), key)
+    // A jump from Explorer rings one control, with its name and value inside.
+    for (const width of [360, 640]) {
+      await page.setViewportSize({ width: width + 60, height: 860 })
+      await view.evaluate((el, width) => { el.style.width = `${width}px` }, width)
+      await page.waitForTimeout(200)
+      for (const key of await page.evaluate(() => window.model.instruments.icicle.keys)) {
+        assert.equal(await view.locator('icicle-studio').evaluate((el, key) => window.model.revealSetting(el, key), key), true, key)
+        const outside = await view.locator(`icicle-studio .spot[data-key=${key}]`).evaluate(spot => {
+          const slider = spot.querySelector('flow-slider').shadowRoot, ring = document.querySelector('setting-spotlight').getBoundingClientRect()
+          return { tall: ring.height, out: ['label', 'precise-value'].filter(part => {
+            const box = slider.querySelector(part).getBoundingClientRect()
+            return box.left < ring.left || box.right > ring.right || box.top < ring.top || box.bottom > ring.bottom
+          }) }
+        })
+        assert.deepEqual(outside.out, [], `${key} at ${width}`)
+        assert.ok(outside.tall < 220, `${key} at ${width}: ${outside.tall}`)
+      }
+    }
   } finally {
     await view.evaluate(el => el.remove())
+    await page.evaluate(() => document.querySelector('setting-spotlight')?.remove())
     if (viewport) await page.setViewportSize(viewport)
   }
 }
