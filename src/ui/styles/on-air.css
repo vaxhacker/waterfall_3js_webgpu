@@ -55,3 +55,5 @@ dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stop, .stop:enabled:hover { background: #c62217; color: white; }
 .private { padding-top: 10px; border-top: 1px solid var(--desk-line, #ffffff30); }
 @container on-air (width < 640px) { form { grid-template-columns: minmax(0, 1fr); } }
+
+.secret { -webkit-text-security: disc; }

@@ -138,7 +138,7 @@ async function withoutVideo() {
     fake.broadcast.addEventListener('change', () => { if (fake.broadcast.onAir) fake.lit++ })
     fake.broadcast.addEventListener('failed', e => fake.failures.push(e.detail))
   })
-  await app.locator('input[type=password]').fill('live_good')
+  await app.locator('input[name=key]').fill('live_good')
   await app.getByRole('button', { name: 'Stream', exact: true }).click()
   await page.waitForFunction(() => fake.broadcast.state === 'live')
   assert.match(await app.getByRole('status').textContent(), /Waiting for the video/)
@@ -151,6 +151,36 @@ async function withoutVideo() {
   await page.locator('on-air-light button').click()
   assert.equal(await light.count(), 0)
   console.log('ON AIR · connected without video is reported and stopped')
+
+  // Lost graphics end the stream instead of leaving its last picture up.
+  await page.evaluate(() => { fake.deaf = false })
+  await app.getByRole('button', { name: 'Stream', exact: true }).click()
+  await page.waitForFunction(() => fake.broadcast.onAir)
+  await page.evaluate(() => fake.broadcast.sceneLost())
+  assert.match(await app.getByRole('status').textContent(), /graphics stopped working/)
+  assert.equal(await light.getAttribute('data-state'), 'failed')
+
+  // A window or a screen never goes out.
+  await page.evaluate(() => {
+    const ask = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getDisplayMedia = async options => {
+      const stream = await ask(options), [track] = stream.getVideoTracks()
+      track.getSettings = () => ({ displaySurface: 'window' })
+      fake.wrong = track
+      return stream
+    }
+    fake.calls.length = 0
+  })
+  await app.getByRole('radio', { name: /With the UI/ }).check()
+  await app.getByRole('button', { name: 'Stream', exact: true }).click()
+  await page.waitForFunction(() => /Choose this tab/.test(fake.broadcast.message))
+  assert.deepEqual(await page.evaluate(() => [fake.calls.length, fake.wrong.readyState, fake.broadcast.state]), [0, 'ended', 'idle'])
+
+  // A start that fails after the window was closed still leaves its mark.
+  await page.evaluate(() => { fake.refuse = 403; fake.broadcast.setView('scene'); document.querySelector('on-air').remove(); void fake.broadcast.start('live_good') })
+  await page.waitForFunction(() => fake.broadcast.failed)
+  assert.equal(await light.getAttribute('data-state'), 'failed')
+  console.log('ON AIR · lost graphics, a shared window and an unseen failure passed')
 }
 
 try {
@@ -170,7 +200,7 @@ try {
 
   // A refused key ends at once with a reason and no retries.
   await page.evaluate(() => { fake.refuse = 403 })
-  await app.locator('input[type=password]').fill('live_bad')
+  await app.locator('input[name=key]').fill('live_bad')
   await stream.click()
   await state('idle')
   assert.match(await app.getByRole('status').textContent(), /refused this stream key/)
@@ -179,7 +209,7 @@ try {
 
   // Trouble on Twitch's side is not the key's fault, so the key is kept.
   await page.evaluate(() => { fake.refuse = 500 })
-  await app.locator('input[type=password]').fill('live_good')
+  await app.locator('input[name=key]').fill('live_good')
   await stream.click()
   await page.waitForFunction(() => /error 500/.test(fake.broadcast.message))
   assert.equal(await page.evaluate(() => fake.broadcast.remembers), true)
@@ -197,7 +227,7 @@ try {
   assert.deepEqual(await page.evaluate(() => [fake.calls, fake.called]), [[undefined], 'http://localhost:8889/live/whip'])
   await app.getByRole('button', { name: 'Stop stream' }).click()
   await app.getByLabel('Send to').selectOption('')
-  await app.locator('input[type=password]').fill('live_good')
+  await app.locator('input[name=key]').fill('live_good')
   console.log('ON AIR · another server passed')
 
   // The scene arrives in its own colors, 16:9, H.264, with silence for sound.
@@ -211,7 +241,7 @@ try {
   assert.deepEqual(await page.evaluate(() => [fake.video.videoWidth, fake.video.videoHeight]), [1280, 720])
   assert.ok(await page.evaluate(() => /H264/.test(fake.offer) && !/VP8|VP9|AV1/.test(fake.offer)))
   assert.equal(await page.evaluate(() => /live_good/.test(document.documentElement.outerHTML + JSON.stringify({ ...localStorage, ...sessionStorage }))), false)
-  assert.equal(await app.locator('input[type=password]').count(), 0)
+  assert.equal(await app.locator('input[name=key]').count(), 0)
   await page.waitForFunction(() => fake.received().then(now => now.packets > 20))
   assert.ok(Math.max(...await page.evaluate(() => fake.levels())) < .01)
   await page.screenshot({ path: '.cache/on-air-live.png' })
