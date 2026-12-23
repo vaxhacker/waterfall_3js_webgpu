@@ -2,16 +2,16 @@ import { Matrix4, PerspectiveCamera, Vector3, WebGPUCoordinateSystem } from 'thr
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { InstrumentDisplay } from './instrument-display'
-import { PoppyBed, poppyStems, type PoppyView, type Stem } from './poppy-bed'
+import { PoppyBed, poppyStems, type Stem } from './poppy-bed'
 import { DEPTH, FLOAT } from './vertex-layouts'
 
 /** What a window asks for with every picture of the poppies. */
 export interface PoppyShot {
   /** One flower of the bank with the scene behind it, or a stem of every age. */
   readonly poppies: 'close' | 'ages'
-  /** The canvas in device pixels, and the room left free at either end.
-   * Nothing is drawn without a size. */
-  size(): { across: number, down: number, inset?: number }
+  /** The canvas in device pixels, how many of them make a CSS pixel, and the
+   * room left free at either end. Nothing is drawn without a size. */
+  size(): { across: number, down: number, density: number, inset: number }
   failed(): void
   /** Provided while attached. A resting scene draws once more. */
   refresh?: () => void
@@ -30,7 +30,7 @@ export interface PoppyFrame {
   layout: GPUBindGroupLayout
   pipeline: GPURenderPipeline
   bed: PoppyBed | undefined
-  /** Draw all that stands behind the flowers. */
+  /** Draw all that stands around the flowers. */
   world(pass: GPURenderPassEncoder, vp: Matrix4): void
   /** Bloom, exposure, grade and film, as the scene has them. */
   print(cmd: GPUCommandEncoder, camera: GPUBuffer, images: Images): void
@@ -38,10 +38,10 @@ export interface PoppyFrame {
 }
 type Images = Record<'color' | 'depth' | 'glow' | 'print', GPUTexture>
 
-// Two samples a pixel each way soften the edges of thin stems and petals.
+// Every CSS pixel has two samples each way, which softens thin stems and petals.
 const shader = (develop: string) => `
 @fragment fn fragment(p:Point)->@location(0) vec4f {
-  let step=.5/vec2f(textureDimensions(picture));
+  let step=.25*fwidth(p.uv);
   var sum=vec3f(0.);
   for(var i=0u;i<4u;i++){
     let c=max(vec3f(0.),textureSampleLevel(picture,linear,p.uv+step*(vec2f(f32(i&1u),f32(i>>1u))*2.-1.),0.).rgb);
@@ -56,7 +56,7 @@ const fastest = 24
 const widest = 2048
 const backdrop = [.0075, .0052, .0085, 1]
 // Where the shaders keep each number that a second picture changes.
-const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, focusAt = 152, irisAt = 153, barsAt = 154, blendAt = 299
+const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, focusAt = 152, barsAt = 154, blendAt = 299
 /** The near and far planes of the scene's camera, which its shaders know. */
 const nearest = .07, farthest = 160
 /** How far a young bud hangs below the top of its stem. */
@@ -89,16 +89,16 @@ export class PoppyMonitor {
 
   paint(device: GPUDevice, frame: PoppyFrame, force: boolean) {
     if (this.stopped) return
-    const close = this.shot.poppies === 'close', { across, down, inset = 0 } = this.shot.size()
+    const close = this.shot.poppies === 'close', { across, down, density, inset } = this.shot.size()
     // Nothing moves in the row of ages. It follows its settings, and the light once a second.
     const key = close ? '' : [across, rowKey(frame.s)].join(), still = !close && key === this.rowKey
     this.deferred = (still || !force) && performance.now() - this.last < (still ? 1000 : 1000 / fastest)
     if (this.deferred) return
     try {
       if (!(across > 0 && down > 0)) return
-      const scale = Math.min(1, widest / 2 / Math.max(across, down))
+      const scale = Math.min(2 / density, widest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
-      const images = this.targets(device, 2 * width, 2 * height, frame.format), { color, depth, uniform } = images
+      const images = this.targets(device, width, height, frame.format), { color, depth, uniform } = images
       this.values.set(frame.globals)
       const bed = close ? frame.bed : this.ages(device, frame, across, down, inset, key)
       if (!bed?.stems.length) return
@@ -120,8 +120,8 @@ export class PoppyMonitor {
       values.set(camera.position.toArray(), eyeAt)
       values[detailAt + 1] = frame.mesh
       values[detailAt + 2] = 0
-      values[screenAt] = 2 * width
-      values[screenAt + 1] = 2 * height
+      values[screenAt] = width
+      values[screenAt + 1] = height
       // One whole print, without the bars of a wide film or a scene blending in.
       values.set([1, 1, 0, 0, 1, 1], frame.photo)
       values[barsAt] = 0
@@ -135,17 +135,19 @@ export class PoppyMonitor {
         depthStencilAttachment: { view: depth.createView(), depthLoadOp: 'clear', depthClearValue: 1, depthStoreOp: close ? 'store' : 'discard' },
       })
       const from = farthest / (farthest - nearest) * (1 - nearest / near)
-      pass.setViewport(0, 0, 2 * width, 2 * height, close ? from : 0, 1)
+      pass.setViewport(0, 0, width, height, close ? from : 0, 1)
       pass.setBindGroup(0, this.bound.group)
-      if (close) frame.world(pass, vp)
-      const view: PoppyView = close ? 'camera' : 'all'
-      if (close) bed.aim('camera', frame.s, vp, camera.position, height / Math.tan(camera.fov * Math.PI / 360), 3)
       pass.setPipeline(frame.pipeline)
-      bed.draw(pass, view, frame.s.poppyDew > 0, close ? undefined : 2)
+      if (close) {
+        // The scene aims the same list again before its next frame.
+        bed.aim('camera', frame.s, vp, camera.position, height / 2 / Math.tan(camera.fov * Math.PI / 360), 3)
+        bed.draw(pass, 'camera', frame.s.poppyDew > 0)
+        frame.world(pass, vp)
+      } else bed.draw(pass, 'all', frame.s.poppyDew > 0, 2)
       pass.end()
       if (close) frame.print(cmd, uniform, images)
       device.queue.submit([cmd.finish()])
-      this.display.draw(device, close ? images.print : color, width, height, true)
+      this.display.draw(device, close ? images.print : color, across, down, true)
       this.last = performance.now()
       this.rowKey = key
     } catch (error) {
@@ -177,11 +179,10 @@ export class PoppyMonitor {
     camera.fov = 26
     camera.aspect = aspect
     // What grows between the eye and the flower is cut away.
-    camera.near = .84 * size
+    camera.near = .66 * size
     camera.lookAt(target.x, y - .02, target.z)
     // The lens of the scene, focused on this flower. So close it would melt all the rest.
-    this.values[focusAt] = camera.position.distanceTo(target)
-    this.values[irisAt]! *= .2
+    this.values.set([camera.position.distanceTo(target), .002 * s.aperture], focusAt)
   }
 
   /** Shafts of light start where the sun stands in this picture. */

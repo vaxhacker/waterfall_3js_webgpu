@@ -2154,11 +2154,14 @@ export class Renderer {
       }
     }
     this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mesh: meshSize, bind: bindView, world: (pass, vp) => {
-      pass.setVertexBuffer(0, this.stone)
-      this.drawBanks(pass, count, density, false, ordinary, this.windowBank.project(this.architecture.bounds, s, vp))
       const projected = this.field.project(s, vp, false)
       this.field.draw(pass, p.scanned, s.foliage, projected)
       treeRoots?.draw(pass, () => p.prop(treeRootProp))
+      // Stone costs the most. Shade only what the plants and nearer stones leave open.
+      const hidden = this.windowBank.project(this.architecture.bounds, s, vp)
+      pass.setVertexBuffer(0, this.stone)
+      this.drawBanks(pass, this.counts[0]!, density, true, ordinary, hidden)
+      this.drawBanks(pass, count, density, false, ordinary, hidden)
       pass.setPipeline(p.sky)
       pass.draw(3)
       if (flowing || s.freeze > 0 || s.riverEnabled) drawFalls(pass, ordinary, meshSize, bindings.curtain)

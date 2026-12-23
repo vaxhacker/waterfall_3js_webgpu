@@ -17,7 +17,10 @@ export class PoppyGlass extends SceneGlass {
     const host = this
     return {
       get poppies() { return host.shot },
-      size: () => ({ ...host.size, inset: host.inset * Math.min(2, devicePixelRatio) }),
+      size: () => {
+        const density = Math.min(2, devicePixelRatio)
+        return { ...host.size, density, inset: host.inset * density }
+      },
       failed: () => { host.failed = true },
     }
   }
