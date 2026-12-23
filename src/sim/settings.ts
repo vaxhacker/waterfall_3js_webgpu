@@ -60,7 +60,7 @@ import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, t
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
-import { ingredientDials, lava } from './lava'
+import { ingredientDials, lava, lavaFire } from './lava'
 import { beadShape } from './drop-profile'
 import { saverDefaults, saverControls, saverScenes } from './saver'
 import { moteDefaults, moteControls } from './motes'
@@ -142,6 +142,7 @@ export const motionDefaults = {
   ...night.defaults,
   ...altarDefaults,
   ...lava.defaults,
+  ...lavaFire.defaults,
   ...ingredientDials.defaults,
   ...beadShape.defaults,
   ...terminal.defaults,
@@ -594,6 +595,7 @@ export const controls = {
   ...night.controls,
   ...altarDials.controls,
   ...lava.controls,
+  ...lavaFire.controls,
   ...ingredientDials.controls,
   ...beadShape.controls,
   ...terminal.controls,
@@ -1264,7 +1266,9 @@ export function draftFrame(source: Settings): Settings {
 }
 
 // The scene a frame or a copy was made from, before an LFO, a morph or a
-// device limit changed any of its values.
+// device limit changed any of its values. Boulders and shore life read it to
+// stay put while the water moves. A frame finds its scene by its prototype,
+// so only a full copy has to remember one.
 const authored = new WeakMap<Settings, Settings>()
 export function authoredSettings(s: Settings): Settings {
   for (;;) {

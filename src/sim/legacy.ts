@@ -24,6 +24,7 @@ const retired = new Set([
   'mazeEye',
   'mazeBob',
   'mazeLight',
+  'magmaBlue',
 ])
 export function retiredSetting(key: unknown) {
   return typeof key === 'string' && retired.has(key)

@@ -1,5 +1,5 @@
 import { altarDials } from '../sim/altar'
-import { ingredientDials, lava } from '../sim/lava'
+import { ingredientDials, lava, lavaFire } from '../sim/lava'
 import { beadShape } from '../sim/drop-profile'
 import { suspension } from '../sim/suspended'
 import { lensAdvice } from '../sim/lens'
@@ -127,6 +127,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   altarMark: 'Choose the upright engraving on the front of the stone.',
   altarStone: 'Finish the altar alone. Basalt uses the original scene stone.',
   ...lava.advice,
+  ...lavaFire.advice,
   ...ingredientDials.advice,
   ...beadShape.advice,
   ...terminal.advice,

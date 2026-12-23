@@ -27,7 +27,7 @@ import { floodDefaults } from './flood-memory'
 import { lampDefaults } from './lighting'
 import { opticsDefaults } from './optics'
 import { pourDefaults } from './pour'
-import { ingredientDials, lava } from './lava'
+import { ingredientDials, lava, lavaFire } from './lava'
 import { mixtureDefaults } from './liquid-mix'
 import { nozzle } from './nozzle'
 import { cascadeDefaults } from './cascade'
@@ -212,6 +212,7 @@ export const lockGroups = {
     ...keys(mixtureDefaults),
     ...keys(ingredientDials.defaults),
     ...keys(lava.defaults),
+    ...keys(lavaFire.defaults),
     ...keys(withLiquid('Water')),
     'gravity',
     'fluidity',
@@ -913,6 +914,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(floodDefaults),
   ...keys(headworksDefaults),
   ...keys(placedDefaults),
+  ...keys(lavaFire.defaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',

@@ -18,6 +18,7 @@ import { LoupeMonitor } from './gpu/loupe'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
+import type { PoolFeed, PoolMonitor } from './gpu/pool-monitor'
 import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
@@ -359,6 +360,7 @@ export class Lab {
     this.invalidate()
   }
   readonly readBeamClock = () => this.renderer?.beamClock
+  readonly readSails = () => this.renderer?.sailTurns
   readonly readInk = () => this.renderer?.inkTurns
   private glass?: GlassMonitor
   readonly watchGlass: GlassFeed = (glass) => {
@@ -411,6 +413,24 @@ export class Lab {
       if (this.skyMonitor === screen) delete this.skyMonitor
     }
   }
+  private poolMonitor?: PoolMonitor
+  readonly watchPool: PoolFeed = (screen) => {
+    const repaint = () => {
+      if (!this.disposed && !this.photoOpen) this.renderer?.paintPool(screen, true)
+    }
+    this.poolMonitor = screen
+    const { sim } = this
+    screen.scene = {
+      get time() { return sim.time },
+      get rings() { return sim.rings },
+      wet: (x, z) => (sim.terrain?.at(x, z) ?? -1) < 0,
+      repaint,
+    }
+    repaint()
+    return () => {
+      if (this.poolMonitor === screen) delete this.poolMonitor
+    }
+  }
   // A paused camera can settle between monitor samples. Only an attached
   // display that missed the final pose needs one last presentation texture.
   private get monitorBehind() {
@@ -418,6 +438,9 @@ export class Lab {
     for (const monitor of this.videoMonitors)
       if (!(monitor instanceof LoupeMonitor) && monitor.deferred) return true
     return false
+  }
+  prepareFlood() {
+    if (this.ready && !this.disposed) void this.renderer?.prepareFlood(this.budget.render(this.live))
   }
   prepareZones(key: string) {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
@@ -1108,6 +1131,7 @@ export class Lab {
           for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
+        if (this.poolMonitor && !this.capture && !this.obscured()) renderer.paintPool(this.poolMonitor, refreshMonitors)
         if (logging) {
           sample = {
             atMs: performance.now(),
@@ -1150,6 +1174,7 @@ export class Lab {
         // The sky map survives presentation. Catch up without redrawing
         // the whole stage when only this screen missed the last pose.
         if (this.skyMonitor?.deferred) this.renderer?.paintSky(this.skyMonitor, this.camera, true)
+        if (this.poolMonitor?.deferred) this.renderer?.paintPool(this.poolMonitor, true)
         if (logging) this.stats.suspend()
       }
       if (this.audio.enabled)

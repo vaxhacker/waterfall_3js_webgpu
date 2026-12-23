@@ -1,8 +1,11 @@
 import type { LitElement } from 'lit'
+import { tails } from '../sim/pan-ford-design'
+import type { Parameter, Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import { focusWindow } from './events'
 import type { Field, FlowSlider, FlowSelect } from './fields'
 import { overtaken } from './jump-line'
+import { applies } from './pan-ford-console'
 import { spotlight } from './setting-spotlight'
 
 /** How a jump ended: on the control, or not at all. Words say what stands in
@@ -31,6 +34,12 @@ function wholeControl(found: HTMLElement, field: Field): HTMLElement {
   return whole
 }
 
+/** Why PAN•FORD dims a part of its echo, if it does. */
+function idleEcho(field: Field, s?: Settings) {
+  if (!s || applies(field as Parameter, s)) return
+  return s.audioPanFordTail < .5 ? `Echo type is ${tails[0]}` : `Echo repeat timing is ${s.audioPanFordSync < .5 ? 'Seconds' : 'Beats'}`
+}
+
 /** Follow a setting through a panel's nested Lit controls. This is only
  * used on an explicit jump, never in the render loop. The control gets the
  * keyboard and a ring around it. `option` picks one of a row of radio buttons
@@ -40,8 +49,14 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
   const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | Native | undefined> => {
     await host.updateComplete
+    // A console that shows one page at a time turns to the right one first.
+    const console = host as LitElement & { openSetting?(field: Field): void }
+    if (console.openSetting) {
+      console.openSetting(field)
+      await host.updateComplete
+    }
     if (!host.isConnected || !host.shadowRoot) return
-    for (const slider of host.shadowRoot.querySelectorAll<FlowSlider>('flow-slider')) {
+    for (const slider of host.shadowRoot.querySelectorAll<FlowSlider>('flow-slider, water-fader')) {
       if (slider.param === field) return slider
     }
     for (const list of host.shadowRoot.querySelectorAll<FlowSelect>('flow-select')) {
@@ -102,7 +117,8 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
     slider.shadowRoot?.querySelector<HTMLElement>('button:enabled')
   // Its tooltip would cover the control. It comes back on the next move.
   if (target) focusWindow(target)
-  spotlight(native(slider) ? wholeControl(slider, field) : slider)
-  const idle = 'idleHint' in slider ? slider.idleHint : undefined
+  // A slider spread over a painted face says which part of it is the control.
+  spotlight(native(slider) ? wholeControl(slider, field) : slider.parentElement?.querySelector(':scope > [data-ring]') ?? slider)
+  const idle = 'idleHint' in slider ? slider.idleHint : idleEcho(field, (panel as LitElement & { settings?: Settings }).settings)
   return idle ? `${settingLabel(field)} is idle here · ${idle}.` : true
 }

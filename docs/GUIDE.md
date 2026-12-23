@@ -63,6 +63,8 @@ For a calmer pool under a strong fall, turn down **Surface swell** and **Current
 
 Open [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9). In **Simulation → Fluid → Flood memory**, set **Flood pulse** to zero. Drag **Pool rise** from 0 to 1.40 m. Watch the steps on the left. Lower it again to expose the wet stone. Leave the simulation running so the stone has time to dry. Turn **Pocket retention** up for slower drying in the joints.
 
+Shore life grows on natural rock, not on this scene’s stonework. Open [Havasu Falls](https://thewaterfall.co/#p=1tb1aqt) and turn on **Flood memory** in the same place. Set **Flood pulse** to 60% and turn **Shore life** up. Each time the water drops, it uncovers mussels low on the rock and barnacles above them. Lichen grows higher up, where the flood doesn’t reach.
+
 **High water** holds a steady level. **Drawdown** lowers it without wiping the wet line. **Still pool** switches the feature off. A hard floor collects its own volume of runoff. Switch it off in **Pool & shoreline** to raise the entire pond.
 
 **Simulation → World** holds the [city and palace controls](reviews/FLOOD-22.md). Choose **Flooded city** to place the gauges on another waterfall. Choose **A Wizard’s Palace** for the observatory or the floating felt hat. Set **Wizard hat** to zero to remove only the hat.
@@ -126,9 +128,11 @@ The hosted edition checks for a new release once a minute while visible. A notif
 
 ## Give someone a tour
 
-Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the opening and closing shots. Select [Opening night](https://thewaterfall.co/#t=qniljl) in the list to cue its first scene. The shot stays put while the water flows. Choose **Play tour** to run the sequence, **Present** to advance manually or **Edit tour** to change the shots. Use **← →** to step between scenes. **Esc** leaves presentation view. **Stop tour** keeps the current scene.
+Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the opening and closing shots. Select [Opening night](https://thewaterfall.co/#t=qniljl) in the list to cue its first scene. It flows in from the scene on screen when the menu closes, and stays put while the water flows. Choose **Play tour** to run the sequence, **Present** to advance manually or **Edit tour** to change the shots. Use **← →** to step between scenes. **Esc** leaves presentation view. **Stop tour** keeps the current scene. A tour opened from a link starts with its first scene at once.
 
 **Loop** is on by default for built-in tours. Change it beside **Play tour** or use the repeat icon on the transport. With looping off, playback rests on the last shot. Turning Loop off during a return transition lets that transition finish.
+
+While a tour plays, select another one and choose **Play after this one**. The tour on screen finishes its last scene, even with Loop on, and flows into the next. The line below the toolbar names it. Press × there to cancel, or choose another tour to replace it. **Surprise me** picks one at random and names it when it starts. Then it picks another, until you cancel or choose a tour. Tours marked **Flashes** are left out. Where the morph into a tour would flash, a plain fade takes its place.
 
 [![Choose a tour and preview its first and last shots](studio/tours-1440.webp)](CATALOG.md#tours)
 
@@ -398,11 +402,12 @@ The [Sound into Light tour](https://thewaterfall.co/#t=4rvi) moves through six c
 
 ### Hear a long sound
 
-Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up. **Active** shows sources with level above zero, including rests between phrases. Selected and edited sources stay on the desk until you close Mixer. **All** shows the complete set of 26 sources.
+Start the waterfall, enable sound, then choose an instrument in **Apps**. The source level and its mixer fader both need to be up. **Active** shows sources with level above zero, including rests between phrases. Selected and edited sources stay on the desk until you close Mixer. **All** shows every source.
 
 | Starting point | Gesture | Mixer strip |
 | --- | --- | --- |
 | [2815](audio/2815.md) | Drag along the street to change traffic density. Drag up to push the traffic farther away. | 2815 |
+| [WF-2080](audio/WF-2080.md) | Press **Drone**, **Strings** or **Both**. Press the lit button again to turn it off. | WF-2080 |
 | Strata or Brïn Éo | Choose **Enter → Next bar** with the layer silent, then raise the level. For immediate entry choose **Now**. | Drone or Brïn Éo |
 | [SCRIPTURE](audio/SCRIPTURE.md) | Choose a book and opening phrase. Choose Single to repeat one phrase. Use Once for an entrance, or On cue for a live trigger. | SCRIPTURE |
 | [APOLLO](audio/APOLLO.md) | Choose a reel, then click the overview to seek. Flight plays longer excerpts. Scan moves through shorter conversations. | APOLLO |
@@ -413,6 +418,12 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 The original Flowing water loop stays available. River falls, Mühlgraben, Shore wash and Canopy rain download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
 
 To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
+
+### Play slow bass notes
+
+**Apps → PAN•FORD → Turn on** plays soft, low notes by itself with uneven gaps between them. Press **Solo** to hear only the bass. Choose **Long wait** for fewer, **Standing water** for a sustained drone or **Far bank** for one note with a long tail. **Length of loop** and **Notes per loop** set how often a note comes. The glass shows the loop over the running falls.
+
+See [PAN•FORD](audio/PAN-FORD.md) for every control.
 
 ### Mix the channels
 
@@ -694,6 +705,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | World → Campfire & steam | Choose an open bank, rock shelter or deep cave. Change convection speed, spark drag, coal glow, light, curl and smoke lift. |
 | World → Key light / Fill light / Rim light | Raise power, position each source in three dimensions and aim its beam. Try a low angle across wet stone. Change reflected moonlight, planet light and starlight under **Celestial light**. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
+| Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Try **Prism tide**. Drag the mixture sideways for the B share, up or down for marbling. Raise the side rails to add measured doses C and D. |
 | Apps → Liquid Love | **White Ribbon** uses **Elmer’s Glue**, a pearly, viscous material with long strands. Tune surface tension, viscosity, flow and fluidity independently. |
 | Fluid → Lip & envelope | Set envelope depth to 100% and reduce sustain to create bursts. Adjust lip width, projection and breakup. Use **Spray & droplets** for size, stretch and shape variation. |

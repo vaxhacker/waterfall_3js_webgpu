@@ -12,6 +12,8 @@ import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
+import type { PoolMonitor } from './pool-monitor'
+import { poolViewCode } from './pool-view'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -63,6 +65,7 @@ import { PIT } from '../sim/hearth'
 import {
   textureIds,
   regions,
+  authoredSettings,
   draftFrame,
   weatherTypes,
   beds,
@@ -82,6 +85,7 @@ import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { noStrikes } from '../sim/rock-contact'
+import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
@@ -101,7 +105,7 @@ import { effluentUniforms } from '../sim/effluent'
 import { liminalUniforms } from '../sim/liminal'
 import { resortUniforms } from '../sim/resort'
 import { backwater } from '../sim/headworks'
-import { floodActive, floodLevel } from '../sim/flood-memory'
+import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
 import { palaceUniforms } from '../sim/palace'
 import { machinePresent, machinesUniforms } from '../sim/machines'
 import { sunsUniforms } from '../sim/suns'
@@ -339,6 +343,7 @@ export class Renderer {
   private readonly frameData = new Float32Array(4096)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
+  private fireMap?: FireMap
   private treeRoots?: TreeRootDraw
   private branches?: BranchDraw
   private pond?: PondLayout
@@ -396,6 +401,10 @@ export class Renderer {
   private quality = -1
   private width = 0
   private height = 0
+  private flooded = false
+  // Set once a dry frame is shown. Wet rock then waits for its passes.
+  private dry = false
+  private wetting: Promise<void> | undefined
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -511,6 +520,28 @@ export class Renderer {
   prepareWaterReveal(s: Settings) {
     if (!coverageUniforms(s)[0]) this.hint(s, false, false, 'zones')
   }
+  /** Compile the wet rock before flooding is switched on. */
+  prepareFlood(s: Settings) {
+    const sends = coverageUniforms(s)
+    return this.warmFlood(sends[0] ? !!sends[1] : undefined)
+  }
+  private warmFlood(shaped?: boolean) {
+    return this.p.warmFlood(this.architecture.start < this.architecture.end, !!this.stones?.any, shaped)
+  }
+  // Compiling these passes takes seconds. A live scene keeps its dry rock until
+  // they are ready. A first frame or a photo draws the right rock at once.
+  private wetRock(s: Settings, photo: boolean, shaped?: boolean) {
+    if (!floodActive(s)) {
+      this.dry = true
+      return false
+    }
+    if (!this.dry || photo) return true
+    this.wetting ??= this.warmFlood(shaped).finally(() => {
+      this.dry = false
+      this.wetting = undefined
+    })
+    return false
+  }
   prepareZones(s: Settings, key: string) {
     const layout = coverageForEdit(s, key)
     if (layout) this.hint(s, false, false, layout)
@@ -562,7 +593,12 @@ export class Renderer {
       s.cityBasin || s.citySluice || s.cityTowers || s.cityWorks || s.citySigns || s.cityPipes ||
       s.outfallCount || s.barrelCount || s.resortEnabled || (!s.hallBypass && s.hallBays) || s.maskScale || s.signalTower || s.tideWheel ||
       s.skiff || s.jetty || s.palaceHeight || machinePresent(s)
-    if (built) p.warm('built', shaped)
+    const flooded = floodActive(s)
+    if (flooded) {
+      p.warm('floodRocks', shaped)
+      p.warm('floodScanned', shaped)
+    }
+    if (built) p.warm(flooded ? 'floodBuilt' : 'built', shaped)
     if (s.hardFloor) p.warm('floor', shaped)
     if (!edit && s.shadows) {
       p.warm('shadow')
@@ -595,10 +631,15 @@ export class Renderer {
       p.warm('bubble', shaped)
       p.warm('vapor', shaped)
     }
+    if (lavaBurning(s)) {
+      p.warm('lavaMap')
+      p.warm('lavaBoxes')
+      for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) p.warm(key, shaped)
+    }
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
-    if (rocksPlaced(s)) p.warm('placedStone', shaped)
+    if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     const rocky = falling && !this.miniature && canStrikeRock(s)
     if (rocky) {
       p.warm(rocksPlaced(s) ? 'partedCurtain' : 'struckCurtain', shaped)
@@ -836,8 +877,16 @@ export class Renderer {
   get growing() {
     return !!this.treeRoots?.growing
   }
+  /** The uniforms and wave grid still hold the frame that was just drawn. */
+  paintPool(screen: PoolMonitor, force = false) {
+    if (this.grid && this.capturedSky.revision)
+      screen.paint(this.device, { frame: this.uniforms[0]!, water: this.grid.current, code: poolViewCode }, force)
+  }
   get beamClock(): Readonly<Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>> {
     return this.optics
+  }
+  get sailTurns() {
+    return this.optics.sailTurns
   }
   get inkTurns() {
     return this.optics.inkTurns
@@ -864,6 +913,7 @@ export class Renderer {
     this.history?.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
+    this.fireMap?.destroy()
     this.treeRoots?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
@@ -977,14 +1027,14 @@ export class Renderer {
     variant: Variant = ordinary, hidden?: readonly number[],
   ) {
     const { start, end } = this.architecture
-    pass.setPipeline(variant(this.p.rocks))
+    pass.setPipeline(variant(this.flooded ? this.p.floodRocks : this.p.rocks))
     pass.setBindGroup(1, this.assets.bankPasses[+depthOnly]!)
     const first = this.drawGaps(pass, hidden)
     if (start === end) this.bankVertices(pass, limit, density, first)
     else {
       if (first < start) pass.draw(start - first, 1, first)
       if (limit > end) this.bankVertices(pass, limit, density, end)
-      pass.setPipeline(variant(this.p.built))
+      pass.setPipeline(variant(this.flooded ? this.p.floodBuilt : this.p.built))
       pass.draw(end - start, 1, start)
     }
   }
@@ -1112,6 +1162,9 @@ export class Renderer {
     const reflect = needsReflection && (!compactReflection || formsOnly)
     this.setup(w, h, q, reflect, !!film)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
+    this.flooded = this.wetRock(s, !!film, sends[0] ? !!sends[1] : undefined)
+    const scanned = this.flooded ? p.floodScanned : p.scanned
+    const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
     const wetReveal = !!mix?.shape.waterReveal && Math.abs(mix.progress) > 0 && Math.abs(mix.progress) < 1
@@ -1813,6 +1866,7 @@ export class Renderer {
         ...resortUniforms(s),
         floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
         +floodActive(s),
+        ...shoreBand(authoredSettings(s)), s.floodLife / 100, 0,
         ...sim.floodMemory.bands,
         +(s.diveEnabled && camera.dive.active), camera.dive.surface, camera.dive.depth, camera.dive.immersion,
         camera.dive.wet, camera.dive.age, s.diveBubbles * .01, s.diveDry,
@@ -1825,6 +1879,7 @@ export class Renderer {
         ...altarUniforms(s),
         ...glassUniforms(s, camera.camera, camera.inspectingMask),
         s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
+        ...lavaFireUniforms(s),
         ...moonlightUniforms(s, moonGain),
         scaleX,
         scaleY,
@@ -2110,11 +2165,12 @@ export class Renderer {
     const hearth = s.fire || sim.hearth.state !== 'Ready'
     const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100
     const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
-    const flames = s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
+    const burning = lavaBurning(s)
+    const flames = burning || s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of
     // distant water replace it wherever a gap opens between the logs.
-    const drawHeat = (pass: GPURenderPassEncoder, variant:Variant) => {
+    const drawHeat = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (s.oreForge) {
         pass.setPipeline(variant(p.forgeSparks))
         if (s.forgeHeat > 0) {
@@ -2138,6 +2194,10 @@ export class Renderer {
         pass.setPipeline(variant(p.litDrums))
         pass.draw(6, solidCount)
       }
+      if (burning) {
+        pass.setPipeline(variant(p.lavaFlame))
+        for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
+      }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
         pass.draw(6, 8 * 32, 0, 384)
@@ -2159,8 +2219,8 @@ export class Renderer {
         this.banks[slot] ??= new BankView(true)
         const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
         this.drawBanks(pass, count, density, false, ordinary, hidden)
-        this.field.draw(pass, p.scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
-        if (this.stones?.any) this.stones.draw(pass, p.placedStone)
+        this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
+        if (this.stones?.any) this.stones.draw(pass, stone())
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
         pass.setPipeline(p.sky)
         pass.draw(3)
@@ -2226,9 +2286,9 @@ export class Renderer {
         pass.drawIndexed(grid.n * grid.n * 6)
       }
       const projected = this.field.project(s, vp, !!i)
-      this.field.draw(pass, variant(p.scanned), s.foliage, projected, i ? mirrorScans : 'all')
+      this.field.draw(pass, variant(scanned), s.foliage, projected, i ? mirrorScans : 'all')
       if (this.stones?.any) {
-        this.stones.draw(pass, variant(p.placedStone))
+        this.stones.draw(pass, variant(stone()))
         if (parted) this.stones.draw(pass, variant(p.rockWater))
       }
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
@@ -2362,19 +2422,41 @@ export class Renderer {
     if (spheres && q && !this.miniature) {
       cmd.copyTextureToTexture({ texture: rt.color }, { texture: rt.opaque }, [w, h])
     }
+    if (burning) {
+      this.fireMap ??= new FireMap(device, p)
+      this.fireMap.draw(cmd, globals[0]!)
+    }
     // All overlays share color and depth. Preserve draw order without
     // storing and reloading both attachments between effects.
     const drops = bodyCount - solidCount
     const leaves = s.foliage && s.leafFall > 0
     const rain = precipitationCount(s)
     if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || jets || air || clouds.length) {
-      const pass = cmd.beginRenderPass({
-        colorAttachments: sceneColors(rt.color),
-        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
-      })
-      pass.setBindGroup(0, globals[0]!)
+      const overlay = (depth: GPURenderPassDepthStencilAttachment) => {
+        const pass = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), depthStencilAttachment: depth })
+        pass.setBindGroup(0, globals[0]!)
+        return pass
+      }
+      const over = { ...z(rt.depth), depthLoadOp: 'load' } as const
+      let pass = overlay(over)
       if (spheres) spheres.draw(pass, primary(p.sphere))
       if (flames) drawHeat(pass, primary)
+      if (burning && this.fireMap) {
+        // Fire near the camera stops at solid things, so it reads the depth
+        // that it is tested against.
+        pass.end()
+        const view = this.view(rt.depth)
+        pass = overlay({ view, depthReadOnly: true })
+        if (flowing) {
+          pass.setPipeline(primary(p.lavaStrands))
+          pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
+        }
+        pass.setPipeline(primary(p.lavaBlaze))
+        pass.setBindGroup(1, this.fireMap.inputs(view))
+        pass.draw(nearFire.boxVertices, nearFire.boxes)
+        pass.end()
+        pass = overlay(over)
+      }
       // Composite airborne particles over the pool. In the refraction
       // source their transparent pixels were overwritten at the waterline.
       drawSpray(pass, primary, false)

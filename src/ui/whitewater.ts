@@ -1,3 +1,4 @@
+import type { Parameter } from '../sim/settings'
 import { waterRecipes, whitewater } from '../sim/whitewater'
 import type { ParameterBankSpec } from './parameter-bank'
 
@@ -46,4 +47,33 @@ export const sprayBank: ParameterBankSpec = {
     { title: 'Moving threads', fields: ['threadScale', 'fallShear', 'threadSoftness', 'rollWater'] },
     { title: 'Impact & plume', fields: ['plumeHeight', 'plumeSpread', 'impactWidth', 'foamVeins'] },
   ],
+}
+
+type Page = { title: string; fields: readonly Parameter[] }
+/** The two banks of faders in the WHITEWATER window, a page at a time.
+ * Impact impulse also drives the solver, so it keeps its home in Hydrodynamics. */
+export const sheetPages: readonly Page[] = [
+  { title: 'Aeration', fields: ['airPath', 'fallChunks', 'airPockets', 'frothSize'] },
+  { title: 'Breakup', fields: ['fallLace', 'fallGrain', 'fallBells', 'fallRoll'] },
+  { title: 'Shape', fields: ['fallScale', 'foamJoin', 'sideJets', 'sheetTessellation'] },
+  { title: 'Threads', fields: ['threadScale', 'fallShear', 'threadSoftness', 'rollWater'] },
+  { title: 'Crest', fields: ['crestRoll', 'crestClarity', 'crestRefract', 'crestGlint'] },
+  { title: 'Light', fields: ['fallScatter', 'fallThickness', 'sheetLocal', 'sheetBlur'] },
+  { title: 'Reflections', fields: ['sheetRipple', 'sheetHaze', 'sheetLuster'] },
+]
+export const impactPages: readonly Page[] = [
+  { title: 'Plume', fields: ['plumeHeight', 'plumeSpread', 'plunge', 'toeLift'] },
+  { title: 'Spray', fields: ['toeReach', 'sprayGrain', 'rockSpray', 'plumeDensity'] },
+  { title: 'Plunge', fields: ['impactWidth', 'impactSurge'] },
+]
+/** Fewer faders fit on a phone. Turn the same list through shorter pages. The
+ * last page is always full, so it repeats a few from the page before. */
+export function foldPages(pages: readonly Page[], size: number): readonly Page[] {
+  const flat = pages.flatMap(({ title, fields }) => fields.map((field) => ({ title, field })))
+  return Array.from({ length: Math.ceil(flat.length / size) }, (_, i) => {
+    const start = Math.min(i * size, flat.length - size), part = flat.slice(start, start + size)
+    // Name a page after what is new on it.
+    const fresh = part.slice(i * size - start)
+    return { title: [...new Set(fresh.map(({ title }) => title))].join(' · '), fields: part.map(({ field }) => field) }
+  })
 }

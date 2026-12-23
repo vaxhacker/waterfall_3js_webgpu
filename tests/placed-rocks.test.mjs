@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { m } from './gpu-commands.mjs'
+import { m, setup } from './gpu-commands.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -232,5 +232,27 @@ test('a change of flow sends the placed rocks to the shader too', () => {
       assert.ok(gpu.update(next, world, falling))
       assert.deepEqual(copy, contact.data)
     }
+  }
+})
+
+test('a flood wets the boulders with the banks, and compiles both ahead of the frame', async () => {
+  const s = withRocks(low), flooded = { ...s, floodEnabled: true, floodBase: .4 }
+  const { device, maps, output, renderer, rig, sim } = setup(s)
+  const draw = (settings) => renderer.render(output, rig, sim, settings, 0)
+  draw(s)
+  const early = [], late = [], { createRenderPipeline, createRenderPipelineAsync } = device
+  const stones = (list) => list.filter((spec) => spec.fragment?.entryPoint === 'placedStoneFS').map((spec) => spec.fragment.constants)
+  device.createRenderPipelineAsync = (spec) => (early.push(spec), createRenderPipelineAsync(spec))
+  device.createRenderPipeline = (spec) => (late.push(spec), createRenderPipeline(spec))
+  try {
+    draw(flooded)
+    await renderer.wetting
+    draw(flooded)
+    assert.deepEqual(stones(early), [{ flooding: 1 }])
+    assert.deepEqual(late.map((spec) => spec.fragment?.entryPoint), [])
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
   }
 })

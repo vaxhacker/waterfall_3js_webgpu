@@ -40,3 +40,7 @@ input {
 input:invalid {
   border-color: #fa9090;
 }
+/* RiPPLEZ prints its numbers in white on black tape. */
+@container style(--control-chrome: crossfader) {
+  button, input { color: #fff; background: #08090b; border-color: #35383b; border-radius: 0; font-family: var(--desk-font); font-weight: 700; }
+}
