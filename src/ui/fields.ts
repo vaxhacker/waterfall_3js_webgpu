@@ -79,6 +79,11 @@ export class FlowSlider extends ParameterRoutes {
     return `${summary} In Macros (K), use the sliders button beside this fader to edit assignments.`
   }
   static override styles = [...super.styles, rotaryStyles, dressedStyles]
+  private told?: string
+  /** The hint of a macro names what it moves. A scene that only moves on keeps the same words. */
+  protected override shouldUpdate(changed: PropertyValues<this>) {
+    return super.shouldUpdate(changed) || (isMacro(this.param) && this.sliderHint() !== this.told)
+  }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
     // A wallpaper colours the panel. The popup keeps the window theme.
@@ -115,7 +120,8 @@ export class FlowSlider extends ParameterRoutes {
     const routing = mappable && (this.rotary || !this.compact || this.mapping)
       ? this.routeRow(label, this.rotary)
       : nothing
-    const description = this.idleHint ?? this.hint ?? this.sliderHint()
+    this.told = this.sliderHint()
+    const description = this.idleHint ?? this.hint ?? this.told
     const resets = turning || isMacro(this.param)
     const hint = turning
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
