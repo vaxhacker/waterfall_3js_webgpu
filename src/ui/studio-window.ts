@@ -12,6 +12,7 @@ import faces from './styles/window-face.css'
 import looks from './styles/panel-looks.css'
 import styles from './styles/studio-window.css'
 
+import { SteadyBar } from './steady-bar'
 import { WindowMotion } from './window-motion'
 
 /** A nonmodal tool window. Pointer capture lets a drag cross the canvas
@@ -30,6 +31,11 @@ export class StudioWindow extends LitElement {
   /** The material of the panel inside, when the window is part of it. */
   declare face?: Wallpaper | undefined
   private readonly motion = new WindowMotion(this)
+
+  constructor() {
+    super()
+    new SteadyBar(this)
+  }
 
   protected override updated(changed: PropertyValues<this>) {
     if (changed.has('face')) this.style.setProperty('--panel-grain', texture(this.face))
