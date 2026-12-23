@@ -9,7 +9,7 @@ export function* paintShore({ c, reseed, rand, choose, line, dot, clip }: Brush,
   const ring = river.slice(0, -1)
   for (const [width, ink] of [[32, '#2832197a'], [18, '#988044'], [8, '#e0c77e']] as const) line(ring, ink, width)
   for (const [side, near] of [[right, false], [[...left].reverse(), true]] as const) {
-    for (let i = 0; i < side.length; i += more < 1 ? 2 : .5) {
+    for (let i = 0; i < side.length; i += more < 1 ? 5 : .5) {
       const n = Math.floor(i), t = i * 4 / (side.length - 1)
       if (near && t > 2.85) break
       const p = side[n] as Point, a = side[Math.min(side.length - 1, n + 1)] as Point, b = side[Math.max(0, n - 1)] as Point
@@ -29,7 +29,7 @@ export function* paintShore({ c, reseed, rand, choose, line, dot, clip }: Brush,
   c.restore()
 }
 
-type Sprite = { picture: OffscreenCanvas; height: number }
+type Sprite = { picture: ImageBitmap; height: number }
 const tall = 62
 /** Every tree and tuft is painted once and stamped wherever it grows. */
 export class Nursery {
@@ -43,7 +43,7 @@ export class Nursery {
     c.setTransform(this.scale, 0, 0, this.scale, picture.width / 2, height * 1.15 * this.scale)
     c.lineCap = c.lineJoin = 'round'
     draw(plants(brush(c, seed)))
-    return { picture, height }
+    return { picture: picture.transferToImageBitmap(), height }
   }
   *grow() {
     for (let kind = 0; kind < 8; kind++) {
@@ -70,12 +70,12 @@ export class Nursery {
   }
 }
 
-export function* paintEdge({ c, reseed, rnd, rand }: Brush, { river, right, left, hill, face, end, narrow }: Block, nursery: Nursery, front: boolean) {
+export function* paintEdge({ c, reseed, rnd, rand }: Brush, { river, right, left, hill, face, end, narrow }: Block, nursery: Nursery, front: boolean, more: number) {
   const ring = river.filter((_, i) => i % 5 === 0)
   const { boulder } = plants(brush(c, front ? 184 : 430))
   reseed(front ? 183 : 429)
   for (const [side, near] of [[right, false], [[...left].reverse(), true]] as const) {
-    for (let j = 1; j < side.length - 1; j++) {
+    for (let j = 1; j < side.length - 1; j += more < 1 ? 4 : 1) {
       const t = j * 4 / (side.length - 1)
       if (near && t > 2.86) break
       const a = side[j - 1] as Point, b = side[j + 1] as Point, p = side[j] as Point
@@ -163,7 +163,7 @@ function within(ring: readonly Point[], x: number, y: number) {
   return inside
 }
 
-export function* paintTrees({ c, clip, soft, dot, rad }: Brush, { river, land, hill, narrow }: Block, nursery: Nursery) {
+export function* paintTrees({ c, clip, soft, dot, rad }: Brush, { river, land, hill, narrow }: Block, nursery: Nursery, more: number) {
   const ring = river.filter((_, i) => i % 5 === 0)
   for (const group of [wood.far, wood.near]) {
     const standing = group.flatMap(tree => {
@@ -179,7 +179,7 @@ export function* paintTrees({ c, clip, soft, dot, rad }: Brush, { river, land, h
     })
     clip(land)
     for (const { x, y, h } of standing) {
-      soft(x + h * .26, y + h * .03, h * .62, h * .121, '#202a1692', .077)
+      if (more === 1) soft(x + h * .26, y + h * .03, h * .62, h * .121, '#202a1692', .077)
       dot(x, y, h * .18, '#1c311e9c', h * .04)
     }
     c.restore()

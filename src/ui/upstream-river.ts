@@ -121,7 +121,7 @@ export class UpstreamRiver extends SettingsPanel {
   }
   /** `idle` says why a setting has no effect just now. It stays in the index with its value. */
   private ruler(key: Parameter, label: string, idle?: string) {
-    return html`<flow-slider class="ruler" ?data-idle=${!!idle} .idleHint=${idle} direct compact .param=${key} .label=${label} .value=${this.settings[key]} .sources=${this.settings}></flow-slider>`
+    return html`<flow-slider class="ruler" data-wake=${idle ? 'riverLinked' : nothing} .idleHint=${idle} direct compact .param=${key} .label=${label} .value=${this.settings[key]} .sources=${this.settings}></flow-slider>`
   }
   protected override render() {
     const s = this.live ?? this.settings, on = this.settings.riverEnabled

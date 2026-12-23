@@ -147,6 +147,16 @@ export async function checkRiver(page) {
       return !c.width || c.getContext('2d').getImageData(0, 0, c.width, c.height).data.every((v) => !v)
     }))
     await set({ freeze: 0 })
+    // Asking for less motion stops the glints at once.
+    const glints = () => app.locator('river-block').evaluate(async (el) => {
+      await new Promise((done) => setTimeout(done, 200))
+      const c = el.shadowRoot.querySelectorAll('canvas')[1]
+      return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v) => v)
+    })
+    assert.equal(await glints(), true)
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    assert.equal(await glints(), false)
+    await page.emulateMedia({ reducedMotion: null })
 
     // On a phone everything fits, and no two measurements touch.
     await page.setViewportSize({ width: 390, height: 844 })

@@ -2,11 +2,11 @@ import { html, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import './figure-grip'
-import { LivePicture, type Sheet, showPicture } from './live-picture'
+import { LivePicture, type Sheet } from './live-picture'
 import { brush, clamp, type Point } from './plate-brush'
 import './precise-value'
 import { Nursery, paintEdge, paintShore, paintTrees } from './river-block-banks'
-import { type Block, layBlock, sheetHeight, sheetWidth, type Stop } from './river-block-map'
+import { type Block, layBlock, layStop, sheetHeight, sheetWidth, type Stop } from './river-block-map'
 import { paintCurrent, paintLeaders } from './river-block-marks'
 import { paintEarth, paintFace, paintMeadow, paintMountains, paintShadow } from './river-block-scenery'
 import { cascade, paintFalls, paintSection, paintWater } from './river-block-water'
@@ -26,6 +26,8 @@ const hints: Record<Stop, string> = {
 /** What the painted land and water depend on. */
 const painted = ['riverEnabled', 'riverLinked', 'riverLength', 'meander', 'riverWidth', 'riverGrade', 'riverDepth', 'lip', 'rapids',
   'riverRiffles', 'riverShear', 'riverSilt', 'freeze', 'waterfallShape', 'fallStrength'] as const satisfies readonly (keyof Settings)[]
+/** The scene with one value changed, without copying a thousand others for every look. */
+const trial = (s: Settings, key: Parameter, value: number): Settings => Object.create(s, { [key]: { value } })
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 
 /** Glints on the current, some on the river and the rest on the falls. */
@@ -55,7 +57,7 @@ export class RiverBlock extends LivePicture {
   private key = ''
   private changed = 0
   private finish = 0
-  private stock: { scale: number; mountains: OffscreenCanvas; meadow: OffscreenCanvas; earth: OffscreenCanvas; nursery: Nursery } | undefined
+  private stock: { scale: number; mountains: ImageBitmap; meadow: ImageBitmap; earth: ImageBitmap; nursery: Nursery } | undefined
   private time = 0
   private last = 0
 
@@ -70,8 +72,16 @@ export class RiverBlock extends LivePicture {
     const s = this.water, v = riverVelocity(s)
     return s.riverEnabled ? Math.sign(v) * clamp(Math.abs(v) / 4.32, .23, 2.1) * Number(Math.abs(v) > .004) : 0
   }
+  private readonly settle = () => this.requestUpdate()
+  override connectedCallback() {
+    super.connectedCallback()
+    still.addEventListener('change', this.settle)
+  }
   override disconnectedCallback() {
+    still.removeEventListener('change', this.settle)
     clearTimeout(this.finish)
+    clearTimeout(this.rest)
+    this.rest = 0
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -89,11 +99,23 @@ export class RiverBlock extends LivePicture {
     return true
   }
   private seenKey = ''
+  private authored = ''
+  private rest = 0
   protected override updated() {
-    const now = this.key + measures.map(([name]) => this.settings[name]).join()
+    const hand = painted.map(name => this.settings[name]).join(), now = this.key + hand
     if (now === this.seenKey) return
     this.seenKey = now
-    this.repaint()
+    // A person's edit is painted at once. Automation gets a new plate a few
+    // times a second, while the stops, arrows and values keep up with it.
+    if (hand !== this.authored) {
+      this.authored = hand
+      return this.repaint()
+    }
+    this.refresh()
+    this.rest ||= window.setTimeout(() => {
+      this.rest = 0
+      this.repaint()
+    }, 450)
   }
   protected override refresh() {
     if (!this.showing || !this.hasUpdated) return
@@ -116,41 +138,58 @@ export class RiverBlock extends LivePicture {
     yield* paintMeadow(meadow.b)
     yield* paintEarth(earth.b)
     yield* nursery.grow()
-    this.stock = { scale, mountains: mountains.canvas, meadow: meadow.canvas, earth: earth.canvas, nursery }
+    this.stock = { scale, mountains: mountains.canvas.transferToImageBitmap(), meadow: meadow.canvas.transferToImageBitmap(),
+      earth: earth.canvas.transferToImageBitmap(), nursery }
     return this.stock
   }
-  protected override *paint({ width, height, density }: Sheet) {
-    const stock = yield* this.prepare(Math.min(3, Math.max(width / sheetWidth, height / sheetHeight) * density))
+  protected override *paint({ width, height, density: sharp }: Sheet) {
+    const stock = yield* this.prepare(Math.min(3, Math.max(width / sheetWidth, height / sheetHeight) * sharp))
     const { block, land } = this
     if (!block || !land.value) return
     // While something moves, a lighter sketch keeps up with it.
-    const age = performance.now() - this.changed, more = this.changed && age < 260 ? .3 : 1
+    const age = performance.now() - this.changed, more = this.changed && age < 260 ? .3 : 1, density = more < 1 ? 1 : sharp
     clearTimeout(this.finish)
     if (more < 1) this.finish = window.setTimeout(() => this.repaint(), 300)
-    const canvas = new OffscreenCanvas(Math.round(width * density), Math.round(height * density))
-    const c = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
-    c.scale(canvas.width / sheetWidth, canvas.height / sheetHeight)
-    c.lineCap = c.lineJoin = 'round'
-    const b = brush(c)
+    const sheet = () => {
+      const canvas = new OffscreenCanvas(Math.round(width * density), Math.round(height * density))
+      const c = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
+      c.lineCap = c.lineJoin = 'round'
+      return { canvas, c }
+    }
+    // Browsers put off the real work of a drawing until it is copied. Lay the
+    // plate down in parts, so that no single frame has to finish all of it.
+    const plate = sheet(), part = sheet(), { c } = part, b = brush(c)
+    c.scale(part.canvas.width / sheetWidth, part.canvas.height / sheetHeight)
+    const lay = () => {
+      plate.c.drawImage(part.canvas, 0, 0)
+      c.clearRect(0, 0, sheetWidth, sheetHeight)
+    }
     c.drawImage(stock.mountains, 0, 0, sheetWidth, sheetHeight)
     b.clip(block.land)
     c.drawImage(stock.meadow, 0, 0, sheetWidth, sheetHeight)
     c.restore()
     paintShadow(b, block)
-    yield
     yield* paintFace(b, block, stock.earth)
     yield* paintShore(b, block, more)
-    yield
+    yield lay()
     yield* paintWater(b, block, more)
-    yield
+    yield lay()
     yield* paintSection(b, block, more)
-    yield
+    yield lay()
     yield* paintFalls(b, block, more)
-    yield
-    yield* paintEdge(b, block, stock.nursery, false)
-    yield* paintTrees(b, block, stock.nursery)
-    yield* paintEdge(b, block, stock.nursery, true)
-    showPicture(land.value, canvas)
+    yield lay()
+    yield* paintEdge(b, block, stock.nursery, false, more)
+    yield* paintTrees(b, block, stock.nursery, more)
+    yield* paintEdge(b, block, stock.nursery, true, more)
+    yield lay()
+    const face = land.value
+    if (face.width !== plate.canvas.width || face.height !== plate.canvas.height) {
+      face.width = plate.canvas.width
+      face.height = plate.canvas.height
+    }
+    const paper = face.getContext('2d')
+    if (paper) paper.globalCompositeOperation = 'copy'
+    paper?.drawImage(plate.canvas, 0, 0)
     this.toggleAttribute('painted', true)
   }
 
@@ -215,7 +254,7 @@ export class RiverBlock extends LivePicture {
     const [x, y] = block.stops[name], size = upright ? sheetHeight : sheetWidth
     return html`<figure-grip .param=${param} .label=${label} .hint=${hints[name]} axis=${upright ? 'y' : 'x'}
       .value=${this.settings[param]} .live=${this.water[param]}
-      .track=${(value: number) => layBlock({ ...this.water, [param]: value }, narrow).stops[name][upright ? 1 : 0] / size}
+      .track=${(value: number) => layStop(trial(this.water, param, value), narrow, name)[upright ? 1 : 0] / size}
       style=${`left:${x / sheetWidth * 100}%;top:${y / sheetHeight * 100}%`}></figure-grip>`
   }
   private callout(param: Parameter, label: string, number: number) {

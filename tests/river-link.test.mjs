@@ -62,6 +62,18 @@ test('the gate stays downstream: closed or moving, supply and release are unchan
   }
 })
 
+test('automation elsewhere keeps the moving gate, and automation of the water does not', () => {
+  const s = scene({ worksEnabled: true, worksDivider: false, worksSpill: 0, worksGate: .61 })
+  const sim = new m.Simulation()
+  for (let i = 0; i < 30; i++) sim.advance(.1, s)
+  const speed = (routes) => m.unlinkRiver({ ...s, routes }, { riverLinked: false }, sim.works).riverVelocity
+  assert.ok(Math.abs(speed({}) - m.unlinkRiver(s, { riverLinked: false }).riverVelocity) > 1e-6)
+  close(speed({ mist: 1 }), speed({}))
+  for (const key of ['flow', 'worksGate', 'riverWidth']) {
+    close(speed({ [key]: 1 }), m.unlinkRiver(s, { riverLinked: false }).riverVelocity)
+  }
+})
+
 test('edits made at the same moment win, and a passing LFO value is not kept', () => {
   const next = unlink(scene({}), { flow: 3, riverChop: 2, riverWidth: 6 })
   assert.deepEqual([next.flow, next.riverChop, next.riverWidth], [3, 2, 6])

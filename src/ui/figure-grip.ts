@@ -36,13 +36,19 @@ export class FigureGrip extends LitElement {
     if (!this.track) return from + moved * this.span
     const [, min, max] = controls[this.param]
     const goal = this.track(from) + moved, up = this.track(max) > this.track(min)
-    let low = min, high = max
-    for (let i = 0; i < 14; i++) {
-      const middle = (low + high) / 2
-      if (this.track(middle) < goal === up) low = middle
-      else high = middle
+    let low = min, high = max, a = this.track(min) - goal, b = this.track(max) - goal
+    if (a < 0 !== up) return low
+    if (b > 0 !== up) return high
+    // False position with the Illinois rule. The curve is smooth, so a few looks find it.
+    for (let i = 0; i < 12; i++) {
+      const next = high - b * (high - low) / (b - a), off = this.track(next) - goal
+      if (Math.abs(off) < 2e-4) return next
+      if (off < 0 === b < 0) a /= 2
+      else { low = high; a = b }
+      high = next
+      b = off
     }
-    return (low + high) / 2
+    return high
   }
   private at(e: PointerEvent) { return this.axis === 'x' ? e.clientX : e.clientY }
   private down = (e: PointerEvent) => {

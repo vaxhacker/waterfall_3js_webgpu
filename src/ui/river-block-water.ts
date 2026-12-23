@@ -16,7 +16,7 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
   reseed(6047)
   shape(river, lin(211, 58, 230, 304, '#76a8a0', '#399eac', '#58bcb8', '#137885', '#5ec1be', '#168d99'), '#334d40', 1.2)
   clip(river)
-  for (let i = 0; i < 73; i++) {
+  for (let i = 0; i < 73 * more; i++) {
     const [x, y] = at(rand(0, 4), rnd())
     soft(x, y, rand(18, 89), rand(10, 35),
       choose(['#7bedea9a', '#c4f5d292', '#08456698', '#25698998', '#0966829c', '#77d5c298']), rand(-.48, .34))
@@ -61,13 +61,13 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
   for (const [t, v] of shallows) {
     const [px, py] = at(t, v), r = rand(24, 42)
     soft(px, py, r, r * .4, `#eafee6${Math.round(30 + riffle * 100).toString(16).padStart(2, '0')}`)
-    for (let j = 0; j < 110 * riffle; j++) {
+    for (let j = 0; j < 110 * riffle * more; j++) {
       const x = px + rand(-r, r) * rnd(), y = py + rand(-r * .39, r * .39)
       segment(x, y, x + rand(.5, 5.6), y + rand(-.35, .35), '#fffff1cd', rand(.22, .91))
     }
   }
   // Riffle bars cross the current.
-  for (let i = 0; i < 46 * riffle; i++) {
+  for (let i = 0; i < 46 * riffle * more; i++) {
     const t = rand(.3, 3.7), v = rand(.12, .8), wide = rand(.05, .2), bow = rand(.01, .05)
     line(Array.from({ length: 9 }, (_, k) => at(t + Math.sin(Math.PI * k / 8) * bow, v + wide * k / 8)), '#f4fff3b0', rand(.3, 1.1))
   }
@@ -77,11 +77,11 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
     const r = size * rough, [x, y] = at(t, v)
     if (r < .35) continue
     soft(x, y, r * 2.4, r * 1.2, '#052b33ee')
-    for (const side of [-1, 1]) for (let j = 0; j < 7; j++) {
+    for (const side of [-1, 1]) for (let j = 0; j < 7 * more; j++) {
       const offset = side * r / (t < 2 ? 54 : 97) * rand(.57, 1.54)
       line(reach(t - .014, t + rand(.034, .14), v + offset, 10, 0, side * rand(-.03, .02)), j < 4 ? '#17393d7a' : '#fffff7d4', rand(.39, 1.24))
     }
-    for (let j = 0; j < 52 * Math.min(1.5, rough); j++) {
+    for (let j = 0; j < 52 * Math.min(1.5, rough) * more; j++) {
       const [px, py] = at(t + rand(-.012, .15) * rnd(), v + rand(-.102, .102) * rnd())
       dot(px, py, rand(.22, 1.37), choose(['#fbfffbc4', '#c3fffdad', '#fffdf2c2']), rand(.2, .7))
     }
@@ -94,7 +94,7 @@ export function* paintWater(b: Brush, { s, river, at, reach }: Block, more: numb
     const t = rand(0, 4), v = rnd() < .5 ? rand(.003, .045) : rand(.955, 1)
     line(reach(t, t + rand(.012, .14), v, 10, .21), '#ebfff4cd', rand(.32, 1.5))
   }
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 70 * more; i++) {
     const x = rand(102, 512), y = rand(83, 310), v = rand(.56, 1.58)
     dot(x, y, 1.9 * v, '#fcffffe8', .68 * v)
     if (rnd() < .38) {
@@ -133,7 +133,7 @@ export function* paintSection(b: Brush, { s, end, cutY, bedY }: Block, more: num
   shape(basin, lin(middle, cutY(middle) - 3, middle - .18 * depth, cutY(middle) + depth + 6,
     '#b7f6e8', '#4cbbb3', '#188490', '#145470', '#143c48'), '#123f4c', 1)
   clip(basin)
-  for (let j = 0; j < 88; j++) {
+  for (let j = 0; j < 88 * more; j++) {
     const x = rand(from, 410), y = cutY(x), k = rand(1, 7), drift = rand(-19, -3)
     shape([[x, y], [x + k, y], [x + k + drift, y + depth * 1.23], [x + drift - k, y + depth * 1.23]],
       lin(x, y, x, y + depth, choose(['#f1ffdcb1', '#abf5cf6d', '#008fa555', '#eafedc56']), '#10bcbe00'))
@@ -189,8 +189,8 @@ export function* paintFalls(b: Brush, block: Block, more: number) {
   shape([corner, back, ...strand(0, 0, 1, 0, 0, 0, 40), ...strand(1, 1, 0, 0, 0, 0, 40)],
     lin(427, 298, 491, 412, '#217984', '#0e525e', '#21606b', '#81bdc1', '#f7faf1'), '#25535a', .9)
   // Broken seams between bright sheets reveal the cliff through the water.
-  for (let i = 0; i < 140; i++) {
-    const u = i / 140, f = rand(.015, .075), t0 = rand(-.16, -.01), t1 = rand(.76, 1.04)
+  for (let i = 0; i < 140 * Math.sqrt(more); i++) {
+    const u = i / 140 / Math.sqrt(more), f = rand(.015, .075) / Math.sqrt(more), t0 = rand(-.16, -.01), t1 = rand(.76, 1.04)
     const light = rand(-.26, .28) + .45 + noise(u * 13, 1) * .36 + .2 * Math.cos(u * 102)
     const lift = rand(-3, 3), dx = rand(-1, 2), top = light < .28 ? '#16848ed9' : '#83d4d7bc'
     const mid = light > .71 ? '#eafff8' : light > .46 ? '#91e1e7' : light > .23 ? '#44a8bc' : '#11556b'
@@ -229,7 +229,7 @@ export function* paintFalls(b: Brush, block: Block, more: number) {
     const [x, y] = nappe(rand(-.04, 1.02), rand(-.095, .3), rand(-2, 12), rand(-3, 4), 5)
     dot(x, y, rand(.24, 1.65), choose(['#fffff0c8', '#a6eeeccd', '#fffef2e3']), rand(.2, .87))
   }
-  for (let k = 0; k < 27; k++) {
+  for (let k = 0; k < 27 * more; k++) {
     const u = rand(.01, .93), from = rand(-.14, .54), to = rand(.72, .96), lift = rand(-3, 10), f = rand(.012, .087), dx = rand(-1, 3)
     const a = strand(u, from, to, lift, dx, k, 24), z = strand(u + f, to, from, lift * .9, dx, -k, 24)
     const [px, py] = a[0] as Point, [qx, qy] = a[a.length - 1] as Point, ink = k % 3 ? '#05638158' : '#f4fff8ac'
@@ -237,12 +237,12 @@ export function* paintFalls(b: Brush, block: Block, more: number) {
   }
   yield
   // Spray disperses into the unprinted margin.
-  for (let i = 0; i < 109; i++) {
+  for (let i = 0; i < 109 * more; i++) {
     const [x, y] = nappe(rnd(), rand(.78, 1.02))
     soft(x + rand(-11, 11), Math.min(y + rand(-4, 12), 431), rand(7, 27), rand(7, 22),
       choose(['#b6e0e99b', '#fff9edd4', '#fcfffac4', '#e9fbffcf']))
   }
-  for (let i = 0; i < 103; i++) {
+  for (let i = 0; i < 103 * more; i++) {
     const [x, y] = nappe(rnd(), rand(.41, 1.016), rand(-6, 10), rand(-15, 21), 4), z = rand(.18, 1)
     for (let j = 0; j < 7; j++) {
       const Y = y + rand(-9, 8)

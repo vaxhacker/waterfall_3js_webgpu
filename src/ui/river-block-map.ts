@@ -38,7 +38,7 @@ export const stationOf = (t: number) => {
  * and bend comes from channel.ts. The eye stands before the falls and looks
  * upstream. Bends are drawn wider than life and distance is foreshortened.
  */
-export function layBlock(s: Settings, narrow = false) {
+function layRiver(s: Settings, narrow: boolean) {
   const length = s.riverLength
   /** The falls of the water surface along the front face. */
   const tilt = .004 + 2 * s.riverGrade
@@ -104,41 +104,45 @@ export function layBlock(s: Settings, narrow = false) {
   const topY = (x: number): number => x < 144
     ? topY(144) - (144 - x) * .102 + wash(x / 14, 9) * 2.5
     : cutY(x) - 17 * ease((end - x) / 58) + (x < end - 6 ? wash(x / 12, 3) * 2 : 0)
-  const bed = Array.from({ length: 24 }, (_, i) => {
-    const d = i / 23 * slice * length, cut = riverCut(s, d, -.5)
-    return 44 * Math.max(.02, cut.surface - cut.bed) ** .75
-  })
+  const depths: number[] = []
+  const deep = (i: number) => {
+    const known = depths[i]
+    if (known !== undefined) return known
+    const cut = riverCut(s, i / 23 * slice * length, -.5)
+    return (depths[i] = 44 * Math.max(.02, cut.surface - cut.bed) ** .75)
+  }
   const bedY = (x: number) => {
     const n = clamp((corner[0] - x) / Math.max(1, corner[0] - end)) * 23, i = Math.min(22, Math.floor(n))
-    return cutY(x) + mix(bed[i] ?? 0, bed[i + 1] ?? 0, n - i) * ease((x - end + 26) / 68) + wash(x / 12, 5) * 1.4
+    return cutY(x) + mix(deep(i), deep(i + 1), n - i) * ease((x - end + 26) / 68) + wash(x / 12, 5) * 1.4
   }
+  const back = point(0, 0), slopeX = mix(end, corner[0], .19), depthX = mix(end, corner[0], .62)
+  const stops = {
+    riverLength: point(.995, .5), meander: point(.85, .5), riverWidth: point(.314, 1), far: point(.314, 0),
+    riverGrade: [slopeX, bedY(slopeX) + 3] as Point, riverDepth: [depthX, bedY(depthX)] as Point,
+  }
+  return { s, narrow, point, at, reach, cutY, topY, bedY, end, back, corner, stops, rise, slopeX }
+}
+export type Stop = keyof ReturnType<typeof layRiver>['stops']
+/** Where one stop would stand. A dragged stop asks many times over. */
+export const layStop = (s: Settings, narrow: boolean, name: Stop) => layRiver(s, narrow).stops[name]
+
+export function layBlock(s: Settings, narrow = false) {
+  const river = layRiver(s, narrow), { reach, cutY, topY, end, back, rise, slopeX } = river
   const face: Point[] = []
   for (let x = 46; x < end; x += 3) face.push([x, topY(x)])
   face.push([end, cutY(end)], corner)
-  const back = point(0, 0), far: Point = [573, 237]
+  const far: Point = [573, 237]
   const hill = (x: number, y: number): Point => [x, y - rise(x, y)]
   const ridge = [[72, 208], [92, 193], [119, 148], [110, 128], [153, 103], [172, 91], [235, 67], [269, 59], [335, 54],
     [421, 68], [457, 87], [484, 105], [507, 145], [554, 192]].map(([x = 0, y = 0]) => hill(x, y))
   const cut: Point[] = [...face, back, far]
   const land: Point[] = [face[0] ?? [46, 246], ...ridge, far, back, corner, ...[...face].reverse()]
-  // Only a painting needs the ragged banks. A dragged stop asks where it would stand many times over.
-  let banks: { right: Point[]; left: Point[]; river: Point[] } | undefined
-  const shores = () => {
-    if (banks) return banks
-    const right = reach(0, 4, 0, 420, 1.05), left = reach(4, 0, 1, 420, 1.05)
-    return (banks = { right, left, river: right.concat(left) })
-  }
+  const right = reach(0, 4, 0, 420, 1.05), left = reach(4, 0, 1, 420, 1.05)
   const speed = riverVelocity(s)
-  const slopeX = mix(end, corner[0], .19), depthX = mix(end, corner[0], .62)
   return {
-    s, speed, flow: riverFlow(s), point, at, reach, cutY, topY, bedY, hill, face, cut, land,
-    get right() { return shores().right }, get left() { return shores().left }, get river() { return shores().river }, end, corner, back, narrow, foot: [[46, 328], [144, 370], [406, 418], [573, 338]] as Point[],
+    ...river, speed, flow: riverFlow(s), hill, face, cut, land,
+    right, left, river: right.concat(left), foot: [[46, 328], [144, 370], [406, 418], [573, 338]] as Point[],
     tail: slopeX + 65,
-    stops: {
-      riverLength: point(.995, .5), meander: point(.85, .5), riverWidth: point(.314, 1), far: point(.314, 0),
-      riverGrade: [slopeX, bedY(slopeX) + 3] as Point, riverDepth: [depthX, bedY(depthX)] as Point,
-    },
   }
 }
 export type Block = ReturnType<typeof layBlock>
-export type Stop = keyof Block['stops']

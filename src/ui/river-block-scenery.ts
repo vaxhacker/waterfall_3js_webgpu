@@ -132,7 +132,7 @@ export function paintShadow({ shape, soft }: Brush, { foot }: Block) {
 }
 
 /** The front of the block, its dark side faces, and the turf and roots along the cut. */
-export function* paintFace({ rnd, rand, reseed, c, lin, shape, line, segment, clip }: Brush, block: Block, rock: OffscreenCanvas) {
+export function* paintFace({ rnd, rand, reseed, c, lin, shape, line, segment, clip }: Brush, block: Block, rock: ImageBitmap) {
   const { topY, cutY, face, end, foot, cut } = block
   const front = [...cut, ...[...foot].reverse()]
   clip(front)
