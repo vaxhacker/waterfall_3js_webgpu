@@ -1,14 +1,19 @@
+import { boulderShapes, boulderSurface, type BoulderShape } from './boulder-shapes'
 import { stoneShapes } from './stone'
 
 /** The six skipping stones, then two made to stand in falls. Saved rocks hold
  * a place in this list, so only ever add to its end. */
-export const rockShapes = [...stoneShapes, 'Ledge', 'Dome'] as const
+// Prototype: the five boulders, a low and a tall cut of each, after the old eight.
+export const rockShapes = [...stoneShapes, 'Ledge', 'Dome', ...boulderShapes.map(s => `low ${s}` as const), ...boulderShapes.map(s => `tall ${s}` as const)] as const
 export type RockShape = (typeof rockShapes)[number]
+/** Above and below the waterline, in halves of its width. */
+export const cuts = { low: [1.3, .6], tall: [2.75, .6] } as const
 
 /** Half width, height and depth. Every rock is as wide as its size. */
 export const rockForms: Record<RockShape, readonly [number, number, number]> = {
   Pebble: [1, .42, .85], Disc: [1, .17, 1], Oval: [1, .3, .5], Wedge: [1, .4, .95],
   Tile: [1, .27, 1], Cobble: [1, .84, .92], Ledge: [1, .27, .62], Dome: [1, .7, .9],
+  ...Object.fromEntries((['low', 'tall'] as const).flatMap(cut => boulderShapes.map(s => [`${cut} ${s}`, [1, (cuts[cut][0] + cuts[cut][1]) / 2, .92]]))) as unknown as Record<`${'low' | 'tall'} ${BoulderShape}`, readonly [number, number, number]>,
 }
 export const rockHints: Record<RockShape, string> = {
   Pebble: 'A smooth river stone. Water rounds its shoulders.',
@@ -19,7 +24,7 @@ export const rockHints: Record<RockShape, string> = {
   Cobble: 'Round and heavy. The biggest splash.',
   Ledge: 'A long shelf. Water sheets off its front edge.',
   Dome: 'Flat below, round above. Water opens into a bell.',
-}
+} as Record<RockShape, string>
 
 type Point = [number, number, number]
 interface Mesh { vertices: Float32Array; indices: Uint16Array }
@@ -69,7 +74,8 @@ const unit = (a: Point): Point => {
 }
 
 function build(shape: RockShape): Mesh {
-  const at = surface(shape), side = cells + 1
+  const [cut, name] = shape.split(' ') as ['low' | 'tall', BoulderShape | undefined], tall = name ? rockForms[shape][1] : 1
+  const at = name ? boulderSurface(name, cuts[cut][0], cuts[cut][1], cut === 'tall' ? 1 : 0) : surface(shape), side = cells + 1
   const points: Point[] = [], normals: Point[] = [], uvs: [number, number][] = []
   const indices = new Uint16Array(6 * cells * cells * 6)
   let k = 0
@@ -89,7 +95,7 @@ function build(shape: RockShape): Mesh {
       if (n[0] * p[0] + n[1] * p[1] + n[2] * p[2] < 0) n = [-n[0], -n[1], -n[2]]
       points.push(p)
       normals.push(n)
-      uvs.push([.37 * face + .42 * u, .23 * face + .42 * v])
+      uvs.push([.37 * face + .42 * u, .23 * face + .42 * v * (axis === 1 ? 1 : tall)])
     }
     // Wind every triangle the same way round, seen from outside.
     const middle = base + side * (cells / 2) + cells / 2, o = points[middle]!, p = points[middle + 1]!, q = points[middle + side]!

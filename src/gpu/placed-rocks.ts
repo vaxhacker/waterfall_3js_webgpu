@@ -5,8 +5,11 @@ import type { Terrain } from '../sim/terrain'
 
 // The gorge's own rock face, which repeats without a seam.
 const layer = 3, shade = .96
-function transform({ x, y, z, size, tilt }: RockPose) {
-  return new Matrix4().makeRotationZ(-tilt * Math.PI / 180).scale(new Vector3().setScalar(size)).setPosition(x, y, z)
+function transform({ x, y, z, size, tilt, yaw = 0, lean = 0, form = [1, 1, 1] }: RockPose) {
+  const a = Math.PI / 180, [sx, sy, sz] = form
+  return new Matrix4().makeRotationZ(-tilt * a)
+    .multiply(new Matrix4().makeScale(sx, sy, sz)).multiply(new Matrix4().makeRotationX(lean * a)).multiply(new Matrix4().makeRotationY(yaw * a))
+    .scale(new Vector3().setScalar(size)).setPosition(x, y, z)
 }
 
 /** The same stones, in the same places, for the picture, their shadows and

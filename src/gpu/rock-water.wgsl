@@ -161,7 +161,9 @@ fn breaking(sun:f32)->vec3f {
   color=mix(gradeTarget(color,g.stoneGrade),milk,foam);
   // At the outline the water is frayed, so the stone has no drawn rim.
   let rim=smoothstep(.02,.34,abs(dot(face,view))+.3*(bubble-.5));
-  let alpha=max(soaked,foam)*mix(1.,rim,smoothstep(.2,.6,foam));
+  // A foot under the pool is bare stone seen through water.
+  let above=smoothstep(-.11,-.01,p.y-poolStage()+.05*(bubble-.5));
+  let alpha=max(soaked,foam)*mix(1.,rim,smoothstep(.2,.6,foam))*above;
   return zonePixel(vec4f(atmospheric(p,color),alpha),Z_SHEET);
 }
 

@@ -11,7 +11,7 @@ export interface ShapeDrag { shape: RockShape; x: number; y: number; stage: 'mov
  * tell apart. The marked shape shows the stone it will really have. */
 const samples: Readonly<Record<RockShape, RockMaterial>> = {
   Pebble: 'Slate', Disc: 'Sandstone', Oval: 'Marble', Wedge: 'Lava rock', Tile: 'Mossy basalt', Cobble: 'Sandstone', Ledge: 'Slate', Dome: 'Mossy basalt',
-}
+} as Record<RockShape, RockMaterial>
 
 /** Every shape to grab and every stone to cut it from.
  * @fires shape-pick when a shape is tapped

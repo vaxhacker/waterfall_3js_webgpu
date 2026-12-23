@@ -48,4 +48,4 @@ export function seatRocks(s: Settings): RockPose[] {
 
 /** Changes whenever a rock has to be moved. Empty without rocks. */
 export const seatKey = (poses: readonly RockPose[]) =>
-  poses.map(p => [p.shape, p.material, p.x, p.y, p.z, p.size, p.tilt].join()).join(';')
+  poses.map(p => [p.shape, p.material, p.x, p.y, p.z, p.size, p.tilt, p.yaw, p.lean, p.form].join()).join(';')

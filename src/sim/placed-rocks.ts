@@ -131,7 +131,9 @@ export interface PlacedRock extends Rock {
   crown: Float32Array
   under: Float32Array
 }
-export type RockPose = Rock & { z: number }
+/** Degrees turned about the upright, degrees leaned to the front, and how much
+ * a place stretches the rock across, up and out. */
+export type RockPose = Rock & { z: number; yaw?: number; lean?: number; form?: readonly [number, number, number] }
 export function rockReach(pose: RockPose, points: ArrayLike<number>, faces: ArrayLike<number>): PlacedRock {
   let left = Infinity, right = -Infinity, near = -Infinity, far = Infinity, top = -Infinity
   for (let i = 0; i < points.length; i += 3) {

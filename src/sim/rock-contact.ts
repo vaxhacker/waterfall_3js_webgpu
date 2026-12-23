@@ -206,6 +206,9 @@ export class RockContact {
         }
         return { next, height }
       }
+      // Rocks that touch hand the water straight on. Anything lower than the
+      // crown here can take it, not only what lies clear of the underside.
+      const brim = (x: number) => x > left && x < right ? edgeAt(rock, crown, x) : rock.y
       let x = 0, sum = 0, drop = 0
       const span = right - left + 2 * beside, low = left - beside, column = span / (bins - 1)
       for (const at of landed) {
@@ -223,8 +226,7 @@ export class RockContact {
         const u = (out - low) / column, c = Math.min(bins - 2, Math.floor(u)), f = u - c, much = at.w * lane / column
         block[startAt + 4 * c + 2]! += much * (1 - f)
         block[startAt + 4 * c + 6]! += much * f
-        const from = out > left && out < right ? edgeAt(rock, under, out) : rock.y
-        const { next, height } = below(out, from)
+        const { next, height } = below(out, brim(out)), from = Math.max(height + .1, edgeAt(rock, under, Math.min(right, Math.max(left, out))))
         if (next < 0) free.push({ lane: at.lane, x: out, z: rock.z + .8 * rock.deep, w: at.w })
         else arrivals[next]!.push({ lane: at.lane, x: out, drop: Math.max(.1, from - height), w: at.w })
       }
@@ -235,7 +237,7 @@ export class RockContact {
         // From the front face where it turns under, or off the shoulder.
         const y = inside ? mix(foot, top, .1 + .3 * u * u) : mix(foot, top, .8)
         const z = rock.z + rock.deep * (inside ? .3 + .55 * Math.sqrt(1 - u * u) : .3)
-        const { next, height } = below(cx, foot)
+        const { next, height } = below(cx, brim(cx))
         block.set([y, z], startAt + 4 * c)
         block.set([next < 0 ? 0 : height, next < 0 ? z + .12 * Math.sqrt(Math.max(0, y)) : rocks[next]!.z + .2 * rocks[next]!.deep, +(next >= 0), 0], endAt + 4 * c)
       }
