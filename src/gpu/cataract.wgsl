@@ -58,7 +58,7 @@ fn corePath(down:f32,chord:f32,voids:f32,air:f32,entrained:f32,lane:f32)->vec2f{
  return vec2f(distance,exp(-gas)*(1.-smoothstep(.73,.93,down)));
 }
 
-struct Cataract {color:vec3f,coverage:f32}
+struct Cataract {color:vec3f,coverage:f32,white:f32}
 fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
             scattered:f32,clump:f32,air:f32,entrained:f32,section:vec2f,
             faceNormal:vec3f,speed:f32,thickness:f32,discharge:f32,pigment:vec3f)->Cataract{
@@ -225,16 +225,28 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  // On the near side of a roll, fine entrained air rides just under
  // the clear film. Integrate it out as the strands approach pixel size.
  let detail=1.-smoothstep(.036,.15,footprint);
+ var beads=vec2f(.5);
  if(detail>0.){
    let track=vec2f(v.source.y,phase)*vec2f(42.*g.striae.x,61.);
    let trace=track+vec2f(1.94*ridge.y+.58*turbulence,1.71*ridge.z+.87*pocket);
    let bead=textureSampleLevel(grain,linear,trace/512.,0.).rg;
    let braid=textureSampleLevel(grain,linear,(trace*vec2f(2.28,3.14)+bead*1.46)/512.,0.).rg;
    let filmGrain=mix(bead,braid,.49*detail);
+   beads=filmGrain;
    let wet=detail*sat(g.breakup.w*g.jetAir.y)*(1.-g.ice.x)*(.29+.71*start);
    let rimlet=smoothstep(.59,.91,filmGrain.x+.13*(filament-.5));
    color*=1.+wet*(.56*filmGrain.y+.32*filmGrain.x-.49);
    color+=wet*rimlet*(.71+.62*silver)*(.64*skyTint()+scattered*.09*lightColor())*g.whitewater.x;
+ }
+ var white=0.;
+ let airy=whiteLight();
+ if(airy>0.){
+   let behind=transmittedSheet(v.world,view,n,d,base,pigment)*(1.-fres);
+   let far=1.-mip;
+   let fine=dot(vec3f(pocket,clump,eddy)-.5,vec3f(.9,1.3,1.5))+far*dot(vec3f(filament,cells,granules)-.5,vec3f(3.7,3.8,2.4))+4.*detail*(beads.x+beads.y-1.);
+   let body=whiteWater(v,behind,fres*reflected+min(glint,vec3f(2.)),phase,ridge.x,fine,log2(max(.01,realNow.z)),1.-.94*clearJetAt(down),smoothstep(.25,.85,scattered));
+   color=mix(color,body.color,airy);
+   white=body.cover;
  }
  let tear=g.jetEdge.z*(.15+.85*escape)*(.36+.64*falling)*(1.-.56*mip);
  let holes=smoothstep(.17,.6,.48*pocket+.34*filament+.18*cells+.02);
@@ -243,7 +255,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let coverage=mix(1.,rip,sat((.24+fringe)*falling*g.breakup.z*spray));
  let lace=sat(g.jetEdge.z*spray)*smoothstep(.15,.71,down)*fringe;
  let broken=smoothstep(-.3,.23,relief+.41*(cells-.5));
- return Cataract(color,coverage*threads*mix(1.,.08+.92*broken,lace));
+ return Cataract(color,coverage*threads*mix(1.,.08+.92*broken,lace),white);
 }
 
 // Round ribbons contract into separate ligaments. A travelling capillary

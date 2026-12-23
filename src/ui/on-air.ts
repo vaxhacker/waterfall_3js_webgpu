@@ -45,7 +45,7 @@ export class OnAir extends LitElement {
     event.preventDefault()
     const address = this.renderRoot.querySelector<HTMLInputElement>('input[name=address]')
     if (address) this.broadcast?.setAddress(address.value)
-    const field = this.renderRoot.querySelector<HTMLInputElement>('input[type=password]')
+    const field = this.renderRoot.querySelector<HTMLInputElement>('input[name=key]')
     const pasted = field?.value ?? ''
     // Leave nothing on the page for the stream to show.
     if (field) field.value = ''
@@ -70,6 +70,7 @@ export class OnAir extends LitElement {
   }
   private entry() {
     const { address } = this.broadcast ?? {}
+    // Hidden by style: a password field makes the browser offer to save the key.
     const choice = html`<label class="key">Send to <select name="service"
         @change=${(e: Event) => this.broadcast?.setAddress((e.target as HTMLSelectElement).value ? localServer : undefined)}>
         <option value="" .selected=${address === undefined}>Twitch</option>
@@ -80,11 +81,11 @@ export class OnAir extends LitElement {
         <input type="url" name="address" autocomplete="off" spellcheck="false" .value=${live(address)}
           @change=${(e: Event) => this.broadcast?.setAddress((e.target as HTMLInputElement).value)} /></label>
       <label class="key">Key, if it has one
-        <input type="password" name="key" autocomplete="off" spellcheck="false"
+        <input class="secret" name="key" autocomplete="off" autocapitalize="off" spellcheck="false"
           placeholder=${this.broadcast?.remembers ? 'Kept for this visit' : 'Optional'} /></label>
       <p class="hint">OBS cannot receive this by itself. <a href=${guide} target="_blank" rel="noreferrer">Set up a small receiver for it</a>.</p>`
     return html`${choice}<label class="key">Twitch stream key
-        <input type="password" name="key" autocomplete="current-password" spellcheck="false"
+        <input class="secret" name="key" autocomplete="off" autocapitalize="off" spellcheck="false"
           placeholder=${this.broadcast?.remembers ? 'Kept for this visit' : 'Paste it here'} />
       </label>
       <p class="hint">Copy it from your <a href="https://dashboard.twitch.tv/settings/stream" target="_blank" rel="noreferrer">Twitch dashboard</a>.
