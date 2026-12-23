@@ -108,6 +108,7 @@ import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
 import { prepareBehindOpening } from './ui/behind-opening'
+import { warmFonts } from './ui/warm-fonts'
 import { handheldScreen } from './gpu/first-device'
 import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
@@ -1163,6 +1164,7 @@ export class CascadeLab extends LitElement {
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
         void launch?.reveal(!this.lab.pacer.software)
+        warmFonts()
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
       this.achievements.follow(this.lab.live)

@@ -1,6 +1,8 @@
 // Opening a window must never make the page, and the falls behind it, wait for the graphics driver.
 import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
@@ -9,6 +11,7 @@ const { outputFiles } = await build({
     contents: `
       export { HallView } from './src/ui/hall-view'
       export { defaults } from './src/sim/settings'
+      export { fonts, warmFonts } from './src/ui/warm-fonts'
     `,
   },
   platform: 'node',
@@ -70,4 +73,56 @@ test('Liminal Spaces works without the extension, and says why a shader failed',
   const broken = driver({ builds: 0, fails: true })
   const view = new m.HallView(broken.gl)
   assert.throws(() => view.ready || view.ready, /no such tile/)
+})
+
+/** Run the warm-up as this browser would, and list what its worker asks for. */
+async function warmed(userAgent) {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  const urls = [], workers = [], asked = []
+  const { createObjectURL, revokeObjectURL } = URL, { setTimeout } = globalThis
+  URL.createObjectURL = blob => urls.push(blob) && 'blob:' + urls.length
+  URL.revokeObjectURL = () => urls.pop()
+  Object.defineProperty(globalThis, 'navigator', { value: { userAgent }, configurable: true })
+  globalThis.window = { OffscreenCanvas: class {} }
+  globalThis.Worker = class {
+    constructor() { workers.push(this) }
+    terminate() { this.gone = true }
+  }
+  try {
+    globalThis.setTimeout = call => call()
+    m.warmFonts()
+    const [worker] = workers
+    if (!worker) return { asked, workers }
+    const c = { measureText: () => asked.push(c.font) }
+    runInNewContext(await urls[0].text(), { OffscreenCanvas: class { getContext = () => c }, postMessage: () => worker.onmessage() })
+    return { asked, workers, urls }
+  } finally {
+    Object.assign(URL, { createObjectURL, revokeObjectURL })
+    globalThis.setTimeout = setTimeout
+    for (const name of ['navigator', 'window', 'Worker']) delete globalThis[name]
+    if (saved) Object.defineProperty(globalThis, 'navigator', saved)
+  }
+}
+
+test('Linux looks up the fonts of closed windows in a worker, once, and lets it go', async () => {
+  const { asked, workers, urls } = await warmed('Mozilla/5.0 (X11; Linux x86_64) Chrome/154.0.0.0')
+  assert.equal(workers.length, 1)
+  assert.ok(workers[0].gone)
+  assert.equal(urls.length, 0)
+  assert.deepEqual(asked, m.fonts)
+  assert.ok(asked.includes('400 13px "Georgia"') && asked.includes('italic 700 13px "Georgia"'))
+  // Chrome keeps 128 answers and drops the oldest. A longer list would push out its own first ones.
+  assert.equal(new Set(asked).size, asked.length)
+  assert.ok(asked.length <= 80, `${asked.length} questions`)
+  for (const other of ['(Windows NT 10.0; Win64; x64)', '(Macintosh; Intel Mac OS X 10_15_7)', '(Linux; Android 10; K)'])
+    assert.equal((await warmed(`Mozilla/5.0 ${other} Chrome/154.0.0.0`)).workers.length, 0, other)
+})
+
+test('Every font that is looked up early is one the windows use', async () => {
+  const files = (await readdir('src/ui', { recursive: true })).filter(name => /\.(css|ts)$/.test(name) && name !== 'warm-fonts.ts')
+  const styles = (await Promise.all(files.map(name => readFile('src/ui/' + name, 'utf8')))).join('\n')
+  for (const font of m.fonts) {
+    const name = font.split('"')[1]
+    assert.ok(new RegExp(`['"\\s:,]${name}\\b`).test(styles), name)
+  }
 })
