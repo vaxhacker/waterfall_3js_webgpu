@@ -39,7 +39,11 @@ export function envelope(time: number, s: Settings) {
   return (1 - (s.pulse / 100) * (1 - ramp * ramp * (3 - 2 * ramp))) * sputterValve(time, s)
 }
 
-export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[] }
+export type TransitSnapshot = { seconds: number; cycles: number; profile: number[]; runoff?: number[]; mist?: number[] }
+/** Mist outlives the water that made it, by up to twelve seconds. It keeps
+ * that feed in half-second steps, so a tap turned off leaves a clean end. */
+export const mistStations = 24
+const mistStep = .5
 export const MAX_WAVE_STEPS = maxWaveSteps
 
 /** A fixed strip of delayed discharge values. Upwind interpolation follows
@@ -49,6 +53,8 @@ export class CascadeTransit {
   // A second flight at the same pitch for water slowed by a ledge.
   // Keep the original open boundary at station 15 for the main sheet.
   readonly runoff = new Float32Array(stations)
+  private readonly mist = new Float32Array(mistStations)
+  private misty = false
   // A display frame can contain several physical ticks. Keep each tick's
   // discharge until the wave solver consumes that batch. This is transient
   // like the wave grid itself, never part of a save or a photo checkpoint.
@@ -63,6 +69,8 @@ export class CascadeTransit {
     this.seconds = this.cycles = 0
     this.profile.fill(0)
     this.runoff.fill(0)
+    this.mist.fill(0)
+    this.misty = false
   }
   advance(s: Settings, dt: number, flow: number, flight: number, elapsed = 0, tube?: TransitTube) {
     if (!this.initialized) {
@@ -76,12 +84,25 @@ export class CascadeTransit {
     const speed = s.fallDirection
     this.seconds += dt * speed
     this.cycles += (dt * speed) / flight
-    if (tube) {
-      this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = tube.advance(s, dt, flow, flight, this.profile, this.runoff)
-      return
-    }
-    this.transport(s, dt, flow, flight)
-    this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = flow + (this.profile[15]! - flow) * s.fallDelay
+    if (!tube) this.transport(s, dt, flow, flight)
+    const arrival = tube ? tube.advance(s, dt, flow, flight, this.profile, this.runoff)
+      : flow + (this.profile[15]! - flow) * s.fallDelay
+    this.arrivals[this.ticks++ % MAX_WAVE_STEPS] = arrival
+    // Without the new mist, or with the water rising, the past is not kept. It
+    // follows the arrival, so a slider raised while paused shows a full plume.
+    const kept = s.realPlume + s.realVeil > 0 && speed >= 0
+    if (kept && this.misty) advanceRunoff(this.mist, arrival, Math.min(1, dt * speed / mistStep))
+    else this.mist.fill(arrival)
+    this.misty = kept
+  }
+  /** Some water is still in the air as mist after the last of it has landed. */
+  get lingering() {
+    return this.misty && this.mist.some((q) => q > .001)
+  }
+  /** The feed every two seconds up to twelve back, three 8-bit roots in each number. */
+  mistUniforms() {
+    const level = (k: number) => Math.round(255 * Math.sqrt(Math.min(1, this.mist[4 * k + 3]! / 24)))
+    return [0, 3].map((k) => level(k) + 256 * level(k + 1) + 65536 * level(k + 2))
   }
   discharge(ticksAgo: number) {
     if (ticksAgo >= this.ticks || ticksAgo >= MAX_WAVE_STEPS) return undefined
@@ -134,7 +155,8 @@ export class CascadeTransit {
   snapshot(): TransitSnapshot | null {
     return this.initialized
       ? { seconds: this.seconds, cycles: this.cycles, profile: Array.from(this.profile),
-          ...(this.runoff.some(q => q !== this.profile[15]) ? { runoff: Array.from(this.runoff) } : {}) }
+          ...(this.runoff.some(q => q !== this.profile[15]) ? { runoff: Array.from(this.runoff) } : {}),
+          ...(this.misty ? { mist: Array.from(this.mist) } : {}) }
       : null
   }
   restore(value: TransitSnapshot | null) {
@@ -143,6 +165,9 @@ export class CascadeTransit {
       this.profile.set(value.profile)
       if (value.runoff) this.runoff.set(value.runoff)
       else this.runoff.fill(this.profile[15]!)
+      this.misty = !!value.mist
+      if (value.mist) this.mist.set(value.mist)
+      else this.mist.fill(this.profile[15]!)
       this.seconds = value.seconds
       this.cycles = value.cycles
       this.initialized = true
@@ -154,6 +179,7 @@ export class CascadeTransit {
     if (!this.initialized) {
       this.profile.fill(flow)
       this.runoff.fill(flow)
+      this.mist.fill(flow)
     }
     return [
       seconds,

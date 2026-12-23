@@ -273,7 +273,10 @@ struct Splash {
   let pos=vec4f(center.xy+offset/vec2f(aspect,1.)*center.w,nearer.z/max(.05,nearer.w)*center.w,center.w);
   return Splash(pos,p,quad,kind,alpha,r.y*19.+k,t);
 }
-@fragment fn rockSplashFS(v:Splash)->ZonePixel {
+@fragment fn rockSplashFS(v:Splash)->ZonePixel {return splashPixel(v);}
+// The same with the mist that hangs in front of it, from mist.wgsl.
+@fragment fn mistRockSplashFS(v:Splash)->ZonePixel {return mistVeil(splashPixel(v),v.pos,v.world.y);}
+fn splashPixel(v:Splash)->ZonePixel {
   let d=dot(v.at,v.at);
   if(d>=1.){discard;}
   var alpha=v.alpha;

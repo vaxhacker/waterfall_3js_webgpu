@@ -23,6 +23,7 @@ import type { CrossfaderState } from './crossfader'
 import { inkWeaves } from './paint-cycle'
 import { paletteAxes } from './zones'
 import { hempForms, horizonStyles, plantLayouts } from './scenery'
+import { mistStations } from './cascade'
 import { mushrooms } from './life'
 import { generateScene, type Shuffle } from './random'
 export type { Shuffle } from './random'
@@ -577,12 +578,16 @@ export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const runoff = transit?.runoff
   if (runoff !== undefined && (!Array.isArray(runoff) || runoff.length !== 16))
     throw Error('Invalid runoff history')
+  const mist = transit?.mist
+  if (mist !== undefined && (!Array.isArray(mist) || mist.length !== mistStations))
+    throw Error('Invalid mist history')
   const profile = transit
     ? {
         seconds: number(transit.seconds, -2e6, 2e6),
         cycles: number(transit.cycles, -1e8, 1e8),
         profile: (transit.profile as unknown[]).map((q) => number(q, 0, 24)),
         ...(runoff ? { runoff: runoff.map(q => number(q, 0, 24)) } : {}),
+        ...(mist ? { mist: mist.map(q => number(q, 0, 24)) } : {}),
       }
     : null
   const remainder = number(physics.remainder ?? 0, 0, STEP)
