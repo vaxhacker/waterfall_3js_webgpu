@@ -48,9 +48,15 @@ export async function checkNextTour(browser, script) {
     }
     assert.deepEqual(faint, [])
 
+    // The focus goes back to the toolbar, without a tip over the line.
+    const back = async () => {
+      assert.ok(await focused(button('Choose a tour')))
+      await page.waitForTimeout(700)
+      assert.equal(await app.locator('control-tip tip-surface').count(), 0)
+    }
     await button('Play after this one').press('Enter')
     await says('Next: Moonfall')
-    assert.ok(await focused(button('Choose a tour')))
+    await back()
     await button('Choose a tour').click()
     await option('The Orchard Above the Storm').click()
     await button('Play after this one').click()
@@ -79,7 +85,7 @@ export async function checkNextTour(browser, script) {
     await page.touchscreen.tap(cross.x + 22, cross.y + cross.height + 6)
     await says('')
     assert.equal(await button('Cancel next tour').count(), 0)
-    assert.ok(await focused(button('Choose a tour')))
+    await back()
     await button('Choose a tour').click()
     await button('Surprise me').click()
     await says('Next: Surprise')

@@ -45,6 +45,7 @@ import './ui/studio-launch'
 import './ui/settings-explorer'
 import { AchievementWatch } from './achievements/watch'
 import './ui/objects'
+import { focusWindow } from './ui/events'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
 import { bindWorks } from './sim/headworks'
@@ -572,7 +573,12 @@ export class CascadeLab extends LitElement {
     if (!this.tour) return
     this.tour.follow = undefined
     this.dropUpcoming()
-    this.renderRoot.querySelector<HTMLElement>('.tour-options')?.focus({ preventScroll: true })
+    this.focusTours()
+  }
+  /** Without a tip, which on a phone would cover the line that names the next tour. */
+  private focusTours() {
+    const button = this.renderRoot.querySelector<HTMLElement>('.tour-options')
+    if (button) focusWindow(button)
   }
   /** Forget the scene being prepared, if the tour now ends here. */
   private dropUpcoming() {
@@ -1237,10 +1243,7 @@ export class CascadeLab extends LitElement {
     this.helpSection = 'Controls'
     if (name) this.panelFront = false
     if (name && this.probing) this.toggleProbe()
-    if (this.popup === 'tours') {
-      const target = this.renderRoot.querySelector<HTMLButtonElement>('.tour-options')
-      target?.focus({ preventScroll: true })
-    }
+    if (this.popup === 'tours') this.focusTours()
     const picker = this.tourPicker
     if (this.popup === 'presets') {
       if (picker) this.tourPicker = undefined

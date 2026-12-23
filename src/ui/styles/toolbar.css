@@ -256,6 +256,10 @@ canvas.probing {
   position: relative;
   pointer-events: auto;
 }
+/* As heavy as the words, on a bright sky too. */
+.next-tour .square svg {
+  stroke-width: 2.8;
+}
 /* For a finger, larger to the side and below. The toolbar is above. */
 @media (pointer: coarse) {
   .next-tour .square {
