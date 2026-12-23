@@ -52,13 +52,21 @@ function layRiver(s: Settings, narrow: boolean) {
       const a = x + u * across[0], b = y + u * across[1]
       return [a, b - rise(a, b) * ease(far / .12)]
     }
-    const right = bank(bend + half), left = bank(bend - half)
-    // A sharp bend stays on the land.
-    const over = Math.max(0, right[0] + 16 - shoulder(right[1])) * ease(far / .15)
-    right[0] -= over
-    left[0] -= over
+    // A sharp bend stays on the land. Its stop still answers there.
+    const past = (u: number) => { const [a, b] = bank(u); return a + 24 > shoulder(b) }
+    let edge = bend + half
+    if (past(edge)) {
+      let low = Math.min(0, bend - half) - .5
+      for (let step = 0; step < 12; step++) {
+        const u = (low + edge) / 2
+        if (past(u)) edge = u
+        else low = u
+      }
+    }
+    const over = .85 * (bend + half - edge) * ease(far / .15)
+    const right = bank(bend + half - over), left = bank(bend - half - over)
     // Slice the near bank away along the front of the block, then let it go.
-    const hold = 1 - ease((far - .13) / .2), front = corner[0] - 680 * far
+    const hold = 1 - ease((far - .155) / .22), front = corner[0] - 860 * far
     if (hold) {
       left[0] = mix(left[0], Math.min(front, left[0]), hold)
       left[1] = mix(left[1], cutY(left[0]), hold)
@@ -70,7 +78,7 @@ function layRiver(s: Settings, narrow: boolean) {
     V[i] = (right[1] - left[1]) / 2
   }
   /** Where the cut lets go of the near bank. */
-  const slice = Math.min(.5, .13 * middle / .87 / length)
+  const slice = Math.min(.5, .155 * middle / .845 / length)
 
   const read = (list: Float64Array, station: number) => {
     const n = clamp(station) * count, i = Math.min(count - 1, Math.floor(n))

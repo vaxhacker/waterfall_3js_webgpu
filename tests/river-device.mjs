@@ -60,7 +60,7 @@ export async function checkRiver(page) {
 
     // Each stop moves its own setting, stays under the pointer and repaints the block.
     for (const [name, key, dx, dy, sign] of [
-      ['Length', 'riverLength', 0, -12, 1], ['Meander', 'meander', -25, 0, 1], ['Width', 'riverWidth', -12, 0, 1],
+      ['Length', 'riverLength', 0, -12, 1], ['Meander', 'meander', -25, 0, -1], ['Width', 'riverWidth', -12, 0, 1],
       ['Width at the opposite bank', 'riverWidth', 12, 0, 1], ['Slope', 'riverGrade', 0, -10, 1], ['Depth', 'riverDepth', 0, 15, 1],
     ]) {
       const before = await base(key), edits = await view.evaluate((el) => el.edits.length), picture = await painted()
@@ -84,7 +84,8 @@ export async function checkRiver(page) {
     await pull(bend, 0, 0)
     await page.mouse.up()
     assert.equal(await base('meander'), 1.234)
-    await bend.press('ArrowLeft')
+    // The river bends the way the stop goes, here as in the scene.
+    await bend.press('ArrowRight')
     assert.equal(await base('meander'), 1.24)
     await bend.press('End')
     assert.equal(await base('meander'), 3)
