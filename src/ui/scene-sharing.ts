@@ -25,7 +25,7 @@ export interface SharingHost {
   scene: () => string
   openScene: (json: string) => void
   openTour: (tour: Tour) => void
-  /** Whether the person made or changed anything on screen. */
+  /** Whether the person changed or made what is on screen, and it is saved nowhere. */
   worked: () => boolean
   /** Remembers the scene, mix and tour playing. The function it returns brings
    * them back, or returns false and leaves everything as it is. */

@@ -110,6 +110,44 @@ test('water off the back boulder lands on the one that touches it', () => {
   assert.ok(share(both, 0) > .4, 'the front boulder is wet though the back one shades it')
 })
 
+test('the falls end on the crown of a boulder however high the pool stands', () => {
+  const s = withRocks({ 0: rock(), 6: rock('Tooth') }), { terrain } = placed(s), contact = new r.RockContact()
+  /** Where falls.wgsl draws the end of the sheet, for each lane that a boulder takes. */
+  const ends = (level) => {
+    contact.update(s, terrain, falling, level)
+    return Array.from({ length: r.contactLanes }, (_, lane) => {
+      const h = contact.lanes[4 * lane] ** 2
+      return contact.runs[4 * lane + 3] ? 6.48 * (1 - h) + level * h : undefined
+    })
+  }
+  const dry = ends(0)
+  for (const level of [-.4, .3, .7, 1.4]) {
+    const off = ends(level).flatMap((y, lane) => y === undefined || dry[lane] === undefined ? [] : [Math.abs(y - dry[lane])])
+    assert.ok(off.length > 5, `${off.length} lanes land at ${level} m`)
+    const mean = off.reduce((sum, d) => sum + d, 0) / off.length
+    assert.ok(mean < .12, `the falls end ${mean.toFixed(2)} m from the stone at ${level} m`)
+  }
+  ends(Math.max(...terrain.rocks.map((stone) => stone.top)) + .1)
+  assert.equal(taken(contact), 0, 'boulders under water leave the falls to the pool')
+})
+
+test('the renderer finds the contact at the level of a flood', () => {
+  const s = { ...withRocks({ 6: rock('Tooth') }), floodEnabled: true, floodBase: 1.4, floodPulse: 0 }
+  const { maps, output, renderer, rig, sim } = setup(s)
+  try {
+    renderer.render(output, rig, sim, s, 0)
+    const { contact } = renderer.rockSpray, expected = new r.RockContact()
+    expected.update(s, renderer.terrain, sim.transit, 1.4)
+    assert.deepEqual(contact.lanes, expected.lanes)
+    expected.update(s, renderer.terrain, sim.transit)
+    assert.notDeepEqual(contact.lanes, expected.lanes, 'not where a dry pool would have it')
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
+
 test('every shape stands in every place, drawn, struck and stood on', () => {
   for (const shape of r.boulderShapes) {
     const full = withRocks(Object.fromEntries(r.places.map((_, i) => [i, rock(shape, i % 4)]))), { terrain, instances } = placed(full)
@@ -246,7 +284,9 @@ test('a flood wets the boulders with the banks, and compiles both ahead of the f
   device.createRenderPipeline = (spec) => (late.push(spec), createRenderPipeline(spec))
   try {
     draw(flooded)
+    assert.equal(renderer.growing, true, 'a paused scene draws again once the rock is wet')
     await renderer.wetting
+    assert.equal(renderer.growing, false)
     draw(flooded)
     assert.deepEqual(stones(early), [{ flooding: 1 }])
     assert.deepEqual(late.map((spec) => spec.fragment?.entryPoint), [])

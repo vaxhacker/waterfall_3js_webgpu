@@ -23,6 +23,13 @@ export async function sharingFixture() {
         import { entryCode, shareURL, tourURL } from './src/sim/share'
         class SharingFixture extends CascadeLab {
           firstUpdated() { this.canvas = this.renderRoot.querySelector('canvas') }
+          mix(position) {
+            this.lab.ready = true
+            this.openMix(9)
+            this.lab.crossfader.seek(position)
+            this.syncMix()
+            this.lab.ready = false
+          }
         }
         customElements.define('sharing-fixture', SharingFixture)
         window.catalog = { tours, parseTour, saveTour, tourURL, entryCode, shareURL, names: presets.map(p => p.name) }
@@ -415,11 +422,7 @@ async function checkWayBack(browser, script) {
     edit: el => el.setEdited({ ...el.editable, flow: 5.55 }),
     load: el => el.load(12),
     tour: el => el.playTour(window.catalog.tours[1]),
-    mix: el => {
-      el.lab.ready = true
-      el.openMix(9)
-      el.lab.ready = false
-    },
+    mix: el => el.mix(0),
   }
   for (const [name, act] of Object.entries(work)) {
     await open(shared(4, { flow: 5 }))
@@ -430,14 +433,61 @@ async function checkWayBack(browser, script) {
     assert.deepEqual(await read(), mine, name)
   }
   // Opening something else never costs the person work: the step then leads
-  // to what they changed or went on to. Their volume alone is no such work.
-  for (const [name, act] of Object.entries(work)) {
+  // to what they changed or made. Their volume alone is no such work, nor is
+  // anything they only looked at.
+  Object.assign(work, {
+    'looping tour': el => {
+      el.playTour(window.catalog.tours[1])
+      el.loopTour()
+    },
+    'saved tour': el => {
+      const { parseTour, saveTour, tours } = window.catalog
+      const tour = parseTour(JSON.stringify({ ...tours[1], name: 'Kept' }))
+      localStorage.setItem('cascade.tours.v1', saveTour(null, tour))
+      el.playTour(tour)
+    },
+    'scene from the book': el => el.visitScene({ detail: { index: 12, elevation: 21 } }),
+    remix: el => el.shuffle({ detail: { remix: true, strength: 0.2, tilt: 0, shape: 1 } }),
+  })
+  const made = {
+    edit: work.edit,
+    'edited gallery scene': el => {
+      el.load(12)
+      el.setEdited({ ...el.editable, flow: 5.55 })
+    },
+    'moved nozzle': el => {
+      const { lab } = el, point = lab.camera.target.clone()
+      el.load(12)
+      lab.settings = { ...lab.settings, pourLocked: true }
+      lab.drag = { action: 'Pour', point, x: 0, y: 0 }
+      lab.position = () => ({ point })
+      lab.sim.pourAt = point
+      lab.up({ type: 'pointerup', pointerId: 1, clientX: 0, clientY: 0 })
+      delete lab.position
+    },
+    'remixed edit': el => {
+      el.setEdited({ ...el.editable, flow: 5.55 })
+      el.shuffle({ detail: { remix: true, strength: 0.2, tilt: 0, shape: 1 } })
+    },
+    'unsaved tour': el => el.playTour({ ...window.catalog.tours[1], name: 'Draft' }),
+    'open blend': el => el.mix(0.4),
+    'applied blend': el => {
+      el.mix(0.4)
+      el.finishMix('apply')
+    },
+    'blend stored on one side': el => {
+      el.mix(0.4)
+      el.lab.crossfader.capture('B')
+      el.syncMix()
+    },
+  }
+  for (const [name, act] of [...Object.entries(work), ...Object.entries(made)]) {
     await open(shared(4, { flow: 5 }))
     await app.evaluate(act)
-    const made = await read()
+    const now = await read()
     await open(shared(7, { flow: 6 }))
     await button('Back to mine').click()
-    assert.deepEqual(await read(), name === 'volume' ? mine : made, name)
+    assert.deepEqual(await read(), name in made ? now : mine, name)
     await app.evaluate((el, flow) => {
       el.load(el.lab.index)
       el.setEdited({ ...el.editable, flow })

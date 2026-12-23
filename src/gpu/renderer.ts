@@ -9,7 +9,7 @@ import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
 import { RenderTimer } from './timer'
-import { orreryAt, orreryUniforms } from '../sim/orrery'
+import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
@@ -407,6 +407,9 @@ export class Renderer {
   // Set once a dry frame is shown. Wet rock then waits for its passes.
   private dry = false
   private wetting: Promise<void> | undefined
+  // Set by the first frame without lava fire. The fire then waits for its passes once.
+  private unlit: boolean | undefined
+  private kindling: Promise<void> | undefined
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -544,6 +547,24 @@ export class Renderer {
     })
     return false
   }
+  // Lava without fire goes on the same way, once. Compiled passes stay.
+  private litLava(s: Settings, photo: boolean, shaped?: boolean) {
+    if (!lavaBurning(s)) {
+      this.unlit ??= true
+      return false
+    }
+    if (!this.unlit || photo) return true
+    this.kindling ??= this.p.warmFire(shaped).finally(() => {
+      this.unlit = false
+      this.kindling = undefined
+    })
+    return false
+  }
+  /** Compile lava's fire before its slider first moves. */
+  prepareFire(s: Settings) {
+    const sends = coverageUniforms(s)
+    return this.p.warmFire(sends[0] ? !!sends[1] : undefined)
+  }
   prepareZones(s: Settings, key: string) {
     const layout = coverageForEdit(s, key)
     if (layout) this.hint(s, false, false, layout)
@@ -633,11 +654,7 @@ export class Renderer {
       p.warm('bubble', shaped)
       p.warm('vapor', shaped)
     }
-    if (lavaBurning(s)) {
-      p.warm('lavaMap')
-      p.warm('lavaBoxes')
-      for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) p.warm(key, shaped)
-    }
+    if (lavaBurning(s)) void p.warmFire(shaped)
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
@@ -879,9 +896,9 @@ export class Renderer {
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
   }
-  /** Mangroves and palm roots are still catching up with their settings. */
+  /** Mangroves, palm roots, wet rock or lava's fire are still catching up with their settings. */
   get growing() {
-    return !!this.treeRoots?.growing
+    return !!(this.treeRoots?.growing || this.wetting || this.kindling)
   }
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
@@ -1269,7 +1286,9 @@ export class Renderer {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }
-    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
+    // Boulders follow the pool. A scene without them keeps its contact.
+    const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
+    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     const parted = struck && !!this.stones?.any
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
     const strikes = struck ? this.rockSpray!.strikes : noStrikes
@@ -2189,7 +2208,7 @@ export class Renderer {
     const hearth = s.fire || sim.hearth.state !== 'Ready'
     const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100
     const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
-    const burning = lavaBurning(s)
+    const burning = this.litLava(s, !!film, sends[0] ? !!sends[1] : undefined)
     const flames = burning || s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of

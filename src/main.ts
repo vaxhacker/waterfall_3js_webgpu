@@ -87,7 +87,7 @@ import {
 import { defaultSlides, isBlend, SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
 import './ui/tour-library'
-import { cueChooser, tourHold, tourLoop, tourNext, type PlayTourAt, type TourEditor } from './ui/tours'
+import { cueChooser, findTour, tourHold, tourLoop, tourNext, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
 import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
@@ -252,7 +252,11 @@ export class CascadeLab extends LitElement {
     scene: () => this.lab.json(),
     openScene: json => this.applyShared(json),
     openTour: tour => this.openTour({ ...tour, shared: true }),
-    worked: () => (!!this.tour && !this.tour.tour.shared) || this.onScreen.some(({ shared, edited }) => !shared || edited),
+    worked: () => {
+      const { onScreen, tour: player } = this
+      return onScreen.some(({ edited }) => edited) || (this.blended && !onScreen.every(({ shared }) => shared)) ||
+        (!!player && !player.tour.shared && !findTour(player.tour))
+    },
     session: () => {
       const state = this.snapshot()
       return () => {
@@ -291,14 +295,17 @@ export class CascadeLab extends LitElement {
     void this.studio.open(mode, mode === 'json' ? this.lab.json() : '', (text, shared) => {
       this.applyText(text, shared)
       // Text applied by hand is worth a way back, whoever wrote it.
-      if (shared) this.sceneOwner.edited = true
+      this.sceneOwner.edited = true
       this.requestUpdate()
     }, this.fromOthers)
     this.requestUpdate()
   }
   private shuffle(e: CustomEvent<Shuffle>) {
+    const { edited } = this.sceneOwner
     this.resetTrack()
     this.newScene()
+    // A remix keeps much of the scene it starts from.
+    if (e.detail.remix) this.inputScene.edited = edited
     const { index, settings } = randomScene(this.lab.settings, e.detail)
     this.lab.index = index
     this.lab.settings = settings
@@ -768,6 +775,11 @@ export class CascadeLab extends LitElement {
     const mix = this.lab.crossfader
     return mix ? [mix.slot('A'), mix.slot('B')] : [this.inputScene]
   }
+  /** The A/B mix shows something of both its scenes. */
+  private get blended() {
+    const mix = this.lab.crossfader
+    return !!mix && (!!mix.coverage || (mix.position > 0 && mix.position < 1))
+  }
   private get loadedScene() {
     // A morph moves every setting by itself. Compare again once it arrives.
     return this.track.active ? this.editable : this.loadedScenes.of(this.sceneOwner, this.editable)
@@ -875,7 +887,7 @@ export class CascadeLab extends LitElement {
     this.mixSide = mix.side
   }
   /** Nobody is watching. Viewers of a stream still are when the tab is hidden. */
-  private get away() { return document.hidden && !this.broadcast.showingScene }
+  private get away() { return document.hidden && !this.broadcast.active }
   /** Step through the scenes, from the one a morph is heading for. */
   private stepScene(direction: -1 | 1) {
     if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction)
@@ -902,14 +914,14 @@ export class CascadeLab extends LitElement {
   }
   private resetTrack() {
     this.lab.audio.cancelTransition()
-    const { crossfader: mix } = this.lab
+    const { lab: { crossfader: mix }, blended } = this
     // Stopping between two scenes keeps the blend, with what is shared in it.
-    const shared = mix ? (!!mix.coverage || (mix.position > 0 && mix.position < 1)) && this.fromOthers
-      : this.track.active && this.fromOthers
+    const shared = (mix ? blended : this.track.active) && this.fromOthers
     if (mix) {
       // The side being edited goes on alone.
-      const scene = {}
+      const scene: SceneOwner = {}
       this.loadedScenes.carry(this.sceneOwner, scene)
+      if (blended) scene.edited = true
       this.inputScene = scene
       this.lab.stage.cancel()
       this.lab.crossfader = undefined
@@ -918,7 +930,8 @@ export class CascadeLab extends LitElement {
       this.mixCollapsed = false
     }
     if (this.tour) {
-      if (this.tour.staged?.openMacros) {
+      // Past the middle of a fade the next scene is already on screen.
+      if ((this.track.arriving ? this.tour.tour : this.tour.staged)?.openMacros) {
         this.lab.settings = settleTourMacros(this.lab.settings, this.lab.sim.signalTime, this.lab.chain)
         this.lab.invalidate()
       }
@@ -1221,6 +1234,7 @@ export class CascadeLab extends LitElement {
   }
   constructor() {
     super()
+    this.lab.onNozzle = () => { this.sceneOwner.edited = true }
     // A route editor in any window should name the connected input's lanes.
     this.addEventListener('open-simulation', e => void this.sectionFromInstrument(e as CustomEvent<Field>))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
@@ -1239,6 +1253,7 @@ export class CascadeLab extends LitElement {
     })
     this.addEventListener('prepare-zones', (e) => this.lab.prepareZones((e as CustomEvent<string>).detail))
     this.addEventListener('prepare-rocks', () => this.lab.prepareRocks())
+    this.addEventListener('prepare-fire', () => this.lab.prepareFire())
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
     this.canvas = this.renderRoot.querySelector('canvas')!
     let resumed = false
@@ -1342,6 +1357,7 @@ export class CascadeLab extends LitElement {
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
     this.lab.onError = (message) => {
       console.error(message)
+      this.broadcast.sceneLost()
       this.error = message
       this.stopLoupe()
       if (launch) launch.failure = message
@@ -1595,7 +1611,11 @@ export class CascadeLab extends LitElement {
     const { index, elevation } = event.detail
     if (!presets[index]) return
     this.load(index)
-    if (elevation !== undefined) this.change(new CustomEvent('tune', { detail: { elevation } }))
+    if (elevation !== undefined) {
+      this.change(new CustomEvent('tune', { detail: { elevation } }))
+      // The book set the sun, not the person.
+      this.sceneOwner.edited = false
+    }
     const book = this.renderRoot.querySelector<StudioWindow>('#encascada')
     if (book && small()) book.folded = true
   }
@@ -1854,7 +1874,7 @@ export class CascadeLab extends LitElement {
     const { lab: { audio }, sceneOwner: scene } = this
     if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
     // The listener's own volume is no work on a scene, and every edit brings a new clock.
-    if (scene.shared && !scene.edited)
+    if (!scene.edited)
       scene.edited = (Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key])
   }
   private setEdited(settings: Settings, restart = false) {

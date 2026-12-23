@@ -60,12 +60,14 @@ export class RockContact {
   active = false
   /** Counts geometry changes. Spray strength alone only changes the first float. */
   revision = 0
-  private readonly inputs = new Float64Array(44)
+  private readonly inputs = new Float64Array(45)
   private face: Float32Array | undefined
   private rocks: readonly PlacedRock[] | undefined
   private found = false
 
-  update(s: Settings, terrain: Terrain, transit: CascadeTransit) {
+  /** `level` is how far the pool stands above its normal height. The falls end
+   * on it, so a boulder in risen water is struck later or not at all. */
+  update(s: Settings, terrain: Terrain, transit: CascadeTransit, level = 0) {
     // Some worlds keep no ledges of their own, but placed rocks need none.
     const face = terrain.face ?? (terrain.rocks ? noLedges : undefined)
     if (!face || !canStrikeRock(s)) {
@@ -73,17 +75,19 @@ export class RockContact {
       return
     }
     this.data[0] = s.rockSpray
-    if (this.changed(s, face, transit, terrain.rocks)) {
+    // A centimeter of water moves the contact by less than one shows.
+    const stage = Math.round(level * 100) / 100
+    if (this.changed(s, face, transit, terrain.rocks, stage)) {
       this.revision++
-      this.found = this.find(s, terrain, face, transit)
+      this.found = this.find(s, terrain, face, transit, stage)
     }
     for (let i = 0; i < strikeCount; i++) this.strikes[4 * i + 2] = this.shares[i]! * Math.min(1, s.rockSpray)
     this.active = this.found
   }
 
-  private changed(s: Settings, face: Float32Array, transit: CascadeTransit, rocks: readonly PlacedRock[] | undefined) {
+  private changed(s: Settings, face: Float32Array, transit: CascadeTransit, rocks: readonly PlacedRock[] | undefined, level: number) {
     const now = [
-      s.lip, s.fallSpread, s.fallFlare, s.fallDelay, s.freeze, sheetWind(s), jetReach(s), riverFlow(s),
+      level, s.lip, s.fallSpread, s.fallFlare, s.fallDelay, s.freeze, sheetWind(s), jetReach(s), riverFlow(s),
       shareOf(s, 'Water'), transportWeight(s), ...designerUniforms(s), ...transit.profile.subarray(1),
     ]
     let same = face === this.face
@@ -103,7 +107,7 @@ export class RockContact {
     return !same
   }
 
-  private find(s: Settings, terrain: Terrain, face: Float32Array, transit: CascadeTransit) {
+  private find(s: Settings, terrain: Terrain, face: Float32Array, transit: CascadeTransit, level: number) {
     const { lanes, runs } = this
     lanes.fill(0)
     runs.fill(0)
@@ -127,7 +131,7 @@ export class RockContact {
       // Two rows at a time while no rock is near, then back one and on by ones.
       for (let row = 0, stride = 1; row <= rows; row += stride) {
         const at = path(stations[row]!)
-        const t = from + row * step, x = outlet.x + at.x, y = outlet.brink * (1 - t * t), z = outlet.z + at.z + .09 * liquid
+        const t = from + row * step, x = outlet.x + at.x, y = heightAt(t, level), z = outlet.z + at.z + .09 * liquid
         const depth = faceHeight(face, x, z - y) - y
         if (stride > 1 && depth > -near) {
           row -= stride
@@ -156,10 +160,11 @@ export class RockContact {
         py = y
         pz = z
       }
-      const first = rocks.length ? strikePlaced(rocks, path, stations, liquid, hit || 1) : undefined
+      const first = rocks.length ? strikePlaced(rocks, path, stations, liquid, hit || 1, level) : undefined
       if (first) {
         const { rock, t, x, y } = first
-        const cover = liquid * smooth(-.02, .06, Math.min(x - rock.left, rock.right - x))
+        // A crown that goes under gives the falls back to the pool.
+        const cover = liquid * smooth(-.02, .06, Math.min(x - rock.left, rock.right - x)) * smooth(0, .08, y - level)
         lanes[k] = t
         lanes[k + 1] = cover
         const slope = (edgeAt(rock, rock.crown, x - .1) - edgeAt(rock, rock.crown, x + .1)) / .2, n = Math.hypot(slope, 1, .45)
@@ -177,29 +182,29 @@ export class RockContact {
       // Stone that rises far above the contact is a wall beside the water,
       // not a landing.
       const carry = 1 - smooth(.25, .5, climb)
-      const cover = liquid * smooth(.1, .4, brow) * smooth(.005, .08, deepest) * carry
+      const cover = liquid * smooth(.1, .4, brow - level) * smooth(.005, .08, deepest) * carry
       lanes[k] = hit
       lanes[k + 1] = cover
-      runs[k] = runoff(this.drape, terrain, px, pz)
+      runs[k] = runoff(this.drape, terrain, px, pz, level)
       runs[k + 1] = carry
       if (cover) found = true
     }
     this.levelRuns()
-    this.pass(rocks, arrivals, free, s.lip * .11)
+    this.pass(rocks, arrivals, free, s.lip * .11, level)
     this.land(free)
     return found
   }
 
   /** Follow the water off each rock, from the highest to the lowest, onto the
    * next one below it or into the pool. */
-  private pass(rocks: readonly PlacedRock[], arrivals: readonly Arrival[][], free: Free[], lane: number) {
+  private pass(rocks: readonly PlacedRock[], arrivals: readonly Arrival[][], free: Free[], lane: number, level: number) {
     const order = rocks.map((_, i) => i).sort((a, b) => rocks[b]!.top - rocks[a]!.top)
     order.forEach((index, turn) => {
       const rock = rocks[index]!, landed = arrivals[index]!, lower = order.slice(turn + 1)
       const block = this.placed.subarray(index * rockStride, (index + 1) * rockStride)
       const { left, right, crown, under } = rock, mid = .5 * (left + right), half = .5 * (right - left)
       const below = (x: number, from: number) => {
-        let next = -1, height = 0
+        let next = -1, height = level
         for (const i of lower) {
           const other = rocks[i]!, y = edgeAt(other, other.crown, x)
           if (x > other.left && x < other.right && y < from && y > height) [next, height] = [i, y]
@@ -239,7 +244,7 @@ export class RockContact {
         const z = rock.z + rock.deep * (inside ? .3 + .55 * Math.sqrt(1 - u * u) : .3)
         const { next, height } = below(cx, brim(cx))
         block.set([y, z], startAt + 4 * c)
-        block.set([next < 0 ? 0 : height, next < 0 ? z + .12 * Math.sqrt(Math.max(0, y)) : rocks[next]!.z + .2 * rocks[next]!.deep, +(next >= 0), 0], endAt + 4 * c)
+        block.set([next < 0 ? 0 : height, next < 0 ? z + .12 * Math.sqrt(Math.max(0, y - level)) : rocks[next]!.z + .2 * rocks[next]!.deep, +(next >= 0), 0], endAt + 4 * c)
       }
       block.set(crown, crownAt)
       x = sum ? x / sum : rock.x
@@ -305,16 +310,18 @@ export class RockContact {
 interface Arrival { lane: number; x: number; drop: number; w: number }
 interface Free { lane: number; x: number; z: number; w: number }
 
+/** Height of the falls at a fraction of their flight, as in falls.wgsl. */
+const heightAt = (t: number, level: number) => outlet.brink * (1 - t * t) + level * t * t
 const noLedges = new Float32Array(FACE * FACE).fill(-1)
 type Surface = ReturnType<typeof designSurface>
 /** The first placed rock on a lane's way down, before it meets the banks. */
 function strikePlaced(rocks: readonly PlacedRock[], path: ReturnType<Surface['filament']>,
-  stations: readonly ReturnType<Surface['station']>[], liquid: number, limit: number) {
+  stations: readonly ReturnType<Surface['station']>[], liquid: number, limit: number, level: number) {
   let px = 0, py = Infinity
   for (let row = 0; row <= rows; row++) {
     const t = from + row * step
     if (t > limit) return
-    const at = path(stations[row]!), x = outlet.x + at.x, y = outlet.brink * (1 - t * t), z = outlet.z + at.z + .09 * liquid
+    const at = path(stations[row]!), x = outlet.x + at.x, y = heightAt(t, level), z = outlet.z + at.z + .09 * liquid
     let first: { rock: PlacedRock; t: number; x: number; y: number } | undefined
     for (const rock of rocks) {
       if (x <= rock.left || x >= rock.right || Math.abs(z - rock.z) > rock.deep) continue
@@ -337,9 +344,9 @@ export const steady = (s: Settings): Settings =>
 
 /** How far past its free landing the water must slide to reach the pool, or
  * -1 if it ends on a shelf. The fine grid stops short of the front banks. */
-function runoff(rock: Float32Array, terrain: Terrain, x: number, d: number) {
+function runoff(rock: Float32Array, terrain: Terrain, x: number, d: number, level: number) {
   for (let run = 0; run <= 2.4; run += .05)
-    if (faceHeight(rock, x, d + run) <= 0 && terrain.at(x, d + run) <= 0) return run
+    if (faceHeight(rock, x, d + run) <= level && terrain.at(x, d + run) <= level) return run
   return -1
 }
 

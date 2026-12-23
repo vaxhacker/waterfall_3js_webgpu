@@ -9,9 +9,13 @@ const { outputFiles } = await build({
     contents: `
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
-      export { looks, preset } from './src/sim/settings'
-      export { validateSettings, restoreScene } from './src/sim/config'
-      export { readShare, readTour, shareURL } from './src/sim/share'
+      export { looks, preset, presets, controls, defaults } from './src/sim/settings'
+      export { validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { readShare, readTour, shareURL, tourURL } from './src/sim/share'
+      export { packText, readDocument, tourText } from './src/sim/shared-document'
+      export { cue, saveTour, tourShelf } from './src/sim/tours'
+      export { assignable } from './src/sim/destinations'
+      export { laterDefaults } from './src/sim/later-settings'
       export { Crossfader } from './src/sim/crossfader'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
@@ -31,6 +35,7 @@ const { outputFiles } = await build({
 const {
   pasteSize, beginCopy, looks, preset, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
+  presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 // Reconstruct the historical wire formats from a fixed, sparse v1 file.
@@ -199,4 +204,51 @@ test('300% Electronica keeps old scene and tour bookmarks and named custom cues'
   }))
   assert.equal(saved.cues[0].scene, current)
   assert.equal(saved.name, 'Local test')
+})
+
+test('a connection survives every way of saving, also where its number is the default of its setting', async () => {
+  const keys = Object.keys(controls).filter(assignable)
+  // LFO A to D and the sidechain are the bits of one number. A lane is a
+  // number too. Give each setting its own default for both where it can.
+  const number = (key, most) => Number.isInteger(defaults[key]) && defaults[key] > 0 && defaults[key] <= most ? defaults[key] : 1
+  const equal = keys.filter(key => number(key, 31) === defaults[key])
+  for (const key of ['audioWf2080Attack', 'audioWf2080Speed', 'magmaFlame', 'rootSpread']) assert.ok(equal.includes(key), key)
+  const connect = some => {
+    const map = value => Object.fromEntries(some.map(key => [key, value(key)])), input = key => number(key, 31) & -number(key, 31)
+    return {
+      routes: map(key => number(key, 31)),
+      chainLanes: map(key => number(key, 4)),
+      routeAmounts: map(key => ({ [input(key)]: 0.5 })),
+      routeRanges: map(key => ({ [input(key)]: { min: controls[key][1], max: controls[key][2], scale: 0, curve: 1 } })),
+    }
+  }
+  const file = (settings, mix) => sceneJSON(settings, new CameraRig(), new Simulation(), 0, mix)
+  const open = json => restoreScene(json, new CameraRig(), new Simulation()).settings
+  const slot = json => Crossfader.restore(JSON.parse(json).crossfader).slot('A').settings
+  const stop = tour => tour.cues[0].settings
+  const share = async json => readShare(new URL(await shareURL(json, 'https://example.com/')).hash)
+  async function save(some, links) {
+    const asked = connect(some), settings = { ...preset(0), ...asked }
+    const json = file(settings), mixed = file(settings, new Crossfader({ index: 0, settings }).serialize(0))
+    const tour = { name: 'Mine', loop: false, cues: [{ ...cue(presets[0].name, 8, 'Cut'), settings }] }
+    const pack = readDocument(packText({ scene: json, tours: [tour], favorites: [] }))
+    const opened = links ? {
+      link: open(await share(json)),
+      'link with two scenes': slot(await share(mixed)),
+      'tour link': stop(await readTour(new URL(await tourURL(tour, 'https://example.com/')).hash)),
+    } : {
+      file: open(json),
+      'file with two scenes': slot(mixed),
+      'tour file': stop(readDocument(tourText(tour, 'file')).tours[0]),
+      gist: stop(readDocument(tourText(tour)).tours[0]),
+      'saved tour': stop(tourShelf(saveTour(null, tour)).tours[0]),
+      pack: open(pack.scene.json),
+      'tour in a pack': stop(pack.tours[0]),
+    }
+    for (const [way, got] of Object.entries(opened))
+      for (const [map, value] of Object.entries(asked)) assert.deepEqual(got[map], value, `${map} in a ${way}`)
+  }
+  await save(keys, false)
+  // A link holds fewer connections. Try the settings that are left out while unused.
+  await save(equal.filter(key => Object.hasOwn(laterDefaults, key)), true)
 })

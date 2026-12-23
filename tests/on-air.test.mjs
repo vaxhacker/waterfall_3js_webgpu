@@ -89,14 +89,19 @@ test('a covered window is found by its frames, whatever the page says', () => {
   assert.equal(rest.check(1010, true), true)
   paint(1016, 2000, 16)
   assert.equal(rest.check(2010, false), false)
-  // One frame a second, as behind another window, never looks like a return.
-  for (let s = 3; s < 8; s++) {
-    rest.paint(s * 1000)
-    assert.equal(rest.check(s * 1000 + 33, false), s > 3 || rest.resting)
-    assert.equal(rest.check(s * 1000 + 300, false), true)
+  // A slow computer paints four times a second. That is not a covered window.
+  for (let t = 2250; t <= 4000; t += 250) {
+    rest.paint(t)
+    assert.equal(rest.check(t + 240, false), false)
   }
-  paint(9000, 9100, 16)
-  assert.equal(rest.check(9110, false), false)
+  // One frame a second, as behind another window, never looks like a return.
+  for (let s = 5; s < 10; s++) {
+    rest.paint(s * 1000)
+    assert.equal(rest.check(s * 1000 + 33, false), s > 5 || rest.resting)
+    assert.equal(rest.check(s * 1000 + 700, false), true)
+  }
+  paint(11000, 11100, 16)
+  assert.equal(rest.check(11110, false), false)
 })
 
 test('the clock reads minutes, then hours', () => {

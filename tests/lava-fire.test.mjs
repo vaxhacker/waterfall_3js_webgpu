@@ -56,7 +56,7 @@ test('fire needs lava, and ice puts it out', () => {
   assert.ok(f.lavaFireUniforms({ ...lit, freeze: 50 })[0] < f.lavaFireUniforms(lit)[0])
 })
 
-test('fire that is off adds no draw, and fire that is on reaches the card', () => {
+test('fire that is off adds no draw, and fire that is on reaches the card without holding up a frame', async () => {
   const { device, output, rig, renderer, sim, maps, s } = setup(m.withLiquid('Magma'))
   try {
     const frame = (state) => {
@@ -71,10 +71,30 @@ test('fire that is off adds no draw, and fire that is on reaches the card', () =
     for (const value of frame(s)) assert.equal(value[0], 0)
     assert.equal(flames().length, 0)
     assert.equal(near().size, 0)
-    for (const value of frame({ ...s, magmaFire: 50, magmaFlame: 2, magmaSparks: 25 }))
-      assert.deepEqual(value, [.5, 2, .25, 0])
+    const late = [], { createRenderPipeline } = device
+    device.createRenderPipeline = (spec) => (late.push(spec.fragment?.entryPoint), createRenderPipeline(spec))
+    const lit = { ...s, magmaFire: 50, magmaFlame: 2, magmaSparks: 25 }
+    frame(lit)
+    assert.equal(flames().length + near().size, 0, 'the lava goes on without fire while it compiles')
+    assert.equal(renderer.growing, true, 'a paused scene draws again for it')
+    await renderer.kindling
+    assert.equal(renderer.growing, false)
+    for (const value of frame(lit)) assert.deepEqual(value, [.5, 2, .25, 0])
+    assert.deepEqual(late, [], 'no pass is compiled inside a frame')
     assert.ok(flames().length >= 3)
     assert.equal(near().size, 3)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('a scene that opens with fire burns in its first frame', () => {
+  const { device, output, rig, renderer, sim, maps, s } = setup({ ...m.withLiquid('Magma'), magmaFire: 50 })
+  try {
+    renderer.render(output, rig, sim, s, 0)
+    assert.ok(device.log.draws.some(([vertex]) => vertex === 'lavaFlameVS'))
   } finally {
     renderer.destroy()
     output.destroy()
