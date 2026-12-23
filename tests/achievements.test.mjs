@@ -1,0 +1,850 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
+
+const { outputFiles } = await build({
+  plugins: [litStyles],
+  stdin: {
+    contents: `
+      export * from './src/achievements/catalog'
+      export { AchievementProgress, progressKey, target } from './src/achievements/progress'
+      export { find, row, sorted, tallies } from './src/achievements/search'
+      export { lineFor, lines, moodOf } from './src/achievements/foreman'
+      export { brush, shape } from './src/ui/brush'
+      export { canLetter, layOut } from './src/ui/brush-letters'
+      export { AchievementWatch } from './src/achievements/watch'
+      export { crafts, choices, gateHolds, splitHolds } from './src/achievements/crafts'
+      export { tourCraft } from './src/achievements/tour-craft'
+      export { Simulation } from './src/sim/dynamics'
+      export { stoneShapes } from './src/sim/stone'
+      export { blendFractions } from './src/sim/liquid-mix'
+      export { orreryAt } from './src/sim/orrery'
+      export { looks } from './src/sim/settings'
+      export { photoEdges } from './src/sim/photo'
+      export { mixerBuses, mixKey } from './src/sim/mixer'
+      export { macros, makeTarget } from './src/sim/macros'
+      export { applyPatch } from './src/sim/recipe'
+      export { macroKeys } from './src/sim/macro-dials'
+      export { assignable, modulate, oscillator } from './src/sim/modulation'
+      export { bulge, spread } from './src/ui/lettering'
+      export { sceneSensors } from './src/sim/scene-detectors'
+      export { Vector3 } from 'three'
+      export { appDirectory } from './src/ui/app-directory'
+      export { balls, controls, defaults, presets, regions, preset } from './src/sim/settings'
+      export { tours, parseTour } from './src/sim/tours'
+      export { tourTiming } from './src/sim/tour-timing'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.webp': 'dataurl' },
+  platform: 'node',
+  bundle: true,
+  format: 'esm',
+  write: false,
+  target: 'es2022',
+})
+const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+const { achievements, AchievementProgress, progressKey } = m
+
+function memory() {
+  const data = new Map()
+  return { data, getItem: (key) => data.get(key) ?? null, setItem: (key, value) => void data.set(key, value) }
+}
+function open(storage = memory(), now = () => 1000) {
+  const progress = new AchievementProgress(() => storage, now)
+  const earned = []
+  // What each change unlocked that was locked just before it.
+  const all = () => new Set(achievements.filter((one) => progress.unlockedAt(one)).map(({ id }) => id))
+  let before = all()
+  progress.addEventListener('change', () => {
+    const after = all()
+    earned.push(...[...after].filter((id) => !before.has(id)))
+    before = after
+  })
+  return { progress, earned, storage }
+}
+const item = (id) => m.achievementById.get(id)
+
+test('every achievement is complete, distinct and possible', () => {
+  assert.equal(new Set(achievements.map(({ id }) => id)).size, achievements.length)
+  assert.equal(new Set(achievements.map(({ title }) => title)).size, achievements.length)
+  assert.equal(new Set(achievements.map(({ lore }) => lore)).size, achievements.length)
+  const most = {
+    scene: m.presets.length, region: m.regions.length, app: Object.keys(m.appDirectory).length,
+    setting: Object.keys(m.controls).length, object: m.balls.length, tour: m.tours.length, day: Infinity,
+    postcard: m.regions.length, style: m.looks.length, stoneShape: m.stoneShapes.length,
+  }
+  for (const { id, title, task, lore, tags, goal, art } of achievements) {
+    assert.match(id, /^[a-z\d-]+$/)
+    assert.ok(title.length <= 32, `${title} does not fit`)
+    assert.match(task, /[.]$/, id)
+    assert.ok(lore.length > 20 && lore.length < 200, id)
+    assert.ok(tags.length, id)
+    assert.ok(!tags.some((tag) => m.categories.some((name) => name.toLowerCase() === tag)), `${id} repeats a category as a tag`)
+    assert.ok(m.appDirectory[art], id)
+    assert.ok(m.target(goal) >= 1, id)
+    if ('collect' in goal) assert.ok(goal.goal <= most[goal.collect], id)
+    if ('best' in goal && /skips/i.test(goal.best)) assert.ok(goal.goal <= 16, 'a stone stops after 16 skips')
+    if ('earn' in goal) assert.ok(m.target(goal) < achievements.length, id)
+  }
+  assert.ok(m.photoEdges.includes(item('grand-format').goal.goal))
+  const drips = achievements.filter(({ level, secret }) => level === 'Easy' && !secret)
+  const hard = achievements.filter(({ level, secret }) => ['Hard', 'Expert'].includes(level) && !secret)
+  assert.ok(drips.length <= 8 && hard.length >= 36, 'a few to start with and a few dozen difficult ones')
+  for (const name of m.categories) assert.ok(hard.some(({ category }) => category === name), `${name} has something to master`)
+  const seen = new Set(m.presets.map((_, i) => m.preset(i).region))
+  assert.deepEqual([...m.regions].filter((region) => !seen.has(region)), [], 'every region has a scene to visit')
+  assert.deepEqual(m.deeds.filter((deed) => !achievements.some(({ goal }) => goal.count === deed)), [], 'no deed goes unrewarded')
+})
+
+test('a goal unlocks once, on the step that reaches it, and stays after a reload', () => {
+  const { progress, earned, storage } = open()
+  for (let i = 0; i < 24; i++) progress.did('good-stone')
+  assert.deepEqual(earned, [])
+  assert.deepEqual(progress.steps(item('stones-25')), { done: 24, goal: 25 })
+  progress.did('good-stone')
+  progress.did('good-stone')
+  assert.deepEqual(earned, ['stones-25'])
+  const again = open(storage, () => 9)
+  assert.equal(again.progress.unlockedAt(item('stones-25')), 1000)
+  again.progress.did('good-stone')
+  assert.deepEqual(again.earned, [])
+})
+
+test('collections count each name once, and named ones need every name', () => {
+  const { progress, earned } = open()
+  for (let i = 0; i < 40; i++) progress.collect('object', 'Cork')
+  assert.equal(progress.steps(item('every-object')).done, 1)
+  // A name that another version used must not take a place.
+  progress.collect('object', 'Something else', ...m.balls.slice(0, -1))
+  assert.deepEqual(earned, [])
+  progress.collect('object', m.balls.at(-1))
+  assert.deepEqual(earned, ['every-object'])
+})
+
+test('the best attempt never goes down', () => {
+  const { progress, earned } = open()
+  progress.reach('skips', 10)
+  progress.reach('skips', 3)
+  assert.equal(progress.steps(item('skips-16')).done, 10)
+  assert.deepEqual(earned, ['skips-10'])
+})
+
+test('unlocking counts toward the achievements about unlocking, up to the last one', () => {
+  const { progress, earned } = open()
+  const finish = ({ goal }) => {
+    if ('count' in goal) for (let i = 0; i < goal.goal; i++) progress.did(goal.count)
+    else if ('best' in goal) progress.reach(goal.best, goal.goal)
+    else if ('collect' in goal) progress.collect(goal.collect, ...(goal.of ?? Array.from({ length: goal.goal }, (_, i) => `${i}`)))
+  }
+  const others = achievements.filter(({ goal }) => !('earn' in goal))
+  others.slice(1).forEach(finish)
+  assert.ok(earned.includes('earn-25') && !earned.includes('earn-all'))
+  finish(others[0])
+  assert.equal(earned.at(-1), 'earn-all')
+  assert.equal(new Set(earned).size, achievements.length)
+  assert.ok(m.tallies(progress).every(({ done, total }) => done === total && total > 0))
+})
+
+test('damaged storage opens, and unlocks from a later version survive', () => {
+  for (const text of ['', 'nope', 'null', '[]', '7', '{"counts":[1],"sets":{"scene":"x"},"unlocked":null}']) {
+    const storage = memory()
+    storage.setItem(progressKey, text)
+    assert.equal(open(storage).progress.steps(item('scenes-10')).done, 0, text)
+  }
+  const storage = memory()
+  storage.setItem(progressKey, JSON.stringify({ counts: { splash: -4, sound: 'x', skip: 2.7 }, unlocked: { 'from-2031': 5, 'first-splash': 'y' } }))
+  const { progress } = open(storage)
+  assert.equal(progress.unlockedAt(item('first-splash')), undefined)
+  progress.did('splash')
+  assert.equal(progress.unlockedAt(item('first-splash')), 1000)
+  assert.equal(JSON.parse(storage.getItem(progressKey)).unlocked['from-2031'], 5)
+})
+
+test('two tabs add to one record, and a full disk keeps progress until reload', () => {
+  const storage = memory()
+  const a = open(storage), b = open(storage)
+  a.progress.did('splash')
+  b.progress.did('skip')
+  a.progress.receive(progressKey)
+  assert.ok(a.progress.unlockedAt(item('first-skip')))
+  const full = open({ getItem: () => null, setItem() { throw Error('full') } })
+  full.progress.did('splash')
+  full.progress.did('minute')
+  full.progress.did('minute')
+  assert.equal(full.progress.steps(item('minutes-60')).done, 2)
+  assert.deepEqual(full.earned, ['first-splash'])
+})
+
+test('starting over forgets everything', () => {
+  const { progress, earned } = open()
+  progress.did('splash')
+  progress.startOver()
+  assert.equal(progress.unlockedAt(item('first-splash')), undefined)
+  progress.did('splash')
+  assert.deepEqual(earned, ['first-splash', 'first-splash'])
+})
+
+const search = (progress, query, category) => m.find(achievements.map((one) => m.row(one, progress)), query, category)
+
+test('search reads titles, tasks and tags, and lore only once it is unlocked', () => {
+  const { progress } = open()
+  const ids = (query) => search(progress, query).map(({ id }) => id)
+  assert.deepEqual(ids('flat rock'), ['first-skip'])
+  assert.ok(ids('#skill').includes('skips-10'))
+  assert.deepEqual(ids('beach'), [])
+  progress.did('skip')
+  assert.deepEqual(ids('beach'), ['first-skip'])
+})
+
+test('a locked secret gives nothing away', () => {
+  const { progress } = open()
+  for (const secret of achievements.filter((one) => one.secret)) {
+    const { entry } = m.row(secret, progress)
+    assert.equal(entry.title, 'secret')
+    assert.ok(!search(progress, secret.title).includes(secret), secret.id)
+    assert.ok(!search(progress, '', secret.category).includes(secret), 'its tab gives it away')
+  }
+  const close = m.sorted(achievements, 'closest', progress)
+  assert.ok(close.slice(0, 20).every((one) => !one.secret))
+})
+
+test('a category and a search narrow the list together', () => {
+  const { progress } = open()
+  assert.equal(search(progress, '').length, achievements.length)
+  const stones = search(progress, '', 'Stones')
+  assert.ok(stones.length > 3 && stones.every(({ category }) => category === 'Stones'))
+  assert.deepEqual(search(progress, 'flat rock', 'Stones').map(({ id }) => id), ['first-skip'])
+  assert.deepEqual(search(progress, 'flat rock', 'Water'), [])
+})
+
+const quiet = { time: 0, input: false, sound: false, works: { active: false, head: 1, supply: 0, release: 0, bypass: 0, level: 0 } }
+const loud = { ...quiet, input: true, sound: true }
+/** A watch over one scene that a test edits as the app would. */
+function studio(run) {
+  globalThis.localStorage = memory()
+  globalThis.document = { hidden: false }
+  try {
+    const at = { now: m.defaults, loaded: m.defaults, live: loud }
+    const watch = new m.AchievementWatch({ addController() {} }, () => true, () => at, open(globalThis.localStorage).progress)
+    const { progress } = watch
+    const edit = (patch) => {
+      const next = { ...at.now, ...patch }
+      watch.tuned(patch, at.now, at.loaded, next)
+      at.now = next
+      watch.measure()
+    }
+    run({ watch, at, edit, progress, got: (id) => !!progress.unlockedAt(item(id)), done: (id) => progress.steps(item(id)).done })
+  } finally {
+    delete globalThis.localStorage
+    delete globalThis.document
+  }
+}
+const numbers = Object.keys(m.controls).filter((key) => typeof m.defaults[key] === 'number' && key in m.defaults)
+
+test('a stick counts once when it goes from the fire to the river still glowing', () => {
+  studio(({ watch, got }) => {
+    const river = { atFire: false, state: 'Floating' }
+    watch.warm({ atFire: true, heat: 0.4, state: 'Heating' })
+    watch.warm({ ...river, heat: 0.4 })
+    assert.equal(got('quench'), false, 'it never glowed')
+    watch.warm({ atFire: true, heat: 0.8, state: 'Heating' })
+    watch.warm({ atFire: false, heat: 0.1, state: 'Ready' })
+    watch.warm({ ...river, heat: 0.1 })
+    assert.equal(got('quench'), false, 'it went out on the bank')
+    watch.warm({ atFire: true, heat: 0.8, state: 'Heating' })
+    watch.warm({ ...river, heat: 0.7 })
+    assert.ok(got('quench'))
+  })
+})
+
+test('the last steps of a scene load are not work by hand', () => {
+  studio(({ watch, progress, done }) => {
+    watch.tuned({ flow: 0, elevation: 57 }, m.defaults, undefined, m.defaults)
+    assert.equal(progress.steps(item('settings-10')).done, 0)
+    assert.equal(done('dry'), 0)
+  })
+})
+
+test('the watch rewards what a hand did, and not what a recipe or the scene brought', () => {
+  studio(({ edit, got, done, watch }) => {
+    edit({ ...m.defaults, flow: 0 })
+    assert.equal(got('dry') || got('settings-10'), false)
+    edit(Object.fromEntries(numbers.slice(0, 200).map((key) => [key, m.defaults[key] + 1])))
+    assert.equal(done('changes-50'), 0, 'a recipe is not fifty changes')
+    edit({ routes: Object.fromEntries(numbers.slice(0, 30).map((key) => [key, 31])) })
+    assert.equal(done('routes'), 0)
+    assert.equal(got('stacked') || got('oscillators'), false)
+    edit({ flow: 0 })
+    assert.ok(got('dry'))
+    watch.played('drop', { ...m.defaults, ball: 'Rubber duck' })
+    watch.played('splash', { ...m.defaults, inverted: true })
+    assert.ok(got('duck-dive') && got('ceiling'))
+    watch.visited('First Snow', m.preset(3))
+    assert.equal(done('every-region'), 1)
+  })
+  // No scene gives a craft away as it loads.
+  const names = Object.keys(m.crafts)
+  for (let i = 0; i < m.presets.length; i += 7) {
+    const s = m.preset(i)
+    for (const name of names) assert.equal(m.crafts[name](s, s, loud), 0, `${m.presets[i].name} ${name}`)
+  }
+})
+
+test('Start over releases both slider extremes in the same window', () => {
+  studio(({ edit, progress, got }) => {
+    for (let n = 0; n < 3; n++) {
+      edit({ flow: 1, freeze: 0 })
+      edit({ flow: 0, freeze: 100 })
+      assert.ok(got('dry') && got('all-ice'))
+      progress.startOver()
+      assert.ok(!got('dry') && !got('all-ice'))
+    }
+  })
+})
+
+test('Start over retires the last stone even if it keeps skipping', () => {
+  studio(({ watch, at, progress, got, done }) => {
+    const stone = { skips: 10 }
+    watch.played('skip', at.now, stone)
+    watch.follow(at.now)
+    assert.ok(got('skips-10'))
+    progress.startOver()
+    stone.skips = 16
+    watch.follow(at.now)
+    assert.equal(done('skips-10'), 0)
+    assert.equal(done('stones-25'), 0)
+    watch.played('skip', at.now, { skips: 12 })
+    watch.follow(at.now)
+    assert.ok(got('skips-10'))
+    assert.equal(done('stones-25'), 1)
+  })
+})
+
+test('ordinary saves from another tab leave a throw in flight', () => {
+  studio(({ watch, at, progress, got }) => {
+    const other = open(globalThis.localStorage).progress
+    const stone = { skips: 9 }
+    watch.played('skip', at.now, stone)
+    watch.follow(at.now)
+    other.did('splash')
+    progress.receive(progressKey)
+    stone.skips++
+    watch.follow(at.now)
+    assert.ok(got('skips-10') && got('first-splash'))
+  })
+})
+
+test('a reset in another tab retires a throw without discarding fresh progress', () => {
+  studio(({ watch, at, edit, progress, got, done }) => {
+    const other = open(globalThis.localStorage).progress
+    const stone = { skips: 9 }
+    edit({ flow: 0 })
+    watch.played('skip', at.now, stone)
+    watch.follow(at.now)
+    other.startOver()
+    other.did('splash')
+    progress.receive(progressKey)
+    stone.skips = 12
+    watch.follow(at.now)
+    assert.ok(got('first-splash'))
+    assert.equal(done('skips-10'), 0)
+    edit({ flow: 1 })
+    edit({ flow: 0 })
+    assert.ok(got('dry'))
+    other.receive(progressKey)
+    assert.ok(other.unlockedAt(item('dry')))
+  })
+})
+
+test('a stone cannot write through another tab’s reset before the storage event arrives', () => {
+  studio(({ watch, at, done }) => {
+    const other = open(globalThis.localStorage).progress
+    const moon = { ...at.now, gravity: 1.62 }
+    const stone = { skips: 7 }
+    watch.played('skip', moon, stone)
+    watch.follow(moon)
+    other.startOver()
+    stone.skips = 12
+    watch.follow(moon)
+    other.receive(progressKey)
+    for (const id of ['skips-10', 'stones-25', 'moon-skips']) {
+      assert.equal(other.steps(item(id)).done, 0, id)
+      assert.equal(done(id), 0, id)
+    }
+  })
+})
+
+test('a shape earned in flight cannot cross a reset in another tab', () => {
+  studio(({ watch, done }) => {
+    const other = open(globalThis.localStorage).progress
+    const stone = { skips: 0, stone: { skipShape: 'Disc' } }
+    watch.played('skip', m.defaults, stone)
+    other.startOver()
+    stone.skips = m.shapeSkips
+    watch.follow(m.defaults)
+    other.receive(progressKey)
+    assert.equal(done('six-stones'), 0)
+    assert.equal(other.steps(item('six-stones')).done, 0)
+  })
+})
+
+test('Start over clears partial timers and counts only new scene edits', () => {
+  studio(({ at, watch, progress, edit, got, done }) => {
+    const works = { active: true, head: 1, supply: 18, release: 18 }
+    edit({ worksEnabled: true, flow: 18 })
+    for (let time = 0; time <= 29; time++) {
+      at.live = { ...loud, time, works }
+      watch.measure()
+    }
+    assert.equal(done('gate'), 29)
+    for (let minute = 0; minute < 4; minute++) watch.tick()
+    const scene = at.now
+    progress.startOver()
+    watch.tick()
+    watch.measure()
+    assert.equal(done('gate'), 0)
+    assert.equal(done('changes-50'), 0)
+    assert.equal(got('still'), false)
+    assert.equal(at.now, scene)
+    edit({ flow: 19 })
+    assert.equal(done('changes-50'), 1)
+    for (let time = 30; time < 60; time++) {
+      at.live = { ...loud, time, works }
+      watch.measure()
+    }
+    assert.ok(got('gate'))
+    for (let minute = 0; minute < 4; minute++) watch.tick()
+    assert.ok(got('still'))
+  })
+})
+
+test('crafts can all be finished one choice at a time', () => {
+  studio(({ edit, got, at }) => {
+    for (const [i, key] of numbers.slice(0, 20).entries()) edit({ routes: { ...at.now.routes, [key]: i === 0 ? 31 : 1 << (i % 5) } })
+    assert.ok(got('routes') && got('oscillators') && got('stacked'))
+    for (const key of numbers.slice(20, 23)) edit({ routes: { ...at.now.routes, [key]: 16 } })
+    assert.ok(got('listeners'))
+    for (const [lamp, hue] of [['key', 0], ['fill', 120], ['rim', 240]]) {
+      edit({ [`${lamp}Power`]: 10, [`${lamp}Color`]: 0.8, [`${lamp}Hue`]: hue })
+    }
+    assert.ok(got('lamps'))
+    for (const n of [1, 2, 3, 4, 5, 6]) edit({ [`eq${n}Shift`]: 20 })
+    assert.ok(got('bands'))
+    for (const zone of ['Sky', 'Stone', 'Plants', 'Pool', 'Sheet', 'Spray']) edit({ [`zone${zone}Shift`]: 20 })
+    assert.ok(got('materials'))
+    for (const { sources } of m.mixerBuses.slice(3, 12)) edit({ [sources[0]]: 0.5 })
+    assert.ok(got('sources'))
+    for (const { id } of m.mixerBuses.slice(0, 10)) edit({ [m.mixKey(id, 'Dry')]: -7 })
+    assert.ok(got('strips'))
+    edit({ liquidB: 'Honey', liquidMix: 30 })
+    edit({ liquidC: 'Oil', mixDoseC: 20 })
+    edit({ liquidD: 'Milk', mixDoseD: 20 })
+    assert.ok(got('liquids'))
+    for (const key of numbers.slice(40, 210)) edit({ [key]: m.defaults[key] + 0.01 })
+    assert.ok(got('changes-50') && got('changes-150') && got('settings-10'))
+  })
+  studio(({ edit, got, at }) => {
+    const taken = new Set(m.macros(m.defaults).flatMap(({ targets }) => targets.map(({ key }) => key)))
+    const spare = numbers.filter((key) => !taken.has(key))
+    for (const i of [0, 1, 2]) for (let n = 0; n < 8; n++) {
+      assert.equal(got('macros'), false)
+      const target = m.makeTarget(at.now, m.macroKeys[i], spare[i * 8 + n])
+      edit({ macroMap: m.macros(at.now).map((slot, j) => j === i ? { ...slot, targets: [...slot.targets, target] } : slot) })
+    }
+    assert.ok(got('macros'))
+  })
+  const [first] = m.macroKeys, moved = m.macros(m.defaults)[0].targets[0].key
+  const turned = { ...m.defaults, [moved]: m.defaults[moved] + 1 }
+  assert.equal(m.crafts.changes(turned, m.defaults, quiet), 1)
+  assert.equal(m.crafts.changes({ ...turned, [first]: 90 }, m.defaults, quiet), 1, 'the macro counts, what it moves does not')
+})
+
+test('Ten Parts uses four distinct liquids and the displayed shares after bias and both doses', () => {
+  const recipe = { liquidMix: 66.7, mixDoseC: 100, mixDoseD: 133.3 }
+  const s = { ...m.defaults, ...recipe }
+  assert.deepEqual(m.blendFractions(s).map(f => (100 * f).toFixed(1)), ['10.0', '20.0', '30.0', '40.0'])
+  for (const change of [{ liquidD: s.liquidB }, { mixBias: 0.1 }, { mixDoseD: 134 }])
+    assert.equal(m.crafts.tenParts({ ...s, ...change }, m.defaults, quiet), 0)
+  assert.equal(m.crafts.tenParts(s, s, quiet), 0)
+  studio(({ edit, got }) => {
+    edit({ ...s })
+    assert.equal(got('ten-parts'), false, 'the recipe did the work')
+  })
+  studio(({ edit, got }) => {
+    for (const [key, value] of Object.entries(recipe)) edit({ [key]: value })
+    assert.ok(got('ten-parts'))
+  })
+})
+
+test('a single macro cannot claim a hand-mixed Ten Parts recipe', () => {
+  studio(({ watch, at, got }) => {
+    const [knob] = m.macroKeys
+    const targets = Object.entries({ liquidMix: 66.7, mixDoseC: 100, mixDoseD: 133.3 })
+      .map(([key, high]) => ({ ...m.makeTarget(m.defaults, knob, key), high }))
+    const macroMap = m.macros(m.defaults).map(({ label }, i) => ({ label, targets: i ? [] : targets }))
+    at.now = at.loaded = { ...m.defaults, macroMap }
+    const patch = { [knob]: 100 }
+    const next = m.applyPatch(at.now, patch)
+    assert.equal(m.crafts.tenParts(next, at.loaded, quiet), 1, 'the resulting mix has the right proportions')
+    watch.tuned(patch, at.now, at.loaded, next)
+    at.now = next
+    watch.measure()
+    assert.equal(got('ten-parts'), false)
+  })
+})
+
+test('A Ring of Daylight requires an unbroken annular eclipse with the planet clear', () => {
+  const ring = { orreryEnabled: true, orreryRate: 0, orrerySun: 2, orreryMoonEcc: 0,
+    orreryMoonMean: 0, orreryMoonNode: 0, orreryMoonRadius: 1.92 }
+  const s = { ...m.defaults, ...ring }
+  assert.ok(Math.abs(m.orreryAt(s, 0).hidden - 0.9216) < 1e-9)
+  assert.equal(m.crafts.annular(s, s, quiet), 0)
+  for (const patch of [{ orreryMoonRadius: 1.8 }, { orreryMoonRadius: 1.98 }, { orreryHour: 150 },
+    { orreryMoonNode: 0.1 }, { orreryPlanetMean: 0, orreryPlanetNode: 0, orreryPlanetRadius: 0.5 }, { sunlight: 0 }])
+    assert.equal(m.crafts.annular({ ...s, ...patch }, m.defaults, quiet), 0, JSON.stringify(patch))
+  studio(({ edit, got }) => {
+    for (const [key, value] of Object.entries(ring)) edit({ [key]: value })
+    assert.ok(got('annular'))
+  })
+})
+
+test('Opposite Banks needs three different matched, audible pairs set up in one scene', () => {
+  studio(({ edit, got, done, at }) => {
+    const pans = [-25, 25, -50, 50, -75, 75]
+    for (const [i, pan] of pans.entries()) {
+      const { id, sources } = m.mixerBuses[i]
+      edit({ [sources[0]]: 20, [m.mixKey(id, 'Pan')]: pan, [m.mixKey(id, 'Dry')]: i === 5 ? -4 : -3 })
+      assert.equal(done('stereo-pairs'), Math.min(2, Math.floor((i + 1) / 2)))
+    }
+    const { id, sources } = m.mixerBuses[5]
+    const dry = m.mixKey(id, 'Dry')
+    const s = { ...at.now, [dry]: -3 }
+    for (const patch of [{ [m.mixKey(id, 'Mute')]: 1 }, { [sources[0]]: 0 }, { [dry]: -60 },
+      { [m.mixKey(id, 'Pan')]: 50 }, { [m.mixKey(id, 'Solo')]: 1 }])
+      assert.ok(m.crafts.stereoPairs({ ...s, ...patch }, m.defaults, loud) < 3)
+    assert.equal(m.crafts.stereoPairs(s, m.defaults, quiet), 0)
+    assert.equal(m.crafts.stereoPairs(s, s, loud), 0)
+    assert.equal(got('stereo-pairs'), false)
+    edit({ [dry]: -3 })
+    assert.ok(got('stereo-pairs'))
+  })
+})
+
+test('both bodies must fit on the sun, apart, and above the horizon', () => {
+  const s = { ...m.defaults, orreryEnabled: true, orrerySun: 9, orreryMoonRadius: 0.5, orreryPlanetRadius: 0.5 }
+  const both = (t) => m.crafts.transits(t, m.defaults, quiet)
+  const gap = (t, body) => m.orreryAt(t, 0)[body]
+  // Walk each orbit's angles toward the sun, off to one side.
+  const aim = (from, keys, body, offset) => {
+    let best = from
+    const miss = (t) => Math.abs(gap(t, body) - offset)
+    for (let step = 90; step > 0.01; step *= 0.7)
+      for (const key of keys) for (const d of [-step, step]) {
+        const [, min, max] = m.controls[key]
+        const next = { ...best, [key]: Math.min(max, Math.max(min, best[key] + d)) }
+        if (miss(next) < miss(best)) best = next
+      }
+    return best
+  }
+  assert.equal(both(s), 0)
+  const moon = aim(s, ['orreryMoonMean', 'orreryMoonNode'], 'solarGap', 5)
+  assert.equal(both(moon), 0, 'one body is not enough')
+  const pair = aim(moon, ['orreryPlanetMean', 'orreryPlanetNode', 'orreryPlanetTilt'].filter((key) => key in m.controls), 'planetGap', 0)
+  assert.equal(both(pair), 1)
+  assert.equal(both({ ...pair, orreryPlanetRadius: 8 }), 0)
+  assert.equal(m.crafts.transits(pair, pair, quiet), 0, 'a scene that has one gives nothing')
+})
+
+test('the reservoir can be held level by hand, for as long as the goal asks', () => {
+  const run = (patch) => {
+    const s = { ...m.defaults, flow: 18, worksEnabled: true, ...patch }
+    const sim = new m.Simulation()
+    let held = 0
+    for (let i = 0; i < 120 * 90; i++) {
+      sim.tick(s)
+      held = m.gateHolds(s, m.defaults, { ...quiet, works: sim.works }) ? held + 1 / 120 : 0
+    }
+    return held
+  }
+  assert.ok(run({}) < 1, 'the gate as it comes does not hold')
+  const intake = { worksDivider: false, worksWidth: 10.5, worksGate: 1 }
+  assert.ok(run(intake) >= item('gate').goal.goal)
+  assert.ok(run({ ...intake, worksGate: 0.3 }) < 1, 'too little gate and it backs up')
+})
+
+test('Split Decision measures both flows and the downstream pool on the simulation clock', () => {
+  const settings = { worksEnabled: true, worksDivider: true, flow: 18, worksWidth: 9, worksGate: 1.1, worksOutlet: 19.4 }
+  studio(({ at, edit, got, done, watch }) => {
+    const sim = new m.Simulation()
+    for (const [key, value] of Object.entries(settings)) edit({ [key]: value })
+    for (let second = 1; second <= 50; second++) {
+      for (let i = 0; i < 120; i++) sim.tick(at.now)
+      at.live = { ...quiet, works: sim.works, time: sim.time }
+      watch.measure()
+      if (second < 20) assert.equal(got('split-decision'), false)
+    }
+    assert.equal(done('split-decision'), 20)
+    assert.ok(got('split-decision'))
+    assert.equal(m.splitHolds(at.now, at.now, at.live), false, 'a loaded scene cannot earn the split')
+    const { supply, release, bypass, level, active } = sim.works
+    for (const patch of [{ supply: 17 }, { bypass: 8 }, { release: 8 }, { release: 5, bypass: 5 }, { level: 0.53 }])
+      assert.equal(m.splitHolds(at.now, m.defaults, { ...quiet, works: { supply, release, bypass, level, active, ...patch } }), false)
+  })
+  studio(({ at, edit, watch, done, got }) => {
+    for (const [key, value] of Object.entries(settings)) edit({ [key]: value })
+    const works = { active: true, supply: 18, release: 9, bypass: 9, level: 0.5 }
+    const sample = (time, level = 0.5) => {
+      at.live = { ...quiet, works: { ...works, level }, time }
+      watch.measure()
+    }
+    for (let i = 0; i <= 15; i++) sample(i)
+    for (let i = 0; i < 10; i++) sample(15)
+    assert.equal(done('split-decision'), 15, 'paused')
+    sample(16, 0.55)
+    for (let i = 17; i <= 30; i++) sample(i)
+    at.loaded = { ...m.defaults }
+    for (let i = 31; i <= 41; i++) sample(i)
+    assert.equal(got('split-decision'), false, 'neither a broken hold nor two scenes add up')
+    sample(42, 0.55)
+    for (let i = 43; i <= 62; i++) sample(i)
+    assert.equal(done('split-decision'), 19, 'the first good sample starts the clock')
+    sample(63)
+    assert.equal(got('split-decision'), true)
+  })
+})
+
+test('Six Ways Across counts a real 14-skip throw with each shape, once, by its release shape', () => {
+  const speeds = { Pebble: 11, Disc: 11, Oval: 20, Wedge: 11, Tile: 15, Cobble: 13 }
+  studio(({ watch, done, got }) => {
+    const almost = { stone: { skipShape: 'Cobble' }, skips: m.shapeSkips - 1 }
+    watch.played('skip', m.defaults, almost)
+    watch.follow(m.defaults)
+    assert.equal(done('six-stones'), 0)
+    for (const [i, skipShape] of m.stoneShapes.entries()) {
+      const sim = new m.Simulation()
+      const s = { ...m.defaults, flow: 0, spray: 0, spin: 60, skipHeight: 0.08, skipShape, force: speeds[skipShape] }
+      sim.skip(new m.Vector3(0, 0, 9), new m.Vector3(0, 0, -1), s)
+      const body = sim.bodies.at(-1)
+      watch.played('skip', s, body)
+      for (let n = 0; n < 600 && body.skips < m.shapeSkips; n++) sim.tick(s)
+      assert.ok(body.skips >= m.shapeSkips, skipShape)
+      watch.follow(m.defaults)
+      watch.follow(m.defaults)
+      assert.equal(done('six-stones'), i + 1)
+      assert.equal(got('six-stones'), i + 1 === m.stoneShapes.length)
+    }
+    assert.equal(open(globalThis.localStorage).progress.steps(item('six-stones')).done, m.stoneShapes.length)
+  })
+})
+
+test('the difficult stones are possible at the speeds and heights on offer', () => {
+  const throwOne = (s) => {
+    const sim = new m.Simulation(), live = { ...m.defaults, flow: 0, spray: 0, ...s }
+    sim.skip(new m.Vector3(0, 0, 14), new m.Vector3(0, 0, -1), live)
+    const stone = sim.bodies.at(-1)
+    for (let i = 0; i < 3000 && sim.bodies.includes(stone); i++) sim.tick(live)
+    return stone.skips
+  }
+  const best = (gravity) => Math.max(...[6, 7, 8, 10, 12, 16, 20].flatMap((force) => [0.08, 0.28].map((skipHeight) => throwOne({ gravity, force, skipHeight }))))
+  assert.ok(best(1.62) >= item('moon-skips').goal.goal)
+  assert.ok(best(20) >= item('heavy-skips').goal.goal)
+  assert.ok(best(9.81) >= item('skips-16').goal.goal)
+})
+
+test('a stone keeps the gravity it flew through', () => {
+  studio(({ watch, got, done }) => {
+    const body = { skips: 0 }
+    const moon = { ...m.defaults, gravity: 1.62 }
+    watch.played('skip', m.defaults, body)
+    body.skips = 14
+    watch.follow(m.defaults)
+    watch.follow(moon)
+    watch.follow(moon)
+    assert.equal(got('moon-skips'), false)
+    assert.equal(done('stones-25'), 1, 'one stone counts once')
+    watch.played('skip', moon, { skips: 9 })
+    watch.follow(moon)
+    assert.ok(got('moon-skips') && !got('heavy-skips'))
+  })
+})
+
+test('only stops of your own count in a tour', () => {
+  const [tour] = m.tours.filter(({ cues }) => cues.length > 5)
+  assert.deepEqual(m.tourCraft(structuredClone(tour)), { cues: 0, moves: 0, transitions: 0, tourMinutes: 0, minuteLoop: 0 })
+  const cue = (hold, mode = 'Fade') => ({ scene: 'First Snow', hold, mode, in: 1, out: 1 })
+  assert.equal(m.tourCraft({ name: 'Mine', loop: false, cues: [...tour.cues, cue(9.3), cue(8.7, 'Cut')] }).cues, 2)
+  assert.equal(m.tourCraft({ name: 'Long', loop: false, cues: [cue(180), cue(170)] }).tourMinutes, 0)
+  assert.ok(m.tourCraft({ name: 'Feature', loop: false, cues: Array.from({ length: 24 }, (_, i) => cue(12 + i / 10)) }).tourMinutes >= 5)
+})
+
+test('On the Minute follows the Tour Editor ruler including the last exit and rejects early or manual cues', () => {
+  const modes = ['Fade', 'Iris', 'Wipe', 'Soft morph']
+  const tour = m.parseTour(JSON.stringify({ name: 'Station break', loop: true, cues: m.presets.slice(0, 8).map(({ name }, i) =>
+    ({ scene: name, mode: modes[i % modes.length], hold: 5.5, in: 1, out: 1 })) }))
+  assert.equal(m.tourTiming(tour).total, 60)
+  const misses = [
+    { wait: true }, { accentWindow: 0.2 }, { scene: tour.cues[0].scene }, { in: 0.99 }, { hold: 5.51 },
+  ]
+  for (const change of misses) {
+    const copy = structuredClone(tour)
+    Object.assign(copy.cues.at(-1), change)
+    assert.equal(m.tourCraft(copy).minuteLoop, 0, JSON.stringify(change))
+  }
+  assert.equal(m.tourCraft({ ...tour, loop: false }).minuteLoop, 0)
+  assert.equal(m.tourCraft({ ...tour, cues: tour.cues.map(cue => ({ ...cue, mode: 'Iris' })) }).minuteLoop, 0)
+  studio(({ watch, got }) => {
+    watch.toured(tour)
+    assert.ok(got('minute-loop'))
+  })
+})
+
+const wire = (s, key, bit, amount = 1, extra = {}) => ({
+  ...s, ...extra, routes: { ...s.routes, [key]: bit },
+  routeAmounts: { ...s.routeAmounts, [key]: { [bit]: amount } },
+})
+const craft = (name, s) => m.crafts[name](s, m.defaults, loud)
+
+test('a lamp on two sines in a small ratio draws a figure', () => {
+  const base = { ...m.defaults, keyPower: 10, shapeA: 'Sine', shapeB: 'Sine', rateA: 0.2, rateB: 0.3, depthA: 20, depthB: 20 }
+  const lamp = wire(wire(base, 'keyX', 1), 'keyY', 2)
+  assert.ok(m.assignable('keyX') && m.assignable('keyY'))
+  assert.equal(craft('lissajous', lamp), 1)
+  // It really does come back to where it began, and not halfway round.
+  const at = (t) => { const s = m.modulate(lamp, t); return [s.keyX, s.keyY] }
+  const gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1])
+  assert.ok(gap(at(1), at(11)) < 1e-6 && gap(at(1), at(6)) > 0.1)
+  for (const change of [{ rateB: 0.317 }, { rateB: 0.2 }, { shapeB: 'Hold' }, { keyPower: 0 }, { depthA: 0 }])
+    assert.equal(craft('lissajous', { ...lamp, ...change }), 0, JSON.stringify(change))
+  assert.equal(craft('lissajous', wire(lamp, 'keyY', 1)), 0, 'one LFO only draws a line')
+})
+
+test('three phases need three lamps, one rate and even spacing', () => {
+  const same = Object.fromEntries(['A', 'B', 'C'].flatMap((id, i) => [[`rate${id}`, 0.5], [`depth${id}`, 30], [`shape${id}`, 'Sine'], [`phase${id}`, i * 120]]))
+  const lit = { ...m.defaults, ...same, keyPower: 10, fillPower: 10, rimPower: 10 }
+  const s = wire(wire(wire(lit, 'keyPower', 1), 'fillPower', 2), 'rimPower', 4)
+  assert.equal(craft('threePhase', s), 1)
+  assert.ok(Math.abs(['A', 'B', 'C'].reduce((sum, id) => sum + m.oscillator(s, id, 0.7), 0)) < 1e-9, 'the three always add up to nothing')
+  assert.equal(craft('threePhase', { ...s, phaseC: 180 }), 0)
+  assert.equal(craft('threePhase', { ...s, rateC: 0.6 }), 0)
+})
+
+test('the other modulation goals measure what they say', () => {
+  const synced = (a, b, c) => wire(wire(wire({ ...m.defaults, syncA: true, syncB: true, syncC: true, divisionA: a, divisionB: b, divisionC: c, depthA: 9, depthB: 9, depthC: 9 }, 'flow', 1), 'spray', 2), 'mist', 4)
+  assert.equal(craft('crossRhythm', synced(3, 4, 5)), 3)
+  assert.equal(craft('crossRhythm', synced(2, 4, 8)), 1)
+  assert.equal(craft('crossRhythm', synced(1, 4, 6)), 2)
+
+  const deep = { ...m.defaults, depthA: 20, depthB: 20, depthC: 20, depthD: 20 }
+  const chain = wire(wire(wire(deep, 'rateB', 1), 'rateC', 2), 'rateD', 4)
+  assert.equal(craft('clockChain', chain), 3)
+  assert.equal(craft('clockChain', { ...chain, syncC: true }), 1, 'a synced LFO ignores its rate')
+  assert.equal(craft('clockChain', wire(deep, 'rateA', 1)), 0, 'an LFO on itself is not a chain')
+
+  const keys = numbers.slice(0, 8)
+  const saw = keys.reduce((s, key, i) => wire(s, key, 1, i % 2 ? -1 : 1), deep)
+  assert.equal(craft('seesaw', saw), 4)
+  assert.equal(craft('seesaw', keys.reduce((s, key) => wire(s, key, 1), deep)), 0)
+
+  const sensed = m.sceneSensors.slice(0, 5).reduce((s, { level }, i) => ({ ...wire(s, keys[i], 16), chainLanes: { ...s.chainLanes, [keys[i]]: level } }), deep)
+  assert.equal(craft('senses', sensed), 5)
+  const { level, trigger } = m.sceneSensors[0]
+  assert.equal(craft('senses', { ...sensed, chainLanes: { [keys[0]]: level, [keys[1]]: trigger } }), 1, 'one sensor counts once')
+
+  const bent = keys.reduce((s, key) => ({ ...wire(s, key, 1), routeRanges: { ...s.routeRanges, [key]: { 1: { min: 0, max: 1, scale: 1, curve: 2 } } } }), deep)
+  assert.equal(craft('curves', bent), 8)
+
+  const dials = m.mixerBuses.slice(0, 4).map(({ sources }) => sources[0])
+  const duck = dials.reduce((s, key) => wire(s, key, 16, -0.5, { [key]: 0.5 }), deep)
+  assert.equal(craft('ducking', duck), 4)
+  assert.equal(m.crafts.ducking(duck, m.defaults, quiet), 0)
+
+  const [slot] = m.macros(m.defaults), taken = new Set(slot.targets.map(({ key }) => key))
+  const spare = numbers.filter((key) => !taken.has(key)).slice(0, 8)
+  const owned = { ...deep, macroMap: m.macros(m.defaults).map((one, i) => i ? one : { ...one, targets: [...one.targets, ...spare.map((key) => m.makeTarget(m.defaults, m.macroKeys[0], key))] }) }
+  assert.equal(craft('macroRider', owned), 0)
+  assert.equal(craft('macroRider', wire(owned, m.macroKeys[0], 8)), 1)
+})
+
+test('the title bulges in one smooth curve, and its fullest point can move', () => {
+  const columns = 400
+  for (const [bend, peak, fullest] of [[1, 0, 200], [1, -0.5, 100], [1, 0.5, 300]]) {
+    const line = Array.from({ length: columns + 1 }, (_, i) => m.bulge(i / columns, bend, peak))
+    const tall = line.map(({ top, bottom }) => bottom - top)
+    assert.equal(tall.indexOf(Math.max(...tall)), fullest)
+    assert.ok(Math.abs(tall[0] - 1) < 1e-9 && Math.abs(tall.at(-1) - 1) < 1e-9)
+    assert.ok(line.every(({ top }, i) => !i || Math.abs(top - line[i - 1].top) < 0.012), 'no steps')
+    const edges = m.spread(columns, bend, peak), widths = edges.slice(1).map((edge, i) => edge - edges[i])
+    assert.ok(widths.every((width) => width > 0), 'letters keep their order')
+    assert.ok(Math.abs(edges.at(-1) - 1) < 1e-9)
+    assert.ok(widths[fullest] < widths[0], 'tall letters are wide as well')
+  }
+  assert.ok([0, 0.3, 1].every((u) => m.bulge(u, 0).top === 0 && m.bulge(u, 0).bottom === 1 || Object.is(m.bulge(u, 0).top, -0)))
+})
+
+test('the foreman has something to say at every stage, and it fits beside his head', () => {
+  for (const [mood, some] of Object.entries(m.lines)) {
+    assert.ok(some.length >= 4, mood)
+    assert.equal(new Set(some).size, some.length, `a line repeats in ${mood}`)
+  }
+  for (const line of Object.values(m.lines).flat()) {
+    assert.match(line, /^[A-Z][A-Za-z', ]+[!?]$/, line)
+    assert.ok(line.length <= 20 && line.split(' ').length <= 5, `${line} is too long to call out`)
+    assert.ok(m.canLetter(line), `${line} has a letter that is not drawn`)
+    assert.ok(m.layOut(line).size >= 18, `${line} is too small to read`)
+  }
+})
+
+test('the foreman only talks about the beaker or the check box when it is there', () => {
+  const { ready, going, close, full, empty, checked, secret, grand } = m.lines
+  const about = (some, what) => some.filter((line) => what.test(line))
+  const beaker = /beaker|fill|volume|top it|\bline\b/i, box = /box|check|tick/i
+  assert.deepEqual(about([...empty, ...checked, ...secret, ...grand], beaker), [])
+  assert.deepEqual(about([...ready, ...going, ...close, ...full, ...grand], box), [])
+  assert.ok(about([...ready, ...close, ...full], beaker).length && about([...empty, ...checked, ...secret], box).length)
+})
+
+test('the foreman says the same thing every time, and the next thing when asked again', () => {
+  const moods = Object.keys(m.lines)
+  achievements.forEach(({ id }, i) => {
+    for (const mood of moods) {
+      const some = m.lines[mood], round = some.map((_, turn) => m.lineFor(id, mood, turn))
+      assert.deepEqual([...round].sort(), [...some].sort(), 'one round is all of them')
+      assert.equal(m.lineFor(id, mood), round[0])
+      assert.equal(m.lineFor(id, mood, some.length), round[0])
+      if (i) assert.ok(!moods.some((other) => m.lineFor(achievements[i - 1].id, other) === round[0]), 'neighbors say the same')
+    }
+  })
+})
+
+test('the foreman goes by progress and level, and keeps a secret', () => {
+  const chain = item('clock-chain')
+  assert.deepEqual([0, 1, 2].map((done) => m.moodOf(chain, false, done, 3)), ['ready', 'going', 'close'])
+  assert.equal(m.moodOf(chain, true, 3, 3), 'grand')
+  assert.equal(m.moodOf(item('scenes-10'), true, 10, 10), 'full')
+  assert.deepEqual([false, true].map((unlocked) => m.moodOf(item('first-skip'), unlocked, +unlocked, 1)), ['empty', 'checked'])
+  assert.equal(m.moodOf(item('transits'), true, 1, 1), 'grand')
+  const words = (text) => text.toLowerCase().match(/[a-z]{5,}/g) ?? []
+  const said = m.lines.secret.flatMap(words)
+  for (const secret of achievements.filter((one) => one.secret)) {
+    for (const [done, goal] of [[0, 1], [0, 10], [1, 10], [9, 10]]) assert.equal(m.moodOf(secret, false, done, goal), 'secret', 'shows how close it is')
+    const hints = words([secret.title, secret.task, secret.lore, secret.category, ...secret.tags].join(' '))
+    assert.deepEqual(said.filter((word) => hints.includes(word)), [], `hints at ${secret.id}`)
+  }
+})
+
+test('a shape keeps its corners, and a brush stroke has the width it was given', () => {
+  assert.equal(m.shape('0,0* 10,0* 10,10*'), 'M0 0L10 0L10 10L0 0Z')
+  const across = m.brush('0,0,4 10,0,4 20,0,4').match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2)
+  assert.deepEqual([Math.min(...across), Math.max(...across)], [-2, 2])
+})
+
+test('a drawing is mirrored, then turned, then moved, and its brush keeps its width', () => {
+  const corner = '0,0* 10,0* 10,5*'
+  assert.equal(m.shape(corner, { x: 20, y: 30, turn: 0 }), 'M20 30L30 30L30 35L20 30Z')
+  assert.equal(m.shape(corner, { x: 20, y: 30, turn: 90 }), 'M20 30L20 40L15 40L20 30Z')
+  assert.equal(m.shape(corner, { x: 20, y: 30, turn: 90, mirror: true }), 'M20 30L20 20L15 20L20 30Z')
+  const across = m.brush('0,0,4 10,0,4 20,0,4', { x: 0, y: 0, turn: 90 }).match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2 === 0)
+  assert.deepEqual([Math.min(...across), Math.max(...across)], [-2, 2])
+})
