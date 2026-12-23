@@ -303,11 +303,28 @@ class ControlTip extends LitElement {
       width = tip.offsetWidth
       height = tip.offsetHeight
     }
-    const left = box.left + (box.width - width) / 2
+    const center = box.left + (box.width - width) / 2
+    const left = Math.max(10, Math.min(innerWidth - width - 10, center))
     const below = box.bottom + 9
-    const top = below + height <= innerHeight - 8 ? below : box.top - height - 9
-    vars.left = Math.max(10, Math.min(innerWidth - width - 10, left)) + 'px'
-    vars.top = Math.max(8, Math.min(innerHeight - height - 8, top)) + 'px'
+    const bottom = innerHeight - height - 8
+    let top = Math.max(8, Math.min(bottom, below <= bottom ? below : box.top - height - 9))
+    // A window can open under a stationary pointer. Keep its hover tip
+    // clear of both the highlighted control and the instructions beside it.
+    const ring = document.querySelector<HTMLElement>('setting-spotlight:not([leaving])')
+    if (ring && ring.style.visibility !== 'hidden') {
+      const obstacles = [ring, ring.shadowRoot?.querySelector('span')]
+        .flatMap((el) => el ? [el.getBoundingClientRect()] : [])
+        .filter((r) => r.left < left + width && left < r.right)
+      if (obstacles.some((r) => r.top < top + height && top < r.bottom)) {
+        const under = Math.max(box.bottom, ...obstacles.map((r) => r.bottom)) + 9
+        const over = Math.min(box.top, ...obstacles.map((r) => r.top)) - height - 9
+        if (under <= bottom) top = under
+        else if (over >= 8) top = over
+        else return this.hide()
+      }
+    }
+    vars.left = left + 'px'
+    vars.top = top + 'px'
   }
 }
 customElements.define('control-tip', ControlTip)

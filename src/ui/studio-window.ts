@@ -5,6 +5,7 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit } from './fields'
 import { foundation } from './foundation'
 import { icon } from './icons'
+import { overtaken } from './jump-line'
 import type { Wallpaper } from '../sim/macro-look'
 import { texture } from './panel-surface'
 import faces from './styles/window-face.css'
@@ -50,7 +51,7 @@ export class StudioWindow extends LitElement {
   async expand() {
     this.folded = false
     await this.updateComplete
-    this.focusHandle()
+    if (!overtaken(this)) this.focusHandle()
   }
 
   focusHandle() {
