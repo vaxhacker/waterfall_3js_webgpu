@@ -589,7 +589,8 @@ export class CascadeLab extends LitElement {
       return
     }
     // While paused, a press cuts. Count the presses that were still waiting.
-    const dest = position + this.ahead + (back ? 0 : direction)
+    // On the way to the next stop, Previous returns to the one before it.
+    const dest = position + this.ahead + (back || (direction === -1 && player.departing) ? 0 : direction)
     this.jumpToCue(tour.loop ? (dest + tour.cues.length) % tour.cues.length : dest)
   }
   /** Presses of Next still to honor once the running transition lands, and
@@ -2083,7 +2084,7 @@ export class CascadeLab extends LitElement {
                     class="square"
                     aria-label="Previous cue"
                     title="Previous cue (←)"
-                    ?disabled=${!tour.position && !tour.tour.loop}
+                    ?disabled=${!tour.position && !tour.tour.loop && !tour.departing}
                     @click=${() => this.stepCue(-1)}
                   >
                     ${icon('left', 17)}
