@@ -85,7 +85,8 @@ const { outputFiles } = await build({
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
    import {showPicture} from './src/ui/live-picture'
-   Object.assign(window.model,{showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
+   import {skipUnused} from './src/sim/config'
+   Object.assign(window.model,{skipUnused,showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -1582,8 +1583,8 @@ try {
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
   assert.equal(await slides.locator('tour-sequence .clip').count(), 3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
-  // Files leave out Rock spray when it is off, as they did before it existed.
-  const filed = JSON.parse(JSON.stringify(tour, (key, value) => key === 'rockSpray' && !value ? undefined : value))
+  // Files leave out later settings while unused, as they did before those existed.
+  const filed = await page.evaluate(() => JSON.parse(JSON.stringify(window.played, window.model.skipUnused)))
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   const fileEvent = page.waitForEvent('download')
   await slides.getByRole('button', { name: 'Download JSON' }).click()
