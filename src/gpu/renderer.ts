@@ -2140,6 +2140,7 @@ export class Renderer {
         pass.drawIndexed(grid.n*grid.n*6)
       }, mirrorScans === 'reflection')
     }
+    let seenLeaves: ReturnType<Field['project']>
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       const variant = i ? ordinary : primary
       let pass = cmd.beginRenderPass({
@@ -2233,9 +2234,7 @@ export class Renderer {
         }
         if (i) drawSpray(pass, variant, true)
       }
-      // Composite fractional coverage over the actual cascade and sky.
-      // The opaque leaf interiors already own their depth and probe IDs.
-      if (!i && leafEdges) this.field.draw(pass, variant(p.leafEdges), true, projected, 'leaves')
+      if (!i) seenLeaves = projected
       if (s.shardCount > 0 && s.shardGlow > 0) {
         pass.setPipeline(variant(p.shardGlow))
         pass.draw(6, Math.round(s.shardCount))
@@ -2296,6 +2295,18 @@ export class Renderer {
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
     water.drawIndexed(grid.n * grid.n * 6)
     water.end()
+    if (leafEdges) {
+      // The soft edges of leaves leave no depth, so the pool would cover them.
+      // Composite them over the cascade, sky and water. The opaque leaf
+      // interiors already own their depth and probe IDs.
+      const pass = cmd.beginRenderPass({
+        colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
+      })
+      pass.setBindGroup(0, globals[0]!)
+      this.field.draw(pass, primary(p.leafEdges), true, seenLeaves, 'leaves')
+      pass.end()
+    }
     // At full quality, the rear interface also sees the pool. The
     // cheaper path samples the opaque world with the waterfall intact.
     if (spheres && q && !this.miniature) {
