@@ -234,8 +234,11 @@ export class PoppyBed {
   }
   /** The cut takes the flower off this stem, and none of the flower is in sight. */
   private bare(stem: Stem, vp: Matrix4, near: number) {
-    const { x, y, w } = this.head.set(...headOf(stem), 1).applyMatrix4(vp)
-    return w < near && (Math.max(Math.abs(x), Math.abs(y)) > w || w + .08 * stem.scale < near)
+    const [top, height, front] = headOf(stem), { scale, stage, yaw } = stem
+    // A young bud hangs beside its stem, below the bend.
+    const hang = .07 * scale * Math.min(1, Math.max(0, (poppyLife.opens - stage) / 8))
+    const { x, y, w } = this.head.set(top + hang * Math.cos(yaw), height - 1.7 * hang, front + hang * Math.sin(yaw), 1).applyMatrix4(vp)
+    return w < near && (Math.max(Math.abs(x), Math.abs(y)) > w || w + (hang ? .03 : .08) * scale < near)
   }
   private sort(view: PoppyView, chosen: { stem: Stem; level: number; far: number }[]) {
     const order: Shape[] = ['bud', 'flower', 'full flower', 'pod'], runs: Run[] = []
