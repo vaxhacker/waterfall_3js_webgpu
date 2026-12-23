@@ -34,14 +34,13 @@ test('a grip pulled to a place gives back the value that stands there', () => {
 })
 
 test('the picture says why no foam forms', () => {
-  const note = (patch) => m.foamNote({ ...m.defaults, hardFloor: false, freeze: 0, ...patch })
+  const note = (patch) => m.foamNote({ ...m.defaults, freeze: 0, ...patch })
   assert.equal(note({}), '')
   assert.match(note({ foam: 0 }), /0%/)
   assert.match(note({ flow: 0 }), /stopped/)
   assert.match(note({ freeze: 100 }), /frozen/)
   assert.match(note({ foamFilm: 0 }), /Surface foam/)
-  assert.match(note({ hardFloor: true }), /no pool/)
-  assert.equal(m.foamIdle({ ...m.defaults, hardFloor: false, foam: 0 }, 'foam'), undefined)
+  assert.equal(m.foamIdle({ ...m.defaults, foam: 0 }, 'foam'), undefined)
 })
 
 /** Where a bubble stands in the picture. */
@@ -85,7 +84,7 @@ test('the bubble under the hand stays there from the smallest to the largest', (
 })
 
 test('settings rest with the film off only when the pool ignores them', () => {
-  const idle = (key) => !!m.foamIdle({ ...m.defaults, hardFloor: false, foam: 50, foamFilm: 0 }, key)
+  const idle = (key) => !!m.foamIdle({ ...m.defaults, foam: 50, foamFilm: 0 }, key)
   for (const key of ['foamBreak', 'foamRenew', 'foamChop', 'foamScatter']) assert.ok(idle(key), key)
   for (const key of ['foamFilm', 'foamFeed', 'foamBurst', 'foamLife', 'foamDrift', 'shoreFoam']) assert.ok(!idle(key), key)
 })

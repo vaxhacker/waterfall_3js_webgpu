@@ -25,14 +25,12 @@ const filmed: ReadonlySet<Parameter> = new Set<Parameter>([
 export const stopped = (s: Settings) => s.flow <= 0 || s.fallDirection <= 0 || s.freeze >= 100
 /** Why the pool shows no foam, or none of the bubbles. */
 export function foamNote(s: Settings) {
-  if (s.hardFloor) return 'The floor is hard here, so there is no pool to float on.'
   if (s.foam <= 0) return 'Foam is at 0%. Raise it to see bubbles.'
   if (stopped(s)) return s.freeze >= 100 ? 'The falls are frozen, so no new foam forms.' : 'The falls are stopped, so no new foam forms.'
   if (s.foamFilm <= 0) return 'Surface foam is at 0, so the bubbles merge into plain white.'
   return ''
 }
 export function foamIdle(s: Settings, key: Parameter) {
-  if (s.hardFloor) return 'There is no pool here'
   if (s.foam <= 0 && key !== 'foam') return 'Foam is at 0%'
   if (s.foamFilm <= 0 && filmed.has(key)) return 'Surface foam is at 0'
   return undefined

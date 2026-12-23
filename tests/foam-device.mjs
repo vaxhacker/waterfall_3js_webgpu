@@ -8,7 +8,7 @@ async function open(page) {
     const el = document.createElement('instrument-view')
     el.id = 'foam-test'
     el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:480px;height:640px;z-index:9999'
-    const first = { ...defaults, flow: 6, hardFloor: false, freeze: 0, foam: 85, foamLife: 1.5, foamCell: 17 }
+    const first = { ...defaults, flow: 6, freeze: 0, foam: 85, foamLife: 1.5, foamCell: 17 }
     Object.assign(el, { standalone: true, app: 'foam', first, now: 1, edits: [], playing: false })
     el.readTime = () => el.now
     el.set = (patch, live = {}) => {

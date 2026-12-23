@@ -117,7 +117,7 @@ export class FoamRaft extends LitElement {
       canvas.width = wide
       canvas.height = tall
     }
-    canvas.getContext('2d')?.drawImage(print.paint(wide, tall, { ...s, foam: s.hardFloor ? 0 : s.foam }, this.clock), 0, 0)
+    canvas.getContext('2d')?.drawImage(print.paint(wide, tall, s, this.clock), 0, 0)
   }
 
   private set(key: Handle, place: number) {
