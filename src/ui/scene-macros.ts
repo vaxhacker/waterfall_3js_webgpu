@@ -1,4 +1,5 @@
 import { ownerIcon } from './app-activity'
+import type { MacroAssignment } from './macro-target'
 import './macro-target'
 import type { MacroLookPicker } from './macro-look-picker'
 import './macro-look-picker'
@@ -155,6 +156,15 @@ export class SceneMacros extends SettingsPanel {
     this.replace(i, { ...slot, targets }, value == null ? {} : { [key]: value })
     if (!targets.length) this.focusSearch()
   }
+  /** The editor opens under its row, which can be the last one in view. */
+  private async showEditor(search: boolean) {
+    await this.updateComplete
+    const editor = this.renderRoot.querySelector('section')
+    if (!editor) return
+    if (search) this.focusSearch()
+    await Promise.all([...editor.querySelectorAll<MacroAssignment>('macro-assignment')].map(row => row.updateComplete))
+    editor.scrollIntoView({ block: 'nearest' })
+  }
   private focusSearch() {
     this.renderRoot.querySelector<HTMLInputElement>('section input[type=search]')?.focus({ preventScroll: true })
   }
@@ -297,14 +307,11 @@ export class SceneMacros extends SettingsPanel {
         aria-label=${`${action} macro ${i + 1} · ${slot.label}`}
         aria-expanded=${open}
         aria-description=${assigned ? `Edit ${slot.targets.map((t) => sliderLabel(t.key)).join(', ')}` : 'Assign sliders to this macro.'}
-        @click=${async () => {
+        @click=${() => {
           this.editing = open ? undefined : i
           this.query = ''
           this.say()
-          if (!assigned && !open) {
-            await this.updateComplete
-            this.focusSearch()
-          }
+          if (!open) void this.showEditor(!assigned)
         }}>
         ${assigned ? icon('sliders', 16) : html`${look.label === 'Masking tape'
           ? html`<tape-label .text=${slot.label} .seed=${`${scene}/${macroKeys[i]}`}></tape-label>` : nothing
