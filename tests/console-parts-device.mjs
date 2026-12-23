@@ -85,6 +85,8 @@ async function checkGrip(page) {
     await page.mouse.up()
     assert.deepEqual(await events(), ['value-use', 'drag-start', 'value-input', 'drag-end'])
     assert.equal(await open(), 0, 'The drag closes the text')
+    await page.keyboard.press('ArrowUp')
+    assert.deepEqual(await events(), ['value-use', 'value-input'], 'The keyboard goes on from the drag')
   }
   // A second click closes the text, and one more opens it again.
   for (const count of [1, 0, 1]) {

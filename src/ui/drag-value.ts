@@ -90,6 +90,10 @@ export class DragValue extends LitElement {
     if (commit && value !== undefined && input.value !== input.defaultValue) emit(this, 'value-input', value)
     if (!focus) return
     emit(this, 'value-done', undefined)
+    await this.rest()
+  }
+  /** Give the keyboard back to the number after its text has closed. */
+  private async rest() {
     await this.updateComplete
     const button = this.renderRoot.querySelector('button')
     if (button) focusWindow(button)
@@ -113,7 +117,9 @@ export class DragValue extends LitElement {
       const held = this.grab
       if (!held) return listening.abort()
       this.move(event)
-      if (held.moved) this.editing = false
+      if (!held.moved || !this.editing) return
+      this.editing = false
+      void this.rest()
     }, { signal })
     const done = (event: PointerEvent) => {
       if (event.pointerId !== e.pointerId) return
