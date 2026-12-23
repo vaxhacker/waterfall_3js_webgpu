@@ -10,6 +10,7 @@ import { channels, lfoDials, type Parameter, type Settings } from '../sim/settin
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
 import { campfireKeys } from './campfire-design'
+import { moteKeys } from '../sim/mote-layers'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
@@ -68,6 +69,7 @@ export interface InstrumentSpec {
 export const instruments = {
   ...toolApps,
   encascada: { title: 'Encascada', group: 'Educational', keys: [] },
+  achievements: { title: 'ACHIEV~1.EXE', group: 'Interface', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},
   orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
@@ -102,6 +104,7 @@ export const instruments = {
   julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
   campfire: { title: 'Campfire', group: 'World', keys: campfireKeys },
+  dryft: { title: 'DRYFT', group: 'World', keys: moteKeys },
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },

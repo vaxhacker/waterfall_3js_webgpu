@@ -519,7 +519,8 @@ async function everySettingIsReachable(page) {
   })
   assert.deepEqual(result.lost, [])
   assert.equal(result.edits, 0, 'looking around changed the scene')
-  assert.ok(result.all >= 1171, `${result.all} settings live in the Simulation panel`)
+  // The 58 particle settings live in DRYFT.
+  assert.ok(result.all >= 1113, `${result.all} settings live in the Simulation panel`)
   return result
 }
 
@@ -1428,19 +1429,66 @@ async function details(browser, code, errors) {
   await near.click()
   await about.getByRole('heading', { name, exact: true }).waitFor()
   await page.waitForFunction(() => focused().some((el) => el.localName === 'settings-folders' || el.localName === 'setting-list'))
+  // The pane says what a setting does, so pointing at it repeats nothing.
+  // Its other buttons still explain themselves.
+  const tip = page.getByRole('tooltip')
+  const first = x.locator('.settings flow-slider').first()
+  for (const spot of [first.locator('label'), first.locator('input[type=range]'), about.locator('flow-slider input[type=range]').first()]) {
+    await spot.hover()
+    await page.waitForTimeout(700)
+    assert.deepEqual(await tip.allTextContents(), [], 'the description shows once')
+  }
+  for (const name of [/^Pin /, /^Tags for /]) {
+    await x.locator('.settings').getByRole('button', { name }).first().hover()
+    await tip.waitFor()
+    await page.mouse.move(1, 1)
+    await tip.waitFor({ state: 'detached' })
+  }
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
   await x.evaluate(async (el) => { el.opened = false; await settle(el) })
   await pane.waitFor({ state: 'detached' })
   const slider = x.locator('.settings flow-slider').first()
+  await slider.locator('label').hover()
+  await tip.waitFor()
+  await page.mouse.move(1, 1)
   await slider.locator('input[type=range]').press('ArrowRight')
   assert.equal(await pane.count(), 0, 'moving a slider leaves the layout alone')
   await slider.locator('label').click()
   await about.waitFor()
   assert.equal(await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
   await shoot(page, 'narrow')
+  // The pane under the list prints one setting. Only the others pop up.
+  await slider.locator('input[type=range]').hover()
+  await page.waitForTimeout(700)
+  assert.deepEqual(await tip.allTextContents(), [], 'the open setting is described once')
+  await x.locator('.settings flow-slider').nth(1).locator('input[type=range]').hover()
+  await tip.waitFor()
+  await page.mouse.move(1, 1)
   await pane.getByRole('button', { name: 'Close details' }).click()
   await pane.waitFor({ state: 'detached' })
+
+  // Key and Fill have identical help. Opening one must not hide the other.
+  await x.evaluate(async el => {
+    el.pins = ['keyPower', 'fillPower']
+    await settle(el)
+    await place(el, '~favorites', ['~favorites'])
+  })
+  const powers = x.locator('.settings flow-slider')
+  assert.deepEqual(await powers.evaluateAll(nodes => nodes.map(node => node.param)), ['keyPower', 'fillPower'])
+  await powers.first().locator('label').click()
+  await about.waitFor()
+  const key = powers.first().locator('input[type=range]')
+  const fill = powers.last().locator('input[type=range]')
+  const help = await key.getAttribute('aria-description')
+  assert.ok(help)
+  assert.equal(await fill.getAttribute('aria-description'), help)
+  await key.hover()
+  await page.waitForTimeout(700)
+  assert.deepEqual(await tip.allTextContents(), [])
+  await fill.hover()
+  await tip.waitFor()
+  assert.ok((await tip.textContent()).includes(help))
   await page.close()
 }
 const shoot = (page, name) => process.env.PICTURES && page.screenshot({ path: `${process.env.PICTURES}/${name}.png` })

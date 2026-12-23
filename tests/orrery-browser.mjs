@@ -9,7 +9,6 @@ export async function checkOrreryBrowser(page) {
   const open = () => menu.choose('orrery')
   const shell = root.locator('studio-window#orrery')
   const app = shell.locator('orrery-studio')
-  const button = (name) => app.getByRole('button', { name, exact: true })
   const state = () =>
     root.evaluate((el) => ({
       settings: JSON.stringify(el.lab.settings),
@@ -19,17 +18,19 @@ export async function checkOrreryBrowser(page) {
     }))
   const initial = await state()
   await open()
-  await app.locator('orrery-compass svg').waitFor()
+  await app.locator('orrery-dial svg').first().waitFor()
   assert.deepEqual(await state(), initial)
   await shell.screenshot({ path: '.cache/orrery-window.png' })
   assert.equal(await shell.getAttribute('front'), '')
   const inspector = root.locator('flow-inspector')
-  for (const [tab,target] of [
-    ['Moon', '.moon'], ['Planet','.planet'], ['Clouds & rings','.rings'],
-    ['Extra suns','[data-body="B"]'], ['Extra suns','[data-body="C"]'], ['Great moon','[data-body="lunar"]'],
-  ]) {
-    await app.getByRole('tab', { name: tab, exact: true }).click()
-    await app.locator(target).first().waitFor({state:'visible'})
+  const press = (part) => app.locator(part).first().click()
+  await app.locator('scene-glass').waitFor({ state: 'attached' })
+  for (const view of ['observatory', 'clock', 'orbit']) {
+    await press(`.nav button[data-id="${view}"]`)
+    if (view !== 'clock') for (const id of ['moon', 'planet', 'B', 'C', 'lunar', 'sun']) {
+      await press('.title button')
+      await press(`.bodies button[data-id="${id}"]`)
+    }
   }
   assert.deepEqual(await state(), initial)
   if (!await inspector.isVisible()) await root.getByRole('button',{name:'Simulation',exact:true}).click()
@@ -39,15 +40,14 @@ export async function checkOrreryBrowser(page) {
   const path = inspector.getByRole('button', { name: 'Apps › Orrery · Orrery', exact: true })
   await path.click()
   assert.equal(await shell.count(), 1)
-  await page.waitForFunction(() => {
-    let node = document.activeElement
-    while (node.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
-    return node.dataset.setting === 'orreryEnabled'
-  })
+  // The setting belongs to the switch. Its native button receives focus.
+  await app.locator('slide-switch[data-setting="orreryEnabled"] button[role="switch"][data-entry]:focus').waitFor()
   assert.deepEqual(await state(), initial)
-  await app.getByLabel('Orbit preset', { exact: true }).selectOption('Ring of fire')
-  assert.equal(await button('Apply Orbit preset').count(), 0)
-  await app.getByText(/Solar eclipse 71\.4%/).waitFor()
+  await press('.preset button')
+  while (!await app.locator('.presets button[data-id="Ring of fire"]').count()) await press('.presets [aria-label="Next page"]')
+  await press('.presets button[data-id="Ring of fire"]')
+  await press('.nav button[data-id="clock"]')
+  await app.getByText('Solar · 71.4% covered').waitFor()
   const changed = await state()
   assert.equal(changed.sound, initial.sound)
   assert.equal(changed.paused, initial.paused)

@@ -34,7 +34,7 @@ const groupNotes: Record<string, string> = {
   Hydrodynamics: 'Adjust turbulence, impact, waves and gravity. Gravity also affects thrown objects.',
   'Rock skipping': 'Choose a stone and a throw pattern. Use English to curve the throw sideways.',
   'Suspended spheres': 'Place floating lenses above the river, lip or pool. Hit one with a splash or a thrown object.',
-  'Particles & fog': 'Add fireflies, pollen, embers, ash, glitter or mist.',
+  'Particles & fog': 'Fireflies, pollen, embers, ash, glitter, fog and mist now have their own app, DRYFT.',
   'Flood memory': 'Raise the waterline and watch the newly exposed bank dry. Sheltered pockets retain water longer.',
   'Pond life': 'Float lily pads, flowers, duckweed, pond scum and frogs in the pool.',
   'Wet patterns': 'Grow reaction–diffusion patterns on wet stone and connect them to music.',
