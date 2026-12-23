@@ -255,6 +255,20 @@ export async function checkMoonbeamz(page) {
     assert.equal(await strip(), 'rest', 'the chosen key again puts the strip away')
     await drain()
 
+    // A hint bubble would cover the falls, on hover and on the focus after a tap.
+    const tips = await page.evaluateHandle(() => document.body.appendChild(document.createElement('control-tip')))
+    const bubble = () => tips.evaluate(el => !!el.shadowRoot.querySelector('tip-surface'))
+    await grip('beams').last().hover()
+    await page.waitForTimeout(700)
+    assert.equal(await bubble(), false, 'no hint over the picture')
+    await grip('mist').click()
+    await page.keyboard.press('Tab')
+    await page.waitForTimeout(700)
+    assert.equal(await bubble(), false, 'no hint on focus')
+    await page.keyboard.press('Escape')
+    await tips.evaluate(el => el.remove())
+    await drain()
+
     // Mapping, pinning and the way to the source, all in the strip.
     await grip('mist').click()
     await key('Map Moonlit mist').click()

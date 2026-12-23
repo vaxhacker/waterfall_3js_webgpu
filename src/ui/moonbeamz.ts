@@ -298,7 +298,7 @@ export class MoonbeamzStudio extends LivePanel {
   protected override render() {
     const { page, state } = this, open = !!page, mapped = !!this.settings.routes[this.param] || !!this.pins?.includes(this.param)
     const summary = `The falls under the moon, live. ${moonName(state)}, altitude ${degree(state.altitude)}, ${Math.round(state.phase * 100)}% lit.`
-    return html`<article data-page=${page || 'rest'} ?data-open=${open} @keydown=${this.escape}>
+    return html`<article data-no-tips data-page=${page || 'rest'} ?data-open=${open} @keydown=${this.escape}>
       <div class="collar"></div>
       <moon-glass .settings=${this.settings} .live=${this.shown} .state=${state} .view=${this.view} .rig=${this.rig} .watchVideo=${this.watchVideo}
         .wide=${this.wide} .active=${this.optic} .param=${this.param} .open=${this.tuning} .quiet=${open && !this.tuning} .summary=${summary}
