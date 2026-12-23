@@ -97,7 +97,9 @@ async function checkChoices(page) {
 }
 
 async function checkButtons(page) {
-  const s = await mount(page, 'slide-switch', { label: 'Sync', on: 'On', off: 'Off', checked: false })
+  const s = await mount(page, 'slide-switch', { label: 'Sync', on: 'On', off: 'Off', checked: false, help: 'Follows the beat.' })
+  assert.equal(await s.host.getByRole('switch', { description: 'Follows the beat.' }).count(), 1)
+  assert.equal(await s.host.locator('[data-tip],[aria-description]').count(), 0, 'no hover hint over the picture')
   await s.host.getByRole('switch', { name: 'Sync' }).click()
   assert.deepEqual(await s.heard(), [['switch-change', true]])
   const d = await mount(page, 'drawer-button', { label: 'More', open: false })

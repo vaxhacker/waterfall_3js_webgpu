@@ -4,7 +4,8 @@ import part from './styles/console-part.css'
 import styles from './styles/slide-switch.css'
 
 /** A gilt thumb between two words. The word it stands by is the state.
- * `held` puts a pause mark on the thumb. Fires `switch-change`. */
+ * `help` is read to assistive technology; as a hover hint it would cover
+ * whatever the instrument shows. `held` puts a pause mark on the thumb. Fires `switch-change`. */
 export class SlideSwitch extends LitElement {
   static override properties = { label: {}, off: {}, on: {}, checked: { type: Boolean, reflect: true }, held: { type: Boolean }, help: {} }
   static override styles = [part, styles]
@@ -23,9 +24,9 @@ export class SlideSwitch extends LitElement {
   }
   protected override render() {
     return html`<button type="button" class="lit" role="switch" data-entry aria-label=${this.label} aria-checked=${this.checked}
-      aria-description=${this.help ?? nothing} data-tip=${this.help ?? nothing} @click=${() => emit(this, 'switch-change', !this.checked)}>
+      aria-describedby=${this.help ? 'help' : nothing} @click=${() => emit(this, 'switch-change', !this.checked)}>
       <span ?data-on=${!this.checked}>${this.off}</span><i class="slot"><i class="thumb" ?data-held=${this.held && this.checked}></i></i><span ?data-on=${this.checked}>${this.on}</span>
-    </button>`
+    </button>${this.help ? html`<span id="help" hidden>${this.help}</span>` : nothing}`
   }
 }
 customElements.define('slide-switch', SlideSwitch)
