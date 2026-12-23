@@ -107,9 +107,10 @@ export class OrbitDisplay extends LitElement {
     let frames = 0, drawn: OrbitPixels | undefined
     const refine = () => {
       if (frames || this.painter.draw(job, result => { drawn = result })) frames++
-      // Take a frame for every 3 ms of drawing. The plane turns at an even
-      // pace on any display, and the worker rests between pictures.
-      if (!drawn || drawn.spent > 3 * frames) {
+      // An edit shows as soon as it is drawn. While the plane turns, take a
+      // frame for every 3 ms of drawing, so that its pace is even on any
+      // display and the worker rests between pictures.
+      if (!drawn || !input && drawn.spent > 3 * frames) {
         this.pending = requestAnimationFrame(refine)
         return
       }
