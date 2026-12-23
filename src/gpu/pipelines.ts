@@ -9,6 +9,8 @@ import webLight from './web-light.wgsl'
 import checkerShader from './checker.wgsl'
 import breakfast from './breakfast.wgsl'
 import motes from './motes.wgsl'
+import mistShader from './mist.wgsl'
+import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
 import poppyShader from './poppy.wgsl'
 import { vertexLayout as poppyLayout } from './poppy-mesh'
@@ -32,10 +34,13 @@ import hempShader from './hemp.wgsl'
 import treeRootShader from './tree-roots.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
+import whiteWater from './white-water.wgsl'
 import rainbowShader from './rainbow.wgsl'
 import silverShader from './silver.wgsl'
 import waterLightShader from './water-light.wgsl'
 import nappeShader from './nappe.wgsl'
+import realFoot from './real-foot.wgsl'
+import realShape from './real-shape.wgsl'
 import reliefShader from './reliefs.wgsl'
 import terraceShader from './terraces.wgsl'
 import foundryShader from './foundry.wgsl'
@@ -174,7 +179,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, treeRootShader, shiftShader,
     ),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, realShape, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, whiteWater, elements, weather, botany, firShader, marine, motes, practicals,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -183,6 +188,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     struck ??= shader('Rock spray', ...cascade, rockSprayShader)
     return struck
   }
+  // The mist follows the sheet's own path, struck rock included.
+  const mistFiles: (ShaderSource | undefined)[] = []
+  const mistModule = (rock: boolean) => (mistFiles[+rock] ??= shader('Mist', ...cascade, ...(rock ? [rockSprayShader] : []), mistShader))
+  const mistPlans: (MistPlan | undefined)[] = []
+  const mist = (rock: boolean) => (mistPlans[+rock] ??= mistPlan(device, mistModule(rock)))
   let forge: ShaderSource | undefined
   function forgeModule() {
     forge ??= shader('Water forge', forgeShader)
@@ -203,7 +213,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     poppies ??= shader('Poppies', airjetShader, scene, poppyShader)
     return poppies
   }
-  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
+  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
@@ -227,6 +237,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     fs: string,
     opts: {
       drawing?: boolean
+      plainFalls?: boolean
       geometry?: boolean
       scanned?: boolean
       stems?: boolean
@@ -249,7 +260,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       fragment: {
         module,
         entryPoint: fs,
-        ...(opts.drawing ? { constants: { drawing: 1 } } : {}),
+        ...(opts.drawing ? { constants: { drawing: 1 } } : opts.plainFalls ? { constants: { realFalls: 0 } } : {}),
         targets: [
           {
             format: opts.output ?? FLOAT,
@@ -277,6 +288,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         : {}),
     }
   }
+  const sheet = (source: ShaderSource, depth: 'write' | 'read', real = false) =>
+    descriptor(source, 'fallsVS', 'fallsFS', { plainFalls: !real, depth, transparent: true, extra: curtainInputs })
   const variants = new CoveragePipelines(device)
   function shadowDescriptor(scan: boolean): GPURenderPipelineDescriptor {
     const module = scan ? env.module('scanSun', 'cutout') : env.module('shadowVS')
@@ -415,13 +428,18 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     floor: () => descriptor(env, 'floorVS', 'rockFS', { depth: 'write', extra: bankPhase }),
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
-    glisten: () => descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    glisten: () => sheet(drops, 'read'),
+    realCurtain: () => sheet(drops, 'write', true),
+    realGlisten: () => sheet(drops, 'read', true),
     // The same three passes where the main falls strike rock.
-    struckCurtain: () =>
-      descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
-    struckGlisten: () =>
-      descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    struckCurtain: () => sheet(struckDrops(), 'write'),
+    struckGlisten: () => sheet(struckDrops(), 'read'),
+    struckRealCurtain: () => sheet(struckDrops(), 'write', true),
+    struckRealGlisten: () => sheet(struckDrops(), 'read', true),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    mistLayer: () => descriptor(mistModule(false), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist(false).view }),
+    mistSpray: () => descriptor(mistModule(false), 'sprayVS', 'mistSprayFS', { depth: 'read', transparent: true, extra: mist(false).spray }),
+    struckMistSpray: () => descriptor(mistModule(true), 'sprayVS', 'mistSprayFS', { depth: 'read', transparent: true, extra: mist(true).spray }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -433,7 +451,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   // descriptors for asynchronous startup and immediate offscreen rendering.
   const core = {
     pool: descriptor(surface, 'poolVS', 'poolFS', { extra: water }),
-    curtain: descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
+    curtain: sheet(drops, 'write'),
     rocks: descriptor(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
     spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     sky: descriptor(env, 'quad', 'atmosphere', { depth: 'read' }),
@@ -568,17 +586,31 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get ice() {
       return effect('ice')
     },
-    get glisten() {
-      return effect('glisten')
-    },
-    get struckCurtain() {
-      return effect('struckCurtain')
-    },
-    get struckGlisten() {
-      return effect('struckGlisten')
+    /** The falls in two parts: the sheet that writes depth, then the strands in front. */
+    falls(part: 'Curtain' | 'Glisten', struck: boolean, real: boolean) {
+      if (struck) return effect(real ? `struckReal${part}` : `struck${part}`)
+      return real ? effect(`real${part}`) : part === 'Glisten' ? effect('glisten') : built.curtain
     },
     get struckSpray() {
       return effect('struckSpray')
+    },
+    mist,
+    /** Everything the first frame with mist will ask for. */
+    warmMist(rock: boolean, shaped?: boolean) {
+      const job = mist(rock).warm((start) => variants.inTurn(start))
+      if (job) variants.queue(job)
+      warm('mistLayer', effects.mistLayer, shaped)
+      const spray = rock ? 'struckMistSpray' : 'mistSpray'
+      warm(spray, effects[spray], shaped)
+    },
+    get mistLayer() {
+      return effect('mistLayer')
+    },
+    get mistSpray() {
+      return effect('mistSpray')
+    },
+    get struckMistSpray() {
+      return effect('struckMistSpray')
     },
     get glass() {
       return effect('glass')

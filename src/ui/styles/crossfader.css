@@ -4,114 +4,19 @@
   translate: -50%;
   bottom: var(--edge, 12px);
   width: min(760px, calc(100vw - 2 * var(--edge, 12px)));
-  container-type: inline-size;
-  --side-b: #ffd295;
   z-index: 3;
 }
 :host([front]) {
   z-index: 8;
 }
 section {
-  display: grid;
-  grid-template-columns: 20% minmax(0, 1fr) 20%;
-  grid-template-areas: "a rail b" "a actions b";
-  gap: 6px 10px;
-  align-items: center;
   padding: 9px;
   background-color: var(--desk-paper, hsl(var(--tint) 6% / 0.4));
 }
-.slot {
-  width: 100%;
-  min-width: 0;
-  align-self: stretch;
-  min-height: 80px;
-  border: var(--ui-stroke);
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  --side: var(--aqua);
-}
-.slot-A {
-  grid-area: a;
-}
-.slot-B {
-  grid-area: b;
-  --side: var(--side-b);
-}
-.slot scene-thumb {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  z-index: -1;
-}
-.slot:hover {
-  border-color: var(--side);
-}
-.slot b,
-.slot small {
-  position: absolute;
-  top: 6px;
-  border-radius: 5px;
-  padding: 2px 6px;
-  font-size: var(--ui-detail);
-}
-.slot b {
-  left: 6px;
-  background: var(--side);
-  color: var(--ui-on-accent);
-}
-.slot small {
-  right: 6px;
-  background: #241506da;
-  color: #ffe0aa;
-}
-.slot span {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 20px 8px 7px;
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  background: linear-gradient(transparent, #021112df 70%);
-  color: white;
-  text-shadow: 0 1px 3px black;
-}
-.slot strong {
-  flex: 1;
-  font-size: var(--ui-detail);
-  font-weight: 600;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
-}
-ab-slider {
-  grid-area: rail;
-}
-footer,
-header,
-.row,
-.row label {
+header {
   display: flex;
   align-items: center;
   gap: 6px;
-}
-footer {
-  grid-area: actions;
-}
-footer button,
-aside button {
-  font-size: var(--ui-detail);
-  font-weight: 550;
-  white-space: nowrap;
-  gap: 5px;
-  min-height: 36px;
-  padding: 0 10px;
-  background: #ffffff10;
-}
-footer .transport {
-  min-width: 83px;
 }
 footer .cancel {
   margin-left: auto;
@@ -125,10 +30,6 @@ footer .keep {
 .keep:hover {
   background: color-mix(in srgb, var(--aqua), white 25%);
   color: var(--ui-on-accent);
-}
-.transport svg,
-.options svg {
-  color: var(--aqua);
 }
 .notice,
 aside {
@@ -156,227 +57,19 @@ aside.glass {
   padding: 12px 16px 16px;
   background-color: var(--desk-paper, hsl(var(--tint) 5% / 0.86));
 }
-.row {
-  gap: 10px;
-  margin-top: 9px;
-}
-.row label,
-.row select,
-.row:has(button + button) button {
-  min-width: 0;
-  flex: 1;
-}
-.row input {
-  width: 100%;
-  min-width: 0;
-  margin: 0;
-  min-height: 26px;
-  accent-color: var(--aqua);
-}
-output {
-  font-size: var(--ui-detail);
-  font-variant-numeric: tabular-nums;
-  width: 56px;
-  text-align: right;
-  color: var(--aqua);
-}
-.row label, .row:has(select) {
-  display: grid;
-  grid-template-columns: 49px minmax(0, 1fr) auto;
-  gap: 8px;
-}
-.row select {
-  grid-column: 2 / -1;
-}
-select {
-  border: var(--ui-stroke);
-  border-radius: var(--ui-radius);
-  padding: 6px 9px;
-  color: var(--desk-field-ink, #f3fcff);
-  background: var(--desk-field-bg, hsl(var(--tint) 8% / 0.75));
-  box-shadow: var(--desk-field, none);
-  min-height: 36px;
-}
-p {
-  border-top: var(--ui-stroke);
-  padding-top: 10px;
-  color: var(--ui-muted);
-  font-size: var(--ui-detail);
-  margin: 10px 0;
-}
 .apply {
   width: 100%;
   color: var(--aqua);
   margin-top: 8px;
 }
-
-/* Keep the pattern field and its picker at the same position in both
-   transport states. The pass time is shared by one-shot and loop playback. */
-.loop-strip {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: minmax(290px, 1.3fr) minmax(0, 1fr) minmax(0, 0.82fr);
-  gap: 4px 14px;
-  align-items: center;
-  padding-top: 7px;
-  border-top: var(--ui-stroke);
-  --diagram: 42px;
-  --caption: 39px;
-}
-.pattern,
-.timing label {
-  display: grid;
-  grid-template-columns: var(--caption) minmax(0, 1fr);
-  gap: 6px;
-  align-items: center;
-  font-size: var(--ui-detail);
-  font-weight: 550;
-  font-variant-numeric: tabular-nums;
-}
-.field {
-  position: relative;
-  min-width: 0;
-}
-.pattern select {
-  width: 100%;
-  min-width: 0;
-  padding-inline-start: calc(var(--diagram) + 21px);
-  font: inherit;
-}
-.field > .option-diagram {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  translate: 0 -50%;
-  color: var(--desk-field-ink, var(--aqua));
-}
-.pattern .option-diagram {
-  width: var(--diagram);
-}
-@supports (appearance: base-select) and selector(select::picker(select)) {
-  .pattern .illustrated {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .pattern .illustrated::picker(select) {
-    box-sizing: border-box;
-    width: anchor-size(width);
-    min-width: 0;
-    max-width: calc(100vw - 2 * var(--edge, 12px));
-    margin-block: 4px;
-  }
-  .pattern .illustrated option {
-    padding-inline: 8px;
-    gap: 10px;
-    font-size: var(--ui-detail);
-  }
-  .pattern .illustrated option:checked .option-diagram {
-    color: var(--desk-field-ink, var(--aqua));
-  }
-}
-.delay {
-  border: 0;
-  margin: 0;
-  min-width: 0;
-  padding: 0;
-}
-.delay:disabled {
-  opacity: 0.58;
-}
-.timing label {
-  grid-template-columns: max-content minmax(0, 1fr) auto;
-}
-.timing input {
-  min-width: 0;
-  width: 100%;
-  margin: 0;
-  height: 36px;
-  accent-color: var(--aqua);
-}
-@container style(--desk-style: light) {
-  section { --side-b: #773803; }
-}
-/* Keep both timing sliders usable in the last single-row layout. Use
-   a narrower pattern diagram and smaller gaps to make space. */
-@container (704px < width < 760px) {
-  .loop-strip {
-    grid-template-columns: minmax(270px, 1.2fr) minmax(0, 1fr) minmax(0, 0.75fr);
-    column-gap: 8px;
-    --diagram: 28px;
-    --caption: 34px;
-  }
-  .timing label { gap: 4px; }
-}
-@container (max-width: 704px) {
-  section {
-    grid-template-columns: 21% minmax(0, 1fr) 21%;
-    grid-template-areas: "a rail b" "actions actions actions";
-    gap: 6px;
-  }
-  .slot {
-    min-height: 56px;
-  }
-  .loop-strip {
-    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-    column-gap: 12px;
-    --diagram: 35px;
-  }
-  .pattern {
-    grid-column: 1 / -1;
-  }
-}
 @container (max-width: 533px) {
   section {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "a b" "rail rail" "actions actions";
-    gap: 4px 6px;
     padding: 7px;
-  }
-  .loop-strip {
-    grid-template-columns: minmax(0, 1fr);
-    padding-top: 5px;
-    row-gap: 2px;
-  }
-  .timing input {
-    height: 28px;
-  }
-  .delay:disabled {
-    display: none;
-  }
-  footer {
-    gap: 4px;
-  }
-  footer button {
-    padding: 0 8px;
-    min-width: 34px;
-    min-height: 38px;
   }
 }
 @container (max-width: 390px) {
-  .transport span {
-    display: none;
-  }
-  footer {
-    gap: 3px;
-  }
-  footer button,
-  footer .transport {
-    min-width: 36px;
-    padding: 0 6px;
-    gap: 3px;
-  }
-}
-@container (max-width: 326px) {
-  .options svg {
-    display: none;
-  }
-  footer button {
-    padding: 0 5px;
-    font-size: 11.5px;
-  }
-  .loop-strip {
-    --diagram: 30px;
+  section {
+    --transport-label: none;
   }
 }
 @media (max-height: 427px) {
