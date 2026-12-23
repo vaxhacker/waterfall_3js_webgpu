@@ -25,14 +25,18 @@ export class RipplezStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false },
+    owner: { attribute: false },
     watchPool: { attribute: false },
     chosen: { state: true },
   }
   declare live?: Settings
+  /** Stands for the scene on screen until another one loads. */
+  declare owner?: object
   declare watchPool?: PoolFeed
   /** The setting on the patch strip: the last one touched or focused. */
   declare private chosen: Wave
-  private readonly levels: { ripple: number; swell: number } = { ripple: defaults.ripple, swell: defaults.swell }
+  /** What each scene's switches go back to. */
+  private readonly levels = new WeakMap<object, Partial<Pick<Settings, 'ripple' | 'swell'>>>()
 
   constructor() {
     super()
@@ -60,8 +64,9 @@ export class RipplezStudio extends SettingsPanel {
       data-tip=${on ? `Set ${name} to 0.` : `Bring ${name} back.`}
       @click=${() => {
         this.chosen = key
-        if (on) this.levels[key] = this.settings[key]
-        this.tune({ [key]: on ? 0 : this.levels[key] })
+        const owner = this.owner ?? this, levels = this.levels.get(owner)
+        if (on) this.levels.set(owner, { ...levels, [key]: this.settings[key] })
+        this.tune({ [key]: on ? 0 : levels?.[key] ?? defaults[key] })
       }}><span></span>${on ? 'On' : 'Off'}</button>`
   }
   private strip(key: Wave) {

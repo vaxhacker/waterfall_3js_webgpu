@@ -127,6 +127,7 @@ export class PoolBasin extends LitElement {
     Object.assign(monitor, { art, layout, area: this.area })
     this.unsubscribe?.()
     this.unsubscribe = this.active(monitor)
+    this.looked = -Infinity
     this.look()
   }
   private get area() {
@@ -138,8 +139,13 @@ export class PoolBasin extends LitElement {
     const now = performance.now()
     if (!monitor?.scene || !layout || now - this.looked < 1500) return
     this.looked = now
-    this.spot = wettestSpot(layout, monitor.scene.wet, this.spot)
+    const spot = wettestSpot(layout, monitor.scene.wet, this.spot)
+    if (spot === this.spot) return
+    this.spot = spot
     monitor.area = this.area
+    // The picture on screen still shows the old place, and a paused scene
+    // sends no other.
+    monitor.scene.repaint()
   }
   /** The water a tap throws up, for as long as its ring is new. */
   private splash() {
@@ -175,9 +181,11 @@ export class PoolBasin extends LitElement {
   }
   private tap(u: number, v: number) {
     if (this.problem || !this.onWater(u, v)) return
+    const { left, top, width, height } = this.area, x = left + u * width, z = top + v * height
+    // The scene's own rocks and banks can stand inside the puddle.
+    if (this.monitor?.scene && !this.monitor.scene.wet(x, z)) return
     this.touched = true
-    const { left, top, width, height } = this.area
-    emit<PoolTap>(this, 'pool-tap', { x: left + u * width, z: top + v * height })
+    emit<PoolTap>(this, 'pool-tap', { x, z })
   }
   private down(e: PointerEvent) {
     if (e.button) return

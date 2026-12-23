@@ -41,9 +41,7 @@ function grain(px: number, py: number, size: number) {
   }
   const x = px / size + 97.22, y = py / size + 2.35
   const i = floor(x), j = floor(y)
-  let u = x - i, v = y - j
-  u *= u * (3 - 2 * u)
-  v *= v * (3 - 2 * v)
+  const u = ease(0, 1, x - i), v = ease(0, 1, y - j)
   const a = i & (side - 1), b = (i + 1) & (side - 1), c = (j & (side - 1)) * side, d = ((j + 1) & (side - 1)) * side
   return mix(mix(lattice[c + a]!, lattice[c + b]!, u), mix(lattice[d + a]!, lattice[d + b]!, u), v)
 }

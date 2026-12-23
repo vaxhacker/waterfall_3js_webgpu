@@ -40,6 +40,8 @@ export interface PoolScene {
   /** x, z, start time and size of each ring. */
   readonly rings: ArrayLike<number>
   wet(x: number, z: number): boolean
+  /** Draw again now, even if the scene is paused. */
+  repaint(): void
 }
 
 export interface PoolSource {
