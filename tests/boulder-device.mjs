@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
-import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
 
-// Boulder's window with a real pointer, finger and keyboard, without WebGPU:
-// node tests/rock-falls.mjs
+// Boulder's window with a real pointer, finger and keyboard, without WebGPU.
+// The first frames are really drawn. After that only the rules matter, and a
+// machine without a graphics card would need a second for each frame.
 const { outputFiles } = await build({
   stdin: {
     contents: `
       import './src/ui/boulder-studio'
+      import { BoulderPainter } from './src/ui/boulder-painter'
       import { preset, presets } from './src/sim/settings'
       import { readRocks } from './src/sim/placed-rocks'
+      const { draw } = BoulderPainter.prototype
+      window.frames = 0
+      BoulderPainter.prototype.draw = function (...a) { if (window.frames++ < 3) draw.apply(this, a) }
       const scene = presets.findIndex(p => p.name === 'Milkweed at Noon')
       const studio = document.createElement('boulder-studio')
       window.studio = studio
@@ -35,9 +39,7 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   bundle: true, target: 'es2022', write: false, format: 'iife',
 })
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan'] })
-
-async function open({ width, height, phone = false, calm = false }) {
+async function open(browser, { width, height, phone = false, calm = false }) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: calm ? 'reduce' : 'no-preference' })
   const page = await context.newPage(), errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -311,9 +313,9 @@ async function rest(t) {
   assert.deepEqual(small, [])
 }
 
-try {
+export async function checkBoulder(browser) {
   {
-    const t = await open({ width: 1200, height: 900 }), { page, wait, place, down, move, up, shapes, at } = t
+    const t = await open(browser, { width: 1200, height: 900 }), { page, wait, place, down, move, up, shapes, at } = t
     const text = await hands(t), rocks = () => page.evaluate(() => window.studio.settings.rocks)
     const a = await place(1), b = await place(4)
     await down(a)
@@ -375,7 +377,7 @@ try {
     await t.context.close()
   }
   {
-    const t = await open({ width: 390, height: 844, phone: true }), { page, wait, touch, place, down, move } = t, text = await hands(t)
+    const t = await open(browser, { width: 390, height: 844, phone: true }), { page, wait, touch, place, down, move } = t, text = await hands(t)
     const a = await place(1)
     await down(a)
     await move(a, await place(4))
@@ -389,7 +391,7 @@ try {
   }
   {
     // Without motion the drawing rests, and every change is there at once.
-    const t = await open({ width: 1200, height: 900, calm: true }), { page, wait, drag, place, shapes } = t
+    const t = await open(browser, { width: 1200, height: 900, calm: true }), { page, wait, drag, place, shapes } = t
     await page.evaluate((s) => window.start(s), start)
     await wait(1800)
     const frames = await page.evaluate(async () => {
@@ -410,7 +412,4 @@ try {
     assert.deepEqual(t.errors, [])
     await t.context.close()
   }
-  console.log('Boulder window passes with a mouse, a finger, the keyboard and without motion')
-} finally {
-  await browser.close()
 }

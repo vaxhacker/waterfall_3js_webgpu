@@ -390,6 +390,7 @@ try {
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)
+  await (await import('./boulder-device.mjs')).checkBoulder(browser)
   const { checkBrassGauge, checkDryft } = await import('./dryft-device.mjs')
   await checkBrassGauge(page)
   await checkDryft(page)

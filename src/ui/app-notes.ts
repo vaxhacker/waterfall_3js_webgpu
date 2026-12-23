@@ -17,7 +17,7 @@ export const appNotes = {
     'Shape the lip, split the curtain into ribbons and watch the survey drawing respond.',
     'A damp blueprint from the first Waterfall Co. proving ground.'),
   boulder: note(['rocks', 'water', 'impact'],
-    'Drag up to eight boulders to the foot of the falls. Each clicks into a place, and its neighbors step aside.',
+    'Drag up to eight boulders into the falls. Each finds its place, and neighbors step aside.',
     'The survey crew chalked a cross on every stone the river had moved by morning.'),
   headworks: note(['water', 'river', 'flow'],
     'Set the water supply, move the gate and follow the surge downstream.',
