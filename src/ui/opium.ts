@@ -42,10 +42,11 @@ export class OpiumStudio extends InstrumentPanel {
   private group(name: string, keys: readonly Parameter[]) {
     return html`<section aria-label=${name} data-group=${name}><h3>${name}</h3>${keys.map(key => this.level(key))}</section>`
   }
-  /** Mixing in another poppy starts with a third of the stems. */
+  /** Mixing in another poppy starts with a third of the stems. None also takes off whatever moves that share. */
   private mix(kind: PoppyKind | typeof none) {
-    if (kind === none) this.tune({ poppyShare: 0 })
-    else this.tune({ poppyOther: kind, ...(this.settings.poppyShare ? {} : { poppyShare: 30 }) })
+    const { poppyShare, routes: { poppyShare: moved, ...routes } } = this.settings
+    if (kind === none) this.tune({ poppyShare: 0, ...(moved ? { routes } : {}) })
+    else this.tune({ poppyOther: kind, ...(poppyShare ? {} : { poppyShare: 30 }) })
   }
   /** The button that plants goes away, so the strip takes over its focus. */
   private async plant() {
