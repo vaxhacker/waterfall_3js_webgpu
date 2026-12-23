@@ -90,7 +90,7 @@ import { whirlUniforms } from '../sim/whirlpool'
 import { mixtureUniforms, shareOf } from '../sim/liquid-mix'
 import { phaseUniforms } from './liquid-phases'
 import { sandUniforms } from '../sim/sand'
-import { localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
+import { landingShape, localSheet, sheetGrid, sheetUniforms, traceCurtain, sprayUniforms, primaryOnly } from '../sim/whitewater'
 import { veilUniforms } from '../sim/veil'
 import { foundryUniforms, skyService } from '../sim/foundry'
 import { effluentUniforms } from '../sim/effluent'
@@ -116,7 +116,7 @@ import { webWorldUniforms } from '../sim/vr-world'
 import { idleUniforms } from '../sim/idle'
 import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
-import { flightUniforms } from '../sim/decompression'
+import { flightUniforms, sheetWind } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
 import { realFallsUniforms, reshapesFalls } from '../sim/real-falls'
 import { MistVolume, mistActive } from './mist'
@@ -1914,6 +1914,8 @@ export class Renderer {
         // windSample only displaces foliage. A crosswind animating the
         // fire and spray can't change the depth of the bare landscape.
         s.foliage ? s.wind : 0,
+        // Plants shrink away from falling water, as clearOfFalls in scene.wgsl.
+        s.foliage ? [discharge, s.freeze, sheetWind(s), s.sideJets > 0.05, ...landingShape(s, shape)].join() : '',
         s.sway,
         s.gust,
         s.gustPeriod,

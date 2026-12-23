@@ -269,8 +269,8 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     if(kind==11.){p=v.n+(p-v.n)*sprout;}
     if(kind==8.||kind==9.){
       let h=max(.0,length(v.n)-1.);
-      // Sink a tuft under falling water. Its corners must stay together.
-      p.y-=h*(1.-sprout)+(1.1*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.)));
+      // Sink a tuft and its plumes under falling water. Its corners must stay together.
+      p.y-=h*(1.-sprout)+(1.5*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.)));
     }
   }
   if(kind>=7. || kind==3. || kind==1.){
