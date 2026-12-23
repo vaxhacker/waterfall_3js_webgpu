@@ -34,8 +34,10 @@ test('a slider rests, and says why, only while it would change nothing', () => {
   // The corn poppy has whole petals and unmarked pods, unless another kind grows beside it.
   assert.deepEqual(idle({ poppyKind: 'Corn poppy', poppyCuts: 3 }), ['poppyFringe', 'poppyCuts', ...pods])
   assert.deepEqual(idle({ poppyKind: 'Corn poppy', poppyOther: 'Danish flag', poppyShare: 30, poppyCuts: 3 }), [])
+  // The peony form marks its pods and keeps smooth petals.
+  assert.deepEqual(idle({ poppyKind: 'Peony form', poppyCuts: 3 }), ['poppyFringe'])
   // Automation can raise a setting that rests at zero.
-  assert.deepEqual(idle({ poppyKind: 'Peony form', routes: { poppyCuts: 1 } }), [])
+  assert.deepEqual(idle({ poppyKind: 'Danish flag', routes: { poppyCuts: 1 } }), [])
 })
 
 test('the pictures of the eight kinds stay small', async () => {

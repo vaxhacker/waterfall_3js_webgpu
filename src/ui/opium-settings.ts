@@ -10,15 +10,15 @@ export const opiumKeys = [
   'poppies', ...field, 'poppyKind', 'poppyOther', 'poppyStage', 'poppyAges', ...petals, ...pods, ...stems,
 ] as const satisfies readonly Field[]
 
-const fringed: readonly PoppyKind[] = ['Scarlet fringe', 'Peony form', 'Danish flag']
-const opium: readonly PoppyKind[] = ['Lilac', ...fringed]
+const fringed: readonly PoppyKind[] = ['Scarlet fringe', 'Danish flag']
+const opium: readonly PoppyKind[] = ['Lilac', 'Peony form', ...fringed]
 /** Automation can bring a setting back from zero, so it counts as raised. */
 const raised = (s: Settings, key: 'poppyShare' | 'poppyCuts') => !!s[key] || !!s.routes[key]
 
 /** Why a slider would change nothing right now. */
 export function opiumIdle(key: Field, s: Settings) {
   const grows = (kinds: readonly PoppyKind[]) => kinds.includes(s.poppyKind) || (raised(s, 'poppyShare') && kinds.includes(s.poppyOther))
-  if (key === 'poppyFringe' && !grows(fringed)) return 'Choose Scarlet fringe, Danish flag or Peony form to cut the petals.'
+  if (key === 'poppyFringe' && !grows(fringed)) return 'Choose Scarlet fringe or Danish flag to cut the petals.'
   if (key !== 'poppyCuts' && key !== 'poppyCutShare' && key !== 'poppyBeads') return
   if (!grows(opium)) return 'Choose an opium poppy to mark its pods: Lilac, Scarlet fringe, Peony form or Danish flag.'
   if (key !== 'poppyCuts' && !raised(s, 'poppyCuts')) return 'Raise Cut marks first.'
