@@ -35,7 +35,6 @@ import { sprayBank } from './whitewater'
 import { materialSends } from './zone-sends'
 import './branch-score'
 import './fire'
-import './motes'
 import './optics'
 import './parameter-bank'
 import './pour'
@@ -118,7 +117,7 @@ export abstract class SimulationPanel extends SettingsPanel {
         ` : nothing) },
       { title: 'Pressure & flight', body: (p) => html`<flight-pressure .settings=${p.settings} .pins=${p.pins}></flight-pressure>` },
       { title: 'Falling water', body: (p) => p.bank(nappeBank) },
-      { title: 'Water light & rainbows', body: (p) => p.bank(lightBank, html`<small slot="bow-angle">${bowReading(p.settings)}</small>`) },
+      { title: 'Water light & rainbows', body: (p) => p.bank(lightBank, html`<small slot="bow-angle">${bowReading(p.settings)}</small><control-path slot="bow-angle" field="bowMoon" link></control-path>`) },
       { title: 'Whitewater', body: (p) => p.bank(sprayBank) },
       { title: 'Spray & droplets', body: (p) => html`
         ${p.sliders('splashSize', 'crown', 'foam', 'spray', 'discharge')}
@@ -131,7 +130,9 @@ export abstract class SimulationPanel extends SettingsPanel {
       { body: (p) => p.control('region') },
       { title: 'Moonfall', body: (p) => p.bank(veilBank) },
       { title: 'Checkerball & floor', body: (p) => p.bank(checkerControls(p.settings)) },
-      { title: 'Particles & fog', body: (p) => html`<mote-controls .settings=${p.settings} .pins=${p.pins}></mote-controls>` },
+      { title: 'Particles & fog', body: (p) => html`
+        <button class="replay" @click=${() => emit(p, 'open-instrument', 'dryft')}
+          aria-description="Place fog and mist and mix ash, embers, pollen, fireflies and glitter.">Open DRYFT ↗</button>` },
       { title: 'Distant terrain', body: (p) => html`${p.control('horizonStyle')}${p.sliders('horizonHeight', 'horizonDepth', 'horizonDistance', 'horizonRoughness', 'horizonTurn')}` },
       { body: (p) => html`${p.control('bed')}${p.control('space')}` },
       { body: (p) => ['Gorge', 'Orbit'].includes(p.settings.space) ? nothing : p.sliders('warp') },

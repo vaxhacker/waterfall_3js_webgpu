@@ -9,6 +9,7 @@ import { saverDefaults } from './saver'
 import { moteDefaults } from './motes'
 import { oilDefaults } from './oil'
 import { illuminationDefaults } from './illumination'
+import { moonlight } from './moonlight'
 import { skyDefaults } from './sky'
 import { splashDefaults } from './splash'
 import { insertDefaults } from './insert-design'
@@ -351,6 +352,7 @@ export const lockGroups = {
     ...keys(lampDefaults),
     ...keys(waterLight.defaults).filter((key) => !key.startsWith('metal')),
     ...keys(illuminationDefaults),
+    ...keys(moonlight.defaults),
     'moonLight',
     'planetLight',
     'starlight',
@@ -910,6 +912,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',
+  ...keys(moonlight.defaults),
   ...keys(orreryDefaults),
   ...keys(flightControls.defaults),
   ...input,

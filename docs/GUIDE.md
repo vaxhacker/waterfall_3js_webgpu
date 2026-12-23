@@ -482,6 +482,8 @@ Click to pin the sample and open its color editor. GPU tags identify plants, mac
 
 For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and drag over the curtain diagram to aim the light. The **Air & water** page changes the way spray and water catch it. **Orrery** still moves the actual Sun and Moon: drag them from above in **Orbit** or, on **Manual**, across the sky in **Observatory**.
 
+For a night scene, open **Apps → [Moonbeamz](MOONBEAMZ.md)**. Drag the grips on the live picture to shape the moon’s light, its shafts, the mist, the silver glint on the pool and the moonbow. Press a grip for the rest of its settings. A line on the glass says why an effect cannot appear, such as a moon below the horizon.
+
 Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](reviews/LIGHT-21.md).
 
 ## Photograph a drop
@@ -505,7 +507,7 @@ Start with [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp). Kee
 - **Mist placement** moves the illuminated volume. Give the cloud a narrow span and move it sideways to reveal one end of the arc. Raise **Rainbow mist** to see the whole curve. Moving the camera changes how much illuminated air you look through.
 - **Arc geometry** moves both arcs or adjusts their separation and the dark region between them. Leave the radius at 1 and the offsets at zero for the refraction angles. Press **M → Optics** for the numbers.
 - In [The Third Red Edge](https://thewaterfall.co/#p=1qqr717), increase **Mist drop diameter** to draw the narrow inner arcs closer together. A wide range of sizes blurs the interference. [The White Bow](https://thewaterfall.co/#p=1s1jft5) uses very fine droplets to wash out the color.
-- Turn the polarizer through 90° to compare opposing parts of the arc. For [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq), change lunar position and moonlight instead of the sun.
+- Turn the polarizer through 90° to compare opposing parts of the arc. For [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq), change lunar position in **Orrery** and moonlight in **Moonbeamz** instead of the sun.
 
 The [ray angles](../src/sim/water-light.ts) use the refractive index and one or two internal reflections. The [mist shader](../src/gpu/rainbow.wgsl) estimates scattering with seven color samples, a smooth density profile and filtered interference bands. The drop-size control follows an approximate inverse two-thirds power law. For the measured behavior, see [Philip Laven on supernumerary arcs](https://doi.org/10.1364/AO.56.00G104) and [Physics World on the subtlety of rainbows](https://physicsworld.com/a/the-subtlety-of-rainbows/).
 
@@ -640,9 +642,9 @@ Aim **Pour** or **Splash** at the hearth in [Copper Mine](https://thewaterfall.c
 
 ## Creatures, particles and sky
 
-Open **Simulation → World → Particles & fog**. Choose **River fog** and press **Apply**. Add **Plunge cloud** the same way. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays.
+Open [**Apps → DRYFT**](DRYFT.md) and choose the **River fog** preset, then **Plunge cloud**. The first places low fog across the foreground. The second lifts mist from the water’s landing points. Try both in [the same pool with and without the waterfall](reviews/MORPHEUS-31.md#one-pool-two-flows). When the flow stops, the river fog stays. Drag the fog across the lower half of the glass chamber, or drag up in the upper half to lift the mist.
 
-For drifting ash without fire, use **Ashfall**. **Firestorm** and **Last coals** also light the fire. In **Pollen & insects**, set **Firefly glow** to zero for dark gnats.
+For drifting ash without fire, use **Ashfall**. **Firestorm** and **Last coals** also light the fire. Choose **Fireflies** and set **Firefly glow** to zero for dark gnats.
 
 In **Mushrooms**, try Cubensis or Liberty cap. Look below the surface for fish, rays and moon jellies. For an 8K star field, choose the Milky Way panorama based on [Ernie Wright’s NASA star map](https://svs.gsfc.nasa.gov/4851/). Try **Stars & eclipses**, **Sundogs & halos** and **Render → Lens flare** to shape a backlit shot.
 
@@ -747,7 +749,7 @@ Choose the share icon in the toolbar. On a phone it is in the row of icons under
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.
 
-Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows the title, the maker and what is inside before anything changes. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had.
+Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows the title, the maker and what is inside before anything changes. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. If you opened several things in a row, **Back** goes through them one at a time to your own scene. With sound on, an opened scene or a tour keeps your volume: mappings can lower it but never raise it above your slider. A scene picked from the gallery follows its own mappings again.
 
 The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
 

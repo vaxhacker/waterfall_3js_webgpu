@@ -31,7 +31,7 @@ export function pathFor(key: Field) {
 // change the scene to make a control available.
 export function inspectorPath(key: Field, linked: boolean) {
   const home = pathFor(key)
-  if (home !== 'Fluid › Upstream river') return home
+  if (home !== 'Fluid › Upstream river' && home !== 'Apps › Upstream River') return home
   if (linked && ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'].includes(key))
     return `${home} › Turn off Link to waterfall`
   if (!linked) {
