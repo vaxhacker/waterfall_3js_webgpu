@@ -68,9 +68,12 @@ export async function checkExplorerWindow(page) {
   await x.getByRole('button', { name: 'Restore π' }).click()
   assert.equal(await app.evaluate((el) => el.editable.pi), Math.PI)
 
-  // The open button brings up the owner with the control in focus.
+  // The selected setting's open button brings up the owner with the control
+  // in focus.
   await click('Apps › Droplets')
-  const open = x.getByRole('button', { name: 'Open Drop size in Droplets' })
+  const folder = x.locator('settings-folders')
+  await folder.getByRole('slider', { name: 'Drop size', exact: true }).focus()
+  const open = folder.getByRole('button', { name: 'Open Drop size in Droplets' })
   const field = await open.evaluate((el) => el.getRootNode().host.field)
   await open.click()
   const droplets = page.locator('studio-window#droplets')
