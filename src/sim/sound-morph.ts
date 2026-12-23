@@ -260,8 +260,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const { beginning: waiting, lead } = this
     if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
   }
-  /** Let PAN•FORD's echo go now, on purpose. */
-  readonly clearTail = () => this.lead?.clearTail()
+  /** Let PAN•FORD's echo go now, in every deck. */
+  readonly clearTail = () => {
+    for (const deck of this.voices) deck?.clearTail()
+  }
   readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
   readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
   readonly readField = () => this.quiet ? undefined : this.lead?.readField()

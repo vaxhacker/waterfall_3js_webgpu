@@ -37,6 +37,7 @@ try {
   await checkHandoffs(page)
   await checkRepeats(page)
   await checkEndings(page)
+  await checkDecks(page)
   await checkLimit(page)
   assert.deepEqual(errors, [])
 } finally {
@@ -80,7 +81,7 @@ function install() {
     const waiting = [...plan], nodes = []
     let scene = start, move
     const step = async t => {
-      while (!move && waiting[0]?.[0] <= t) {
+      while (waiting[0]?.[0] <= t && (!move || waiting[0][1] === 'clearTail')) {
         const [at, action, value, mode, length] = waiting.shift()
         if (action === 'go') move = { at, from: scene, to: value, mode, length }
         else if (action === 'set') scene = { ...scene, ...value }
@@ -272,6 +273,19 @@ async function checkRepeats(page) {
   assert.ok(Math.min(...rows.levels) > -60, 'returning to the instrument plays a new note')
   assert.ok(Math.max(...rows.levels) - Math.min(...rows.levels) < 2.5, `a loop does not build up: ${rows.levels}`)
   assert.ok(rows.peak < 1, `rapid cuts peak at ${rows.peak}`)
+}
+
+/** Stop echo also reaches the scene that a morph is leaving. */
+async function checkDecks(page) {
+  const rows = await page.evaluate(async () => {
+    const { scenes: { quiet, preset }, play, level } = window
+    const start = preset('Far bank', { audioPanFordEntry: 2, audioPanFordBars: 32, audioPanFordLength: 15 })
+    const run = async plan => level((await play(9, start, [[4, 'go', quiet, 'Soft morph', 6], ...plan])).ears, 7.8, 8.8)
+    return { ringing: await run([]), stopped: await run([[7.3, 'clearTail']]) }
+  })
+  console.log('Echo of the scene a morph is leaving, dB:', JSON.stringify(rows))
+  assert.ok(rows.ringing > -70, `heard: ${rows.ringing}`)
+  assert.ok(rows.stopped < rows.ringing - 60, `stopped: ${rows.stopped}`)
 }
 
 async function checkEndings(page) {
