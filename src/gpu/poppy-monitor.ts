@@ -38,7 +38,8 @@ export interface PoppyFrame {
 }
 type Images = Record<'color' | 'depth' | 'glow' | 'print', GPUTexture>
 
-// Every CSS pixel has two samples each way, which softens thin stems and petals.
+// Two samples each way soften thin stems and petals: for every CSS pixel close
+// by, and for every pixel of the screen in the row, which is seldom drawn.
 const shader = (develop: string) => `
 @fragment fn fragment(p:Point)->@location(0) vec4f {
   let step=.25*fwidth(p.uv);
@@ -53,7 +54,7 @@ const shader = (develop: string) => `
 // The row of ages has no scene around it and needs only a plain print.
 const plain = 'pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2))'
 const fastest = 24
-const widest = 2048
+const widest = 4096
 const backdrop = [.0075, .0052, .0085, 1]
 // Where the shaders keep each number that a second picture changes.
 const eyeAt = 48, sunAt = 52, skyAt = 69, detailAt = 80, screenAt = 92, dayAt = 111, focusAt = 152, barsAt = 154, blendAt = 299
@@ -102,7 +103,7 @@ export class PoppyMonitor {
     this.waited = 0
     try {
       if (!(across > 0 && down > 0)) return
-      const scale = Math.min(2 / density, widest / Math.max(across, down))
+      const scale = Math.min(close ? 2 / density : 2, widest / Math.max(across, down))
       const width = Math.max(1, Math.round(across * scale)), height = Math.max(1, Math.round(down * scale))
       const images = this.targets(device, width, height, frame.format), { color, depth, uniform } = images
       this.values.set(frame.globals)
