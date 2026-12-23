@@ -8,7 +8,7 @@ import { exactValue } from '../sim/recipe'
 import { fallsAt, wholeScene } from '../sim/scene-crop'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { cruise, findEvent, moonWaxing, phaseName, searchDays, setClock, type SkyEvent, type SkyEventKind } from '../sim/sky-clock'
-import { heights, type SkyEdit } from '../sim/sky-edit'
+import { heights, moveBody, type SkyEdit } from '../sim/sky-edit'
 import { skyAt, skyMoves, type Sky } from '../sim/sky-state'
 import { settingScale, valueScale } from '../sim/value-scale'
 import { settingLabel } from './catalog'
@@ -241,6 +241,12 @@ export class OrreryStudio extends SettingsPanel {
   private turn(id: Body, azimuth: number) {
     const s = this.settings, seconds = this.seconds
     this.apply(turnTo(s, id, skyAt(s, seconds), azimuth, seconds))
+  }
+  /** A typed or stepped bearing. A drift is part of the number, so the body
+   * turns by the difference. */
+  private aim(id: Body, azimuth: number) {
+    const s = this.settings, seconds = this.seconds
+    this.apply(moveBody(s, id, seconds, wrapDegrees(azimuth - skyAt(s, seconds).bodies[id].azimuth), 0))
   }
   private place(id: Body, azimuth: number, altitude: number) {
     const s = this.settings, seconds = this.seconds
@@ -546,7 +552,8 @@ export class OrreryStudio extends SettingsPanel {
         }}
         @value-input=${(e: CustomEvent<number>) => {
           // Exact in, exact out: a typed position by hand is stored as typed.
-          if (key && !this.saved) this.apply({ [key]: Math.min(controls[key][2], Math.max(controls[key][1], e.detail)) })
+          if (key && !this.saved && of === 'azimuth' && motion?.carried) this.aim(this.body, e.detail)
+          else if (key && !this.saved) this.apply({ [key]: Math.min(controls[key][2], Math.max(controls[key][1], e.detail)) })
           else {
             const put = () => high ? this.lift(this.body, e.detail) : this.turn(this.body, e.detail)
             put()
