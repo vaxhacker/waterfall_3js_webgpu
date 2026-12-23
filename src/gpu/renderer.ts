@@ -591,7 +591,7 @@ export class Renderer {
       if (falling && shareOf(s, 'Water') > 0) p.warm('glisten', shaped)
       if (rocky && shareOf(s, 'Water') > 0) p.warm('struckGlisten', shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
-        p.warm('leafEdges', shaped)
+        for (const edges of ['leafEdges', 'poolLeaves'] as const) p.warm(edges, shaped)
     }
     if (edit) return
     if (s.rayFocus) {
@@ -2234,7 +2234,12 @@ export class Renderer {
         }
         if (i) drawSpray(pass, variant, true)
       }
-      if (!i) seenLeaves = projected
+      // Composite fractional coverage over the actual cascade and sky.
+      // The opaque leaf interiors already own their depth and probe IDs.
+      if (!i && leafEdges) {
+        this.field.draw(pass, variant(p.leafEdges), true, projected, 'leaves')
+        seenLeaves = projected
+      }
       if (s.shardCount > 0 && s.shardGlow > 0) {
         pass.setPipeline(variant(p.shardGlow))
         pass.draw(6, Math.round(s.shardCount))
@@ -2296,15 +2301,12 @@ export class Renderer {
     water.drawIndexed(grid.n * grid.n * 6)
     water.end()
     if (leafEdges) {
-      // The soft edges of leaves leave no depth, so the pool would cover them.
-      // Composite them over the cascade, sky and water. The opaque leaf
-      // interiors already own their depth and probe IDs.
       const pass = cmd.beginRenderPass({
         colorAttachments: sceneColors(rt.color),
         depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
       })
       pass.setBindGroup(0, globals[0]!)
-      this.field.draw(pass, primary(p.leafEdges), true, seenLeaves, 'leaves')
+      this.field.draw(pass, primary(p.poolLeaves), true, seenLeaves, 'leaves')
       pass.end()
     }
     // At full quality, the rear interface also sees the pool. The

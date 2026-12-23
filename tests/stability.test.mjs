@@ -49,6 +49,13 @@ test('Only the primary photographic pass blends fern edges and retains the under
       const count = renderer.field.draws.filter((d) => d.plant).length
       if (enabled) assert.ok(count > 0)
       assert.equal(calls.length, enabled ? count : 0)
+      // The pool must cover the edges under it, and must not cover those in front.
+      const order = device.log.draws.map(([, fs]) => fs)
+      assert.equal(order.filter((fs) => fs === 'poolLeavesFS').length, calls.length)
+      if (enabled) {
+        assert.ok(order.lastIndexOf('leafEdgesFS') < order.indexOf('poolFS'))
+        assert.ok(order.indexOf('poolLeavesFS') > order.lastIndexOf('poolFS'))
+      }
       for (const u of device.log.uniforms.filter((a) => a.length === globalsLength)) {
         assert.deepEqual(readGlobal(u, 'sampling'), [1, 1, +enabled, 0])
         assert.deepEqual(

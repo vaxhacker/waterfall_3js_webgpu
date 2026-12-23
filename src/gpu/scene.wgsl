@@ -1379,11 +1379,6 @@ struct Scan {
   @location(3) data:vec4f,
   @location(4) motion:f32,
 }
-// Most shrubs turn red, some copper or gold. Ferns go copper.
-fn autumnLeaf(id:f32,seed:f32,broad:f32)->vec3f{
-  if(id==7.){return mix(vec3f(2.7,.45,.2),vec3f(2.4,1.05,.24),broad);}
-  return mix(vec3f(2.7,.42,.2),vec3f(2.7,1.5,.24),smoothstep(.7,1.1,hash(seed*7.31)+.35*broad-.1));
-}
 fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
   let q=vec4f(v.p,1.);
   var p=vec3f(dot(i.x,q),dot(i.y,q),dot(i.z,q));
@@ -1400,7 +1395,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
   }
   return warp(p);
 }
-@vertex fn scanVS(v:Geometry,i:Instance)->Scan{
+fn scanVertex(v:Geometry,i:Instance)->Scan{
   var speed=0.;
   let p=scanPoint(v,i,&speed);
   let n=normalize(vec3f(dot(cross(i.y.xyz,i.z.xyz),v.n),dot(cross(i.z.xyz,i.x.xyz),v.n),dot(cross(i.x.xyz,i.y.xyz),v.n)));
@@ -1408,6 +1403,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
   if(i.data.x>=7.){shade.z*=exp(-g.living.y*(1.-smoothstep(.0,.49,length(p-vec3f(i.x.w,i.y.w,i.z.w)))));}
   return Scan(clip(p),p,n,v.kind,shade,speed);
 }
+@vertex fn scanVS(v:Geometry,i:Instance)->Scan{return scanVertex(v,i);}
 @vertex fn scanSun(v:Geometry,i:Instance)->Scan{
   var speed=0.;
   let p=scanPoint(v,i,&speed);
@@ -1428,10 +1424,33 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
 fn coreOpacity()->f32 {
   return .41+.41*g.stability.y;
 }
+// Whether the line from the eye through a leaf meets the pool beyond it.
+fn poolBehind(p:vec3f)->bool {
+  let ray=p-g.eye.xyz;
+  // The leaf is at 1 along this line. Find the local water near the level.
+  let at=g.eye.xz+ray.xz*(poolStage()-g.eye.y)/ray.y;
+  let edge=abs(at-vec2f(0.,g.pool.y));
+  return (isleWater(at)-g.eye.y)/ray.y>1. && max(edge.x,edge.y)<.5*g.pool.x;
+}
 // A photographic fern or shrub has many strands thinner than a pixel.
 // Only the partially covered texels go through the second, depth-tested
 // draw, with no depth or material-tag writes. Solid geometry stays sharp.
-@fragment fn leafEdgesFS(v:Scan)->ZonePixel {
+@fragment fn leafEdgesFS(v:Scan)->ZonePixel {return leafEdge(v);}
+// The edges leave no depth, so the pool covers those in front of it. Draw
+// them again there. With the depth of the water behind each leaf, the depth
+// test passes only where the pool is in view.
+@vertex fn poolLeavesVS(v:Geometry,i:Instance)->Scan{
+  var leaf=scanVertex(v,i);
+  let ray=leaf.p-g.eye.xyz;
+  let water=clip(g.eye.xyz+ray*(poolStage()-g.eye.y)/ray.y);
+  leaf.pos.z=leaf.pos.w*water.z/water.w;
+  return leaf;
+}
+@fragment fn poolLeavesFS(v:Scan)->ZonePixel {
+  if(!poolBehind(v.p)){discard;}
+  return leafEdge(v);
+}
+fn leafEdge(v:Scan)->ZonePixel {
   let lod=log2(max(.0001,2048.*g.sampling.x*max(length(dpdx(v.uv)),length(dpdy(v.uv)))));
   let tex=material(v.uv,i32(round(v.data.x)),lod);
   let a=tex.a;
@@ -1441,8 +1460,7 @@ fn coreOpacity()->f32 {
   let n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
   let sky=g.ambient.x*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
   let direct=lightColor()*(sat(dot(n,g.sun.xyz))*.32+leafGlint(n,view))*shadow(v.p+n*.006);
-  let broad=fbm((v.p.xz+v.p.y*vec2f(.41,.77))*1.7+v.data.w);
-  let pigment=mix(vec3f(.815,.99,.57),autumnLeaf(round(v.data.x),v.data.w,broad),smoothstep(.44,.94,g.grove.z));
+  let pigment=mix(vec3f(.815,.99,.57),vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z));
   let c=pow(tex.rgb,vec3f(2.2))*v.data.z*pigment*(sky+direct);
   return gradeSample(vec4f(atmospheric(v.p,gradeTarget(c,g.plantGrade)),smoothstep(low,coreOpacity(),a)),
     Z_PLANTS,v.p.y,gradeRain(v.p.y),v.motion,v.pos.xy);
@@ -1490,7 +1508,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   if(plant){
     n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
     let hue=mix(vec3f(.49,.86,.48),vec3f(1.14,1.12,.66),broad);
-    albedo*=mix(hue,autumnLeaf(f32(id),v.data.w,broad),smoothstep(.44,.94,g.grove.z+.6*(fine-.5)));
+    albedo*=mix(hue,vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z+.6*(fine-.5)));
     rough=.42;
   }else if(glacier){
     wet=max(wet,shelfFilm(p,fine,footprint));

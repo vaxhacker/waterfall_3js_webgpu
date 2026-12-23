@@ -89,10 +89,10 @@ const blend: GPUBlendState = {
 function layoutFor(device: GPUDevice, entries: GPUBindGroupLayoutEntry[]) {
   return device.createBindGroupLayout({ entries })
 }
-type Effect = 'shadow' | 'scanShadow' | 'glisten' | 'leafEdges' | 'weather' | 'rayLight'
+type Effect = 'shadow' | 'scanShadow' | 'glisten' | 'leafEdges' | 'poolLeaves' | 'weather' | 'rayLight'
 /** The sun reaches every scene. The rest belongs to the scene of a plain visit. */
 export const commonEffects: readonly Effect[] = ['shadow', 'scanShadow']
-export const openingEffects: readonly Effect[] = ['glisten', ...commonEffects, 'weather', 'leafEdges', 'rayLight']
+export const openingEffects: readonly Effect[] = ['glisten', ...commonEffects, 'weather', 'leafEdges', 'poolLeaves', 'rayLight']
 
 /** Begin the shared passes, then whatever the opening scene is known to add. */
 export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects = commonEffects) {
@@ -376,6 +376,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     shutter: () => descriptor(grade, 'quad', 'shutterFS', { extra: finish }),
     leafEdges: () =>
       descriptor(env, 'scanVS', 'leafEdgesFS', { scanned: true, transparent: true, depth: 'read' }),
+    poolLeaves: () =>
+      descriptor(env, 'poolLeavesVS', 'poolLeavesFS', { scanned: true, transparent: true, depth: 'read' }),
     extended: () => descriptor(grade, 'quad', 'finish', { output: FLOAT, extra: finish }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', transparent: true }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', transparent: true }),
@@ -470,6 +472,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get leafEdges() {
       return effect('leafEdges')
+    },
+    get poolLeaves() {
+      return effect('poolLeaves')
     },
     warmDrawing: (target: GPUTextureFormat) => warm('art:' + target, () => drawing(target)),
     drawingOutput: (target: GPUTextureFormat) => optional('art:' + target, () => drawing(target)),
