@@ -3,6 +3,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { checkTestSelection } from '../build/test-selection.mjs'
+import { testPlan } from './test-plan.mjs'
 
 // These have their own CLI and often require local recordings, a native
 // device or a reference checkout. Their helpers still need a caller.
@@ -44,6 +45,26 @@ test('every Node suite runs from one npm test entry and browser helpers have a t
   for (const file of suites) {
     const owners = entries.filter((_, i) => groups[i].has(file))
     assert.equal(owners.length, 1, `${file} registered by ${owners.join(', ') || 'no npm test entry'}`)
+  }
+  // An entry hands its files to several processes. Together they must run
+  // every suite it registers, and every test of a divided file, only once.
+  for (const [i, entry] of entries.entries()) {
+    const { together, alone } = await testPlan(entry, 8)
+    const jobs = [...together, ...alone]
+    const planned = Array.from(new Set(jobs.flatMap((job) => job.files)), (file) => [file, reachable([file], false)])
+    for (const file of suites.filter((file) => groups[i].has(file))) {
+      const owners = planned.filter(([, modules]) => modules.has(file)).map(([owner]) => owner)
+      assert.equal(owners.length, 1, `${entry} runs ${file} through ${owners.join(', ') || 'no process'}`)
+    }
+    for (const [file, modules] of planned) {
+      const parts = jobs.filter((job) => job.files.includes(file))
+      const sources = await Promise.all([...modules].map((module) => readFile(module, 'utf8')))
+      const titles = sources.flatMap((source) => Array.from(source.matchAll(/^ *test\((['"`])(.+?)\1, /gm), ([, , title]) => title))
+      for (const title of titles) {
+        const runs = parts.filter(({ pattern = '' }) => new RegExp(pattern).test(title))
+        assert.equal(runs.length, 1, `${file} runs “${title}” ${runs.length} times`)
+      }
+    }
   }
   // Browser and review scripts load helpers on demand. Include the ES
   // modules in browser fixture strings which are bundled a second time.
