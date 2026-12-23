@@ -65,6 +65,7 @@ const { outputFiles } = await build({
       export { copySettings, defaults, draftFrame } from './src/sim/settings'
       import './src/ui/transport-controls'
       import './src/ui/hall-screen'
+      import './src/ui/orbit-display'
     `,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.webp': 'dataurl' },
@@ -187,6 +188,49 @@ test('the gallery, the framing and the envelope read a draft like a full copy', 
     assert.deepEqual(read(Object.assign(m.draftFrame(scene), changes)), whole, name)
     assert.notDeepEqual(read({ ...changes }), whole, `${name} would hide an empty scene`)
   }
+})
+
+test('JUL1A shows an edit once it is drawn, and turns at a pace set by the drawing', () => {
+  let job, later
+  swap('Worker', class {
+    postMessage(data) { job = data }
+    answer(spent) {
+      const { width, height } = job
+      job = undefined
+      this.onmessage({ data: { pixels: new Uint8ClampedArray(4 * width * height), spent } })
+    }
+    terminate() {}
+    constructor() { swap('thread', this) }
+  })
+  swap('ImageData', class {
+    constructor(data, width, height) {
+      if (typeof data === 'number') [data, width, height] = [new Uint8ClampedArray(4 * data * width), data, width]
+      Object.assign(this, { data, width, height: height ?? data.length / 4 / width })
+    }
+  })
+  swap('document', { hidden: false })
+  swap('window', { setTimeout: call => { later = call } })
+  const shown = [], canvas = { getContext: () => ({ canvas, putImageData: image => shown.push(image.width) }) }
+  const display = new (customElements.get('orbit-display'))()
+  Object.defineProperties(display, { isConnected: { value: true }, renderRoot: { value: { querySelector: () => canvas } } })
+  Object.assign(display, { source: { ...m.defaults, julia: 1, detailDrift: 1 }, running: true, readTime: () => time, visible: true })
+  display.sync()
+  frames(2)
+  assert.deepEqual([shown.splice(0), job.width], [[160], 480], 'a rough picture at once, and a sharp one on its way')
+  // A worker that has just started draws slowly.
+  thread.answer(300)
+  frames(1)
+  assert.deepEqual(shown.splice(0), [480], 'an edit waits after its picture is drawn')
+
+  later()
+  frames(2)
+  assert.ok(job.width < 480, 'the turning plane is drawn smaller')
+  thread.answer(30)
+  frames(8)
+  assert.deepEqual(shown, [], 'the plane turns faster than one frame for 3 ms of drawing')
+  frames(2)
+  assert.equal(shown.length, 1)
+  assert.equal(job, undefined, 'the worker rests until the picture is shown')
 })
 
 test.after(() => {
