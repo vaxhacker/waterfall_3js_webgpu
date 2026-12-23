@@ -116,7 +116,7 @@ async function hands(t) {
   await page.evaluate(() => { window.studio.sceneName = 'Another'; return window.studio.updateComplete })
   assert.equal(await prepared(), 3)
 
-  // The first boulder turns Rock spray on, and taking it out again on the way turns it off.
+  // The first boulder turns Rock spray on, and taking it out again on the way puts it back.
   await page.evaluate(() => window.start('', { rockSpray: 0 }))
   const ledge = await shelf(0), front = await place(0), spray = () => page.evaluate(() => window.studio.settings.rockSpray)
   await down(ledge)
@@ -127,7 +127,26 @@ async function hands(t) {
   assert.equal(await spray(), 0)
   await up()
   await wait(500)
-  assert.deepEqual(await page.evaluate(() => [window.studio.settings.rocks, window.studio.settings.rockSpray]), ['', 0])
+  const both = () => page.evaluate(() => [window.studio.settings.rocks, window.studio.settings.rockSpray])
+  assert.deepEqual(await both(), ['', 0])
+  // So does the last boulder to leave, also after the window was closed, but not once someone moved the setting.
+  const set = (rockSpray) => page.evaluate((rockSpray) => { window.studio.settings = { ...window.studio.settings, rockSpray }; return window.studio.updateComplete }, rockSpray)
+  for (const id of ['back', 'clear']) {
+    await tap(ledge)
+    await tap(ledge)
+    assert.equal(await spray(), 1)
+    await act('back')
+    assert.equal(await spray(), 1, 'one boulder is still there')
+    if (id === 'back') await tap(front)
+    await act(id)
+    assert.deepEqual(await both(), ['', 0], id)
+  }
+  await act('undo')
+  assert.equal(await spray(), 1)
+  await set(.5)
+  await set(1)
+  await act('clear')
+  assert.deepEqual(await both(), ['', 1])
 
   await page.evaluate((s) => window.start(s), start)
   await wait(300)

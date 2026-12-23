@@ -12,7 +12,7 @@ import { stoneWord, wordFeet, wordRatio } from './stone-word'
 import styles from './styles/boulder-falls.css'
 import { VisibleMeter } from './visible-meter'
 
-export interface RocksChange { rocks: string; held: boolean }
+export interface RocksChange { rocks: string }
 /** What there is to say about the pile. */
 export interface BoulderStatus {
   count: number
@@ -21,7 +21,6 @@ export interface BoulderStatus {
   material: RockMaterial
   /** A boulder from the falls is over the ledge and leaves them if let go. */
   returning: boolean
-  holding: boolean
 }
 interface Press { id: number; at: Point; touch: boolean; piece?: MovingBoulder; shape?: BoulderShape; again: boolean }
 
@@ -96,10 +95,10 @@ export class BoulderFalls extends LitElement {
   /** What there is to say just now. */
   get status(): BoulderStatus {
     const { bench } = this
-    if (!bench) return { count: 0, material: 'Slate', returning: false, holding: false }
-    const { chosen, count, material, returning, holding } = bench, place = chosen ? bench.place(chosen) : -1
+    if (!bench) return { count: 0, material: 'Slate', returning: false }
+    const { chosen, count, material, returning } = bench, place = chosen ? bench.place(chosen) : -1
     const at = chosen && place >= 0 ? { shape: chosen.shape, material: chosen.material, turn: chosen.turn, before: bench.standing.filter(q => q.place < place).length } : undefined
-    return { count, material, returning, holding, ...at ? { chosen: at } : {} }
+    return { count, material, returning, ...at ? { chosen: at } : {} }
   }
   /** Picks up a new boulder from the shelf, or puts it in the next free place if the pointer never moves. */
   fetch(event: PointerEvent, shape: BoulderShape) {
@@ -120,10 +119,10 @@ export class BoulderFalls extends LitElement {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!this.layout) return
     this.bench ??= new BoulderBench(this.layout, {
-      changed: held => {
+      changed: () => {
         const rocks = this.bench!.text
         if (rocks !== this.rocks) this.sent.add(rocks)
-        emit<RocksChange>(this, 'rocks-change', { rocks, held })
+        emit<RocksChange>(this, 'rocks-change', { rocks })
         this.say()
       },
       said: () => this.say(),

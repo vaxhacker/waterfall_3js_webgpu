@@ -24,8 +24,8 @@ interface Hand {
   wait: number; speed: number; moved: number; travel: number
 }
 export interface BenchHooks {
-  /** The pile has changed. `held` is true while the hand can still change it. */
-  changed(held: boolean): void
+  /** The pile has changed, perhaps with a boulder still in the hand. */
+  changed(): void
   /** Something else to say: another boulder is chosen, or the hand is off the falls. */
   said(): void
   buzz(ms: number): void
@@ -156,7 +156,7 @@ export class BoulderBench {
       hand.off = true
       hand.place = -1
       this.settle()
-      this.hooks.changed(true)
+      this.hooks.changed()
       return
     }
     // The place it is over counts as nearer, so that it never flickers between two.
@@ -183,7 +183,7 @@ export class BoulderBench {
       const d = q.at[0] - seated(to, hand.piece).at[0]
       if (Math.abs(d) < 1.5) q.shove(Math.sign(d) * .32 / q.mass, -Math.sign(d) * .5)
     }
-    this.hooks.changed(true)
+    this.hooks.changed()
   }
   /** Whoever has a new place to go to jumps there. */
   private settle() {
@@ -215,7 +215,7 @@ export class BoulderBench {
     }
     this.settle()
     for (const q of this.leaving) this.sendBack(q)
-    this.hooks.changed(false)
+    this.hooks.changed()
   }
   private sendBack(piece: MovingBoulder) {
     if (piece.going !== 'shelf' && !piece.rising) piece.hop(1.6)
@@ -239,7 +239,7 @@ export class BoulderBench {
     const piece = this.cut(shape)
     this.drop(piece, place)
     this.choose(piece)
-    this.hooks.changed(false)
+    this.hooks.changed()
     return true
   }
   private drop(piece: MovingBoulder, place: number) {
@@ -252,7 +252,7 @@ export class BoulderBench {
     if (!piece) return
     piece.turn = (piece.turn + 1) % 4
     piece.hop(1.5)
-    this.hooks.changed(false)
+    this.hooks.changed()
   }
   /** Moves a boulder to the next place that way, and trades if one stands there. */
   nudge(piece: MovingBoulder, dx: number, dy: number) {
@@ -272,7 +272,7 @@ export class BoulderBench {
     this.settle()
     this.pile.drop()
     this.hooks.buzz(8)
-    this.hooks.changed(false)
+    this.hooks.changed()
   }
   /** Cuts the chosen boulder from another stone, or all of them when none is chosen. */
   recut(material: RockMaterial) {
@@ -283,26 +283,26 @@ export class BoulderBench {
       b.hop(.7)
       changed = true
     }
-    if (changed) this.hooks.changed(false)
+    if (changed) this.hooks.changed()
     else this.hooks.said()
   }
   putBack(piece = this.chosen) {
     if (!piece || this.pile.place(piece) < 0) return
     this.pile.remove(piece)
     this.sendBack(piece)
-    this.hooks.changed(false)
+    this.hooks.changed()
   }
   clear() {
     for (const b of this.pile.list) {
       this.pile.remove(b)
       this.sendBack(b)
     }
-    this.hooks.changed(false)
+    this.hooks.changed()
   }
   /** A whole pile again, from the shelf. */
   bringBack(text: string) {
     for (const [i, b] of readRocks(text).entries()) if (b) this.drop(new MovingBoulder(b, this.shelfAt(b.shape), this.still), i)
-    this.hooks.changed(false)
+    this.hooks.changed()
   }
 
   private splash(b: MovingBoulder, force: number) {

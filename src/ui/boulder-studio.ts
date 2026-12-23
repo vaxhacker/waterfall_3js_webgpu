@@ -27,6 +27,9 @@ import './stone-chips'
 
 type Page = 'boulders' | 'cliffs'
 let page: Page = 'boulders'
+/** The scene whose first boulder turned Rock spray on, until someone moves
+ * that setting. The window may be closed in between. */
+let sprayed: string | undefined
 const counted = ['', 'One boulder', 'Two boulders', 'Three boulders', 'Four boulders', 'Five boulders', 'Six boulders', 'Seven boulders', 'All eight boulders']
 
 /** Up to eight boulders at the foot of the falls, and the cliffs around them.
@@ -59,8 +62,6 @@ export class BoulderStudio extends SettingsPanel {
   private readonly viewer = new RockViewer()
   /** Looks at the water to skip, until the scene has caught up with the pile. */
   private stale = 0
-  /** Rock spray was turned on for the boulder that is still in the hand. */
-  private sprayed = false
   private fullTimer = 0
   /** The scene that is ready for its first boulder. */
   private ready: string | undefined
@@ -70,7 +71,7 @@ export class BoulderStudio extends SettingsPanel {
     super()
     this.page = page
     this.layout = boulderLayout(640, innerWidth, innerHeight)
-    this.status = { count: 0, material: 'Slate', returning: false, holding: false }
+    this.status = { count: 0, material: 'Slate', returning: false }
     this.full = false
     this.cleared = ''
     new VisibleMeter(this, 250, () => !this.preview, () => this.look())
@@ -115,24 +116,24 @@ export class BoulderStudio extends SettingsPanel {
   }
   private get falls() { return this.renderRoot.querySelector<BoulderFalls>('boulder-falls') }
 
-  private readonly change = ({ detail: { rocks, held } }: CustomEvent<RocksChange>) => {
-    const patch: Partial<Settings> = { rocks }
-    // The first boulder turns on the setting that makes water break on it.
+  private readonly change = ({ detail: { rocks } }: CustomEvent<RocksChange>) => {
+    const patch: Partial<Settings> = { rocks }, scene = this.sceneName ?? ''
+    // The first boulder turns on the setting that makes water break on it,
+    // and the last one to leave turns it off again.
     if (rocks && !this.settings.rocks && !this.settings.rockSpray) {
       patch.rockSpray = 1
-      this.sprayed = true
-    } else if (!rocks && this.sprayed) patch.rockSpray = 0
-    if (!rocks || !held) this.sprayed = false
+      sprayed = scene
+    } else if (!rocks) {
+      if (sprayed === scene && this.settings.rockSpray === 1) patch.rockSpray = 0
+      sprayed = undefined
+    }
     this.cleared = ''
     this.full = false
     this.view = undefined
     this.stale = 2
     if (rocks !== this.settings.rocks) this.tune(patch)
   }
-  private readonly told = ({ detail }: CustomEvent<BoulderStatus>) => {
-    this.status = detail
-    if (!detail.holding) this.sprayed = false
-  }
+  private readonly told = ({ detail }: CustomEvent<BoulderStatus>) => { this.status = detail }
   private readonly add = (event: CustomEvent<BoulderShape>) => {
     if (this.falls?.add(event.detail) !== false) return
     this.full = true
@@ -159,10 +160,12 @@ export class BoulderStudio extends SettingsPanel {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     const before = changed.get('settings'), now = this.settings
-    // Bring back is for the scene the boulders came from, until something else changes.
+    if (before?.rockSpray === 1 && now.rockSpray !== 1) sprayed = undefined
+    // Bring back is for the scene the boulders came from, until something else
+    // changes. Rock spray may have left with them.
     const other = (key: string) => {
       const [was, is] = [before?.[key as keyof Settings], now[key as keyof Settings]]
-      return key !== 'rocks' && typeof is !== 'object' && was !== is
+      return key !== 'rocks' && key !== 'rockSpray' && typeof is !== 'object' && was !== is
     }
     if (this.cleared && before && Object.keys(before).some(other)) this.cleared = ''
   }
