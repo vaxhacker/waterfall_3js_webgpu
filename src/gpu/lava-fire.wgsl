@@ -155,7 +155,8 @@ fn noFlame()->LavaFlame{
   let tall=(.32+.68*pow(fract(s*37.7),1.6))*select(1.,1.25,onFalls);
   let reach=tall*(1.+.35*vent.fresh);
   let sway=.82+.36*noise(vec2f(time*1.7+s*83.,s*31.));
-  let blue=smoothstep(-.025,.025,g.lavaFire.w-fract(s*91.3))*step(.001,g.lavaFire.w);
+  // About 8% of the flames burn blue at the foot.
+  let blue=smoothstep(-.025,.025,.08-fract(s*91.3));
   let h=g.lavaFire.y*reach*sway*sqrt(vent.fuel);
   // The falls drag their gas down, and the flames stream back up long and thin.
   let half=h*mix(.34,.6,fract(s*13.1))*select(1.,.62,onFalls)+.03;

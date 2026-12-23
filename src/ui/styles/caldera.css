@@ -93,7 +93,7 @@ caldera-display {
 /* Fire sits under the lava it burns on, across the whole face. */
 .fire {
   grid-column: 1 / -1;
-  grid-template-columns: repeat(4, minmax(0,1fr));
+  grid-template-columns: repeat(3, minmax(0,1fr));
   gap: 8px 20px;
   padding-top: 10px;
   border-top: var(--desk-ruler);

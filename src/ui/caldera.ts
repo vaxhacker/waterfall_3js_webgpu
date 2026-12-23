@@ -54,7 +54,6 @@ export class CalderaStudio extends MaterialStudio {
           ${this.slider('magmaFire', 'Lava fire')}
           ${this.slider('magmaFlame', 'Flame height')}
           ${this.slider('magmaSparks', 'Sparks')}
-          ${this.slider('magmaBlue', 'Blue flame')}
         </div>
       </div>
     </section>`

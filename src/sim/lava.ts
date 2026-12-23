@@ -29,6 +29,4 @@ export const lavaFire = defineDials({
     'Set how tall the tallest flames on the lava grow. Most stay lower.'],
   magmaSparks: [35, 'Fire sparks', 0, 100, 1, '%',
     'Throw embers from the flames and spatter from the landing. Needs lava fire.'],
-  magmaBlue: [8, 'Blue flame', 0, 100, 1, '%',
-    'Let some flames burn a faint, clear blue at the foot. Needs lava fire.'],
 })
