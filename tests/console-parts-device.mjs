@@ -30,6 +30,7 @@ const middle = async locator => {
 export async function checkConsoleParts(page) {
   try {
     await checkValue(page)
+    await checkGrip(page)
     await checkMeter(page)
     await checkChoices(page)
     await checkButtons(page)
@@ -39,7 +40,7 @@ export async function checkConsoleParts(page) {
   } finally {
     await page.evaluate(() => document.getElementById('part-test')?.remove())
   }
-  console.log('Console value, dial, choices, switch, transport, facts, mapping, bank and body parts passed')
+  console.log('Console value, grip, dial, choices, switch, transport, facts, mapping, bank and body parts passed')
 }
 
 async function checkValue(page) {
@@ -65,6 +66,55 @@ async function checkValue(page) {
   assert.deepEqual((await p.heard()).filter(([name]) => name !== 'value-use'), [['value-input', .25], ['value-done', null]])
   await page.keyboard.press('ArrowUp')
   assert.deepEqual((await p.heard()).at(-1), ['value-input', .51])
+}
+
+/** Right after a click opened the text, the next press still drags the value. */
+async function checkGrip(page) {
+  const p = await mount(page, 'drag-value', { label: 'Power', value: .5, text: '0.50', unit: '×' })
+  const at = await middle(p.host), open = () => p.host.locator('input').count()
+  const events = async () => (await p.heard()).map(([name]) => name).filter((name, i, all) => name !== all[i - 1])
+  // On the digits, and beside them.
+  for (const x of [at.x - 70, at.x + 60]) {
+    await page.mouse.click(at.x - 70, at.y)
+    assert.equal(await open(), 1, 'A click opens the text')
+    await p.heard()
+    await page.mouse.move(x, at.y)
+    await page.mouse.down()
+    await page.mouse.move(x + 36, at.y, { steps: 4 })
+    await page.mouse.up()
+    assert.deepEqual(await events(), ['value-use', 'drag-start', 'value-input', 'drag-end'])
+    assert.equal(await open(), 0, 'The drag closes the text')
+  }
+  // A second click closes the text, and one more opens it again.
+  for (const count of [1, 0, 1]) {
+    await page.mouse.click(at.x - 70, at.y)
+    assert.equal(await open(), count)
+  }
+  // Typing keeps the text open under the pointer.
+  await page.keyboard.type('.7')
+  await page.mouse.click(at.x - 70, at.y)
+  assert.equal(await open(), 1)
+  await page.keyboard.press('Escape')
+  assert.deepEqual((await p.heard()).filter(([name]) => name === 'value-input'), [])
+  // A finger does the same: a tap opens the text and leaves it open.
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true })
+  const send = (type, ...touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints })
+  try {
+    await send('touchStart', at)
+    await send('touchEnd')
+    await p.host.locator('input').waitFor()
+    await page.waitForTimeout(400)
+    assert.equal(await open(), 1, 'A tap leaves the text open')
+    await p.heard()
+    await send('touchStart', at)
+    for (let i = 1; i <= 4; i++) await send('touchMove', { x: at.x + i * 9, y: at.y })
+    await send('touchEnd')
+    assert.deepEqual(await events(), ['value-use', 'drag-start', 'value-input', 'drag-end'])
+  } finally {
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
+    await cdp.detach()
+  }
 }
 
 async function checkMeter(page) {
