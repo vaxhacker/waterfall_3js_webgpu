@@ -210,6 +210,7 @@ export class Lab {
     this.settings = settings
     this.audio.ceiling = ceiling ?? undefined
     this.holdVolume()
+    this.audio.clearTail()
     this.prepareSwitch(this.settings)
     this.renderer?.clear()
     this.invalidate()
@@ -824,6 +825,8 @@ export class Lab {
   }
   clear(framing = this.settings) {
     this.pendingSteps = 0
+    // The new scene may play in the same voices. No echo of the old one stays.
+    this.audio.clearTail()
     this.stage.cancel()
     this.sim.clear()
     this.prepareSwitch(this.settings)

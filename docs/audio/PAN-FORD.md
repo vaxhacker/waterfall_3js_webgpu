@@ -52,7 +52,7 @@ The glass shows the running waterfall with one loop drawn over it: the bass in w
 
 ## The echo
 
-The echo listens after the strip's devices and pan. It follows the strip fader, mute and solo, and it fades with its scene like every other effect. **Volume** at zero lets the last echo ring out. **Amount** at zero, **Stop echo**, **Turn off** and a pause end it. Neither network can gain level: each pass loses some, and a soft ceiling limits what enters a delay line.
+The echo listens after the strip's devices and pan. It follows the strip fader, mute and solo, and it goes with its scene, however another one takes over. **Volume** at zero lets the last echo ring out. **Amount** at zero, **Stop echo**, **Turn off** and a pause end it. Neither network can gain level: each pass loses some, and a soft ceiling limits what enters a delay line.
 
 The strip's send to Return B starts closed, since PAN•FORD brings its own echo. Raise it to add the shared reverb.
 

@@ -267,9 +267,11 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const { beginning: waiting, lead } = this
     if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
   }
-  /** Let PAN•FORD's echo go now, in every deck. */
-  readonly clearTail = () => {
-    for (const deck of this.voices) deck?.clearTail()
+  /** Let PAN•FORD's echo go now, in every deck or in one end of an A/B mix. */
+  readonly clearTail = (end?: 'from' | 'to') => {
+    const { voices, active, other } = this
+    if (end !== 'to') voices[active]?.clearTail()
+    if (end !== 'from') voices[other]?.clearTail()
   }
   readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
   readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
