@@ -528,7 +528,7 @@ try {
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
-      for (const routes of fields('parameter-routes, socket-row, mapping-keys')) {
+      for (const routes of fields('parameter-routes, socket-row, mapping-keys, mapping-line')) {
         const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
         if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
           mapped.add(routes.param)
@@ -916,6 +916,15 @@ try {
           line.click()
           await device.updateComplete
           await collect(view.shadowRoot)
+        }
+      }
+      if (app === 'panford') {
+        // One line maps whichever setting was opened last.
+        const bass = view.shadowRoot.querySelector('pan-ford-studio')
+        for (const key of window.model.instruments.panford.keys) {
+          bass.openSetting(key)
+          await bass.updateComplete
+          await collect(bass.shadowRoot)
         }
       }
       if (app === 'wf2080') {
