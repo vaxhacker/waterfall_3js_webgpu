@@ -1,6 +1,7 @@
 import { designSurface } from './designer-flow'
-import { halfHeight, readRocks, rocksPlaced, type Rock, type RockPose } from './placed-rocks'
+import { readRocks, rocksPlaced, type Boulders, type RockPose } from './placed-rocks'
 import { outlet, steady } from './rock-contact'
+import { stand } from './rock-places'
 import type { Settings } from './settings'
 
 const lanes = 17
@@ -15,7 +16,7 @@ function resting(s: Settings): Settings {
   }
 }
 
-let held: { text: string; rocks: Rock[] } = { text: '', rocks: [] }
+let held: { text: string; rocks: Boulders } = { text: '', rocks: [] }
 function parsed(text: string) {
   if (held.text !== text) held = { text, rocks: readRocks(text) }
   return held.rocks
@@ -35,17 +36,13 @@ export function openFalls(s: Settings) {
   }
 }
 
-/** Each rock stands as far out as the water that comes down on its crown. */
+/** Every boulder on its spot, in the order of the places. */
 export function seatRocks(s: Settings): RockPose[] {
   if (!rocksPlaced(s)) return []
   const falls = openFalls(s)
-  return parsed(s.rocks).map(rock => {
-    const strands = falls(Math.min(6.1, rock.y + .8 * halfHeight(rock)))
-    const at = strands.reduce((a, b) => Math.abs(b.x - rock.x) < Math.abs(a.x - rock.x) ? b : a)
-    return { ...rock, z: Number(at.z.toFixed(3)) }
-  })
+  return parsed(s.rocks).flatMap((rock, place) => rock ? [stand(falls, place, rock)] : [])
 }
 
 /** Changes whenever a rock has to be moved. Empty without rocks. */
 export const seatKey = (poses: readonly RockPose[]) =>
-  poses.map(p => [p.shape, p.material, p.x, p.y, p.z, p.size, p.tilt, p.yaw, p.lean, p.form].join()).join(';')
+  poses.map(p => [p.shape, p.material, p.x, p.y, p.z, p.size, p.yaw, p.form].join()).join(';')

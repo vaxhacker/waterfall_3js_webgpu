@@ -1,36 +1,43 @@
 import { html, nothing, type PropertyValues } from 'lit'
+import type { BoulderShape } from '../sim/boulder-shapes'
 import type { CascadeTransit } from '../sim/cascade'
 import { riverFlow } from '../sim/discharge'
-import { fitRock, readRocks, rockLimit, rockRanges, writeRocks, type Rock, type RockMaterial } from '../sim/placed-rocks'
-import type { RockShape } from '../sim/rock-shapes'
-import { fallsEdges, openSpot, rockProblem, RockViewer, type RockView } from '../sim/rock-view'
-import type { Settings } from '../sim/settings'
+import { assignable } from '../sim/modulation'
+import { readRocks, type RockMaterial } from '../sim/placed-rocks'
+import { rockProblem, RockViewer, type RockView } from '../sim/rock-view'
+import { controls, type Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { emit, SettingsPanel } from './fields'
-import type { CliffLook } from './rock-painter'
-import { RockFalls, type RockPatch } from './rock-falls'
-import type { ShapeDrag } from './rock-shelf'
+import type { BoulderFalls, BoulderStatus, RocksChange } from './boulder-falls'
+import type { CliffLook } from './boulder-painter'
+import type { ShapeGrab } from './boulder-shelf'
+import { boulderLayout, type BoulderLayout } from './boulder-view'
+import { cliffNames, type CliffKey } from './cliff-sliders'
+import { emit, SettingsPanel, type Field } from './fields'
+import { revealSetting } from './reveal'
+import type { LineAction } from './say-line'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/boulder-studio.css'
-import './boulder-title'
+import './boulder-falls'
+import './boulder-shelf'
+import './cliff-sliders'
 import './maker-mark'
-import './rock-formation-controls'
-import './rock-list'
-import './rock-shelf'
-import './stone-slab'
-import './water-slider'
+import './precise-value'
+import './say-line'
+import './stone-chips'
 
-const dials = [['x', 'Across', ' m', 2], ['size', 'Size', ' m', 2], ['y', 'Height', ' m', 2], ['tilt', 'Tilt', '°', 0]] as const
-type Page = 'rocks' | 'cliffs'
-let page: Page = 'rocks'
+type Page = 'boulders' | 'cliffs'
+let page: Page = 'boulders'
+const counted = ['', 'One boulder', 'Two boulders', 'Three boulders', 'Four boulders', 'Five boulders', 'Six boulders', 'Seven boulders', 'All eight boulders']
 
-/** Up to eight rocks to stand in the falls, and the cliffs around them. */
+/** Up to eight boulders at the foot of the falls, and the cliffs around them.
+ * The parts do the work. This only connects them to the scene. */
 export class BoulderStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
     readTerrain: { attribute: false }, readTransit: { attribute: false },
-    page: { state: true }, pick: { state: true }, armed: { state: true }, stone: { state: true }, ghost: { state: true }, cleared: { state: true },
+    page: { state: true }, layout: { state: true }, status: { state: true }, touched: { state: true },
+    full: { state: true }, cleared: { state: true }, view: { state: true }, pictures: { state: true },
   }
   declare live?: Settings
   declare running?: boolean
@@ -38,164 +45,191 @@ export class BoulderStudio extends SettingsPanel {
   declare readTerrain?: () => Terrain | undefined
   declare readTransit?: () => CascadeTransit
   declare private page: Page
-  declare private pick: number
-  /** A shape chosen on the shelf that waits for a tap on the falls. */
-  declare private armed: RockShape | undefined
-  /** What the next rock is cut from when none is picked. */
-  declare private stone: RockMaterial
-  declare private ghost: Rock | undefined
-  /** The rocks that Clear all took away, until the next change. */
+  declare private layout: BoulderLayout
+  declare private status: BoulderStatus
+  /** The cliff setting that was used last. */
+  declare private touched: CliffKey | undefined
+  /** Whether a tap has just found no free place. */
+  declare private full: boolean
+  /** The pile that Clear took away, until something else changes. */
   declare private cleared: string
+  declare private view: RockView | undefined
+  declare private pictures: ReadonlyMap<RockMaterial, HTMLCanvasElement> | undefined
   private readonly viewer = new RockViewer()
-  private view: RockView | undefined
-  private read: { text: string; rocks: readonly Rock[] } = { text: '', rocks: [] }
-  private edges: ReturnType<typeof fallsEdges> | undefined
+  /** Looks at the water to skip, until the scene has caught up with the pile. */
+  private stale = 0
+  /** Rock spray was turned on for the boulder that is still in the hand. */
+  private sprayed = false
+  private fullTimer = 0
+  private readonly resize = new ResizeObserver(() => this.measure())
 
   constructor() {
     super()
-    this.compactSliders = true
     this.page = page
-    this.pick = 0
-    this.stone = 'Slate'
+    this.layout = boulderLayout(640, innerWidth, innerHeight)
+    this.status = { count: 0, material: 'Slate', returning: false, holding: false }
+    this.full = false
     this.cleared = ''
     new VisibleMeter(this, 250, () => !this.preview, () => this.look())
   }
-  /** Which rocks the water reaches, from the renderer's own contacts. */
+  override connectedCallback() {
+    super.connectedCallback()
+    this.resize.observe(this)
+    addEventListener('resize', this.measure)
+  }
+  override disconnectedCallback() {
+    this.resize.disconnect()
+    removeEventListener('resize', this.measure)
+    clearTimeout(this.fullTimer)
+    this.full = false
+    super.disconnectedCallback()
+  }
+  private readonly measure = () => {
+    const width = this.clientWidth
+    if (!width) return
+    const layout = boulderLayout(width, innerWidth, innerHeight)
+    if (JSON.stringify(layout) !== JSON.stringify(this.layout)) this.layout = layout
+  }
+  /** Which boulders the water reaches, from the renderer's own contacts. */
   private look() {
+    if (this.stale) {
+      this.stale--
+      return
+    }
     const terrain = this.readTerrain?.(), transit = this.readTransit?.()
-    const view = terrain && transit ? this.viewer.read(this.live ?? this.settings, terrain, transit) : undefined
-    if (view === this.view) return
-    this.view = view
-    this.requestUpdate()
+    this.view = terrain && transit ? this.viewer.read(this.live ?? this.settings, terrain, transit) : undefined
   }
 
-  private get rocks() {
-    const text = this.settings.rocks
-    if (this.read.text !== text) this.read = { text, rocks: readRocks(text) }
-    return this.read.rocks
+  /** Opens the page that has a setting. */
+  async reveal(field: Field) {
+    this.turn(field === 'rocks' ? 'boulders' : 'cliffs')
+    await this.updateComplete
+    return revealSetting(this, field)
   }
-  private write(rocks: readonly Rock[], pick = this.pick) {
-    const patch: Partial<Settings> = { rocks: writeRocks(rocks) }
-    // The first rock turns on the setting that makes water break on it.
-    if (!this.rocks.length && rocks.length && !this.settings.rockSpray) patch.rockSpray = 1
-    this.cleared = ''
-    this.pick = Math.max(0, Math.min(rocks.length - 1, pick))
-    this.tune(patch)
-  }
-  private alter(patch: Partial<Rock>) {
-    this.write(this.rocks.map((rock, i) => i === this.pick ? fitRock({ ...rock, ...patch }) : rock))
-  }
-  /** The next rock: the shape waiting on the shelf, or one like the picked rock. */
-  private next(shape = this.armed): Rock {
-    const like = this.rocks[this.pick]
-    return { shape: shape ?? like?.shape ?? 'Cobble', material: like?.material ?? this.stone, x: -.6, y: 1.6, size: like?.size ?? .7, tilt: shape ? 0 : like?.tilt ?? 0 }
-  }
-  private put(rock: Rock) {
-    if (this.rocks.length >= rockLimit) return
-    this.armed = undefined
-    this.write([...this.rocks, fitRock(rock)], this.rocks.length)
-  }
-  private readonly add = () => this.put(openSpot(this.settings, this.rocks, this.next()))
-  private readonly copy = () => {
-    const rock = this.rocks[this.pick]
-    if (rock) this.put({ ...openSpot(this.settings, this.rocks, rock) })
-  }
-  private readonly takeOut = () => this.write(this.rocks.filter((_, i) => i !== this.pick))
-  private readonly drop = (event: CustomEvent<{ x: number; y: number }>) => this.put({ ...this.next(), ...event.detail })
-  private readonly choose = (event: CustomEvent<number>) => {
-    this.pick = event.detail
-    this.armed = undefined
-  }
-  private readonly edit = (event: CustomEvent<RockPatch>) => this.alter(event.detail)
-  private readonly shape = (event: CustomEvent<RockShape>) => {
-    this.armed = this.armed === event.detail ? undefined : event.detail
-  }
-  private readonly material = (event: CustomEvent<RockMaterial>) => {
-    this.stone = event.detail
-    if (this.rocks[this.pick]) this.alter({ material: event.detail })
-  }
-  private readonly carry = (event: CustomEvent<ShapeDrag>) => {
-    const { shape, x, y, stage } = event.detail
-    const at = this.renderRoot.querySelector<RockFalls>('rock-falls')?.meters(x, y), rock = at && fitRock({ ...this.next(shape), ...at })
-    this.ghost = stage === 'move' ? rock : undefined
-    if (stage === 'drop' && rock) this.put(rock)
-  }
-  private readonly clear = () => {
-    const { rocks } = this.settings
-    this.write([])
-    this.cleared = rocks
-  }
-  private readonly restore = () => { if (this.cleared) this.write(readRocks(this.cleared), 0) }
-  private readonly turn = (next: Page) => {
+  private turn(next: Page) {
     this.page = page = next
+    if (next === 'cliffs') this.falls?.letAlone()
+  }
+  private get falls() { return this.renderRoot.querySelector<BoulderFalls>('boulder-falls') }
+
+  private readonly change = ({ detail: { rocks, held } }: CustomEvent<RocksChange>) => {
+    const patch: Partial<Settings> = { rocks }
+    // The first boulder turns on the setting that makes water break on it.
+    if (rocks && !this.settings.rocks && !this.settings.rockSpray) {
+      patch.rockSpray = 1
+      this.sprayed = true
+    } else if (!rocks && this.sprayed) patch.rockSpray = 0
+    if (!rocks || !held) this.sprayed = false
+    this.cleared = ''
+    this.full = false
+    this.view = undefined
+    this.stale = 2
+    if (rocks !== this.settings.rocks) this.tune(patch)
+  }
+  private readonly add = (event: CustomEvent<BoulderShape>) => {
+    if (this.falls?.add(event.detail) !== false) return
+    this.full = true
+    clearTimeout(this.fullTimer)
+    this.fullTimer = window.setTimeout(() => { this.full = false }, 2600)
+  }
+  private readonly act = ({ detail: id }: CustomEvent<string>) => {
+    const { falls, settings: s } = this
+    if (id === 'turn') falls?.turn()
+    if (id === 'back') falls?.putBack()
+    if (id === 'spray') this.tune({ rockSpray: 1 })
+    if (id === 'undo') falls?.bringBack(this.cleared)
+    if (id === 'clear') {
+      const { rocks } = s
+      falls?.clear()
+      this.cleared = rocks
+    }
+    if (id === 'cliffs') {
+      this.touched = undefined
+      this.tune({ terrainSeed: (s.terrainSeed + 1) % (controls.terrainSeed[2] + 1) })
+    }
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    // Moving a rock leaves the falls where they are.
-    const before = changed.get('settings')
-    // Undo is for the scene the rocks came from, until something else changes.
-    if (this.cleared && before && !before.rocks && Object.keys(before).some(key => before[key as keyof Settings] !== this.settings[key as keyof Settings])) this.cleared = ''
-    if (!this.edges || (changed.has('settings') && before?.rocks === this.settings.rocks)) this.edges = fallsEdges(this.settings, 7, RockFalls.top)
-    if (this.pick >= this.rocks.length) this.pick = Math.max(0, this.rocks.length - 1)
+    const before = changed.get('settings'), now = this.settings
+    // Bring back is for the scene the boulders came from, until something else changes.
+    const other = (key: string) => {
+      const [was, is] = [before?.[key as keyof Settings], now[key as keyof Settings]]
+      return key !== 'rocks' && typeof is !== 'object' && was !== is
+    }
+    if (this.cleared && before && Object.keys(before).some(other)) this.cleared = ''
   }
-
   protected override firstUpdated(changed: PropertyValues<this>) {
     super.firstUpdated(changed)
     if (!this.preview) emit(this, 'prepare-rocks', undefined)
   }
 
-  private notice(problem: string) {
-    const { rocks, armed, settings: s } = this, line = (text: unknown, button: unknown = nothing, warn = true) =>
-      html`<p class="notice" ?data-warn=${warn} role="status"><span>${text}</span>${button}</p>`
-    if (problem) return line(`${problem}${rocks.length ? ' Your rocks are kept, but not shown.' : ''}`)
-    if (armed) {
-      const rock = rocks[this.pick]
-      return line(rocks.length >= rockLimit ? 'Eight rocks are in the falls. Remove one to make room.' : `Tap the falls to place a ${armed}.`,
-        rock && rock.shape !== armed ? html`<button type="button" @click=${() => { this.armed = undefined; this.alter({ shape: armed }) }}>Change rock ${this.pick + 1} to it</button>` : nothing, false)
+  /** The words under the stones, and the buttons that go with them. */
+  private words(): { text: string; note?: string | undefined; actions: LineAction[] } {
+    const { status: { chosen, count, returning }, settings: s } = this, actions: LineAction[] = []
+    if (returning) return { text: 'Let go to put it back', actions }
+    if (this.full) return { text: 'No free place left', actions }
+    const passes = count && !s.rockSpray ? 'Rock spray is off' : count && riverFlow(this.live ?? s) <= 0 ? 'No water is falling' : undefined
+    if (chosen) {
+      const wet = this.view?.wet, dry = wet?.length === count && wet[chosen.before]! < .02
+      actions.push({ id: 'turn', label: 'Turn' }, { id: 'back', label: 'Put back' })
+      return { text: `${chosen.shape}, ${chosen.material.toLowerCase()}`, note: passes ?? (dry ? 'Dry in this scene' : undefined), actions }
     }
-    if (!rocks.length && this.cleared) return line('The rocks are gone.', html`<button type="button" @click=${this.restore}>Undo</button>`, false)
-    if (!rocks.length) return line('Drag a rock from the shelf onto the falls.', nothing, false)
-    if (!s.rockSpray) return line('Rock spray is off, so the falls pass through the rocks.',
-      html`<button type="button" @click=${() => this.tune({ rockSpray: 1 })}>Turn it on</button>`)
-    if (riverFlow(this.live ?? s) <= 0) return line('No water is falling.')
-    const wet = this.view?.wet
-    if (wet?.length === rocks.length && wet[this.pick]! < .02) return line(`No water reaches rock ${this.pick + 1}. Move it under the falls.`)
-    return nothing
+    if (!count) {
+      if (this.cleared) actions.push({ id: 'undo', label: 'Bring back' })
+      return { text: 'Drag a boulder into the falls.', actions }
+    }
+    if (!s.rockSpray) actions.push({ id: 'spray', label: 'Turn it on' })
+    actions.push({ id: 'clear', label: 'Clear' })
+    return { text: counted[count]!, note: passes, actions }
+  }
+  /** The stone that the chosen boulder, or every one of them, is cut from. */
+  private get stone() {
+    const { chosen, material } = this.status
+    if (chosen) return chosen.material
+    const kinds = new Set(readRocks(this.settings.rocks).flatMap(b => b?.material ?? []))
+    return kinds.size > 1 ? undefined : [...kinds][0] ?? material
+  }
+  private get cliffLook(): CliffLook {
+    const s = this.settings
+    return {
+      height: s.rockHeight, width: s.rockWidth, tilt: s.rockTilt, layers: s.strata, streaks: s.efflorescence, crystals: Math.max(.25, Math.min(3, s.crystalScale)),
+      // Crystals grow where the white streaks do, and up to this many meters.
+      reach: s.efflorescence > 0 ? s.mineralHeight / 4.4 : 0, glint: s.mineralGlint, seed: s.terrainSeed % 97,
+    }
   }
 
-  private rocksPage(rocks: readonly Rock[]) {
-    const rock = rocks[this.pick]
-    return html`<rock-shelf .shape=${this.armed ?? rock?.shape} .material=${rock?.material ?? this.stone} .full=${rocks.length >= rockLimit}
-        @shape-pick=${this.shape} @shape-drag=${this.carry} @material-pick=${this.material}></rock-shelf>
-      <rock-list .rocks=${rocks} .pick=${this.pick} @rock-pick=${this.choose} @rock-copy=${this.copy} @rock-remove=${this.takeOut}></rock-list>
-      <div class="dials" role="group" aria-label="This rock">${dials.map(([key, label, unit, digits]) => html`<water-slider data-dial=${key}
-        label=${label} unit=${unit} .digits=${digits} .range=${rockRanges[key]} .value=${rock?.[key] ?? rockRanges[key][0]} .disabled=${!rock}
-        @slide=${(e: CustomEvent<number>) => this.alter({ [key]: e.detail })}></water-slider>`)}</div>`
+  private bouldersLine() {
+    const { text, note, actions } = this.words()
+    return html`<stone-chips .value=${this.stone} .pictures=${this.pictures} @stone-pick=${(e: CustomEvent<RockMaterial>) => this.falls?.recut(e.detail)}></stone-chips>
+      <say-line .text=${text} .note=${note} .actions=${actions} @line-act=${this.act}></say-line>`
+  }
+  private cliffsLine() {
+    const { touched, settings: s } = this, routed = touched && assignable(touched)
+    // A phone has no room for the words. The slider's own name is lit.
+    const text = !routed ? 'Cliffs number' : this.layout.phone ? '' : `Move ${cliffNames[touched].toLowerCase()} with`
+    return html`<say-line quiet .text=${text}
+      .actions=${[{ id: 'cliffs', label: 'New cliffs' }]} data-setting="terrainSeed" @line-act=${this.act}>${routed ? this.routing(touched, cliffNames[touched])
+        : html`<precise-value .param=${'terrainSeed'} label="Cliffs number" .value=${s.terrainSeed} .text=${String(s.terrainSeed)}></precise-value>`}</say-line>`
   }
 
   protected override render() {
-    const s = this.settings, now = this.live ?? s, problem = rockProblem(now), { rocks } = this
-    const cliff: CliffLook = [s.rockHeight, s.rockWidth, s.rockTilt, s.strata, s.terrainSeed]
+    const s = this.settings, problem = rockProblem(this.live ?? s), cliffs = this.page === 'cliffs', { layout } = this
     const tab = (id: Page, label: string) => html`<button type="button" role="tab" aria-selected=${this.page === id} @click=${() => this.turn(id)}>${label}</button>`
-    return html`<section class="boulder" aria-label="Boulder" data-setting="rocks">
-      <div class="stage">
-        <rock-falls .rocks=${problem ? [] : rocks} .pick=${this.pick} .edges=${this.edges} .cliff=${cliff} .ghost=${this.ghost}
-          .flow=${riverFlow(now) > 0 ? 1 : 0} .breaks=${s.rockSpray > 0} .running=${!!this.running} .still=${!!this.preview || !!problem}
-          @rock-pick=${this.choose} @rock-edit=${this.edit} @rock-add=${this.drop} @rock-remove=${this.takeOut}></rock-falls>
-        <div class="shade"></div>
-        <boulder-title .flow=${problem || riverFlow(now) <= 0 ? 0 : 1} .running=${!!this.running && !this.preview}></boulder-title>
-        <maker-mark></maker-mark>
-        ${this.notice(problem)}
+    return html`<section class=${`boulder${layout.phone ? ' phone' : ''}${layout.side ? ' side' : ''}`} aria-label="Boulder"
+      style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px;--cliffs-top:${layout.side ? 6 : layout.cliffs.floor + 6}px">
+      <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .back=${cliffs} .closed=${!!problem}
+        .running=${!!this.running} .preview=${!!this.preview} @rocks-change=${this.change} @shape-tap=${this.add}
+        @boulder-status=${(e: CustomEvent<BoulderStatus>) => { this.status = e.detail }} @cliffs-leave=${() => this.turn('boulders')}
+        @stones-drawn=${(e: CustomEvent<ReadonlyMap<RockMaterial, HTMLCanvasElement>>) => { this.pictures = e.detail }}></boulder-falls>
+      ${cliffs ? html`<cliff-sliders .settings=${s} .touched=${this.touched} @cliff-touch=${(e: CustomEvent<CliffKey>) => { this.touched = e.detail }}></cliff-sliders>`
+        : problem ? html`<p class="why">${problem}${s.rocks ? ' Your boulders are kept, but not shown.' : ''}</p>`
+        : html`<boulder-shelf .layout=${layout} @shape-tap=${this.add}
+          @shape-grab=${({ detail: { event, shape } }: CustomEvent<ShapeGrab>) => this.falls?.fetch(event, shape)}></boulder-shelf>`}
+      <div class="lower">
+        ${cliffs ? this.cliffsLine() : problem ? nothing : this.bouldersLine()}
+        <div class="foot"><div role="tablist" aria-label="Boulder pages">${tab('boulders', 'Boulders')}${tab('cliffs', 'Cliffs')}</div><maker-mark></maker-mark></div>
       </div>
-      <stone-slab>
-        <nav><div role="tablist" aria-label="Boulder pages">${tab('rocks', 'Rocks')}${tab('cliffs', 'Cliffs & minerals')}</div>
-          ${this.page === 'rocks' && rocks.length > 1 ? html`<button type="button" class="clear" @click=${this.clear}>Clear all</button>` : nothing}
-          <button type="button" class="add" ?disabled=${!!problem || rocks.length >= rockLimit} @click=${this.add}><span><b aria-hidden="true">+</b> Add rock</span>
-            <output>${rocks.length} of ${rockLimit}</output></button></nav>
-        ${this.page === 'rocks' ? this.rocksPage(rocks)
-          : html`<rock-formation-controls .settings=${s} .pins=${this.pins} compactSliders></rock-formation-controls>`}
-      </stone-slab>
     </section>`
   }
 }

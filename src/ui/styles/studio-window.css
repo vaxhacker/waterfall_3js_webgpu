@@ -228,21 +228,21 @@ small {
 }
 /* The falls stay in view beside the drawing, or above it on a phone. */
 :host(#boulder) {
-  --window-width: clamp(390px, 46vw, 640px);
-  --boulder-top: clamp(8px, 100dvh - 812px, 72px);
-  --window-height: calc(100dvh - var(--boulder-top) - 10px);
-  left: clamp(8px, 1vw, 18px);
-  top: var(--boulder-top);
+  --window-width: 640px;
+  --window-height: calc(100dvh - 12px);
+  left: clamp(8px, 1vw, 14px);
+  top: clamp(6px, 100dvh - 818px, 72px);
 }
 :host(#boulder) #content { padding: 0; }
 /* The face hides whatever is behind it, so there is nothing to blur. */
 :host(#boulder) section.glass { backdrop-filter: none; }
-@media (width < 780px) and (orientation: portrait), (width < 568px) {
-  :host(#boulder) {
-    --window-width: 100vw;
-    --boulder-top: max(58px, 100dvh - 700px);
-    left: 0;
-  }
+@media (width < 720px) {
+  :host(#boulder) { --window-width: min(100vw - 12px, 440px); left: max(6px, 50vw - 220px); }
+  :host(#boulder:not([floating])) { top: auto; bottom: 8px; height: fit-content; }
+}
+@media (width >= 560px) and (height < 676px) and (orientation: landscape) {
+  :host(#boulder) { --window-width: min(100vw - 12px, 668px); left: 6px; top: 6px; }
+  :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
 }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {

@@ -1,0 +1,12 @@
+:host { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--cliff-gap, 28px); --row: var(--cliff-row, 46px); }
+.row { position: relative; height: var(--row); }
+span { position: absolute; left: 0; top: 4px; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px #000; pointer-events: none; }
+[data-last] span { color: #bfe0ee; }
+precise-value { position: absolute; right: 0; top: 2px; z-index: 1; --aqua: #e6edf0; --value-size: 14px; --value-weight: 650; --value-pad: 2px 0 2px 8px; --input-width: 74px; }
+input { appearance: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: calc(var(--row) - 30px) 0 0; background: none; cursor: pointer; touch-action: pan-y; }
+input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #bfe0ee var(--at), #0c1114 var(--at)); box-shadow: inset 0 1px 2px #000, 0 0 0 1px #ffffff1f; }
+input::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 46% 54% 50% 50% / 56% 52% 48% 44%; background: radial-gradient(circle at 35% 28%, #dbe6ea, #8c999f 45%, #4a555a); box-shadow: 0 2px 5px #000, 0 0 0 1px #00000080; }
+input::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #bfe0ee var(--at), #0c1114 var(--at)); }
+input::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #dbe6ea, #8c999f 45%, #4a555a); }
+input:focus { outline: none; }
+input:focus-visible { outline: 2px solid #fff; outline-offset: 0; border-radius: 9px; }

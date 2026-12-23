@@ -125,8 +125,8 @@ export function sectionHint(title: string, kind: 'group' | 'details') {
 }
 
 function rockCount(text: unknown) {
-  const n = readRocks(text).length
-  return n === 1 ? '1 rock' : `${n || 'no'} rocks`
+  const n = readRocks(text).filter(Boolean).length
+  return n === 1 ? '1 boulder' : `${n || 'no'} boulders`
 }
 
 export function displayValue(key: Field, value: unknown) {

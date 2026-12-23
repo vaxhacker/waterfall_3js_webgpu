@@ -78,7 +78,7 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
-import { fitRock, rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
+import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { noStrikes } from '../sim/rock-contact'
@@ -519,7 +519,7 @@ export class Renderer {
    * it does not hold up a frame. */
   prepareRocks(s: Settings) {
     if (rockBlocked(s) || this.stones) return
-    const rocks = s.rocks || writeRocks([fitRock({ shape: 'Cobble', material: 'Slate', x: -.7, y: 1.6, size: .7, tilt: 0 })])
+    const rocks = s.rocks || writeRocks([{ shape: 'Round', material: 'Slate', turn: 0 }])
     // Live settings read through a prototype, which a spread would lose.
     this.hint(Object.assign(Object.create(s) as Settings, { rocks, rockSpray: s.rockSpray || 1 }), false)
   }

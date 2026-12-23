@@ -1365,7 +1365,7 @@ export class CascadeLab extends LitElement {
       // which control stands in for a setting that is out of play.
       const { focus, hint } = (takenOver(field, this.editable) ? simulationEntry : instrumentEntry)(field, this.editable)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
-      const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio>('moonbeamz-studio')
+      const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio | import('./ui/boulder-studio').BoulderStudio>('moonbeamz-studio, boulder-studio')
       // The radio that enables the river is intentionally unchecked on Direct feed.
       const option = focus === 'riverEnabled' ? 'River channel' : undefined
       const found = pages ? await pages.reveal(focus) : await revealSetting(view, focus, option)

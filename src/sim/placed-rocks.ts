@@ -1,105 +1,56 @@
-import { rockForms, rockShapes, type RockShape } from './rock-shapes'
+import { boulderShapes, type BoulderShape } from './boulder-shapes'
+import type { RockShape } from './rock-shapes'
 import { beds } from './setting-options'
 import type { Settings } from './settings'
 
-/** The stones a rock can be cut from. The first eleven are the stream beds of
- * the same names and bounce as they do. Rubber is new. */
-export const rockMaterials = {
-  Slate: { color: '#5f7480', bounce: .51 },
-  'Mossy basalt': { color: '#55694a', bounce: .39 },
-  Sandstone: { color: '#c59a68', bounce: .39 },
-  Marble: { color: '#d9dedb', bounce: .62 },
-  Obsidian: { color: '#3a414c', bounce: .56 },
-  'Glacial ice': { color: '#a9d6e6', bounce: .68 },
-  Copper: { color: '#b56c45', bounce: .6 },
-  'Brushed steel': { color: '#9fabb3', bounce: .72 },
-  Clay: { color: '#a5674b', bounce: .14 },
-  Jade: { color: '#4c9a77', bounce: .54 },
-  'Lava rock': { color: '#5a4743', bounce: .29 },
-  Rubber: { color: '#cf3e2c', bounce: .85 },
-} as const
-export type RockMaterial = keyof typeof rockMaterials
-export const rockMaterialNames = Object.keys(rockMaterials) as RockMaterial[]
+/** The stones a boulder can be cut from. Saved scenes hold a place in this
+ * list, so only ever add to its end. All but Rubber share a stream bed. */
+export const rockMaterialNames = ['Slate', 'Mossy basalt', 'Sandstone', 'Marble', 'Obsidian', 'Glacial ice', 'Copper',
+  'Brushed steel', 'Clay', 'Jade', 'Lava rock', 'Rubber'] as const
+export type RockMaterial = (typeof rockMaterialNames)[number]
 /** The number the stone shader knows a material by. Rubber has no stream bed. */
 export const rockBed = (material: RockMaterial) =>
   material === 'Rubber' ? 99 : beds.indexOf(material)
 
-/** Meters, from the front: across follows the scene, height is above the
- * pool, size runs from the center to an edge. The falls decide how far out
- * a rock stands, so it is always under them. */
-export interface Rock {
-  shape: RockShape
+/** What stands in one place. The place decides the rest. */
+export interface Boulder {
+  shape: BoulderShape
   material: RockMaterial
-  x: number
-  y: number
-  size: number
-  tilt: number
+  /** Quarter turns, 0 to 3. */
+  turn: number
 }
+/** One entry for each place, in the order of rock-places.ts. */
+export type Boulders = readonly (Boulder | null)[]
 export const rockLimit = 8
-type Dial = 'x' | 'y' | 'size' | 'tilt'
-/** Low, high and step of each value, as wide as the saved form can hold and
- * the falls can reach. */
-export const rockRanges: Record<Dial, readonly [low: number, high: number, step: number]> = {
-  x: [-3.6, 2.6, .05], y: [0, 5.6, .05], size: [.2, 1.5, .05], tilt: [-80, 80, 5],
-}
-export function fitRock(rock: Rock): Rock {
-  const fit = (key: Dial) => {
-    const [low, high, step] = rockRanges[key]
-    return Number(Math.min(high, Math.max(low, Math.round(rock[key] / step) * step)).toFixed(2))
-  }
-  return { ...rock, x: fit('x'), y: fit('y'), size: fit('size'), tilt: fit('tilt') }
-}
 
-// Seven letters a rock: 3 bits of shape, 5 of material, 8 of across, 7 of
-// height, 5 of size, 6 of tilt and 8 to spare.
 const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
-const parts = [[3, 0, 1], [5, 0, 1], [8, -6.4, .05], [7, 0, .05], [5, .2, .05], [6, -80, 5], [8, 0, 1]] as const
-const letters = 7
-
-export function writeRocks(rocks: readonly Rock[]) {
-  if (!rocks.length) return ''
+/** '2', then two letters a place: 3 bits to spare, 3 of shape with 0 for an
+ * empty place, 4 of stone and 2 of turn. Empty places at the end are left out. */
+export function writeRocks(rocks: Boulders) {
   if (rocks.length > rockLimit) throw Error('Too many rocks')
-  return '1' + rocks.map(rock => {
-    const values = [rockShapes.indexOf(rock.shape), rockMaterialNames.indexOf(rock.material), rock.x, rock.y, rock.size, rock.tilt, 0]
-    let bits = 0n
-    parts.forEach(([width, low, step], i) => {
-      const n = Math.max(0, Math.min(2 ** width - 1, Math.round((values[i]! - low) / step)))
-      bits = bits << BigInt(width) | BigInt(n)
-    })
-    return Array.from({ length: letters }, (_, i) => alphabet[Number(bits >> BigInt(6 * (letters - 1 - i)) & 63n)]).join('')
-  }).join('')
-}
-
-function readRock(text: string): Rock {
-  let bits = 0n
-  for (const letter of text) {
-    const n = alphabet.indexOf(letter)
-    if (n < 0) throw Error('Invalid rocks')
-    bits = bits << 6n | BigInt(n)
-  }
-  const values: number[] = []
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const [width, low, step] = parts[i]!
-    values[i] = Number((low + step * Number(bits & (1n << BigInt(width)) - 1n)).toFixed(2))
-    bits >>= BigInt(width)
-  }
-  const [shapeAt, materialAt, x, y, size, tilt, spare] = values as [number, number, number, number, number, number, number]
-  const shape = rockShapes[shapeAt], material = rockMaterialNames[materialAt]
-  if (!shape || !material || spare) throw Error('Invalid rocks')
-  return { shape, material, x, y, size, tilt }
+  const slots = rocks.map(rock => {
+    const n = rock ? boulderShapes.indexOf(rock.shape) + 1 << 6 | rockMaterialNames.indexOf(rock.material) << 2 | rock.turn : 0
+    return alphabet[n >> 6]! + alphabet[n & 63]!
+  })
+  while (slots.at(-1) === 'AA') slots.pop()
+  return slots.length ? '2' + slots.join('') : ''
 }
 
 /** Refuses anything this app would not have written. */
-export function readRocks(text: unknown): Rock[] {
-  if (text === '') return []
-  if (typeof text !== 'string' || text[0] !== '1' || text.length < 1 + letters ||
-    (text.length - 1) % letters || text.length > 1 + letters * rockLimit) throw Error('Invalid rocks')
-  return Array.from({ length: (text.length - 1) / letters }, (_, i) => readRock(text.slice(1 + letters * i, 1 + letters * (i + 1))))
+export function readRocks(text: unknown): (Boulder | null)[] {
+  if (typeof text !== 'string') throw Error('Invalid rocks')
+  const rocks = Array.from({ length: rockLimit }, (_, i): Boulder | null => {
+    const n = alphabet.indexOf(text[2 * i + 1] ?? 'A') << 6 | alphabet.indexOf(text[2 * i + 2] ?? 'A')
+    const shape = boulderShapes[(n >> 6) - 1], material = rockMaterialNames[n >> 2 & 15]
+    return shape && material ? { shape, material, turn: n & 3 } : null
+  })
+  if (writeRocks(rocks) !== text) throw Error('Invalid rocks')
+  return rocks
 }
 
 export const placedDefaults = { rocks: '' }
 export const placedAdvice = {
-  rocks: 'Rocks of your own in the falls, up to eight. The water breaks on them when Rock spray is on.',
+  rocks: 'Boulders at the foot of the falls, up to eight. The water breaks on them when Rock spray is on.',
 }
 
 const shapes = ['Horseshoe', 'Victoria', 'Multnomah', 'Latourell']
@@ -120,9 +71,20 @@ export function rockBlocked(s: Settings) {
 export const rocksPlaced = (s: Settings) => s.rocks !== '' && !rockBlocked(s)
 
 const bins = 16
-/** A rock as it stands: its outline from the front in sixteen columns. */
-export interface PlacedRock extends Rock {
+/** A boulder on its spot, in meters: its middle, half its width, the degrees it
+ * is turned and how much its place stretches it across, up and out. */
+export interface RockPose {
+  shape: RockShape
+  material: RockMaterial
+  x: number
+  y: number
   z: number
+  size: number
+  yaw: number
+  form: readonly [number, number, number]
+}
+/** A rock as it stands: its outline from the front in sixteen columns. */
+export interface PlacedRock extends RockPose {
   left: number
   right: number
   top: number
@@ -131,9 +93,6 @@ export interface PlacedRock extends Rock {
   crown: Float32Array
   under: Float32Array
 }
-/** Degrees turned about the upright, degrees leaned to the front, and how much
- * a place stretches the rock across, up and out. */
-export type RockPose = Rock & { z: number; yaw?: number; lean?: number; form?: readonly [number, number, number] }
 export function rockReach(pose: RockPose, points: ArrayLike<number>, faces: ArrayLike<number>): PlacedRock {
   let left = Infinity, right = -Infinity, near = -Infinity, far = Infinity, top = -Infinity
   for (let i = 0; i < points.length; i += 3) {
@@ -164,4 +123,3 @@ export function edgeAt(rock: PlacedRock, edge: Float32Array, x: number) {
   const i = Math.min(bins - 2, Math.floor(u)), f = u - i
   return edge[i]! * (1 - f) + edge[i + 1]! * f
 }
-export const halfHeight = (rock: Rock) => rock.size * rockForms[rock.shape][1]

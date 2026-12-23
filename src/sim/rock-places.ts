@@ -1,9 +1,9 @@
-import { boulderShapes, type BoulderShape } from './boulder-shapes'
-import type { RockMaterial, RockPose } from './placed-rocks'
+import type { BoulderShape } from './boulder-shapes'
+import type { Boulder, RockPose } from './placed-rocks'
 import { rockMesh, type RockShape } from './rock-shapes'
 
 /** A place for one boulder at the foot of the falls. Every boulder stands in
- * the pool, so one alone looks as settled as all eight. In metres, for falls
+ * the pool, so one alone looks as settled as all eight. In meters, for falls
  * 5.4 m wide. */
 interface Place {
   /** From the middle of the falls to the middle of the boulder. */
@@ -29,16 +29,6 @@ export const places: readonly Place[] = [
   { x: -.46, wide: .95, top: 3.10, out: -.45, yaw: 340 },
   { x: 1.60, wide: .66, top: 1.28, out: .12, yaw: 250 },
 ]
-export const placeCount = places.length
-
-/** What stands in a place. */
-export interface Boulder {
-  shape: BoulderShape
-  material: RockMaterial
-  /** Quarter turns, 0 to 3. */
-  turn: number
-}
-
 /** How each shape fills its place: across, up and out. */
 const fill: Record<BoulderShape, readonly [number, number, number]> = {
   Round: [1, 1, .95], Dome: [1.10, .84, 1], Block: [.98, .94, .92], Wedge: [1.03, 1, .92], Tooth: [.98, 1.10, .92],
@@ -75,7 +65,7 @@ export function footing(falls: Falls) {
 }
 
 /** Where a boulder stands. Nothing here is up to the user. */
-export function stand(falls: Falls, index: number, { shape, material, turn }: Boulder): RockPose & { place: number } {
+export function stand(falls: Falls, index: number, { shape, material, turn }: Boulder): RockPose {
   const place = places[index]!, { middle, size: k, spread } = footing(falls), [across, up, deep] = fill[shape]
   const cut = place.top / place.wide > 1.7 ? 'tall' : 'low', mesh = `${cut} ${shape}` as const
   const yaw = (place.yaw + 90 * turn) % 360, [low, high] = turnedBox(mesh, yaw)
@@ -92,10 +82,8 @@ export function stand(falls: Falls, index: number, { shape, material, turn }: Bo
   const at = { z: (strands[0]!.z + strands[1]!.z) / 2 }
   const round = (v: number) => Number(v.toFixed(3))
   return {
-    shape: mesh, material, tilt: 0, yaw, place: index, size: round(size), form: [1, round(tall), round(thick)],
+    shape: mesh, material, yaw, size: round(size), form: [1, round(tall), round(thick)],
     x: round(x - size * (low[0] + high[0]) / 2), y: round(top - size * tall * high[1]),
     z: round(at.z + k * place.out - size * thick * (low[2] + high[2]) / 2),
   }
 }
-
-export { boulderShapes }

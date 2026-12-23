@@ -8,11 +8,13 @@ const { outputFiles } = await build({
     contents: `
       export { RockSpray } from './src/gpu/rock-spray'
       export { contactLanes, RockContact, rockStride } from './src/sim/rock-contact'
-      export { placeRocks, shapeOutline } from './src/gpu/placed-rocks'
+      export { placeRocks } from './src/gpu/placed-rocks'
       export * from './src/sim/placed-rocks'
-      export { rockForms, rockMesh, rockShapes } from './src/sim/rock-shapes'
-      export { seatKey, seatRocks } from './src/sim/rock-seat'
-      export { fallsEdges, openSpot, rockProblem, RockViewer } from './src/sim/rock-view'
+      export { rockMesh, rockShapes } from './src/sim/rock-shapes'
+      export { boulderShapes } from './src/sim/boulder-shapes'
+      export { footing, places, stand } from './src/sim/rock-places'
+      export { openFalls, seatKey, seatRocks } from './src/sim/rock-seat'
+      export { rockProblem, RockViewer } from './src/sim/rock-view'
       export { bedKey, fieldKey } from './src/gpu/field'
       export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
@@ -28,9 +30,11 @@ const scene = { ...m.preset(at), rockSpray: 1 }
 const { terrain: land } = m.landscapes.read(scene)
 const falling = new m.CascadeTransit()
 falling.profile.fill(m.riverFlow(scene))
-const rock = (x, y, size, shape = 'Cobble', tilt = 0, material = 'Slate') => ({ shape, material, x, y, size, tilt })
-const low = rock(-.7, .9, 1.15)
-const withRocks = (...rocks) => ({ ...scene, rocks: r.writeRocks(rocks) })
+const rock = (shape = 'Round', turn = 0, material = 'Slate') => ({ shape, material, turn })
+/** A pile from the places that are filled: { 0: rock(), 6: rock('Tooth') } */
+const pile = (filled) => Array.from({ length: 8 }, (_, i) => filled[i] ?? null)
+const withRocks = (filled) => ({ ...scene, rocks: r.writeRocks(pile(filled)) })
+const low = { 0: rock() }
 const placed = (s) => r.placeRocks(r.seatRocks(s), land)
 const contacts = (s) => {
   const contact = new r.RockContact()
@@ -40,33 +44,33 @@ const contacts = (s) => {
 const taken = (c) => c.strikes.reduce((sum, n, i) => sum + (i % 4 === 2 ? n : 0), 0) / (c.strikes.length / 4)
 const share = (c, i) => c.placed[i * r.rockStride + 12]
 
-test('rocks survive as short text, and nothing else is accepted', () => {
-  const all = r.rockShapes.map((shape, i) => ({ ...rock(-3.6 + .8 * i, .65 * i, .2 + .15 * i, shape, -80 + 20 * i, r.rockMaterialNames[i + 4]) }))
-  const text = r.writeRocks(all)
-  assert.equal(text.length, 57)
-  assert.match(text, /^1[\w-]+$/, 'it goes into a link as it is')
-  assert.deepEqual(r.readRocks(text), all.map(r.fitRock))
-  assert.deepEqual(r.readRocks(''), [])
-  assert.throws(() => r.writeRocks([...all, low]), /Too many/)
-  const one = r.writeRocks([low])
-  for (const bad of ['1', '2' + one.slice(1), one + 'A', one.slice(0, -1), text + one.slice(1), one.replace(/.$/, 'B'), '1______A', ' ' + one, null, 1, [], undefined])
-    assert.throws(() => r.readRocks(bad), JSON.stringify(bad))
-})
-
-test('every value on a dial can be saved', () => {
-  for (const key of ['x', 'y', 'size', 'tilt']) {
-    const [from, to, step] = r.rockRanges[key]
-    for (let i = 0; from + i * step <= to + 1e-9; i++) {
-      const one = r.fitRock({ ...low, [key]: from + i * step })
-      assert.deepEqual(r.readRocks(r.writeRocks([one])), [one])
-    }
+test('a pile survives as short text, and nothing else is accepted', () => {
+  const some = pile({ 0: rock(), 1: rock('Dome'), 4: rock('Tooth'), 6: rock('Block') })
+  assert.equal(r.writeRocks(some), '2BACAAAAAFAAADA')
+  const text = r.writeRocks(pile(Object.fromEntries(Array.from({ length: 8 }, (_, i) => [i, rock('Tooth', 3, 'Rubber')]))))
+  assert.equal(text.length, 17)
+  assert.match(text, /^2[\w-]+$/, 'it goes into a link as it is')
+  let seed = 5
+  const dice = (n) => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return Math.floor(seed / 4294967296 * n)
   }
+  for (let n = 0; n < 5000; n++) {
+    const at = Array.from({ length: 8 }, () => dice(2) ? rock(r.boulderShapes[dice(5)], dice(4), r.rockMaterialNames[dice(12)]) : null)
+    assert.deepEqual(r.readRocks(r.writeRocks(at)), at)
+  }
+  assert.deepEqual(r.readRocks(''), pile({}))
+  assert.equal(r.writeRocks(pile({})), '')
+  assert.throws(() => r.writeRocks([...pile(low), rock()]), /Too many/)
+  const one = r.writeRocks(pile(low))
+  for (const bad of ['2', '2B', '2AA', '2zz', '2GA', '2IA', '2Bw', '1' + one.slice(1), one + 'A', one + 'AA', text + 'BA', ' ' + one, 'junk', null, 2, [], undefined])
+    assert.throws(() => r.readRocks(bad), JSON.stringify(bad))
 })
 
 test('scenes start without rocks, and links carry them only when they are there', () => {
   assert.ok(r.presets.every((_, i) => r.preset(i).rocks === ''))
   assert.ok(!('rocks' in r.presetPatch(at, r.preset(at))))
-  const settings = { ...r.preset(at), rocks: r.writeRocks([low, rock(.5, 3, .5)]) }
+  const settings = { ...r.preset(at), rocks: r.writeRocks(pile({ 0: rock(), 6: rock('Tooth') })) }
   const patch = r.presetPatch(at, settings)
   assert.equal(patch.rocks, settings.rocks)
   assert.equal(r.restorePatch(at, JSON.parse(JSON.stringify(patch)), () => Error('invalid')).rocks, settings.rocks)
@@ -83,7 +87,6 @@ test('a rock turns the falls aside, and taking it away restores them exactly', (
   assert.ok(after.data.every(Number.isFinite))
   assert.deepEqual(contacts({ ...withRocks(low), rocks: '' }).data, before.data)
   assert.deepEqual(land.heights, untouched, 'the shared land is never written')
-  assert.equal(taken(contacts(withRocks(rock(-3.6, 0, .2)))), 0, 'beside the falls it stays dry')
 })
 
 test('Rock spray sets how much water a rock sends off', () => {
@@ -92,75 +95,101 @@ test('Rock spray sets how much water a rock sends off', () => {
   assert.ok(Math.abs(taken(contact) - taken(contacts(s)) / 2) < 1e-6)
 })
 
-test('water off an upper rock lands on the one below it', () => {
-  const upper = rock(-.7, 3.4, .6, 'Ledge'), lower = rock(-.7, .8, .8, 'Dome')
-  const alone = contacts(withRocks(upper)), both = contacts(withRocks(upper, lower))
-  // Each column of a rock ends on the pool or on another rock.
+test('water off the back boulder lands on the one that touches it', () => {
+  const alone = contacts(withRocks({ 6: rock('Tooth') })), both = contacts(withRocks({ 0: rock(), 6: rock('Tooth') }))
+  // Each column of a boulder ends on the pool or on another boulder.
   const landings = (c, i) => Array.from({ length: 16 }, (_, k) => c.placed.slice(i * r.rockStride + 112 + 4 * k, i * r.rockStride + 116 + 4 * k))
   assert.ok(landings(alone, 0).every(([, , on]) => !on))
-  const onto = landings(both, 0).filter(([, , on]) => on)
-  assert.ok(onto.length > 6, `${onto.length} columns land on the lower rock`)
-  assert.ok(onto.every(([y]) => y > .5), 'above the pool')
-  assert.ok(share(both, 1) > .4, 'the lower rock is wet though the upper one shades it')
+  const onto = landings(both, 1).filter(([, , on]) => on)
+  assert.ok(onto.length > 5, `${onto.length} columns land on the front boulder`)
+  assert.ok(onto.every(([y]) => y > .3), 'above the pool')
+  assert.ok(share(both, 0) > .4, 'the front boulder is wet though the back one shades it')
 })
 
-test('eight rocks at once stay finite, and their order changes nothing', () => {
-  const eight = Array.from({ length: 8 }, (_, i) => rock(-2.2 + .5 * i, .5 + .6 * (7 - i), .45, r.rockShapes[i], 10 * i - 35))
-  const c = contacts(withRocks(...eight)), back = contacts(withRocks(...[...eight].reverse()))
-  assert.ok(c.data.every(Number.isFinite))
-  for (let i = 0; i < 8; i++) assert.ok(Math.abs(share(c, i) - share(back, 7 - i)) < 1e-5)
-})
-
-test('one shape is drawn, struck and stood on', () => {
+test('every shape stands in every place, drawn, struck and stood on', () => {
+  for (const shape of r.boulderShapes) {
+    const full = withRocks(Object.fromEntries(r.places.map((_, i) => [i, rock(shape, i % 4)]))), { terrain, instances } = placed(full)
+    assert.equal(instances.length, 8 * 16)
+    assert.ok(contacts(full).data.every(Number.isFinite))
+    terrain.rocks.forEach((stone, i) => {
+      const x = (stone.left + stone.right) / 2
+      assert.ok(terrain.at(x, stone.z) > land.at(x, stone.z), `${shape} ${i} stands in the pool`)
+      for (let k = 0; k < 16; k++) assert.ok(stone.crown[k] >= stone.under[k], `${shape} ${i} column ${k}`)
+    })
+  }
   for (const shape of r.rockShapes) {
-    const s = withRocks(rock(-.7, .1, .8, shape)), { terrain, instances } = placed(s), [stone] = terrain.rocks
-    assert.equal(instances.length, 16)
-    assert.ok(Math.abs(stone.right - stone.left - 1.6) < .01, `${shape} is as wide as its size`)
-    assert.ok(terrain.at(stone.x, stone.z) > land.at(stone.x, stone.z), `${shape} stands in the pool`)
     const { vertices, indices } = r.rockMesh(shape)
     assert.ok(vertices.every(Number.isFinite) && indices.every((i) => i < vertices.length / 8))
-    for (const [x, y] of r.shapeOutline(shape)) assert.ok(Math.abs(x) <= 1.001 && Math.abs(y) < 1.1)
   }
-  const { terrain } = placed(withRocks(rock(-.7, 3, .5)))
-  assert.deepEqual(terrain.heights, land.heights, 'a rock in the air is no pillar in the pool')
-  assert.ok(placed(withRocks({ ...low, tilt: 30 })).instances[1] > 0, 'a positive tilt leans right')
 })
 
-test('moving a rock never rebuilds the land', () => {
-  const s = withRocks(low), moved = withRocks({ ...low, x: 0 })
+test('no boulder floats in any scene, and wide falls cover the middle of each', () => {
+  const span = new Map()
+  /** Left, right and lowest point of a mesh turned to a pose. */
+  const box = ({ shape, yaw }) => {
+    const key = shape + yaw
+    if (!span.has(key)) {
+      const { vertices: v } = r.rockMesh(shape), c = Math.cos(yaw * Math.PI / 180), s = Math.sin(yaw * Math.PI / 180), b = [9, -9, 9]
+      for (let i = 0; i < v.length; i += 8) {
+        const x = c * v[i] + s * v[i + 2]
+        b[0] = Math.min(b[0], x)
+        b[1] = Math.max(b[1], x)
+        b[2] = Math.min(b[2], v[i + 1])
+      }
+      span.set(key, b)
+    }
+    return span.get(key)
+  }
+  let scenes = 0
+  for (let n = 0; n < r.presets.length; n++) {
+    const s = r.preset(n)
+    if (r.rockProblem(s)) continue
+    scenes++
+    const falls = r.openFalls(s), { width } = r.footing(falls), across = falls(1.2).map((p) => p.x)
+    for (const shape of r.boulderShapes) for (let turn = 0; turn < 4; turn++) r.places.forEach((_, i) => {
+      const p = r.stand(falls, i, rock(shape, turn)), [left, right, foot] = box(p), name = `${r.presets[n].name}, ${shape} ${i}`
+      assert.ok(p.y + p.form[1] * p.size * foot < -.1, `${name} floats`)
+      const middle = p.x + p.size * (left + right) / 2
+      if (width >= 4) assert.ok(middle > Math.min(...across) && middle < Math.max(...across), `${name} is beside the falls`)
+    })
+  }
+  assert.ok(scenes > 300, `${scenes} scenes take boulders`)
+})
+
+test('a boulder never rebuilds the land, and an LFO never moves it', () => {
+  const s = withRocks(low), blown = Object.assign(Object.create(s), { lip: s.lip + .3, pour: s.pour + 1 })
+  assert.equal(r.seatKey(r.seatRocks(blown)), r.seatKey(r.seatRocks(s)))
   assert.equal(r.fieldKey(s), r.fieldKey(scene))
   assert.equal(r.bedKey(s), r.bedKey(scene))
   assert.equal(r.seatKey(r.seatRocks(scene)), '')
 })
 
-test('scenes that cannot use rocks say why and leave them out', () => {
-  const s = withRocks(low)
+test('scenes that cannot use boulders say why and leave them out', () => {
+  const s = withRocks(low), said = new Set()
+  assert.equal(r.rockProblem(s), '')
   for (const patch of [{ riverEnabled: true }, { hardFloor: true }, { fallDirection: 0 }, { waterfallShape: 'Victoria' }, { space: 'Torus' }]) {
     assert.ok(r.rockBlocked({ ...s, ...patch }), JSON.stringify(patch))
+    said.add(r.rockBlocked({ ...s, ...patch }))
     assert.deepEqual(r.seatRocks({ ...s, ...patch }), [])
   }
-  assert.equal(r.rockProblem(s), '')
-  assert.ok(r.rockProblem({ ...s, freeze: 100 }))
+  said.add(r.rockProblem({ ...s, freeze: 100 }))
+  const half = r.presets.findIndex((_, i) => r.rockProblem(r.preset(i)).includes('half water'))
+  assert.ok(half >= 0)
+  said.add(r.rockProblem(r.preset(half)))
+  assert.equal(said.size, 7)
+  for (const text of said) assert.match(text, /^[A-Z].*\.$/)
 })
 
-test('the app hears which rocks are wet, and finds room for the next', () => {
-  const s = { ...withRocks(low, rock(-3.6, 0, .2)), rockSpray: 0 }, { terrain } = placed(s), viewer = new r.RockViewer()
+test('the app hears which boulders are wet', () => {
+  const s = { ...withRocks({ 0: rock(), 6: rock('Tooth') }), rockSpray: 0 }, { terrain } = placed(s), viewer = new r.RockViewer()
   const view = viewer.read(s, terrain, falling)
-  assert.ok(view.wet[0] > .5 && view.wet[1] < .02 && view.taken > .1)
+  assert.ok(view.wet.length === 2 && view.wet.every((n) => n > .5) && view.taken > .1)
   assert.equal(viewer.read(s, terrain, falling), view)
   assert.equal(viewer.read({ ...s, hardFloor: true }, terrain, falling).wet.length, 0)
-  const rocks = []
-  while (rocks.length < 8) {
-    const next = r.openSpot(scene, rocks, rock(0, 0, .4))
-    const [[left, right]] = r.fallsEdges(scene, 2, 5.8)
-    assert.ok(next.x > left && next.x < right)
-    for (const other of rocks) assert.ok(Math.hypot(next.x - other.x, next.y - other.y) > .4, 'it does not land on another')
-    rocks.push(next)
-  }
 })
 
 test('a change of flow sends the placed rocks to the shader too', () => {
-  const s = withRocks(low, rock(.4, 3, .5)), { terrain } = placed(s), contact = new r.RockContact()
+  const s = withRocks({ 0: rock(), 6: rock('Tooth') }), { terrain } = placed(s), contact = new r.RockContact()
   const copy = new Float32Array(contact.data.length)
   globalThis.GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 }
   const gpu = new r.RockSpray({
@@ -171,13 +200,5 @@ test('a change of flow sends the placed rocks to the shader too', () => {
     contact.update(next, terrain, falling)
     gpu.update(next, terrain, falling)
     assert.deepEqual(copy, contact.data)
-  }
-})
-
-test('a flat rock has an outline over its whole width', () => {
-  for (const shape of r.rockShapes) for (const tilt of [-35, 0, 15]) {
-    const [stone] = placed(withRocks(rock(-.7, 2, 1, shape, tilt))).terrain.rocks
-    for (let i = 0; i < 16; i++) assert.ok(stone.crown[i] >= stone.under[i] && stone.crown[i] < 3.2 && stone.under[i] > .8, `${shape} ${i}`)
-    for (let i = 3; i < 13; i++) assert.ok(Math.abs(stone.under[i] - (stone.under[i - 1] + stone.under[i + 1]) / 2) < .12, `${shape} column ${i} sticks out`)
   }
 })

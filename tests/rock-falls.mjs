@@ -1,158 +1,382 @@
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
+import { litStyles } from '../build/styles.mjs'
 
-// Boulder's drawing, shelf, list and slider, without WebGPU: node tests/rock-falls.mjs
+// Boulder's window with a real pointer, finger and keyboard, without WebGPU:
+// node tests/rock-falls.mjs
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      import './src/ui/rock-falls'
-      import './src/ui/rock-shelf'
-      import './src/ui/rock-list'
-      import './src/ui/water-slider'
-      import './src/ui/stone-slab'
-      import './src/ui/boulder-title'
-      const rock = (shape, material, x, y, size, tilt = 0) => ({ shape, material, x, y, size, tilt })
+      import './src/ui/boulder-studio'
+      import { preset, presets } from './src/sim/settings'
+      import { readRocks } from './src/sim/placed-rocks'
+      const scene = presets.findIndex(p => p.name === 'Milkweed at Noon')
+      const studio = document.createElement('boulder-studio')
+      window.studio = studio
       window.sent = []
-      const add = (name, values, ...events) => {
-        const el = Object.assign(document.createElement(name), values)
-        for (const type of events) el.addEventListener(type, e => window.sent.push([type, e.detail]))
-        document.body.append(el)
-        return el
-      }
-      const rocks = [rock('Ledge', 'Slate', -1.5, 3.5, .8), rock('Cobble', 'Obsidian', .5, 2, .7)]
-      add('rock-falls', { rocks, pick: 1, running: false, style: 'width:640px;height:440px' }, 'rock-pick', 'rock-edit', 'rock-add', 'rock-remove')
-      add('rock-shelf', { material: 'Jade', style: 'width:600px' }, 'shape-pick', 'shape-drag', 'material-pick')
-      add('rock-list', { rocks, pick: 1, style: 'width:600px' }, 'rock-pick', 'rock-copy', 'rock-remove')
-      add('water-slider', { label: 'Height', unit: ' m', value: 2, range: [0, 5.6, .05], style: 'width:300px' }, 'slide')
-      add('stone-slab', { style: 'width:300px;height:100px' })
-      add('boulder-title', { style: 'width:300px' })
+      window.routed = []
+      window.start = (rocks = '', patch = {}) => { studio.settings = { ...preset(scene), rocks, ...patch }; window.sent = []; return studio.updateComplete }
+      studio.addEventListener('tune', e => {
+        window.sent.push(e.detail)
+        studio.settings = { ...studio.settings, ...e.detail }
+      })
+      studio.addEventListener('map-lfo', e => window.routed.push(e.detail))
+      window.pile = () => readRocks(studio.settings.rocks)
+      window.falls = () => studio.shadowRoot.querySelector('boulder-falls')
+      window.start()
+      studio.running = true
+      document.body.append(Object.assign(document.createElement('main'), { style: 'position:fixed;left:0;top:44px;width:' + Math.min(640, innerWidth - 12) + 'px' }))
+      document.querySelector('main').append(studio)
     `,
     resolveDir: process.cwd(),
   },
-  loader: { '.bin': 'binary', '.wgsl': 'text', '.css': 'text' },
-  plugins: [{
-    name: 'lit css',
-    setup(b) {
-      b.onLoad({ filter: /\.css$/ }, async ({ path }) => {
-        const { readFile } = await import('node:fs/promises')
-        return { contents: `import { css, unsafeCSS } from 'lit'\nexport default unsafeCSS(${JSON.stringify(await readFile(path, 'utf8'))})`, loader: 'js', resolveDir: process.cwd() }
-      })
-    },
-  }],
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  plugins: [litStyles],
   bundle: true, target: 'es2022', write: false, format: 'iife',
 })
-const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio'] })
-try {
-  const page = await browser.newPage({ viewport: { width: 800, height: 1000 } })
-  const errors = []
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=vulkan'] })
+
+async function open({ width, height, phone = false, calm = false }) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: phone, isMobile: phone, reducedMotion: calm ? 'reduce' : 'no-preference' })
+  const page = await context.newPage(), errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  await page.setContent('<body style="margin:0"></body>')
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()) })
+  await page.setContent('<!doctype html><meta name="viewport" content="width=device-width"><body style="margin:0;background:#123"></body>')
   await page.addScriptTag({ content: outputFiles[0].text })
-  const take = async () => {
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-    return page.evaluate(() => window.sent.splice(0))
-  }
-  const middle = async (selector) => {
-    const b = await page.locator(selector).boundingBox()
+  await page.locator('stone-chips canvas').first().waitFor({ state: 'attached' })
+  const cdp = await context.newCDPSession(page), wait = (ms) => page.waitForTimeout(ms)
+  const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y }] })
+  const place = (i) => page.evaluate((i) => {
+    const falls = window.falls(), { left, top } = falls.getBoundingClientRect(), p = falls.bench.aim(i)
+    return [left + p.x, top + p.y]
+  }, i)
+  const shelf = async (i) => {
+    const b = await page.locator('boulder-shelf button').nth(i).boundingBox()
     return [b.x + b.width / 2, b.y + b.height / 2]
   }
-  const drag = async (selector, dx, dy) => {
-    const [x, y] = await middle(selector)
+  const down = async ([x, y]) => {
+    if (phone) return touch('touchStart', x, y)
     await page.mouse.move(x, y)
     await page.mouse.down()
-    await page.mouse.move(x + dx, y + dy, { steps: 4 })
-    await page.mouse.up()
-    return take()
   }
-  const near = (a, b, by = .06) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`)
-  await take()
-  assert.equal(await page.locator('rock-falls').evaluate((e) => e.hasAttribute('plain')), false, 'the picture is drawn')
+  const move = async ([x0, y0], [x1, y1]) => {
+    for (let i = 1; i <= 12; i++) {
+      const x = x0 + (x1 - x0) * i / 12, y = y0 + (y1 - y0) * i / 12
+      await (phone ? touch('touchMove', x, y) : page.mouse.move(x, y))
+      await wait(12)
+    }
+    await wait(200)
+  }
+  const up = () => phone ? touch('touchEnd') : page.mouse.up()
+  const tap = async (at) => {
+    await down(at)
+    await wait(30)
+    await up()
+    await wait(350)
+  }
+  const drag = async (a, b) => {
+    await down(a)
+    await move(a, b)
+    await up()
+    await wait(450)
+  }
+  /** Every place as 'Slate Round 0', or a dot. */
+  const at = () => page.evaluate(() => window.pile().map((b) => b ? `${b.material} ${b.shape} ${b.turn}` : '·'))
+  const shapes = async () => (await at()).map((v) => v.split(' ').at(-2) ?? '·')
+  const said = async () => (await page.locator('say-line output').innerText()).trim()
+  const act = async (id) => {
+    await page.locator(`[data-act=${id}]`).click()
+    await wait(500)
+  }
+  return { page, context, errors, wait, touch, place, shelf, down, move, up, tap, drag, at, shapes, said, act, phone }
+}
+const start = '2BACAAAAAFAAADA', four = ['Round', 'Dome', '·', '·', 'Tooth', '·', 'Block', '·']
 
-  // The scale on the screen, from the drawing's own answer for two points.
-  const scale = () => page.locator('rock-falls').evaluate((e) => {
-    const b = e.getBoundingClientRect(), [low, high] = [300, 200].map((y) => e.meters(b.left + 320, b.top + y).y)
-    return 100 / (high - low)
+async function hands(t) {
+  const { page, wait, place, shelf, down, move, up, tap, drag, at, shapes, said, act } = t
+  await wait(600)
+  assert.deepEqual(await page.evaluate(() => window.sent), [], 'opening changes nothing')
+  assert.equal(await said(), 'Drag a boulder into the falls.')
+  assert.equal(await page.locator('.seat').count(), 0)
+
+  // The first boulder turns Rock spray on, and taking it out again on the way turns it off.
+  await page.evaluate(() => window.start('', { rockSpray: 0 }))
+  const ledge = await shelf(0), front = await place(0), spray = () => page.evaluate(() => window.studio.settings.rockSpray)
+  await down(ledge)
+  await move(ledge, front)
+  assert.equal(await spray(), 1)
+  assert.deepEqual((await shapes())[0], 'Round', 'the scene follows the hand')
+  await move(front, ledge)
+  assert.equal(await spray(), 0)
+  await up()
+  await wait(500)
+  assert.deepEqual(await page.evaluate(() => [window.studio.settings.rocks, window.studio.settings.rockSpray]), ['', 0])
+
+  await page.evaluate((s) => window.start(s), start)
+  await wait(300)
+  assert.deepEqual(await shapes(), four)
+  assert.equal(await said(), 'Four boulders')
+  await drag(await place(0), await place(1))
+  assert.deepEqual(await shapes(), ['Dome', 'Round', '·', '·', 'Tooth', '·', 'Block', '·'], 'neighbors trade')
+  await drag(await place(1), await place(0))
+  assert.deepEqual(await shapes(), four)
+  {
+    const a = await place(0), b = await place(1)
+    await down(a)
+    await move(a, b)
+    await move(b, a)
+    await up()
+    await wait(300)
+    assert.deepEqual(await shapes(), four, 'going back undoes it before letting go')
+  }
+  await drag(await shelf(3), await place(2))
+  assert.deepEqual(await shapes(), ['Round', 'Dome', 'Wedge', '·', 'Tooth', '·', 'Block', '·'])
+  assert.equal(await said(), 'Wedge, slate')
+  {
+    const a = await place(2), s = await shelf(2)
+    await down(a)
+    await move(a, s)
+    assert.equal(await said(), 'Let go to put it back')
+    await up()
+    await wait(700)
+    assert.deepEqual(await shapes(), four, 'dropped on the ledge it goes back, and nothing else has moved')
+    assert.equal(await said(), 'Four boulders')
+  }
+  {
+    const a = await place(6), b = await place(1), s = await shelf(1)
+    await down(a)
+    await move(a, b)
+    await move(b, s)
+    await up()
+    await wait(600)
+    assert.deepEqual(await shapes(), ['Round', 'Dome', '·', '·', 'Tooth', '·', '·', '·'], 'what it pushed aside on the way out is back too')
+  }
+  for (const i of [0, 1, 2, 3, 4]) await tap(await shelf(i))
+  assert.deepEqual(await shapes(), ['Round', 'Dome', 'Block', 'Tooth', 'Tooth', 'Dome', 'Round', 'Wedge'], 'taps fill the next best place')
+  await tap(await shelf(1))
+  assert.equal(await said(), 'No free place left')
+  assert.equal(await page.locator('.seat').count(), 8)
+  await drag(await shelf(2), await place(3))
+  assert.deepEqual(await shapes(), ['Round', 'Dome', 'Block', 'Block', 'Tooth', 'Dome', 'Round', 'Wedge'], 'on a full pile a new one takes the place')
+
+  await page.locator('[data-stone=Jade]').click()
+  await wait(300)
+  assert.equal((await at())[3], 'Jade Block 0')
+  assert.equal((await at())[0], 'Slate Round 0')
+  assert.equal(await said(), 'Block, jade')
+  const lit = () => page.evaluate(() => {
+    const row = window.studio.shadowRoot.querySelector('stone-chips'), r = row.getBoundingClientRect(), chip = row.shadowRoot.querySelector('[aria-checked=true]'), b = chip.getBoundingClientRect()
+    return [chip.title, b.left >= r.left - 1 && b.right <= r.right + 1]
   })
-  const meter = await scale(), whole = (440 - 14 - 30 - 8) / 5.8
-  assert.ok(meter > whole * 1.05 && meter < whole * 1.5 + .01, `the rocks fill the drawing: ${meter}`)
-  // Handles stand beside the picked rock, and its body takes the drag.
-  const body = await page.locator('rock-falls [data-rock="1"] .body').boundingBox()
-  for (const grip of ['size', 'tilt']) {
-    const b = await page.locator(`rock-falls [data-grip=${grip}] .knob`).boundingBox()
-    assert.ok(b.x >= body.x + body.width - 14 || b.x + b.width <= body.x + 14, `${grip} covers the rock`)
+  await tap(await place(0))
+  await wait(600)
+  assert.deepEqual(await lit(), ['Slate', true], 'the stone of the chosen one is in sight')
+  assert.equal((await at())[0], 'Slate Round 0', 'one tap chooses')
+  await tap(await place(0))
+  assert.equal((await at())[0], 'Slate Round 1', 'the next one turns')
+  await act('turn')
+  assert.equal((await at())[0], 'Slate Round 2')
+  await act('back')
+  assert.equal((await at())[0], '·')
+  assert.equal(await said(), 'Seven boulders')
+  await page.locator('[data-stone=Obsidian]').click()
+  await wait(400)
+  assert.ok((await at()).every((v) => v === '·' || v.startsWith('Obsidian')), 'with none chosen a stone goes on all')
+  const text = await page.evaluate(() => window.studio.settings.rocks)
+
+  // Another scene in the middle of a drag: the hand lets go, and the scene keeps its own pile.
+  const a = await place(1), b = await place(4)
+  await down(a)
+  await move(a, b)
+  await page.evaluate(() => window.start('2EA'))
+  await wait(100)
+  await up()
+  await wait(300)
+  assert.deepEqual(await shapes(), ['Wedge', '·', '·', '·', '·', '·', '·', '·'])
+  assert.deepEqual(await page.evaluate(() => window.sent), [])
+  await page.evaluate((s) => window.start(s), text)
+  await wait(300)
+  return text
+}
+
+async function cliffs(t) {
+  const { page, wait, act, said, phone, place, tap } = t
+  await page.getByRole('tab', { name: 'Cliffs' }).click()
+  await wait(500)
+  const slider = page.getByRole('slider', { name: 'Cliff height' })
+  await slider.focus()
+  await page.keyboard.press('ArrowRight')
+  const height = await page.evaluate(() => window.studio.settings.rockHeight)
+  assert.equal(await slider.getAttribute('aria-valuetext'), `${Number(height.toFixed(2))}×`)
+  await page.getByRole('button', { name: 'Edit value · Cliff height' }).click()
+  await page.getByLabel('Exact value · Cliff height').fill('1.6')
+  await page.keyboard.press('Enter')
+  assert.equal(await page.evaluate(() => window.studio.settings.rockHeight), 1.6)
+  await page.getByRole('slider', { name: 'White streaks' }).focus()
+  await wait(100)
+  if (!phone) assert.equal(await said(), 'Move white streaks with')
+  await page.getByRole('button', { name: 'LFO B · White streaks' }).click()
+  assert.deepEqual(await page.evaluate(() => window.routed), [{ key: 'efflorescence', bit: 2 }])
+  const seed = await page.evaluate(() => window.studio.settings.terrainSeed)
+  await act('cliffs')
+  assert.equal(await page.evaluate(() => window.studio.settings.terrainSeed), seed + 1)
+  await page.getByRole('button', { name: 'Edit value · Cliffs number' }).click()
+  await page.getByLabel('Exact value · Cliffs number').fill('9999')
+  await page.keyboard.press('Enter')
+  await act('cliffs')
+  assert.equal(await page.evaluate(() => window.studio.settings.terrainSeed), 0, 'after the last cliffs come the first')
+  await tap(await place(1))
+  assert.equal(await page.getByRole('tab', { name: 'Boulders' }).getAttribute('aria-selected'), 'true', 'a tap on a boulder leaves the cliffs')
+  await wait(500)
+}
+
+async function rest(t) {
+  const { page, wait, act, said } = t
+  const whole = await page.evaluate(() => { window.falls().letAlone(); return window.studio.settings.rocks })
+  await wait(100)
+  await act('clear')
+  assert.equal(await page.evaluate(() => window.studio.settings.rocks), '')
+  assert.equal(await said(), 'Drag a boulder into the falls.')
+  await act('undo')
+  await wait(400)
+  assert.equal(await page.evaluate(() => window.studio.settings.rocks), whole, 'Bring back returns the whole pile')
+  assert.equal(await page.locator('[data-act=undo]').count(), 0)
+  await act('clear')
+  await page.evaluate(() => { window.studio.settings = { ...window.studio.settings, lip: window.studio.settings.lip + .1 } })
+  await wait(100)
+  assert.equal(await page.locator('[data-act=undo]').count(), 0, 'it is not brought back into another scene')
+
+  await page.evaluate((s) => window.start(s, { rockSpray: 0 }), whole)
+  await wait(200)
+  assert.match(await said(), /Rock spray is off$/)
+  await act('spray')
+  assert.equal(await page.evaluate(() => window.studio.settings.rockSpray), 1)
+  await page.evaluate(() => { window.studio.settings = { ...window.studio.settings, riverEnabled: true } })
+  await wait(200)
+  assert.match(await page.locator('.why').innerText(), /Upstream river is on.*kept, but not shown\.$/s)
+  assert.equal(await page.locator('.seat, boulder-shelf, stone-chips').count(), 0)
+  await page.evaluate(() => { window.studio.settings = { ...window.studio.settings, riverEnabled: false } })
+  await wait(200)
+  assert.equal(await page.evaluate(() => window.studio.settings.rocks), whole)
+
+  // Everything to press is big enough for a finger, and nothing hangs over the edge.
+  const small = await page.evaluate(() => {
+    const found = [], box = window.studio.getBoundingClientRect()
+    const walk = (root) => {
+      for (const e of root.querySelectorAll('*')) {
+        if (e.shadowRoot) walk(e.shadowRoot)
+        if (!e.matches('button:not(.seat), input')) continue
+        const r = e.getBoundingClientRect()
+        if (r.height < 44 || r.width < 36 || (!e.closest('[role=radiogroup]') && r.right > box.right + 1)) found.push([e.ariaLabel || e.textContent.trim(), r.width, r.height])
+      }
+    }
+    walk(window.studio.shadowRoot)
+    return found
+  })
+  assert.deepEqual(small, [])
+}
+
+try {
+  {
+    const t = await open({ width: 1200, height: 900 }), { page, wait, place, down, move, up, shapes, at } = t
+    const text = await hands(t), rocks = () => page.evaluate(() => window.studio.settings.rocks)
+    const a = await place(1), b = await place(4)
+    await down(a)
+    await move(a, b)
+    assert.notEqual(await rocks(), text)
+    await page.keyboard.press('Escape')
+    await wait(400)
+    await up()
+    await wait(100)
+    assert.equal(await rocks(), text, 'Escape puts everything back')
+
+    // Every boulder is a button, and a key the window uses goes no further.
+    await page.evaluate(() => { window.leaked = []; window.addEventListener('keydown', (e) => window.leaked.push(e.key)) })
+    const focus = () => page.evaluate(() => window.falls().shadowRoot.activeElement?.ariaLabel)
+    await page.locator('boulder-shelf button').first().focus()
+    await page.keyboard.press('Shift+Tab')
+    await page.keyboard.press('Shift+Tab')
+    const who = await focus(), before = await shapes()
+    assert.match(who, /^\w+, obsidian, /)
+    await page.keyboard.press('ArrowLeft')
+    await wait(400)
+    const after = await shapes()
+    assert.notDeepEqual(after, before)
+    assert.deepEqual([...after].sort(), [...before].sort())
+    assert.equal((await focus()).split(',')[0], who.split(',')[0], 'the keyboard stays with the boulder')
+    await page.keyboard.press('r')
+    await wait(200)
+    assert.ok((await at()).some((v) => v.endsWith(' 1')))
+    await page.keyboard.press('Delete')
+    await wait(400)
+    assert.equal((await shapes()).filter((v) => v !== '·').length, before.filter((v) => v !== '·').length - 1)
+    assert.ok(await focus(), 'the keyboard goes on to the next one')
+    assert.deepEqual(await page.evaluate(() => window.leaked.filter((k) => !/Tab|Shift/.test(k))), [])
+    await page.locator('boulder-shelf button').nth(4).press('Enter')
+    await wait(400)
+    assert.equal((await shapes()).filter((v) => v !== '·').length, before.filter((v) => v !== '·').length)
+    await page.locator('stone-chips [tabindex="0"]').press('ArrowRight')
+    await wait(200)
+    assert.equal(await page.evaluate(() => window.studio.shadowRoot.querySelector('stone-chips').shadowRoot.activeElement.title), 'Glacial ice')
+
+    await cliffs(t)
+    await rest(t)
+    assert.equal(await page.evaluate(async () => { const found = await window.studio.reveal('strata'); return found && window.studio.shadowRoot.querySelector('cliff-sliders').shadowRoot.activeElement.ariaLabel }), 'Layers')
+    assert.ok(await page.evaluate(() => window.studio.reveal('terrainSeed')))
+    assert.ok(await page.evaluate(() => window.studio.reveal('rocks')))
+
+    // Closed and opened again, the drawing is made anew.
+    const drawn = () => page.evaluate(async () => {
+      await new Promise((r) => setTimeout(r, 900))
+      return !!window.falls().painter && !window.falls().failed
+    })
+    await page.evaluate(() => { window.main = document.querySelector('main'); window.studio.remove() })
+    await wait(200)
+    await page.evaluate(() => window.main.append(window.studio))
+    assert.ok(await drawn())
+    await page.evaluate(() => { window.studio.remove(); window.main.append(window.studio) })
+    assert.ok(await drawn(), 'moved within the page')
+    assert.deepEqual(t.errors, [])
+    await t.context.close()
   }
-  const last = (sent) => Object.assign({}, ...sent.filter(([type]) => type === 'rock-edit').map(([, patch]) => patch))
-  let sent = await drag('rock-falls [data-rock="1"] .body', meter, -meter / 2)
-  assert.deepEqual(Object.keys(last(sent)).sort(), ['x', 'y'])
-  near(last(sent).x, 1.5)
-  near(last(sent).y, 2.5)
-  const out = Math.sign((await middle('rock-falls [data-grip=size] .knob'))[0] - body.x - body.width / 2)
-  assert.ok(last(await drag('rock-falls [data-grip=size] .reach', 30 * out, 0)).size > .8, 'away from the rock is larger')
-  assert.ok(Math.abs(last(await drag('rock-falls [data-grip=tilt] .reach', 0, 60)).tilt) >= 15)
-  assert.deepEqual(last(await drag('rock-falls [data-rock="1"] .body', 3000, 3000)), { x: 2.6, y: 0 }, 'it stops at the end of its range')
-
-  // Pressing another rock picks it and moves it in one go.
-  sent = await drag('rock-falls [data-rock="0"]', 0, meter)
-  assert.deepEqual(sent[0], ['rock-pick', 0])
-  assert.deepEqual(sent.filter(([type]) => type === 'rock-add'), [])
-  // An empty stretch of the falls asks for a rock there. The cliffs do not.
-  const [left, top] = await page.locator('rock-falls').evaluate((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top] })
-  const spot = await page.locator('rock-falls').evaluate((e) => e.meters(e.getBoundingClientRect().left + 320, e.getBoundingClientRect().top + 340))
-  await page.mouse.click(left + 320, top + 340)
-  sent = await take()
-  assert.equal(sent[0][0], 'rock-add')
-  near(sent[0][1].x, spot.x, 1e-6)
-  near(sent[0][1].y, spot.y, .02)
-  await page.mouse.click(left + 12, top + 200)
-  assert.deepEqual(await take(), [])
-
-  const one = page.locator('rock-falls [data-rock="1"]')
-  for (const [key, patch] of [['ArrowLeft', { x: .45 }], ['Shift+ArrowUp', { y: 2.25 }], ['+', { size: .75 }], ['[', { tilt: -5 }]]) {
-    await one.press(key)
-    assert.deepEqual(await take(), [['rock-edit', patch]], key)
+  {
+    const t = await open({ width: 390, height: 844, phone: true }), { page, wait, touch, place, down, move } = t, text = await hands(t)
+    const a = await place(1)
+    await down(a)
+    await move(a, await place(4))
+    await touch('touchCancel')
+    await wait(400)
+    assert.equal(await page.evaluate(() => window.studio.settings.rocks), text, 'an interrupted touch puts everything back')
+    await cliffs(t)
+    await rest(t)
+    assert.deepEqual(t.errors, [])
+    await t.context.close()
   }
-  await one.press('Delete')
-  assert.deepEqual((await take()).map(([type]) => type), ['rock-remove'])
-  await page.locator('rock-falls').evaluate((e) => { e.still = true })
-  assert.deepEqual(await drag('rock-falls', 30, 30), [], 'a preview cannot be changed')
-
-  // The shelf: a tap picks, a drag carries, and the end of a drag is no tap.
-  await page.locator('[data-shape=Dome]').click()
-  assert.deepEqual(await take(), [['shape-pick', 'Dome']])
-  sent = await drag('[data-shape=Tile]', 40, -200)
-  assert.ok(sent.length > 2 && sent.every(([type, d]) => type === 'shape-drag' && d.shape === 'Tile'))
-  assert.equal(sent.at(-1)[1].stage, 'drop')
-  await page.locator('[data-material=Rubber]').click()
-  assert.deepEqual(await take(), [['material-pick', 'Rubber']])
-  assert.equal(await page.locator('[data-shape] rock-picture').count(), 8)
-  assert.ok(await page.locator('[data-shape=Dome] rock-picture canvas').evaluate((c) => c.getContext('2d').getImageData(88, 60, 1, 1).data[3] === 255))
-  await page.locator('rock-shelf').evaluate((e) => { e.full = true })
-  assert.deepEqual(await drag('[data-shape=Tile]', 40, -200), [], 'a full set takes no more')
-
-  await page.locator('rock-list .thumb').first().click()
-  await page.getByRole('button', { name: 'Copy' }).click()
-  await page.getByRole('button', { name: 'Remove' }).click()
-  assert.deepEqual((await take()).map(([type]) => type), ['rock-pick', 'rock-copy', 'rock-remove'])
-
-
-  // Rocks near one height come closer, but never past half again, and the
-  // view goes back when they spread out.
-  const show = (rocks) => page.locator('rock-falls').evaluate((e, rocks) => { e.rocks = rocks; return e.updateComplete }, rocks)
-  const one_ = { shape: 'Cobble', material: 'Slate', x: 0, y: 2, size: .6, tilt: 0 }
-  await show([one_])
-  near(await scale(), whole * 1.5, 1)
-  await show([{ ...one_, y: 5.6 }])
-  assert.ok(await page.locator('rock-falls .body').evaluate((e) => e.getBoundingClientRect().bottom - e.ownerSVGElement.getBoundingClientRect().top > 20), 'a rock on its way stays in view')
-  await show([one_, { ...one_, y: 0 }, { ...one_, y: 5.6 }])
-  near(await scale(), whole, 1)
-
-  const slider = page.getByRole('slider', { name: 'Height' })
-  assert.equal(await slider.getAttribute('aria-valuetext'), '2.00 m')
-  await slider.press('ArrowRight')
-  assert.deepEqual(await take(), [['slide', 2.05]])
-  assert.deepEqual(errors, [])
-  console.log('Boulder drawing, shelf, list and slider pass')
+  {
+    // Without motion the drawing rests, and every change is there at once.
+    const t = await open({ width: 1200, height: 900, calm: true }), { page, wait, drag, place, shapes } = t
+    await page.evaluate((s) => window.start(s), start)
+    await wait(1800)
+    const frames = await page.evaluate(async () => {
+      const { bench } = window.falls(), frame = bench.frame
+      let count = 0
+      bench.frame = function (...a) { count++; return frame.apply(this, a) }
+      await new Promise((r) => setTimeout(r, 500))
+      return count
+    })
+    assert.equal(frames, 0, 'nothing is drawn while nothing moves')
+    await drag(await place(0), await place(1))
+    assert.deepEqual(await shapes(), ['Dome', 'Round', '·', '·', 'Tooth', '·', 'Block', '·'])
+    await page.locator('[data-act=back]').click()
+    assert.deepEqual(await shapes(), ['Dome', '·', '·', '·', 'Tooth', '·', 'Block', '·'])
+    await page.setViewportSize({ width: 800, height: 390 })
+    await wait(300)
+    await rest(t)
+    assert.deepEqual(t.errors, [])
+    await t.context.close()
+  }
+  console.log('Boulder window passes with a mouse, a finger, the keyboard and without motion')
 } finally {
   await browser.close()
 }
