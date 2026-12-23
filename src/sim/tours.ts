@@ -1,5 +1,5 @@
 import { inOneBreath } from './in-one-breath'
-import { readShot, type ShotMove } from './shot'
+import { readShot, shots, type ShotMove } from './shot'
 import { readShape, transitionDuration } from './transition'
 import { electronica } from './electronica'
 import { environments } from './ambient-tour'
@@ -237,13 +237,57 @@ const programs: (Omit<Tour, 'cues'> & { cues: ProgramCue[] })[] = [
   {
     name: 'Night shift',
     loop: true,
+    // Turn from the sun until dusk fills the sky and stop on Shift Change's own camera, so the
+    // cut redraws the same building in ink. Later a red planet takes Earth's seat above the water,
+    // then swings out to its own place. Each exit starts on a bar of its scene. The last one
+    // closes the blinds and opens them on the sun.
     cues: [
-      cue('Four Stacks', 10, 'Cut'),
-      cue('Shift Change', 8, 'Wipe'),
-      cue('Trouble in Paradise', 7, 'Iris'),
-      cue('Dune Builder', 7, 'Fade'),
-      cue('Mode 13h', 8, 'Cut'),
-      cue('C Drive', 6, 'Wipe'),
+      {
+        ...cue('Four Stacks', 12.15, 'Cut'),
+        patch: {
+          path: 'Manual',
+          intro: 0,
+          frameRadius: 21,
+          frameYaw: 18,
+          framePitch: 2,
+          frameX: 0.67,
+          frameY: 6.28,
+          frameZ: -4.7,
+          fov: 63,
+          skyYaw: 155,
+        },
+        shot: { ...shots['Slow push'], push: 0, yaw: -32, tilt: -4, ease: 60, start: 4, finish: 94 },
+      },
+      {
+        ...cue('Shift Change', 8.89, 'Wipe', 1.11, 1.11),
+        patch: { intro: 0 },
+        shot: { ...shots['Slow push'], push: 33, yaw: -10, start: 12 },
+      },
+      // The wipe, the macaws and the camera all travel to the right, and the flock is back in time
+      // for the iris. Keep the scene's own distance: closer, the inked water flashes on a phone.
+      {
+        ...cue('Trouble in Paradise', 7.78, 'Iris', 1.25, 1.25),
+        patch: { intro: 0, frameX: -6 },
+        shot: { target: 'Veil', strength: 100, across: 0, push: 0, yaw: 0, tilt: 0, ease: 60, start: 0, finish: 100 },
+      },
+      {
+        ...cue('Dune Builder', 5, 'Fade', 1.25, 1.25),
+        patch: { intro: 0 },
+        shot: { ...shots['Pull back'], push: -22, yaw: 11, tilt: 12, ease: 60 },
+      },
+      {
+        ...cue('Mode 13h', 7.93, 'Cut'),
+        patch: { path: 'Manual', intro: 0 },
+        shot: { ...shots['Slow push'], push: 0, yaw: -18, ease: 60, finish: 90 },
+      },
+      {
+        ...cue('C Drive', 10.08, 'Wipe', 1.52, 1.52),
+        wipeAngle: -90,
+        wipeSlats: 8,
+        wipeEdge: 40,
+        patch: { path: 'Manual', intro: 0, frameRadius: 22, frameYaw: -22.7 },
+        shot: { ...shots['Slow push'], push: 24, yaw: 25, ease: 60, start: 8, finish: 92 },
+      },
     ],
   },
   {
