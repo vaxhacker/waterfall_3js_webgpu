@@ -1,5 +1,5 @@
 import { readTourPatch } from '../sim/config'
-import { isName, Lisp, read, show, UnknownName, words, type Value } from '../sim/lisp'
+import { isList, isName, Lisp, read, show, UnknownName, words, type Value } from '../sim/lisp'
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, preset, type Parameter, type Settings } from '../sim/settings'
 import { choices, isChoice, searchSettings, settingLabel } from './catalog'
@@ -23,6 +23,9 @@ export const lispName = (key: string) => key.replace(/([a-z\d])([A-Z])/g, '$1-$2
 const plain = (name: string) => name.replaceAll('-', '').toLowerCase()
 let named: ReadonlyMap<string, Field> | undefined
 const fields = () => named ??= new Map(Object.keys(preset(0)).filter(known).map((key) => [plain(key), key]))
+let spelled: readonly string[] | undefined
+/** Every name the prompt can finish, except the ones people made. */
+const fixedNames = () => spelled ??= [...Object.keys(commands), ...words, ...[...fields().values()].map(lispName)]
 export const fieldNamed = (name: string) => fields().get(plain(name))
 const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls, key)
 const reading = (key: Field, value: unknown) =>
@@ -60,7 +63,7 @@ const most = 12
 /** Settings, scenes and your own functions in one Lisp. Running a line changes
  * nothing by itself. It returns everything to do at once, or only a complaint. */
 export class SceneLisp {
-  private settings!: Settings
+  private settings: Settings = preset(0)
   private lines: Line[] = []
   private visit: number | undefined
   private patch: Partial<Settings> = {}
@@ -115,8 +118,9 @@ export class SceneLisp {
     return this.lisp.has(head.text) || rest.length ? [program] : program
   }
   private answer(form: Value | undefined, value: Value) {
-    const key = Array.isArray(form) && form.length === 1 && isName(form[0]) ? fieldNamed(form[0].text) : undefined
-    if (key && !this.lisp.functions.has((form as [{ text: string }])[0].text)) return reading(key, this.now(key))
+    const [head, ...args] = form && isList(form) ? form : []
+    const key = isName(head) && !args.length && !this.lisp.functions.has(head.text) ? fieldNamed(head.text) : undefined
+    if (key) return reading(key, this.now(key))
     return isName(value) ? value.text.toUpperCase() : show(value)
   }
   private complaint(error: unknown): Line[] {
@@ -240,9 +244,8 @@ export class SceneLisp {
     if (inQuotes) return { rest: '', hint: '' }
     if (typed && /[a-z]/.test(typed) && !typed.startsWith(':') && /(?:^\s*|\(\s*|')[^\s()'"]+$/.test(text)) {
       if (this.lisp.has(typed)) return { rest: '', hint: '' }
-      const names = [...this.lisp.functions.keys(), ...Object.keys(commands), ...words, ...[...fields().values()].map(lispName)]
       let best: string | undefined
-      for (const name of names) if (name.startsWith(typed) && (!best || name.length < best.length)) best = name
+      for (const names of [this.lisp.functions.keys(), fixedNames()]) for (const name of names) if (name.startsWith(typed) && (!best || name.length < best.length)) best = name
       return { rest: best?.slice(typed.length) ?? '', hint: '' }
     }
     const key = fieldNamed(/(?:^\s*|\(\s*)([a-z][^\s()'"]*)\s+$/i.exec(text)?.[1] ?? '')
