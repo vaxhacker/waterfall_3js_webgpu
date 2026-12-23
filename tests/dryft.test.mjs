@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       export { macros, makeTarget } from './src/sim/macros'
       export { ChamberAir, mistClimb, mistTravel } from './src/ui/dryft-air'
       export { grains, mote } from './src/ui/particle-motion'
+      export { within } from './src/ui/particle-chamber'
       export { readGuides } from './src/ui/dryft-guides'
       export { desk, findView, parts } from './src/ui/dryft-desk'
       export { inPicture, fitCrop, pictureAspect, wholeScene } from './src/sim/scene-crop'
@@ -445,6 +446,26 @@ test('chamber grains fade out before they cross to the other side', () => {
   for (const id of ['ash', 'pollen']) for (let i = 0; i < 60; i++) for (let t = 0; t < 12; t += .05) {
     const a = m.mote(id, i, s, t, air), b = m.mote(id, i, s, t + .05, air)
     if (Math.abs(a.x - b.x) > 6) assert.ok(a.glow < .35 && b.glow < .35, `${id} ${i} jumps at ${a.glow}, ${b.glow}`)
+  }
+  // In the glass at desktop and phone size they fall and go with the wind.
+  // They leave at one wall and come in at the other, never in the middle.
+  const { camera } = new m.CameraRig()
+  for (const [width, height] of [[1075, 270], [360, 390]]) {
+    const room = Math.max(6.4, 11.5 * height / width)
+    Object.assign(camera, { fov: 20, aspect: width / height })
+    camera.position.set(-1, room / 2 + .8, 4 + room / 2 / Math.tan(Math.PI / 18))
+    camera.lookAt(-1, room / 2 - 1.3, 1)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    for (const id of ['ash', 'pollen']) for (let i = 0; i < 200; i++) for (const t of [2, 9, 31]) {
+      const [a, b] = [t, t + .05].map(at => m.mote(id, i, { ...s, wind: 1 }, at, air)), radius = 5
+      if (a.glow < .01 || b.glow < .01 || Math.abs(a.x - b.x) > 6) continue
+      const [from, to] = [a, b].map(p => m.inPicture(camera, p.x, p.y, p.z))
+      for (const [axis, length] of [['x', width], ['y', height]]) {
+        const before = m.within(id, from[axis] * length, length, radius), after = m.within(id, to[axis] * length, length, radius)
+        assert.ok(after >= before || (before > length - radius && after < radius), `${id} ${i} goes from ${before} to ${after} of ${length} along ${axis}`)
+      }
+    }
   }
 })
 

@@ -26,9 +26,12 @@ function puff(hue: string, softness = 1) {
   return canvas
 }
 
-/** Nothing leaves the vessel. What would cross a wall turns back from it. */
-export function within(value: number, low: number, high: number) {
-  const span = high - low, at = ((value - low) % (2 * span) + 2 * span) % (2 * span)
+/** Nothing leaves the vessel. What would cross a wall turns back from it.
+ * Falling ash and pollen pass out of sight there, by their own radius, and come
+ * in at the opposite wall. Turned back, they would rise. */
+export function within(id: Family, value: number, length: number, radius: number) {
+  const falling = id === 'ash' || id === 'pollen', low = falling ? -radius : 14, span = length - 2 * low
+  const lap = falling ? span : 2 * span, at = ((value - low) % lap + lap) % lap
   return low + (at > span ? 2 * span - at : at)
 }
 
@@ -70,7 +73,7 @@ export class ParticleChamber extends LitElement {
     c.setTransform(scale, 0, 0, scale, 0, 0)
     c.clearRect(0, 0, width, height)
     const unit = Math.abs((inPicture(camera, 1, 1, 0)?.x ?? 0) - (inPicture(camera, 0, 1, 0)?.x ?? 0)) * width
-    const edge = 14, { falls } = air.sources
+    const { falls } = air.sources
     for (const { id, amount, hue } of desk) {
       // A layer whose source is off has nothing here. Doused embers cool first.
       if (id === 'mist' ? !falls : (id === 'embers' || id === 'fireAsh') && !s.fire) continue
@@ -80,22 +83,22 @@ export class ParticleChamber extends LitElement {
       for (let i = 0; i < shown; i++) {
         const m = mote(id, i, s, t, air), at = inPicture(camera, m.x, m.y, m.z), near = inPicture(camera, m.x + 1, m.y, m.z)
         if (!at || !near || m.glow < .01) continue
-        const x = within(at.x * width, edge, width - edge), y = within(at.y * height, edge, height - edge)
         const px = Math.min(3 * unit, Math.abs(near.x - at.x) * width), alpha = m.glow * dim * (soft ? .34 : id === 'glitter' ? .7 : 1)
+        const w = Math.max(1.1, enlarged * m.wide * px), h = Math.max(.9, enlarged * m.tall * px)
+        const halo = Math.min(34, w * (id === 'flies' ? 2.6 : id === 'glitter' ? 1.9 : 3.4) * (m.bloom ?? 1)), radius = id === 'ash' ? w : halo
+        const x = within(id, at.x * width, width, radius), y = within(id, at.y * height, height, radius)
         c.globalAlpha = sat(alpha)
         if (soft) {
           const w = Math.max(12, 2 * m.wide * px), h = Math.max(10, 2 * m.tall * px)
           c.drawImage(puff(hue, m.soft), x - w / 2, y - h / 2, w, h)
           continue
         }
-        const w = Math.max(1.1, enlarged * m.wide * px), h = Math.max(.9, enlarged * m.tall * px)
         if (id === 'ash' || id === 'fireAsh') {
           c.beginPath()
           c.ellipse(x, y, w, h, m.spin, 0, turn)
           c.fill()
           continue
         }
-        const halo = Math.min(34, w * (id === 'flies' ? 2.6 : id === 'glitter' ? 1.9 : 3.4) * (m.bloom ?? 1))
         c.drawImage(puff(m.tint ?? hue), x - halo, y - halo, 2 * halo, 2 * halo)
         const from = m.tail && inPicture(camera, m.tail.x, m.tail.y, m.tail.z)
         if (from) {
