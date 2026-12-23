@@ -17,19 +17,23 @@ const base = { ...m.wf2080.defaults, audioWf2080: 100, audioRoot: 110 }
 const compute = new Function(`return ${m.computeWave.toString()}`)()
 const waves = m.waveNames.map((_, i) => compute(i, m.loopRate))
 
-/** The audio thread of one context. */
+/** The audio thread of one context. Its names are plain variables, as they are
+ * in a browser: looking them up in an object makes every block cost 2.7 times
+ * as much. */
 function thread() {
-  let Module
-  const scope = {
-    sampleRate: rate, currentTime: 0, registerProcessor: (_, made) => { Module = made },
-    AudioWorkletProcessor: class { port = { onmessage() {} } },
+  let Module, now = 0
+  const tell = new Function('sampleRate', 'registerProcessor', 'AudioWorkletProcessor',
+    `let currentTime = 0; ${m.wfSource()}; return time => { currentTime = time }`)(
+    rate, (_, made) => { Module = made }, class { port = { onmessage() {} } })
+  const tick = () => {
+    now += 128 / rate
+    tell(now)
+    return now
   }
-  const run = new Function('scope', `with (scope) { ${m.wfSource()} }`)
-  run(scope)
-  return { scope, Module }
+  return { Module, tick }
 }
 function processor(order = waves.keys()) {
-  const { scope, Module } = thread()
+  const { tick, Module } = thread()
   const node = new Module({ processorOptions: { sourceRate: m.loopRate } })
   let spent = 0
   const send = data => node.port.onmessage({ data })
@@ -50,7 +54,7 @@ function processor(order = waves.keys()) {
       const { user } = process.cpuUsage()
       for (let i = 0; i < l.length; i += 128) {
         node.process([], [[l.subarray(i, i + 128), r.subarray(i, i + 128)]])
-        scope.currentTime += 128 / rate
+        tick()
       }
       spent += (process.cpuUsage().user - user) / 1000
       return { l, r }
@@ -60,9 +64,9 @@ function processor(order = waves.keys()) {
 /** One audio context without a browser. Its decks build the voice as the app
  * does, and `play` runs whatever they connected. */
 function context() {
-  const { scope, Module } = thread(), live = new Set(), asked = []
+  const { tick, Module } = thread(), live = new Set(), asked = []
   const ctx = { currentTime: 0, state: 'running', audioWorklet: { addModule: async () => {} }, Module, live }
-  let workers = 0
+  let workers = 0, worker
   globalThis.AudioWorkletNode = class {
     constructor(ctx, _, options) {
       this.processor = new ctx.Module(options)
@@ -72,7 +76,10 @@ function context() {
     disconnect() { live.delete(this.processor) }
   }
   globalThis.Worker = class {
-    constructor() { workers++ }
+    constructor() {
+      workers++
+      worker = this
+    }
     postMessage(wave) {
       asked.push(wave)
       setTimeout(() => this.onmessage?.({ data: { wave, zones: waves[wave] } }))
@@ -81,7 +88,7 @@ function context() {
   }
   const gain = () => ({ gain: {}, connect() {}, disconnect() {} })
   return {
-    live, asked, workers: () => workers,
+    live, asked, workers: () => workers, breakWorker: () => worker.onerror(),
     deck: clock => m.createWf2080({ ctx, gain, set() {} }, undefined, clock),
     play(seconds) {
       const size = Math.round(seconds * rate / 128) * 128, sum = new Float32Array(size), l = new Float32Array(128), r = new Float32Array(128)
@@ -90,7 +97,7 @@ function context() {
           each.process([], [[l, r]])
           for (let k = 0; k < 128; k++) sum[i + k] += l[k]
         }
-        ctx.currentTime = scope.currentTime += 128 / rate
+        ctx.currentTime = tick()
       }
       return sum
     },
@@ -137,21 +144,24 @@ test('Strings are heard within half a second, and changing sounds never clicks o
 })
 
 test('a sound that is let go never swells', () => {
-  const steady = sound => {
+  const take = (from, to) => {
     const p = processor()
-    p.set({ ...base, audioWf2080Sound: sound })
-    return { p, level: rms(p.play(8).l.subarray(4 * rate)) }
-  }
-  const levels = [0, 1, 2].map(sound => steady(sound).level)
-  for (const from of [0, 1, 2]) for (const to of [0, 1, 2, 'rest']) {
-    if (from === to) continue
-    const { p } = steady(from), usual = Math.max(levels[from], levels[to] ?? 0)
+    p.set({ ...base, audioWf2080Sound: from })
+    p.play(8)
     if (to === 'rest') p.send(to)
     else p.set({ ...base, audioWf2080Sound: to })
-    const { l } = p.play(0.5)
-    for (let i = 0; i + 2400 <= l.length; i += 2400) {
-      const db = 20 * Math.log10(rms(l.subarray(i, i + 2400)) / usual)
-      assert.ok(db < 2, `${from} to ${to}: ${db.toFixed(1)} dB after ${i / 48} ms`)
+    return p.play(0.1).l
+  }
+  // Against the same take with no change. The new sound has hardly begun.
+  for (const from of [0, 1, 2]) {
+    const still = take(from, from)
+    for (const to of [0, 1, 2, 'rest']) {
+      if (from === to) continue
+      const changed = take(from, to)
+      for (const i of [0, 2400]) {
+        const db = 20 * Math.log10(rms(changed.subarray(i, i + 2400)) / rms(still.subarray(i, i + 2400)))
+        assert.ok(db < 0.5, `${from} to ${to}: ${db.toFixed(1)} dB after ${i / 48} ms`)
+      }
     }
   }
 })
@@ -227,6 +237,50 @@ test('Root bends the notes that sound and never piles them up', async () => {
   assert.ok(thrown.most <= 100, `${thrown.most} voices`)
 })
 
+test('a leap of Root and a change of register start new notes, and no old one slides', async () => {
+  // Hertz before and after, and the notes that sound a moment later. Less than
+  // a semitone just bends the 16 that are there.
+  for (const [from, to, count] of [[98, 147, 32], [147, 98, 32], [92, 91, 32], [183, 184, 32], [110, 116, 16]]) {
+    const run = async root => {
+      const c = context(), deck = c.deck()
+      deck.update({ ...base, audioRoot: from })
+      await deck.ready
+      c.play(4)
+      deck.update({ ...base, audioRoot: root })
+      return { out: c.play(0.03), voices: c.voices() }
+    }
+    const still = await run(from), moved = await run(to)
+    assert.equal(moved.voices, count, `${from} to ${to} Hz`)
+    if (count === 16) continue
+    // The old notes fall by 3 dB in this time and stay where they are.
+    const change = rms(moved.out.map((v, i) => v - still.out[i])) / rms(still.out)
+    assert.ok(change < 0.5, `${from} to ${to} Hz changes ${change.toFixed(2)} of the sound at once`)
+  }
+  // A quick hand leaps with every frame, over two octaves in 0.2 seconds.
+  const c = context(), deck = c.deck(), counts = []
+  deck.update({ ...base, audioRoot: 55 })
+  await deck.ready
+  c.play(4)
+  for (let frame = 1; frame <= 60; frame++) {
+    deck.update({ ...base, audioRoot: Math.round(55 * 4 ** Math.min(1, frame / 12)) })
+    c.play(1 / 60)
+    counts.push(c.voices())
+  }
+  assert.ok(Math.max(...counts) <= 48, `${Math.max(...counts)} voices`)
+})
+
+test('a failed worker ends the processor as well', async () => {
+  const c = context(), deck = c.deck()
+  deck.update(base)
+  while (!c.workers()) await undefined
+  const [processor] = c.live
+  assert.equal(processor.process([], [[new Float32Array(128), new Float32Array(128)]]), true)
+  c.breakWorker()
+  assert.equal(deck.read().state, 'unavailable')
+  assert.equal(c.live.size, 0)
+  assert.equal(processor.process([], [[new Float32Array(128), new Float32Array(128)]]), false)
+})
+
 test('a scene change finds the loops ready', async () => {
   for (const sound of [0, 1, 2]) {
     const c = context(), s = { ...base, audioWf2080Sound: sound }, first = c.deck()
@@ -265,10 +319,20 @@ test('a stream of sound changes costs little, never clicks and ends on the last 
     const before = p.spent()
     return { out: work(), ms: p.spent() - before }
   }
+  // Other work on the machine only ever adds time. So the best of a few takes
+  // counts, and a slow take gets another chance.
+  const best = (work, enough) => {
+    let least = work()
+    for (let i = 1; i < 5 && (i < 2 || !enough(least)); i++) {
+      const next = work()
+      if (next.ms < least.ms) least = next
+    }
+    return least
+  }
   const strings = { ...base, audioWf2080Sound: 1 }
   p.set(strings)
   p.play(4)
-  const steady = cost(() => p.play(5)), limit = 3 * bend(steady.out.l), usual = rms(steady.out.l)
+  const hold = () => cost(() => p.play(5)), steady = best(hold, () => false), limit = 3 * bend(steady.out.l), usual = rms(steady.out.l)
   // 120 a second, as a wheel or the fastest LFO can send them.
   const pour = () => cost(() => {
     let worst = 0
@@ -278,16 +342,13 @@ test('a stream of sound changes costs little, never clicks and ends on the last 
       worst = Math.max(worst, bend(l), bend(r))
       assert.ok(p.decks() <= 3, `${p.decks()} decks`)
     }
-    return worst
+    assert.ok(worst < limit, `click ${worst} over ${limit}`)
   })
-  // The better of two, as other work on the machine only ever adds.
-  const flood = pour()
-  flood.ms = Math.min(flood.ms, pour().ms)
-  assert.ok(flood.out < limit, `click ${flood.out} over ${limit}`)
+  const flood = best(pour, ({ ms }) => ms < 2 * steady.ms)
   assert.ok(flood.ms < 2 * steady.ms, `flood ${flood.ms}, steady ${steady.ms}`)
   p.set(strings)
   p.play(1)
-  const after = cost(() => p.play(5))
+  const after = best(hold, ({ ms }) => ms < 1.5 * steady.ms)
   assert.ok(after.ms < 1.5 * steady.ms, `after ${after.ms}, steady ${steady.ms}`)
   assert.equal(p.decks(), 1)
   assert.ok(Math.abs(rms(after.out.l) / usual - 1) < 0.35, 'back to Strings')
