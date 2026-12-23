@@ -32,6 +32,7 @@ const elements = {
   lfo: literal`lfo-rack`,
   encascada: literal`encascada-book`,
   achievements: literal`achievements-browser`,
+  events: literal`event-viewer`,
   ditto: literal`ditto-editor`,
   onair: literal`on-air`,
   orbita: literal`clock-studio`,
@@ -245,6 +246,7 @@ export class InstrumentView extends AudioPanel {
       ))
     }
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
+    if (this.app === 'events') return html`<event-viewer ?preview=${!this.standalone}></event-viewer>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}

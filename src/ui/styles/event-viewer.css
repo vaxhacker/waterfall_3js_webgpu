@@ -1,0 +1,126 @@
+/* The table and the selected event scroll on their own inside a fixed frame. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 100%;
+  padding: 8px;
+  container-type: inline-size;
+  --error: var(--desk-text, #ff9d94);
+  --warning: var(--desk-text, #ffd27a);
+  --information: var(--ui-muted);
+}
+header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+search-field {
+  flex: 1;
+}
+.levels {
+  display: flex;
+  gap: 2px;
+}
+.levels button {
+  gap: 5px;
+  min-width: 46px;
+  height: 34px;
+  padding-inline: 8px;
+  font-size: var(--ui-label);
+  font-variant-numeric: tabular-nums;
+}
+.levels [aria-pressed='true'] {
+  color: inherit;
+}
+.levels [aria-pressed='false'] {
+  opacity: 0.45;
+}
+select {
+  height: 34px;
+  max-width: 130px;
+  padding-inline: 8px;
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  font-size: var(--ui-label);
+}
+.clear {
+  height: 34px;
+  padding-inline: 11px;
+  border: var(--ui-stroke);
+  font-size: var(--ui-label);
+}
+[data-level='Error'],
+row-table::part(Error) {
+  color: var(--error);
+}
+[data-level='Warning'],
+row-table::part(Warning) {
+  color: var(--warning);
+}
+[data-level='Information'],
+row-table::part(Information) {
+  color: var(--information);
+}
+row-table::part(time),
+row-table::part(source) {
+  color: var(--ui-muted);
+}
+.table {
+  flex: 1;
+  min-height: 0;
+  border-top: var(--ui-stroke);
+}
+p {
+  margin: 12px;
+  color: var(--ui-muted);
+  font-size: var(--ui-label);
+}
+article {
+  flex: none;
+  overflow: auto;
+  max-height: 45%;
+  padding: 10px 4px 4px;
+  border-top: var(--ui-stroke);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
+}
+article header {
+  align-items: flex-start;
+}
+h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+article p {
+  margin: 4px 0 0;
+  font-size: var(--ui-detail);
+}
+pre {
+  margin: 10px 0 0;
+  font: var(--ui-detail) / 1.5 ui-monospace, 'Cascadia Mono', Menlo, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+/* On a phone the search takes a row of its own. */
+@container (width < 560px) {
+  :host > header,
+  header:first-of-type {
+    flex-wrap: wrap;
+  }
+  search-field {
+    flex: 1 0 100%;
+    order: 1;
+  }
+  select {
+    flex: 1;
+  }
+}

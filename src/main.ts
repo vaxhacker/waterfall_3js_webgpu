@@ -1,3 +1,4 @@
+import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
@@ -46,6 +47,8 @@ import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes } from './ui/loaded-scenes'
+import { eventLog, type Level } from './sim/event-log'
+import { EventWatch } from './ui/event-watch'
 import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
@@ -251,7 +254,7 @@ export class CascadeLab extends LitElement {
         try {
           this.restoreSession(state)
         } catch {
-          this.hint('This scene could not be restored')
+          this.hint('This scene could not be restored', 'Warning')
           return false
         }
         this.hint('Back to what you had')
@@ -321,6 +324,13 @@ export class CascadeLab extends LitElement {
   /** The mix that a performance score set aside. */
   private scoredMix: Crossfader | undefined
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
+  private readonly events = new EventWatch(this, () => {
+    const { lab } = this
+    return {
+      ready: lab.ready, adapter: lab.adapterLabel, scene: presets[lab.crossfader?.active.index ?? this.index]?.name, tour: this.tour?.tour.name,
+      mix: !!lab.crossfader, sound: lab.audio.state, fit: lab.fit?.level, stream: this.broadcast.state,
+    }
+  })
   private colorOpen = false
   private timelineOpen = false
   private colorPicking: ColorPick | 'dye' | { pigment: Pigment } | {lens: 'focus'|'macro'} | undefined
@@ -535,7 +545,7 @@ export class CascadeLab extends LitElement {
     this.menu(null)
     this.updateLayout()
     this.canvas.focus({ preventScroll: true })
-    if (!presenting) this.hint(tour.name)
+    if (!presenting) this.hint(tour.name, null)
   }
   private exitPresentation = () => {
     this.presenting = false
@@ -688,7 +698,7 @@ export class CascadeLab extends LitElement {
         // replacement. Only use its preset once the snapshot has validated.
         this.loadedScenes.usePresetIfMissing(original, lab.index, lab.settings)
       } catch {
-        this.hint('The original scene could not be restored. Your mix is still open.')
+        this.hint('The original scene could not be restored. Your mix is still open.', 'Warning')
         return
       }
     } else {
@@ -975,7 +985,7 @@ export class CascadeLab extends LitElement {
       if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
       else this.applyShared(json)
     } catch {
-      if (location.hash === hash) this.hint('This link is invalid or out of date.')
+      if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning')
     }
   }
   private session = () => JSON.stringify({ ...this.snapshot(), loaded: undefined })
@@ -1034,7 +1044,7 @@ export class CascadeLab extends LitElement {
       } catch {
         // An unavailable cue must not discard the restored scene in favour
         // of a stale URL.
-        this.hint('Updated · Scene restored. The previous tour is unavailable.')
+        this.hint('Updated · Scene restored. The previous tour is unavailable.', 'Warning')
         return
       }
     }
@@ -1070,12 +1080,12 @@ export class CascadeLab extends LitElement {
         resumed = true
       }
     } catch {
-      this.hint('Updated · Unable to restore the previous scene')
+      this.hint('Updated · Unable to restore the previous scene', 'Warning')
     }
     this.lab.onDrawn = this.broadcast.drawScene
     this.broadcast.refresh = () => this.lab.invalidate()
     this.broadcast.drawHidden = this.lab.drawHidden
-    this.broadcast.addEventListener('failed', (e) => this.hint('ON AIR · ' + (e as CustomEvent<string>).detail))
+    this.broadcast.addEventListener('failed', (e) => this.hint('ON AIR · ' + (e as CustomEvent<string>).detail, 'Warning'))
     // Viewers cannot see the library, so the falls keep running behind it.
     this.lab.obscured = () => this.replay.reviewing ||
       !this.broadcast.showingScene && (this.popup === 'presets' || this.popup === 'tours')
@@ -1151,6 +1161,7 @@ export class CascadeLab extends LitElement {
       this.requestUpdate()
     }
     this.lab.onLoading = (step, label) => {
+      this.events.starting(label)
       if (launch) {
         launch.step = step
         launch.label = label
@@ -1162,6 +1173,7 @@ export class CascadeLab extends LitElement {
     this.lab.onNotice = (message) => this.hint(message)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
     this.lab.onError = (message) => {
+      this.events.failed(message)
       console.error(message)
       this.error = message
       this.stopLoupe()
@@ -1197,7 +1209,9 @@ export class CascadeLab extends LitElement {
     window.removeEventListener('resize', this.updateLayout)
     document.removeEventListener('fullscreenchange', this.updateLayout)
   }
-  private hint(message: string) {
+  /** A line over the picture for a moment. The log keeps it, unless its level is null. */
+  private hint(message: string, level: Level | null = 'Information') {
+    if (level) eventLog.add(level, 'Message', message)
     this.message = message
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
@@ -1765,7 +1779,7 @@ export class CascadeLab extends LitElement {
     if (gesture === 'tap' || this.lab.live.pourLocked || (tool === 'Drop' && this.lab.live.ball === 'Stick')) {
       this.message = ''
       this.requestUpdate()
-    } else this.hint(hints[tool])
+    } else this.hint(hints[tool], null)
   }
   private hearthAction(event: CustomEvent<'douse' | 'relight'>) {
     const { sim, live } = this.lab
@@ -1800,7 +1814,7 @@ export class CascadeLab extends LitElement {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await this.requestFullscreen()
     } catch {
-      this.hint('Fullscreen is unavailable in this browser.')
+      this.hint('Fullscreen is unavailable in this browser.', 'Warning')
     }
   }
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
@@ -1831,7 +1845,7 @@ export class CascadeLab extends LitElement {
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
     } catch {
-      this.hint('Audio is unavailable in this browser.')
+      this.hint('Audio is unavailable in this browser.', 'Warning')
     }
   }
   private key = (e: KeyboardEvent) => {
@@ -2444,7 +2458,7 @@ export class CascadeLab extends LitElement {
       ${this.magnifying && !this.hiddenUI ? html`<scene-loupe .options=${this.loupeSettings}
         .watchVideo=${lab.watchVideo} .editing=${!!this.popup} .windows=${this.apps} .obstacles=${this.loupeObstacles}
         @loupe-change=${this.changeLoupe}
-        @loupe-error=${() => { this.stopLoupe(); this.hint('Magnifying glass unavailable on this display') }}
+        @loupe-error=${() => { this.stopLoupe(); this.hint('Magnifying glass unavailable on this display', 'Warning') }}
       ></scene-loupe>` : nothing}
       ${this.probing && !this.hiddenUI ? html`<scene-probe
         ?sampling=${!!this.colorPicking} ?dosing=${this.colorPicking === 'dye' || (typeof this.colorPicking === 'object' && 'pigment' in this.colorPicking)}
