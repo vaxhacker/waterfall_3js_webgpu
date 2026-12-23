@@ -401,6 +401,7 @@ try {
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)
+  await (await import('./boulder-device.mjs')).checkBoulder(browser)
   const { checkBrassGauge, checkDryft } = await import('./dryft-device.mjs')
   await checkBrassGauge(page)
   await checkDryft(page)
@@ -913,6 +914,16 @@ try {
             }
           }
         }
+      }
+      if (app === 'boulder') {
+        // The scene inspected here has a river, where no boulder can stand.
+        view.settings = { ...inspector.settings, riverEnabled: false }
+        await view.updateComplete
+        const studio = view.shadowRoot.querySelector('boulder-studio')
+        await studio.updateComplete
+        const shelf = studio.shadowRoot.querySelector('boulder-shelf')
+        await shelf.updateComplete
+        capture(shelf.shadowRoot.querySelector('[data-setting]'), 'rocks')
       }
       if (app === 'ripplez') {
         const { shadowRoot } = view.shadowRoot.querySelector('ripplez-studio')

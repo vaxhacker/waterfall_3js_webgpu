@@ -15,7 +15,6 @@ import {
   draftFrame,
   initialClock,
   lfoDials,
-  takenFrom,
   type ChainLane,
   type Channel,
   type LfoClock,
@@ -244,7 +243,6 @@ export function carryFeedback(surface: Settings, frame: Settings) {
   return frame
 }
 function sample(base: Settings, t: number, keys: Parameter[], input: ChainSignal = 0, out = copySettings(base)) {
-  takenFrom(base, out)
   const plan = keys.some(isMacro) ? routesFor(base, keys) : undefined
   const feedback = keys.filter((key) => internal.has(key))
   // Evaluate each stage from its own control sample. Master assignments

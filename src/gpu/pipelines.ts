@@ -64,6 +64,8 @@ import millShader from './mill.wgsl'
 import scene from './scene.wgsl'
 import falls from './falls.wgsl'
 import rockSprayShader from './rock-spray.wgsl'
+import rockWaterShader from './rock-water.wgsl'
+import placedStoneShader from './placed-stone.wgsl'
 import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
@@ -169,10 +171,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const shader = (label: string, ...files: string[]) =>
     new ShaderSource(device, label, common, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
-  const env = shader(
-      'Landscape',
+  const landscape = [
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, scene, treeRootShader, shiftShader,
-    ),
+    ],
+    env = shader('Landscape', ...landscape),
     cascade = [
       airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
     ],
@@ -182,6 +184,25 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   function struckDrops() {
     struck ??= shader('Rock spray', ...cascade, rockSprayShader)
     return struck
+  }
+  let parted: ShaderSource | undefined
+  function partedDrops() {
+    parted ??= shader('Falls on a placed rock', ...cascade, rockSprayShader, 'const ROCK_STANDS=true;\n')
+    return parted
+  }
+  // The banks take their stone from the scene. A placed rock brings its own.
+  let placed: ShaderSource | undefined
+  function placedStones() {
+    placed ??= shader('Placed rocks', 'var<private> stoneBed:f32=0.;\n',
+      ...landscape.map((part) => part.replaceAll('g.scene.x', 'stoneBed').replaceAll('g.carpet.x', 'stoneMoss')
+        .replace('@fragment fn scanFS(', 'fn stoneLook(')
+        .replaceAll('var film=0.;', 'if(stoneDye.w>0.){albedo=stoneDye.rgb*(.7+.6*broad);rough=stoneDye.w;}var film=0.;')), placedStoneShader)
+    return placed
+  }
+  let wet: ShaderSource | undefined
+  function wetRock() {
+    wet ??= shader('Water over the placed rock', ...landscape, rockSprayShader, rockWaterShader)
+    return wet
   }
   let forge: ShaderSource | undefined
   function forgeModule() {
@@ -420,7 +441,20 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
     struckGlisten: () =>
       descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    partedCurtain: () =>
+      descriptor(partedDrops(), 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
+    partedGlisten: () =>
+      descriptor(partedDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    // The placed rocks, the water over them and the water that leaves them.
+    placedStone: () => descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write' }),
+    floodPlacedStone: () =>
+      descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write', flooding: true }),
+    rockSheet: () => descriptor(wetRock(), 'rockSheetVS', 'rockSheetFS', { depth: 'read', transparent: true }),
+    rockWater: () =>
+      descriptor(wetRock(), 'rockWaterVS', 'rockWaterFS', { scanned: true, transparent: true, depth: 'read' }),
+    rockSplash: () => descriptor(wetRock(), 'rockSplashVS', 'rockSplashFS', { depth: 'read', transparent: true }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -489,9 +523,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('leafEdges')
     },
     /** Every pass that draws wet rock, compiled without holding up a frame. */
-    async warmFlood(built: boolean, shaped?: boolean) {
+    async warmFlood(built: boolean, stones: boolean, shaped?: boolean) {
       if (!device.createRenderPipelineAsync) return
-      for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : [])] as const)
+      for (const key of ['floodRocks', 'floodScanned', ...(built ? ['floodBuilt'] as const : []),
+        ...(stones ? ['floodPlacedStone'] as const : [])] as const)
         warm(key, effects[key], shaped)
       await variants.settled()
     },
@@ -595,11 +630,35 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get glisten() {
       return effect('glisten')
     },
+    get placedStone() {
+      return effect('placedStone')
+    },
+    get floodPlacedStone() {
+      return effect('floodPlacedStone')
+    },
+    get partedSpray() {
+      return effect('partedSpray')
+    },
+    get rockSheet() {
+      return effect('rockSheet')
+    },
+    get rockSplash() {
+      return effect('rockSplash')
+    },
+    get rockWater() {
+      return effect('rockWater')
+    },
     get struckCurtain() {
       return effect('struckCurtain')
     },
     get struckGlisten() {
       return effect('struckGlisten')
+    },
+    get partedCurtain() {
+      return effect('partedCurtain')
+    },
+    get partedGlisten() {
+      return effect('partedGlisten')
     },
     get struckSpray() {
       return effect('struckSpray')

@@ -24,7 +24,7 @@ const STRIDE = 256
 // reconstructs each substep's flight phase relative to the same clock.
 const metalOffset = MAX_STEPS * STRIDE
 const metalBytes = 32
-const topologyBytes = 16
+const topologyBytes = 16 + 128 // the world, then eight strikes
 const sharedBytes = metalBytes + topologyBytes
 const STEP_FLOATS = 64 // Sixteen vec4s in waves.wgsl
 // A resolution change or a second stage needs fresh wave storage, but the
@@ -107,7 +107,7 @@ export class WaveGrid {
     this.active = 0
     cmd.copyBufferToBuffer(from.current, 0, this.current, 0, this.n * this.n * 16)
   }
-  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array) {
+  advance(cmd: GPUCommandEncoder, sim: Simulation, s: Settings, steps: number, land?: Float32Array, strikes?: Float32Array) {
     if (!steps) return
     const sub = solverSteps(s, this.n)
     const dt = STEP / sub
@@ -176,8 +176,12 @@ export class WaveGrid {
     // Keep it out of the 256 byte dynamic record so each substep can
     // follow the same changing shoreline as the contact solve.
     const topology = spaces.indexOf(s.space)
-    if (this.topology[0] !== topology) {
+    const struck = !!strikes?.some((share, i) => i % 4 === 2 && share > 0)
+    if (this.topology[0] !== topology || struck || this.topology[1]) {
       this.topology[0] = topology
+      this.topology[1] = +struck
+      this.topology.fill(0, 4)
+      if (struck) this.topology.set(strikes!, 4)
       this.device.queue.writeBuffer(this.params, metalOffset + metalBytes, this.topology)
     }
     const metal = shareOf(s, 'Liquid metal')

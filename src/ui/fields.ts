@@ -6,7 +6,7 @@ export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
-import { choices, isChoice, isSwitch, switches, sliderLabel } from './catalog'
+import { choices, isChoice, isSwitch, settingLabel, switches, sliderLabel } from './catalog'
 import './precise-value'
 import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
@@ -24,13 +24,15 @@ import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { advice } from './advice'
+import { displayValue } from './parameter-help'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
 import { updateWindowStyle } from './window-theme'
 
-export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
-export type Field = SettingKey<number | string | boolean>
+/** Settings a common control can edit. Boulders are one text that only Boulder writes. */
+export type SettingKey<T> = { [K in Exclude<keyof Settings, 'rocks'>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, 'rocks'>]
+export type Field = SettingKey<number | string | boolean> | 'rocks'
 
 /** A drawn control and label for a slider. The range input, the exact value,
  * the routes and the spoken name are the same with or without it. */
@@ -298,6 +300,8 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected control(key: Field) {
+    if (key === 'rocks') return html`<div class="toggle-row" data-setting="rocks"><span>${settingLabel(key)}</span>
+      <button class="link" @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings.rocks)} · Boulder ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))

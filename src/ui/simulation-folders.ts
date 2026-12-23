@@ -41,6 +41,7 @@ import './optics'
 import './parameter-bank'
 import './pour'
 import './preset-picker'
+import './rock-formation-controls'
 import './pressure'
 import './river'
 import './skipping'
@@ -159,7 +160,7 @@ export abstract class SimulationPanel extends SettingsPanel {
         .settings=${p.settings} .pins=${p.pins}></wet-pattern-controls>` },
       { title: 'Growth & vines', body: (p) => p.bank(growthBank, html`<branch-score slot="branch-score" .settings=${p.base ?? p.settings}></branch-score>`) },
       { title: 'Power station', body: (p) => p.bank(stationControlsFor(p.settings)) },
-      { title: 'Rock formations', body: (p) => p.sliders('terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint') },
+      { title: 'Rock formations', body: (p) => html`<rock-formation-controls .settings=${p.settings} .pins=${p.pins}></rock-formation-controls>` },
       { title: 'Evergreen trees', body: (p) => p.bank(pineBank) },
       { title: 'Palm trees', body: (p) => p.sliders('palms', 'palmHeight', 'palmLean', 'palmGirth', 'palmTaper', 'palmCurve', 'palmBark', 'palmFronds', 'palmReach', 'palmWidth', 'palmDroop', 'palmSplits', 'palmRibs', 'palmSway', 'palmTempo', 'palmTint', 'palmDry', 'palmLight', 'palmTwist', 'palmRoots') },
       { title: 'Mangroves & roots', body: (p) => p.sliders('mangroves', 'rootHeight', 'rootSpread', 'rootDensity', 'rootReach') },

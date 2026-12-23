@@ -6,7 +6,7 @@ import { macros } from './macros'
 import { baseFocalLength, glassDials } from './lens-profiles'
 import { assignable, carryFeedback } from './modulation'
 import { readShape, transitionDefaults, transitionClock, type TransitionShape } from './transition'
-import { controls, copySettings, preset, presets, takenFrom, type Settings, type Parameter } from './settings'
+import { controls, copySettings, preset, presets, type Settings, type Parameter } from './settings'
 
 export const transitions = {
   Match: 'Align a pair of details before cutting or dissolving. Choose the lip, the impact or a point from Probe.',
@@ -124,7 +124,6 @@ export function fadeVisibility(shape: TransitionShape, incoming: boolean, phase:
 
 function morphSurface(surface: Settings) {
   const s = copySettings(surface)
-  takenFrom(surface, s)
   // A change in the visible subjects can select another automatic bank.
   // Keep routed faders attached to the targets on their own deck.
   if (!s.macroMap.length && macroKeys.some(k => s.routes[k])) s.macroMap = macros(surface)

@@ -433,6 +433,14 @@ async function settingElementsAlone(page) {
   await row.getByRole('button', { name: 'Reset', exact: true }).click()
   assert.equal(await row.getByRole('slider').evaluate((el) => el.matches(':focus')), true, 'the keyboard stays on the row')
   assert.deepEqual(await row.evaluate((el) => el.heard), [['pick-tag', 'opening'], ['reset-setting', 'flow']])
+  // Boulders are placed in their own window. Here is only the way to it.
+  await page.evaluate(() => drive(mount('setting-row', { field: 'rocks', path: 'Apps › Boulder' }, ['open-apps']), model.defaults))
+  const link = row.getByRole('button', { name: 'no boulders · Boulder ↗' })
+  const [name, way, all] = await Promise.all([row.getByText('Boulders', { exact: true }), link, row].map((el) => el.boundingBox()))
+  assert.ok(way.x >= name.x + name.width && way.y + way.height <= all.y + all.height + 1, 'the button is beside the name, inside the row')
+  await link.click()
+  assert.deepEqual(await row.evaluate((el) => el.heard), [['open-apps', 'rocks']], 'the window opens for the setting')
+  await page.evaluate(() => drive(mount('setting-row', { field: 'flow', path: 'World' }), model.defaults))
   const renders = await row.evaluate(async (el) => {
     let count = 0
     const render = el.render
@@ -1580,6 +1588,11 @@ async function details(browser, code, errors) {
     await page.mouse.move(1, 1)
     await tip.waitFor({ state: 'detached' })
   }
+  // Boulders have no slider, only the way to their window.
+  await x.evaluate((el) => el.reveal('rocks'))
+  await x.locator('[role=treeitem][data-id$="#rocks"]').last().locator('> .row').click()
+  await about.getByRole('button', { name: 'no boulders · Boulder ↗' }).waitFor()
+  assert.equal(await about.locator('flow-slider').count(), 0)
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
   await x.evaluate(async (el) => { el.opened = undefined; await settle(el) })

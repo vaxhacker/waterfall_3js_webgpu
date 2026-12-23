@@ -51,6 +51,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { rockSpray } from './rock-spray'
+import { placedDefaults } from './placed-rocks'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -195,6 +196,7 @@ export const motionDefaults = {
   ...whitewater.defaults,
   ...nappe.defaults,
   ...rockSpray.defaults,
+  ...placedDefaults,
   ...flightControls.defaults,
   ...dyeDefaults,
   ...waterLight.defaults,
@@ -1098,6 +1100,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     hardFloor: boolean
     floodEnabled: boolean
     worksEnabled: boolean
+    /** Placed rocks as one short text, see placed-rocks.ts. */
+    rocks: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1252,24 +1256,31 @@ export const defaults: Settings = {
 // settings. On the hot path, store only the changes to an immutable scene.
 // A frame stays internal. Flatten it before spreading or sending to a worker.
 const frames = new WeakSet<Settings>()
-// An LFO, a sensor or a morph moves the dials of a copy. Remember the scene it
-// was taken from, for whatever stays put on the rock while the water moves.
-const scenes = new WeakMap<Settings, Settings>()
-export const ownScene = (s: Settings) => scenes.get(s) ?? s
-export function takenFrom(source: Settings, copy: Settings) {
-  scenes.set(copy, ownScene(source))
-}
-function carryScene(source: Settings, copy: Settings) {
-  if (scenes.has(source)) takenFrom(source, copy)
-}
 export function draftFrame(source: Settings): Settings {
   if (Object.isFrozen(source)) return copySettings(source)
   const frame = Object.create(source) as Settings
   frames.add(frame)
   carryForecast(source, frame)
   carryWorks(source, frame)
-  carryScene(source, frame)
   return frame
+}
+
+// The scene a frame or a copy was made from, before an LFO, a morph or a
+// device limit changed any of its values. Boulders and shore life read it to
+// stay put while the water moves. A frame finds its scene by its prototype,
+// so only a full copy has to remember one.
+const authored = new WeakMap<Settings, Settings>()
+export function authoredSettings(s: Settings): Settings {
+  for (;;) {
+    const from = authored.get(s) ?? Object.getPrototypeOf(s) as Settings | null
+    if (!from || from.lip === undefined) return s
+    s = from
+  }
+}
+/** A blend that is kept is a scene of its own from now on. */
+export function keepBlend(s: Settings) {
+  authored.delete(s)
+  return s
 }
 
 export function copySettings(source: Settings) {
@@ -1279,7 +1290,7 @@ export function copySettings(source: Settings) {
   for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
-  carryScene(source, result as Settings)
+  authored.set(result as Settings, authoredSettings(source))
   return result as Settings
 }
 
@@ -4028,7 +4039,7 @@ export function presetView(index: number): Readonly<Settings> {
 }
 
 export function preset(index: number, current: Settings = defaults): Settings {
-  return populatePreset(copySettings(defaults), index, current)
+  return populatePreset({ ...defaults }, index, current)
 }
 
 export function resolution(size: Settings['size'], width: number, height: number, limit: number) {

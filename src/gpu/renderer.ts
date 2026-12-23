@@ -65,8 +65,8 @@ import { PIT } from '../sim/hearth'
 import {
   textureIds,
   regions,
+  authoredSettings,
   draftFrame,
-  ownScene,
   weatherTypes,
   beds,
   detail,
@@ -81,6 +81,10 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
+import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
+import { seatKey, seatRocks } from '../sim/rock-seat'
+import { PlacedStones, placeRocks } from './placed-rocks'
+import { noStrikes } from '../sim/rock-contact'
 import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
@@ -359,7 +363,11 @@ export class Renderer {
   private shadow: GPUTexture
   private readonly noise: GPUTexture
   private readonly uniforms: GPUBuffer[]
+  /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
+  private land: Terrain
+  private rockKey: string | undefined
+  private stones: PlacedStones | undefined
   private bed: GPUBuffer
   private floor?: GPUBuffer
   private readonly shared: GPUBindingResource[]
@@ -449,7 +457,7 @@ export class Renderer {
     this.architecture = architecture
     this.counts = [solidCount, withoutHemp, vertices.length / 8]
     this.hemp = hemp
-    this.terrain = terrain
+    this.land = this.terrain = terrain
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
     if (staged) {
@@ -515,7 +523,10 @@ export class Renderer {
   /** Compile the wet rock before flooding is switched on. */
   prepareFlood(s: Settings) {
     const sends = coverageUniforms(s)
-    return this.p.warmFlood(this.architecture.start < this.architecture.end, sends[0] ? !!sends[1] : undefined)
+    return this.warmFlood(sends[0] ? !!sends[1] : undefined)
+  }
+  private warmFlood(shaped?: boolean) {
+    return this.p.warmFlood(this.architecture.start < this.architecture.end, !!this.stones?.any, shaped)
   }
   // Compiling these passes takes seconds. A live scene keeps its dry rock until
   // they are ready. A first frame or a photo draws the right rock at once.
@@ -525,7 +536,7 @@ export class Renderer {
       return false
     }
     if (!this.dry || photo) return true
-    this.wetting ??= this.p.warmFlood(this.architecture.start < this.architecture.end, shaped).finally(() => {
+    this.wetting ??= this.warmFlood(shaped).finally(() => {
       this.dry = false
       this.wetting = undefined
     })
@@ -534,6 +545,14 @@ export class Renderer {
   prepareZones(s: Settings, key: string) {
     const layout = coverageForEdit(s, key)
     if (layout) this.hint(s, false, false, layout)
+  }
+  /** Compile what a first placed rock needs while Boulder is open, so adding
+   * it does not hold up a frame. What is there already costs nothing. */
+  prepareRocks(s: Settings) {
+    if (rockBlocked(s)) return
+    const rocks = s.rocks || writeRocks([{ shape: 'Round', material: 'Slate', turn: 0 }])
+    // Live settings read through a prototype, which a spread would lose.
+    this.hint(Object.assign(Object.create(s) as Settings, { rocks, rockSpray: s.rockSpray || 1 }), false)
   }
   // Spread a large vertex upload across the hold. A manual advance can still
   // flush the remaining bytes before drawing any triangles from this buffer.
@@ -620,14 +639,20 @@ export class Renderer {
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
+    if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     const rocky = falling && !this.miniature && canStrikeRock(s)
     if (rocky) {
-      p.warm('struckCurtain', shaped)
-      if (s.spray) p.warm('struckSpray', shaped)
+      p.warm(rocksPlaced(s) ? 'partedCurtain' : 'struckCurtain', shaped)
+      if (rocksPlaced(s)) {
+        p.warm('rockWater', shaped)
+        p.warm('rockSheet', shaped)
+        if (s.spray) p.warm('rockSplash', shaped)
+      }
+      if (s.spray) p.warm(rocksPlaced(s) ? 'partedSpray' : 'struckSpray', shaped)
     }
     if (photographic(s)) {
       if (falling && shareOf(s, 'Water') > 0) p.warm('glisten', shaped)
-      if (rocky && shareOf(s, 'Water') > 0) p.warm('struckGlisten', shaped)
+      if (rocky && shareOf(s, 'Water') > 0) p.warm(rocksPlaced(s) ? 'partedGlisten' : 'struckGlisten', shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         p.warm('leafEdges', shaped)
     }
@@ -895,6 +920,7 @@ export class Renderer {
     this.releaseFixedShadow()
     this.assets.release()
     this.field.destroy()
+    this.stones?.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
     this.darkroom?.grid.destroy()
@@ -1032,7 +1058,8 @@ export class Renderer {
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
-      this.terrain = terrain
+      this.land = this.terrain = terrain
+      this.rockKey = undefined
       this.field.update(s, this.terrain, field)
       rootedPatches(s, this.terrain, this.roots)
       // Queue writes follow previously submitted draws. Old tail vertices
@@ -1050,7 +1077,24 @@ export class Renderer {
         this.clear()
       }
     }
+    this.placeRocks(s)
     sim.terrain = this.terrain
+  }
+
+  // A few milliseconds for each move, once a frame. The banks, their plants
+  // and the waves already in the pool stay as they are.
+  private placeRocks(s: Settings) {
+    const poses = seatRocks(s), key = seatKey(poses)
+    if (key === this.rockKey) return
+    this.rockKey = key
+    if (!key && !this.stones?.any) return
+    const placed = key ? placeRocks(poses, this.land) : undefined
+    this.terrain = placed?.terrain ?? this.land
+    if (placed) this.stones ??= new PlacedStones(this.device)
+    this.stones?.place(placed?.shapes ?? [], placed?.instances ?? new Float32Array())
+    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+    this.shadowKey = ''
+    this.releaseFixedShadow()
   }
 
   render(
@@ -1120,6 +1164,7 @@ export class Renderer {
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     this.flooded = this.wetRock(s, !!film, sends[0] ? !!sends[1] : undefined)
     const scanned = this.flooded ? p.floodScanned : p.scanned
+    const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     // Reuse the existing fractional spray and sheet attachments. No
     // duplicate material pass, and no extra targets for ordinary morphs.
     const wetReveal = !!mix?.shape.waterReveal && Math.abs(mix.progress) > 0 && Math.abs(mix.progress) < 1
@@ -1212,12 +1257,14 @@ export class Renderer {
     const discharge = riverFlow(s)
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
-    if (!this.rockSpray && canStrikeRock(s) && this.terrain.face) {
+    if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }
     const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
-    grid.advance(cmd, sim, s, steps, this.impact.land)
+    const parted = struck && !!this.stones?.any
+    const strikes = struck ? this.rockSpray!.strikes : noStrikes
+    grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
     if (!film) {
@@ -1802,6 +1849,7 @@ export class Renderer {
         ...this.impact.land,
         ...this.impact.trace,
         ...sim.transit.runoff,
+        ...strikes,
         ...hempUniforms(s),
         ...shapeUniforms(s),
         ...orreryUniforms(s,orbit),
@@ -1818,7 +1866,7 @@ export class Renderer {
         ...resortUniforms(s),
         floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
         +floodActive(s),
-        ...shoreBand(ownScene(s)), s.floodLife / 100, 0,
+        ...shoreBand(authoredSettings(s)), s.floodLife / 100, 0,
         ...sim.floodMemory.bands,
         +(s.diveEnabled && camera.dive.active), camera.dive.surface, camera.dive.depth, camera.dive.immersion,
         camera.dive.wet, camera.dive.age, s.diveBubbles * .01, s.diveDry,
@@ -1990,6 +2038,7 @@ export class Renderer {
             pass.draw(spans[i + 1]! - spans[i]!, 1, spans[i]!)
           pass.setBindGroup(0, bindings.scan!)
           this.field.draw(pass, p.scanShadow, false)
+          this.stones?.draw(pass, p.scanShadow)
           pass.end()
           this.fixedShadow = { texture, spans }
         }
@@ -2027,6 +2076,7 @@ export class Renderer {
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
+      if (!fixed) this.stones?.draw(pass, p.scanShadow)
       pass.end()
       this.shadowKey = shadowKey
     }
@@ -2091,8 +2141,14 @@ export class Renderer {
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
+      if (parted && sprayCount) {
+        pass.setPipeline(variant(p.rockSplash))
+        const rocks = this.stones!.any
+        // Several small bursts need fewer drops each than one big one.
+        pass.draw(6, rocks * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
+      }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
-      pass.setPipeline(variant(struck ? p.struckSpray : p.spray))
+      pass.setPipeline(variant(parted ? p.partedSpray : struck ? p.struckSpray : p.spray))
       pass.setIndexBuffer(this.assets.sprite, 'uint16')
       // sprayVS reserves separate instance ranges for spray, bubbles
       // and four pairs of drops. Keep both views on the same IDs.
@@ -2164,6 +2220,7 @@ export class Renderer {
         const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
         this.drawBanks(pass, count, density, false, ordinary, hidden)
         this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
+        if (this.stones?.any) this.stones.draw(pass, stone())
         treeRoots?.draw(pass, () => p.prop(treeRootProp))
         pass.setPipeline(p.sky)
         pass.draw(3)
@@ -2171,7 +2228,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
-          pass.setPipeline(struck ? p.struckCurtain : p.curtain)
+          pass.setPipeline(parted ? p.partedCurtain : struck ? p.struckCurtain : p.curtain)
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -2230,6 +2287,10 @@ export class Renderer {
       }
       const projected = this.field.project(s, vp, !!i)
       this.field.draw(pass, variant(scanned), s.foliage, projected, i ? mirrorScans : 'all')
+      if (this.stones?.any) {
+        this.stones.draw(pass, variant(stone()))
+        if (parted) this.stones.draw(pass, variant(p.rockWater))
+      }
       treeRoots?.draw(pass, () => variant(p.prop(treeRootProp)))
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
@@ -2262,7 +2323,7 @@ export class Renderer {
           })
           pass.setBindGroup(0, globals[0]!)
         }
-        pass.setPipeline(variant(struck ? p.struckCurtain : p.curtain))
+        pass.setPipeline(variant(parted ? p.partedCurtain : struck ? p.struckCurtain : p.curtain))
         pass.setBindGroup(1, i ? bindings.curtain : curtain)
         pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
         // Write the river and the main jets to the depth buffer once.
@@ -2280,8 +2341,12 @@ export class Renderer {
         const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
         pass.drawIndexed(m * m * 6, opaque)
         if (layered) {
-          pass.setPipeline(variant(struck ? p.struckGlisten : p.glisten))
+          pass.setPipeline(variant(parted ? p.partedGlisten : struck ? p.struckGlisten : p.glisten))
           pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
+        }
+        if (parted) {
+          pass.setPipeline(variant(p.rockSheet))
+          pass.draw(15 * 10 * 6, this.stones!.any)
         }
         if (s.freeze > 0) {
           pass.setPipeline(variant(p.ice))

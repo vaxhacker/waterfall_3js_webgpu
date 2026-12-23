@@ -40,6 +40,7 @@ const elements = {
   gallium: literal`gallium-studio`,
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
+  boulder: literal`boulder-studio`,
   flood: literal`flood-studio`,
   ripplez: literal`ripplez-studio`,
   whitewater: literal`whitewater-studio`,
@@ -124,6 +125,7 @@ export class InstrumentView extends AudioPanel {
     readTime: { attribute: false },
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
+    readTerrain: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
     readSails: { attribute: false },
@@ -152,6 +154,7 @@ export class InstrumentView extends AudioPanel {
   declare readTime: () => number
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
+  declare readTerrain?: () => Terrain
   declare readSpheres?: SphereFeed
   declare readBeamClock?: BeamClock
   declare readSails?: () => number | undefined
@@ -268,6 +271,9 @@ export class InstrumentView extends AudioPanel {
       .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'boulder') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .sceneName=${this.sceneName} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
+      .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'flood') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .terrain=${this.terrain} .watchVideo=${this.watchVideo}
       ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`

@@ -174,6 +174,10 @@ test('Shore life stays on the rock while an LFO, the tide and a morph move the w
     assert.equal(levels.size, 4)
     const moved = m.applyPatch(m.liveSettings(s, sim), { floodBase: .2 })
     assert.equal(band(moved)[0], Math.fround(.2))
+    // A blend that is kept is a scene of its own, like the same values loaded from a file.
+    const kept = m.keepBlend(m.morph(s, other, .5, false))
+    assert.deepEqual(band(kept), band({ ...kept }))
+    assert.notDeepEqual(band(kept), own)
   } finally {
     renderer.destroy()
     maps.destroy()
