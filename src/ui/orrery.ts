@@ -151,7 +151,7 @@ export class OrreryStudio extends SettingsPanel {
     if (!width) return
     this.compact = width < 760
     // A tall face stops growing where the screen ends.
-    const unit = this.compact ? Math.min(width / 390, Math.max(.95, (innerHeight - 64) / 800)) : width / 1100
+    const unit = this.compact ? Math.min(width / 390, Math.max(1, (innerHeight - 64) / 800)) : width / 1100
     this.style.setProperty('--u', `${unit.toFixed(4)}px`)
   })
   /** The falls stand in the middle of the dial. */

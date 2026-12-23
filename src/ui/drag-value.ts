@@ -174,10 +174,10 @@ export class DragValue extends LitElement {
     return html`<label ?data-wrong=${this.wrong}><input data-entry type="text" inputmode=${min < 0 || this.parse ? 'text' : 'decimal'} autocomplete="off" spellcheck="false"
       .defaultValue=${start} aria-label=${'Exact value · ' + this.label} aria-invalid=${this.wrong}
       aria-description=${this.parse ? this.help ?? nothing : `From ${min} to ${max}. Enter applies and Escape cancels.`}
-      style=${`width:${start.length + .6}ch`}
+      style=${`width:${start.length + .25}ch`}
       @input=${(e: Event) => {
         const input = e.currentTarget as HTMLInputElement
-        input.style.width = Math.max(1, input.value.length) + .6 + 'ch'
+        input.style.width = Math.max(1, input.value.length) + .25 + 'ch'
         this.wrong = false
       }}
       @pointerdown=${(e: PointerEvent) => {

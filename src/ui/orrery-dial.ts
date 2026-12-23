@@ -236,7 +236,7 @@ export class OrreryDial extends LitElement {
   }
   private sight(altitude: number) {
     const a = 90 - altitude, tip = polar(263, a)
-    return svg`<g fill="none"><path d=${arc(263, 0, 180)} stroke="#05111c" stroke-width="10"/><path d=${arc(263, 0, 180)} stroke="#f2ce8e" stroke-width="1.3"/>
+    return svg`<g fill="none"><path d=${arc(263, 0, 180)} stroke="#05111c" stroke-width="10" opacity=".4"/><path d=${arc(263, 0, 180)} stroke="#f2ce8e" stroke-width="1.3"/>
       <path d=${ticks(267, times(37, i => i * 5).filter(i => i % 15), 5) + ticks(267, times(13, i => i * 15), 11)} stroke="#ebc987" stroke-width="1.25"/>
       ${Math.abs(a - 90) > .1 ? svg`<path d=${arc(263, 90, a)} stroke="#92dcef" stroke-width="3"/>` : nothing}</g>
       <path d=${diamond(6, 3, 262)} fill="#ebc987"/><g transform=${`translate(${tip.x.toFixed(2)} ${tip.y.toFixed(2)})`}>${jewel(this.compact ? 15 : 11)}</g>`

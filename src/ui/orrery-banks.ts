@@ -39,7 +39,7 @@ const water = (_: number, position: number) => {
 }
 
 const observer: readonly Bank[] = [
-  { title: 'Where you stand', entries: [entry('orreryLatitude', 'Latitude', 'Pole to pole'), entry('orreryBearing', 'North', 'Turns the whole sky'), entry('orreryHour', 'Meridian', 'Local hour on day zero')] },
+  { title: 'Viewpoint', entries: [entry('orreryLatitude', 'Latitude', 'Pole to pole'), entry('orreryBearing', 'North', 'Turns the whole sky'), entry('orreryHour', 'Meridian', 'Local hour on day zero')] },
   { title: 'Axial tilt', entries: [entry('orreryTilt', 'Axial tilt', 'Sets the seasons')] },
 ]
 export const clockwork: readonly Bank[] = [
