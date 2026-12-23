@@ -271,8 +271,9 @@ fn popCrown(i:PoppyIn,u:f32,v:f32)->vec3f{
 }
 
 // A cut keeps to a meridian of the pod. Its milk gathers in beads that
-// swell, let go and run, each with a round foot and a thinner trail. A few
-// heavy ones run on down the pod, up to POP_RUN lengths of the cut.
+// swell, let go and run, each with a round foot and a thinner trail. While
+// it is fresh one heavy bead runs down from some of the cuts. Older sap has
+// run further, up to POP_RUN cut lengths.
 const POP_CUT_TOP=.772; const POP_CUT_LOW=.560; const POP_CUT_STEP=.205; const POP_RUN=1.5;
 fn popCut(seed:f32,cut:f32,count:f32)->vec4f{ // azimuth, top, bottom, seed
   let h=hash(cut*5.3+seed*61.);
@@ -282,23 +283,31 @@ fn popFlow(age:f32,seed:f32,cut:f32,t:f32)->vec2f{ // half width, size of the ne
   let milk=smoothstep(0.,.20,age);
   let run=.6*smoothstep(.10,.42,age);
   let dry=smoothstep(.45,1.,age);
+  let old=smoothstep(.55,.85,age);
   let wob=noise(vec2f(t*33.+cut*71.,seed*91.));
   let rag=noise(vec2f(t*13.+cut*37.,seed*57.));
   var w=mix(.0052+.0060*wob,.0075+.024*wob*rag+.016*smoothstep(.55,.85,rag),dry);
-  w*=1.-smoothstep(.975,1.,t);
+  // Fresh sap does not cover the whole cut.
+  w*=(1.-smoothstep(.975,1.,t))*mix(smoothstep(.22,.46,rag),1.,old);
+  let heavy=hash(cut*19.1+seed*43.);
+  let runs=select(-1.,3.+floor(heavy*11.9)%4.,heavy>.38);
   var lead=0.;
   for(var b=0;b<7;b++){
     let h=hash(f32(b)*13.7+cut*41.+seed*97.);
     let h2=hash(f32(b)*7.9+cut*23.+seed*31.);
     let at=(f32(b)+.05+.90*h)/7.;
     let h3=hash(f32(b)*17.3+cut*11.+seed*71.);
-    let r=mix(.010,.066,pow(h2,2.4)*(.55+.45*h))*milk*mix(1.,.60,dry);
-    let drip=smoothstep(.02,.30,age)*step(.62,h2)*step(.55,h3)*(.35+.75*h3);
-    let fall=max(run*max(0.,h2-.30)*.34,drip);
+    let drips=f32(b)==runs;
+    let size=pow(h2,2.4)*(.55+.45*h);
+    let r=mix(select(mix(.008,.060,size),mix(.034,.056,h),drips),mix(.010,.066,size),old)*milk*mix(1.,.60,dry);
+    let creep=run*max(0.,h2-.30)*.34;
+    let far=max(creep,step(.62,h2)*step(.55,h3)*(.35+.75*h3));
+    let fall=mix(select(creep,smoothstep(.02,.30,age)*mix(.16,.72,h2),drips),far,old);
     let foot=min(at+fall,POP_RUN-.08);
     let d=(t-foot)*.86; // along the pod, in pod radii
-    let bulb=sqrt(max(0.,r*r-d*d*select(1.,.42,d<0.)));
-    let trail=select(0.,r*.42*(.55+.45*(t-at)/max(.001,foot-at)),t>at-.02&&t<foot);
+    let bulb=sqrt(max(0.,r*r-d*d*select(1.,mix(.24,.42,old),d<0.)));
+    let down=(t-at)/max(.001,foot-at);
+    let trail=select(0.,r*mix(.34*(.45+.55*down),.42*(.55+.45*down),old),t>at-.02&&t<foot);
     let one=max(bulb,trail);
     if(one>w){w=one;lead=r;}
   }
@@ -554,7 +563,7 @@ fn popVertex(i:PoppyIn,thin:f32)->PopVertex{
       let sv=select(1.,-1.,v>.5);
       b=popSepal(i,head,element,u+.01,v);
       c=popSepal(i,head,element,u,v+.01*sv);
-      n=normalize(cross((c.p-a.p)*sv,b.p-a.p)+a.n*1.e-7);
+      n=normalize(cross((c.p-a.p)*sv,b.p-a.p)+a.n*1.e-10);
       if(dot(n,a.n)<0.){n=-n;}
       show=st<.30;
     }
@@ -618,8 +627,9 @@ var<private> popPx:vec3f; var<private> popPy:vec3f;
 var<private> popLx:vec3f; var<private> popLy:vec3f;
 // Direct light left after this flower's own petals and crown; and the mesh level.
 var<private> popVeil:vec3f; var<private> popNear:f32;
-// The most sun a leaf or petal can throw back. Without it their edges sparkle.
-var<private> popGlint:f32;
+// The most sun, and sky, that a leaf, stem or petal can throw back. Without
+// it their edges sparkle.
+var<private> popGlint:f32; var<private> popSheen:f32;
 
 struct PopSkin { paint:vec3f, trans:vec3f, n:vec3f, rough:f32, ao:f32, wrap:f32, gloss:f32 }
 
@@ -637,7 +647,7 @@ fn popLit(p:vec3f,v:vec3f,k:PopSkin)->vec3f{
   c+=k.trans*(behind+day*(.30*sat(-nl)+.13*through));
   c+=rig(p,n,v,k.paint,k.rough)+fireLight(p,n,v,k.paint,k.rough);
   let sky=environment(reflect(-v,n),k.rough);
-  let shine=(sky*schlick(.028,mu)*(.9-.55*k.rough)+day*min(ggx(n,v,k.rough,.030)*.57,popGlint))*k.gloss;
+  let shine=(min(sky*schlick(.028,mu),vec3f(popSheen))*(.9-.55*k.rough)+day*min(ggx(n,v,k.rough,.030)*.57,popGlint))*k.gloss;
   return c*k.ao+shine*sqrt(k.ao);
 }
 
@@ -1034,12 +1044,12 @@ fn popMilkSkin(v:Poppy,view:vec3f,geo:vec3f)->PopSkin{
 fn popWater(v:Poppy,view:vec3f,geo:vec3f)->vec3f{
   let mu=sat(dot(geo,view));
   let bent=refract(-view,geo,.751);
-  let skin=mix(popGreen(v.info.y),POP_WAX,.60);
+  let skin=mix(popGreen(v.info.y),POP_WAX,.40);
   let day=lightColor()*shadow(v.p+geo*.004);
   // Light gathers on the far side; the near side stays dark.
   let away=sat(.5-.62*dot(geo,g.sun.xyz));
   let focus=pow(away,3.)*1.5;
-  let under=skin*(skyTint()*.34+day*(.07+.60*focus));
+  let under=skin*(skyTint()*.30+day*(.05+.26*focus));
   // Air under a drop on wax turns its foot to silver.
   let silver=smoothstep(.55,.12,mu)*smoothstep(.15,-.5,v.local.y);
   let through=environment(normalize(bent+vec3f(0.,-.25,0.)),.10)*.42;
@@ -1058,7 +1068,8 @@ fn popWater(v:Poppy,view:vec3f,geo:vec3f)->vec3f{
   let part=u32(v.info.x+.5)&7u;
   popNear=f32(u32(v.info.x+.5)>>3u);
   popVeil=vec3f(1.);
-  popGlint=select(20.,.30,part==0u||part==5u);
+  popGlint=select(select(20.,.15,part==4u||part==5u),.05,part==0u);
+  popSheen=select(20.,.15,part==0u&&popNear<2.5);
   let raw=normalize(v.normal);
   let geo=select(-raw,raw,dot(raw,view)>=0.);
   var skin:PopSkin;

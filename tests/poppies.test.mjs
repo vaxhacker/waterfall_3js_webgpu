@@ -8,6 +8,7 @@ const { outputFiles } = await build({
     contents: `
       export { poppies, poppyChoices, poppyKinds, poppyLife, stemStage } from './src/sim/poppies'
       export { PoppyBed, poppyRoots, poppyStems } from './src/gpu/poppy-bed'
+      export { buildPoppies } from './src/gpu/poppy-mesh'
       export { assignable } from './src/sim/destinations'
       export { lockGroups, shuffleDefaults } from './src/sim/random'
       export { randomScene } from './src/sim/config'
@@ -20,7 +21,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { poppies, poppyChoices, poppyKinds, poppyLife, stemStage, PoppyBed, poppyRoots, poppyStems,
+const { poppies, poppyChoices, poppyKinds, poppyLife, stemStage, PoppyBed, poppyRoots, poppyStems, buildPoppies,
   assignable, lockGroups, shuffleDefaults, randomScene, poppyBank, searchSettings, settingLocations } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const off = { ...poppies.defaults, ...poppyChoices }
@@ -124,4 +125,10 @@ test('a bed of its own draws the stems it is given and shares the mesh', () => {
   first.destroy()
   second.destroy()
   assert.equal(device.log.live, 0)
+})
+
+test('every level of the mesh fits the short indices that draw it', () => {
+  const { vertices, levels } = buildPoppies()
+  for (const [i, { base }] of levels.entries())
+    assert.ok((levels[i + 1]?.base ?? vertices.length) - base <= 65536, 'level ' + i)
 })
