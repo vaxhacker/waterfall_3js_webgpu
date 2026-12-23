@@ -74,27 +74,60 @@ export const placeKeys = (s: Settings): readonly [Parameter, Parameter] =>
   s.orbAnchor >= 1 ? ['orbAcross', 'orbClear'] : ['orbX', 'orbY']
 
 export interface Frame { x: number; y: number; scale: number }
+interface Bounds { left: number; right: number; top: number; bottom: number }
 const probe = new SuspendedField()
-/** Fit the whole cluster to the sleeve. The size of the frame follows the
- * settings and never the motion, so the picture holds still around the orbs. */
-export function frameOf(s: Settings, at: Sleeve): Frame {
-  const unit = at.side / 480, [across, up] = placeKeys(s)
-  const x = at.spine + at.side * .6 + unit * reach(across, s[across]), y = at.side * .47 + unit * reach(up, s[up])
-  let wide = .1, high = .1
-  const still: Settings = { ...s, orbStretch: 1, orbElastic: 0, orbSatellites: 0, orbMerge: 0, orbAnchor: 0, orbY: 40, orbDrift: 0 }
-  for (let i = 0; i < 12 && s.orbCount >= .5; i++) {
-    still.orbPhase = s.orbPhase + i * 30
-    probe.update(still, 0, true)
+const none: Bounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+/** Above this many turns a second the frame takes in the whole orbit. A slower
+ * group is followed round. */
+const brisk = .03
+
+/** Fit the group to the sleeve, with every orb in full. The frame follows the
+ * settings and a slow orbit. Drift, pulse and wobble move the orbs inside it,
+ * so the picture holds still around them. */
+export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0): Frame {
+  const { spine, side, width, phone } = at, inset = phone ? 10 : 16
+  const area = { left: spine + inset, right: width - inset, top: side * .14, bottom: side * .95 }
+  const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }
+  const orbs = { ...none }, all = { ...none }
+  // Read the rest through the scene's own settings. A copy of thousands would cost more than the frame.
+  const still = Object.assign(Object.create(s) as Settings, { orbElastic: 0, orbPulse: 0, orbMerge: 0, orbDrift: 0, orbRate: 0 })
+  const a = sphereAnchor(s, travel), lead = Math.round(s.orbCount), whole = Math.abs(s.orbOrbit) > brisk
+  for (let turn = 0; turn < (whole ? 12 : 1); turn++) {
+    if (whole) still.orbPhase = s.orbPhase + turn * 30
+    probe.update(still, whole ? 0 : time, true, undefined, travel)
     for (let n = 0; n < probe.count; n++) {
-      const k = headerLength + n * sphereStride, r = probe.data[k + 3]!
-      wide = Math.max(wide, Math.abs(probe.data[k]! - s.orbX) + r)
-      high = Math.max(high, Math.abs(probe.data[k + 1]! - 40) + r)
+      const k = headerLength + n * sphereStride, d = probe.data, x = d[k]! - a.x, y = a.y - d[k + 1]!
+      const swell = 1 + s.orbPulse, r = d[k + 3]! * swell + s.orbDrift, h = d[k + 4]! * swell + s.orbDrift
+      for (const box of n < lead ? [orbs, all] : [all]) {
+        box.left = Math.min(box.left, x - r)
+        box.right = Math.max(box.right, x + r)
+        box.top = Math.min(box.top, y - h)
+        box.bottom = Math.max(box.bottom, y + h)
+      }
     }
   }
-  wide += s.orbDrift
-  high += s.orbDrift
-  const largest = 196 * (s.orbRadius / 3.6) ** .33 / s.orbRadius
-  return { x, y, scale: unit * Math.min(largest, 350 / wide, 250 / high) }
+  if (orbs.left > orbs.right) return { ...middle, scale: 1 }
+  const room = (box: Bounds) => Math.min((area.right - area.left) / (box.right - box.left), (area.bottom - area.top) / (box.bottom - box.top))
+  // Beads may leave the sleeve when room for them would make the orbs small.
+  const t = Math.min(1, Math.max(0, (room(all) / room(orbs) - .6) / .2))
+  const box: Bounds = { left: mix(orbs.left, all.left, t), right: mix(orbs.right, all.right, t), top: mix(orbs.top, all.top, t), bottom: mix(orbs.bottom, all.bottom, t) }
+  const largest = 196 * side / 480 * (s.orbRadius / 3.6) ** .33 / s.orbRadius, scale = Math.min(largest, room(box))
+  return { x: middle.x - scale * (box.left + box.right) / 2, y: middle.y - scale * (box.top + box.bottom) / 2, scale }
+}
+/** Where a new position moves the group on the sleeve, before the frame
+ * brings it back to the middle. */
+export function nudge(frame: Frame, was: Settings, now: Settings, at: Sleeve): Frame {
+  const keys = placeKeys(now), unit = at.side / 480
+  if (placeKeys(was)[0] !== keys[0]) return frame
+  const [x, y] = keys.map(key => unit * (reach(key, now[key]) - reach(key, was[key])))
+  return { ...frame, x: frame.x + x!, y: frame.y + y! }
+}
+/** One look closer to the target. The last fraction of a pixel is a step, so
+ * a picture that has arrived is still. */
+export function ease(from: Frame, to: Frame, share: number): Frame {
+  if (Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + 9 * Math.abs(to.scale - from.scale) < .15) return to
+  return { x: mix(from.x, to.x, share), y: mix(from.y, to.y, share), scale: mix(from.scale, to.scale, share) }
 }
 
 export interface Spot { x: number; y: number; r: number; h: number }

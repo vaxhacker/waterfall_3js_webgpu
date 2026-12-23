@@ -2,7 +2,7 @@ import { html, LitElement, type PropertyValues } from 'lit'
 import type { Settings } from '../sim/settings'
 import { SuspendedField } from '../sim/suspended'
 import { SleevePainter } from './sleeve-painter'
-import { type Frame, frameOf, type Sleeve, type SphereFeed, type Spot, spotOf } from './spheres-layout'
+import { ease, type Frame, frameOf, nudge, type Sleeve, type SphereFeed, type Spot, spotOf } from './spheres-layout'
 import styles from './styles/record-sleeve.css'
 import { VisibleMeter } from './visible-meter'
 
@@ -19,7 +19,7 @@ export class RecordSleeve extends LitElement {
     preview: { type: Boolean },
   }
   declare layout: Sleeve
-  /** The frame follows the authored values, so automation never moves it. */
+  /** The frame follows the authored values, not their automation. */
   declare settings: Settings
   declare preview: boolean
   /** The moving values. Read on every look, so no update has to pass through. */
@@ -27,11 +27,14 @@ export class RecordSleeve extends LitElement {
   readSpheres: SphereFeed | undefined
   /** Told where the orbs are, the middle one first, for the stops among them. */
   place?: (spots: readonly Spot[]) => void
+  /** True while a stop is in hand. The frame waits for it to be let go. */
+  busy: (() => boolean) | undefined
   /** The middle orb on the picture now. */
   spot: Spot | undefined
   readonly field = new SuspendedField()
   painter: SleevePainter | undefined
-  private frame: Frame = { x: 0, y: 0, scale: 1 }
+  private frame: Frame | undefined
+  private seen = 0
   private failed = false
   private held: number | undefined
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -52,49 +55,66 @@ export class RecordSleeve extends LitElement {
     if (this.hasUpdated) this.requestUpdate()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
-    if (this.layout && this.settings && (changed.has('layout') || changed.has('settings'))) this.frame = frameOf(this.settings, this.layout)
+    if (changed.has('layout')) this.frame = undefined
+    const was = changed.get('settings')
+    if (this.frame && was && this.settings) this.frame = nudge(this.frame, was, this.settings, this.layout)
+  }
+  /** Bring the group back to the middle after a change, in about a second. */
+  private follow(time: number, travel: number, calm: boolean) {
+    const now = performance.now(), gap = Math.min(.1, (now - this.seen) / 1000)
+    this.seen = now
+    if (this.frame && this.busy?.()) return this.frame
+    const target = frameOf(this.settings, this.layout, time, travel)
+    this.frame = this.frame && !calm ? ease(this.frame, target, -Math.expm1(-gap / .28)) : target
+    return this.frame
   }
   protected override updated() {
     if (this.preview || this.meter.shown) this.look()
   }
+  /** The painter, once its programs are built. The plain sheet shows until
+   * then, and in place of a picture that cannot be drawn. */
   private open() {
-    if (this.painter || this.failed) return this.painter
-    const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false })
-    if (!gl) {
-      this.failed = true
-      return
-    }
-    canvas.setAttribute('aria-hidden', 'true')
-    canvas.addEventListener('webglcontextlost', event => {
-      if (this.painter?.owns(canvas)) {
-        event.preventDefault()
-        this.painter = undefined
-        canvas.remove()
-      }
-    })
-    this.renderRoot.append(canvas)
+    if (this.failed) return
     try {
+      if (this.painter) return this.painter.ready() ? this.painter : undefined
+      const canvas = document.createElement('canvas'), gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false })
+      if (!gl) {
+        this.failed = true
+        return
+      }
+      canvas.setAttribute('aria-hidden', 'true')
+      canvas.hidden = true
+      canvas.addEventListener('webglcontextlost', event => {
+        if (this.painter?.owns(canvas)) {
+          event.preventDefault()
+          this.painter = undefined
+          canvas.remove()
+        }
+      })
+      this.renderRoot.append(canvas)
       this.painter = new SleevePainter(gl)
-      return this.painter
     } catch (error) {
       // The sheet, the index and every control still work on plain paper.
       console.warn('Spheres shows plain paper', error)
-      canvas.remove()
+      this.painter = undefined
+      this.renderRoot.querySelector('canvas')?.remove()
       this.failed = true
-      return
     }
+    return
   }
   private look() {
-    const { layout, field, frame } = this, s = this.live ?? this.settings
+    const { layout, field } = this, s = this.live ?? this.settings
     if (!layout || !s) return
     const sim = this.readSpheres?.(), calm = this.still.matches
     if (calm) this.held ??= sim?.time ?? 0
     else this.held = undefined
-    const time = this.held ?? sim?.time ?? 0, travel = sim?.riverTravel ?? 0
+    const time = this.held ?? sim?.time ?? 0, travel = sim?.riverTravel ?? 0, frame = this.follow(time, travel, calm)
     field.update(s, time, false, calm ? undefined : sim?.spheres.responses, travel)
     const flying = field.appendBeads(s, calm ? 0 : sim?.spheres.dripPhase ?? 0, calm ? [] : sim?.bodies ?? [], 0)
     const density = this.preview ? 1 : Math.min(2, Math.max(1.5, devicePixelRatio))
-    this.open()?.paint(field, flying, s, time, travel, frame, layout, density, getComputedStyle(this).fontFamily)
+    const painter = this.open()
+    if (painter?.paint(field, flying, s, time, travel, frame, layout, density, getComputedStyle(this).fontFamily) && painter.frames === 1)
+      this.renderRoot.querySelector('canvas')?.removeAttribute('hidden')
     const spots: Spot[] = []
     for (let i = 0, n = s.orbCount < .5 ? 0 : Math.round(s.orbCount) + Math.round(s.orbSatellites); i < n; i++) {
       const spot = spotOf(field, i, s, travel, frame)

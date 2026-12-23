@@ -19,6 +19,8 @@ export class SleevePainter {
   private readonly dropTable: WebGLTexture
   private readonly formTable: WebGLTexture
   private readonly target: WebGLFramebuffer
+  private readonly parallel: KHR_parallel_shader_compile | null
+  private readonly waiting: Program[]
   private readonly drops = new Float32Array(rows * 16)
   private readonly forms = new Float32Array(rows * 8)
   private readonly large = new Float32Array(near * 4)
@@ -29,16 +31,34 @@ export class SleevePainter {
   /** Frames painted, for the cost checks. */
   frames = 0
 
+  /** Only asks for the four programs. The driver builds them beside the page,
+   * and `ready` says when they can be used without a wait. */
   constructor(private readonly gl: WebGL2RenderingContext) {
+    this.parallel = gl.getExtension('KHR_parallel_shader_compile')
     this.paperPaint = this.build(wholeVertex, paperFragment)
     this.copy = this.build(wholeVertex, copyFragment)
     this.shadow = this.build(formVertex, shadowFragment)
     this.liquid = this.build(formVertex, liquidFragment)
+    this.waiting = [this.paperPaint, this.copy, this.shadow, this.liquid]
     this.paper = gl.createTexture()!
     this.dropTable = this.table(4)
     this.formTable = this.table(2)
     this.target = gl.createFramebuffer()!
     gl.bindVertexArray(gl.createVertexArray())
+  }
+  /** One step towards the first picture. Without the extension each step waits
+   * for one program. Throws the driver's words if a program fails. */
+  ready() {
+    const { gl, waiting, parallel } = this, [next] = waiting
+    if (!next || gl.isContextLost()) return !next
+    if (parallel && !waiting.every(({ program }) => gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR))) return false
+    for (const { program } of parallel ? waiting : [next]) {
+      if (gl.getProgramParameter(program, gl.LINK_STATUS) || gl.isContextLost()) continue
+      const log = gl.getAttachedShaders(program)?.map(shader => gl.getShaderInfoLog(shader)).join(' ')
+      throw new Error(`Sleeve shader: ${log} ${gl.getProgramInfoLog(program)}`)
+    }
+    waiting.splice(0, parallel ? waiting.length : 1)
+    return false
   }
   private build(vertex: string, fragment: string): Program {
     const { gl } = this, program = gl.createProgram()!
@@ -49,10 +69,6 @@ export class SleevePainter {
       gl.attachShader(program, shader)
     }
     gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS) && !gl.isContextLost()) {
-      const log = gl.getAttachedShaders(program)?.map(shader => gl.getShaderInfoLog(shader)).join(' ')
-      throw new Error(`Sleeve shader: ${log} ${gl.getProgramInfoLog(program)}`)
-    }
     const places = new Map<string, WebGLUniformLocation | null>()
     return { program, at: name => {
       if (!places.has(name)) places.set(name, gl.getUniformLocation(program, name))
@@ -170,8 +186,10 @@ export class SleevePainter {
       gl.canvas.width = Math.round(at.width * density)
       gl.canvas.height = Math.round(at.height * density)
       this.print(at, density, font)
-      this.printed = size
       this.shown = ''
+      const first = !this.printed
+      this.printed = size
+      if (first) return false
     }
     const count = this.arrange(field, flying, s, travel, frame), h = field.data
     this.shade.set([h[0]!, h[1]!, h[2]!, s.orbLocal, h[4]!, h[5]!, h[6]!, h[7]!, h[8]!, h[9]!, h[10]!, s.orbDispersion * 1.8, h[13]!, h[14]!, h[30]!, h[31]!,

@@ -159,8 +159,8 @@ export const instruments = {
 } as const satisfies Record<string, InstrumentSpec>
 export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
-export const isOpaque = (id: InstrumentId) => !!(instruments[id] as InstrumentSpec).opaque
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
+export const isOpaque = (id: InstrumentId) => !!(instruments[id] as InstrumentSpec).opaque
 const owners = new Map<Field, InstrumentId>()
 const sources = new Map<Bus, InstrumentId>()
 for (const id of instrumentIds) {

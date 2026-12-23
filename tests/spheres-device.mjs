@@ -12,6 +12,16 @@ export async function checkSpheres(page) {
   const strip = () => studio.locator('.strip strong').textContent()
   const frames = () => studio.locator('record-sleeve').evaluate(el => el.painter?.frames ?? 0)
   const settle = () => page.waitForTimeout(140)
+  /** Wait until the frame has brought the group back to the middle. */
+  const rest = () => studio.locator('record-sleeve').evaluate(async el => {
+    for (let same = 0, was = ''; same < 4;) {
+      await new Promise(resolve => setTimeout(resolve, 60))
+      const now = JSON.stringify(el.frame)
+      same = now === was ? same + 1 : 0
+      was = now
+    }
+    return el.frame
+  })
   await page.setViewportSize({ width: 1080, height: 860 })
   await page.evaluate(() => {
     const { defaults, Simulation, liveSettings, applyPatch, updateWindowStyle } = window.model
@@ -66,7 +76,7 @@ export async function checkSpheres(page) {
     await patch({ orbDrift: 0, orbPulse: 0, orbElastic: 0, orbOrbit: 0 })
     const known = await changed()
     const pull = async (name, dx, dy) => {
-      await settle()
+      await rest()
       const stop = studio.locator(`orb-stop.${name} .stop`), from = await stop.boundingBox()
       await page.mouse.move(from.x + 10, from.y + 10)
       await page.mouse.down()
@@ -82,10 +92,13 @@ export async function checkSpheres(page) {
     assert.deepEqual(await fresh(), ['orbStretch'])
     assert.ok(await base('orbStretch') > 1.1)
     await patch({ orbStretch: 1 })
-    const [across, up] = await pull('centre', 24, -20)
+    const middle = await rest(), [across, up] = await pull('centre', 24, -20)
     near(across, 24)
     near(up, -20)
     assert.deepEqual(await fresh(), ['orbX', 'orbY'])
+    // Let go, the group comes back to the middle of the sleeve.
+    const back = await rest()
+    for (const key of ['x', 'y', 'scale']) near(back[key], middle[key])
     assert.ok(await base('orbX') > 0 && await base('orbY') > 2.7)
     await patch({ orbX: 0, orbY: 2.7 })
     const outward = await studio.locator('orb-stop.tether').evaluate(el => el.hasAttribute('data-back') ? -1 : 1)
@@ -123,7 +136,8 @@ export async function checkSpheres(page) {
     await role('button', 'Unpin Satellite beads').click()
 
     // River says beforehand that it opens the channel. Pool leaves it open.
-    assert.equal(await studio.locator('.rail small').textContent(), 'also turns the river channel on')
+    assert.equal(await studio.locator('.rail small').textContent(), '+ channel')
+    assert.match(await role('button', 'River').getAttribute('data-tip'), /^Enable the river/)
     await role('slider', 'Anchor blend').press('End')
     assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, true])
     assert.equal(await studio.locator('.rail small').count(), 0)
@@ -144,7 +158,7 @@ export async function checkSpheres(page) {
     // Paint only when something on the sleeve is different.
     if (await studio.locator('record-sleeve canvas').count()) {
       await patch({ orbRipple: 0, orbShimmer: 0 })
-      await page.waitForTimeout(300)
+      await rest()
       const still = await frames()
       await page.waitForTimeout(400)
       assert.equal(await frames(), still)

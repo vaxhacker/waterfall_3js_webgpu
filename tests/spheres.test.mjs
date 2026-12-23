@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/ui/spheres-layout'
       export { StopSeats, cardAt } from './src/ui/stop-seats'
-      export { suspension } from './src/sim/suspended'
+      export { suspension, SuspendedField } from './src/sim/suspended'
       export { controls, defaults } from './src/sim/settings'
       export { instrumentFor, isOpaque } from './src/ui/instrument-catalog'
       export { searchPaths } from './src/ui/paths'`,
@@ -47,18 +47,45 @@ test('a drag across the sleeve and back returns the same value', () => {
   assert.deepEqual(m.placeKeys({ ...m.defaults, orbAnchor: 1 }), ['orbAcross', 'orbClear'])
 })
 
-test('the sleeve leaves room for its controls, and the frame holds still while the orbs move', () => {
+test('the sleeve leaves room for its controls', () => {
   for (const [width, height] of sizes) {
-    const at = m.sleeve(width, height), s = { ...m.defaults, orbCount: 5 }, frame = m.frameOf(s, at)
+    const at = m.sleeve(width, height)
     assert.ok(at.spine + at.side < width - 20, `${width}`)
     assert.ok(height - at.side >= (at.phone ? 240 : 256), `${width} ${height}`)
-    assert.deepEqual(m.frameOf({ ...s, orbStretch: 2, orbPulse: .4 }, at).scale, m.frameOf({ ...s, orbStretch: 1, orbPulse: .4 }, at).scale)
-    assert.ok(frame.x > at.spine && frame.x < width && frame.y > 0 && frame.y < at.side)
-    // The largest size still leaves the middle orb on the sleeve.
-    const big = { ...s, orbRadius: 3.6, orbCount: 1 }
-    assert.ok(3.6 * m.frameOf(big, at).scale < at.side * .5)
-    assert.ok(3.6 * m.frameOf(big, at).scale > .82 * m.frameOf({ ...s, orbCount: 1 }, at).scale)
   }
+})
+
+test('every orb is in full on the sleeve, wherever the group is and whatever its shape', () => {
+  const field = new m.SuspendedField()
+  const groups = [
+    {}, { orbCount: 1 }, { orbCount: 1, orbRadius: 3.6 }, { orbCount: 12, orbSatellites: 24 }, { orbX: -12, orbY: 12 },
+    { orbCount: 4, orbStretch: 2.5, orbSpread: .1 }, { orbCount: 7, orbLead: 0, orbSeed: 88, orbDrift: 1, orbPulse: .3 },
+    { orbAnchor: 1 }, { orbAnchor: 2, riverEnabled: true, orbAlong: 7 }, { orbCount: 5, orbOrbit: .2 },
+  ]
+  for (const patch of groups) for (const [width, height] of sizes) for (const time of [0, 9.3, 41]) {
+    const s = { ...m.defaults, orbCount: 5, orbElastic: 0, ...patch }, at = m.sleeve(width, height), frame = m.frameOf(s, at, time)
+    field.update(s, time, true)
+    for (let i = 0; i < s.orbCount; i++) {
+      const { x, y, r, h } = m.spotOf(field, i, s, 0, frame), say = `${JSON.stringify(patch)} ${width} at ${time}: ${[x, y, r, h].map(Math.round)}`
+      assert.ok(x - r > at.spine && x + r < width && y - h > 0 && y + h < at.side, say)
+    }
+  }
+})
+
+test('the frame rests while the orbs drift, and eases to a new group without overshoot', () => {
+  const at = m.sleeve(640, 756), s = { ...m.defaults, orbCount: 5, orbOrbit: 0, orbDrift: 1, orbPulse: .3, orbElastic: .5 }
+  assert.deepEqual(m.frameOf(s, at, 0), m.frameOf(s, at, 17))
+  const to = m.frameOf({ ...s, orbCount: 1 }, at)
+  let frame = m.frameOf(s, at), looks = 0
+  for (; frame !== to && looks < 200; looks++) {
+    const next = m.ease(frame, to, -Math.expm1(-.033 / .28))
+    for (const key of ['x', 'y', 'scale']) assert.ok(Math.abs(to[key] - next[key]) <= Math.abs(to[key] - frame[key]))
+    frame = next
+  }
+  assert.ok(looks > 20 && looks < 90, `${looks} looks`)
+  const moved = m.nudge(to, s, { ...s, orbX: 2 }, at)
+  assert.ok(moved.x > to.x && moved.y === to.y)
+  assert.equal(m.nudge(to, s, { ...s, orbAnchor: 1, orbX: 2 }, at), to)
 })
 
 test('stops keep off the orbs where there is room, and stay put while the orbs drift', () => {

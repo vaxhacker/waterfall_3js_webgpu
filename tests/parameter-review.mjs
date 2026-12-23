@@ -10,12 +10,22 @@ export function createHintReview() {
   let labelOnly = 0
   let generic = 0
   let genericPreset = 0
+  // Some controls describe themselves without a floating hint. A broken
+  // reference or empty help text must still fail the review.
+  function description(node) {
+    const text = node.getAttribute('aria-description')?.trim()
+    const ids = node.getAttribute('aria-describedby')?.trim()
+    if (text || !ids) return text
+    const root = node.getRootNode()
+    const parts = ids.split(/\s+/).map(id => root.getElementById(id)?.textContent.trim())
+    return parts.every(Boolean) ? parts.join(' ') : undefined
+  }
   function inspect(root, key = '') {
     if (!root) return
     const host = root.host?.localName ?? root.localName
     for (const node of root.querySelectorAll(hintTargets)) {
       if (node.matches('input[type="file"][hidden]')) continue
-      const { heading = '', message = '' } = controlHint(node) ?? {}
+      const { heading = '', message = '' } = controlHint(node) ?? { heading: node.ariaLabel, message: description(node) }
       const id = [host, key, node.localName, heading, message].join('\n')
       if (seen.has(id)) continue
       seen.add(id)
@@ -41,6 +51,7 @@ export function createHintReview() {
   }
   return {
     inspect,
+    description,
     report: () => ({ checked: seen.size, empty, labelOnly, generic, genericPreset, weak }),
   }
 }

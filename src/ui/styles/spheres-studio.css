@@ -12,7 +12,7 @@ article {
   --ui-detail: 13px;
   --ui-stroke: 1.5px solid var(--ink);
   --ui-radius: 0;
-  --desk-font: "Space Grotesk", "Nimbus Sans", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif;
+  --desk-font: "Nimbus Sans", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif;
   --desk-face: var(--ink);
   --desk-mid: var(--ink);
   --desk-paper: var(--lemon);
@@ -115,7 +115,7 @@ maker-mark {
 }
 .rail button:is(:hover, [aria-pressed='true']) { color: var(--lemon); background: none; }
 .rail button:focus-visible { outline-color: var(--lemon); outline-offset: -4px; }
-.rail small { position: absolute; left: 4px; right: 3px; top: calc(100% + 14px); font-size: 12px; line-height: 1.2; color: #cfc3f2; }
+.rail small { position: absolute; left: 0; right: 0; top: calc(100% + 13px); text-align: center; white-space: nowrap; font-size: 11.5px; line-height: 1.2; color: #cfc3f2; }
 
 /* An empty sleeve, and the way to fill it. */
 .empty { position: absolute; left: var(--spine); top: 0; width: var(--side); height: var(--side); display: grid; place-content: center; justify-items: center; gap: 12px; pointer-events: none; }
@@ -205,7 +205,7 @@ article[data-phone] { height: clamp(560px, 100dvh - var(--sleeve-top, 0px) - 62p
 [data-phone] .rail::before { left: 9px; }
 [data-phone] .rail i { left: 3px; }
 [data-phone] .rail button { left: 19px; font-size: 12px; letter-spacing: -.2px; }
-[data-phone] .rail small { font-size: 11.5px; right: 1px; }
+[data-phone] .rail small { font-size: 11px; letter-spacing: -.3px; }
 [data-phone] maker-mark { left: calc(var(--spine) + 8px); top: calc(var(--side) - 26px); --maker-size: 11.5px; }
 .pick {
   position: absolute;

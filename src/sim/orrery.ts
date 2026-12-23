@@ -266,14 +266,14 @@ export function wrapDegrees(x: number) {
   const a = x % 360
   return a < -180 ? a + 360 : a >= 180 ? a - 360 : a
 }
-const advance = (start: number, cycles: number) => wrapDegrees(start + 360 * (cycles % 1))
+export const advance = (start: number, cycles: number) => wrapDegrees(start + 360 * (cycles % 1))
 
 export type Axis = readonly [number, number, number]
 const dot = (a: Axis, b: Axis) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const subtract = (a: Axis, b: Axis): Axis => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 const scale = (v: Axis, k: number): Axis => [v[0] * k, v[1] * k, v[2] * k]
 const unit = (v: Axis): Axis => scale(v, 1 / Math.max(1e-12, Math.sqrt(dot(v, v))))
-const separation = (a: Axis, b: Axis) => 2 * Math.asin(clamp(Math.hypot(...subtract(a, b)) / 2))
+export const separation = (a: Axis, b: Axis) => 2 * Math.asin(clamp(Math.hypot(...subtract(a, b)) / 2))
 
 // M = E - e sin E. Range reduction keeps time reversal and long shots
 // stable. E is in radians, a is one. See JPL's orbital-plane transform
@@ -417,7 +417,7 @@ function companion(axis: Axis, light: Axis, radius: number, gain: number) {
 // Matching the shot has an analytic solution. Place the observer on the
 // equator at equinox, then project each disc onto the inverse observer basis.
 // A circular polar orbit can pass through any unit vector, including a pole.
-function skyAxis(azimuth:number, elevation:number): Axis {
+export function skyAxis(azimuth:number, elevation:number): Axis {
   const a = azimuth * rad, h = elevation * rad
   return [Math.sin(a)*Math.cos(h),Math.sin(h),-Math.cos(a)*Math.cos(h)]
 }

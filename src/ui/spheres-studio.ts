@@ -94,6 +94,7 @@ export class SpheresStudio extends SettingsPanel {
     if (!picture) return
     picture.live = this.live ?? this.settings
     picture.place = this.place
+    picture.busy = this.busy
   }
 
   /** Search opens the right line of the index first. */
@@ -141,6 +142,7 @@ export class SpheresStudio extends SettingsPanel {
       stop.toggleAttribute('data-back', seat.way < 0)
     }
   }
+  private readonly busy = () => [...this.renderRoot.querySelectorAll<OrbStop>('orb-stop')].some(stop => stop.held)
   private readonly seats = new StopSeats()
   private way = 1
   private readonly pull: Record<'stretch' | 'centre' | 'tether', NonNullable<OrbStop['haul']>> = {
@@ -187,7 +189,7 @@ export class SpheresStudio extends SettingsPanel {
       <div class="rail"><i style=${`top:${at * 50}%`}></i>
         ${anchors.map(({ name, patch, description }, i) => html`<button type="button" style=${`top:${i * 50}%`} aria-pressed=${s.orbAnchor === i}
           aria-description=${description} data-tip=${description} @click=${() => this.tune(patch)}>${name}</button>`)}
-        ${s.riverEnabled ? nothing : html`<small>also turns the river channel on</small>`}</div>
+        ${s.riverEnabled ? nothing : html`<small>+ channel</small>`}</div>
     </div>`
   }
   private strip() {
