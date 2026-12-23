@@ -45,7 +45,7 @@ export async function checkPanFord(page) {
     await glass.getByRole('status').getByText('Audio off or paused').waitFor()
     assert.equal(await host.evaluate(el => el.changes.length), 0)
     assert.ok(await button('Boom').isDisabled() && await button('Clear tail').isDisabled())
-    assert.equal(await field('bar'), '– / 4')
+    assert.equal(await field('bar'), '– / 22')
     await page.waitForTimeout(150)
     const still = await picture()
     await page.waitForTimeout(150)
@@ -69,11 +69,11 @@ export async function checkPanFord(page) {
     await page.waitForFunction(() => document.querySelector('#pan-ford-test').reads > 3)
     assert.equal(await field('bar'), '5 / 16')
     assert.equal(await field('cycle'), '7')
-    assert.equal(await field('note'), 'E2')
+    assert.equal(await field('note'), 'E3')
     const moving = await picture()
     await page.waitForTimeout(200)
     assert.notEqual(await picture(), moving)
-    const names = ['Level', 'Space', 'Root', 'Phrase', 'Pace', 'Entry', 'Silence', 'Hold', 'Depth', 'Harmonics', 'Filter',
+    const names = ['Level', 'Space', 'Root', 'Phrase', 'Pace', 'Entry', 'Silence', 'Hold', 'Round', 'Depth', 'Harmonics', 'Filter',
       'Glide', 'Attack', 'Decay', 'Drift', 'Rate', 'Pulse', 'Hum', 'Damping', 'Return beats', 'Return time']
     for (const name of names) assert.ok(await dial(name).count() >= 1, name)
     await dial('Phrase').press('Home')
@@ -81,7 +81,7 @@ export async function checkPanFord(page) {
     await dial('Filter').press('End')
     assert.deepEqual(await last(), { audioPanFordFilter: 4000 })
     await host.getByRole('combobox', { name: 'Interval', exact: true }).selectOption('Undertow')
-    assert.deepEqual(await last(), { audioPanFordInterval: 9 })
+    assert.deepEqual(await last(), { audioPanFordInterval: 10 })
 
     await button('Boom').click()
     assert.deepEqual(await host.evaluate(el => el.notes), [{ note: 0, velocity: 1 }])

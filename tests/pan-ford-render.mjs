@@ -54,11 +54,20 @@ function install() {
   }
   window.play = async (seconds, start, plan = []) => {
     const ctx = new OfflineAudioContext(2, seconds * rate, rate)
-    let made = 0
+    let made = 0, running = 0, busiest = 0
     for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'Delay', 'WaveShaper', 'ConstantSource', 'BufferSource', 'Analyser']) {
       const create = ctx['create' + kind].bind(ctx)
-      ctx['create' + kind] = (...args) => { made++; return create(...args) }
+      ctx['create' + kind] = (...args) => {
+        made++
+        const node = create(...args)
+        if (kind === 'Oscillator') {
+          busiest = Math.max(busiest, ++running)
+          node.addEventListener('ended', () => running--)
+        }
+        return node
+      }
     }
+    const sounding = []
     const mixer = new SoundMixer(ctx, base => ({ settings: base, time: 0, distance: 10 }))
     const waiting = [...plan], nodes = [], rooms = []
     let scene = start, move
@@ -87,6 +96,7 @@ function install() {
       }
       mixer.schedule(ctx.currentTime)
       nodes.push(made)
+      sounding.push(running)
       rooms.push(mixer.tailCount)
     }
     await step(0)
@@ -103,7 +113,7 @@ function install() {
     mixer.close()
     const ears = [audio.getChannelData(0), audio.getChannelData(1)]
     const at = t => nodes[Math.min(nodes.length - 1, Math.round(t / frame))]
-    return { ears, nodesAt: at, rooms }
+    return { ears, nodesAt: at, rooms, busiest, runningAt: t => sounding[Math.min(sounding.length - 1, Math.round(t / frame))] }
   }
   window.level = ([a, b], from, to, other) => {
     let sum = 0
@@ -118,18 +128,28 @@ function install() {
 async function checkPhrases(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { preset }, play, level, peak } = window
-    // Four bars at 96 BPM last ten seconds, and Dry dock rests at the end.
-    const dry = await play(40, preset('Dry dock', { audioTempo: 96 }))
+    // Four bars at 96 BPM last ten seconds, and this phrase rests at the end.
+    const dry = await play(40, preset('Small and rare', {
+      audioTempo: 96, audioPanFordBars: 4, audioPanFordRest: 30, audioPanFordDecay: 1, audioPanFordHum: 0, audioPanFordSpace: 0,
+    }))
+    // The round voice makes a pair for each note and must give it back.
+    const soft = await play(40, preset('Slow ford', { audioTempo: 200, audioPanFordBars: 8, audioPanFordDecay: 2 }))
+    const gap = await play(33, preset('Slow ford', { audioPanFordHum: 0, audioPanFordSpace: 0 }))
     const cycles = [0, 10, 20, 30].map(t => [level(dry.ears, t + 0.5, t + 6), level(dry.ears, t + 9.3, t + 9.9)])
     const loud = []
     for (const { name } of window.ford.panFordPresets) {
-      const { ears } = await play(12, preset(name, { audioPanFord: 100, audioPanFordSpace: 100, audioPanFordHum: 100, audioLevel: 100 }))
+      const { ears } = await play(12, preset(name, { audioPanFord: 100, audioPanFordSpace: 200, audioPanFordHum: 100, audioLevel: 100 }))
       loud.push([name, peak(ears)])
     }
-    return { cycles, loud, early: dry.nodesAt(8), late: dry.nodesAt(39.9) }
+    return { cycles, loud, early: dry.nodesAt(8), late: dry.nodesAt(39.9), busiest: soft.busiest, rest: soft.runningAt(0),
+      again: [9.6, 19.2, 28.8, 38.4].map(soft.runningAt), notes: level(gap.ears, 17.2, 19), hush: level(gap.ears, 31.5, 32.8) }
   })
   for (const [sound, rest] of rows.cycles) assert.ok(sound > -30 && rest < sound - 35, `phrase ${sound} dB, silence ${rest} dB`)
   assert.equal(rows.late, rows.early, 'a phrase that repeats creates no nodes')
+  assert.ok(rows.busiest <= rows.rest + 16, `${rows.busiest - rows.rest} oscillators for round notes`)
+  assert.ok(Math.max(...rows.again) <= rows.rest + 6, `round notes stop: ${rows.again} after ${rows.rest}`)
+  assert.ok(rows.notes > -40 && rows.hush < rows.notes - 30, `round notes ${rows.notes} dB, gap ${rows.hush} dB`)
+  console.log(`Round notes ${rows.notes.toFixed(1)} dB, gap ${rows.hush.toFixed(1)} dB, ${rows.busiest - rows.rest} extra oscillators at most`)
   console.log('PAN•FORD phrase and silence, dB:', rows.cycles.map(pair => pair.map(Math.round).join(' / ')).join(', '))
   console.log('Peak with level, space, hum and master at full:', rows.loud.map(([name, peak]) => `${name} ${peak.toFixed(2)}`).join(', '))
   for (const [name, peak] of rows.loud) assert.ok(peak > 0.01 && peak <= 1, `${name} peaks at ${peak}`)
@@ -139,8 +159,10 @@ async function checkHandoffs(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { quiet, preset }, play, level } = window
     const out = []
-    for (const name of ['One boom', 'Caught in the coil']) {
-      const start = preset(name, { audioPanFordEntry: 5, audioPanFordBars: 16 })
+    for (const name of ['Slow ford', 'One boom', 'Low water dub']) {
+      const start = preset(name, {
+        audioPanFordInterval: 1, audioPanFordNotes: 1, audioPanFordEntry: 5, audioPanFordBars: 16, audioPanFordHum: 0, audioPanFordTailDecay: 16,
+      })
       const alone = await play(20, start)
       for (const [mode, length] of [['Cut', 0], ['Soft morph', 4], ['Fade', 1.5]]) {
         const moved = await play(20, start, [[5, 'go', quiet, mode, length]])

@@ -410,9 +410,9 @@ To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE
 
 ### Let a bass note cross the cut
 
-**Apps → PAN•FORD** plays slow bass phrases by itself. Choose **Standing water** for a sustained layer, **Low water dub** for a moving one or **One boom** for a single hit. **Phrase**, **Pace** and **Silence** set how much of each cycle stays empty. The rim of the glass shows where the notes fall.
+**Apps → PAN•FORD** plays a few soft bass notes by itself, with long gaps between them. Choose **Small and rare** for fewer, **Standing water** for a sustained layer or **One boom** for a single low hit. **Phrase**, **Pace** and **Silence** set how much of each cycle stays empty. The rim of the glass shows where the notes fall.
 
-Its tail keeps ringing when a tour moves on, even into a scene without the instrument. **Clear tail**, pausing and jumping to another cue end it. Play the **Sounding Line** tour to hear one boom cross a cut. See [PAN•FORD](audio/PAN-FORD.md) for the full rules.
+Its tail keeps ringing when a tour moves on, even into a scene without the instrument. **Clear tail**, pausing and jumping to another cue end it. Play the **Sounding Line** tour to hear one note cross a cut. See [PAN•FORD](audio/PAN-FORD.md) for the full rules.
 
 ### Mix the channels
 

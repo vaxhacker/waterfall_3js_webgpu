@@ -1,5 +1,7 @@
 import type { AudioDesign } from './audio-design'
 import { stereoAnalysers } from './audio-nodes'
+import { createHum } from './pan-ford-hum'
+import { createRound } from './pan-ford-round'
 import { fordPhrase, fordRoot } from './pan-ford-score'
 import type { VoiceBuilder, VoiceReading } from './voice'
 
@@ -17,12 +19,15 @@ export interface PanFordReading extends VoiceReading {
 /** Tuning lives on one shared line, in cents above this pitch. */
 const reference = 55
 const lanes = 3
+type Note = [
+  at: number, semitone: number, velocity: number, attack: number, hold: number, decay: number, glide: number,
+]
 /** Enough of the wave to steady the picture on a low E. */
 export const traceSeconds = 0.12
 
-/** Bass generator. A few oscillators run for the life of the voice and take
- * turns, so a phrase that plays for an hour creates no more nodes than one
- * that plays for a bar. Its long tail belongs to the mixer. */
+/** Bass generator. The struck voice is a few oscillators that take turns for
+ * as long as the scene lasts, and the round voice makes a pair for each note.
+ * Round mixes the two. The long tail belongs to the mixer. */
 export const createPanFord: VoiceBuilder = (nodes, destination) => {
   const { ctx, gain, filter, oscillator, set, initialize, slowly } = nodes
   const sources: AudioScheduledSourceNode[] = []
@@ -75,7 +80,12 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   const output = gain(0)
   deep.connect(level)
   reed.connect(level)
-  level.connect(drive).connect(curve).connect(output).connect(destination)
+  drive.connect(curve).connect(output).connect(destination)
+
+  const round = createRound(nodes, reference, pitch, throb, output)
+  const chord = createHum(nodes, reference, pitch, output)
+  // The struck side leaves the graph while Round is at 100%.
+  const struck = nodes.layer([level, drive])
 
   // The last lane belongs to the hand, so a boom never steals a phrase note.
   // Its reeds lean on the second and third partials, which a small speaker
@@ -106,8 +116,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   // Only targets, never ramps. A new note can take over from any level
   // without a step, and cancelling the queue leaves the present fade alone.
   function strike(
-    player: (typeof players)[number], at: number, semitone: number, velocity: number,
-    attack: number, hold: number, decay: number, glide: number,
+    player: (typeof players)[number],
+    ...[at, semitone, velocity, attack, hold, decay, glide]: Note
   ) {
     const hz = reference * 2 ** (semitone / 12), from = reference * 2 ** (previous / 12)
     for (const { frequency } of [player.low, player.high]) {
@@ -136,8 +146,15 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
     previous = semitone
   }
 
+  function hit(s: AudioDesign, player: (typeof players)[number], ...note: Note) {
+    const [at, semitone, ...rest] = note
+    round.strike(s, at, semitone, previous, ...rest)
+    strike(player, ...note)
+  }
+
   function quiet() {
     const now = ctx.currentTime
+    round.quiet()
     for (const { fall, rise } of players) {
       for (const param of [fall, rise]) {
         param.cancelScheduledValues(now)
@@ -162,11 +179,15 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       const harmonics = s.audioPanFordHarmonics / 100, drift = s.audioPanFordDrift / 100, pulse = s.audioPanFordPulse / 100
       adjust(tuning.offset, 1200 * Math.log2(fordRoot(s.audioRoot, s.audioPanFordRoot) / reference), 0.05)
       adjust(wander.gain, 9 * drift)
-      adjust(sub.gain, 0.78 * s.audioPanFordDepth / 100)
-      adjust(reed.gain, 1.2 * harmonics)
+      const reedy = 1 - s.audioPanFordRound / 100
+      round.update(s)
+      chord.update(s)
+      struck(reedy > 0)
+      adjust(sub.gain, 0.78 * reedy * s.audioPanFordDepth / 100)
+      adjust(reed.gain, 1.2 * reedy * harmonics)
       adjust(low.frequency, s.audioPanFordFilter)
-      adjust(hum.gain, 0.42 * s.audioPanFordHum / 100, 0.4)
-      adjust(swell.frequency, s.audioTempo / (60 * s.audioPanFordRate))
+      adjust(hum.gain, 0.42 * reedy * s.audioPanFordHum / 100, 0.4)
+      adjust(swell.frequency, s.audioPanFordRate)
       adjust(level.gain, 1 - pulse / 2)
       adjust(throb.gain, pulse / 2)
       adjust(shade.gain, 900 * pulse)
@@ -189,16 +210,15 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       const note = notes[index]
       if (!note || (note.step !== at && held && held.semitone === note.semitone && held.until > when)) return
       held = { semitone: note.semitone, until: when + (note.hold - at + note.step) * duration }
-      const player = players[turn++ % lanes]!
-      strike(player, when, note.semitone, note.velocity, s.audioPanFordAttack,
-        (note.hold - at + note.step) * duration, s.audioPanFordDecay, s.audioPanFordGlide)
+      hit(s, players[turn++ % lanes]!, when, note.semitone, note.velocity, s.audioPanFordAttack,
+        (note.hold - at + note.step) * duration, s.audioPanFordDecay * note.length, s.audioPanFordGlide)
       history.push({ at: when, note: index, semitone: note.semitone })
       if (history.length > 6) history.shift()
     },
     play(note, velocity) {
       if (!current || leaving) return
       const s = current, at = ctx.currentTime + 0.004
-      strike(players[lanes]!, at, Math.max(-12, Math.min(12, note)), velocity,
+      hit(s, players[lanes]!, at, Math.max(-12, Math.min(12, note)), velocity,
         Math.min(0.02, s.audioPanFordAttack), 0.06, s.audioPanFordDecay, 0)
     },
     leave(on) {
@@ -207,7 +227,16 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
     read(): PanFordReading | undefined {
       if (!current) return
       const time = ctx.currentTime
-      reader ??= { deep: stereoAnalysers(ctx, deep, traceSeconds), reed: stereoAnalysers(ctx, reed, traceSeconds) }
+      if (!reader) {
+        // Split a round note for the display. This goes nowhere else.
+        const split = (tap: GainNode, type: BiquadFilterType) => {
+          const seen = gain(1)
+          tap.connect(seen)
+          round.notes.connect(filter(type, 150)).connect(seen)
+          return stereoAnalysers(ctx, seen, traceSeconds)
+        }
+        reader = { deep: split(deep, 'lowpass'), reed: split(reed, 'highpass') }
+      }
       const wave = (tap: ReturnType<typeof stereoAnalysers>) => {
         tap.meters[0]!.getFloatTimeDomainData(tap.samples)
         return tap.samples
@@ -233,6 +262,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
         output.disconnect()
       }, { once: true })
       for (const source of sources) source.stop(ctx.currentTime + 0.1)
+      round.close(ctx.currentTime + 0.1)
+      chord.close(ctx.currentTime + 0.1)
     },
   }
 }

@@ -96,6 +96,7 @@ class PanFordStudio extends StrikePanel {
         </div>
       </div>
       <knob-bay class="synthesis" heading="Synthesis">
+        ${this.dial('audioPanFordRound', 'Round')}
         ${this.dial('audioPanFordDepth', 'Depth')}
         ${this.dial('audioPanFordHarmonics', 'Harmonics')}
         ${this.dial('audioPanFordFilter', 'Filter')}

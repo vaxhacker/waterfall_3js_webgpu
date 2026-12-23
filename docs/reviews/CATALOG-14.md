@@ -668,7 +668,7 @@
 
 ### Sounding Line
 
-- [x] 514 · [Slack Tide](https://thewaterfall.co/#p=1ezutqp) — Black pool · One deep note. Checked from rendered stills and a measured mix, not by ear.
+- [x] 514 · [Slack Tide](https://thewaterfall.co/#p=1ezutqp) — Black pool · A few soft notes. Checked from rendered stills and a measured mix, not by ear.
 - [x] 515 · [The Far Bank](https://thewaterfall.co/#p=1g25i3x) — First light · The echo arrives from the scene before. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-11"></a>

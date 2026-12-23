@@ -1,25 +1,24 @@
 import type { ReelCue } from './reels'
 import { dissolve, shoot } from './shoot'
 
-// PAN•FORD plays one note in the whole tour. It falls just before the cut,
-// and the far bank, which has no instrument of its own, inherits the echo.
-export const tempo = 72
-const bar = 240 / tempo
-const phrase = 8 * bar
+// PAN•FORD plays its first preset once through over a river turned well down.
+// The last note stands alone, a little before the cut. The far bank has no
+// instrument of its own and inherits what is left of it.
+export const tempo = 96
+const lastNote = 46
 
 const river = shoot(
   {
     audioTempo: tempo,
     tempo,
-    // Leave the bottom two octaves to the boom.
+    // The river is only air above the bass. Its own low end would hide the hum.
     audioField: 0,
-    audioDrops: 3,
-    audioSwell: 26,
-    audioCycle: phrase,
-    audioMixFallsBass: -9,
-    // Lift the river and the boom together, so the echo stays as clear of the water.
-    audioMixFallsDry: 6,
-    audioRoot: 55,
+    audioDrops: 0,
+    audioSwell: 20,
+    audioCycle: 40,
+    audioMixFallsBass: -18,
+    audioMixFallsDry: -6,
+    audioRoot: 110,
     grain: 4,
     drift: 0.05,
     push: 0.02,
@@ -36,8 +35,8 @@ const river = shoot(
 export const scenes = [
   river(
     'Slack Tide',
-    'Black pool · One deep note',
-    'Nothing moves on the river until something very large does, a long way down.',
+    'Black pool · A few soft notes',
+    'Someone on the other side is playing very slowly, and leaving most of it out.',
     'Falls',
     {
       theme: 'Lagoon',
@@ -89,32 +88,16 @@ export const scenes = [
       audioResponse: 20,
       audioRoar: 22,
       audioSpray: 7,
-      audioPanFord: 72,
-      audioMixPanFordDry: 6,
-      audioPanFordInterval: 0,
-      audioPanFordBars: 8,
-      audioPanFordNotes: 1,
-      audioPanFordEntry: 25,
-      audioPanFordRest: 0,
-      audioPanFordHold: 1,
-      audioPanFordAttack: 0.01,
-      audioPanFordDecay: 1.7,
-      audioPanFordDepth: 90,
-      audioPanFordHarmonics: 60,
-      audioPanFordFilter: 900,
-      audioPanFordDrift: 10,
-      audioPanFordPulse: 0,
-      audioPanFordSpace: 78,
-      audioPanFordTailDecay: 16,
-      audioPanFordDamp: 20,
+      audioPanFord: 80,
+      audioPanFordHum: 40,
     },
-    { ...dissolve(phrase - 0.6, 6), mode: 'Cut' },
+    { ...dissolve(lastNote + 3, 6), mode: 'Cut' },
     ['night', 'moonlight'],
   ),
   river(
     'The Far Bank',
     'First light · No instrument',
-    'Whatever it was, it is still arriving over here.',
+    'They have stopped playing. It is still arriving over here.',
     'Falls',
     {
       theme: 'Polar',
@@ -162,9 +145,4 @@ export const scenes = [
   ),
 ]
 
-// On its own the first scene sounds early in the phrase. The tour holds the
-// note back until the river has been quiet for most of eight bars.
-export const cues: ReelCue[] = [
-  { scene: 'Slack Tide', patch: { audioPanFordEntry: 88 }, ...scenes[0]!.exit },
-  { scene: 'The Far Bank', ...scenes[1]!.exit },
-]
+export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))

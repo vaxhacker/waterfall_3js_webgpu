@@ -7,6 +7,8 @@ export interface FordNote {
   velocity: number
   /** Sixteenths held before the source decays. */
   hold: number
+  /** Share of Decay this note takes to fade. */
+  length: number
 }
 type Score = Pick<PanFordDesign,
   'audioPanFordInterval' | 'audioPanFordBars' | 'audioPanFordNotes' | 'audioPanFordEntry' | 'audioPanFordRest' | 'audioPanFordHold'>
@@ -26,23 +28,23 @@ export function fordPhrase(s: Score): { steps: number; notes: FordNote[] } {
   const total = parts.reduce((sum, [, weight]) => sum + weight, 0)
   const notes: FordNote[] = []
   let passed = 0
-  for (const [i, [semitone, weight]] of parts.entries()) {
+  for (const [i, [semitone, weight, velocity, length = 1]] of parts.entries()) {
     const step = Math.min(steps - 1, start + Math.round(open * passed / total))
     passed += weight
     const end = start + open * passed / total
     if (notes.at(-1)?.step === step) continue
     notes.push({
-      step, semitone, velocity: i % figure.length === 0 ? 1 : 0.86,
+      step, semitone, length, velocity: velocity ?? (i % figure.length === 0 ? 1 : 0.86),
       hold: Math.max(0, end - step) * s.audioPanFordHold / 100,
     })
   }
   return { steps, notes }
 }
 
-/** The shared root folded into the octave above E1, in hertz. */
+/** The shared root folded into the octave above D2, in hertz. */
 export function fordRoot(root: number, semitones: number) {
   let hz = root
-  while (hz >= 82.4) hz /= 2
-  while (hz < 41.2) hz *= 2
+  while (hz >= 146.8) hz /= 2
+  while (hz < 73.4) hz *= 2
   return hz * 2 ** (semitones / 12)
 }

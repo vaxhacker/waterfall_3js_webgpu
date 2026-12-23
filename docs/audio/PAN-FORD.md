@@ -1,28 +1,29 @@
 # PAN•FORD
 
-PAN•FORD writes slow bass phrases and plays them by itself. Its long tail belongs to the mixer, so the last note of one scene can fade across the next.
+PAN•FORD plays a few soft bass notes, then leaves room. It writes its own phrases. Its long tail belongs to the mixer, so the last note of one scene can fade across the next.
 
 With playback and audio running, open **PAN•FORD** in Apps and choose a preset. The first choice raises **Level** if it was at zero. Later choices leave Level alone. Presets also leave the mixer strip, Audio tempo and Root pitch as they are.
 
 | Preset | What it plays |
 | --- | --- |
-| Slow ford | Three notes in four bars, then room for them to fade |
-| Standing water | A restrained drone. The root hums under two long notes in sixteen bars |
-| Low water dub | Five clipped notes in two bars, answered by the spring |
-| Dry dock | A four-note descent with no tail |
-| One boom | One hit every sixteen bars with a 17 second tail |
-| Caught in the coil | One hit every eight bars that circles the spring once a bar |
+| Slow ford | Round notes in ones, twos and threes, about ten seconds apart, over a very faint hum. A new scene starts here |
+| Small and rare | Two short struck notes every eight bars over a steady hum |
+| Standing water | A restrained drone. The hum leads under two long notes in sixteen bars |
+| Low water dub | Three short soft notes in eight bars, answered by the spring |
+| One boom | One soft low hit every sixteen bars with a 16 second tail |
 
 ## Shape the phrase
 
-- **Interval** picks one of ten figures. Every repeat plays the same notes.
-- **Phrase** sets one to sixteen bars at Audio tempo. **Pace** sets how many notes share it. At zero the generator rests and **Boom** still plays.
+- **Interval** picks one of eleven figures. Every repeat plays the same notes. **Ones and twos** also sets how hard each note is played and how long it rings.
+- **Phrase** sets one to 32 bars at Audio tempo. **Pace** sets how many notes share it. At zero the generator rests and **Boom** still plays.
 - **Entry** delays the first note. **Silence** keeps the end of the phrase free of new ones. **Hold** and **Decay** decide how far a note reaches.
-- **Hum** holds the root under everything. Leave it at zero to keep the silences empty.
+- **Hum** holds a quiet drone under everything. Leave it at zero to keep the silences empty.
 
 ## Shape the sound
 
-**Depth** is the pure fundamental. **Harmonics** adds partials that a small speaker can play, and **Filter** decides how many pass. **Glide** slides between notes. **Drift** lets pitch and tone wander over about half a minute. **Pulse** moves level and brightness together, once every **Rate** beats.
+**Round** chooses the voice. At 100% each note is two soft tones a few cents apart, so it swells and dips as they drift, and the hum is an octave, a root and a fifth that rise and fall separately. At zero a note is struck: it falls into its pitch and has a reedy edge. Between them you hear both.
+
+**Depth** is the pure fundamental. **Harmonics** adds partials that a small speaker can play, and **Filter** decides how many pass. **Glide** slides between notes. **Drift** lets pitch and tone wander over about half a minute. **Pulse** is a tremolo on the notes and **Rate** is its speed in cycles a second. A round note takes a new Depth, Harmonics or Decay the next time one starts.
 
 The rim of the glass is one phrase. The arcs are its notes. The three waves are recent samples of the harmonics, the fundamental and the tail, and their height follows the level in decibels. The falls behind them bend with the fundamental. With reduced motion the waves and the water hold still.
 
@@ -49,7 +50,7 @@ A browser without audio worklets plays the instrument without its tail.
 
 ## Sounding Line
 
-This two-scene tour holds one note back until just before the cut at the end of **Slack Tide**. **The Far Bank** has no PAN•FORD of its own and hears the rest of the tail. On its own, Slack Tide sounds earlier in the phrase.
+This two-scene tour plays the first preset once over a quiet river. The last note stands alone, three seconds before **Slack Tide** cuts to **The Far Bank**, which has no PAN•FORD of its own and hears the rest of the tail.
 
 ## What was measured
 
