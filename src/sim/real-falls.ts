@@ -32,6 +32,9 @@ export const realFalls = defineDials({
     'Light spray and mist the way real drops scatter. They glow when you look toward the sun and fade from the side.'],
 })
 
+/** Whether the falls need the shader that carries these settings. */
+export const reshapesFalls = (s: Settings) => s.realFootLine > 0
+
 export function realFallsUniforms(s: Settings) {
   return [
     s.realFootLine, s.realHeight, s.realVeil, s.realPlume,
