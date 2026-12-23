@@ -185,12 +185,25 @@ export class Lab {
   }
   /** With sound on, a shared scene's sliders show the listener's own volume. */
   holdVolume() {
-    const { audio: { ceiling, enabled }, crossfader } = this
-    if (!enabled || ceiling === undefined) return
-    const hold = (settings: Settings) =>
-      settings.audioLevel === ceiling ? settings : carryFeedback(settings, { ...settings, audioLevel: ceiling })
-    this.settings = hold(this.settings)
-    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = hold(slot.settings)
+    const { ceiling, enabled } = this.audio
+    if (enabled && ceiling !== undefined) this.setVolume(() => ceiling)
+  }
+  /** Nothing shared is left. While muted its own volume was on the slider, and
+   * turning the sound on must not start from there. */
+  freeVolume() {
+    const { ceiling } = this.audio
+    if (ceiling === undefined) return
+    this.setVolume((level) => Math.min(level, ceiling))
+    this.audio.ceiling = undefined
+  }
+  private setVolume(change: (level: number) => number) {
+    const { crossfader } = this
+    const apply = (settings: Settings) => {
+      const audioLevel = change(settings.audioLevel)
+      return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, { ...settings, audioLevel })
+    }
+    this.settings = apply(this.settings)
+    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = apply(slot.settings)
   }
   /** Pass a ceiling for a scene from someone else, usually ownLevel. */
   applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
