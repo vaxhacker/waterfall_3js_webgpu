@@ -76,6 +76,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     ['tekher', 'Tekher', 'audioTekher'],
     ['rainmaker', 'Rainmaker', 'audioRainmaker'],
     ['sankyoku', 'Sankyoku', 'audioSankyoku'],
+    ['panford', 'PanFord', 'audioPanFord'],
   ]
   for (const [name, id, key] of sources) {
     const before = await state()
@@ -83,6 +84,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     const instrument = app(name).locator(apps[name])
     await instrument.waitFor()
     assert.deepEqual(await state(), before)
+    if (name === 'panford') await instrument.getByRole('button', { name: 'Level and sends' }).click()
     const levels = sourceLevels(instrument)
     const target = (await levelKeys(levels)).indexOf(key)
     assert.ok(target >= 0, 'Source level on ' + id)

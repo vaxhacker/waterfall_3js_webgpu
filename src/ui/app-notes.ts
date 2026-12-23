@@ -148,6 +148,9 @@ export const appNotes = {
   sankyoku: note(['audio', 'melody', 'rhythm'],
     'Layer plucked strings, flute and drum patterns in a generative ensemble.',
     'Rehearsals begin when the last ferry leaves the opposite bank.'),
+  panford: note(['audio', 'bass', 'drone'],
+    'Let slow bass phrases play themselves and carry their long tail into the next scene.',
+    'The hydrophone picked it up twice a day, always just after the ferry had gone.'),
 
   orbit: note(['tool', 'camera', 'orbit'],
     'Set the viewing angle, distance and smoothing or recenter the camera.',

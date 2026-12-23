@@ -82,7 +82,8 @@ for (const { id, name } of mixerBuses) {
     mixerOwners.set(key, id)
     const [label, lo, hi, step, unit, tip] = fields[dial]
     mixerDefaults[key] =
-      dial === 'TapeA' ? -60 : dial === 'TapeB' ? -6 : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
+      // PAN•FORD brings its own tail. Return B stays closed until asked for.
+      dial === 'TapeA' || (dial === 'TapeB' && id === 'PanFord') ? -60 : dial === 'TapeB' ? -6 : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
     mixerControls[key] = [name + ' · ' + label, lo, hi, step, unit]
     mixerAdvice[key] = tip
   }
@@ -324,6 +325,9 @@ export function createMixer(
       pan: balance.pan,
       dryKey: mixKey(id, 'Dry'),
       panKey: mixKey(id, 'Pan'),
+      balance,
+      output: dry as AudioNode,
+      level: 0,
     }
   })
   let first = true
@@ -355,7 +359,8 @@ export function createMixer(
       strip.insert.update(s, timing.sources, open, false, area)
       if (strip.a(s, open)) sentA = true
       if (strip.b(s, open)) sentB = true
-      adjust(strip.dry, open && !returnsOnly ? busGain(s[strip.dryKey]) : 0)
+      strip.level = open && !returnsOnly ? busGain(s[strip.dryKey]) : 0
+      adjust(strip.dry, strip.level)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
     tape?.update(deck, sentA, sentB, returnsOnly, timing.returns, area)
@@ -374,6 +379,18 @@ export function createMixer(
   return { inputs, update, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
+    /** For an instrument with a private return. Feed it after the inserts and
+     * pan like any send, and give it the fader and mute of its strip. */
+    strip: (id: Bus) => strips.find(strip => strip.id === id)!,
+    /** Let the strip's meters read its private return as well. */
+    meterWith(id: Bus) {
+      const strip = strips.find(strip => strip.id === id)!
+      if (taps[id] !== strip.output) return taps[id]
+      const both = gain(1)
+      strip.output.connect(both)
+      taps[id] = both
+      return both
+    },
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},
     align(plan: MixTiming) {

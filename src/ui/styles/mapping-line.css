@@ -1,0 +1,82 @@
+/* After console-part.css and mapping-row.css, which shape the round sockets.
+   --line-key is the reach of a key, --line-mod that of the amounts. */
+:host { position: static; display: flex; align-items: center; justify-content: flex-end; gap: var(--line-gap, 4px); min-width: 0; }
+p {
+  display: var(--line-title, block);
+  min-width: 0;
+  padding-inline: 2px;
+  color: var(--line-name, #a4eedc);
+  font: 600 13px/1.2 var(--face, Inter, Arial, sans-serif);
+}
+.sockets.channels { flex: none; flex-direction: row; align-items: center; gap: inherit; margin: 0; }
+.sockets > div { align-items: center; justify-content: flex-start; gap: var(--line-gap, 4px); }
+/* A flat metal key inside a finger-sized target. */
+.sockets button[class], .sockets button[data-bit] {
+  position: relative;
+  isolation: isolate;
+  width: var(--line-key, 34px);
+  height: var(--line-key, 34px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #dbebee;
+  font: 600 13px/1 var(--face, Inter, Arial, sans-serif);
+  text-shadow: 0 1px 1px #131c24;
+}
+.sockets button::before, .sockets button[data-bit][aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px 1px;
+  width: auto;
+  height: auto;
+  border-radius: 3px;
+  background: linear-gradient(#43505b, #313b46);
+  box-shadow: 0 1px 2px #080d14, inset 0 1px #60707c, inset 0 -1px #212b33;
+}
+.sockets button::after { content: none; }
+.sockets button:hover::before { filter: brightness(1.15); }
+.sockets button:active::before { box-shadow: inset 0 1px 3px #10171d; }
+.sockets button[aria-pressed='true'], .sockets button[aria-expanded='true'] { color: var(--signal, #97ffe4); font-weight: 600; }
+.sockets button[aria-pressed='true']::before, .sockets button[data-bit][aria-pressed='true']::before, .sockets button[aria-expanded='true']::before {
+  background: #142628;
+  box-shadow: inset 0 2px 4px #020a0f, 0 1px #64717b;
+}
+.sockets button.depth { --signal: #97ffe4; display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: var(--line-mod, 84px); }
+.sockets button.keep[aria-pressed='true'] { color: #ffb677; }
+.sockets button:focus-visible { outline: 2px solid var(--focus, #ffcc76); outline-offset: 0; border-radius: 4px; }
+
+.amount {
+  position: var(--amount-position, absolute);
+  box-sizing: border-box;
+  width: auto;
+  align-self: stretch;
+  --range-columns: repeat(4, minmax(0, 1fr));
+  inset: var(--amount-inset, 100% 0 auto);
+  max-height: none;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
+  align-content: start;
+  gap: 4px 34px;
+  color: #d6e0e5;
+  font: 500 13px/1.3 var(--face, Inter, Arial, sans-serif);
+}
+.share { display: grid; align-content: start; gap: 4px; min-width: 0; }
+label { display: flex; justify-content: space-between; align-items: center; min-height: 27px; }
+output { color: #affaea; font: 16px var(--face-figures, monospace); }
+/* The names of the inputs run on past the edge and scroll. */
+.lanes { display: flex; align-items: center; gap: 5px; overflow-x: auto; padding-block: 2px 6px; scrollbar-width: thin; scrollbar-color: #6d7c87 transparent; }
+.lanes span { flex: none; padding-inline: 8px 2px; color: #a4b4bc; font-size: 12px; }
+.lanes button {
+  flex: none;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 3px;
+  background: linear-gradient(#43505b, #313b46);
+  box-shadow: 0 1px 2px #080d14, inset 0 1px #60707c;
+  color: #dbebee;
+}
+.lanes button[aria-pressed='true'] { background: #142628; color: #ffb6d4; box-shadow: inset 0 2px 4px #020a0f, 0 1px #64717b; }
+.lanes button:focus-visible, input:focus-visible { outline: 2px solid var(--focus, #ffcc76); outline-offset: 1px; }
+@media (pointer: coarse) { .lanes button { min-height: 38px; } }

@@ -198,6 +198,18 @@ small {
 :host(#macros) {
   --window-height: calc(100dvh - clamp(10px, 15vh, 102px) - 8px);
 }
+/* One metal face with every control on it. A phone gives it the screen. */
+:host(#panford) {
+  --window-width: 1282px;
+  --window-height: calc(100dvh - 16px);
+  top: clamp(8px, (100dvh - 780px) / 2, 88px);
+  left: clamp(8px, (100vw - 1282px) / 2, 90px);
+}
+:host(#panford) #content { padding: 0; overflow-x: hidden; }
+@media (width < 836px) {
+  /* The shared placement keeps an 8 pixel gap, which would push a full screen off its end. */
+  :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
+}
 :host(#dryft) {
   --window-width: 1102px;
 }

@@ -21,6 +21,20 @@ const water = [
 ] as const
 const combined = ['Combined', 'Use the full detector. Water includes all enabled sources.'] as const
 
+/** Every input a route can listen to, in the order the lists show them. The
+ * first group depends on what the sidechain hears. */
+export function laneGroups(mode?: string): { label: string; options: (readonly [id: number, name: string])[] }[] {
+  const choices = [combined, ...(mode === 'Water' ? water : music)]
+  return [
+    { label: mode ? mode + ' input' : 'Selected input',
+      options: choices.map(([name], i) => [i, i && !mode ? name + ' / ' + water[i - 1]![0] : name]) },
+    { label: 'Scene · follow', options: sceneSensors.map(({ level }) => [level, sensorLabel(level)]) },
+    { label: 'Scene · trigger', options: sceneSensors.map(({ trigger }) => [trigger, sensorLabel(trigger)]) },
+    { label: 'Granular synth', options: grainLanes.map(({ id, name }) => [id, name]) },
+    { label: 'Drum pattern', options: drumLanes.map(({ id, name }) => [id, name]) },
+  ]
+}
+
 /** Shared by the pink dot editor and the route list. When the source is
  * disconnected the paired names explain what reconnecting will do. */
 class LaneSelector extends LitElement {
@@ -99,21 +113,9 @@ class LaneSelector extends LitElement {
         }}
       >
         ${this.detector ? option(-1, 'Self') : nothing}
-        <optgroup label=${mode ? mode + ' input' : 'Selected input'}>
-          ${choices.map(([name], i) => option(i, i && !mode ? name + ' / ' + water[i - 1]![0] : name))}
-        </optgroup>
-        <optgroup label="Scene · follow">
-          ${sceneSensors.map(({ level }) => option(level, sensorLabel(level)))}
-        </optgroup>
-        <optgroup label="Scene · trigger">
-          ${sceneSensors.map(({ trigger }) => option(trigger, sensorLabel(trigger)))}
-        </optgroup>
-        ${!this.detector ? html`<optgroup label="Granular synth">
-          ${grainLanes.map(({ id, name }) => option(id, name))}
-        </optgroup>
-        <optgroup label="Drum pattern">
-          ${drumLanes.map(({ id, name }) => option(id, name))}
-        </optgroup>` : nothing}
+        ${laneGroups(mode).slice(0, this.detector ? 3 : undefined).map(({ label, options }) => html`<optgroup label=${label}>
+          ${options.map(([id, name]) => option(id, name))}
+        </optgroup>`)}
       </select>
     </label>`
   }

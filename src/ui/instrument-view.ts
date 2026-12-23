@@ -99,6 +99,7 @@ const elements = {
   tekher: literal`tekher-studio`,
   spirit: literal`spirit-studio`,
   didgeridoo: literal`wind-drone`,
+  panford: literal`pan-ford-studio`,
 } satisfies Record<InstrumentId, ReturnType<typeof literal>>
 
 /** This is an editor of the selected scene's state. Generators stay on the
@@ -200,7 +201,7 @@ export class InstrumentView extends AudioPanel {
       ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
-    if(!this.standalone || !track) return this.instrument()
+    if(!this.standalone || !track || this.spec.console) return this.instrument()
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${this.instrument()}
       ${this.effects.channel(track, {
@@ -294,6 +295,11 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
     if (this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
+    if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
+      .pins=${this.pins} .running=${this.playing && this.audible}
+      .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
+      .readVoice=${this.readVoice} @instrument-note=${this.play} @clear-tail=${() => this.audio?.clearTail()}
+      @begin-voice=${() => { if (this.playing && this.audible) this.audio?.beginVoice('PanFord') }}></pan-ford-studio>`
     if (this.app === 'orrery') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .rig=${this.rig} .watchVideo=${this.watchVideo}></${tag}>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}

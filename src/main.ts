@@ -12,6 +12,7 @@ import { positionShot } from './sim/tour-scrub'
 import { Crossfader, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import './ui/studio-glass'
+import type { VoiceId } from './sim/voice'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
 import { framingKeys } from './sim/framing'
 import './ui/action'
@@ -1395,7 +1396,7 @@ export class CascadeLab extends LitElement {
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
-      .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' ? lab.camera : undefined}
+      .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readQuench=${this.readQuench}
       .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
@@ -1945,6 +1946,13 @@ export class CascadeLab extends LitElement {
     } catch {
       this.hint('Audio is unavailable in this browser.')
     }
+  }
+  /** An instrument's own switch. It may turn the sound on, unlike its settings. */
+  private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
+    const { audio, sim } = this.lab
+    if (sim.paused) this.pause()
+    if (audio.state !== 'running') await this.sound()
+    audio.beginVoice(detail)
   }
   private key = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
@@ -2719,6 +2727,8 @@ export class CascadeLab extends LitElement {
                         e.detail(() => lab.audio.readTick() ?? lab.sim.signalTime * lab.live.audioTempo / 15)}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       .audioState=${lab.audio.state} .paused=${sim.paused}
+                      .watchVideo=${this.error ? undefined : lab.watchVideo} .rig=${lab.camera}
+                      @wake-voice=${this.wakeVoice}
                       .reader=${lab.audio.enabled && !cover ? lab.audio.meterLevels : undefined}
                       .sampleRate=${lab.audio.sampleRate}
                       .settings=${lab.crossfader ? editFrame() : live}
@@ -2758,7 +2768,8 @@ export class CascadeLab extends LitElement {
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
-                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' ? lab.camera : undefined}
+                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' ? lab.camera : undefined}
+                      @wake-voice=${this.wakeVoice}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .readSpheres=${id === 'spheres' ? this.readSpheres : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}

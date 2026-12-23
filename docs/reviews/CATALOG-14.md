@@ -2,7 +2,7 @@
 
 [Studio checklist](../release/STUDIO-CHECKLIST.md) · [Scene library](../CATALOG.md#scenes) · [Play](https://thewaterfall.co/)
 
-513 scenes across 78 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
+515 scenes across 79 collections. Each scene belongs to one review group. Each checked scene has a review of its rendered opening and generative mix, plus follow-up checks for changes. The newest six shots have [stills, timing and mixer levels](FLOOD-22.md). Audio measurements use browser renders. See [the final three groups, images and listening checks](PREVIEW-17.md). They cannot substitute for listening on different speakers.
 
 | Group | Scenes | Checked |
 | --- | ---: | ---: |
@@ -15,7 +15,7 @@
 | [07 · Electronic performance](#group-07) | 42 | 42 |
 | [08 · Showpieces and suspension](#group-08) | 39 | 39 |
 | [09 · Nocturnes and story worlds](#group-09) | 46 | 46 |
-| [10 · Ambient and experimental records](#group-10) | 41 | 41 |
+| [10 · Ambient and experimental records](#group-10) | 43 | 43 |
 | [11 · Cities and synthetic landscapes](#group-11) | 44 | 44 |
 | [12 · Print, paint and living scores](#group-12) | 49 | 49 |
 
@@ -665,6 +665,11 @@
 - [x] 266 · [Broken Orbit Club](https://thewaterfall.co/#p=469b8s) — Red rocks competed with the center of the blue whirlpool. The 38 ms grains peaked 5 dB above the drum kit. Shifted the vortex, lengthened the grains and set rim and shaker around the breakbeat.
 - [x] 267 · [The Floor Drops Out](https://thewaterfall.co/#p=1fp9w7w) — The eightfold pattern cut the green streams off at the edges. The largest sample jump fell from 0.130 to 0.020 at 48 kHz. Widened the view, cut the dense grains and gave the hi-hat pattern to a frame drum.
 - [x] 268 · [Pale Blue Exit Sign](https://thewaterfall.co/#p=1qhxtry) — The cyan lamp washed out the palms beside the arch. The last cue raised the tour level by 5 dB. Focused the lamp and eased the kick and drive. The entry now rises 2.4 dB.
+
+### Sounding Line
+
+- [x] 514 · [Slack Tide](https://thewaterfall.co/#p=1ezutqp) — Black pool · A few soft notes. Checked from rendered stills and a measured mix, not by ear.
+- [x] 515 · [The Far Bank](https://thewaterfall.co/#p=1g25i3x) — First light · The echo arrives from the scene before. Checked from rendered stills and a measured mix, not by ear.
 
 <a id="group-11"></a>
 

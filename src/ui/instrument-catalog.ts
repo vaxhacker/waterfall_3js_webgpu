@@ -48,6 +48,7 @@ import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
 import { sankyoku } from '../sim/sankyoku-design'
+import { panFord } from '../sim/pan-ford-design'
 import { apollo } from '../sim/apollo-design'
 import { scripture } from '../sim/scripture-design'
 import { brin } from '../sim/brin-design'
@@ -71,6 +72,9 @@ export interface InstrumentSpec {
   keys: readonly string[]
   /** The face covers its whole window, so only the title bar needs glass. */
   opaque?: boolean
+  /** The face has its own channel controls, so its window leaves out the
+   * strip and the rack. Both stay in the Mixer. */
+  console?: boolean
 }
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
@@ -170,6 +174,10 @@ export const instruments = {
     bus: 'Didgeridoo',
     voice: 'Didgeridoo',
     keys: [...Object.keys(didgeridoo.controls), 'audioDidgeridooStrike'],
+  },
+  panford: {
+    title: 'PAN•FORD', group: 'Sound', bus: 'PanFord', voice: 'PanFord', console: true,
+    keys: [...Object.keys(panFord.controls), 'audioPanFordStrike'],
   },
 } as const satisfies Record<string, InstrumentSpec>
 export type InstrumentId = keyof typeof instruments

@@ -28,6 +28,7 @@ export const mixerBuses = [
   { id: 'Brin', name: 'Brïn Éo', sources: ['audioBrin'] },
   { id: 'City', name: '2815', sources: ['audioCity'] },
   { id: 'Infinity', name: '∞', sources: ['audioInfinity'] },
+  { id: 'PanFord', name: 'PAN•FORD', sources: ['audioPanFord'] },
 ] as const
 export type Strip = (typeof mixerBuses)[number]
 export type Bus = Strip['id']

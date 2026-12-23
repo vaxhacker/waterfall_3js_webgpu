@@ -2115,4 +2115,13 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['signal', 'spill', 'key', 'cityair', 'fog', 'splinter', 'skylinecity', 'night'],
     'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
   ),
+  // Sounding Line
+  'Slack Tide': cast(
+    ['pool', 'rim', 'flow', 'mist', 'crest', 'veil', 'stone', 'glow'],
+    'nocturne', { pool: 'ebb', mist: 'distance' },
+  ),
+  'The Far Bank': cast(
+    ['veil', 'horizon', 'flow', 'mist', 'grass', 'sun', 'longlight', 'glow'],
+    'breath', { flow: 'surge', mist: 'hall' },
+  ),
 }
