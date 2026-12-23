@@ -106,12 +106,12 @@ const shapes = ['Horseshoe', 'Victoria', 'Multnomah', 'Latourell']
 /** Why the main falls can't break on rock here, or nothing when they can.
  * The same conditions as canStrikeRock, which also needs Rock spray. */
 export function rockBlocked(s: Settings) {
-  if (s.space !== 'Gorge' || s.pattern !== 'None') return 'This world has no rocky gorge, so there is nowhere to put a rock.'
-  if (s.region === 'Power station') return 'The power station’s intake takes the place of the falls, so a rock can’t stand under them.'
-  if (s.riverEnabled) return 'The upstream river is on. Its falls don’t break on rocks yet.'
-  if (s.hardFloor) return 'The hard floor is on. The falls don’t break on rocks above it yet.'
-  if (s.fallDirection <= 0) return 'The water isn’t falling, so it can’t strike a rock.'
-  if (shapes.includes(s.waterfallShape)) return `${s.waterfallShape} falls follow a path of their own that doesn’t break on rocks yet.`
+  if (s.space !== 'Gorge' || s.pattern !== 'None') return 'This world has no gorge, so boulders have nowhere to stand.'
+  if (s.region === 'Power station') return 'The power station takes the place of the falls here, so boulders can’t stand under them.'
+  if (s.riverEnabled) return 'Upstream river is on, and its falls don’t break on boulders yet.'
+  if (s.hardFloor) return 'Hard floor is on, and falls onto it don’t break on boulders yet.'
+  if (s.fallDirection <= 0) return 'The water isn’t falling here, so it can’t break on boulders.'
+  if (shapes.includes(s.waterfallShape)) return `${s.waterfallShape} falls take a path of their own that doesn’t break on boulders yet.`
   return ''
 }
 

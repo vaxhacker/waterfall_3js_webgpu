@@ -59,7 +59,8 @@ function turnedBox(shape: RockShape, yaw: number) {
         high[n as 0] = Math.max(high[n as 0], v)
       }
     }
-    boxes.set(key, box = [low, high])
+    box = [low, high]
+    boxes.set(key, box)
   }
   return box
 }

@@ -15,12 +15,13 @@ export interface RockView {
 }
 const dry: RockView = { wet: [], taken: 0 }
 
-/** Why the falls can't break on a rock in this scene right now. */
+/** Why the falls can't break on a boulder in this scene right now. With less
+ * than half water the rest passes them by, and they stand there dry. */
 export function rockProblem(s: Settings) {
   const blocked = rockBlocked(s)
   if (blocked) return blocked
-  if (s.freeze > 94) return 'The falls are frozen, and ice doesn’t break on rocks.'
-  if (!shareOf(s, 'Water')) return 'Only water breaks on rocks, and these falls have none.'
+  if (s.freeze > 94) return 'These falls are frozen, and ice doesn’t break on boulders.'
+  if (shareOf(s, 'Water') < .5) return 'These falls are less than half water, and only water breaks on boulders.'
   return ''
 }
 
