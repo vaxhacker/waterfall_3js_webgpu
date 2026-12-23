@@ -102,6 +102,13 @@ export function keepTours(incoming: readonly Tour[]) {
   if (added.length) localStorage.setItem(storageKey, text)
   return added.length
 }
+/** Saving replaces a tour of the same name, so a new one needs a free name. */
+function newName() {
+  const taken = new Set(savedTours().map(tour => tour.name))
+  let name = 'My tour'
+  for (let n = 2; taken.has(name); n++) name = `My tour (${n})`
+  return name
+}
 type Run = 'play-tour' | 'present-tour'
 export type PlayTourAt = TourPosition & { paused?: boolean }
 type Transport = 'pause' | 'resume'
@@ -595,7 +602,7 @@ export class TourEditor extends LitElement {
             this.updateDraft({ name: (e.currentTarget as HTMLInputElement).value })
           }}/>
         <div class="file">
-          <button @click=${() => this.replace({ name:'My tour', loop:true, cues:[{...this.currentScene(),keepVolume:true}] })}>New</button>
+          <button @click=${() => this.replace({ name:newName(), loop:true, cues:[{...this.currentScene(),keepVolume:true}] })}>New</button>
           <button @click=${() => this.run('save')} data-tip="Save by name in this browser. Replaces a saved tour of the same name.">Save</button>
           <button aria-expanded=${this.json !== null}
             @click=${() => {

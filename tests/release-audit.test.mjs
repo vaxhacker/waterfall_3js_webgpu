@@ -214,6 +214,30 @@ test('tour JSON follows cue edits and keeps an in-progress import through loop c
   assert.equal(editor.json, pending)
 })
 
+test('a second new tour does not replace the first when it is saved', (t) => {
+  let stored = null
+  globalThis.localStorage = { getItem: () => stored, setItem: (_, text) => { stored = text } }
+  t.after(() => delete globalThis.localStorage)
+  const editor = new TourEditor()
+  editor.willUpdate(new Map())
+  const create = () => {
+    const { strings, values } = editor.render()
+    values[strings.findIndex((text) => text.startsWith('>New<')) - 1]()
+  }
+  const shelf = () => m.tourShelf(stored).tours.map(({ name, cues }) => [name, cues.length])
+  create()
+  editor.add()
+  editor.add()
+  editor.run('save')
+  assert.deepEqual(shelf(), [['My tour', 3]])
+  create()
+  editor.run('save')
+  assert.deepEqual(shelf(), [['My tour (2)', 1], ['My tour', 3]])
+  editor.add()
+  editor.run('save')
+  assert.deepEqual(shelf(), [['My tour (2)', 2], ['My tour', 3]], 'saving again replaces its own copy')
+})
+
 test('a delayed scene file cannot overwrite the more recently selected JSON', async () => {
   const studio = new SceneStudio()
   const field = { value: '' }
