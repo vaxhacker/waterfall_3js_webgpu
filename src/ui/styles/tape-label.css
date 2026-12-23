@@ -1,0 +1,18 @@
+:host { display: grid; gap: 1px; width: 112px; }
+div { position: relative; height: 18px; }
+/* The picture is a little larger than the strip, for its shadow. */
+canvas { position: absolute; inset: -3px; width: 118px; height: 24px; }
+span {
+  position: absolute;
+  inset: 0 6px;
+  overflow: hidden;
+  color: #1b1c20;
+  font: 700 11px/18px 'Comic Neue', 'Segoe Print', 'Marker Felt', sans-serif;
+  text-align: center;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+@media (forced-colors: active) {
+  :host { display: none; }
+}

@@ -187,6 +187,10 @@ small {
 :host(#designer) {
   --window-width: 990px;
 }
+/* A long panel scrolls below the toolbar instead of climbing over it. */
+:host(#macros) {
+  --window-height: calc(100dvh - clamp(10px, 15vh, 102px) - 8px);
+}
 :host(#dryft) {
   --window-width: 1102px;
 }
