@@ -44,10 +44,13 @@ if (process.env.CASCADE_DAWN) {
       // Invoke the actual vertex entry as a regular function. Use the
       // renderer's assembled shader and packed globals, including all
       // shape, discharge, timing and layer-compaction decisions.
-      const shader = renderer.p.curtain.vertex.module.code
+      // Each pipeline holds only the code it uses, so join the three measured here.
+      const { curtain, ice, spray } = renderer.p
+      const falls = curtain.vertex.module.code
         .replace(/@vertex fn fallsVS[^{]+\{/, 'fn sampleCrest(id:u32,sourceIndex:u32)->Ribbon{')
+      const icicles = ice.vertex.module.code
         .replace(/@vertex fn iceVS[^{]+\{/, 'fn sampleIce(id:u32,i:u32)->Flora{')
-      const code = `${shader}
+      const code = `
         @group(0) @binding(10) var<storage,read_write> points:array<vec4f>;
         @compute @workgroup_size(32) fn checkCrest(@builtin(global_invocation_id) id:vec3u){
           let n=u32(g.detail.y);
@@ -108,7 +111,12 @@ if (process.env.CASCADE_DAWN) {
         }`
       const pipeline = await device.createComputePipelineAsync({
         layout: 'auto',
-        compute: { module: device.createShaderModule({ code }), entryPoint: 'checkCrest' },
+        compute: {
+          module: new m.ShaderSource(
+            device, 'Crest check', icicles, spray.vertex.module.code, falls, code,
+          ).module('checkCrest'),
+          entryPoint: 'checkCrest',
+        },
       })
       const bytes = 16 * 5 * 153
       const globalsBuffer = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })

@@ -181,7 +181,7 @@ if (process.env.CASCADE_DAWN)
     const device = await adapter.requestDevice()
     const { renderer, output, rig, sim, device: audit, maps, s } = setup()
     try {
-      const shader = renderer.p.curtain.vertex.module.code
+      const shader = renderer.p.spray.vertex.module.code
       const module = device.createShaderModule({
         code:
           shader +

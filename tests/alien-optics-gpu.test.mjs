@@ -116,7 +116,7 @@ const iceScan = `
 
 if (process.env.CASCADE_DAWN)
   test('GPU locates six separate parhelia at the elevation of each star, fades at grazing and respects eclipses', () =>
-    sweep('output', iceScan, 6, async (measure) => {
+    sweep('sky', iceScan, 6, async (measure) => {
       const clear = {
         sun: -22,
         elevation: 18,
@@ -280,7 +280,7 @@ if (process.env.CASCADE_DAWN)
   for (const mist of [true, false])
     test(`GPU ${mist ? 'mist' : 'droplet'} bows respond to methane, a second sun, two coincident suns, arc trim and darkness`, () =>
       sweep(
-        mist ? 'output' : 'curtain',
+        mist ? 'output' : 'spray',
         cone +
           (mist
             ? 'result[index] = companionPrisms(view,.0001);'

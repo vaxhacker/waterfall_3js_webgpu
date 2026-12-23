@@ -330,9 +330,7 @@ if (process.env.CASCADE_DAWN) {
             `points[${i}]=gradeSample(vec4f(${rgb.join(',')}),${zone},${h},${w},${v},vec2f(7.,16.)).color;`,
         )
         .join('\n')
-      const code =
-        renderer.p.rocks.fragment.module.code +
-        `
+      const code = `
         @group(0) @binding(19) var<storage,read_write> points:array<vec4f>;
         @compute @workgroup_size(1) fn checkColor(){
           ${calls}
@@ -349,9 +347,14 @@ if (process.env.CASCADE_DAWN) {
             }
           }
         }`
+      // Each pipeline holds only the code it uses. Leaves have the wind, spheres the props zone.
+      const { leafEdges, sphere } = renderer.p
+      const module = new m.ShaderSource(
+        device, 'Color check', leafEdges.fragment.module.code, sphere.fragment.module.code, code,
+      ).module('checkColor')
       const pipeline = await device.createComputePipelineAsync({
         layout: 'auto',
-        compute: { module: device.createShaderModule({ code }), entryPoint: 'checkColor' },
+        compute: { module, entryPoint: 'checkColor' },
       })
       const size = 16 * (samples.length + 2 + 512)
       const uniforms = device.createBuffer({ size: globalsLength * 4, usage: B.UNIFORM | B.COPY_DST })
@@ -586,7 +589,8 @@ if (process.env.CASCADE_DAWN) {
       close(gate[4][0], 0.2126)
       assert.deepEqual(gate[3], original[3])
       const exclude = await values({ ...reds, gradeDry: 90, gradeWetSoft: 10 })
-      assert.deepEqual(exclude[1], original[1])
+      // This sample sits on the edge of the feather, where rounding may leave a trace.
+      for (const i of [0, 1, 2, 3]) close(exclude[1][i], original[1][i], 1e-6)
       close(exclude[3][0], 0.2126)
       partner.destroy()
       const saved = { GPUBufferUsage: globalThis.GPUBufferUsage, GPUMapMode: globalThis.GPUMapMode }
