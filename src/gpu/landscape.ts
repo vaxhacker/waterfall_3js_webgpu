@@ -13,6 +13,7 @@ import type { Terrain } from '../sim/terrain'
 import { IcosahedronGeometry } from 'three'
 import { station } from './station'
 import { insetRelief } from './reliefs'
+import { ruins } from './ruins'
 import { terraceArchitecture } from './terraces'
 import { floodedCity } from './relics'
 import { forgePit } from '../sim/forge'
@@ -766,129 +767,11 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
     }
     seed = savedSeed
   }
-  // Move each complete bay from its centre. The innermost columns
-  // carry the same stone beam and the arch, so they share one span.
   if (s.region === 'Ancient ruins') {
-    const setback = (side: number, z: number) => {
-      const expansion = 2.48 * (bankScale(s.opening, Math.max(0.6, s.bankStart), z) - 1)
-      const hearth = side < 0 && s.fire ? 1.23 * Math.min(1, Math.max(0, (z - 1.6) / 1.43)) : 0
-      return side * Math.min(2.85, Math.max(hearth, expansion))
-    }
-    function drum(x: number, y: number, z: number, rad: number, h: number, sides = 40, offset = 0) {
-      function edge(k: number, top: number): Vertex {
-        const t = (TAU * k) / sides + offset
-        const r = rad * (1 - 0.045 * top) * (sides > 8 && k % 2 ? 0.971 : 1)
-        return [x + r * Math.sin(t), y + top * h, z + r * Math.cos(t)]
-      }
-      for (let i = 0; i < sides; i++) {
-        const l = edge(i, 0),
-          r = edge(i + 1, 0),
-          c = edge(i, 1),
-          d = edge(i + 1, 1)
-        const tone = 0.81 + rand() * 0.19
-        tri(l, r, c, 6, tone)
-        tri(c, r, d, 6, tone)
-        // The submerged plinth blocks water, while lintels leave the channel clear.
-        tri([x, y + h, z], c, d, y < 0 ? 4 : 6, tone, up)
-        tri([x, y, z], r, l, 6, tone, [0, -1, 0])
-      }
-    }
-    for (const side of [-1, 1]) {
-      for (let j = 0; j < 5; j++) {
-        const z = 5.2 - j * 2.3
-        const x = side * 3.84 - 0.68 + setback(side, z)
-        const levels = j === 0 ? (side > 0 ? 2 : 4) : j === 1 ? 6 : 8
-        drum(x, -s.depth - 0.1, z, 1.43, s.depth + 0.89, 4, Math.PI * 0.25)
-        drum(x, 0.79, z, 0.92, 0.16, 4, Math.PI * 0.25)
-        drum(x, 0.95, z, 0.64, 0.09)
-        drum(x, 1.04, z, 0.56, 0.05)
-        drum(x, 1.09, z, 0.61, 0.07)
-        for (let k = 0; k < levels; k++) drum(x + rand() * 0.058, 1.16 + k * 0.77, z, 0.51 - k * 0.016, 0.77)
-        const y = 1.16 + 0.77 * levels
-        // Broken front drums finish in stone rather than unsupported
-        // slivers of the roof. Preserve the random stream across the cut.
-        if (j < 2) {
-          for (let k = 0; k < 80; k++) rand()
-          const radius = 0.51 - (levels - 1) * 0.016
-          const top = (i: number, broken: boolean): Vertex => {
-            const a = ((i % 20) * TAU) / 20
-            const tilt = Math.cos(a * 2.0 + z) * 0.08 + Math.sin(a * 5.0 + x) * 0.04
-            const r = broken ? radius * (0.84 + tilt) : radius * 0.94
-            return [x + r * Math.sin(a), broken ? y + 0.24 + tilt + side * 0.09 * Math.sin(a) : y - 0.03, z + r * Math.cos(a)]
-          }
-          for (let k = 0; k < 20; k++) {
-            face(top(k, false), top(k + 1, false), top(k + 1, true), top(k, true), 6, 0.77 + 0.06 * Math.sin(k))
-            tri(top(k, true), top(k + 1, true), [x, y + 0.18, z], 6, 0.79)
-          }
-          continue
-        }
-        // Turned neck, fillet, sloped echinus and a square abacus.
-        drum(x, y, z, 0.46, 0.08)
-        drum(x, y + 0.08, z, 0.55, 0.06)
-        course(x, z, 0.48, 0.48, y + 0.14, y + 0.31, 1.29, carving)
-        course(x, z, 0.65, 0.65, y + 0.31, y + 0.385, 1, gilding)
-        course(x, z, 0.69, 0.69, y + 0.385, y + 0.47)
-        // The architrave spans between bearings. End the beam above
-        // its capital and turn the carved cornice around the exposed end.
-        const mid = z + (j === 2 ? -0.27 : j === 4 ? 0.27 : 0)
-        const half = j === 3 ? 1.149 : 0.879
-        course(x, mid, 0.54, half, y + 0.47, y + 0.82)
-        course(x, mid, 0.59, half, y + 0.82, y + 0.97, 1, carving)
-        course(x, mid, 0.625, half, y + 0.97, y + 1.045)
-        for (const edge of [-1, 1]) {
-          for (let i = -2; i <= 2; i++)
-            course(x + edge * 0.557, mid + i * 0.36, 0.067, 0.078, y + 0.675, y + 0.819)
-        }
-        if (j === 2) course(x, mid + half, 0.25, 0.027, y + 0.55, y + 0.765, 1, carving)
-        if (j === 2 && side === 1)
-          insetRelief(tri, 'cornice', (u, v, d) => [x + u, y + 0.66 + v, mid + half + d])
-      }
-      // Individual sunken treads rise out of the water to each colonnade.
-      for (let j = 0; j < 5; j++) {
-        const x = side * (2.36 + j * 0.39) - 0.64
-        for (let t = 0; t < 7; t++) {
-          const z = 5.48 - t * 1.24
-          const top = j * 0.18 + 0.108 + rand() * 0.036
-          course(x + setback(side, z), z, 0.214, 0.614, -s.depth - 0.08, top, 0.97)
-        }
-      }
-    }
-    // Fitted radial voussoirs bridge the two rearmost capitals. The
-    // projecting keystone locks the arch over the waterfall.
-    const archPoint = (angle: number, r: number, z: number): Vertex => [
-      -0.68 + (3.42 + r) * Math.cos(angle),
-      8.275 + (0.81 + r) * Math.sin(angle),
-      z,
-    ]
-    for (let j = 0; j < 23; j++) {
-      const a = (j * Math.PI) / 23,
-        b = ((j + 1) * Math.PI) / 23
-      const key = j === 11
-      const reach = key ? 0.94 : 0.77 + rand() * 0.075
-      const near = key ? -3.22 : -3.39 + rand() * 0.055
-      const corner = (i: number, z: number) => archPoint(i < 2 ? a : b, i === 1 || i === 2 ? reach : 0, z)
-      for (let i = 0; i < 4; i++) {
-        const k = (i + 1) % 4
-        face(corner(i, near), corner(i, -4.56), corner(k, -4.56), corner(k, near), 6, 0.79)
-      }
-      face(
-        corner(0, near),
-        corner(1, near),
-        corner(2, near),
-        corner(3, near),
-        key ? gilding : 6,
-        0.79 + rand() * 0.34,
-      )
-      face(corner(3, -4.56), corner(2, -4.56), corner(1, -4.56), corner(0, -4.56), 6, 0.9)
-      const rim = reach - 0.125
-      const edge = (i: number, z: number) => archPoint(i < 2 ? a : b, i === 1 || i === 2 ? reach : rim, z)
-      const lip = near + 0.036
-      for (let i = 0; i < 4; i++) {
-        const k = (i + 1) % 4
-        face(edge(i, lip), edge(i, near), edge(k, near), edge(k, lip), 6, 0.82)
-      }
-      face(edge(0, lip), edge(1, lip), edge(2, lip), edge(3, lip), carving, 0.97)
-    }
+    ruins(s, tri)
+    // The first ruins drew this many numbers. Spend them, so that every
+    // rock and plant placed after the ruins stays where it was.
+    for (let i = 0; i < 4923; i++) rand()
   }
   // Monuments and sheltered altars are rigid assemblies inside the cut.
   if (site) cursor = rigidStart

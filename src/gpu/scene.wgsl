@@ -369,6 +369,16 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   if(v.kind.x==5.125&&v.kind.y>=164.&&v.kind.y<170.){normal=machineMotion(normal,v.kind.y,true);}
   if(v.kind.x>=5.25&&v.kind.x<6.){normal=waterfrontMotion(normal,v.kind.x,false);}
   if(v.kind.x>=6.+17./256.&&v.kind.x<=6.+19./256.){normal=forgeMotion(normal,v.kind.x,false);}
+  if(id==6.1875){
+    // Flutes of the ruins. Flatten them toward a round shaft as they
+    // shrink to a few pixels, before their edges can shimmer.
+    let pixel=2.*clip(p).w*g.sampling.x/(g.screen.y*length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
+    let keep=1.-.8*smoothstep(.004,.028,pixel);
+    let lean=floor(shade*.5)-1.;
+    shade=(shade-2.*lean-2.)*mix(.94,select(1.08,.8,lean==0.),keep);
+    let turn=.55*lean*keep;
+    normal=vec3f(normal.x*cos(turn)+normal.z*sin(turn),0.,normal.z*cos(turn)-normal.x*sin(turn));
+  }
   var local=v.p;
   if(id==RELIEF){
     let code=u32(v.kind.y);
@@ -989,9 +999,11 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let units=planar/(vec2f(1.06,.45)*block);
     let worn=units+erosion*vec2f(.045,.084)*(fine-.5);
     let bond=worn+vec2f(.5*floor(worn.y),0.);
-    let index=hash(dot(floor(bond),vec2f(17.1,31.7)));
+    // Only the footings of the ruins are coursed. The rest are single stones.
+    let coursed=desert||abs(code-.125)<.01;
+    let index=select(.5,hash(dot(floor(bond),vec2f(17.1,31.7))),coursed);
     let edge=abs(fract(bond)-.5);
-    let joint=smoothstep(.448-.047*erosion,.5,max(edge.x,edge.y));
+    let joint=select(0.,smoothstep(.448-.047*erosion,.5,max(edge.x,edge.y)),coursed);
     let grain=fbm(vec2f(p.x+p.z*.7,p.y*6.8+blotch*.48));
     let pits=smoothstep(.62-.16*erosion,.82,fine*.75+blotch*.34);
     let relief=1.-smoothstep(.09,.42,footprint/block);
@@ -1007,6 +1019,14 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     let joints=select(.74,.38,code>.1&&desert);
     color=base*tint*(.74+.37*index+.18*grain)*(.71+.29*faceLight);
     color*=1.-relief*(joint*.52*joints+.37*erosion*pits+.36*groove);
+    if(!desert&&face.y>.7&&g.scene.x==0.){
+      // Moss settles on the ledges of the ruins.
+      let moss=plantProgress(p,7.38)*min(1.,g.carpet.x)*smoothstep(.51,.7,blotch*.84+fine*.21+.26)*smoothstep(-.1,.39,p.y);
+      color=mix(color,(leafPigment(g.carpet.z)*vec3f(.34,.17,.17)+vec3f(.018,.017,.021))*(.5+fine),.8*moss);
+    }else if(!desert){
+      // Rain draws dark streaks down their walls.
+      color*=1.-.4*smoothstep(.5,.8,noise(vec2f(side*11.,p.y*.7+2.*blotch)));
+    }
     color*=1.-.44*wet;
     if(g.style.x==7.){color=floor(color*13.+.5)/13.;}
     color=mix(color,vec3f(.92,.52,.087),gold);
