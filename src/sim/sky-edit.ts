@@ -7,7 +7,7 @@ import { greatMoonAt } from './veil'
 export const bodyIds = ['sun', 'B', 'C', 'planet', 'moon', 'lunar'] as const
 export type Body = (typeof bodyIds)[number]
 export const bearings = { sun: 'sun', B: 'sunBAzimuth', C: 'sunCAzimuth', planet: 'longitude', moon: 'moonX', lunar: 'lunarAzimuth' } as const
-const heights = { sun: 'elevation', B: 'sunBAlt', C: 'sunCAlt', planet: 'latitude', moon: 'moonY', lunar: 'lunarElevation' } as const
+export const heights = { sun: 'elevation', B: 'sunBAlt', C: 'sunCAlt', planet: 'latitude', moon: 'moonY', lunar: 'lunarElevation' } as const
 export type SkyEdit = Partial<Record<Parameter, number>>
 const rad = Math.PI / 180
 const round = (value: number) => Number(value.toFixed(6))

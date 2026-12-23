@@ -519,7 +519,8 @@ async function everySettingIsReachable(page) {
   })
   assert.deepEqual(result.lost, [])
   assert.equal(result.edits, 0, 'looking around changed the scene')
-  assert.ok(result.all >= 1171, `${result.all} settings live in the Simulation panel`)
+  // 58 particle settings moved to DRYFT and the moonbow slider moved to Moonbeamz.
+  assert.ok(result.all >= 1112, `${result.all} settings live in the Simulation panel`)
   return result
 }
 

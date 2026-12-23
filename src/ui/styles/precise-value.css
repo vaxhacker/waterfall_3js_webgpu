@@ -15,8 +15,8 @@ input {
   border: 1px solid transparent;
   border-radius: 5px;
   padding: var(--value-pad, 2px 3px);
-  line-height: 15px;
-  text-align: right;
+  line-height: var(--value-line, 15px);
+  text-align: var(--value-align, right);
 }
 button {
   cursor: text;

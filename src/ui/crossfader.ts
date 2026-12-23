@@ -3,6 +3,7 @@ import diagramStyles from './styles/option-diagram.css'
 import { html, LitElement, nothing } from 'lit'
 import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
 import './zone-sends'
+import { sideFlashes } from '../sim/flashes'
 import { presets, type Settings } from '../sim/settings'
 import { defaultSlides, type TransitionShape } from '../sim/slides'
 import { rangeField } from './range-field'
@@ -85,7 +86,7 @@ export class SceneCrossfader extends LitElement {
     }
   }
   private endpoint(side: Side) {
-    const { index, settings } = this.mix.slot(side)
+    const { index } = this.mix.slot(side)
     const name = this.name(side)
     return html`<button
       class="slot slot-${side}"
@@ -99,7 +100,7 @@ export class SceneCrossfader extends LitElement {
     >
       <scene-thumb .index=${index}></scene-thumb>
       <b>${side}</b>
-      ${settings.lightning ? html`<small>Flashes</small>` : nothing}
+      ${sideFlashes(this.mix, side) ? html`<small>Flashes</small>` : nothing}
       <span><strong>${name}</strong>${icon('up', 14)}</span>
     </button>`
   }

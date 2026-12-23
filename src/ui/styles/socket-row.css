@@ -1,0 +1,22 @@
+p { display: none; }
+:host([wide]) .sockets { margin-top: 0; }
+.sockets button, .sockets .sidechain {
+  --rim: var(--socket-rim, #53606a);
+  width: var(--socket-size, calc(33 * var(--part-u)));
+  height: var(--socket-size, calc(33 * var(--part-u)));
+  background: var(--socket-face, linear-gradient(#070b0f, #0c1722 40%, #182534 90%, #283747));
+  color: var(--socket-ink, var(--part-soft));
+}
+.sockets button:hover { --rim: var(--part-accent); }
+.sockets button[aria-pressed='true'], .sockets button[aria-expanded='true'] {
+  --rim: var(--socket-on-rim, #eabc6b);
+  background: var(--socket-on-face, linear-gradient(#35495d, #0a1d31));
+  color: var(--socket-on-ink, var(--part-accent));
+}
+.sockets button[data-bit][aria-pressed='true']::before { display: var(--socket-lamp, block); }
+/* The amount may reach past the row, over the space its owner cleared. */
+.amount { left: calc(-1 * var(--amount-reach, 0px)); }
+.sockets .depth { font-size: 11px; }
+@media (pointer: coarse) {
+  :host([wide]) .sockets button { width: max(var(--socket-size, calc(33 * var(--part-u))), 36px); height: max(var(--socket-size, calc(33 * var(--part-u))), 36px); }
+}
