@@ -2160,9 +2160,10 @@ export class Renderer {
       const vp = i && batch && film ? film.reference.vp : camera.vp
       // The bed and ridge go down before the foreground. Prime their
       // occluders first, within the geometry budget (reviews/LOW-GPU.md).
-      // The reflection does the same, except on Low.
+      // The reflection does the same, by its own size.
       const bank = this.banks[i]!
-      const fill = this.miniature || (i && !q) ? 'skip' : bankFill(q, w * h, this.counts[0]!, camera.camera.fov)
+      const pixels = i ? rt.mirror.width * rt.mirror.height : w * h
+      const fill = this.miniature ? 'skip' : bankFill(q, pixels, this.counts[0]!, camera.camera.fov)
       const hidden = bank.project(this.architecture.bounds, s, vp, fill === 'foreground')
       if (fill !== 'skip') this.drawBanks(pass, this.counts[0]!, density, true, variant, bank.depthGaps)
       this.drawBanks(pass, count, density, false, variant, hidden)
