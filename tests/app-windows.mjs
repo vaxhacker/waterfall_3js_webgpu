@@ -3,8 +3,8 @@ import { strict as assert } from 'node:assert'
 
 export const apps = {
   achievements: 'achievements-browser',
-  events: 'event-viewer',
   ditto: 'ditto-editor',
+  events: 'event-viewer',
   onair: 'on-air',
   encascada: 'encascada-book',
   orbita:'clock-studio',
