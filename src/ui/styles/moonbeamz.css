@@ -143,7 +143,6 @@ trim-wheel { left: calc(679 * var(--u)); top: calc(20 * var(--u)); width: calc(2
 key-rack { flex: 1; font: 600 max(10px, 13 * var(--u))/1.15 var(--sans); --rack-figure: 500 max(11px, calc(15 * var(--u)))/1.4 var(--mono); }
 /* The shared mapping row, with the keys of this strip. */
 mapping-row { flex: 1; --signal: var(--amber); --ink: var(--amber-soft); --accent: var(--amber); --soft: #c0d5cb; }
-mapping-row::part(heading) { display: none; }
 mapping-row::part(sockets) { height: 100%; margin: 0; padding: 3px; border-radius: 7px; background: var(--well); box-shadow: var(--well-edge); }
 mapping-row::part(run) { height: 100%; align-items: stretch; }
 mapping-row::part(socket) { flex: 1; width: auto; height: 100%; margin: 0 1px; border: 0; border-radius: 3px; color: #212a29; background: var(--key); box-shadow: var(--key-edge); font: 600 calc(16 * var(--u))/1 var(--mono); }
