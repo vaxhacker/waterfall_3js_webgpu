@@ -19,7 +19,8 @@ function soften(x: number, high = 1.04, low = .7) {
  * sounds, as tall as it is loud. Only a note that escapes has a tail, unless
  * `wet` shows them all. The waves are far slower than the pitch, or nobody
  * could see one. */
-export function phraseCurves(s: PanFordDesign, seconds: number, { count = 720, cycle = 0, wet = false } = {}): Curves {
+export function phraseCurves(s: PanFordDesign, seconds: number, { cycle = 0, wet = false } = {}): Curves {
+  const count = 720
   const { steps, notes } = fordPhrase(s)
   const curves: Curves = { deep: new Float32Array(count + 1), reed: new Float32Array(count + 1), tail: new Float32Array(count + 1) }
   const depth = .32 + .88 * s.audioPanFordDepth / 100
@@ -57,11 +58,10 @@ export function phraseCurves(s: PanFordDesign, seconds: number, { count = 720, c
 
 export interface TracePlace { left: number; right: number; middle: number; tall: number }
 
-/** Three lines with a faint weave between them. `only` shows one of them.
- * `chosen` keeps its line bright while the others step back. */
+/** Three lines with a faint weave between them. `chosen` keeps its line bright while the others step back. */
 export function drawCurves(
   pen: CanvasRenderingContext2D, curves: Curves, { left, right, middle, tall }: TracePlace,
-  { only, chosen, weave = true, thin = 1 }: { only?: TraceName | undefined; chosen?: TraceName | undefined; weave?: boolean; thin?: number } = {},
+  chosen?: TraceName,
 ) {
   const count = curves.deep.length - 1
   const path = (name: TraceName, other?: TraceName, blend = 0) => {
@@ -71,7 +71,7 @@ export function drawCurves(
   }
   pen.save()
   pen.lineCap = pen.lineJoin = 'round'
-  if (weave && !only) for (const name of ['deep', 'reed'] as const) {
+  for (const name of ['deep', 'reed'] as const) {
     pen.lineWidth = .72
     for (let i = 1; i < 11; i++) {
       const blend = i / 11, light = name === 'deep' ? .095 + .22 * (1 - blend) ** 2 : .09 + .16 * (1 - blend) ** 2
@@ -81,16 +81,15 @@ export function drawCurves(
     }
   }
   for (const name of ['tail', 'reed', 'deep'] as const) {
-    if (only && only !== name) continue
-    const bold = name === 'deep' || only === name
+    const bold = name === 'deep'
     pen.globalAlpha = chosen && chosen !== name ? .52 : 1
     path(name)
     pen.strokeStyle = '#00101773'
-    pen.lineWidth = (bold ? 4 : 3.1) * thin
+    pen.lineWidth = bold ? 4 : 3.1
     pen.stroke()
     pen.shadowColor = pen.strokeStyle = traceColors[name]
-    pen.shadowBlur = 7 * thin * pen.getTransform().a
-    pen.lineWidth = (bold ? 2.1 : 1.5) * thin
+    pen.shadowBlur = 7 * pen.getTransform().a
+    pen.lineWidth = bold ? 2.1 : 1.5
     pen.stroke()
     pen.shadowColor = 'transparent'
   }

@@ -52,6 +52,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   let begun: { at: number; step: number } | undefined
   let current: AudioDesign | undefined
   let leaving = false, closed = false, initialized = false
+  let silentSince = -Infinity
   let reader: { deep: ReturnType<typeof stereoAnalysers>; reed: ReturnType<typeof stereoAnalysers> } | undefined
 
   const adjust = (param: AudioParam, value: number, constant = 0.035) =>
@@ -73,10 +74,12 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   function silence() {
     if (!current) return
     current = clock = begun = undefined
+    silentSince = ctx.currentTime
     history.length = 0
     sent = -1
     set(output.gain, 0, 0.012)
     notes.quiet()
+    hum.rest()
   }
 
   return {
@@ -84,6 +87,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
     update(s) {
       if (closed || leaving) return
       if (s.audioPanFord <= 0) return silence()
+      // With nothing left to fade, open at once: a ramp would soften the first note.
+      const opening = !current && ctx.currentTime - silentSince > 0.15
       current = s
       adjust(tuning.offset, 1200 * Math.log2(fordPitch(s) / reference), 0.03)
       adjust(ground.offset, 1200 * Math.log2(fordRoot(s.audioRoot) / reference), 0.05)
@@ -96,7 +101,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
         echo.offset.setTargetAtTime(open ? 1 : 0, ctx.currentTime, 0.016)
       }
       initialized = true
-      set(output.gain, s.audioPanFord / 100, 0.012)
+      if (opening) initialize(output.gain, s.audioPanFord / 100)
+      else set(output.gain, s.audioPanFord / 100, 0.012)
     },
     pulse(s, step, when, duration) {
       if (!current || leaving || step < 0) return

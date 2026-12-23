@@ -142,7 +142,7 @@ test('both tails fall at the chosen rate and then stop working', () => {
     const { kernel, level } = run({ spring, decay, damp: 2400, time: 0.5 }, 22, boom)
     // Compare whole repeats. Damping can only make the fall steeper.
     const fall = level(2.5, 4) - level(5, 6.5)
-    assert.ok(fall > 24 && fall < 40, `${spring ? 'Spring' : 'Space'} fell ${fall.toFixed(1)} dB in half of its decay`)
+    assert.ok(fall > 24 && fall < 40, `${spring ? 'Spring' : 'Room'} fell ${fall.toFixed(1)} dB in half of its decay`)
     assert.ok(kernel.idle, 'an exhausted tail is asleep')
   }
 })

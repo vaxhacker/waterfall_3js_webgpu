@@ -2118,10 +2118,10 @@ export const layouts: Readonly<Record<string, Layout>> = {
   // Sounding Line
   'Slack Tide': cast(
     ['pool', 'rim', 'flow', 'mist', 'crest', 'veil', 'stone', 'glow'],
-    'nocturne', { pool: 'ebb', flow: 'bubbles', mist: 'distance' },
+    'nocturne', { pool: 'ebb', mist: 'distance' },
   ),
   'The Far Bank': cast(
     ['veil', 'horizon', 'flow', 'mist', 'grass', 'sun', 'longlight', 'glow'],
-    'breath', { flow: 'surge', mist: 'hall', longlight: 'bubbles' },
+    'breath', { flow: 'surge', mist: 'hall' },
   ),
 }

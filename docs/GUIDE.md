@@ -410,9 +410,9 @@ To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE
 
 ### Let a bass note cross the cut
 
-**Apps → PAN•FORD → Turn on** plays soft, low notes by itself with uneven gaps between them, and turns the other sounds off until you press **Water**. Choose **Long wait** for fewer, **Standing water** for a sustained drone or **Far bank** for one note with a long tail. **Generator** sets how much of each phrase stays empty. The glass shows the phrase over the running falls.
+**Apps → PAN•FORD → Turn on** plays soft, low notes by itself with uneven gaps between them. Press **Solo** to hear only the bass. Choose **Long wait** for fewer, **Standing water** for a sustained drone or **Far bank** for one note with a long tail. **Length of loop** and **Notes per loop** set how often a note comes. The glass shows the loop over the running falls.
 
-Its tail keeps ringing when a tour moves on, even into a scene without the instrument. **Tail → Clear**, pausing and jumping to another cue end it. Play the **Sounding Line** tour to hear one note cross a cut. See [PAN•FORD](audio/PAN-FORD.md) for the full rules.
+Its tail keeps ringing when a tour moves on, even into a scene without the instrument. **Stop echo**, pausing and jumping to another cue end it. Play the **Sounding Line** tour to hear one note cross a cut. See [PAN•FORD](audio/PAN-FORD.md) for the full rules.
 
 ### Mix the channels
 

@@ -14,7 +14,7 @@ import styles from './styles/mapping-line.css'
 export class MappingLine extends MappingRow {
   static override styles = [...MappingRow.styles, styles]
   protected override get amountFace() {
-    return html`<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 12q5-16 10 0t10 0"/></svg>Mod`
+    return 'Amount'
   }
   constructor() {
     super()

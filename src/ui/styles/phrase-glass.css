@@ -40,24 +40,7 @@ drag-target::part(target) { cursor: grab; }
 #tail::part(target) { cursor: ew-resize; }
 #pickup::part(target) { cursor: ns-resize; }
 [hidden] { display: none !important; }
-.run {
-  position: absolute;
-  left: 27px;
-  top: 25px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid #a3f2e46e;
-  border-radius: 50%;
-  background: none;
-  color: #d8fff4;
-  cursor: pointer;
-}
-.run:hover { background: #8cffec26; color: #fff; }
-.run:focus-visible { outline: 2px solid var(--focus, #ffcc76); outline-offset: 2px; }
-dl { position: absolute; inset: 32px 25px auto 81px; display: flex; align-items: center; height: 23px; margin: 0; pointer-events: none; text-shadow: 0 0 6px #030c10, 0 0 6px #030c10; }
+dl { position: absolute; inset: 18px 25px auto 128px; display: flex; align-items: center; height: 23px; margin: 0; pointer-events: none; text-shadow: 0 0 6px #030c10, 0 0 6px #030c10; }
 dl > div { display: flex; align-items: baseline; white-space: pre; }
 dd { margin: 0; }
 dt { font: 600 12px/1 var(--face, Inter, Arial, sans-serif); letter-spacing: .12em; text-transform: uppercase; }
@@ -73,7 +56,7 @@ b { font-size: 23px; font-weight: 500; }
 .left { color: #a3ffe4; }
 .next dd, .left dd { min-width: 4.1em; color: #f0fff9; text-align: end; }
 .next dd { min-width: 4.7em; }
-.off { position: absolute; left: 50%; bottom: 74px; translate: -50%; display: grid; justify-items: center; gap: 10px; }
+.off { position: absolute; left: 50%; bottom: 62px; translate: -50%; display: grid; justify-items: center; gap: 10px; }
 .power {
   display: flex;
   align-items: center;
@@ -90,10 +73,12 @@ b { font-size: 23px; font-weight: 500; }
 }
 .power:hover { filter: brightness(1.1); }
 .power:active { background: #ffd19b; }
-.on { position: absolute; left: 27px; top: 72px; display: flex; gap: 8px; }
-.on button {
+.on {
+  position: absolute;
+  left: 20px;
+  top: 14px;
   height: 32px;
-  padding: 0 13px;
+  padding: 0 14px;
   border: 1px solid #a3f2e46e;
   border-radius: 16px;
   background: #010b1299;
@@ -101,19 +86,17 @@ b { font-size: 23px; font-weight: 500; }
   font: 600 13px/1 var(--face, Inter, Arial, sans-serif);
   cursor: pointer;
 }
-.on button[aria-pressed='true'] { border-color: #a3ffe4; color: #a3ffe4; }
-.on button::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #3c6261; }
-.on button[aria-pressed='true']::before { background: #a3ffe4; box-shadow: 0 0 6px #53f1ca; }
-.on button:hover { background: #12333a; }
-:is(.power, .on button):focus-visible { outline: 2px solid var(--focus, #ffcc76); outline-offset: 2px; }
+.on:hover { background: #12333a; color: #fff; }
+:is(.power, .on):focus-visible { outline: 2px solid var(--focus, #ffcc76); outline-offset: 2px; }
+.legend { position: absolute; right: 15px; top: 45px; display: flex; gap: 18px; margin: 0; padding: 5px 10px; border-radius: 12px; background: #010b1299; color: #e2edf0; font: 500 13px/1 var(--face, Inter, Arial, sans-serif); text-shadow: 0 0 6px #030c10, 0 0 6px #030c10; pointer-events: none; }
+.legend span::before { content: ''; display: inline-block; width: 17px; height: 2px; margin-right: 8px; vertical-align: 4px; background: var(--line); }
 p[role='status'] { margin: 0; padding: 5px 12px; border-radius: 5px; background: #010b12a8; color: #cfe6e4; font: 500 14px/1.2 var(--face, Inter, Arial, sans-serif); white-space: nowrap; }
 #tag { position: absolute; left: 0; top: 0; padding: 4px 8px; border-radius: 5px; background: #010b12b8; font-size: 16px; white-space: pre; pointer-events: none; }
 @container (width < 640px) {
-  .run { left: 8px; top: 12px; width: 44px; height: 44px; border-color: #0000; }
-  .run svg { width: 25px; height: 25px; }
-  .on { left: 12px; top: 64px; }
-  .on button { height: 44px; border-radius: 22px; }
-  dl { inset: 17px 19px auto 59px; height: auto; align-items: start; justify-content: space-between; font-size: 17px; }
+  .on { left: 10px; top: 62px; height: 44px; border-radius: 22px; }
+  .legend { right: 8px; top: 72px; gap: 11px; padding-inline: 8px; font-size: 12px; }
+  .legend span::before { width: 11px; margin-right: 5px; }
+  dl { inset: 14px 16px auto 16px; height: auto; align-items: start; justify-content: space-between; font-size: 17px; }
   dl > div { flex-direction: column; gap: 9px; margin: 0; }
   .bar { position: relative; }
   .bar dt { position: static; width: auto; height: auto; clip-path: none; color: #b0ced0; }

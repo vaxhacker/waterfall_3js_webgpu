@@ -199,9 +199,12 @@ export function createStudio(
   const panFord = mixer.strip('PanFord')
   // The drive, filters and peak guard that the other strips share would bend
   // its sines and pull a deep note down whenever the water is loud. Like its
-  // tail, the strip joins behind them, still under this deck's Master fader.
+  // tail, the strip joins behind them at this deck's Master level. That level
+  // is there from the start: fading in with the water softens the first note.
+  const bass = gain(0)
+  let bassFirst = true
   panFord.output.disconnect()
-  panFord.output.connect(output)
+  panFord.output.connect(bass).connect(destination)
   const timeline = new PulseClock()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
   dryBus.output.connect(sum)
@@ -509,7 +512,11 @@ export function createStudio(
     const follow = s.audioResponse / 100
     const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
-    set(output.gain, 0.014 * s.audioLevel * response)
+    const loudness = 0.014 * s.audioLevel * response
+    set(output.gain, loudness)
+    // The voice closes itself when sound stops, so this stays at its level.
+    ;(bassFirst ? nodes.initialize : set)(bass.gain, loudness)
+    bassFirst = false
     tail.update(s, panFord.balance, instruments.echo('PanFord'), panFord.level, 0.014 * response, () => mixer.meterWith('PanFord'))
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
@@ -553,6 +560,7 @@ export function createStudio(
     master.close()
     tone.close()
     output.disconnect()
+    bass.disconnect()
     if (!shared) library.close()
   }
   const meterLevels: MeterReader = (id, stage) => {

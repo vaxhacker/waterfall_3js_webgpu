@@ -7,7 +7,7 @@ const chord = [[0.5, 0.03, 19], [1, 0.026, 27], [2 ** (7 / 12), 0.009, 35]] as c
 
 /** The very quiet chord of sines under the bass. `pitch` tunes it in cents. */
 export function createHum(
-  { gain, oscillator, slowly, set, initialize, layer }: VoiceNodes, reference: number, pitch: AudioNode, output: AudioNode,
+  { gain, oscillator, slowly, set, layer }: VoiceNodes, reference: number, pitch: AudioNode, output: AudioNode,
 ) {
   const sources: AudioScheduledSourceNode[] = []
   const parts = gain(0)
@@ -26,15 +26,18 @@ export function createHum(
     }
   }
   const humming = layer([parts, output])
-  let first = true
+  let resting = true
   return {
     update(s: AudioDesign) {
       const level = s.audioPanFordHum / 20
-      // It is there with the first note. The output of the voice fades it in.
-      if (first) initialize(parts.gain, level)
-      else set(parts.gain, level, 0.15)
+      // Its sines are already turning, so it cannot start as abruptly as a note.
+      set(parts.gain, level, resting ? 0.035 : 0.15)
       humming(level > 0)
-      first = false
+      resting = false
+    },
+    rest() {
+      resting = true
+      set(parts.gain, 0, 0.012)
     },
     close(at: number) {
       for (const source of sources) source.stop(at)

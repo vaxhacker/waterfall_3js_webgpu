@@ -20,104 +20,104 @@ export const figures = [
   name: string; notes: readonly (readonly [semitone: number, weight: number, velocity?: number, length?: number])[]
 }[]
 
-export const tails = ['Space', 'Spring'] as const
+export const tails = ['Room', 'Spring'] as const
 
 export const panFord = defineDials({
   audioPanFord: [
-    0, 'PAN•FORD level', 0, 100, 1, '%',
-    'Bring the bass into the mix. It writes its own phrases during playback. At zero its last echo still rings out.',
+    0, 'PAN•FORD volume', 0, 100, 1, '%',
+    'Turn the bass up or down. At zero it stops, and its last echo rings out.',
   ],
   audioPanFordRoot: [
-    2, 'PAN•FORD root', -12, 12, 1, 'st',
-    'Move the notes by semitones from the shared Root pitch. A sounding note moves with it. The hum stays on the shared pitch.',
+    2, 'PAN•FORD pitch', -12, 12, 1, 'st',
+    'Move every note up or down. A sounding note bends with it, and in a gap you hear a new one.',
   ],
   audioPanFordInterval: [
-    6, 'PAN•FORD figure', 0, figures.length - 1, 1, '',
-    'Choose which notes answer each other. Every repeat plays the same figure.',
+    6, 'PAN•FORD pattern', 0, figures.length - 1, 1, '',
+    'Choose the tune: which notes follow each other in the loop.',
   ],
   audioPanFordBars: [
-    12, 'PAN•FORD phrase length', 1, 32, 1, 'bars',
-    'Set how many bars pass before the phrase begins again at Audio tempo. Long phrases leave room between the notes.',
+    12, 'PAN•FORD length of loop', 1, 32, 1, 'bars',
+    'Set how many bars pass before the pattern starts again. Longer loops leave longer gaps.',
   ],
   audioPanFordNotes: [
-    8, 'PAN•FORD pace', 0, 8, 1, 'notes',
-    'Set how many notes share one phrase. Zero stops the player, and the hand key or a mapped strike can still play.',
+    8, 'PAN•FORD notes per loop', 0, 8, 1, 'notes',
+    'Set how many notes you hear in each loop. At zero it plays none by itself.',
   ],
   audioPanFordEntry: [
-    0, 'PAN•FORD entry', 0, 95, 1, '%',
-    'Wait this far into the phrase before the first note. Switching the instrument on always plays that note at once.',
+    0, 'PAN•FORD first note', 0, 95, 1, '%',
+    'Set how far into the loop the first note comes. Zero plays it right at the start.',
   ],
   audioPanFordRest: [
-    0, 'PAN•FORD silence', 0, 95, 1, '%',
-    'Keep this share of the time after the first note free of new ones.',
+    0, 'PAN•FORD silence at end', 0, 95, 1, '%',
+    'Keep the end of the loop empty. The notes move closer together to make room.',
   ],
   audioPanFordLate: [
     16, 'PAN•FORD behind the beat', 0, 80, 1, 'ms',
-    'Play each note this long after the beat.',
+    'Play every note a little after the beat, for a lazier feel.',
   ],
   audioPanFordLength: [
     100, 'PAN•FORD note length', 5, 200, 1, '%',
-    'Let each note fade sooner or later. At 100% a note is down by half after a second and a half.',
+    'Let each note ring for a shorter or longer time.',
   ],
   audioPanFordTouch: [
-    50, 'PAN•FORD touch', 0, 100, 1, '%',
-    'Make the start of a note softer or harder. The body of the note stays as it is.',
+    50, 'PAN•FORD attack', 0, 100, 1, '%',
+    'Make each note start softly or with a firm push.',
   ],
   audioPanFordDepth: [
     50, 'PAN•FORD depth', 0, 100, 1, '%',
-    'Turn the fundamental of each note down or up. Small speakers may only play the harmonics above it.',
+    'Turn the deepest part of each note up or down.',
   ],
   audioPanFordHarmonics: [
-    50, 'PAN•FORD harmonics', 0, 100, 1, '%',
-    'Set the level of the second and third harmonic. Zero leaves a pure sine. Raise them for small speakers.',
+    50, 'PAN•FORD overtones', 0, 100, 1, '%',
+    'Add brighter tones above each note, so small speakers can play it. Zero is a pure, round tone.',
   ],
   audioPanFordHum: [
-    10, 'PAN•FORD hum', 0, 100, 1, '%',
-    'Hold a quiet chord of sines beneath the phrase. Its root, fifth and octave swell and sink on their own. Zero keeps the silences empty.',
+    10, 'PAN•FORD background hum', 0, 100, 1, '%',
+    'Turn up a quiet, steady hum under the notes. At zero the gaps are silent.',
   ],
   audioPanFordDrift: [
     20, 'PAN•FORD drift', 0, 100, 1, '%',
-    'Let each repeat wander a little in time and strength. The first pass is played as written.',
+    'Let each loop vary a little in timing and strength. At zero every loop is the same.',
   ],
   audioPanFordPulse: [
     28, 'PAN•FORD pulse', 0, 100, 1, '%',
-    'Move the level of each note up and down. Zero holds it steady.',
+    'Make each note throb louder and softer. Zero holds it steady.',
   ],
   audioPanFordRate: [
-    3.6, 'PAN•FORD rate', 0.05, 12, 0.05, 'Hz',
-    'Set the speed of Pulse. Three or four cycles a second make a tremolo. A tenth of a cycle breathes.',
+    3.6, 'PAN•FORD pulse speed', 0.05, 12, 0.05, 'Hz',
+    'Make the throb slower or faster.',
   ],
   audioPanFordEcho: [
-    100, 'PAN•FORD echoes', 0, 100, 1, '%',
-    'Choose how many notes go into the tail. A quarter sends every fourth note and leaves the others dry. At 100% the hum goes in too.',
+    100, 'PAN•FORD notes with echo', 0, 100, 1, '%',
+    'Choose how many notes get an echo. At 25% every fourth one does. At 100% they all do, and the hum too.',
   ],
   audioPanFordSpace: [
-    180, 'PAN•FORD space', 0, 200, 1, '%',
-    'Set the level of the tail beside the dry sound. It keeps ringing through a scene change. Zero removes it.',
+    180, 'PAN•FORD echo amount', 0, 200, 1, '%',
+    'Make the echo quieter or louder beside the notes. Zero removes it.',
   ],
   audioPanFordTail: [
-    0, 'PAN•FORD tail character', 0, tails.length - 1, 1, '',
-    'Space blooms into a wide hall. Spring sends the note round and round as soft repeats that smear and darken.',
+    0, 'PAN•FORD echo type', 0, tails.length - 1, 1, '',
+    'Room is one smooth, wide echo. Spring repeats each note again and again.',
   ],
   audioPanFordTailDecay: [
-    9, 'PAN•FORD tail decay', 0.5, 30, 0.1, 's',
-    'Set the time for the tail to fall by 60 dB. In Spring this also sets the feedback, which always stays below unity.',
+    9, 'PAN•FORD echo fade time', 0.5, 30, 0.1, 's',
+    'Set how long the echo takes to die away.',
   ],
   audioPanFordDamp: [
-    60, 'PAN•FORD damping', 0, 100, 1, '%',
-    'Darken the tail as it decays. Higher values lose the harmonics first and leave the fundamental.',
+    60, 'PAN•FORD echo darkness', 0, 100, 1, '%',
+    'Make the echo duller as it fades. Lower values keep it bright.',
   ],
   audioPanFordSync: [
-    1, 'PAN•FORD synced return', 0, 1, 1, '',
-    'Tie the Spring return to Audio tempo with Return beats. Switch off to set Return time in seconds.',
+    1, 'PAN•FORD echo repeat timing', 0, 1, 1, '',
+    'Choose whether Spring repeats follow the tempo in beats or a time in seconds.',
   ],
   audioPanFordBeats: [
-    1.5, 'PAN•FORD return beats', 0.25, 16, 0.25, 'beats',
-    'Set the time between Spring repeats while Synced return is on. Four beats are one bar. The longest return is eight seconds.',
+    1.5, 'PAN•FORD echo repeat in beats', 0.25, 16, 0.25, 'beats',
+    'Set the beats between Spring repeats. Four beats are one bar, and a repeat never waits over eight seconds.',
   ],
   audioPanFordTime: [
-    0.75, 'PAN•FORD return time', 0.08, 4, 0.01, 's',
-    'Set the time between Spring repeats while Synced return is off. Short times ring like a coil.',
+    0.75, 'PAN•FORD echo repeat in seconds', 0.08, 4, 0.01, 's',
+    'Set the seconds between Spring repeats.',
   ],
 })
 

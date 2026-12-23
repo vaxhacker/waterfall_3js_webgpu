@@ -148,6 +148,17 @@ async function checkStarts(page) {
       out[name] = [level(ears, 0, 7.2), first(ears, 7.3)]
     }
     const { ears } = await play(16, { ...on, audioPanFord: 0 }, [[7.3, 'set', { audioPanFord: 80 }], [7.3, 'beginVoice', 'PanFord']])
+    // The first note starts as hard as one on a voice that has long been open.
+    const one = { ...on, audioPanFordPulse: 0, audioPanFordBars: 32, audioPanFordNotes: 1, audioPanFordInterval: 1 }
+    const opening = (ears, from) => {
+      let i = Math.round(from * 24000)
+      while (Math.abs(ears[0][i]) < 1e-5) i++
+      return [0.005, 0.01, 0.02].map(t => level(ears, i / 24000, i / 24000 + t) - level(ears, i / 24000 + 0.06, i / 24000 + 0.15))
+    }
+    const begin = at => [at, 'beginVoice', 'PanFord']
+    out.opened = opening((await play(20, { ...one, audioPanFordRest: 0, audioPanFordEntry: 48 }, [begin(18)])).ears, 17.9)
+    out.switched = opening((await play(9, { ...one, audioPanFord: 0 }, [[7.3, 'set', { audioPanFord: 80 }], begin(7.3)])).ears, 7.2)
+    out.fresh = opening((await play(2, one, [begin(0)])).ears, 0)
     const { notes } = ford.fordPhrase(on), second = 7.3 + notes[1].step * 15 / 96
     out.second = [level(ears, second - 0.15, second), level(ears, second + 0.1, second + 0.25)]
     const later = { ...on, audioPanFordEntry: 10 }
@@ -167,6 +178,9 @@ async function checkStarts(page) {
     assert.ok(rows[name][0] < -150, `${name}: silent while off`)
     assert.ok(rows[name][1] < 0.1, `${name}: heard after ${rows[name][1]} s`)
   }
+  for (const name of ['switched', 'fresh']) rows[name].forEach((db, i) => {
+    assert.ok(Math.abs(db - rows.opened[i]) < 1, `${name}: the start is ${db} dB against ${rows.opened[i]}`)
+  })
   assert.ok(rows.second[1] > rows.second[0] + 3, `the phrase carries on from its first note: ${rows.second}`)
   assert.ok(Math.abs(rows.scene - 3) < 0.15, `a scene change waits for its entry: ${rows.scene} s`)
   assert.ok(Math.abs(rows.pitch[0] - 123.5) < 3 && Math.abs(rows.pitch[1] - 185) < 4, `${rows.pitch} Hz`)

@@ -2459,7 +2459,7 @@ export class CascadeLab extends LitElement {
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       .audioState=${lab.audio.state} .paused=${sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo} .rig=${lab.camera}
-                      @toggle-playback=${this.pause} @wake-voice=${this.wakeVoice} @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
+                      @wake-voice=${this.wakeVoice}
                       .reader=${lab.audio.enabled && !cover ? lab.audio.meterLevels : undefined}
                       .sampleRate=${lab.audio.sampleRate}
                       .settings=${lab.crossfader ? editFrame() : live}
@@ -2501,7 +2501,7 @@ export class CascadeLab extends LitElement {
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'panford' || id === 'orrery' ? lab.camera : undefined}
-                      @toggle-playback=${this.pause} @wake-voice=${this.wakeVoice} @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
+                      @wake-voice=${this.wakeVoice}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip}

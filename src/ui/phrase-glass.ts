@@ -8,7 +8,6 @@ import { settingScale } from '../sim/value-scale'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { Pull } from './drag-target'
 import { emit } from './events'
-import { iconPath } from './icons'
 import { drawCurves, phraseCurves, traceColors, traceHeight, type Curves, type TraceName } from './pan-ford-trace'
 import { PressDrag } from './press-drag'
 import { reading } from './setting-text'
@@ -27,6 +26,7 @@ export const traceOf: Partial<Record<Parameter, TraceName>> = {
 /** Settings that get a handle of their own on their line. */
 const pickups = new Set<Parameter>(['audioPanFordHarmonics', 'audioPanFordTouch', 'audioPanFordDrift', 'audioPanFordPulse',
   'audioPanFordHum', 'audioPanFordDamp', 'audioPanFordSpace', 'audioPanFordEcho'])
+const lines: Record<TraceName, string> = { deep: 'Bass', reed: 'Overtones', tail: 'Echo' }
 const amber = '#ffac62', mint = '#a3ffe4', turn = 2 * Math.PI
 const clamp = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
 const two = (x: number) => String(x).padStart(2, '0')
@@ -36,25 +36,20 @@ const two = (x: number) => String(x).padStart(2, '0')
 export class PhraseGlass extends LitElement {
   static override styles = styles
   static override properties = {
-    settings: { attribute: false }, base: { attribute: false }, running: { type: Boolean }, playing: { type: Boolean },
+    settings: { attribute: false }, base: { attribute: false }, running: { type: Boolean },
     readVoice: { attribute: false }, watchVideo: { attribute: false }, camera: { attribute: false },
-    status: {}, picked: {}, only: {}, alone: { type: Boolean },
+    status: {}, picked: {},
   }
   /** Live values draw the picture. A drag starts from the stored ones. */
   declare settings: Settings
   declare base: Settings
   declare running: boolean
-  declare playing: boolean
   declare readVoice?: () => PanFordReading | undefined
   declare watchVideo?: VideoFeed | undefined
   declare camera?: PictureCamera | undefined
   /** Why the bass cannot be heard, or nothing while it plays. */
   declare status: string
-  /** Every other sound is off. */
-  declare alone: boolean
   declare picked?: Parameter | undefined
-  /** One line on its own, or the water without any. */
-  declare only?: TraceName | 'water' | undefined
   private width = 0
   private height = 0
   private curves: Curves | undefined
@@ -71,7 +66,7 @@ export class PhraseGlass extends LitElement {
   constructor() {
     super()
     this.status = ''
-    this.running = this.playing = this.alone = false
+    this.running = false
     new VisibleMeter(this, 40, () => this.running, () => {
       const now = performance.now()
       if (this.reduced.matches && now - this.paintedAt < 500) return
@@ -108,8 +103,8 @@ export class PhraseGlass extends LitElement {
   private get place() {
     const { width, height, small } = this, side = small ? 27 : 46
     return {
-      left: side, right: width - side, middle: height * (small ? .5 : .49), tall: height * (small ? .22 : .257),
-      ruler: height - (small ? 48 : 51), edge: height * (small ? .753 : .753),
+      left: side, right: width - side, middle: height * (small ? .6 : .52), tall: height * (small ? .2 : .265),
+      ruler: height - (small ? 48 : 51), edge: height * (small ? .79 : .755),
     }
   }
   private get seconds() {
@@ -147,12 +142,11 @@ export class PhraseGlass extends LitElement {
     this.pull = undefined
     this.paint()
   }
-  /** Open water: a press goes back, a drag takes the nearest handle. */
+  /** Open water: a drag takes the nearest handle. */
   private readonly water = (event: PointerEvent) => {
     const box = (event.currentTarget as Element).getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top
     const tail = y > this.place.edge - 32 && Math.abs(x - this.tailX) < 80
     this.gesture.start(event, {
-      press: () => emit(this, 'open-water', undefined),
       begin: () => this.grab(tail ? 'tail' : 'anchor', tail ? undefined : x),
       move: (across, down) => this.drag(across, -down), end: this.drop,
     })
@@ -190,56 +184,53 @@ export class PhraseGlass extends LitElement {
     this.write(live, steps, notes, seconds)
     const density = canvas.width / width, { left, right, middle, tall, ruler, edge } = this.place
     const x = (share: number) => left + (right - left) * share
-    const only = this.only === 'water' ? undefined : this.only, dry = this.only === 'water'
     // The lines change with a setting, not with the time. Draw them once.
-    const cycle = live?.cycle ?? 0, wet = only === 'tail' || !!picked && traceOf[picked] === 'tail'
-    const key = JSON.stringify([width, height, density, only, cycle, wet, picked && traceOf[picked], s.audioTempo, Object.entries(s).filter(([k]) => k.startsWith('audioPanFord'))])
+    const cycle = live?.cycle ?? 0, wet = !!picked && traceOf[picked] === 'tail'
+    const key = JSON.stringify([width, height, density, cycle, wet, picked && traceOf[picked], s.audioTempo, Object.entries(s).filter(([k]) => k.startsWith('audioPanFord'))])
     if (key !== this.drawn) {
       this.drawn = key
       this.curves = phraseCurves(s, seconds, { cycle, wet })
       const ink = this.lines.getContext('2d')!
       ink.setTransform(density, 0, 0, density, 0, 0)
       ink.clearRect(0, 0, width, height)
-      drawCurves(ink, this.curves, this.place, { only, chosen: picked && (traceOf[picked] ?? 'deep') })
+      drawCurves(ink, this.curves, this.place, picked && traceOf[picked])
     }
     const curves = this.curves!, count = curves.deep.length - 1
     const y = (share: number, name: TraceName) => middle - tall * curves[name][Math.round(clamp(share) * count)]!
     pen.setTransform(1, 0, 0, 1, 0, 0)
     pen.clearRect(0, 0, canvas.width, canvas.height)
-    if (!dry) pen.drawImage(this.lines, 0, 0)
+    pen.drawImage(this.lines, 0, 0)
     pen.setTransform(density, 0, 0, density, 0, 0)
 
     const phase = live?.phase, first = this.first, a = x(first), b = this.tailX, ay = y(first, 'deep')
     const bar = phase === undefined ? -1 : Math.floor(phase * bars)
-    if (!dry) {
-      const latest = live?.points?.[0]
-      if (latest && live.time - latest[1] >= 0) this.hit = latest[1]
-      if (phase !== undefined) {
-        const beam = pen.createLinearGradient(0, 88, 0, ruler)
-        beam.addColorStop(0, '#98ffeb00')
-        beam.addColorStop(1, '#a7ffde91')
-        pen.fillStyle = beam
-        pen.fillRect(x(phase) - .5, 88, 1, ruler - 88)
-        const py = y(phase, only ?? 'deep'), age = clamp((live!.time - this.hit) / 2.35)
-        if (latest && age < 1 && !this.reduced.matches) {
-          pen.globalAlpha = 1 - age
-          for (const [r, color] of [[12 + 57 * age, mint], [15 + 109 * age, '#c4fff491']] as const) this.ring(pen, x(phase), py, r, color, 1.2)
-          pen.globalAlpha = 1
-        }
-        const samples = live?.traces?.deep
-        let sum = 0
-        if (samples) for (let i = 0; i < samples.length; i += 4) sum += samples[i]! ** 2
-        this.ball(pen, x(phase), py, 4 + 3 * (samples ? traceHeight(Math.sqrt(4 * sum / samples.length)) : 0), '#f0fff9', '#53f1ca')
-        pen.fillStyle = mint
-        pen.beginPath()
-        for (const [dx, dy] of [[-5, -12], [0, -4], [5, -12]] as const) pen.lineTo(x(phase) + dx, ruler + dy)
-        pen.fill()
+    const latest = live?.points?.[0]
+    if (latest && live.time - latest[1] >= 0) this.hit = latest[1]
+    if (phase !== undefined) {
+      const beam = pen.createLinearGradient(0, 56, 0, ruler)
+      beam.addColorStop(0, '#98ffeb00')
+      beam.addColorStop(1, '#a7ffde91')
+      pen.fillStyle = beam
+      pen.fillRect(x(phase) - .5, 56, 1, ruler - 56)
+      const py = y(phase, 'deep'), age = clamp((live!.time - this.hit) / 2.35)
+      if (latest && age < 1 && !this.reduced.matches) {
+        pen.globalAlpha = 1 - age
+        for (const [r, color] of [[12 + 57 * age, mint], [15 + 109 * age, '#c4fff491']] as const) this.ring(pen, x(phase), py, r, color, 1.2)
+        pen.globalAlpha = 1
       }
-      this.tailLine(pen, first, seconds, x, edge)
-      if (notes.length) this.handle(pen, a, ay, amber, 11, this.held === 'anchor' || picked === 'audioPanFordEntry' || picked === 'audioPanFordDepth')
-      this.handle(pen, b, edge, mint, 8, this.held === 'tail' || picked === 'audioPanFordTailDecay')
-      this.scale(pen, bars, bar, x, ruler)
+      const samples = live?.traces?.deep
+      let sum = 0
+      if (samples) for (let i = 0; i < samples.length; i += 4) sum += samples[i]! ** 2
+      this.ball(pen, x(phase), py, 4 + 3 * (samples ? traceHeight(Math.sqrt(4 * sum / samples.length)) : 0), '#f0fff9', '#53f1ca')
+      pen.fillStyle = mint
+      pen.beginPath()
+      for (const [dx, dy] of [[-5, -12], [0, -4], [5, -12]] as const) pen.lineTo(x(phase) + dx, ruler + dy)
+      pen.fill()
     }
+    this.tailLine(pen, first, seconds, x, edge)
+    if (notes.length) this.handle(pen, a, ay, amber, 11, this.held === 'anchor' || picked === 'audioPanFordEntry' || picked === 'audioPanFordDepth')
+    this.handle(pen, b, edge, mint, 8, this.held === 'tail' || picked === 'audioPanFordTailDecay')
+    this.scale(pen, bars, bar, x, ruler)
     const hung = this.hang(picked, curves, x, y, a, b)
     if (hung && picked) {
       pen.save()
@@ -254,7 +245,7 @@ export class PhraseGlass extends LitElement {
       pen.restore()
     }
     this.note(hung ? hung.x : this.held === 'tail' ? b : a, hung ? hung.y : this.held === 'tail' ? edge : ay)
-    for (const [id, at] of [['anchor', !dry && notes.length ? [a, ay] : undefined], ['tail', dry ? undefined : [b, edge]], ['pickup', hung && [hung.x, hung.y]]] as const) {
+    for (const [id, at] of [['anchor', notes.length ? [a, ay] : undefined], ['tail', [b, edge]], ['pickup', hung && [hung.x, hung.y]]] as const) {
       const el = this.renderRoot.querySelector<HTMLElement>(`#${id}`)
       if (!el) continue
       el.hidden = !at
@@ -322,7 +313,6 @@ export class PhraseGlass extends LitElement {
   private hang(picked: Parameter | undefined, curves: Curves, x: (share: number) => number, y: (share: number, name: TraceName) => number, a: number, b: number) {
     if (!picked || !pickups.has(picked)) return
     const name = traceOf[picked] ?? 'deep'
-    if (this.only && this.only !== name) return
     const line = curves[name], count = line.length - 1
     let best = -1, at = 0
     for (let i = 24; i < count - 24; i++) {
@@ -365,7 +355,7 @@ export class PhraseGlass extends LitElement {
   }
 
   protected override render() {
-    const { settings: s, base, playing, picked } = this, { notes } = fordPhrase(s)
+    const { settings: s, base, picked } = this, { notes } = fordPhrase(s)
     const target = (id: string, label: string, key: FordKey | Parameter, hint: string, value = reading(key, s)) => html`<drag-target id=${id} hidden
       .label=${label} .value=${base[key]} .min=${controls[key][1]} .max=${controls[key][2]} .text=${value} .hint=${hint} .expanded=${picked === key}
       @press=${() => emit(this, 'pick-setting', key)} @pull-start=${() => this.grab(id)}
@@ -380,29 +370,24 @@ export class PhraseGlass extends LitElement {
         </feComponentTransfer></filter></svg>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} .rate=${20} label="The waterfall, live"></scene-glass>
       <div class="shade"></div>
-      <canvas id="phrase" role="img" aria-label=${`${notes.length === 1 ? 'One note' : `${notes.length} notes`} in ${fordPhrase(s).steps / 16} bars, with the harmonics and the tail`}
+      <canvas id="phrase" role="img" aria-label=${`${notes.length === 1 ? 'One note' : `${notes.length} notes`} in ${fordPhrase(s).steps / 16} bars, with the overtones and the echo`}
         @pointerdown=${this.water} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end} @pointercancel=${this.gesture.cancel}></canvas>
       <div class="lens"></div>
-      <button type="button" class="run" aria-label=${playing ? 'Pause the scene' : 'Resume the scene'}
-        data-tip="Hold the water and the phrase where they are." @click=${() => emit(this, 'switch-playback', undefined)}>
-        <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill=${playing ? 'none' : 'currentColor'} stroke="currentColor"
-          stroke-width=${playing ? 3.3 : 1.8} stroke-linecap="round" stroke-linejoin="round"><path d=${playing ? 'M8 7v10m8-10v10' : iconPath('play')} /></svg></button>
       <dl>
         <div class="bar"><dt>Bar</dt><dd><b id="bar"></b><i>/</i><span id="bars"></span></dd></div>
         <div class="beats" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
         <div class="pitch"><dt>Note</dt><dd id="note"></dd></div>
         <div class="next"><dt>Next note</dt><dd id="next"></dd></div>
-        <div class="left"><dt>Tail</dt><dd id="left"></dd></div>
+        <div class="left"><dt>Echo left</dt><dd id="left"></dd></div>
       </dl>
       ${this.status ? html`<div class="off"><button type="button" class="power" @click=${() => emit(this, 'switch-voice', undefined)}>
           <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>Turn on</button>
         <p role="status">${this.status}</p></div>`
-        : html`<div class="on"><button type="button" aria-pressed="true" data-tip="Turn PAN•FORD off." @click=${() => emit(this, 'switch-voice', undefined)}>On</button>
-          <button type="button" aria-pressed=${!this.alone} data-tip=${this.alone ? 'Bring back the water and every other sound.' : 'Hear PAN•FORD by itself.'}
-            @click=${() => emit(this, 'tune', { audioMixPanFordSolo: this.alone ? 0 : 1 })}>Water</button></div>`}
+        : html`<button type="button" class="on" data-tip="Turn PAN•FORD off." @click=${() => emit(this, 'switch-voice', undefined)}>Turn off</button>`}
+      <p class="legend" aria-hidden="true">${(['deep', 'reed', 'tail'] as const).map(name => html`<span style=${`--line:${traceColors[name]}`}>${lines[name]}</span>`)}</p>
       ${target('anchor', 'First note and depth', 'audioPanFordEntry', 'Drag sideways to move the first note and up or down for its depth.',
         `${reading('audioPanFordEntry', s)}, depth ${reading('audioPanFordDepth', s)}`)}
-      ${target('tail', 'Tail length', 'audioPanFordTailDecay', 'Drag to stretch or shorten the tail.')}
+      ${target('tail', 'Echo fade time', 'audioPanFordTailDecay', 'Drag to make the echo longer or shorter.')}
       ${picked && pickups.has(picked) ? target('pickup', `${controls[picked][0]} on the line`, picked, 'Drag up or down to change it.') : nothing}
       <output id="tag" aria-hidden="true" hidden></output>`
   }

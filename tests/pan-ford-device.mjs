@@ -1,24 +1,30 @@
 import assert from 'node:assert/strict'
 
+/** Every setting of the window, group by group, by the name on the page. */
 const groups = {
-  Generator: { Phrase: ['Phrase', 'Root', 'Tempo'], Timing: ['Pace', 'First note', 'Silence', 'Late'] },
-  Synthesis: { Tone: ['Harmonics', 'Depth', 'Touch', 'Length'] },
-  Movement: { Movement: ['Pulse', 'Rate', 'Drift', 'Hum'] },
-  Tail: { Body: ['Echoes', 'Space', 'Decay'], Returns: ['Every', 'Damping', 'Decay'] },
+  Notes: { knobs: { Pitch: 'audioPanFordRoot', 'Length of loop': 'audioPanFordBars', 'Notes per loop': 'audioPanFordNotes', Tempo: 'audioTempo',
+    'First note': 'audioPanFordEntry', 'Silence at end': 'audioPanFordRest', 'Behind the beat': 'audioPanFordLate' },
+    others: ['audioPanFordInterval', 'audioPanFordStrike'] },
+  Tone: { knobs: { Depth: 'audioPanFordDepth', Overtones: 'audioPanFordHarmonics', 'Note length': 'audioPanFordLength', Attack: 'audioPanFordTouch' } },
+  Movement: { knobs: { Pulse: 'audioPanFordPulse', 'Pulse speed': 'audioPanFordRate', Drift: 'audioPanFordDrift', 'Background hum': 'audioPanFordHum' } },
+  Echo: { knobs: { 'Fade time': 'audioPanFordTailDecay', Amount: 'audioPanFordSpace', 'Notes with echo': 'audioPanFordEcho', Darkness: 'audioPanFordDamp',
+    'Repeat in seconds': 'audioPanFordTime', 'Repeat in beats': 'audioPanFordBeats' }, others: ['audioPanFordTail', 'audioPanFordSync'] },
+  Output: { knobs: { Volume: 'audioPanFord', Fader: 'audioMixPanFordDry', 'Send A': 'audioMixPanFordTapeA', 'Send B': 'audioMixPanFordTapeB' },
+    others: ['audioMixPanFordMute', 'audioMixPanFordSolo'] },
 }
 
 /** The PAN•FORD window with a made-up voice and a still for its waterfall. */
 export async function checkPanFord(page) {
   const original = page.viewportSize()
   const reduced = await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  await page.setViewportSize({ width: 1200, height: 900 })
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.evaluate(() => {
     const { defaults, palette, updateWindowStyle } = window.model
     const el = document.createElement('pan-ford-studio')
     el.id = 'pan-ford-test'
-    el.style.cssText = 'position:fixed;inset:0 auto auto 0;width:min(1100px,100vw);max-height:100dvh;overflow:auto;z-index:500'
-    Object.assign(el, { settings: { ...defaults, audioTempo: 96 }, running: false, playing: true, pins: [], changes: [], heard: [], reads: 0 })
+    el.style.cssText = 'position:fixed;inset:0 auto auto 0;width:min(1280px,100vw);max-height:100dvh;overflow:auto;z-index:500'
+    Object.assign(el, { settings: { ...defaults, audioTempo: 96 }, running: false, pins: [], changes: [], heard: [], reads: 0 })
     updateWindowStyle(el.style, { ...defaults, ...palette('Lagoon'), theme: 'Lagoon' })
     el.addEventListener('tune', ({ detail }) => {
       el.changes.push(detail)
@@ -29,7 +35,7 @@ export async function checkPanFord(page) {
       el.settings = { ...s, routes: { ...s.routes, [key]: (s.routes[key] ?? 0) ^ bit } }
     })
     el.addEventListener('pin-setting', ({ detail }) => { el.pins = [...el.pins, detail] })
-    for (const name of ['instrument-note', 'begin-voice', 'wake-voice', 'clear-tail', 'toggle-playback', 'open-mixer', 'play-tour', 'recipe-applied', 'map-lfo', 'route-amount']) {
+    for (const name of ['instrument-note', 'begin-voice', 'wake-voice', 'clear-tail', 'recipe-applied', 'map-lfo', 'route-amount']) {
       el.addEventListener(name, ({ detail }) => el.heard.push([name, detail?.name ?? detail ?? null]))
     }
     const wave = hz => Float32Array.from({ length: 8192 }, (_, i) => 0.3 * Math.sin(2 * Math.PI * hz * i / 48000))
@@ -39,29 +45,30 @@ export async function checkPanFord(page) {
       : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[123.5, Math.floor(el.reads / 40) * 2]], sounding: !el.gap, sent: 0, traces, note: 0 })
     document.body.append(el)
   })
-  const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), strip = host.locator('.strip')
+  const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), line = host.locator('mapping-line')
   const button = name => host.getByRole('button', { name, exact: true })
-  const face = name => strip.getByRole('slider', { name, exact: true }).first()
+  const group = name => host.getByRole('region', { name, exact: true })
+  const knob = (where, name) => group(where).getByRole('slider', { name, exact: true })
   const read = key => host.evaluate((el, key) => el.settings[key], key)
+  const put = patch => host.evaluate((el, patch) => { el.settings = { ...el.settings, ...patch }; return el.updateComplete }, patch)
   const last = () => host.evaluate(el => el.changes.at(-1))
   const heard = name => host.evaluate((el, name) => el.heard.splice(0).filter(([n]) => n === name).map(([, d]) => d), name)
   const field = id => glass.locator(`#${id}`).textContent()
   const picture = () => glass.locator('#phrase').evaluate(canvas => canvas.toDataURL())
-  const shown = () => host.locator('article').getAttribute('data-strip')
-  /** Nothing in the console may reach over the picture or out of the window. */
+  /** Nothing leaves its group, covers another control or runs out of the window. */
   const contained = async where => {
     const out = await host.evaluate(el => {
-      const root = el.shadowRoot, box = root.querySelector('.strip').getBoundingClientRect(), found = []
-      const visit = node => {
-        for (const child of node.querySelectorAll('*')) {
-          const r = child.getBoundingClientRect()
-          if (r.width && r.height && !child.closest('.lanes,svg') && (r.top < box.top - 1 || r.left < -1 || r.right > innerWidth + 1)) found.push(child.className || child.localName)
-          if (child.shadowRoot) visit(child.shadowRoot)
-        }
-      }
-      visit(root.querySelector('.strip'))
+      const root = el.shadowRoot, found = [], box = e => e.getBoundingClientRect()
+      const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1
+      const words = [...root.querySelectorAll('.cell')].flatMap(cell => {
+        const inside = [...cell.querySelectorAll('setting-face,.read span,precise-value,.tag,key-rack,choice-wheel,button')]
+        return inside.map(e => ({ cell: cell.dataset.cell ?? 'stop', box: box(e), group: box(cell.closest('section')) }))
+      })
+      for (const { cell, box: a, group } of words) if (a.left < group.left - 1 || a.right > group.right + 1 || a.bottom > group.bottom + 1) found.push(`${cell} leaves its group`)
+      for (const [i, a] of words.entries()) for (const b of words.slice(i + 1)) if (a.cell !== b.cell && !apart(a.box, b.box)) found.push(`${a.cell} over ${b.cell}`)
       const wide = root.querySelector('article')
-      return wide.scrollWidth > wide.clientWidth + 1 ? [...found, 'article'] : found
+      if (wide.scrollWidth > wide.clientWidth + 1) found.push('article')
+      return [...new Set(found)]
     })
     assert.deepEqual(out, [], where)
   }
@@ -78,21 +85,25 @@ export async function checkPanFord(page) {
     await glass.getByRole('status').getByText('Audio off or paused').waitFor()
     assert.equal(await host.evaluate(el => el.changes.length), 0)
     const pluck = host.locator('.trigger')
-    // From silence the one switch raises the level, turns the water off and
-    // asks for sound. A second press puts both back.
-    await host.evaluate(el => { el.settings = { ...el.settings, audioPanFord: 0 } })
+    // From silence the one switch raises the volume and asks for sound. Every
+    // other sound keeps playing.
+    await put({ audioPanFord: 0 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
-    assert.ok(await read('audioPanFord') > 0 && await read('audioMixPanFordSolo') === 1)
+    assert.ok(await read('audioPanFord') > 0)
+    assert.equal(await host.evaluate(el => el.changes.some(c => Object.keys(c).some(k => k.endsWith('Solo')))), false)
     assert.deepEqual(await heard('wake-voice'), ['PanFord'])
     await host.evaluate(el => { el.running = true })
-    await glass.getByRole('button', { name: 'Water', exact: true }).click()
-    assert.equal(await read('audioMixPanFordSolo'), 0)
-    await glass.getByRole('button', { name: 'On', exact: true }).click()
+    await glass.getByRole('button', { name: 'Turn off' }).click()
     assert.equal(await read('audioPanFord'), 0)
-    // A scene that already has the bass keeps its water.
-    await host.evaluate(el => { el.running = false; el.settings = { ...el.settings, audioPanFord: 40 } })
+    // A scene that already has the bass keeps its volume, and joins a strip on Solo.
+    await host.evaluate(el => { el.running = false })
+    await put({ audioPanFord: 40 })
     await glass.getByRole('button', { name: 'Turn on' }).click()
     assert.deepEqual([await read('audioPanFord'), await read('audioMixPanFordSolo')], [40, 0])
+    await put({ audioMixFallsSolo: 1 })
+    await glass.getByRole('button', { name: 'Turn on' }).click()
+    assert.equal(await read('audioMixPanFordSolo'), 1)
+    await put({ audioMixFallsSolo: 0, audioMixPanFordSolo: 0 })
     await host.evaluate(el => { el.changes.length = el.heard.length = 0 })
     assert.ok(await pluck.isDisabled())
     assert.equal(await field('bar'), '––')
@@ -103,42 +114,38 @@ export async function checkPanFord(page) {
     const company = JSON.parse(await (await import('node:fs/promises')).readFile('src/brand.json', 'utf8')).company
     assert.ok(await host.getByRole('img', { name: company }).isVisible())
 
-    // A first preset makes a silent instrument audible, a second keeps its level.
-    await host.evaluate(el => { el.running = true })
-    await host.evaluate(el => { el.settings = { ...el.settings, audioPanFord: 0 } })
-    await host.locator('[data-opens=Presets]').click()
-    const presets = host.locator('preset-strip')
-    await presets.getByRole('button', { name: 'Slow ford preset' }).click()
-    assert.ok(await read('audioPanFord') > 0, 'the values a new scene starts with can be chosen')
-    await page.waitForFunction(() => document.querySelector('#pan-ford-test').heard.some(([n]) => n === 'begin-voice'))
-    assert.equal(await shown(), 'Presets', 'the prints stay for another try')
-    assert.equal(await presets.locator('[aria-pressed=true]').count(), 1)
-    await host.evaluate(el => { el.settings = { ...el.settings, audioPanFord: 12 } })
-    await presets.getByRole('button', { name: 'Standing water preset' }).click()
-    assert.equal(await read('audioPanFord'), 12)
-    assert.ok(await read('audioPanFordHum') > 0)
-    await contained('presets')
-    await button('Tour').click()
-    await host.evaluate(el => { el.heard.length = 0 })
-    await button('Play Sounding Line').click()
-    assert.deepEqual(await heard('play-tour'), ['Sounding Line'])
-    await page.keyboard.press('Escape')
-    assert.equal(await shown(), 'Home')
-    await button('Next preset').click()
-    assert.equal(await host.locator('.chosen b').textContent(), 'Far bank')
-    await button('Previous preset').click()
-    await host.locator('[data-opens=Presets]').click()
-    await presets.getByRole('button', { name: 'Slow ford preset' }).click()
-    await host.locator('[data-opens=Presets]').click()
+    // Every setting is on the page at once, and the page fits a 900 pixel screen under its title.
+    const keys = Object.values(groups).flatMap(({ knobs, others = [] }) => [...Object.values(knobs), ...others])
+    const ford = await host.evaluate(el => Object.keys(el.settings).filter(k => k.startsWith('audioPanFord')))
+    assert.deepEqual(ford.filter(key => !keys.includes(key)), [], 'a setting without a control')
+    const shown = await host.evaluate(el => [...el.shadowRoot.querySelectorAll('[data-cell]')].filter(c => c.checkVisibility()).flatMap(c => c.dataset.cell.split(' ')))
+    assert.deepEqual(shown.toSorted(), keys.toSorted())
+    assert.ok(await host.evaluate(el => el.scrollHeight) <= 836, 'no scrolling')
+    await contained('the page')
 
-    // The hand key plays the root, and is named for it.
+    // A first preset makes a silent instrument audible, a second keeps its volume.
+    await host.evaluate(el => { el.running = true })
+    await put({ audioPanFord: 0 })
+    const presets = host.getByRole('group', { name: 'Preset' })
+    assert.equal(await presets.getByRole('button').count(), 5)
+    await presets.getByRole('button', { name: 'Slow ford' }).click()
+    assert.ok(await read('audioPanFord') > 0, 'the values a new scene starts with can be chosen')
+    assert.ok((await heard('begin-voice')).length)
+    assert.equal(await presets.locator('[aria-pressed=true]').count(), 1)
+    await put({ audioPanFord: 12 })
+    await presets.getByRole('button', { name: 'Standing water' }).click()
+    assert.equal(await read('audioPanFord'), 12)
+    assert.ok(await read('audioPanFordHum') > 10)
+    assert.equal(await presets.locator('[aria-pressed=true]').textContent(), 'Standing water')
+    await presets.getByRole('button', { name: 'Slow ford' }).click()
+
+    // The orange key plays the pitch it is named for.
     await page.waitForTimeout(200)
     await host.evaluate(el => { el.heard.length = 0 })
-    assert.equal(await pluck.getAttribute('aria-label'), 'Play a low B')
-    await pluck.click()
+    await button('Play B').click()
     assert.deepEqual(await heard('instrument-note'), [{ note: 0, velocity: 1 }])
 
-    // Root is heard at once: a sounding note bends, a gap gets a note.
+    // Pitch is heard at once: a sounding note bends, a gap gets a note.
     for (const [gap, notes] of [[false, 0], [true, 1]]) {
       await host.evaluate((el, gap) => { el.gap = gap; el.tune({ audioPanFordRoot: gap ? 2 : 3 }) }, gap)
       await page.waitForTimeout(120)
@@ -153,130 +160,91 @@ export async function checkPanFord(page) {
     await page.waitForTimeout(250)
     assert.notEqual(await picture(), moving)
 
-    // Every group and page opens in the console, every control answers.
-    await host.evaluate(el => { el.settings = { ...el.settings, audioPanFordTail: 1, audioPanFordSync: 1 } })
-    for (const [group, pages] of Object.entries(groups)) {
-      await button(group).click()
-      assert.equal(await shown(), group)
-      for (const [i, [name, labels]] of Object.entries(pages).entries()) {
-        if (i) await button(name).click()
-        await contained(`${group}, ${name}`)
-        for (const label of labels) {
-          const control = face(label), key = await control.getAttribute('data-setting')
-          const before = await read(key)
-          await control.press(before > (await control.evaluate(el => (Number(el.min) + Number(el.max)) / 2)) ? 'Home' : 'End')
-          assert.notEqual(await read(key), before, `${label} by keyboard`)
-          const turned = await read(key), low = await control.evaluate(el => el.valueAsNumber <= Number(el.min))
-          await drag(control, low ? 60 : -60, low ? -60 : 60)
-          assert.notEqual(await read(key), turned, `${label} by dragging`)
-          const mapping = host.locator('mapping-line')
-          assert.ok(await mapping.isVisible(), `${label} shows what moves it`)
-          if (await mapping.locator('.keep').count()) assert.equal(await mapping.evaluate(el => el.param), key)
-        }
-      }
-      await page.keyboard.press('Escape')
-      assert.equal(await shown(), 'Home', `Escape leaves ${group}`)
-      assert.equal(await host.evaluate(el => el.shadowRoot.activeElement?.dataset.opens), group, 'the keyboard is back on the heading')
+    // Every knob answers the keyboard and a drag, and the line below follows.
+    // Nothing on the page moves while it does.
+    const places = () => host.evaluate(el => [...el.shadowRoot.querySelectorAll('.cell')].map(c => { const { x, y } = c.getBoundingClientRect(); return [x, y].map(Math.round).join() }).join(' '))
+    const before = await places()
+    for (const [name, { knobs }] of Object.entries(groups)) for (const [label, key] of Object.entries(knobs)) {
+      await put({ audioPanFordTail: 1, audioPanFordSync: key === 'audioPanFordTime' ? 0 : 1 })
+      const control = knob(name, label), was = await read(key)
+      assert.equal(await control.getAttribute('data-setting'), key)
+      await control.press(was > (await control.evaluate(el => (Number(el.min) + Number(el.max)) / 2)) ? 'Home' : 'End')
+      assert.notEqual(await read(key), was, `${label} by keyboard`)
+      const turned = await read(key), low = await control.evaluate(el => el.valueAsNumber <= Number(el.min))
+      await drag(control, 0, low ? -60 : 60)
+      assert.notEqual(await read(key), turned, `${label} by dragging`)
+      assert.equal(await line.evaluate(el => el.param), key)
     }
+    assert.equal(await places(), before, 'the controls keep their places')
 
-    // Choices step or press in place.
-    await button('Generator').click()
-    const figure = await read('audioPanFordInterval')
-    await button('Previous Figure').click()
-    assert.equal(await read('audioPanFordInterval'), figure - 1)
-    await button('Next Figure').click()
-    assert.equal(await read('audioPanFordInterval'), figure)
-    await button('Generator').click()
-    assert.equal(await shown(), 'Home', 'the same heading goes back')
-    await button('24').click()
-    assert.deepEqual(await last(), { audioPanFordBars: 24 })
-    await button('12').click()
-    assert.equal(await shown(), 'Home')
-    await button('Tail').click()
-    await button('Returns').click()
-    await button('Free').click()
+    // Choices step or press in place. What does not apply is dimmed in place.
+    await put({ audioPanFordInterval: 3, audioPanFordTail: 0 })
+    await button('Previous Pattern').click()
+    assert.equal(await read('audioPanFordInterval'), 2)
+    await button('Next Pattern').click()
+    assert.equal(await read('audioPanFordInterval'), 3)
+    const dimmed = () => host.evaluate(el => [...el.shadowRoot.querySelectorAll('[data-off]')].map(c => c.dataset.cell))
+    assert.deepEqual(await dimmed(), ['audioPanFordSync', 'audioPanFordTime', 'audioPanFordBeats'])
+    await group('Echo').getByRole('button', { name: 'Spring', exact: true }).click()
+    assert.deepEqual(await last(), { audioPanFordTail: 1 })
+    assert.deepEqual(await dimmed(), ['audioPanFordTime'])
+    await group('Echo').getByRole('button', { name: 'Seconds', exact: true }).click()
     assert.deepEqual(await last(), { audioPanFordSync: 0 })
-    assert.equal(await face('Every').getAttribute('data-setting'), 'audioPanFordTime')
-    await button('Clear').click()
+    assert.deepEqual(await dimmed(), ['audioPanFordBeats'])
+    assert.equal(await places(), before)
+    await button('Stop echo').click()
     assert.deepEqual(await heard('clear-tail'), [null])
-    await page.keyboard.press('Escape')
-
-    // A press opens the mapping. The amount takes the place of the controls.
-    await face('Depth').click()
-    const line = host.locator('mapping-line')
-    assert.equal(await shown(), 'Synthesis')
-    await line.locator('[data-bit="1"]').click()
-    assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordDepth', bit: 1 }])
-    await line.locator('.depth').click()
-    await contained('the amount')
-    assert.equal(await strip.locator('setting-face').count(), 0)
-    await line.locator('#amt').press('Home')
-    assert.deepEqual(await heard('route-amount'), [{ key: 'audioPanFordDepth', bit: 1, amount: -1 }])
-    await page.keyboard.press('Escape')
-    assert.equal(await shown(), 'Synthesis', 'Escape first closes the amount')
-    assert.equal(await strip.locator('setting-face').count(), 4)
-    await line.locator('[data-bit="16"]').click({ button: 'right' })
-    await line.locator('.lanes button').nth(1).click()
-    assert.equal((await heard('route-amount')).at(-1).lane, 1)
-    await contained('the sidechain inputs')
-    await line.locator('.keep').click()
-    assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
-    assert.equal(await line.locator('.keep').getAttribute('aria-pressed'), 'true')
-    await page.keyboard.press('Escape')
-    await page.keyboard.press('Escape')
-    assert.equal(await shown(), 'Home')
-
-    // The handles on the glass move the first note, its depth and the tail.
-    const entry = await read('audioPanFordEntry'), depth = await read('audioPanFordDepth'), decay = await read('audioPanFordTailDecay')
-    await drag(glass.locator('#anchor'), 90, -30)
-    assert.ok(await read('audioPanFordEntry') > entry && await read('audioPanFordDepth') !== depth)
-    await drag(glass.locator('#tail'), 60, 0)
-    assert.ok(await read('audioPanFordTailDecay') > decay)
-    await page.keyboard.press('Escape')
-    await glass.getByRole('button', { name: 'Pause the scene' }).click()
-    assert.deepEqual(await heard('toggle-playback'), [null])
-    await button('Generator').click()
-    await glass.locator('#phrase').click({ position: { x: 60, y: 120 } })
-    assert.equal(await shown(), 'Home', 'open water goes back')
-
-    // Views and the mixer open in the same place.
-    await button('Lines on the glass').click()
-    await contained('views')
-    const lines = host.locator('choice-list')
-    const whole = await picture()
-    await lines.getByRole('button', { name: 'Water', exact: true }).click()
-    assert.notEqual(await picture(), whole)
-    await lines.getByRole('button', { name: 'Full mix' }).click()
-    await button('Level and sends').click()
-    await contained('mixer')
     await button('Mute').click()
     assert.deepEqual(await last(), { audioMixPanFordMute: 1 })
     await glass.getByRole('status').getByText('PAN•FORD muted').waitFor()
-    assert.ok(await pluck.count() === 0)
     await button('Mute').click()
     await button('Solo').click()
     assert.deepEqual(await last(), { audioMixPanFordSolo: 1 })
-    await button('Open Mixer').click()
-    assert.deepEqual(await heard('open-mixer'), ['audioMixPanFordDry'])
-    await button('Sends').click()
-    await face('Send A').press('End')
-    assert.ok('audioMixPanFordTapeA' in await last())
-    await button('Level and sends').click()
+    assert.equal(await button('Solo').getAttribute('data-tip'), 'Hear only PAN•FORD.')
+    await button('Solo').click()
+
+    // One line connects the setting in hand. The amount opens beside its keys.
+    await knob('Tone', 'Depth').click()
+    await line.locator('[data-bit="1"]').click()
+    assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordDepth', bit: 1 }])
+    await line.locator('.depth').click()
+    assert.equal(await places(), before, 'the amount covers no control')
+    await line.locator('#amt').press('Home')
+    assert.deepEqual(await heard('route-amount'), [{ key: 'audioPanFordDepth', bit: 1, amount: -1 }])
+    await page.keyboard.press('Escape')
+    assert.equal(await line.locator('#amt').count(), 0)
+    await line.locator('[data-bit="16"]').click({ button: 'right' })
+    const spill = await host.evaluate(el => {
+      const strip = el.shadowRoot.querySelector('.line').getBoundingClientRect(), lanes = el.shadowRoot.querySelector('mapping-line').shadowRoot.querySelector('.lanes').getBoundingClientRect()
+      return lanes.bottom - strip.bottom
+    })
+    assert.ok(spill <= 0, `the sidechain inputs fit the line: ${spill}`)
+    await line.locator('.lanes button').nth(1).click()
+    assert.equal((await heard('route-amount')).at(-1).lane, 1)
+    await line.locator('.keep').click()
+    assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
+    await page.keyboard.press('Escape')
+    await button('Kick, splash or LFO plays a note').click()
+    await line.locator('[data-bit="16"]').click()
+    assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordStrike', bit: 16 }])
+
+    // The handles on the glass move the first note, its depth and the echo.
+    await put({ audioPanFordEntry: 10, audioPanFordDepth: 50, audioPanFordTailDecay: 6, audioPanFordBars: 12, audioTempo: 96, audioPanFordNotes: 8, audioPanFordRest: 0 })
+    await drag(glass.locator('#anchor'), 90, -30)
+    assert.ok(await read('audioPanFordEntry') > 10 && await read('audioPanFordDepth') !== 50)
+    await drag(glass.locator('#tail'), 60, 0)
+    assert.ok(await read('audioPanFordTailDecay') > 6)
 
     // A search finds the control of every setting of the window.
-    const keys = await host.evaluate(el => Object.keys(el.settings).filter(k => k.startsWith('audioPanFord')))
     for (const key of keys) {
       const found = await host.evaluate(async (el, key) => {
         el.openSetting(key)
         await el.updateComplete
-        const look = root => [...root.querySelectorAll('*')].some(n => n.dataset?.setting === key || n.shadowRoot && look(n.shadowRoot))
-        return look(el.shadowRoot.querySelector('.strip'))
+        const cell = el.shadowRoot.querySelector(`[data-cell~="${key}"]`), { top, bottom } = cell.getBoundingClientRect()
+        return el.shadowRoot.querySelector('mapping-line').param === key && top >= 0 && bottom <= innerHeight
       }, key)
-      const swapped = { audioPanFordBeats: 'audioPanFordSync', audioPanFordTime: 'audioPanFordSync' }[key]
-      assert.ok(found || swapped, `${key} has a control`)
+      assert.ok(found, `${key} is on show and in hand`)
     }
-    await page.keyboard.press('Escape')
-    await host.evaluate(el => el.show(undefined))
 
     // The tail may outlive its voice, and the window may outlive both.
     await host.evaluate(el => { el.off = true })
@@ -291,24 +259,16 @@ export async function checkPanFord(page) {
     assert.ok(await host.evaluate(el => el.reads) - reads <= 3, 'reduced motion draws twice a second')
     await page.emulateMedia({ reducedMotion: 'no-preference' })
 
-    for (const width of [1100, 900, 640, 390, 320]) {
+    for (const width of [1440, 1100, 900, 640, 390, 320]) {
       await page.setViewportSize({ width, height: 844 })
-      for (const open of [undefined, ...Object.keys(groups), 'Mixer', 'Presets', 'Views']) {
-        await host.evaluate((el, open) => { el.show(open); return el.updateComplete }, open)
-        await contained(`${open ?? 'closed'} at ${width}`)
-      }
-      await host.evaluate(el => el.show(undefined))
-      const over = await host.evaluate(el => {
-        const [name, plate, bank] = ['.name', 'maker-plate', '.bank'].map(q => el.shadowRoot.querySelector(q).getBoundingClientRect())
-        return plate.left < name.right - 1 || plate.right > bank.left + 1 || !plate.width
-      })
-      assert.ok(!over, `the company plate has its own place at ${width}`)
+      await page.waitForTimeout(60)
+      await contained(`${width} wide`)
     }
-    const before = await host.evaluate(el => el.reads)
+    const idle = await host.evaluate(el => el.reads)
     await host.evaluate(el => { el.running = false })
     await page.waitForTimeout(200)
-    assert.ok(await host.evaluate(el => el.reads) <= before + 6, 'a stopped window stops reading')
-    console.log('PAN•FORD presets, every page and control, mapping, handles, views, mixer, search and five widths passed')
+    assert.ok(await host.evaluate(el => el.reads) <= idle + 6, 'a stopped window stops reading')
+    console.log('PAN•FORD page, presets, every control, mapping, handles, search and six widths passed')
   } finally {
     await host.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })

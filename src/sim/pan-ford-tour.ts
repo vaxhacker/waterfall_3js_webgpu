@@ -13,7 +13,7 @@ const river = shoot(
     tempo,
     // The river is only air above the bass. Its own low end would hide the bass.
     audioField: 0,
-    audioDrops: 4,
+    audioDrops: 0,
     audioSwell: 20,
     audioCycle: 30,
     audioMixFallsBass: -18,

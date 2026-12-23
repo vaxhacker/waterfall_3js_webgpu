@@ -29,7 +29,7 @@ export class SettingFace extends LitElement {
   static override styles = styles
   static override properties = {
     param: {}, label: {}, value: { type: Number }, base: { type: Number }, text: {}, paint: { attribute: false },
-    axis: {}, picked: { type: Boolean, reflect: true }, round: { type: Boolean, reflect: true },
+    axis: {}, hint: {}, picked: { type: Boolean, reflect: true }, round: { type: Boolean, reflect: true },
   }
   declare param: Parameter
   declare label: string
@@ -41,6 +41,8 @@ export class SettingFace extends LitElement {
   declare paint: PaintFace
   /** The direction of the drag that raises the value: `x` to the right. */
   declare axis: 'x' | 'y'
+  /** Says what it does here, in place of the setting's own advice. */
+  declare hint?: string | undefined
   declare picked: boolean
   declare round: boolean
   private readonly gesture = new PressDrag()
@@ -100,7 +102,7 @@ export class SettingFace extends LitElement {
   }
   protected override render() {
     const { param } = this, [, min, max, step] = controls[param], log = logarithmicDial(param), scale = settingScale(param)
-    const help = advice[param]
+    const help = this.hint ?? advice[param]
     return html`<canvas aria-hidden="true"></canvas><input type="range" data-setting=${param}
       min=${log ? 0 : min} max=${log ? 1000 : max} step=${log ? 1 : step}
       .value=${String(log ? Math.round(scale.to(this.base) * 1000) : this.base)}
