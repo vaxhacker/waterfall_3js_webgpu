@@ -11,7 +11,8 @@ const { outputFiles } = await build({
       export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
       export { known } from './src/ui/setting-finder'
       export { defaults, preset, presets } from './src/sim/settings'
-      export { falls, ink } from './src/ui/falls-text'
+      export { waterfall } from './src/ui/falls-text'
+      export { inked } from './src/ui/ascii-picture'
     `,
     resolveDir: process.cwd(),
   },
@@ -137,10 +138,15 @@ test('the prompt finishes names and says what fits', () => {
   assert.equal(lisp.suggest('(flow ', m.defaults).hint, `${m.defaults.flow} m³/s now, takes 0 to 24 m³/s`)
   for (const text of ['', '(scene "vis', '(flow 1', '(flow 18 :ov']) assert.deepEqual(lisp.suggest(text, m.defaults), { rest: '', hint: '' }, text)
 })
-test('the picture and its ink line up', () => {
-  assert.equal(m.falls.length, m.ink.length)
-  for (const [y, row] of m.falls.entries()) {
-    assert.ok(row.length <= 78 && m.ink[y].length <= 78)
-    for (const [x, char] of [...row].entries()) assert.ok(char === ' ' || (m.ink[y][x] ?? ' ') !== ' ', `${x}, ${y}`)
+test('the picture and its ink line up, and the water stays whole', () => {
+  const { rows, ink } = m.waterfall
+  assert.equal(rows.length, ink.length)
+  for (const [y, row] of rows.entries()) {
+    assert.ok(row.length <= 78 && ink[y].length <= 78)
+    for (const [x, char] of [...row].entries()) assert.ok(char === ' ' || (ink[y][x] ?? ' ') !== ' ', `${x}, ${y}`)
   }
+  const drawn = (step) => m.inked(m.waterfall, step).map((runs) => runs.map(({ text }) => text).join(''))
+  assert.deepEqual(drawn(0), [...rows])
+  assert.notDeepEqual(drawn(1), [...rows])
+  assert.deepEqual([...drawn(5).join('')].sort(), [...rows.join('')].sort())
 })

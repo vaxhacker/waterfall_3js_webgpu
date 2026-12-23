@@ -26,6 +26,8 @@ export const isName = (value: Value | undefined): value is Name => value instanc
 const truth = (value: Value) => value !== null && !(isList(value) && !value.length)
 
 const longest = 10_000
+/** Whether a name is one of a fixed few. */
+const among = <T extends string>(names: readonly T[], name: string): name is T => (names as readonly string[]).includes(name)
 const quoted = (text: string) => `"${text.replace(/["\\]/g, '\\$&')}"`
 /** Text that reads back as the same value. A list can hold itself many times
  * over, so there is an end to what is written out. */
@@ -254,7 +256,7 @@ export class Lisp {
     if (++this.deep > depth) throw Error('That calls itself too many times.')
     try {
       const [head, ...rest] = form
-      if (isName(head) && (forms as readonly string[]).includes(head.text)) return this.special(head.text as Form, rest, scope)
+      if (isName(head) && among(forms, head.text)) return this.special(head.text, rest, scope)
       const args = () => rest.map((item) => this.value(item, scope))
       if (!isName(head)) return this.apply(this.value(head!, scope), args(), 'It')
       const { text } = head
@@ -269,10 +271,10 @@ export class Lisp {
   private call(name: string, args: readonly Value[]): Value {
     const made = this.functions.get(name)
     if (made) return this.apply(made, args, `(${name})`)
-    if ((callers as readonly string[]).includes(name)) return this.pass(name as Caller, args)
+    if (among(callers, name)) return this.pass(name, args)
     const work = Object.hasOwn(builtins, name) ? builtins[name] : this.world(name)
     if (work) return work(args)
-    throw (forms as readonly string[]).includes(name) ? Error(`${name} can’t be passed along like a function.`) : new UnknownName(name)
+    throw among(forms, name) ? Error(`${name} can’t be passed along like a function.`) : new UnknownName(name)
   }
   private pass(name: Caller, [fn = null, ...rest]: readonly Value[]): Value {
     const run = (...args: readonly Value[]) => {

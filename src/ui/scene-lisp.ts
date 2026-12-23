@@ -3,21 +3,12 @@ import { isName, Lisp, read, show, UnknownName, words, type Value } from '../sim
 import { sceneCatalog, sceneFilter } from '../sim/scene-search'
 import { controls, preset, type Parameter, type Settings } from '../sim/settings'
 import { choices, isChoice, searchSettings, settingLabel } from './catalog'
+import type { Line } from './command-log'
 import type { Field } from './fields'
 import { displayValue } from './parameter-help'
 import { known } from './setting-finder'
+import type { Glide } from './setting-glides'
 
-/** One line of an answer. `fill` is what a click puts at the prompt. */
-export interface Line {
-  readonly text: string
-  readonly note?: string
-  readonly fill?: string
-  readonly wrong?: true
-}
-export interface Glide {
-  readonly to: number
-  readonly seconds: number
-}
 /** What the listener asks of the simulator, in this order. */
 export interface Answer {
   readonly lines: readonly Line[]
@@ -30,11 +21,9 @@ export interface Answer {
 /** rockHeight is rock-height at the prompt. Either works. */
 export const lispName = (key: string) => key.replace(/([a-z\d])([A-Z])/g, '$1-$2').toLowerCase()
 const plain = (name: string) => name.replaceAll('-', '').toLowerCase()
-let fields: Map<string, Field> | undefined
-export function fieldNamed(name: string) {
-  fields ??= new Map(Object.keys(preset(0)).filter(known).map((key) => [plain(key), key]))
-  return fields.get(plain(name))
-}
+let named: ReadonlyMap<string, Field> | undefined
+const fields = () => named ??= new Map(Object.keys(preset(0)).filter(known).map((key) => [plain(key), key]))
+export const fieldNamed = (name: string) => fields().get(plain(name))
 const isNumber = (key: Field): key is Parameter => Object.hasOwn(controls, key)
 const reading = (key: Field, value: unknown) =>
   `${lispName(key)} ${displayValue(key, typeof value === 'number' ? Number(value.toPrecision(6)) : value)}`
@@ -74,7 +63,7 @@ export class SceneLisp {
   private settings!: Settings
   private lines: Line[] = []
   private visit: number | undefined
-  private patch: Partial<Record<Field, unknown>> = {}
+  private patch: Partial<Settings> = {}
   private glides = new Map<Parameter, Glide>()
   private leaving = false
   private readonly lisp = new Lisp((name) => {
@@ -103,15 +92,15 @@ export class SceneLisp {
       const program = this.bare(read(text))
       const value = this.lisp.run(program)
       const { patch, glides, visit } = this
-      const keys = [...Object.keys(patch), ...glides.keys()] as Field[]
+      const keys = [...Object.keys(patch).filter(known), ...glides.keys()]
       const changes = keys.map((key): Line => {
-        const glide = glides.get(key as Parameter)
+        const glide = isNumber(key) ? glides.get(key) : undefined
         return { text: reading(key, glide ? glide.to : patch[key]), ...(glide && { note: `in ${glide.seconds} s` }) }
       })
       this.lines.push(...changes.slice(0, most))
       if (changes.length > most) this.lines.push({ text: `and ${changes.length - most} more` })
       if (!this.lines.length && !this.leaving) this.lines.push({ text: this.answer(program.at(-1), value) })
-      return { lines: this.lines, patch: patch as Partial<Settings>, glides, visit, bye: this.leaving }
+      return { lines: this.lines, patch, glides, visit, bye: this.leaving }
     } catch (error) {
       this.lisp.functions.clear()
       for (const [name, made] of functions) this.lisp.functions.set(name, made)
@@ -135,7 +124,7 @@ export class SceneLisp {
       const near = searchSettings(error.text.replaceAll('-', ' '), this.settings).filter(known).slice(0, 5)
       return [{ wrong: true, text: near.length ? `${error.message} Is it one of these?` : `${error.message} Try (find "${error.text}") or (help).` }, ...near.map((key) => this.about(key))]
     }
-    return [{ wrong: true, text: error instanceof RangeError ? 'That calls itself too many times.' : (error as Error).message }]
+    return [{ wrong: true, text: error instanceof RangeError ? 'That calls itself too many times.' : error instanceof Error ? error.message : String(error) }]
   }
   private about(key: Field): Line {
     return { text: lispName(key), note: `${settingLabel(key)}, ${displayValue(key, this.now(key))}`, fill: `(${lispName(key)} ` }
@@ -143,7 +132,7 @@ export class SceneLisp {
 
   /** The value a line has given a setting so far, before anything moves. */
   private now(key: Field): unknown {
-    return this.glides.get(key as Parameter)?.to ?? this.patch[key] ?? this.settings[key]
+    return (isNumber(key) ? this.glides.get(key)?.to : undefined) ?? this.patch[key] ?? this.settings[key]
   }
   private setting(key: Field, args: readonly Value[]): Value {
     const name = lispName(key)
@@ -154,7 +143,7 @@ export class SceneLisp {
       this.set(key, value, typeof seconds === 'number' ? seconds : 0)
     }
     const now = this.now(key)
-    return now === false || now === undefined ? null : now as Value
+    return typeof now === 'number' || typeof now === 'string' || now === true ? now : null
   }
   private set(key: Field, value: Value, seconds: number) {
     const name = lispName(key)
@@ -167,15 +156,17 @@ export class SceneLisp {
       const said = isName(value) ? value.text : value
       next = typeof said === 'string' ? choices[key][1].find((option) => option.toLowerCase() === said.toLowerCase()) : undefined
     } else next = value === null ? false : value
+    let read: Partial<Settings>
     try {
-      next = readTourPatch({ $mix: 1, [key]: next })[key]
+      read = readTourPatch({ $mix: 1, [key]: next })
     } catch { throw wrong() }
-    if (next === undefined) throw wrong()
-    this.glides.delete(key as Parameter)
+    const to = read[key]
+    if (to === undefined) throw wrong()
+    if (isNumber(key)) this.glides.delete(key)
     delete this.patch[key]
-    if (seconds && isNumber(key)) this.glides.set(key, { to: next as number, seconds })
+    if (seconds && isNumber(key) && typeof to === 'number') this.glides.set(key, { to, seconds })
     else if (seconds) throw Error(`${name} can’t move gradually. Leave out :over.`)
-    else this.patch[key] = next
+    else Object.assign(this.patch, { [key]: to })
   }
 
   private command(name: string, args: readonly Value[]): Value {
@@ -249,8 +240,7 @@ export class SceneLisp {
     if (inQuotes) return { rest: '', hint: '' }
     if (typed && /[a-z]/.test(typed) && !typed.startsWith(':') && /(?:^\s*|\(\s*|')[^\s()'"]+$/.test(text)) {
       if (this.lisp.has(typed)) return { rest: '', hint: '' }
-      fieldNamed('')
-      const names = [...this.lisp.functions.keys(), ...Object.keys(commands), ...words, ...[...fields!.values()].map(lispName)]
+      const names = [...this.lisp.functions.keys(), ...Object.keys(commands), ...words, ...[...fields().values()].map(lispName)]
       let best: string | undefined
       for (const name of names) if (name.startsWith(typed) && (!best || name.length < best.length)) best = name
       return { rest: best?.slice(typed.length) ?? '', hint: '' }

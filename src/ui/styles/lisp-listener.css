@@ -5,9 +5,13 @@
   font: 14px/1.45 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   color: #fff;
   text-align: left;
+  --command-accent: #ffbd70;
+  --command-soft: #c4dcfa;
+  --command-wrong: #ffd9a8;
+  --command-hover: #003f86;
 }
-* { box-sizing: border-box; min-width: 0; }
 .screen {
+  box-sizing: border-box;
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
@@ -18,51 +22,6 @@
   cursor: text;
 }
 p { margin: 12px 0 0; }
-b { color: #ffbd70; }
-.entry { margin-top: 8px; }
-.line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 2ch;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  white-space: pre-wrap;
-}
-/* Names and what they are line up in two columns. */
-.line > span:first-child:not(:only-child) { min-width: min(24ch, 100%); }
-button.line { cursor: pointer; }
-button.line:hover { background: #003f86; }
-.note { color: #c4dcfa; }
-.wrong { color: #ffd9a8; }
-:focus-visible { outline: 2px solid #ffbd70; outline-offset: 1px; }
-.ask { display: flex; gap: 1ch; }
-.ask b { flex: none; }
-.field { position: relative; flex: 1; overflow: hidden; }
-input {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: inherit;
-  caret-color: #ffbd70;
-  caret-shape: block;
-  outline: 0;
-}
-.ghost {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  white-space: pre;
-  color: #a9cbf5;
-  pointer-events: none;
-}
-.ghost i { visibility: hidden; font-style: normal; }
+command-prompt { margin-top: 8px; }
 /* Phones zoom in on a field with smaller text. */
 @media (pointer: coarse) { :host { font-size: 16px; } }

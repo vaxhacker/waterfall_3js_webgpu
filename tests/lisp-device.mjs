@@ -24,18 +24,22 @@ export async function checkLisp(page) {
     let leaked = 0
     const count = () => leaked++
     document.addEventListener('keydown', count)
-    const input = () => lisp.shadowRoot.querySelector('input')
+    const line = () => lisp.shadowRoot.querySelector('command-prompt')
+    const answers = () => lisp.shadowRoot.querySelector('command-log')
+    // The prompt tells the window, which tells the prompt and the answers.
+    const settled = async () => { for (let i = 0; i < 3; i++) for (const element of [() => lisp, line, answers]) await element().updateComplete }
+    const input = () => line().shadowRoot.querySelector('input')
     const press = (name, more = {}) => input().dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, composed: true, cancelable: true, ...more }))
     const type = async (text) => {
       input().value = text
       input().dispatchEvent(new InputEvent('input'))
-      await lisp.updateComplete
+      await settled()
     }
-    const say = async (text) => { await type(text); press('Enter'); await lisp.updateComplete }
+    const say = async (text) => { await type(text); press('Enter'); await settled() }
     try {
       lisp = open()
-      await lisp.updateComplete
-      const art = lisp.shadowRoot.querySelector('ascii-falls')
+      await settled()
+      const art = lisp.shadowRoot.querySelector('ascii-picture')
       await art.updateComplete
       const pre = art.shadowRoot.querySelector('pre')
       const fits = pre.scrollWidth <= pre.clientWidth + 1 && lisp.scrollWidth <= lisp.clientWidth
@@ -57,24 +61,24 @@ export async function checkLisp(page) {
       await new Promise((resolve) => setTimeout(resolve, 150))
       const stopped = events.length === count && scene.flow > 2
       press('ArrowUp')
-      await lisp.updateComplete
+      await settled()
       const recalled = input().value === '(flow 2 :over 60)'
       await type('(visc')
       press('Tab')
-      await lisp.updateComplete
+      await settled()
       const completed = input().value === '(viscosity '
       const plainTab = await type('').then(() => press('Tab'))
       await say('(find "<b>")')
-      const escaped = !lisp.shadowRoot.querySelector('[role=log] .line b')
+      const escaped = !answers().shadowRoot.querySelector('.line b') && answers().shadowRoot.textContent.includes('<b>')
       events.length = 0
       await say('(bye)')
       const left = events[0] === 'bye'
       lisp.remove()
       lisp = open()
-      await lisp.updateComplete
+      await settled()
       await say('(storm)')
       const kept = events.at(-1).rain === 90
-      const last = lisp.shadowRoot.querySelector('ascii-falls')
+      const last = lisp.shadowRoot.querySelector('ascii-picture')
       let still = false
       for (let i = 0; i < 60 && !still; i++) { await new Promise((resolve) => setTimeout(resolve, 100)); still = !last.timer || last.step === 0 }
       still &&= last.shadowRoot.querySelector('pre').textContent === whole
