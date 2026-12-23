@@ -2,7 +2,7 @@ import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { hasMangroves, hasTreeRoots, treeRoots } from '../sim/tree-roots'
 import type { SceneProp } from './props'
-import { treeRootMesh } from './tree-roots'
+import { growTrees, type TreeMesh } from './tree-roots'
 
 /** One draw for every mangrove and palm root in a scene. It is compiled and
  * built only when a scene uses it, from that scene's own ground. */
@@ -17,21 +17,49 @@ export const treeRootProp: SceneProp = {
 
 export class TreeRootDraw {
   private key = ''
+  private place = ''
+  private growth: Generator<void, TreeMesh | undefined, void> | undefined
   private buffers: { vertices: GPUBuffer; indices: GPUBuffer; count: number } | undefined
   /** Changes with the mesh, so the sun redraws its shadow. */
   revision = 0
   constructor(private readonly upload: (data: Float32Array | Uint32Array) => GPUBuffer) {}
 
+  /** A new scene grows its trees before its first frame. While a setting
+   * moves, the old trees stay up and the new ones grow one per frame. */
   update(s: Settings, terrain: Terrain, area: string, palms: Float32Array, level: number) {
-    const key = hasTreeRoots(s)
-      ? [area, level, hasMangroves(s), s.palmRoots && s.palms, s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
+    const on = hasTreeRoots(s)
+    const place = on ? area + '/' + level : ''
+    const key = on
+      ? [place, hasMangroves(s), s.palmRoots && s.palms, s.palmGirth, s.palmTaper, s.palmLean, s.palmCurve, s.palmHeight,
           ...Object.keys(treeRoots.defaults).map((k) => s[k as keyof typeof treeRoots.defaults])].join('/')
       : ''
-    if (key === this.key) return
+    const live = !!this.buffers && place === this.place
+    // Finish the trees under way before starting on a newer setting, so a
+    // long drag still shows its progress.
+    if (key !== this.key && !(live && this.growth)) {
+      this.key = key
+      this.place = place
+      this.growth = key ? growTrees({ ...s }, terrain, palms.slice(), level) : undefined
+      if (!key) this.replace(undefined)
+    }
+    if (!this.growth) return
+    let step = this.growth.next()
+    while (!live && !step.done) step = this.growth.next()
+    if (!step.done) return
+    this.growth = undefined
+    this.replace(step.value)
+    // The setting may have moved on meanwhile. Another frame picks it up.
+    this.stale = key !== this.key
+  }
+  private stale = false
+  /** More frames are needed to show the current settings. */
+  get growing() {
+    return !!this.growth || this.stale
+  }
+  private replace(mesh: TreeMesh | undefined) {
     this.release()
-    this.key = key
     this.revision++
-    const mesh = key ? treeRootMesh(s, terrain, palms, level) : undefined
+    this.stale = false
     if (!mesh) return
     this.buffers = {
       vertices: this.upload(mesh.vertices), indices: this.upload(mesh.indices), count: mesh.indices.length,
@@ -54,6 +82,8 @@ export class TreeRootDraw {
   }
   destroy() {
     this.release()
+    this.growth = undefined
+    this.stale = false
     this.key = ''
   }
 }

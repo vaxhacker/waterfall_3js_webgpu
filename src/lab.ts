@@ -1107,6 +1107,7 @@ export class Lab {
           this.onStats()
         }
         this.submitted(device, now, sample)
+        if (this.renderer?.growing) this.invalidate()
         if (this.capture) {
           const capture = this.capture
           this.capture = undefined

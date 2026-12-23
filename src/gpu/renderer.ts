@@ -804,6 +804,10 @@ export class Renderer {
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
   }
+  /** Mangroves and palm roots are still catching up with their settings. */
+  get growing() {
+    return !!this.treeRoots?.growing
+  }
   get beamClock(): Readonly<Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>> {
     return this.optics
   }

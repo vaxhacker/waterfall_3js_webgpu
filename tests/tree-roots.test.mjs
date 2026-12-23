@@ -55,22 +55,39 @@ test('saved scenes keep their bytes, and older ones open with the trees off', ()
   }
 })
 
-test('nothing is built when off, and one mesh is reused until a root setting changes', () => {
+test('nothing is built when off, and a drag grows one tree a frame behind the old mesh', () => {
   const { s, terrain, palms } = grow('Palm Spring')
   const buffers = []
   const draw = new TreeRootDraw((data) => {
-    const buffer = { size: data.byteLength, live: true, destroy() { this.live = false } }
+    const buffer = { size: data.byteLength, data, live: true, destroy() { this.live = false } }
     buffers.push(buffer)
     return buffer
   })
-  const update = (patch) => draw.update({ ...s, ...patch }, terrain, 'here', palms, 1)
+  const update = (patch, place = 'here') => draw.update({ ...s, ...patch }, terrain, place, palms, 1)
   update({ mangroves: 0, palmRoots: 0 })
-  assert.deepEqual([buffers.length, draw.active, draw.revision], [0, false, 0])
+  assert.deepEqual([buffers.length, draw.active, draw.revision, draw.growing], [0, false, 0, false])
   update({})
   update({ flow: 3 })
-  assert.equal(buffers.length, 2)
-  update({ rootSpread: 1.3 })
-  assert.deepEqual(buffers.map((b) => b.live), [false, false, true, true])
+  assert.equal(buffers.length, 2, 'the first frame has its trees')
+  assert.equal(draw.growing, false)
+  // Move the slider on every frame, then let go.
+  let frames = 0
+  for (; frames < 40; frames++) update({ rootSpread: 1 + frames / 100 })
+  assert.ok(draw.active && draw.revision > 1 && draw.revision < 12, 'progress shows during a drag: ' + draw.revision)
+  const settled = { rootSpread: 1.39 }
+  while (draw.growing) {
+    update(settled)
+    assert.ok(draw.active, 'old trees stay up')
+    assert.ok(++frames < 90)
+  }
+  const { revision } = draw
+  update(settled)
+  assert.equal(draw.revision, revision)
+  assert.deepEqual(buffers.map((b) => b.live), buffers.map((_, i) => i >= buffers.length - 2))
+  assert.deepEqual(buffers.at(-2).data, treeRootMesh({ ...s, ...settled }, terrain, palms, 1).vertices, 'the settled mesh is the current one')
+  update(settled, 'elsewhere')
+  assert.equal(draw.growing, false, 'a new landscape never shows the old trees')
+  assert.equal(draw.revision, revision + 1)
   update({ mangroves: 0, palmRoots: 0 })
   assert.ok(buffers.every((b) => !b.live))
   assert.equal(draw.active, false)
@@ -102,6 +119,20 @@ test('mangrove roots leave the trunk above the water and end in the bed', () => 
     }
   }
   assert.ok(trees > 60)
+})
+
+test('every vertex keeps its part, its tree and its place on the bark', () => {
+  const { mesh } = grow('Palm Spring')
+  const parts = new Set()
+  for (let i = 0; i < mesh.vertices.length; i += 8) {
+    const kind = mesh.vertices[i + 6], id = Math.floor(kind), part = id >> 6, tree = id & 63
+    parts.add(part)
+    assert.ok(part === 0 || part === 1 ? tree >= 32 && tree < 40 : part < 4 && tree < 16, `part ${part} tree ${tree}`)
+    // Bark coordinates are whole 1/65536ths, so float32 holds them exactly.
+    assert.ok(Number.isInteger((kind - id) * 65536))
+    assert.ok(Number.isInteger(mesh.vertices[i + 7]))
+  }
+  assert.deepEqual([...parts].sort(), [0, 1, 2, 3])
 })
 
 test('palm roots start on the trunk, and some reach the water', () => {
