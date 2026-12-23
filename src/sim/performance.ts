@@ -34,10 +34,10 @@ export class ResolutionGovernor {
 
   // Input is a 400 ms sample of completed animation frames. During a morph
   // budget the next secondary target without resizing the active textures.
-  sample(fps: number, blending = false, auto = true) {
+  sample(fps: number, blending = false, auto = true, idle = false) {
     if (!Number.isFinite(fps) || fps < 0) return this.scale
     const target = Math.min(this.goal || 60, this.cap || Infinity)
-    const low = fps < target * (this.goal ? 0.91 : 0.8)
+    const low = !idle && fps < target * (this.goal ? 0.91 : 0.8)
     const high = fps > target * 0.97
     if (blending && this.goal) {
       if (low) {

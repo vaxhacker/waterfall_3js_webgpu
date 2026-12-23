@@ -875,6 +875,24 @@ test('the first automatic launch after a cut uses the arriving collision terrain
   assert.equal(device.log.live, 0)
 })
 
+test('Auto fit keeps the full picture on a slow screen while the GPU is idle', async () => {
+  for (const [hz, gpuMs] of [[24, 4], [30, 4], [50, 4], [30, 30]]) {
+    const { lab } = controller()
+    lab.adapterLabel = 'nvidia'
+    lab.spatial = { prepare() {}, clear() {} }
+    lab.recheck()
+    const { level } = lab.fit
+    const start = performance.now()
+    for (let frame = 0; frame < 30 * hz; frame++) {
+      lab.pacer.measure(gpuMs)
+      lab.animate(start + (1000 * frame) / hz)
+      await undefined
+    }
+    if (gpuMs === 4) assert.deepEqual([lab.fit.level, lab.governor.scale], [level, 1], `${hz} Hz`)
+    else assert.ok(lab.fit.level < level, 'a busy GPU still gets a lighter picture')
+  }
+})
+
 test('a routed speed uses the same clock through uneven callbacks and pause', () => {
   const { lab } = controller()
   lab.settings = m.validateSettings({

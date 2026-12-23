@@ -11,6 +11,7 @@ const { outputFiles } = await build({
     export {resolution, sizes, preset, presets} from './src/sim/settings'
     export {ResolutionGovernor} from './src/sim/performance'
     export {Crossfader} from './src/sim/crossfader'
+    export {FramePacer} from './src/sim/frame-pacing'
   `,
   },
   bundle: true,
@@ -45,6 +46,7 @@ const {
   presets,
   ResolutionGovernor,
   Crossfader,
+  FramePacer,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('device ceiling constrains every preset and both A/B endpoints without editing or sharing the original scene', () => {
@@ -229,6 +231,32 @@ test('slow starts get a cheaper mesh promptly and a pair of compiles never demot
   const boundary = exerciseFit(false, 3)
   boundary.draw(100, 24)
   assert.equal(boundary.fit.level, 3, 'an exact 24 Hz trace does not drift across the 80% boundary')
+})
+
+test('Auto fit rescues a sudden overload on a GPU that was idle until then', () => {
+  // The pacer discards a measurement of 180 ms or more, so its GPU time stays low here.
+  for (const heavy of [60, 200, 800]) {
+    const pacer = new FramePacer()
+    const fit = new AutoFit(false, 6)
+    const queue = []
+    let free = 0
+    let drawn = 0
+    for (let now = 0; now < 22_000; now += 1000 / 60) {
+      while (queue[0]?.at <= now) {
+        const { id, at, ms } = queue.shift()
+        pacer.complete(id, at)
+        if (id % 12 === 0) pacer.measure(ms)
+      }
+      if (!pacer.allow(now)) continue
+      fit.sample(now, pacer.gpuMs, 1, pacer.idle(fit.limits.target))
+      const ms = now > 10_000 ? heavy : 4
+      free = Math.max(free, now) + ms
+      queue.push({ id: pacer.submit(now), at: free, ms })
+      if (now < 10_000) drawn++
+    }
+    assert.ok(drawn > 590)
+    assert.ok(fit.level <= 2, `${heavy} ms a frame stays at level ${fit.level}`)
+  }
 })
 
 test('Auto fit ignores compiler hitches, previews, recording, pauses and interrupted scene entries', () => {
