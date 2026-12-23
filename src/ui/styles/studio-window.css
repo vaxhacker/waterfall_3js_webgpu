@@ -205,7 +205,7 @@ small {
 /* The real falls stay in view: beside the window, or below it on a phone,
    where the face scrolls inside. */
 :host(#whitewater) {
-  --window-width: min(46vw, 640px);
+  --window-width: clamp(390px, 46vw, 640px);
   --water-top: clamp(8px, 100dvh - 812px, 88px);
   --window-height: calc(100dvh - var(--water-top) - 10px);
   left: clamp(8px, 1vw, 18px);
@@ -214,6 +214,12 @@ small {
 :host(#whitewater) #content {
   padding: 0;
   scrollbar-width: none;
+}
+/* The face hides whatever is behind it, so only the title bar is glass. A
+   blur behind the whole window is worked out again whenever a drop moves. */
+:host(#whitewater) section.glass { backdrop-filter: none; }
+:host(#whitewater:not([covered])) .edge[hidden] ~ section.glass > header {
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
 }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#whitewater) {

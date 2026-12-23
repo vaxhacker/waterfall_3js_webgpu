@@ -3,7 +3,7 @@ import { repeat } from 'lit/directives/repeat.js'
 import type { DesignTransit } from '../sim/designer-flow'
 import { controls, type Parameter } from '../sim/settings'
 import { curtainRecipes } from '../sim/whitewater'
-import { cobaltFace, mix, type CobaltFace } from './cobalt-face'
+import { cobaltFace, limit, mix, type CobaltFace } from './cobalt-face'
 import { SettingsPanel, type Field } from './fields'
 import styles from './styles/whitewater-studio.css'
 import type { WaterFader } from './water-fader'
@@ -24,6 +24,8 @@ const captions: Partial<Record<Parameter, string>> = {
   rockSpray: 'Rock spray', plumeDensity: 'Opacity', impactWidth: 'Depth', impactSurge: 'Surge',
 }
 type Bank = 'sheet' | 'impact'
+/** The faders need this much room. A narrower window shows the face smaller. */
+const narrowest = 386
 const box = (left: number, top: number, width?: number, height?: number) =>
   `left:${left.toFixed(1)}px;top:${top.toFixed(1)}px${width === undefined ? '' : `;width:${width.toFixed(1)}px`}${height === undefined ? '' : `;height:${height}px`}`
 
@@ -36,6 +38,7 @@ export class WhitewaterStudio extends SettingsPanel {
     readTime: { attribute: false },
     readTransit: { attribute: false },
     wide: { state: true },
+    zoom: { state: true },
     turned: { state: true },
   }
   static override styles = [...super.styles, styles]
@@ -44,13 +47,19 @@ export class WhitewaterStudio extends SettingsPanel {
   declare readTime?: () => number
   declare readTransit?: () => DesignTransit | undefined
   declare private wide: number
+  declare private zoom: number
   declare private turned: Record<Bank, number>
   private face: CobaltFace | undefined
-  private readonly resize = new ResizeObserver(() => { this.wide = Math.min(640, this.clientWidth) })
+  private readonly resize = new ResizeObserver(() => {
+    const room = this.clientWidth
+    this.wide = room && limit(room, narrowest, 640)
+    this.zoom = Math.min(1, room / narrowest)
+  })
 
   constructor() {
     super()
     this.wide = 0
+    this.zoom = 1
     this.turned = { sheet: 0, impact: 0 }
   }
   override connectedCallback() {
@@ -126,7 +135,7 @@ export class WhitewaterStudio extends SettingsPanel {
     const { face } = this
     if (!face) return
     const { lerp, width: W, height, compact } = face, flag = lerp(157, 270)
-    return html`<div class="face" ?data-compact=${compact} style=${`width:${W}px;height:${height}px`}>
+    return html`<div class="face" ?data-compact=${compact} style=${`width:${W}px;height:${height}px;zoom:${this.zoom}`}>
       <curtain-section .wide=${W} .settings=${this.settings} .live=${this.live} .running=${this.running}
         .readTime=${this.readTime} .readTransit=${this.readTransit}></curtain-section>
       <div class="flag" style=${box(flag, lerp(13, 21), W - flag - lerp(16, 23), Math.round(lerp(44, 45)))}>
