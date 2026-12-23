@@ -540,6 +540,13 @@ export class Renderer {
   private warmFlood(shaped?: boolean) {
     return this.p.warmFlood(this.hasArchitecture, !!this.stones?.any, shaped)
   }
+  // Everything these settings draw, compiled beside the scene.
+  private compile(s: Settings, shaped?: boolean) {
+    this.hint(s, false)
+    // A mask on screen or a mix can ask for more than the settings do.
+    if (shaped !== undefined) this.hint(s, false, false, shaped ? 'mask' : 'zones')
+    return this.p.settled()
+  }
   private get hasArchitecture() {
     return this.architecture.start < this.architecture.end
   }
@@ -647,19 +654,27 @@ export class Renderer {
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
     const real = photographic(s) && reshapesFalls(s)
     const misty = falling && photographic(s) && mistActive(s) && !this.miniature && shareOf(s, 'Water') > 0
+    // Once a scene runs, its falls can turn plain again.
+    const plain = !real || !staged
     if (falling && real) p.warm('realCurtain', shaped)
     if (rock !== 'clear') {
-      p.warm(real ? `${rock}RealCurtain` : `${rock}Curtain`, shaped)
+      if (real) p.warm(`${rock}RealCurtain`, shaped)
+      if (plain) p.warm(`${rock}Curtain`, shaped)
       if (rock === 'parted') {
         p.warm('rockWater', shaped)
         p.warm('rockSheet', shaped)
-        if (s.spray) p.warm(misty ? 'mistRockSplash' : 'rockSplash', shaped)
+        if (s.spray) p.warm('rockSplash', shaped)
+        if (s.spray && misty) p.warm('mistRockSplash', shaped)
       }
       if (s.spray) p.warm(`${rock}Spray`, shaped)
     }
     if (photographic(s)) {
-      if (falling && shareOf(s, 'Water') > 0) p.warm(real ? 'realGlisten' : 'glisten', shaped)
-      if (rock !== 'clear' && shareOf(s, 'Water') > 0) p.warm(real ? `${rock}RealGlisten` : `${rock}Glisten`, shaped)
+      if (falling && shareOf(s, 'Water') > 0) {
+        if (real) p.warm('realGlisten', shaped)
+        if (plain) p.warm('glisten', shaped)
+        if (rock !== 'clear' && real) p.warm(`${rock}RealGlisten`, shaped)
+        if (rock !== 'clear' && plain) p.warm(`${rock}Glisten`, shaped)
+      }
       if (misty) p.warmMist(rock, shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         p.warm('leafEdges', shaped)
@@ -888,6 +903,11 @@ export class Renderer {
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { latest, terrain, poppies: bed, p } = this
     if (!latest || !this.images || this.bindings?.rt !== this.images) return
+    screen.deferred = !this.looks.shows('poppy window', true, '', false, () => {
+      for (const key of ['poppies', 'poppyShadow', 'probePool'] as const) p.warm(key)
+      return p.settled()
+    })
+    if (screen.deferred) return
     screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format }, force)
   }
   /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
@@ -1183,9 +1203,9 @@ export class Renderer {
     this.setup(w, h, q, reflect, !!film)
     const sends = coverageUniforms(s, layer?.source || (!!inspecting && inspecting.kind!=='original'))
     const shaped = sends[0] ? !!sends[1] : undefined
-    const shows = (look: Look, on: boolean, compile: () => Promise<unknown>, kind = '') =>
+    const shows = (look: Look, on: boolean, kind = '', compile = () => this.compile(s, shaped)) =>
       this.looks.shows(look, on, `${kind} ${shaped}`, !!film, compile)
-    this.flooded = shows('wet rock', floodActive(s), () => this.warmFlood(shaped), `${this.hasArchitecture} ${!!this.stones?.any}`)
+    this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     // Reuse the existing fractional spray and sheet attachments. No
@@ -1286,11 +1306,15 @@ export class Renderer {
     }
     // Boulders follow the pool. A scene without them keeps its contact.
     const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
-    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
+    const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
+    const strikes = hits ? this.rockSpray!.strikes : noStrikes
+    const photoreal = photographic(s), reshapes = photoreal && reshapesFalls(s)
+    const struck = shows('struck rock', hits, `${reshapes} ${photoreal && mistActive(s)}`)
     const parted = struck && !!this.stones?.any
     const rock = parted ? 'parted' : struck ? 'struck' : 'clear'
-    const strikes = struck ? this.rockSpray!.strikes : noStrikes
-    const reshaped = photographic(s) && reshapesFalls(s)
+    // At 0 the new sheet looks like the plain one, so it stands in while that is compiled.
+    const plain = shows('plain falls', !reshapes, rock)
+    const reshaped = shows('real falls', reshapes, rock) || (!reshapes && !plain)
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
@@ -1384,10 +1408,10 @@ export class Renderer {
     }
     // Rocks someone places leave the poppies where they grow.
     this.poppies?.plant(s, this.land, this.area)
-    const poppies = this.poppies?.stems.length ? this.poppies : undefined
+    const poppies = shows('poppies', !!this.poppies?.stems.length, `${s.shadows}`) ? this.poppies : undefined
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
-    const leafEdges = !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photographic(s)
+    const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
 
     // Reflections are a secondary screen texture. Re-rasterizing it at
     // different subpixel phases repeats the pass grid inside highlights.
@@ -1411,8 +1435,12 @@ export class Renderer {
     const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, sim.fractionalTime, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
-    const misty = mistActive(s) && !this.miniature && photographic(s) && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
-      (flowing || sim.transit.lingering)
+    const misty = shows('mist', mistActive(s) && !this.miniature && photoreal && shareOf(s, 'Water') > 0 && s.freeze < 100 &&
+      (flowing || sim.transit.lingering), rock, () => {
+      // The settings alone do not say whether the falls strike any rock.
+      p.warmMist(rock, shaped)
+      return this.compile(s, shaped)
+    })
     if (this.mist && !mistActive(s)) {
       this.mist.destroy()
       this.mist = undefined
@@ -2222,7 +2250,7 @@ export class Renderer {
     const hearth = s.fire || sim.hearth.state !== 'Ready'
     const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100
     const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
-    const burning = shows('lava fire', lavaBurning(s), () => p.warmFire(shaped))
+    const burning = shows('lava fire', lavaBurning(s), '', () => p.warmFire(shaped))
     const flames = burning || s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of

@@ -72,7 +72,7 @@ test('every dial can be automated', () => {
   assert.ok(Object.keys(poppies.controls).every(assignable))
 })
 
-test('nothing is stored or drawn at zero, and lowering Poppies frees it all', () => {
+test('nothing is stored or drawn at zero, and lowering Poppies frees it all', async () => {
   const { s, device, output, rig, sim, renderer } = setup()
   const frame = (patch) => {
     device.log.draws.length = 0
@@ -82,6 +82,8 @@ test('nothing is stored or drawn at zero, and lowering Poppies frees it all', ()
   assert.equal(frame({}).length, 0)
   assert.equal(renderer.poppies, undefined)
   const before = device.log.live
+  assert.equal(frame({ poppies: 50 }).length, 0, 'nothing is drawn while its passes compile')
+  await renderer.looks.pending
   const drawn = new Set(frame({ poppies: 50 }).map(([vertex]) => vertex))
   assert.deepEqual([...drawn].sort(), ['poppySun', 'poppyVS'])
   assert.ok(device.log.live > before)

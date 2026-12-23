@@ -20,7 +20,7 @@ test('Motion detail recipes are public, reversible numeric settings in the saved
   }
 })
 
-test('Only the primary photographic pass blends fern edges and retains the underlying material and depth', () => {
+test('Only the primary photographic pass blends fern edges and retains the underlying material and depth', async () => {
   const { s, device, maps, output, rig, sim, renderer } = setup({
     foliage: true,
     reflection: 100,
@@ -42,8 +42,11 @@ test('Only the primary photographic pass blends fern edges and retains the under
       ['Photorealistic', 'High', 1, false, false],
       ['Retro', 'Ultra', 1, true, false],
     ]) {
-      device.log.draws.length = device.log.uniforms.length = 0
       const state = { ...s, look, quality, foliage, foliageFilter: filter }
+      // A running scene waits for the pass that blends them.
+      renderer.render(output, rig, sim, state, 0)
+      await renderer.looks.pending
+      device.log.draws.length = device.log.uniforms.length = 0
       renderer.render(output, rig, sim, state, 0)
       const calls = device.log.draws.filter(([, fs]) => fs === 'leafEdgesFS')
       const count = renderer.field.draws.filter((d) => d.plant).length
