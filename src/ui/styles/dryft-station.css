@@ -76,6 +76,7 @@ preset-strip {
 :host([phone]) .chart > div { gap: 4px; }
 :host([phone]) .chart brass-regulator { --regulator-target: 44px; }
 :host([phone]) .nudge span { display: none; }
+:host([phone]) parameter-routes::part(socket) { flex: 0 0 36px; height: 36px; }
 :host([phone]) .status { min-height: 33px; margin: 0; padding: 0 4px; }
 :host([phone]) preset-strip { --print-width: 92px; font-size: 12px; }
 :host([phone]) .index { padding: 0; }

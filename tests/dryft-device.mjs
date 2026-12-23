@@ -354,6 +354,8 @@ export async function checkDryft(page) {
         })
         assert.deepEqual(over, [], `${key} at ${width}px`)
         assert.ok(await app.locator('maker-plate').isVisible(), `the mark at ${width}px`)
+        if (width < 400) for (const box of await station.locator('parameter-routes [data-bit]').evaluateAll(all => all.map(node => node.getBoundingClientRect().toJSON())))
+          assert.ok(box.width >= 35.5 && box.height >= 35.5, `${key}: a thumb fits its LFO buttons at ${width}px, not ${box.width} by ${box.height}`)
       }
     }
 
