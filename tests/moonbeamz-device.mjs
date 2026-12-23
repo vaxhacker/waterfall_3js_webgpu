@@ -69,6 +69,10 @@ async function checkParts(page) {
     assert.deepEqual((await drain()).at(-1), ['adjust', 0])
     await wheel.click()
     assert.deepEqual((await drain()).map(([name]) => name), ['press'])
+    // Halfway, the mark itself is under the pointer.
+    await box.locator('trim-wheel').evaluate(el => { el.value = 2; return el.updateComplete })
+    await drag(page, box.locator('trim-wheel'), -40, 0)
+    assert.ok((await drain()).at(-1)?.[1] < 2, 'the wheel turns when its mark is grabbed')
 
     const key = name => box.getByRole('group', { name: 'Keys' }).getByRole('button', { name, exact: true })
     assert.deepEqual([await key('One').getAttribute('aria-pressed'), await key('Two').getAttribute('aria-pressed'), await key('Away').getAttribute('aria-pressed')], ['true', 'false', null])
