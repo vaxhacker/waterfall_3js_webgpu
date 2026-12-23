@@ -1283,7 +1283,9 @@ const sources: Preset[] = [
   {
     name: 'Hidden Sanctuary',
     description: 'Forest light · Ferns and mist',
-    options: sanctuaryOpening,
+    // On a phone the fall fills the screen, and at full speed its strands
+    // flicker over the flash limit.
+    options: { ...sanctuaryOpening, fallDirection: 0.65 },
   },
   {
     name: 'Golden Hour',
