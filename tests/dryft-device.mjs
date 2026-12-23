@@ -176,6 +176,15 @@ export async function checkDryft(page) {
     await page.keyboard.press('Escape')
     assert.deepEqual(await read('cinders'), [200])
     await page.mouse.up()
+    // Ending below the start lights nothing, however fast it was crossed.
+    await page.mouse.move(ember.x + ember.width / 2, ember.y + ember.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(ember.x + ember.width / 2, ember.y + ember.height / 2 - 20, { steps: 3 })
+    assert.deepEqual(await read('fire'), [true])
+    await page.mouse.move(ember.x + ember.width / 2, ember.y + ember.height / 2 + 20)
+    await page.mouse.up()
+    assert.equal((await read('fire'))[0], false)
+    assert.ok((await read('cinders'))[0] < 200)
     // Another layer's keys do not put out what these lit.
     await set({ fire: false, cinders: 0, fireAsh: 0 })
     await slider('Embers amount').press('End')
