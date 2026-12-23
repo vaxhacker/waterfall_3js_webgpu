@@ -74,7 +74,7 @@ export const sheetPages: readonly Page[] = [
   { title: 'Reflections', fields: ['sheetRipple', 'sheetHaze', 'sheetLuster'] },
 ]
 export const impactPages: readonly Page[] = [
-  { title: 'Plume & impact', fields: ['plumeHeight', 'plumeSpread', 'plunge', 'toeLift'] },
+  { title: 'Plume', fields: ['plumeHeight', 'plumeSpread', 'plunge', 'toeLift'] },
   { title: 'Spray', fields: ['toeReach', 'sprayGrain', 'rockSpray', 'plumeDensity'] },
   { title: 'Plunge', fields: ['impactWidth', 'impactSurge'] },
 ]

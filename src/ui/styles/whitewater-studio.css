@@ -45,6 +45,24 @@ water-fader :is(button.pin, .beside) {
 }
 water-fader button.pin:is(:hover, [aria-pressed='true']) { color: #ff8a5c; }
 
+/* Which page is up, and how many there are. */
+.where {
+  position: absolute;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 14px;
+  color: #dce8ff;
+}
+em {
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ff9a6e;
+}
+[data-compact] .where { font-size: 11px; line-height: 13px; }
+
 /* The clipped preset flag. A native list lies over it. */
 .flag {
   --cut: polygon(11px 0, calc(100% - 13px) 0, 100% 13px, 100% 100%, 0 100%, 0 11px);

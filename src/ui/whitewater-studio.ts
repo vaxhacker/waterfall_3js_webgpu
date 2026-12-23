@@ -108,13 +108,16 @@ export class WhitewaterStudio extends SettingsPanel {
     const pages = this.pages(bank), at = Math.min(this.turned[bank], pages.length - 1), page = pages[at]
     if (!page) return
     const left = upper ? lerp(173, 310) : lerp(21, 28), right = upper ? W - lerp(19, 29) : lerp(161, 189)
-    const word = lerp(58, 95) + 18, line = right - left - word - 91
+    const word = lerp(58, 95) + 18, line = right - left - word - 91, roomy = line > 60
+    const where = html`<em>${at + 1}/${pages.length}</em> ${page.title}`
     return html`<section aria-label=${bank === 'sheet' ? 'Sheet' : 'Impact'}>
       <div class="cap" style=${box(left, upper ? lerp(59, 79) : lerp(351, 424), right - left, 44)}>
-        ${line > 12 ? html`<span class="rule" aria-hidden="true" style=${`margin-left:${word}px`}>${at && line > 60 ? page.title : ''}</span>` : ''}
+        ${line > 12 ? html`<span class="rule" aria-hidden="true" style=${`margin-left:${word}px`}>${roomy ? where : ''}</span>` : ''}
         <page-rocker ?narrow=${compact} .pages=${pages.map(({ title }) => title)} .page=${at} .subject=${bank}
           @turn=${(e: CustomEvent<number>) => { this.turned = { ...this.turned, [bank]: e.detail } }}></page-rocker>
       </div>
+      ${roomy ? '' : html`<span class="where" aria-hidden="true"
+        style=${box(left, upper ? lerp(93, 112) : lerp(383, 463), upper ? right - left - 78 : compact ? 74 : 150)}>${where}</span>`}
       ${repeat(page.fields, (key) => key, (key, i) => this.fader(key, bank, i, compact ? 3 : 4, face))}
     </section>`
   }
