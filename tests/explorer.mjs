@@ -1326,6 +1326,111 @@ async function liveTree(page) {
   assert.equal(await item('~changed › Fluid › Whirlpool').count(), 0)
 }
 
+// A slider that automation moves stays where the hand has it, and moves again
+// however the hold ends.
+async function heldSliders(browser, code, errors) {
+  const page = await open(browser, code, errors, { hasTouch: true })
+  const client = await page.context().newCDPSession(page)
+  await page.evaluate(() => {
+    window.slide = (rotary) => {
+      const el = mount('flow-slider', { param: 'audioPlayhead', label: 'Sample position', rotary, mask: 1, value: 50, sources: { ...model.preset(0), routes: { audioPlayhead: 1 } } }, ['tune'])
+      el.style.cssText = 'display:block;width:300px;margin:60px'
+      return el.updateComplete
+    }
+    window.slider = document.querySelector('main')
+    window.thumb = () => slider.firstElementChild.shadowRoot.querySelector('input[type=range]')
+    // The places the thumb takes while an oscillator runs through ten values.
+    window.places = async () => {
+      const el = slider.firstElementChild, seen = new Set()
+      for (let i = 1; i <= 10; i++) {
+        Object.assign(el, { value: 60 + 3 * i, sources: { ...el.sources, audioPlayhead: 60 + 3 * i } })
+        await el.updateComplete
+        seen.add(thumb().valueAsNumber)
+      }
+      return [...seen]
+    }
+  })
+  const places = () => page.evaluate(() => places())
+  const free = async (after) => assert.equal((await places()).length, 10, `the slider moves again after ${after}`)
+  const tuned = () => page.evaluate(() => slider.firstElementChild.heard.at(-1)?.[1].audioPlayhead)
+  for (const rotary of [false, true]) {
+    const kind = rotary ? 'knob' : 'slider'
+    await page.evaluate((rotary) => slide(rotary), rotary)
+    const box = await page.evaluate(() => { const { x, y, width, height } = thumb().getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 } })
+    const press = async () => {
+      await page.mouse.move(box.x, box.y)
+      await page.mouse.down()
+      const held = await places()
+      assert.equal(held.length, 1, `a pressed ${kind} stays put, and not at ${held}`)
+    }
+    await free('nothing')
+    await press()
+    await page.mouse.move(box.x + 20, box.y, { steps: 4 })
+    assert.deepEqual(await places(), [await tuned()], `a dragged ${kind} stays where it was dragged`)
+    await page.mouse.up()
+    await free('the button goes up')
+
+    const touch = (type, by = 0) => client.send('Input.dispatchTouchEvent', { type, touchPoints: /End|Cancel/.test(type) ? [] : [{ x: box.x + by, y: box.y }] })
+    for (const over of ['touchEnd', 'touchCancel']) {
+      await touch('touchStart')
+      await touch('touchMove', 20)
+      assert.equal((await places()).length, 1, `a ${kind} stays under a finger`)
+      await touch(over)
+      await free(over)
+    }
+
+    await press()
+    await page.evaluate(() => dispatchEvent(new Event('blur')))
+    await free('another window takes the focus')
+    await page.mouse.up()
+
+    await press()
+    await page.evaluate(() => { const el = slider.firstElementChild; el.remove(); slider.append(el) })
+    await free('its window closes')
+    await page.mouse.up()
+
+    await press()
+    await page.evaluate(() => Object.assign(slider.firstElementChild, { value: 12, sources: { ...model.preset(3) } }).updateComplete)
+    assert.equal(await page.evaluate(() => thumb().valueAsNumber), 12, 'another scene shows its own value')
+    await page.mouse.up()
+    await free('a scene change')
+
+    await page.evaluate(() => thumb().focus())
+    await page.keyboard.down('ArrowRight')
+    const [first, ...others] = await places()
+    assert.deepEqual(others, [], `a ${kind} stays put while a key is down`)
+    await page.keyboard.down('ArrowRight')
+    assert.equal(await tuned(), first + 1, 'and a repeated key goes on from there')
+    await page.keyboard.up('ArrowRight')
+    await free('the key goes up')
+    await page.keyboard.down('ArrowRight')
+    await page.evaluate(() => thumb().blur())
+    await free('the focus leaves')
+    await page.keyboard.up('ArrowRight')
+
+    await page.locator('precise-value button').click()
+    await page.locator('precise-value input').fill('33')
+    await page.keyboard.press('Enter')
+    assert.equal(await tuned(), 33)
+    await free('a typed value')
+  }
+  // Only a knob captures the pointer and has a double-click of its own.
+  const { x, y } = await page.evaluate(() => { const { x, y, width, height } = thumb().getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 } })
+  await page.evaluate(() => thumb().addEventListener('gotpointercapture', (e) => { window.pointer = e.pointerId }))
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 2, y)
+  assert.equal((await places()).length, 1)
+  await page.evaluate(() => thumb().releasePointerCapture(pointer))
+  await page.mouse.move(x + 3, y)
+  await free('a lost capture')
+  await page.mouse.up()
+  await page.mouse.dblclick(x, y)
+  assert.equal(await tuned(), await page.evaluate(() => model.defaults.audioPlayhead), 'a double-click resets a knob')
+  await free('a double-click')
+  await page.close()
+}
+
 // The folder, the open branches and the widths are still there after hiding
 // the interface, and after the page loads again.
 async function remembers(page) {
@@ -1598,6 +1703,7 @@ export async function checkExplorer(browser) {
   const items = await nothingIsMissing(page)
   const { all, open: direct, conditional } = await everySettingIsReachable(page)
   await page.close()
+  await heldSliders(browser, code, errors)
   await details(browser, code, errors)
   await onPhones(browser, code, errors)
   assert.deepEqual(errors, [])
