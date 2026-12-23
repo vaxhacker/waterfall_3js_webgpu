@@ -142,28 +142,22 @@ export async function checkHistory(page, picture = async () => {}) {
   await undo.focus()
   await page.keyboard.press('ArrowDown')
   const w = page.locator('studio-window#history')
-  const list = w.locator('step-list')
-  await list.getByRole('treeitem').first().waitFor()
+  const sheet = w.locator('step-sheet')
+  const line = (id) => sheet.locator(`tbody tr[data-id="${id}"]`)
+  await sheet.locator('[data-id]').first().waitFor()
   await picture('history')
-  assert.equal(await list.locator('[aria-current=step]').getAttribute('data-id'), String(branch.at))
-  const fork = list.getByRole('treeitem', { name: /other steps? from here/ })
-  while (await fork.and(list.locator('[aria-expanded=false]')).count()) await fork.and(list.locator('[aria-expanded=false]')).first().click()
-  await settle()
-  await picture('history-open')
+  assert.equal(await sheet.locator('[aria-current=step]').getAttribute('data-id'), String(branch.at))
   const total = (await now()).size
-  assert.equal(await list.locator('[data-id]:not([data-fork])').count(), total + 1, 'every step and the start are in the list once')
+  assert.equal(await sheet.locator('tbody [data-id]').count(), total + 1, 'every step and the start have one line')
   const here = (await now()).at
-  await list.locator(`[data-id="${drag}"]`).click()
+  await line(drag).click()
   assert.equal((await now()).at, here, 'selecting a step leaves the scene alone')
   const goTo = w.getByRole('button', { name: 'Go to', exact: true })
   await goTo.click()
   assert.equal(await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 })), dragged, 'a step on another version comes back whole')
   assert.equal((await now()).size, total, 'going to a step adds none')
 
-  // The sheet has a line for every step. It sorts, and shares the selection.
-  const sheet = w.locator('step-sheet')
-  const line = (id) => sheet.locator(`tbody tr[data-id="${id}"]`)
-  assert.equal(await sheet.locator('tbody [data-id]').count(), total + 1)
+  // The sheet says what happened, and sorts.
   assert.equal(await line(drag).getAttribute('aria-selected'), 'true')
   const cells = await line(drag).locator('td').allInnerTexts()
   assert.match(cells[1], /\d:\d\d:\d\d/, 'times have seconds')
@@ -177,7 +171,7 @@ export async function checkHistory(page, picture = async () => {}) {
   await sheet.getByRole('button', { name: '#' }).click()
   await line(branch.at).dblclick()
   assert.equal((await now()).at, branch.at)
-  assert.equal(await list.locator('[aria-selected=true]').getAttribute('data-id'), String(branch.at))
+  assert.equal(await line(branch.at).getAttribute('aria-selected'), 'true')
 
   // Morph to a step: it moves, arrives at exactly those settings, and adds nothing.
   const plain = () => app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 }))
@@ -243,7 +237,7 @@ export async function checkHistory(page, picture = async () => {}) {
 
   // Arrows only read. Enter goes. The falls stay as they are until then.
   const at = (await now()).at
-  await list.getByRole('tree').focus()
+  await sheet.locator('tbody').focus()
   await page.keyboard.press('End')
   assert.equal((await now()).at, at)
   await page.keyboard.press('Enter')
@@ -252,7 +246,7 @@ export async function checkHistory(page, picture = async () => {}) {
   // A text field keeps its own undo.
   const search = w.getByRole('searchbox', { name: 'Search steps' })
   await search.fill('mist')
-  await list.locator(`[data-id="${branch.at}"]`).waitFor()
+  await line(branch.at).waitFor()
   await picture('history-search')
   const before = await now()
   await search.press('Control+y')
@@ -304,8 +298,11 @@ export async function checkHistory(page, picture = async () => {}) {
 export async function checkHistoryReload(context, url, picture = async () => undefined) {
   const errors = []
   const open = async (page, go) => {
+    const began = Date.now()
     await go(page)
-    await page.waitForFunction(() => document.querySelector('cascade-lab')?.edits?.history && document.querySelector('cascade-lab').lab.ready, undefined, { timeout: 120_000 })
+    // A software adapter can compile the first landscape again after a reload.
+    await page.waitForFunction(() => document.querySelector('cascade-lab')?.edits?.history && document.querySelector('cascade-lab').lab.ready, undefined, { timeout: 240_000 })
+    console.log('App ready after', Math.round((Date.now() - began) / 1000), 's')
   }
   const now = (page) => page.evaluate(() => {
     const { edits: { history }, lab } = document.querySelector('cascade-lab')

@@ -68,3 +68,11 @@ export function describeInput({ input, lasted }: Origin) {
   if (!input) return ''
   return input === 'Drag' && lasted ? `Drag, ${(lasted / 1000).toFixed(1)} s` : input
 }
+
+export const clockTime = (at: number) =>
+  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+/** The time, with the day if that was not today. */
+export const stepTime = (at: number) => {
+  const day = new Date(at)
+  return (day.toDateString() === new Date().toDateString() ? '' : day.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ') + clockTime(at)
+}

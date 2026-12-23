@@ -3,15 +3,16 @@
   overflow: auto;
   min-width: 0;
   height: 100%;
+  container-type: inline-size;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--ui-muted) transparent;
-  --rule: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+  scrollbar-color: color-mix(in srgb, var(--ui-muted) 45%, transparent) transparent;
+  --rule: 1px solid color-mix(in srgb, currentColor 8%, transparent);
 }
 table {
   min-width: 100%;
   border-spacing: 0;
-  font-size: var(--ui-detail);
+  font-size: var(--ui-label);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -20,24 +21,23 @@ th {
   z-index: 1;
   top: 0;
   padding: 0;
-  background: color-mix(in srgb, var(--aqua) 10%, #0e0e0e);
+  background: color-mix(in srgb, var(--aqua) 7%, #121212);
   border-bottom: var(--ui-stroke);
-  border-inline-end: var(--rule);
-  text-align: start;
 }
 th button {
   justify-content: flex-start;
   gap: 5px;
   width: 100%;
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: 30px;
+  padding: 0 12px;
   border: 0;
   border-radius: 0;
   background: none;
   color: var(--ui-muted);
-  font-size: inherit;
-  font-weight: 600;
+  font-size: var(--ui-detail);
+  font-weight: 500;
 }
+th button:hover,
 [aria-sort] button {
   color: var(--aqua);
 }
@@ -49,21 +49,52 @@ th button {
 }
 td {
   overflow: hidden;
-  max-width: 170px;
-  height: 27px;
-  padding: 0 8px;
+  box-sizing: border-box;
+  max-width: 190px;
+  height: 32px;
+  padding: 0 12px;
   border-bottom: var(--rule);
-  border-inline-end: var(--rule);
+  color: var(--ui-muted);
   text-overflow: ellipsis;
 }
-td:is([data-column='step'], [data-column='changes'], [data-column='from']) {
+/* Numbers line up on their last digit, under a heading that does the same. */
+:is(th, td):is([data-column='step'], [data-column='before'], [data-column='after'], [data-column='changes'], [data-column='from']) {
   text-align: end;
 }
-td[data-column='name'] {
+th:is([data-column='step'], [data-column='before'], [data-column='after'], [data-column='changes'], [data-column='from']) button {
+  justify-content: flex-end;
+}
+td[data-column='step'] {
+  max-width: none;
+}
+/* The same dots as on the timeline: filled up to now, hollow for undone. */
+td[data-column='step']::before {
+  content: '';
+  display: inline-block;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin-inline-end: 9px;
+  border-radius: 50%;
+  background: var(--aqua);
+}
+[data-state='Undone'] td[data-column='step']::before {
+  border: 2px solid var(--ui-muted);
+  background: none;
+}
+[data-state='Other version'] td[data-column='step']::before {
+  background: color-mix(in srgb, currentColor 45%, transparent);
+}
+[data-state='Now'] td[data-column='step']::before {
+  background: #fff;
+  box-shadow: 0 0 0 2px var(--aqua);
+}
+td:is([data-column='name'], [data-column='after']) {
+  color: var(--ui-text, inherit);
   font-weight: 600;
 }
 tr[data-id] {
-  height: 28px;
+  height: 32px;
   cursor: pointer;
 }
 tr[data-id]:hover {
@@ -73,11 +104,35 @@ tr[aria-selected='true'] {
   background: color-mix(in srgb, var(--aqua) 17%, transparent);
 }
 tr:is([data-state='Undone'], [data-state='Other version']) td {
-  color: var(--ui-muted);
+  color: color-mix(in srgb, var(--ui-muted) 78%, transparent);
 }
 tr[data-state='Now'] td:is([data-column='step'], [data-column='state']) {
   color: var(--aqua);
   font-weight: 700;
+}
+/* The details below have the rest. */
+@container (width < 560px) {
+  :is(th, td):not([data-column='step'], [data-column='name'], [data-column='before'], [data-column='after'], [data-column='time']) {
+    display: none;
+  }
+  td {
+    max-width: 92px;
+    padding-inline: 4px;
+  }
+  th button {
+    padding-inline: 4px;
+  }
+  td[data-column='step']::before {
+    margin-inline-end: 5px;
+  }
+  table {
+    font-size: var(--ui-detail);
+  }
+}
+@media (pointer: coarse) {
+  tr[data-id] {
+    height: 40px;
+  }
 }
 /* The highlighted line shows where the keys are. */
 tbody:focus-visible {

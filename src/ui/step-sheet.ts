@@ -5,12 +5,12 @@ import { foundation } from './foundation'
 import { rowForKey } from './row-keys'
 import { RowWindow } from './row-window'
 import { sortSheet, type SheetColumn, type SheetRow } from './sheet-rows'
-import { stepTime } from './step-list'
+import { stepTime } from './step-words'
 import styles from './styles/step-sheet.css'
 
 const columns: readonly (readonly [SheetColumn, string])[] = [
   ['step', '#'], ['time', 'Time'], ['name', 'Step'], ['before', 'Before'], ['after', 'After'], ['changes', 'Changes'], ['place', 'Window'],
-  ['control', 'Control'], ['input', 'Input'], ['scene', 'Scene'], ['from', 'From'], ['state', 'State'],
+  ['scene', 'Scene'], ['input', 'Input'], ['control', 'Control'], ['from', 'From'], ['state', 'State'],
 ]
 
 /** Steps as a spreadsheet: one line each, sorted by any column.
@@ -28,7 +28,7 @@ export class StepSheet extends LitElement {
   declare private column: SheetColumn
   declare private down: boolean
   private sorted: readonly SheetRow[] = []
-  private readonly window = new RowWindow(this, 28, 30)
+  private readonly window = new RowWindow(this, 32, 31)
 
   constructor() {
     super()
@@ -69,7 +69,7 @@ export class StepSheet extends LitElement {
           <button type="button" @click=${() => this.sort(column)}>${name}</button></th>`)}</tr></thead>
         <tbody tabindex="0" aria-label="Steps" aria-activedescendant=${active < 0 ? nothing : `line-${active}`} @keydown=${this.keys}>
           ${room(before)}${repeat(rows, ({ id }) => id, (row, i) => html`<tr id=${`line-${from + i}`} aria-rowindex=${from + i + 2} data-id=${row.id}
-            data-state=${row.state || nothing} aria-selected=${row.id === this.selected} 
+            data-state=${row.state || nothing} aria-selected=${row.id === this.selected} aria-current=${row.state === 'Now' ? 'step' : nothing}
             @click=${() => emit(this, 'select-row', row.id)} @dblclick=${() => emit(this, 'choose-row', row.id)}>
             ${columns.map(([column]) => html`<td data-column=${column}>${this.cell(row, column)}</td>`)}</tr>`)}${room(after)}</tbody>
       </table>`

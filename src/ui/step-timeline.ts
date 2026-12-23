@@ -2,8 +2,7 @@ import { html, LitElement, nothing, svg, type PropertyDeclarations, type Propert
 import type { EditHistory } from '../sim/edit-history'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { clockTime } from './step-list'
-import { sceneName, stepWords } from './step-words'
+import { clockTime, sceneName, stepWords } from './step-words'
 import styles from './styles/step-timeline.css'
 import { timeline, type Timeline, type TimelineDot } from './timeline-layout'
 
@@ -13,7 +12,7 @@ const top = 9
 const laneGap = (lanes: number) => Math.max(8, Math.min(16, 84 / Math.max(1, lanes - 1)))
 
 /** The session from left to right, with a lane for each version. Drag along
- * it to select a step. The list beside it does the same with the keys.
+ * it to select a step. The sheet below does the same with the keys.
  *
  * @fires select-row the id of the step under the pointer
  * @fires choose-row a step's id, clicked twice

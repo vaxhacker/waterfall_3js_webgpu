@@ -85,7 +85,10 @@ export async function smokeTest(url) {
       url = origin
     }
     if (process.argv.includes('--history')) {
-      await (await import('./history-window.mjs')).checkHistoryReload(await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } }), url)
+      // It starts the app six times and looks at no picture. A small one keeps the software adapter quick.
+      const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 360, height: 240 } })
+      await (await import('./history-window.mjs')).checkHistoryReload(context, url)
+      console.log('History after a reload passed')
       return
     }
     await page.goto(url, { timeout: 10000 })

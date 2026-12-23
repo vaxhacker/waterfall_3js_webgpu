@@ -244,7 +244,7 @@ small {
   height: min(780px, var(--window-height));
 }
 :host(#history) section:has(#content:not([hidden])) {
-  height: min(560px, var(--window-height));
+  height: min(660px, var(--window-height));
 }
 :is(:host(#encascada), :host(#achievements), :host(#history)) #content:not([hidden]) {
   display: flex;

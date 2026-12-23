@@ -6,8 +6,7 @@ import { foundation } from './foundation'
 import { GrowingList } from './growing-list'
 import './setting-jump'
 import { pathFor } from './paths'
-import { stepTime } from './step-list'
-import { amount, describeInput, sceneName, stepWords } from './step-words'
+import { amount, describeInput, sceneName, stepTime, stepWords } from './step-words'
 import styles from './styles/step-details.css'
 
 /** Everything known about one step: when, where and how it was made, and each

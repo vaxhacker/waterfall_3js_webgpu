@@ -46,7 +46,7 @@ small {
   color: var(--ui-muted);
   font-size: var(--ui-detail);
 }
-/* Beside the sheet, which has all of this, they stay out of the way. */
+/* Below a wide sheet, which has all of this, they stay out of the way. */
 dl {
   display: var(--facts, grid);
   grid-template-columns: max-content minmax(0, 1fr);

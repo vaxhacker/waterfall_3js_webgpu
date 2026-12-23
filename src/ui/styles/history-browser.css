@@ -1,4 +1,4 @@
-/* The list and the details scroll on their own inside a fixed frame. */
+/* The sheet and the details scroll on their own inside a fixed frame. */
 :host {
   display: flex;
   flex-direction: column;
@@ -42,53 +42,27 @@ header small {
 p {
   margin: 12px;
 }
-.panes {
-  display: grid;
-  flex: 1;
-  grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
+.sheet,
+step-details {
+  flex: 1 1 0;
+  min-width: 0;
   min-height: 0;
   border-top: var(--ui-stroke);
 }
-.side {
-  display: grid;
-  grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
-  min-width: 0;
-  min-height: 0;
-  border-inline-start: var(--ui-stroke);
-}
-.list,
 .sheet {
-  min-width: 0;
-  min-height: 0;
+  flex-grow: 2.1;
   overflow: hidden;
 }
 step-details {
-  min-height: 0;
+  --facts: none;
   overflow: auto;
+  padding: 10px 6px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--ui-muted) transparent;
+  scrollbar-color: color-mix(in srgb, var(--ui-muted) 45%, transparent) transparent;
 }
-step-details {
-  --facts: none;
-  padding: 10px 12px;
-  border-top: var(--ui-stroke);
-}
-:host([preview]) .panes {
-  grid-template-columns: minmax(0, 1fr);
-}
-/* A sheet needs more room than this. The details say the same about one step. */
-@container (width < 620px) {
-  .panes {
-    grid-template: minmax(0, 1.5fr) minmax(0, 1fr) / minmax(0, 1fr);
-  }
-  .side {
-    grid-template-rows: minmax(0, 1fr);
-    border: 0;
-  }
-  .sheet {
-    display: none;
-  }
+/* A narrow sheet leaves most columns to the details. */
+@container (width < 576px) {
   step-details {
     --facts: grid;
   }

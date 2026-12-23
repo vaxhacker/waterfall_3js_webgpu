@@ -12,7 +12,7 @@ One drag is one step, however far it goes. Loading a scene, randomizing, opening
 
 ## Versions
 
-Undo a few steps and change something else. That starts a new version. The steps you left are still in History, folded into one row at the point where the two part. Click the row to open it.
+Undo a few steps and change something else. That starts a new version. The steps you left stay in History. The timeline shows them on a lane of their own, and in the sheet their dots are gray.
 
 ## The timeline
 
@@ -20,11 +20,11 @@ The session runs from left to right across the top, with a lane for each version
 
 ## The spreadsheet
 
-The versions are on the left. On the right every step of the session has its own line, on any version: its number, time, setting, old and new value, how many settings changed, the window, the control, how it was made, the scene and the step it came from. Click a heading to sort. The settings changed by the selected step are below. On a phone the details take the place of the sheet.
+Below the timeline every step of the session has its own line, on any version: its number, time, setting, old and new value, how many settings changed, the window, the control, how it was made, the scene and the step it came from. Click a heading to sort. The settings changed by the selected step are below. A hollow dot is a step you have undone. On a phone the sheet keeps the main columns and the details have the rest.
 
 ## Go back, or morph
 
-Click a step on either side to select it. **Go to** brings back every setting exactly as it was. **Morph to** blends into it from what is on screen, with the same timing as a morph between scenes. A double-click or Enter goes there at once. Redo then follows that version. Neither adds a step to the list. Undo during such a morph returns to where it started.
+Click a step to select it. **Go to** brings back every setting exactly as it was. **Morph to** blends into it from what is on screen, with the same timing as a morph between scenes. A double-click or Enter goes there at once. Redo then follows that version. Neither adds a step to the list. Undo during such a morph returns to where it started.
 
 ## What a step tells you
 
@@ -51,4 +51,4 @@ Selecting a step leaves the scene alone. Times are to the second. A drag also sa
 | [Controller](../src/ui/edit-history-controller.ts) | Compares the scene after each update, records steps and moves between them |
 | [Gesture watch](../src/ui/gesture-watch.ts) | Makes one drag one step, and notes where it was made |
 | [Step words](../src/ui/step-words.ts) | Names a step |
-| [Window](../src/ui/history-browser.ts), [timeline](../src/ui/step-timeline.ts) and [its layout](../src/ui/timeline-layout.ts), [list](../src/ui/step-list.ts), [sheet](../src/ui/step-sheet.ts), [rows](../src/ui/history-rows.ts), [sheet rows](../src/ui/sheet-rows.ts), [details](../src/ui/step-details.ts) | The app |
+| [Window](../src/ui/history-browser.ts), [timeline](../src/ui/step-timeline.ts) and [its layout](../src/ui/timeline-layout.ts), [sheet](../src/ui/step-sheet.ts), [its rows](../src/ui/sheet-rows.ts), [details](../src/ui/step-details.ts) | The app |
