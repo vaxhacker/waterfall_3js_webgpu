@@ -1,3 +1,4 @@
+import { emit } from './events'
 import { exportName } from '../brand'
 import { html, LitElement, nothing } from 'lit'
 import './photo-proof'
@@ -133,6 +134,7 @@ export class PhotoStudio extends LitElement {
       )
       if (this.lab !== lab || this.cancelling) return
       this.file = new MediaFile(blob, exportName('png', `${plan.width}x${plan.height}`), 0)
+      emit(this, 'photo-developed', plan.width)
       this.message = `${(blob.size / 1e6).toFixed(2)} MB · ${((performance.now() - this.started) / 1000).toFixed(1)} s`
     } catch (error) {
       if (this.lab === lab)

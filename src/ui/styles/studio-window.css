@@ -229,21 +229,25 @@ small {
   padding: 0;
   border-top: 0;
 }
-/* Encascada has a page that scrolls inside a fixed frame. */
+/* These have a page that scrolls inside a fixed frame. */
+:host(#achievements) {
+  --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
+  left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
+}
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
-:host(#encascada) section:has(#content:not([hidden])) {
+:is(:host(#encascada), :host(#achievements)) section:has(#content:not([hidden])) {
   height: min(780px, var(--window-height));
 }
-:host(#encascada) #content:not([hidden]) {
+:is(:host(#encascada), :host(#achievements)) #content:not([hidden]) {
   display: flex;
   flex: 1;
   overflow: hidden;
   padding: 0;
 }
-:host(#encascada) ::slotted(instrument-view) {
+:is(:host(#encascada), :host(#achievements)) ::slotted(instrument-view) {
   flex: 1;
   min-width: 0;
   min-height: 0;
