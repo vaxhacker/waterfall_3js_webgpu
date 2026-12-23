@@ -202,7 +202,7 @@ export const bank01 = {
     audioTapeBLevel: -7.2,
   },
   'Jade Monsoon': {
-    crestClarity: 0.94, airPath: 1.06, fallLace: 1.44, fallChunks: 1.41, fallShear: 1.3,
+    crestClarity: 0.94, airPath: 1.06, fallLace: 1.44, fallChunks: 0.68, fallShear: 1.3,
     toeLift: 1.53, foamDrift: 1.31, tintWaterHue: 164, tintWaterAmount: 15,
     audioRoot: 98, audioTempo: 92, audioGrainBurst: 64, audioGrainFigure: 4, audioGrainRoll: 3,
     audioGrainRise: 17, audioGrainSize: 349, audioPitch: -12, audioGrains: 35, audioResonance: 51,
