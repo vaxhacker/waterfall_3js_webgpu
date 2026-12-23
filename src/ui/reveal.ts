@@ -47,7 +47,7 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
       await host.updateComplete
     }
     if (!host.isConnected || !host.shadowRoot) return
-    for (const slider of host.shadowRoot.querySelectorAll<FlowSlider>('flow-slider')) {
+    for (const slider of host.shadowRoot.querySelectorAll<FlowSlider>('flow-slider, water-fader')) {
       if (slider.param === field) return slider
     }
     for (const list of host.shadowRoot.querySelectorAll<FlowSelect>('flow-select')) {

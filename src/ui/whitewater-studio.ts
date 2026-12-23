@@ -6,7 +6,7 @@ import { curtainRecipes } from '../sim/whitewater'
 import { cobaltFace, limit, mix, type CobaltFace } from './cobalt-face'
 import { SettingsPanel, type Field } from './fields'
 import styles from './styles/whitewater-studio.css'
-import type { WaterFader } from './water-fader'
+import { revealSetting } from './reveal'
 import { foldPages, impactPages, sheetPages } from './whitewater'
 import './curtain-section'
 import { ownedByline } from './maker-mark'
@@ -81,20 +81,17 @@ export class WhitewaterStudio extends SettingsPanel {
     return foldPages(pages, this.face?.compact ? 3 : 4)
   }
 
-  /** Turn to the page with a setting and focus its fader. */
+  /** Turn to the page with a setting first. */
   async reveal(field: Field) {
+    // The face is laid out by its size, a frame after the window opens.
+    if (!this.face) await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
     await this.updateComplete
     for (const bank of ['sheet', 'impact'] as const) {
       const page = this.pages(bank).findIndex(({ fields }) => fields.some((key) => key === field))
       if (page < 0) continue
       this.turned = { ...this.turned, [bank]: page }
       await this.updateComplete
-      const fader = [...this.renderRoot.querySelectorAll<WaterFader>('water-fader')].find(({ param }) => param === field)
-      await fader?.updateComplete
-      fader?.scrollIntoView({ block: 'nearest' })
-      const input = fader?.shadowRoot?.querySelector('input')
-      input?.focus({ preventScroll: true })
-      return !!input
+      return revealSetting(this, field)
     }
     return false
   }
