@@ -542,6 +542,7 @@ export class OrreryStudio extends SettingsPanel {
   private routes(): readonly Choice[] {
     const own = light(this.body, this.settings), star = this.body === 'sun' || this.body === 'B' || this.body === 'C'
     return [...own ? [{ id: 'own', label: own.title, note: own.note, glyph: star ? 'light' as const : 'world' as const }] : [],
+      ...this.body === 'moon' ? [{ id: 'moonbeamz', label: 'Moonbeamz', note: 'Moonlight & beams', glyph: 'light' as const, help: 'Open Moonbeamz' }] : [],
       ...star ? [{ id: 'suno', label: 'SunO)))', note: 'Disc, halo & flare', glyph: 'orbit' as const, help: 'Open SunO)))' }] : [],
       { id: 'beamz', label: 'Beamz', note: 'Artificial lights', glyph: 'light', help: 'Open Beamz' }, { id: 'skybox', label: 'SKYYB0X1000', note: 'Background sky', glyph: 'horizon', help: 'Open SKYYB0X1000' }]
   }

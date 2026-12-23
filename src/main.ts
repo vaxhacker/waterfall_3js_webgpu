@@ -49,6 +49,7 @@ import { focusWindow } from './ui/events'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
 import { bindWorks } from './sim/headworks'
+import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
 import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
@@ -322,6 +323,7 @@ export class CascadeLab extends LitElement {
   private readonly readSimTime = () => this.lab.sim.time
   private readonly readTargetDistance = () => this.lab.camera.targetDistance
   private readonly readTransit = () => this.lab.sim.transit
+  private readonly readQuench = () => this.lab.sim.quench
   private pinned = false
   private pinnedScene = -1
   private pinning = false
@@ -1369,9 +1371,9 @@ export class CascadeLab extends LitElement {
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
-      .rig=${id === 'orbit' ? lab.camera : undefined}
+      .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
-      .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
+      .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readQuench=${this.readQuench}
       .readTargetDistance=${this.readTargetDistance} .settings=${source} .base=${this.editable}></instrument-view>`
   }
 
@@ -1424,11 +1426,14 @@ export class CascadeLab extends LitElement {
       if (device && await device.reveal(field)) return
       const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
       if (beam && await beam.reveal(field)) return
+      const drift = view.shadowRoot?.querySelector<import('./ui/dryft').DryftStudio>('dryft-studio')
+      if (drift && await drift.reveal(field)) return
       // The windows edit the active A/B side, so its own switches decide
       // which control stands in for a setting that is out of play.
       const { focus, hint } = instrumentEntry(field, this.editable)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
-      const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
+      const pages = rack ?? view.shadowRoot?.querySelector<import('./ui/moonbeamz').MoonbeamzStudio>('moonbeamz-studio')
+      const found = pages ? await pages.reveal(focus) : await revealSetting(view, focus)
       // The window was closed, or its editor could not load and says so.
       if (!view.isConnected || !studiosReady()) return
       if (!found) this.missed(field)
@@ -1668,7 +1673,7 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private change = (e: CustomEvent<Partial<Settings>>) => {
-    const patch = e.detail
+    const patch = unlinkRiver(this.editable, e.detail, this.lab.sim.works)
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint(this.lab.hdrMessage)
@@ -2657,14 +2662,15 @@ export class CascadeLab extends LitElement {
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
+                      .readQuench=${this.readQuench}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
-                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'orrery' ? lab.camera : undefined}
+                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' ? lab.camera : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
-                      @test-splash=${this.testSplash} @test-skip=${this.testSkip}
+                      @test-splash=${this.testSplash} @test-skip=${this.testSkip} @upstream=${this.goUpstream}
                       .dye=${id === 'chroma' ? sim.dye : undefined}
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100
