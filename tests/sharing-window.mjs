@@ -118,19 +118,16 @@ export async function checkSharing(browser, script) {
   assert.equal(await page.evaluate(() => window.copied.at(-1)), link)
   await page.keyboard.press('Escape')
 
-  // Title and maker travel along. Nothing has been sent to anyone so far.
+  // The window asks for no title or name. Nothing has been sent to anyone so far.
   await button('Share or open').first().click()
-  await page.getByLabel('Title').fill('  Red   evening ')
-  await page.getByLabel('Made by').fill('Ada')
+  assert.equal(await page.locator('share-panel input[type=text]').count(), 0)
   await button('Copy link').click()
   await page.waitForFunction(() => window.copied.length === 3)
-  const named = await page.evaluate(() => window.copied.at(-1))
-  assert.notEqual(named, link)
+  assert.equal(await page.evaluate(() => window.copied.at(-1)), link)
   await button('Share to Gist').click()
-  await status.getByText('Copied. On the GitHub page, paste it, name the file red-evening.json and save.').waitFor()
+  await status.getByText(/^Copied\. On the GitHub page, paste it, name the file [a-z0-9-]+\.json and save\.$/).waitFor()
   const text = await page.evaluate(() => window.copied.at(-1))
-  assert.deepEqual([JSON.parse(text).title, JSON.parse(text).by], ['Red evening', 'Ada'])
-  assert.match(text, /^\{\n {2}"title": "Red evening",\n/)
+  assert.ok(!('title' in JSON.parse(text)) && !('by' in JSON.parse(text)))
   assert.deepEqual(await page.evaluate(() => window.pages), [['https://gist.github.com/', '_blank', 'noopener,noreferrer']])
   await page.getByLabel(/Paste its address here/).fill('https://example.org/')
   await page.getByText('This is not the address of a gist.').waitFor()
@@ -150,7 +147,6 @@ export async function checkSharing(browser, script) {
   await button('Share or open').first().click()
   await dialog.waitFor()
   await button('Copy short link').waitFor({ state: 'detached' })
-  await page.getByLabel('Title').fill('Red evening')
   const tabsBeforeDeniedCopy = await page.evaluate(() => window.pages.length)
   await page.evaluate(() => {
     window.refuseCopy = true
@@ -158,7 +154,7 @@ export async function checkSharing(browser, script) {
   await button('Copy link').click()
   const manual = page.locator('manual-copy textarea')
   await manual.waitFor()
-  assert.equal(await manual.inputValue(), named)
+  assert.equal(await manual.inputValue(), link)
   assert.deepEqual(await manual.evaluate(el => [el.selectionStart, el.selectionEnd === el.value.length, el.matches(':focus')]), [0, true, true])
   await button('Share to Gist').click()
   await page.waitForFunction(() => document.querySelector('sharing-fixture').shadowRoot.querySelector('scene-sharing').shadowRoot.querySelector('share-panel').shadowRoot.querySelector('manual-copy')?.text.startsWith('{'))
@@ -244,9 +240,6 @@ export async function checkSharing(browser, script) {
   const tourName = await page.evaluate(() => window.catalog.tours[0].name)
   await choice.selectOption({ label: tourName })
   await shot('tour-wide')
-  // The maker's name stays filled in until the page closes. The title does not.
-  assert.deepEqual([await page.getByLabel('Title').inputValue(), await page.getByLabel('Made by').inputValue()], ['', 'Ada'])
-  await page.getByLabel('Made by').fill('')
   await button('Copy link').click()
   await status.getByText('Link copied.').waitFor()
   assert.match(await page.evaluate(() => window.copied.at(-1)), /#t=\w+$/)

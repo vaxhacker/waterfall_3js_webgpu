@@ -748,14 +748,14 @@ Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a
 
 ### Trade scenes and tours
 
-Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together. A title and your name are optional.
+Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together.
 
 - **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
 - **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
 - **Save file** keeps the same text on your device.
 
-Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows the title, the maker and what is inside before anything changes. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. The button goes away when you close it or start changing what you opened. With sound on, a scene or tour you open here keeps your volume: its mappings can lower it but never raise it above your slider. Your own scenes and tours and the built-in ones have no such limit.
+Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows what is inside before anything changes, with the title and maker if the sender gave them. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. The button goes away when you close it or start changing what you opened. With sound on, a scene or tour you open here keeps your volume: its mappings can lower it but never raise it above your slider. Your own scenes and tours and the built-in ones have no such limit.
 
 The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
 
