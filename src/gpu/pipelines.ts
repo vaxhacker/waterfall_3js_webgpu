@@ -564,6 +564,13 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         warm(key, effects[key], shaped)
       await variants.settled()
     },
+    /** Every pass of burning lava, in the same way. */
+    async warmFire(shaped?: boolean) {
+      if (!device.createRenderPipelineAsync) return
+      for (const key of ['lavaMap', 'lavaBoxes'] as const) warm(key, effects[key])
+      for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) warm(key, effects[key], shaped)
+      await variants.settled()
+    },
     warmDrawing: (target: GPUTextureFormat) => warm('art:' + target, () => drawing(target)),
     drawingOutput: (target: GPUTextureFormat) => optional('art:' + target, () => drawing(target)),
     get extended() {

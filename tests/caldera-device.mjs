@@ -15,6 +15,7 @@ export async function checkCaldera(page) {
   const patch = values => app.evaluate((el, values) => el.set(values), values)
   const read = key => app.evaluate((el, key) => el.settings[key], key)
   const changes = () => app.evaluate(el => el.edits.length)
+  const prepared = () => app.evaluate(el => el.prepared)
   await page.setViewportSize({ width: 1040, height: 960 })
   await page.evaluate(() => {
     const { defaults, applyPatch, updateWindowStyle } = window.model
@@ -22,7 +23,7 @@ export async function checkCaldera(page) {
     app.style.cssText = 'position:fixed;top:0;left:0;width:900px;z-index:9999'
     Object.assign(app, {
       id: 'caldera-test', settings: { ...defaults }, running: false,
-      pins: [], edits: [], maps: [], ticks: 0,
+      pins: [], edits: [], maps: [], ticks: 0, prepared: 0,
       readTime: () => ++app.ticks * .072,
     })
     app.set = values => {
@@ -40,6 +41,7 @@ export async function checkCaldera(page) {
       const routes = { ...app.settings.routes, [key]: (app.settings.routes[key] ?? 0) ^ bit }
       app.settings = app.live = { ...app.settings, routes }
     })
+    app.addEventListener('prepare-fire', () => app.prepared++)
     app.addEventListener('pin-setting', e => { app.pins = [...app.pins, e.detail] })
     app.set({})
     document.body.append(app)
@@ -79,11 +81,13 @@ export async function checkCaldera(page) {
     assert.deepEqual(await app.evaluate(el => el.maps.at(-1)), { key: 'magmaHeat', bit: 16 })
     for (let i = 0; i < 4; i++) await maps.nth(i).click()
     assert.equal(await changes(), 0)
+    assert.equal(await prepared(), 0, 'a scene without lava compiles nothing for it')
 
     await front.press('Home')
     assert.equal(await changes(), 1)
     assert.equal(await read('liquid'), 'Magma')
     assert.equal(await power.getAttribute('aria-checked'), 'true')
+    assert.equal(await prepared(), 1, 'lava has its fire compiled before the slider moves')
     assert.equal(await display.locator('.sample').count(), 0)
     assert.equal(await knob.inputValue(), '0')
     await front.press('ArrowDown')

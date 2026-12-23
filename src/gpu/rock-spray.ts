@@ -23,10 +23,10 @@ export class RockSpray {
   get strikes() {
     return this.contact.strikes
   }
-  /** Whether the falls strike rock now. */
-  update(s: Settings, terrain: Terrain, transit: CascadeTransit) {
+  /** Whether the falls strike rock now, with the pool this far above its normal height. */
+  update(s: Settings, terrain: Terrain, transit: CascadeTransit, level: number) {
     const { contact } = this
-    contact.update(s, terrain, transit)
+    contact.update(s, terrain, transit, level)
     if (!contact.active) return false
     // The drape changes only with the terrain. Flow changes the contact
     // table before it and the placed rock after it, and an LFO on strength changes just the header's first float.

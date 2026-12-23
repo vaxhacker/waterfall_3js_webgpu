@@ -162,6 +162,8 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radiusIn:f32,bud
     p=siteFlight(sculptFall(p,s,x,hit.t,span),x,hit.t,flow);
     alpha*=ribbonCoverage(x,hit.t,seed.xyz);
   }
+  // The sheet ends on the risen pool, and so do the drops it throws.
+  if(ROCK_STANDS){p.y+=poolStage()*h;}
   // The lane already ends on the crown of a placed rock.
   if(ROCK_STANDS&&hit.own>0.){}else{p+=vec3f(0.,1.,1.)*(rockTop(p.x,p.z-p.y)-p.y);}
   let strength=.57+.79*seed.x;
