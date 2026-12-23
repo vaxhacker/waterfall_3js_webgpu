@@ -67,7 +67,8 @@ export function sceneRecipe(s: Settings): EditableKey[] {
  * between drag positions, including the logarithmic viscosity steps. */
 export function exactValue(key: Parameter, input: string) {
   const [, min, max, step] = controls[key]
-  const value = Number(input)
+  // Much of the world types a decimal comma. Refuse 1,500, which could mean either.
+  const value = Number(input.trim().replace(/^(-?0?),|^(-?\d+),(?!\d{3}$)/, '$1$2.'))
   if (!input.trim() || !Number.isFinite(value) || value < min || value > max) return
   if (step === 1 && !Number.isInteger(value)) return
   return value
