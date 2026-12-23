@@ -1,5 +1,7 @@
 /** What a control does with a pointer. */
 export interface Gesture {
+  /** Only travel along this axis starts a drag. */
+  axis?: 'x' | 'y' | undefined
   /** The pointer came up without having moved. */
   press?: (() => void) | undefined
   /** The first movement past the slack. */
@@ -7,6 +9,9 @@ export interface Gesture {
   /** Distance from the start in CSS pixels, right and down. */
   move(across: number, down: number): void
   end?: (() => void) | undefined
+  /** Escape, or a pointer the browser took away during a drag. Put the
+   * start back. `end` follows. Without it, a taken pointer keeps the value. */
+  undo?: (() => void) | undefined
 }
 
 /** Tells a press from a drag, so one control can take both. Nothing moves
@@ -36,15 +41,18 @@ export class PressDrag {
     const { grab } = this
     if (grab?.id !== event.pointerId) return
     const dx = event.clientX - grab.x, dy = event.clientY - grab.y
+    let scale = event.shiftKey ? .12 : 1
     if (!grab.moved) {
-      if (Math.hypot(dx, dy) < grab.slack) return
+      // Only the part past the slack counts, so the value starts from where
+      // it is, and a quick flick on a slow page still arrives.
+      const { axis } = grab.gesture, distance = axis === 'x' ? Math.abs(dx) : axis === 'y' ? Math.abs(dy) : Math.hypot(dx, dy)
+      if (distance < grab.slack) return
+      scale *= 1 - grab.slack / distance
       grab.moved = true
       grab.gesture.begin?.()
-    } else {
-      const fine = event.shiftKey ? .12 : 1
-      grab.across += dx * fine
-      grab.down += dy * fine
     }
+    grab.across += dx * scale
+    grab.down += dy * scale
     grab.x = event.clientX
     grab.y = event.clientY
     grab.gesture.move(grab.across, grab.down)
@@ -59,8 +67,22 @@ export class PressDrag {
   readonly cancel = (event: PointerEvent) => {
     const { grab } = this
     if (grab?.id !== event.pointerId) return
+    this.stop()
+  }
+  /** Give it the key presses of the control. True when Escape ended a drag. */
+  readonly escape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !this.grab) return false
+    event.preventDefault()
+    event.stopPropagation()
+    this.stop()
+    return true
+  }
+  private stop() {
+    const { grab } = this
     this.grab = undefined
-    if (grab.moved) grab.gesture.end?.()
+    if (!grab?.moved) return
+    grab.gesture.undo?.()
+    grab.gesture.end?.()
   }
 }
 

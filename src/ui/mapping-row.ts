@@ -14,7 +14,7 @@ import styles from './styles/mapping-row.css'
 export class MappingRow extends ParameterRoutes {
   static override properties = { heading: {}, pinned: { attribute: false }, wide: { type: Boolean, reflect: true }, open: { type: Boolean, reflect: true } }
   static override styles = [...ParameterRoutes.styles, part, styles]
-  /** What the row maps, in plain words above it. */
+  /** What the row maps, in plain words above it. Empty shows no line. */
   declare heading?: string | undefined
   /** Whether the setting is pinned. Leave it out where there are no pins. */
   declare pinned?: boolean | undefined
@@ -36,6 +36,12 @@ export class MappingRow extends ParameterRoutes {
     const bit = [1, 2, 4, 8, 16].find(b => this.mask & b) ?? 1
     void this.openAmount(bit)
   }
+  /** Leave the amount, as Escape inside it does. False when it is closed. */
+  back() {
+    if (!this.editing) return false
+    this.closeAmount()
+    return true
+  }
   protected override closeAmount() {
     this.editing = 0
     void this.updateComplete.then(() => this.renderRoot.querySelector<HTMLElement>('.depth')?.focus({ preventScroll: true }))
@@ -43,7 +49,7 @@ export class MappingRow extends ParameterRoutes {
   protected override render() {
     const label = this.label ?? ''
     const pin = `${this.pinned ? 'Unpin' : 'Pin'} ${label}`
-    return html`<p>${this.heading ?? label}</p>
+    return html`${this.heading === '' ? nothing : html`<p>${this.heading ?? label}</p>`}
       <div class="sockets channels" role="group" aria-label=${'Modulation · ' + label}>
         ${assignable(this.param) ? html`<div>${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}</div>` : nothing}
         <div>${assignable(this.param) ? html`${this.routeButton(label, 16, undefined, true)}

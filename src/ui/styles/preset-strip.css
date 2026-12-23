@@ -33,6 +33,15 @@ small { display: block; margin-bottom: 3px; font: var(--print-number, 13px/16px 
 [aria-pressed='true'], [aria-pressed='true']:hover { color: var(--print-lit, #ffbd76); background: var(--print-down, #182121); box-shadow: inset 0 2px 4px #040d0b, 0 1px #faf9f1; }
 [aria-pressed='true'] canvas { box-shadow: 0 0 0 1px #e69d56; }
 button:focus-visible { outline: 2px solid var(--focus, #be5817); outline-offset: 2px; }
+/* One line of upright prints: the picture on top, the name below. */
+:host([rail]) { display: flex; align-items: stretch; }
+:host([rail]) div { flex: 1; flex-wrap: nowrap; min-width: 0; box-sizing: border-box; padding: 6px 4px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
+:host([rail]) div button { flex: 0 0 var(--print-width, 106px); flex-direction: column; gap: 7px; padding: 0; border-radius: 0; scroll-snap-align: start; box-shadow: none; }
+:host([rail]) canvas { width: 100%; height: auto; max-height: none; aspect-ratio: var(--print-shape, 106 / 76); border-radius: var(--print-corner, 4px); box-shadow: var(--print-frame, 0 0 0 1px #161919); }
+:host([rail]) div button:is(:hover, [aria-pressed='true']) canvas { box-shadow: var(--print-chosen, 0 0 0 2px #e69d56); }
+:host([rail]) .turn { flex: none; justify-content: center; width: 26px; padding: 0; background: none; box-shadow: none; }
+.turn:disabled { opacity: .25; cursor: default; }
+@media (pointer: coarse) { :host([rail]) .turn { width: 44px; } }
 @media (forced-colors: active) {
   [aria-pressed='true'] { outline: 2px solid Highlight; }
 }
