@@ -30,7 +30,9 @@ button, input {
 }
 button { cursor: pointer; text-align: start; touch-action: manipulation; }
 button:disabled { cursor: default; opacity: .45; }
-:focus { outline: none; }
+@media not (forced-colors: active) {
+  :focus { outline: none; }
+}
 .glyph { flex: none; display: block; overflow: visible; }
 /* A hairline of light under a control the pointer rests on. */
 .lit { position: relative; }

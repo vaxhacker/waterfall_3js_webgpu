@@ -105,10 +105,16 @@ let wanted = false
 export function ringJump(fromExplorer: boolean) {
   wanted = fromExplorer
 }
+/** Explorer's own controls are where a jump starts, not where it ends. */
+function inExplorer(control: Element): boolean {
+  if (control.closest('settings-explorer')) return true
+  const root = control.getRootNode()
+  return root instanceof ShadowRoot && inExplorer(root.host)
+}
 /** Move the one ring to this element. */
 export function spotlight(control: Element) {
   document.querySelector('setting-spotlight')?.remove()
-  if (wanted) new SettingSpotlight().show(control)
+  if (wanted && !inExplorer(control)) new SettingSpotlight().show(control)
 }
 /** Put words beside the ring, if there is one. A window may cover the place
  * where the app announces them. */

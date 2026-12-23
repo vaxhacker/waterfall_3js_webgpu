@@ -229,8 +229,6 @@ panel-surface[data-shape='knob'] .group section { margin-bottom: 7px; }
 .assign > svg { display: none; }
 [data-shape='knob'] .assign > svg { display: block; }
 
-/* The lamp's colour can be too close to the metal, so focus takes the ink of
-   what it surrounds. */
 /* Without the drawings every control is a slider with its name in words. */
 @media (forced-colors: active) {
   panel-surface[data-shape='knob'] .group { grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); column-gap: 20px; }
