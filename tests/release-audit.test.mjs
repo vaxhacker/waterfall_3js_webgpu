@@ -940,6 +940,23 @@ test('Play lets a transition land before the tour flows in, and a link opens at 
   assert.deepEqual([run(2.5), shell.tour.tour.name], ['6 4', 'Long'], 'and so does a jump')
 })
 
+test('while paused a pick cuts, and Play starts the water and flows in', () => {
+  const { shell, lab, run } = watching()
+  shell.morphTo(12)
+  run(0.5)
+  lab.sim.paused = true
+  shell.cueTour({ detail: short })
+  assert.deepEqual([lab.index, shell.track.active, lab.sim.paused], [0, false, true])
+  shell.playTour(long)
+  assert.deepEqual([lab.sim.paused, run(3.5), shell.tour.tour.name], [false, '0 4', 'Long'])
+  // A transition that was paused on screen lands first.
+  shell.morphTo(12)
+  run(0.5)
+  lab.sim.paused = true
+  shell.playTour(short)
+  assert.deepEqual([run(4), shell.tour.tour.name], ['4 12 0', 'Short'])
+})
+
 test('with reduced motion a tour fades in', () => {
   const { shell, run } = watching(short)
   const calm = { matches: false }

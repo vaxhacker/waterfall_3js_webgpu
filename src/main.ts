@@ -525,6 +525,7 @@ export class CascadeLab extends LitElement {
   }
   private playTour(tour: Tour, presenting = false) {
     this.menu(null)
+    // Play starts the water again, so a tour flows in then too.
     this.lab.sim.paused = false
     this.settle(() => this.openTour(tour, presenting, true))
   }
