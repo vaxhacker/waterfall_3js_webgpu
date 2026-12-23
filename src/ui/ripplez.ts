@@ -1,7 +1,7 @@
 import { html, nothing } from 'lit'
 import type { PoolFeed } from '../gpu/pool-monitor'
 import { ripplezKeys } from '../sim/ripples'
-import { controls, defaults, type Settings } from '../sim/settings'
+import { controls, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { SettingsPanel } from './fields'
 import { ripplezMark } from './ripplez-mark'
@@ -20,23 +20,19 @@ const swell: readonly Dial[] = [['waveK', 'Wave number'], ['harmonic', 'Harmonic
 const pool: readonly Dial[] = [['travel', 'Travel'], ['damping', 'Damping'], ['chop', 'Chop']]
 
 /** Three models add up to the pool's surface: rings from impacts, long
- * swells, and the solver that turns waves back at the banks. */
+ * swells, and the solver that turns waves back at the banks. Ripple strength
+ * scales their sum. */
 export class RipplezStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false },
-    owner: { attribute: false },
     watchPool: { attribute: false },
     chosen: { state: true },
   }
   declare live?: Settings
-  /** Stands for the scene on screen until another one loads. */
-  declare owner?: object
   declare watchPool?: PoolFeed
   /** The setting on the patch strip: the last one touched or focused. */
   declare private chosen: Wave
-  /** What each scene's switches go back to. */
-  private readonly levels = new WeakMap<object, Partial<Pick<Settings, 'ripple' | 'swell'>>>()
 
   constructor() {
     super()
@@ -45,10 +41,11 @@ export class RipplezStudio extends SettingsPanel {
   /** The strip under the puddle holds the routes and the pin of one control
    * at a time, so a dial needs only its name, its knob and its value. */
   private one([key, name]: Dial, kind: 'big' | 'small' | 'fader') {
-    const { routes, rippleFoam, rippleGlint, swell } = this.settings, routed = !!routes[key]
+    const { routes, ripple, rippleFoam, rippleGlint, swell } = this.settings, routed = !!routes[key]
     // These act on another setting, so say so while that one is at zero.
-    const idle = key === 'rippleScatter' ? !rippleFoam && !rippleGlint && 'Turn up Foam or Glint first.'
-      : (key === 'waveK' || key === 'harmonic' || key === 'phase') && !swell && 'Turn the swell on first.'
+    const idle = key !== 'ripple' && !ripple ? 'Turn up Ripple strength first.'
+      : key === 'rippleScatter' ? !rippleFoam && !rippleGlint && 'Turn up Foam or Glint first.'
+      : (key === 'waveK' || key === 'harmonic' || key === 'phase') && !swell && 'Turn up the swell’s Height first.'
     const choose = () => { this.chosen = key }
     return html`<div class=${kind} ?data-chosen=${key === this.chosen} ?data-idle=${!!idle} title=${idle || nothing}
       @focusin=${choose} @pointerup=${choose} @tune=${choose}>
@@ -56,18 +53,6 @@ export class RipplezStudio extends SettingsPanel {
         .value=${this.settings[key]}></flow-slider>
       ${routed ? html`<i class="lamp" title="Mapped"></i>` : nothing}
     </div>`
-  }
-  /** Cuts a kind of wave to zero and brings back the level it had. */
-  private cut(key: 'ripple' | 'swell') {
-    const on = this.settings[key] > 0, name = sliderLabel(key)
-    return html`<button type="button" class="cut" role="switch" aria-checked=${on} aria-label=${name}
-      data-tip=${on ? `Set ${name} to 0.` : `Bring ${name} back.`}
-      @click=${() => {
-        this.chosen = key
-        const owner = this.owner ?? this, levels = this.levels.get(owner)
-        if (on) this.levels.set(owner, { ...levels, [key]: this.settings[key] })
-        this.tune({ [key]: on ? 0 : levels?.[key] ?? defaults[key] })
-      }}><span></span>${on ? 'On' : 'Off'}</button>`
   }
   private strip(key: Wave) {
     const name = sliderLabel(key)
@@ -83,19 +68,19 @@ export class RipplezStudio extends SettingsPanel {
           <maker-mark></maker-mark>
           ${this.strip(this.chosen)}
           <div class="modules">
+            <section class="overall" aria-label="All waves">${this.one(['ripple', controls.ripple[0]], 'fader')}</section>
             <section class="rings" aria-label="Rings">
               <h2>Rings</h2>
               <div class="mains">${dials(main, 'big')}</div>
               <div class="details">${dials(detail, 'small')}</div>
             </section>
             <section aria-label="Swell">
-              <h2>Swell</h2>${this.cut('swell')}
+              <h2>Swell</h2>
               ${this.one(['swell', 'Height'], 'fader')}
               <div class="trio">${dials(swell, 'small')}</div>
             </section>
             <section aria-label="Pool waves">
-              <h2>Pool waves</h2>${this.cut('ripple')}
-              ${this.one(['ripple', controls.ripple[0]], 'fader')}
+              <h2>Pool waves</h2>
               <div class="trio">${dials(pool, 'small')}</div>
             </section>
           </div>
