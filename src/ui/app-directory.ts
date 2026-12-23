@@ -62,6 +62,10 @@ const entries = {
     'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
     'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
   ],
+  river: [
+    'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
+    'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
+  ],
   sensor: [
     'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment',
     'M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0',
@@ -111,6 +115,10 @@ const entries = {
   wrlds: [
     'wrlds vrml wrl sgi irix cosmo virtual worlds models temple pavilion orb windmill mill sails jetty towers saucer spacecraft ufo sphere box 3d',
     'M12 2l8 4.5v11L12 22l-8-4.5v-11zM4 6.5l8 4.5 8-4.5M12 11v11',
+  ],
+  moonbeamz: [
+    'moonbeams moonlight moonbow lunar optics silver glint reflection moonlit mist corona night telescope',
+    'M13 2a8 8 0 1 0 6 12A7 7 0 0 1 13 2ZM15 15l5 7M11 17l2 5M6 16l-2 6',
   ],
   orrery: [
     'planet solar sun moon tide sky orbit position elevation bearing size radius eclipse moonlight antikythera',
@@ -226,8 +234,8 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
+    ['Water', ['designer', 'headworks', 'river', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],
