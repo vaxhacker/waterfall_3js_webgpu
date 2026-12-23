@@ -41,7 +41,7 @@ export async function themeTest() {
       const panel = document.querySelector('flow-inspector')
       const style = document.querySelector('main').style
       const frame = () => new Promise(requestAnimationFrame)
-      const workstations = ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX']
+      const workstations = ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp']
       const themes = [
         'Lagoon',
         'Windows 3.11',
@@ -120,7 +120,7 @@ export async function themeTest() {
     assert.deepEqual(errors, [])
     assert.equal(result.restarts, 0, 'Changing theme restarted the open window animation')
     assert.equal(result.revealed, true)
-    assert.equal(Object.keys(result.bevels).length, 6)
+    assert.equal(Object.keys(result.bevels).length, 7)
     for (const [name, counts] of Object.entries(result.bevels))
       assert.deepEqual(counts, { shadows: 5, sizes: 1 }, name)
 

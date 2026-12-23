@@ -68,6 +68,7 @@ export interface InstrumentSpec {
 export const instruments = {
   ...toolApps,
   encascada: { title: 'Encascada', group: 'Educational', keys: [] },
+  achievements: { title: 'ACHIEV~1.EXE', group: 'Interface', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},
   orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },

@@ -5,6 +5,7 @@ import { cobaltFace, limit, type CobaltFace } from './cobalt-face'
 import { CobaltInk, movingWater, sprayStretch } from './cobalt-ink'
 import { cobaltWater, wetSteps, type WaterLevels, type WaterPass } from './cobalt-water'
 import { emit } from './events'
+import { hasJapanese } from './japanese-type'
 import { displayValue } from './parameter-help'
 import { requiredElements } from './required-element'
 import { VisibleMeter } from './visible-meter'
@@ -229,6 +230,8 @@ export class CurtainSection extends LitElement {
     const lift = near(s.toeLift), reach = near(s.toeReach), thrown = strength(s.spray, 20) * landing
     const mist = strength(s.mist, 15) * near(limit(.2 + 1.05 * s.plumeDensity), .05) * landing
     const { plumeHeight, plumeSpread, ...curtain } = levels
+    // The line is cobalt on the white splash, and white where there is none.
+    this.toggleAttribute('dark', mist < .4)
     this.pour('pool', face, levels, wet, 'still')
     if (carried) this.pour('sheet', face, levels, wet, JSON.stringify([curtain, wet]))
     if (mist) this.pour('plume', face, levels, wet, `${plumeHeight} ${plumeSpread}`)
@@ -302,6 +305,9 @@ export class CurtainSection extends LitElement {
     if (!s || !face) return
     return html`<canvas id="art" role="img" aria-label="Section through the falls: crest, sheet, plume and return spray"></canvas>
       <canvas id="spray" aria-hidden="true"></canvas>
+      ${hasJapanese() ? html`<span lang="ja" aria-hidden="true" style=${face.compact
+        ? `top:${face.base + 14}px;right:34px;font-size:34px`
+        : `top:${face.base - 47}px;right:44px;font-size:${face.lerp(20, 39)}px`}>滝を、浴びろ。</span>` : ''}
       ${names.map((key) => {
         const [name, min, max] = controls[key], [x, y] = gripAt(key, s, face), { turn, help } = grips[key]
         return html`<div class="grip" role="slider" tabindex="0" data-grip=${key} ?data-compact=${face.compact}

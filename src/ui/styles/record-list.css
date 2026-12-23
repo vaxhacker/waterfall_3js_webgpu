@@ -1,0 +1,79 @@
+/* White paper in a sunken frame. */
+:host {
+  display: block;
+  min-width: 0;
+  color: #14151c;
+  background: #fff;
+  box-shadow: var(--desk-motion, none);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #8a8c95 #cfcfcf;
+  container-type: inline-size;
+}
+ul {
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  outline: none;
+}
+li {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto auto;
+  gap: 7px;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 7px 0 4px;
+  border-radius: 2px;
+  font-size: 13px;
+  cursor: pointer;
+}
+i {
+  display: block;
+  font-style: normal;
+}
+span {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+small {
+  min-width: 6.5ch;
+  color: #464853;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+li[data-dim] span {
+  color: #3d3f49;
+  font-weight: 400;
+}
+li:hover {
+  background: #e4e9fb;
+}
+li[aria-selected='true'],
+li[aria-selected='true'] :is(span, small) {
+  color: #fff;
+}
+li[aria-selected='true'] {
+  background: linear-gradient(#5b6cae, #3f4f90);
+  box-shadow: inset 0 1px #ffffff52;
+}
+ul:focus-visible li[aria-selected='true'] {
+  background: linear-gradient(#2a45c8, #10218c);
+  outline: 1px dotted #fff;
+  outline-offset: -3px;
+}
+@media (pointer: coarse) {
+  li {
+    min-height: 40px;
+  }
+}
+@media (forced-colors: active) {
+  li[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

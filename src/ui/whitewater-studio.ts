@@ -3,7 +3,6 @@ import { repeat } from 'lit/directives/repeat.js'
 import type { DesignTransit } from '../sim/designer-flow'
 import { controls, type Parameter } from '../sim/settings'
 import { curtainRecipes } from '../sim/whitewater'
-import { hasJapanese } from './japanese-type'
 import { cobaltFace, mix, type CobaltFace } from './cobalt-face'
 import { SettingsPanel, type Field } from './fields'
 import styles from './styles/whitewater-studio.css'
@@ -130,15 +129,13 @@ export class WhitewaterStudio extends SettingsPanel {
     return html`<div class="face" ?data-compact=${compact} style=${`width:${W}px;height:${height}px`}>
       <curtain-section .wide=${W} .settings=${this.settings} .live=${this.live} .running=${this.running}
         .readTime=${this.readTime} .readTransit=${this.readTransit}></curtain-section>
-      ${hasJapanese() ? html`${compact ? '' : html`<span class="kana" lang="ja" aria-hidden="true" style=${box(lerp(66, 101), lerp(214, 252))}>ホワイトウォーター</span>`}
-        <span class="tagline" lang="ja" aria-hidden="true" style=${`top:${lerp(306, 396)}px`}>滝を、${compact ? html`<br>` : ''}浴びろ。</span>` : ''}
       <div class="flag" style=${box(flag, lerp(13, 21), W - flag - lerp(16, 23), Math.round(lerp(44, 45)))}>
         <div class="plate" aria-hidden="true"><i>PRESET</i><svg viewBox="0 0 32 22"><path d="M10 8l6 6 6-6"/></svg></div>
         <preset-picker instant compact subject="Whitewater" .recipes=${curtainRecipes} .settings=${this.settings}
           hint="Sets the falling sheet, the impact and its spray. Pool foam stays as it is."></preset-picker>
       </div>
       ${this.bank('sheet', face)}${this.bank('impact', face)}
-      <maker-mark .japanese=${hasJapanese() ? '株式会社ウォーターフォール' : undefined} byline=${ownedByline}></maker-mark>
+      <maker-mark byline=${ownedByline}></maker-mark>
     </div>`
   }
 }

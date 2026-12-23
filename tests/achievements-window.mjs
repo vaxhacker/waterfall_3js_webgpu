@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict'
+
+/** Achievements in the app: what counts, and the window that shows it.
+ * tests/achievements-device.mjs covers what is inside. */
+export async function checkAchievementsWindow(page) {
+  const app = page.locator('cascade-lab')
+  const w = page.locator('studio-window#achievements')
+  const unlocked = (id) => app.evaluate((el, key) => key in el.achievements.progress.saved.unlocked, id)
+  const scene = () => app.evaluate((el) => JSON.stringify([el.lab.index, el.lab.settings]))
+  await page.waitForFunction(() => document.querySelector('cascade-lab').lab.ready)
+  await app.evaluate((el) => el.achievements.progress.startOver())
+
+  // A splash by hand counts. One that the scene makes does not.
+  await app.evaluate((el) => el.testSplash())
+  assert.equal(await unlocked('first-splash'), false)
+  await page.keyboard.press('3')
+  const box = await app.locator('canvas').first().boundingBox()
+  await page.mouse.click(box.x + box.width * 0.48, box.y + box.height * 0.55)
+  assert.equal(await unlocked('first-splash'), true)
+
+  // A picture counts once it is saved.
+  assert.equal(await unlocked('picture'), false)
+  const [download] = await Promise.all([page.waitForEvent('download'), app.evaluate((el) => el.lab.snapshot())])
+  assert.match(download.suggestedFilename(), /\.png$/)
+  assert.equal(await unlocked('picture'), true)
+
+  // Credit the fractions after dosing via the same edits as Liquid Love.
+  // Restore the original controls for the next window test.
+  const mix = await app.evaluate(el => {
+    const [liquidB, liquidC, liquidD] = ['Water', 'Honey', 'Oil', 'Maple syrup'].filter(name => name !== el.lab.settings.liquid)
+    const patch = { liquidB, liquidC, liquidD, mixBias: 0, liquidMix: 66.7, mixDoseC: 100, mixDoseD: 133.3 }
+    const original = Object.fromEntries(Object.keys(patch).map(key => [key, el.lab.settings[key]]))
+    for (const [key, value] of Object.entries(patch)) el.change({ detail: { [key]: value } })
+    return original
+  })
+  await page.waitForFunction(() => 'ten-parts' in document.querySelector('cascade-lab').achievements.progress.saved.unlocked)
+  await app.evaluate((el, detail) => el.change({ detail }), mix)
+
+  const before = await scene()
+  await app.evaluate((el) => el.openInstrument('achievements'))
+  await w.getByRole('option', { name: /^Ten Parts, unlocked/ }).click()
+  await w.locator('achievement-card[data-id="ten-parts"] blockquote').waitFor()
+  const row = w.getByRole('option', { name: /^Getting Your Feet Wet, unlocked/ })
+  await row.click()
+  await w.locator('achievement-card[data-id="first-splash"] blockquote').waitFor()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await scene(), before, 'reading achievements never changes the scene')
+
+  await w.getByRole('button', { name: 'Close ACHIEV~1.EXE' }).click()
+  await w.waitFor({ state: 'detached' })
+  await page.keyboard.press('1')
+}

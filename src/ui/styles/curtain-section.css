@@ -12,6 +12,23 @@ canvas {
   height: 100%;
   pointer-events: none;
 }
+/* "Bathe in the waterfall", like the last frame of a commercial. */
+span {
+  position: absolute;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: "Hiragino Kaku Gothic StdN", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  font-weight: 900;
+  font-feature-settings: "palt";
+  line-height: 1.15;
+  letter-spacing: -.01em;
+  color: #0a2fb8;
+  text-shadow: 0 0 2px #fff, 0 0 5px #fff, 0 0 12px #fff, 0 0 22px #fff;
+}
+:host([dark]) span {
+  color: #fff;
+  text-shadow: 0 2px 0 #06164c, 0 0 3px #06164c, 0 0 14px #0a2fa8;
+}
 .grip {
   position: absolute;
   width: 46px;
