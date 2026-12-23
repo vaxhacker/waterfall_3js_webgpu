@@ -245,7 +245,7 @@ export const appNotes = {
   ditto: note(['system', 'notes', 'scene'],
     'Write a note for the current scene and keep it in this browser.',
     'The company stationery still bears a faint ring from a coffee mug.'),
-  lisp: note(['system', 'command line', 'programming'],
+  lisp: note(['system', 'terminal', 'programming'],
     'Type a line of Lisp to change settings, load scenes and write your own commands.',
     'The gatehouse terminal has answered in parentheses since before the bridge.'),
   interface: note(['system', 'theme', 'desktop'],
