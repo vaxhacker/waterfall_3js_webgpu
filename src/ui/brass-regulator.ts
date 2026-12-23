@@ -1,4 +1,4 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { controls, defaults, type Parameter } from '../sim/settings'
 import { emit } from './events'
 import './precise-value'
@@ -81,7 +81,7 @@ export class BrassRegulator extends LitElement {
         <svg aria-hidden="true" viewBox="0 0 108 80">${regulatorArt(this.form, (this.value - min) / (max - min), this.hue, this.value)}</svg>
         <span>${this.label}</span>
       </button>`}
-      <div class="value" data-setting=${this.bare ? this.param : ''} @pointerdown=${this.figure} @pointermove=${drag.move} @pointerup=${drag.end}
+      <div class="value" data-setting=${this.bare ? this.param : nothing} @pointerdown=${this.figure} @pointermove=${drag.move} @pointerup=${drag.end}
         @pointercancel=${drag.cancel} @keydown=${drag.escape} @focusin=${() => { if (!this.active) emit(this, 'pick-setting', this.param) }}>
         ${this.bare ? html`<b>${this.label}</b>` : ''}
         <precise-value .param=${this.param} .value=${this.value} .text=${text} .label=${name}></precise-value>

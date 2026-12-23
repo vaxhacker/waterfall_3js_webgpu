@@ -509,7 +509,7 @@ try {
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
-      for (const routes of fields('parameter-routes')) {
+      for (const routes of fields('parameter-routes, socket-row')) {
         const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
         if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
           mapped.add(routes.param)
@@ -534,7 +534,8 @@ try {
         // A console value can be a whole gauge. Check the native control
         // reached by search, including the selected item of a named group.
         const part = picker.querySelector(':scope > drag-value') ?? picker
-        const entry = part.shadowRoot?.querySelector('[data-entry]') ?? picker
+        const exact = picker.querySelector(':scope > precise-value')
+        const entry = part.shadowRoot?.querySelector('[data-entry]') ?? exact?.shadowRoot?.querySelector('input,button') ?? picker
         const group = entry.closest('[role="group"]')
         const namedChoice = group?.ariaLabel && entry.matches('button[aria-pressed="true"]') && entry.textContent.trim()
         if (!(entry.ariaLabel || namedChoice) || (entry.matches('button') && !hints.description(entry)))
@@ -794,9 +795,16 @@ try {
       }
       if (app === 'dryft') {
         const device = view.shadowRoot.querySelector('dryft-studio')
-        for (const { id, keys } of window.model.moteLayers) {
-          const field = id === 'fireAsh' ? 'fireAsh' : keys[0]
-          if (!await device.reveal(field)) issues.push('DRYFT jump to ' + field)
+        const amounts = new Set(window.model.moteLayers.map(layer => layer.amount))
+        for (const field of window.model.instruments.dryft.keys) {
+          if (!await device.reveal(field)) { issues.push('DRYFT jump to ' + field); continue }
+          // The tube opens its layer. Focus its exact value to bring up the sockets.
+          if (amounts.has(field)) {
+            const gauge = device.shadowRoot.querySelector('brass-regulator[bare]')
+            const value = gauge.shadowRoot.querySelector('precise-value')
+            value.shadowRoot.querySelector('button').focus()
+            await device.updateComplete
+          }
           await collect(device.shadowRoot)
         }
       }
