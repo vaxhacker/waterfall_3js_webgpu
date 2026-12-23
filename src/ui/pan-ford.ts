@@ -1,7 +1,8 @@
 import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { figureOf } from '../sim/pan-ford-score'
 import { panFordPresets, tails } from '../sim/pan-ford-design'
-import type { MeterReader } from '../sim/mixer'
+import type { PanFordReading } from '../sim/pan-ford'
+import { busAudible, type MeterReader } from '../sim/mixer'
 import type { PictureCamera } from '../sim/scene-crop'
 import { controls, defaults, type Parameter, type Settings } from '../sim/settings'
 import { tourDuration, tours } from '../sim/tours'
@@ -31,7 +32,7 @@ import styles from './styles/pan-ford.css'
 // A preset describes a sound, not how loud it sits in this scene. Only a
 // silent instrument is raised, so the first choice can be heard. A new scene
 // already holds the first preset's values: do not call that chosen while silent.
-const audible = 36
+const audible = 80
 const recipes = panFordPresets.map(({ patch, ...preset }) => ({
   ...preset, patch,
   matches: (s: Settings) => s.audioPanFord > 0 && matchesRecipe(s, patch),
@@ -77,6 +78,8 @@ export class PanFordStudio extends InstrumentPanel {
     this.mapping = false
     this.addEventListener('keydown', this.keys)
     this.addEventListener('pick-setting', event => this.pick((event as CustomEvent<Parameter>).detail))
+    this.addEventListener('switch-voice', this.power)
+    this.addEventListener('tune', this.hearRoot)
     this.addEventListener('use-setting', event => this.use((event as CustomEvent<Parameter>).detail))
   }
   private get stored() { return this.base ?? this.settings }
@@ -153,11 +156,41 @@ export class PanFordStudio extends InstrumentPanel {
     emit(this, 'recipe-applied', recipe.name)
     this.sample()
   }
-  /** The first note may be half a minute away. Let the listener hear the choice. */
-  private readonly sample = () => {
-    window.setTimeout(() => {
-      if (this.isConnected && !this.status) this.playNote(0, 1)
-    }, 120)
+  /** Hear a preset from its first note. */
+  private readonly sample = () => emit(this, 'begin-voice', undefined)
+  /** The one switch. It clears whatever keeps the bass from being heard and
+   * plays the first note. From silence it also turns the other sounds off,
+   * so the water does not cover it. */
+  private readonly power = () => {
+    const { stored: s } = this
+    if (!this.status) {
+      this.tune({ audioPanFord: 0, audioMixPanFordSolo: 0 })
+      emit(this, 'clear-tail', undefined)
+      return
+    }
+    this.tune({
+      audioPanFord: s.audioPanFord || audible,
+      audioMixPanFordMute: 0,
+      ...(s.audioPanFord && busAudible(s, 'PanFord') ? {} : { audioMixPanFordSolo: 1 }),
+      ...(s.audioMixPanFordDry > -60 ? {} : { audioMixPanFordDry: 0 }),
+      ...(s.audioLevel ? {} : { audioLevel: defaults.audioLevel }),
+      ...(Math.max(s.audioTapeASolo, s.audioTapeBSolo) >= .5 ? { audioTapeASolo: 0, audioTapeBSolo: 0 } : {}),
+    })
+    emit(this, 'wake-voice', 'PanFord')
+  }
+  private waiting = 0
+  /** A sounding note follows Root by itself. In a gap, play one that does. */
+  private readonly hearRoot = (event: Event) => {
+    if ((event as CustomEvent<Partial<Settings>>).detail.audioPanFordRoot === undefined || this.waiting) return
+    // The new pitch reaches the voice with the next picture.
+    this.waiting = window.setTimeout(() => {
+      this.waiting = 0
+      if (this.isConnected && !this.status && !(this.readVoice?.() as PanFordReading | undefined)?.sounding) this.playNote(0, .9)
+    }, 40)
+  }
+  private readonly playback = () => {
+    if (!this.playing && this.settings.audioPanFord > 0) emit(this, 'wake-voice', 'PanFord')
+    else emit(this, 'toggle-playback', undefined)
   }
 
   private cell(cell: Cell, place: number) {
@@ -207,7 +240,7 @@ export class PanFordStudio extends InstrumentPanel {
   private trigger() {
     const note = reading('audioPanFordRoot', this.settings).replace(/\d+$/, '')
     return html`<button type="button" class="trigger" ?disabled=${!!this.status} aria-label=${`Play a low ${note}`}
-      data-tip="Pluck the string now. The phrase carries on." @click=${() => this.playNote(0, 1)}>${pulse}<span>Low ${note}</span></button>`
+      data-tip="Play one note now. The phrase carries on." @click=${() => this.playNote(0, 1)}>${pulse}<span>Low ${note}</span></button>`
   }
 
   private closed() {
@@ -306,7 +339,7 @@ export class PanFordStudio extends InstrumentPanel {
         ${opener('Mixer', 'Level and sends', icon('sliders', 22))}
       </header>
       <div class="rim"><phrase-glass .settings=${s} .base=${this.stored} .running=${!!this.running} .playing=${this.playing} .readVoice=${this.readVoice}
-        .watchVideo=${this.watchVideo} .camera=${this.camera} .status=${status} .picked=${this.picked} .only=${views[this.view]![1]}
+        .watchVideo=${this.watchVideo} .camera=${this.camera} .status=${status} .picked=${this.picked} .only=${views[this.view]![1]} ?alone=${s.audioMixPanFordSolo >= .5} @switch-playback=${this.playback}
         @open-water=${this.home}></phrase-glass></div>
       <section class="strip" aria-label=${strip ?? 'Controls'} ?data-open=${!!strip}>
         ${!strip ? this.closed() : isGroup(strip) ? this.opened(strip) : strip === 'Mixer' ? this.mixer() : strip === 'Presets' ? this.presets() : this.lineViews()}

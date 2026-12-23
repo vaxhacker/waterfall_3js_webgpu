@@ -73,12 +73,46 @@ b { font-size: 23px; font-weight: 500; }
 .left { color: #a3ffe4; }
 .next dd, .left dd { min-width: 4.1em; color: #f0fff9; text-align: end; }
 .next dd { min-width: 4.7em; }
-p[role='status'] { position: absolute; left: 50%; bottom: 74px; translate: -50%; margin: 0; padding: 5px 12px; border-radius: 5px; background: #010b12a8; color: #cfe6e4; font: 500 14px/1.2 var(--face, Inter, Arial, sans-serif); white-space: nowrap; pointer-events: none; }
-p[role='status']:empty { display: none; }
+.off { position: absolute; left: 50%; bottom: 74px; translate: -50%; display: grid; justify-items: center; gap: 10px; }
+.power {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 28px 0 22px;
+  border: 0;
+  border-radius: 30px;
+  background: linear-gradient(#ffb372, #fa9351 53%, #ee7c3c);
+  box-shadow: inset 0 1px #ffe6ba, inset 0 -3px #be582d, 0 3px 14px 2px #00080cb0;
+  color: #2e211e;
+  font: 750 20px/1 var(--face, Inter, Arial, sans-serif);
+  cursor: pointer;
+}
+.power:hover { filter: brightness(1.1); }
+.power:active { background: #ffd19b; }
+.on { position: absolute; left: 27px; top: 72px; display: flex; gap: 8px; }
+.on button {
+  height: 32px;
+  padding: 0 13px;
+  border: 1px solid #a3f2e46e;
+  border-radius: 16px;
+  background: #010b1299;
+  color: #cfe6e4;
+  font: 600 13px/1 var(--face, Inter, Arial, sans-serif);
+  cursor: pointer;
+}
+.on button[aria-pressed='true'] { border-color: #a3ffe4; color: #a3ffe4; }
+.on button::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #3c6261; }
+.on button[aria-pressed='true']::before { background: #a3ffe4; box-shadow: 0 0 6px #53f1ca; }
+.on button:hover { background: #12333a; }
+:is(.power, .on button):focus-visible { outline: 2px solid var(--focus, #ffcc76); outline-offset: 2px; }
+p[role='status'] { margin: 0; padding: 5px 12px; border-radius: 5px; background: #010b12a8; color: #cfe6e4; font: 500 14px/1.2 var(--face, Inter, Arial, sans-serif); white-space: nowrap; }
 #tag { position: absolute; left: 0; top: 0; padding: 4px 8px; border-radius: 5px; background: #010b12b8; font-size: 16px; white-space: pre; pointer-events: none; }
 @container (width < 640px) {
   .run { left: 8px; top: 12px; width: 44px; height: 44px; border-color: #0000; }
   .run svg { width: 25px; height: 25px; }
+  .on { left: 12px; top: 64px; }
+  .on button { height: 44px; border-radius: 22px; }
   dl { inset: 17px 19px auto 59px; height: auto; align-items: start; justify-content: space-between; font-size: 17px; }
   dl > div { flex-direction: column; gap: 9px; margin: 0; }
   .bar { position: relative; }

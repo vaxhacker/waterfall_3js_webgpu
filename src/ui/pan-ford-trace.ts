@@ -1,6 +1,5 @@
 import type { PanFordDesign } from '../sim/pan-ford-design'
-import { fordPhrase, touchOf } from '../sim/pan-ford-score'
-import { takeSeconds } from '../sim/pan-ford-takes'
+import { fordFade, fordPhrase, touchOf } from '../sim/pan-ford-score'
 
 export const traceNames = ['deep', 'reed', 'tail'] as const
 export type TraceName = (typeof traceNames)[number]
@@ -24,7 +23,7 @@ export function phraseCurves(s: PanFordDesign, seconds: number, { count = 720, c
   const { steps, notes } = fordPhrase(s)
   const curves: Curves = { deep: new Float32Array(count + 1), reed: new Float32Array(count + 1), tail: new Float32Array(count + 1) }
   const depth = .32 + .88 * s.audioPanFordDepth / 100
-  const reeds = (.16 + .95 * s.audioPanFordHarmonics / 100) * .9
+  const reeds = (.02 + 1.24 * s.audioPanFordHarmonics / 100) * .9
   const mix = Math.min(1.15, .3 + s.audioPanFordSpace / 130), reach = s.audioPanFordTailDecay / seconds
   const spring = s.audioPanFordTail >= .5, drift = s.audioPanFordDrift / 100, hum = s.audioPanFordHum / 100
   const every = s.audioPanFordSync >= .5 ? s.audioPanFordBeats * 4 / steps : s.audioPanFordTime / seconds
@@ -33,8 +32,8 @@ export function phraseCurves(s: PanFordDesign, seconds: number, { count = 720, c
     const at = note.step / steps, next = notes[(i + 1) % notes.length]!
     const gap = ((next.step - note.step + steps - 1) % steps + 1) / steps
     const wave = clamp(gap * 1.1, .085, .24)
-    const { velocity, echo } = touchOf(s, notes, i, cycle), size = velocity * (note.stroke === 'full' ? 1 : .55)
-    const ring = .03 + takeSeconds[note.stroke] * s.audioPanFordLength / 100 / seconds
+    const { velocity, echo } = touchOf(s, notes, i, cycle), size = velocity
+    const ring = .03 + 1.4 * fordFade(s, note.length).fade / seconds
     const lead = wave * (.36 - .18 * s.audioPanFordTouch / 100), space = echo || wet ? mix : 0
     for (let j = 0; j <= count; j++) {
       const d = (j / count - at + 1) % 1, before = 1 - d

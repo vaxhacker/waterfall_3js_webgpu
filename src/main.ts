@@ -10,6 +10,7 @@ import { positionShot } from './sim/tour-scrub'
 import { Crossfader, type Side } from './sim/crossfader'
 import './ui/crossfader'
 import './ui/studio-glass'
+import type { VoiceId } from './sim/voice'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
 import { framingKeys } from './sim/framing'
 import './ui/action'
@@ -1681,6 +1682,13 @@ export class CascadeLab extends LitElement {
       this.hint('Audio is unavailable in this browser.')
     }
   }
+  /** An instrument's own switch. It may turn the sound on, unlike its settings. */
+  private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
+    const { audio, sim } = this.lab
+    if (sim.paused) this.pause()
+    if (audio.state !== 'running') await this.sound()
+    audio.beginVoice(detail)
+  }
   private key = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
     const path = e.composedPath()
@@ -2451,7 +2459,7 @@ export class CascadeLab extends LitElement {
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       .audioState=${lab.audio.state} .paused=${sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo} .rig=${lab.camera}
-                      @toggle-playback=${this.pause} @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
+                      @toggle-playback=${this.pause} @wake-voice=${this.wakeVoice} @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
                       .reader=${lab.audio.enabled && !cover ? lab.audio.meterLevels : undefined}
                       .sampleRate=${lab.audio.sampleRate}
                       .settings=${lab.crossfader ? editFrame() : live}
@@ -2493,7 +2501,7 @@ export class CascadeLab extends LitElement {
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'panford' ? lab.camera : undefined}
-                      @toggle-playback=${this.pause} @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
+                      @toggle-playback=${this.pause} @wake-voice=${this.wakeVoice} @play-tour=${(e: CustomEvent<Tour>) => this.playTour(e.detail)}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip}

@@ -1,10 +1,8 @@
 // Keep MP3s out of the startup bundle and out of the field recording's
 // data map. Even offline only the requested recording is unwrapped and decoded.
-export async function readRecording(
-  folder: string, file: string, signal: AbortSignal, decoder: BaseAudioContext, type: 'mp3' | 'flac' = 'mp3',
-) {
+async function decode(folder: string, file: string, signal: AbortSignal, decoder: OfflineAudioContext) {
   const data = document.getElementById(`${folder}-${file}`)?.textContent
-  const url = data ? `data:audio/${type === 'mp3' ? 'mpeg' : type};base64,${data}` : `audio/${folder}/${file}.${type}`
+  const url = data ? `data:audio/mpeg;base64,${data}` : `audio/${folder}/${file}.mp3`
   const response = await fetch(url, { signal })
   if (!response.ok) throw Error(`Missing ${folder} recording ${file}`)
   const bytes = await response.arrayBuffer()
@@ -33,7 +31,7 @@ export function recordingShelf(folder: string, archive: readonly { file: string 
       if (!file) throw RangeError(`Unknown ${folder} recording ${index}`)
       decoder ??= new OfflineAudioContext(1, 1, rate)
       const reader = new AbortController()
-      const ready = readRecording(folder, file, reader.signal, decoder)
+      const ready = decode(folder, file, reader.signal, decoder)
         .then(decoded => {
           reader.signal.throwIfAborted()
           resident.set(index, decoded)

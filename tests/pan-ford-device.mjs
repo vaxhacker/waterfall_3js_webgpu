@@ -29,14 +29,14 @@ export async function checkPanFord(page) {
       el.settings = { ...s, routes: { ...s.routes, [key]: (s.routes[key] ?? 0) ^ bit } }
     })
     el.addEventListener('pin-setting', ({ detail }) => { el.pins = [...el.pins, detail] })
-    for (const name of ['instrument-note', 'clear-tail', 'toggle-playback', 'open-mixer', 'play-tour', 'recipe-applied', 'map-lfo', 'route-amount']) {
+    for (const name of ['instrument-note', 'begin-voice', 'wake-voice', 'clear-tail', 'toggle-playback', 'open-mixer', 'play-tour', 'recipe-applied', 'map-lfo', 'route-amount']) {
       el.addEventListener(name, ({ detail }) => el.heard.push([name, detail?.name ?? detail ?? null]))
     }
     const wave = hz => Float32Array.from({ length: 8192 }, (_, i) => 0.3 * Math.sin(2 * Math.PI * hz * i / 48000))
     const traces = { deep: wave(37), reed: wave(110), tail: wave(37) }
     // Time moves only while the voice is read, like a real audio clock.
     el.readVoice = () => (el.reads++, el.off ? undefined
-      : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[3, 0]], sent: 0, traces, note: 0 })
+      : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[123.5, Math.floor(el.reads / 40) * 2]], sounding: !el.gap, sent: 0, traces, note: 0 })
     document.body.append(el)
   })
   const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), strip = host.locator('.strip')
@@ -78,6 +78,22 @@ export async function checkPanFord(page) {
     await glass.getByRole('status').getByText('Audio off or paused').waitFor()
     assert.equal(await host.evaluate(el => el.changes.length), 0)
     const pluck = host.locator('.trigger')
+    // From silence the one switch raises the level, turns the water off and
+    // asks for sound. A second press puts both back.
+    await host.evaluate(el => { el.settings = { ...el.settings, audioPanFord: 0 } })
+    await glass.getByRole('button', { name: 'Turn on' }).click()
+    assert.ok(await read('audioPanFord') > 0 && await read('audioMixPanFordSolo') === 1)
+    assert.deepEqual(await heard('wake-voice'), ['PanFord'])
+    await host.evaluate(el => { el.running = true })
+    await glass.getByRole('button', { name: 'Water', exact: true }).click()
+    assert.equal(await read('audioMixPanFordSolo'), 0)
+    await glass.getByRole('button', { name: 'On', exact: true }).click()
+    assert.equal(await read('audioPanFord'), 0)
+    // A scene that already has the bass keeps its water.
+    await host.evaluate(el => { el.running = false; el.settings = { ...el.settings, audioPanFord: 40 } })
+    await glass.getByRole('button', { name: 'Turn on' }).click()
+    assert.deepEqual([await read('audioPanFord'), await read('audioMixPanFordSolo')], [40, 0])
+    await host.evaluate(el => { el.changes.length = el.heard.length = 0 })
     assert.ok(await pluck.isDisabled())
     assert.equal(await field('bar'), '––')
     await page.waitForTimeout(150)
@@ -94,7 +110,7 @@ export async function checkPanFord(page) {
     const presets = host.locator('preset-strip')
     await presets.getByRole('button', { name: 'Slow ford preset' }).click()
     assert.ok(await read('audioPanFord') > 0, 'the values a new scene starts with can be chosen')
-    await page.waitForFunction(() => document.querySelector('#pan-ford-test').heard.some(([n]) => n === 'instrument-note'))
+    await page.waitForFunction(() => document.querySelector('#pan-ford-test').heard.some(([n]) => n === 'begin-voice'))
     assert.equal(await shown(), 'Presets', 'the prints stay for another try')
     assert.equal(await presets.locator('[aria-pressed=true]').count(), 1)
     await host.evaluate(el => { el.settings = { ...el.settings, audioPanFord: 12 } })
@@ -118,14 +134,21 @@ export async function checkPanFord(page) {
     // The hand key plays the root, and is named for it.
     await page.waitForTimeout(200)
     await host.evaluate(el => { el.heard.length = 0 })
-    assert.equal(await pluck.getAttribute('aria-label'), 'Play a low D')
+    assert.equal(await pluck.getAttribute('aria-label'), 'Play a low B')
     await pluck.click()
     assert.deepEqual(await heard('instrument-note'), [{ note: 0, velocity: 1 }])
+
+    // Root is heard at once: a sounding note bends, a gap gets a note.
+    for (const [gap, notes] of [[false, 0], [true, 1]]) {
+      await host.evaluate((el, gap) => { el.gap = gap; el.tune({ audioPanFordRoot: gap ? 2 : 3 }) }, gap)
+      await page.waitForTimeout(120)
+      assert.equal((await heard('instrument-note')).length, notes)
+    }
 
     // Live readings come from the voice.
     assert.equal(await field('bar'), '04')
     assert.equal(await field('bars'), '12')
-    assert.match(await field('note'), /^D1 +36\.7 Hz$/)
+    assert.match(await field('note'), /^B2 +123\.5 Hz$/)
     const moving = await picture()
     await page.waitForTimeout(250)
     assert.notEqual(await picture(), moving)
@@ -158,10 +181,11 @@ export async function checkPanFord(page) {
 
     // Choices step or press in place.
     await button('Generator').click()
-    await button('Next Figure').click()
-    assert.deepEqual(await last(), { audioPanFordInterval: 1 })
+    const figure = await read('audioPanFordInterval')
     await button('Previous Figure').click()
-    assert.deepEqual(await last(), { audioPanFordInterval: 0 })
+    assert.equal(await read('audioPanFordInterval'), figure - 1)
+    await button('Next Figure').click()
+    assert.equal(await read('audioPanFordInterval'), figure)
     await button('Generator').click()
     assert.equal(await shown(), 'Home', 'the same heading goes back')
     await button('24').click()
@@ -204,8 +228,8 @@ export async function checkPanFord(page) {
 
     // The handles on the glass move the first note, its depth and the tail.
     const entry = await read('audioPanFordEntry'), depth = await read('audioPanFordDepth'), decay = await read('audioPanFordTailDecay')
-    await drag(glass.locator('#anchor'), -90, -30)
-    assert.ok(await read('audioPanFordEntry') < entry && await read('audioPanFordDepth') !== depth)
+    await drag(glass.locator('#anchor'), 90, -30)
+    assert.ok(await read('audioPanFordEntry') > entry && await read('audioPanFordDepth') !== depth)
     await drag(glass.locator('#tail'), 60, 0)
     assert.ok(await read('audioPanFordTailDecay') > decay)
     await page.keyboard.press('Escape')

@@ -28,6 +28,9 @@ export interface InstrumentVoice {
   schedule?(settings: AudioDesign, now: number, horizon: number): void
   /** Optional direct performance, while playing. */
   play?(note: number, velocity: number): void
+  /** The listener has just switched it on. Start from the first note, now.
+   * False while it is silent or leaving. */
+  begin?(): boolean
   read?(): VoiceReading | undefined
   /** The scene has begun to leave, or stays after all. A leaving voice may
    * start nothing new and keep its last settings while it fades. */

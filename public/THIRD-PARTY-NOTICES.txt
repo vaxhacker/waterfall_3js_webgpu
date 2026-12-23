@@ -311,16 +311,3 @@ Recordings and source texts are in the public domain in the United States.
 Rights outside the US can vary. See the source catalog and cut sheet.
 https://librivox.org/pages/public-domain/
 https://github.com/vaxhacker/waterfall_3js_webgpu/blob/main/docs/audio/SCRIPTURE.md
-
-PAN•FORD · Bass recordings
-Karoryfer Samples, Black And Blue Basses. Finger-played low strings of a
-black five-string hollowbody bass, folder Samples/darkblack.
-CC0 1.0 Universal. The library's author has waived copyright worldwide.
-https://shop.karoryfer.com/pages/free-black-and-blue-basses
-https://github.com/sfzinstruments/karoryfer.black-and-blue-basses
-https://creativecommons.org/publicdomain/zero/1.0/
-The 28 files in audio/pan-ford come from takes of the notes the library
-calls b1, d2, e2, g2 and a2 at commit 6e7d674cdb41be7a54dbccb15472401ad01099b9.
-Each was shortened, softened above 390 Hz, given weight below 56 Hz and a
-little warmth, faded at its end and encoded as 16-bit FLAC.
-src/sim/pan-ford-takes.json names the original of every file.

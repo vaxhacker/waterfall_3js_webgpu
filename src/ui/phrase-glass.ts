@@ -2,7 +2,6 @@ import { html, LitElement, nothing } from 'lit'
 import { pitchName } from '../sim/note'
 import type { PanFordReading } from '../sim/pan-ford'
 import { fordPhrase } from '../sim/pan-ford-score'
-import { lowestHz } from '../sim/pan-ford-takes'
 import { fallsCrop, type PictureCamera } from '../sim/scene-crop'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { settingScale } from '../sim/value-scale'
@@ -39,7 +38,7 @@ export class PhraseGlass extends LitElement {
   static override properties = {
     settings: { attribute: false }, base: { attribute: false }, running: { type: Boolean }, playing: { type: Boolean },
     readVoice: { attribute: false }, watchVideo: { attribute: false }, camera: { attribute: false },
-    status: {}, picked: {}, only: {},
+    status: {}, picked: {}, only: {}, alone: { type: Boolean },
   }
   /** Live values draw the picture. A drag starts from the stored ones. */
   declare settings: Settings
@@ -49,7 +48,10 @@ export class PhraseGlass extends LitElement {
   declare readVoice?: () => PanFordReading | undefined
   declare watchVideo?: VideoFeed | undefined
   declare camera?: PictureCamera | undefined
+  /** Why the bass cannot be heard, or nothing while it plays. */
   declare status: string
+  /** Every other sound is off. */
+  declare alone: boolean
   declare picked?: Parameter | undefined
   /** One line on its own, or the water without any. */
   declare only?: TraceName | 'water' | undefined
@@ -69,7 +71,7 @@ export class PhraseGlass extends LitElement {
   constructor() {
     super()
     this.status = ''
-    this.running = this.playing = false
+    this.running = this.playing = this.alone = false
     new VisibleMeter(this, 40, () => this.running, () => {
       const now = performance.now()
       if (this.reduced.matches && now - this.paintedAt < 500) return
@@ -350,7 +352,7 @@ export class PhraseGlass extends LitElement {
     const beat = phase === undefined ? -1 : Math.floor(phase * bars * 4) % 4
     for (const [i, lamp] of this.renderRoot.querySelectorAll('.beats i').entries()) lamp.toggleAttribute('data-lit', i === beat)
     const latest = live?.points?.[0]
-    const hz = latest && lowestHz * 2 ** (latest[0] / 12)
+    const hz = latest?.[0]
     this.put('note', hz ? `${pitchName(hz)}  ${hz.toFixed(1)} Hz` : '')
     let wait: number | undefined
     if (phase !== undefined && notes.length) {
@@ -382,7 +384,7 @@ export class PhraseGlass extends LitElement {
         @pointerdown=${this.water} @pointermove=${this.gesture.move} @pointerup=${this.gesture.end} @pointercancel=${this.gesture.cancel}></canvas>
       <div class="lens"></div>
       <button type="button" class="run" aria-label=${playing ? 'Pause the scene' : 'Resume the scene'}
-        data-tip="Hold the water and the phrase where they are." @click=${() => emit(this, 'toggle-playback', undefined)}>
+        data-tip="Hold the water and the phrase where they are." @click=${() => emit(this, 'switch-playback', undefined)}>
         <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill=${playing ? 'none' : 'currentColor'} stroke="currentColor"
           stroke-width=${playing ? 3.3 : 1.8} stroke-linecap="round" stroke-linejoin="round"><path d=${playing ? 'M8 7v10m8-10v10' : iconPath('play')} /></svg></button>
       <dl>
@@ -392,7 +394,12 @@ export class PhraseGlass extends LitElement {
         <div class="next"><dt>Next note</dt><dd id="next"></dd></div>
         <div class="left"><dt>Tail</dt><dd id="left"></dd></div>
       </dl>
-      <p role="status">${this.status}</p>
+      ${this.status ? html`<div class="off"><button type="button" class="power" @click=${() => emit(this, 'switch-voice', undefined)}>
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 3v8m5.5-5a8 8 0 1 1-11 0"/></svg>Turn on</button>
+        <p role="status">${this.status}</p></div>`
+        : html`<div class="on"><button type="button" aria-pressed="true" data-tip="Turn PAN•FORD off." @click=${() => emit(this, 'switch-voice', undefined)}>On</button>
+          <button type="button" aria-pressed=${!this.alone} data-tip=${this.alone ? 'Bring back the water and every other sound.' : 'Hear PAN•FORD by itself.'}
+            @click=${() => emit(this, 'tune', { audioMixPanFordSolo: this.alone ? 0 : 1 })}>Water</button></div>`}
       ${target('anchor', 'First note and depth', 'audioPanFordEntry', 'Drag sideways to move the first note and up or down for its depth.',
         `${reading('audioPanFordEntry', s)}, depth ${reading('audioPanFordDepth', s)}`)}
       ${target('tail', 'Tail length', 'audioPanFordTailDecay', 'Drag to stretch or shorten the tail.')}

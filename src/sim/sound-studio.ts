@@ -197,9 +197,9 @@ export function createStudio(
   const tails = sharedTail ? undefined : tailPool(ctx, destination)
   const tail = sharedTail ?? tails!.seat(() => gain(1))
   const panFord = mixer.strip('PanFord')
-  // Its bass recordings are finished. The drive, filters and peak guard that
-  // the other strips share would squash a deep note by 5 dB. Like its tail,
-  // the strip joins behind them, still under this deck's Master fader.
+  // The drive, filters and peak guard that the other strips share would bend
+  // its sines and pull a deep note down whenever the water is loud. Like its
+  // tail, the strip joins behind them, still under this deck's Master fader.
   panFord.output.disconnect()
   panFord.output.connect(output)
   const timeline = new PulseClock()
@@ -582,6 +582,7 @@ export function createStudio(
       tail.leave(on)
     },
     playVoice: instruments.play,
+    beginVoice: instruments.begin,
     insert:mixer.insert,
     setMasterOrder,
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),
