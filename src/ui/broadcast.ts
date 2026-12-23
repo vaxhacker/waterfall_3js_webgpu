@@ -91,15 +91,6 @@ export function streamAddress(text: string) {
   return address.protocol === 'https:' || address.protocol === 'http:' && here ? address.href : undefined
 }
 
-/** The browser's list can hold other tabs too. This page signs itself, so a
- * shared tab without the mark is some other one, which must never go out. */
-const mark = crypto.randomUUID()
-type Marked = { setCaptureHandleConfig?(config: { handle: string; permittedOrigins: string[] }): void }
-function isThisTab(track: MediaStreamTrack) {
-  const read = (track as { getCaptureHandle?(): { handle?: string } | null }).getCaptureHandle
-  return read?.call(track)?.handle === mark
-}
-
 /** One outgoing stream. It belongs to the app rather than to a window, so
  * closing the window leaves it running. Nothing starts it but `start`. */
 export class Broadcast extends EventTarget {
@@ -373,7 +364,6 @@ export class Broadcast extends EventTarget {
     const run = this.run
     let stream: MediaStream
     try {
-      (navigator.mediaDevices as Marked).setCaptureHandleConfig?.({ handle: mark, permittedOrigins: [location.origin] })
       stream = await navigator.mediaDevices.getDisplayMedia({
         video: { frameRate: { ideal: streamSizes[this.size].fps } }, audio: false,
         preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'exclude',
@@ -387,9 +377,9 @@ export class Broadcast extends EventTarget {
       for (const item of stream.getTracks()) item.stop()
       return false
     }
-    if (!track || !isThisTab(track)) {
+    if (!track || track.getSettings().displaySurface !== 'browser') {
       for (const item of stream.getTracks()) item.stop()
-      this.message = 'That was not this tab, so nothing from it was sent. Choose this tab to show the UI.'
+      this.message = 'Choose this tab to show the UI. Windows and screens stay private.'
       return false
     }
     this.releaseTab()

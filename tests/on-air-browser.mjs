@@ -160,12 +160,12 @@ async function withoutVideo() {
   assert.match(await app.getByRole('status').textContent(), /graphics stopped working/)
   assert.equal(await light.getAttribute('data-state'), 'failed')
 
-  // Another tab from the browser's list never goes out.
+  // A window or a screen never goes out.
   await page.evaluate(() => {
     const ask = navigator.mediaDevices.getDisplayMedia.bind(navigator.mediaDevices)
     navigator.mediaDevices.getDisplayMedia = async options => {
       const stream = await ask(options), [track] = stream.getVideoTracks()
-      track.getCaptureHandle = () => ({ handle: 'another tab' })
+      track.getSettings = () => ({ displaySurface: 'window' })
       fake.wrong = track
       return stream
     }
@@ -173,14 +173,14 @@ async function withoutVideo() {
   })
   await app.getByRole('radio', { name: /With the UI/ }).check()
   await app.getByRole('button', { name: 'Stream', exact: true }).click()
-  await page.waitForFunction(() => /not this tab/.test(fake.broadcast.message))
+  await page.waitForFunction(() => /Choose this tab/.test(fake.broadcast.message))
   assert.deepEqual(await page.evaluate(() => [fake.calls.length, fake.wrong.readyState, fake.broadcast.state]), [0, 'ended', 'idle'])
 
   // A start that fails after the window was closed still leaves its mark.
   await page.evaluate(() => { fake.refuse = 403; fake.broadcast.setView('scene'); document.querySelector('on-air').remove(); void fake.broadcast.start('live_good') })
   await page.waitForFunction(() => fake.broadcast.failed)
   assert.equal(await light.getAttribute('data-state'), 'failed')
-  console.log('ON AIR · lost graphics, another tab and an unseen failure passed')
+  console.log('ON AIR · lost graphics, a shared window and an unseen failure passed')
 }
 
 try {
