@@ -1,24 +1,27 @@
+/* An owner with its own metal sets --socket-size, --socket-gap over the row,
+   --socket-rim, --socket-face and --socket-ink, and the same three with
+   --socket-on for a connected source. */
 :host { position: relative; display: block; --aqua: var(--part-signal); }
 p { margin: 0; color: var(--part-accent); font-size: calc(13 * var(--part-u)); font-weight: 520; line-height: 1.3; }
 .sockets { display: flex; flex-direction: column; gap: calc(10 * var(--part-u)); margin-top: calc(11 * var(--part-u)); }
 .sockets > div { display: flex; justify-content: space-between; }
 .sockets > div + div { justify-content: space-around; }
 :host([wide]) { text-align: center; }
-:host([wide]) .sockets { flex-direction: row; justify-content: space-between; gap: 0; margin-top: calc(9 * var(--part-u)); }
+:host([wide]) .sockets { flex-direction: row; justify-content: space-between; gap: 0; margin-top: var(--socket-gap, calc(9 * var(--part-u))); }
 :host([wide]) .sockets > div { flex: 4; justify-content: space-around; }
 :host([wide]) .sockets > div + div { flex: 3; }
 .sockets button, .sockets .sidechain {
-  --rim: #53606a;
+  --rim: var(--socket-rim, #53606a);
   position: relative;
   flex: none;
   display: grid;
   place-items: center;
-  width: calc(33 * var(--part-u));
-  height: calc(33 * var(--part-u));
+  width: var(--socket-size, calc(33 * var(--part-u)));
+  height: var(--socket-size, calc(33 * var(--part-u)));
   border: max(.7px, calc(.8 * var(--part-u))) solid var(--rim);
   border-radius: 50%;
-  background: linear-gradient(#070b0f, #0c1722 40%, #182534 90%, #283747);
-  color: var(--part-soft);
+  background: var(--socket-face, linear-gradient(#070b0f, #0c1722 40%, #182534 90%, #283747));
+  color: var(--socket-ink, var(--part-soft));
   font: 480 calc(14 * var(--part-u)) / 1 var(--part-sans);
   box-shadow: none;
 }
@@ -26,10 +29,10 @@ p { margin: 0; color: var(--part-accent); font-size: calc(13 * var(--part-u)); f
 .sockets .sidechain, .sockets .depth { font-size: calc(12 * var(--part-u)); }
 .sockets button:hover { --rim: var(--part-accent); }
 .sockets button[aria-pressed='true'], .sockets button[aria-expanded='true'] {
-  --rim: #eabc6b;
+  --rim: var(--socket-on-rim, #eabc6b);
   outline: 0;
-  color: var(--part-accent);
-  background: linear-gradient(#35495d, #0a1d31);
+  color: var(--socket-on-ink, var(--part-accent));
+  background: var(--socket-on-face, linear-gradient(#35495d, #0a1d31));
   font-weight: 620;
 }
 /* The light of the connected source, in the color the app gives it. */
@@ -37,6 +40,7 @@ p { margin: 0; color: var(--part-accent); font-size: calc(13 * var(--part-u)); f
   content: '';
   position: absolute;
   top: calc(-3.5 * var(--part-u));
+  display: var(--socket-lamp, block);
   width: calc(6 * var(--part-u));
   height: calc(6 * var(--part-u));
   border-radius: 50%;
@@ -56,4 +60,4 @@ p { margin: 0; color: var(--part-accent); font-size: calc(13 * var(--part-u)); f
   text-align: start;
   font: 440 calc(13 * var(--part-u)) / 1.35 var(--part-sans);
 }
-@media (pointer: coarse) { :host([wide]) .sockets button { width: max(calc(33 * var(--part-u)), 36px); height: max(calc(33 * var(--part-u)), 36px); } }
+@media (pointer: coarse) { :host([wide]) .sockets button { width: max(var(--socket-size, calc(33 * var(--part-u))), 36px); height: max(var(--socket-size, calc(33 * var(--part-u))), 36px); } }
