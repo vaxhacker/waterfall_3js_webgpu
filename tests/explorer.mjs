@@ -19,7 +19,7 @@ const bundle = async () => (await build({
       import {SettingTree} from './src/ui/setting-tree'
       import {simulationPieces} from './src/ui/simulation-folders'
       import {LoadedScenes} from './src/ui/loaded-scenes'
-      import {settingLocations, otherLocations} from './src/ui/setting-locations'
+      import {settingLocations} from './src/ui/setting-locations'
       import {legacyColorKey} from './src/sim/material-edits'
       import {revealSetting} from './src/ui/reveal'
       import {settingLabel} from './src/ui/catalog'
@@ -29,7 +29,7 @@ const bundle = async () => (await build({
       import {editRack} from './src/sim/rack-edit'
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
-      window.model={SettingTree,simulationPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,otherLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
+      window.model={SettingTree,simulationPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -490,15 +490,9 @@ async function nothingIsMissing(page) {
  * those has to find it anyway, without changing the scene. */
 async function everySettingIsReachable(page) {
   const result = await page.evaluate(async () => {
-    const inPanel = (path) => /^(Fluid|World|Motion|Render)\b/.test(path)
     const homes = new Map(Object.entries(model.settingLocations)
-      .filter(([path]) => inPanel(path))
+      .filter(([path]) => /^(Fluid|World|Motion|Render)\b/.test(path))
       .flatMap(([path, keys]) => keys.split(' ').map((key) => [key, path])))
-    // An app can be a setting's first place while its slider stays here too.
-    for (const [key, paths] of Object.entries(model.otherLocations)) {
-      const path = paths.find(inPanel)
-      if (path && !homes.has(key)) homes.set(key, path)
-    }
     const el = explore({ ...model.defaults })
     await settle(el)
     const seen = new Set()
