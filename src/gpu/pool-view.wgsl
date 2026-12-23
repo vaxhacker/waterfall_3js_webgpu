@@ -5,7 +5,6 @@
 // the props that press on the water.
 struct PoolView {
   area:vec4f,   // left, top, width and height in metres
-  layers:vec4f, // swell, rings and solver weights, 1 to dry out with the scene
   slab:vec4f,   // width and height in CSS pixels, pixels to a metre, drawing scale
   puddle:vec4f, // first and last row of the puddle, reflection margin
 }
@@ -64,11 +63,12 @@ fn band(x:f32)->f32 {return exp(-x*x);}
   // A rock or bank in the scene breaks the puddle with the same rough lip.
   let cell=view.slab.z*g.pool.x/g.detail.x;
   let bank=(.5-solved.w)*1.5*cell+9.*grit+5.*drift(p/9.);
-  let d=max((edge.r-.5)*64.,select(-32.,bank,view.layers.w>0.&&solved.w<.999));
+  let d=max((edge.r-.5)*64.,select(-32.,bank,solved.w<.999));
   if(d>1.3){return vec4f(0.);}
 
   let strength=g.waves.x*(1.-g.crystal.w*smoothstep(.35,.96,g.ice.x));
-  let sum=strength*(view.layers.x*poolSwell(coord)+view.layers.y*impactWakes(coord,g.eye.w)+view.layers.z*solved.xyz);
+  let rings=impactWakes(coord,g.eye.w);
+  let sum=strength*(poolSwell(coord)+rings+solved.xyz);
   // Settle steep churn at the falls. Ordinary rings stay below the limit.
   let raw=length(sum.yz);
   let slope=sum.yz/sqrt(sqrt(1.+pow(raw/1.25,4.)));
@@ -83,7 +83,9 @@ fn band(x:f32)->f32 {return exp(-x*x);}
   let micro=drift(p/9.5)+.36*drift(p/4.1+7.)+.14*grit;
   let tremble=sin(p.x*.14+p.y*.57+micro*1.2)+.53*sin(p.x*1.2-p.y*.32);
   let weave=sin(p.y*.22-p.x*.25+2.06*micro)+.28*cos(p.x*.41+p.y*.16);
-  let bent=p+scale*vec2f(X*151.+.7*micro+.42*weave+.12*grit,Y*171.-z*19.+.85*micro+.47*tremble+.19*grit);
+  // Surface chop wrinkles the picture between the waves.
+  let rough=.4+.6*g.hydraulic.z*g.hydraulic.z;
+  let bent=p+scale*(vec2f(X*151.,Y*171.-z*19.)+rough*vec2f(.7*micro+.42*weave+.12*grit,.85*micro+.47*tremble+.19*grit));
   let mirror=textureSampleLevel(lights,smoothly,(bent+view.puddle.z)/(view.slab.xy+2.*view.puddle.z),0.).rgb*255.;
   var c=mirror*(.82+Y*.58+z*.55);
 
@@ -105,6 +107,13 @@ fn band(x:f32)->f32 {return exp(-x*x);}
   c+=rim*vec3f(310.,140.,65.);
   let laser=band((.93*Y-.37*X+.26)*38.)*saturate(L*7.)*saturate(.45+.44*micro);
   c+=vec3f(18.+violet*133.,251.-158.*violet,238.)*laser;
+
+  // Ring crests carry the same foam and sun glints as in the scene.
+  let top=saturate(strength*rings.x/.05);
+  let flecks=smoothstep(.1,.55,drift(p/2.7+31.)+.5*micro);
+  let broken=mix(1.,flecks,g.wakeFx.w);
+  c=mix(c,vec3f(205.,221.,226.),saturate(1.3*g.wakeFx.y*smoothstep(.12,.7,top))*mix(1.,.3+.7*flecks,g.wakeFx.w));
+  c+=vec3f(255.,176.,96.)*g.wakeFx.z*.75*top*top*broken;
 
   var gain=(.38+.62*smoothstep(-.05,.21,down)*(1.-smoothstep(.81,1.1,down)))*(.97+.018*grit)*(1.+.14*smoothstep(85.,175.,c.g));
   var haze=.7+1.2*grit+2.5*speck(p*1.7)+gain*26.*pow(saturate(c.g/255.),2.);

@@ -1,155 +1,117 @@
-import { html, nothing, svg } from 'lit'
-import type { PoolFeed, PoolLayer } from '../gpu/pool-monitor'
+import { html, nothing } from 'lit'
+import type { PoolFeed } from '../gpu/pool-monitor'
 import { ripplezKeys } from '../sim/ripples'
-import type { Parameter, Settings } from '../sim/settings'
-import { SettingsPanel, type Field } from './fields'
-import type { PoolBasin } from './pool-basin'
-import { revealSetting } from './reveal'
+import { controls, defaults, type Settings } from '../sim/settings'
+import { sliderLabel } from './catalog'
+import { SettingsPanel } from './fields'
+import type { Recipe } from './preset-picker'
 import { ripplezMark } from './ripplez-mark'
 import './maker-mark'
 import './pool-basin'
-import './ring-pads'
+import './preset-picker'
 import styles from './styles/ripplez.css'
 
-type Pair = readonly [Parameter, Parameter]
-interface Page { name: string; hint: string; icon: string; banks?: readonly [Pair, Pair] }
-const pages: readonly Page[] = [
-  { name: 'Rings', hint: 'Size, spacing, speed and lifetime of the rings from taps, splashes and skips.',
-    icon: 'M10 1.5a6.5 6.5 0 1 0 .01 0M10 5a3 3 0 1 0 .01 0', banks: [['rippleSize', 'rippleBands'], ['rippleRate', 'rippleDecay']] },
-  { name: 'Shape', hint: 'Sharpness, second set, twist and stretch of each ring.',
-    icon: 'M1 13C6 13 7 2 10 2s4 11 9 11', banks: [['rippleSharp', 'rippleEcho'], ['rippleTwist', 'rippleSkew']] },
-  { name: 'Water', hint: 'Strength of all the waves, and how the pool carries and calms them.',
-    icon: 'M1 5q3-4 6 0t6 0 6 0M1 11q3-4 6 0t6 0 6 0', banks: [['ripple', 'travel'], ['damping', 'rippleDrift']] },
-  { name: 'Swell', hint: 'The long waves that always cross the pool.',
-    icon: 'M1 9C5 1 8 1 11 8s5 7 8 1', banks: [['swell', 'waveK'], ['harmonic', 'phase']] },
-  { name: 'Finish', hint: 'Foam, glints and chop. Look at the waterfall for these. The puddle does not show them.',
-    icon: 'M10 1l2 5 6 2-6 2-2 5-2-5-6-2 6-2z', banks: [['rippleFoam', 'rippleGlint'], ['rippleScatter', 'chop']] },
-  { name: 'Scope', hint: 'One ring drawn as a cut and as a path. Drag the orange squares.',
-    icon: 'M2 1V14H19M5 10l4-5 3 3 5-6' },
+type Wave = (typeof ripplezKeys)[number]
+type Dial = readonly [key: Wave, name: string]
+const main: readonly Dial[] = [['rippleSize', 'Height'], ['rippleBands', 'Spacing'], ['rippleRate', 'Speed'], ['rippleDecay', 'Lifetime']]
+const detail: readonly Dial[] = [
+  ['rippleSharp', 'Sharpness'], ['rippleSkew', 'Stretch'], ['rippleTwist', 'Twist'], ['rippleEcho', 'Second set'],
+  ['rippleDrift', 'Drift'], ['rippleFoam', 'Foam'], ['rippleGlint', 'Glint'], ['rippleScatter', 'Breakup'],
 ]
-const layers: readonly (readonly [PoolLayer, string])[] = [
-  ['All', 'All waves'], ['Rings', 'Rings'], ['Swell', 'Swell'], ['Solver', 'Pool waves'],
-]
-const key = (d: string) => svg`<svg viewBox="0 0 20 16" width="20" height="16" fill="none" stroke="currentColor"
-  stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d=${d}/></svg>`
+const swell: readonly Dial[] = [['waveK', 'Wave number'], ['harmonic', 'Harmonics'], ['phase', 'Phase']]
+const pool: readonly Dial[] = [['travel', 'Travel'], ['damping', 'Damping'], ['chop', 'Chop']]
 
-/** Waves on the pool. Three models add up to the surface: rings from
- * impacts, long swells, and the pool solver that reflects off the banks.
- * In practice the same controls edit a private draft, never the scene. */
+/** Every preset sets all of RiPPLEZ, so none depends on the one before. */
+const stock = Object.fromEntries(ripplezKeys.map((key) => [key, defaults[key]])) as Pick<Settings, Wave>
+const recipe = (name: string, description: string, patch: Partial<Pick<Settings, Wave>>): Recipe =>
+  ({ name, description, patch: { ...stock, ...patch } })
+export const ripplezPresets: readonly Recipe[] = [
+  recipe('Stock', 'Every wave setting back to its default.', {}),
+  recipe('Slow vinyl', 'Tight, long-lived grooves over still water.',
+    { rippleBands: 0.6, rippleRate: 0.45, rippleDecay: 2.6, rippleSharp: 0.5, swell: 0.1, harmonic: 0.2, travel: 0.6 }),
+  recipe('Fat drops', 'A few tall, wide rings.', { ripple: 120, rippleSize: 2.2, rippleBands: 2, rippleSharp: 0.6, rippleDecay: 1.6, swell: 0.3 }),
+  recipe('Scratch', 'Fast twisted rings with a second set.',
+    { rippleRate: 2, rippleTwist: 0.8, rippleEcho: 0.7, rippleDecay: 1.5, rippleGlint: 1, swell: 0.6 }),
+  recipe('Night bus', 'Long rolling swell with rings pulled downstream.',
+    { ripple: 110, swell: 2.2, waveK: 1.4, harmonic: 0.3, rippleDrift: 0.7, rippleSkew: 1.6, chop: 0.4 }),
+  recipe('Flat calm', 'No swell, and rings that die at once.', { swell: 0, rippleDecay: 0.4, rippleSize: 0.6, damping: 3, chop: 0 }),
+]
+
+/** Three models add up to the pool's surface: rings from impacts, long
+ * swells, and the solver that turns waves back at the banks. */
 export class RipplezStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false },
     watchPool: { attribute: false },
-    practice: { state: true },
-    draft: { state: true },
-    page: { state: true },
-    layer: { state: true },
-    held: { state: true },
+    chosen: { state: true },
   }
   declare live?: Settings
   declare watchPool?: PoolFeed
-  declare private practice: boolean
-  declare private draft: Partial<Settings>
-  declare private page: Page
-  declare private layer: PoolLayer
-  declare private held: boolean
+  /** The setting on the patch strip: the last one touched or focused. */
+  declare private chosen: Wave
+  private readonly levels: { ripple: number; swell: number } = { ripple: defaults.ripple, swell: defaults.swell }
 
   constructor() {
     super()
-    this.compactSliders = true
-    this.practice = this.held = false
-    this.draft = {}
-    this.page = pages[0]!
-    this.layer = 'All'
+    this.chosen = 'rippleSize'
   }
-  /** Search and Explorer mean the scene's own control, not the draft. */
-  async reveal(key: Field) {
-    const page = pages.find(({ banks }) => banks?.some((pair) => pair.some((k) => k === key)))
-    if (!page) return false
-    this.practice = false
-    this.page = page
-    await this.updateComplete
-    return revealSetting(this, key)
-  }
-  private keep(event: CustomEvent<Partial<Settings>>) {
-    if (!this.practice) return
-    event.stopPropagation()
-    this.draft = { ...this.draft, ...event.detail }
-  }
-  private send() {
-    const patch = this.draft
-    this.draft = {}
-    this.practice = false
-    this.tune(patch)
-  }
-  private get basin() {
-    return this.renderRoot.querySelector<PoolBasin>('pool-basin')
-  }
-  /** A practice value has no pin or modulation of its own. */
-  private knobs(keys: Pair) {
-    if (!this.practice) return this.sliders(...keys)
-    const values = { ...this.settings, ...this.draft }
-    return keys.map((key) => html`<flow-slider .param=${key} .direct=${true} .compact=${true} .mask=${0}
-      .value=${values[key]}></flow-slider>`)
-  }
-  /** A steel plate over a native list. */
-  private plate(label: string, hint: string, title: string, detail: string, options: readonly (readonly [string, string])[],
-    value: string, pick: (value: string) => void) {
-    return html`<label class="plate" data-tip=${hint}>
-      <span class="title">${title}</span><span class="detail">${detail}</span>
-      <svg viewBox="0 0 16 9" width="11" height="9" aria-hidden="true"><path fill="currentColor" d="M0 0H16L8 9Z"/></svg>
-      <select aria-label=${label} aria-description=${hint} @change=${(e: Event) => pick((e.target as HTMLSelectElement).value)}>
-        ${options.map(([id, name]) => html`<option value=${id} .selected=${id === value}>${name}</option>`)}
-      </select></label>`
-  }
-  private transport() {
-    const { practice } = this
-    return html`<div class="recess transport">
-      ${this.plate('Pool to touch', 'Waterfall changes the scene behind this window. Practice is a separate pool that leaves it alone.',
-        practice ? 'Practice' : 'Waterfall', practice ? 'Private pool' : 'Live pool',
-        [['', 'Waterfall'], ['practice', 'Practice']], practice ? 'practice' : '', (value) => { this.practice = !!value })}
-      ${practice ? html`<div class="keys" role="group" aria-label="Practice playback">
-        <button type="button" aria-pressed=${this.held} data-tip="Stop or resume the practice pool."
-          @click=${() => { this.held = !this.held }}>
-          <svg width="17" height="15" viewBox="0 0 17 15" fill="currentColor" aria-hidden="true"><path d="M2 0H7V15H2ZM10 0H15V15H10Z"/></svg><span>Pause</span></button>
-        <button type="button" ?disabled=${!this.held} data-tip="Move a paused pool on a little." @click=${() => this.basin?.step()}>
-          <svg width="17" height="15" viewBox="0 0 17 15" fill="currentColor" aria-hidden="true"><path d="M1 0L12 7.5 1 15ZM13 0H16V15H13Z"/></svg><span>Step</span></button>
-        <button type="button" data-tip="Make the practice pool still." @click=${() => this.basin?.clear()}>
-          <svg width="19" height="16" viewBox="0 0 19 16" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round" aria-hidden="true"><path d="M1 10L10.5.8 16 6.2 7.4 15H5.9ZM5 6.3L10.9 11.9M7 15H18"/></svg><span>Clear</span></button>
-      </div>` : nothing}
+  /** The strip under the puddle holds the routes and the pin of one control
+   * at a time, so a dial needs only its name, its knob and its value. */
+  private one([key, name]: Dial, kind: 'big' | 'small' | 'fader') {
+    const { routes, rippleFoam, rippleGlint, swell } = this.settings, routed = !!routes[key]
+    // These act on another setting, so say so while that one is at zero.
+    const idle = key === 'rippleScatter' ? !rippleFoam && !rippleGlint && 'Turn up Foam or Glint first.'
+      : (key === 'waveK' || key === 'harmonic' || key === 'phase') && !swell && 'Turn the swell on first.'
+    const choose = () => { this.chosen = key }
+    return html`<div class=${kind} ?data-chosen=${key === this.chosen} ?data-idle=${!!idle} title=${idle || nothing}
+      @focusin=${choose} @pointerdown=${choose}>
+      <flow-slider .param=${key} .label=${name} .rotary=${kind !== 'fader'} .compact=${true} .direct=${true} .mask=${0}
+        .value=${this.settings[key]}></flow-slider>
+      ${routed ? html`<i class="lamp" title="Mapped"></i>` : nothing}
     </div>`
   }
+  /** Cuts a kind of wave to zero and brings back the level it had. */
+  private cut(key: 'ripple' | 'swell') {
+    const on = this.settings[key] > 0, name = sliderLabel(key)
+    return html`<button type="button" class="cut" role="switch" aria-checked=${on} aria-label=${name}
+      data-tip=${on ? `Set ${name} to 0.` : `Bring ${name} back.`}
+      @click=${() => {
+        this.chosen = key
+        if (on) this.levels[key] = this.settings[key]
+        this.tune({ [key]: on ? 0 : this.levels[key] })
+      }}><span></span>${on ? 'On' : 'Off'}</button>`
+  }
+  private strip(key: Wave) {
+    const name = sliderLabel(key)
+    return html`<div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}>
+      <strong>${name}</strong>${this.routing(key, name)}</div>`
+  }
   protected override render() {
-    const { practice, page } = this
-    const s = practice ? { ...this.settings, ...this.draft } : this.live ?? this.settings
-    const authored = practice ? s : this.settings
-    const changed = practice && ripplezKeys.some((key) => Object.hasOwn(this.draft, key))
-    const layer = layers.find(([id]) => id === this.layer)![1]
-    return html`<section class="slab" aria-label="RiPPLEZ" @tune=${this.keep}>
-      <pool-basin .settings=${s} .practice=${practice} .watchPool=${this.watchPool} .layer=${this.layer} .held=${this.held}
-        .reserve=${178}>
+    const dials = (list: readonly Dial[], kind: 'big' | 'small') => list.map((dial) => this.one(dial, kind))
+    return html`<section class="slab" aria-label="RiPPLEZ">
+      <pool-basin .settings=${this.live ?? this.settings} .watchPool=${this.watchPool}>
         <h1 slot="mark">${ripplezMark}</h1>
-        <maker-mark></maker-mark>
-        ${this.transport()}
-        ${changed ? html`<div class="recess draft keys" role="group" aria-label="Practice settings">
-          <button type="button" data-tip="Go back to the waterfall’s settings." @click=${() => { this.draft = {} }}>Discard</button>
-          <button type="button" class="hot" data-tip="Copy the settings you changed here to the waterfall."
-            @click=${this.send}>Use in waterfall</button>
-        </div>` : nothing}
-        <div class="deck">
-          <div class="recess pager">
-            <div class="keys" role="group" aria-label="Controls to show">
-              ${pages.map((one) => html`<button type="button" aria-pressed=${one === page} data-tip=${one.hint}
-                aria-description=${one.hint} @click=${() => { this.page = one }}>${key(one.icon)}<span>${one.name}</span></button>`)}
-            </div>
-            ${this.plate('Waves to show', 'Show one kind of wave in the puddle. Rings pass through banks. Pool waves bounce off them.',
-              layer, 'In view', layers, this.layer, (value) => { this.layer = value as PoolLayer })}
-          </div>
-          <div class="banks" role="group" aria-label=${page.name}>
-            ${page.banks ? page.banks.map((pair) => html`<div class="recess bank">${this.knobs(pair)}</div>`) : html`
-              <div class="recess bank"><ring-shape .settings=${authored} .live=${s}></ring-shape></div>
-              <div class="recess bank"><ring-reach .settings=${authored} .live=${s}></ring-reach></div>`}
+        <preset-picker class="recess" compact instant .subject=${'Wave'} .recipes=${ripplezPresets} .settings=${this.settings}></preset-picker>
+        <div class="panel">
+          <maker-mark></maker-mark>
+          ${this.strip(this.chosen)}
+          <div class="modules">
+            <section class="rings" aria-label="Rings">
+              <h2>Rings</h2>
+              <div class="mains">${dials(main, 'big')}</div>
+              <div class="details">${dials(detail, 'small')}</div>
+            </section>
+            <section aria-label="Swell">
+              <h2>Swell</h2>${this.cut('swell')}
+              ${this.one(['swell', 'Height'], 'fader')}
+              <div class="trio">${dials(swell, 'small')}</div>
+            </section>
+            <section aria-label="Pool waves">
+              <h2>Pool waves</h2>${this.cut('ripple')}
+              ${this.one(['ripple', controls.ripple[0]], 'fader')}
+              <div class="trio">${dials(pool, 'small')}</div>
+            </section>
           </div>
         </div>
       </pool-basin>

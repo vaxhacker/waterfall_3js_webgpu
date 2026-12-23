@@ -20,7 +20,7 @@ export const appNotes = {
     'Set the water supply, move the gate and follow the surge downstream.',
     'The night shift at Sluice No. 4 kept a pencil mark for every flood.'),
   ripplez: note(['water', 'waves', 'pool'],
-    'Tap the pool from above to drop rings, then shape their height, spacing, speed and lifetime.',
+    'Dials for the rings, the swell and the pool waves. Tap the puddle to try them on the real pool.',
     'Somebody tagged the pump house wall. The puddle under it has kept time ever since.'),
   liquid: note(['water', 'liquid', 'mix'],
     'Blend liquids and tune their viscosity, surface tension and sheen.',

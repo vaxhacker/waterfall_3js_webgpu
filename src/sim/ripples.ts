@@ -45,7 +45,7 @@ export const rippleAdvice = {
   rippleScatter:'Separate a continuous strip of reflected light into small flecks on raised water. Zero gives graphic rings and one follows the light and surface slope.',
 }
 /** Settings whose home is RiPPLEZ: the rings, the swell and the pool solver. */
-export const ripplezKeys = ['ripple', ...Object.keys(rippleDefaults), 'swell', 'waveK', 'harmonic', 'phase', 'travel', 'damping', 'chop'] as const
+export const ripplezKeys = ['ripple', ...(Object.keys(rippleDefaults) as (keyof typeof rippleDefaults)[]), 'swell', 'waveK', 'harmonic', 'phase', 'travel', 'damping', 'chop'] as const
 export const rippleUniforms = (s: Settings) => [
   s.rippleSize,
   s.rippleRate,

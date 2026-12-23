@@ -561,13 +561,13 @@ export class Simulation {
 
   /** Touch the pool. The same ring and pressure as a splash, without drops.
    * Nothing happens on a bank or a hard floor. */
-  touchPool(x: number, z: number, s: Settings, size = 1) {
+  touchPool(x: number, z: number, s: Settings) {
     const level = this.poolLevel(s, x, z)
     if (s.hardFloor || (this.terrain?.at(x, z) ?? -s.depth) > level) return false
     const p = new Vector3(x, level, z)
-    this.waterInput?.impact(s, 'senseSplash', size * 0.92, x, z)
-    this.ring(p, size)
-    this.hit(p, 4 * size, 0.35 * size)
+    this.waterInput?.impact(s, 'senseSplash', 0.92, x, z)
+    this.ring(p, 1)
+    this.hit(p, 4, 0.35)
     return true
   }
 

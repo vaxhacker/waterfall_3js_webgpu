@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
@@ -13,7 +12,6 @@ const { outputFiles } = await build({
       export { pathFor } from './src/ui/paths'
       export { puddleArea, wettestSpot } from './src/gpu/pool-monitor'
       export { shore } from './src/ui/puddle'
-      export { practiceFrame, practiceSettings } from './src/gpu/practice-pool'
     `,
     resolveDir: process.cwd(),
   },
@@ -47,28 +45,6 @@ test('wave travel moves the solver and leaves the rings alone, and ring speed do
   assert.equal(at(fast), at(quiet))
   assert.equal(m.waveSpeed(quick), m.waveSpeed(quiet))
   assert.notEqual(at(quick), at(quiet))
-})
-
-test('the practice pool takes wave settings only and has no falls', () => {
-  const s = m.practiceSettings({ ...m.defaults, flow: 12, travel: 1.5, rippleBands: 2, region: 'Power station', routes: { ripple: 1 } })
-  assert.deepEqual([s.flow, s.travel, s.rippleBands, s.routes], [0, 1.5, 2, {}])
-  assert.equal(s.region, m.defaults.region)
-})
-
-test('the practice frame fills the fields its shader declares, in order', async () => {
-  const code = await readFile('src/gpu/practice-frame.wgsl', 'utf8')
-  const at = {}
-  let size = 0
-  for (const [, name, count] of code.matchAll(/(\w+):(?:array<vec4f,(\d+)>|vec4f)/g)) {
-    at[name] = size
-    size += 4 * Number(count ?? 1)
-  }
-  const s = m.practiceSettings({ ...m.defaults, travel: 1.7, damping: .4, waveK: 5, swell: 1.3, rippleBands: 2.1, rippleTwist: .4 })
-  const frame = m.practiceFrame(s, { time: 9, rings: Float32Array.from({ length: 32 }, (_, i) => i + 1) })
-  assert.equal(frame.length, size)
-  const read = { eye: [3, 9], waves: [1, 1.7], physics: [0, s.gravity], cascade: [0, s.fluidity], math: [0, 5], cycle: [0, s.pi / Math.PI],
-    surface: [2, 1.3], detail: [0, 192], pool: [0, s.basin], wakeSize: [3, 2.1], wakeFx: [0, .4], rings: [0, 1], pondLife: [2, 0] }
-  for (const [name, [offset, value]] of Object.entries(read)) near(frame[at[name] + offset], Math.fround(value))
 })
 
 test('every wave setting has RiPPLEZ as its home', () => {

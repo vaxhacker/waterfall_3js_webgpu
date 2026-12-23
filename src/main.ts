@@ -1251,8 +1251,6 @@ export class CascadeLab extends LitElement {
       if (device && await device.reveal(field)) return
       const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
       if (beam && await beam.reveal(field)) return
-      const ripplez = view.shadowRoot?.querySelector<import('./ui/ripplez').RipplezStudio>('ripplez-studio')
-      if (ripplez && await ripplez.reveal(field)) return
       // The windows edit the active A/B side, so its own switches decide
       // which control stands in for a setting that is out of play.
       const { focus, hint } = instrumentEntry(field, this.editable)
@@ -1464,7 +1462,7 @@ export class CascadeLab extends LitElement {
   private tapPool = ({ detail }: CustomEvent<PoolTap>) => {
     const { sim } = this.lab
     // A paused scene shows the new ring where it lands and stays paused.
-    if (sim.touchPool(detail.x, detail.z, this.lab.live, detail.size)) this.lab.invalidate()
+    if (sim.touchPool(detail.x, detail.z, this.lab.live)) this.lab.invalidate()
   }
   private routeAmount = (event: CustomEvent<MappingEdit>) => {
     this.change(new CustomEvent('tune', { detail: editMapping(this.editable, event.detail) }))

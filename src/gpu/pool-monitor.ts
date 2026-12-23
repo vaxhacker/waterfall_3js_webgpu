@@ -1,15 +1,8 @@
 import common from './common.wgsl'
 import waterline from './waterline.wgsl'
-import practiceGlobals from './practice-frame.wgsl'
 import poolView from './pool-view.wgsl'
 import { ShaderSource } from './shader-source'
 import { reflectionMargin, type PuddleArt, type PuddleLayout } from '../ui/puddle'
-
-export const poolLayers = ['All', 'Rings', 'Swell', 'Solver'] as const
-export type PoolLayer = (typeof poolLayers)[number]
-const weights: Record<PoolLayer, readonly [number, number, number]> = {
-  All: [1, 1, 1], Rings: [0, 1, 0], Swell: [1, 0, 0], Solver: [0, 0, 1],
-}
 
 /** The part of the pool on screen, in metres. */
 export interface PoolArea { left: number; top: number; width: number; height: number }
@@ -55,11 +48,11 @@ export interface PoolSource {
 }
 export type PoolFeed = (monitor: PoolMonitor) => () => void
 
-function connect(device: GPUDevice, canvas: HTMLCanvasElement, practice: boolean, art: PuddleArt) {
+function connect(device: GPUDevice, canvas: HTMLCanvasElement, art: PuddleArt) {
   const context = canvas.getContext('webgpu')
   if (!context) throw Error('The pool view needs a WebGPU canvas')
   const format = navigator.gpu.getPreferredCanvasFormat()
-  const module = new ShaderSource(device, 'Pool view', common, waterline, poolView, ...(practice ? [practiceGlobals] : []))
+  const module = new ShaderSource(device, 'Pool view', common, waterline, poolView)
     .module('poolViewVertex', 'poolViewFragment')
   const pipeline = device.createRenderPipeline({
     label: 'Pool view', layout: 'auto',
@@ -67,7 +60,7 @@ function connect(device: GPUDevice, canvas: HTMLCanvasElement, practice: boolean
     fragment: { module, entryPoint: 'poolViewFragment', targets: [{ format }] },
   })
   context.configure({ device, format, alphaMode: 'premultiplied' })
-  const params = device.createBuffer({ size: 64, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
+  const params = device.createBuffer({ size: 48, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
   const { ground, shoreMap, reflection } = art
   const size = [ground.width, ground.height]
   const shore = device.createTexture({ size, format: 'rg8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST })
@@ -79,13 +72,12 @@ function connect(device: GPUDevice, canvas: HTMLCanvasElement, practice: boolean
   })
   device.queue.copyExternalImageToTexture({ source: reflection }, { texture: lights }, lit)
   const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' })
-  return { device, practice, art, context, pipeline, params, shore, lights, sampler, groups: new WeakMap<GPUBuffer, GPUBindGroup>() }
+  return { device, art, context, pipeline, params, shore, lights, sampler, groups: new WeakMap<GPUBuffer, GPUBindGroup>() }
 }
 
 /** Draws the live pool into an instrument's canvas from the buffers of the
  * frame that was just submitted. It owns no clock, solver or readback. */
 export class PoolMonitor {
-  layer: PoolLayer = 'All'
   layout?: PuddleLayout
   area: PoolArea = { left: 0, top: 0, width: 1, height: 1 }
   /** Nothing is drawn until the still layers are painted. */
@@ -93,35 +85,26 @@ export class PoolMonitor {
   /** Set by the scene that feeds this view. */
   scene?: PoolScene
   deferred = false
-  /** Set by the first picture. The practice pool borrows it. */
-  device?: GPUDevice
-  /** True while the canvas shows the practice pool and not the scene. */
-  practice = false
   private connection?: ReturnType<typeof connect>
   private last = -Infinity
   private failed = false
   constructor(private readonly canvas: HTMLCanvasElement, private readonly update: (drawn: boolean) => void) {}
 
   /** Called by the renderer with the scene's pool. */
-  paint(device: GPUDevice, source: PoolSource, force: boolean) {
-    this.device = device
-    if (!this.practice) this.draw(device, source, force)
-  }
-  draw(device: GPUDevice, { frame, water }: PoolSource, force: boolean) {
+  paint(device: GPUDevice, { frame, water }: PoolSource, force: boolean) {
     const { art, layout } = this
     if (this.failed || !art || !layout || !this.canvas.width || !this.canvas.height) return
     this.deferred = !force && performance.now() - this.last < 30
     if (this.deferred) return
     try {
-      if (this.connection?.device !== device || this.connection.practice !== this.practice || this.connection.art !== art) {
+      if (this.connection?.device !== device || this.connection.art !== art) {
         this.close()
-        this.connection = connect(device, this.canvas, this.practice, art)
+        this.connection = connect(device, this.canvas, art)
       }
       const { context, pipeline, params, shore, lights, sampler, groups } = this.connection
       const { left, top, width, height } = this.area
       device.queue.writeBuffer(params, 0, new Float32Array([
-        left, top, width, height, ...weights[this.layer], this.practice ? 0 : 1,
-        layout.width, layout.height, metre(layout), layout.width / 640, layout.top, layout.bottom, reflectionMargin, 0,
+        left, top, width, height, layout.width, layout.height, metre(layout), layout.width / 640, layout.top, layout.bottom, reflectionMargin, 0,
       ]))
       let group = groups.get(water)
       if (!group) {
