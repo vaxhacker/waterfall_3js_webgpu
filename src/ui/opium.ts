@@ -6,7 +6,7 @@ import type { PoppyKind } from '../sim/poppies'
 import type { FaceChoice } from './face-picker'
 import { InstrumentPanel } from './instrument-panel'
 import { opiumMark } from './opium-mark'
-import { field, motion, opiumIdle, opiumKeys, petals, pods } from './opium-settings'
+import { field, opiumIdle, opiumKeys, petals, pods, stems } from './opium-settings'
 import { displayValue } from './parameter-help'
 import { poppySamples } from './poppy-samples'
 import './face-picker'
@@ -70,14 +70,14 @@ export class OpiumStudio extends InstrumentPanel {
       <div class="groups">
         <section aria-label="Field"><h3>Field</h3>
           ${this.level('poppies')}
-          <div class="second"><span>Second poppy</span>
+          <div class="second"><span>Second poppy</span>${this.pin('poppyOther', 'Second poppy')}
             <face-picker frames setting="poppyOther" label="Second poppy" .value=${s.poppyShare || s.routes.poppyShare ? s.poppyOther : none}
-              .options=${second} @choose=${(e: CustomEvent<PoppyKind | typeof none>) => this.mix(e.detail)}></face-picker>
-            ${this.pin('poppyOther', 'Second poppy')}</div>
-          ${['poppyShare' as const, ...field].map(key => this.level(key))}
+              .options=${second} @choose=${(e: CustomEvent<PoppyKind | typeof none>) => this.mix(e.detail)}></face-picker></div>
+          ${field.map(key => this.level(key))}
         </section>
-        <div>${this.group('Petals', petals)}${this.group('Motion', motion)}</div>
+        ${this.group('Petals', petals)}
         ${this.group('Pods', pods)}
+        ${this.group('Stems', stems)}
       </div>
     </article>`
   }
