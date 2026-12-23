@@ -72,6 +72,7 @@ export function createWf2080(
     settle()
   })
 
+  /** Send the sound and its chord. A new key or a new sound needs both. */
   function refresh() {
     if (!node) return
     const wanted = soundOf(current), waves = wanted.layers.map(waveOf)
@@ -109,16 +110,18 @@ export function createWf2080(
     get ready() { return ready },
     update(s: Wf2080Settings) {
       if (closed) return
-      let changed = resting
+      let anew = resting, turned = false
       resting = false
       for (const key of keys) {
         if (current[key] === s[key]) continue
         current[key] = s[key]
-        changed ||= key !== 'audioWf2080'
+        if (key === 'audioWf2080Sound' || key === 'audioRoot') anew = true
+        else turned ||= key !== 'audioWf2080'
       }
       set(bus.gain, s.audioWf2080 / 100)
       ready ??= start()
-      if (changed) refresh()
+      if (anew) refresh()
+      else if (turned && playing) send({ frame: wfFrame(playing, current) })
     },
     pulse(s: Wf2080Settings, step, when) {
       if (step % 16 || closed) return

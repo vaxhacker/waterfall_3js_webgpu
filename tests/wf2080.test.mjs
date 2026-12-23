@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
+    contents: ['wf2080', 'wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
       .map(name => `export * from './src/sim/${name}'`).concat("export { paintWf2080 } from './src/ui/wf2080-pages'").join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true, loader: { '.wgsl': 'text' },
@@ -17,7 +17,8 @@ const base = { ...m.wf2080.defaults, audioWf2080: 100, audioRoot: 110 }
 const compute = new Function(`return ${m.computeWave.toString()}`)()
 const waves = m.waveNames.map((_, i) => compute(i, m.loopRate))
 
-function processor(order = waves.keys()) {
+/** The audio thread of one context. */
+function thread() {
   let Module
   const scope = {
     sampleRate: rate, currentTime: 0, registerProcessor: (_, made) => { Module = made },
@@ -25,6 +26,10 @@ function processor(order = waves.keys()) {
   }
   const run = new Function('scope', `with (scope) { ${m.wfSource()} }`)
   run(scope)
+  return { scope, Module }
+}
+function processor(order = waves.keys()) {
+  const { scope, Module } = thread()
   const node = new Module({ processorOptions: { sourceRate: m.loopRate } })
   let spent = 0
   const send = data => node.port.onmessage({ data })
@@ -50,6 +55,46 @@ function processor(order = waves.keys()) {
       spent += (process.cpuUsage().user - user) / 1000
       return { l, r }
     },
+  }
+}
+/** One audio context without a browser. Its decks build the voice as the app
+ * does, and `play` runs whatever they connected. */
+function context() {
+  const { scope, Module } = thread(), live = new Set(), asked = []
+  const ctx = { currentTime: 0, state: 'running', audioWorklet: { addModule: async () => {} }, Module, live }
+  let workers = 0
+  globalThis.AudioWorkletNode = class {
+    constructor(ctx, _, options) {
+      this.processor = new ctx.Module(options)
+      this.port = { postMessage: data => this.processor.port.onmessage({ data }), close() {} }
+    }
+    connect() { live.add(this.processor) }
+    disconnect() { live.delete(this.processor) }
+  }
+  globalThis.Worker = class {
+    constructor() { workers++ }
+    postMessage(wave) {
+      asked.push(wave)
+      setTimeout(() => this.onmessage?.({ data: { wave, zones: waves[wave] } }))
+    }
+    terminate() { this.onmessage = undefined }
+  }
+  const gain = () => ({ gain: {}, connect() {}, disconnect() {} })
+  return {
+    live, asked, workers: () => workers,
+    deck: clock => m.createWf2080({ ctx, gain, set() {} }, undefined, clock),
+    play(seconds) {
+      const size = Math.round(seconds * rate / 128) * 128, sum = new Float32Array(size), l = new Float32Array(128), r = new Float32Array(128)
+      for (let i = 0; i < size; i += 128) {
+        for (const each of live) {
+          each.process([], [[l, r]])
+          for (let k = 0; k < 128; k++) sum[i + k] += l[k]
+        }
+        ctx.currentTime = scope.currentTime += 128 / rate
+      }
+      return sum
+    },
+    voices: () => [...live].at(-1).decks.at(-1).kernel.voices,
   }
 }
 const rms = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
@@ -109,6 +154,26 @@ test('a sound that is let go never swells', () => {
       assert.ok(db < 2, `${from} to ${to}: ${db.toFixed(1)} dB after ${i / 48} ms`)
     }
   }
+})
+
+test('a dial that moves leaves the chords and their timing alone', async () => {
+  const take = async moving => {
+    const c = context(), deck = c.deck(), step = 15 / 96, counts = []
+    deck.update(base)
+    await deck.ready
+    for (let next = 0, frame = 0; frame < 60 * 12; frame++) {
+      const now = frame / 60
+      // The sixteenths are written up to 220 ms ahead, as in a scene.
+      for (; next * step < now + 0.22; next++) deck.pulse(base, next, next * step, step)
+      if (moving) deck.update({ ...base, audioWf2080Bright: Math.sin(0.6 * now) })
+      c.play(1 / 60)
+      counts.push(c.voices())
+    }
+    return counts
+  }
+  const still = await take(false)
+  assert.ok(Math.max(...still) > 16, 'a chord rings into the next')
+  assert.deepEqual(await take(true), still)
 })
 
 test('a stream of sound changes costs little, never clicks and ends on the last one', () => {

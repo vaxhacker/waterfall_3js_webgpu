@@ -322,8 +322,8 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       notes = next
       arrange(false)
     },
-    /** Every dial glides. A new song key re-voices the chord. */
-    update(next: WfFrame, chord: number[][]) {
+    /** Every dial glides. Without a new chord, the notes that sound go on. */
+    update(next: WfFrame, chord = notes) {
       frame = next
       notes = chord
       store()
@@ -352,6 +352,7 @@ export type WfMessage =
   | 'rest'
   | { wave: number; zones: LoopZone[] }
   | { sound: number; frame: WfFrame; notes: number[][] }
+  | { frame: WfFrame }
   | { when: number; notes: number[][] }
 type Options = { processorOptions: { sourceRate: number } }
 declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
@@ -386,12 +387,16 @@ function register(kernel: typeof wfKernel, name: string) {
         } else if ('zones' in data) {
           this.waves[data.wave] = data.zones
           deck?.enter()
-        } else if ('frame' in data) {
+        } else if ('sound' in data) {
           this.next = undefined
           if (data.sound === this.sound) return deck?.update(data.frame, data.notes)
           this.next = data
           this.hurried = currentTime < this.free
           this.score.length = 0
+        } else if ('frame' in data) {
+          // A dial leaves the chords in the queue alone.
+          if (this.next) this.next.frame = data.frame
+          else deck?.update(data.frame)
         } else this.score.push(data)
       }
       this.change = ({ sound, frame, notes }) => {
