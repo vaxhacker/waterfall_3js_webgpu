@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
+    contents: ['wf2080', 'wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
       .map(name => `export * from './src/sim/${name}'`).concat("export { paintWf2080 } from './src/ui/wf2080-pages'").join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true, loader: { '.wgsl': 'text' },
@@ -17,7 +17,8 @@ const base = { ...m.wf2080.defaults, audioWf2080: 100, audioRoot: 110 }
 const compute = new Function(`return ${m.computeWave.toString()}`)()
 const waves = m.waveNames.map((_, i) => compute(i, m.loopRate))
 
-function processor(order = waves.keys()) {
+/** The audio thread of one context. */
+function thread() {
   let Module
   const scope = {
     sampleRate: rate, currentTime: 0, registerProcessor: (_, made) => { Module = made },
@@ -25,6 +26,10 @@ function processor(order = waves.keys()) {
   }
   const run = new Function('scope', `with (scope) { ${m.wfSource()} }`)
   run(scope)
+  return { scope, Module }
+}
+function processor(order = waves.keys()) {
+  const { scope, Module } = thread()
   const node = new Module({ processorOptions: { sourceRate: m.loopRate } })
   let spent = 0
   const send = data => node.port.onmessage({ data })
@@ -38,7 +43,7 @@ function processor(order = waves.keys()) {
     spent: () => spent,
     set(s, bar = 0) {
       const sound = m.soundOf(s)
-      send({ sound: m.wfSounds.indexOf(sound), frame: m.wfFrame(sound, s), notes: m.wfNotes(sound, s, bar) })
+      send({ sound: m.wfSounds.indexOf(sound), frame: m.wfFrame(sound, s), notes: m.wfSteps(sound, s, bar) })
     },
     play(seconds) {
       const l = new Float32Array(Math.round(seconds * rate / 128) * 128), r = new Float32Array(l.length)
@@ -50,6 +55,46 @@ function processor(order = waves.keys()) {
       spent += (process.cpuUsage().user - user) / 1000
       return { l, r }
     },
+  }
+}
+/** One audio context without a browser. Its decks build the voice as the app
+ * does, and `play` runs whatever they connected. */
+function context() {
+  const { scope, Module } = thread(), live = new Set(), asked = []
+  const ctx = { currentTime: 0, state: 'running', audioWorklet: { addModule: async () => {} }, Module, live }
+  let workers = 0
+  globalThis.AudioWorkletNode = class {
+    constructor(ctx, _, options) {
+      this.processor = new ctx.Module(options)
+      this.port = { postMessage: data => this.processor.port.onmessage({ data }), close() {} }
+    }
+    connect() { live.add(this.processor) }
+    disconnect() { live.delete(this.processor) }
+  }
+  globalThis.Worker = class {
+    constructor() { workers++ }
+    postMessage(wave) {
+      asked.push(wave)
+      setTimeout(() => this.onmessage?.({ data: { wave, zones: waves[wave] } }))
+    }
+    terminate() { this.onmessage = undefined }
+  }
+  const gain = () => ({ gain: {}, connect() {}, disconnect() {} })
+  return {
+    live, asked, workers: () => workers,
+    deck: clock => m.createWf2080({ ctx, gain, set() {} }, undefined, clock),
+    play(seconds) {
+      const size = Math.round(seconds * rate / 128) * 128, sum = new Float32Array(size), l = new Float32Array(128), r = new Float32Array(128)
+      for (let i = 0; i < size; i += 128) {
+        for (const each of live) {
+          each.process([], [[l, r]])
+          for (let k = 0; k < 128; k++) sum[i + k] += l[k]
+        }
+        ctx.currentTime = scope.currentTime += 128 / rate
+      }
+      return sum
+    },
+    voices: () => [...live].at(-1).decks.at(-1).kernel.voices,
   }
 }
 const rms = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length)
@@ -89,6 +134,105 @@ test('Strings are heard within half a second, and changing sounds never clicks o
   p.send('rest')
   p.play(3)
   assert.equal(rms(p.play(0.5).l), 0)
+})
+
+test('a sound that is let go never swells', () => {
+  const steady = sound => {
+    const p = processor()
+    p.set({ ...base, audioWf2080Sound: sound })
+    return { p, level: rms(p.play(8).l.subarray(4 * rate)) }
+  }
+  const levels = [0, 1, 2].map(sound => steady(sound).level)
+  for (const from of [0, 1, 2]) for (const to of [0, 1, 2, 'rest']) {
+    if (from === to) continue
+    const { p } = steady(from), usual = Math.max(levels[from], levels[to] ?? 0)
+    if (to === 'rest') p.send(to)
+    else p.set({ ...base, audioWf2080Sound: to })
+    const { l } = p.play(0.5)
+    for (let i = 0; i + 2400 <= l.length; i += 2400) {
+      const db = 20 * Math.log10(rms(l.subarray(i, i + 2400)) / usual)
+      assert.ok(db < 2, `${from} to ${to}: ${db.toFixed(1)} dB after ${i / 48} ms`)
+    }
+  }
+})
+
+test('a dial that moves leaves the chords and their timing alone', async () => {
+  const take = async moving => {
+    const c = context(), deck = c.deck(), step = 15 / 96, counts = []
+    deck.update(base)
+    await deck.ready
+    for (let next = 0, frame = 0; frame < 60 * 12; frame++) {
+      const now = frame / 60
+      // The sixteenths are written up to 220 ms ahead, as in a scene.
+      for (; next * step < now + 0.22; next++) deck.pulse(base, next, next * step, step)
+      if (moving) deck.update({ ...base, audioWf2080Bright: Math.sin(0.6 * now) })
+      c.play(1 / 60)
+      counts.push(c.voices())
+    }
+    return counts
+  }
+  const still = await take(false)
+  assert.ok(Math.max(...still) > 16, 'a chord rings into the next')
+  assert.deepEqual(await take(true), still)
+})
+
+test('Root bends the notes that sound and never piles them up', async () => {
+  const strings = async (seconds, root) => {
+    const c = context(), deck = c.deck()
+    let most = 0
+    deck.update(base)
+    await deck.ready
+    c.play(4)
+    const parts = []
+    for (let frame = 0; frame < seconds * 60; frame++) {
+      deck.update({ ...base, audioRoot: Math.round(root(frame / 60)) })
+      parts.push(...c.play(1 / 60))
+      most = Math.max(most, c.voices())
+    }
+    return { most, level: 20 * Math.log10(rms(parts)) }
+  }
+  const still = await strings(8, () => 110)
+  assert.equal(still.most, 16)
+  // An LFO at a quarter of a cycle a second, 12% of the range deep.
+  const moved = await strings(8, t => 110 + 33 * Math.sin(Math.PI / 2 * t))
+  assert.ok(moved.most <= 48, `${moved.most} voices`)
+  assert.ok(Math.abs(moved.level - still.level) < 2, `${moved.level} dB against ${still.level}`)
+  let turn = 0
+  const thrown = await strings(2, () => turn++ % 2 ? 40 : 300)
+  assert.ok(thrown.most <= 100, `${thrown.most} voices`)
+})
+
+test('a scene change finds the loops ready', async () => {
+  for (const sound of [0, 1, 2]) {
+    const c = context(), s = { ...base, audioWf2080Sound: sound }, first = c.deck()
+    first.update(s)
+    await first.ready
+    assert.deepEqual([c.asked.length, c.workers()], [4, 1])
+    c.play(4)
+    const next = c.deck()
+    next.update(s)
+    await next.ready
+    assert.equal(next.read().state, 'active')
+    // The second deck alone, with nothing asked for again.
+    first.close()
+    assert.ok(rms(c.play(0.5)) > 0.001, `${m.wfSounds[sound].name} is heard`)
+    assert.deepEqual([c.asked.length, c.workers()], [4, 1])
+    next.update({ ...s, audioWf2080Sound: (sound + 1) % 3 })
+    await new Promise(done => setTimeout(done, 20))
+    assert.equal(next.read().sound, (sound + 1) % 3)
+    assert.equal(new Set(c.asked).size, c.asked.length)
+    next.close()
+  }
+  // A deck that closes before its loops are done leaves them for the next.
+  const c = context(), gone = c.deck()
+  gone.update(base)
+  await new Promise(done => setTimeout(done))
+  gone.close()
+  const next = c.deck()
+  next.update(base)
+  await next.ready
+  assert.equal(next.read().state, 'active')
+  assert.ok(rms(c.play(1)) > 0.001)
 })
 
 test('a stream of sound changes costs little, never clicks and ends on the last one', () => {
@@ -163,7 +307,7 @@ test('Drone keeps its ring when the loops arrive one at a time', () => {
     // Only the first layer, with or without the ring in its frame.
     const frame = m.wfFrame(m.wfSounds[0], s)
     frame.tones.forEach((tone, i) => { if (i) tone.level = 0 })
-    p.send({ sound: 0, frame: drop ? { ...frame, ring: 0 } : frame, notes: m.wfNotes(m.wfSounds[0], s, 0) })
+    p.send({ sound: 0, frame: drop ? { ...frame, ring: 0 } : frame, notes: m.wfSteps(m.wfSounds[0], s, 0) })
     return p.play(3).l
   }
   const rung = take(false), plain = take(true)
@@ -175,7 +319,7 @@ test('every setting changes the sound', () => {
     const p = processor()
     p.set(s)
     const first = p.play(3)
-    p.send({ when: 0, notes: m.wfNotes(m.soundOf(s), s, 2) })
+    p.send({ when: 0, notes: m.wfSteps(m.soundOf(s), s, 2) })
     return [...first.l, ...p.play(2).l]
   }
   const plain = take(base)
@@ -204,7 +348,7 @@ test('an unused WF-2080 leaves no trace in saved scenes', () => {
 
 test('files leave out each later setting while it is off, and keep it once used', () => {
   // Written out here, so a change to the shared list shows up.
-  const off = { rockSpray: 0, magmaFire: 0, magmaFlame: 1, magmaSparks: 35, magmaBlue: 8, mangroves: 0, palmRoots: 0,
+  const off = { rockSpray: 0, magmaFire: 0, magmaFlame: 1, magmaSparks: 35, mangroves: 0, palmRoots: 0,
     rootHeight: 0.85, rootSpread: 1, rootDensity: 1, rootReach: 1, audioWf2080: 0, audioMixWf2080TapeB: 3 }
   const write = settings => JSON.parse(JSON.stringify({ cues: [{ settings }] }, m.skipUnused)).cues[0].settings
   assert.deepEqual(write({ flow: 6, ...off }), { flow: 6 })

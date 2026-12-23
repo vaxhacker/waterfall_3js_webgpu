@@ -3,10 +3,11 @@ import { repeat } from 'lit/directives/repeat.js'
 import type { DesignTransit } from '../sim/designer-flow'
 import { controls, type Parameter } from '../sim/settings'
 import { curtainRecipes } from '../sim/whitewater'
+import { sliderLabel } from './catalog'
 import { cobaltFace, limit, mix, type CobaltFace } from './cobalt-face'
 import { SettingsPanel, type Field } from './fields'
 import styles from './styles/whitewater-studio.css'
-import type { WaterFader } from './water-fader'
+import { revealSetting } from './reveal'
 import { foldPages, impactPages, sheetPages } from './whitewater'
 import './curtain-section'
 import { ownedByline } from './maker-mark'
@@ -40,6 +41,7 @@ export class WhitewaterStudio extends SettingsPanel {
     wide: { state: true },
     zoom: { state: true },
     turned: { state: true },
+    chosen: { state: true },
   }
   static override styles = [...super.styles, styles]
   declare live?: SettingsPanel['settings']
@@ -49,6 +51,8 @@ export class WhitewaterStudio extends SettingsPanel {
   declare private wide: number
   declare private zoom: number
   declare private turned: Record<Bank, number>
+  /** The setting on the strip: the last one touched or focused. */
+  declare private chosen: Parameter
   private face: CobaltFace | undefined
   private readonly resize = new ResizeObserver(() => {
     const room = this.clientWidth
@@ -61,6 +65,7 @@ export class WhitewaterStudio extends SettingsPanel {
     this.wide = 0
     this.zoom = 1
     this.turned = { sheet: 0, impact: 0 }
+    this.chosen = 'airPath'
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -81,24 +86,28 @@ export class WhitewaterStudio extends SettingsPanel {
     return foldPages(pages, this.face?.compact ? 3 : 4)
   }
 
-  /** Turn to the page with a setting and focus its fader. */
+  /** Turn to the page with a setting first. */
   async reveal(field: Field) {
+    // The face is laid out by its size, a frame after the window opens.
+    if (!this.face) await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
     await this.updateComplete
     for (const bank of ['sheet', 'impact'] as const) {
       const page = this.pages(bank).findIndex(({ fields }) => fields.some((key) => key === field))
       if (page < 0) continue
       this.turned = { ...this.turned, [bank]: page }
       await this.updateComplete
-      const fader = [...this.renderRoot.querySelectorAll<WaterFader>('water-fader')].find(({ param }) => param === field)
-      await fader?.updateComplete
-      fader?.scrollIntoView({ block: 'nearest' })
-      const input = fader?.shadowRoot?.querySelector('input')
-      input?.focus({ preventScroll: true })
-      return !!input
+      return revealSetting(this, field)
     }
     return false
   }
 
+  private readonly take = (event: Event) => {
+    for (const el of event.composedPath()) {
+      if (el === event.currentTarget) return
+      const key = el instanceof HTMLElement && (el.dataset.key ?? el.dataset.grip)
+      if (key) this.chosen = key as Parameter
+    }
+  }
   private fader(key: Parameter, bank: Bank, i: number, count: number, face: CobaltFace) {
     const { lerp, width: W, compact } = face, label = controls[key][0]
     const upper = bank === 'sheet'
@@ -106,11 +115,9 @@ export class WhitewaterStudio extends SettingsPanel {
     const width = upper ? W - lerp(19, 29) - x : lerp(144, 183) + lerp(12, 29) * i
     const y = upper ? mix(lerp(108, 135), lerp(294, 389) - 72, i / (count - 1)) : lerp(398, 479) + i * lerp(57, 64)
     const fits = label.length * (compact ? 6.7 : 7.7) <= width - (compact ? 66 : 71)
-    return html`<water-fader compact ?narrow=${compact} .param=${key} .label=${label} .caption=${fits ? undefined : captions[key]}
-      style=${`${box(x, y, width)};--ticks:${width < 196 ? 10 : 20};${upper ? '' : '--strip-right:auto;--strip-left:0'}`}
-      .mask=${this.settings.routes[key] ?? 0} .amounts=${this.settings.routeAmounts?.[key]}
-      .ranges=${this.settings.routeRanges?.[key]} .sources=${this.settings} .value=${this.settings[key]}
-      >${this.pin(key, label)}</water-fader>`
+    return html`<water-fader compact direct ?narrow=${compact} data-key=${key} ?data-mapped=${!!this.settings.routes[key]}
+      .param=${key} .label=${label} .caption=${fits ? undefined : captions[key]} .mask=${0} .value=${this.settings[key]}
+      style=${`${box(x, y, width)};--ticks:${width < 196 ? 10 : 20}`}></water-fader>`
   }
   private bank(bank: Bank, face: CobaltFace) {
     const { lerp, width: W, compact } = face, upper = bank === 'sheet'
@@ -134,8 +141,9 @@ export class WhitewaterStudio extends SettingsPanel {
   protected override render() {
     const { face } = this
     if (!face) return
-    const { lerp, width: W, height, compact } = face, flag = lerp(157, 270)
-    return html`<div class="face" ?data-compact=${compact} style=${`width:${W}px;height:${height}px;zoom:${this.zoom}`}>
+    const { lerp, width: W, height, compact } = face, flag = lerp(157, 270), name = sliderLabel(this.chosen)
+    return html`<div class="face" ?data-compact=${compact} style=${`width:${W}px;height:${height}px;zoom:${this.zoom}`}
+      @focusin=${this.take} @pointerup=${this.take} @tune=${this.take}>
       <curtain-section .wide=${W} .settings=${this.settings} .live=${this.live} .running=${this.running}
         .readTime=${this.readTime} .readTransit=${this.readTransit}></curtain-section>
       <div class="flag" style=${box(flag, lerp(13, 21), W - flag - lerp(16, 23), Math.round(lerp(44, 45)))}>
@@ -145,7 +153,9 @@ export class WhitewaterStudio extends SettingsPanel {
       </div>
       ${this.bank('sheet', face)}${this.bank('impact', face)}
       <maker-mark byline=${ownedByline}></maker-mark>
-    </div>`
+    </div>
+    <div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}>
+      <strong>${name}</strong>${this.routing(this.chosen, name)}</div>`
   }
 }
 customElements.define('whitewater-studio', WhitewaterStudio)

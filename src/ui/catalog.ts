@@ -327,7 +327,7 @@ const synonyms: Partial<Record<Field, string>> = {
   escapeRate: 'vapor water vacuum vapour evaporation boiling ice',
   skinDepth: 'pressure cold spray freezing ice exposed thickness',
   ...Object.fromEntries(galliumKeys.filter(k => k.startsWith('metal')).map(k => [k, 'gallium liquid metal mercury silver chrome beads drop specular reflection'])),
-  ...Object.fromEntries(calderaFireKeys.map(k => [k, 'caldera magma lava fire flames burning gas blue sparks embers spatter'])),
+  ...Object.fromEntries(calderaFireKeys.map(k => [k, 'caldera magma lava fire flames burning gas sparks embers spatter'])),
   ...Object.fromEntries(calderaKeys.filter(k => k.startsWith('magma') || k === 'crust').map(k => [k, 'caldera magma hot lava cooling thermal crust basalt molten rock'])),
   ...Object.fromEntries(icicleKeys.map(key => [key, 'icicle ice waterfall frozen freeze winter'])),
   ...Object.fromEntries(sphereKeys.map(key => [key, 'spheres suspended orbs balls lens chrome'])),

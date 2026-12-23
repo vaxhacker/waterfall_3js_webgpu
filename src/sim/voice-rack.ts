@@ -101,9 +101,6 @@ export function createVoiceRack(
     },
     begin: (id: VoiceId) => !paused && !!live.get(id)?.begin?.(),
     echo: (id: VoiceId) => live.get(id)?.echo,
-    leave(on: boolean) {
-      for (const voice of live.values()) voice.leave?.(on)
-    },
     read(id: VoiceId) {
       return paused ? undefined : live.get(id)?.read?.()
     },

@@ -135,14 +135,15 @@ const seats = Array.from({ length: 52 }, (_, i) => {
 
 /** Tongues of fire in the grain and colors of the lava they stand on. */
 function burn(pixels: Uint32Array, grain: Uint8Array, colors: Uint32Array, s: Settings, time: number) {
-  const fire = s.magmaFire / 100, blue = s.magmaBlue / 100
+  const fire = s.magmaFire / 100
   for (const [i, seat] of seats.entries()) {
     const breath = wave(time * (.5 + .4 * wave(i * 7)) + i * 2.4)
     const strength = unit((fire * 1.25 - ((i * .381966) % 1) + .12) * 5) * (.5 + .5 * breath)
     const tall = strength * seat.size * (34 + 46 * wave(i * 3.7)) * Math.sqrt(s.magmaFlame)
     if (tall < 3) continue
     const wide = 4 + tall * .24
-    const clean = (i * .2938) % 1 < blue
+    // 8% of the flames burn clear blue at the foot.
+    const clean = (i * .2938) % 1 < .08
     for (let up = 0; up < tall; up++) {
       const t = up / tall, y = Math.round(seat.y) - up
       if (y < 0 || y >= height) continue

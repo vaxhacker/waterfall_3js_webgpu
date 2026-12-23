@@ -39,14 +39,6 @@ page-rocker { flex: none; }
   box-shadow: 0 1px #0a2384;
 }
 
-water-fader :is(button.pin, .beside) {
-  margin: 0;
-  border-radius: 0 3px 3px 0;
-  background: #041448;
-  color: #c5d9ff;
-}
-water-fader button.pin:is(:hover, [aria-pressed='true']) { background: #041448; color: #ff8a5c; }
-
 /* Which page is up, and how many there are. */
 .where {
   position: absolute;
@@ -150,6 +142,27 @@ maker-mark {
   --maker-size: 12px;
 }
 [data-compact] maker-mark { right: auto; left: 18px; }
+
+/* Under the picture, and in view while the face scrolls. */
+.strip {
+  --aqua: #ff8a5c;
+  --desk-mid: #c5d9ff;
+  position: sticky;
+  bottom: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 640px;
+  min-height: 34px;
+  margin-inline: auto;
+  padding: 2px 12px;
+  color: #fff;
+  background: linear-gradient(#17191c, #08090b);
+}
+.strip strong { flex: 1; min-width: 0; font: italic 800 15px/1 Arial, Helvetica, sans-serif; }
+.strip parameter-routes { flex: none; }
+.strip parameter-routes::part(socket) { flex: none; width: 30px; height: 30px; font-size: 13px; }
 @media (forced-colors: active) {
   .face { forced-color-adjust: none; }
 }

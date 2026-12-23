@@ -47,7 +47,7 @@ export class ParameterRoutes extends LitElement {
   declare protected editing: number
   /** The amount editor opens in the row's own place instead of above the page. */
   protected get docked() { return false }
-  protected chain: Sidechain | undefined
+  private chain: Sidechain | undefined
   private readonly status = () => this.requestUpdate()
   private linkSource(visible: boolean) {
     if (visible && !this.chain) {

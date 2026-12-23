@@ -1,5 +1,5 @@
 // Render PAN•FORD through the real sound mixer in Chrome, offline and without
-// a speaker. Most checks compare a scene change with the same note left alone.
+// a speaker.
 //   node tests/pan-ford-render.mjs
 import assert from 'node:assert/strict'
 import { build } from 'esbuild'
@@ -77,13 +77,12 @@ function install() {
     }
     const sounding = []
     const mixer = new SoundMixer(ctx, base => ({ settings: base, time: 0, distance: 10 }), undefined, undefined, () => limit)
-    const waiting = [...plan], nodes = [], rooms = []
+    const waiting = [...plan], nodes = []
     let scene = start, move
     const step = async t => {
       while (!move && waiting[0]?.[0] <= t) {
         const [at, action, value, mode, length] = waiting.shift()
         if (action === 'go') move = { at, from: scene, to: value, mode, length }
-        else if (action === 'seek') { mixer.seek(scene, value); scene = value }
         else if (action === 'set') scene = { ...scene, ...value }
         else mixer[action](value, mode, length)
       }
@@ -105,7 +104,6 @@ function install() {
       mixer.schedule(ctx.currentTime)
       nodes.push(made)
       sounding.push(running)
-      rooms.push(mixer.tailCount)
     }
     await step(0)
     const next = t => {
@@ -121,7 +119,7 @@ function install() {
     mixer.close()
     const ears = [audio.getChannelData(0), audio.getChannelData(1)]
     const at = t => nodes[Math.min(nodes.length - 1, Math.round(t / frame))]
-    return { ears, nodesAt: at, rooms, busiest, runningAt: t => sounding[Math.min(sounding.length - 1, Math.round(t / frame))] }
+    return { ears, nodesAt: at, busiest, runningAt: t => sounding[Math.min(sounding.length - 1, Math.round(t / frame))] }
   }
   window.level = ([a, b], from, to, other) => {
     let sum = 0
@@ -187,19 +185,17 @@ async function checkStarts(page) {
   assert.ok(Math.abs(rows.pitch[0] - 123.5) < 3 && Math.abs(rows.pitch[1] - 185) < 4, `${rows.pitch} Hz`)
 }
 
-/** The listener's own volume limit holds the bass, its echo and an echo left
- * by an earlier scene. */
+/** The listener's own volume limit holds the bass and its echo. */
 async function checkLimit(page) {
   const rows = await page.evaluate(async () => {
-    const { scenes: { preset, quiet }, play, level } = window
+    const { scenes: { preset }, play, level } = window
     const run = async (audioLevel, limit) => {
-      const from = preset('Slow ford', { audioLevel, audioPanFordHum: 0 }), to = { ...quiet, audioLevel }
-      const { ears } = await play(9, from, [[4, 'go', to, 'Cut', 0]], limit)
+      const { ears } = await play(9, preset('Slow ford', { audioLevel, audioPanFordHum: 0 }), [[4, 'set', { audioPanFord: 0 }]], limit)
       return [level(ears, 0, 3), level(ears, 5, 8)]
     }
     return { low: await run(20), held: await run(80, 20), loud: await run(80) }
   })
-  console.log('Volume limit, bass and echo left behind, dB:', JSON.stringify(rows))
+  console.log('Volume limit, bass and its last echo, dB:', JSON.stringify(rows))
   for (const i of [0, 1]) {
     assert.ok(rows.low[i] > -90, `heard: ${rows.low}`)
     assert.ok(Math.abs(rows.held[i] - rows.low[i]) < .3, `held to the limit: ${rows.held} against ${rows.low}`)
@@ -244,26 +240,21 @@ async function checkPhrases(page) {
 async function checkHandoffs(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { quiet, preset }, play, level } = window
-    const out = []
-    for (const name of ['Slow ford', 'Far bank']) {
-      // The note starts on beat 3 of 16 bars at 96 BPM and is over before the cut.
-      const start = preset(name, {
-        audioPanFordInterval: 1, audioPanFordNotes: 1, audioPanFordEntry: 3, audioPanFordLength: 15, audioPanFordHum: 0, audioPanFordBars: 16, audioPanFordEcho: 100, audioPanFordTailDecay: 16,
-      })
-      const alone = await play(20, start)
-      for (const [mode, length] of [['Cut', 0], ['Soft morph', 4], ['Fade', 1.5]]) {
-        const moved = await play(20, start, [[5, 'go', quiet, mode, length]])
-        out.push({ name: `${name}, ${mode}`, tail: level(alone.ears, 5, 20), error: level(moved.ears, 5, 20, alone.ears),
-          early: level(moved.ears, 5, 9), late: level(moved.ears, 14, 18) })
-      }
+    // The note starts on beat 3 of 16 bars at 96 BPM and is over before the cut.
+    const start = preset('Slow ford', {
+      audioPanFordInterval: 1, audioPanFordNotes: 1, audioPanFordEntry: 3, audioPanFordLength: 15, audioPanFordHum: 0, audioPanFordBars: 16, audioPanFordEcho: 100, audioPanFordTailDecay: 16,
+    })
+    const alone = await play(12, start), out = []
+    for (const [mode, length] of [['Cut', 0], ['Soft morph', 4], ['Fade', 1.5]]) {
+      const moved = await play(12, start, [[5, 'go', quiet, mode, length]])
+      out.push({ mode, tail: level(alone.ears, 6, 12), left: level(moved.ears, 5.5 + length, 12) })
     }
     return out
   })
-  for (const { name, tail, error, early, late } of rows) {
-    console.log(`${name}: tail ${tail.toFixed(1)} dB, difference from no cut ${error.toFixed(1)} dB`)
-    assert.ok(tail > -60, `${name}: there is a tail (${tail} dB)`)
-    assert.ok(error < tail - 60, `${name}: the tail changed by ${error} dB under ${tail} dB`)
-    assert.ok(late < early - 15, `${name}: it keeps falling`)
+  for (const { mode, tail, left } of rows) {
+    console.log(`${mode}: echo ${tail.toFixed(1)} dB in its scene, ${left.toFixed(1)} dB in the next`)
+    assert.ok(tail > -60, `${mode}: there is an echo (${tail} dB)`)
+    assert.ok(left < -120, `${mode}: the echo left with its scene (${left} dB)`)
   }
 }
 
@@ -271,43 +262,37 @@ async function checkRepeats(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { quiet, preset }, play, level, peak } = window
     const start = preset('Far bank', { audioPanFordEntry: 2, audioPanFordBars: 16, audioPanFordLength: 15 })
-    const back = await play(16, start, [[4, 'go', quiet, 'Cut', 0], [8, 'go', start, 'Cut', 0]])
-    const plan = Array.from({ length: 18 }, (_, i) => [3 * (i + 1), 'go', i % 2 ? start : quiet, 'Cut', 0])
-    const loop = await play(58, start, plan)
-    const levels = [12, 24, 36, 48].map(t => level(loop.ears, t, t + 6))
+    const plan = Array.from({ length: 8 }, (_, i) => [3 * (i + 1), 'go', i % 2 ? start : quiet, 'Cut', 0])
+    const loop = await play(28, start, plan)
     const rapid = await play(9, start, Array.from({ length: 24 }, (_, i) => [2 + i / 8, 'go', i % 2 ? start : quiet, 'Cut', 0]))
-    return { gap: level(back.ears, 7, 7.9), again: level(back.ears, 9, 11), levels, peak: peak(rapid.ears),
-      rooms: Math.max(...loop.rooms, ...rapid.rooms), last: loop.rooms.at(-1) }
+    return { gaps: [5, 11, 17].map(t => level(loop.ears, t, t + 0.9)), levels: [6, 12, 18, 24].map(t => level(loop.ears, t, t + 3)), peak: peak(rapid.ears) }
   })
-  console.log(`Loop levels ${rows.levels.map(x => x.toFixed(1)).join(', ')} dB. ${rows.rooms} tails at most.`)
-  assert.ok(rows.again > rows.gap + 6, 'returning to the instrument plays a new note')
+  console.log(`Loop levels ${rows.levels.map(x => x.toFixed(1)).join(', ')} dB`)
+  assert.ok(Math.max(...rows.gaps) < -120, `silence between: ${rows.gaps}`)
+  assert.ok(Math.min(...rows.levels) > -60, 'returning to the instrument plays a new note')
   assert.ok(Math.max(...rows.levels) - Math.min(...rows.levels) < 2.5, `a loop does not build up: ${rows.levels}`)
   assert.ok(rows.peak < 1, `rapid cuts peak at ${rows.peak}`)
-  assert.ok(rows.rooms <= 6 && rows.last <= 4, `${rows.rooms} tails at once`)
 }
 
 async function checkEndings(page) {
   const rows = await page.evaluate(async () => {
-    const { scenes: { quiet, preset }, play, level } = window
+    const { scenes: { preset }, play, level } = window
     const start = preset('Far bank', { audioPanFordEntry: 2, audioPanFordBars: 16, audioPanFordLength: 15 })
     const out = {}
-    const cut = [4, 'go', quiet, 'Cut', 0]
     for (const [name, plan] of Object.entries({
-      kept: [cut],
-      cleared: [cut, [6, 'clearTail']],
-      paused: [cut, [6, 'silence']],
-      sought: [[6, 'seek', quiet]],
-      lowered: [[6, 'set', { audioPanFord: 0 }]],
+      kept: [],
+      cleared: [[6, 'clearTail']],
+      paused: [[6, 'silence']],
+      dry: [[6, 'set', { audioPanFordSpace: 0 }]],
       muted: [[6, 'set', { audioMixPanFordMute: 1 }]],
-      mutedLater: [[4, 'go', { ...quiet, audioRoar: 0 }, 'Cut', 0], [6, 'set', { audioMixPanFordMute: 1 }]],
-      soloed: [[4, 'go', { ...quiet, audioMixFallsSolo: 1 }, 'Cut', 0]],
+      lowered: [[6, 'set', { audioPanFord: 0 }]],
     })) out[name] = level((await play(10, start, plan)).ears, 7.5, 9.5)
     return out
   })
   const { kept } = rows
-  console.log('Tail after each ending, dB:', Object.entries(rows).map(([name, db]) => `${name} ${db.toFixed(0)}`).join(', '))
-  assert.ok(kept > -60, `tail ${kept} dB`)
-  for (const name of ['cleared', 'paused', 'sought', 'muted', 'mutedLater']) assert.ok(rows[name] < kept - 60, `${name}: ${rows[name]} dB`)
-  // Level at zero stops the source. A solo in the next scene belongs to that scene.
-  for (const name of ['lowered', 'soloed']) assert.ok(Math.abs(rows[name] - kept) < 1.5, `${name}: ${rows[name]} dB against ${kept}`)
+  console.log('Echo after each ending, dB:', Object.entries(rows).map(([name, db]) => `${name} ${db.toFixed(0)}`).join(', '))
+  assert.ok(kept > -60, `echo ${kept} dB`)
+  for (const name of ['cleared', 'paused', 'dry', 'muted']) assert.ok(rows[name] < kept - 60, `${name}: ${rows[name]} dB`)
+  // Volume at zero stops the notes. The last echo rings out.
+  assert.ok(Math.abs(rows.lowered - kept) < 1.5, `lowered: ${rows.lowered} dB against ${kept}`)
 }
