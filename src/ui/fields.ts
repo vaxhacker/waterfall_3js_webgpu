@@ -289,8 +289,8 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected control(key: Field) {
-    if (key === 'rocks') return html`<div class="line" data-setting="rocks"><span>${settingLabel(key)}</span>
-      <button class="link" @click=${() => emit(this, 'open-apps', 'boulder')}>${displayValue(key, this.settings.rocks)} · Boulder ↗</button></div>`
+    if (key === 'rocks') return html`<div class="toggle-row" data-setting="rocks"><span>${settingLabel(key)}</span>
+      <button class="link" @click=${() => emit(this, 'open-apps', key)}>${displayValue(key, this.settings.rocks)} · Boulder ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))
