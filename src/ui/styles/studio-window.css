@@ -194,6 +194,26 @@ small {
 :host(#designer) {
   --window-width: 990px;
 }
+:host(#dryft) {
+  --window-width: 1102px;
+}
+:host(#dryft) #content { padding: 0; overflow-x: hidden; --dryft-room: calc(var(--window-height) - 46px); }
+/* The picture and the console stand on top of each other here. */
+@media (width <= 810px) {
+  :host(#dryft) { top: 8px; --window-height: calc(100dvh - 16px); }
+}
+/* One drawn face of 1100 by 724. A phone stretches its glass instead. */
+:host(#moonbeamz) {
+  --window-width: min(1100px, 100vw - 16px, max(760px, var(--drawing-room, (100dvh - 54px)) * 1100 / 724));
+  --window-height: calc(100dvh - 16px);
+  top: clamp(8px, (100dvh - 760px) / 2, 88px);
+}
+:host(#moonbeamz) #content { padding: 0; }
+@media (width < 716px) {
+  :host(#moonbeamz) section:has(#content:not([hidden])) { height: min(860px, 100dvh - 16px); }
+  :host(#moonbeamz) #content:not([hidden]) { flex: 1; display: flex; }
+  :host(#moonbeamz) ::slotted(instrument-view) { flex: 1; min-width: 0; }
+}
 /* Keep the centre of the falls visible while the operator moves the gate. */
 :host(#headworks) {
   --window-width: min(46vw, 700px);
@@ -257,11 +277,23 @@ small {
 }
 /* The Orrery's face keeps its shape and fits the screen as one picture. */
 :host(#orrery) {
-  --window-width: min(1100px, 100vw - 16px, max(880px, (100dvh - 64px) * 1100 / 720));
+  --window-width: min(1100px, 100vw - 16px, max(880px, var(--drawing-room, (100dvh - 64px)) * 1100 / 720));
   top: clamp(8px, (100dvh - 764px) / 2, 72px);
   left: max(8px, (100vw - var(--window-width)) / 2);
 }
 :host(#orrery) #content { padding: 0; }
+
+/* On desktop, reserve the Apps toolbar above both celestial instruments.
+   Size each drawing to the remaining room so folding and reopening the
+   window never leaves its title bar over the launcher. */
+@media (width > 810px) and (height >= 710px) {
+  :host(#moonbeamz), :host(#orrery) {
+    --face-top: 76px;
+    --window-height: calc(100dvh - var(--face-top) - 8px);
+    --drawing-room: calc(var(--window-height) - 48px);
+    top: var(--face-top);
+  }
+}
 
 :host(#input) {
   --window-width: 694px;
