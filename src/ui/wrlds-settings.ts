@@ -15,9 +15,12 @@ export const modelIds = Object.keys(modelKeys) as ModelId[]
  * same way, so nothing jumps when it is added. */
 const usual: Record<ModelId, number> = { temple: 1, mill: 1, towers: 2, ships: 4, study: 1 }
 export const addition = (id: ModelId) => ({ [modelKeys[id]]: usual[id] })
-export const shownAmount = (id: ModelId, s: Settings) => s[modelKeys[id]] > 0 ? s[modelKeys[id]] : usual[id]
+/** How much of a model the scene draws. Saucers and tower pairs are whole, as
+ * in props.ts, so a small share of one is none. */
+export const drawnAmount = (id: ModelId, s: Settings) => id === 'ships' || id === 'towers' ? Math.round(s[modelKeys[id]]) : s[modelKeys[id]]
+export const shownAmount = (id: ModelId, s: Settings) => drawnAmount(id, s) > 0 ? drawnAmount(id, s) : usual[id]
 /** Neither set nor modulated into the scene. */
-export const absent = (id: ModelId, s: Settings, live: Settings) => !(s[modelKeys[id]] > 0) && !(live[modelKeys[id]] > 0)
+export const absent = (id: ModelId, s: Settings, live: Settings) => !(drawnAmount(id, s) > 0) && !(drawnAmount(id, live) > 0)
 
 /** What the four thumbwheels turn: depth or height on the left, then sideways
  * and heading below, then size on the right. A model without one of these
