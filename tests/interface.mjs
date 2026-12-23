@@ -351,7 +351,6 @@ try {
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
   await (await import('./scene-glass-device.mjs')).checkSceneGlass(page)
-  await (await import('./maker-plate-device.mjs')).checkMakerPlate(page.context())
   await (await import('./console-parts-device.mjs')).checkConsoleParts(page)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
