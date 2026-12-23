@@ -1,0 +1,238 @@
+import { html, nothing, type PropertyValues } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
+import { controls, type Parameter, type Settings } from '../sim/settings'
+import './figure-grip'
+import { LivePicture, type Sheet, showPicture } from './live-picture'
+import { brush, clamp, type Point } from './plate-brush'
+import './precise-value'
+import { Nursery, paintEdge, paintShore, paintTrees } from './river-block-banks'
+import { type Block, layBlock, sheetHeight, sheetWidth, type Stop } from './river-block-map'
+import { paintCurrent, paintLeaders } from './river-block-marks'
+import { paintEarth, paintFace, paintMeadow, paintMountains, paintShadow } from './river-block-scenery'
+import { cascade, paintFalls, paintSection, paintWater } from './river-block-water'
+import styles from './styles/river-block.css'
+import { VisibleMeter } from './visible-meter'
+import { riverFlow, riverVelocity } from '../sim/environment'
+
+/** The measurements printed around the block, in the order they are numbered. */
+const measures = [
+  ['riverLength', 'Length'], ['meander', 'Meander'], ['riverWidth', 'Width'], ['riverGrade', 'Slope'], ['riverDepth', 'Depth'],
+] as const
+const hints: Record<Stop, string> = {
+  riverLength: 'Drag up for a longer channel.', meander: 'Drag sideways to bend the river.',
+  riverWidth: 'Drag sideways to move the banks.', far: 'Drag sideways to move the banks.',
+  riverGrade: 'Drag up for a steeper bed.', riverDepth: 'Drag down for deeper water.',
+}
+/** What the painted land and water depend on. */
+const painted = ['riverEnabled', 'riverLinked', 'riverLength', 'meander', 'riverWidth', 'riverGrade', 'riverDepth', 'lip', 'rapids',
+  'riverRiffles', 'riverShear', 'riverSilt', 'freeze', 'waterfallShape', 'fallStrength'] as const satisfies readonly (keyof Settings)[]
+const still = matchMedia('(prefers-reduced-motion: reduce)')
+
+/** Glints on the current, some on the river and the rest on the falls. */
+const glints = (() => {
+  const { rand, rnd } = brush(new OffscreenCanvas(1, 1).getContext('2d') as OffscreenCanvasRenderingContext2D, 811)
+  return Array.from({ length: 240 }, (_, i) => {
+    const fall = i > 150
+    return { fall, across: fall ? rand(.01, 1.01) : rand(.16, .85), offset: rnd(), rate: fall ? rand(.59, .94) : rand(.066, .107),
+      span: fall ? rand(.02, .12) : rand(.009, .044), width: rand(.45, 1.36), phase: rand(0, 6) }
+  })
+})()
+
+/**
+ * The river as an illustrated block of land, cut away along its near bank. The
+ * channel comes from the simulation. Land, trees and rock are painted once and
+ * kept. Only the glints move, and only while someone can see them.
+ */
+export class RiverBlock extends LivePicture {
+  static override properties = { settings: { attribute: false }, live: { attribute: false } }
+  static override styles = styles
+  declare settings: Settings
+  declare live?: Settings
+  private readonly land = createRef<HTMLCanvasElement>()
+  private readonly light = createRef<HTMLCanvasElement>()
+  private readonly lines = createRef<HTMLCanvasElement>()
+  private block: Block | undefined
+  private key = ''
+  private changed = 0
+  private finish = 0
+  private stock: { scale: number; mountains: OffscreenCanvas; meadow: OffscreenCanvas; earth: OffscreenCanvas; nursery: Nursery } | undefined
+  private time = 0
+  private last = 0
+
+  constructor() {
+    super()
+    new VisibleMeter(this, 40, () => !still.matches && !!this.block && !!this.pace, this.shine, () => this.clear())
+  }
+  private get water() { return this.live ?? this.settings }
+  private get narrow() { return this.clientWidth < 524 }
+  /** How fast the glints run. Negative while the river is reversed. */
+  private get pace() {
+    const s = this.water, v = riverVelocity(s)
+    return s.riverEnabled ? Math.sign(v) * clamp(Math.abs(v) / 4.32, .23, 2.1) * Number(Math.abs(v) > .004) : 0
+  }
+  override disconnectedCallback() {
+    clearTimeout(this.finish)
+    super.disconnectedCallback()
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    this.lay()
+  }
+  private lay() {
+    const s = this.water
+    const key = [...painted.map(name => typeof s[name] === 'number' ? s[name].toFixed(3) : s[name]), riverFlow(s).toFixed(1),
+      riverVelocity(s).toFixed(1), this.narrow].join()
+    if (key === this.key && this.block) return false
+    if (this.key) this.changed = performance.now()
+    this.key = key
+    this.block = layBlock(s, this.narrow)
+    return true
+  }
+  private seenKey = ''
+  protected override updated() {
+    const now = this.key + measures.map(([name]) => this.settings[name]).join()
+    if (now === this.seenKey) return
+    this.seenKey = now
+    this.repaint()
+  }
+  protected override refresh() {
+    if (!this.showing || !this.hasUpdated) return
+    if (this.lay()) this.requestUpdate()
+    this.mark()
+  }
+
+  /** Paint the parts that do not depend on the river, once for each size. */
+  private *prepare(scale: number) {
+    if (this.stock && Math.abs(this.stock.scale / scale - 1) < .15) return this.stock
+    const sheet = () => {
+      const canvas = new OffscreenCanvas(Math.ceil(sheetWidth * scale), Math.ceil(sheetHeight * scale))
+      const c = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
+      c.scale(scale, scale)
+      c.lineCap = c.lineJoin = 'round'
+      return { canvas, b: brush(c) }
+    }
+    const mountains = sheet(), meadow = sheet(), earth = sheet(), nursery = new Nursery(scale)
+    yield* paintMountains(mountains.b)
+    yield* paintMeadow(meadow.b)
+    yield* paintEarth(earth.b)
+    yield* nursery.grow()
+    this.stock = { scale, mountains: mountains.canvas, meadow: meadow.canvas, earth: earth.canvas, nursery }
+    return this.stock
+  }
+  protected override *paint({ width, height, density }: Sheet) {
+    const stock = yield* this.prepare(Math.min(3, Math.max(width / sheetWidth, height / sheetHeight) * density))
+    const { block, land } = this
+    if (!block || !land.value) return
+    // While something moves, a lighter sketch keeps up with it.
+    const age = performance.now() - this.changed, more = this.changed && age < 260 ? .3 : 1
+    clearTimeout(this.finish)
+    if (more < 1) this.finish = window.setTimeout(() => this.repaint(), 300)
+    const canvas = new OffscreenCanvas(Math.round(width * density), Math.round(height * density))
+    const c = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
+    c.scale(canvas.width / sheetWidth, canvas.height / sheetHeight)
+    c.lineCap = c.lineJoin = 'round'
+    const b = brush(c)
+    c.drawImage(stock.mountains, 0, 0, sheetWidth, sheetHeight)
+    b.clip(block.land)
+    c.drawImage(stock.meadow, 0, 0, sheetWidth, sheetHeight)
+    c.restore()
+    paintShadow(b, block)
+    yield
+    yield* paintFace(b, block, stock.earth)
+    yield* paintShore(b, block, more)
+    yield
+    yield* paintWater(b, block, more)
+    yield
+    yield* paintSection(b, block, more)
+    yield
+    yield* paintFalls(b, block, more)
+    yield
+    yield* paintEdge(b, block, stock.nursery, false)
+    yield* paintTrees(b, block, stock.nursery)
+    yield* paintEdge(b, block, stock.nursery, true)
+    showPicture(land.value, canvas)
+    this.toggleAttribute('painted', true)
+  }
+
+  private canvas(canvas: HTMLCanvasElement | undefined, density: number) {
+    const c = canvas?.getContext('2d')
+    if (!canvas || !c) return
+    const width = Math.round(this.clientWidth * density), height = Math.round(this.clientHeight * density)
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height }
+    c.setTransform(1, 0, 0, 1, 0, 0)
+    c.clearRect(0, 0, width, height)
+    c.lineCap = c.lineJoin = 'round'
+    return c
+  }
+  /** Arrows, leader lines and dimensions follow the pointer at once. */
+  private mark() {
+    const { block } = this, density = Math.max(2, devicePixelRatio), c = this.canvas(this.lines.value, density)
+    if (!block || !c) return
+    c.scale(density, density)
+    const x = this.clientWidth / sheetWidth, y = this.clientHeight / sheetHeight, frame = this.getBoundingClientRect()
+    const place = ([a, b]: Point): Point => [a * x, b * y]
+    paintCurrent(brush(c), block, place, this.water.riverEnabled)
+    if (!this.settings.riverEnabled) return
+    paintLeaders(brush(c), block, place, name => {
+      const box = this.renderRoot.querySelector(`[data-setting="${name}"]`)?.getBoundingClientRect()
+      return new DOMRect((box?.x ?? 0) - frame.x, (box?.y ?? 0) - frame.y, box?.width ?? 0, box?.height ?? 0)
+    })
+  }
+  private clear() { this.canvas(this.light.value, 1) }
+  private readonly shine = () => {
+    const { block } = this, now = performance.now(), c = this.canvas(this.light.value, 1.5)
+    if (!block || !c) return
+    c.scale(c.canvas.width / sheetWidth, c.canvas.height / sheetHeight)
+    this.time += Math.min(80, now - this.last) * .001 * this.pace
+    this.last = now
+    const { line, segment, dot } = brush(c), wet = clamp(block.flow / .8)
+    for (const { fall, across, offset, rate, span, width, phase } of glints) {
+      if (fall && !(wet && this.pace > 0)) continue
+      const t = ((offset + this.time * rate) % 1 + 1) % 1, shine = .5 + .5 * Math.sin(phase * 12 + t * 51)
+      c.globalAlpha = (.28 + .59 * shine) * clamp(t * 12) * clamp((1 - t) * 8) * (fall ? wet : 1)
+      if (!fall) {
+        const a = t * 3.64 + .27, m = block.at(a + span * .5, across + .005)
+        line([block.at(a, across), m, block.at(a + span, across)], '#edfffa', width)
+        if (shine > .84) {
+          segment(m[0] - 2, m[1], m[0] + 3, m[1], '#fffde8', .75)
+          segment(m[0], m[1] - 1, m[0], m[1] + 1.1, '#fff', .63)
+        }
+        continue
+      }
+      const from = t * 1.03 - .14
+      const path = Array.from({ length: 6 }, (_, k) => cascade(block, across, from + span * k / 5, 4 + phase * .6, phase - 3, phase))
+      line(path, '#fff', width * 1.24)
+      const tip = path[5], d = (t - .63) * 5
+      if (tip && d > 0) dot(tip[0] + phase * d, tip[1] - phase * 1.5, width, '#fff', width * 1.4, -.5)
+    }
+    c.globalAlpha = 1
+  }
+
+  private stop(name: Stop, param: Parameter, label: string) {
+    const { block, narrow } = this
+    if (!block) return nothing
+    const upright = param === 'riverLength' || param === 'riverGrade' || param === 'riverDepth'
+    const [x, y] = block.stops[name], size = upright ? sheetHeight : sheetWidth
+    return html`<figure-grip .param=${param} .label=${label} .hint=${hints[name]} axis=${upright ? 'y' : 'x'}
+      .value=${this.settings[param]} .live=${this.water[param]}
+      .track=${(value: number) => layBlock({ ...this.water, [param]: value }, narrow).stops[name][upright ? 1 : 0] / size}
+      style=${`left:${x / sheetWidth * 100}%;top:${y / sheetHeight * 100}%`}></figure-grip>`
+  }
+  private callout(param: Parameter, label: string, number: number) {
+    const [, , , step, unit] = controls[param], digits = String(step).split('.')[1]?.length ?? 0
+    const show = (s: Settings) => `${s[param].toFixed(digits)} ${unit}`
+    const text = show(this.settings), now = show(this.water)
+    return html`<div class="call" data-setting=${param}>
+      <b><i aria-hidden="true">${number}</i>${label}</b>
+      <precise-value .param=${param} .value=${this.settings[param]} .text=${text} .label=${label}></precise-value>
+      ${now === text ? nothing : html`<small>now ${now}</small>`}</div>`
+  }
+  protected override render() {
+    return html`<canvas ${ref(this.land)} aria-hidden="true"></canvas><canvas ${ref(this.light)} aria-hidden="true"></canvas>
+      <canvas ${ref(this.lines)} aria-hidden="true"></canvas>
+      ${measures.map(([param, label], i) => this.callout(param, label, i + 1))}
+      ${this.settings.riverEnabled ? [...measures.map(([param, label]) => this.stop(param, param, label)),
+        this.stop('far', 'riverWidth', 'Width at the opposite bank')] : nothing}`
+  }
+}
+customElements.define('river-block', RiverBlock)

@@ -10,7 +10,7 @@ export async function checkRiver(page) {
     const el = document.createElement('instrument-view')
     el.id = 'river-test'
     el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:660px;height:100dvh;overflow:auto;z-index:9999'
-    Object.assign(el, { standalone: true, app: 'river', base: { ...defaults }, edits: [], views: 0 })
+    Object.assign(el, { standalone: true, app: 'river', base: { ...defaults }, edits: [], views: 0, opened: [] })
     // `live` stands for what automation makes of the scene.
     el.set = (patch, live = {}) => {
       el.base = applyPatch(el.base, patch)
@@ -18,13 +18,15 @@ export async function checkRiver(page) {
       updateWindowStyle(el.style, el.base)
     }
     el.addEventListener('tune', (e) => { el.edits.push(e.detail); el.set(e.detail) })
+    for (const way of ['open-section', 'open-apps']) el.addEventListener(way, (e) => el.opened.push(e.detail))
     el.addEventListener('upstream', () => el.views++)
     el.set({})
     document.body.append(el)
   })
   const view = page.locator('#river-test'), app = view.locator('upstream-river')
-  const button = (name) => app.getByRole('button', { name, exact: true })
-  const grip = (figure, name) => app.locator(figure).getByRole('slider', { name, exact: true })
+  const radio = (name) => app.getByRole('radio', { name, exact: true })
+  const link = app.getByRole('checkbox', { name: 'Link to waterfall' }), shot = app.getByRole('button', { name: 'River view' })
+  const grip = (name) => app.locator('river-block').getByRole('slider', { name, exact: true })
   const base = (key) => view.evaluate((el, key) => el.base[key], key)
   const set = (patch, live) => view.evaluate((el, args) => el.set(...args), [patch, live])
   const sliders = () => app.evaluate((el) => [...el.shadowRoot.querySelectorAll('flow-slider')].map((s) => s.param).sort())
@@ -36,44 +38,53 @@ export async function checkRiver(page) {
     await page.mouse.move(x + dx, y + dy, { steps: 4 })
     return { x, y }
   }
+  const painted = () => app.locator('river-block').evaluate(async (el) => {
+    await el.updateComplete
+    const c = document.createElement('canvas'), from = el.shadowRoot.querySelector('canvas')
+    c.width = 157; c.height = 115
+    const ink = c.getContext('2d', { willReadFrequently: true })
+    ink.drawImage(from, 0, 0, 157, 115)
+    return [...ink.getImageData(0, 0, 157, 115).data]
+  })
+  const differs = (a, b) => a.filter((v, i) => Math.abs(v - b[i]) > 24).length / a.length
   try {
-    // Opening edits nothing, and the picture cannot switch the river on.
-    await app.waitFor()
+    // Opening edits nothing, and direct feed takes the stops away.
+    await app.locator('river-block[painted]').waitFor()
     assert.equal(await app.locator('figure-grip').count(), 0)
-    assert.ok(await button('River view').isDisabled())
+    assert.ok(await shot.isDisabled())
     assert.equal(await view.evaluate((el) => el.edits.length), 0)
-    await button('River channel').click()
+    await radio('River channel').check()
     assert.equal(await base('riverEnabled'), true)
-    await button('River view').click()
+    await shot.click()
     assert.equal(await view.evaluate((el) => el.views), 1)
 
-    // Each part of the picture moves its own setting, the way it is pulled.
-    for (const [figure, name, key, dx, dy, sign] of [
-      ['river-plan', 'Bend', 'meander', 0, -20, 1], ['river-plan', 'Width', 'riverWidth', 0, -15, 1],
-      ['river-plan', 'Length', 'riverLength', -30, 0, 1], ['river-profile', 'Slope', 'riverGrade', 0, -20, 1],
-      ['river-profile', 'Riffles', 'riverRiffles', 0, -6, 1], ['river-section', 'Depth', 'riverDepth', 0, 20, 1],
-      ['river-section', 'Width', 'riverWidth', -20, 0, -1], ['river-section', 'Bank drag', 'riverShear', 0, 15, 1],
+    // Each stop moves its own setting, stays under the pointer and repaints the block.
+    for (const [name, key, dx, dy, sign] of [
+      ['Length', 'riverLength', 0, -12, 1], ['Meander', 'meander', -25, 0, 1], ['Width', 'riverWidth', -12, 0, 1],
+      ['Width at the opposite bank', 'riverWidth', 12, 0, 1], ['Slope', 'riverGrade', 0, -10, 1], ['Depth', 'riverDepth', 0, 15, 1],
     ]) {
-      const before = await base(key), edits = await view.evaluate((el) => el.edits.length)
-      const from = await pull(grip(figure, name), dx, dy)
-      const during = await base(key)
+      const before = await base(key), edits = await view.evaluate((el) => el.edits.length), picture = await painted()
+      const from = await pull(grip(name), dx, dy), during = await base(key)
       assert.ok((during - before) * sign > 0, `${name} ${before} to ${during}`)
       const keys = await view.evaluate((el, n) => [...new Set(el.edits.slice(n).flatMap(Object.keys))], edits)
       assert.deepEqual(keys, [key])
-      // The handle stays under the pointer.
-      const b = await grip(figure, name).boundingBox()
-      assert.ok(Math.hypot(b.x + b.width / 2 - from.x - dx, b.y + b.height / 2 - from.y - dy) < 7, `${name} left the pointer`)
+      const b = await grip(name).boundingBox()
+      // It may slide along with the river in the other direction.
+      const off = dx ? b.x + b.width / 2 - from.x - dx : b.y + b.height / 2 - from.y - dy
+      assert.ok(Math.abs(off) < 4, `${name} is ${off} from the pointer`)
+      const share = differs(picture, await painted())
+      assert.ok(share > .01, `${name} repainted ${share}`)
       await page.keyboard.press('Escape')
       assert.equal(await base(key), before, `${name} Escape`)
       await page.mouse.up()
     }
     // An exact entry survives a press, and keys, Home, End and reset agree.
     await set({ meander: 1.234 })
-    const bend = grip('river-plan', 'Bend')
+    const bend = grip('Meander')
     await pull(bend, 0, 0)
     await page.mouse.up()
     assert.equal(await base('meander'), 1.234)
-    await bend.press('ArrowUp')
+    await bend.press('ArrowLeft')
     assert.equal(await base('meander'), 1.24)
     await bend.press('End')
     assert.equal(await base('meander'), 3)
@@ -81,47 +92,67 @@ export async function checkRiver(page) {
     assert.equal(await base('meander'), -3)
     await bend.dblclick()
     assert.equal(await base('meander'), .8)
+    const call = app.locator('river-block [data-setting="riverDepth"]')
+    await call.getByRole('button').click()
+    await call.getByRole('textbox').fill('1.115')
+    await call.getByRole('textbox').press('Enter')
+    assert.equal(await base('riverDepth'), 1.115)
 
     // Automation shows beside the authored value and is never written back.
     await set({}, { meander: 2.1, riverWidth: 5 })
-    assert.match(await bend.innerText(), /0\.80 m\s*now 2\.10/)
+    const meander = app.locator('river-block [data-setting="meander"]')
+    assert.equal(await meander.getByRole('button').innerText(), '0.80 m')
+    assert.equal(await meander.locator('small').innerText(), 'now 2.10 m')
     assert.equal(await bend.getAttribute('aria-valuenow'), '0.8')
     assert.equal(await base('meander'), .8)
     await set({})
 
-    // Every setting has one slider here in one of the two link states.
+    // Every setting has one home here, and its signals and pin are in the index.
     const shape = ['meander', 'rapids', 'riverDepth', 'riverGrade', 'riverLength', 'riverRiffles', 'riverShear', 'riverSilt', 'riverWidth']
-    assert.deepEqual(await sliders(), [...shape, 'riverSpeed'].sort())
-    assert.equal(await app.locator('dl control-path').count(), 4)
-    await button('Link to waterfall').click()
-    assert.deepEqual(await sliders(), [...shape, 'riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'].sort())
-    await button('Link to waterfall').click()
+    const own = ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'], rulers = ['rapids', 'riverRiffles', 'riverShear', 'riverSilt']
+    const signals = () => app.evaluate((el) => [...el.shadowRoot.querySelectorAll('parameter-routes')].map((s) => s.param).sort())
+    assert.deepEqual(await sliders(), [...rulers, 'riverSpeed'].sort())
+    assert.deepEqual(await signals(), [...shape, 'riverSpeed'].sort())
+    await app.evaluate((el) => el.shadowRoot.querySelectorAll('.away').forEach((b) => b.click()))
+    assert.deepEqual(await view.evaluate((el) => el.opened), ['flow', 'turbulence', 'chop', 'foam'])
+    await link.uncheck()
+    assert.deepEqual(await sliders(), [...rulers, ...own].sort())
+    assert.deepEqual(await signals(), [...shape, ...own].sort())
+    await link.check()
+    const index = app.locator('.index'), tab = app.locator('summary')
+    await tab.click()
+    assert.ok(await app.getByRole('slider', { name: 'Feed velocity' }).isVisible())
+    await page.keyboard.press('Escape')
+    assert.equal(await index.evaluate((el) => el.open), false)
 
-    // Readings, and the three recipes behind Apply.
-    const reading = app.locator('.reading')
+    // Readings, and the three recipes.
+    const reading = app.locator('.formula')
     for (const [name, flow] of [['Quiet bend', '6.54'], ['Alpine run', '12.37'], ['Flood tide', '24.00']]) {
       await app.getByRole('combobox', { name: 'River preset' }).selectOption(name)
-      await app.locator('preset-picker').locator('button').click()
-      assert.match(await reading.innerText(), new RegExp(`${flow} m³/s at lip`))
+      await app.locator('preset-picker').evaluate((el) => el.updateComplete)
+      assert.match((await reading.innerText()).replace(/\s+/g, ' '), new RegExp(`${flow} m³/s`))
     }
     await set({ fallDirection: -1 })
-    assert.match(await reading.innerText(), /-\d.* m\/s upstream/)
+    assert.match(await reading.innerText(), /-\d.* m\/s/)
     await set({ fallDirection: 1, freeze: 100 })
-    assert.match(await app.locator('river-section .note').innerText(), /Still water/)
+    assert.match(await reading.innerText(), /0\.00 thawed[^]*0\.00 m\/s/)
+    // Still water has no moving glints.
+    assert.ok(await app.locator('river-block').evaluate(async (el) => {
+      await new Promise((done) => setTimeout(done, 150))
+      const c = el.shadowRoot.querySelectorAll('canvas')[1]
+      return !c.width || c.getContext('2d').getImageData(0, 0, c.width, c.height).data.every((v) => !v)
+    }))
     await set({ freeze: 0 })
 
-    // On a phone the picture fits, and names never cover a neighbour's handle.
+    // On a phone everything fits, and no two measurements touch.
     await page.setViewportSize({ width: 390, height: 844 })
     await view.evaluate((el) => { el.style.width = '360px'; el.set({ meander: .8, riverWidth: 4.2, riverDepth: .75, riverLength: 12 }) })
     assert.ok(await app.evaluate((el) => el.scrollWidth <= el.clientWidth))
-    const clashes = await app.evaluate((el) => ['river-plan', 'river-profile', 'river-section'].flatMap((name) => {
-      const grips = [...el.shadowRoot.querySelector(name).shadowRoot.querySelectorAll('figure-grip')].map((g) => ({
-        name: g.label, ring: g.shadowRoot.querySelector('svg').getBoundingClientRect(), text: g.shadowRoot.querySelector('span').getBoundingClientRect(),
-      }))
+    const clashes = await app.locator('river-block').evaluate((el) => {
+      const calls = [...el.shadowRoot.querySelectorAll('.call')].map((c) => ({ name: c.dataset.setting, box: c.getBoundingClientRect() }))
       const over = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
-      return grips.flatMap((a) => grips.filter((b) => a !== b && (over(a.text, b.ring) || over(a.text, b.text)))
-        .map((b) => `${name}: ${a.name} over ${b.name}`))
-    }))
+      return calls.flatMap((a) => calls.filter((b) => a.name < b.name && over(a.box, b.box)).map((b) => `${a.name} over ${b.name}`))
+    })
     assert.deepEqual(clashes, [])
   } finally {
     await view.evaluate((el) => el.remove())
