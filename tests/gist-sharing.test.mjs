@@ -500,3 +500,14 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
   assert.equal(JSON.parse(compact).shots.length, count)
   assert.ok(m.sameTour(m.readDocument(compact).tours[0], long))
 })
+
+test('long tours compare quickly', () => {
+  const [one, two] = m.presets.slice(3, 5).map(({ name }) => name)
+  const shots = Array.from({ length: 2000 }, (_, i) => ({ scene: i % 2 ? one : two, hold: 6, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1, flow: 1 + i / 1000 } }))
+  const read = () => m.readDocument(JSON.stringify({ name: 'Long', loop: true, format: 2, shots })).tours[0]
+  const a = read(), b = read()
+  const start = process.cpuUsage()
+  assert.ok(m.sameTour(a, b))
+  const time = spent(start)
+  assert.ok(time < 1000, `took ${time} ms`)
+})

@@ -679,6 +679,20 @@ export async function checkSteps(browser, script, names, only = []) {
         await page.waitForTimeout(400)
         assert.ok(await page.evaluate(() => window.peak) > 90)
       }, 100)
+      // That level does not carry over into what is opened next.
+      const late = await app.evaluate(async (el, [mine, text]) => {
+        el.load(12)
+        el.setEdited({ ...el.editable, ...mine })
+        await new Promise(done => setTimeout(done, 400))
+        const { studio } = el.lab.audio, level = () => studio.voices[studio.active].output.gain.value / 0.014
+        const before = level()
+        el.sharing.open({ title: 'Loud', scene: text })
+        window.play()
+        const from = studio.ctx.currentTime
+        while (studio.ctx.currentTime < from + 0.04) await new Promise(done => setTimeout(done, 2))
+        return [before, level()]
+      }, [{ ...mapped, audioLevel: 10, audioResponse: 0 }, shared(7, loud)])
+      if (late[0] < 90 || late[1] > 10.5) louder.push(`after one's own loud scene: ${late}`)
       assert.deepEqual(louder, [])
     },
     async 'the flash warning at every entrance'(t) {

@@ -500,7 +500,9 @@ export function createStudio(
     const response = 1 - follow + follow * intensity
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
-    set(output.gain, 0.014 * Math.min(s.audioLevel, ceiling?.() ?? s.audioLevel) * response)
+    // It drops to that at once: a scene left at full level must not carry over.
+    const most = ceiling?.() ?? Infinity
+    set(output.gain, 0.014 * Math.min(s.audioLevel, most) * response, output.gain.value > 0.014 * most * response ? 0.004 : undefined)
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
     const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)

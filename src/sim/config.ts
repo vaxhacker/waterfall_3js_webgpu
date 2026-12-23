@@ -359,8 +359,8 @@ export const skipUnused = (key: string, value: unknown) =>
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
-export function presetPatch(index: number, settings: Settings): Partial<Settings> & { $mix: 1 } {
-  return changes(settings, Object.keys(settings) as (keyof Settings)[], preset(index))
+export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = preset(index)): Partial<Settings> & { $mix: 1 } {
+  return changes(settings, Object.keys(settings) as (keyof Settings)[], original)
 }
 
 const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key, i])))

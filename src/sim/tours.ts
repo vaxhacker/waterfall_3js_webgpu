@@ -711,9 +711,12 @@ export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
   if (a.name !== b.name || a.loop !== b.loop || a.cues.length !== b.cues.length) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
-  // Compact, so that a long edited tour never writes out every setting.
-  const normalized = (t: Tour) => JSON.stringify(tourEntry(readTourEntry(tourEntry(t))))
-  return normalized(a) === normalized(b)
+  // Compact, so that a long edited tour never writes out every setting. Two
+  // that were opened or saved already match. Only authored ones need reading.
+  const first = tourEntry(a), second = tourEntry(b)
+  if (JSON.stringify(first) === JSON.stringify(second)) return true
+  const normalized = (entry: unknown) => JSON.stringify(tourEntry(readTourEntry(entry)))
+  return normalized(first) === normalized(second)
 }
 
 // Taking a stop apart would build all of its settings.
@@ -721,6 +724,13 @@ const withoutSettings = (stop: Cue) =>
   Object.fromEntries((Object.keys(stop) as (keyof Cue)[]).filter(key => key !== 'settings').map(key => [key, stop[key]])) as unknown as Cue
 
 export function compactTour({ cues, ...tour }: Tour) {
+  // Building a preset is slow, and a long tour returns to the same few.
+  const originals = new Map<number, Settings>()
+  const original = (index: number) => {
+    const known = originals.get(index) ?? preset(index)
+    originals.set(index, known)
+    return known
+  }
   return {
     ...tour,
     cues: cues.map(stop => {
@@ -728,7 +738,7 @@ export function compactTour({ cues, ...tour }: Tour) {
       const edits = directedCues.has(stop) ? undefined : overrides.get(stop)
       if (edits) return { ...withoutSettings(stop), patch: sparsePatch(index, edits) }
       const { settings, ...cue } = stop
-      return settings ? { ...cue, patch: presetPatch(index, settings) } : cue
+      return settings ? { ...cue, patch: presetPatch(index, settings, original(index)) } : cue
     }),
   }
 }
