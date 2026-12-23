@@ -2,14 +2,42 @@ import { foundation } from './foundation'
 import { LitElement, css, html, nothing } from 'lit'
 
 const storageKey = 'cascade:resume'
+const retryKey = 'cascade:retry'
 const build = document.querySelector<HTMLMetaElement>('meta[name="cascade-version"]')?.content
 
 export const version = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content
 export const versionLabel = version ? 'v' + version + (build ? ' · ' + build.slice(0, 8) : '') : 'Local build'
 
+/** True when Try again brought this page its scene. */
+export let retried = false
+
+/** Try again: bring the scene back, unless it already came back and stopped before it was `steady`. */
+export function reloadAfterFailure(snapshot: () => string, steady: boolean) {
+  try {
+    if (steady || !retried) sessionStorage.setItem(retryKey, snapshot())
+    // A link in the address could open the same scene again.
+    else history.replaceState(history.state, '', location.pathname + location.search)
+  } catch {
+    /* Without storage, the page opens as it would on any reload. */
+  }
+  location.reload()
+}
+function sceneFromFailure() {
+  try {
+    const text = sessionStorage.getItem(retryKey)
+    sessionStorage.removeItem(retryKey)
+    retried = !!text
+    return text
+  } catch {
+    /* Storage can be off. */
+  }
+}
+
 // Only a published build has the release marker. An offline document and
 // a development server never poll the network.
 export function resumeAfterReload() {
+  const failed = sceneFromFailure()
+  if (failed) return failed
   if (!build) return
   const url = new URL(location.href)
   if (!url.searchParams.has('cascade-update')) return

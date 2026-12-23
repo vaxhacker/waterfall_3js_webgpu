@@ -64,7 +64,7 @@ import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
 import { readCredit } from './sim/shared-document'
 import './ui/link-button'
-import { resumeAfterReload, version, versionLabel } from './ui/release'
+import { reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
 import {
   sameTour,
   TourPlayer,
@@ -1028,12 +1028,15 @@ export class CascadeLab extends LitElement {
       } catch {
         // An unavailable cue must not discard the restored scene in favour
         // of a stale URL.
-        this.hint('Updated · Scene restored. The previous tour is unavailable.')
+        this.resumeHint('Scene restored. The previous tour is unavailable.')
         return
       }
     }
     this.macrosOpen = state.macrosOpen ?? (!!this.tour?.tour.openMacros && !this.presenting)
-    this.hint('Updated · Scene restored')
+    this.resumeHint('Scene restored')
+  }
+  private resumeHint(message: string) {
+    this.hint(retried ? message : `Updated · ${message}`)
   }
   constructor() {
     super()
@@ -1064,7 +1067,7 @@ export class CascadeLab extends LitElement {
         resumed = true
       }
     } catch {
-      this.hint('Updated · Unable to restore the previous scene')
+      this.resumeHint('Unable to restore the previous scene')
     }
     this.lab.obscured = () => this.popup === 'presets' || this.popup === 'tours' || this.replay.reviewing
     const adjacent = this.lab.suggestedScene
@@ -1125,10 +1128,10 @@ export class CascadeLab extends LitElement {
       this.lab.invalidate()
     })
     const launch = this.querySelector<LaunchStatus>('launch-status')
-    let revealed = false
+    let revealed = 0
     this.lab.onStats = () => {
       if (!revealed && this.lab.ready) {
-        revealed = true
+        revealed = performance.now()
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
         void launch?.reveal(!this.lab.pacer.software)
@@ -1153,7 +1156,14 @@ export class CascadeLab extends LitElement {
       console.error(message)
       this.error = message
       this.stopLoupe()
-      if (launch) launch.failure = message
+      if (launch) {
+        launch.failure = message
+        // A page that never drew has nothing to keep but the scene it was given.
+        if (revealed || resumed) {
+          const steady = revealed > 0 && performance.now() - revealed > 30000
+          launch.retry = () => reloadAfterFailure(this.session, steady)
+        }
+      }
       this.requestUpdate()
     }
     this.updateLayout()
