@@ -25,11 +25,14 @@ const { outputFiles } = await build({
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const { fields, groups, recipes, base } = m.sprayBank
+const beams = ['sheetBeam', 'beamFog', 'beamFocus', 'beamRibs']
 const folder = [...fields, ...groups.flatMap((group) => group.fields)]
 const foam = folder.filter((key) => !m.curtainKeys.includes(key))
 
 test('Simulation has one list of all the recipes, and each sets the falls and the foam', () => {
   assert.equal(Object.keys(recipes).length, 11)
+  // Beamz sets the light through the falls.
+  assert.deepEqual(beams.filter((key) => !(key in m.whitewater.defaults) || key in base || Object.values(recipes).some((recipe) => key in recipe)), [])
   for (const [name, recipe] of Object.entries(recipes)) {
     const after = m.applyPatch({ ...m.defaults, ...Object.fromEntries(folder.map((key) => [key, .31])) }, { ...base, ...recipe })
     for (const key of folder) {

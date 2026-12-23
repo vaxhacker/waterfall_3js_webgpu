@@ -2,12 +2,15 @@ import type { Parameter } from '../sim/settings'
 import { waterRecipes, whitewater } from '../sim/whitewater'
 import type { ParameterBankSpec } from './parameter-bank'
 
+/** The light through the falls is Beamz’s, so no recipe changes it. */
+const { sheetBeam: _beam, beamFog: _fog, beamFocus: _focus, beamRibs: _ribs, ...water } = whitewater.defaults
+
 export const sprayBank: ParameterBankSpec = {
   title: 'whitewater',
   instant: true,
   help: 'Choose a starting point for the fall and plunge pool. Recipes adjust bubble structure and lifetime. The main Foam and Mist levels stay where you set them.',
   recipes: waterRecipes,
-  base: { ...whitewater.defaults, foamLife: 1 },
+  base: { ...water, foamLife: 1 },
   fields: ['airPath', 'airPockets', 'frothSize', 'sideJets', 'sheetTessellation'],
   groups: [
     {
