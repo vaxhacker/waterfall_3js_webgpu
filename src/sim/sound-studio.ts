@@ -150,6 +150,7 @@ export function createStudio(
   shared?: ReturnType<typeof soundLibrary>,
   edge?: EdgeReader,
   readKey?: KeyReader,
+  ceiling?: () => number | undefined,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
@@ -497,7 +498,9 @@ export function createStudio(
     const follow = s.audioResponse / 100
     const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
-    set(output.gain, 0.014 * s.audioLevel * response)
+    // Every master volume passes here, whichever scene, mapping, macro or
+    // transition supplied it. The listener's own limit has the last word.
+    set(output.gain, 0.014 * Math.min(s.audioLevel, ceiling?.() ?? s.audioLevel) * response)
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
     const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)

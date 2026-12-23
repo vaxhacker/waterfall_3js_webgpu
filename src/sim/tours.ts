@@ -711,7 +711,8 @@ export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
   if (a.name !== b.name || a.loop !== b.loop || a.cues.length !== b.cues.length) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
-  const normalized = (t: Tour) => JSON.stringify(validateTour(t))
+  // Compact, so that a long edited tour never writes out every setting.
+  const normalized = (t: Tour) => JSON.stringify(tourEntry(readTourEntry(tourEntry(t))))
   return normalized(a) === normalized(b)
 }
 

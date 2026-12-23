@@ -1,9 +1,9 @@
-import type { Crossfader } from './crossfader'
+import { opposite, type Crossfader, type Side } from './crossfader'
 import { macroKeys } from './macro-dials'
 import { macros } from './macros'
 import { channels, presetView, type Parameter, type Settings } from './settings'
 import type { Transition } from './slides'
-import { cueView, sceneIndex, type Tour } from './tours'
+import { cueView, sceneIndex, type Cue, type Tour } from './tours'
 
 const sidechain = 1 << channels.length
 
@@ -36,14 +36,24 @@ const morphs = (mode: Transition) => mode.endsWith('morph')
 
 /** Lightning in the scene, or on either side of its A/B mix. */
 export function sceneFlashes(settings: Settings, mix?: Crossfader) {
-  if (canFlash(settings)) return true
-  if (!mix) return false
-  const a = mix.slot('A').settings, b = mix.slot('B').settings
-  return morphs(mix.mode) ? canFlash(a, b) || canFlash(b, a) : canFlash(a) || canFlash(b)
+  return canFlash(settings) || (!!mix && (sideFlashes(mix, 'A') || sideFlashes(mix, 'B')))
 }
 
-/** Next can pass over stops, so a stop may morph into any later one. */
+/** One side of an A/B mix, with what the other can add to it. */
+export function sideFlashes(mix: Crossfader, side: Side) {
+  return canFlash(mix.slot(side).settings, morphs(mix.mode) ? mix.slot(opposite(side)).settings : undefined)
+}
+
+/** A transition that washes the screen in light and lets go again at once. */
+const washes = ({ mode, cutFlash = 0, fadeLight = 0, out, in: enter }: Cue) =>
+  mode === 'Cut' ? cutFlash > 0 : mode === 'Fade' && fadeLight > 20 && out + enter < 1
+
+/** Whether anything in a tour flashes: lightning at a stop or on the way to
+ * the next, and flashes in the transitions themselves. The last stop has a
+ * transition only when the tour loops. Next can pass over stops, so a stop
+ * may morph into any later one. */
 export function tourFlashes({ cues, loop }: Pick<Tour, 'cues' | 'loop'>) {
+  if (cues.some((cue, i) => (loop || i < cues.length - 1) && washes(cue))) return true
   const views = cues.map(cue => cueView(cue) ?? presetView(sceneIndex(cue.scene)))
   const ahead: Depths = {}
   const reach = (i: number) => {

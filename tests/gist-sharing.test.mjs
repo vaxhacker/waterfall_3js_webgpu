@@ -282,6 +282,24 @@ test('the flash warning covers what a morph adds between two quiet scenes', () =
   }
 })
 
+test('the flash warning covers the transitions a tour uses', () => {
+  const scene = m.presets.find((_, i) => !m.sceneFlashes(m.preset(i))).name
+  const quiet = { scene, hold: 1, mode: 'Cut', out: 0, in: 0 }
+  const white = { ...quiet, cutFlash: 100, cutRelease: 0.3 }
+  const fade = { ...quiet, mode: 'Fade', out: 0.2, in: 0.2, fadeLight: 100 }
+  const tour = (loop, ...cues) => m.tourFlashes({ name: 'T', loop, cues })
+  assert.equal(tour(true, white, white), true)
+  assert.equal(tour(false, white, quiet), true)
+  assert.equal(tour(false, quiet, white), false, 'the last stop has nowhere to go')
+  assert.equal(tour(true, quiet, white), true, 'unless the tour loops')
+  assert.equal(tour(true, white), true)
+  assert.equal(tour(true, { ...white, mode: 'Fade', out: 1, in: 1 }), false, 'only a cut uses Flash')
+  assert.equal(tour(true, { ...white, cutFlash: 0 }), false)
+  assert.equal(tour(true, fade), true)
+  assert.equal(tour(true, { ...fade, out: 2, in: 2 }), false, 'a slow fade through white')
+  assert.equal(tour(true, { ...fade, fadeLight: 0 }), false, 'a quick fade through black')
+})
+
 test('the flash warning covers mixes, mappings and macros', async () => {
   const quiet = m.presets.findIndex((_, i) => !m.sceneFlashes(m.preset(i)))
   const json = JSON.parse(scene(quiet))

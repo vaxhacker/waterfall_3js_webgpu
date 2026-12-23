@@ -18,14 +18,14 @@ export async function sharingFixture() {
       resolveDir: process.cwd(),
       contents: `
         import { CascadeLab } from './src/main'
-        import { tours } from './src/sim/tours'
+        import { parseTour, saveTour, tours } from './src/sim/tours'
         import { presets } from './src/sim/settings'
-        import { entryCode, shareURL } from './src/sim/share'
+        import { entryCode, shareURL, tourURL } from './src/sim/share'
         class SharingFixture extends CascadeLab {
           firstUpdated() { this.canvas = this.renderRoot.querySelector('canvas') }
         }
         customElements.define('sharing-fixture', SharingFixture)
-        window.catalog = { tours, entryCode, shareURL, names: presets.map(p => p.name) }
+        window.catalog = { tours, parseTour, saveTour, tourURL, entryCode, shareURL, names: presets.map(p => p.name) }
       `,
     },
     loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
@@ -393,9 +393,7 @@ async function checkWayBack(browser, script, names) {
     sides: el.lab.crossfader && ['A', 'B'].map(side => el.lab.crossfader.slot(side).settings.audioLevel),
     tour: el.tour && [el.tour.tour.name, el.tour.position, el.tour.elapsedHold, el.tour.held],
   }))
-  const change = patch => app.evaluate((el, patch) => {
-    el.lab.settings = { ...el.lab.settings, ...patch }
-  }, patch)
+  const change = patch => app.evaluate((el, patch) => el.setEdited({ ...el.editable, ...patch }), patch)
   const open = async text => {
     await button('Share or open').first().click()
     await page.getByRole('tab', { name: 'Open', exact: true }).click()
@@ -459,7 +457,7 @@ async function checkWayBack(browser, script, names) {
   }
   // One's own mix comes back with each side at its own level.
   const uneven = { ...mix, a: { ...slot(4), patch: { audioLevel: 10 } }, b: { ...slot(5), patch: { audioLevel: 40 } }, position: 0 }
-  await app.evaluate((el, text) => el.lab.applyScene(text), shared(4, { audioLevel: 10 }, { crossfader: uneven }))
+  await app.evaluate((el, text) => el.lab.applyScene(text, undefined, null), shared(4, { audioLevel: 10 }, { crossfader: uneven }))
   await open(loud[1])
   await button('Back to mine').click()
   assert.deepEqual((await read()).sides, [10, 40])
@@ -501,6 +499,7 @@ async function checkWayBack(browser, script, names) {
 export async function checkSteps(browser, script, names, only = []) {
   const mapped = { routes: { audioLevel: 1 }, routeRanges: { audioLevel: { 1: { min: 100, max: 100, scale: 1, curve: 1 } } } }
   const stop = (index, settings, more) => ({ scene: names[index], hold: 6, mode: 'Cut', out: 0, in: 0, ...more, ...(settings ? { settings } : {}) })
+  const gistOf = content => ({ files: { 'a.json': { truncated: false, content } } })
   const checks = {
     async 'a direct link'({ open, follow, back, edit, flow, page, shared, link }) {
       await edit({ flow: 3.21 })
@@ -522,34 +521,225 @@ export async function checkSteps(browser, script, names, only = []) {
       assert.equal((await flow())[1], 3.21)
       assert.equal(await page.evaluate(() => location.hash), '')
     },
-    async 'a mapped volume'({ app, open, back, edit, shared }) {
-      await edit({ audioLevel: 10 })
-      await app.evaluate(el => Object.defineProperty(el.lab.audio, 'enabled', { configurable: true, get: () => true }))
-      const heard = () => app.evaluate(el => el.lab.live.audioLevel)
-      const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: 'M' + i, targets: i ? [] : [{ key: 'audioLevel', low: 100, high: 100, home: 100, at: 50, curve: 1 }] }))
-      const slot = { preset: names[7], patch: { $mix: 1, audioLevel: 100, ...mapped } }
-      const mix = { a: slot, b: slot, position: 0.5, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+    /** Reads the gain that carries the master volume to the speakers, all the
+     * way through each entrance. Nothing shared may lift it past the slider. */
+    async 'the volume at every entrance'(t) {
+      const { app, page, button, open, follow, back, edit, shared, link } = t
+      await edit({ audioLevel: 10, audioResponse: 0, routes: {}, macroMap: [] })
       const base = await app.evaluate(el => el.lab.settings)
-      for (const text of [
-        shared(7, mapped), shared(7, { routes: { macro1: 1 }, macroMap }), shared(7, mapped, { crossfader: mix }),
-        JSON.stringify({ name: 'Loud', loop: true, cues: [stop(7, { ...base, ...mapped })] }),
-      ]) {
-        await open(text)
-        assert.equal(await heard(), 10, text.slice(0, 60))
-        await back('Back to mine')
-      }
-      // The next stop can be prepared before the sound is switched on.
-      await app.evaluate(el => Object.defineProperty(el.lab.audio, 'enabled', { configurable: true, get: () => !!window.sound }))
-      await open(JSON.stringify({ name: 'Late', loop: true, cues: [stop(7, { ...base, audioLevel: 10 }), stop(8, { ...base, audioLevel: 10, ...mapped })] }))
-      await app.evaluate(el => {
-        const run = seconds => {
-          for (let i = 0; i < seconds * 20; i++) el.advanceTour(0.05)
+      const loud = { ...base, audioLevel: 100, ...mapped }
+      const tour = (name, exit = {}) => ({ name, loop: true, cues: [
+        { ...stop(7, { ...base, ...mapped }, exit), hold: 1 }, { ...stop(8, loud), hold: 1 }] })
+      const slot = { preset: names[7], patch: { $mix: 1, audioLevel: 100, audioResponse: 0, ...mapped } }
+      const mix = { a: slot, b: slot, position: 0.5, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false }
+      const macroMap = Array.from({ length: 8 }, (_, i) => ({ label: 'M' + i, targets: i ? [] : [{ key: 'audioLevel', low: 100, high: 100, home: 100, at: 50, curve: 1 }] }))
+      await button('Share or open').first().click()
+      await button('Close sharing').click()
+      await app.evaluate(async el => {
+        const { audio } = el.lab
+        await audio.resume()
+        window.peak = 0
+        window.play = () => {
+          if (!audio.enabled) return
+          audio.update(17, 1, false, el.lab.live, 0, undefined, el.lab.crossfader)
+          for (const deck of audio.studio.voices) if (deck) window.peak = Math.max(window.peak, deck.output.gain.value / 0.014)
         }
-        run(2)
-        window.sound = true
-        run(5)
+        setInterval(window.play, 15)
+        window.run = async seconds => {
+          for (let i = 0; i < seconds * 20; i++) {
+            el.advanceTour(0.05)
+            window.play()
+            if (i % 4 === 0) await new Promise(done => setTimeout(done, 15))
+          }
+        }
       })
-      assert.deepEqual([await app.evaluate(el => el.lab.index), await heard()], [8, 10])
+      const run = seconds => app.evaluate((_, seconds) => window.run(seconds), seconds)
+      const louder = []
+      const listen = async (name, enter, slider = 10) => {
+        await page.evaluate(() => {
+          window.peak = 0
+        })
+        await enter()
+        await page.waitForTimeout(350)
+        const [peak, shown] = await app.evaluate(el => [window.peak, el.editable.audioLevel])
+        if (peak < 1) louder.push(`${name}: nothing played`)
+        if (peak > slider + 0.1 || shown > slider) louder.push(`${name}: played at ${peak.toFixed(1)}, slider shows ${shown}`)
+        await app.evaluate(async (el, base) => {
+          await el.lab.audio.resume()
+          el.sharing.opened = undefined
+          el.sharing.trail = []
+          el.resetTrack()
+          el.change({ detail: { audioLevel: 10 } })
+          el.setEdited({ ...base })
+          history.replaceState(null, '', '/')
+        }, base)
+        await page.waitForTimeout(350)
+      }
+      const mute = () => app.evaluate(el => el.sound())
+      const unmute = mute
+      const paste = text => open(typeof text === 'string' ? text : JSON.stringify(text))
+
+      await listen('paste, scene', () => paste(shared(7, loud)))
+      await listen('paste, macro', () => paste(shared(7, { ...loud, routes: { macro1: 1 }, routeRanges: {}, macroMap })))
+      await listen('paste, A/B mix', () => paste(shared(7, loud, { crossfader: mix })))
+      await listen('paste, tour', async () => {
+        await paste(tour('Pasted'))
+        await run(3)
+      })
+      await listen('file', async () => {
+        await button('Share or open').first().click()
+        await page.getByRole('tab', { name: 'Open', exact: true }).click()
+        await page.locator('open-panel input[type=file]').setInputFiles({ name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(shared(7, loud)) })
+        await button('Open', page.locator('open-panel')).click()
+        await page.locator('scene-sharing dialog').waitFor({ state: 'hidden' })
+      })
+      await listen('gist', async () => {
+        t.gist.body = gistOf(JSON.stringify(tour('Gist')))
+        await paste('https://gist.github.com/ada/' + id)
+        await run(3)
+      })
+      await listen('scene link', async () => follow(await link(shared(7, loud))))
+      await listen('tour link', async () => {
+        await follow(new URL(await page.evaluate(tour => window.catalog.tourURL(tour, 'https://cascade.test/'), tour('Linked'))).hash)
+        await run(3)
+      })
+      await listen('Scene JSON window', () => app.evaluate((el, text) => {
+        let apply
+        const { open } = el.studio
+        el.studio.open = (_mode, _text, done) => {
+          apply = done
+        }
+        el.open('json')
+        el.studio.open = open
+        apply(text)
+      }, shared(7, loud, { crossfader: mix })))
+      await listen('saved tour, Play', async () => {
+        await app.evaluate((el, tour) => el.startFromLibrary({ detail: tour }), tour('Saved'))
+        await run(3)
+      })
+      await listen('Present', async () => {
+        await paste(tour('Shown'))
+        await app.evaluate(el => {
+          el.playTour(structuredClone(el.tour.tour), true)
+          el.tour.toggleHold()
+        })
+        await run(3)
+      })
+      await listen('loop', async () => {
+        await paste(tour('Round', { mode: 'Soft morph', out: 0.5, in: 0.5 }))
+        await run(8)
+      })
+      await listen('Next, pressed quickly', async () => {
+        const next = tour('Skips', { mode: 'Fade', out: 1, in: 1 })
+        await paste({ ...next, cues: [...next.cues, ...next.cues] })
+        await app.evaluate(el => {
+          for (let i = 0; i < 3; i++) el.stepCue(1)
+          el.waitingForMorph = undefined
+        })
+        await run(3)
+      })
+      for (const mode of ['Fade', 'Soft morph', 'Cut']) await listen(`sound switched on during a ${mode}`, async () => {
+        await mute()
+        await paste(tour('Late', { mode, out: 4, in: 4 }))
+        await run(2)
+        await unmute()
+        await run(9)
+      })
+      await listen('Back to a shared scene', async () => {
+        await mute()
+        await paste(shared(7, loud))
+        await paste(shared(8, { ...base, ...mapped }))
+        await unmute()
+        await back('Back')
+      })
+      await listen('restore after an update', async () => {
+        await paste(tour('Kept'))
+        await app.evaluate(el => {
+          const text = el.session()
+          el.resetTrack()
+          el.restoreSession(text)
+        })
+        await run(3)
+      })
+      // The person's own slider still goes wherever they move it, and Back
+      // returns to their own scene at the level they had.
+      await listen('own slider', async () => {
+        await app.evaluate(el => el.change({ detail: { audioLevel: 60 } }))
+        await page.waitForTimeout(400)
+        assert.ok(await page.evaluate(() => window.peak) > 50)
+        await paste(shared(7, loud))
+        await app.evaluate(el => el.change({ detail: { audioLevel: 20 } }))
+        await back('Back to mine')
+        assert.equal(await app.evaluate(el => el.lab.settings.audioLevel), 60)
+      }, 60)
+      // So do the mappings a person makes in a scene from the gallery.
+      await listen('own mapping', async () => {
+        await app.evaluate(el => el.load(12))
+        await edit({ ...mapped, audioLevel: 10, audioResponse: 0 })
+        await page.waitForTimeout(400)
+        assert.ok(await page.evaluate(() => window.peak) > 90)
+      }, 100)
+      assert.deepEqual(louder, [])
+    },
+    async 'the flash warning at every entrance'(t) {
+      const { app, page, button } = t
+      const flash = { name: 'White', loop: true, cues: [0, 1].map(() => ({ ...stop(3), hold: 1, cutFlash: 100, cutRelease: 0.3 })) }
+      const text = JSON.stringify(flash)
+      t.gist.body = gistOf(text)
+      const url = await page.evaluate(tour => window.catalog.tourURL(tour, 'https://cascade.test/'), flash)
+      const panel = page.locator('open-panel')
+      const missing = []
+      for (const [name, enter] of Object.entries({
+        paste: () => t.look(text),
+        link: () => t.look(url),
+        gist: () => t.look('https://gist.github.com/ada/' + id),
+        pack: () => t.look(JSON.stringify({ pack: 1, tours: [flash] })),
+        file: () => panel.locator('input[type=file]').setInputFiles({ name: 'a.json', mimeType: 'application/json', buffer: Buffer.from(text) }),
+      })) {
+        await button('Share or open').first().click()
+        await page.getByRole('tab', { name: 'Open', exact: true }).click()
+        await enter()
+        await panel.getByText('White').first().waitFor()
+        if (!await panel.getByText('Flashes').count()) missing.push(name)
+        await button('Close sharing').click()
+      }
+      // Play and Present in Tours share one preview, which follows the loop switch.
+      const label = loop => page.evaluate(async tour => {
+        const preview = Object.assign(document.createElement('tour-preview'), { tour })
+        document.body.append(preview)
+        await preview.updateComplete
+        const found = !!preview.shadowRoot.querySelector('.warning')
+        preview.remove()
+        return found
+      }, { ...flash, loop, cues: flash.cues.slice(0, 1) })
+      if (!await label(true)) missing.push('Tours')
+      assert.equal(await label(false), false)
+      // Either side of the A/B mixer.
+      const routed = { depthA: 50, lightning: 0, routes: { lightning: 1 } }
+      const side = { preset: names[3], patch: { $mix: 1, ...routed } }
+      await t.open(t.shared(3, routed, { crossfader: { a: side, b: side, position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false } }))
+      await app.evaluate(el => el.updateComplete)
+      if (!await page.locator('scene-crossfader').getByText('Flashes').count()) missing.push('A/B mixer')
+      assert.deepEqual(missing, [])
+    },
+    async 'Share beside a long saved tour'({ app, open, page, button }) {
+      const text = JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({ ...stop(3 + i % 2), patch: { $mix: 1, flow: 1 + i / 1000 } })) })
+      await page.evaluate(text => localStorage.setItem('cascade.tours.v1', window.catalog.saveTour(null, window.catalog.parseTour(text))), text)
+      await open(text)
+      await page.evaluate(() => {
+        window.longest = 0
+        const write = JSON.stringify
+        JSON.stringify = (...args) => {
+          const text = write(...args)
+          window.longest = Math.max(window.longest, text?.length ?? 0)
+          return text
+        }
+      })
+      await button('Share or open').first().click()
+      await page.locator('share-panel').waitFor()
+      const longest = await page.evaluate(() => window.longest)
+      assert.ok(longest < 2e6, `opening Share wrote ${longest} characters at once`)
+      assert.equal(await app.evaluate(el => el.sharing.shadowRoot.querySelector('share-panel').playing.length), 0, 'the saved copy is recognized')
     },
     async 'a tour named Showcase'({ app, open, back, shared }) {
       await app.evaluate((el, tour) => el.playTour(tour), { name: 'Showcase', loop: true, cues: [stop(3), stop(6)] })
@@ -669,11 +859,12 @@ export async function checkSteps(browser, script, names, only = []) {
   const failed = []
   for (const [name, check] of Object.entries(checks)) {
     if (only.length && !only.includes(name)) continue
-    const t = await openSharing(browser, script, wide)
+    const gist = {}
+    const t = await openSharing(browser, script, wide, url => (url === api && gist.body ? { body: gist.body } : undefined))
     const { app, page, button } = t
     const base = JSON.parse(await app.evaluate(el => el.lab.json()))
     const tools = {
-      ...t, base,
+      ...t, base, gist,
       edit: patch => app.evaluate((el, patch) => el.setEdited({ ...el.editable, ...patch }), patch),
       flow: () => app.evaluate(el => [el.lab.index, el.lab.settings.flow]),
       back: name => button(name).click(),

@@ -49,7 +49,7 @@ import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
 import { bindWorks } from './sim/headworks'
 import { hasMixture } from './sim/liquid-mix'
-import { carryFeedback, holdVolume, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
+import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
 import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
@@ -229,10 +229,7 @@ export class CascadeLab extends LitElement {
   private readonly sharingHost: SharingHost = {
     scene: () => this.lab.json(),
     openScene: json => this.applyShared(json),
-    openTour: tour => {
-      this.sharedStops.add(tour.cues)
-      this.playTour(tour)
-    },
+    openTour: tour => this.playTour(tour),
     session: () => {
       const state = this.snapshot()
       return () => {
@@ -247,8 +244,6 @@ export class CascadeLab extends LitElement {
       }
     },
   }
-  /** Tours someone else made, by their stops: looping copies the tour. */
-  private readonly sharedStops = new WeakSet<readonly Cue[]>()
   private share() {
     this.popup = null
     this.lab.keys.clear()
@@ -256,15 +251,9 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private applyShared(json: string) {
-    const { audio, settings: { audioLevel } } = this.lab
     this.lab.applyScene(json, () => this.resetTrack())
     const mix = this.lab.crossfader
-    // As in a tour, someone else's scene never moves the listener's fader.
-    if (audio.enabled) this.lab.settings = holdVolume(this.lab.settings, audioLevel)
-    for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) {
-      if (audio.enabled) slot.settings = holdVolume(slot.settings, audioLevel)
-      this.loadedScenes.set(slot, slot.settings)
-    }
+    for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) this.loadedScenes.set(slot, slot.settings)
     this.inputScene = {}
     this.menu(null)
     this.hint('Shared scene loaded')
@@ -540,13 +529,12 @@ export class CascadeLab extends LitElement {
     const settings = cueSettings(cue, this.lab.settings)
     // Respect the listener's master fader when scene mixes change.
     if (!this.lab.audio.enabled) return settings
-    const { audioLevel } = this.lab.settings
-    if (this.tour && this.sharedStops.has(this.tour.tour.cues)) return holdVolume(settings, audioLevel)
-    settings.audioLevel = audioLevel
+    settings.audioLevel = this.lab.settings.audioLevel
     return settings
   }
   private jumpToCue = (position: number, offset?: number) => {
     const player = this.tour
+    if (player) this.lab.guardVolume()
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
     this.upcoming = undefined
@@ -677,7 +665,7 @@ export class CascadeLab extends LitElement {
       // The cancel snapshot can predate a release. Validate it before
       // removing either deck, just as we would for an imported scene.
       try {
-        lab.applyScene(originalScene, () => this.resetTrack())
+        lab.applyScene(originalScene, () => this.resetTrack(), lab.audio.ceiling ?? null)
         this.inputScene = original
         // The original may differ from both decks after a swap or a
         // replacement. Only use its preset once the snapshot has validated.
@@ -717,6 +705,7 @@ export class CascadeLab extends LitElement {
     const { lab } = this
     const mix = lab.crossfader
     if (!mix) return
+    lab.holdVolume()
     const frame = mix.frame()
     lab.index = frame.index
     lab.settings = frame.settings
@@ -908,6 +897,8 @@ export class CascadeLab extends LitElement {
     this.lab.index = frame.index
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings
+    // The next stop may have been prepared before the sound came on.
+    this.lab.holdVolume()
     this.lab.stage.transition(frame)
     const passed = !frame.complete && this.ahead && this.tour?.later(1 + this.ahead)
     if (passed) {
@@ -979,6 +970,7 @@ export class CascadeLab extends LitElement {
     const arrived = !!tour?.next && this.track.arriving
     return {
       scene: this.lab.json(),
+      ceiling: this.lab.audio.ceiling ?? null,
       originalScene: this.originalScene,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
@@ -996,7 +988,7 @@ export class CascadeLab extends LitElement {
   private restoreSession(snapshot: string | object) {
     const updated = typeof snapshot === 'string'
     const state = updated ? JSON.parse(snapshot) : snapshot
-    this.lab.applyScene(state.scene, updated ? undefined : () => this.resetTrack())
+    this.lab.applyScene(state.scene, updated ? undefined : () => this.resetTrack(), state.ceiling)
     const mix = this.lab.crossfader
     this.inputScene = {}
     this.loadedScenes.restore(this.sceneOwners, state.loaded)
@@ -1017,6 +1009,7 @@ export class CascadeLab extends LitElement {
           throw Error('Unavailable cue')
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
         this.tour = player
+        this.lab.guardVolume()
         this.presenting = !!state.presenting
       } catch {
         // An unavailable cue must not discard the restored scene in favour
@@ -1541,7 +1534,13 @@ export class CascadeLab extends LitElement {
     else delete routes[key]
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
+  /** The listener moved the master volume. */
+  private tuneVolume(before: Settings, after: Settings) {
+    const { audio } = this.lab
+    if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
+  }
   private setEdited(settings: Settings, restart = false) {
+    this.tuneVolume(this.editable, settings)
     if (restart && !this.lab.crossfader) this.inputScene = {}
     // Camera commands and speed presets copy the controls without retuning
     // them. The completed feedback samples still belong to this scene.
@@ -1583,6 +1582,7 @@ export class CascadeLab extends LitElement {
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
         this.lab.settings === base &&
         (appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {
+      this.tuneVolume(base, next)
       this.lab.settings = carryFeedback(base, next)
       this.requestUpdate()
       return
@@ -1609,6 +1609,7 @@ export class CascadeLab extends LitElement {
     this.inputScene = {}
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
+    this.lab.audio.ceiling = undefined
     this.lab.clear()
     this.achievements.visited(presets[this.index]?.name, this.lab.settings)
     this.menu(null)
@@ -1723,8 +1724,12 @@ export class CascadeLab extends LitElement {
         else if (chain.testing === 'Mic' || chain.pending === 'Mic') chain.cancel()
       }
       const audio = this.lab.audio
+      // While muted a scene shows the volume it was saved with. Turning the
+      // sound on keeps the quieter of that and the listener's own.
+      if (!audio.enabled && audio.ceiling !== undefined) audio.ceiling = Math.min(audio.ceiling, this.editable.audioLevel)
       if (audio.enabled && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
       else await audio.toggle()
+      this.lab.holdVolume()
       if (audio.enabled) this.achievements.did('sound')
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
