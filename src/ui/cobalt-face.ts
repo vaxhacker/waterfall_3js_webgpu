@@ -58,3 +58,20 @@ export function cobaltFace(width: number) {
   return { width, height, compact: width < 520, k, lerp, lipX, lipY, root, slope, foot, base, run, flow, jet }
 }
 export type CobaltFace = ReturnType<typeof cobaltFace>
+
+export type Grip = 'airPath' | 'fallChunks' | 'plumeHeight' | 'plumeSpread'
+/** Where a grip stands on the picture, for a value from 0 at its lowest to 1. */
+export function gripAt(key: Grip, n: number, { flow, foot, base, lerp, jet }: CobaltFace): readonly [x: number, y: number] {
+  if (key === 'airPath') return jet(flow * (.178 + .203 * n), .94)
+  if (key === 'plumeHeight') return [foot + lerp(50, 85), base - lerp(128, 177) - (3 * n - 1.09) * lerp(25, 27)]
+  if (key === 'plumeSpread') return [foot - lerp(26, 72) - lerp(29, 79) * n, base - lerp(53, 69)]
+  // Out of the sheet, the way its arrow points.
+  const [x, y] = jet(flow * .39, -.95), out = lerp(62, 108) * (n - .45)
+  return [x - .875 * out, y + .485 * out]
+}
+/** The part of its range that a movement of the hand is worth, so that the
+ * grip stays under it. Every path is straight, or close to it. */
+export function gripPull(key: Grip, dx: number, dy: number, face: CobaltFace) {
+  const [x, y] = gripAt(key, 0, face), [u, v] = gripAt(key, 1, face), across = u - x, down = v - y
+  return (dx * across + dy * down) / (across ** 2 + down ** 2)
+}

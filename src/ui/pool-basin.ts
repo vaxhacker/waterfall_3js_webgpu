@@ -18,6 +18,7 @@ export class PoolBasin extends LitElement {
   static override properties = {
     settings: { attribute: false },
     watchPool: { attribute: false },
+    preview: { type: Boolean },
     drawn: { state: true },
     aim: { state: true },
     touched: { state: true },
@@ -26,6 +27,8 @@ export class PoolBasin extends LitElement {
   static override styles = [...foundation, styles]
   declare settings: Settings
   declare watchPool?: PoolFeed
+  /** The picture in the Apps panel. It gets no feed, which serves one screen. */
+  declare preview?: boolean
   declare private drawn: boolean | undefined
   declare private aim: { u: number; v: number } | undefined
   declare private touched: boolean
@@ -213,7 +216,7 @@ export class PoolBasin extends LitElement {
   }
   private get message() {
     if (this.problem) return this.problem
-    if (!this.watchPool || this.drawn === false) return 'The pool view needs WebGPU.'
+    if (!this.preview && (!this.watchPool || this.drawn === false)) return 'The pool view needs WebGPU.'
     if (!this.settings.ripple) return 'Ripple strength is 0%, so the water stays flat.'
     return this.touched ? '' : 'Tap the water to try the rings.'
   }

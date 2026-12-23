@@ -1,6 +1,6 @@
 # PAN•FORD
 
-PAN•FORD plays soft, low notes that are close to pure sines, with uneven gaps between them, over a very faint hum and a dark room. The room belongs to the mixer, so the last note of one scene can fade across the next.
+PAN•FORD plays soft, low notes that are close to pure sines, with uneven gaps between them, over a very faint hum and a dark room.
 
 Open **PAN•FORD** in Apps and press **Turn on**. The first note sounds at once. If sound is off or the scene is paused, the switch starts both. The bass plays over the sounds that are already there. Press **Solo** to hear only the bass and **Turn off** to stop it.
 
@@ -39,41 +39,26 @@ Every control is on one page. The big knobs are the ones to try first. A control
 | | **Notes with echo** | At 25% every fourth note has one. At 100% they all do, and so does the hum |
 | | **Type** | **Room** is one wide echo. **Spring** repeats each note, a little darker each time |
 | | **Repeat timing**, **Repeat in seconds**, **Repeat in beats** | The time between Spring repeats, at most eight seconds |
-| | **Stop echo** | Every ringing echo ends now |
+| | **Stop echo** | The ringing echo ends now |
 | Output | **Volume**, **Fader** | The level of the bass itself, and of its channel in the Mixer |
 | | **Mute**, **Solo** | Silence the bass, or hear only the bass |
 | | **Send A**, **Send B** | How much goes into the Mixer's shared echo and shared reverb |
 
 The five presets are the keys at the top. The orange key plays one note and is named after its pitch.
 
-Drag a knob, step it with the arrow keys, or click its value to type. Double-click to reset it. The line at the bottom belongs to the control you touched last: connect LFO A to D or the sidechain (SC), set the **Amount** and range, or pin it to Favorites.
+Drag a knob, step it with the arrow keys, or click its value to type. Double-click to reset it. The line at the bottom belongs to the control you touched last: connect LFO A to D or the sidechain (SC), hold one of them to set its amount and range, or pin it to Favorites.
 
 The glass shows the running waterfall with one loop drawn over it: the bass in white, its overtones in green and the echo in blue. The bright point is the live position and grows with the level of the bass. Drag the amber handle sideways to move the first note and up or down for **Depth**. Drag the mint one for **Fade time**. With reduced motion the display moves twice a second.
 
-## The echo across scenes
+## The echo
 
-The tail listens after the strip's devices and pan. It follows the strip fader, mute and solo. It passes through the shared Master devices and limiter. The strip's send to Return B starts closed, since PAN•FORD brings its own reverb. Raising that send gives you a second reverb that ends with its scene, like any other.
+The echo listens after the strip's devices and pan. It follows the strip fader, mute and solo, and it fades with its scene like every other effect. **Volume** at zero lets the last echo ring out. **Amount** at zero, **Stop echo**, **Turn off** and a pause end it. Neither network can gain level: each pass loses some, and a soft ceiling limits what enters a delay line.
 
-The notes skip the shared Overdrive, Tone cutoff and Dotted echo, and the soft peak guard behind them, which bends a sine and pulls it down when the water is loud. The window shows none of those three. The strip's own effects in the Mixer do apply, and so does Swing.
+The strip's send to Return B starts closed, since PAN•FORD brings its own echo. Raise it to add the shared reverb.
 
-| When | The dry sound | The tail |
-| --- | --- | --- |
-| A tour cuts, fades or morphs, or you press Next | Stops or fades with its scene | Rings on, in any scene |
-| You load another scene by hand | Changes to the new settings | Rings on |
-| Volume goes to zero | Fades in a moment | Rings on |
-| You jump to another cue in a tour | Stops with the cut | Ends with the cut |
-| You press **Stop echo** | Keeps playing | Ends. New notes start a fresh one |
-| You mute the PAN•FORD strip | Silent | Silent |
-| The next scene mutes the strip or solos another | Stops with its scene | Rings on |
-| You pause, stop or turn audio off | Silent | Ends. It does not come back when you resume |
+The notes and their echo skip the shared Overdrive, Tone cutoff and Dotted echo, Master Tape and EQ, and the soft peak guard behind them, which bends a sine and pulls it down when the water is loud. The window shows none of these. The strip's own effects in the Mixer do apply, and so does Swing.
 
-A tail keeps the settings of the scene that made it. The new scene's Master level can lower it, never raise it. It lasts one and a half times **Fade time**, at most 42 seconds. Up to three tails ring after their scenes. A fourth fades the oldest over about half a second. Neither network can gain level: each pass loses some, and a soft ceiling limits what enters a delay line.
-
-A browser without audio worklets plays the instrument without its tail.
-
-## Sounding Line
-
-This two-scene tour runs at 64 BPM over a river turned well down. **Slack Tide** plays a low note and its small answer, waits, and plays the note again. Only that last one goes into the hall. Two and a half seconds later the scene cuts to **The Far Bank**, which has no PAN•FORD of its own and hears the rest of it.
+A browser without audio worklets plays the instrument without its echo.
 
 ## What was measured
 
@@ -82,9 +67,8 @@ Chrome rendered these through the full mixer with every other source at zero.
 - A single dry note follows the approved clip within 0.5 dB in level and harmonics once one gain is taken out. The tail of a note follows it within a few decibels for five seconds. The clip's room is random, so no two of its renders agree closer than that.
 - One minute of the first preset at Volume 80% has no step or click, and an offset of 0.000003.
 - Switched on in the middle of a phrase, the first note is there within 40 milliseconds.
-- After a hard cut, a four second morph and a 1.5 second fade to a scene without PAN•FORD, the tail is identical to the same note left alone.
-- With every PAN•FORD level and Master at full, the Master limiter holds all presets at 0.70 of full scale.
+- With every PAN•FORD level and Master at full, the fixed output guard clips all presets at 0.70 of full scale. At the default Master of 55 and Volume 80%, the bass alone peaks at 0.53 and passes unchanged.
 
 Run `node --test tests/pan-ford.test.mjs` for phrases, presets and the two networks. Run `node tests/pan-ford-render.mjs` for the renders. [pan-ford-device.mjs](../../tests/pan-ford-device.mjs) checks the window.
 
-The sound, figures, presets and tour are original.
+The sound, figures and presets are original.

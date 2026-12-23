@@ -7,7 +7,7 @@ import { defaults, type Parameter, type Settings } from '../sim/settings'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { advice } from './advice'
 import { emit } from './events'
-import { InstrumentPanel } from './instrument-panel'
+import { InstrumentPanel, keepVolume, lastVolume } from './instrument-panel'
 import { latheKnob } from './lathe-knob'
 import { monitorStatus } from './monitor-status'
 import { applies, groups, nameOf, type Cell } from './pan-ford-console'
@@ -16,7 +16,6 @@ import { reading } from './setting-text'
 import './choice-wheel'
 import './key-rack'
 import './maker-plate'
-import './mapping-line'
 import './phrase-glass'
 import './precise-value'
 import './setting-face'
@@ -31,7 +30,7 @@ const audible = 80
 const recipes = panFordPresets.map(({ patch, ...preset }) => ({
   ...preset, patch,
   matches: (s: Settings) => s.audioPanFord > 0 && matchesRecipe(s, patch),
-  resolve: (s: Settings) => s.audioPanFord > 0 ? patch : { ...patch, audioPanFord: audible },
+  resolve: (s: Settings) => s.audioPanFord > 0 ? patch : { ...patch, audioPanFord: lastVolume('audioPanFord', audible) },
 }))
 const presetKeys = recipes.map(({ name, description }) => ({ id: name, label: name, hint: description }))
 const paint = latheKnob()
@@ -88,12 +87,13 @@ export class PanFordStudio extends InstrumentPanel {
   private readonly power = () => {
     const { stored: s } = this
     if (!this.status) {
+      keepVolume('audioPanFord', s.audioPanFord)
       this.tune({ audioPanFord: 0, audioMixPanFordSolo: 0 })
       emit(this, 'clear-tail', undefined)
       return
     }
     this.tune({
-      audioPanFord: s.audioPanFord || audible,
+      audioPanFord: s.audioPanFord || lastVolume('audioPanFord', audible),
       audioMixPanFordMute: 0,
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixPanFordMute: 0 }, 'PanFord') ? {} : { audioMixPanFordSolo: 1 }),
@@ -149,10 +149,9 @@ export class PanFordStudio extends InstrumentPanel {
   }
   /** What moves the setting in hand. */
   private line() {
-    const { picked, settings: s } = this
-    return html`<mapping-line .param=${picked} .label=${nameOf(picked)} .heading=${picked === 'audioPanFordStrike' ? 'Play a note with an LFO (A to D), or with a kick or splash (SC)' : `Move ${nameOf(picked)} with an LFO (A to D) or the sidechain (SC)`}
-      .sources=${s} .value=${s[picked]} .mask=${s.routes[picked] ?? 0} .amounts=${s.routeAmounts?.[picked]} .ranges=${s.routeRanges?.[picked]}
-      .pinned=${!!this.pins?.includes(picked)}></mapping-line>`
+    const { picked } = this
+    return html`<p>${picked === 'audioPanFordStrike' ? 'Play a note with an LFO (A to D), or with a kick or splash (SC)' : `Move ${nameOf(picked)} with an LFO (A to D) or the sidechain (SC)`}</p>
+      ${this.routing(picked, nameOf(picked))}`
   }
 
   protected override render() {

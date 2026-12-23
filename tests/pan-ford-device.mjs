@@ -39,13 +39,13 @@ export async function checkPanFord(page) {
       el.addEventListener(name, ({ detail }) => el.heard.push([name, detail?.name ?? detail ?? null]))
     }
     const wave = hz => Float32Array.from({ length: 8192 }, (_, i) => 0.3 * Math.sin(2 * Math.PI * hz * i / 48000))
-    const traces = { deep: wave(37), reed: wave(110), tail: wave(37) }
+    const traces = { deep: wave(37), reed: wave(110) }
     // Time moves only while the voice is read, like a real audio clock.
     el.readVoice = () => (el.reads++, el.off ? undefined
       : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[123.5, Math.floor(el.reads / 40) * 2]], sounding: !el.gap, sent: 0, traces, note: 0 })
     document.body.append(el)
   })
-  const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), line = host.locator('mapping-line')
+  const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), line = host.locator('.line parameter-routes')
   const button = name => host.getByRole('button', { name, exact: true })
   const group = name => host.getByRole('region', { name, exact: true })
   const knob = (where, name) => group(where).getByRole('slider', { name, exact: true })
@@ -95,6 +95,11 @@ export async function checkPanFord(page) {
     await host.evaluate(el => { el.running = true })
     await glass.getByRole('button', { name: 'Turn off' }).click()
     assert.equal(await read('audioPanFord'), 0)
+    // Off and on again keeps the volume.
+    await put({ audioPanFord: 30 })
+    await glass.getByRole('button', { name: 'Turn off' }).click()
+    await glass.getByRole('button', { name: 'Turn on' }).click()
+    assert.equal(await read('audioPanFord'), 30)
     // A scene that already has the bass keeps its volume, and joins a strip on Solo.
     await host.evaluate(el => { el.running = false })
     await put({ audioPanFord: 40 })
@@ -203,27 +208,22 @@ export async function checkPanFord(page) {
     assert.equal(await button('Solo').getAttribute('data-tip'), 'Hear only PAN•FORD.')
     await button('Solo').click()
 
-    // One line connects the setting in hand. The amount opens beside its keys.
+    // One line connects the setting in hand. Its buttons open the ordinary popup.
     await knob('Tone', 'Depth').click()
     await line.locator('[data-bit="1"]').click()
     assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordDepth', bit: 1 }])
-    await line.locator('.depth').click()
-    assert.equal(await places(), before, 'the amount covers no control')
+    await line.locator('[data-bit="1"]').click({ button: 'right' })
+    assert.equal(await places(), before, 'the popup moves no control')
     await line.locator('#amt').press('Home')
     assert.deepEqual(await heard('route-amount'), [{ key: 'audioPanFordDepth', bit: 1, amount: -1 }])
     await page.keyboard.press('Escape')
     assert.equal(await line.locator('#amt').count(), 0)
     await line.locator('[data-bit="16"]').click({ button: 'right' })
-    const spill = await host.evaluate(el => {
-      const strip = el.shadowRoot.querySelector('.line').getBoundingClientRect(), lanes = el.shadowRoot.querySelector('mapping-line').shadowRoot.querySelector('.lanes').getBoundingClientRect()
-      return lanes.bottom - strip.bottom
-    })
-    assert.ok(spill <= 0, `the sidechain inputs fit the line: ${spill}`)
-    await line.locator('.lanes button').nth(1).click()
+    await line.getByRole('combobox', { name: 'Sidechain source · Depth' }).selectOption('1')
     assert.equal((await heard('route-amount')).at(-1).lane, 1)
-    await line.locator('.keep').click()
-    assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
     await page.keyboard.press('Escape')
+    await host.getByRole('button', { name: 'Pin Depth' }).click()
+    assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
     await button('Kick, splash or LFO plays a note').click()
     await line.locator('[data-bit="16"]').click()
     assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordStrike', bit: 16 }])
@@ -241,12 +241,12 @@ export async function checkPanFord(page) {
         el.openSetting(key)
         await el.updateComplete
         const cell = el.shadowRoot.querySelector(`[data-cell~="${key}"]`), { top, bottom } = cell.getBoundingClientRect()
-        return el.shadowRoot.querySelector('mapping-line').param === key && top >= 0 && bottom <= innerHeight
+        return el.shadowRoot.querySelector('.line parameter-routes').param === key && top >= 0 && bottom <= innerHeight
       }, key)
       assert.ok(found, `${key} is on show and in hand`)
     }
 
-    // The tail may outlive its voice, and the window may outlive both.
+    // The window may outlive its voice.
     await host.evaluate(el => { el.off = true })
     await page.waitForTimeout(150)
     assert.equal(await field('bar'), '––')

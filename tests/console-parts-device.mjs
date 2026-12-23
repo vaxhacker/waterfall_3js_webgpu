@@ -30,6 +30,7 @@ const middle = async locator => {
 export async function checkConsoleParts(page) {
   try {
     await checkValue(page)
+    await checkSlider(page)
     await checkMeter(page)
     await checkChoices(page)
     await checkButtons(page)
@@ -39,7 +40,7 @@ export async function checkConsoleParts(page) {
   } finally {
     await page.evaluate(() => document.getElementById('part-test')?.remove())
   }
-  console.log('Console value, dial, choices, switch, transport, facts, mapping, bank and body parts passed')
+  console.log('Console value, slider, dial, choices, switch, transport, facts, mapping, bank and body parts passed')
 }
 
 async function checkValue(page) {
@@ -65,6 +66,26 @@ async function checkValue(page) {
   assert.deepEqual((await p.heard()).filter(([name]) => name !== 'value-use'), [['value-input', .25], ['value-done', null]])
   await page.keyboard.press('ArrowUp')
   assert.deepEqual((await p.heard()).at(-1), ['value-input', .51])
+}
+
+/** One notch of a logarithmic slider is finer than its step. */
+async function checkSlider(page) {
+  const p = await mount(page, 'flow-slider', { param: 'viscosity', label: 'Viscosity', value: .1 }, 1000)
+  await p.host.evaluate(el => el.addEventListener('tune', e => { el.value = e.detail.viscosity }))
+  const track = p.host.locator('input[type=range]'), at = await track.boundingBox(), y = at.y + at.height / 2
+  // A slow drag to the right never goes back.
+  await page.mouse.move(at.x + 6, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 60; i++) await page.mouse.move(at.x + 6 + i, y)
+  await page.mouse.up()
+  const values = (await p.heard()).map(([, detail]) => detail.viscosity)
+  assert.ok(values.length > 30 && values.at(-1) > .1, String(values))
+  assert.deepEqual(values, values.toSorted((a, b) => a - b))
+  // An arrow key moves it by a whole step.
+  await p.set({ value: .1 })
+  await track.press('ArrowRight')
+  await track.press('ArrowRight')
+  assert.deepEqual((await p.heard()).map(([, detail]) => detail.viscosity), [.2, .3])
 }
 
 async function checkMeter(page) {

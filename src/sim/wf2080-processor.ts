@@ -1,4 +1,5 @@
 import { waveNames, type LoopZone } from './wf2080-waves'
+import { wfFold } from './wf2080-score'
 import { wfLayerKeys, type WfSound, type Wf2080Settings } from './wf2080-design'
 
 const octaves = 8.4
@@ -23,7 +24,9 @@ export function wfFrame(sound: WfSound, s: Wf2080Settings) {
       release: t.release * s.audioWf2080Release,
       drift: t.drift / 127 * drift,
     })),
-    // The first notes and a new key don't wait for the written swell.
+    root: s.audioRoot,
+    fold: wfFold(s.audioRoot),
+    // The first notes don't wait for the written swell.
     entry: 0.7 * Math.max(1, s.audioWf2080Attack),
     bloom: sound.bloom / 127 * 3.4 * s.audioWf2080Bloom / 100,
     sweep: sound.sweep / 127 * 1.9 * s.audioWf2080Sweep / 100,
@@ -48,7 +51,9 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
   // 64 dB below its own start, under a full chord and its reverb.
   const gone = 0.0006
   let frame = initial
+  /** Semitones above the folded root, for each layer. */
   let notes: number[][] = frame.tones.map(() => [])
+  let root = initial.root
   let seed = 2081
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -60,10 +65,15 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     const length = zone.data.length - 4
     return { data: zone.data, pitch: zone.pitch, length, at: random() * length }
   }
-  function voice(tone: number, pitch: number, wave: LoopZone[], partner: LoopZone[] | undefined, order: number, attack: number) {
-    const t = frame.tones[tone]!
+  /** A note follows Root, as a tape does, so it is known by its step from it. */
+  function follow(v: { step: number; pitch: number; key: number }) {
+    v.pitch = root * 2 ** (v.step / 12)
+    v.key = 0.3 * Math.log2(v.pitch / 130)
+  }
+  function voice(tone: number, step: number, wave: LoopZone[], partner: LoopZone[] | undefined, order: number, attack: number) {
+    const t = frame.tones[tone]!, pitch = root * 2 ** (step / 12)
     return {
-      tone, pitch, attack, tune: t.tune, order,
+      tone, step, pitch, attack, tune: t.tune, order,
       main: reader(wave, pitch * 2 ** (t.tune / 12)),
       side: partner && reader(partner, pitch * 2 ** (frame.tones[1]!.tune / 12)),
       held: true, release: 0, rise: 0, open: 0, fade: 1,
@@ -85,13 +95,13 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     level: row(t => t.level), tune: row(t => t.tune), pan: row(t => t.pan), cutoff: row(t => t.cutoff),
     damping: row(t => t.damping), attack: row(t => t.attack), release: row(t => t.release), drift: row(t => t.drift),
   }
-  const shared = new Float64Array(7)
-  const [bloom, sweeping, sweepTime, ringing, blend, speed, spread] = [0, 1, 2, 3, 4, 5, 6] as const
+  const shared = new Float64Array(8)
+  const [bloom, sweeping, sweepTime, ringing, blend, speed, spread, home] = [0, 1, 2, 3, 4, 5, 6, 7] as const
   function store() {
     frame.tones.forEach((t, i) => {
       for (const key of Object.keys(goal) as (keyof typeof goal)[]) goal[key][i] = t[key]
     })
-    shared.set([frame.bloom, frame.sweep, frame.sweepTime, frame.ring, frame.ensemble, frame.rate, frame.width])
+    shared.set([frame.bloom, frame.sweep, frame.sweepTime, frame.ring, frame.ensemble, frame.rate, frame.width, frame.root])
   }
   store()
   const share = new Float64Array(4), sweeps = new Float64Array(4)
@@ -100,18 +110,18 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
    * chords keeps ringing. `quick` shortens the fades after a panel edit. */
   function arrange(quick: boolean) {
     for (let tone = 0; tone < 4; tone++) {
-      const t = frame.tones[tone]!, wanted = t.level > 0 ? notes[tone]! : []
+      const t = frame.tones[tone]!, wanted = t.level > 0 ? notes[tone]!.map(step => step - 12 * frame.fold) : []
       const wave = waves[t.wave], partner = tone ? undefined : waves[frame.tones[1]!.wave]
       for (const v of voices) {
-        if (v.tone !== tone || !v.held || wanted.includes(v.pitch)) continue
+        if (v.tone !== tone || !v.held || wanted.includes(v.step)) continue
         v.held = false
         v.release = quick ? Math.min(0.7, t.release) : 0
       }
       // Drone may hold this note for good, so it starts with its ring or waits.
       if (!wave || (!tone && frame.ring > 0 && !partner)) continue
-      wanted.forEach((pitch, order) => {
-        if (voices.some(v => v.tone === tone && v.held && v.pitch === pitch)) return
-        voices.push(voice(tone, pitch, wave, partner, order, quick ? Math.min(frame.entry, t.attack) : 0))
+      wanted.forEach((step, order) => {
+        if (voices.some(v => v.tone === tone && v.held && v.step === step)) return
+        voices.push(voice(tone, step, wave, partner, order, quick ? Math.min(frame.entry, t.attack) : 0))
       })
     }
     // Long releases under short chords pile up. Hurry the oldest along so
@@ -123,6 +133,9 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       v.release = Math.min(v.release || 0.25, 0.25)
       extra--
     }
+    // A root thrown from register to register outruns that. No chord does.
+    const over = voices.length - limit - 16
+    if (over > 0) for (const v of voices.filter(v => !v.held).sort((a, b) => a.fade - b.fade).slice(0, over)) v.release = 0.005
   }
 
   // Six reading heads in one stereo line. Their cycles are spread evenly
@@ -228,10 +241,16 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     clock += step / shared[sweepTime]!
     for (let i = 0; i < 4; i++) {
       sweeps[i] = shared[sweeping]! * Math.sin(2 * Math.PI * (clock * (1 - 0.137 * i) + i * 0.29))
-      share[i] = 1 / Math.sqrt(Math.max(1, notes[i]!.length))
+      // Once the chord is let go, what still sounds keeps its share.
+      if (notes[i]!.length) share[i] = 1 / Math.sqrt(notes[i]!.length)
       levels[i] = levels[i]! + (goal.level[i]! - levels[i]!) * smooth
       pans[i] = pans[i]! + (goal.pan[i]! - pans[i]!) * smooth
       cutoffs[i] = cutoffs[i]! + (goal.cutoff[i]! - cutoffs[i]!) * smooth
+    }
+    const goalRoot = shared[home]!
+    if (root !== goalRoot) {
+      root = Math.abs(goalRoot - root) < 0.001 ? goalRoot : root + (goalRoot - root) * smooth
+      for (const v of voices) follow(v)
     }
     let finished = false
     for (const v of voices) {
@@ -321,9 +340,11 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       notes = next
       arrange(false)
     },
-    /** Every dial glides. A new song key re-voices the chord. */
-    update(next: WfFrame, chord: number[][]) {
+    /** Every dial glides, and so does Root. Without a new chord, the notes
+     * that sound go on. */
+    update(next: WfFrame, chord = notes) {
       frame = next
+      if (!voices.length) root = next.root
       notes = chord
       store()
       arrange(true)
@@ -351,13 +372,17 @@ export type WfMessage =
   | 'rest'
   | { wave: number; zones: LoopZone[] }
   | { sound: number; frame: WfFrame; notes: number[][] }
+  | { frame: WfFrame }
   | { when: number; notes: number[][] }
 type Options = { processorOptions: { sourceRate: number } }
 declare function registerProcessor(name: string, processor: new (options: Options) => AudioWorkletProcessor): void
 
 function register(kernel: typeof wfKernel, name: string) {
+  /** Every deck of this context plays the same loops, whichever asked. */
+  const waves: LoopZone[][] = []
+  let arrivals = 0
   class Module extends AudioWorkletProcessor {
-    private readonly waves: LoopZone[][] = []
+    private entered = arrivals
     /** The sound that plays, after the one before it. A deck loses `fall` of
      * its gain with every sample. */
     private decks: { kernel: ReturnType<typeof kernel>; gain: number; fall: number }[] = []
@@ -383,14 +408,18 @@ function register(kernel: typeof wfKernel, name: string) {
           this.free = 0
           for (const each of this.decks) each.kernel.rest(0.1)
         } else if ('zones' in data) {
-          this.waves[data.wave] = data.zones
-          deck?.enter()
-        } else if ('frame' in data) {
+          waves[data.wave] = data.zones
+          arrivals++
+        } else if ('sound' in data) {
           this.next = undefined
           if (data.sound === this.sound) return deck?.update(data.frame, data.notes)
           this.next = data
           this.hurried = currentTime < this.free
           this.score.length = 0
+        } else if ('frame' in data) {
+          // A dial leaves the chords in the queue alone.
+          if (this.next) this.next.frame = data.frame
+          else deck?.update(data.frame)
         } else this.score.push(data)
       }
       this.change = ({ sound, frame, notes }) => {
@@ -401,7 +430,7 @@ function register(kernel: typeof wfKernel, name: string) {
         for (const each of this.decks) if (each !== old) each.fall = Math.max(each.fall, 1 / (0.01 * sampleRate))
         old?.kernel.rest(2.4)
         if (old && this.hurried) old.fall = 1 / (0.06 * sampleRate)
-        const next = kernel(sampleRate, sourceRate, frame, this.waves)
+        const next = kernel(sampleRate, sourceRate, frame, waves)
         next.update(frame, notes)
         this.decks.push({ kernel: next, gain: 1, fall: 0 })
         this.sound = sound
@@ -411,6 +440,10 @@ function register(kernel: typeof wfKernel, name: string) {
     }
     process(_: Float32Array[][], [[outL, outR]]: [[Float32Array, Float32Array]]) {
       if (!this.active) return false
+      if (this.entered !== arrivals) {
+        this.entered = arrivals
+        this.decks.at(-1)?.kernel.enter()
+      }
       if (this.next && currentTime >= this.free) this.change(this.next)
       while (!this.next && this.score[0] && this.score[0].when <= currentTime) this.decks.at(-1)?.kernel.chord(this.score.shift()!.notes)
       if (this.decks.length > 1) {

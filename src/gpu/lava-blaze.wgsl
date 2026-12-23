@@ -59,7 +59,8 @@ struct FireMapPixel{@builtin(position) pos:vec4f,@location(0) uv:vec2f}
   let gas=smoothstep(need,need+.13,pocket)*smoothstep(.55,1.2,g.river.z);
   // Tongues stand along the run and slowly trade heights.
   let tongue=noise(material*2.7+vec2f(time*.19,41.-time*.27));
-  let blue=smoothstep(0.,.08,noise(material*1.35+73.)-mix(.76,.24,g.lavaFire.w))*step(.001,g.lavaFire.w);
+  // A few patches burn blue at the foot.
+  let blue=smoothstep(0.,.08,noise(material*1.35+73.)-.7184);
   let height=sqrt(gas)*(.5+tongue*tongue)*(1.+.3*fresh);
   return vec4f(seam*smoothstep(.2,.5,height),height,surface,blue);
 }
