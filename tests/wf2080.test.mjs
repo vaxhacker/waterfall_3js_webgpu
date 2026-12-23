@@ -6,7 +6,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: ['wf2080-design', 'wf2080-waves', 'wf2080-score', 'wf2080-processor', 'config', 'settings', 'camera', 'dynamics']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+      .map(name => `export * from './src/sim/${name}'`).concat("export { paintWf2080 } from './src/ui/wf2080-pages'").join('\n'),
   },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', minify: true, loader: { '.wgsl': 'text' },
 })
@@ -26,21 +26,27 @@ function processor(order = waves.keys()) {
   const run = new Function('scope', `with (scope) { ${m.wfSource()} }`)
   run(scope)
   const node = new Module({ processorOptions: { sourceRate: m.loopRate } })
+  let spent = 0
   const send = data => node.port.onmessage({ data })
   const load = wave => send({ wave, zones: waves[wave] })
   for (const wave of order) load(wave)
   return {
     send, load,
+    decks: () => node.decks.length,
+    /** Time taken by the audio thread's own work. */
+    spent: () => spent,
     set(s, bar = 0) {
       const sound = m.soundOf(s)
       send({ sound: m.wfSounds.indexOf(sound), frame: m.wfFrame(sound, s), notes: m.wfNotes(sound, s, bar) })
     },
     play(seconds) {
       const l = new Float32Array(Math.round(seconds * rate / 128) * 128), r = new Float32Array(l.length)
+      const { user } = process.cpuUsage()
       for (let i = 0; i < l.length; i += 128) {
         node.process([], [[l.subarray(i, i + 128), r.subarray(i, i + 128)]])
         scope.currentTime += 128 / rate
       }
+      spent += (process.cpuUsage().user - user) / 1000
       return { l, r }
     },
   }
@@ -82,6 +88,51 @@ test('Strings are heard within half a second, and changing sounds never clicks o
   p.send('rest')
   p.play(3)
   assert.equal(rms(p.play(0.5).l), 0)
+})
+
+test('a stream of sound changes costs little, never clicks and ends on the last one', () => {
+  const p = processor(), cost = work => {
+    const before = p.spent()
+    return { out: work(), ms: p.spent() - before }
+  }
+  const strings = { ...base, audioWf2080Sound: 1 }
+  p.set(strings)
+  p.play(4)
+  const steady = cost(() => p.play(5)), limit = 3 * bend(steady.out.l), usual = rms(steady.out.l)
+  // 120 a second, as a wheel or the fastest LFO can send them.
+  const pour = () => cost(() => {
+    let worst = 0
+    for (let i = 0; i < 600; i++) {
+      p.set({ ...base, audioWf2080Sound: i % 3 })
+      const { l, r } = p.play(1 / 120)
+      worst = Math.max(worst, bend(l), bend(r))
+      assert.ok(p.decks() <= 3, `${p.decks()} decks`)
+    }
+    return worst
+  })
+  // The better of two, as other work on the machine only ever adds.
+  const flood = pour()
+  flood.ms = Math.min(flood.ms, pour().ms)
+  assert.ok(flood.out < limit, `click ${flood.out} over ${limit}`)
+  assert.ok(flood.ms < 2 * steady.ms, `flood ${flood.ms}, steady ${steady.ms}`)
+  p.set(strings)
+  p.play(1)
+  const after = cost(() => p.play(5))
+  assert.ok(after.ms < 1.5 * steady.ms, `after ${after.ms}, steady ${steady.ms}`)
+  assert.equal(p.decks(), 1)
+  assert.ok(Math.abs(rms(after.out.l) / usual - 1) < 0.35, 'back to Strings')
+})
+
+test('every picture gets drawn, wherever the four layers meet', () => {
+  const ctx = new Proxy({}, { get: (_, key) => key === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}, set: () => true })
+  const canvas = { getContext: () => ctx }
+  for (const phone of [false, true]) for (let sound = 0; sound < 3; sound++) for (let layer = 0; layer < 4; layer++) {
+    for (let bright = -64; bright <= 63; bright++) for (const levels of [[100, 100, 100, 100], [30, 100, 10, 120]]) {
+      const settings = { ...base, audioTempo: 96, audioWf2080Sound: sound, audioWf2080Bright: bright }
+      m.wfLayerKeys.forEach((key, i) => { settings[key] = levels[i] })
+      m.paintWf2080(canvas, { page: 'Tone', layer, status: '', bar: 0, settings, sound: m.wfSounds[sound] }, phone)
+    }
+  }
 })
 
 test('Drone keeps its ring when the loops arrive one at a time', () => {

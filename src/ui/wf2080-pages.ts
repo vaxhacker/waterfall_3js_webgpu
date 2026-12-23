@@ -82,9 +82,12 @@ function tone(d: DotDisplay, { settings: s, sound, layer }: WfView, { left: x0, 
   const taken: [number, number][] = []
   for (const i of [0, 1, 2, 3].filter(i => i !== layer).concat(layer)) {
     const curve = curves[i]!, at = Math.max(4, Math.min(width - 5, place(curve.open)))
-    const x = Math.round(x0 + at)
-    let y = Math.round(Math.max(top + 5, Math.min(base - 6, curve.y(at))))
-    while (taken.some(([a, b]) => Math.abs(a - x) < 10 && Math.abs(b - y) < 11)) y += y > top + high * 0.6 ? -11 : 11
+    const x = Math.round(x0 + at), high = top + 5, low = base - 6
+    const wanted = Math.round(Math.max(high, Math.min(low, curve.y(at))))
+    // The nearest free place above or below. Four numbers always fit, unless
+    // the curves crowd them, and then two may touch.
+    const y = [0, 11, -11, 22, -22, 33, -33, 44, -44].map(step => wanted + step).find(y => y >= high && y <= low &&
+      !taken.some(([a, b]) => Math.abs(a - x) < 10 && Math.abs(b - y) < 11)) ?? wanted
     taken.push([x, y])
     d.box(x - 5, y - 5, 11, 11, false)
     d.box(x - 4, y - 5, 9, 11)

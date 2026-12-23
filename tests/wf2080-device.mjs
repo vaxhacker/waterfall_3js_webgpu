@@ -76,6 +76,9 @@ export async function checkWf2080(page) {
     assert.deepEqual(await tuned(), [{ audioWf2080: 0 }])
     await button('Both').click()
     await tuned()
+    // A press maps the sound on the strip, but the wheel never holds it.
+    await rack.getByRole('slider', { name: 'Value · WF-2080 brightness', exact: true }).waitFor()
+    await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 sound' }).waitFor()
 
     // With the app's sound off a press asks for it, and opens a closed strip.
     const woken = () => page.locator('#wf-test').evaluate(el => el.woken.splice(0))

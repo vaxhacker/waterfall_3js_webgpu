@@ -24,7 +24,7 @@ const faders = [
 ] as const satisfies readonly { title: string; keys: readonly (readonly [Wf2080Key, string])[] }[]
 
 const short: Partial<Record<Wf2080Key, string>> = {
-  audioWf2080: 'Volume', audioWf2080Sound: 'Sound',
+  audioWf2080: 'Volume',
   ...Object.fromEntries(faders.flatMap(({ keys }): (readonly [Wf2080Key, string])[] => [...keys])),
   ...Object.fromEntries(wfLayerKeys.map((key, i) => [key, `Layer ${i + 1}`])),
   audioWf2080Bright: 'Bright',
@@ -45,10 +45,13 @@ function fraction(key: Wf2080Key, value: number) {
 export class Wf2080Studio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    chosen: { state: true }, page: { state: true }, layer: { state: true }, phone: { state: true }, heard: { state: true }, waking: { state: true },
+    chosen: { state: true }, mapped: { state: true }, page: { state: true }, layer: { state: true }, phone: { state: true }, heard: { state: true }, waking: { state: true },
   }
-  /** The last control touched. The strip and the Value wheel act on it. */
+  /** The last dial touched, which the Value wheel turns. Never Sound: a wheel
+   * would run through the three in a blink. */
   private declare chosen: Wf2080Key
+  /** The last control touched, Sound included, which the strip maps. */
+  private declare mapped: Wf2080Key
   private declare page: WfPage
   private declare layer: number
   private declare phone: boolean
@@ -65,7 +68,7 @@ export class Wf2080Studio extends InstrumentPanel {
 
   constructor() {
     super()
-    this.chosen = 'audioWf2080Bright'
+    this.chosen = this.mapped = 'audioWf2080Bright'
     this.page = 'Tone'
     this.layer = 0
     this.phone = false
@@ -120,7 +123,7 @@ export class Wf2080Studio extends InstrumentPanel {
   private painted = ''
 
   private choose(key: Wf2080Key) {
-    this.chosen = key
+    this.chosen = this.mapped = key
     this.page = pageOf[key] ?? this.page
     const layer = wfLayerKeys.indexOf(key as (typeof wfLayerKeys)[number])
     if (layer >= 0) this.layer = layer
@@ -133,7 +136,7 @@ export class Wf2080Studio extends InstrumentPanel {
    * already there. Press the lit one again to switch it off. */
   private press(index: number) {
     const s = this.settings, on = !this.blocked && s.audioWf2080 > 0
-    this.choose('audioWf2080Sound')
+    this.mapped = 'audioWf2080Sound'
     if (on && Math.round(s.audioWf2080Sound) === index) {
       // The second half of a double click must not stop what the first began.
       if (performance.now() - this.startedAt > 600) this.tune({ audioWf2080: 0 })
@@ -184,8 +187,8 @@ export class Wf2080Studio extends InstrumentPanel {
   }
 
   protected override render() {
-    const { settings: s, chosen, page, layer, phone } = this, screen = wfScreen(phone), rows = layerRows(screen.height, screen.width)
-    const playing = s.audioWf2080 && !this.blocked ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), touched = short[chosen]!
+    const { settings: s, chosen, mapped, page, layer, phone } = this, screen = wfScreen(phone), rows = layerRows(screen.height, screen.width)
+    const playing = s.audioWf2080 && !this.blocked ? Math.round(s.audioWf2080Sound) : -1, name = sliderLabel(chosen), strip = sliderLabel(mapped), touched = short[chosen]!
     const part = (dots: number, of: number) => `${(100 * dots / of).toFixed(2)}%`
     const sounds = html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf2080Sound">${wfSounds.map(({ name, hint }, i) => html`<button type="button" class="sound"
           aria-pressed=${i === playing} data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`} @click=${() => this.press(i)}>${name}</button>`)}</div>`
@@ -210,9 +213,9 @@ export class Wf2080Studio extends InstrumentPanel {
           this.lit(`F${i + 1}`, title === page, () => { this.page = title }, `${title} page`, pictures[title]))}</div>
         <div class="volume">${this.spot('audioWf2080', 'Volume', 'knob')}<i class="dial-ticks" aria-hidden="true"></i></div>
         <i class="vents"></i>
-        <div class="value" ?data-choice=${chosen === 'audioWf2080Sound'}>
+        <div class="value">
           <span class="ink" aria-hidden="true">Value: ${touched}</span>
-          ${this.spot(chosen, `Value · ${name}`, 'knob', '', `Turns the control you touched last: ${touched}. Arrow keys move it one step.`)}
+          ${this.spot(chosen, `Value · ${name}`, 'knob', '', `Turns the dial you touched last: ${touched}. Arrow keys move it one step.`)}
         </div>
         <fieldset class="layers">
           <legend>Layer</legend>
@@ -225,7 +228,7 @@ export class Wf2080Studio extends InstrumentPanel {
         ${phone ? nothing : sounds}
         ${faders.map(({ title, keys }) => html`<fieldset class="bank ${title.toLowerCase()}" style=${`--count:${keys.length}`}>
           <legend>${title}</legend>${keys.map(([key, label]) => this.fader(key, label))}</fieldset>`)}
-        <div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}><strong>${name.replace(/^WF-2080 /, '')}</strong>${this.routing(chosen, name)}</div>
+        <div class="strip" role="group" aria-label=${`Mapping and pin for ${strip}`}><strong>${strip.replace(/^WF-2080 /, '')}</strong>${this.routing(mapped, strip)}</div>
       </section>
     </article>`
   }

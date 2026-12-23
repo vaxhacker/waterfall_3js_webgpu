@@ -198,7 +198,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .value .ink { white-space: nowrap; }
 .value > :is(.ink, .knob) { justify-self: center; }
 .value .knob { margin-top: 9px; }
-.value flow-slider::part(label), .value[data-choice] flow-slider::part(value) { display: none; }
+.value flow-slider::part(label) { display: none; }
 .value flow-slider::part(value) { grid-row: 2; font-family: var(--desk-font); }
 .value flow-slider { row-gap: 9px; grid-template-rows: var(--round); }
 .value flow-slider::part(knob) { grid-row: 1; }

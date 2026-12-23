@@ -303,14 +303,15 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     chunk,
     /** Output length must be a multiple of `chunk`. */
     process(outL: Float32Array, outR: Float32Array) {
-      // Let the ensemble empty itself, then rest without any work.
-      quiet = voices.length ? 0 : quiet + outL.length / rate
-      if (quiet > 1) {
+      if (!voices.length && quiet === Infinity) {
         outL.fill(0)
         outR.fill(0)
         return
       }
       for (let start = 0; start < outL.length; start += chunk) render(outL, outR, start)
+      quiet = voices.length ? 0 : quiet + outL.length / rate
+      // Once the ensemble has emptied itself, rest without any work.
+      if (quiet > 0.1 && outL.every(v => Math.abs(v) < 1e-5) && outR.every(v => Math.abs(v) < 1e-5)) quiet = Infinity
     },
     /** Start the layers whose loops have arrived since. */
     enter() {
@@ -335,7 +336,7 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
         v.release = seconds
       }
     },
-    get idle() { return quiet > 1 },
+    get idle() { return !voices.length && quiet === Infinity },
     get voices() { return voices.length },
     levels,
   }
@@ -357,48 +358,73 @@ declare function registerProcessor(name: string, processor: new (options: Option
 function register(kernel: typeof wfKernel, name: string) {
   class Module extends AudioWorkletProcessor {
     private readonly waves: LoopZone[][] = []
-    /** The sound that plays, after any that still fade. */
-    private decks: ReturnType<typeof kernel>[] = []
+    /** The sound that plays, after the one before it. A deck loses `fall` of
+     * its gain with every sample. */
+    private decks: { kernel: ReturnType<typeof kernel>; gain: number; fall: number }[] = []
     private sound = -1
+    /** The latest choice of another sound, and when it may start. Dials that
+     * flip the sound faster than this are heard at this pace. */
+    private next: { sound: number; frame: WfFrame; notes: number[][] } | undefined
+    private free = 0
+    private hurried = false
     private active = true
     private readonly score: { when: number; notes: number[][] }[] = []
     private readonly left = new Float32Array(128)
     private readonly right = new Float32Array(128)
+    private readonly change: (to: { sound: number; frame: WfFrame; notes: number[][] }) => void
     constructor({ processorOptions: { sourceRate } }: Options) {
       super()
       this.port.onmessage = ({ data }: MessageEvent<WfMessage>) => {
-        const deck = this.decks.at(-1)
+        const deck = this.decks.at(-1)?.kernel
         if (data === 'close') this.active = false
         else if (data === 'rest') {
           this.score.length = 0
-          for (const each of this.decks) each.rest(0.1)
+          this.next = undefined
+          for (const each of this.decks) each.kernel.rest(0.1)
         } else if ('zones' in data) {
           this.waves[data.wave] = data.zones
           deck?.enter()
         } else if ('frame' in data) {
+          this.next = undefined
           if (data.sound === this.sound) return deck?.update(data.frame, data.notes)
-          // The old sound falls away while the new one rises. A third
-          // press hurries whatever still fades from the first.
-          this.sound = data.sound
-          for (const each of this.decks) each.rest(each === deck ? 2.4 : 0.15)
+          this.next = data
+          this.hurried = currentTime < this.free
           this.score.length = 0
-          const next = kernel(sampleRate, sourceRate, data.frame, this.waves)
-          next.update(data.frame, data.notes)
-          this.decks.push(next)
         } else this.score.push(data)
+      }
+      this.change = ({ sound, frame, notes }) => {
+        // The old sound falls away while the new one rises, quickly if the
+        // changes come in a stream. Only two ever play, so the one before
+        // those leaves within 10 ms.
+        const old = this.decks.at(-1)
+        for (const each of this.decks) if (each !== old) each.fall = Math.max(each.fall, 1 / (0.01 * sampleRate))
+        old?.kernel.rest(2.4)
+        if (old && this.hurried) old.fall = 1 / (0.06 * sampleRate)
+        const next = kernel(sampleRate, sourceRate, frame, this.waves)
+        next.update(frame, notes)
+        this.decks.push({ kernel: next, gain: 1, fall: 0 })
+        this.sound = sound
+        this.free = currentTime + (this.hurried ? 0.4 : 0.25)
+        this.next = undefined
       }
     }
     process(_: Float32Array[][], [[outL, outR]]: [[Float32Array, Float32Array]]) {
       if (!this.active) return false
-      while (this.score[0] && this.score[0].when <= currentTime) this.decks.at(-1)?.chord(this.score.shift()!.notes)
-      if (this.decks.length > 1) this.decks = this.decks.filter((deck, i) => !deck.idle || i === this.decks.length - 1)
+      if (this.next && currentTime >= this.free) this.change(this.next)
+      while (!this.next && this.score[0] && this.score[0].when <= currentTime) this.decks.at(-1)?.kernel.chord(this.score.shift()!.notes)
+      if (this.decks.length > 1) {
+        this.decks = this.decks.filter((deck, i) => i === this.decks.length - 1 || (deck.gain > 0 && !deck.kernel.idle))
+      }
       const { left, right } = this
-      this.decks[0]?.process(outL, outR)
-      for (let i = 1; i < this.decks.length; i++) {
-        this.decks[i]!.process(left, right)
+      outL.fill(0)
+      outR.fill(0)
+      for (const deck of this.decks) {
+        deck.kernel.process(left, right)
         for (let k = 0; k < outL.length; k++) {
-          outL[k] = outL[k]! + left[k]!
-          outR[k] = outR[k]! + right[k]!
+          const gain = deck.gain * deck.gain * (3 - 2 * deck.gain)
+          outL[k] = outL[k]! + gain * left[k]!
+          outR[k] = outR[k]! + gain * right[k]!
+          deck.gain = Math.max(0, deck.gain - deck.fall)
         }
       }
       return true
