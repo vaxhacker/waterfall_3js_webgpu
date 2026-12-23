@@ -1375,6 +1375,7 @@ const sources: Preset[] = [
       rockHeight: 0.76,
       rockWidth: 0.88,
       backdrop: 'Rogland night',
+      sun: -55,
       skyPower: 0.72,
       ambient: 1.45,
       shadowFloor: 0.08,
