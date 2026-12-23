@@ -121,6 +121,9 @@ export class RiverBlock extends LivePicture {
   private readonly lines = createRef<HTMLCanvasElement>()
   private block: Block | undefined
   private key = ''
+  /** The key of the picture on the sheet. */
+  private shown = ''
+  private stale = false
   private changed = 0
   private finish = 0
   private scenery: Scenery | undefined
@@ -183,12 +186,23 @@ export class RiverBlock extends LivePicture {
     }, 450)
   }
   protected override refresh() {
-    if (!this.showing || !this.hasUpdated) return
+    if (!this.hasUpdated) return
+    if (!this.showing) return this.forget()
     if (this.lay()) this.requestUpdate()
     this.mark()
   }
 
+  /** A river that changes out of sight comes back to an empty sheet and a quick
+   * sketch, never as it was. A picture still being painted then is not shown. */
+  private forget() {
+    if (this.shown === this.key) return
+    this.stale = true
+    this.removeAttribute('painted')
+    for (const { value } of [this.land, this.lines]) if (value) value.width = 0
+  }
+
   protected override *paint({ width, height, density }: Sheet) {
+    this.stale = false
     const scale = Math.min(3, Math.max(width / sheetWidth, height / sheetHeight) * density)
     if (!this.scenery || Math.abs(this.scenery.scale / scale - 1) >= .15) this.scenery = sceneryAt(scale)
     const { scenery } = this
@@ -196,19 +210,20 @@ export class RiverBlock extends LivePicture {
     // An empty sheet gets a sketch first, on thin scenery if need be.
     if (!plates.has(title()) && !this.hasAttribute('painted')) {
       draft ??= new Scenery(1, .15)
-      const sketch = yield* this.plate(scenery.stock ?? (yield* draft.ready()), width, height, 1, .3)
-      if (sketch) this.show(sketch)
+      const stock = scenery.stock ?? (yield* draft.ready()), { key } = this
+      const sketch = yield* this.plate(stock, width, height, 1, .3)
+      if (sketch) this.show(sketch, key)
     }
     const stock = yield* scenery.ready()
     // While something moves, a lighter sketch keeps up with it.
     const moving = !!this.changed && performance.now() - this.changed < 260
-    const key = title(), old = plates.get(key)
+    const { key } = this, name = title(), old = plates.get(name)
     clearTimeout(this.finish)
     if (moving && !old) this.finish = window.setTimeout(() => this.repaint(), 300)
     const plate = old ?? (yield* this.plate(stock, width, height, moving ? 1 : density, moving ? .3 : 1))
     if (!plate) return
-    if (old || !moving) keepPlate(key, plate)
-    this.show(plate)
+    if (old || !moving) keepPlate(name, plate)
+    this.show(plate, key)
   }
   private *plate(stock: Stock, width: number, height: number, density: number, more: number) {
     const { block } = this
@@ -245,9 +260,10 @@ export class RiverBlock extends LivePicture {
     yield* steadily(part.canvas, strokes())
     return plate.canvas
   }
-  private show(plate: OffscreenCanvas) {
+  private show(plate: OffscreenCanvas, key: string) {
     const face = this.land.value, paper = face?.getContext('2d')
-    if (!face || !paper) return
+    if (!face || !paper || this.stale) return
+    this.shown = key
     if (face.width !== plate.width || face.height !== plate.height) {
       face.width = plate.width
       face.height = plate.height

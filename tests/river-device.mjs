@@ -158,6 +158,53 @@ export async function checkRiver(page) {
     await call.getByRole('textbox').press('Enter')
     assert.equal(await base('riverDepth'), 1.115)
 
+    // The river's water is the waterfall's while linked and its own otherwise.
+    for (const [riverLinked, keys] of [[true, ['turbulence', 'chop', 'foam']], [false, ['riverTurbulence', 'riverChop', 'riverFoam']]]) for (const key of keys) {
+      const looks = []
+      for (const at of [1, 2]) {
+        await view.evaluate((el, { riverLinked, key, at }) => el.set({ riverLinked, rapids: .6, [key]: window.model.controls[key][at] }), { riverLinked, key, at })
+        await page.waitForTimeout(350)
+        looks.push(await painted())
+      }
+      assert.ok(differs(...looks) > .01, `${key} repainted ${differs(...looks)}`)
+      await set({ [key]: await page.evaluate((key) => window.model.defaults[key], key) })
+    }
+    await set({ riverLinked: true, rapids: await page.evaluate(() => window.model.defaults.rapids) })
+
+    // Changed behind the scene library, a tour or Help, it never comes back as it was.
+    for (const first of [{}, { meander: 2 }]) {
+      const seen = await app.locator('river-block').evaluate(async (el, first) => {
+        const host = document.querySelector('#river-test'), wait = (ms) => new Promise((done) => setTimeout(done, ms))
+        const land = el.shadowRoot.querySelector('canvas')
+        const look = () => {
+          const data = land.width ? land.getContext('2d').getImageData(0, 0, land.width, land.height).data : []
+          return data.some((v) => v) ? data.reduce((sum, v) => Math.imul(sum, 31) + v | 0, 0) : 0
+        }
+        await el.updateComplete
+        // The second time a new picture is still on its way when the window hides.
+        host.set(first)
+        await wait(first.meander ? 60 : 0)
+        const before = look()
+        host.style.display = 'none'
+        await wait(100)
+        host.set({ meander: -2.5, riverWidth: 7 })
+        await wait(first.meander ? 0 : 400)
+        host.style.display = 'block'
+        const looks = new Set()
+        for (const from = performance.now(); performance.now() - from < 1500;) {
+          looks.add(look())
+          await new Promise(requestAnimationFrame)
+        }
+        await el.updateComplete
+        looks.add(look())
+        looks.delete(0)
+        host.set({ meander: .8, riverWidth: 4.2 })
+        return { old: looks.has(before), looks: looks.size }
+      }, first)
+      assert.equal(seen.old, false, 'the old river came back')
+      assert.ok(seen.looks <= 2, `${seen.looks} pictures on the way back`)
+    }
+
     // Automation shows beside the authored value and is never written back.
     await set({}, { meander: 2.1, riverWidth: 5 })
     const meander = app.locator('river-block [data-setting="meander"]')
