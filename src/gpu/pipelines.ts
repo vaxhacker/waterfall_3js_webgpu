@@ -70,6 +70,8 @@ import firShader from './evergreen.wgsl'
 import botany from './botany.wgsl'
 import weather from './weather.wgsl'
 import elements from './elements.wgsl'
+import lavaFire from './lava-fire.wgsl'
+import lavaBlaze from './lava-blaze.wgsl'
 import pool from './pool.wgsl'
 import diveSurface from './dive-surface.wgsl'
 import diveOptics from './dive-optics.wgsl'
@@ -153,6 +155,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
+  const fireMapInput = layoutFor(device, [texture(0)])
+  const fireInputs = layoutFor(device, [texture(0), texture(1, false, V), texture(2, true)])
   const curtainInputs = layoutFor(device, [
     texture(0), { binding: 1, visibility: F, texture: { viewDimension: 'cube' } },
   ])
@@ -170,7 +174,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, scene, treeRootShader, shiftShader,
     ),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals, lavaFire, lavaBlaze,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -395,6 +399,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     vapor: () => descriptor(drops, 'vaporVS', 'plumeFS', { depth: 'read', transparent: true }),
     logs: () => descriptor(drops, 'logVS', 'logFS', { depth: 'write' }),
     flame: () => descriptor(drops, 'flameVS', 'flameFS', { depth: 'write', transparent: true }),
+    lavaFlame: () => descriptor(drops, 'lavaFlameVS', 'lavaFlameFS', { depth: 'read', transparent: true }),
+    lavaMap: () => descriptor(drops, 'lavaMapVS', 'lavaMapFS'),
+    lavaBoxes: () => descriptor(drops, 'lavaMapVS', 'lavaBoxFS', { extra: fireMapInput }),
+    lavaBlaze: () => descriptor(drops, 'lavaBlazeVS', 'lavaBlazeFS', { depth: 'read', transparent: true, extra: fireInputs }),
+    lavaStrands: () => descriptor(drops, 'lavaStrandVS', 'lavaStrandFS', { depth: 'read', transparent: true }),
     plume: () => descriptor(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
     weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
     floor: () => descriptor(env, 'floorVS', 'rockFS', { depth: 'write', extra: bankPhase }),
@@ -498,6 +507,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     water,
     lens,
     curtainInputs,
+    fireMapInput,
+    fireInputs,
     bright,
     finish,
     get shadow() {
@@ -541,6 +552,21 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get flame() {
       return effect('flame')
+    },
+    get lavaFlame() {
+      return effect('lavaFlame')
+    },
+    get lavaMap() {
+      return effect('lavaMap')
+    },
+    get lavaBoxes() {
+      return effect('lavaBoxes')
+    },
+    get lavaBlaze() {
+      return effect('lavaBlaze')
+    },
+    get lavaStrands() {
+      return effect('lavaStrands')
     },
     get plume() {
       return effect('plume')

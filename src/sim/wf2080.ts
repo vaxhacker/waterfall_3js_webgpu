@@ -1,0 +1,183 @@
+import { audioModule } from './audio-module'
+import type { PulseClock } from './pulse-clock'
+import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
+import { barsOf, soundOf, wf2080, wfSounds, type Wf2080Key, type Wf2080Settings, type WfSound } from './wf2080-design'
+import { waveOf, wfFrame, wfProcessor, wfSource, type WfMessage } from './wf2080-processor'
+import { wfSteps } from './wf2080-score'
+import { computeWave, loopRate, type LoopZone } from './wf2080-waves'
+
+export interface WfReading extends VoiceReading {
+  state: 'loading' | 'active' | 'unavailable'
+  /** The sound being heard. A new choice waits for its loops. */
+  sound: number
+  bar: number
+}
+
+const keys = [...Object.keys(wf2080.defaults) as Wf2080Key[], 'audioRoot'] as const
+const script = (source: string) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
+
+const install = audioModule(wfSource)
+
+interface Deck {
+  send(message: WfMessage, transfer?: Transferable[]): void
+  loaded(): void
+  fail(): void
+}
+
+/** Compute loops away from the page and the audio thread. The result moves
+ * straight on to the audio thread, where every deck of the context finds it,
+ * so only one copy of a wave ever exists. */
+function createLoops() {
+  const asked = new Set<number>(), arrived = new Set<number>(), decks = new Set<Deck>()
+  let worker: Worker | undefined, url = ''
+  function stop() {
+    worker?.terminate()
+    URL.revokeObjectURL(url)
+    worker = undefined
+    for (const wave of asked) if (!arrived.has(wave)) asked.delete(wave)
+  }
+  function open() {
+    url = script(`const wave=${computeWave.toString()};onmessage=({data})=>{` +
+      `const zones=wave(data,${loopRate});postMessage({wave:data,zones},zones.map(z=>z.data.buffer))}`)
+    const opened = new Worker(url)
+    opened.onmessage = ({ data }: MessageEvent<{ wave: number; zones: LoopZone[] }>) => {
+      [...decks].at(-1)?.send(data, data.zones.map(z => z.data.buffer))
+      arrived.add(data.wave)
+      if (arrived.size === asked.size) stop()
+      for (const deck of decks) deck.loaded()
+    }
+    opened.onerror = () => {
+      stop()
+      for (const deck of decks) deck.fail()
+    }
+    return opened
+  }
+  return {
+    arrived, join: (deck: Deck) => { decks.add(deck) },
+    ask(wave: number) {
+      if (asked.has(wave)) return
+      asked.add(wave)
+      worker ??= open()
+      worker.postMessage(wave)
+    },
+    leave(deck: Deck) {
+      if (decks.delete(deck) && !decks.size && worker) stop()
+    },
+  }
+}
+const shared = new WeakMap<BaseAudioContext, ReturnType<typeof createLoops>>()
+
+/** The voice rack builds this when Volume first leaves zero. Until then no
+ * loop is computed and no code reaches the audio thread. */
+export function createWf2080(
+  { ctx, gain, set }: VoiceNodes, destination: AudioNode, clock?: PulseClock,
+): InstrumentVoice {
+  const bus = gain(0)
+  bus.connect(destination)
+  const current = {} as Wf2080Settings
+  const loops = shared.get(ctx) ?? createLoops()
+  shared.set(ctx, loops)
+  const reading: WfReading = { state: 'loading', time: 0, sound: 0, bar: 0 }
+  let node: AudioWorkletNode | undefined
+  let bar = Math.max(0, Math.floor((clock?.points.at(-1)?.step ?? 0) / 16))
+  let resting = false, closed = false
+  let playing: WfSound | undefined
+  let ready: Promise<void> | undefined
+
+  const send = (message: WfMessage, transfer: Transferable[] = []) => node?.port.postMessage(message, transfer)
+  let settle = () => {}
+  function fail() {
+    reading.state = 'unavailable'
+    loops.leave(deck)
+    node?.disconnect()
+    node = undefined
+    settle()
+  }
+  const here = () => soundOf(current).layers.every(layer => loops.arrived.has(waveOf(layer)))
+  const deck: Deck = {
+    send, fail,
+    loaded() {
+      if (!here()) return
+      reading.state = 'active'
+      if (playing !== soundOf(current)) refresh()
+      settle()
+    },
+  }
+
+  /** Send the sound and its chord. */
+  function refresh() {
+    if (!node) return
+    const wanted = soundOf(current)
+    for (const layer of wanted.layers) loops.ask(waveOf(layer))
+    // Keep the old sound until all four loops of the new one are here.
+    if (!playing || here()) playing = wanted
+    reading.sound = wfSounds.indexOf(playing)
+    reading.bar = bar
+    send({ sound: reading.sound, frame: wfFrame(playing, current), notes: wfSteps(playing, current, bar) })
+  }
+  async function start() {
+    try {
+      await install(ctx)
+      if (closed || ctx.state === 'closed') return
+      node = new AudioWorkletNode(ctx, wfProcessor, {
+        numberOfInputs: 0, outputChannelCount: [2],
+        processorOptions: { sourceRate: loopRate },
+      })
+      node.onprocessorerror = fail
+      node.connect(bus)
+      const loaded = new Promise<void>(done => { settle = done })
+      loops.join(deck)
+      refresh()
+      if (resting) send('rest')
+      deck.loaded()
+      await loaded
+    } catch {
+      fail()
+    }
+  }
+  return {
+    get ready() { return ready },
+    update(s: Wf2080Settings) {
+      if (closed) return
+      let anew = resting, turned = false
+      resting = false
+      for (const key of keys) {
+        if (current[key] === s[key]) continue
+        current[key] = s[key]
+        if (key === 'audioWf2080Sound') anew = true
+        else turned ||= key !== 'audioWf2080'
+      }
+      set(bus.gain, s.audioWf2080 / 100)
+      ready ??= start()
+      if (anew) refresh()
+      else if (turned && playing) send({ frame: wfFrame(playing, current) })
+    },
+    pulse(s: Wf2080Settings, step, when) {
+      if (step % 16 || closed) return
+      reading.bar = bar = step / 16
+      const bars = playing && barsOf(playing, s)
+      if (!playing || !bars || bar % bars) return
+      send({ when, notes: wfSteps(playing, s, bar) })
+    },
+    read() {
+      reading.time = ctx.currentTime
+      return reading
+    },
+    silence() {
+      resting = true
+      set(bus.gain, 0, 0.02)
+      send('rest')
+    },
+    close() {
+      if (closed) return
+      closed = true
+      settle()
+      loops.leave(deck)
+      send('close')
+      node?.disconnect()
+      node?.port.close()
+      node = undefined
+      bus.disconnect()
+    },
+  }
+}

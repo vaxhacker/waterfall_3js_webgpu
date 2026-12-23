@@ -3,11 +3,15 @@ import { fieldDials } from '../sim/field-design'
 import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
-import { calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
+import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
+import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
 import { floodKeys } from './flood-cycle'
+import { ripplezKeys } from '../sim/ripples'
+import { curtainKeys } from '../sim/whitewater'
 import { settingLabel } from './catalog'
 import { riverKeys } from './river-settings'
+import { icicleKeys } from './ice-forms'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
@@ -18,6 +22,7 @@ import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
 import { beamKeys } from './lighting'
 import { orreryKeys } from './sky-bodies'
+import { worldKeys } from './wrlds-settings'
 import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
@@ -44,10 +49,12 @@ import { dropletKeys } from '../sim/drop-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
 import { sankyoku } from '../sim/sankyoku-design'
+import { panFord } from '../sim/pan-ford-design'
 import { apollo } from '../sim/apollo-design'
 import { scripture } from '../sim/scripture-design'
 import { brin } from '../sim/brin-design'
 import { city } from '../sim/city-design'
+import { wf2080 } from '../sim/wf2080-design'
 import { rainmaker } from '../sim/rainmaker-design'
 import { tekher } from '../sim/tekher-design'
 import { spirit } from '../sim/spirit-design'
@@ -67,6 +74,9 @@ export interface InstrumentSpec {
   keys: readonly string[]
   /** The face covers its whole window, so only the title bar needs glass. */
   opaque?: boolean
+  /** The face has its own channel controls, so its window leaves out the
+   * strip and the rack. Both stay in the Mixer. */
+  console?: boolean
 }
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
@@ -79,10 +89,14 @@ export const instruments = {
   orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
-  caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), 'magmaViscosity'] },
+  caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), ...calderaFireKeys, 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   flood: { title: 'Flood Memory', group: 'Water', keys: floodKeys, opaque: true },
+  ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
+  whitewater: { title: 'WHITEWATER', group: 'Water', keys: curtainKeys },
   river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
+  icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
+  spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
     title: 'LFO Studio',
@@ -95,6 +109,7 @@ export const instruments = {
   beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
   suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
+  wrlds: { title: 'WRLDS.WRL', group: 'World', keys: worldKeys, opaque: true },
   moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
@@ -117,6 +132,7 @@ export const instruments = {
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
   brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Brin', voice: 'Brin', keys: Object.keys(brin.controls) },
   city: { title: '2815', group: 'Sound', bus: 'City', voice: 'City', keys: Object.keys(city.controls) },
+  wf2080: { title: 'WF-2080', group: 'Sound', bus: 'Wf2080', voice: 'Wf2080', keys: Object.keys(wf2080.controls), opaque: true, console: true },
   choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
   bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
@@ -162,6 +178,10 @@ export const instruments = {
     bus: 'Didgeridoo',
     voice: 'Didgeridoo',
     keys: [...Object.keys(didgeridoo.controls), 'audioDidgeridooStrike'],
+  },
+  panford: {
+    title: 'PAN•FORD', group: 'Sound', bus: 'PanFord', voice: 'PanFord', console: true,
+    keys: [...Object.keys(panFord.controls), 'audioPanFordStrike'],
   },
 } as const satisfies Record<string, InstrumentSpec>
 export type InstrumentId = keyof typeof instruments

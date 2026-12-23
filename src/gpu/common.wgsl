@@ -260,6 +260,7 @@ struct Globals {
   filterGlass:vec4f, // linear RGB transmission and polarizer strength
   filterAxis:vec4f, // world-space polarizer axis or graduated plate equation
   caldera:vec4f, // cooling distance, fissure width, inverse plate scale and heat pulse
+  lavaFire:vec4f, // burning gas, flame height, sparks, spare
   moonRays:vec4f, // inverse width, softness and reach of the shafts, light past obstacles
   moonAir:vec4f, // light in mist, glow, ice ring, specular reflection
   moonTone:vec4f, // RGB multiplier on moonlight
@@ -741,9 +742,13 @@ fn lavaBead(seed:f32, rim:f32, run:f32)->vec3f{
   let core=.86+.18*fract(59.4*seed)-.25*cool*g.river.w+.15*meltPulse(run);
   return meltRadiance(core-.39*rim*g.river.w)+vec3f(.046,.017,.012);
 }
-fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
-  let scale=g.caldera.z;
-  let p=material*scale;
+// The travelling crust at one point: its plates, seams and heat. Flames
+// read the same field, so they stand on the seams the surface shows.
+struct LavaCrust {
+  heat:f32, liquid:f32, skin:f32, fine:f32, raft:f32,
+  dist:f32, // to the nearest seam, in plates
+}
+fn lavaCrust(p:vec2f,run:f32,aa:f32)->LavaCrust{
   // Large folds travel with the lava. Shearing the plate coordinates
   // breaks up the repeated pentagons without another Voronoi pass.
   let curl=vec2f(fbm(p*1.11),fbm(p*.89+5.33))-.5;
@@ -770,7 +775,6 @@ fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
     }
   }
   let dist=sqrt(nearPair.y)-sqrt(nearPair.x);
-  let aa=clamp(pixel*scale,.008,.25);
   let fine=mix(fbm(p*12.+curl*2.),.5,smoothstep(.008,.14,aa));
   let grain=noise(q*4.14+curl*1.24);
   let pulse=meltPulse(run);
@@ -789,10 +793,15 @@ fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
   let blister=smoothstep(.55,.8,grain+.13*flow.y+.4*(fine-.5))*smoothstep(.58,.91,raft);
   let fissure=sat(.035+.16*grain+.07*pulse+.26*blister+(.73*seam+.36*glow)*(.34+.72*scaleGlow));
   let heat=mix(liquid,fissure,skin);
-  let stone=vec3f(.043,.035,.038)*(.14+fine*1.26)*(.48+.95*raft)*skin;
-  let resolved=stone+meltRadiance(heat);
+  return LavaCrust(heat,liquid,skin,fine,raft,dist);
+}
+fn lavaSkin(material:vec2f,run:f32,pixel:f32)->vec3f{
+  let scale=g.caldera.z;
+  let c=lavaCrust(material*scale,run,clamp(pixel*scale,.008,.25));
+  let stone=vec3f(.043,.035,.038)*(.14+c.fine*1.26)*(.48+.95*c.raft)*c.skin;
+  let resolved=stone+meltRadiance(c.heat);
   // Integrate tiny joints into their local glow in a distant shot.
-  let average=mix(meltRadiance(liquid),vec3f(.031,.024,.022)+meltRadiance(.52)*(.16+.78*g.caldera.y),skin);
+  let average=mix(meltRadiance(c.liquid),vec3f(.031,.024,.022)+meltRadiance(.52)*(.16+.78*g.caldera.y),c.skin);
   return mix(resolved,average,smoothstep(.125,.4,pixel*scale));
 }
 // The sky planet's molten ground has its own coordinate system.

@@ -42,16 +42,27 @@ export interface SliderDress {
 }
 
 export class FlowSlider extends ParameterRoutes {
-  static override properties = {
-    rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false },
+  static override properties: PropertyDeclarations = {
+    rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, dress: { attribute: false }, caption: {},
+    text: {}, count: {type:Number}, hint: {},
   }
   declare rotary: boolean
   declare dress?: SliderDress | undefined
+  /** Shorter text for a narrow face. The full label stays the name. */
+  declare caption?: string
   declare idleHint?: string
+  /** The value in words, where its number says little. */
+  declare text?: string
+  /** See PreciseValue. The slider then moves by one whole thing at a time. */
+  declare count?: number
+  /** Says what this control does when the setting's own help would mislead. */
+  declare hint?: string
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
   private drag?: RotaryDrag
+  /** An arrow key is down. */
+  private arrow = false
 
   private sliderHint() {
     if (!this.sources || !isMacro(this.param)) return advice[this.param]
@@ -72,17 +83,21 @@ export class FlowSlider extends ParameterRoutes {
     } else for (const name of ['dressed', 'lettering']) this.removeAttribute(name)
   }
   protected override render() {
-    const [name, min, max, step, unit] = controls[this.param]
+    const [name, low, max, fine, unit] = controls[this.param], { count } = this
+    const step = count ? 1 / count : fine, min = count ? Math.ceil(low * count) / count : low
     const label = this.label ?? name
     const value = this.value
     const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
-    const digits = String(step).split('.')[1]?.length ?? 0
-    const display = value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const digits = String(fine).split('.')[1]?.length ?? 0
+    const display = this.text ?? value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
-      const raw = log ? min * (max / min) ** (x / 1000) : x
-      emit(this, 'tune', { [this.param]: Number(raw.toFixed(digits)) })
+      const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
+      // One notch of a logarithmic slider can be finer than its step. An
+      // arrow key must still move it.
+      const way = this.arrow && log && next === value ? Math.sign(x - Math.round(pct * 1000)) : 0
+      emit(this, 'tune', { [this.param]: Number(Math.max(min, Math.min(max, next + way * step)).toFixed(digits)) })
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
@@ -92,7 +107,7 @@ export class FlowSlider extends ParameterRoutes {
     const routing = mappable && (this.rotary || !this.compact || this.mapping)
       ? this.routeRow(label, this.rotary)
       : nothing
-    const description = this.idleHint ?? this.sliderHint()
+    const description = this.idleHint ?? this.hint ?? this.sliderHint()
     const resets = turning || isMacro(this.param)
     const hint = turning
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
@@ -113,12 +128,15 @@ export class FlowSlider extends ParameterRoutes {
         max=${log ? 1000 : max}
         step=${log ? 1 : step}
         .value=${String(log ? Math.round(pct * 1000) : value)}
+        aria-label=${this.caption ? label : nothing}
         aria-valuetext=${display}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
         aria-description=${this.idleHint ?? hint}
         style="--fill:${pct * 100}%"
         @input=${set}
+        @keydown=${log ? (e: KeyboardEvent) => { this.arrow = e.key.startsWith('Arrow') } : nothing}
+        @keyup=${log ? () => { this.arrow = false } : nothing}
         @pointerdown=${turning ? start : nothing}
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
@@ -126,9 +144,9 @@ export class FlowSlider extends ParameterRoutes {
         @dblclick=${resets ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row" part="row">
-        <label part="label" data-tip=${description} for="v"><span>${label}</span>${
+        <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span>${
           dress?.label === 'Masking tape' ? html`<tape-label .text=${label} .seed=${dress.seed}></tape-label>` : nothing}</label>
-        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
+        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .count=${count} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing

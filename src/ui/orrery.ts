@@ -20,6 +20,7 @@ import { emit } from './events'
 import './fact-list'
 import type { Fact } from './fact-list'
 import { SettingsPanel, type Field } from './fields'
+import { overtaken } from './jump-line'
 import './mapping-row'
 import { clockwork, findKey, light, mechanics, orreryPrograms, paces } from './orrery-banks'
 import type { DialView } from './orrery-bezel'
@@ -374,12 +375,14 @@ export class OrreryStudio extends SettingsPanel {
     const waits = !this.orbit && field.startsWith('orrery')
     for (const key of [field, waits ? undefined : equivalents[field], 'orreryEnabled'] as const) {
       if (!key) continue
+      if (overtaken(this)) return false
       this.turnToKey(key)
       await this.updateComplete
       const found = await revealSetting(this, key)
       if (!found) continue
       if (key === field) return found
       if (key === 'orreryEnabled') return `Switch ${this.orbit ? 'off' : 'on'} In orbit to set ${settingLabel(field)}.`
+      if (key === 'orreryPhaseLock') return `Turn ${this.settings[key] ? 'off' : 'on'} ${settingLabel(key)} to set ${settingLabel(field)}.`
       return `In orbit, ${settingLabel(key)} sets this.`
     }
     return false

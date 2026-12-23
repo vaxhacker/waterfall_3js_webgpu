@@ -130,16 +130,19 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
 const sample = [
   'flow', 'dropTaper', 'filter', 'skipShape', 'whirlSpeed', 'orreryPhaseLock',
   'floodPeriod', 'roofWorkers', 'celSteps', 'orreryYear', 'dropHertz', 'worksCrest', 'divisionA',
-  'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'audioMixFallsMute', 'revealLevel', 'pourX',
+  'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'audioMixFallsMute', 'revealLevel', 'pourX', 'crestGlint',
 ]
 
 /** Scenes where another choice hides or replaces the control, and what the
- * ring belongs around. `mix` opens an A/B mix with that blend. */
+ * ring belongs around. `mix` opens an A/B mix with that blend. An `idle`
+ * control cannot take the keyboard. */
 const cases = [
   { key: 'audioMixFallsMute', size: [700, 900], found: 'audioMixFallsMute' },
   // The Add effect list a jump opens must not stay over the next one.
   { key: 'audioBreakRate', after: 'audioGlueMix', found: 'audioBreakRate' },
   { key: 'orreryYear', found: 'orreryEnabled', option: 'In orbit', hint: /Switch on In orbit/ },
+  { key: 'moonPhase', scene: { orreryEnabled: true, orreryPhaseLock: false }, found: 'orreryPhaseLock', hint: /^Turn on Manual phases to set Lunar phase\.$/ },
+  { key: 'orreryShadow', scene: { orreryEnabled: true, orreryPhaseLock: true }, found: 'orreryPhaseLock', hint: /^Turn off Manual phases to set / },
   { key: 'moonLight', scene: { orreryEnabled: false, moon: 5 }, found: 'moonLight', name: 'Moonbeamz' },
   { key: 'impactMist', after: 'orreryYear', found: 'impactMist', name: 'DRYFT' },
   { key: 'riverSpeed', scene: { riverEnabled: true, riverLinked: false }, found: 'riverLinked', hint: /Turn on Link to waterfall/ },
@@ -161,6 +164,8 @@ const cases = [
   { key: 'roofInterval', scene: { region: 'Power station', resortEnabled: false, hallBypass: false, hallBays: 3, hallCut: 50 }, found: 'hallCut', name: 'Liminal Spaces', hint: /removes the station roof/ },
   { key: 'riverVelocity', scene: { riverEnabled: true, riverLinked: true }, found: 'riverLinked', hint: /Turn off/ },
   { key: 'rasterLines', scene: { filter: 'CRT', look: 'Ultra photorealistic' }, found: 'rasterLines', name: 'PHiLTER' },
+  { key: 'audioPanFordTime', scene: { audioPanFordTail: 0 }, found: 'audioPanFordTime', idle: true, hint: /is idle here · Echo type is Room\.$/ },
+  { key: 'audioPanFordBeats', scene: { audioPanFordTail: 1, audioPanFordSync: 0 }, found: 'audioPanFordBeats', idle: true, hint: /is idle here · Echo repeat timing is Seconds\.$/ },
   { key: 'revealLevel', mix: 'through', found: 'revealLevel' },
   { key: 'revealLevel', mix: 'through', kept: true, found: 'revealLevel' },
   { key: 'revealBend', mix: 'zones', found: 'row blend', hint: /Choose Through water to/ },
@@ -172,7 +177,7 @@ const cases = [
 export async function checkJumpCases(browser, only) {
   const wrong = []
   const selected = only ? cases.filter(({ key }) => only.includes(key)) : cases
-  for (const { key, scene, mix, kept, after, size: [width, height] = [1440, 900], found, option, hint, name } of selected) {
+  for (const { key, scene, mix, kept, after, size: [width, height] = [1440, 900], found, option, idle, hint, name } of selected) {
     const { page, errors } = await openWindows(browser, { viewport: { width, height } })
     const say = (why) => wrong.push(`${key} ${JSON.stringify(scene ?? mix ?? width)}: ${why}`)
     try {
@@ -201,7 +206,7 @@ export async function checkJumpCases(browser, only) {
       if (!got.around) say('no ring on show')
       if (got.searched && !got.hint) say('only a search result shows it')
       if (got.covered) say('something covers the control')
-      if (!got.focused) say('the control does not have the keyboard')
+      if (!idle && !got.focused) say('the control does not have the keyboard')
       if (got.found !== found) say(`the ring is around ${got.found}`)
       if (option && !got.option?.includes(option)) say(`the ring is around the option ${got.option}`)
       if (hint ? !hint.test(got.hint) : found === key && got.hint) say(`it says “${got.hint}”`)
@@ -254,6 +259,19 @@ export async function checkJumpCases(browser, only) {
       if (!focused.some((el) => el.localName === 'flow-inspector')) wrong.push(`${slow} took the keyboard from a later jump`)
       customElements.get('studio-window').prototype.expand = own
     }
+    // The Orrery looks on several pages. A later jump ends the search.
+    const orrery = customElements.get('orrery-studio').prototype
+    const turnToKey = orrery.turnToKey
+    let pages = 0
+    orrery.turnToKey = function (key) {
+      if (!pages++) void press('whirlSpeed')
+      return turnToKey.call(this, key)
+    }
+    await press('orreryYear')
+    await wait(1500)
+    orrery.turnToKey = turnToKey
+    if (pages !== 1) wrong.push(`the Orrery turned ${pages} pages after a later jump`)
+    if (document.querySelector('setting-spotlight')?.control?.param !== 'whirlSpeed') wrong.push('the Orrery took the ring from a later jump')
     return wrong
   }))
   await page.close()

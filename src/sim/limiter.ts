@@ -1,17 +1,10 @@
+import { audioModule } from './audio-module'
 import type { LimiterDesign } from './limiter-design'
 import { limiterKeys, limiterName, limiterSource, type LimiterMeter } from './limiter-processor'
 
 type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
-const modules = new WeakMap<BaseAudioContext, Promise<void>>()
 
-async function load(ctx: BaseAudioContext) {
-  const url = URL.createObjectURL(new Blob([limiterSource()], { type: 'text/javascript' }))
-  try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+const install = audioModule(limiterSource)
 
 /** This single processor follows Glue on the shared output. The fixed
  * guard after it also protects capture while loading, bypassed or failed. */
@@ -53,8 +46,7 @@ export function masterLimiter(source: AudioNode, guard: AudioNode) {
   }
   async function start() {
     try {
-      if (!modules.has(ctx)) modules.set(ctx, load(ctx))
-      await modules.get(ctx)
+      await install(ctx)
       if (closed || !active || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, limiterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
