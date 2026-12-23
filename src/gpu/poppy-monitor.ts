@@ -79,6 +79,8 @@ export class PoppyMonitor {
   private rowKey = ''
   private subject: { terrain: Terrain; x: number; z: number } | undefined
   private last = -Infinity
+  /** Frames of the scene since the last picture. */
+  private waited = 3
   private stopped = false
   deferred = false
 
@@ -92,8 +94,12 @@ export class PoppyMonitor {
     const close = this.shot.poppies === 'close', { across, down, density, inset } = this.shot.size()
     // Nothing moves in the row of ages. It follows its settings, and the light once a second.
     const key = close ? '' : [across, rowKey(frame.s)].join(), still = !close && key === this.rowKey
-    this.deferred = (still || !force) && performance.now() - this.last < (still ? 1000 : 1000 / fastest)
+    this.waited++
+    // One close view costs the card about as much as one frame of the scene.
+    const early = performance.now() - this.last < (still ? 1000 : 1000 / fastest) || (close && this.waited < 3)
+    this.deferred = (still || !force) && early
     if (this.deferred) return
+    this.waited = 0
     try {
       if (!(across > 0 && down > 0)) return
       const scale = Math.min(2 / density, widest / Math.max(across, down))
