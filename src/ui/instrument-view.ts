@@ -30,6 +30,7 @@ const elements = {
   speed: literal`speed-controls`,
   lfo: literal`lfo-rack`,
   encascada: literal`encascada-book`,
+  achievements: literal`achievements-browser`,
   ditto: literal`ditto-editor`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
@@ -237,6 +238,7 @@ export class InstrumentView extends AudioPanel {
         html`<p role="status">Opening Encascada…</p>`,
       ))
     }
+    if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`

@@ -1,0 +1,167 @@
+:host {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  height: 100%;
+  min-width: 0;
+  background: linear-gradient(#d6d6d6, var(--warp-paper) 30%, #bcbcbf);
+  container: achievements / inline-size;
+}
+:host([preview]) {
+  height: 736px;
+}
+/* A lit blue band behind the bent lettering. */
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 0 16px 0 12px;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(circle 230px at var(--light-x, 24%) 20%, #8fd8ff70, transparent),
+    repeating-linear-gradient(#ffffff0a 0 1px, transparent 1px 3px),
+    linear-gradient(100deg, #0a1550, #1c44b8 42%, #0d2277 78%, #070d38);
+  box-shadow: inset 0 1px #ffffff4d, inset 0 -1px #000, 0 1px #fff, 0 3px 6px #0005;
+}
+falls-banner {
+  flex: 0 1 640px;
+  height: 90px;
+}
+header strong {
+  flex: none;
+  font-size: 15px;
+  text-shadow: 0 1px 2px #000;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px 10px;
+}
+search-field {
+  flex: 1;
+  border: 0;
+}
+select,
+footer button {
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 13px;
+  color: #14151c;
+  background: linear-gradient(#e8e8e8, #c6c6c6);
+  border-radius: 2px;
+  box-shadow: var(--warp-key);
+  font-size: var(--ui-label);
+}
+footer button:hover:enabled {
+  background: linear-gradient(#f6f6f6, #d4d4d4);
+}
+footer button:active:enabled {
+  box-shadow: var(--warp-key-down);
+}
+:is(select, footer button):focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -5px;
+}
+divider-notebook {
+  margin: 0 8px 4px 14px;
+}
+.spread {
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  gap: 18px;
+  height: 100%;
+}
+.index {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  min-height: 0;
+}
+.index h3 {
+  margin: 0;
+  color: var(--warp-navy);
+  font-size: 13px;
+  line-height: 18px;
+  text-shadow: 0 1px #fff;
+}
+record-list {
+  flex: 1 1 0;
+}
+.reader {
+  min-width: 0;
+  padding: 14px 6px 6px;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+/* The page is as high as the window lets it be, and the card fits that. */
+achievement-card {
+  container-type: size;
+}
+.empty {
+  flex: 1;
+  margin: 0;
+  padding: 12px;
+  background: #fff;
+  box-shadow: var(--warp-well);
+}
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 8px 14px 10px;
+  border-top: 1px solid #85858b;
+  box-shadow: inset 0 1px #fff;
+  font-size: 13px;
+}
+footer small {
+  flex: 1;
+  color: var(--ui-muted);
+}
+/* One column scrolls as a page. The list keeps a frame of its own. */
+@container achievements (max-width: 640px) {
+  header {
+    flex-wrap: wrap;
+    padding: 4px 12px 8px;
+  }
+  falls-banner {
+    flex-basis: 100%;
+    height: 78px;
+  }
+  .tools {
+    flex-wrap: wrap;
+    padding: 9px;
+  }
+  search-field {
+    flex-basis: 100%;
+  }
+  select {
+    flex: 1;
+  }
+  divider-notebook {
+    margin: 0 7px 4px;
+  }
+  .spread {
+    display: block;
+    overflow: auto;
+  }
+  achievement-card {
+    container-type: inline-size;
+  }
+  record-list {
+    flex: none;
+    height: 230px;
+  }
+}
+@media (pointer: coarse) {
+  select {
+    font-size: 16px;
+  }
+  footer button,
+  select {
+    min-height: 40px;
+  }
+}

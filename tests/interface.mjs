@@ -109,6 +109,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
   await (await import('./explorer.mjs')).checkExplorer(browser)
+  await (await import('./achievements-device.mjs')).checkAchievements(browser)
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))

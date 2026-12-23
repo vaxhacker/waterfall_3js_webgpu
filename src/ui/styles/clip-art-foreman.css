@@ -1,0 +1,111 @@
+:host {
+  display: block;
+  flex: none;
+  width: 208px;
+}
+svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.seam {
+  stroke: #111;
+}
+.panel {
+  fill: #8fd0cd;
+}
+.skin {
+  fill: #ffcc99;
+}
+.shade {
+  fill: #e0986a;
+}
+.nail {
+  fill: #ffe6cc;
+}
+.tongue {
+  fill: #f08a86;
+}
+.suit {
+  fill: #6a4bc4;
+}
+.cuffs {
+  fill: #4a319c;
+}
+.hair {
+  fill: #a9b3c6;
+}
+.hat {
+  fill: #fff;
+}
+.hollow {
+  fill: #b7c2d8;
+}
+.badge {
+  fill: #fff;
+  stroke: #111;
+  stroke-width: 1.4;
+}
+.drop {
+  fill: #2f7fe0;
+}
+.sweat {
+  fill: #aee6ff;
+}
+.red,
+.tip {
+  fill: #e0252f;
+}
+.gold {
+  fill: #ffcc33;
+}
+.brass {
+  fill: #dd9a1c;
+}
+.button {
+  fill: #ffcc33;
+  stroke: #111;
+  stroke-width: 1.2;
+}
+.shoe {
+  fill: #7a3f1d;
+}
+.polish {
+  fill: #ffd9a0;
+}
+/* Darker than his skin, or it is lost in his hand. */
+.wood {
+  fill: #dd9a3c;
+}
+.folder {
+  fill: #f4cf7e;
+}
+.spine {
+  fill: #d9a94e;
+}
+.leaf {
+  fill: #8a4b22;
+}
+.sheen {
+  fill: #b87438;
+}
+.glow {
+  fill: #ff7a2e;
+}
+.ash {
+  fill: #dcdcdc;
+}
+/* Only the smoke moves. It leans, and stays where the cigar is. */
+@media (prefers-reduced-motion: no-preference) {
+  .smoke {
+    animation: drift 3.2s ease-in-out infinite alternate;
+  }
+  @keyframes drift {
+    from {
+      transform: skewX(-6deg);
+    }
+    to {
+      transform: skewX(7deg);
+    }
+  }
+}
