@@ -306,11 +306,19 @@ async function checkSway(host) {
       for (let i = 0; i < 25; i++) await frame()
     }
     const pause = await change(() => { el.playing = false })
+    // An animation that is only paused holds on to its canvas and the whole closed window.
+    const moves = window.pictureLayers(plate).flatMap(layer => layer.getAnimations())
+    const shell = el.closest('studio-window'), page = shell.parentNode
+    shell.remove()
+    const left = moves.filter(move => move.playState !== 'idle').length
+    page.append(shell)
     el.settings = saved[0]
     el.playing = saved[1]
-    return { lean, speed, pause }
+    return { lean, speed, pause, moves: moves.length, left }
   })
   assert.ok(jumps.lean > 0.001, 'the bank leans in the wind')
   assert.ok(jumps.speed.every(jump => jump < 1e-4), `a new wind speed jumps by ${jumps.speed}`)
   assert.ok(jumps.pause < 1e-4, `a pause snaps by ${jumps.pause}`)
+  assert.equal(jumps.moves, 6)
+  assert.equal(jumps.left, 0, 'closing leaves the wind running')
 }

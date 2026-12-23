@@ -76,6 +76,11 @@ export class HempBank extends LivePicture {
     this.style.setProperty('--bend', `${Math.min(2.4, s.sway * (0.7 + 0.8 * s.hempFlex)).toFixed(3)}deg`)
     this.sway.update(this.layers, this.showing && !!this.running && s.foliage && s.sway > 0 && s.breeze > 0, Math.max(0.24, s.breeze))
   }
+  /** A paused animation would keep its canvas, and with it the closed window. */
+  override disconnectedCallback() {
+    super.disconnectedCallback()
+    this.sway.stop()
+  }
   protected override render() {
     return rows.map(() => html`<canvas></canvas>`)
   }
