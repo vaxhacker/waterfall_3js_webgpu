@@ -1,4 +1,5 @@
 import { html, LitElement, nothing } from 'lit'
+import type { Settings } from '../sim/settings'
 import { emit, focusWindow } from './events'
 import type { Field } from './fields'
 import { foundation } from './foundation'
@@ -17,12 +18,15 @@ export class SettingMarks extends LitElement {
   static override properties = {
     field: {},
     label: {},
+    scene: { attribute: false },
     tags: { attribute: false },
     was: {},
   }
   static override styles = [...foundation, styles]
   declare field: Field
   declare label: string
+  /** The scene it is shown for, to name the right window. */
+  declare scene?: Settings | undefined
   declare tags: readonly string[]
   /** The value a reset returns to, in words. */
   declare was?: string | undefined
@@ -45,7 +49,7 @@ export class SettingMarks extends LitElement {
   }
   protected override render() {
     const { field, label, tags, was } = this
-    return html`<setting-jump look="compact" .field=${field} .label=${label}></setting-jump>
+    return html`<setting-jump look="compact" .scene=${this.scene} .field=${field} .label=${label}></setting-jump>
       ${was !== undefined ? html`<button type="button" class="reset" aria-label=${`Reset ${label}`}
         data-tip=${`Back to ${was}, as in the loaded scene.`} @click=${this.reset}>${icon('reset', 14)}</button>` : nothing}
       <button type="button" class="tag" aria-label=${`Tags for ${label}`} aria-pressed=${tags.length > 0}

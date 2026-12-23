@@ -2,6 +2,7 @@ import type { LitElement } from 'lit'
 import { settingLabel } from './catalog'
 import { focusWindow } from './events'
 import type { Field, FlowSlider, FlowSelect } from './fields'
+import { overtaken } from './jump-line'
 import { spotlight } from './setting-spotlight'
 
 /** How a jump ended: on the control, or not at all. Words say what stands in
@@ -30,8 +31,9 @@ function wholeControl(found: HTMLElement, field: Field): HTMLElement {
 
 /** Follow a setting through a panel's nested Lit controls. This is only
  * used on an explicit jump, never in the render loop. The control gets the
- * keyboard and a ring around it. */
-export async function revealSetting(panel: LitElement, field: Field): Promise<Landing> {
+ * keyboard and a ring around it. `option` picks one of a row of radio buttons
+ * by its name. Without it, that is the one switched on. */
+export async function revealSetting(panel: LitElement, field: Field, option?: string): Promise<Landing> {
   type Native = HTMLButtonElement | HTMLSelectElement | HTMLInputElement
   const native = (el: Element): el is Native => el instanceof HTMLButtonElement || el instanceof HTMLSelectElement || el instanceof HTMLInputElement
   const visit = async (host: LitElement): Promise<FlowSlider | FlowSelect | Native | undefined> => {
@@ -45,6 +47,7 @@ export async function revealSetting(panel: LitElement, field: Field): Promise<La
     }
     for (const item of host.shadowRoot.querySelectorAll<HTMLElement>('[data-setting]')) {
       if (item.dataset.setting !== field) continue
+      if (item instanceof HTMLInputElement && item.type === 'radio' && !(option ? item.ariaLabel === option : item.checked)) continue
       if (native(item)) return item
       // Video controls have an exact-value editor alongside the joystick.
       const value = item.querySelector<LitElement>('precise-value')
@@ -71,7 +74,7 @@ export async function revealSetting(panel: LitElement, field: Field): Promise<La
     }
   }
   const slider = await visit(panel)
-  if (!slider) return false
+  if (!slider || overtaken(panel)) return false
   for (let el: Element | null = slider; el && el !== panel; ) {
     if (el instanceof HTMLDetailsElement) el.open = true
     if (el.localName === 'settings-details') {
@@ -81,7 +84,7 @@ export async function revealSetting(panel: LitElement, field: Field): Promise<La
     el = el.parentElement ?? (el.getRootNode() as ShadowRoot).host
   }
   if (!(native(slider))) await slider.updateComplete
-  if (!slider.isConnected) return false
+  if (!slider.isConnected || overtaken(panel)) return false
   slider.scrollIntoView({ block: 'center', inline: 'nearest' })
   const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input:enabled, select:enabled') ??
     slider.shadowRoot?.querySelector<HTMLElement>('button:enabled')

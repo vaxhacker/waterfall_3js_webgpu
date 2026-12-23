@@ -42,6 +42,7 @@ import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes } from './ui/loaded-scenes'
+import { JumpLine } from './ui/jump-line'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
 import { explain, spotlight } from './ui/setting-spotlight'
@@ -1253,7 +1254,12 @@ export class CascadeLab extends LitElement {
         else void this.openInstrument(e.detail)
       }}></instrument-menu>`
   }
-  private async openInstrument(id: InstrumentId, field?: Field) {
+  /** Jumps in the order they were asked for. */
+  private readonly jumps = new JumpLine()
+  private openInstrument(id: InstrumentId, field?: Field) {
+    return this.jumps.run(id, (current) => this.showInstrumentAt(id, field, current))
+  }
+  private async showInstrumentAt(id: InstrumentId, field: Field | undefined, current: () => boolean) {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
     this.menu(null)
     this.hiddenUI = this.panelFront = false
@@ -1267,6 +1273,7 @@ export class CascadeLab extends LitElement {
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
       await view.updateComplete
+      if (!current()) return
       const sensor = view.shadowRoot?.querySelector<SensorStudio>('sensor-studio')
       const sensed = await sensor?.reveal(field)
       if (sensed) return this.landed(field, sensed)
@@ -1285,7 +1292,7 @@ export class CascadeLab extends LitElement {
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
       const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
       // The window was closed, or its editor could not load and says so.
-      if (!view.isConnected || !studiosReady()) return
+      if (!view.isConnected || !studiosReady() || !current()) return
       if (!found) this.missed(field)
       else if (hint) this.hint(hint)
       else this.landed(field, found)
@@ -1302,14 +1309,20 @@ export class CascadeLab extends LitElement {
     if (book && small()) book.folded = true
   }
   /** Blending is a choice about the scene. Without a mix, show its button. */
-  private async openSecondScene(field: Field) {
-    if (this.lab.crossfader && this.mixCollapsed) this.openMix()
-    await this.updateComplete
-    if (this.fader && await revealSetting(this.fader, field)) return
+  private openSecondScene(field: Field) {
+    return this.jumps.run('scene-crossfader', async (current) => {
+      if (!this.lab.crossfader) return this.offerMix()
+      if (this.mixCollapsed) this.openMix()
+      await this.updateComplete
+      const found = await this.fader?.reveal(field)
+      if (current()) this.landed(field, found)
+    })
+  }
+  private offerMix() {
     const button = this.renderRoot.querySelector<HTMLElement>('.mix-launch')
     if (button) spotlight(button)
     if (button) focusWindow(button)
-    this.hint(this.lab.crossfader ? 'Choose Through water or Material zones in A/B to set this.' : 'Start an A/B mix to set this.')
+    this.hint('Start an A/B mix to set this.')
   }
   /** A jump that ends at an open window without its control says so. */
   private missed(field: Field) {
@@ -1320,14 +1333,17 @@ export class CascadeLab extends LitElement {
     if (!found) this.missed(field)
     else if (typeof found === 'string') this.hint(found)
   }
-  private async sectionFromInstrument(event: CustomEvent<Field>) {
+  private sectionFromInstrument(event: CustomEvent<Field>) {
+    return this.jumps.run('simulation', (current) => this.openSection(event, current))
+  }
+  private async openSection(event: CustomEvent<Field>, current: () => boolean) {
     if (!this.panel) this.togglePanel()
     this.panelFront = true
     this.requestUpdate()
     await this.updateComplete
     const panel = this.renderRoot.querySelector<import('./ui/inspector').FlowInspector>('flow-inspector')
     const hint = await panel?.openSection(event)
-    if (hint) this.hint(hint)
+    if (hint && current()) this.hint(hint)
   }
   private instrumentFromSearch(event: CustomEvent<Field>) {
     const id = appFor(event.detail, this.editable)
@@ -1388,9 +1404,12 @@ export class CascadeLab extends LitElement {
       await view?.shadowRoot?.querySelector<SensorStudio>('sensor-studio')?.openTarget(destination.target)
       return
     }
-    const panel = await this.showStudio('input')
-    const found = await panel?.querySelector<SideChain>('side-chain')?.reveal(destination)
-    if (typeof destination === 'string') this.landed(destination, found)
+    return this.jumps.run('input', async (current) => {
+      const panel = await this.showStudio('input')
+      if (!current()) return
+      const found = await panel?.querySelector<SideChain>('side-chain')?.reveal(destination)
+      if (typeof destination === 'string' && current()) this.landed(destination, found)
+    })
   }
   private toggleMixer = () => this.toggleStudio('mixer')
   private toggleColor = () => this.toggleStudio('color')
@@ -1440,22 +1459,22 @@ export class CascadeLab extends LitElement {
     const panel = await this.showStudio('color')
     return panel?.querySelector<ColorConsole>('color-console')
   }
-  private openColor = async (event: CustomEvent<Field | null>) => {
-    const editor = await this.showColor()
-    if (event.detail) this.landed(event.detail, await editor?.reveal(event.detail))
+  private jumpInto(id: StudioId, field: Field | null, reveal: (panel: StudioWindow | null, field: Field) => Promise<Landing> | undefined) {
+    return this.jumps.run(id, async (current) => {
+      const panel = await this.showStudio(id)
+      if (!field || !current()) return
+      const found = await reveal(panel, field)
+      if (current()) this.landed(field, found)
+    })
   }
-  private openMixer = async (event: CustomEvent<Field | null>) => {
-    const panel = await this.showStudio('mixer')
-    if (event.detail) this.landed(event.detail, await panel?.querySelector<SoundMixer>('sound-mixer')?.reveal(event.detail))
-  }
-  private openMacros = async (event: CustomEvent<Field | null>) => {
-    const panel = await this.showStudio('macros')
+  private openColor = (event: CustomEvent<Field | null>) =>
+    this.jumpInto('color', event.detail, (panel, field) => panel?.querySelector<ColorConsole>('color-console')?.reveal(field))
+  private openMixer = (event: CustomEvent<Field | null>) =>
+    this.jumpInto('mixer', event.detail, (panel, field) => panel?.querySelector<SoundMixer>('sound-mixer')?.reveal(field))
+  private openMacros = (event: CustomEvent<Field | null>) => this.jumpInto('macros', event.detail, async (panel, field) => {
     const rack = panel?.querySelector<LitElement>('scene-macros')
-    if (!rack || !event.detail) return
-    const found = await revealSetting(rack, event.detail)
-    if (!found && unassignedMacro(this.editable, event.detail)) this.hint(`This scene does not use ${settingLabel(event.detail)}.`)
-    else this.landed(event.detail, found)
-  }
+    return rack ? await revealSetting(rack, field) || (unassignedMacro(this.editable, field) && `This scene does not use ${settingLabel(field)}.`) : false
+  })
   private async showMath(e?: MouseEvent) {
     this.math = !this.math
     if (this.math && small()) this.panel = false

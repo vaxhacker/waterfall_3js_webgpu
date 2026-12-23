@@ -1,4 +1,5 @@
 import { mixerPath } from './mixer-address'
+import type { Settings } from '../sim/settings'
 import { instrumentFor, instruments } from './instrument-catalog'
 import { sendFor } from '../sim/zone-effects'
 import type { Field } from './fields'
@@ -16,8 +17,8 @@ const primary: Partial<Record<Field, string>> = {
   sugar: 'Fluid › Kool-Aid',
   warp: 'World › Vortex',
 }
-export function pathFor(key: Field) {
-  const app = instrumentFor(key)
+export function pathFor(key: Field, scene?: Settings) {
+  const app = instrumentFor(key, scene)
   if (app) return `Apps › ${instruments[app].title}`
   const effect = sendFor(key)
   if (effect === 'reveal') return 'A/B › Second scene'

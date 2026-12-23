@@ -90,7 +90,7 @@ export class SettingAbout extends SettingsPanel {
     const movers = moversOf(base, field)
     return html`<small class="place" dir="auto">${appPath(inspectorPath(field, base.riverLinked))}</small>
       <header><h3 tabindex="-1">${label}</h3>${isChoice(field) || isSwitch(field) ? nothing : this.pin(field, label)}</header>
-      <setting-jump .field=${field} .label=${label}></setting-jump>
+      <setting-jump .field=${field} .scene=${base} .label=${label}></setting-jump>
       <p>${advice[field]}</p>
       ${this.editor()}
       <dl><dt>This scene</dt><dd>${displayValue(field, origin[field])}</dd>

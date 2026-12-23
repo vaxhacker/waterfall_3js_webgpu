@@ -2,11 +2,17 @@ import { optionDiagram } from './option-diagram'
 import diagramStyles from './styles/option-diagram.css'
 import { html, LitElement, nothing } from 'lit'
 import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
-import './zone-sends'
+import type { Coverage } from '../sim/zone-effects'
+import { settingLabel } from './catalog'
+import { focusWindow } from './events'
+import { overtaken } from './jump-line'
+import { revealSetting, type Landing } from './reveal'
+import { spotlight } from './setting-spotlight'
+import { revealFields } from './zone-sends'
 import { presets, type Settings } from '../sim/settings'
 import { defaultSlides, type TransitionShape } from '../sim/slides'
 import { rangeField } from './range-field'
-import { emit } from './fields'
+import { emit, type Field } from './fields'
 import { icon } from './icons'
 import { foundation } from './foundation'
 import type { ABSlider } from './ab-slider'
@@ -24,6 +30,7 @@ const loopNames: Record<SweepPattern, string> = {
   Reverse: 'Restart · B → A',
   'Double back': 'Double back · middle echo',
 }
+const blends: Record<Coverage, string> = { through: 'Through water', zones: 'Material zones' }
 export type MixAction = 'cancel' | 'keep' | 'apply'
 
 export class SceneCrossfader extends LitElement {
@@ -51,6 +58,7 @@ export class SceneCrossfader extends LitElement {
   }
   override disconnectedCallback() {
     this.heightObserver.disconnect()
+    this.settle()
     super.disconnectedCallback()
   }
 
@@ -69,6 +77,30 @@ export class SceneCrossfader extends LitElement {
   }
   focusSlider() {
     this.renderRoot.querySelector<ABSlider>('ab-slider')?.focusSlider()
+  }
+  /** The mix lies under the windows. A jump lifts it over them until someone
+   * turns to something else. */
+  private readonly settle = (event?: Event) => {
+    if (event instanceof FocusEvent ? !event.relatedTarget || event.relatedTarget === this : event?.composedPath().includes(this)) return
+    this.toggleAttribute('front', false)
+    window.removeEventListener('pointerdown', this.settle, { capture: true })
+    this.removeEventListener('focusout', this.settle)
+  }
+  /** Show a control of the second scene. Each blend has its own. For one
+   * that this blend leaves out, that is the choice of blend. */
+  async reveal(field: Field): Promise<Landing> {
+    this.toggleAttribute('front', true)
+    window.addEventListener('pointerdown', this.settle, { capture: true })
+    this.addEventListener('focusout', this.settle)
+    this.expanded = true
+    await this.updateComplete
+    if (await revealSetting(this, field)) return true
+    const blend = this.renderRoot.querySelector<HTMLSelectElement>('.blend select')
+    if (!blend || overtaken(this)) return false
+    focusWindow(blend)
+    spotlight(blend.closest('.blend')!)
+    const names = (['through', 'zones'] as const).filter((mode) => revealFields(mode).includes(field)).map((mode) => blends[mode])
+    return `Choose ${names.join(' or ')} to set ${settingLabel(field)}.`
   }
   closeOptions() {
     if (!this.expanded) return false
@@ -164,7 +196,7 @@ export class SceneCrossfader extends LitElement {
           ${icon('close', 16)}
         </button>
       </header>
-      <label class="row"
+      <label class="row blend"
         >Blend
         <select
           aria-label="Morph style"
@@ -185,8 +217,8 @@ export class SceneCrossfader extends LitElement {
           }}
         >
           ${['Soft morph', 'Cascade morph', 'Match'].map((mode) => html`<option .selected=${!mix.coverage && mix.mode === mode}>${mode}</option>`)}
-          <option value="through" .selected=${mix.coverage === 'through'}>Through water</option>
-          <option value="zones" .selected=${mix.coverage === 'zones'}>Material zones</option>
+          <option value="through" .selected=${mix.coverage === 'through'}>${blends.through}</option>
+          <option value="zones" .selected=${mix.coverage === 'zones'}>${blends.zones}</option>
         </select>
       </label>
       <div class="row">

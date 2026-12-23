@@ -8,6 +8,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { appFor, settingPlace } from './src/ui/setting-place'
+      export { JumpLine } from './src/ui/jump-line'
+      export { pathFor } from './src/ui/paths'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
       export { instruments } from './src/ui/instrument-catalog'
       export { mixerAddress } from './src/ui/mixer-address'
@@ -59,4 +61,34 @@ test('an app that only borrows a control still opens for it, after the owner', (
   assert.equal(m.appFor('flow'), 'designer')
   assert.equal(m.settingPlace('whirlSpeed').window, 'simulation')
   assert.equal(m.settingPlace('rasterLines', { ...m.defaults, filter: 'CRT' }).app, 'philter')
+})
+
+test('a jump that waits for its window gives way to a later one', async () => {
+  const line = new m.JumpLine()
+  const done = []
+  const gates = {}
+  const jump = (place, name) => line.run(place, async (current) => {
+    await new Promise((open) => (gates[name] = open))
+    done.push(`${name} ${current() ? 'lands' : 'gives way'}`)
+  })
+  const slow = jump('designer', 'slow')
+  const quick = jump('flow-inspector', 'quick')
+  gates.quick()
+  await quick
+  // Back to the first window while it still loads. It waits its turn.
+  const again = jump('designer', 'again')
+  assert.equal(gates.again, undefined)
+  gates.slow()
+  await slow
+  await new Promise(setImmediate)
+  gates.again()
+  await again
+  assert.deepEqual(done, ['quick lands', 'slow gives way', 'again lands'])
+})
+
+test('the button names the app that opens in this scene', () => {
+  const crt = { ...m.defaults, filter: 'CRT', look: 'Ultra photorealistic' }
+  assert.equal(m.pathFor('rasterLines'), 'Apps › Textures')
+  assert.equal(m.pathFor('rasterLines', crt), 'Apps › PHiLTER')
+  assert.equal(m.settingPlace('rasterLines', crt).name, 'PHiLTER')
 })

@@ -13,6 +13,7 @@ import type { FallsAudio } from '../sim/sound'
 import { emit, type Field } from './fields'
 import { PinController } from './pins'
 import { settingLabel } from './catalog'
+import { overtaken } from './jump-line'
 import { effectNames } from './rack-add'
 import { revealSetting } from './reveal'
 import { spotlight } from './setting-spotlight'
@@ -240,7 +241,7 @@ export class SoundMixer extends AudioPanel {
     if(!hit)return false
     if (!hit.device) this.effects.openStrip(hit.track)
     await this.show(hit.track,hit.device)
-    if (this.track !== hit.track) return false
+    if (this.track !== hit.track || overtaken(this)) return false
     // Searching a missing insert opens its silent preview. Only choosing
     // it from Add effect can change the saved order or the signal path.
     const effect = availableEffects(hit.track).find(device => device === hit.device)

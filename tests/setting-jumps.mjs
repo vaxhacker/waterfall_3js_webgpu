@@ -1,13 +1,15 @@
 // Jump to every setting in Explorer's tree and look at what the ring is
 // around. It renders the windows of the app without starting a GPU.
-//   node tests/setting-jumps.mjs [--only flow,wind | --all] [--scene 'Power station'] [--report file.json]
+//   node tests/setting-jumps.mjs [--only flow,wind | --all] [--scene 'Power station']
+//     [--shuffle 3] [--phone] [--report file.json]
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 import { litStyles } from '../build/styles.mjs'
 
-const bundle = async () => (await build({
+let bundled
+const bundle = async () => bundled ??= (await build({
   plugins: [litStyles],
   stdin: {
     resolveDir: process.cwd(),
@@ -15,12 +17,12 @@ const bundle = async () => (await build({
       import {CascadeLab} from './src/main'
       import {loadStudios} from './src/ui/studio-loader'
       import {settingPlace} from './src/ui/setting-place'
-      import {isField} from './src/ui/catalog'
+      import {choices, isChoice, isField, isSwitch} from './src/ui/catalog'
       import {legacyColorKey} from './src/sim/material-edits'
       import {defaults, presets} from './src/sim/settings'
       class WindowFixture extends CascadeLab{firstUpdated(){}}
       customElements.define('window-fixture',WindowFixture)
-      Object.assign(window,{loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyColorKey(key))})
+      Object.assign(window,{choices,isChoice,isSwitch,loadStudios,presets,settingPlace,every:Object.keys(defaults).filter(key=>isField(key)&&!legacyColorKey(key))})
     `,
   },
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'empty' },
@@ -44,7 +46,7 @@ const visit = async (keys) => {
     jump.shadowRoot.querySelector('button').click()
     const at = performance.now()
     const ring = () => document.querySelector('setting-spotlight')
-    while (!ring() && !app.message && performance.now() - at < 4000) await new Promise((done) => setTimeout(done, 4))
+    while (!ring() && !app.message && performance.now() - at < 15000) await new Promise((done) => setTimeout(done, 4))
     // Let the hint and any redraw of the control arrive.
     for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame)
     const control = ring()?.control
@@ -52,6 +54,17 @@ const visit = async (keys) => {
     const focused = []
     for (let el = document.activeElement; el; el = el.shadowRoot?.activeElement) focused.push(el)
     const edges = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return [left, top, right, bottom] }
+    // What a click on the middle of the control reaches.
+    let hit
+    if (control) {
+      const [left, top, right, bottom] = edges(control)
+      const at = (root) => root?.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+      for (let next = at(document); next && next !== hit; next = at(next.shadowRoot)) hit = next
+    }
+    const windowOf = (el) => {
+      for (; el; el = el.assignedSlot ?? el.parentElement ?? el.getRootNode().host)
+        if (el.matches?.('studio-window, flow-inspector, scene-crossfader, .top')) return el
+    }
     const around = control && ring().style.visibility !== 'hidden' && edges(ring()).every((edge, i) => {
       const own = edges(control)[i]
       return Math.abs(edge - own) <= 8 || (i < 2 ? edge === 4 : true)
@@ -60,7 +73,9 @@ const visit = async (keys) => {
       key, place: settingPlace(key, base),
       front: app.panelFront ? 'simulation' : app.foreground,
       found: inside.find((el) => names(el).includes(key)) ? key : inside.map((el) => names(el).find((name) => name in base)).find(Boolean) ?? control?.className,
-      around, focused: focused.some((el) => inside.includes(el)), hint: app.message,
+      option: control?.textContent.trim() || focused.at(-1)?.ariaLabel, covered: control && windowOf(hit) !== windowOf(control),
+      searched: app.panelFront && !!app.shadowRoot.querySelector('flow-inspector')?.query,
+      around, focused: focused.some((el) => inside.includes(el)), hint: app.message || ring()?.note || '',
       size: control && edges(control).slice(2).map((v, i) => Math.round(v - edges(control)[i])),
       same: explorer.base === base, explorer: app.explorerOpen, tag: control?.localName,
     })
@@ -95,7 +110,7 @@ export async function openWindows(browser, options = {}) {
 
 /** What went wrong with a jump, if anything. A ring around another control
  * is right only when words on screen say why. */
-const fault = ({ key, place, front, found, around, focused, hint, same, explorer }) => {
+const fault = ({ key, place, front, found, around, focused, hint, same, explorer, covered, searched }) => {
   // Explorer leaves these out of a scene that has no such macro.
   if (/^macro1[12]$/.test(key) && /does not use/.test(hint)) return
   if (!around) return 'no ring around a control'
@@ -105,6 +120,8 @@ const fault = ({ key, place, front, found, around, focused, hint, same, explorer
   if (!focused) return 'the control does not have the keyboard'
   if (found !== key && !hint) return `the ring is around ${found}, unexplained`
   if (!same) return 'the scene changed'
+  if (covered) return 'something covers the control'
+  if (searched && !hint) return 'only a search result shows it'
   return explorer ? undefined : 'Explorer closed'
 }
 
@@ -116,8 +133,112 @@ const sample = [
   'chainEqAQ', 'chainEqWidth', 'chainEqSideFQ', 'chainEqAHz', 'audioLevel', 'tintFireHue', 'macro1', 'mixBias', 'revealLevel', 'pourX',
 ]
 
-export async function checkSettingJumps(browser, only = sample, report, scene) {
-  const { page, errors } = await openWindows(browser)
+/** Scenes where another choice hides or replaces the control, and what the
+ * ring belongs around. `mix` opens an A/B mix with that blend. */
+const cases = [
+  { key: 'audioMixFallsMute', size: [700, 900], found: 'audioMixFallsMute' },
+  // The Add effect list a jump opens must not stay over the next one.
+  { key: 'audioBreakRate', after: 'audioGlueMix', found: 'audioBreakRate' },
+  { key: 'orreryYear', found: 'orreryEnabled', option: 'Orbit' },
+  { key: 'chainEqAGain', scene: { chainEqAType: 3 }, found: 'chainEqAType', hint: /bell or a shelf/ },
+  { key: 'audioEqAGain', scene: { audioEqAType: 3, effectChains: { Master: ['EQ'] } }, found: 'audioEqAType', hint: /bell or a shelf/ },
+  { key: 'floorDrain', scene: { hardFloor: false }, found: 'hardFloor', hint: /Turn on Hard floor/ },
+  { key: 'floodPeriod', scene: { hardFloor: true }, found: 'hardFloor', hint: /Turn off Hard floor/ },
+  { key: 'riverWidth', scene: { riverEnabled: false }, found: 'riverEnabled', hint: /Turn on Upstream river/ },
+  { key: 'turbulence', scene: { riverEnabled: false, riverLinked: true }, found: 'turbulence' },
+  { key: 'foam', scene: { riverEnabled: true, riverLinked: true }, found: 'foam' },
+  { key: 'foam', scene: { riverEnabled: false, riverLinked: false }, found: 'foam' },
+  { key: 'foam', scene: { riverEnabled: true, riverLinked: false }, found: 'foam' },
+  { key: 'warp', scene: { space: 'Vortex' }, found: 'warp' },
+  { key: 'sugar', scene: { liquid: 'Kool-Aid' }, found: 'sugar' },
+  { key: 'riverVelocity', scene: { riverEnabled: true, riverLinked: true }, found: 'riverLinked', hint: /Turn off/ },
+  { key: 'rasterLines', scene: { filter: 'CRT', look: 'Ultra photorealistic' }, found: 'rasterLines', name: 'PHiLTER' },
+  { key: 'revealLevel', mix: 'through', found: 'revealLevel' },
+  { key: 'revealLevel', mix: 'through', kept: true, found: 'revealLevel' },
+  { key: 'revealBend', mix: 'zones', found: 'row blend', hint: /Choose Through water to/ },
+  { key: 'revealLevel', mix: 'none', found: 'row blend', hint: /Through water or Material zones/ },
+  { key: 'sendRevealSky', mix: 'through', found: 'row blend', hint: /Choose Material zones to/ },
+  { key: 'revealLevel', mix: 'through', size: [390, 844], found: 'revealLevel' },
+]
+
+export async function checkJumpCases(browser) {
+  const wrong = []
+  for (const { key, scene, mix, kept, after, size: [width, height] = [1440, 900], found, option, hint, name } of cases) {
+    const { page, errors } = await openWindows(browser, { viewport: { width, height } })
+    const say = (why) => wrong.push(`${key} ${JSON.stringify(scene ?? mix ?? width)}: ${why}`)
+    try {
+      await page.evaluate(async ({ scene, mix, kept, key }) => {
+        const app = document.querySelector('window-fixture')
+        if (scene) app.change(new CustomEvent('tune', { detail: scene }))
+        if (mix) {
+          // There is no GPU here. Give the mix what it asks of a running one.
+          app.canvas = document.createElement('canvas')
+          app.lab.invalidate = app.lab.stage.scrub = () => {}
+          app.lab.ready = true
+          app.openMix()
+          if (mix !== 'none') app.lab.crossfader.coverage = mix
+          app.requestUpdate()
+          await app.updateComplete
+          if (kept) app.finishMix('keep')
+        }
+        await app.updateComplete
+        jump.scene = explorer.base
+        jump.field = key
+        await jump.updateComplete
+      }, { scene, mix, kept, key })
+      if (after) await page.evaluate(visit, [after])
+      const label = await page.evaluate(() => jump.shadowRoot.querySelector('button').ariaLabel)
+      const [got] = await page.evaluate(visit, [key])
+      if (!got.around) say('no ring on show')
+      if (got.searched && !got.hint) say('only a search result shows it')
+      if (got.covered) say('something covers the control')
+      if (!got.focused) say('the control does not have the keyboard')
+      if (got.found !== found) say(`the ring is around ${got.found}`)
+      if (option && !got.option?.includes(option)) say(`the ring is around the option ${got.option}`)
+      if (hint ? !hint.test(got.hint) : found === key && got.hint) say(`it says “${got.hint}”`)
+      if (name && !label.endsWith(name)) say(`the button says “${label}”`)
+      if (!got.same) say('the scene changed')
+      if (errors.length) say(errors.join())
+    } catch (error) { say(error.message.split('\n')[0]) }
+    await page.close()
+  }
+
+  // A jump that waits for its window must not take over from a later one.
+  const { page } = await openWindows(browser)
+  wrong.push(...await page.evaluate(async () => {
+    const app = document.querySelector('window-fixture')
+    const press = async (key) => { jump.field = key; await jump.updateComplete; jump.shadowRoot.querySelector('button').click() }
+    const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+    const wrong = []
+    for (const [slow, id] of [['flow', 'designer'], ['audioMixFallsMute', 'mixer']]) {
+      // Hold the first window's unfolding until the second jump is done.
+      let release
+      const held = new Promise((done) => (release = done))
+      const own = customElements.get('studio-window').prototype.expand
+      customElements.get('studio-window').prototype.expand = async function () { if (this.id === id) await held; return own.call(this) }
+      await press(slow)
+      await wait(50)
+      await press('whirlSpeed')
+      await wait(600)
+      const before = document.querySelector('setting-spotlight')?.control
+      release()
+      await wait(600)
+      const after = document.querySelector('setting-spotlight')?.control
+      const focused = []
+      for (let el = document.activeElement; el; el = el.shadowRoot?.activeElement) focused.push(el)
+      if (!before || after !== before) wrong.push(`${slow} took the ring from a later jump`)
+      if (!focused.some((el) => el.localName === 'flow-inspector')) wrong.push(`${slow} took the keyboard from a later jump`)
+      customElements.get('studio-window').prototype.expand = own
+    }
+    return wrong
+  }))
+  await page.close()
+  assert.deepEqual(wrong, [])
+  return cases.length
+}
+
+export async function checkSettingJumps(browser, only = sample, report, scene, shuffle, phone) {
+  const { page, errors } = await openWindows(browser, phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {})
   if (scene) await page.evaluate(async (scene) => {
     const app = document.querySelector('window-fixture')
     const index = presets.findIndex(({ name }) => name === scene)
@@ -125,8 +246,27 @@ export async function checkSettingJumps(browser, only = sample, report, scene) {
     app.load(index)
     await app.updateComplete
   }, scene)
+  // Flip every switch and turn every choice to find controls that only some
+  // scenes show. The seed makes a run repeatable.
+  if (shuffle) await page.evaluate(async (seed) => {
+    const app = document.querySelector('window-fixture')
+    const patch = {}
+    let n = seed * 7919
+    const next = () => {
+      n = (n * 48271) % 2147483647
+      return n / 2147483647
+    }
+    for (const key of every) {
+      if (key === 'theme') continue
+      if (isSwitch(key)) patch[key] = next() < 0.5
+      else if (isChoice(key)) { const list = [...choices[key][1]]; patch[key] = list[Math.floor(next() * list.length)] }
+    }
+    app.change(new CustomEvent('tune', { detail: patch }))
+    await app.updateComplete
+  }, shuffle)
   const every = await page.evaluate(() => every)
-  const keys = only === 'all' ? every : only
+  // Every strip repeats the same effects. A shuffled scene skips them.
+  const keys = only !== 'all' ? only : shuffle ? every.filter((key) => !key.startsWith('audioFx')) : every
   assert.deepEqual(keys.filter((key) => !every.includes(key)), [], 'not settings')
   const results = []
   for (let i = 0; i < keys.length; i += 100) {
@@ -135,6 +275,7 @@ export async function checkSettingJumps(browser, only = sample, report, scene) {
   }
   await page.close()
   assert.deepEqual(errors, [])
+  if (shuffle) return results
   const lost = results.flatMap((result) => { const why = fault(result); return why ? [`${result.key}: ${why}`] : [] })
   assert.deepEqual(lost, [], `${lost.length} of ${results.length} jumps end in the wrong place`)
   return results
@@ -144,7 +285,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const value = (name) => { const at = process.argv.indexOf(name); return at < 0 ? undefined : process.argv[at + 1] }
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try {
-    const results = await checkSettingJumps(browser, process.argv.includes('--all') ? 'all' : value('--only')?.split(','), value('--report'), value('--scene'))
+    if (process.argv.length < 3 || process.argv.includes('--cases')) console.log(await checkJumpCases(browser), 'cases passed')
+    const results = await checkSettingJumps(browser, value('--only')?.split(',') ?? (process.argv.includes('--all') || process.argv.includes('--shuffle') ? 'all' : undefined), value('--report'), value('--scene'), Number(value('--shuffle') ?? 0), process.argv.includes('--phone'))
     const own = results.filter(({ key, found }) => key === found).length
     console.log(`${results.length} jumps: ${own} on the setting's own control, ${results.length - own} on the choice that brings it back`)
   } finally { await browser.close() }

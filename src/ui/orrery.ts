@@ -95,8 +95,9 @@ export class OrreryStudio extends SettingsPanel {
     await this.updateComplete
     if (await revealSetting(this, field)) return true
     const other = this.orbit ? equivalents[field] : undefined
-    if (!await revealSetting(this, other ?? 'orreryEnabled')) return false
-    return other ? `In Orbit, ${settingLabel(other)} sets this.` : `Choose ${this.orbit ? 'Manual' : 'Orbit'} to set ${settingLabel(field)}.`
+    const mode = this.orbit ? 'Manual' : 'Orbit'
+    if (!await (other ? revealSetting(this, other) : revealSetting(this, 'orreryEnabled', mode))) return false
+    return other ? `In Orbit, ${settingLabel(other)} sets this.` : `Choose ${mode} to set ${settingLabel(field)}.`
   }
 
   private knob(key: Parameter, label: string = controls[key][0], rotary = false) {

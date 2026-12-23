@@ -5,6 +5,7 @@ import { html, LitElement, nothing } from 'lit'
 import { emit } from './fields'
 import { foundation } from './foundation'
 import { icon } from './icons'
+import { overtaken } from './jump-line'
 import styles from './styles/studio-window.css'
 
 import { WindowMotion } from './window-motion'
@@ -40,7 +41,7 @@ export class StudioWindow extends LitElement {
   async expand() {
     this.folded = false
     await this.updateComplete
-    this.focusHandle()
+    if (!overtaken(this)) this.focusHandle()
   }
 
   focusHandle() {

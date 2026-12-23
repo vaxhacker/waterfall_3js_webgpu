@@ -35,8 +35,11 @@ export class SettingSpotlight extends LitElement {
   show(control: Element) {
     this.control = control
     const clips: Element[] = []
-    for (let el = around(control); el; el = around(el))
-      if (getComputedStyle(el).overflow !== 'visible') clips.push(el)
+    for (let el = around(control); el; el = around(el)) {
+      // An element without a box of its own clips nothing.
+      const { overflow, display } = getComputedStyle(el)
+      if (overflow !== 'visible' && display !== 'contents') clips.push(el)
+    }
     this.clips = clips
     this.setAttribute('aria-hidden', 'true')
     this.popover = 'manual'

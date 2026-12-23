@@ -73,7 +73,7 @@ export class SettingRow extends SettingsPanel {
     return undefined
   }
   protected override pin(field: Field, label: string) {
-    return html`<span class="beside"><setting-marks .field=${field} .label=${label} .tags=${this.tags}
+    return html`<span class="beside"><setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
 ></setting-marks>${super.pin(field, label)}</span>`
   }
   private readonly reset = () => {
@@ -103,7 +103,7 @@ export class SettingRow extends SettingsPanel {
     const { field, change, tags, inactive } = this
     const body = html`${this.savedControl()}${change ? this.changed(change) : nothing}
       ${tags.length ? html`<tag-chips verb="Show settings tagged" .tags=${tags}></tag-chips>` : nothing}`
-    return this.located ? body : html`<control-path .field=${field} .path=${this.path} .preview=${inactive === 'insert'}>${body}</control-path>`
+    return this.located ? body : html`<control-path .scene=${this.settings} .field=${field} .path=${this.path} .preview=${inactive === 'insert'}>${body}</control-path>`
   }
 }
 customElements.define('setting-row', SettingRow)

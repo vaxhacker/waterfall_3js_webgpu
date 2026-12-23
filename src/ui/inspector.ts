@@ -12,6 +12,7 @@ import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { findsAudioInput, searchSettings, settingLabel } from './catalog'
 import { inspectorGroup, inspectorPath } from './paths'
+import { overtaken } from './jump-line'
 import { revealSetting } from './reveal'
 import { PinController } from './pins'
 import { sectionHint } from './parameter-help'
@@ -122,9 +123,11 @@ export class FlowInspector extends SimulationPanel {
   async openSection(event: CustomEvent<Field>): Promise<string | undefined> {
     const requested = event.detail
     const { focus: field, hint } = simulationEntry(requested, this.base ?? this.settings)
-    const path = inspectorPath(field, this.settings.riverLinked)
+    const { riverEnabled, riverLinked } = this.base ?? this.settings
+    const path = inspectorPath(field, riverEnabled && riverLinked)
     const group = inspectorGroup(path)
-    const tab = group?.tab ?? tabs.find(name => name === path)
+    // A path such as “World › Vortex” names a control that sits loose in its tab.
+    const tab = group?.tab ?? tabs.find(name => name === path.split(' › ')[0])
     this.folded = this.favorites = false
     if (tab) {
       this.search()
@@ -133,11 +136,13 @@ export class FlowInspector extends SimulationPanel {
       await this.updateComplete
       if (await revealSetting(this, field)) return hint
     }
+    if (overtaken(this)) return
     // A conditional group can omit a slider in the current material.
     // Search exposes that control without enabling any scene effects.
     this.search(settingLabel(field))
     await this.updateComplete
     if (await revealSetting(this, field)) return hint
+    if (overtaken(this)) return
     this.renderRoot.querySelector('input')?.focus()
     return `${settingLabel(requested)} has no control on show in this scene right now.`
   }
@@ -166,7 +171,7 @@ export class FlowInspector extends SimulationPanel {
         (key) => key,
         (key) => {
           const preview = !!missingInsert(this.base ?? this.settings, key)
-          return html`<control-path .field=${key} .path=${inspectorPath(key, this.settings.riverLinked)} .preview=${preview}
+          return html`<control-path .scene=${this.base ?? this.settings} .field=${key} .path=${inspectorPath(key, this.settings.riverLinked)} .preview=${preview}
             @open-section=${this.openSection}>${!preview ? this.control(key)
               : this.pins.includes(key) ? html`<small>${settingLabel(key)} ${this.pin(key, settingLabel(key))}</small>` : nothing}</control-path>`
         },

@@ -1,26 +1,59 @@
+import { saturation, waterFilm } from '../sim/decompression'
 import { worksRunning } from '../sim/headworks-design'
 import { excavated } from '../sim/liminal'
 import type { Settings } from '../sim/settings'
 import { stationRoof } from '../sim/station'
 import { settingLabel } from './catalog'
+import { checkerBank } from './checker'
 import type { Field } from './fields'
 
-/** What cuts the roof off the power station, or the landscape without one. */
-function roofGate(s: Settings): { focus: Field; hint: string } {
-  if (s.region !== 'Power station') return { focus: 'region', hint: 'Choose the Power station landscape' }
-  const cut = (['citySluice', 'cityBasin'] as const).find((key) => s[key] > 0) ??
-    (s.resortEnabled ? 'resortEnabled' : excavated(s) ? 'hallCut' : 'machineCut')
-  return { focus: cut, hint: `${settingLabel(cut)} removes the station roof here. Turn it off` }
+const either = (field: Field, ...fields: Field[]) => fields.includes(field)
+const river = ['riverLinked', 'riverSpeed', 'riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam', 'riverWidth', 'riverDepth',
+  'riverLength', 'meander', 'riverGrade', 'rapids', 'riverRiffles', 'riverShear', 'riverSilt'] satisfies Field[]
+const waterline = ['floodEnabled', 'floodBase', 'floodPulse', 'floodPeriod', 'floodHold'] satisfies Field[]
+const ball: readonly Field[] = [...checkerBank.fields.filter((key) => key !== 'checkerBall' && key !== 'checkerFloor'), ...checkerBank.groups[0]!.fields]
+const board: readonly Field[] = checkerBank.groups[1]!.fields
+
+/** The choice that takes a setting out of play, and what to do with it. */
+function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
+  const on = (field: Field) => [field, `Turn on ${settingLabel(field)}`] as const
+  const off = (field: Field) => [field, `Turn off ${settingLabel(field)}`] as const
+  if (key === 'sugar' && s.liquid !== 'Kool-Aid') return ['liquid', 'Choose Kool-Aid']
+  if (key === 'warp' && (s.space === 'Gorge' || s.space === 'Orbit')) return ['space', 'Choose another space']
+  if (key === 'highlights' && !s.hdr) return on('hdr')
+  if (either(key, 'floorDrain', 'floorRelief') && !s.hardFloor) return on('hardFloor')
+  if (key === 'depth' && s.hardFloor) return off('hardFloor')
+  if (either(key, ...river)) {
+    if (!s.riverEnabled) return on('riverEnabled')
+    if (either(key, 'riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam') && s.riverLinked) return off('riverLinked')
+    if (key === 'riverSpeed' && !s.riverLinked) return on('riverLinked')
+  }
+  if (key.startsWith('flood')) {
+    if (s.hardFloor) return off('hardFloor')
+    // HEADWORKS is an app. Its own switch cannot stand here.
+    if (!worksRunning(s) && !s.floodEnabled && key !== 'floodEnabled') return on('floodEnabled')
+  }
+  if (ball.includes(key) && !s.checkerBall) return on('checkerBall')
+  if (board.includes(key) && !s.checkerFloor) return on('checkerFloor')
+  if (either(key, 'jetTemp', 'skinDepth', 'escapeRate')) {
+    if (!waterFilm(s)) return s.freeze >= 100 ? ['freeze', `Lower ${settingLabel('freeze')}`] : ['liquid', 'Choose Water']
+    if (s.gasPressure >= saturation(50)) return ['gasPressure', `Lower ${settingLabel('gasPressure')} below 12,350 Pa`]
+  }
+  if (either(key, 'roofWorkers', 'roofInterval') && !stationRoof(s)) {
+    if (s.region !== 'Power station') return ['region', 'Choose the Power station landscape']
+    const cut = (['citySluice', 'cityBasin'] as const).find((field) => s[field] > 0) ??
+      (s.resortEnabled ? 'resortEnabled' : excavated(s) ? 'hallCut' : 'machineCut')
+    return [cut, `${settingLabel(cut)} removes the station roof here. Turn it off`]
+  }
+  return
 }
 
 /** The control to show for a setting in Simulation. While another setting
  * takes it out of play, that one is the way in, and the hint says why. */
 export function simulationEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
-  if (key !== 'floodEnabled' && key.startsWith('flood') && !worksRunning(s) && !s.floodEnabled && !s.hardFloor)
-    return { focus: 'floodEnabled', hint: `Turn on ${settingLabel('floodEnabled')} to set ${settingLabel(key)}.` }
-  if ((key === 'roofWorkers' || key === 'roofInterval') && !stationRoof(s)) {
-    const { focus, hint } = roofGate(s)
-    return { focus, hint: `${hint} to set ${settingLabel(key)}.` }
-  }
+  const found = gate(key, s)
+  if (found) return { focus: found[0], hint: `${found[1]} to set ${settingLabel(key)}.` }
+  if (either(key, ...waterline) && worksRunning(s))
+    return { focus: key, hint: `HEADWORKS sets the waterline. ${settingLabel(key)} works once its gates are off.` }
   return { focus: key }
 }

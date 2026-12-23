@@ -140,7 +140,7 @@ export class SettingsExplorer extends SettingsPanel {
   })
 
   private readonly tagged = new TagController(this)
-  private readonly beside = new ControlMarks(this, (field, label) => html`<setting-marks .field=${field} .label=${label}
+  private readonly beside = new ControlMarks(this, (field, label) => html`<setting-marks .scene=${this.base} .field=${field} .label=${label}
     .tags=${this.tagged.tags.of(field)} .was=${this.changes.get(field)?.was}></setting-marks>`)
   private changes: ReadonlyMap<Field, SettingChange> = new Map()
   private structure: readonly string[] = []
@@ -646,7 +646,7 @@ export class SettingsExplorer extends SettingsPanel {
   }
   // Beside the setting, or on the row whose control is not open under it.
   private readonly jump = ({ field, label }: ExplorerNode) =>
-    field && html`<setting-jump look="compact" unreached .field=${field} .label=${label}></setting-jump>`
+    field && html`<setting-jump look="compact" .scene=${this.base} unreached .field=${field} .label=${label}></setting-jump>`
   private readonly jumpRow = ({ detail: id }: CustomEvent<string>) => {
     const node = trailTo(this.nodes, id).at(-1)
     const field = node?.field ?? node?.unused

@@ -9,6 +9,7 @@ import { consumers } from './input-routing'
 import type { InputProcessing, ProcessView } from './input-processing'
 import { SourceSelection, type InputSourcePicker } from './input-source'
 import type { Equalizer } from './equalizer'
+import { overtaken } from './jump-line'
 import { revealSetting } from './reveal'
 import './input-meter'
 import './studio-tabs'
@@ -126,7 +127,8 @@ export class SideChain extends RouteEditor {
     if (found) return found
     const gate = eq?.gate(field)
     if (gate && await revealSetting(panel, gate.focus)) return gate.hint
-    this.renderRoot.querySelector('studio-tabs')?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
+    if (!overtaken(this))
+      this.renderRoot.querySelector('studio-tabs')?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
     return false
   }
   private cancel() {

@@ -294,6 +294,7 @@ export class Equalizer extends SettingsPanel {
     const { at } = this.book
     if (field === at('Width')) return { focus: at('Mode'), hint: 'Choose Mid/Side to set its width.' }
     const id = bandID(this.lane, bands[this.selected]!.id)
+    if (field === at(`${id}Gain`)) return { focus: at(`${id}Type`), hint: 'This filter has no gain. Choose a bell or a shelf to set it.' }
     return field === at(`${id}Q`) ? { focus: at(`${id}Type`), hint: 'A shelf has no Q. Choose a bell, notch, band-pass or cut to set it.' } : undefined
   }
   private exchange(swap: boolean) {

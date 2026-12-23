@@ -1,6 +1,7 @@
 import { html, LitElement, type PropertyDeclarations } from 'lit'
 import { appIcon, ownerIcon } from './app-activity'
 import { settingLabel } from './catalog'
+import type { Settings } from '../sim/settings'
 import { emit, type Field } from './fields'
 import { icon } from './icons'
 import { appPath, pathFor, pathWindow } from './paths'
@@ -23,6 +24,7 @@ export class SettingJump extends LitElement {
   static override properties: PropertyDeclarations = {
     field: {},
     path: {},
+    scene: { attribute: false },
     label: {},
     look: { reflect: true },
     preview: { type: Boolean },
@@ -32,6 +34,8 @@ export class SettingJump extends LitElement {
   declare field: Field | undefined
   /** The path to show as a trail, if it is not the usual one. */
   declare path?: string | undefined
+  /** A few settings belong to another app while its effect is on. */
+  declare scene?: Settings | undefined
   /** The setting's name, if it goes by another one here. */
   declare label?: string | undefined
   declare look: 'button' | 'compact' | 'trail'
@@ -53,7 +57,8 @@ export class SettingJump extends LitElement {
   }
   private trail(field: Field, label: string) {
     const { preview } = this
-    const path = this.path ?? pathFor(field)
+    const own = pathFor(field, this.scene)
+    const path = this.path === pathFor(field) ? own : this.path ?? own
     const place = appPath(path)
     const go = pathWindow(path) ? this.go : () => emit(this, 'open-section', field)
     return html`<button type="button" class="path" dir="auto" aria-label="${place} · ${preview ? 'not in use' : label}"
@@ -65,7 +70,7 @@ export class SettingJump extends LitElement {
     if (!field) return
     const label = this.label || settingLabel(field)
     if (look === 'trail') return this.trail(field, label)
-    const place = settingPlace(field)
+    const place = settingPlace(field, this.scene)
     const tip = `Open ${place.name} and highlight this control.`
     return html`<button type="button" aria-label=${`Open ${label} in ${place.name}`} data-tip=${tip} aria-description=${tip}
       tabindex=${this.unreached ? -1 : 0} @click=${this.go}>${look === 'compact' ? icon('open', 14)
