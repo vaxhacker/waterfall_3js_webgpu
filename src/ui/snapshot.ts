@@ -40,6 +40,8 @@ export class FrameCapture {
     this.rejectFrame = reject
   })
   private readonly copy?: ReturnType<typeof copyImage>
+  /** Whether the picture reached a file or the clipboard. */
+  delivered = false
   constructor(readonly clipboard = false) {
     if (clipboard) this.copy = copyImage(this.data)
   }
@@ -66,7 +68,10 @@ export class FrameCapture {
       if (this.copy) {
         const status = await this.copy
         if (status === 'superseded') return 'Newer copy selected'
-        if (status === 'copied') return 'PNG copied · Paste in chat'
+        if (status === 'copied') {
+          this.delivered = true
+          return 'PNG copied · Paste in chat'
+        }
         blocked(new File([blob], this.fileName, { type: 'image/png' }))
         return 'Clipboard unavailable · Use the image preview'
       }
@@ -74,6 +79,7 @@ export class FrameCapture {
       link.href = URL.createObjectURL(blob)
       link.download = this.fileName
       link.click()
+      this.delivered = true
       setTimeout(() => URL.revokeObjectURL(link.href), 30000)
       return 'PNG saved · Shift+C to copy'
     } catch (error) {

@@ -298,6 +298,39 @@ test('frozen orbit persists on the active A/B camera when the fader moves', () =
   assert.equal(lab.crossfader.frame().settings.path, 'Manual')
 })
 
+test('a rejected lens throw cannot take credit for an earlier automatic stone', () => {
+  const { lab } = controller()
+  const eye = lab.camera.camera.position
+  lab.sim.skip(eye, eye.clone().set(0, 0, -1), lab.live)
+  const played = []
+  lab.onPlay = (action, live, body) => played.push({ action, shape: live.skipShape, body })
+  const tap = point => {
+    lab.position = () => ({ point })
+    lab.drag = { x: 0, y: 0, action: 'Skip', point, lens: true }
+    lab.up({ type: 'pointerup', clientX: 0, clientY: 0, pointerId: 1 })
+  }
+  tap(eye.clone())
+  assert.equal(lab.sim.bodies.length, 1)
+  assert.deepEqual(played, [])
+  lab.settings = { ...lab.settings, skipShape: 'Tile' }
+  tap(eye.clone().addScalar(1))
+  assert.equal(lab.sim.bodies.length, 2)
+  assert.deepEqual(played, [{ action: 'skip', shape: 'Tile', body: lab.sim.bodies[1] }])
+  assert.equal(played[0].body.stone.skipShape, 'Tile')
+})
+
+test('Confluence requires a blend when keeping a mix', () => {
+  const { shell, lab } = controller()
+  lab.crossfader = new m.Crossfader({ index: 0, settings: lab.settings })
+  const earned = []
+  shell.achievements.did = deed => earned.push(deed)
+  for (const position of [0, 1, 0.5]) {
+    lab.crossfader.seek(position)
+    shell.finishMix('keep')
+    assert.deepEqual(earned, position === 0.5 ? ['mix'] : [])
+  }
+})
+
 test('release recovery preserves a kept mix and the original scene behind Cancel', () => {
   const { shell, lab } = controller()
   lab.settings = { ...m.preset(0), flow: 6.789 }

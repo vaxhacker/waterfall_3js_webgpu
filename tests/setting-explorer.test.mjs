@@ -406,6 +406,14 @@ test('a scene is remembered as it loaded, by side, and HDR the display refused i
   assert.equal(loaded.of(later, first).flow, preset(5).flow)
 })
 
+test('asking for a known scene lets a load of several steps finish', () => {
+  const loaded = new m.LoadedScenes(() => true)
+  const owner = {}
+  assert.equal(loaded.known(owner), undefined)
+  assert.equal(loaded.of(owner, { ...preset(5), elevation: 57 }).elevation, 57)
+  assert.equal(loaded.known(owner).elevation, 57)
+})
+
 test('recovering a snapshot only falls back to the preset for a missing owner', () => {
   const loaded = new m.LoadedScenes(() => true)
   const [original, restored, withoutOriginal] = [{}, {}, {}]

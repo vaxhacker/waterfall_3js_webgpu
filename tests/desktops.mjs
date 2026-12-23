@@ -27,7 +27,7 @@ export async function verifyDesktops(page) {
   assert.deepEqual(groups, ['Glass', 'Early desktops', 'Windows', 'Macintosh', 'Workstations'])
   const stations = field.locator('optgroup[label=Workstations] option')
   const desktopNames = await stations.allTextContents()
-  assert.deepEqual(desktopNames, ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX'])
+  assert.deepEqual(desktopNames, ['CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp'])
   const key = launcher(page.locator('cascade-lab')).trigger
   const keyBounds = await key.boundingBox()
   const themes = await field.locator('optgroup:not(:first-child) option').allTextContents()
@@ -75,11 +75,11 @@ export async function verifyDesktops(page) {
       }
     })
     if (desktopNames.includes(theme)) {
-      assert.equal(await key.getAttribute('data-finish'), theme === 'Sun NeWS' ? 'mono' : 'workstation')
+      assert.equal(await key.getAttribute('data-finish'), theme === 'Sun NeWS' ? 'mono' : theme === 'OS/2 Warp' ? 'pixel' : 'workstation')
       const bounds = await key.boundingBox()
       assert.equal(bounds.width, keyBounds.width, theme)
       assert.equal(bounds.height, keyBounds.height, theme)
-      assert.equal(bounds.height, 48, theme)
+      assert.equal(bounds.height, 56, theme)
     }
     assert.ok(view.scroll <= view.width + 1, theme)
     assert.equal(!!view.bar, theme !== 'Lagoon', theme)
@@ -105,6 +105,7 @@ export async function verifyDesktops(page) {
         'OSF/Motif',
         'NeXTSTEP',
         'SGI IRIX',
+        'OS/2 Warp',
         'Windows 3.1',
         'Windows 3.11',
         'Windows 95',

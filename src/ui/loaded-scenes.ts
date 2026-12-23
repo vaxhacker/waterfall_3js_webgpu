@@ -17,6 +17,11 @@ export class LoadedScenes {
     }
     return loaded
   }
+  /** The loaded values if they are known. Asking does not record them, so a
+   * load that takes several steps can finish first. */
+  known(owner: object) {
+    return this.scenes.get(owner)
+  }
   set(owner: object, settings: Settings) {
     this.scenes.set(owner, { ...settings })
   }
