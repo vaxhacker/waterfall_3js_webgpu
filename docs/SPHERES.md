@@ -6,7 +6,7 @@ Open **Apps → Spheres** to shape the orbs of liquid that hang in the scene. It
 
 ## The sleeve
 
-The orbs are the scene's own: their number, size, stretch, drips and ribbons, in the places they have in the scene. The sleeve keeps the whole group in view. When the group changes, the view follows in about a second. While you hold a stop, it waits.
+The orbs are the scene's own: their number, size, stretch, drips and ribbons, in the places they have in the scene. The sleeve keeps the whole group in view. When the group changes, the view follows in about a second. While you hold a stop, it waits. A group you drag stays where you put it, until it would leave the sleeve.
 
 | Drag | What changes |
 | --- | --- |

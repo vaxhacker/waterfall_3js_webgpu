@@ -88,6 +88,21 @@ test('the frame rests while the orbs drift, and eases to a new group without ove
   assert.equal(m.nudge(to, s, { ...s, orbAnchor: 1, orbX: 2 }, at), to)
 })
 
+test('a dragged group stays where it was put, and comes back only from off the sleeve', () => {
+  for (const [width, height] of sizes) {
+    const at = m.sleeve(width, height), s = { ...m.defaults, orbCount: 3, orbSpread: .1, orbRadius: .5 }, middle = m.frameOf(s, at)
+    const after = (now, frame = middle, was = s) => { const held = m.nudge(frame, was, now, at); return [held, m.frameOf(now, at, 0, 0, held.aside)] }
+    const near = { ...s, orbX: .5, orbY: 3 }, [held, put] = after(near)
+    for (const key of ['x', 'y', 'scale']) assert.ok(Math.abs(put[key] - held[key]) < .01, `${width} ${key} ${put[key]} vs ${held[key]}`)
+    assert.ok(put.x > middle.x && put.y < middle.y)
+    // One other setting leaves it there. A new scene's group is centered.
+    assert.deepEqual(after({ ...near, orbMirror: .3 }, put, near)[1].aside, put.aside)
+    const scene = { ...near, orbMirror: .3, orbPulse: .2, orbX: 1 }
+    assert.deepEqual(after(scene, put, near)[1], m.frameOf(scene, at))
+    assert.deepEqual(m.frameOf(s, at, 0, 0, { x: at.side / 2, y: 0 }), middle)
+  }
+})
+
 test('stops keep off the orbs where there is room, and stay put while the orbs drift', () => {
   const seats = new m.StopSeats(), room = { left: 58, right: 640, bottom: 484, inset: 18, gap: 15 }, card = { width: 173, height: 46 }
   const orb = { x: 340, y: 230, r: 90, h: 90 }, neighbour = { x: 240, y: 330, r: 60, h: 60 }

@@ -12,7 +12,7 @@ export async function checkSpheres(page) {
   const strip = () => studio.locator('.strip strong').textContent()
   const frames = () => studio.locator('record-sleeve').evaluate(el => el.painter?.frames ?? 0)
   const settle = () => page.waitForTimeout(140)
-  /** Wait until the frame has brought the group back to the middle. */
+  /** Wait until the picture has settled. */
   const rest = () => studio.locator('record-sleeve').evaluate(async el => {
     for (let same = 0, was = ''; same < 4;) {
       await new Promise(resolve => setTimeout(resolve, 60))
@@ -96,9 +96,11 @@ export async function checkSpheres(page) {
     near(across, 24)
     near(up, -20)
     assert.deepEqual(await fresh(), ['orbX', 'orbY'])
-    // Let go, the group comes back to the middle of the sleeve.
-    const back = await rest()
-    for (const key of ['x', 'y', 'scale']) near(back[key], middle[key])
+    // Let go, the group stays there.
+    const put = await rest()
+    near(put.x, middle.x + 24)
+    near(put.y, middle.y - 20)
+    near(put.scale, middle.scale)
     assert.ok(await base('orbX') > 0 && await base('orbY') > 2.7)
     await patch({ orbX: 0, orbY: 2.7 })
     const outward = await studio.locator('orb-stop.tether').evaluate(el => el.hasAttribute('data-back') ? -1 : 1)

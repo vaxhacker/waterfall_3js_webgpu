@@ -61,12 +61,12 @@ export class RecordSleeve extends LitElement {
     const was = changed.get('settings')
     if (this.frame && was && this.settings) this.frame = nudge(this.frame, was, this.settings, this.layout)
   }
-  /** Bring the group back to the middle after a change, in about a second. */
+  /** Fit the group to the sleeve after a change, in about a second. */
   private follow(time: number, travel: number, calm: boolean) {
     const now = performance.now(), gap = Math.min(.1, (now - this.seen) / 1000)
     this.seen = now
     if (this.frame && this.busy?.()) return this.frame
-    const target = frameOf(this.settings, this.layout, time, travel)
+    const target = frameOf(this.settings, this.layout, time, travel, this.frame?.aside)
     this.frame = this.frame && !calm ? ease(this.frame, target, -Math.expm1(-gap / .28)) : target
     return this.frame
   }

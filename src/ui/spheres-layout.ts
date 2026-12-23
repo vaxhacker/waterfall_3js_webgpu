@@ -73,9 +73,12 @@ export function unreach(key: Parameter, pixels: number) {
 export const placeKeys = (s: Settings): readonly [Parameter, Parameter] =>
   s.orbAnchor >= 1 ? ['orbAcross', 'orbClear'] : ['orbX', 'orbY']
 
-export interface Frame { x: number; y: number; scale: number }
+interface Point { x: number; y: number }
+/** `aside` is how far from the middle of the sleeve the group was put. */
+export interface Frame extends Point { scale: number; aside: Point }
 interface Bounds { left: number; right: number; top: number; bottom: number }
 const probe = new SuspendedField()
+const middling: Point = { x: 0, y: 0 }
 const none: Bounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 /** Above this many turns a second the frame takes in the whole orbit. A slower
@@ -84,8 +87,9 @@ const brisk = .03
 
 /** Fit the group to the sleeve, with every orb in full. The frame follows the
  * settings and a slow orbit. Drift, pulse and wobble move the orbs inside it,
- * so the picture holds still around them. */
-export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0): Frame {
+ * so the picture holds still around them. A group put aside stays there until
+ * it would leave the sleeve. Then it comes back to the middle. */
+export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Point = middling): Frame {
   const { spine, side, width, phone } = at, inset = phone ? 10 : 16
   const area = { left: spine + inset, right: width - inset, top: side * .14, bottom: side * .95 }
   const middle = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }
@@ -107,27 +111,31 @@ export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0): Frame {
       }
     }
   }
-  if (orbs.left > orbs.right) return { ...middle, scale: 1 }
+  if (orbs.left > orbs.right) return { ...middle, scale: 1, aside: middling }
   const room = (box: Bounds) => Math.min((area.right - area.left) / (box.right - box.left), (area.bottom - area.top) / (box.bottom - box.top))
   // Beads may leave the sleeve when room for them would make the orbs small.
   const t = Math.min(1, Math.max(0, (room(all) / room(orbs) - .6) / .2))
   const box: Bounds = { left: mix(orbs.left, all.left, t), right: mix(orbs.right, all.right, t), top: mix(orbs.top, all.top, t), bottom: mix(orbs.bottom, all.bottom, t) }
   const largest = 196 * side / 480 * (s.orbRadius / 3.6) ** .33 / s.orbRadius, scale = Math.min(largest, room(box))
-  return { x: middle.x - scale * (box.left + box.right) / 2, y: middle.y - scale * (box.top + box.bottom) / 2, scale }
+  const x = middle.x + put.x, y = middle.y + put.y, wide = scale * (box.right - box.left) / 2, high = scale * (box.bottom - box.top) / 2
+  const aside = x - wide >= spine && x + wide <= width && y - high >= 0 && y + high <= side ? put : middling
+  return { x: middle.x + aside.x - scale * (box.left + box.right) / 2, y: middle.y + aside.y - scale * (box.top + box.bottom) / 2, scale, aside }
 }
-/** Where a new position moves the group on the sleeve, before the frame
- * brings it back to the middle. */
+const places: readonly string[] = ['orbX', 'orbY', 'orbAcross', 'orbClear']
+/** Where a new position moves the group on the sleeve. Several other changes
+ * at once are a new scene or preset, and its group belongs in the middle. */
 export function nudge(frame: Frame, was: Settings, now: Settings, at: Sleeve): Frame {
+  if (sphereKeys.filter(key => now[key] !== was[key] && !places.includes(key)).length > 1) return { ...frame, aside: middling }
   const keys = placeKeys(now), unit = at.side / 480
   if (placeKeys(was)[0] !== keys[0]) return frame
-  const [x, y] = keys.map(key => unit * (reach(key, now[key]) - reach(key, was[key])))
-  return { ...frame, x: frame.x + x!, y: frame.y + y! }
+  const [x = 0, y = 0] = keys.map(key => unit * (reach(key, now[key]) - reach(key, was[key])))
+  return { ...frame, x: frame.x + x, y: frame.y + y, aside: { x: frame.aside.x + x, y: frame.aside.y + y } }
 }
 /** One look closer to the target. The last fraction of a pixel is a step, so
  * a picture that has arrived is still. */
 export function ease(from: Frame, to: Frame, share: number): Frame {
   if (Math.abs(to.x - from.x) + Math.abs(to.y - from.y) + 9 * Math.abs(to.scale - from.scale) < .15) return to
-  return { x: mix(from.x, to.x, share), y: mix(from.y, to.y, share), scale: mix(from.scale, to.scale, share) }
+  return { x: mix(from.x, to.x, share), y: mix(from.y, to.y, share), scale: mix(from.scale, to.scale, share), aside: to.aside }
 }
 
 export interface Spot { x: number; y: number; r: number; h: number }
