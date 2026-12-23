@@ -68,6 +68,18 @@ export async function checkFlood(page) {
     await page.keyboard.press('Enter')
     assert.equal(await base('floodDry'), 20)
 
+    // Each line takes what it shows.
+    await patch({ floodBase: .18 })
+    for (const [name, shown, typed, key] of [['Flood pulse', '38%', 62, 'floodPulse'], ['Pool rise', '0.18 m', .3, 'floodBase']]) {
+      const value = view.locator(`level-line[data-key=${key}] p`).getByRole('button', { name: `Edit value · ${name}`, exact: true })
+      assert.equal((await value.textContent()).trim(), shown)
+      await value.click()
+      await role('textbox', `Exact value · ${name}`).fill(String(typed))
+      await page.keyboard.press('Enter')
+      assert.equal(await base(key), typed)
+    }
+    await patch({ floodPulse: 38, floodBase: .18 })
+
     // One quiet line maps and pins the control last used.
     for (const key of await page.evaluate(() => window.model.instruments.flood.keys.filter(key => key !== 'floodEnabled'))) {
       await view.locator(`[data-key=${key}] input[type=range]`).focus()
