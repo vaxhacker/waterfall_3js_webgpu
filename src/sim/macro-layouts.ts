@@ -37,8 +37,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'duet', { fire: 'fire', chute: 'surge', smoke: 'distance' },
   ),
   'First Snow': cast(
-    ['ice', 'threads', 'lacefall', 'snow', 'pool', 'frost', 'shade', 'cobalt'],
-    'breath', { ice: 'pluck', snow: 'scatter', pool: 'ebb' },
+    ['ice', 'threads', 'lacefall', 'snow', 'stone', 'frost', 'shade', 'cobalt'],
+    'breath', { ice: 'pluck', snow: 'scatter', stone: 'ebb' },
   ),
   'Jade Monsoon': cast(
     ['rain', 'head', 'shred', 'froth', 'wind', 'rainpool', 'lightning', 'shade'],

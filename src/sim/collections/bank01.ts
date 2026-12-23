@@ -195,7 +195,7 @@ export const bank01 = {
     fallGather: 83,
     fallGap: -12,
     skyPower: 0.29, sunlight: 1.2, exposure: -0.72, iceVeins: 1, iceRidge: 2.04, frameY: 2.63,
-    rain: 31, flakes: 0.85,
+    rain: 60, flakes: 1.8,
     audioRoar: 52, audioSpray: 9, audioField: 21, audioDrops: 6, audioGrains: 25,
     audioGrainSize: 237, audioGrainRise: 82, audioReverse: 73, audioPitch: 3, audioSpread: 63,
     audioCutoff: 3330, audioSwell: 24, audioRoom: 15, audioEarly: 11, audioDamping: 2110,
