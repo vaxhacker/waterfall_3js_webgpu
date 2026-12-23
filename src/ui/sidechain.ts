@@ -9,6 +9,7 @@ import { consumers } from './input-routing'
 import type { InputProcessing, ProcessView } from './input-processing'
 import { SourceSelection, type InputSourcePicker } from './input-source'
 import type { Equalizer } from './equalizer'
+import { overtaken } from './jump-line'
 import { revealSetting } from './reveal'
 import './input-meter'
 import './studio-tabs'
@@ -109,7 +110,7 @@ export class SideChain extends RouteEditor {
       await this.updateComplete
       if (field) await this.targets?.open(field.target)
       else this.picker?.focusSource()
-      return
+      return true
     }
     const view: View = field.startsWith('chainEq') ? 'Input EQ' : field.startsWith('chainComp') ? 'Compressor'
       : 'Detector'
@@ -117,12 +118,18 @@ export class SideChain extends RouteEditor {
     this.requestUpdate()
     await this.updateComplete
     const panel = this.renderRoot.querySelector<InputProcessing>('input-processing')
-    if (!panel) return
+    if (!panel) return false
     panel.requestUpdate()
     await panel.updateComplete
     const eq = panel.shadowRoot?.querySelector<Equalizer>('eq-studio')
     if (eq) { await eq.updateComplete; eq.selectBand(field) }
-    if (!await revealSetting(panel, field)) this.renderRoot.querySelector('studio-tabs')?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
+    const found = await revealSetting(panel, field)
+    if (found) return found
+    const gate = eq?.gate(field)
+    if (gate && await revealSetting(panel, gate.focus)) return gate.hint
+    if (!overtaken(this))
+      this.renderRoot.querySelector('studio-tabs')?.shadowRoot?.querySelector<HTMLButtonElement>('[aria-selected=true]')?.focus()
+    return false
   }
   private cancel() {
     this.chain?.cancel()

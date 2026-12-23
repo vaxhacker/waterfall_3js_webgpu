@@ -1,15 +1,17 @@
-import { html, LitElement, nothing, svg } from 'lit'
-import { macroKeys, primaryMacroCount } from '../sim/macro-dials'
+import { html, LitElement, svg } from 'lit'
+import { macroKeys, primaryMacroCount, sceneMasters } from '../sim/macro-dials'
 import { macroPresets } from '../sim/macro-presets'
 import {
   macroPresetPatch, presetLimit, presetNameLimit, saveMacroPreset, type MacroPreset,
 } from '../sim/macro-library'
 import { macros } from '../sim/macros'
 import type { Settings } from '../sim/settings'
+import type { Action } from './action-menu'
 import { emit } from './events'
+import type { FaceChoice } from './face-picker'
 import { foundation } from './foundation'
-import './face-picker'
-import { icon } from './icons'
+import type { ProgramBar } from './program-bar'
+import './program-bar'
 import style from './styles/macro-preset-picker.css'
 
 function bars({ positions }: MacroPreset) {
@@ -28,95 +30,139 @@ function bars({ positions }: MacroPreset) {
   </svg>`
 }
 
-/** Browsing a pattern never retunes the scene. A choice commits one patch. */
+type Entry = { id: string; preset: MacroPreset; group?: string }
+const centered = 'centered'
+const mine = (name: string) => `mine/${name}`
+
+/** What the program bar holds for macros: every slot centered, the patterns
+ * made for the scene, then the person's own. Browsing never retunes the scene.
+ * A choice commits one patch. */
 export class MacroPresetPicker extends LitElement {
   static override properties = {
     base: { attribute: false },
     scene: {},
-    saving: { state: true },
-    draft: { state: true },
+    playing: {},
+    notice: {},
+    actions: { attribute: false },
   }
   static override styles = [...foundation, style]
   declare base: Settings
   declare scene?: string
-  declare private saving?: boolean
-  declare private draft?: string
+  /** The tour that is moving these macros, in place of a preset's name. */
+  declare playing?: string | undefined
+  declare notice?: string | undefined
+  /** Menu rows of the panel around it. Their `act` events pass through. */
+  declare actions?: readonly Action[]
+  private entries: Entry[] = []
+  /** The last preset on the controls. Moving one by hand edits it. */
+  private loaded: string | undefined
+  private edited = false
 
-  private commit(preset: MacroPreset) {
-    emit(this, 'tune', macroPresetPatch(preset.positions, macros(this.base).length))
+  private get count() {
+    return macros(this.base).length
   }
-  private finish() {
-    this.saving = false
-    this.draft = ''
-    this.renderRoot.querySelector<HTMLButtonElement>('.save')?.focus({ preventScroll: true })
+  private get bar() {
+    return this.renderRoot.querySelector<ProgramBar>('program-bar')!
+  }
+  private get personal() {
+    return this.base.macroLibrary.takes.find(({ name }) => mine(name) === this.loaded)
+  }
+
+  protected override willUpdate() {
+    const { base, count } = this
+    const { takes } = base.macroLibrary
+    const group = takes.length ? { group: 'Scene' } : {}
+    this.entries = [
+      { id: centered, preset: { name: 'Centered', positions: Array<number>(count).fill(50) } },
+      ...macroPresets(base).map(preset => ({ id: `scene/${preset.name}`, preset, ...group })),
+      ...takes.map(preset => ({ id: mine(preset.name), preset, group: 'My presets' })),
+    ]
+    const fits = ({ preset: { positions } }: Entry) => positions.length === count &&
+      positions.every((position, i) => Math.abs(position - base[macroKeys[i]!]) < .00001)
+    const last = this.entries.find(({ id }) => id === this.loaded)
+    const now = last && fits(last) ? last
+      : this.entries.find(entry => entry.group === 'My presets' && fits(entry)) ?? this.entries.find(fits)
+    this.edited = !now
+    // Away from the center there is no name to go by, until one is given.
+    this.loaded = (now ?? (last?.id === centered ? undefined : last))?.id
+  }
+
+  private load(id: string) {
+    const entry = this.entries.find(item => item.id === id)
+    if (!entry) return
+    this.loaded = id
+    emit(this, 'tune', id === centered ? sceneMasters.defaults : macroPresetPatch(entry.preset.positions, this.count))
+  }
+  /** Asks for a name in the display. A name in use is offered as a replacement. */
+  private async save() {
+    const { scene } = this
+    const taken = (name: string) => this.base.macroLibrary.takes.some(p => p.name.toLowerCase() === name.toLowerCase())
+    const full = () => this.base.macroLibrary.takes.length >= presetLimit
+    const name = await this.bar.ask({
+      label: 'Macro preset name',
+      placeholder: full() ? 'Type a saved name to replace it' : 'Name these positions',
+      limit: presetNameLimit,
+      check: draft => taken(draft) ? { action: 'Replace' }
+        : { action: 'Save', problem: full() ? `All ${presetLimit} slots are filled. Enter a saved name to replace it.` : undefined },
+    })
+    if (name && scene === this.scene) this.keep(name)
+  }
+  private keep(name: string) {
+    this.loaded = mine(name)
+    emit(this, 'tune', { macroLibrary: saveMacroPreset(this.base, this.count, name) })
+  }
+  private async rename(preset: MacroPreset) {
+    const { scene } = this
+    const { takes } = this.base.macroLibrary
+    const name = await this.bar.ask({
+      label: 'Macro preset name',
+      placeholder: preset.name,
+      value: preset.name,
+      limit: presetNameLimit,
+      check: draft => ({
+        action: 'Rename',
+        problem: takes.some(p => p !== preset && p.name.toLowerCase() === draft.toLowerCase())
+          ? 'Another preset has this name.' : undefined,
+      }),
+    })
+    if (!name || scene !== this.scene) return
+    this.loaded = mine(name)
+    emit(this, 'tune', {
+      macroLibrary: { takes: this.base.macroLibrary.takes.map(p => p.name === preset.name ? { ...p, name } : p) },
+    })
+  }
+  private act(event: CustomEvent<string>) {
+    const { personal } = this
+    if (event.detail === 'save') void this.save()
+    else if (event.detail === 'replace' && personal) this.keep(personal.name)
+    else if (event.detail === 'rename' && personal) void this.rename(personal)
+    else if (event.detail === 'delete' && personal)
+      emit(this, 'tune', { macroLibrary: { takes: this.base.macroLibrary.takes.filter(p => p !== personal) } })
+    else return
+    event.stopPropagation()
   }
 
   protected override render() {
-    const { base, scene } = this
-    const count = macros(base).length
-    const factory = macroPresets(base)
-    const { takes } = base.macroLibrary
-    const items = [...factory, ...takes]
-    const matches = (p: MacroPreset) => p.positions.length === count &&
-      p.positions.every((pos, i) => Math.abs(pos - base[macroKeys[i]!]) < .00001)
-    const personal = takes.find(matches)
-    const selected = personal ?? factory.find(matches)
-    const centered = macroKeys.slice(0, count).every((key) => base[key] === 50)
-    const name = this.draft?.trim() ?? ''
-    const duplicate = takes.find((item) => item.name.toLowerCase() === name.toLowerCase())
-    const valid = name && (duplicate || takes.length < presetLimit)
-    return html`<span class="label">Macro preset</span>
-      <face-picker label="Macro preset" .placeholder=${centered ? 'Centered' : 'Custom'}
-        hint="Load the fader positions shown in the bars. Your assignments stay in place."
-        .value=${selected ? String(items.indexOf(selected)) : undefined}
-        .options=${items.map((item, i) => ({
-          id: String(i),
-          label: item.name,
-          diagram: bars(item),
-          group: takes.length ? (i < factory.length ? 'Scene' : 'My presets') : undefined,
-        }))}
-        @choose=${(event: CustomEvent<string>) => {
-          const chosen = items[Number(event.detail)]
-          if (scene === this.scene && chosen) this.commit(chosen)
-        }}></face-picker>
-      <button class="save" type="button" aria-label="Save macro preset"
-        aria-description="Name the current positions in this scene. Store setup keeps your presets in this browser."
-        aria-expanded=${!!this.saving}
-        @click=${async () => {
-          if (this.saving) return this.finish()
-          this.draft = personal?.name ?? ''
-          this.saving = true
-          await this.updateComplete
-          const field = this.renderRoot.querySelector('input')
-          field?.focus()
-          field?.select()
-        }}>${icon('plus', 15)}</button>
-      ${this.saving ? html`<form @submit=${(event: SubmitEvent) => {
-        event.preventDefault()
-        if (!valid || this.scene !== scene) return
-        emit(this, 'tune', { macroLibrary: saveMacroPreset(this.base, count, name) })
-        this.finish()
-      }}>
-        <input aria-label="Macro preset name" placeholder="Preset name" maxlength=${presetNameLimit}
-          .value=${this.draft ?? ''}
-          @input=${(event: Event) => { this.draft = (event.target as HTMLInputElement).value }}
-          @keydown=${(e: KeyboardEvent) => {
-            if (e.key === 'Escape') {
-              e.stopPropagation()
-              e.preventDefault()
-              this.finish()
-            }
-          }}/>
-        <button type="submit" ?disabled=${!valid}>${duplicate ? 'Replace' : 'Save'}</button>
-        ${personal ? html`<button type="button" aria-label="Delete ${personal.name}"
-          @click=${() => {
-            if (scene !== this.scene) return
-            emit(this, 'tune', { macroLibrary: { takes: takes.filter((p) => p !== personal) } })
-            this.finish()
-          }}>Delete</button>` : nothing}
-        ${takes.length >= presetLimit && !duplicate ? html`<small>All ${presetLimit} slots are filled. Enter a saved name to replace it.</small>` : nothing}
-      </form>` : nothing}`
+    const { personal, playing, edited } = this
+    const named = (verb: string) => `${verb} “${personal?.name}”`
+    const actions: Action[] = [
+      { id: 'save', label: 'Save preset as…', hint: 'Name the positions you see. Presets are part of the scene. Store the setup to find them here next time.' },
+      ...(personal ? [
+        ...(edited ? [{ id: 'replace', label: named('Replace'), hint: 'Save the positions you see under this name.' }] : []),
+        { id: 'rename', label: `${named('Rename')}…` },
+        { id: 'delete', label: named('Delete') },
+      ] : []),
+      ...this.actions ?? [],
+    ]
+    return html`<program-bar label="Macro preset"
+      hint="Load the positions shown in the bars. Your assignments stay in place."
+      .placeholder=${playing ?? 'Custom'} .value=${playing ? undefined : this.loaded}
+      .note=${playing ? 'Move a control to take it over' : edited && this.loaded ? 'edited' : undefined}
+      .notice=${this.notice} .actions=${actions}
+      .options=${this.entries.map(({ id, preset, group }): FaceChoice => ({
+        id, label: preset.name, diagram: bars(preset), ...(group ? { group } : {}),
+      }))}
+      @choose=${(event: CustomEvent<string>) => this.load(event.detail)} @act=${this.act}></program-bar>`
   }
 }
-
 customElements.define('macro-preset-picker', MacroPresetPicker)

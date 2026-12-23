@@ -55,7 +55,7 @@ export interface Reading extends ProbeRequest {
 // the spacecraft and sphere & box sculptures use the props grade.
 export function zoneForTag(id: number): Zone {
   if (id === 109) return 'Spray'
-  if ((id >= 11 && id <= 40) || id === 95) return 'Plants'
+  if ((id >= 11 && id <= 40) || id === 95 || id === 113 || id === 114) return 'Plants'
   if ((id >= 85 && id <= 94) || id === 96 || id === 97 || id === 99 || id === 102 || id === 111) return 'Stone'
   return 'Props'
 }
@@ -153,6 +153,8 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     95: 'Evergreen',
     36: 'Mushroom',
     37: 'Tendril',
+    113: 'Tree root',
+    114: 'Mangrove leaf',
   }
   if (plant[id])
     return {
