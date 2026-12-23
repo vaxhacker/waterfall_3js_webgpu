@@ -52,6 +52,8 @@ With reduced motion the display moves twice a second.
 
 The tail listens after the strip's devices and pan. It follows the strip fader, mute and solo. It passes through the shared Master devices and limiter. The strip's send to Return B starts closed, since PAN•FORD brings its own reverb. Raising that send gives you a second reverb that ends with its scene, like any other.
 
+The notes skip the shared Overdrive, Tone cutoff and Dotted echo, and the soft peak guard behind them, which would flatten a deep note. They also ignore Swing, since **Late** sets their place behind the beat.
+
 | When | The dry sound | The tail |
 | --- | --- | --- |
 | A tour cuts, fades or morphs, or you press Next | Stops or fades with its scene | Rings on, in any scene |
@@ -73,13 +75,14 @@ This two-scene tour runs at 64 BPM over a river turned well down. **Slack Tide**
 
 ## What was measured
 
-Chrome rendered these through the full mixer at 24 kHz, 96 BPM and Level 60% with every other source at zero. Nobody has judged the sound by ear for this table.
+Chrome rendered these through the full mixer with every other source at zero.
 
-- Dry dock plays at −17 dB and rests at −76 dB between phrases.
-- After a hard cut, a four second morph and a 1.5 second fade to a scene without PAN•FORD, the tail matches the same boom left alone to within −100 dB.
-- Cutting between a boom and an empty scene every three seconds keeps the same loudness within 0.2 dB for a minute.
-- With Level, Space, Hum and Master at full, no preset passes 0.70 of full scale.
-- A phrase that repeats creates no audio nodes. One tail takes about 2% of one CPU core, timed in Node at 48 kHz on a desktop computer.
+- The first preset at 96 BPM and Level 100% matches the approved 30 second clip with one gain of −2.3 dB for the Master fader. What differs is 49 dB below the notes. A single low D differs by 51 dB below.
+- A repeated phrase plays at −23 dB and its rests are digital silence.
+- An echo of the first preset is 22 dB below its note, and 14 dB below in Far bank.
+- After a hard cut, a four second morph and a 1.5 second fade to a scene without PAN•FORD, the tail is identical to the same note left alone.
+- Cutting between a note and an empty scene every three seconds keeps the same loudness for a minute.
+- With every PAN•FORD level and Master at full, no preset passes 0.70 of full scale.
 
 Run `node --test tests/pan-ford.test.mjs` for phrases, presets and the two networks. Run `node tests/pan-ford-render.mjs` for the renders. [pan-ford-device.mjs](../../tests/pan-ford-device.mjs) checks the window.
 
