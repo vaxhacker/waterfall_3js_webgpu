@@ -15,6 +15,7 @@ const fixture = await build({
       import './src/ui/on-air-badge'
       import './src/ui/on-air-light'
       import { Broadcast } from './src/ui/broadcast'
+      import { twitchIngest } from './src/ui/whip'
       const scene = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 })
       const paint = scene.getContext('2d')
       // The mix plays on the left only, so mono or swapped sound is obvious.
@@ -56,8 +57,9 @@ const fixture = await build({
 
       const real = window.fetch
       window.fetch = async (address, init) => {
-        if (address !== broadcast.ingest) return real(address, init)
+        if (address !== twitchIngest && address !== 'http://localhost:8889/live/whip') return real(address, init)
         fake.calls.push(init.headers.Authorization)
+        fake.called = address
         if (fake.refuse) return new Response('invalid stream key', { status: fake.refuse })
         const peer = new RTCPeerConnection()
         fake.peers.push(peer)
@@ -143,6 +145,22 @@ try {
   await stream.click()
   await page.waitForFunction(() => /error 500/.test(fake.broadcast.message))
   assert.equal(await page.evaluate(() => fake.broadcast.remembers), true)
+
+  // Another server gets the stream without the Twitch key, now or after.
+  await app.getByLabel('Send to').selectOption('other')
+  assert.equal(await page.evaluate(() => fake.broadcast.remembers), false)
+  await app.getByLabel('WHIP address').fill('http://example.com/whip')
+  await stream.click()
+  assert.match(await app.getByRole('status').textContent(), /starts with https/)
+  await app.getByLabel('WHIP address').fill('http://localhost:8889/live/whip')
+  await page.evaluate(() => { fake.calls.length = 0; fake.refuse = 0 })
+  await stream.click()
+  await state('live')
+  assert.deepEqual(await page.evaluate(() => [fake.calls, fake.called]), [[undefined], 'http://localhost:8889/live/whip'])
+  await app.getByRole('button', { name: 'Stop stream' }).click()
+  await app.getByLabel('Send to').selectOption('')
+  await app.locator('input[type=password]').fill('live_good')
+  console.log('ON AIR · another server passed')
 
   // The scene arrives in its own colors, 16:9, H.264, with silence for sound.
   await page.evaluate(() => { fake.refuse = 0; fake.calls.length = 0 })

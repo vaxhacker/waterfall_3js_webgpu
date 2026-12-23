@@ -12,6 +12,9 @@ const views: { id: StreamView; name: string; note: string }[] = [
   { id: 'window', name: 'With the UI', note: `Viewers see all of ${brand.name}, with its windows and your pointer.` },
 ]
 
+const localServer = 'http://localhost:8889/live/whip'
+const guide = `${brand.repository}/blob/main/docs/TWITCH.md#send-it-to-obs`
+
 /** Paste, press Stream. Everything runs in this browser. */
 export class OnAir extends LitElement {
   static override properties = { broadcast: { attribute: false }, audible: { type: Boolean }, preview: { type: Boolean } }
@@ -40,6 +43,8 @@ export class OnAir extends LitElement {
   }
   private submit(event: SubmitEvent) {
     event.preventDefault()
+    const address = this.renderRoot.querySelector<HTMLInputElement>('input[name=address]')
+    if (address) this.broadcast?.setAddress(address.value)
     const field = this.renderRoot.querySelector<HTMLInputElement>('input[type=password]')
     const pasted = field?.value ?? ''
     // Leave nothing on the page for the stream to show.
@@ -64,7 +69,21 @@ export class OnAir extends LitElement {
     </dl>`
   }
   private entry() {
-    return html`<label class="key">Twitch stream key
+    const { address } = this.broadcast ?? {}
+    const choice = html`<label class="key">Send to <select name="service"
+        @change=${(e: Event) => this.broadcast?.setAddress((e.target as HTMLSelectElement).value ? localServer : undefined)}>
+        <option value="" .selected=${address === undefined}>Twitch</option>
+        <option value="other" .selected=${address !== undefined}>OBS or another server</option>
+      </select></label>`
+    if (address !== undefined) return html`${choice}
+      <label class="key">WHIP address
+        <input type="url" name="address" autocomplete="off" spellcheck="false" .value=${live(address)}
+          @change=${(e: Event) => this.broadcast?.setAddress((e.target as HTMLInputElement).value)} /></label>
+      <label class="key">Key, if it has one
+        <input type="password" name="key" autocomplete="off" spellcheck="false"
+          placeholder=${this.broadcast?.remembers ? 'Kept for this visit' : 'Optional'} /></label>
+      <p class="hint">OBS cannot receive this by itself. <a href=${guide} target="_blank" rel="noreferrer">Set up a small receiver for it</a>.</p>`
+    return html`${choice}<label class="key">Twitch stream key
         <input type="password" name="key" autocomplete="current-password" spellcheck="false"
           placeholder=${this.broadcast?.remembers ? 'Kept for this visit' : 'Paste it here'} />
       </label>
@@ -103,13 +122,13 @@ export class OnAir extends LitElement {
             ${brand.name} sound${!broadcast?.sound || this.audible ? '' : ' (now off)'}</label>
         </div>
         ${state === 'live' ? this.readouts() : nothing}
-        <p class="status" role="status">${broadcast?.message || (state === 'connecting' ? 'Connecting to Twitch…'
-          : state === 'live' ? `Sending to Twitch. Viewers are a few seconds behind. ${broadcast?.picture.background
+        <p class="status" role="status">${broadcast?.message || (state === 'connecting' ? 'Connecting…'
+          : state === 'live' ? `${broadcast?.address === undefined ? 'Sending to Twitch. Viewers are a few seconds behind.' : 'Sending to your server.'} ${broadcast?.picture.background
             ? 'You can close this window or use another tab.' : 'Keep this tab visible.'}` : '')}</p>
         ${busy ? html`<button type="button" class="stop" @click=${() => broadcast?.stop()}>Stop stream</button>`
           : html`<button class="go">Stream</button>`}
         <p class="private"><b>Nothing goes to The Waterfall Co.</b> There is no server of ours in between. Your browser sends the
-          stream and your key straight to Twitch, and forgets the key when you close or reload the page.</p>
+          stream and your key straight to ${broadcast?.address === undefined ? 'Twitch' : 'the address you enter'}, and forgets the key when you close or reload the page.</p>
       </div>
     </form>`
   }

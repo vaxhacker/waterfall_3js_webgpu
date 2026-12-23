@@ -14,9 +14,21 @@ The stream uses the title and category the channel already has. Twitch does not 
 
 The sound is the simulator’s own stereo mix. No microphone and no other tab is included. The stream runs in the background. Close the ON AIR window, use another tab or minimize the browser, and it goes on. A light beside the Apps orb shows it: red and pulsing while data goes out, amber while there is no connection. Click it to open ON AIR and stop. With the controls hidden, a small sign with **Stop stream** takes its place. Reloading the page ends the stream and never starts one.
 
+## Send it to OBS
+
+Twitch needs none of this. Use it to add the falls to a scene in OBS, to record them with ffmpeg or to reach another service that takes WHIP.
+
+OBS cannot receive WHIP, so a small receiver stands in between. With [MediaMTX](https://github.com/bluenviron/mediamtx/releases):
+
+1. Run `mediamtx` with its default settings.
+2. In **ON AIR**, set **Send to** to **OBS or another server**. Keep the address `http://localhost:8889/live/whip` and press **Stream**. The browser may ask to reach this computer.
+3. In OBS, add a **Media Source**. Turn off **Local File** and enter `rtsp://localhost:8554/live`.
+
+`ffmpeg -rtsp_transport tcp -i rtsp://localhost:8554/live -c copy falls.mkv` records the same stream. With its default settings, MediaMTX also accepts other devices on your network. Addresses on other machines must use https. Changing the destination forgets the key.
+
 ## Privacy
 
-Nothing goes to The Waterfall Co. The video and the key go from the browser to Twitch. The key stays in memory, is never stored, and is gone when the page closes or reloads.
+Nothing goes to The Waterfall Co. The video and the key go from the browser to Twitch, or to the address you enter. The key stays in memory, is never stored, and is gone when the page closes or reloads.
 
 ## How it works
 

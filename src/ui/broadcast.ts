@@ -38,6 +38,14 @@ function steadyTimer(fps: number, tick: () => void) {
   return () => worker.terminate()
 }
 
+/** Browsers let a secure page call only secure addresses, or this computer. */
+export function streamAddress(text: string) {
+  const address = URL.parse(text.trim())
+  if (!address) return
+  const here = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(address.hostname)
+  return address.protocol === 'https:' || address.protocol === 'http:' && here ? address.href : undefined
+}
+
 /** One outgoing stream. It belongs to the app rather than to a window, so
  * closing the window leaves it running. Nothing starts it but `start`. */
 export class Broadcast extends EventTarget {
@@ -49,7 +57,8 @@ export class Broadcast extends EventTarget {
   sound = true
   since = 0
   reading: StreamReading | undefined
-  ingest = twitchIngest
+  /** Where a WHIP server takes the stream. Empty means Twitch. */
+  address: string | undefined
   /** Ask the simulator for a picture. A paused scene draws none by itself. */
   refresh = () => {}
   /** Move the simulator on by one picture while the page is hidden. */
@@ -75,6 +84,15 @@ export class Broadcast extends EventTarget {
   get picture() {
     this.frame ??= new StreamPicture()
     return this.frame
+  }
+  get service() { return this.address === undefined ? 'Twitch' : 'Your server' }
+  /** A key belongs to one service. Never carry it to the next. */
+  setAddress(address: string | undefined) {
+    if (this.active || address === this.address) return
+    this.address = address
+    this.key = ''
+    this.message = ''
+    this.changed()
   }
   get active() { return this.state !== 'idle' }
   /** Viewers are watching the scene itself, so menus should not freeze it. */
@@ -124,12 +142,14 @@ export class Broadcast extends EventTarget {
     this.changed()
   }
 
-  /** Takes a Twitch stream key, or uses the one from earlier in this visit. */
+  /** Takes a stream key, or uses the one from earlier in this visit. */
   async start(pasted: string) {
     if (this.active) return
     const key = pasted.trim() || this.key
-    if (!/^live_[\x21-\x7e]+$/.test(key)) {
-      this.message = 'Paste your Twitch stream key first. It starts with live_.'
+    const url = this.address === undefined ? twitchIngest : streamAddress(this.address)
+    if (!url || !(this.address === undefined ? /^live_[\x21-\x7e]+$/ : /^[\x21-\x7e]*$/).test(key)) {
+      this.message = !url ? 'Enter an address that starts with https://, or http://localhost for this computer.'
+        : this.address === undefined ? 'Paste your Twitch stream key first. It starts with live_.' : 'This key has characters that cannot be sent.'
       return this.changed()
     }
     // The field is already empty. Only a refusal makes anyone paste again.
@@ -159,22 +179,22 @@ export class Broadcast extends EventTarget {
     document.addEventListener('visibilitychange', this.follow)
     this.follow()
     this.refresh()
-    await this.keepUp(key, video, run)
+    await this.keepUp(url, key, video, run)
   }
 
   stop() {
     if (this.run) this.finish(this.run, '')
   }
 
-  private async keepUp(key: string, video: MediaStreamTrack, run: AbortController) {
+  private async keepUp(url: string, key: string, video: MediaStreamTrack, run: AbortController) {
     const { signal } = run, { bitrate, fps } = streamSizes[this.size]
     let misses = 0, reached = false
     while (!signal.aborted) {
-      let trouble = 'The connection to Twitch dropped.', up = 0
+      let trouble = `The connection to ${this.address === undefined ? 'Twitch' : 'your server'} dropped.`, up = 0
       try {
         this.syncSound()
         const audio = this.tap?.track ?? this.silence!
-        const uplink = await publish({ url: this.ingest, key, video, audio, bitrate, fps, signal })
+        const uplink = await publish({ url, service: this.service, key, video, audio, bitrate, fps, signal })
         if (signal.aborted) {
           uplink.peer.close()
           return
@@ -194,7 +214,7 @@ export class Broadcast extends EventTarget {
       } catch (error) {
         if (signal.aborted) return
         if (error instanceof Error) trouble = error.message
-        // A key that has already worked may be refused while Twitch is still
+        // A key that has already worked may be refused while the service is still
         // closing the last connection.
         if (!reached && error instanceof IngestRefusal) this.key = ''
         if (!reached || error instanceof IngestRefusal && misses > 2) return this.finish(run, trouble)

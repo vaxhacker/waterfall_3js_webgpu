@@ -8,6 +8,7 @@ const { outputFiles } = await build({
       export { tuneAnswer } from './src/ui/whip'
       export { fitPicture } from './src/ui/stream-picture'
       export { clock } from './src/ui/on-air-clock'
+      export { streamAddress } from './src/ui/broadcast'
       export { findApps } from './src/ui/app-directory'
     `,
     resolveDir: process.cwd(),
@@ -43,6 +44,13 @@ test('the frame is filled by a similar shape and keeps a very different one whol
   }
   // The UI must reach viewers uncut, whatever the shape of the window.
   assert.deepEqual(m.fitPicture({ width: 2000, height: 1000 }, frame, true).from, [0, 0, 2000, 1000])
+})
+
+test('a server is reached securely, or on this computer', () => {
+  assert.equal(m.streamAddress(' https://example.com/whip '), 'https://example.com/whip')
+  for (const host of ['localhost', '127.0.0.1', '[::1]']) assert.ok(m.streamAddress(`http://${host}:8889/live/whip`), host)
+  for (const wrong of ['', 'live_key', 'http://example.com/whip', 'http://localhost.example.com/', 'rtmp://localhost/app', 'javascript:alert(1)'])
+    assert.equal(m.streamAddress(wrong), undefined, wrong)
 })
 
 test('the clock reads minutes, then hours', () => {

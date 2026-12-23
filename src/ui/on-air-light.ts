@@ -26,9 +26,9 @@ export class OnAirLight extends LitElement {
       this.seen = reading
       if (reading?.kbps) this.beat = 3 - (this.beat || 2)
     }
-    const news = live ? `Live on Twitch for ${clock(broadcast.since)}${reading ? ` · ${(reading.kbps / 1000).toFixed(1)} Mb/s` : ''}`
-      : state === 'retrying' ? 'Reconnecting to Twitch' : 'Connecting to Twitch'
-    return html`<button aria-label="Twitch stream" title=${`${news} · Open ON AIR`} @click=${() => emit(this, 'open-stream', undefined)}>
+    const news = live ? `Live for ${clock(broadcast.since)}${reading ? ` · ${(reading.kbps / 1000).toFixed(1)} Mb/s` : ''}`
+      : state === 'retrying' ? 'Reconnecting' : 'Connecting'
+    return html`<button aria-label="Live stream" title=${`${news} · Open ON AIR`} @click=${() => emit(this, 'open-stream', undefined)}>
       <i data-state=${live ? 'on' : 'wait'} data-beat=${live ? this.beat : 0}></i></button>`
   }
 }

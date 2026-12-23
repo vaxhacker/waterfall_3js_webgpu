@@ -2,7 +2,7 @@
  * stream key as a bearer token. Twitch does not advertise it. */
 export const twitchIngest = 'https://g.webrtc.live-video.net:4443/v2/offer'
 
-/** Twitch said no to this key. Trying it again will not help. */
+/** The service said no to this key. Trying it again will not help. */
 export class IngestRefusal extends Error {}
 
 export interface Uplink {
@@ -13,6 +13,8 @@ export interface Uplink {
 
 export interface UplinkRequest {
   url: string
+  /** Who receives the stream, as messages name it. */
+  service: string
   key: string
   video: MediaStreamTrack
   audio: MediaStreamTrack
@@ -39,7 +41,7 @@ export function tuneAnswer(sdp: string, bitrate: number) {
 function pictureCodecs() {
   const all = RTCRtpSender.getCapabilities('video')?.codecs ?? []
   const h264 = all.filter(codec => codec.mimeType === 'video/H264' && !/packetization-mode=0/.test(codec.sdpFmtpLine ?? ''))
-  if (!h264.length) throw new Error('This browser cannot encode H.264, which Twitch needs. Try Chrome or Edge.')
+  if (!h264.length) throw new Error('This browser cannot encode H.264, which the stream needs. Try Chrome or Edge.')
   const baseline = (codec: { sdpFmtpLine?: string }) => +/profile-level-id=42/i.test(codec.sdpFmtpLine ?? '')
   return [...h264.sort((a, b) => baseline(b) - baseline(a)), ...all.filter(codec => codec.mimeType === 'video/rtx')]
 }
@@ -60,7 +62,7 @@ function gathered(peer: RTCPeerConnection) {
 }
 
 /** Resolves when the peer connects. Rejects if it fails, stalls or is stopped. */
-function connected(peer: RTCPeerConnection, signal: AbortSignal) {
+function connected(peer: RTCPeerConnection, service: string, signal: AbortSignal) {
   return new Promise<void>((resolve, reject) => {
     const settle = (error?: Error) => {
       clearTimeout(limit)
@@ -73,9 +75,9 @@ function connected(peer: RTCPeerConnection, signal: AbortSignal) {
     const check = () => {
       if (peer.connectionState === 'connected') settle()
       else if (peer.connectionState === 'failed' || peer.connectionState === 'closed')
-        settle(new Error('Twitch answered, but the video connection failed. A firewall or VPN may be blocking it.'))
+        settle(new Error(`${service} answered, but the video connection failed. A firewall or VPN may be blocking it.`))
     }
-    const limit = setTimeout(() => settle(new Error('Twitch answered, but the video connection timed out. A firewall or VPN may be blocking it.')), 15_000)
+    const limit = setTimeout(() => settle(new Error(`${service} answered, but the video connection timed out. A firewall or VPN may be blocking it.`)), 15_000)
     peer.addEventListener('connectionstatechange', check)
     signal.addEventListener('abort', stop)
     if (signal.aborted) stop()
@@ -84,7 +86,7 @@ function connected(peer: RTCPeerConnection, signal: AbortSignal) {
 }
 
 /** Publish two tracks over WHIP and wait until they are flowing. */
-export async function publish({ url, key, video, audio, bitrate, fps, signal }: UplinkRequest): Promise<Uplink> {
+export async function publish({ url, service, key, video, audio, bitrate, fps, signal }: UplinkRequest): Promise<Uplink> {
   const codecs = pictureCodecs()
   const peer = new RTCPeerConnection({ bundlePolicy: 'max-bundle' })
   try {
@@ -100,24 +102,24 @@ export async function publish({ url, key, video, audio, bitrate, fps, signal }: 
     try {
       response = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/sdp', Authorization: `Bearer ${key}` },
+        headers: { 'Content-Type': 'application/sdp', ...(key ? { Authorization: `Bearer ${key}` } : {}) },
         body: peer.localDescription!.sdp,
         signal: AbortSignal.any([signal, AbortSignal.timeout(12_000)]),
         credentials: 'omit',
         referrerPolicy: 'no-referrer',
       })
     } catch {
-      throw new Error('Twitch could not be reached. Check your connection.')
+      throw new Error(`${service} could not be reached. Check the connection.`)
     }
     if (response.status === 401 || response.status === 403)
-      throw new IngestRefusal('Twitch refused this stream key. Copy it again from your Twitch dashboard.')
-    if (!response.ok) throw new Error(`Twitch could not start the stream (error ${response.status}).`)
+      throw new IngestRefusal(`${service} refused this stream key. Copy it again.`)
+    if (!response.ok) throw new Error(`${service} could not start the stream (error ${response.status}).`)
     await peer.setRemoteDescription({ type: 'answer', sdp: tuneAnswer(await response.text(), bitrate) })
-    // Twitch viewers keep one picture size. Give up frames before pixels.
+    // Viewers keep one picture size. Give up frames before pixels.
     const settings = picture.sender.getParameters()
     settings.degradationPreference = 'maintain-resolution'
     await picture.sender.setParameters(settings).catch(() => {})
-    await connected(peer, signal)
+    await connected(peer, service, signal)
     return { peer, video: picture.sender, audio: sound.sender }
   } catch (error) {
     peer.close()
