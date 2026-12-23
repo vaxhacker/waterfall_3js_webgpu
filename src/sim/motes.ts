@@ -498,20 +498,29 @@ export const moteRecipes = [
 ]
 
 type State = Pick<Simulation, 'quench'>
-function sinceDousing(sim: State) {
+/** Seconds since the fire went out, or −1 while it burns. */
+export function sinceDousing(sim: State) {
   return sim.quench.out ? (sim.quench.steam > 0 ? sim.quench.age : 60) : -1
 }
 
-// The high bits select the particle family. Independent ranges keep every
-// position stable when another slider or oscillator changes the population.
-export function moteBatches(s: Settings, sim?: State) {
-  // An arriving scene can precompile the shader before the first tick.
-  const hot = s.fire && (!sim || sinceDousing(sim) < 1.35 * s.emberLife)
-  const chutes = (s.cityBasin > 0 || s.citySluice > 0) && s.outfallCount > 0 && s.outfallFlow > 0
+/** What each dependent layer needs before it can release anything. DRYFT
+ * names these conditions beside the layer they silence. */
+export function moteSources(s: Settings, sim?: State) {
   const works = worksRunning(s) ? worksFrame(s) : undefined
-  const impact = works?.active ? works.arrival > 1e-6 : s.flow > 0
-  const mist = (impact || chutes) && s.freeze < 100 && s.mistOpacity > 0
-  const counts = [
+  return {
+    // An arriving scene can precompile the shader before the first tick.
+    hot: s.fire && (!sim || sinceDousing(sim) < 1.35 * s.emberLife),
+    chutes: (s.cityBasin > 0 || s.citySluice > 0) && s.outfallCount > 0 && s.outfallFlow > 0,
+    impact: works?.active ? works.arrival > 1e-6 : s.flow > 0,
+    frozen: s.freeze >= 100,
+  }
+}
+
+/** Instances submitted for each particle family, in shader order. */
+export function moteCounts(s: Settings, sim?: State) {
+  const { hot, chutes, impact, frozen } = moteSources(s, sim)
+  const mist = (impact || chutes) && !frozen && s.mistOpacity > 0
+  return [
     s.fogOpacity > 0 ? s.groundFog : 0,
     mist ? s.impactMist : 0,
     s.ash,
@@ -522,11 +531,13 @@ export function moteBatches(s: Settings, sim?: State) {
     s.glitter,
     s.fogJetOpacity > 0 ? s.fogClouds : 0,
     sluice(s) ? s.cityExhaust : 0,
-  ]
-  return counts.flatMap((value, i) => {
-    const count = Math.round(value)
-    return count > 0 ? [{ first: i * 4096, count }] : []
-  })
+  ].map(Math.round)
+}
+
+// The high bits select the particle family. Independent ranges keep every
+// position stable when another slider or oscillator changes the population.
+export function moteBatches(s: Settings, sim?: State) {
+  return moteCounts(s, sim).flatMap((count, i) => (count > 0 ? [{ first: i * 4096, count }] : []))
 }
 
 export function moteUniforms(s: Settings, sim: State) {
