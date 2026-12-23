@@ -156,7 +156,9 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
 
   // Six reading heads in one stereo line. Their cycles are spread evenly
   // round the circle, so the sum never leans to one side or one pitch.
-  const size = 4096, mask = size - 1
+  // The last head reaches back 22 ms, which is more than 4096 samples on a
+  // device at 192 kHz.
+  const size = Math.max(4096, 2 ** Math.ceil(Math.log2(rate * 0.024))), mask = size - 1
   const lineL = new Float32Array(size), lineR = new Float32Array(size)
   const heads = [8.3, 12.1, 16.7, 10.4, 14.6, 19.3].map((ms, i) => ({ ms, phase: i / 6, delay: ms * rate / 1000 }))
   let write = 0, slow = 0, shimmer = 0, clock = 0
