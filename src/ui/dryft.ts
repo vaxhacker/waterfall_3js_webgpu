@@ -136,8 +136,8 @@ export class DryftStudio extends SettingsPanel {
 
   /** Embers and their ash rise from the campfire. Asking for them lights it. */
   private readonly light = (event: CustomEvent<Partial<Settings>>) => {
-    const { cinders, fireAsh } = event.detail
-    if (this.settings.fire || !(cinders || fireAsh)) return
+    const { cinders = 0, fireAsh = 0 } = event.detail, s = this.settings
+    if (s.fire || 'fire' in event.detail || !(cinders > s.cinders || fireAsh > s.fireAsh)) return
     event.stopPropagation()
     emit(this, 'tune', { ...event.detail, fire: true })
   }

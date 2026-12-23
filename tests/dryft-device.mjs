@@ -32,12 +32,11 @@ export async function checkDryft(page) {
   }
   const centre = async target => { const box = await target.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 } }
   await page.evaluate(() => {
-    const { defaults, applyPatch, updateWindowStyle, Simulation, CameraRig } = window.model
-    const el = document.createElement('dryft-studio'), sim = new Simulation(), rig = new CameraRig()
+    const { defaults, applyPatch, updateWindowStyle, Simulation } = window.model
+    const el = document.createElement('dryft-studio'), sim = new Simulation()
     Object.assign(el, {
-      id: 'dryft-test', sim, pins: [], events: [], log: { attached: 0, released: 0 }, camera: rig.camera,
+      id: 'dryft-test', sim, pins: [], events: [],
       readTime: () => sim.time, readQuench: () => sim.quench, readTransit: () => sim.transit,
-      watchVideo: (_, view) => { el.log.attached++; el.sceneView = view; return () => { el.log.released++ } },
     })
     el.style.cssText = 'position: fixed; top: 0; left: 0; width: 1100px; z-index: 9999; --dryft-room: 720px'
     el.set = patch => {
@@ -45,15 +44,6 @@ export async function checkDryft(page) {
       updateWindowStyle(el.style, el.settings)
     }
     el.run = seconds => { for (let t = 0; t < seconds; t += .1) sim.advance(.1, el.live) }
-    el.look = turn => {
-      rig.camera.aspect = 1.6
-      rig.camera.position.set(-.72 + 17 * Math.sin(turn), 5.2, 17 * Math.cos(turn))
-      rig.camera.lookAt(-.72, 2.6, 0)
-      rig.camera.updateProjectionMatrix()
-      rig.camera.updateMatrixWorld()
-      el.sceneView?.drawn()
-    }
-    el.look(0)
     for (const type of ['tune', 'map-lfo', 'route-amount', 'pin-setting', 'open-apps', 'open-section', 'open-instrument', 'hearth-action'])
       el.addEventListener(type, ({ detail }) => {
         el.events.push([type, detail])
@@ -137,18 +127,41 @@ export async function checkDryft(page) {
     const [amount] = await read('groundFog')
     assert.equal(await app.locator('.channel').first().locator('.set').innerText(), String(amount))
 
-    // Handles land where they are dropped, seen from two sides.
-    for (const turn of [0, .5]) {
-      await app.evaluate((el, turn) => el.look(turn), turn)
-      await settle()
-      for (const [id, dx, dy, keys] of [['bank', 44, 12, 'fogX,fogZ'], ['right', 24, 0, 'fogRadius'], ['plume', 0, -24, 'mistFan,mistRise'], ['spark', 14, -20, 'emberSpread,emberLift']]) {
-        await take()
-        const to = await drag(grip(id), dx, dy), at = await centre(grip(id))
-        assert.ok(Math.hypot(at.x - to.x, at.y - to.y) < 9, `${id} from ${turn}: ${JSON.stringify([at, to])}`)
-        assert.ok((await take()).every(([type, patch]) => type === 'tune' && keys.includes(Object.keys(patch).join())), id)
-      }
+    // The vessel holds particles of its own, not a picture of the scene.
+    const chamber = app.locator('particle-chamber canvas')
+    const lit = () => chamber.evaluate(c => c.getContext('2d').getImageData(0, 0, c.width, c.height).data.reduce((n, v, i) => n + (i % 4 === 3 && v > 30 ? 1 : 0), 0))
+    assert.ok(await lit() > 500)
+    const amounts = await app.evaluate(el => Object.fromEntries(window.model.moteLayers.map(({ amount }) => [amount, el.settings[amount]])))
+    await set(Object.fromEntries(Object.keys(amounts).map(key => [key, 0])))
+    await page.waitForTimeout(300)
+    assert.equal(await lit(), 0, 'closed tubes leave the vessel empty')
+    await set(amounts)
+    await settle()
+    // Handles land where they are dropped.
+    for (const [id, dx, dy, keys] of [['bank', 44, 2, 'fogX,fogZ'], ['right', 24, 0, 'fogRadius'], ['plume', 0, -14, 'mistFan,mistRise'], ['spark', 14, -12, 'emberSpread,emberLift']]) {
+      await take()
+      const to = await drag(grip(id), dx, dy), at = await centre(grip(id))
+      assert.ok(Math.hypot(at.x - to.x, at.y - to.y) < 9, `${id}: ${JSON.stringify([at, to])}`)
+      assert.ok((await take()).every(([type, patch]) => type === 'tune' && keys.includes(Object.keys(patch).join())), id)
     }
-    await app.evaluate(el => el.look(0))
+    // A longer life moves no handle. Handles move for their own settings.
+    const spots = async () => [await centre(grip('plume')), await centre(grip('spark'))]
+    const [lives, rest] = [await read('mistLife', 'emberLife'), await spots()]
+    await set({ mistLife: 6, emberLife: 6 })
+    await settle()
+    assert.deepEqual(await spots(), rest, 'a lifetime moved a handle')
+    await set({ mistLife: lives[0], emberLife: lives[1] })
+    // Asking for more embers lights the campfire they rise from.
+    await set({ fire: false })
+    await take()
+    await slider('Embers amount').press('ArrowUp')
+    assert.deepEqual(await read('fire'), [true])
+    await set({ fire: false })
+    await slider('Embers amount').press('ArrowDown')
+    assert.deepEqual(await read('fire'), [false], 'asking for fewer lights nothing')
+    await set({ fire: true, cinders: 200 })
+    await take()
+    await settle()
     // Escape during a drag puts the start back.
     const held = await read('fogX', 'fogZ'), at = await centre(grip('bank'))
     await page.mouse.move(at.x, at.y)
@@ -242,7 +255,7 @@ export async function checkDryft(page) {
 
     // Modulation moves the light and the handle. The collar stays authored.
     const before = await centre(grip('bank'))
-    await app.evaluate(el => { el.live = { ...el.settings, groundFog: 20, fogX: -6 }; el.sceneView.drawn() })
+    await app.evaluate(el => { el.live = { ...el.settings, groundFog: 20, fogX: -6 } })
     await settle()
     assert.equal(await live('fog'), 20)
     assert.equal(await tube('fog').getByRole('slider').getAttribute('aria-valuenow'), String(amount))
@@ -304,12 +317,11 @@ export async function checkDryft(page) {
       }
     }
 
-    // One feed while it is open, none after. The menu's preview is inert.
-    assert.deepEqual(await app.evaluate(el => [el.log.attached, el.log.released]), [1, 0])
+    // The menu's preview is inert.
     await app.evaluate(el => { el.preview = true })
     assert.ok(await app.locator('article').evaluate(el => el.inert))
-    assert.deepEqual(await app.evaluate(el => { el.remove(); return [el.log.attached, el.log.released] }), [1, 1])
-    console.log('DRYFT tubes, picture handles, console pages, mapping, sources, causes, reflow and feed passed')
+    await app.evaluate(el => el.remove())
+    console.log('DRYFT tubes, picture handles, console pages, mapping, sources, causes and reflow passed')
   } finally {
     await page.evaluate(() => document.querySelector('#dryft-test')?.remove())
     await page.setViewportSize(viewport)
