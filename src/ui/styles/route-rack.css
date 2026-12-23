@@ -1,0 +1,3 @@
+:host { display: block; min-width: 0; }
+key-rack { height: 100%; font: var(--route-font, 600 17px/20px 'Liberation Mono', Consolas, monospace); }
+p { margin: 0; }
