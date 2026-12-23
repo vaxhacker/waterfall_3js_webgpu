@@ -141,6 +141,7 @@ export function createWf2080(
       if (closed) return
       let anew = resting, turned = false
       resting = false
+      const bars = playing && barsOf(playing, current)
       for (const key of keys) {
         if (current[key] === s[key]) continue
         current[key] = s[key]
@@ -149,7 +150,8 @@ export function createWf2080(
       }
       set(bus.gain, s.audioWf2080 / 100)
       ready ??= start()
-      if (anew) refresh()
+      // Another count of bars to a chord can make this bar a different one.
+      if (anew || (playing && barsOf(playing, current) !== bars)) refresh()
       else if (turned && playing) send({ frame: wfFrame(playing, current) })
     },
     pulse(s: Wf2080Settings, step, when) {

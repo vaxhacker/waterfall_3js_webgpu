@@ -124,7 +124,6 @@ section {
 }
 .start::before, .end::before { transform: rotate(180deg); }
 .handle:hover, .handle:focus-visible { color: #fff7d3; }
-.handle:focus-visible { outline: 2px solid #fff; outline-offset: -2px; z-index: 1; }
 .key {
   display: flex;
   justify-content: space-between;

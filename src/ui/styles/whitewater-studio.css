@@ -63,7 +63,9 @@ em {
   position: absolute;
   filter: drop-shadow(0 3px 1px #000739b3);
 }
-.flag:focus-within { outline: 3px solid #ffdc53; outline-offset: 2px; }
+@media (forced-colors: active) {
+  .flag:focus-within { outline: 3px solid #ffdc53; outline-offset: 2px; }
+}
 .flag::before {
   content: '';
   position: absolute;

@@ -100,6 +100,9 @@ export async function checkPanFord(page) {
     await glass.getByRole('button', { name: 'Turn off' }).click()
     await glass.getByRole('button', { name: 'Turn on' }).click()
     assert.equal(await read('audioPanFord'), 30)
+    await put({ audioPanFord: 0 })
+    await glass.getByRole('button', { name: 'Turn on' }).click()
+    assert.equal(await read('audioPanFord'), 80)
     // A scene that already has the bass keeps its volume, and joins a strip on Solo.
     await host.evaluate(el => { el.running = false })
     await put({ audioPanFord: 40 })

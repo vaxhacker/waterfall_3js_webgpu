@@ -134,7 +134,6 @@ flow-slider::part(wheel)::after {
   background: #55ffe0;
   box-shadow: 0 0 6px #55ffe0, 0 0 0 1px #000;
 }
-button:focus-visible { outline: 2px solid #ff8e5a; outline-offset: 1px; }
 
 @container (width <= 560px) {
   .slab { height: clamp(430px, 100cqh, 800px); }

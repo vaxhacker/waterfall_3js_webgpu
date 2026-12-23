@@ -23,13 +23,7 @@ button {
   cursor: text;
   white-space: nowrap;
 }
-button:hover,
-button:focus-visible {
-  border-color: color-mix(in srgb, var(--aqua) 55%, transparent);
-}
-:focus-visible {
-  outline-color: var(--value-focus, var(--aqua));
-}
+button:hover { border-color: color-mix(in srgb, var(--aqua) 55%, transparent); }
 input {
   box-sizing:border-box;
   width: var(--input-width, 10ch);

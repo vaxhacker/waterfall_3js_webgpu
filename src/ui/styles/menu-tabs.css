@@ -19,7 +19,6 @@ button[aria-selected=true], .option {
   box-shadow: inset 2px 2px var(--menu-lit, #e6e3ee), inset -2px -2px var(--menu-low, #5b566b), 0 0 0 1px var(--menu-low, #5b566b);
 }
 u { text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
-:is(button, select):focus-visible { outline: 1px dashed currentColor; outline-offset: -4px; }
 .option { position: relative; display: inline-flex; align-items: center; height: 25px; margin: 5px 8px; }
 select {
   appearance: none;

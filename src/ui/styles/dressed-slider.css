@@ -56,7 +56,6 @@
   color: var(--key-ink) !important;
   background: var(--key) !important;
 }
-:host([dressed]) > .row > .map:focus-visible { outline-color: var(--print); }
 :host([dressed]) > .row > :is(.map.active, .map[aria-expanded='true']),
 :host([dressed]) ::slotted(.pin[aria-expanded='true']) {
   color: var(--lit) !important;
@@ -114,10 +113,8 @@
   cursor: ns-resize;
   touch-action: none;
 }
-:host([dressed='knob']) control-face:has(> input:focus-visible) {
-  outline: 2px solid var(--print);
-  outline-offset: 0;
-  border-radius: 50%;
+@media (forced-colors: active) {
+  :host([dressed='knob']) control-face:has(> input:focus-visible) { outline: 2px solid var(--print); outline-offset: 0; }
 }
 :host([dressed='knob']) > .row > .map { grid-area: map; }
 :host([dressed='knob']) ::slotted(.pin) { grid-area: edit; }

@@ -39,10 +39,6 @@ span {
 }
 .grip:active { cursor: grabbing; }
 .grip:is(:hover, :focus-visible, :active) { z-index: 1; }
-.grip:focus-visible {
-  outline: 2px solid #ffde55;
-  outline-offset: 3px;
-}
 i {
   position: absolute;
   inset: 6px;
@@ -59,9 +55,7 @@ i::before {
   background: linear-gradient(#ffbd7a, #ff713f 12%, #ff5829 50%, #ff4514 51%, #e43002);
   box-shadow: inset 0 1px 1px #ffe2ae, inset 0 -2px #b62b00;
 }
-.grip:is(:hover, :focus-visible, :active) i {
-  box-shadow: 0 0 0 2px #03153c, 0 0 0 4px #fff, 0 0 0 6px #ff5829, 0 2px 9px 3px #030c4d;
-}
+.grip:is(:hover, :active) i { box-shadow: 0 0 0 2px #03153c, 0 0 0 4px #fff, 0 0 0 6px #ff5829, 0 2px 9px 3px #030c4d; }
 svg {
   position: absolute;
   inset: 12px;

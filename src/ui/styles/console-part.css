@@ -31,7 +31,6 @@ button, input {
 button { cursor: pointer; text-align: start; touch-action: manipulation; }
 button:disabled { cursor: default; opacity: .45; }
 :focus { outline: none; }
-:focus-visible { outline: 1.6px solid #9ee5ff; outline-offset: 1px; border-radius: calc(5 * var(--part-u)); }
 .glyph { flex: none; display: block; overflow: visible; }
 /* A hairline of light under a control the pointer rests on. */
 .lit { position: relative; }

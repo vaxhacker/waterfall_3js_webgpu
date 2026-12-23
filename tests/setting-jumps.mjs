@@ -42,7 +42,7 @@ const visit = async (keys) => {
     jump.field = key
     await jump.updateComplete
     if (app.apps.size > 2) app.apps = new Set([...app.apps].slice(-1))
-    jump.shadowRoot.querySelector('button').click()
+    pressJump()
     const at = performance.now()
     const ring = () => document.querySelector('setting-spotlight')
     while (!ring() && !app.message && performance.now() - at < 15000) await new Promise((done) => setTimeout(done, 4))
@@ -103,6 +103,12 @@ export async function openWindows(browser, options = {}) {
     await explorer.updateComplete
     window.jump = document.createElement('setting-jump')
     explorer.shadowRoot.append(jump)
+    // A press brings Explorer to the front, as the mouse does.
+    window.pressJump = () => {
+      const button = jump.shadowRoot.querySelector('button')
+      for (const type of ['pointerdown', 'pointerup']) button.dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true }))
+      button.click()
+    }
   })
   return { page, errors }
 }
@@ -236,7 +242,7 @@ export async function checkJumpCases(browser, only) {
   const { page } = await openWindows(browser)
   wrong.push(...await page.evaluate(async () => {
     const app = document.querySelector('window-fixture')
-    const press = async (key) => { jump.field = key; await jump.updateComplete; jump.shadowRoot.querySelector('button').click() }
+    const press = async (key) => { jump.field = key; await jump.updateComplete; pressJump() }
     const wait = (ms) => new Promise((done) => setTimeout(done, ms))
     const wrong = []
     for (const [slow, id] of [['flow', 'designer'], ['audioMixFallsMute', 'mixer']]) {
@@ -272,6 +278,13 @@ export async function checkJumpCases(browser, only) {
     orrery.turnToKey = turnToKey
     if (pages !== 1) wrong.push(`the Orrery turned ${pages} pages after a later jump`)
     if (document.querySelector('setting-spotlight')?.control?.param !== 'whirlSpeed') wrong.push('the Orrery took the ring from a later jump')
+    // The same jump from another window opens the setting without a ring.
+    document.querySelector('setting-spotlight')?.remove()
+    app.foreground = 'designer'
+    app.instrumentFromSearch(new CustomEvent('open-apps', { detail: 'moon' }))
+    await wait(900)
+    if (document.querySelector('setting-spotlight')) wrong.push('a jump from outside Explorer drew a ring')
+    if (app.foreground === 'designer') wrong.push('a jump from outside Explorer went nowhere')
     return wrong
   }))
   await page.close()

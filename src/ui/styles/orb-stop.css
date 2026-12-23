@@ -12,7 +12,9 @@
 }
 .stop:active { cursor: grabbing; }
 .stop::after { content: ""; position: absolute; inset: -12px; }
-.stop:has(:focus-visible) { outline: 3px solid #1a142a; outline-offset: 4px; }
+@media (forced-colors: active) {
+  .stop:has(:focus-visible) { outline: 3px solid #1a142a; outline-offset: 4px; }
+}
 svg { position: absolute; inset: 2px; width: 16px; height: 16px; stroke: #fff; fill: none; stroke-width: 1.8; stroke-linecap: square; }
 input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
 /* The rule from the orb to its stop. */

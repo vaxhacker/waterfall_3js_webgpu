@@ -90,10 +90,8 @@ header {
   font-size: var(--ui-detail);
   color: var(--ui-muted);
 }
-.tag:is(:hover, :focus-visible) {
-  color: var(--aqua);
-  border-color: currentColor;
-}
+.tag:is(:hover, :focus-visible) { color: var(--aqua); }
+.tag:hover { border-color: currentColor; }
 .tag[aria-pressed='true'] {
   background: var(--aqua);
   color: var(--ui-on-accent);
@@ -164,9 +162,9 @@ h2 {
 .search {
   color: var(--silver-ink, #a7bcbe);
 }
-.search:focus-within,
-.filter:focus-within {
-  border-color: var(--aqua);
+@media (forced-colors: active) {
+  .search:focus-within,
+.filter:focus-within { border-color: var(--aqua); }
 }
 input,
 select {

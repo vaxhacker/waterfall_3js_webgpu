@@ -57,7 +57,6 @@ article {
 /* The name is printed on the sleeve. Screen readers get it here. */
 h1 { position: absolute; left: var(--spine); top: 0; width: var(--side); height: var(--cell); margin: 0; opacity: 0; pointer-events: none; }
 button { border-radius: 0; font: inherit; transition: none; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 maker-mark {
   position: absolute;
@@ -98,7 +97,9 @@ maker-mark {
 .rail { position: absolute; left: 0; top: var(--rail); width: 100%; height: var(--long); pointer-events: none; }
 .rail::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; border-left: 2px dotted #a997de; }
 .rail i { position: absolute; left: 4px; width: 14px; height: 14px; margin-top: -7px; background: var(--pink); box-shadow: 0 0 0 2px #fff; }
-.spine:has(.anchor:focus-within) .rail i { outline: 2px solid var(--lemon); outline-offset: 4px; }
+@media (forced-colors: active) {
+  .spine:has(.anchor:focus-within) .rail i { outline: 2px solid var(--lemon); outline-offset: 4px; }
+}
 .anchor[data-mapped] ~ .rail i { background: #fff; box-shadow: 0 0 0 2px #fff, inset 0 0 0 4px var(--pink); }
 .rail button {
   position: absolute;
@@ -114,7 +115,6 @@ maker-mark {
   pointer-events: auto;
 }
 .rail button:is(:hover, [aria-pressed='true']) { color: var(--lemon); background: none; }
-.rail button:focus-visible { outline-color: var(--lemon); outline-offset: -4px; }
 
 /* An empty sleeve, and the way to fill it. */
 .empty { position: absolute; left: var(--spine); top: 0; width: var(--side); height: var(--side); display: grid; place-content: center; justify-items: center; gap: 12px; pointer-events: none; }
@@ -133,7 +133,6 @@ nav b { font-weight: 400; }
 nav button[aria-current]:enabled { color: var(--lemon); background: var(--ink); font-weight: 700; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
 nav [aria-current] b { font-weight: 700; }
 nav [aria-current] i { border-color: #f1ff8399; }
-nav button:focus-visible { outline-offset: -2px; outline-color: var(--pink); }
 
 /* A setting: its name, a dotted rule with a square stop, and its value. */
 section { position: absolute; left: calc(var(--spine) + 242px); right: 20px; top: calc(var(--side) + 11px); display: grid; }
@@ -159,7 +158,9 @@ section .count::part(track) { grid-row: 1; grid-column: 2; margin: 0; opacity: 0
 .sw button:enabled:hover { background: #fcffe0; }
 .sw button + button:enabled:hover { background: #453765; }
 .sw button:disabled::before, .sw button:disabled::after { opacity: .4; }
-.count:focus-within .sw { outline: 2px solid var(--pink); outline-offset: 3px; }
+@media (forced-colors: active) {
+  .count:focus-within .sw { outline: 2px solid var(--pink); outline-offset: 3px; }
+}
 .count:not(:focus-within) .sw { outline: none; }
 
 /* One quiet line: presets on the left, the last setting touched on the right. */

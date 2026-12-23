@@ -31,7 +31,9 @@ input {
   touch-action: none;
 }
 :host([upright]) input { cursor: ns-resize; }
-:host(:focus-within) .drum:has(+ input:focus-visible) { box-shadow: 0 0 0 2px #17151d, 0 0 0 4px var(--wheel-focus, #ffe95c); }
+@media (forced-colors: active) {
+  :host(:focus-within) .drum:has(+ input:focus-visible) { box-shadow: 0 0 0 2px #17151d, 0 0 0 4px var(--wheel-focus, #ffe95c); }
+}
 @media (forced-colors: active) {
   .drum:has(+ input:focus-visible) { outline: 2px solid Highlight; outline-offset: 2px; }
 }

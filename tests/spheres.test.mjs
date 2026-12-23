@@ -88,7 +88,7 @@ test('the frame rests while the orbs drift, and eases to a new group without ove
   assert.equal(m.nudge(to, s, { ...s, orbAnchor: 1, orbX: 2 }, at), to)
 })
 
-test('a dragged group stays where it was put, and comes back only from off the sleeve', () => {
+test('a dragged group stays where it was put, and stops at the edge of the sleeve', () => {
   for (const [width, height] of sizes) {
     const at = m.sleeve(width, height), s = { ...m.defaults, orbCount: 3, orbSpread: .1, orbRadius: .5 }, middle = m.frameOf(s, at)
     const after = (now, frame = middle, was = s) => { const held = m.nudge(frame, was, now, at); return [held, m.frameOf(now, at, 0, 0, held.aside)] }
@@ -99,7 +99,11 @@ test('a dragged group stays where it was put, and comes back only from off the s
     assert.deepEqual(after({ ...near, orbMirror: .3 }, put, near)[1].aside, put.aside)
     const scene = { ...near, orbMirror: .3, orbPulse: .2, orbX: 1 }
     assert.deepEqual(after(scene, put, near)[1], m.frameOf(scene, at))
-    assert.deepEqual(m.frameOf(s, at, 0, 0, { x: at.side / 2, y: 0 }), middle)
+    // Pulled past an edge, it touches that edge and keeps its other place.
+    const far = m.frameOf(s, at, 0, 0, { x: 9 * at.side, y: -5 }), further = m.frameOf(s, at, 0, 0, { x: 99 * at.side, y: -5 })
+    assert.deepEqual(far, further)
+    assert.ok(far.x > put.x && far.aside.y === -5, `${width}`)
+    assert.ok(m.frameOf(s, at, 0, 0, { x: -9 * at.side, y: 0 }).x < middle.x)
   }
 })
 

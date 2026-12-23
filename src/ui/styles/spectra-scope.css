@@ -326,7 +326,6 @@ dd b {
   option .plot-key { height: 24px; }
   option:checked { background: #214537; }
   option:hover { background: #305645; }
-  option:focus-visible { outline: 1px solid var(--brass); outline-offset: -2px; }
   option::checkmark { color: var(--brass); }
 }
 @container (width < 720px) {

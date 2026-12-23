@@ -91,9 +91,8 @@
   opacity: 0;
   cursor: ns-resize;
 }
-.rotor:has(:focus-visible) {
-  outline: 2px solid currentColor;
-  outline-offset: 3px;
+@media (forced-colors: active) {
+  .rotor:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: 3px; }
 }
 @media (forced-colors: active) {
   .rotor input { opacity: 1; appearance: auto; }

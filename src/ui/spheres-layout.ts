@@ -87,8 +87,8 @@ const brisk = .03
 
 /** Fit the group to the sleeve, with every orb in full. The frame follows the
  * settings and a slow orbit. Drift, pulse and wobble move the orbs inside it,
- * so the picture holds still around them. A group put aside stays there until
- * it would leave the sleeve. Then it comes back to the middle. */
+ * so the picture holds still around them. A group put aside stays there, and
+ * stops at the edges of the sleeve. */
 export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Point = middling): Frame {
   const { spine, side, width, phone } = at, inset = phone ? 10 : 16
   const area = { left: spine + inset, right: width - inset, top: side * .14, bottom: side * .95 }
@@ -117,8 +117,12 @@ export function frameOf(s: Settings, at: Sleeve, time = 0, travel = 0, put: Poin
   const t = Math.min(1, Math.max(0, (room(all) / room(orbs) - .6) / .2))
   const box: Bounds = { left: mix(orbs.left, all.left, t), right: mix(orbs.right, all.right, t), top: mix(orbs.top, all.top, t), bottom: mix(orbs.bottom, all.bottom, t) }
   const largest = 196 * side / 480 * (s.orbRadius / 3.6) ** .33 / s.orbRadius, scale = Math.min(largest, room(box))
-  const x = middle.x + put.x, y = middle.y + put.y, wide = scale * (box.right - box.left) / 2, high = scale * (box.bottom - box.top) / 2
-  const aside = x - wide >= spine && x + wide <= width && y - high >= 0 && y + high <= side ? put : middling
+  const wide = scale * (box.right - box.left) / 2, high = scale * (box.bottom - box.top) / 2
+  const within = (by: number, low: number, high: number) => Math.max(Math.min(0, low), Math.min(Math.max(0, high), by))
+  const aside = {
+    x: within(put.x, spine + wide - middle.x, width - wide - middle.x),
+    y: within(put.y, high - middle.y, side - high - middle.y),
+  }
   return { x: middle.x + aside.x - scale * (box.left + box.right) / 2, y: middle.y + aside.y - scale * (box.top + box.bottom) / 2, scale, aside }
 }
 const places: readonly string[] = ['orbX', 'orbY', 'orbAcross', 'orbClear']

@@ -129,10 +129,8 @@ h3::after { transform: scaleX(-1); }
   min-width: 0;
   border-radius: 5px;
 }
-.control:focus-within, .control:not([data-idle]):hover {
-  background: #87ece712;
-  box-shadow: inset 0 0 0 1px #b4fff829;
-}
+.control:focus-within, .control:not([data-idle]):hover { background: #87ece712; }
+.control:not([data-idle]):hover { box-shadow: inset 0 0 0 1px #b4fff829; }
 .control[data-grip] {
   background: linear-gradient(#efb57b20,#ab714510);
   box-shadow: inset 0 0 0 1px #f8c99859;
@@ -142,9 +140,7 @@ h3::after { transform: scaleX(-1); }
 .control:not([data-idle]) flow-slider::part(knob) {
   box-shadow: 0 0 0 1px #b6e0fd29, 0 2px 0 2px #02101771, 0 3px 6px 1px #030b1691;
 }
-.control:is(:hover, :focus-within, [data-grip]) flow-slider::part(knob) {
-  box-shadow: 0 0 0 1px var(--ring, var(--aqua)), 0 0 11px #48c6e03b;
-}
+.control:is(:hover, [data-grip]) flow-slider::part(knob) { box-shadow: 0 0 0 1px var(--ring, var(--aqua)), 0 0 11px #48c6e03b; }
 .control:is(:hover, :focus-within) flow-slider::part(knob)::after {
   content: "";
   position: absolute;

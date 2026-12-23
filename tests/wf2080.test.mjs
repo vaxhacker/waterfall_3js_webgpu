@@ -176,6 +176,31 @@ test('a dial that moves leaves the chords and their timing alone', async () => {
   assert.deepEqual(await take(true), still)
 })
 
+test('the chord that sounds is the one the Chord page marks, whatever Length does', async () => {
+  const c = context(), deck = c.deck(), step = 15 / 96, sound = m.wfSounds[1]
+  let s = { ...base, audioWf2080Sound: 1 }, heard = ''
+  deck.update(s)
+  await deck.ready
+  c.play(0.1)
+  const { kernel } = [...c.live][0].decks[0], { chord, update } = kernel
+  kernel.chord = notes => { heard = notes.join(); chord(notes) }
+  kernel.update = (frame, notes) => { if (notes) heard = notes.join(); update(frame, notes) }
+  let wrong = 0
+  const length = 768 / rate
+  for (let next = 0, now = 0.1; now < 40; now += length) {
+    for (; next * step < now + 0.22; next++) deck.pulse(s, next, next * step, step)
+    // Eight times as long just before bar 8, whose chord is already on its
+    // way, and half as long from the middle of bar 12.
+    const audioWf2080Hold = now < 19.9 ? 1 : now < 31 ? 8 : 0.5
+    s = { ...s, audioWf2080Hold }
+    deck.update(s)
+    c.play(length)
+    if (heard && heard !== m.wfSteps(sound, s, deck.read().bar).join()) wrong += length
+  }
+  // Chords are written up to 0.22 s ahead, so the mark leads each of the few changes.
+  assert.ok(wrong < 1.7, `the wrong chord for ${wrong.toFixed(1)} s of 40`)
+})
+
 test('Root bends the notes that sound and never piles them up', async () => {
   const strings = async (seconds, root) => {
     const c = context(), deck = c.deck()

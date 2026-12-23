@@ -90,7 +90,6 @@
   outline-offset:2px;
   pointer-events:none;
 }
-.line:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
 .print {
   position:relative;
   padding-left:calc(var(--initial) + 1px);

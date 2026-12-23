@@ -89,7 +89,7 @@ export class IcicleStudio extends SettingsPanel {
     const middle = (part.from + part.to) / 2, reach = Math.abs(part.to - part.from)
     return this.spot(key, part.kind, part.kind === 'lever' ? { x: part.x, y: middle, reach, ...text } : { x: middle, y: part.y, reach, ...text })
   }
-  /** The painted grip under the keyboard. The knobs carry their own ring. */
+  /** The painted grip under the keyboard, for high contrast mode only. */
   private ring(key: Parameter) {
     const { layout, settings: s } = this, { rail, glass, falls } = layout, part = layout.parts[key as PanelKey]
     const along = (from: number, to: number) => from + (to - from) * fraction(key, s[key])

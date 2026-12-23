@@ -22,7 +22,7 @@ const bundle = async () => (await build({
       import {settingLocations} from './src/ui/setting-locations'
       import {legacyColorKey} from './src/sim/material-edits'
       import {revealSetting} from './src/ui/reveal'
-      import {spotlight} from './src/ui/setting-spotlight'
+      import {ringJump,spotlight} from './src/ui/setting-spotlight'
       import {settingPlace} from './src/ui/setting-place'
       import {settingLabel} from './src/ui/catalog'
       import {Simulation} from './src/sim/dynamics'
@@ -32,7 +32,7 @@ const bundle = async () => (await build({
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
       window.model={SettingTree,simulationPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
-      Object.assign(window,{spotlight});model.settingPlace=settingPlace
+      Object.assign(window,{ringJump,spotlight});model.settingPlace=settingPlace
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -377,6 +377,9 @@ async function jumpAlone(page) {
     window.sizes = () => [document.documentElement.scrollHeight, document.documentElement.scrollWidth].join()
     window.was = sizes()
   })
+  await show()
+  assert.equal(await at(), null, 'only a jump from Explorer draws a ring')
+  await page.evaluate(() => ringJump(true))
   await show()
   assert.deepEqual(await at(), [7, 7, 7, 7])
   assert.deepEqual(await page.evaluate(() => [sizes() === was, document.activeElement.localName, document.elementFromPoint(120, 196).id]), [true, 'input', 'it'], 'no layout, focus or pointer is taken')

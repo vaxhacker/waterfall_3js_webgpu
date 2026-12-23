@@ -132,7 +132,9 @@ input {
 input::-webkit-slider-thumb { appearance: none; width: 100%; height: var(--thumb); background: transparent; }
 input::-moz-range-thumb { width: 100%; height: var(--thumb); border: none; background: transparent; }
 .field:has(input:is(:hover,:focus-visible)) .cursor b { background: #ffbd68; }
-.field:has(input:focus-visible) .cursor b { outline: 3px solid white; outline-offset: 3px; }
+@media (forced-colors: active) {
+  .field:has(input:focus-visible) .cursor b { outline: 3px solid white; outline-offset: 3px; }
+}
 /* Leave room for the fire controls in a short window. */
 @media (width < 500px) and (height >= 500px) {
   .field { height: clamp(172px, 100dvh - 672px, 224px); }

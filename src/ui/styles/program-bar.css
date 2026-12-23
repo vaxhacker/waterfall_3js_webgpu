@@ -62,7 +62,6 @@ input, .name, face-picker::part(trigger) {
   font: 600 13px/var(--bar) var(--panel-type, system-ui), sans-serif;
 }
 input { flex: 1; min-width: 0; border-radius: var(--round) 0 0 var(--round); }
-input:focus-visible { outline: 2px solid var(--panel-lamp, var(--aqua)); outline-offset: -2px; }
 input::placeholder { color: inherit; opacity: .62; font-weight: 400; }
 .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A message covers the name for a moment. The list underneath still opens. */
@@ -79,9 +78,8 @@ input::placeholder { color: inherit; opacity: .62; font-weight: 400; }
   line-height: 1.2;
   pointer-events: none;
 }
-.key:focus-visible, face-picker::part(trigger):focus-visible, action-menu::part(key):focus-visible {
-  outline: 2px solid currentColor;
-  outline-offset: -4px;
+@media (forced-colors: active) {
+  .key:focus-visible, face-picker::part(trigger):focus-visible, action-menu::part(key):focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
 }
 @media (pointer: coarse), (max-width: 600px) {
   :host { --bar: 44px; }
