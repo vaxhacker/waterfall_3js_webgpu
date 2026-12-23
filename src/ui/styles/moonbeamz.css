@@ -141,20 +141,11 @@ trim-wheel { left: calc(679 * var(--u)); top: calc(20 * var(--u)); width: calc(2
 /* What replaces the logo while the strip is open */
 .choices { left: calc(53 * var(--u)); top: calc(18 * var(--u)); width: calc(349 * var(--u)); height: calc(62 * var(--u)); display: flex; align-items: stretch; gap: calc(14 * var(--u)); }
 key-rack { flex: 1; font: 600 max(10px, 13 * var(--u))/1.15 var(--sans); --rack-figure: 500 max(11px, calc(15 * var(--u)))/1.4 var(--mono); }
-/* The shared mapping row, with the keys of this strip. */
-mapping-row { flex: 1; --signal: var(--amber); --ink: var(--amber-soft); --accent: var(--amber); --soft: #c0d5cb; }
-mapping-row::part(sockets) { height: 100%; margin: 0; padding: 3px; border-radius: 7px; background: var(--well); box-shadow: var(--well-edge); }
-mapping-row::part(run) { height: 100%; align-items: stretch; }
-mapping-row::part(socket) { flex: 1; width: auto; height: 100%; margin: 0 1px; border: 0; border-radius: 3px; color: #212a29; background: var(--key); box-shadow: var(--key-edge); font: 600 calc(16 * var(--u))/1 var(--mono); }
-mapping-row::part(tool) { font: 600 max(10px, 12 * var(--u))/1 var(--sans); }
-mapping-row::part(connected) { color: var(--amber); background: linear-gradient(155deg, #202a2a, #101a1b); box-shadow: inset 0 2px 5px #060c0c; }
-/* Amount and range take the place of the meter and the wheel. */
-mapping-row::part(amount) {
-  inset: calc(-10 * var(--u)) auto auto calc(372 * var(--u));
-  width: calc(416 * var(--u)); height: calc(92 * var(--u)); max-height: none;
-  display: grid; grid: auto auto / auto-flow auto; grid-template-columns: 1fr 1.45fr; align-content: center; gap: 2px calc(16 * var(--u));
-  padding: 4px calc(12 * var(--u));
-  border: 2px solid #22272b; border-radius: calc(7 * var(--u)); background: #111b1c; text-shadow: none;
+/* The shared mapping row as keys. Amount and range take the place of the meter and the wheel. */
+mapping-keys {
+  flex: 1; --signal: var(--amber); --ink: var(--amber-soft); --accent: var(--amber); --soft: #c0d5cb; --face-sans: var(--sans);
+  --key-face: var(--key); --key-ink: #212a29; --key-font: var(--mono); --key-well: var(--well); --key-well-edge: var(--well-edge);
+  --amount-left: calc(372 * var(--u)); --amount-top: calc(-10 * var(--u)); --amount-width: calc(416 * var(--u)); --amount-height: calc(92 * var(--u));
 }
 .single { flex: .56; }
 [data-open] .meter, [data-open] trim-wheel { top: calc(18 * var(--u)); }
@@ -218,7 +209,7 @@ preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --st
 :host(:not([wide])) [data-open] trim-wheel { left: 48%; right: 78px; top: 60px; width: auto; height: 58px; }
 :host(:not([wide])) [data-open] .map { left: auto; right: 14px; top: 70px; width: 52px; }
 :host(:not([wide])) key-rack { font-size: 12px; letter-spacing: -.01em; --rack-figure: 500 12px/1.4 var(--mono); }
-:host(:not([wide])) mapping-row::part(amount) { display: block; inset: 0 0 auto; width: auto; height: 116px; padding: 8px 12px; overflow: auto; }
+:host(:not([wide])) mapping-keys { --amount-flow: block; --amount-left: 0; --amount-top: 0; --amount-width: 100%; --amount-height: 116px; --amount-pad: 8px 12px; }
 :host(:not([wide])) .jump { padding-right: 16px; font-size: 13px; }
 :host(:not([wide])) .jump small { font-size: 11px; }
 :host(:not([wide])) .jump svg { right: 0; width: 14px; }

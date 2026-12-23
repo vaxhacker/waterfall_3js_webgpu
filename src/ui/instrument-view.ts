@@ -243,6 +243,9 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
+    if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
+      .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
+      .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
     if (this.app === 'spectra') return html`<${tag} .audio=${this.audio}
       .playing=${this.playing} .audible=${this.audible} .settings=${this.settings}></${tag}>`
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
@@ -255,9 +258,6 @@ export class InstrumentView extends AudioPanel {
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'skybox') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .watchSky=${this.watchSky}></${tag}>`
-    if (this.app === 'moonbeamz') return html`<moonbeamz-studio .settings=${this.base ?? this.settings}
-      .live=${this.settings} .rig=${this.standalone ? this.rig : undefined} .pins=${this.pins}
-      .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></moonbeamz-studio>`
     if (this.app === 'orrery' || this.app === 'suno') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}></${tag}>`
     return html`<${tag} .settings=${this.settings} .pins=${this.pins}

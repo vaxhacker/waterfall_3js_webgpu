@@ -254,7 +254,7 @@ export async function checkMoonbeamz(page) {
     // Mapping, pinning and the way to the source, all in the strip.
     await grip('mist').click()
     await key('Map Moonlit mist').click()
-    const socket = name => app.locator('mapping-row').getByRole('button', { name: `${name} · Moonlit mist` })
+    const socket = name => app.locator('mapping-keys').getByRole('button', { name: `${name} · Moonlit mist` })
     for (const [name, bit] of [['LFO A', 1], ['LFO B', 2], ['LFO C', 4], ['LFO D', 8], ['Sidechain', 16]]) {
       await socket(name).click()
       assert.equal((await read('routes')).moonBeamMist, bit)
@@ -262,18 +262,18 @@ export async function checkMoonbeamz(page) {
       // The amount takes the place of the meter and never leaves the strip.
       const depth = app.getByRole('slider', { name: `${name} amount · Moonlit mist` })
       assert.equal(await meter.count(), 0)
-      const [editor, deck] = [await app.locator('mapping-row .amount').boundingBox(), await app.locator('.deck').boundingBox()]
+      const [editor, deck] = [await app.locator('mapping-keys .amount').boundingBox(), await app.locator('.deck').boundingBox()]
       assert.ok(editor.y >= deck.y - 1 && editor.y + editor.height <= deck.y + deck.height, 'the falls stay clear')
       await depth.press('ArrowLeft')
       assert.equal((await read('routeAmounts')).moonBeamMist[bit], .99)
-      if (bit === 16) await app.locator('mapping-row .input-link').click()
+      if (bit === 16) await app.locator('mapping-keys .input-link').click()
       else await app.getByRole('button', { name: 'Close amount' }).click()
       await meter.waitFor()
       await socket(name).click()
       assert.equal((await read('routes')).moonBeamMist ?? 0, 0)
     }
-    await app.locator('mapping-row').getByRole('button', { name: 'Pin Moonlit mist' }).click()
-    await app.locator('mapping-row').getByRole('button', { name: 'Unpin Moonlit mist' }).click()
+    await app.locator('mapping-keys').getByRole('button', { name: 'Pin Moonlit mist' }).click()
+    await app.locator('mapping-keys').getByRole('button', { name: 'Unpin Moonlit mist' }).click()
     assert.deepEqual((await drain()).filter(([name]) => name.startsWith('open') || name.startsWith('pin')), [['open-input', { target: 'moonBeamMist' }], ['pin-setting', 'moonBeamMist'], ['pin-setting', 'moonBeamMist']])
     await key('Back').click()
     assert.equal(await strip(), 'detail')

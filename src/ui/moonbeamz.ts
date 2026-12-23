@@ -16,7 +16,7 @@ import './key-rack'
 import type { RackKey } from './key-rack'
 import { LivePanel } from './live-panel'
 import './maker-plate'
-import './mapping-row'
+import './mapping-keys'
 import './moon-glass'
 import { trimText, type MoonGlass } from './moon-glass'
 import { glyph, moonEmblem, moonLogo, type Glyph } from './moon-marks'
@@ -224,9 +224,9 @@ export class MoonbeamzStudio extends LivePanel {
   }
   private mapping() {
     const { param, settings: s } = this, label = controls[param][0]
-    return html`<mapping-row wide .param=${param} .label=${label} heading="" .value=${s[param]} .mask=${s.routes[param] ?? 0} .sources=${s}
+    return html`<mapping-keys wide .param=${param} .label=${label} .value=${s[param]} .mask=${s.routes[param] ?? 0} .sources=${s}
       .amounts=${s.routeAmounts[param]} .ranges=${s.routeRanges[param]} .pinned=${this.pins?.includes(param)}
-      @amount-open=${(e: CustomEvent<boolean>) => { this.depth = e.detail }}>${this.marks?.draw(param, label) ?? nothing}</mapping-row>`
+      @amount-open=${(e: CustomEvent<boolean>) => { this.depth = e.detail }}>${this.marks?.draw(param, label) ?? nothing}</mapping-keys>`
   }
   /** Settings of other apps that decide how this light looks. */
   private links(): readonly (readonly [string, string, Field])[] {
