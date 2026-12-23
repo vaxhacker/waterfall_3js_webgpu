@@ -55,8 +55,9 @@ export class LandscapeWorker {
       })
       worker.postMessage({ id, settings: materializeFrame(settings), miniature, compact })
       // Failed workers report an error. A hung job must also yield to the
-      // normal CPU fallback, including in the single-file edition.
-      const timeout = setTimeout(() => this.fail(), 3000)
+      // normal CPU fallback, including in the single-file edition. One slow
+      // job ends only this worker. The next landscape starts another.
+      const timeout = setTimeout(() => this.release(), 10_000)
       return reply.finally(() => clearTimeout(timeout))
     } catch {
       this.fail()

@@ -39,7 +39,7 @@ Run the current `tests/webgpu-study.mjs` script with `node tests/webgpu-study.mj
 
 The last row adds a height mask, rain, shards, ice, lenses, toasters and shutter history. These counts say where compilation starts. A real driver's completion time can exceed the interval before the cut.
 
-Opening geometry now uses the existing landscape worker while the main thread creates the common shader modules and pipelines. A missing or blocked worker falls back to the synchronous path. The worker's three-second timeout also applies to opening. The scene key is read again before the first draw.
+Opening geometry now uses the existing landscape worker while the main thread creates the common shader modules and pipelines. A missing or blocked worker falls back to the synchronous path. The worker's ten-second timeout also applies to opening. The scene key is read again before the first draw.
 
 In the isolated worker check on Chrome 154 with two logical CPUs, preparing Hidden Sanctuary synchronously took 279 ms hosted and 261 ms from a file. The hosted worker took 485 ms and the offline worker 423 ms, with 30 and 26 animation callbacks respectively. A cache hit then took under 1 ms. Worker startup and transfer increase elapsed time in isolation. Overlap with the rest of loading determines what happens in the application.
 
