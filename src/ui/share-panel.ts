@@ -77,7 +77,7 @@ export class SharePanel extends LitElement {
       this.favorites = [...loadStars(sceneStarsKey, savedSceneNames)]
       this.subject = this.tour ? 'tour' : 'scene'
       const own = this.tour ? this.saved.findIndex(tour => sameTour(tour, this.tour!)) : -1
-      const known = this.tour && [...this.saved, ...tours].find(tour => sameTour(tour, this.tour!))
+      const known = this.tour && (this.saved[own] ?? tours.find(tour => sameTour(tour, this.tour!)))
       this.playing = this.tour && !known ? [this.tour] : []
       this.chosen = known ?? this.tour ?? this.saved[0] ?? tours[0]!
       this.picked = new Set(['scene', ...(own < 0 ? [] : ['tour-' + own])])

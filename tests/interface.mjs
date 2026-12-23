@@ -82,7 +82,8 @@ const { outputFiles } = await build({
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
    import {CascadeTransit} from './src/sim/cascade'
-   Object.assign(window.model, {CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
+   import {orreryPrograms} from './src/sim/orrery-programs'
+   Object.assign(window.model, {orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
    import './src/ui/drawer-button'
@@ -356,6 +357,7 @@ try {
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
   await (await import('./maker-plate-device.mjs')).checkMakerPlate(await browser.newContext())
+  await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
   await (await import('./encascada-motion.mjs')).checkDiagramsInMotion(browser, outputFiles[0].text)
@@ -511,7 +513,7 @@ try {
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
-      for (const routes of fields('parameter-routes, socket-row')) {
+      for (const routes of fields('parameter-routes, socket-row, mapping-keys')) {
         const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
         if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
           mapped.add(routes.param)
@@ -793,6 +795,20 @@ try {
         for (const field of ['fillPower', 'rimPower', 'lampMist', 'tubeMotion']) {
           if (!await beam.reveal(field)) issues.push(`Beamz jump to ${field}`)
           await collect(beam.shadowRoot)
+        }
+      }
+      if (app === 'moonbeamz') {
+        const device = view.shadowRoot.querySelector('moonbeamz-studio')
+        for (const field of window.model.instruments.moonbeamz.keys) {
+          if (!await device.reveal(field)) { issues.push('Moonbeamz jump to ' + field); continue }
+          await collect(device.shadowRoot)
+          // The strip shows the five mapping keys in place of the trims.
+          const map = device.shadowRoot.querySelector('button.map')
+          if (map) {
+            map.click()
+            await device.updateComplete
+            await collect(device.shadowRoot)
+          }
         }
       }
       if (app === 'dryft') {

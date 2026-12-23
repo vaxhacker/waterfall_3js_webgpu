@@ -28,6 +28,7 @@ export type { Shuffle } from './random'
 import { readDye } from './dye-flow'
 import { dyeFeeds } from './dye'
 import { waterfallShapes } from './designer'
+import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
@@ -64,6 +65,7 @@ import {
   paths,
   presets,
   preset,
+  presetView,
   regions,
   sizes,
   skies,
@@ -357,10 +359,26 @@ export const skipUnused = (key: string, value: unknown) =>
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
-export function presetPatch(index: number, settings: Settings): Partial<Settings> & { $mix: 1 } {
-  const original = preset(index)
+export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = preset(index)): Partial<Settings> & { $mix: 1 } {
+  return changes(settings, Object.keys(settings) as (keyof Settings)[], original)
+}
+
+const fieldOrder = once(() => new Map(Object.keys(defaults).map((key, i) => [key, i])))
+/** The same result for settings known to be the preset plus a few edits. It
+ * looks at those edits only, so a tour of many stops needs no full copies. */
+export function sparsePatch(index: number, edits: Partial<Settings>) {
+  const original = presetView(index)
+  // Later settings are written whenever they are on, edited or not.
+  const keys = new Set([...Object.keys(edits), ...Object.keys(laterDefaults)] as (keyof Settings)[])
+  if (original.hardFloor) keys.add('hardFloor')
+  const order = fieldOrder()
+  const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)
+  return changes(Object.assign(presetView(index), edits), sorted, original)
+}
+
+function changes(settings: Settings, keys: (keyof Settings)[], original: Readonly<Settings>): Partial<Settings> & { $mix: 1 } {
   const values = Object.fromEntries(
-    (Object.keys(settings) as (keyof Settings)[])
+    keys
       .filter((k) => {
         if (k === 'hardFloor' && original.hardFloor) return true
         const value = settings[k]
@@ -379,6 +397,17 @@ export function presetPatch(index: number, settings: Settings): Partial<Settings
 // direction is zero or negative. Save the wet bands of the running gate.
 function keepFlood(settings: Settings, sim: Simulation) {
   return floodActive(settings) || (!settings.hardFloor && settings.worksEnabled && sim.works.active)
+}
+
+// A clock can run past what a file may hold, and the scene could then
+// not be opened again. Save it at the limit.
+const capped = (time: number) => Math.min(time, 1e6)
+const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
+function saveValue(key: string, value: unknown) {
+  if (clocks.has(key) && typeof value === 'number') return capped(value)
+  if (key !== 'lfoClock' || !value) return skipUnused(key, value)
+  const clock = value as Settings['lfoClock']
+  return { ...clock, time: capped(clock.time), triggers: clock.triggers.map(capped) }
 }
 
 export function sceneJSON(
@@ -405,7 +434,7 @@ export function sceneJSON(
       dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
     },
     physics: {
-      time: sim.time,
+      time: capped(sim.time),
       speed: settings.timeScale,
       signalTime: sim.signalTime,
       remainder: sim.remainder,
@@ -441,7 +470,7 @@ export function sceneJSON(
         wet: h.wet,
       },
     },
-  }, skipUnused)
+  }, saveValue)
 }
 export function restoreScene(text: string, camera: CameraRig, sim: Simulation) {
   const data = record(JSON.parse(text))

@@ -194,9 +194,13 @@ export function illuminationUniforms(s: Settings) {
 // Keep the existing surface bounce intact. A manual new moon has no
 // directed shafts even when the disc is lit obliquely at high latitude.
 export function lunarBeams(s: Settings, bounce: number, altitude: number, phase?: number) {
-  if (!s.moonShafts || altitude <= 0 || bounce <= 0) return 0
+  return s.moonShafts * .01 * lunarGain(s, bounce, altitude, phase)
+}
+/** Light the moon gives to the air, before the beam control. At most 3. */
+export function lunarGain(s: Settings, bounce: number, altitude: number, phase?: number) {
+  if (altitude <= 0 || bounce <= 0) return 0
   const lit = s.orreryEnabled && !s.orreryPhaseLock
     ? phase ?? 0
     : .5 + .5 * Math.cos(s.moonPhase * Math.PI / 180)
-  return s.moonShafts * .01 * Math.min(3, 3 * Math.sqrt(bounce * lit))
+  return Math.min(3, 3 * Math.sqrt(bounce * lit))
 }
