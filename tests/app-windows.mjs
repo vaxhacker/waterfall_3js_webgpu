@@ -59,6 +59,7 @@ export const apps = {
   headworks: 'headworks-studio',
   river: 'upstream-river',
   icicle: 'icicle-studio',
+  spheres: 'spheres-studio',
   gallium: 'gallium-studio',
   caldera: 'caldera-studio',
   walker: 'walker-house',

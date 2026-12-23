@@ -1,5 +1,6 @@
 import { once } from '../sim/once'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '../sim/material-studio'
+import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
 import { icicleKeys } from './ice-forms'
 import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
@@ -327,6 +328,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(calderaFireKeys.map(k => [k, 'caldera magma lava fire flames burning gas blue sparks embers spatter'])),
   ...Object.fromEntries(calderaKeys.filter(k => k.startsWith('magma') || k === 'crust').map(k => [k, 'caldera magma hot lava cooling thermal crust basalt molten rock'])),
   ...Object.fromEntries(icicleKeys.map(key => [key, 'icicle ice waterfall frozen freeze winter'])),
+  ...Object.fromEntries(sphereKeys.map(key => [key, 'spheres suspended orbs balls lens chrome'])),
   ...Object.fromEntries(headworksKeys.map(key => [key, 'headworks hydraulics engineering reservoir dam sluice weir flood control river storage outlet volume overflow'])),
   floodEnabled: 'surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
   hardFloor: 'solid dry ground collision bounce puddles checkerboard',

@@ -92,6 +92,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
     case 'river': return !s.riverEnabled ? '' : s.riverLinked ? 'River channel' : 'Independent river'
     case 'icicle': return s.freeze > 0 ? 'Ice' : ''
+    case 'spheres': return s.orbCount >= .5 ? 'Suspended spheres' : ''
     case 'liquid': return blendNames(s).join(' + ')
     case 'gallium': return shareOf(s, 'Liquid metal') > 0 ? 'Liquid metal' : ''
     case 'caldera': return shareOf(s, 'Magma') > 0 ? 'Magma' : ''

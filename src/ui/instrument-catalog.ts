@@ -4,6 +4,7 @@ import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
 import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
+import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
 import { settingLabel } from './catalog'
 import { riverKeys } from './river-settings'
@@ -83,6 +84,7 @@ export const instruments = {
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
   icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
+  spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
     title: 'LFO Studio',
