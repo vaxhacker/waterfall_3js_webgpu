@@ -499,14 +499,11 @@ export class OrreryStudio extends SettingsPanel {
             label="Orbit preset" @page-change=${(e: CustomEvent<number>) => { this.strip = e.detail }} @choose=${(e: CustomEvent<string>) => {
               e.stopPropagation()
               const next = paces.find(({ name }) => name === e.detail), orbits = orreryPrograms.find(({ name }) => name === e.detail)
-              if (next) {
-                const rate = next.rate * (Math.sign(s.orreryRate) || 1)
-                if (this.orbit) this.clock(undefined, rate)
-                else this.apply({ orreryRate: rate })
-              }
               this.home()
-              if (orbits) this.change(orbits.patch)
-              else this.said = e.detail
+              this.said = e.detail
+              // By hand either kind engages the orbits, or nothing would move.
+              if (next) this.clock(undefined, next.rate * (Math.sign(s.orreryRate) || 1))
+              else if (orbits) this.change(orbits.patch)
               void this.focusOn('.preset')
             }}></choice-list></div>` : nothing}
       ${strip && !this.compact ? nothing : html`<choice-list class="nav" look="nav" label="Views" .wide=${this.compact} .choices=${views} .selected=${this.view}

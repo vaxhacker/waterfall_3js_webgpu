@@ -713,6 +713,13 @@ async function checkRouting(page) {
   for (const key of ['moonLight', 'moonShafts']) {
     assert.equal(await o.host.evaluate((el, field) => el.reveal(field), key), false, key)
   }
+  // By hand a pace engages the orbits, or nothing would move.
+  const hand = await mount(page, { scene: 'Lunar Falls' }), still = await hand.places()
+  await hand.preset('Time lapse')
+  assert.match(await hand.foot(), /^In orbit\. Every body is where you left it\..*Undo$/)
+  assert.equal(Math.abs(await hand.read('orreryRate')), .02)
+  for (const [id, now] of Object.entries(await hand.places())) if (now[2] !== 'Not in the sky')
+    for (const i of [0, 1]) assert.ok(Math.abs(wrap(now[i] - still[id][i])) < .06, id)
 }
 
 /** Nothing redraws at rest. The trim sways only after a gesture. */
