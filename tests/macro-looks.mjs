@@ -154,6 +154,7 @@ async function everyLook(page, rack) {
 async function everyControl(page, rack) {
   const value = () => rack.evaluate((panel) => panel.base.macro2)
   const slider = rack.getByRole('slider', { name: 'Shred', exact: true })
+  const popups = new Set()
   for (const [wallpaper, control, dressed] of [
     ['Graphite', 'Light ring', 'knob'], ['Champagne', 'Machined knob', 'knob'], ['Crimson', 'Gloss knob', 'knob'],
     ['Graphite', 'Slider', 'slider'], ['Plain', 'Light ring', 'knob'], ['Plain', 'Slider', 'name'],
@@ -201,11 +202,24 @@ async function everyControl(page, rack) {
     await field.press('Enter')
     assert.equal(await value(), 37.5)
     assert.equal(await slider.getAttribute('aria-valuetext'), '37.5%')
+    // The mapping popup is the ordinary one on every panel.
+    popups.add(await host.evaluate(async (node) => {
+      await node.openAmount(16)
+      await node.updateComplete
+      const box = node.shadowRoot.querySelector('.amount')
+      const look = [box, box.querySelector('label'), box.querySelector('.input-link')].map((part) => {
+        const { color, backgroundColor, borderColor, borderRadius, fontFamily } = getComputedStyle(part)
+        return [color, backgroundColor, borderColor, borderRadius, fontFamily].join(' ')
+      }).join('\n')
+      node.closeAmount()
+      return look
+    }))
     // The editor opens under the row, on a surface of its own.
     await rack.getByRole('button', { name: /Edit macro 2 ·/ }).click()
     await rack.getByRole('button', { name: 'Done' }).press('Enter')
     assert.equal(await focused(page), 'Edit macro 2 · Shred')
   }
+  assert.equal(popups.size, 1, [...popups].join('\n\n'))
   // A forced palette hides the drawings and brings back the words and the slider.
   await page.emulateMedia({ forcedColors: 'active' })
   await rack.evaluate(() => dress({ wallpaper: 'Crimson', control: 'Gloss knob', label: 'Masking tape' }))

@@ -26,6 +26,7 @@ import { advice } from './advice'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
+import { updateWindowStyle } from './window-theme'
 
 export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
 export type Field = SettingKey<number | string | boolean>
@@ -64,8 +65,10 @@ export class FlowSlider extends ParameterRoutes {
   static override styles = [...super.styles, rotaryStyles, dressedStyles]
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
+    // A wallpaper colours the panel. The popup keeps the window theme.
+    const { dress, sources } = this, popup = dress && this.renderRoot.querySelector<HTMLElement>('.amount')
+    if (popup && sources) updateWindowStyle(popup.style, sources)
     if (!changed.has('dress')) return
-    const { dress } = this
     if (dress) {
       this.setAttribute('dressed', isKnob(dress.control) ? 'knob' : dress.inlaid ? 'slider' : 'name')
       this.setAttribute('lettering', dress.label)
