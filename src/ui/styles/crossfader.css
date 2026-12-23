@@ -8,6 +8,9 @@
   --side-b: #ffd295;
   z-index: 3;
 }
+:host([front]) {
+  z-index: 8;
+}
 section {
   display: grid;
   grid-template-columns: 20% minmax(0, 1fr) 20%;

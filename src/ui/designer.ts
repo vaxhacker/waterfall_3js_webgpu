@@ -6,7 +6,7 @@ import { designerUniforms, ribbonRecipes, waterfallShapes } from '../sim/designe
 import { nozzle, sputterValve } from '../sim/nozzle'
 import { controls, type Settings } from '../sim/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
-import { dialText, type DesignerDial } from './designer-dial'
+import { dialText } from './designer-dial'
 import type { DesignTransit } from '../sim/designer-flow'
 import {
   designerBanks,
@@ -19,9 +19,10 @@ import {
 } from './designer-programs'
 import './company-seal'
 import './designer-screen'
-import { SettingsPanel, emit } from './fields'
+import { SettingsPanel, emit, type Field } from './fields'
 import { icon } from './icons'
 import { matchesRecipe } from './preset-picker'
+import { revealSetting } from './reveal'
 import styles from './styles/designer.css'
 import menuStyles from './styles/designer-menu.css'
 
@@ -141,18 +142,7 @@ export class WaterfallDesigner extends SettingsPanel {
     const bank = banks.find((name) => designerBanks[name].some((field) => field === key))
     if (bank) this.bank = bank
     await this.updateComplete
-    const dial = Array.from(this.renderRoot.querySelectorAll<DesignerDial>('designer-dial')).find(
-      (el) => el.param === key,
-    )
-    if (dial) await dial.updateComplete
-    const target =
-      dial?.shadowRoot?.querySelector('input') ??
-      this.renderRoot.querySelector<HTMLSelectElement>('select[data-setting="waterfallShape"]')
-    if (!target || (!dial && key !== 'waterfallShape')) return false
-    target.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-    target.focus({ preventScroll: true })
-    await this.updateComplete
-    return true
+    return revealSetting(this, key as Field)
   }
 
   override disconnectedCallback() {
