@@ -267,6 +267,7 @@ struct Globals {
   stability:vec4f, // spray, leaf edges, wet glints, contact shadows
   ingredientC:vec4f, ingredientD:vec4f, // added liquid RGB and material ID
   dose:vec4f, // final A, B, C and D shares, or all zero on the original A/B path
+  realLand:vec4f, // landing line, spare, spare, spare
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;

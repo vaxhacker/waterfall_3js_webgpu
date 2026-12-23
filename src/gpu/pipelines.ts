@@ -34,6 +34,7 @@ import rainbowShader from './rainbow.wgsl'
 import silverShader from './silver.wgsl'
 import waterLightShader from './water-light.wgsl'
 import nappeShader from './nappe.wgsl'
+import realFoot from './real-foot.wgsl'
 import reliefShader from './reliefs.wgsl'
 import terraceShader from './terraces.wgsl'
 import foundryShader from './foundry.wgsl'
@@ -169,7 +170,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, treeRootShader, shiftShader,
     ),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -193,7 +194,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader, hatShader)
     return pond
   }
-  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
+  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.

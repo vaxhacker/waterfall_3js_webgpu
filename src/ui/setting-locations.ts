@@ -118,6 +118,7 @@ export const settingLocations:Record<string,string>={
   "Fluid › Rock skipping › Release & spray": "force skipHeight wake skipMist gravity",
   "Fluid › Rock skipping › Ripple light show": "skipGlow skipHue skipCycle skipBands",
   "Fluid › Rock skipping › Timing": "skipInterval skipJitter skipBurst skipGap",
+  "Fluid › Real falls": "realFootLine",
   "Fluid › Sand grains": "sandGrain sandWet sandGlint sandRidges sandRelease",
   "Fluid › Splash patterns": "burstPower burstLift burstReach burstDrops burstRing burstArc burstYaw burstSpin burstJets burstNoise burstWake burstRadius burstToss spray splashSize crown",
   "Fluid › Stones & balls": "radius dropHeight bounce buoyancy ball",

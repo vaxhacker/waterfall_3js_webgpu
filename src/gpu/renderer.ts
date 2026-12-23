@@ -118,6 +118,7 @@ import { waterLightUniforms } from '../sim/water-light'
 import { lipDraft } from '../sim/channel'
 import { flightUniforms } from '../sim/decompression'
 import { jetReach, nappeUniforms } from '../sim/nappe'
+import { realFallsUniforms } from '../sim/real-falls'
 import { planetariumUniforms } from '../sim/planetarium'
 import { patternSide, patternUniforms } from '../sim/wet-patterns'
 import { WetFilm, preparePatterns } from './wet-patterns'
@@ -1800,9 +1801,11 @@ export class Renderer {
       // independent of any fields appended after the stability vector.
       photoOffset = values.length - 12
       const phases = phaseUniforms(s)
-      uniformLength = values.length + phases.length
+      const real = realFallsUniforms(s)
+      uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
+      u.set(real, values.length + phases.length)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, uniformLength)
       if (mirrorPass) {
         // writeBuffer snapshots its input before we prepare the second camera.
