@@ -571,6 +571,7 @@ export class Renderer {
     }
     if (lavaBurning(s)) {
       p.warm('lavaMap')
+      p.warm('lavaBoxes')
       for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) p.warm(key, shaped)
     }
     if (moteBatches(s).length) p.warm('motes', shaped)
@@ -2292,8 +2293,8 @@ export class Renderer {
       cmd.copyTextureToTexture({ texture: rt.color }, { texture: rt.opaque }, [w, h])
     }
     if (burning) {
-      this.fireMap ??= new FireMap(device, p.fireInputs)
-      this.fireMap.draw(cmd, globals[0]!, p.lavaMap)
+      this.fireMap ??= new FireMap(device, p)
+      this.fireMap.draw(cmd, globals[0]!, p)
     }
     // All overlays share color and depth. Preserve draw order without
     // storing and reloading both attachments between effects.

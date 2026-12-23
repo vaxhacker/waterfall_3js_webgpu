@@ -3,9 +3,11 @@
 // thin layers of fire follow the sheet and run up its strands. Farther out
 // the flames of lava-fire.wgsl take over.
 @group(1) @binding(0) var fireMap:texture_2d<f32>; // seam, flame height, surface height, blue
+@group(1) @binding(1) var fireBoxes:texture_2d<f32>; // lowest and highest lava, tallest flame
 const FIRE_WINDOW=10.; // meters across the map
 const FIRE_CELLS=20u; // boxes along each side of it
 const FIRE_STREAMS=5u;
+const FIRE_LENS=.5; // no flame is drawn closer to the camera
 
 // Follow the view, so the map spends its detail in front of the camera.
 fn fireCorner()->vec2f{
@@ -57,11 +59,30 @@ struct FireMapPixel{@builtin(position) pos:vec4f,@location(0) uv:vec2f}
   // Tongues stand along the run and slowly trade heights.
   let tongue=noise(material*2.7+vec2f(time*.19,41.-time*.27));
   let blue=smoothstep(0.,.08,noise(material*1.35+73.)-mix(.76,.24,g.lavaFire.w))*step(.001,g.lavaFire.w);
-  let height=sqrt(gas)*(.3+1.15*tongue*tongue)*(1.+.3*fresh);
-  return vec4f(seam*smoothstep(.12,.38,height),height,surface,blue);
+  let height=sqrt(gas)*(.5+tongue*tongue)*(1.+.3*fresh);
+  return vec4f(seam*smoothstep(.2,.5,height),height,surface,blue);
 }
 fn fireAt(xz:vec2f,corner:vec2f)->vec4f{
   return textureSampleLevel(fireMap,linear,clamp((xz-corner)/FIRE_WINDOW,vec2f(.001),vec2f(.999)),0.);
+}
+
+// One pixel for each box: the lowest and highest lava under it and the
+// tallest flame that can reach into it.
+@fragment fn lavaBoxFS(v:FireMapPixel)->@location(0) vec4f{
+  let origin=fireCorner();
+  let size=FIRE_WINDOW/f32(FIRE_CELLS);
+  let at=origin+floor(v.pos.xy)*size;
+  var fit=vec4f(100.,-100.,0.,0.);
+  for(var k=0u;k<49u;k++){
+    let q=at+(vec2f(f32(k%7u),f32(k/7u))/6.*1.8-.4)*size;
+    let rest=straighten(vec3f(q.x,poolStage(),q.y));
+    let f=fireAt(rest.xz,origin);
+    if(f.x>.02){fit.z=max(fit.z,f.y);}
+    let level=warp(vec3f(rest.x,f.z,rest.z)).y;
+    fit.x=min(fit.x,level);
+    fit.y=max(fit.y,level);
+  }
+  return fit;
 }
 
 struct BlazeBox{
@@ -82,22 +103,10 @@ struct BlazeBox{
   let at=origin+vec2f(cell)*size;
   let center=vec3f(at.x+.5*size,poolStage(),at.y+.5*size);
   if(poolNear(center+(g.eye.xyz-center)*min(1.,size/distance(center,g.eye.xyz)))<=0.){return none;}
-  // Skip a box that no flame can reach, and fit the rest to their height.
-  var tall=0.;
-  var top=-100.;
-  var bottom=100.;
-  for(var k=0u;k<49u;k++){
-    let q=at+(vec2f(f32(k%7u),f32(k/7u))/6.*1.8-.4)*size;
-    let rest=straighten(vec3f(q.x,poolStage(),q.y));
-    let f=fireAt(rest.xz,origin);
-    if(f.x>.02){tall=max(tall,f.y);}
-    let level=warp(vec3f(rest.x,f.z,rest.z)).y;
-    top=max(top,level);
-    bottom=min(bottom,level);
-  }
-  if(tall<.05){return none;}
-  let low=vec3f(at.x,bottom-.06,at.y);
-  let high=vec3f(at.x+size,top+1.45*tall*g.lavaFire.y+.08,at.y+size);
+  let fit=textureLoad(fireBoxes,cell,0);
+  if(fit.z<.05){return none;}
+  let low=vec3f(at.x,fit.x-.06,at.y);
+  let high=vec3f(at.x+size,fit.y+1.45*fit.z*g.lavaFire.y+.08,at.y+size);
   // Keep the faces that look away, so a camera inside a box still sees it.
   let face=id/6u;
   let axis=face%3u;
@@ -117,7 +126,55 @@ struct BlazeBox{
 fn fireLightAt(y:f32,core:f32,grain:f32,blue:f32)->vec3f{
   let heat=1390.+640.*core-150.*y+260.*grain;
   let soot=glowColor(heat)*pow(heat/1700.,5.)*(.6+3.7*core*core)*max(.4,1.+grain)*smoothstep(-.02,.2,y+.12*core);
-  return soot*(1.-.75*blue*(1.-smoothstep(.1,.42,y)))+vec3f(.012,.2,1.)*blue*.75*(1.-smoothstep(.04,.34,y));
+  return soot*(1.-.9*blue*(1.-smoothstep(.1,.42,y)))+CLEAR_FLAME*blue*(1.-smoothstep(.04,.34,y));
+}
+
+struct FireAir{
+  corner:vec2f, // of the map
+  size:f32,
+  climb:f32,
+  wind:vec2f,
+}
+struct Gas{density:f32,y:f32,core:f32,grain:f32,blue:f32}
+fn gasAt(at:vec3f,air:FireAir)->Gas{
+  let clear=Gas(0.,0.,0.,0.,0.);
+  let p=straighten(at);
+  // Look up the vent below the gas. Wind and slow curls carry it aside
+  // more the higher it has risen, so every flame hangs on its seam.
+  let rise=max(0.,p.y-fireAt(p.xz,air.corner).z);
+  let r=p/air.size;
+  let roll=vec2f(noise(vec2f(r.x*.7+r.z*.4,r.y*.62-air.climb)),noise(vec2f(r.z*.7-r.x*.4+17.,r.y*.62-air.climb)))-.5;
+  let foot=p.xz-air.wind*rise-roll*min(1.,rise*2.4)*(.16+.42*rise);
+  let f=fireAt(foot,air.corner);
+  let h=p.y-f.z;
+  if(f.x<.01||f.y<.04||h<-.015){return clear;}
+  let y=max(0.,h)/(f.y*g.lavaFire.y);
+  if(y>1.45){return clear;}
+  let q=vec3f(p.x-air.wind.x*rise,p.y,p.z-air.wind.y*rise)/air.size;
+  let lick=combustionNoise(vec3f(q.x*2.2,q.y*.8-air.climb*1.5,q.z*2.2)+vec3f(roll*1.4,0.).xzy)-.5;
+  // Full at the lava, so nothing hangs in the air, then torn. Low fire
+  // keeps to the middle of its seam.
+  let squat=.16*(1.-smoothstep(.12,.55,f.y*g.lavaFire.y));
+  let shape=f.x-.5-squat+.3*y*exp(-2.6*y)-.62*y*y+lick*(.24+1.75*y);
+  if(shape<-.28){return clear;}
+  let warpUp=vec3f(q.x*4.4+lick*2.6+roll.x*2.,q.y*1.05-air.climb*2.1,q.z*4.4-lick*2.6+roll.y*2.);
+  let fray=combustionNoise(warpUp)-.5;
+  let fine=combustionNoise(warpUp*vec3f(2.6,1.3,2.6)+fray*2.)-.5;
+  let front=shape+fray*(.45+1.35*y)+fine*(.16+1.05*y);
+  let body=smoothstep(0.,.2,front)*smoothstep(-.015,.03,h)*(1.-smoothstep(1.1,1.45,y));
+  if(body<.004){return clear;}
+  // Gas burns where it meets air, in thin folded sheets. Light the folds
+  // and the skin and leave the space between them clear.
+  let fold=smoothstep(.04,1.,1.-abs(fray+.5*fine)*3.8);
+  let skin=smoothstep(0.,.1,front)*(1.-smoothstep(.12,.4,front));
+  let core=sat(.2+.78*fold+.22*skin)*smoothstep(-.04,.38,front);
+  // Fresh gas is clear but for its folds. It catches at a ragged height, and
+  // a thin hot line down the middle of the seam ties it to the lava.
+  let caught=smoothstep(.1,.85,y+fray*.8+fine*.5);
+  let root=.3*smoothstep(.72,1.,f.x)*fold*(1.-smoothstep(.0,.3,y));
+  let thin=mix(.012+.1*fold*fold*fold,1.,sat(caught*caught+root));
+  let density=body*(1.4+15.*core)*thin*(1.-.6*smoothstep(.3,1.2,y));
+  return Gas(density,y,core,fine,f.w);
 }
 
 @fragment fn lavaBlazeFS(v:BlazeBox)->FlameSample{
@@ -128,57 +185,43 @@ fn fireLightAt(y:f32,core:f32,grain:f32,blue:f32)->vec3f{
   let b=(v.high-eye)*inv;
   let near=min(a,b);
   let far=max(a,b);
-  let entry=max(.09,max(near.x,max(near.y,near.z)));
+  let entry=max(FIRE_LENS,max(near.x,max(near.y,near.z)));
   let exit=min(far.x,min(far.y,far.z));
   if(exit<=entry){discard;}
-  let steps=clamp(i32(ceil((exit-entry)/mix(.036,.016,g.post.w*.5))),4,52);
-  let stride=(exit-entry)/f32(steps);
+  let stride=max((exit-entry)/52.,mix(.036,.016,g.post.w*.5)*(1.+.6*smoothstep(2.,6.,entry)));
   let jitter=fract(52.9829189*fract(dot(floor(v.pos.xy),vec2f(.06711056,.00583715))));
-  let origin=fireCorner();
   let size=.4*sqrt(g.lavaFire.y);
-  let climb=g.eye.w*.78*sqrt(g.physics.x*.1/size);
-  let wind=fireWind(1.5*sqrt(g.physics.x*g.lavaFire.y))*.8;
+  let air=FireAir(fireCorner(),size,g.eye.w*.78*sqrt(g.physics.x*.1/size),
+    fireWind(1.5*sqrt(g.physics.x*g.lavaFire.y))*.8);
   var light=vec3f(0.);
   var trans=1.;
   var first=exit;
-  for(var j=0;j<steps;j++){
-    let distance=entry+stride*(f32(j)+.15+.7*jitter);
+  // Stride twice as far through clear air, and step back on meeting gas.
+  var distance=entry+stride*(.15+.7*jitter);
+  var striding=false;
+  var returned=false;
+  for(var j=0;j<80&&distance<exit;j++){
     let at=eye+ray*distance;
-    let p=straighten(at);
-    // Look up the vent below the gas. Wind and slow curls carry it aside
-    // more the higher it has risen, so every flame hangs on its seam.
-    let rise=max(0.,p.y-fireAt(p.xz,origin).z);
-    let r=p/size;
-    let roll=vec2f(noise(vec2f(r.x*.7+r.z*.4,r.y*.62-climb)),noise(vec2f(r.z*.7-r.x*.4+17.,r.y*.62-climb)))-.5;
-    let foot=p.xz-wind*rise-roll*min(1.,rise*2.4)*(.16+.42*rise);
-    let f=fireAt(foot,origin);
-    let h=p.y-f.z;
-    if(f.x<.01||f.y<.04||h<-.015){continue;}
-    let y=max(0.,h)/(f.y*g.lavaFire.y);
-    if(y>1.45){continue;}
-    let q=vec3f((p.x-wind.x*rise)/size,p.y/size,(p.z-wind.y*rise)/size);
-    let lick=combustionNoise(vec3f(q.x*2.2,q.y*.8-climb*1.5,q.z*2.2)+vec3f(roll*1.4,0.).xzy)-.5;
-    // Full at the lava, so nothing hangs in the air, then torn. Low fire
-    // keeps to the middle of its seam.
-    let squat=.16*(1.-smoothstep(.12,.55,f.y*g.lavaFire.y));
-    let shape=f.x-.5-squat+.3*y*exp(-2.6*y)-.56*y*y+lick*(.24+1.75*y);
-    if(shape<-.28){continue;}
-    let warpUp=vec3f(q.x*4.4+lick*2.6+roll.x*2.,q.y*1.05-climb*2.1,q.z*4.4-lick*2.6+roll.y*2.);
-    let fray=combustionNoise(warpUp)-.5;
-    let fine=combustionNoise(warpUp*vec3f(2.3,1.9,2.3)+fray*1.7)-.5;
-    let front=shape+fray*(.34+1.2*y)+fine*(.1+.7*y);
-    let body=smoothstep(0.,.2,front)*smoothstep(-.015,.03,h)*(1.-smoothstep(1.1,1.45,y));
-    if(body<.004){continue;}
-    // Gas burns where it meets air, in thin folded sheets. Light the folds
-    // and the skin and leave the space between them clear.
-    let fold=smoothstep(0.,1.,1.-abs(fray+.25*fine)*3.6);
-    let skin=smoothstep(0.,.1,front)*(1.-smoothstep(.12,.4,front));
-    let core=sat(.2+.78*fold+.22*skin)*smoothstep(-.04,.38,front);
-    if(first==exit){first=distance;}
-    let density=body*(1.4+12.5*core)*mix(.45,1.,smoothstep(0.,.2,y))*(1.-.6*smoothstep(.3,1.2,y))*poolNear(at)*smoothstep(.5,1.5,distance);
+    let gas=gasAt(at,air);
+    if(gas.density<=0.){
+      distance+=select(2.,1.,returned)*stride;
+      striding=!returned;
+      returned=false;
+      continue;
+    }
+    if(striding){
+      distance-=stride;
+      striding=false;
+      returned=true;
+      continue;
+    }
+    returned=false;
+    first=min(first,distance);
+    let density=gas.density*poolNear(at)*smoothstep(FIRE_LENS,1.5,distance);
     let absorb=1.-exp(-density*stride);
-    light+=trans*absorb*fireLightAt(y,core,fine,f.w);
+    light+=trans*absorb*fireLightAt(gas.y,gas.core,gas.grain,gas.blue);
     trans*=1.-absorb;
+    distance+=stride;
     if(trans<.015){break;}
   }
   if(trans>.996){discard;}

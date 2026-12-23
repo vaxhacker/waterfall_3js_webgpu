@@ -35,33 +35,48 @@ const mapSize = 768
 /** The boxes of fire over the pool and the layers on the falls. */
 export const nearFire = { boxes: 400, boxVertices: 36, strandVertices: 6 * 14 * 60, streams: 5, layers: 4 } as const
 
-/** Where gas burns on the pool near the camera, redrawn each frame. A
- * renderer makes this the first time its lava burns. */
+interface FirePipelines {
+  readonly fireMapInput: GPUBindGroupLayout
+  readonly fireInputs: GPUBindGroupLayout
+  readonly lavaMap: GPURenderPipeline
+  readonly lavaBoxes: GPURenderPipeline
+}
+
+/** Where gas burns on the pool near the camera and how high it reaches,
+ * redrawn each frame. A renderer makes this the first time its lava burns. */
 export class FireMap {
   readonly inputs: GPUBindGroup
-  private readonly texture: GPUTexture
-  private readonly view: GPUTextureView
-  constructor(device: GPUDevice, layout: GPUBindGroupLayout) {
-    this.texture = device.createTexture({
-      label: 'Burning seams',
-      size: [mapSize, mapSize],
+  private readonly seams: GPUBindGroup
+  private readonly textures: GPUTexture[]
+  private readonly views: GPUTextureView[]
+  constructor(device: GPUDevice, p: FirePipelines) {
+    const make = (label: string, size: number) => device.createTexture({
+      label,
+      size: [size, size],
       format: FLOAT,
       usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
     })
-    this.view = this.texture.createView()
-    this.inputs = device.createBindGroup({ layout, entries: [{ binding: 0, resource: this.view }] })
+    const map = make('Burning seams', mapSize), boxes = make('Boxes of fire', Math.sqrt(nearFire.boxes))
+    this.textures = [map, boxes]
+    this.views = this.textures.map(texture => texture.createView())
+    const resources = this.views.map((resource, binding) => ({ binding, resource }))
+    this.seams = device.createBindGroup({ layout: p.fireMapInput, entries: resources.slice(0, 1) })
+    this.inputs = device.createBindGroup({ layout: p.fireInputs, entries: resources })
   }
-  draw(cmd: GPUCommandEncoder, frame: GPUBindGroup, pipeline: GPURenderPipeline) {
-    const pass = cmd.beginRenderPass({
-      label: 'Burning seams',
-      colorAttachments: [{ view: this.view, loadOp: 'clear', storeOp: 'store' }],
-    })
-    pass.setBindGroup(0, frame)
-    pass.setPipeline(pipeline)
-    pass.draw(3)
-    pass.end()
+  draw(cmd: GPUCommandEncoder, frame: GPUBindGroup, p: FirePipelines) {
+    for (const [i, pipeline] of [p.lavaMap, p.lavaBoxes].entries()) {
+      const pass = cmd.beginRenderPass({
+        label: 'Burning seams',
+        colorAttachments: [{ view: this.views[i]!, loadOp: 'clear', storeOp: 'store' }],
+      })
+      pass.setBindGroup(0, frame)
+      if (i) pass.setBindGroup(1, this.seams)
+      pass.setPipeline(pipeline)
+      pass.draw(3)
+      pass.end()
+    }
   }
   destroy() {
-    this.texture.destroy()
+    for (const texture of this.textures) texture.destroy()
   }
 }

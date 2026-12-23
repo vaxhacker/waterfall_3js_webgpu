@@ -153,7 +153,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const water = layoutFor(device, [storage(0), texture(1), texture(2, true), texture(3), texture(4)])
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
-  const fireInputs = layoutFor(device, [texture(0, false, F | V)])
+  const fireMapInput = layoutFor(device, [texture(0)])
+  const fireInputs = layoutFor(device, [texture(0), texture(1, false, V)])
   const curtainInputs = layoutFor(device, [
     texture(0), { binding: 1, visibility: F, texture: { viewDimension: 'cube' } },
   ])
@@ -391,6 +392,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     flame: () => descriptor(drops, 'flameVS', 'flameFS', { depth: 'write', transparent: true }),
     lavaFlame: () => descriptor(drops, 'lavaFlameVS', 'lavaFlameFS', { depth: 'read', transparent: true }),
     lavaMap: () => descriptor(drops, 'lavaMapVS', 'lavaMapFS'),
+    lavaBoxes: () => descriptor(drops, 'lavaMapVS', 'lavaBoxFS', { extra: fireMapInput }),
     lavaBlaze: () => descriptor(drops, 'lavaBlazeVS', 'lavaBlazeFS', { depth: 'read', transparent: true, extra: fireInputs }),
     lavaStrands: () => descriptor(drops, 'lavaStrandVS', 'lavaStrandFS', { depth: 'read', transparent: true }),
     plume: () => descriptor(drops, 'plumeVS', 'plumeFS', { depth: 'read', transparent: true }),
@@ -481,6 +483,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     water,
     lens,
     curtainInputs,
+    fireMapInput,
     fireInputs,
     bright,
     finish,
@@ -531,6 +534,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get lavaMap() {
       return effect('lavaMap')
+    },
+    get lavaBoxes() {
+      return effect('lavaBoxes')
     },
     get lavaBlaze() {
       return effect('lavaBlaze')

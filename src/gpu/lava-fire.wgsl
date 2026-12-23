@@ -8,6 +8,7 @@ const FIRE_FALLS=12288u;
 const FIRE_EMBER=16384u;
 const FIRE_SPATTER=20480u;
 const VENTS=3072u;
+const CLEAR_FLAME=vec3f(0.,.34,.62); // gas that burns without soot
 const HANG=.3; // speed of a flame on the falls, as a share of the melt's
 
 struct Vent {
@@ -242,7 +243,7 @@ fn throughHaze(p:vec3f,c:vec3f)->vec3f{
   let soot=glowColor(heat)*pow(heat/1700.,5.)*(.8+2.5*core)*streak*smoothstep(-.06,.2,y+.1*core);
   // Now and then the foot of a flame burns clear blue.
   let clean=v.body.w*(1.-smoothstep(.04,.34,y));
-  let light=soot*(1.-.75*clean)+vec3f(.012,.2,1.)*.75*clean;
+  let light=soot*(1.-.9*clean)+CLEAR_FLAME*clean;
   let cover=(1.-exp(-body*(.45+1.7*core)))*sat(.8+.5*fine);
   return gradeSample(vec4f(gradeTarget(throughHaze(v.world,light),g.fireGrade),cover*sat(v.body.z*1.6)),
     zone,v.world.y,0.,0.,v.pos.xy);
