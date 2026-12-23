@@ -1,0 +1,193 @@
+:host {
+  position: absolute;
+  height: 55px;
+  color: #fff;
+  font: 700 15px Arial, Helvetica, sans-serif;
+}
+:host(:is(:hover, :focus-within)) { z-index: 1; }
+:host([mapping]) { z-index: 3; }
+.row { height: 24px; }
+label {
+  height: 24px;
+  align-items: center;
+  padding-left: 1px;
+  letter-spacing: -.3px;
+  text-shadow: 0 1px 2px #02134a;
+}
+label span {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+/* The value, on a slanted strip. */
+.row::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  right: 3px;
+  top: 0;
+  width: 58px;
+  height: 23px;
+  transform: skewX(-12deg);
+  background: linear-gradient(170deg, #d5e4ff, #fff 40%, #f8fcff 75%, #c9ddff);
+  box-shadow: 0 1px #8aabee, 0 2px #061466, 0 3px 3px #071884, inset 1px 1px #b8c9ed;
+}
+:host(:active) .row::after { background: #ffe9dc; box-shadow: 0 0 0 2px #ff5829; }
+.row:has(.map.active)::after { box-shadow: inset 4px 0 #ff5829, 0 1px #8aabee, 0 2px #061466; }
+.row { position: relative; z-index: 0; }
+precise-value {
+  order: 3;
+  width: 64px;
+  height: 24px;
+  --aqua: #06164c;
+  --desk-field-bg: #fff;
+  --desk-field-ink: #06164c;
+  --input-width: 64px;
+}
+precise-value::part(value) {
+  width: 100%;
+  height: 24px;
+  padding: 0 2px;
+  text-align: center;
+  font: 800 15px/22px Arial, Helvetica, sans-serif;
+  letter-spacing: -.25px;
+  transform: skewX(-6deg);
+}
+
+/* The keys lie over the end of the label, so nothing moves. */
+.map, ::slotted(*) {
+  position: absolute;
+  top: 0;
+  opacity: 0;
+}
+.map {
+  right: 93px;
+  width: 26px;
+  height: 24px;
+  margin: 0;
+  border-radius: 3px 0 0 3px;
+  background: #041448;
+  color: #c5d9ff;
+}
+::slotted(*) {
+  right: 67px;
+  height: 24px;
+  border-radius: 0 3px 3px 0;
+  background: #041448;
+}
+:host(:is(:hover, :focus-within, [mapping])) .map { opacity: 1; }
+:host(:is(:hover, :focus-within, [mapping])) ::slotted(*) { opacity: 1; }
+.map:is(:hover, .active, [aria-expanded='true']) {
+  background: #041448;
+  color: #ff8a5c;
+}
+
+/* Slot, rule and wedge. The native range stays on top for every input. */
+:host::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 33px;
+  height: 13px;
+  transform: skewX(-17deg);
+  border-radius: 2px;
+  background:
+    linear-gradient(#394563 0 1px, #03071c 1px) 4px 6px / calc(100% - 8px) 2px no-repeat,
+    linear-gradient(#020623, #01040f 57%, #0c1839 67%, #162545);
+  box-shadow: 0 -1px 1px #0d2193, 0 1px 1px #6289ff, 0 2px 1px #3964eb, inset 0 0 0 1px #01072a, inset 0 3px 3px #000119;
+}
+:host::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  right: 10px;
+  top: 51px;
+  height: 4px;
+  transform: skewX(-16deg);
+  background:
+    repeating-linear-gradient(90deg, #e0f4ff 0 1px, transparent 1px calc((100% - 1px) / 4)),
+    repeating-linear-gradient(90deg, #95baff 0 1px, transparent 1px calc((100% - 1px) / var(--ticks, 20))) 0 0 / 100% 2px no-repeat;
+}
+input[part='track'] {
+  position: absolute;
+  z-index: 1;
+  left: -3px;
+  top: 23px;
+  width: calc(100% + 6px);
+  height: 31px;
+  margin: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+input[part='track']:focus-visible {
+  outline: 2px solid #ffde55;
+  outline-offset: 0;
+}
+input[part='track']::-webkit-slider-runnable-track {
+  height: 27px;
+  background: none;
+  box-shadow: none;
+  border-radius: 0;
+}
+input[part='track']::-moz-range-track {
+  height: 27px;
+  background: none;
+  box-shadow: none;
+}
+input[part='track']::-webkit-slider-thumb {
+  width: 34px;
+  height: 27px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  transform: none;
+  background: var(--wedge) center / 100% 100% no-repeat;
+  box-shadow: none;
+  filter: drop-shadow(1px 2px 2px #00002dc7);
+}
+input[part='track']::-moz-range-thumb {
+  width: 34px;
+  height: 27px;
+  border: 0;
+  border-radius: 0;
+  background: var(--wedge) center / 100% 100% no-repeat;
+  box-shadow: none;
+}
+:host(:hover) input[part='track']::-webkit-slider-thumb { filter: brightness(1.12) drop-shadow(0 2px 2px #060d55); }
+:host {
+  --wedge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 27' preserveAspectRatio='none'%3E%3ClinearGradient id='e' x2='0' y2='1'%3E%3Cstop stop-color='%23ffd49f'/%3E%3Cstop offset='.1' stop-color='%23ff915b'/%3E%3Cstop offset='.39' stop-color='%23ff5726'/%3E%3Cstop offset='.75' stop-color='%23ff4515'/%3E%3Cstop offset='1' stop-color='%23ed2a05'/%3E%3C/linearGradient%3E%3Cpath fill='%23040e2f' d='M7 1H33L27 23 22 26H1l-1-5z'/%3E%3Cpath fill='%239b1804' d='M8 2H32L26 22 22 25H2L1 21z'/%3E%3Cpath fill='%23fc4109' d='M23 20l8-18 1 1-6 18-4 4Z'/%3E%3Cpath fill='url(%23e)' d='M8 1H32L24 21H1Z'/%3E%3Cpath fill='%23ff9760' d='M8 2H31L28 7H6Z'/%3E%3Cpath fill='%23fff5c7' d='M8 1H31V2H8L2 20H1Z'/%3E%3Cpath fill='%23a7250b' d='M13 5h2L11 17H9zM22 5h2L20 17H18Z'/%3E%3Cpath fill='%23ffb272' d='M13 6h.9L10 17H9ZM22 6h.9L19 17h-1Z'/%3E%3Cpath fill='%23fff' d='M18 2h3L14 21h-3Z'/%3E%3C/svg%3E");
+}
+
+/* The mapping strip opens above its row, clear of the slot. */
+.routing {
+  position: absolute;
+  box-sizing: border-box;
+  bottom: 100%;
+  right: var(--strip-right, 0);
+  left: var(--strip-left, auto);
+  width: 236px;
+  margin: 0 0 3px;
+  padding: 6px;
+  border: 2px solid #030e39;
+  border-radius: 4px;
+  background: linear-gradient(155deg, #1549ea, #06164c 75%);
+  box-shadow: inset 0 0 0 1px #779dff, 0 5px 14px #020c4dbf;
+  color: #fff;
+  font-weight: 700;
+}
+.routing .input-link { color: #fff; }
+
+:host([narrow]) { height: 52px; font-size: 14px; }
+:host([narrow]) .row::after { width: 55px; height: 21px; }
+:host([narrow]) precise-value { width: 61px; }
+:host([narrow]) precise-value::part(value) { font-size: 14px; line-height: 20px; height: 22px; }
+:host([narrow]) label, :host([narrow]) .row { height: 22px; }
+:host([narrow])::before { top: 29px; height: 12px; }
+:host([narrow])::after { top: 47px; }
+:host([narrow]) input[part='track'] { top: 19px; }
+:host([narrow]) input[part='track']::-webkit-slider-thumb { width: 30px; }
+@media (forced-colors: active) {
+  :host::before { forced-color-adjust: none; }
+  input[part='track'] { forced-color-adjust: none; }
+}

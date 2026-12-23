@@ -202,21 +202,24 @@ small {
     left: 8px;
   }
 }
-/* The falls stay in view on the right. On a phone the window covers the
-   crest and leaves the landing in view below it. */
+/* The falls stay in view on the right. On a phone the face takes the screen
+   between the toolbar and the dock. */
 :host(#whitewater) {
-  --window-width: min(46vw, 620px);
-  --water-top: clamp(8px, 100dvh - 760px, 88px);
+  --window-width: min(46vw, 640px);
+  --water-top: clamp(8px, 100dvh - 812px, 88px);
   --window-height: calc(100dvh - var(--water-top) - 10px);
   left: clamp(8px, 1vw, 18px);
   top: var(--water-top);
 }
+:host(#whitewater) #content {
+  padding: 0;
+  scrollbar-width: none;
+}
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#whitewater) {
-    --window-width: 100vw;
-    --water-top: 58px;
-    --window-height: 45dvh;
-    left: 8px;
+    width: min(100vw, 640px);
+    --water-top: clamp(8px, 100dvh - 786px, 58px);
+    left: 0;
   }
 }
 /* Encascada has a page that scrolls inside a fixed frame. */

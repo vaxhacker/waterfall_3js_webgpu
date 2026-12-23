@@ -58,6 +58,7 @@ export class PreciseValue extends LitElement {
     const range = `${min} to ${displayValue(this.param, max)}`
     if (!this.editing) {
       return html`<button
+        part="value"
         type="button"
         aria-label=${'Edit value · ' + this.label}
         aria-description=${`Current value ${displayValue(this.param, this.value)}. Enter a value from ${range}.`}
@@ -67,6 +68,7 @@ export class PreciseValue extends LitElement {
       </button>`
     }
     return html`<input
+      part="value"
       aria-label=${'Exact value · ' + this.label}
       aria-description=${`From ${range}. Enter applies and Escape cancels.`}
       type="text"

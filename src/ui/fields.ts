@@ -27,8 +27,10 @@ export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K :
 export type Field = SettingKey<number | string | boolean>
 
 export class FlowSlider extends ParameterRoutes {
-  static override properties = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {} }
+  static override properties: PropertyDeclarations = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {}, caption: {} }
   declare rotary: boolean
+  /** Shorter text for a narrow face. The full label stays the name. */
+  declare caption?: string
   declare idleHint?: string
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
@@ -74,6 +76,7 @@ export class FlowSlider extends ParameterRoutes {
         max=${log ? 1000 : max}
         step=${log ? 1 : step}
         .value=${String(log ? Math.round(pct * 1000) : value)}
+        aria-label=${this.caption ? label : nothing}
         aria-valuetext=${display}
         ?disabled=${!!this.idleHint}
         data-tip=${this.idleHint ?? hint}
@@ -89,7 +92,7 @@ export class FlowSlider extends ParameterRoutes {
         @dblclick=${this.rotary ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
     return html`<div class="row">
-        <label part="label" data-tip=${description} for="v"><span>${label}</span></label>
+        <label part="label" data-tip=${description} for="v"><span>${this.caption ?? label}</span></label>
         <precise-value ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
           !mappable || this.rotary

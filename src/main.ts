@@ -1246,6 +1246,8 @@ export class CascadeLab extends LitElement {
       if (motor && await motor.reveal(field)) return
       const designer = view.shadowRoot?.querySelector<import('./ui/designer').WaterfallDesigner>('waterfall-designer')
       if (designer && await designer.reveal(field)) return
+      const falls = view.shadowRoot?.querySelector<import('./ui/whitewater-studio').WhitewaterStudio>('whitewater-studio')
+      if (falls && await falls.reveal(field)) return
       const device = view.shadowRoot?.querySelector<import('./ui/dye').ChromaFlow | import('./ui/grip-hand').GripHand>('chroma-flow, grip-hand')
       if (device && await device.reveal(field)) return
       const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')

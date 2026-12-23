@@ -7,7 +7,8 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export * from './src/sim/whitewater'
-      export {sprayBank,whitewaterFolder} from './src/ui/whitewater'
+      export {sprayBank,whitewaterFolder,sheetPages,impactPages,foldPages} from './src/ui/whitewater'
+      export {cobaltFace} from './src/ui/cobalt-face'
       export {instruments,instrumentFor} from './src/ui/instrument-catalog'
       export {pathFor} from './src/ui/paths'
       export {settingLocations,otherLocations} from './src/ui/setting-locations'
@@ -67,4 +68,22 @@ test('the falls live in WHITEWATER, the foam keeps its place in Simulation, and 
   }
   const listed = Object.entries(m.settingLocations).filter(([path]) => path.startsWith('Fluid › Whitewater')).flatMap(([, keys]) => keys.split(' '))
   assert.deepEqual(listed.sort(), [...m.curtainKeys, ...m.foamKeys].sort())
+})
+
+test('every setting of WHITEWATER has a fader, on full pages at both sizes', () => {
+  for (const size of [3, 4]) {
+    const pages = [m.sheetPages, m.impactPages].flatMap((bank) => m.foldPages(bank, size))
+    for (const { title, fields } of pages) assert.equal(fields.length, size, title)
+    assert.deepEqual(new Set(pages.flatMap(({ fields }) => fields)), new Set([...m.curtainKeys, 'plunge']))
+  }
+})
+
+test('the drawn falls run from the lip to the pool at every width', () => {
+  for (const width of [360, 390, 515, 640]) {
+    const face = m.cobaltFace(width)
+    const [x, y] = face.jet(0, 0), [u, v] = face.jet(face.flow, 0)
+    assert.ok(Math.hypot(x - face.lipX, y - face.lipY) < .01, `${width} starts at the lip`)
+    assert.ok(Math.hypot(u - face.foot, v - face.base) < .01, `${width} lands at the foot`)
+    assert.ok(u < width && v < face.height)
+  }
 })
