@@ -58,3 +58,11 @@ export function takenOver(key: Field, s: Settings) {
   const { focus } = simulationEntry(key, s)
   return inSimulation(focus) ? undefined : instrumentFor(focus, s)
 }
+
+/** Whether a switch that only Simulation has, such as Hard floor, keeps a
+ * setting idle. The way in is then there, not in the app that owns it. */
+export function heldInSimulation(key: Field, s: Settings) {
+  if (!inSimulation(key)) return false
+  const { focus } = simulationEntry(key, s)
+  return focus !== key && inSimulation(focus) && !instrumentFor(focus, s)
+}
