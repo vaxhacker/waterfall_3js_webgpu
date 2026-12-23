@@ -72,8 +72,9 @@ type MixerKey = `audioMix${Bus}${Dial}`
 type MixerSettings = Record<MixerKey, number>
 type MixerFrame = (MixerSettings | (MixerSettings & TapeDesign)) & { effectChains?: EffectChains }
 export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
-/** Drones and strings are written for a hall, so theirs starts well open. */
-const roomSends: Partial<Record<Bus, number>> = { Wf2080: 3 }
+/** Return B where a strip starts apart from the usual −6 dB. WF-2080 is written
+ * for a hall. PAN•FORD brings its own tail and stays out until asked for. */
+const roomSends: Partial<Record<Bus, number>> = { Wf2080: 3, PanFord: -60 }
 export const mixerDefaults = {} as MixerSettings
 export const mixerControls = {} as Record<MixerKey, readonly [string, number, number, number, string]>
 export const mixerOwners = new Map<string, Bus>()
@@ -84,8 +85,6 @@ for (const { id, name } of mixerBuses) {
     mixerOwners.set(key, id)
     const [label, lo, hi, step, unit, tip] = fields[dial]
     mixerDefaults[key] =
-      // PAN•FORD brings its own tail. Return B stays closed until asked for.
-      dial === 'TapeA' || (dial === 'TapeB' && id === 'PanFord') ? -60 : dial === 'TapeB' ? -6 : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
       dial === 'TapeA' ? -60 : dial === 'TapeB' ? (roomSends[id] ?? -6) : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
     mixerControls[key] = [name + ' · ' + label, lo, hi, step, unit]
     mixerAdvice[key] = tip
