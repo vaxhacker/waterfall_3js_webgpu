@@ -4,7 +4,7 @@ type Glass = readonly [number, number, number, number, number, number, number, n
 export type Workstation = 'cde' | 'openlook' | 'news' | 'mwm' | 'nextstep' | 'irix'
 type Chrome =
   | Workstation
-  | 'dos' | 'workbench' | 'gem' | 'geos' | 'motif'
+  | 'dos' | 'warp' | 'workbench' | 'gem' | 'geos' | 'motif'
   | 'win1' | 'win2' | 'win3' | 'classic' | 'luna' | 'aero' | 'metro' | 'fluent'
   | 'system' | 'platinum' | 'aqua' | 'brushed' | 'dark'
 type Era = 'Early desktops' | 'Windows' | 'Macintosh' | 'Workstations'
@@ -84,6 +84,8 @@ export const desktops = {
   'NeXTSTEP': workstation([210, 210, 0, 0, 100, 100, 0, 0], 'nextstep', 67, black, white),
   'SGI IRIX': workstation([248, 264, 9, 5, 100, 100, 0, 0], 'irix', 78,
     'linear-gradient(#d1bdf0,#ad89ce 40%,#9470bc 96%)', '#151024'),
+  'OS/2 Warp': desktop('Workstations', [226, 231, 0, 0, 100, 100, 0, 0], 'warp', 80,
+    'linear-gradient(#3f63cf,#1b379f 48%,#10218c)', white),
 } as const
 export type DesktopName = keyof typeof desktops
 export type Desktop = (typeof desktops)[DesktopName]

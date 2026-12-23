@@ -1,0 +1,171 @@
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+  container: card / inline-size;
+}
+/* High enough for the longest text. The scene at the bottom is then always in
+   the same place, whatever is on the note. */
+article {
+  display: flex;
+  flex-direction: column;
+  min-height: 488px;
+  padding: 0 5px 4px;
+}
+header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 13px;
+  min-height: 64px;
+  margin-bottom: 8px;
+}
+pixel-icon {
+  flex: none;
+  width: 64px;
+}
+h3 {
+  margin: 0 0 2px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 23px;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px #fff;
+}
+small {
+  display: block;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+}
+desk-note {
+  min-height: 104px;
+  margin-bottom: 6px;
+}
+p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+}
+/* Larger while there is only this to read. */
+p:only-child {
+  font-size: 17px;
+  line-height: 23px;
+}
+blockquote {
+  margin: 7px 0 0;
+  padding-top: 6px;
+  color: #22307f;
+  border-top: 1px solid #d9bd3a;
+  font: italic 15px/19px 'Times New Roman', Times, serif;
+}
+/* Everything in the scene has a fixed place in a box of one size. Where there
+   is less room all of it is smaller, but what is to be read stays readable. */
+.scene {
+  --zoom: 1;
+  position: relative;
+  flex: none;
+  width: 304px;
+  height: 212px;
+  margin: auto auto 0;
+  zoom: var(--zoom);
+}
+.scene > * {
+  position: absolute;
+}
+water-beaker,
+clip-art-checkbox {
+  bottom: 0;
+  left: 0;
+  width: 112px;
+}
+water-beaker {
+  height: 156px;
+}
+/* A paper label on the glass, clear of the pointer at any level. A long count
+   takes two lines. */
+strong {
+  top: 128px;
+  left: 47px;
+  max-width: 82px;
+  padding: 3px 6px;
+  color: #14151c;
+  background: #fffdf0;
+  border: 1px solid #111;
+  box-shadow: 1px 2px 2px #0005;
+  font-size: max(15px, 12px / var(--zoom));
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+  transform: translateX(-50%) rotate(-2deg);
+}
+strong span {
+  white-space: nowrap;
+}
+button {
+  inset: 0 0 0 96px;
+  display: block;
+  border-radius: 0;
+}
+button:where(:enabled):hover {
+  background: none;
+}
+button:focus-visible {
+  outline: 1px dotted #000;
+  outline-offset: -1px;
+}
+brush-lettering {
+  position: absolute;
+  top: -1px;
+  left: -96px;
+  width: 170px;
+}
+@container card (max-width: 313px) {
+  article {
+    min-height: 504px;
+  }
+  .scene {
+    --zoom: 0.8;
+  }
+}
+/* A parent that fixes the height says so with container-type: size. The scene
+   keeps its place there too. In a lower window it is smaller, so that most
+   texts still fit on the note. The rest scroll there. */
+@container card (min-height: 0) {
+  article {
+    height: 100%;
+    min-height: 0;
+  }
+}
+@container card (max-height: 479px) {
+  .scene {
+    --zoom: 0.85;
+  }
+}
+@container card (max-height: 429px) {
+  header {
+    min-height: 44px;
+  }
+  pixel-icon {
+    width: 32px;
+  }
+  desk-note {
+    min-height: 80px;
+  }
+  p:only-child {
+    font-size: 15px;
+    line-height: 20px;
+  }
+  .scene {
+    --zoom: 0.7;
+  }
+}
+@container card (max-height: 344px) {
+  desk-note {
+    min-height: 48px;
+  }
+  .scene {
+    --zoom: 0.64;
+  }
+}
