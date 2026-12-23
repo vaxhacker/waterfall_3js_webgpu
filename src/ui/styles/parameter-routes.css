@@ -81,12 +81,11 @@
   border: 1px solid transparent;
   font-size: 10px;
   font-weight: 600;
-  color: color-mix(in srgb, var(--signal) var(--route-tint, 62%), var(--route-ink, #f2f4ff));
+  color: color-mix(in srgb, var(--signal) 62%, #f2f4ff);
   background: transparent;
   border-radius: 2px;
 }
 .letters .sidechain {
-  color: color-mix(in srgb, var(--signal) var(--route-tint, 100%), var(--route-ink, #f2f4ff));
   flex-basis: 24px;
   font-size: 10px;
 }
