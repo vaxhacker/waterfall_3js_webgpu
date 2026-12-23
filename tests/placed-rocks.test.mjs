@@ -284,7 +284,9 @@ test('a flood wets the boulders with the banks, and compiles both ahead of the f
   device.createRenderPipeline = (spec) => (late.push(spec), createRenderPipeline(spec))
   try {
     draw(flooded)
+    assert.equal(renderer.growing, true, 'a paused scene draws again once the rock is wet')
     await renderer.wetting
+    assert.equal(renderer.growing, false)
     draw(flooded)
     assert.deepEqual(stones(early), [{ flooding: 1 }])
     assert.deepEqual(late.map((spec) => spec.fragment?.entryPoint), [])
