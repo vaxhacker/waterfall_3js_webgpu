@@ -11,13 +11,14 @@ const { outputFiles } = await build({
       export { rootedPatches } from './src/gpu/planting'
       export { treeRoots, hasTreeRoots } from './src/sim/tree-roots'
       export { settingLocations } from './src/ui/setting-locations'
+      export { draftFrame } from './src/sim/settings'
     `,
     resolveDir: process.cwd(),
   },
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { treeRootMesh, mangroveSites, TreeRootDraw, rootedPatches, treeRoots, hasTreeRoots, settingLocations } =
+const { treeRootMesh, mangroveSites, TreeRootDraw, rootedPatches, treeRoots, hasTreeRoots, settingLocations, draftFrame } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(treeRoots.defaults)
 const on = { mangroves: 8, palmRoots: 1, palms: 6 }
@@ -97,6 +98,21 @@ test('nothing is built when off, and a drag grows one tree a frame behind the ol
   update({ mangroves: 0, palmRoots: 0 })
   assert.ok(buffers.every((b) => !b.live))
   assert.equal(draw.active, false)
+})
+
+test('a routed scene grows the same trees', () => {
+  const { s, terrain, palms } = grow('Hidden Sanctuary')
+  const built = (settings) => {
+    const meshes = []
+    const upload = (data) => {
+      meshes.push(data)
+      return { destroy() {} }
+    }
+    new TreeRootDraw(upload).update(settings, terrain, 'here', palms, 1)
+    return meshes
+  }
+  // A routed scene reaches the renderer as a frame that reads through to the scene.
+  assert.deepEqual(built(draftFrame(s)), built(s))
 })
 
 test('mangrove roots leave the trunk above the water and end in the bed', () => {

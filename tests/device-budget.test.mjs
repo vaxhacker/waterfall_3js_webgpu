@@ -8,7 +8,9 @@ const { outputFiles } = await build({
     contents: `
     export * from './src/sim/device-budget'
     export * from './src/sim/auto-fit'
-    export {resolution, sizes, preset, presets} from './src/sim/settings'
+    export {resolution, sizes, preset, presets, copySettings} from './src/sim/settings'
+    export {renderSettings} from './src/sim/modulation'
+    export {Simulation} from './src/sim/dynamics'
     export {ResolutionGovernor} from './src/sim/performance'
     export {Crossfader} from './src/sim/crossfader'
   `,
@@ -43,6 +45,9 @@ const {
   resolution,
   preset,
   presets,
+  copySettings,
+  renderSettings,
+  Simulation,
   ResolutionGovernor,
   Crossfader,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
@@ -343,6 +348,24 @@ test('half reflections are off until chosen, and limits, Auto fit and scenes nev
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original)
     else delete globalThis.localStorage
+  }
+})
+
+test('a limited device stores only its own changes on a modulated, frozen, mixed or gated frame', () => {
+  const budget = new DeviceBudget(), sim = new Simulation(), base = preset(0)
+  budget.limits = deviceProfiles.Laptop
+  for (const patch of [
+    { routes: { flow: 1 }, routeAmounts: { flow: { 1: 20 } } },
+    { iceHours: 3 },
+    { liquidMix: 40, liquidB: 'Methane' },
+    { worksEnabled: true },
+  ]) {
+    const frame = renderSettings({ ...base, ...patch }, sim), out = budget.render(frame)
+    assert.ok(Object.keys(out).length < 200, Object.keys(patch)[0] + ' copied the whole scene')
+    const { quality, hdr, trace, ao, shadows } = budget.limits
+    assert.deepEqual(copySettings(out), { ...copySettings(frame), quality, hdr: frame.hdr && hdr,
+      trace: frame.trace && trace, ao: frame.ao && ao, shadows: frame.shadows && shadows })
+    assert.equal(budget.render(frame), out)
   }
 })
 
