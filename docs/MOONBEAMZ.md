@@ -21,7 +21,7 @@ The glass shows the running scene. The moon above the lip of the falls is an enl
 - **Keys.** Press a grip and the strip below shows its settings. Drag a key, turn the wheel, use the arrow keys or press the digits to type.
 - **Back.** Press the same grip, clear glass, **Back** or Escape.
 - **Map.** Connect LFO **A** to **D** or the sidechain (**SC**) to the setting on the meter. Hold a button for its amount and range. The pin keeps the control in your favorites.
-- **Presets.** The four prints show the current scene in each setting. **Session** holds one set of your own until you reload. **Plain** returns every trim to rest.
+- **Presets.** The four prints show the current scene in each setting. **Plain** returns every trim to rest.
 - **Orrery.** The readout at the top right is the moon of the scene. Press it for the figures. Each one opens the control that sets it.
 
 An amber line on the glass says when an effect cannot appear in the scene, and why.

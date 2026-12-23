@@ -328,15 +328,12 @@ export async function checkMoonbeamz(page) {
     assert.deepEqual(rest, [])
     for (const [k, v] of Object.entries(before)) if (!owned.includes(k)) assert.deepEqual(await read(k), v, k)
     assert.match(await app.locator('.presets').innerText(), /02\s*Copper Veil/)
-    await key('Session').click()
     await apply({ moonBeamReach: 2.2 })
     assert.match(await app.locator('.presets').innerText(), /Custom/)
-    await key('Store optics').click()
+    assert.equal(await key('Session').count(), 0)
     await key('Plain').click()
     assert.equal(await read('moonShafts'), 0)
-    await key('My optics preset').click()
-    assert.equal(await read('moonBeamReach'), 2.2)
-    await key('Back').click()
+    assert.match(await app.locator('.presets').innerText(), /Plain moonlight/)
     assert.equal(await strip(), 'presets')
     // A press on clear glass puts the strip away and changes nothing.
     await drain()
@@ -371,7 +368,7 @@ export async function checkMoonbeamz(page) {
     for (const width of [1100, 940, 760, 640, 430, 390, 360]) {
       await page.setViewportSize({ width, height: 844 })
       await view.evaluate((el, w) => { el.style.height = w < 700 ? '100dvh' : '' }, width)
-      for (const open of ['', 'detail', 'map', 'presets', 'session', 'orrery', 'linked']) {
+      for (const open of ['', 'detail', 'map', 'presets', 'orrery', 'linked']) {
         const issues = await app.evaluate(async (el, page) => {
           el.page = page
           await el.updateComplete
@@ -382,7 +379,7 @@ export async function checkMoonbeamz(page) {
           for (const [name, r] of boxes) if (r.left < deck.left - 1 || r.right > deck.right + 1 || r.bottom > deck.bottom + 2) found.push(name + ' leaves the strip')
           for (const [i, [a, r]] of boxes.entries()) for (const [b, q] of boxes.slice(i + 1))
             if (Math.min(r.right, q.right) - Math.max(r.left, q.left) > 1.5 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 1.5) found.push(`${a} covers ${b}`)
-          for (const n of root.querySelectorAll('.brand, .key, .data > *, .jump, .slot')) if (n.scrollWidth > n.clientWidth + 1) found.push(`${n.className || n.localName} is cut: ${n.textContent.trim()}`)
+          for (const n of root.querySelectorAll('.brand, .key, .data > *, .jump')) if (n.scrollWidth > n.clientWidth + 1) found.push(`${n.className || n.localName} is cut: ${n.textContent.trim()}`)
           if (el.scrollWidth > el.clientWidth + 1) found.push('studio')
           return found
         }, open)

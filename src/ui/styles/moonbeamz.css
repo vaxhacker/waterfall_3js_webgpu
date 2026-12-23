@@ -151,15 +151,11 @@ small { color: inherit; }
 .choices > .key { flex: none; }
 .choices > :is(preset-strip, .data, .orbital, key-rack) { height: 100%; }
 preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --strip-gap: calc(12 * var(--u)); --print-width: calc(140 * var(--u)); --print-picture: calc(75 * var(--u)); --print-number: max(10px, calc(13 * var(--u)))/1.25 var(--mono); }
-[data-page='session'] preset-strip { flex: none; width: calc(186 * var(--u)); }
-.slot { flex: none; width: calc(150 * var(--u)); font: 600 calc(18 * var(--u))/1.3 var(--sans); }
-.slot small, .data small { display: block; font: max(10px, 12 * var(--u))/1.35 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
+.data small { display: block; font: max(10px, 12 * var(--u))/1.35 var(--mono); letter-spacing: .07em; text-transform: uppercase; }
 .data { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-around; font: max(11px, 16 * var(--u))/1.2 var(--mono); color: #a7edce; text-shadow: 0 0 7px #80efb433; white-space: nowrap; }
 .data button { min-height: 100%; padding: 0 calc(8 * var(--u)); border: 0; background: none; text-align: left; font: inherit; text-shadow: inherit; }
 .data button:hover { color: var(--glass-lit); background: none; }
 .data small { color: #c0d5cb; }
-.data.amber { color: #ffbc70; }
-.data.amber small { color: #ffe1ad; }
 .figures { flex: 432; }
 .water { flex: 181; }
 .orbital { flex: 211; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: calc(4 * var(--u)); color: #a4ffcd; text-shadow: 0 0 7px #80efb433; font: max(10px, 12.5 * var(--u))/1.3 var(--mono); white-space: nowrap; }
@@ -209,9 +205,6 @@ preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --st
 :host(:not([wide])) [data-page='presets'] preset-strip { flex: none; width: calc(100% - 76px); height: 114px; }
 :host(:not([wide])) .choices > .key { padding: 0 3px; min-width: 60px; white-space: nowrap; font-size: 11px; letter-spacing: 0; }
 :host(:not([wide])) [data-page='presets'] .choices > .key { position: absolute; right: 0; bottom: 0; width: 66px; }
-:host(:not([wide])) [data-page='session'] preset-strip, :host(:not([wide])) .slot { flex: 0 1 auto; width: min(128px, calc(100% - 210px)); }
-:host(:not([wide])) .slot { font-size: 14px; }
-:host(:not([wide])) [data-page='session'] .data { flex: none; width: 100%; font-size: 14px; }
 :host(:not([wide])) [data-page='linked'] .data { flex: none; width: calc(100% - 76px); height: 114px; flex-wrap: wrap; justify-content: flex-start; font-size: 13px; }
 :host(:not([wide])) [data-page='linked'] .data button { width: 50%; min-height: 50%; overflow: hidden; text-overflow: ellipsis; }
 :host(:not([wide])) [data-page='linked'] .choices > .key { position: absolute; right: 0; bottom: 0; width: 66px; }
