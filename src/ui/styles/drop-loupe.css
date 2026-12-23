@@ -160,12 +160,11 @@ canvas, .leaders {
 .handle[data-active] span {
   color: #ffead3;
   background: linear-gradient(#674426, #342519 62%);
-  border-color: var(--accent);
-  box-shadow: inset 0 1px #ffe2b633, 0 1px 1px 1px #1a130e, 0 0 11px #eb9b4e3d;
+  box-shadow: inset 0 1px #ffe2b633, 0 1px 1px 1px #1a130e;
 }
 .glass-bed[data-dragging] .handle[data-active] span {
   background: linear-gradient(#312115,#52391f);
-  box-shadow: inset 0 2px 3px #271608,0 0 9px #eb9b4e36;
+  box-shadow: inset 0 2px 3px #271608;
 }
 .handle:is(:hover, :active) { background: transparent; }
 .readout { font-size: 11px; border-block: 1px solid #b5d7ec29; background: #89d1ff0c; }

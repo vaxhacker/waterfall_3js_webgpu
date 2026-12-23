@@ -68,7 +68,7 @@ Keep automation beside the original control. Reserve room for A–D and SC under
 - Reserve space for the owner, navigation, editor and feedback. Scroll the detail area. Keep the selected material or strip visible. A meter, warning, longer number, mapping, preset or theme change must leave targets in place.
 - Use one reusable Lit control per interaction pattern. Graphs, exact entry, search, pins and mappings share the same bounds, value, owner and change handler. Keep controls keyed by identity. Update the changing value without rebuilding the editor.
 - Derive search paths, everyday synonyms, units, prerequisites, lifetime and tooltips from the [parameter catalog](PARAMETER-CATALOG-PLAN.md). Help should explain consequences. Put essential warnings on screen before the action.
-- Keep precision available without nested panels. On narrow screens retain the owner, current value and exit. Give keyboard focus a visible marker distinct from selection. Arrow keys edit the focused control before they can change scenes.
+- Keep precision available without nested panels. On narrow screens retain the owner, current value and exit. Draw no border around the control that has the focus. High contrast mode is the exception. The ring that shows where a jump from Explorer ended is the only other one. Arrow keys edit the focused control before they can change scenes.
 
 ## Review before release
 

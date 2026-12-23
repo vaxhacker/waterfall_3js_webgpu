@@ -9,4 +9,6 @@
   user-select: none;
   -webkit-user-select: none;
 }
-[part='target']:focus { outline: none; }
+@media not (forced-colors: active) {
+  [part='target']:focus { outline: none; }
+}

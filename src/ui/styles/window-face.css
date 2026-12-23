@@ -54,7 +54,6 @@
   button.square svg { width: 13px; }
   button.square:hover::before { filter: brightness(1.18); }
   button.square:active::before { filter: brightness(.82); }
-  /* The bar has no room around its keys, so a ring stays inside. */
   #content { padding: 0; border-top: 0; scrollbar-color: var(--panel-scroll); }
 }
 @media (forced-colors: active) {
