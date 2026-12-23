@@ -8,8 +8,8 @@ import { PerspectiveCamera, Vector3 } from 'three'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-projection']
-      .map(name => `export * from './src/sim/${name}'`).join('\n'),
+    contents: ['orrery', 'orrery-plan', 'orrery-programs', 'sky-clock', 'sky-state', 'sky-edit', 'settings', 'recipe', 'scene-crop', 'sky-projection', 'modulation', 'macro-dials']
+      .map(name => `export * from './src/sim/${name}'`).join('\n') + `\nexport * from './src/ui/orrery-motion'`,
   },
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.bin': 'binary' },
 })
@@ -47,6 +47,50 @@ test('Leaving orbits names each body that returns to its hand-placed position', 
   assert.ok(moves.length > 0)
   for (const { id, degrees } of moves) near(degrees, apart(before.bodies[id], after.bodies[id]), 1e-9)
   assert.ok(!moves.some(({ id }) => !before.bodies[id].on && !after.bodies[id].on))
+})
+
+test('Whatever moves a body by itself is named, and letting go leaves the body where it is set', () => {
+  let moved = 0
+  for (const [i, { name }] of m.presets.entries()) {
+    const s = m.preset(i), skies = [3, 4.3, 6.1, 9.7, 16].map(t => m.skyAt(m.modulate(s, t), t).bodies), set = m.skyAt(s, 3).bodies
+    for (const id of m.bodyIds) if (skies[0][id].on) for (const of of ['azimuth', 'altitude']) {
+      const motion = m.motionOf(s, id, of, 3), note = `${name}: ${id} ${of}`
+      if (skies.some(sky => Math.abs(m.wrapDegrees(sky[id][of] - skies[0][id][of])) > .05)) {
+        moved++
+        assert.ok(motion && motion.orbit !== 'held', `${note} moves and nothing says why`)
+      }
+      if (!motion || motion.orbit) continue
+      const still = { ...s, ...motion.release }, rest = m.motionOf(still, id, of, 3)
+      assert.ok(!rest || rest.orbit === 'held', `${note} still moves`)
+      near(m.wrapDegrees(m.skyAt(still, 3).bodies[id][of] - set[id][of]), 0, .001, note)
+    }
+  }
+  assert.ok(moved > 20, String(moved))
+})
+
+test('The words for what moves a body name every mover that reaches it', () => {
+  const by = (patch, id = 'sun', of = 'azimuth') => m.motionOf({ ...m.defaults, ...patch }, id, of, 5)?.by
+  const orbit = { ...m.matchCurrentSky(m.defaults, 5), orreryRate: .002 }, drift = { planet: 6, orbitSpeed: .4 }
+  assert.equal(by({}), undefined)
+  assert.equal(by({ routes: { sun: 1 } }), 'LFO A')
+  assert.equal(by({ routes: { sun: 5 } }), 'LFO A+C')
+  assert.equal(by({ routes: { sun: 18 } }), 'LFO B + Sidechain')
+  assert.equal(by({ routes: { sun: 1 } }, 'sun', 'altitude'), undefined)
+  assert.equal(by({ routes: { flow: 1 } }), undefined)
+  assert.equal(by(drift, 'planet'), 'Drifting')
+  assert.equal(by(drift, 'planet', 'altitude'), undefined)
+  assert.equal(by({ ...drift, routes: { longitude: 2 } }, 'planet'), 'Drift + LFO B')
+  assert.equal(by(orbit), 'In orbit')
+  assert.equal(by(orbit, 'sun', 'altitude'), 'In orbit')
+  assert.equal(by({ ...orbit, routes: { orreryBearing: 8 } }), 'Orbit + LFO D')
+  assert.equal(by({ ...orbit, orreryRate: 0 }), 'Sky held')
+  assert.equal(by({ ...orbit, sunBPower: 1, sunBTrack: 0 }, 'B'), undefined)
+  // A macro moves nothing until a mapping turns it.
+  const target = key => ({ key, low: 0, high: 9, home: m.defaults[key], at: .5, curve: 1 }), routes = { [m.macroKeys[0]]: 1 }
+  const macroMap = [{ label: 'Dawn', targets: [target('sun'), target('flow')] }]
+  assert.equal(by({ macroMap }), undefined)
+  assert.equal(by({ macroMap, routes }), 'Dawn')
+  assert.deepEqual(m.motionOf({ ...m.defaults, macroMap, routes }, 'sun', 'azimuth', 5).release.macroMap[0].targets, [target('flow')])
 })
 
 test('A dial drag tracks the pointer along each path and leaves the other bodies alone', () => {

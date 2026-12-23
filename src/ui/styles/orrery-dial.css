@@ -5,6 +5,11 @@ svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible
 .figures { fill: #fff3d5; text-anchor: middle; font-family: var(--part-serif); }
 .guide { opacity: .095; transition: opacity .36s; }
 .grid { opacity: .015; transition: opacity .36s; }
+/* From where a body is set to where something carries it, in the color of
+   what does. The owner sets --azimuth-mover and --altitude-mover. */
+.swing { fill: none; stroke: var(--azimuth-mover, var(--part-signal)); }
+.swing[data-lift] { stroke: var(--altitude-mover, var(--part-signal)); }
+.home { fill: #08111b; stroke: #ffe6a5; stroke-width: 1.6; }
 :host([near]) .guide, .guide[data-lit], :host([guides]) .guide { opacity: .85; transition-duration: .12s; }
 :host([near]) .grid { opacity: .52; transition-duration: .12s; }
 :host([guides]) .grid { opacity: .85; }

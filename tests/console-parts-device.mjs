@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 const names = ['value-input', 'value-use', 'value-done', 'drag-start', 'drag-end', 'drag-cancel', 'choose', 'page-change', 'switch-change',
-  'transport', 'step', 'amount-open', 'map-lfo', 'route-amount', 'pin-setting', 'bank-change', 'use-setting', 'tune']
+  'stop-mover', 'transport', 'step', 'amount-open', 'map-lfo', 'route-amount', 'pin-setting', 'bank-change', 'use-setting', 'tune']
 
 /** One element alone, with its events on record. */
 async function mount(page, tag, props, width = 160) {
@@ -35,12 +35,13 @@ export async function checkConsoleParts(page) {
     await checkChoices(page)
     await checkButtons(page)
     await checkMapping(page)
+    await checkMover(page)
     await checkBank(page)
     await checkBody(page)
   } finally {
     await page.evaluate(() => document.getElementById('part-test')?.remove())
   }
-  console.log('Console value, grip, dial, choices, switch, transport, facts, mapping, bank and body parts passed')
+  console.log('Console value, grip, dial, choices, switch, transport, facts, mapping, mover, bank and body parts passed')
 }
 
 async function checkValue(page) {
@@ -174,6 +175,18 @@ async function checkMapping(page) {
   await p.host.locator('.depth').click()
   await p.host.locator('.amount').waitFor({ state: 'detached' })
   assert.deepEqual(await p.heard(), [['amount-open', false]])
+}
+
+async function checkMover(page) {
+  const p = await mount(page, 'moved-by', { value: 'Moon azimuth' })
+  const { height } = await p.host.boundingBox()
+  assert.equal(await p.host.getByRole('button').count(), 0)
+  await p.set({ by: 'LFO A', now: '+12°' })
+  const words = await p.host.locator('p, output, button').allInnerTexts()
+  assert.deepEqual(words, ['LFO A', '→ +12°', 'Stop'])
+  assert.equal((await p.host.boundingBox()).height, height, 'An empty line keeps its room')
+  await p.host.getByRole('button', { name: 'Stop · Moon azimuth', description: 'LFO A' }).click()
+  assert.deepEqual(await p.heard(), [['stop-mover', null]])
 }
 
 async function checkBank(page) {

@@ -1,6 +1,7 @@
 import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { CameraRig } from '../sim/camera'
+import { channels } from '../sim/modulation'
 import { matchCurrentSky, wrapDegrees } from '../sim/orrery'
 import { placeInSky, turnTo } from '../sim/orrery-plan'
 import { exactValue } from '../sim/recipe'
@@ -22,12 +23,15 @@ import type { Fact } from './fact-list'
 import { SettingsPanel, type Field } from './fields'
 import { overtaken } from './jump-line'
 import './mapping-row'
+import './moved-by'
 import { clockwork, findKey, light, mechanics, orreryPrograms, paces } from './orrery-banks'
 import type { DialView } from './orrery-bezel'
 import './orrery-dial'
 import type { Reading } from './orrery-dial'
+import { motionOf, type Motion, type Place } from './orrery-motion'
 import { bodyModel, readSky, signed } from './orrery-positions'
 import { stars, wordmark } from './orrery-wordmark'
+import { lfoColors } from './parameter-routes'
 import { matchesRecipe } from './preset-picker'
 import { revealSetting } from './reveal'
 import { arc, glow, jewel, metals, rotate, slope, ticks, times } from './round-parts'
@@ -52,6 +56,11 @@ type Page = 'home' | 'guides' | 'select' | 'presets' | 'mechanics' | 'routes' | 
 type Used = Field | Reading
 const readings: Readonly<Record<Reading, readonly [title: string, note: string]>> = {
   azimuth: ['Azimuth', '0° faces the falls'], altitude: ['Altitude', '0° is the horizon'], time: ['Time', 'One turn per day'],
+}
+/** The light the first mapped source has all over the app. */
+const lamp = (motion: Motion | undefined) => {
+  const letter = channels.find((_, i) => (motion?.sources ?? 0) & 1 << i)
+  return letter ? lfoColors[letter] : motion?.sources ? '#fa91bc' : 'var(--signal)'
 }
 const isReading = (used: Used | undefined): used is Reading => used === 'azimuth' || used === 'altitude' || used === 'time'
 const names: Readonly<Record<Body, string>> = { sun: 'Sun', moon: 'Moon', planet: 'Planet', B: 'Sun B', C: 'Sun C', lunar: 'Great Moon' }
@@ -141,7 +150,8 @@ export class OrreryStudio extends SettingsPanel {
   /** The page of presets on show. */
   declare private strip: number
   declare private said: string
-  private speed = cruise
+  /** The last rate of a sky that is held now, with its direction. */
+  private pace = cruise
   /** What a drag has changed so far, to give back when it is cancelled. */
   private saved: Partial<Settings> | undefined
   /** Puts a held body back under the hand while time carries it on. */
@@ -248,10 +258,10 @@ export class OrreryStudio extends SettingsPanel {
   private engaged(s: Settings, seconds: number): Settings {
     return s.orreryEnabled ? s : { ...s, ...matchCurrentSky(s, seconds) }
   }
-  private change(patch: Partial<Settings>) {
+  private change(patch: Partial<Settings>, text?: string) {
     const s = this.settings, seconds = this.seconds
     const undo = Object.fromEntries(Object.keys(patch).map(key => [key, s[key as keyof Settings]])) as Partial<Settings>
-    this.notice = { patch, undo, text: report(skyAt(s, seconds), skyAt({ ...s, ...patch }, seconds)) }
+    this.notice = { patch, undo, text: text ?? report(skyAt(s, seconds), skyAt({ ...s, ...patch }, seconds)) }
     this.said = this.notice.text
     this.apply(patch)
   }
@@ -263,7 +273,7 @@ export class OrreryStudio extends SettingsPanel {
   /** Wind to a day and go on at a speed. By hand this engages the orbits. */
   private clock(day: number | undefined, rate?: number) {
     const s = this.settings, seconds = this.seconds
-    if (s.orreryRate) this.speed = Math.abs(s.orreryRate)
+    if (s.orreryRate) this.pace = s.orreryRate
     const from = this.engaged(s, seconds)
     const edit = setClock(from, seconds, day ?? skyAt(from, seconds).frame.day, rate ?? (s.orreryEnabled ? s.orreryRate : 0))
     if (s.orreryEnabled) return this.apply(edit)
@@ -280,6 +290,18 @@ export class OrreryStudio extends SettingsPanel {
     this.apply({ [key]: on ? 0 : this.sizes[key] || usual[key] || defaults[key] || 1 })
     this.used = undefined
     this.said = `${this.sight().mark.name} ${on ? 'hidden' : 'visible'}`
+  }
+
+  private motion(of: Place) { return motionOf(this.settings, this.body, of, this.seconds) }
+  /** Make a reading stand still, or start a held sky again. */
+  private stop(of: Place) {
+    const motion = this.motion(of)
+    if (!motion) return
+    this.used = undefined
+    if (!motion.orbit) return this.change(motion.release, motion.carried ? `${names[this.body]} holds here.` : `${motion.by} let go of ${readings[of][0]}.`)
+    const held = motion.orbit === 'held'
+    this.clock(undefined, held ? this.pace : 0)
+    this.said = held ? 'The sky moves again' : 'The sky is held'
   }
 
   // Moving about the console never writes a setting.
@@ -486,7 +508,7 @@ export class OrreryStudio extends SettingsPanel {
       ${strip && !this.compact ? nothing : html`<choice-list class="nav" look="nav" label="Views" .wide=${this.compact} .choices=${views} .selected=${this.view}
         @choose=${(e: CustomEvent<DialView>) => this.go(e.detail)}></choice-list>`}
       <h3 class="motion-name">Motion</h3>
-      <slide-switch class="motion" data-setting="orreryEnabled" label="In orbit" off="Manual" on="In orbit" .checked=${this.orbit} .held=${!s.orreryRate}
+      <slide-switch class="motion" ?data-runs=${this.orbit && !!s.orreryRate} data-setting="orreryEnabled" label="In orbit" off="Manual" on="In orbit" .checked=${this.orbit} .held=${!s.orreryRate}
         .help=${this.orbit ? 'Return every body to its hand-placed position.' : 'Engage the orbits from the positions you see now.'}
         @switch-change=${(e: CustomEvent<boolean>) => this.engage(e.detail)}></slide-switch>
       <h3 class="preset-name">Orbit preset</h3>
@@ -501,17 +523,17 @@ export class OrreryStudio extends SettingsPanel {
       <button type="button" class="eye lit" ?data-seen=${mark.on && mark.state === 'In frame'} aria-pressed=${mark.on} aria-label=${`${mark.on ? 'Hide' : 'Show'} ${mark.name}, ${text}`}
         @click=${this.see}>${glyph(mark.on ? 'eye' : 'hidden', 1.75)}<span>${text}</span></button><hr>`
   }
-  /** A drag or a key starts from where the body is set. A number in use
-   * shows that place, so nothing else can move it under the hand. */
-  private position(of: 'azimuth' | 'altitude') {
+  /** A reading is where the body is set, so it follows the hand and stands
+   * still under an oscillator. The line below it says what moves the body. */
+  private position(of: Place) {
     const { mark, set } = this.sight(), high = of === 'altitude', value = Number(set[of].toFixed(3))
-    const shown = this.saved || this.used === of ? value : Number(mark[of].toFixed(3))
+    const motion = this.motion(of), carried = !!motion?.carried
     const [label, note] = readings[of], direct = this.param(of), plain = !this.orbit || !['sun', 'moon', 'planet'].includes(this.body)
     const key = plain && direct && !(this.orbit && direct) ? direct : undefined
-    const text = (Math.abs(shown) < .005 ? '0' : signed(shown, this.moving || Number(shown.toFixed(1)) === shown ? 1 : 2).replace(/^([+−]\d+\.\d)0$/, '$1')) + '°'
-    return html`<div class=${`reading ${of}`} ?data-on=${this.used === of}><h4>${label}</h4>
-      <drag-value data-reading=${of} data-setting=${plain && direct ? direct : nothing} .label=${`${mark.name} ${of}`} .value=${value} .text=${text} unit="°" .entry=${(value > 0 ? '+' : '') + value}
-        .scale=${high ? arch : circle} .active=${this.used === of} .help=${`${note}. Drag it, use the arrow keys, or click to type.`}
+    const text = (Math.abs(value) < .005 ? '0' : signed(value, carried || Number(value.toFixed(1)) === value ? 1 : 2).replace(/^([+−]\d+\.\d)0$/, '$1')) + '°'
+    return html`<div class=${`reading ${of}`} ?data-on=${this.used === of} style=${`--mover:${carried ? 'var(--signal)' : lamp(motion)}`}><h4>${label}</h4>
+      <drag-value data-reading=${of} ?data-long=${text.length > 7} ?data-carried=${carried} data-setting=${plain && direct ? direct : nothing} .label=${`${mark.name} ${of}`} .value=${value} .text=${text} unit="°" .entry=${(value > 0 ? '+' : '') + value}
+        .scale=${high ? arch : circle} .active=${this.used === of} .help=${`${note}. Drag it, use the arrow keys, or click to type.${plain ? '' : ' In orbit the body moves along its path, so azimuth and altitude change together.'}`}
         .parse=${(typed: string) => {
           const input = typed.trim().replace('−', '-').replace(',', '.').replace(/°$/, '')
           if (key) return exactValue(key, input)
@@ -529,8 +551,10 @@ export class OrreryStudio extends SettingsPanel {
         }}
         @value-use=${() => { this.used = of }} @value-done=${() => { this.used = undefined }} @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}></drag-value>
       <svg viewBox="-14 -14 28 28" aria-hidden="true" fill="none" stroke="#ebc987">${high
-        ? svg`<path d="M-11 6H11" stroke-width="1.2"/><g transform=${`translate(-5 6) ${rotate(90 - shown)}`}><path d="M0 0V-16" stroke-width="1.6"/><circle cy="-16" r="2.2" fill="#ebc987" stroke="none"/></g>`
-        : svg`<circle r="10" stroke-width="1.2"/><path d="M-3 0 0-13 3 0 0 6Z" fill="#e0b46b" stroke="none" transform=${rotate(shown)}/>`}</svg></div>`
+        ? svg`<path d="M-11 6H11" stroke-width="1.2"/><g transform=${`translate(-5 6) ${rotate(90 - value)}`}><path d="M0 0V-16" stroke-width="1.6"/><circle cy="-16" r="2.2" fill="#ebc987" stroke="none"/></g>`
+        : svg`<circle r="10" stroke-width="1.2"/><path d="M-3 0 0-13 3 0 0 6Z" fill="#e0b46b" stroke="none" transform=${rotate(value)}/>`}</svg>
+      <moved-by .by=${motion?.by} .act=${motion?.orbit === 'held' ? 'Resume' : motion?.orbit ? 'Hold sky' : 'Stop'} ?held=${motion?.orbit === 'held'}
+        .now=${motion?.sources && !motion.carried ? `${signed(mark[of], 0)}°` : undefined} .value=${`${mark.name} ${of}`} @stop-mover=${() => this.stop(of)}></moved-by></div>`
   }
   private bankView() {
     const subject = this.view === 'clock' && this.page === 'mechanics' ? 'Clock' : this.sight().mark.name
@@ -600,7 +624,7 @@ export class OrreryStudio extends SettingsPanel {
   }
   private time() {
     const s = this.settings, sky = skyAt(s, this.seconds), day = sky.frame.day, whole = Math.floor(day)
-    const rate = s.orreryRate, run = this.orbit ? Math.sign(rate) : 0, last = Math.abs(rate) || this.speed
+    const rate = s.orreryRate, run = this.orbit ? Math.sign(rate) : 0, last = Math.abs(rate || this.pace)
     const fine = this.page === 'mechanics'
     return html`<h3 class="day">Day ${(whole < 0 ? '−' : '+') + String(Math.abs(whole)).padStart(3, '0')}</h3>
       <drag-value class="hour" data-reading="time" label="Celestial time" .value=${day} .text=${clockTime(day)} .entry=${clockTime(day)} .scale=${days} .travel=${1 / 320} .active=${this.used === 'time'}
@@ -655,7 +679,7 @@ export class OrreryStudio extends SettingsPanel {
     return html`<div class="face" data-page=${page} data-view=${view} ?data-used=${!!used} ?data-amount=${this.amount && !!used}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
-      <orrery-dial .settings=${this.shown} .base=${this.settings} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
+      <orrery-dial .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
         .camera=${this.rig?.camera} .running=${this.running} .readTime=${this.readTime}
         @drag-start=${this.start} @drag-end=${this.end} @drag-cancel=${this.cancel}
         @pick-body=${(e: CustomEvent<{ id: Body, dragging?: boolean }>) => this.pick(e.detail)}

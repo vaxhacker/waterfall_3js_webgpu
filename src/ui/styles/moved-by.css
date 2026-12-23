@@ -1,0 +1,19 @@
+:host { display: flex; align-items: center; gap: calc(6 * var(--part-u)); min-height: calc(26 * var(--part-u)); font-size: calc(13 * var(--part-u)); font-weight: 470; }
+i { flex: none; width: calc(7 * var(--part-u)); height: calc(7 * var(--part-u)); border: max(1px, calc(1.3 * var(--part-u))) solid var(--mover, var(--part-signal)); border-radius: 50%; background: var(--mover, var(--part-signal)); }
+:host([held]) i { background: none; }
+p { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+output { flex: none; color: var(--mover, var(--part-signal)); }
+button {
+  position: relative;
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline: calc(8 * var(--part-u));
+  border: max(.8px, calc(.85 * var(--part-u))) solid #9b8967;
+  border-radius: 99px;
+  background: linear-gradient(#070b0f, #0c1722 40%, #182534 90%, #283747);
+  font-size: calc(12.5 * var(--part-u));
+  line-height: calc(21 * var(--part-u));
+}
+/* A little more to press than there is to see. */
+button::after { content: ''; position: absolute; inset: calc(-5 * var(--part-u)) calc(-6 * var(--part-u)); }
+@media (hover: hover) { button:hover { border-color: var(--part-accent); color: #ffe1a6; } }

@@ -242,28 +242,32 @@ export class OrreryDial extends LitElement {
         <path d=${times(37, k => { const { x } = toDisc((k - 18) * 10, 0), l = k % 3 ? 2.6 : 6; return `M${x.toFixed(1)} ${-l}V${l}` }).join('')} stroke="#ebc987" stroke-width="1.1"/></g>
       <path class="frame" d=${[0, 1, 2, 3].map(corner).join('')} fill="none" stroke="#92dcef" stroke-width=${this.compact ? 3.2 : 2.2}/>${horizonLine}`
   }
-  private sight(altitude: number) {
+  private sight(altitude: number, live: number) {
     const a = 90 - altitude, tip = polar(263, a)
     return svg`<g fill="none"><path d=${arc(263, 0, 180)} stroke="#05111c" stroke-width="10" opacity=".4"/><path d=${arc(263, 0, 180)} stroke="#f2ce8e" stroke-width="1.3"/>
       <path d=${ticks(267, times(37, i => i * 5).filter(i => i % 15), 5) + ticks(267, times(13, i => i * 15), 11)} stroke="#ebc987" stroke-width="1.25"/>
-      ${Math.abs(a - 90) > .1 ? svg`<path d=${arc(263, 90, a)} stroke="#92dcef" stroke-width="3"/>` : nothing}</g>
+      ${Math.abs(a - 90) > .1 ? svg`<path d=${arc(263, 90, a)} stroke="#92dcef" stroke-width="3"/>` : nothing}
+      ${Math.abs(live - altitude) > .3 ? svg`<path class="swing" data-lift d=${arc(263, a, 90 - live)} stroke-width="3"/>` : nothing}</g>
       <path d=${diamond(6, 3, 262)} fill="#ebc987"/><g transform=${`translate(${tip.x.toFixed(2)} ${tip.y.toFixed(2)})`}>${jewel(this.compact ? 15 : 11)}</g>`
   }
   private marks(active: SkyMark, set: SkyMark) {
     const { view, used, compact } = this, a = active.azimuth
     if (view === 'orbit') {
-      const r = tracks[active.id], home = set.azimuth
+      const r = tracks[active.id], home = set.azimuth, away = wrapDegrees(a - home), carried = Math.abs(away) > .3
       return svg`<g class="guide" ?data-lit=${used === 'azimuth'} fill="none"><circle r=${r} stroke="#e6cf9d" stroke-width="1.1" opacity=".45"/>
           <g transform=${rotate(a)}><path d=${arc(r, -37, 37)} stroke="#ffecbd" stroke-width="2"/>
           ${[-1, 1].map(k => svg`<path d="M-6 3 0-3 6 3" stroke="#fff3d5" stroke-width="1.8" transform=${`${place(r, k * 37)} ${rotate(k * 127)}`}/>`)}</g></g>
         <g transform=${rotate(a)}>${active.on ? pointer : svg`<path d=${diamond(6, 10, 0, -282)} fill="#ebc987"/>`}</g>
-        ${used === 'azimuth' ? svg`${Math.abs(home) > .1 ? svg`<path d=${arc(289, 0, home)} fill="none" stroke="#92dcef" stroke-width="2"/>` : nothing}
-          <g transform=${place(280, home)}>${jewel(compact ? 14 : 10)}</g>` : nothing}
-        ${used === 'altitude' ? this.sight(set.altitude) : nothing}`
+        ${carried ? svg`<path class="swing" d=${arc(289, home, home + away)} stroke-width="2.4"/>
+          <path class="home" d=${diamond(5.5, 8, 0, -289)} transform=${rotate(home)}/>`
+          : used === 'azimuth' && Math.abs(home) > .1 ? svg`<path d=${arc(289, 0, home)} fill="none" stroke="#92dcef" stroke-width="2"/>` : nothing}
+        ${used === 'azimuth' ? svg`<g transform=${place(280, home)}>${jewel(compact ? 14 : 10)}</g>` : nothing}
+        ${used === 'altitude' ? this.sight(set.altitude, active.altitude) : nothing}`
     }
     if (view === 'observatory') {
-      const { x, y } = toDisc(a, active.altitude)
-      return svg`<g class=${used ? '' : 'guide'}><path d=${`M${x.toFixed(1)} ${y.toFixed(1)}V0`} stroke="#ebc987" stroke-width="1.2" stroke-dasharray="3 5"/>
+      const { x, y } = toDisc(a, active.altitude), home = toDisc(set.azimuth, set.altitude), carried = Math.hypot(x - home.x, y - home.y) > .6
+      return svg`${carried ? svg`<path class="swing" d=${`M${home.x.toFixed(1)} ${home.y.toFixed(1)}L${x.toFixed(1)} ${y.toFixed(1)}`} stroke-width="2.4"/>
+          <path class="home" d=${diamond(5.5, 8, home.x, home.y)}/>` : nothing}<g class=${used ? '' : 'guide'}><path d=${`M${x.toFixed(1)} ${y.toFixed(1)}V0`} stroke="#ebc987" stroke-width="1.2" stroke-dasharray="3 5"/>
         <path d=${diamond(4, 6, x)} fill="#ebc987"/></g>`
     }
     return nothing
