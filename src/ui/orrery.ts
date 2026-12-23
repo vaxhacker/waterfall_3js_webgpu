@@ -16,7 +16,7 @@ import './choice-list'
 import type { Choice } from './choice-list'
 import './drag-value'
 import './drawer-button'
-import { emit } from './events'
+import { emit, focusWindow } from './events'
 import './fact-list'
 import type { Fact } from './fact-list'
 import { SettingsPanel, type Field } from './fields'
@@ -340,7 +340,8 @@ export class OrreryStudio extends SettingsPanel {
     await this.updateComplete
     const target = this.renderRoot.querySelector<HTMLElement>(selector)
     if (target && 'updateComplete' in target) await target.updateComplete
-    ;(target?.shadowRoot?.querySelector<HTMLElement>('[data-entry]') ?? target)?.focus({ preventScroll: true })
+    const entry = target?.shadowRoot?.querySelector<HTMLElement>('[data-entry]') ?? target
+    if (entry) focusWindow(entry)
   }
   private go(view: DialView) {
     const again = view === this.view && this.page === 'home' && !this.used
@@ -514,7 +515,7 @@ export class OrreryStudio extends SettingsPanel {
         @switch-change=${(e: CustomEvent<boolean>) => this.engage(e.detail)}></slide-switch>
       <h3 class="preset-name">Orbit preset</h3>
       <drawer-button class="preset" glyph="layers" .label=${program?.name ?? pace?.name ?? 'Custom'} .name=${`Orbit preset, ${program?.name ?? pace?.name ?? 'Custom'}`}
-        .open=${strip} @click=${() => { if (strip) this.home(); else this.flip('presets') }}></drawer-button>`
+        .open=${strip} help="Set how long a day takes, or load a whole sky." @click=${() => { if (strip) this.home(); else this.flip('presets') }}></drawer-button>`
   }
   private header() {
     const { mark, set, text } = this.sight(), open = this.page === 'select'
@@ -571,12 +572,15 @@ export class OrreryStudio extends SettingsPanel {
       @use-setting=${(e: CustomEvent<Field | undefined>) => { this.used = e.detail }}></setting-bank>`
   }
   private fine() {
-    return html`<drawer-button class="fine" deeper glyph="sliders" .label=${this.view === 'clock' ? 'Clockwork' : 'Mechanics'} .open=${this.page === 'mechanics'}
+    const clock = this.view === 'clock'
+    return html`<drawer-button class="fine" deeper glyph="sliders" .label=${clock ? 'Clockwork' : 'Mechanics'} .open=${this.page === 'mechanics'}
+      .help=${clock ? 'Set the day, the spin of the sky and the tide.' : 'Set its size, its path and how it turns.'}
       @click=${() => this.flip('mechanics')}></drawer-button>`
   }
   private lighting() {
     const open = this.page === 'routes' || this.page === 'light' || this.page === 'index'
     return html`<drawer-button class="light" deeper glyph="light" .label=${this.page === 'light' || this.page === 'index' ? light(this.body, this.settings)?.title ?? '' : 'Light & sky'} .open=${open}
+      help="Light and surface, and the apps for the rest of the sky."
       @click=${() => {
         this.used = undefined
         if (open) this.back()
@@ -586,9 +590,9 @@ export class OrreryStudio extends SettingsPanel {
   private routes(): readonly Choice[] {
     const own = light(this.body, this.settings), star = this.body === 'sun' || this.body === 'B' || this.body === 'C'
     return [...own ? [{ id: 'own', label: own.title, note: own.note, glyph: star ? 'light' as const : 'world' as const }] : [],
-      ...this.body === 'moon' ? [{ id: 'moonbeamz', label: 'Moonbeamz', note: 'Moonlight & beams', glyph: 'light' as const, help: 'Open Moonbeamz' }] : [],
-      ...star ? [{ id: 'suno', label: 'SunO)))', note: 'Disc, halo & flare', glyph: 'orbit' as const, help: 'Open SunO)))' }] : [],
-      { id: 'beamz', label: 'Beamz', note: 'Artificial lights', glyph: 'light', help: 'Open Beamz' }, { id: 'skybox', label: 'SKYYB0X1000', note: 'Background sky', glyph: 'horizon', help: 'Open SKYYB0X1000' }]
+      ...this.body === 'moon' ? [{ id: 'moonbeamz', label: 'Moonbeamz ↗', note: 'Moonlight & beams', glyph: 'light' as const, help: 'Open Moonbeamz' }] : [],
+      ...star ? [{ id: 'suno', label: 'SunO))) ↗', note: 'Disc, halo & flare', glyph: 'orbit' as const, help: 'Open SunO)))' }] : [],
+      { id: 'beamz', label: 'Beamz ↗', note: 'Artificial lights', glyph: 'light', help: 'Open Beamz' }, { id: 'skybox', label: 'SKYYB0X1000 ↗', note: 'Background sky', glyph: 'horizon', help: 'Open SKYYB0X1000' }]
   }
   private bodies(): readonly Choice[] {
     const s = this.settings, { sky, marks } = readSky(s, this.seconds)
@@ -618,11 +622,11 @@ export class OrreryStudio extends SettingsPanel {
     }}>Undo</button></div>`
     const bank = this.banks[this.bank], entry = bank?.entries?.find(({ key }) => key === this.chosen) ?? bank?.entries?.[0]
     const [title, note, more] = page === 'mechanics' || page === 'light' ? [entry?.label ?? bank?.title, entry?.note ?? bank?.note]
-      : page === 'select' ? ['', 'Name picks. Switch shows or hides.'] : page === 'presets' && this.compact ? ['', this.strip ? 'Each preset sets a whole sky.' : 'These change the rate and keep positions.'] : page === 'routes' ? ['Studio', 'Choose a destination'] : page === 'index' ? ['', '']
+      : page === 'select' ? ['', 'Name picks. Switch shows or hides.'] : page === 'presets' && this.compact ? ['', this.strip ? 'Each preset sets a whole sky.' : 'These change the rate and keep positions.'] : page === 'routes' ? ['Studio', '↗ opens another app'] : page === 'index' ? ['', '']
       : view === 'clock' ? page === 'events' ? ['Sky events', 'Two-body model', 'No calendar dates']
         : [!this.orbit || !this.settings.orreryRate ? 'Sky paused' : !this.running ? 'Sky waits for the water' : this.settings.orreryRate > 0 ? 'Sky forward' : 'Sky reverse', 'One turn per day', this.running ? 'Waterfall running' : 'Waterfall paused']
-      : page === 'guides' ? view === 'orbit' ? ['Orbit guide', '0° faces the falls'] : ['Sky grid', '0° is the horizon']
-      : view === 'orbit' ? ['Plan view', 'Orbits not to scale'] : [this.orbit ? 'Inspecting orbit' : 'Place in the sky', 'Brackets show frame']
+      : page === 'guides' ? view === 'orbit' ? ['Orbit guide', '0° faces the falls', 'Orbits not to scale'] : ['Sky grid', '0° is the horizon']
+      : view === 'orbit' ? ['Plan view', this.orbit ? 'Drag a body in its orbit' : 'Drag a body to turn it'] : [this.orbit ? 'Inspecting orbit' : 'Place in the sky', 'Brackets show frame']
     return html`<div class="foot" ?data-clock=${view === 'clock' && page !== 'mechanics'}><b>${title}</b><p>${note}</p>${more ? html`<p>${more}</p>` : nothing}</div>`
   }
   private time() {

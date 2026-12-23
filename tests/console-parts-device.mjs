@@ -145,6 +145,10 @@ async function checkChoices(page) {
   await p.host.getByRole('button', { name: 'Choice a' }).focus()
   await page.keyboard.press('ArrowDown')
   assert.equal(await p.host.evaluate(el => el.shadowRoot.activeElement.textContent.trim()), 'Choice b')
+  // A short last page keeps the pager in its place.
+  const pager = () => p.host.locator('.pager').boundingBox(), first = await pager()
+  await p.set({ selected: 'e' })
+  assert.deepEqual(await pager(), first)
   // A choice with a switch of its own: the name chooses, the switch does not.
   const q = await mount(page, 'choice-list', { choices: choices.map((c, i) => ({ ...c, on: i !== 1 })), selected: 'a', label: 'Letters' })
   const toggle = q.host.getByRole('switch', { name: 'Show Choice b' })

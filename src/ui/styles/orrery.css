@@ -54,7 +54,8 @@ hr { top: calc(192 * var(--u)); }
 .azimuth { top: calc(229 * var(--u)); }
 .altitude { top: calc(347 * var(--u)); }
 .reading[data-on] h4 { color: var(--accent); }
-.reading drag-value { width: calc(136 * var(--u)); height: calc(56 * var(--u)); margin-top: calc(6 * var(--u)); }
+/* The small picture is part of what the hand can take. */
+.reading drag-value { height: calc(56 * var(--u)); margin-top: calc(6 * var(--u)); }
 .reading [data-long] { --value-size: 33; }
 .reading:not([data-on]) [data-carried] { color: var(--mover); }
 .reading moved-by { margin-right: calc(-12 * var(--u)); }

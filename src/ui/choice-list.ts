@@ -2,6 +2,7 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { emit } from './events'
 import { glyph, type Glyph } from './console-glyphs'
 import './slide-switch'
+import { times } from './round-parts'
 import part from './styles/console-part.css'
 import styles from './styles/choice-list.css'
 
@@ -88,6 +89,7 @@ export class ChoiceList extends LitElement {
               emit(this, 'choice-switch', { id, on: e.detail })
             }}></slide-switch></div>`
         })}
+        ${/* A short last page keeps the pager in its place. */ pages > 1 ? times(this.size - shown.length, () => html`<i></i>`) : nothing}
       </div>
       ${pages > 1 ? html`<div class="pager" role="group" aria-label="Pages">
         <button type="button" class="lit" aria-label="Previous page" @click=${() => this.turn(-1)}>${glyph('previous')}</button>

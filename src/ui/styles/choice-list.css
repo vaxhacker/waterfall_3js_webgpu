@@ -10,6 +10,7 @@ button {
   color: var(--part-ink);
   font-weight: 460;
 }
+.choices i { min-height: calc(var(--choice-height, 36) * var(--part-u)); }
 button .glyph { color: var(--part-accent); }
 span { min-width: 0; line-height: 1.25; }
 /* --choice-art is the space a picture takes, --choice-picture its size. */
@@ -56,5 +57,5 @@ small { display: block; color: var(--part-soft); font-size: calc(13 * var(--part
 :host([look='grid']) .choices button { flex-direction: column; justify-content: start; gap: calc(6 * var(--part-u)); text-align: center; }
 :host([look='grid']) [aria-pressed='true']::before { left: 50%; top: calc(-8 * var(--part-u)); translate: -50%; }
 @media (pointer: coarse) {
-  button, .pager button { min-height: max(calc(var(--choice-height, 36) * var(--part-u)), 40px); }
+  button, .pager button, .choices i { min-height: max(calc(var(--choice-height, 36) * var(--part-u)), 40px); }
 }
