@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     contents: `
       export * from './src/sim/whitewater'
       export {sprayBank,whitewaterFolder,sheetPages,impactPages,foldPages} from './src/ui/whitewater'
-      export {cobaltFace} from './src/ui/cobalt-face'
+      export {cobaltFace,gripAt,gripPull} from './src/ui/cobalt-face'
       export {instruments,instrumentFor} from './src/ui/instrument-catalog'
       export {pathFor} from './src/ui/paths'
       export {settingLocations,otherLocations} from './src/ui/setting-locations'
@@ -85,5 +85,15 @@ test('the drawn falls run from the lip to the pool at every width', () => {
     assert.ok(Math.hypot(x - face.lipX, y - face.lipY) < .01, `${width} starts at the lip`)
     assert.ok(Math.hypot(u - face.foot, v - face.base) < .01, `${width} lands at the foot`)
     assert.ok(u < width && v < face.height)
+  }
+})
+
+test('a grip on the picture stays under the hand', () => {
+  for (const width of [386, 515, 640]) for (const key of ['airPath', 'fallChunks', 'plumeHeight', 'plumeSpread']) {
+    const face = m.cobaltFace(width), [x, y] = m.gripAt(key, .5, face)
+    for (const to of [0, .2, .8, 1]) {
+      const [hx, hy] = m.gripAt(key, to, face), [gx, gy] = m.gripAt(key, .5 + m.gripPull(key, hx - x, hy - y, face), face)
+      assert.ok(Math.hypot(gx - hx, gy - hy) < 4, `${key} at ${width} is ${Math.hypot(gx - hx, gy - hy).toFixed(1)} px off`)
+    }
   }
 })
