@@ -50,6 +50,12 @@ export class CalderaStudio extends MaterialStudio {
           ${this.slider(this.inDose ? 'magmaViscosity' : 'viscosity', 'Viscosity')}
           ${this.slider('fluidity', 'Fluidity')}
         </div>
+        <div class="sliders fire" role="group" aria-label="Fire">
+          ${this.slider('magmaFire', 'Lava fire')}
+          ${this.slider('magmaFlame', 'Flame height')}
+          ${this.slider('magmaSparks', 'Sparks')}
+          ${this.slider('magmaBlue', 'Blue flame')}
+        </div>
       </div>
     </section>`
   }

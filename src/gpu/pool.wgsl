@@ -388,9 +388,6 @@ fn trace(origin:vec3f,dir:vec3f,thickness:f32)->vec2f {
   }
   return clamp(result,vec2f(0.001),vec2f(0.999));
 }
-fn ripples(p:vec2f)->f32 {
-  return noise(p)*0.57+noise(p*2.3+11.2)*0.27+noise(p*5.1)*0.16;
-}
 // Sparse, unequal air pockets in a raft of finer froth. Look up the
 // four surrounding centres. Even with jitter, a fifth cannot overlap.
 // Return the thin centre and the sunlit side of its thicker rim.

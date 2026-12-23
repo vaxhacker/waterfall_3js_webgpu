@@ -663,7 +663,24 @@ fn lavaBounce(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
  let hot=max(.0,dot(n,normalize(v)))/(1.+.33*dot(v,v));
  let air=max(.0,dot(n,normalize(w)))/(1.+.18*dot(w,w));
  let sheen=pow(sat(dot(reflect(-view,n),normalize(w))),mix(30.,4.,rough));
- return vec3f(1.,.163,.018)*g.river.z*flick*((base+.022)*(hot*3.8+air*2.8+.37*exp(-abs(p.y)))+.31*sheen*(1.-rough));
+ let lava=vec3f(1.,.163,.018)*g.river.z*flick*((base+.022)*(hot*3.8+air*2.8+.37*exp(-abs(p.y)))+.31*sheen*(1.-rough));
+ if(g.lavaFire.x<=0.){return lava;}
+ return lava+lavaFireLight(p,n,view,base,rough);
+}
+// Flames stand above the crust, so they reach ledges the lava cannot see.
+// Neighbouring stones waver apart from each other and never together.
+fn lavaFireLight(p:vec3f,n:vec3f,view:vec3f,base:vec3f,rough:f32)->vec3f {
+ let rise=.45*g.lavaFire.y;
+ let a=vec3f(clamp(p.x,-1.9,1.5),poolStage()+rise,clamp(p.z,-1.2,6.))-p;
+ let b=vec3f(-.5,clamp(p.y+rise,.5,5.6),-1.5)-p;
+ let da=dot(a,a)+.12;
+ let db=dot(b,b)+.3;
+ let la=a*inverseSqrt(da);
+ let lb=b*inverseSqrt(db);
+ let waver=.7+.6*noise(p.xz*.83+p.y*.6+g.eye.w*vec2f(1.3,-1.9));
+ let flood=sat(.12+dot(n,la))/(1.+.55*da)+.45*sat(.08+dot(n,lb))/(1.+.4*db);
+ let spec=pow(sat(dot(n,normalize(la+view))),mix(70.,6.,rough))*(1.-rough)/(1.+.4*da);
+ return vec3f(1.,.33,.055)*waver*g.lavaFire.x*sqrt(max(.05,g.lavaFire.y))*g.river.z*((base+.018)*flood*4.+spec*.5);
 }
 // Broaden a narrow wet reflection where a grazing footprint crosses
 // many small normal variations. Preserve face-on detail and dry stone.

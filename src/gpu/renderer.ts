@@ -78,6 +78,7 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
+import { lavaBurning, lavaFireDraws, lavaFireUniforms } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { WaveGrid } from './solver'
@@ -567,6 +568,7 @@ export class Renderer {
       p.warm('bubble', shaped)
       p.warm('vapor', shaped)
     }
+    if (lavaBurning(s)) p.warm('lavaFlame', shaped)
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
@@ -1758,6 +1760,7 @@ export class Renderer {
         ...altarUniforms(s),
         ...glassUniforms(s, camera.camera, camera.inspectingMask),
         s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
+        ...lavaFireUniforms(s),
         scaleX,
         scaleY,
         dx,
@@ -2028,7 +2031,8 @@ export class Renderer {
     const hearth = s.fire || sim.hearth.state !== 'Ready'
     const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100
     const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
-    const flames = s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
+    const burning = lavaBurning(s)
+    const flames = burning || s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of
     // distant water replace it wherever a gap opens between the logs.
@@ -2055,6 +2059,10 @@ export class Renderer {
       if (burningDrums && s.barrelFlame > 0) {
         pass.setPipeline(variant(p.litDrums))
         pass.draw(6, solidCount)
+      }
+      if (burning) {
+        pass.setPipeline(variant(p.lavaFlame))
+        for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))

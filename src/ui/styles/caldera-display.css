@@ -133,6 +133,10 @@ input::-webkit-slider-thumb { appearance: none; width: 100%; height: var(--thumb
 input::-moz-range-thumb { width: 100%; height: var(--thumb); border: none; background: transparent; }
 .field:has(input:is(:hover,:focus-visible)) .cursor b { background: #ffbd68; }
 .field:has(input:focus-visible) .cursor b { outline: 3px solid white; outline-offset: 3px; }
+/* Leave room for the fire controls in a short window. */
+@media (500px <= height < 780px) {
+  .field { height: clamp(224px, min(35.4cqi, 36.5vh), 360px); }
+}
 @media (orientation: landscape) and (height < 500px) {
   .field { height: clamp(180px, 100dvh - 156px, min(35.4cqi, 360px)); }
   .lip, .pool { padding: 1px 4px; font-size: 10px; }

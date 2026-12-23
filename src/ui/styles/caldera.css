@@ -90,8 +90,17 @@ caldera-display {
   padding-inline: 8px;
   border-inline: var(--desk-ruler);
 }
+/* Fire sits under the lava it burns on, across the whole face. */
+.fire {
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 8px 20px;
+  padding-top: 10px;
+  border-top: var(--desk-ruler);
+}
 flow-slider { min-width: 0; }
 flow-slider::part(label) { font-weight: 600; color: var(--ink); }
+.fire flow-slider::part(label) { white-space: nowrap; }
 .dials flow-slider::part(sockets) {
   width: min(144px, 100% - 4px);
   gap: 0;
@@ -113,11 +122,14 @@ flow-slider::part(knob) { box-shadow: inset 0 2px 1px #fff3; }
 .dials flow-slider:last-child { --ring: #fc5827; }
 @container (width >= 846px) {
   /* Keep the other three faders steady when a route row opens. */
-  .sliders { position: relative; top: 8px; grid-auto-rows: minmax(78px, auto); align-items: start; gap: 6px; }
+  .sliders:not(.fire) { position: relative; top: 8px; grid-auto-rows: minmax(78px, auto); align-items: start; gap: 6px; }
 }
 @container (width < 846px) {
   .controls { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px 24px; }
   .dials { grid-area: 1 / 1 / 2 / -1; border: none; padding: 0; }
+}
+@container (width < 846px) {
+  .fire { grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 10px; }
 }
 @container (width < 560px) {
   header { flex-wrap: wrap; padding-block: 10px; }
@@ -161,8 +173,14 @@ flow-slider::part(knob) { box-shadow: inset 0 2px 1px #fff3; }
   }
   .dials flow-slider::part(socket) { width: 26px; height: 26px; }
 }
+@container (334px <= width < 420px) {
+  .fire flow-slider::part(label) { font-size: 12px; }
+}
 @container (334px <= width < 360px) {
   .heat flow-slider::part(label) { font-size: 12px; }
+}
+@container (width < 334px) {
+  .fire { grid-template-columns: minmax(0,1fr); }
 }
 @container (width < 280px) {
   .dials { column-gap: 3px; }

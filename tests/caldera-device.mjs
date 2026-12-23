@@ -48,7 +48,7 @@ export async function checkCaldera(page) {
     await front.waitFor()
     assert.equal(await power.getAttribute('aria-checked'), 'false')
     assert.equal(await display.locator('.sample').count(), 1)
-    assert.equal(await app.locator('flow-slider').count(), 8)
+    assert.equal(await app.locator('flow-slider').count(), 12)
     assert.equal(await preset.locator('option').count(), 7)
     assert.equal(await control('slider', 'Viscosity').getAttribute('aria-valuetext'), '18000.0 mPa·s')
     const programs = await app.locator('preset-picker').evaluate(el => el.recipes)
@@ -119,6 +119,8 @@ export async function checkCaldera(page) {
     assert.equal(await read('magmaFront'), 0)
     await power.click()
     assert.equal(await read('liquid'), 'Water')
+    for (const name of ['Lava fire', 'Flame height', 'Sparks', 'Blue flame']) await control('slider', name).press('End')
+    const fire = { magmaFire: 100, magmaFlame: 2.5, magmaSparks: 100, magmaBlue: 100 }
     for (const program of programs) {
       const total = await changes()
       await preset.selectOption(program.name)
@@ -127,6 +129,7 @@ export async function checkCaldera(page) {
       assert.equal(await read('liquid'), 'Magma')
       const values = await app.evaluate((el, keys) => Object.fromEntries(keys.map(k => [k, el.settings[k]])), keys)
       assert.deepEqual(values, program.patch)
+      for (const [key, value] of Object.entries(fire)) assert.equal(await read(key), value, program.name + ' leaves ' + key)
       assert.deepEqual(await app.boundingBox(), home)
     }
     await patch({ liquid: 'Water', liquidB: 'Magma', liquidMix: 33 })
@@ -292,9 +295,12 @@ async function checkWindow(page, app, display, power, changes) {
     await page.setViewportSize({ width, height })
     assert.ok(await pane.evaluate(frame => {
       const body = frame.shadowRoot.querySelector('#content')
-      const field = frame.querySelector('caldera-studio').shadowRoot.querySelector('caldera-display')
+      const root = frame.querySelector('caldera-studio').shadowRoot
+      const field = root.querySelector('caldera-display')
+      const fire = root.querySelector('.fire')
       return body.clientWidth >= body.scrollWidth && field.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom
-        && (innerHeight < 500 || body.clientHeight >= body.scrollHeight)
+        // On a phone the fire faders, the last row, may need a scroll.
+        && (innerHeight < 500 || body.clientHeight >= body.scrollHeight - (innerWidth < 500 ? fire.offsetHeight : 0))
     }), `window at ${width} × ${height}`)
   }
   const next = frames => page.waitForFunction(count => document.querySelector('#caldera-test').frames > count, frames)
