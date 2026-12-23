@@ -245,6 +245,20 @@ test('the largest packs are saved at once, and saving them again adds nothing', 
   assert.equal(saved(stop), saved({ ...stop }))
 })
 
+test('a running clock past its limit is saved at the limit, and the reservoir keeps its own', () => {
+  const sim = new m.Simulation(), camera = new m.CameraRig(), late = 1e6 + 5
+  sim.time = sim.signalTime = camera.clock = camera.arrival = late
+  const lfoClock = { ...m.preset(0).lfoClock, time: late, triggers: m.preset(0).lfoClock.triggers.map(() => late) }
+  const settings = { ...m.preset(0), worksEnabled: true, lfoClock }
+  sim.works.snapshot = () => ({ time: 5e6 })
+  const saved = JSON.parse(m.sceneJSON(settings, camera, sim, 0))
+  assert.equal(saved.physics.headworks.time, 5e6)
+  assert.deepEqual([saved.physics.time, saved.physics.signalTime, saved.camera.clock, saved.camera.arrival, saved.settings.lfoClock.time], Array(5).fill(1e6))
+  assert.ok(saved.settings.lfoClock.triggers.every(time => time === 1e6))
+  delete saved.physics.headworks
+  assert.equal(m.restoreScene(JSON.stringify(saved), new m.CameraRig(), new m.Simulation()).index, 0)
+})
+
 test('the flash warning covers what a morph adds between two quiet scenes', () => {
   const quiet = m.presets.findIndex((_, i) => !m.sceneFlashes(m.preset(i)))
   const still = { ...m.preset(quiet), routes: { lightning: 1 }, depthA: 0 }
@@ -255,6 +269,10 @@ test('the flash warning covers what a morph adds between two quiet scenes', () =
   for (const mode of ['Cut', 'Fade', 'Match']) assert.equal(tour(false, stop(still, mode), stop(moving, 'Cut')), false, mode)
   assert.equal(tour(false, stop(moving, 'Cut'), stop(still, 'Soft morph')), false, 'the last stop has nowhere to go')
   assert.equal(tour(true, stop(moving, 'Cut'), stop(still, 'Soft morph')), true, 'unless the tour loops')
+  // Next pressed twice morphs from the first stop straight to the third.
+  const plain = m.preset(quiet)
+  assert.equal(tour(false, stop(still, 'Cut'), stop({ ...plain, routes: {}, depthA: 0 }, 'Soft morph'), stop(moving, 'Cut')), true)
+  assert.equal(tour(false, stop(moving, 'Soft morph'), stop({ ...plain, routes: {}, depthA: 0 }, 'Soft morph'), stop(still, 'Cut')), false)
   const json = JSON.parse(scene(quiet))
   const slot = ({ routes, depthA }) => ({ preset: m.presets[quiet].name, patch: { $mix: 1, routes, depthA } })
   const mix = (a, b, mode) => m.readDocument(JSON.stringify({ ...json, crossfader: { a: slot(a), b: slot(b), position: 0, swapped: false, mode, shape: {}, seconds: 4, loop: false } })).scene.flashes

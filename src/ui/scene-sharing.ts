@@ -50,7 +50,7 @@ export class SceneSharing extends LitElement {
   /** Counts openings, so the window reads the saved tours afresh. */
   declare private visit: number
   /** The way back, own scene first. Each step keeps the edits made on it. */
-  declare private trail: readonly { restore: () => boolean; opened: string | undefined }[]
+  declare private trail: readonly { restore: () => boolean; opened: string | undefined; linked: boolean }[]
 
   constructor() {
     super()
@@ -97,18 +97,20 @@ export class SceneSharing extends LitElement {
     this.dialog.close()
   }
   /** Opens something shared and keeps the way back. */
-  open(request: OpenRequest) {
+  open(request: OpenRequest, linked = location.hash.startsWith('#gist=')) {
     const restore = this.host.session()
     if ('scene' in request) this.host.openScene(request.scene)
     else this.host.openTour(request.tour)
     // Without a notice there is no way back yet, so this one is their own.
-    this.trail = [...(this.opened === undefined ? [] : this.trail), { restore, opened: this.opened }]
+    this.trail = [...(this.opened === undefined ? [] : this.trail), { restore, opened: this.opened, linked }]
     this.opened = request.title || 'the shared scene'
   }
   private goBack = () => {
     // A step that cannot come back must not block the ones before it.
     const place = this.trail.findLastIndex(step => step.restore())
     if (place < 0) return
+    // The address would still name what was left, for a reload to reopen.
+    if (this.trail.slice(place).some(step => step.linked)) history.replaceState(null, '', location.pathname + location.search)
     this.opened = this.trail[place]!.opened
     this.trail = this.trail.slice(0, place)
   }

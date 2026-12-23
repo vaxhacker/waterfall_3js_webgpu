@@ -249,11 +249,12 @@ export class CascadeLab extends LitElement {
   private applyShared(json: string) {
     const { audio, settings: { audioLevel } } = this.lab
     this.lab.applyScene(json, () => this.resetTrack())
+    const mix = this.lab.crossfader
     // As in a tour, someone else's scene never moves the listener's fader.
-    if (audio.enabled) {
-      const mix = this.lab.crossfader
-      for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) slot.settings = holdVolume(slot.settings, audioLevel)
-      this.lab.settings = holdVolume(this.lab.settings, audioLevel)
+    if (audio.enabled) this.lab.settings = holdVolume(this.lab.settings, audioLevel)
+    for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) {
+      if (audio.enabled) slot.settings = holdVolume(slot.settings, audioLevel)
+      this.loadedScenes.set(slot, slot.settings)
     }
     this.inputScene = {}
     this.menu(null)
@@ -475,7 +476,7 @@ export class CascadeLab extends LitElement {
   private readonly track = new SlideTrack()
   private tour: TourPlayer | null = null
   private readonly shotPath = new ShotPath()
-  private upcoming: { cue: Cue; settings: Settings } | undefined
+  private upcoming: { cue: Cue; settings: Settings; sound: boolean } | undefined
   private presenting = false
   private cueTour = (e: CustomEvent<Tour>) => {
     const selected = e.detail
@@ -837,9 +838,10 @@ export class CascadeLab extends LitElement {
           plan.settings.quality !== display.quality ||
           plan.settings.hdr !== display.hdr ||
           plan.settings.size !== display.size ||
+          plan.sound !== this.lab.audio.enabled ||
           (this.lab.audio.enabled && plan.settings.audioLevel !== display.audioLevel)
         )
-          this.upcoming = { cue: next, settings: this.tourSound(next) }
+          this.upcoming = { cue: next, settings: this.tourSound(next), sound: this.lab.audio.enabled }
         const remaining = this.tour.holdRemaining
         this.lab.stage.prepare(
           this.upcoming!.settings,
@@ -940,13 +942,13 @@ export class CascadeLab extends LitElement {
         const selected = await readTour(hash)
         if (location.hash !== hash || !this.isConnected) return
         // A link followed later on replaces a scene, so keep the way back.
-        if (change) this.sharing.open({ title: selected.name, tour: selected })
+        if (change) this.sharing.open({ title: selected.name, tour: selected }, true)
         else this.sharingHost.openTour(selected)
         return
       }
       const json = await readShare(hash)
       if (location.hash !== hash || !this.isConnected) return
-      if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json })
+      if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
       else this.applyShared(json)
     } catch {
       if (location.hash === hash) this.hint('This link is invalid or out of date.')

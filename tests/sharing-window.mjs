@@ -515,10 +515,12 @@ export async function checkSteps(browser, script, names, only = []) {
       assert.deepEqual(await flow(), [4, 5.55])
       await back('Back to mine')
       assert.equal((await flow())[1], 3.21)
-      // A link followed first of all leads back as well.
+      // A link followed first of all leads back as well. The address then no
+      // longer names it: it can be followed again, and a reload skips it.
       await follow(await link(shared(7, { flow: 6 })))
       await back('Back to mine')
       assert.equal((await flow())[1], 3.21)
+      assert.equal(await page.evaluate(() => location.hash), '')
     },
     async 'a mapped volume'({ app, open, back, edit, shared }) {
       await edit({ audioLevel: 10 })
@@ -536,6 +538,18 @@ export async function checkSteps(browser, script, names, only = []) {
         assert.equal(await heard(), 10, text.slice(0, 60))
         await back('Back to mine')
       }
+      // The next stop can be prepared before the sound is switched on.
+      await app.evaluate(el => Object.defineProperty(el.lab.audio, 'enabled', { configurable: true, get: () => !!window.sound }))
+      await open(JSON.stringify({ name: 'Late', loop: true, cues: [stop(7, { ...base, audioLevel: 10 }), stop(8, { ...base, audioLevel: 10, ...mapped })] }))
+      await app.evaluate(el => {
+        const run = seconds => {
+          for (let i = 0; i < seconds * 20; i++) el.advanceTour(0.05)
+        }
+        run(2)
+        window.sound = true
+        run(5)
+      })
+      assert.deepEqual([await app.evaluate(el => el.lab.index), await heard()], [8, 10])
     },
     async 'a tour named Showcase'({ app, open, back, shared }) {
       await app.evaluate((el, tour) => el.playTour(tour), { name: 'Showcase', loop: true, cues: [stop(3), stop(6)] })
@@ -547,7 +561,9 @@ export async function checkSteps(browser, script, names, only = []) {
       await edit({ flow: 3.21 })
       await open(shared(4, {}, { physics: { ...base.physics, signalTime: 1e6, time: 1e6, paused: false }, camera: { ...base.camera, clock: 1e6, arrival: 1e6 } }))
       await edit({ flow: 5.55 })
-      await app.evaluate(({ lab: { sim, camera } }) => {
+      await app.evaluate(({ lab }) => {
+        const { sim, camera } = lab
+        lab.settings = { ...lab.settings, lfoClock: { ...lab.settings.lfoClock, triggers: lab.settings.lfoClock.triggers.map(() => 1e6 + 1) } }
         for (const [clocks, key] of [[sim, 'signalTime'], [sim, 'time'], [camera, 'clock'], [camera, 'arrival']]) clocks[key] += 1
       })
       await open(shared(7))
@@ -588,7 +604,7 @@ export async function checkSteps(browser, script, names, only = []) {
       const now = await app.evaluate(el => [el.tour.position, el.lab.settings.flow, Math.round(el.tour.elapsedHold * 100) / 100])
       assert.deepEqual(now, [0, 1, 2])
     },
-    async 'Reset all'({ app, open, back, edit, page, shared }) {
+    async 'Reset all'({ app, open, back, edit, shared }) {
       const original = () => app.evaluate(async el => {
         await el.updateComplete
         return el.loadedScene.flow
@@ -607,7 +623,12 @@ export async function checkSteps(browser, script, names, only = []) {
       await open(shared(7))
       await back('Back')
       assert.equal(await original(), 5)
-      await page.locator('go-back').waitFor()
+      // The side nobody has looked at yet keeps the sender's settings too.
+      await app.evaluate(el => {
+        el.lab.crossfader.seek(1)
+        el.syncMix()
+      })
+      assert.equal(await original(), 7)
     },
     async 'the tour library'({ app, page }) {
       const base = await app.evaluate(el => el.lab.settings)

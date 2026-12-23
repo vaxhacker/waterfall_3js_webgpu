@@ -401,9 +401,14 @@ function keepFlood(settings: Settings, sim: Simulation) {
 
 // A clock can run past what a file may hold, and the scene could then
 // not be opened again. Save it at the limit.
-const clocks = new Set(['time', 'signalTime', 'clock', 'arrival', 'age', 'steamAge'])
-const saveValue = (key: string, value: unknown) =>
-  clocks.has(key) && typeof value === 'number' ? Math.min(value, 1e6) : skipUnused(key, value)
+const capped = (time: number) => Math.min(time, 1e6)
+const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
+function saveValue(key: string, value: unknown) {
+  if (clocks.has(key) && typeof value === 'number') return capped(value)
+  if (key !== 'lfoClock' || !value) return skipUnused(key, value)
+  const clock = value as Settings['lfoClock']
+  return { ...clock, time: capped(clock.time), triggers: clock.triggers.map(capped) }
+}
 
 export function sceneJSON(
   settings: Settings,
@@ -429,7 +434,7 @@ export function sceneJSON(
       dive: settings.diveEnabled ? camera.dive.snapshot() : undefined,
     },
     physics: {
-      time: sim.time,
+      time: capped(sim.time),
       speed: settings.timeScale,
       signalTime: sim.signalTime,
       remainder: sim.remainder,
