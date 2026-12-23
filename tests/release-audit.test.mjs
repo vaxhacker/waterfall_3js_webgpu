@@ -319,6 +319,55 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   assert.equal(played[0].body.stone.skipShape, 'Tile')
 })
 
+test('the finger left on the screen after a pinch turns the view', () => {
+  const touch = () => {
+    const { lab } = controller()
+    lab.settings = { ...lab.settings, path: 'Manual', intro: 0, breath: 0 }
+    lab.canvas.setPointerCapture = () => {}
+    lab.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1280, height: 720 })
+    const finger = (pointerId, clientX) => ({ type: 'pointer', pointerId, clientX, clientY: 400, button: 0 })
+    const yaw = lab.camera.yaw
+    return {
+      lab,
+      down: (id, x) => lab.down(finger(id, x)),
+      move: (id, x) => lab.move(finger(id, x)),
+      up: (id, x, type = 'pointerup') => lab.up({ ...finger(id, x), type }),
+      turned() {
+        for (let i = 0; i < 120; i++) lab.camera.advance(1 / 60, lab.settings, new Set())
+        return lab.camera.yaw - yaw
+      },
+    }
+  }
+  const single = touch()
+  single.down(1, 500)
+  single.move(1, 700)
+  const expected = single.turned()
+  assert.ok(Math.abs(expected) > 0.5)
+  for (const tool of ['Orbit', 'Drop', 'Pour']) {
+    for (const [kept, lifted] of [[1, 2], [2, 1]]) {
+      const pair = touch()
+      pair.lab.tool = tool
+      pair.down(1, 500)
+      pair.down(2, 500)
+      pair.up(lifted, 500)
+      pair.move(kept, 700)
+      assert.ok(Math.abs(pair.turned() - expected) < 1e-6, `${tool}, finger ${kept} turned ${pair.turned()}`)
+      const { length } = pair.lab.sim.bodies
+      pair.up(kept, 700)
+      assert.equal(pair.lab.sim.bodies.length, length, 'lifting the last finger does not use the tool')
+    }
+  }
+  // Lifting one of three fingers leaves a new pair, a different distance apart.
+  const three = touch()
+  three.down(1, 500)
+  three.down(2, 600)
+  three.down(3, 900)
+  three.up(1, 500)
+  const { radius } = three.lab.camera
+  three.move(2, 600)
+  assert.equal(three.lab.camera.radius, radius)
+})
+
 test('Confluence requires a blend when keeping a mix', () => {
   const { shell, lab } = controller()
   lab.crossfader = new m.Crossfader({ index: 0, settings: lab.settings })

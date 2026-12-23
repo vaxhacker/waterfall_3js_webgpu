@@ -1279,7 +1279,14 @@ export class Lab {
       this.onStats()
     }
     this.sim.pourAt = null
-    if (!this.drag) return
+    if (!this.drag) {
+      // After a pinch, two fingers still zoom and the last one turns the view.
+      this.pinch = this.distance()
+      const [left] = this.pointers.values()
+      if (left && this.pointers.size === 1)
+        this.drag = { x: left.x, y: left.y, action: 'Orbit', point: this.camera.target, lens: false }
+      return
+    }
     const { action, point, x, y, lens } = this.drag
     delete this.drag
     if (e.type === 'pointercancel') return
