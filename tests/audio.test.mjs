@@ -812,8 +812,6 @@ async function testMixer(page, context) {
       assert.deepEqual(await racks.locator('rack-device').evaluateAll(nodes=>nodes.map(el=>el.dataset.device)), ['Source','Tape','EQ','Glue'])
       assert.equal(await writes(), 0)
       assert.deepEqual(await master.boundingBox(), position)
-      // This face keeps its level a click away, in the same place.
-      if (id === 'PanFord') await editor.getByRole('button', { name: 'Level and sends' }).click()
       const levels = await levelKeys(sourceLevels(editor))
       assert.deepEqual(
         levels.filter((key) => sources.includes(key)).sort(),
@@ -1500,7 +1498,7 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
   test('SCRIPTURE renders the dry voice, stereo echoes, long pauses and its own strip in Chrome', async () => {
     await import('./scripture-render.mjs')
   })
-  test('PAN•FORD keeps its tail through cuts and morphs, stays bounded and ends on request in Chrome', async () => {
+  test('PAN•FORD fades its echo with its scene, stays bounded and ends on request in Chrome', async () => {
     await import('./pan-ford-render.mjs')
   })
   test('Chrome edits the channel mixer, shared devices and pinned Master', async (context) => {

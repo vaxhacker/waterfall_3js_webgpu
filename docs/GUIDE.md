@@ -417,11 +417,11 @@ The original Flowing water loop stays available. River falls, Mühlgraben, Shore
 
 To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 
-### Let a bass note cross the cut
+### Play slow bass notes
 
 **Apps → PAN•FORD → Turn on** plays soft, low notes by itself with uneven gaps between them. Press **Solo** to hear only the bass. Choose **Long wait** for fewer, **Standing water** for a sustained drone or **Far bank** for one note with a long tail. **Length of loop** and **Notes per loop** set how often a note comes. The glass shows the loop over the running falls.
 
-Its tail keeps ringing when a tour moves on, even into a scene without the instrument. **Stop echo**, pausing and jumping to another cue end it. Play the **Sounding Line** tour to hear one note cross a cut. See [PAN•FORD](audio/PAN-FORD.md) for the full rules.
+See [PAN•FORD](audio/PAN-FORD.md) for every control.
 
 ### Mix the channels
 

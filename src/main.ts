@@ -1951,7 +1951,8 @@ export class CascadeLab extends LitElement {
   private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
     const { audio, sim } = this.lab
     if (sim.paused) this.pause()
-    if (audio.state !== 'running') await this.sound()
+    // While it starts, the speaker's own press would mute it again.
+    if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
     audio.beginVoice(detail)
   }
   private key = (e: KeyboardEvent) => {

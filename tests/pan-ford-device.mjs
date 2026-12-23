@@ -39,7 +39,7 @@ export async function checkPanFord(page) {
       el.addEventListener(name, ({ detail }) => el.heard.push([name, detail?.name ?? detail ?? null]))
     }
     const wave = hz => Float32Array.from({ length: 8192 }, (_, i) => 0.3 * Math.sin(2 * Math.PI * hz * i / 48000))
-    const traces = { deep: wave(37), reed: wave(110), tail: wave(37) }
+    const traces = { deep: wave(37), reed: wave(110) }
     // Time moves only while the voice is read, like a real audio clock.
     el.readVoice = () => (el.reads++, el.off ? undefined
       : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[123.5, Math.floor(el.reads / 40) * 2]], sounding: !el.gap, sent: 0, traces, note: 0 })
@@ -95,6 +95,11 @@ export async function checkPanFord(page) {
     await host.evaluate(el => { el.running = true })
     await glass.getByRole('button', { name: 'Turn off' }).click()
     assert.equal(await read('audioPanFord'), 0)
+    // Off and on again keeps the volume.
+    await put({ audioPanFord: 30 })
+    await glass.getByRole('button', { name: 'Turn off' }).click()
+    await glass.getByRole('button', { name: 'Turn on' }).click()
+    assert.equal(await read('audioPanFord'), 30)
     // A scene that already has the bass keeps its volume, and joins a strip on Solo.
     await host.evaluate(el => { el.running = false })
     await put({ audioPanFord: 40 })
@@ -241,7 +246,7 @@ export async function checkPanFord(page) {
       assert.ok(found, `${key} is on show and in hand`)
     }
 
-    // The tail may outlive its voice, and the window may outlive both.
+    // The window may outlive its voice.
     await host.evaluate(el => { el.off = true })
     await page.waitForTimeout(150)
     assert.equal(await field('bar'), '––')
