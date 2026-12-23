@@ -72,6 +72,8 @@ type MixerKey = `audioMix${Bus}${Dial}`
 type MixerSettings = Record<MixerKey, number>
 type MixerFrame = (MixerSettings | (MixerSettings & TapeDesign)) & { effectChains?: EffectChains }
 export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
+/** Drones and strings are written for a hall, so theirs starts well open. */
+const roomSends: Partial<Record<Bus, number>> = { Wf2080: 3 }
 export const mixerDefaults = {} as MixerSettings
 export const mixerControls = {} as Record<MixerKey, readonly [string, number, number, number, string]>
 export const mixerOwners = new Map<string, Bus>()
@@ -84,6 +86,7 @@ for (const { id, name } of mixerBuses) {
     mixerDefaults[key] =
       // PAN•FORD brings its own tail. Return B stays closed until asked for.
       dial === 'TapeA' || (dial === 'TapeB' && id === 'PanFord') ? -60 : dial === 'TapeB' ? -6 : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
+      dial === 'TapeA' ? -60 : dial === 'TapeB' ? (roomSends[id] ?? -6) : (toneInitial[dial as keyof typeof toneInitial] ?? 0)
     mixerControls[key] = [name + ' · ' + label, lo, hi, step, unit]
     mixerAdvice[key] = tip
   }
@@ -130,7 +133,7 @@ function blend(values: Partial<Record<Bus, Balance>>) {
     const [dry, pan, room] = values[id] ?? values[splitStrips[id] ?? id] ?? [0, 0, 0]
     patch[mixKey(id, 'Dry')] = dry
     patch[mixKey(id, 'Pan')] = pan
-    patch[mixKey(id, 'TapeB')] = Math.max(-60, room - 6)
+    patch[mixKey(id, 'TapeB')] = Math.max(-60, room + mixerDefaults[mixKey(id, 'TapeB')])
   }
   return patch
 }

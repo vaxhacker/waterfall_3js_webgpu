@@ -53,6 +53,7 @@ export const apps = {
   tekher: 'tekher-studio',
   rainmaker: 'rainmaker-studio',
   city: 'city-studio',
+  wf2080: 'wf2080-studio',
   sankyoku: 'sankyoku-studio',
   panford: 'pan-ford-studio',
   resort: 'resort-studio',

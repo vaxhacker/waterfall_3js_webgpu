@@ -61,6 +61,7 @@ export async function checkSourceWindows(page, selector = 'cascade-lab') {
     ['drone', 'Drone', 'audioPad'],
     ['brin', 'Brin', 'audioBrin'],
     ['city', 'City', 'audioCity'],
+    ['wf2080', 'Wf2080', 'audioWf2080'],
     ['choir', 'Choir', 'audioChoir'],
     ['bells', 'Bells', 'audioBells'],
     ['metal', 'Metal', 'audioNoise'],

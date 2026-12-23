@@ -95,7 +95,8 @@ const { outputFiles } = await build({
    import './src/ui/transport-keys'
    import {showPicture} from './src/ui/live-picture'
    import * as iceLayout from './src/ui/ice-layout'
-   Object.assign(window.model,iceLayout,{showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
+   import {skipUnused} from './src/sim/config'
+   Object.assign(window.model,iceLayout,{skipUnused,showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -352,6 +353,7 @@ try {
   await (await import('./scripture-device.mjs')).checkScripture(page)
   await (await import('./apollo-device.mjs')).checkApollo(page)
   await (await import('./city-device.mjs')).checkCity(page)
+  await (await import('./wf2080-device.mjs')).checkWf2080(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
@@ -915,6 +917,23 @@ try {
           await device.updateComplete
           await collect(view.shadowRoot)
         }
+      }
+      if (app === 'wf2080') {
+        // One strip maps whichever control was touched last.
+        const rack = view.shadowRoot.querySelector('wf2080-studio'), root = rack.shadowRoot
+        const touch = async key => {
+          await rack.updateComplete
+          const routes = root.querySelector('.strip parameter-routes')
+          await routes.updateComplete
+          if (routes.param === key && routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(key)
+        }
+        for (const slider of root.querySelectorAll('[data-key] flow-slider')) {
+          const { param } = slider
+          slider.shadowRoot.querySelector('input').focus({ preventScroll: true })
+          await touch(param)
+        }
+        root.querySelector('.sound').click()
+        await touch('audioWf2080Sound')
       }
       if (app === 'orrery') {
         const device = view.shadowRoot.querySelector('orrery-studio')
@@ -1635,6 +1654,8 @@ try {
   // defaults, as they did before these existed.
   const later = { rockSpray: 0, magmaFire: 0, magmaFlame: 1, magmaSparks: 35, magmaBlue: 8, mangroves: 0, palmRoots: 0, rootHeight: 0.85, rootSpread: 1, rootDensity: 1, rootReach: 1 }
   const filed = JSON.parse(JSON.stringify(tour, (key, value) => Object.hasOwn(later, key) && value === later[key] ? undefined : value))
+  // Files leave out later settings while unused, as they did before those existed.
+  const filed = await page.evaluate(() => JSON.parse(JSON.stringify(window.played, window.model.skipUnused)))
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   const fileEvent = page.waitForEvent('download')
   await slides.getByRole('button', { name: 'Download JSON' }).click()

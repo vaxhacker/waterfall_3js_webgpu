@@ -361,6 +361,25 @@ small {
 :host(#wrlds) header h2 { font: italic 700 18px/1.2 "Nimbus Sans", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; letter-spacing: .2px; }
 :host(#wrlds) header small { font: 13px/1.2 "Nimbus Sans", "Helvetica Neue", Helvetica, "Liberation Sans", Arial, sans-serif; color: #d9d6e4; }
 :host(#wrlds.instrument) #content { padding: 0; border-top: 0; overflow: hidden; }
+/* The rack runs right up to the frame. On a phone the falls stay above it. */
+:host(#wf2080) {
+  --window-width: 640px;
+  --rack-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--rack-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--rack-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#wf2080) {
+    --window-width: 100vw;
+    --rack-top: 22dvh;
+    left: 8px;
+  }
+}
+:host(#wf2080.instrument) #content {
+  padding: 0;
+  border-top: 0;
+}
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
