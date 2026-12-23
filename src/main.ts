@@ -302,6 +302,8 @@ export class CascadeLab extends LitElement {
   }
   private release = (event: KeyboardEvent) => this.lab.keys.delete(event.key.toLowerCase())
   private clearKeys = () => this.lab.keys.clear()
+  /** The text field last typed in, and when. */
+  private typing: { field: Element; at: number } | undefined
   private popup: Popup = null
   private magnifying = false
   private loupeSettings = { ...loupeDefaults }
@@ -1824,6 +1826,16 @@ export class CascadeLab extends LitElement {
   private key = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
     const path = e.composedPath()
+    const [field] = path
+    if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')) {
+      // Enter finishes a name, and its field may then close.
+      this.typing = e.key === 'Enter' ? undefined : { field, at: e.timeStamp }
+    } else if (this.typing && !this.typing.field.isConnected && e.timeStamp - this.typing.at < 1000 && e.key.length === 1) {
+      // A tour that moved on took the field away in the middle of a word.
+      // The rest of the word is not a row of shortcuts.
+      this.typing.at = e.timeStamp
+      return
+    }
     const target = path.find(node => node instanceof HTMLSelectElement) ?? path[0]
     const command = e.ctrlKey || e.metaKey
     const copy = e.key.toLowerCase() === 'c' && (command ? !e.shiftKey : e.shiftKey)
