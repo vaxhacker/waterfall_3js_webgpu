@@ -317,6 +317,12 @@ fn point(uv:vec2f,z:f32)->vec3f {
   let p=g.inv*vec4f(uv*vec2f(2.,-2.)+vec2f(-1.,1.),z,1.);
   return p.xyz/p.w;
 }
+// The sampler repeats. Half a texel in, a small mirror cannot blend its last
+// row with the opposite edge.
+fn mirrorAt(uv:vec2f)->vec3f {
+  let rim=.5/vec2f(textureDimensions(mirror));
+  return textureSampleLevel(mirror,linear,clamp(uv,rim,1.-rim),0.).rgb;
+}
 // Intersect the mirrored camera ray with the depth of this frame. Retain
 // the displaced UV from the water normal, including camera roll. The
 // radiance map covers the sky and geometry outside the visible buffer.
@@ -678,7 +684,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
       }
     }
   }else{
-    reflected=textureSampleLevel(mirror,linear,sampleUV,0.).rgb;
+    reflected=mirrorAt(sampleUV);
   }
   let metal=phaseShare(2.,phases.weights);
   // A distant pixel covers many capillary waves. Widen the lobe
