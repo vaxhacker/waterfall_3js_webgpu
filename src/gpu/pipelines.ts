@@ -34,6 +34,7 @@ import rainbowShader from './rainbow.wgsl'
 import silverShader from './silver.wgsl'
 import waterLightShader from './water-light.wgsl'
 import nappeShader from './nappe.wgsl'
+import realFoot from './real-foot.wgsl'
 import reliefShader from './reliefs.wgsl'
 import terraceShader from './terraces.wgsl'
 import foundryShader from './foundry.wgsl'
@@ -169,7 +170,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, treeRootShader, shiftShader,
     ),
     cascade = [
-      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
+      airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, realFoot, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
     ],
     drops = shader('Cascade', ...cascade)
   // Later functions replace earlier ones of the same name.
@@ -193,7 +194,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     pond ??= shader('Pond life', landingShader, foamState, waterline, floatingSurface, pondShader, frogShader, hatShader)
     return pond
   }
-  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
+  const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
   // layout compatibility. Effects with the same inputs can share it.
@@ -217,6 +218,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     fs: string,
     opts: {
       drawing?: boolean
+      plainFalls?: boolean
       geometry?: boolean
       scanned?: boolean
       depth?: 'write' | 'read'
@@ -238,7 +240,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       fragment: {
         module,
         entryPoint: fs,
-        ...(opts.drawing ? { constants: { drawing: 1 } } : {}),
+        ...(opts.drawing ? { constants: { drawing: 1 } } : opts.plainFalls ? { constants: { realFalls: 0 } } : {}),
         targets: [
           {
             format: opts.output ?? FLOAT,
@@ -266,6 +268,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         : {}),
     }
   }
+  const sheet = (source: ShaderSource, depth: 'write' | 'read', real = false) =>
+    descriptor(source, 'fallsVS', 'fallsFS', { plainFalls: !real, depth, transparent: true, extra: curtainInputs })
   const variants = new CoveragePipelines(device)
   function shadowDescriptor(scan: boolean): GPURenderPipelineDescriptor {
     const module = scan ? env.module('scanSun', 'cutout') : env.module('shadowVS')
@@ -397,12 +401,14 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     floor: () => descriptor(env, 'floorVS', 'rockFS', { depth: 'write', extra: bankPhase }),
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
-    glisten: () => descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    glisten: () => sheet(drops, 'read'),
+    realCurtain: () => sheet(drops, 'write', true),
+    realGlisten: () => sheet(drops, 'read', true),
     // The same three passes where the main falls strike rock.
-    struckCurtain: () =>
-      descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
-    struckGlisten: () =>
-      descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    struckCurtain: () => sheet(struckDrops(), 'write'),
+    struckGlisten: () => sheet(struckDrops(), 'read'),
+    struckRealCurtain: () => sheet(struckDrops(), 'write', true),
+    struckRealGlisten: () => sheet(struckDrops(), 'read', true),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
@@ -415,7 +421,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   // descriptors for asynchronous startup and immediate offscreen rendering.
   const core = {
     pool: descriptor(surface, 'poolVS', 'poolFS', { extra: water }),
-    curtain: descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
+    curtain: sheet(drops, 'write'),
     rocks: descriptor(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase }),
     spray: descriptor(drops, 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     sky: descriptor(env, 'quad', 'atmosphere', { depth: 'read' }),
@@ -542,14 +548,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get ice() {
       return effect('ice')
     },
-    get glisten() {
-      return effect('glisten')
-    },
-    get struckCurtain() {
-      return effect('struckCurtain')
-    },
-    get struckGlisten() {
-      return effect('struckGlisten')
+    /** The falls in two parts: the sheet that writes depth, then the strands in front. */
+    falls(part: 'Curtain' | 'Glisten', struck: boolean, real: boolean) {
+      if (struck) return effect(real ? `struckReal${part}` : `struck${part}`)
+      return real ? effect(`real${part}`) : part === 'Glisten' ? effect('glisten') : built.curtain
     },
     get struckSpray() {
       return effect('struckSpray')

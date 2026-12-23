@@ -17,6 +17,7 @@ import { millBank } from './industrial'
 import { machineBank } from './machines'
 import { maskBank } from './mask'
 import { nappeBank } from './nappe'
+import { realFallsBank } from './real-falls'
 import { neonBank } from './neon'
 import { palaceBank } from './palace'
 import type { Crossfader } from '../sim/crossfader'
@@ -122,6 +123,7 @@ export abstract class SimulationPanel extends SettingsPanel {
         ` : nothing) },
       { title: 'Pressure & flight', body: (p) => html`<flight-pressure .settings=${p.settings} .pins=${p.pins}></flight-pressure>` },
       { title: 'Falling water', body: (p) => p.bank(nappeBank) },
+      { title: 'Real falls', body: (p) => p.bank(realFallsBank) },
       { title: 'Water light & rainbows', body: (p) => p.bank(lightBank, html`<small slot="bow-angle">${bowReading(p.settings)}</small><control-path slot="bow-angle" field="bowMoon" link></control-path>`) },
       { title: 'Whitewater', body: (p) => p.bank(sprayBank) },
       { title: 'Spray & droplets', body: (p) => html`

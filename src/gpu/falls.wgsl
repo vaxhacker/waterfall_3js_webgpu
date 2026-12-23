@@ -1001,7 +1001,10 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
           let seam=smoothstep(.13,.86,.6*cloud.x+.4*cloud.y+.35*(clump-.5));
           let recess=mix(vec3f(.27,.49,.51),vec3f(1.),.18+.82*seam);
           let wall=mix(vec3f(1.),recess,skin*(.33+.64*surge));
+          let bare=color;
           color=mix(color,spray*wall*(.92+.24*strands+.18*clump),mixture*mix(1.,sat(g.bubbleFeed.x),skin));
+          let line=footLine();
+          if(line>0.&&power>0.){color=footSheet(bare,color,line,p,cloud,n,s,power);}
         }
         let coverage=mix(sheet.coverage,1.,select(0.,.69*volume*(1.-bank),inSheet));
         alpha*=mix(1.,coverage,waterPart);
