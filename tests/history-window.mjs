@@ -294,15 +294,20 @@ export async function checkHistory(page, picture = async () => {}) {
   await app.evaluate((el, id) => el.edits.go(id), start.at)
 }
 
-/** The history of a tab outlives a reload. It takes a tab of its own. */
-export async function checkHistoryReload(context, url, picture = async () => undefined) {
+/** The history of a tab outlives a reload. It takes a tab of its own, and
+ * starts the app six times. Without `drawn` nothing is drawn, which spares a
+ * software adapter minutes for each start. */
+export async function checkHistoryReload(context, url, { drawn = true, picture = async () => undefined } = {}) {
+  if (!drawn) await context.addInitScript(() => Object.defineProperty(Navigator.prototype, 'gpu', { get: () => undefined }))
   const errors = []
   const open = async (page, go) => {
-    const began = Date.now()
     await go(page)
-    // A software adapter can compile the first landscape again after a reload.
-    await page.waitForFunction(() => document.querySelector('cascade-lab')?.edits?.history && document.querySelector('cascade-lab').lab.ready, undefined, { timeout: 240_000 })
-    console.log('App ready after', Math.round((Date.now() - began) / 1000), 's')
+    if (!drawn) {
+      // The app looks for graphics once it has its scene. From there on the history can work.
+      await page.waitForFunction(() => document.querySelector('cascade-lab')?.error)
+      await page.evaluate(() => { const el = document.querySelector('cascade-lab'); el.lab.ready = true; el.edits.look() })
+    }
+    await page.waitForFunction(() => document.querySelector('cascade-lab')?.edits?.history && document.querySelector('cascade-lab').lab.ready, undefined, { timeout: 45_000 })
   }
   const now = (page) => page.evaluate(() => {
     const { edits: { history }, lab } = document.querySelector('cascade-lab')
