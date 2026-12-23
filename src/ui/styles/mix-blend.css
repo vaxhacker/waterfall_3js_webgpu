@@ -1,6 +1,3 @@
-:host {
-  font-size: var(--ui-label);
-}
 .row {
   display: flex;
   align-items: center;

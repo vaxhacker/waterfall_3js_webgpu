@@ -1,9 +1,9 @@
 import { html, nothing } from 'lit'
-import { opposite, type MorphMode, type Side } from '../sim/crossfader'
+import { opposite, type Crossfader, type MorphMode, type Side } from '../sim/crossfader'
 import { defaultSlides, type TransitionShape } from '../sim/slides'
 import type { Coverage } from '../sim/zone-effects'
 import { emit } from './events'
-import { MixPart, refreshMix } from './mix-part'
+import { MixPiece, refreshMix } from './mix-part'
 import './morph'
 import { rangeField } from './range-field'
 import styles from './styles/mix-blend.css'
@@ -18,7 +18,7 @@ export const blends: Record<Coverage, string> = { through: 'Through water', zone
  *
  * @fires capture-side the side that took the current settings
  */
-export class MixBlend extends MixPart {
+export class MixBlend extends MixPiece {
   static override styles = [...super.styles, field, button, styles]
 
   /** The choice of blend. */
@@ -30,6 +30,9 @@ export class MixBlend extends MixPart {
     this.mix.capture(side)
     this.changed(replace ? 'active' : undefined)
     emit(this, 'capture-side', side)
+  }
+  protected reads(mix: Crossfader) {
+    return [mix.coverage, mix.mode, mix.shape, mix.glideMs, mix.flipped, mix.side, this.name(mix.side)]
   }
   protected override render() {
     const { mix } = this

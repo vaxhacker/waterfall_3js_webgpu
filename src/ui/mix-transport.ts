@@ -1,14 +1,17 @@
 import { html, nothing } from 'lit'
-import { opposite } from '../sim/crossfader'
+import { opposite, type Crossfader } from '../sim/crossfader'
 import { icon } from './icons'
-import { MixPart } from './mix-part'
+import { MixPiece } from './mix-part'
 import actions from './styles/mix-actions.css'
 import button from './styles/mix-button.css'
 
 /** Sweep, loop or stop the fader, and swap the two scenes. */
-export class MixTransport extends MixPart {
+export class MixTransport extends MixPiece {
   static override styles = [...super.styles, button, actions]
 
+  protected reads(mix: Crossfader) {
+    return [mix.running, mix.loop, mix.near, ...Object.values(mix.sweep)]
+  }
   protected override render() {
     const { mix } = this
     if (!mix) return nothing

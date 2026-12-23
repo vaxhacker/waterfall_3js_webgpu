@@ -1,6 +1,7 @@
 import { html, nothing } from 'lit'
+import type { Crossfader } from '../sim/crossfader'
 import { sweepPatterns, type SweepPattern } from '../sim/sweep'
-import { MixPart, refreshMix } from './mix-part'
+import { MixPiece, refreshMix } from './mix-part'
 import { optionDiagram } from './option-diagram'
 import { rangeField } from './range-field'
 import field from './styles/mix-field.css'
@@ -16,9 +17,12 @@ const loopNames: Record<SweepPattern, string> = {
 }
 
 /** How the fader repeats, how long a pass takes and how long it waits. */
-export class MixLoop extends MixPart {
+export class MixLoop extends MixPiece {
   static override styles = [...super.styles, diagramStyles, field, styles]
 
+  protected reads(mix: Crossfader) {
+    return [mix.loop, mix.seconds, mix.sweep.pattern, mix.sweep.delay]
+  }
   protected override render() {
     const { mix } = this
     if (!mix) return nothing

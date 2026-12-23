@@ -1,9 +1,10 @@
 import { html } from 'lit'
+import { concealed, onceShown } from './concealed'
 import { emit } from './events'
 import './mix-blend'
 import './mix-fader'
 import './mix-loop'
-import { MixPart } from './mix-part'
+import { MixPart, refreshMix } from './mix-part'
 import './mix-scene'
 import './mix-transport'
 import styles from './styles/mix-controls.css'
@@ -32,6 +33,52 @@ export function findMixControls(query: string): readonly string[] {
  */
 export class MixControls extends MixPart {
   static override styles = [...super.styles, layout, styles]
+  private near = true
+  private wake: MutationObserver | undefined
+  private readonly watch = new IntersectionObserver((entries) => {
+    const near = !!entries.at(-1)?.isIntersecting
+    if (near === this.near) return
+    this.near = near
+    if (near) refreshMix()
+  })
+
+  override connectedCallback() {
+    this.near = true
+    super.connectedCallback()
+    this.watch.observe(this)
+  }
+  override disconnectedCallback() {
+    this.watch.disconnect()
+    this.wake?.disconnect()
+    this.wake = undefined
+    super.disconnectedCallback()
+  }
+  /** The window that holds this, however deep. */
+  private get frame() {
+    let at: Element | null = this
+    while (at) {
+      const frame: HTMLElement | null = at.closest<HTMLElement>('studio-window')
+      if (frame) return frame
+      const root: Node = at.getRootNode()
+      at = root instanceof ShadowRoot ? root.host : null
+    }
+    return undefined
+  }
+  /** Scrolled away, or in a window that is folded or covered. */
+  override get resting() {
+    if (!this.near) return true
+    const { frame } = this
+    if (!frame || !concealed(frame)) return false
+    this.wake ??= onceShown(frame, () => {
+      this.wake = undefined
+      refreshMix()
+    })
+    return true
+  }
+  /** The parts look after themselves. */
+  protected reads() {
+    return []
+  }
 
   protected override render() {
     const { mix } = this

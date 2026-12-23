@@ -1,9 +1,9 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import type { Side } from '../sim/crossfader'
+import type { Crossfader, Side } from '../sim/crossfader'
 import { sideFlashes } from '../sim/flashes'
 import { emit } from './events'
 import { icon } from './icons'
-import { MixPart } from './mix-part'
+import { MixPiece } from './mix-part'
 import './thumbnail'
 import styles from './styles/mix-scene.css'
 
@@ -11,13 +11,16 @@ import styles from './styles/mix-scene.css'
  *
  * @fires choose-endpoint the side to replace
  */
-export class MixScene extends MixPart {
+export class MixScene extends MixPiece {
   static override properties: PropertyDeclarations = { side: {} }
   static override styles = [...super.styles, styles]
   declare side: Side
 
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector('button')?.focus(options)
+  }
+  protected reads(mix: Crossfader) {
+    return [mix.slot(this.side).index, sideFlashes(mix, this.side)]
   }
   protected override render() {
     const { mix, side } = this

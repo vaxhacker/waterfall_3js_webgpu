@@ -11,4 +11,5 @@ p {
 div {
   margin-top: 10px;
   border-top: var(--ui-stroke);
+  font-size: var(--ui-label);
 }

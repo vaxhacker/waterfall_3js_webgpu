@@ -1,17 +1,21 @@
 import { html, nothing } from 'lit'
+import type { Crossfader } from '../sim/crossfader'
 import type { ABSlider } from './ab-slider'
 import './ab-slider'
-import { MixPart, refreshMix } from './mix-part'
+import { MixPiece, refreshMix } from './mix-part'
 import type { Span } from './span-slider'
 import styles from './styles/mix-fader.css'
 
 /** The A/B fader, with the loop range marked above it. */
-export class MixFader extends MixPart {
+export class MixFader extends MixPiece {
   static override styles = [...super.styles, styles]
 
   async focusSlider() {
     await this.updateComplete
     this.renderRoot.querySelector<ABSlider>('ab-slider')?.focusSlider()
+  }
+  protected reads(mix: Crossfader) {
+    return [mix.dial, mix.loop, mix.sweep.from, mix.sweep.to, this.name('A'), this.name('B')]
   }
   protected override render() {
     const { mix } = this

@@ -1,4 +1,5 @@
 import { html, nothing } from 'lit'
+import type { Crossfader } from '../sim/crossfader'
 import type { Settings } from '../sim/settings'
 import { settingLabel } from './catalog'
 import { emit, focusWindow } from './events'
@@ -82,6 +83,9 @@ export class SceneCrossfader extends MixPart {
       await this.blend?.updateComplete
       this.blend?.choice?.focus({ preventScroll: true })
     }
+  }
+  protected reads(mix: Crossfader) {
+    return [mix.coverage, mix.coverage && mix.active.settings]
   }
   private choosing() {
     this.expanded = false

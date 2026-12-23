@@ -1,5 +1,224 @@
 import assert from 'node:assert/strict'
 
+const focused = (page) => page.evaluate(() => {
+  let at = document.activeElement
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement
+  return at?.ariaLabel
+})
+
+/** Past the middle Explorer edits the other scene. The control in use keeps
+ * the keyboard, and a drag stays a drag. */
+async function staysInUse(page, { app, x, mine, button, mix }) {
+  const start = (position, more = {}) => app.evaluate((el, [position, more]) => {
+    Object.assign(el.lab.crossfader, more).seek(position)
+    el.syncMix()
+  }, [position, more])
+  const side = (name) => x.evaluate((el, name) => new Promise((done, fail) => {
+    const late = setTimeout(() => fail(Error(`never edits ${name}`)), 8000)
+    const look = () => {
+      const lab = document.querySelector('cascade-lab').lab
+      if (lab.crossfader.side !== name || el.base !== lab.crossfader.active.settings) return requestAnimationFrame(look)
+      clearTimeout(late)
+      void el.updateComplete.then(() => requestAnimationFrame(done))
+    }
+    look()
+  }), name)
+  const fader = mine('Scene crossfader')
+  await start(0.49, { loop: false, coverage: undefined, mode: 'Soft morph' })
+  await side('A')
+  await fader.focus()
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press('ArrowRight')
+    await x.evaluate((el) => el.updateComplete)
+  }
+  await side('B')
+  assert.equal(await focused(page), 'Scene crossfader', 'arrow keys past the middle')
+  assert.equal(await mix('position'), 0.52)
+
+  await start(0.2, { loop: true, seconds: 1 })
+  await side('A')
+  await button('Start loop').focus()
+  await page.keyboard.press('Enter')
+  for (const name of ['B', 'A']) {
+    await side(name)
+    assert.equal(await focused(page), 'Stop sweep', `a loop that reaches ${name}`)
+  }
+  await page.keyboard.press('Enter')
+  assert.equal(await mix('running'), false)
+
+  await start(0.2, { loop: false, glideMs: 500 })
+  await side('A')
+  await button('Capture settings to B').focus()
+  await page.keyboard.press('Enter')
+  await side('B')
+  assert.equal(await focused(page), 'Capture settings to B')
+
+  await start(0.2)
+  await side('A')
+  await fader.scrollIntoViewIfNeeded()
+  const box = await fader.boundingBox()
+  const at = (part) => page.mouse.move(box.x + 10 + part * (box.width - 20), box.y + box.height / 2, { steps: 4 })
+  await at(0.2)
+  await page.mouse.down()
+  await at(0.65)
+  await side('B')
+  assert.equal(await focused(page), 'Scene crossfader', 'a drag past the middle')
+  await app.evaluate((el) => {
+    const mix = el.lab.crossfader
+    const { follow, seek } = mix
+    el.sent = []
+    mix.follow = (p) => { el.sent.push('follow'); follow.call(mix, p) }
+    mix.seek = (p) => { el.sent.push('seek'); seek.call(mix, p) }
+  })
+  await at(0.9)
+  const sent = await app.evaluate((el) => {
+    delete el.lab.crossfader.follow
+    delete el.lab.crossfader.seek
+    return [...new Set(el.sent)]
+  })
+  await page.mouse.up()
+  assert.deepEqual(sent, ['follow'], 'the rest of the drag glides')
+  await start(0.2, { glideMs: 110 })
+  await side('A')
+}
+
+/** A moving mix draws its fader. The rest waits, and so does everything that
+ * is out of sight. */
+async function drawsWhatMoves(page, { app, x, mine, theirs, mix }) {
+  const count = (owner, run) => owner.evaluate(async (el, ms) => {
+    const counts = {}
+    const undo = []
+    const visit = (at) => {
+      if ('requestUpdate' in at) {
+        const { update } = at
+        at.update = function (changed) { counts[at.localName] = (counts[at.localName] ?? 0) + 1; update.call(this, changed) }
+        undo.push(() => delete at.update)
+      }
+      for (const child of at.shadowRoot?.querySelectorAll('*') ?? []) if (child.shadowRoot) visit(child)
+    }
+    visit(el)
+    const lab = document.querySelector('cascade-lab').lab
+    const seen = new Set()
+    const end = performance.now() + ms
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame)
+      seen.add(lab.crossfader.position)
+    }
+    for (const put of undo) put()
+    return { counts, frames: seen.size }
+  }, run)
+  const controls = x.locator('mix-controls')
+  const panel = page.locator('scene-crossfader')
+  if (!await panel.locator('aside').count()) await panel.locator('.options').click()
+  // It stays on one side, so no scene changes hands.
+  await app.evaluate((el) => {
+    const mix = el.lab.crossfader
+    mix.loop = true
+    mix.seconds = 1
+    mix.sweep = { pattern: 'Ping-pong', from: 0, to: 400, delay: 0 }
+    mix.play()
+    el.syncMix()
+  })
+  await page.waitForTimeout(300)
+  for (const owner of [controls, panel]) {
+    const { counts, frames } = await count(owner, 700)
+    assert.ok(frames > 3, `the loop moved ${frames} times`)
+    assert.ok(counts['mix-fader'] > 3, JSON.stringify(counts))
+    assert.deepEqual(Object.keys(counts).sort(), ['ab-slider', 'mix-fader', 'span-slider'], 'only the fader moves')
+  }
+
+  const caughtUp = async (why) => {
+    await page.waitForFunction(([a, b]) => Math.abs(a.value - b.value) < 0.01,
+      [await mine('Scene crossfader').elementHandle(), await theirs('Scene crossfader').elementHandle()], { timeout: 4000 })
+      .catch(() => assert.fail(why))
+  }
+  const hiddenFrom = async (hide, show, why) => {
+    await hide()
+    await page.waitForTimeout(250)
+    const { counts, frames } = await count(controls, 700)
+    assert.ok(frames > 3)
+    assert.deepEqual(counts, {}, `${why} draws nothing`)
+    // Nothing moves now, so only catching up can bring the values back.
+    await app.evaluate((el) => {
+      const mix = el.lab.crossfader
+      mix.stop()
+      mix.seek(0.37)
+      mix.seconds = 9
+      el.syncMix()
+    })
+    await page.waitForTimeout(100)
+    await show()
+    await caughtUp(`${why} catches up`)
+    assert.equal(Number(await mine('Scene crossfader').inputValue()), 37)
+    assert.equal(Number(await mine('Time per pass').inputValue()), 9)
+    await app.evaluate((el) => {
+      const mix = el.lab.crossfader
+      mix.seconds = 1
+      mix.play()
+      el.syncMix()
+    })
+  }
+  const frame = page.locator('studio-window#explorer')
+  const fold = (folded) => frame.evaluate(async (el, folded) => { el.folded = folded; await el.updateComplete }, folded)
+  await hiddenFrom(() => fold(true), () => fold(false), 'a folded window')
+  const scroll = (top) => x.evaluate((el, top) => el.shadowRoot.querySelector('.settings').scrollTo(0, top), top)
+  await page.setViewportSize({ width: 1440, height: 700 })
+  await hiddenFrom(() => scroll(1e5), () => scroll(0), 'a folder scrolled away')
+  await page.setViewportSize({ width: 1440, height: 1250 })
+  // Hiding the interface takes it off the page.
+  const hide = (hidden) => app.evaluate(async (el, hidden) => { if (el.hiddenUI !== hidden) el.hide(); await el.updateComplete }, hidden)
+  await app.evaluate((el) => { el.lab.crossfader.stop(); el.syncMix() })
+  await hide(true)
+  await app.evaluate((el) => { el.lab.crossfader.seek(0.21); el.syncMix() })
+  await hide(false)
+  await mine('Scene crossfader').waitFor()
+  await caughtUp('a hidden interface catches up')
+  assert.equal(Number(await mine('Scene crossfader').inputValue()), 21)
+  await app.evaluate((el) => { el.lab.crossfader.loop = false; el.syncMix() })
+  assert.equal(await mix('loop'), false)
+}
+
+/** A theme sets type and colors on the glass. They reach every control of the
+ * A/B panel, as they did when all of them were in it. */
+export async function checkMixThemes(page) {
+  const app = page.locator('cascade-lab')
+  await app.evaluate((el) => { if (!el.lab.crossfader || el.mixCollapsed) el.openMix() })
+  const panel = page.locator('scene-crossfader')
+  await panel.waitFor()
+  if (!await panel.locator('aside').count()) await panel.locator('.options').click()
+  const themes = await app.evaluate(async (el) => {
+    const { theme } = el.editable
+    el.openInstrument('interface')
+    await el.updateComplete
+    return { theme }
+  })
+  const field = page.locator('studio-window#interface').getByLabel('Window theme', { exact: true })
+  const names = await field.locator('option').evaluateAll((all) => all.map((el) => el.value))
+  assert.ok(names.length > 30)
+  const wrong = []
+  for (const theme of names) {
+    wrong.push(...await app.evaluate(async (el, theme) => {
+      el.change(new CustomEvent('tune', { detail: { theme } }))
+      await el.updateComplete
+      await new Promise(requestAnimationFrame)
+      const keys = ['color', 'font-family', 'letter-spacing', '--ui-label', '--ui-detail', '--ui-stroke', '--ui-on-accent', '--ui-muted', '--ui-hover', '--ui-radius']
+      const look = (node) => { const style = getComputedStyle(node); return keys.map((key) => style.getPropertyValue(key)) }
+      const root = el.shadowRoot.querySelector('scene-crossfader').shadowRoot
+      return [...root.querySelectorAll('mix-scene, mix-fader, mix-transport, mix-loop, mix-blend')].flatMap((part) => {
+        const own = look(part)
+        return look(part.closest('.glass')).flatMap((value, i) => value === own[i] ? [] : [`${theme} ${part.localName} ${keys[i]}: ${own[i]}, not ${value}`])
+      })
+    }, theme))
+  }
+  assert.deepEqual(wrong, [])
+  await app.evaluate(async (el, { theme }) => {
+    el.change(new CustomEvent('tune', { detail: { theme } }))
+    el.toggleStudio('interface')
+    el.finishMix('cancel')
+    await el.updateComplete
+  }, themes)
+}
+
 /** The A/B folder of Explorer beside the A/B panel, in the app. Both have the
  * same controls and neither may lag behind the other. */
 export async function checkExplorerMix(page) {
@@ -45,13 +264,17 @@ export async function checkExplorerMix(page) {
   await x.getByText('No A/B mix is open.').waitFor()
   assert.equal(await x.locator('mix-controls').getByRole('button').count(), 1)
   assert.equal(await x.locator('mix-controls').getByRole('slider').count(), 0)
-  const settings = () => x.locator('.settings setting-row').evaluateAll((rows) => rows.map((row) => row.field))
-  assert.equal((await settings()).length, 12)
+  // Rows are built as they come into view.
+  const twelve = async () => {
+    await x.locator('.settings setting-row').nth(11).waitFor({ state: 'attached' })
+    assert.equal(await x.locator('.settings setting-row').count(), 12)
+  }
+  await twelve()
   assert.equal(await app.evaluate((el) => JSON.stringify(el.editable)), scene, 'looking edits nothing')
   await button('Start A/B mix').click()
   await panel.waitFor()
   await mine('Scene crossfader').waitFor()
-  assert.equal((await settings()).length, 12)
+  await twelve()
 
   // The fader, with the keyboard and with a real drag from each side.
   await mine('Scene crossfader').press('Shift+ArrowRight')
@@ -126,6 +349,9 @@ export async function checkExplorerMix(page) {
   await button('Capture settings to B').click()
   assert.equal(await agree('Scene crossfader'), 100)
 
+  await staysInUse(page, { app, x, mine, button, mix })
+  await drawsWhatMoves(page, { app, x, mine, theirs, mix })
+
   // The search names the controls and lands on their folder.
   for (const [query, label] of [['glide', 'A/B mix · Fader glide'], ['loop', 'A/B mix · Loop pattern, Loop range, Loop delay'],
     ['crossfader', 'A/B mix · Scene crossfader'], ['a/b', 'A/B mix controls']]) {
@@ -150,7 +376,7 @@ export async function checkExplorerMix(page) {
   await x.getByRole('button', { name: 'A/B mix · Fader glide', exact: true }).click()
   await x.locator('[role=treeitem][data-id="A/B#"]').getByText('Mix controls').waitFor()
   await mine('Scene crossfader').press('Shift+ArrowLeft')
-  assert.equal(await agree('Scene crossfader'), 90)
+  assert.equal(await agree('Scene crossfader'), 11)
   const wide = await x.locator('mix-controls').evaluate((el) => {
     const { right } = el.getBoundingClientRect()
     return [el, ...el.shadowRoot.querySelectorAll('mix-scene, mix-fader, mix-transport, mix-loop, mix-blend')]

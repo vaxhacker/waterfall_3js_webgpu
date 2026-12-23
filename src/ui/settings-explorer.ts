@@ -245,7 +245,7 @@ export class SettingsExplorer extends SettingsPanel {
     // A display that refuses HDR also replaces the origin. Rows stay for that.
     if (before && differs({ ...before, hdr: this.origin.hdr }, this.origin)) {
       this.loads++
-      if (this.editing) this.holdFocus()
+      if (this.editing && !this.mixing) this.holdFocus()
     }
     this.keepTree()
     this.arrange(changed)
@@ -354,6 +354,13 @@ export class SettingsExplorer extends SettingsPanel {
   /** A control has the keyboard, not a row, a heading or a button here. */
   private get editing() {
     return !!this.shadowRoot?.activeElement?.matches('setting-list, setting-row, setting-folder, settings-folders, scene-recipe')
+  }
+  /** The keyboard is on the A/B mix. Crossing its middle hands over the other
+   * scene, but its controls stay. */
+  private get mixing() {
+    let at = this.shadowRoot?.activeElement
+    while (at && at.localName !== 'mix-controls') at = at.shadowRoot?.activeElement
+    return !!at
   }
   /** The open rows of the tree that hold controls. */
   private get bodies(): readonly ExplorerNode[] {
