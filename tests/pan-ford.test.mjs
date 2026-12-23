@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'settings', 'config', 'mixer', 'modulation']
+      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'bass-headroom', 'settings', 'config', 'mixer', 'modulation']
         .map(name => `export * from './src/sim/${name}'`),
       "export { traceHeight } from './src/ui/pan-ford-trace'",
     ].join('\n'),
@@ -154,6 +154,32 @@ test('no input makes either tail run away, and it falls as soon as the input sto
     assert.ok(level(10, 12) < level(4, 6) + 2, 'it settles')
     assert.ok(level(16, 18) < level(10, 12) - 4, 'it falls')
   }
+})
+
+test('a bass too loud for the output fits in what the water leaves, and nothing else changes it', () => {
+  const rate = 48000, ahead = 240, size = 128, seconds = 3
+  // The kernel runs from its text, as in the audio thread.
+  const kernel = new Function(`return ${m.headroomKernel.toString()}`)()
+  const run = (bass, water, floor) => {
+    const process = kernel(rate, ahead, m.room), gains = new Float32Array(rate * seconds)
+    const at = (sound, i) => Float32Array.from({ length: size }, (_, k) => sound((i + k) / rate))
+    for (let i = 0; i + size <= gains.length; i += size) process([at(bass, i)], [at(water, i)], floor, gains.subarray(i, i + size))
+    return gains
+  }
+  const note = level => t => t < 0.3 || t > 1.5 ? 0 : level * Math.sin(2 * Math.PI * 55 * t)
+  const hiss = t => 0.15 * Math.sin(2 * Math.PI * 1310 * t) * Math.sin(2 * Math.PI * 3.1 * t)
+  const loud = run(note(1.4), hiss, 0.3)
+  let peak = 0, step = 0
+  for (let i = ahead; i < loud.length; i++) {
+    peak = Math.max(peak, Math.abs(note(1.4)((i - ahead) / rate) * (1 + loud[i]) + hiss(i / rate)))
+    step = Math.max(step, Math.abs(loud[i] - loud[i - 1]))
+  }
+  assert.ok(peak < m.room + 0.02 && peak > 0.5, `peak ${peak}`)
+  assert.ok(step < 0.005, `the gain moves by ${step} in one frame`)
+  assert.ok(Math.abs(loud.at(-1)) < 0.01, 'it comes back after the note')
+  assert.ok(run(note(0.5), hiss, 0.3).every(gain => gain === 0), 'a bass that fits is untouched')
+  assert.ok(run(note(1.4), hiss, 1).every(gain => gain === 0), 'so is every bass at the usual Master')
+  assert.ok(run(note(1.4), () => 0.66, 0.3).every(gain => gain > -0.701), 'it never gives way altogether')
 })
 
 test('synced returns follow the tempo and stay inside the delay line', () => {

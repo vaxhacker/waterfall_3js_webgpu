@@ -86,12 +86,18 @@ export function createWf2080(
 
   const send = (message: WfMessage, transfer: Transferable[] = []) => node?.port.postMessage(message, transfer)
   let settle = () => {}
-  function fail() {
-    reading.state = 'unavailable'
+  /** Disconnecting alone would leave the processor running. */
+  function detach() {
     loops.leave(deck)
+    send('close')
     node?.disconnect()
+    node?.port.close()
     node = undefined
     settle()
+  }
+  function fail() {
+    reading.state = 'unavailable'
+    detach()
   }
   const here = () => soundOf(current).layers.every(layer => loops.arrived.has(waveOf(layer)))
   const deck: Deck = {
@@ -173,12 +179,7 @@ export function createWf2080(
     close() {
       if (closed) return
       closed = true
-      settle()
-      loops.leave(deck)
-      send('close')
-      node?.disconnect()
-      node?.port.close()
-      node = undefined
+      detach()
       bus.disconnect()
     },
   }

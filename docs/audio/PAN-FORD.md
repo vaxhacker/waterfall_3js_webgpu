@@ -56,7 +56,9 @@ The echo listens after the strip's devices and pan. It follows the strip fader, 
 
 The strip's send to Return B starts closed, since PAN•FORD brings its own echo. Raise it to add the shared reverb.
 
-The notes and their echo skip the shared Overdrive, Tone cutoff and Dotted echo, and the soft peak guard behind them, which bends a sine and pulls it down when the water is loud. The window shows none of those three. Master Tape and EQ do apply. While PAN•FORD plays they work after Master volume, on the whole mix. The strip's own effects in the Mixer apply too, and so does Swing.
+The notes and their echo skip the shared Overdrive, Tone cutoff and Dotted echo, and the soft peak guard behind them, which bends a sine and pulls it down when the water is loud. The window shows none of those three. Master Tape and EQ do apply. While PAN•FORD or its last echo sounds they work after Master volume, on the whole mix, so Tape at a high Saturation changes the level of the water by a few decibels until then. The strip's own effects in the Mixer apply too, and so does Swing.
+
+Above Master 55 the notes and their echo come down where they would not fit in the output beside the rest of the scene. Nothing else is turned down. The bass is always 5 milliseconds late for this.
 
 A browser without audio worklets plays the instrument without its echo.
 
@@ -67,7 +69,7 @@ Chrome rendered these through the full mixer with every other source at zero.
 - A single dry note follows the approved clip within 0.5 dB in level and harmonics once one gain is taken out. The tail of a note follows it within a few decibels for five seconds. The clip's room is random, so no two of its renders agree closer than that.
 - One minute of the first preset at Volume 80% has no step or click, and an offset of 0.000003.
 - Switched on in the middle of a phrase, the first note is there within 40 milliseconds.
-- With every PAN•FORD level and Master at full, the fixed output guard clips all presets at 0.70 of full scale. At the default Master of 55 and Volume 80%, the bass alone peaks at 0.53 and passes unchanged.
+- At Volume 80% in the default scene, the whole mix peaks at 0.54 of full scale at Master 55 and passes unchanged. At Master 100 the bass comes down by 1.5 dB on average, and 0.004% of the samples pass the 0.68 where the fixed output guard starts to clip. With every PAN•FORD level at full as well, that guard still clips.
 
 Run `node --test tests/pan-ford.test.mjs` for phrases, presets and the two networks. Run `node tests/pan-ford-render.mjs` for the renders. [pan-ford-device.mjs](../../tests/pan-ford-device.mjs) checks the window.
 

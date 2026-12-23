@@ -53,7 +53,9 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
   let frame = initial
   /** Semitones above the folded root, for each layer. */
   let notes: number[][] = frame.tones.map(() => [])
-  let root = initial.root
+  let root = initial.root, fold = initial.fold
+  /** Seconds since a new key or register started its own notes. */
+  let settled = 0
   let seed = 2081
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
@@ -65,8 +67,10 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     const length = zone.data.length - 4
     return { data: zone.data, pitch: zone.pitch, length, at: random() * length }
   }
-  /** A note follows Root, as a tape does, so it is known by its step from it. */
-  function follow(v: { step: number; pitch: number; key: number }) {
+  /** A note follows Root, as a tape does, so it is known by its step from it.
+   * One that a new key has left behind keeps its pitch. */
+  function follow(v: { step: number; pitch: number; key: number; behind: boolean }) {
+    if (v.behind) return
     v.pitch = root * 2 ** (v.step / 12)
     v.key = 0.3 * Math.log2(v.pitch / 130)
   }
@@ -76,7 +80,7 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       tone, step, pitch, attack, tune: t.tune, order,
       main: reader(wave, pitch * 2 ** (t.tune / 12)),
       side: partner && reader(partner, pitch * 2 ** (frame.tones[1]!.tune / 12)),
-      held: true, release: 0, rise: 0, open: 0, fade: 1,
+      held: true, behind: false, release: 0, rise: 0, open: 0, fade: 1,
       left: 0, right: 0, ringing: frame.ring,
       a1: -1, a2: 0, a3: 0, b1: 0, b2: 0, b3: 0, u: 0, v: 0, x: 0, y: 0,
       p0: random(), p1: random(), p2: random(),
@@ -95,13 +99,13 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     level: row(t => t.level), tune: row(t => t.tune), pan: row(t => t.pan), cutoff: row(t => t.cutoff),
     damping: row(t => t.damping), attack: row(t => t.attack), release: row(t => t.release), drift: row(t => t.drift),
   }
-  const shared = new Float64Array(8)
-  const [bloom, sweeping, sweepTime, ringing, blend, speed, spread, home] = [0, 1, 2, 3, 4, 5, 6, 7] as const
+  const shared = new Float64Array(9)
+  const [bloom, sweeping, sweepTime, ringing, blend, speed, spread, home, register] = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const
   function store() {
     frame.tones.forEach((t, i) => {
       for (const key of Object.keys(goal) as (keyof typeof goal)[]) goal[key][i] = t[key]
     })
-    shared.set([frame.bloom, frame.sweep, frame.sweepTime, frame.ring, frame.ensemble, frame.rate, frame.width, frame.root])
+    shared.set([frame.bloom, frame.sweep, frame.sweepTime, frame.ring, frame.ensemble, frame.rate, frame.width, frame.root, frame.fold])
   }
   store()
   const share = new Float64Array(4), sweeps = new Float64Array(4)
@@ -110,7 +114,7 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
    * chords keeps ringing. `quick` shortens the fades after a panel edit. */
   function arrange(quick: boolean) {
     for (let tone = 0; tone < 4; tone++) {
-      const t = frame.tones[tone]!, wanted = t.level > 0 ? notes[tone]!.map(step => step - 12 * frame.fold) : []
+      const t = frame.tones[tone]!, wanted = t.level > 0 ? notes[tone]!.map(step => step - 12 * fold) : []
       const wave = waves[t.wave], partner = tone ? undefined : waves[frame.tones[1]!.wave]
       for (const v of voices) {
         if (v.tone !== tone || !v.held || wanted.includes(v.step)) continue
@@ -136,6 +140,18 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     // A root thrown from register to register outruns that. No chord does.
     const over = voices.length - limit - 16
     if (over > 0) for (const v of voices.filter(v => !v.held).sort((a, b) => a.fade - b.fade).slice(0, over)) v.release = 0.005
+  }
+
+  /** Go to a new key at once. What sounds falls away at its old pitch. */
+  function rekey() {
+    for (const v of voices) {
+      v.behind = true
+      if (v.held) v.release = Math.min(0.7, goal.release[v.tone]!)
+      v.held = false
+    }
+    root = frame.root
+    fold = frame.fold
+    settled = 0
   }
 
   // Six reading heads in one stereo line. Their cycles are spread evenly
@@ -252,6 +268,13 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       root = Math.abs(goalRoot - root) < 0.001 ? goalRoot : root + (goalRoot - root) * smooth
       for (const v of voices) follow(v)
     }
+    // Root may cross into another register and back, so that waits its turn.
+    settled += step
+    if (fold !== shared[register]! && settled > 0.25) {
+      fold = shared[register]!
+      settled = 0
+      arrange(true)
+    }
     let finished = false
     for (const v of voices) {
       sound(v)
@@ -341,12 +364,14 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
       arrange(false)
     },
     /** Every dial glides, and so does Root. Without a new chord, the notes
-     * that sound go on. */
+     * that sound go on. Only a leap of Root is a new key, unless the last one
+     * has hardly been heard: a hand on the dial can leap many times. */
     update(next: WfFrame, chord = notes) {
+      const leap = settled > 0.25 && Math.abs(Math.log2(next.root / frame.root)) > 0.1
       frame = next
-      if (!voices.length) root = next.root
       notes = chord
       store()
+      if (leap || !voices.length) rekey()
       arrange(true)
     },
     /** Let every note go, for a pause or for the next sound. */
