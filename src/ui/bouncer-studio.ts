@@ -8,13 +8,13 @@ import type { Terrain } from '../sim/terrain'
 import { SettingsPanel } from './fields'
 import type { RockPatch } from './rock-view'
 import { VisibleMeter } from './visible-meter'
-import styles from './styles/rock-studio.css'
+import styles from './styles/bouncer-studio.css'
 import './rock-formation-controls'
 import './rock-view'
 
 /** One rock to put under the falls, and the banks around it. The drawings
  * read the scene's own collision map and contacts. */
-export class RockStudio extends SettingsPanel {
+export class BouncerStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
     live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
@@ -87,16 +87,16 @@ export class RockStudio extends SettingsPanel {
     const s = this.live ?? this.settings, problem = rockProblem(s), { land } = this
     const rock = s.boulder && !problem && land ? seatRock(s, land) : undefined
     const settled = rock && rock.y < s.boulderY - .02
-    const view = (plane: 'plan' | 'profile') => html`<rock-view .plane=${plane} .view=${this.view} .land=${land} .rock=${rock}
+    const view = (plane: 'front' | 'plan') => html`<rock-view .plane=${plane} .view=${this.view} .land=${land} .rock=${rock}
       .outline=${rock ? rockOutline(rock, plane) : []} .still=${!!this.preview}></rock-view>`
-    return html`<section class="rocks" aria-label="Rocks" @rock-edit=${this.edit} @rock-remove=${this.takeOut}>
+    return html`<section class="bouncer" aria-label="Bouncer" @rock-edit=${this.edit} @rock-remove=${this.takeOut}>
       <header>
         ${this.status(problem)}
         ${this.settings.boulder
           ? html`<button type="button" class="place" data-setting="boulder" @click=${this.takeOut}>Remove rock</button>`
           : html`<button type="button" class="place" data-setting="boulder" data-primary ?disabled=${!!problem || !land} @click=${this.add}>Put a rock in the falls</button>`}
       </header>
-      <div class="views">${view('plan')}${view('profile')}</div>
+      <div class="views">${view('front')}${view('plan')}</div>
       <div class="controls">
         <section aria-label="This rock" ?data-off=${!rock}>
           <h2>This rock</h2>
@@ -111,4 +111,4 @@ export class RockStudio extends SettingsPanel {
     </section>`
   }
 }
-customElements.define('rock-studio', RockStudio)
+customElements.define('bouncer-studio', BouncerStudio)

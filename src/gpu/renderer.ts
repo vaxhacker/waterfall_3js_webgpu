@@ -78,7 +78,7 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
-import { placedKey } from '../sim/placed-rock'
+import { placedKey, rockPlaced } from '../sim/placed-rock'
 import { placeRock } from './placed-rock'
 import { noStrikes } from '../sim/rock-contact'
 import { canStrikeRock } from '../sim/rock-contact'
@@ -578,12 +578,16 @@ export class Renderer {
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
     const rocky = falling && !this.miniature && canStrikeRock(s)
     if (rocky) {
-      p.warm('struckCurtain', shaped)
+      p.warm(rockPlaced(s) ? 'partedCurtain' : 'struckCurtain', shaped)
+      if (rockPlaced(s)) {
+        p.warm('rockWater', shaped)
+        if (s.spray) p.warm('rockSplash', shaped)
+      }
       if (s.spray) p.warm('struckSpray', shaped)
     }
     if (photographic(s)) {
       if (falling && shareOf(s, 'Water') > 0) p.warm('glisten', shaped)
-      if (rocky && shareOf(s, 'Water') > 0) p.warm('struckGlisten', shaped)
+      if (rocky && shareOf(s, 'Water') > 0) p.warm(rockPlaced(s) ? 'partedGlisten' : 'struckGlisten', shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         p.warm('leafEdges', shaped)
     }
@@ -1174,6 +1178,7 @@ export class Renderer {
       delete this.bindings
     }
     const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
+    const parted = struck && this.field.hasRock
     const strikes = struck ? this.rockSpray!.strikes : noStrikes
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
@@ -2035,6 +2040,10 @@ export class Renderer {
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
+      if (parted && sprayCount) {
+        pass.setPipeline(variant(p.rockSplash))
+        pass.draw(6, [260, 900, 2000][q]! * (mirror ? .4 : 1))
+      }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
       pass.setPipeline(variant(struck ? p.struckSpray : p.spray))
       pass.setIndexBuffer(this.assets.sprite, 'uint16')
@@ -2109,7 +2118,7 @@ export class Renderer {
         // A dedicated curtain capture omits its own surface. The shared
         // sphere probe keeps the falls, including the view behind the camera.
         if (spheres?.capture && (flowing || s.freeze > 0 || s.riverEnabled)){
-          pass.setPipeline(struck ? p.struckCurtain : p.curtain)
+          pass.setPipeline(parted ? p.partedCurtain : struck ? p.struckCurtain : p.curtain)
           pass.setBindGroup(1,bindings.curtain)
           pass.setIndexBuffer(this.assets.grid(m),gridFormat(m))
           pass.drawIndexed(m*m*6,single?1:5)
@@ -2168,6 +2177,7 @@ export class Renderer {
       }
       const projected = this.field.project(s, vp, !!i)
       this.field.draw(pass, variant(p.scanned), s.foliage, projected, i ? mirrorScans : 'all')
+      if (parted) this.field.drawWater(pass, variant(p.rockWater))
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
@@ -2199,7 +2209,7 @@ export class Renderer {
           })
           pass.setBindGroup(0, globals[0]!)
         }
-        pass.setPipeline(variant(struck ? p.struckCurtain : p.curtain))
+        pass.setPipeline(variant(parted ? p.partedCurtain : struck ? p.struckCurtain : p.curtain))
         pass.setBindGroup(1, i ? bindings.curtain : curtain)
         pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
         // Write the river and the main jets to the depth buffer once.
@@ -2217,7 +2227,7 @@ export class Renderer {
         const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
         pass.drawIndexed(m * m * 6, opaque)
         if (layered) {
-          pass.setPipeline(variant(struck ? p.struckGlisten : p.glisten))
+          pass.setPipeline(variant(parted ? p.partedGlisten : struck ? p.struckGlisten : p.glisten))
           pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
         }
         if (s.freeze > 0) {

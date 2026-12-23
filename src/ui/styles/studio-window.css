@@ -203,17 +203,17 @@ small {
   }
 }
 /* The falls stay in view beside the drawings, or above them on a phone. */
-:host(#rocks) {
+:host(#bouncer) {
   --window-width: min(44vw, 640px);
-  --rocks-top: 72px;
-  --window-height: calc(100dvh - var(--rocks-top) - 10px);
+  --bouncer-top: 72px;
+  --window-height: calc(100dvh - var(--bouncer-top) - 10px);
   left: clamp(8px, 1vw, 18px);
-  top: var(--rocks-top);
+  top: var(--bouncer-top);
 }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
-  :host(#rocks) {
+  :host(#bouncer) {
     --window-width: 100vw;
-    --rocks-top: 42dvh;
+    --bouncer-top: 42dvh;
     left: 8px;
   }
 }

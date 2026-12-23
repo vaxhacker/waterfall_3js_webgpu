@@ -6,6 +6,7 @@ import { riverFlow } from './discharge'
 import { shareOf } from './liquid-mix'
 import { jetReach } from './nappe'
 import type { Settings } from './settings'
+import type { PlacedRock } from './placed-rock'
 import { FACE, faceHeight, pitch, type Terrain } from './terrain'
 import { transportWeight } from './transit-tube'
 
@@ -13,7 +14,10 @@ export const contactLanes = 33
 const near = .5, rows = 46, from = .2, step = (1 - from) / rows
 // The main outlet in landing.wgsl: its center, brink height and depth.
 export const outlet = { x: -.72, brink: 6.48, z: -3.26 } as const
-const lanesAt = 4, runsAt = lanesAt + contactLanes * 4, drapeAt = runsAt + contactLanes * 4
+const lanesAt = 4, runsAt = lanesAt + contactLanes * 4, drapeAt = runsAt + contactLanes * 4, placedAt = drapeAt + FACE * FACE
+// A placed rock: its center and size, where the water strikes it and its top,
+// then how much lands across it.
+const wetBins = 16
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
 
 const strikeCount = 8
@@ -31,14 +35,20 @@ export function canStrikeRock(s: Settings) {
  * Depends only on settings, terrain and the discharge on its way down, so a
  * saved scene strikes the same stones every time. rock-spray.wgsl reads `data`. */
 export class RockContact {
-  /** A header, two vectors a lane, then the smoothed rock that water lies on. */
-  readonly data = new Float32Array(drapeAt + FACE * FACE)
+  /** A header, two vectors a lane, the smoothed rock that water
+   * lies on, then the placed rock. */
+  readonly data = new Float32Array(placedAt + 8 + wetBins)
   /** Flight fraction at contact, share of the lane that lands, normal x and z. */
   readonly lanes = this.data.subarray(lanesAt, runsAt)
   /** Extra reach over the rock before the pool, whether it can carry water,
-   * whether the water ends on a shelf, and how far a placed rock turns it aside. */
+   * whether the water ends on a shelf, and whether the rock is
+   * a placed one. */
   readonly runs = this.data.subarray(runsAt, drapeAt)
-  readonly drape = this.data.subarray(drapeAt)
+  readonly placed = this.data.subarray(placedAt)
+  /** Where a lane's water comes down across the pool after a placed rock.
+   * For the drawing alone. */
+  readonly lands = new Float32Array(contactLanes)
+  readonly drape = this.data.subarray(drapeAt, placedAt)
   /** The falls in eighths: where each lands in the pool after a placed rock,
    * and the share of it that rock takes. The banks' own rocks add none. */
   readonly strikes = new Float32Array(strikeCount * 4)
@@ -90,13 +100,14 @@ export class RockContact {
     this.strikes.fill(0)
     this.shares.fill(0)
     for (let i = 1; i < runs.length; i += 4) runs[i] = 1
+    this.placed.fill(0)
     const liquid = Math.min(1, shareOf(s, 'Water')) * (1 - smooth(.04, .94, s.freeze / 100))
     if (!liquid) return false
     // A pulse gates the stream, but its wet route follows the average flow.
     const surface = designSurface(steady(s), 0, transit)
     const stations = Array.from({ length: rows + 1 }, (_, row) => surface.station(from + row * step))
     let found = false
-    const owned: { lane: number; x: number; z: number }[] = []
+    const owned: Landing[] = []
     for (let lane = 0; lane < contactLanes; lane++) {
       const path = surface.filament(lane / (contactLanes - 1) - .5), k = lane * 4
       let px = 0, py = 0, pz = 0, clear = false, hit = 0, deepest = 0, climb = 0, brow = 0
@@ -147,25 +158,45 @@ export class RockContact {
       runs[k + 1] = carry
       if (cover) found = true
       if (own && cover) {
-        // Off the nearer shoulder. Water near the crown has furthest to go.
-        const dx = x - rock.x
-        runs[k + 3] = .8 * (dx < 0 ? -1 : 1) * Math.max(0, rock.size - Math.abs(dx))
-        owned.push({ lane, x: px, z: pz })
+        // Water near a shoulder leaves by it. The rest runs over the crown.
+        const { left, right } = rock, mid = .5 * (left + right), half = .5 * (right - left)
+        const shed = smooth(.3, .85, Math.min(1, Math.abs(x - mid) / half)), side = x < mid ? -1 : 1
+        runs[k + 3] = 1
+        owned.push({ lane, x, y: brow, z, foot: pz, land: mix(mid + 1.15 * (x - mid), mid + side * (half + .12), shed) })
       }
     }
     this.levelRuns()
+    if (owned.length) this.wet(terrain.placed!, owned)
     this.land(owned)
     return found
   }
 
-  private land(owned: readonly { lane: number; x: number; z: number }[]) {
+  private wet(rock: PlacedRock, owned: readonly Landing[]) {
+    const { placed, lanes } = this
+    let x = 0, y = 0, z = 0, sum = 0
+    for (const at of owned) {
+      const w = lanes[4 * at.lane + 1]!
+      x += w * at.x
+      y = Math.max(y, at.y)
+      z += w * at.z
+      sum += w
+      for (let i = 0; i < wetBins; i++) {
+        const far = Math.abs(rock.x + rock.size * 1.25 * (2 * i / (wetBins - 1) - 1) - at.x)
+        placed[8 + i] = Math.max(placed[8 + i]!, w * smooth(.3, .1, far))
+      }
+    }
+    placed.set([rock.x, rock.y, rock.z, rock.size, x / sum, y, z / sum, rock.top])
+  }
+
+  private land(owned: readonly Landing[]) {
     const { lanes, runs, strikes, shares } = this
-    for (const { lane, x, z } of owned) {
+    for (const { lane, foot, land } of owned) {
+      this.lands[lane] = land
       const i = Math.floor(lane * strikeCount / contactLanes), k = 4 * lane
       const w = lanes[k + 1]! * strikeCount / contactLanes
       shares[i]! += w
-      strikes[4 * i]! += w * (x + runs[k + 3]!)
-      strikes[4 * i + 1]! += w * (z + runs[k]!)
+      strikes[4 * i]! += w * land
+      strikes[4 * i + 1]! += w * (foot + runs[k]!)
     }
     for (let i = 0; i < strikeCount; i++) {
       if (!shares[i]) continue
@@ -209,6 +240,8 @@ export class RockContact {
     this.lanes[k + 3] = nz / n
   }
 }
+
+interface Landing { lane: number; x: number; y: number; z: number; foot: number; land: number }
 
 // Live settings read through a prototype, which a spread would lose.
 export const steady = (s: Settings): Settings =>

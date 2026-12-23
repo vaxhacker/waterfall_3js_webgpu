@@ -476,6 +476,16 @@ export class Field {
     })
     this.device.queue.writeBuffer(this.placed, 0, instance)
   }
+  /** Water over the author's rock, on the same mesh. */
+  drawWater(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline) {
+    if (!this.placed) return
+    const { start, length } = this.meshes.boulder
+    pass.setPipeline(pipeline)
+    pass.setVertexBuffer(0, this.meshes.vertices)
+    pass.setVertexBuffer(1, this.placed)
+    pass.setIndexBuffer(this.meshes.indices, this.meshes.indexFormat)
+    pass.drawIndexed(length, 1, start)
+  }
   releaseLocal() {
     if (!this.local) return
     this.local.destroy()

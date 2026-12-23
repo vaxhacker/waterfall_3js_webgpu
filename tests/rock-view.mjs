@@ -14,10 +14,10 @@ const { outputFiles } = await build({
       const view = { strands: [strand(-2), strand(-.5, 1), strand(1)], taken: .3, active: true }
       window.edits = []
       window.removed = 0
-      for (const plane of ['plan', 'profile']) {
+      for (const plane of ['front', 'plan']) {
         const el = document.createElement('rock-view')
         el.id = plane
-        el.style.width = plane === 'plan' ? '376px' : '210px'
+        el.style.width = '300px'
         Object.assign(el, { plane, land, view, rock: at, outline: rockOutline(at, plane) })
         el.addEventListener('rock-edit', e => window.edits.push(e.detail))
         el.addEventListener('rock-remove', () => window.removed++)
@@ -60,18 +60,18 @@ try {
   }
   const near = (a, b) => assert.ok(Math.abs(a - b) < .06, `${a} is not ${b}`)
 
-  const meter = 376 / 7.3, side = 210 / 6.2
+  const meter = 300 / 7.3
   let edit = await drag('plan', 'move', meter, -meter / 2)
   assert.deepEqual(Object.keys(edit).sort(), ['boulderX', 'boulderZ'])
   near(edit.boulderX, .5)
   near(edit.boulderZ, -1.9)
-  edit = await drag('profile', 'move', side / 2, -side)
-  assert.deepEqual(Object.keys(edit).sort(), ['boulderY', 'boulderZ'])
-  near(edit.boulderZ, -.9)
+  edit = await drag('front', 'move', meter / 2, -meter)
+  assert.deepEqual(Object.keys(edit).sort(), ['boulderX', 'boulderY'])
+  near(edit.boulderX, 0)
   near(edit.boulderY, 1.9)
   edit = await drag('plan', 'size', -10, -10)
   assert.ok(edit.boulderSize < .9, 'pulling the corner in makes it smaller')
-  edit = await drag('profile', 'tilt', 40, 10)
+  edit = await drag('front', 'tilt', 40, 10)
   assert.ok(edit.boulderTilt > 15 && edit.boulderTilt <= 60)
   edit = await drag('plan', 'move', 4000, 4000)
   assert.deepEqual(edit, { boulderX: 2.2, boulderZ: .6 }, 'it stops at the edge of its range')
@@ -97,7 +97,7 @@ try {
   assert.equal(await page.evaluate(() => window.removed), 1)
 
   // Fingers get at least 44 pixels on the small grips.
-  for (const id of ['#plan [data-grip=size]', '#profile [data-grip=size]', '#profile [data-grip=tilt]']) {
+  for (const id of ['#plan [data-grip=size]', '#front [data-grip=size]', '#front [data-grip=tilt]']) {
     const box = await page.locator(id).boundingBox()
     assert.ok(box.width >= 40 && box.height >= 40, `${id} is ${box.width} pixels`)
   }

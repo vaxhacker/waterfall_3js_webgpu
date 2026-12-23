@@ -1,11 +1,11 @@
 import { Euler, Matrix4, Vector3 } from 'three'
-import type { RockPose } from '../sim/placed-rock'
+import { rockReach, type RockPose } from '../sim/placed-rock'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { boulderScan, fieldScans } from './field'
 
 const reach = 1.02
-type Plane = 'plan' | 'profile'
+type Plane = 'front' | 'plan'
 
 let middle: Vector3 | undefined
 function center() {
@@ -36,7 +36,7 @@ export function seatRock(s: Settings, land: Terrain): RockPose {
 
 function transform({ x, y, z, size, tilt }: RockPose) {
   const c = center()
-  return new Matrix4().makeRotationFromEuler(new Euler(tilt * Math.PI / 180, 2.1, 0, 'XYZ'))
+  return new Matrix4().makeRotationFromEuler(new Euler(0, 2.1, -tilt * Math.PI / 180, 'ZYX'))
     .scale(new Vector3().setScalar(size / reach)).setPosition(x, y, z)
     .multiply(new Matrix4().makeTranslation(-c.x, -c.y, -c.z))
 }
@@ -50,7 +50,7 @@ export function placeRock(s: Settings, land: Terrain) {
   for (let i = 0; i < mesh.count; i++)
     v.fromArray(vertices, (mesh.base + i) * 8).applyMatrix4(matrix).toArray(coords, i * 3)
   terrain.addIndexed(coords, indices, mesh.base, mesh.start, mesh.length)
-  terrain.placed = pose
+  terrain.placed = rockReach(pose, coords)
   terrain.bare = land
   const m = matrix.elements
   // Rows of the matrix, then the stone layer, density, shade and phase, as
@@ -61,13 +61,13 @@ export function placeRock(s: Settings, land: Terrain) {
   return { terrain, instance }
 }
 
-/** The outline of the scan from above or from the side, in meters. */
+/** The outline of the scan from the front or from above, in meters. */
 export function rockOutline(pose: RockPose, plane: Plane): [number, number][] {
   const { meshes, vertices } = fieldScans(), mesh = meshes[boulderScan]!, matrix = transform(pose), v = new Vector3()
   const points: [number, number][] = []
   for (let i = 0; i < mesh.count; i += 3) {
     v.fromArray(vertices, (mesh.base + i) * 8).applyMatrix4(matrix)
-    points.push(plane === 'plan' ? [v.x, v.z] : [v.z, v.y])
+    points.push(plane === 'plan' ? [v.x, v.z] : [v.x, v.y])
   }
   points.sort((a, b) => a[0] - b[0] || a[1] - b[1])
   const half = (list: [number, number][]) => {

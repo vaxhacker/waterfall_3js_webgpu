@@ -59,7 +59,7 @@ export class RockViewer {
   }
 
   private trace(s: Settings, transit: CascadeTransit, amount: number): RockView {
-    const { lanes, runs, drape, strikes } = this.contact
+    const { lanes, runs, lands, drape, strikes } = this.contact
     const surface = designSurface(steady(s), 0, transit)
     const stations = Array.from({ length: rows + 1 }, (_, i) => surface.station(i / rows))
     const strands = Array.from({ length: contactLanes }, (_, lane): Strand => {
@@ -73,8 +73,9 @@ export class RockViewer {
       const before = stations.filter(({ t }) => t < hit).map(point)
       const after = stations.filter(({ t }) => t > hit).map((station): Point3 => {
         const [x0, y, z0] = point(station), past = (station.t - hit) / Math.max(.02, 1 - hit)
-        // As rockDrape in rock-spray.wgsl: aside, outward, then up onto stone.
-        const x = x0 + runs[k + 3]! * amount * smooth(0, .55, past)
+        // Off a placed rock by its nearer side. Then as rockDrape in
+        // rock-spray.wgsl: outward, then up onto stone.
+        const x = x0 + (runs[k + 3]! ? lands[lane]! - x0 : 0) * amount * smooth(0, .55, past)
         const z = z0 + runs[k]! * amount * past * past
         const rise = Math.max(0, faceHeight(drape, x, z - y) - y) * amount * runs[k + 1]!
         return [x, y + rise, z + rise]

@@ -4,7 +4,7 @@ import { textureEntry, textureKeys } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
 import { calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
-import { rockKeys } from './rock-settings'
+import { bouncerKeys } from './bouncer-settings'
 import { headworksKeys } from '../sim/headworks-design'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
@@ -73,7 +73,7 @@ export const instruments = {
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), 'magmaViscosity'] },
-  rocks: { title: 'Rocks', group: 'World', keys: rockKeys },
+  bouncer: { title: 'Bouncer', group: 'World', keys: bouncerKeys },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {

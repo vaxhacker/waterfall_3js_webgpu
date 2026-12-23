@@ -54,8 +54,8 @@ const entries = {
     'magma lava molten rock eruption hot basalt heat cooling front crust plates fissures fracture volcanic fire',
     'M2 21l7-13h6l7 13H2zm5 0 4-9 2 6 1-4 3 7M12 5V2M6 4l2 2m8 0 2-2',
   ],
-  rocks: [
-    'rocks stone boulders cliff ledge bank formation strata minerals crystals collision impact strike',
+  bouncer: [
+    'bouncer bounce rocks rock stone boulders obstacle object place cliff ledge bank formation strata minerals crystals collision impact strike',
     'M2 20l3-8 5-3 4 4 3-2 5 9zM10 9l1 6 3-2M12 1v5m4-4-1 5M8 2l1 4',
   ],
   headworks: [
@@ -219,7 +219,7 @@ const entries = {
 const columns = [
   [
     ['Water', ['designer', 'headworks', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['rocks', 'growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
+    ['Scene', ['bouncer', 'growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],

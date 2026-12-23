@@ -6,6 +6,7 @@ import { m } from './gpu-commands.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { RockSpray } from './src/gpu/rock-spray'
       export { contactLanes, RockContact } from './src/sim/rock-contact'
       export { placeRock, rockOutline, seatRock } from './src/gpu/placed-rock'
       export { placedDefaults, placedKey, rockBlocked, rockPlaced } from './src/sim/placed-rock'
@@ -39,8 +40,11 @@ test('a rock in the path turns the main falls aside and moves where they land in
   assert.equal(taken(before), 0, 'the banks alone leave the pool as it was')
   assert.ok(struck(after).length >= struck(before).length + 4)
   assert.ok(taken(after) > .1)
-  const aside = Array.from({ length: r.contactLanes }, (_, i) => after.runs[4 * i + 3])
-  assert.ok(Math.min(...aside) < -.2 && Math.max(...aside) > .2, 'it parts to both sides')
+  const own = struck(after).filter((i) => after.runs[4 * i + 3]), from = (list) => list.reduce((a, b) => a + b, 0)
+  const { left, right } = r.placeRock(rock, land).terrain.placed
+  assert.ok(own.length > 3 && from(own.map((i) => after.placed[i % 16 + 8])) > .5, 'water lands across the crown')
+  assert.ok(own.some((i) => after.lands[i] < left + .3) && own.some((i) => after.lands[i] > right - .3), 'it leaves by both sides')
+  assert.ok(contacts(scene).placed.every((n) => n === 0), 'the banks alone carry no placed rock')
   assert.ok(after.strikes.every(Number.isFinite))
 })
 
@@ -73,11 +77,14 @@ test('a rock keeps hold of the cliff or rests on the bed', () => {
 
 test('one shape is drawn, struck and stood on', () => {
   const { terrain, instance } = r.placeRock(rock, land)
+  // The first row of the matrix says where the rock's upright leans across.
+  assert.ok(r.placeRock({ ...rock, boulderTilt: 30 }, land).instance[1] > 0, 'a positive tilt leans right')
+  assert.ok(r.placeRock({ ...rock, boulderTilt: -30 }, land).instance[1] < 0)
   assert.equal(instance.length, 16)
   const pose = terrain.placed
   assert.ok(terrain.at(pose.x, pose.z) > land.at(pose.x, pose.z))
-  for (const plane of ['plan', 'profile']) {
-    const outline = r.rockOutline(pose, plane), [a, b] = plane === 'plan' ? [pose.x, pose.z] : [pose.z, pose.y]
+  for (const plane of ['front', 'plan']) {
+    const outline = r.rockOutline(pose, plane), [a, b] = plane === 'plan' ? [pose.x, pose.z] : [pose.x, pose.y]
     assert.ok(outline.length > 8)
     for (const [x, y] of outline) assert.ok(Math.hypot(x - a, y - b) < 1.6 * pose.size)
   }
@@ -117,4 +124,19 @@ test('the drawing tells active contacts from possible ones', () => {
   assert.equal(off.active, false)
   assert.ok(off.strands.some(({ hit }) => hit !== undefined))
   assert.equal(viewer.read({ ...rock, hardFloor: true }, terrain, falling).strands.length, 0)
+})
+
+test('a change of flow sends the placed rock to the shader too', () => {
+  const { terrain } = r.placeRock(rock, land), contact = new r.RockContact()
+  const copy = new Float32Array(contact.data.length)
+  globalThis.GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 }
+  const gpu = new r.RockSpray({
+    createBuffer: () => ({ destroy() {} }),
+    queue: { writeBuffer: (_, start, data, offset = 0, count = data.length - offset) => copy.set(data.subarray(offset, offset + count), start / 4) },
+  })
+  for (const s of [rock, { ...rock, lip: rock.lip - .05 }, { ...rock, rockSpray: .5 }]) {
+    contact.update(s, terrain, falling)
+    gpu.update(s, terrain, falling)
+    assert.deepEqual(copy, contact.data)
+  }
 })

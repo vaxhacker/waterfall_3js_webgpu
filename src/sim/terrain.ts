@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import type { BranchSite } from './branches'
-import type { RockPose } from './placed-rock'
+import type { PlacedRock } from './placed-rock'
 
 /** The original width of the pool in metres. Its back edge stays at -POOL / 2 when it grows. */
 export const POOL = 24
@@ -27,7 +27,7 @@ export class Terrain {
   branches: readonly BranchSite[] | undefined
   face: Float32Array | undefined
   /** The rock the author placed, when these heights include it. */
-  placed: RockPose | undefined
+  placed: PlacedRock | undefined
   /** The same place without that rock. */
   bare: Terrain | undefined
   readonly heights = new Float32Array(N * N)

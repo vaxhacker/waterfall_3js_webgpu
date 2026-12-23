@@ -62,6 +62,7 @@ import millShader from './mill.wgsl'
 import scene from './scene.wgsl'
 import falls from './falls.wgsl'
 import rockSprayShader from './rock-spray.wgsl'
+import rockWaterShader from './rock-water.wgsl'
 import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
@@ -163,10 +164,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const shader = (label: string, ...files: string[]) =>
     new ShaderSource(device, label, common, neonShader, hue, zonesShader, digital, veilShader,
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
-  const env = shader(
-      'Landscape',
+  const landscape = [
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, shiftShader,
-    ),
+    ],
+    env = shader('Landscape', ...landscape),
     cascade = [
       airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
     ],
@@ -176,6 +177,16 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   function struckDrops() {
     struck ??= shader('Rock spray', ...cascade, rockSprayShader)
     return struck
+  }
+  let parted: ShaderSource | undefined
+  function partedDrops() {
+    parted ??= shader('Falls on a placed rock', ...cascade, rockSprayShader, 'const ROCK_STANDS=true;\n')
+    return parted
+  }
+  let wet: ShaderSource | undefined
+  function wetRock() {
+    wet ??= shader('Water over the placed rock', ...landscape, rockSprayShader, rockWaterShader)
+    return wet
   }
   let forge: ShaderSource | undefined
   function forgeModule() {
@@ -397,7 +408,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
     struckGlisten: () =>
       descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    partedCurtain: () =>
+      descriptor(partedDrops(), 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
+    partedGlisten: () =>
+      descriptor(partedDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    // Over the placed rock.
+    rockWater: () =>
+      descriptor(wetRock(), 'rockWaterVS', 'rockWaterFS', { scanned: true, transparent: true, depth: 'read' }),
+    rockSplash: () => descriptor(wetRock(), 'rockSplashVS', 'rockSplashFS', { depth: 'read', transparent: true }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -536,11 +555,23 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get glisten() {
       return effect('glisten')
     },
+    get rockSplash() {
+      return effect('rockSplash')
+    },
+    get rockWater() {
+      return effect('rockWater')
+    },
     get struckCurtain() {
       return effect('struckCurtain')
     },
     get struckGlisten() {
       return effect('struckGlisten')
+    },
+    get partedCurtain() {
+      return effect('partedCurtain')
+    },
+    get partedGlisten() {
+      return effect('partedGlisten')
     },
     get struckSpray() {
       return effect('struckSpray')
