@@ -6,6 +6,7 @@ import { designerKeys } from './designer-programs'
 import { calderaFireKeys, calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
 import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
+import { ripplezKeys } from '../sim/ripples'
 import { settingLabel } from './catalog'
 import { riverKeys } from './river-settings'
 import { icicleKeys } from './ice-forms'
@@ -82,6 +83,7 @@ export const instruments = {
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), ...calderaFireKeys, 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
+  ripplez: { title: 'RiPPLEZ', group: 'Water', keys: ripplezKeys },
   river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
   icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
   spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },

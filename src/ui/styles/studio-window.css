@@ -273,6 +273,24 @@ small {
   padding: 0;
   border-top: 0;
 }
+/* Leave the falls and the pool in view beside the basin. */
+:host(#ripplez) {
+  --window-width: min(44vw, 640px);
+  --window-height: min(844px, 100dvh - 98px);
+  left: clamp(8px, 1vw, 18px);
+  top: 88px;
+}
+/* The pavement runs to the frame on every side. */
+:host(#ripplez) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#ripplez) #content:not([hidden]) { flex: 1; padding: 0; container-type: size; }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#ripplez) {
+    --window-width: 100vw;
+    --window-height: clamp(516px, 62dvh, 700px);
+    left: 8px;
+    top: 104px;
+  }
+}
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);

@@ -5,6 +5,7 @@ import { until } from 'lit/directives/until.js'
 import type { Preview } from './browser'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
+import type { PoolFeed } from '../gpu/pool-monitor'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
@@ -38,6 +39,7 @@ const elements = {
   gallium: literal`gallium-studio`,
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
+  ripplez: literal`ripplez-studio`,
   river: literal`upstream-river`,
   icicle: literal`icicle-studio`,
   spheres: literal`spheres-studio`,
@@ -118,6 +120,7 @@ export class InstrumentView extends AudioPanel {
     readBeamClock: { attribute: false },
     readQuench: { attribute: false },
     watchSky: { attribute: false },
+    watchPool: { attribute: false },
     watchVideo: { attribute: false },
     renderer: { attribute: false },
     missing: { state: true },
@@ -143,6 +146,7 @@ export class InstrumentView extends AudioPanel {
   declare readBeamClock?: BeamClock
   declare readQuench?: () => Quench
   declare watchSky?: SkyFeed
+  declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
@@ -254,6 +258,8 @@ export class InstrumentView extends AudioPanel {
       .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .owner=${this.owner} .watchPool=${this.watchPool} .pins=${this.pins}></${tag}>`
     if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}

@@ -1,0 +1,34 @@
+:host { display: block; position: relative; width: 100%; height: 100%; overflow: clip; background: #1d2023; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ground, .splashes, .over { pointer-events: none; }
+.live { touch-action: none; cursor: crosshair; }
+.live:focus-visible { outline: 2px solid #ff8e5a; outline-offset: -3px; }
+/* The keyboard's aim: a chalk ring on the water. */
+i {
+  position: absolute;
+  width: 26px;
+  height: 20px;
+  margin: -10px -13px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000a, 0 0 8px #ff602f;
+  pointer-events: none;
+}
+/* A strip of black cloth tape. */
+p {
+  position: absolute;
+  left: 50%;
+  width: max-content;
+  max-width: min(440px, 82%);
+  margin: 0;
+  translate: -50%;
+  rotate: -1.2deg;
+  padding: 6px 16px;
+  color: #f1f4ee;
+  background: repeating-linear-gradient(90deg, #ffffff09 0 1px, transparent 1px 3px), linear-gradient(#191b1e, #08090b);
+  box-shadow: 0 2px 5px #000c, inset 0 1px #ffffff1c;
+  clip-path: polygon(0 0, 1% 22%, 0 46%, 1.2% 70%, 0 100%, 100% 100%, 98.9% 74%, 100% 52%, 98.8% 25%, 100% 0);
+  text-align: center;
+  font: 700 15px/1.25 var(--desk-font);
+  pointer-events: none;
+}

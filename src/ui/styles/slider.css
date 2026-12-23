@@ -247,3 +247,34 @@ input::-moz-range-thumb {
   input::-webkit-slider-thumb { background: ButtonText; box-shadow: none; }
   input::-moz-range-thumb { background: ButtonText; border: 0; }
 }
+/* RiPPLEZ: a wide DJ crossfader with a white index cut. */
+@container style(--control-chrome: crossfader) {
+  label { font: 700 15px/20px var(--desk-font); }
+  input {
+    --slot: linear-gradient(90deg, #ff602f var(--fill), #000 var(--fill)) 0 50% / 100% 4px no-repeat;
+    --track: var(--slot), repeating-linear-gradient(90deg, #74797a 0 1px, transparent 1px 10%) 0 0 / 100% 100%;
+    --cap: linear-gradient(90deg, transparent calc(50% - 1.5px), #fff calc(50% - 1.5px) calc(50% + 1.5px), transparent calc(50% + 1.5px)),
+      linear-gradient(90deg, #17191c, #4a4d51 18% 30%, #24272a 46% 54%, #4a4d51 70% 82%, #17191c);
+    height: 27px;
+    margin: 0;
+  }
+  input::-webkit-slider-runnable-track { height: 14px; border-radius: 0; box-shadow: none; }
+  input::-moz-range-track { height: 14px; border-radius: 0; box-shadow: none; }
+  input::-webkit-slider-thumb {
+    width: 32px;
+    height: 23px;
+    margin-top: -4.5px;
+    background: var(--cap);
+    border-radius: 2px;
+    box-shadow: inset 0 1px #ffffff59, inset 0 -2px #0009, 0 0 0 1px #000, 0 3px 4px #000c;
+  }
+  input::-moz-range-thumb {
+    width: 32px;
+    height: 23px;
+    background: var(--cap);
+    border: 0;
+    border-radius: 2px;
+    box-shadow: inset 0 1px #ffffff59, inset 0 -2px #0009, 0 0 0 1px #000, 0 3px 4px #000c;
+  }
+  input:where(:hover)::-webkit-slider-thumb { background: var(--cap); transform: none; filter: brightness(1.25); }
+}
