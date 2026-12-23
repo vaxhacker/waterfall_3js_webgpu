@@ -70,6 +70,10 @@ const entries = {
     'whitewater rapids aeration air bubbles froth breakup threads strands crest lip impact plunge plume rebound splash',
     'M3 4h6q6 1 6 13M3 8h4q4 1 4 9M2 20q2-2 5 0t5 0 5 0 5 0M18 15q2-5 3-1M8 15Q5 10 4 15M18 9h.1M21 7h.1',
   ],
+  foam: [
+    'foam bubbles suds soap froth lather raft pool film drainage lace rafts shore',
+    'M2 17h20M7 17a4 4 0 1 1 .1 0M15 17a5 5 0 1 1 .1 0M11 8a2.500 2.500 0 1 1 .1 0M18 5h.1M4 21h16',
+  ],
   river: [
     'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
     'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
@@ -258,7 +262,7 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'river', 'whitewater', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Water', ['designer', 'headworks', 'river', 'whitewater', 'foam', 'ripplez', 'spheres', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'wrlds', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [

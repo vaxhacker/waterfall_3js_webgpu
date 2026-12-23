@@ -1,0 +1,66 @@
+/* The printed picture. Everything on it is placed by share of its size. */
+:host {
+  container-type: inline-size;
+  position: relative;
+  display: block;
+  aspect-ratio: 600 / 330;
+  overflow: hidden;
+  background: #e83c29;
+  --book-paper: #fffbec;
+  --book-ink: #12214f;
+  --book-accent: #12214f;
+}
+canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+canvas { cursor: nesw-resize; touch-action: none; }
+svg { pointer-events: none; overflow: visible; }
+.bubble circle { fill: #8ad6d8; stroke: #fffbec; stroke-width: 3.5; }
+.bubble path { fill: none; stroke: #fffbec; stroke-width: 4; stroke-linecap: round; }
+.arrow { fill: none; stroke: #fffbec; stroke-width: 5; }
+drag-handle { position: absolute; inset: 0; }
+drag-handle::part(grip) { box-shadow: 0 0 0 2px #12214f; }
+.tag {
+  position: absolute;
+  translate: 0 -50%;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #12214f;
+  color: #fffbec;
+  font: 700 12px/17px Arial, Helvetica, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.tag[data-key='foamCell'] { translate: -50% -50%; }
+.tag b { font-weight: 700; color: #a6e6e6; }
+/* Where an LFO or macro has the value now. */
+.now {
+  position: absolute;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: -11px;
+  border: 3px dotted #fffbec;
+  border-radius: 50%;
+  pointer-events: none;
+}
+p {
+  position: absolute;
+  left: 65%;
+  top: 52%;
+  translate: -50% -50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 58%;
+  margin: 0;
+  padding: 6px 10px;
+  background: #fffbec;
+  color: #12214f;
+  font: 700 14px/1.35 Arial, Helvetica, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+@container (width < 340px) {
+  .tag { padding-inline: 4px; font-size: 11px; line-height: 14px; }
+  .tag b { display: none; }
+  p { font-size: 12px; }
+}
+@media (forced-colors: active) { .tag, p { border: 1px solid CanvasText; } }
