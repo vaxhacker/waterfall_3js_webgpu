@@ -27,6 +27,9 @@ import { Vector3 } from 'three'
 import './ui/photo'
 import type { PhotoStudio } from './ui/photo'
 import './ui/recorder'
+import './ui/on-air-badge'
+import './ui/on-air-light'
+import { Broadcast } from './ui/broadcast'
 import type { ClipRecorder } from './ui/recorder'
 import './ui/probe'
 import { loupeDefaults, type LoupeSettings, type SceneLoupe } from './ui/loupe'
@@ -212,6 +215,7 @@ export class CascadeLab extends LitElement {
     this.photo.open(this.lab)
     this.requestUpdate()
   }
+  private readonly broadcast = new Broadcast(() => this.lab.audio)
   private get recorder() {
     return this.renderRoot.querySelector<ClipRecorder>('clip-recorder')!
   }
@@ -870,6 +874,8 @@ export class CascadeLab extends LitElement {
     if (this.mixSide !== mix.side || replace) this.requestUpdate()
     this.mixSide = mix.side
   }
+  /** Nobody is watching. Viewers of a stream still are when the tab is hidden. */
+  private get away() { return document.hidden && !this.broadcast.showingScene }
   /** Step through the scenes, from the one a morph is heading for. */
   private stepScene(direction: -1 | 1) {
     if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction)
@@ -962,7 +968,7 @@ export class CascadeLab extends LitElement {
         mix.moving &&
         !this.lab.stage.waitingForPartner &&
         !this.popup &&
-        !document.hidden &&
+        !this.away &&
         !this.dialogOpen &&
         mix.advance(Math.min(dt, 0.2))
       )
@@ -973,7 +979,7 @@ export class CascadeLab extends LitElement {
       (!this.tour && this.destination === null) ||
       this.popup ||
       (!seeking && this.lab.sim.paused) ||
-      document.hidden || this.dialogOpen
+      this.away || this.dialogOpen
     ) {
       this.tour?.disarm()
       return
@@ -1245,7 +1251,13 @@ export class CascadeLab extends LitElement {
     } catch {
       this.hint('Updated · Unable to restore the previous scene')
     }
-    this.lab.obscured = () => this.popup === 'presets' || this.popup === 'tours' || this.replay.reviewing
+    this.lab.onDrawn = this.broadcast.drawScene
+    this.broadcast.refresh = () => this.lab.invalidate()
+    this.broadcast.drawHidden = this.lab.drawHidden
+    this.broadcast.addEventListener('failed', (e) => this.hint('ON AIR · ' + (e as CustomEvent<string>).detail))
+    // Viewers cannot see the library, so the falls keep running behind it.
+    this.lab.obscured = () => this.replay.reviewing ||
+      !this.broadcast.showingScene && (this.popup === 'presets' || this.popup === 'tours')
     const adjacent = this.lab.suggestedScene
     this.lab.suggestedScene = () => {
       if (this.lab.crossfader || this.track.active) return
@@ -1351,6 +1363,7 @@ export class CascadeLab extends LitElement {
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
+    this.broadcast.stop()
     this.resetTrack()
     window.removeEventListener('hashchange', this.readLink)
     this.removeEventListener('scene-picture', this.requestPicture)
@@ -2367,6 +2380,8 @@ export class CascadeLab extends LitElement {
         ${this.presenting ? nothing : html`<studio-launch kind="explorer" .expanded=${this.explorerOpen}
           @toggle-window=${this.toggleExplorer}></studio-launch>`}
         ${this.presenting ? nothing : this.appMenu(live)}
+        ${this.presenting ? nothing : html`<on-air-light .broadcast=${this.broadcast}
+          @open-stream=${() => void this.openInstrument('onair')}></on-air-light>`}
         <span class="copy-image">${action('copyImage', 'Copy PNG (Shift+C)', () => this.lab.snapshot(true))}</span>
         <span class="save-image">${action('camera', 'Photo (Shift+P)', this.takePhoto)}</span>
         ${action(full ? 'collapse' : 'expand', full ? 'Exit fullscreen' : 'Fullscreen', () => void this.fullscreen())}
@@ -2610,6 +2625,7 @@ export class CascadeLab extends LitElement {
         ?concealed=${this.hiddenUI || this.presenting || !!this.popup}
         @armed-change=${() => this.requestUpdate()}
       ></instant-replay>
+      <on-air-badge .broadcast=${this.broadcast} ?hidden=${!this.hiddenUI && !this.presenting}></on-air-badge>
       <image-preview></image-preview>
       <scene-studio
         .settings=${this.lab.settings}
@@ -2682,7 +2698,7 @@ export class CascadeLab extends LitElement {
         .busy=${() =>
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
-          this.recorder.busy || this.replay.busy || this.dialogOpen}
+          this.recorder.busy || this.replay.busy || this.broadcast.active || this.dialogOpen}
       ></release-notice>
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting ? html`
         <studio-window id="timeline" .heading=${appDirectory.timeline.title}
@@ -2868,6 +2884,7 @@ export class CascadeLab extends LitElement {
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}
                       @wake-voice=${this.wakeVoice}
+                      .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .readSpheres=${id === 'spheres' ? this.readSpheres : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
