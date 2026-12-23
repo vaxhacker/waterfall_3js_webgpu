@@ -1,5 +1,6 @@
 import { once } from '../sim/once'
 import { calderaKeys, galliumKeys } from '../sim/material-studio'
+import { worldKeys } from './wrlds-settings'
 import { headworksKeys } from '../sim/headworks-design'
 import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
 import { altarForms, altarMarks, altarStones } from '../sim/altar'
@@ -324,6 +325,7 @@ const synonyms: Partial<Record<Field, string>> = {
   skinDepth: 'pressure cold spray freezing ice exposed thickness',
   ...Object.fromEntries(galliumKeys.filter(k => k.startsWith('metal')).map(k => [k, 'gallium liquid metal mercury silver chrome beads drop specular reflection'])),
   ...Object.fromEntries(calderaKeys.filter(k => k.startsWith('magma') || k === 'crust').map(k => [k, 'caldera magma hot lava cooling thermal crust basalt molten rock'])),
+  ...Object.fromEntries(worldKeys.map(key => [key, 'wrlds wrl vrml sgi irix virtual world model'])),
   ...Object.fromEntries(headworksKeys.map(key => [key, 'headworks hydraulics engineering reservoir dam sluice weir flood control river storage outlet volume overflow'])),
   floodEnabled: 'surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
   hardFloor: 'solid dry ground collision bounce puddles checkerboard',

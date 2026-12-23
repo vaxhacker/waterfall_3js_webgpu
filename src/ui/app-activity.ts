@@ -1,3 +1,5 @@
+import { sliderLabel } from './catalog'
+import { modelIds, modelKeys } from './wrlds-settings'
 import { blendNames, shareOf } from '../sim/liquid-mix'
 import { sceneMask } from '../sim/scene-signals'
 import { syrupShare } from '../sim/syrup'
@@ -85,6 +87,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     }
     case 'suno': return s.sunlight ? s.sky : ''
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
+    case 'wrlds': return modelIds.filter(model => s[modelKeys[model]] > 0).map(model => sliderLabel(modelKeys[model])).join(' + ')
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
     case 'liquid': return blendNames(s).join(' + ')

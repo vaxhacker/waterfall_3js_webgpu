@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+
+/** Works WRLDS.WRL through the same .base and .settings split as the desktop. */
+export async function checkWrlds(page) {
+  const viewport = page.viewportSize()
+  const view = page.locator('#wrlds-test'), app = view.locator('wrlds-studio')
+  const role = (kind, name) => view.getByRole(kind, { name, exact: true })
+  const base = key => view.evaluate((el, key) => el.base[key], key)
+  const changed = () => view.evaluate(el => Object.keys(el.base).filter(key => typeof el.base[key] !== 'object' && el.base[key] !== el.first[key]))
+  const drag = async (target, dx, dy) => {
+    const box = await target.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + dx, y + dy, { steps: 5 })
+    // Held still, so the wheel does not coast on.
+    await page.waitForTimeout(90)
+    await page.mouse.up()
+  }
+  await page.setViewportSize({ width: 1080, height: 860 })
+  await page.evaluate(() => {
+    const { defaults, Simulation, liveSettings, applyPatch, updateWindowStyle } = window.model
+    const el = document.createElement('instrument-view')
+    el.id = 'wrlds-test'
+    el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:640px;z-index:9999'
+    const first = { ...defaults, vrMill: 1.2, vrTemple: .8, vrTowers: 2, vrShips: 4 }
+    Object.assign(el, { standalone: true, app: 'wrlds', base: first, first, sim: new Simulation(), edits: 0, maps: [], readTime: () => el.sim.time })
+    el.set = patch => {
+      el.base = applyPatch(el.base, patch)
+      el.settings = liveSettings(el.base, el.sim)
+      el.playing = true
+      updateWindowStyle(el.style, el.base)
+    }
+    el.addEventListener('tune', e => { el.edits++; el.set(e.detail) })
+    el.addEventListener('map-lfo', e => el.maps.push(e.detail))
+    el.set({})
+    document.body.append(el)
+  })
+  try {
+    await app.locator('world-view').waitFor()
+    assert.equal(await view.evaluate(el => el.edits), 0, 'opening changes nothing')
+
+    // Every setting has one row, across the five tabs.
+    const rows = []
+    for (const tab of ['Temple & windmill', 'Canvas & masonry', 'Tower row', 'Flight & primitives', 'Finish']) {
+      await role('tab', tab).click()
+      rows.push(...await app.evaluate(async el => { await el.updateComplete; return [...el.shadowRoot.querySelectorAll('.rows flow-slider')].map(row => row.param) }))
+    }
+    assert.deepEqual(rows.sort(), await page.evaluate(() => [...window.model.instruments.wrlds.keys].sort()))
+    assert.equal(await view.evaluate(el => el.edits), 0, 'tabs change nothing')
+
+    // The wheels take on the chosen model, by drag, keys and scroll.
+    await role('button', 'Windmill').click()
+    const wheel = app.locator('thumb-wheel.across input')
+    const x = await base('vrMillX')
+    await drag(wheel, 50, 0)
+    const dragged = await base('vrMillX')
+    assert.ok(dragged > x, `${x} ${dragged}`)
+    await wheel.press('ArrowLeft')
+    assert.ok(Math.abs(await base('vrMillX') - (dragged - await page.evaluate(() => window.model.controls.vrMillX[3]))) < 1e-9)
+    const before = await base('vrMillX')
+    await wheel.hover()
+    await page.mouse.wheel(0, -100)
+    await page.waitForFunction(v => document.querySelector('#wrlds-test').base.vrMillX > v, before)
+    assert.deepEqual(await changed(), ['vrMillX'])
+
+    // A model without a heading leaves that wheel blank.
+    await role('button', 'Saucer formation').click()
+    assert.equal(await app.locator('thumb-wheel.heading input').count(), 0)
+    assert.equal(await app.locator('thumb-wheel.heading .blank').count(), 1)
+
+    // A handle on the model sets the same value as its row.
+    await role('button', 'Windmill').click()
+    await page.waitForTimeout(600)
+    const reach = await base('vrMillReach')
+    await drag(role('slider', 'Jetty length, on the model'), 30, 6)
+    assert.notEqual(await base('vrMillReach'), reach)
+    assert.deepEqual((await changed()).sort(), ['vrMillReach', 'vrMillX'])
+
+    // The control last used gets the mapping strip.
+    await app.locator('footer').getByRole('button', { name: /^LFO A/ }).click()
+    assert.equal(await view.evaluate(el => el.maps.length), 1)
+
+    for (const width of [390, 360]) {
+      await page.setViewportSize({ width, height: 844 })
+      await view.evaluate((el, width) => { el.style.width = `${width - 16}px` }, width)
+      await role('combobox', 'WRLDS settings').waitFor()
+      const spill = await app.evaluate(el => { const article = el.shadowRoot.querySelector('article'); return article.scrollWidth - article.clientWidth })
+      assert.ok(spill <= 0, `${width}: ${spill}`)
+    }
+  } finally {
+    await page.evaluate(() => document.querySelector('#wrlds-test').remove())
+    await page.setViewportSize(viewport)
+  }
+}

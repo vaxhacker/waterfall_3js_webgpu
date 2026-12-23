@@ -1,0 +1,37 @@
+:host {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  padding: 7px 9px;
+  background: var(--wheel-face, #b5b1c1);
+  box-shadow: inset 1.5px 1.5px var(--wheel-lit, #e6e3ee), inset -1.5px -1.5px var(--wheel-low, #5b566b), 0 0 0 1px #17151d;
+}
+:host([upright]) { padding: 9px 7px; }
+.drum {
+  display: block;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(90deg, #26242e, #77738a 14%, #cfccd9 42%, #e9e7ef 52%, #b3afc0 72%, #5d596c 90%, #1b1922);
+  box-shadow: 0 0 0 2px #17151d;
+}
+:host([upright]) .drum { background: linear-gradient(#26242e, #77738a 14%, #cfccd9 42%, #e9e7ef 52%, #b3afc0 72%, #5d596c 90%, #1b1922); }
+.blank { opacity: .55; }
+i { position: absolute; top: 1px; bottom: 1px; background: #3a3746; box-shadow: 1.3px 0 #fbfaff; }
+:host([upright]) i { top: auto; bottom: auto; left: 1px; right: 1px; box-shadow: 0 1.3px #fbfaff; }
+input {
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+:host([upright]) input { cursor: ns-resize; }
+:host(:focus-within) .drum:has(+ input:focus-visible) { box-shadow: 0 0 0 2px #17151d, 0 0 0 4px var(--wheel-focus, #ffe95c); }
+@media (forced-colors: active) {
+  .drum:has(+ input:focus-visible) { outline: 2px solid Highlight; outline-offset: 2px; }
+}

@@ -14,6 +14,7 @@ import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
 import { beamKeys } from './lighting'
 import { orreryKeys } from './sky-bodies'
+import { worldKeys } from './wrlds-settings'
 import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
@@ -60,6 +61,8 @@ export interface InstrumentSpec {
   voice?: VoiceId
   monitor?: MonitoredVoice
   keys: readonly string[]
+  /** The face covers its whole window, so only the title bar needs glass. */
+  opaque?: boolean
 }
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
@@ -86,6 +89,7 @@ export const instruments = {
   beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
   suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
+  wrlds: { title: 'WRLDS.WRL', group: 'World', keys: worldKeys, opaque: true },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
@@ -156,6 +160,7 @@ export const instruments = {
 export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
+export const isOpaque = (id: InstrumentId) => !!(instruments[id] as InstrumentSpec).opaque
 const owners = new Map<Field, InstrumentId>()
 const sources = new Map<Bus, InstrumentId>()
 for (const id of instrumentIds) {
