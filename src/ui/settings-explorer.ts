@@ -291,8 +291,9 @@ export class SettingsExplorer extends SettingsPanel {
       this.later = setTimeout(() => { this.readRecipe(); this.requestUpdate() }, 120)
     }
     // A setting can leave a branch under the hand that drags it. Keep its
-    // row until the control is let go.
-    const held = editing ? this.held : { scene: empty, changed: empty }
+    // row until the control is let go. The mix holds none: it can hand over
+    // the other scene, whose rows are its own.
+    const held = editing && !this.mixing ? this.held : { scene: empty, changed: empty }
     this.held = {
       scene: byPlace(this.kept(held.scene, this.recipe)),
       changed: this.kept(held.changed, [...this.changes.keys()]),

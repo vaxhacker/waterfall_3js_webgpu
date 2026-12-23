@@ -24,6 +24,34 @@ async function staysInUse(page, { app, x, mine, button, mix }) {
     look()
   }), name)
   const fader = mine('Scene crossfader')
+  /** The settings that the tree lists for a scene, and those it counts. */
+  const rows = () => x.evaluate((el) => {
+    const fields = (node) => node.field ? [node.field] : (node.children ?? []).flatMap(fields)
+    return Object.fromEntries(el.shadowRoot.querySelector('tree-view').nodes
+      .filter(({ id }) => id === '~scene' || id === '~changed')
+      .map((node) => [node.id, { count: node.count, fields: fields(node).sort() }]))
+  })
+  const tune = (detail) => app.evaluate((el, detail) => el.change(new CustomEvent('tune', { detail })), detail)
+
+  // An edit in A only, and what the tree lists for each scene at rest.
+  const search = x.getByLabel('Search settings')
+  await search.focus()
+  await start(0.6, { loop: false, coverage: undefined, mode: 'Soft morph' })
+  await side('B')
+  await page.waitForTimeout(200)
+  const listed = { B: await rows() }
+  await start(0.4)
+  await side('A')
+  await page.waitForTimeout(200)
+  const plain = await rows()
+  const [edited, was] = await app.evaluate((el, taken) => Object.entries(el.editable)
+    .find(([key, value]) => ['hemp', 'shrubs', 'grass', 'smoke', 'embers', 'steam', 'autumn', 'leafFall'].includes(key) && typeof value === 'number' && !taken.includes(key)),
+  [...plain['~scene'].fields, ...plain['~changed'].fields, ...listed.B['~scene'].fields, ...listed.B['~changed'].fields])
+  await tune({ [edited]: was + 1 })
+  await page.waitForTimeout(200)
+  listed.A = await rows()
+  for (const branch of ['~scene', '~changed']) assert.ok(listed.A[branch].fields.includes(edited), `${branch} has ${edited}`)
+
   await start(0.49, { loop: false, coverage: undefined, mode: 'Soft morph' })
   await side('A')
   await fader.focus()
@@ -34,20 +62,23 @@ async function staysInUse(page, { app, x, mine, button, mix }) {
   await side('B')
   assert.equal(await focused(page), 'Scene crossfader', 'arrow keys past the middle')
   assert.equal(await mix('position'), 0.52)
+  assert.deepEqual(await rows(), listed.B, 'the tree lists B after arrow keys')
 
-  await start(0.2, { loop: true, seconds: 1 })
+  await start(0.2, { loop: true, seconds: 2 })
   await side('A')
   await button('Start loop').focus()
   await page.keyboard.press('Enter')
   for (const name of ['B', 'A']) {
     await side(name)
     assert.equal(await focused(page), 'Stop sweep', `a loop that reaches ${name}`)
+    assert.deepEqual(await rows(), listed[name], `the tree lists ${name} in a loop`)
   }
   await page.keyboard.press('Enter')
   assert.equal(await mix('running'), false)
 
   await start(0.2, { loop: false, glideMs: 500 })
   await side('A')
+  await tune({ [edited]: was })
   await button('Capture settings to B').focus()
   await page.keyboard.press('Enter')
   await side('B')
