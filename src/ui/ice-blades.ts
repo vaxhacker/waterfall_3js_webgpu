@@ -240,10 +240,6 @@ export class IceBlades {
       yield
     }
   }
-  clear() {
-    this.job = undefined
-    this.cuts.clear()
-  }
 
   paint(ctx: Surface, layout: Falls, live: Settings) {
     const { width: W, roof, sea, span, scale } = layout, brush = new IceBrush(ctx), ice = live.freeze / 100
