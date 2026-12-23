@@ -193,12 +193,12 @@ export async function checkHistory(page, picture = async () => {}) {
     assert.equal(await app.evaluate((el) => el.loadedScenes.known(el.sceneOwner).mist !== 71), true, 'Reset knows the scene as it was loaded')
   }
   // Dragging along the timeline selects. A double-click goes.
-  const track = w.locator('step-timeline svg')
+  const track = w.locator('step-timeline .lanes')
   assert.equal(await track.locator('circle').count(), total + 1)
   const rail = await track.boundingBox()
-  await page.mouse.move(rail.x + rail.width * 0.6, rail.y + 27)
+  await page.mouse.move(rail.x + rail.width * 0.6, rail.y + 9)
   await page.mouse.down()
-  await page.mouse.move(rail.x + 1, rail.y + 27, { steps: 5 })
+  await page.mouse.move(rail.x + 1, rail.y + 9, { steps: 5 })
   await page.mouse.up()
   assert.equal(await line(0).getAttribute('aria-selected'), 'true')
   assert.equal((await now()).at, branch.at)

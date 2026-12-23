@@ -5,7 +5,7 @@
 }
 div {
   overflow: auto;
-  max-height: 106px;
+  max-height: 132px;
   padding-inline: 14px;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -14,9 +14,20 @@ div {
 svg {
   display: block;
   overflow: visible;
+  user-select: none;
+}
+.lanes {
   cursor: pointer;
   touch-action: pan-y;
-  user-select: none;
+}
+/* The times stay when a session has more versions than fit. */
+.times {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+div:has(.lanes[data-tall]) .times {
+  background: color-mix(in srgb, var(--aqua) 10%, #0e0e0e);
 }
 text {
   fill: var(--ui-muted);
