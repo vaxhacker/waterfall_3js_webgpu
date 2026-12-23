@@ -137,13 +137,14 @@ export class EditHistory extends EventTarget {
     line.floor = this.push(line, { at, kind: 'open', visit: this.visit(index, now), before: {}, after: {}, origin }).id
     return line
   }
-  /** The scene was edited. Edits that `join` belong to the step before. */
+  /** The scene was edited. Edits that `join` belong to the step before.
+   * False if nothing that counts has changed. */
   edit(line: Line, now: Settings, { kind = 'edit', origin = {}, at = Date.now(), join = false, skip }: {
     kind?: 'edit' | 'mix'; origin?: Origin; at?: number; join?: boolean; skip?: keyof Settings | undefined
   } = {}) {
     const change = difference(line.seen, now, skip)
     line.seen = now
-    if (!change.size) return
+    if (!change.size) return false
     const last = this.steps.get(line.at)
     if (join && last?.kind === 'edit' && line.at === line.tip && this.joins(last, change.after)) {
       const before = { ...change.before, ...last.before }
@@ -157,13 +158,14 @@ export class EditHistory extends EventTarget {
         line.at = line.tip = last.parent
       }
       this.changed()
-      return
+      return true
     }
     const macro = Object.keys(change.after).find(isMacro)
     this.push(line, {
       at, kind, visit: line.visit, before: change.before, after: change.after, origin,
       ...(macro && isMacro(macro) ? { macro: macroLabel(now, macro) } : {}),
     })
+    return true
   }
   private joins(last: Step, after: Values) {
     return Object.keys(after).some((key) => Object.hasOwn(last.after, key)) &&

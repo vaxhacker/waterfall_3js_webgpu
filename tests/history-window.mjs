@@ -1,0 +1,190 @@
+import assert from 'node:assert/strict'
+
+/** Undo, Redo and the History window in the app.
+ * tests/edit-history.test.mjs covers the history itself. */
+export async function checkHistory(page, picture = async () => {}) {
+  const app = page.locator('cascade-lab')
+  const settle = () => app.evaluate(async (el) => {
+    el.requestUpdate()
+    await el.updateComplete
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+  })
+  /** The last step and what Undo would do, once everything has been recorded. */
+  const now = async () => {
+    await settle()
+    return app.evaluate((el) => {
+      const { history } = el.edits, step = history.step(history.line.at)
+      return { size: history.size, at: history.line.at, kind: step?.kind, keys: Object.keys(step?.after ?? {}), origin: step?.origin,
+        back: history.back(), ahead: history.ahead(), scene: el.lab.index }
+    })
+  }
+  const value = (key) => app.evaluate((el, k) => el.editable[k], key)
+  const change = (patch) => app.evaluate((el, detail) => el.change({ detail }), patch)
+  /** Steps made by a script have no gesture between them. A click on nothing is one. */
+  const between = () => app.evaluate((el) => { el.edits.gesture.serial++ })
+  await page.waitForFunction(() => document.querySelector('cascade-lab').lab.ready)
+  await settle()
+  const start = await now()
+
+  // A drag on a slider is one step, however many values it passes.
+  await app.evaluate((el) => el.openInstrument('pour'))
+  const pour = page.locator('studio-window#pour')
+  const slider = pour.locator('input[type=range]').first()
+  await slider.waitFor()
+  await slider.scrollIntoViewIfNeeded()
+  assert.equal((await now()).size, start.size, 'opening a window is not a step')
+  const base = await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 }))
+  const box = await slider.boundingBox()
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2)
+  await page.mouse.down()
+  for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + box.width * (0.5 + i * 0.03), box.y + box.height / 2)
+  assert.equal((await now()).size, start.size, 'nothing is recorded until the button is up')
+  await page.mouse.up()
+  let step = await now()
+  assert.equal(step.size, start.size + 1, 'one drag is one step')
+  const drag = step.at
+  assert.equal(step.origin.input, 'Drag')
+  assert.equal(step.origin.place, 'Pour')
+  assert.ok(step.origin.lasted >= 0)
+  const dragged = await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 }))
+
+  // Undo works with the focus in the slider, and after the window has closed.
+  await page.keyboard.press('Control+z')
+  assert.equal(await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 })), base)
+  await page.keyboard.press('Control+Shift+z')
+  assert.equal(await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 })), dragged)
+  await pour.getByRole('button', { name: /^Close/ }).click()
+  await pour.waitFor({ state: 'detached' })
+  await app.getByRole('button', { name: 'Undo', exact: true }).click()
+  assert.equal(await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 })), base)
+  await page.keyboard.press('Control+y')
+  assert.equal((await now()).at, step.at)
+
+  // Undo then another edit starts a version. The first one is kept.
+  await page.keyboard.press('Control+z')
+  await between()
+  await change({ mist: 71 })
+  const branch = await now()
+  assert.deepEqual([branch.size, branch.back], [start.size + 2, start.at])
+
+  // Going through scenes is one step, and undo returns to the edited scene.
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  step = await now()
+  assert.deepEqual([step.size, step.kind], [branch.size + 1, 'browse'])
+  await page.keyboard.press('Control+z')
+  assert.deepEqual([(await now()).scene, await value('mist')], [start.scene, 71])
+  assert.equal(await app.evaluate((el) => el.loadedScenes.known(el.sceneOwner).mist !== 71), true, 'Reset still knows the scene as it was loaded')
+
+  // A tour or morph that is running is over, then undone, in one press.
+  await app.evaluate((el) => el.morphTo(el.lab.index + 3))
+  await page.waitForTimeout(250)
+  assert.equal(await app.evaluate((el) => el.edited.moving), 'morph')
+  await page.keyboard.press('Control+z')
+  step = await now()
+  assert.deepEqual([step.scene, step.at, await value('mist')], [start.scene, branch.at, 71])
+  assert.equal(await app.evaluate((el) => el.edited.moving), undefined)
+  await page.keyboard.press('Control+y')
+  assert.deepEqual([(await now()).kind, (await now()).scene], ['morph', start.scene + 3])
+  await page.keyboard.press('Control+z')
+
+  // Both sides of a mix undo on their own.
+  await app.evaluate((el) => el.openMix(el.lab.index + 5))
+  await page.waitForFunction(() => document.querySelector('cascade-lab').lab.crossfader)
+  await settle()
+  const pair = await app.evaluate((el) => ['A', 'B'].map((side) => el.lab.crossfader.slot(side).index))
+  const side = () => app.evaluate((el) => el.lab.crossfader.side)
+  await app.evaluate((el) => el.lab.crossfader.seek(1))
+  assert.equal(await side(), 'B')
+  const opened = await now()
+  assert.deepEqual([opened.kind, opened.back], ['open', undefined], 'B starts with nothing to undo')
+  await between()
+  await change({ flow: 3 })
+  const onB = await now()
+  assert.equal(onB.back, opened.at, 'an edit of B follows its own scene')
+  // Swap turns the letters round. Each scene keeps its own undo.
+  await app.evaluate((el) => el.lab.crossfader.swap())
+  assert.equal((await now()).at, onB.at)
+  await app.evaluate((el) => el.lab.crossfader.swap())
+  await app.evaluate((el) => el.lab.crossfader.seek(0))
+  assert.equal((await now()).at, branch.at, 'A stands where it was')
+  await app.evaluate((el) => el.lab.crossfader.seek(1))
+  await settle()
+  await page.keyboard.press('Control+z')
+  assert.deepEqual(await app.evaluate((el) => ['A', 'B'].map((side) => el.lab.crossfader.slot(side).index)), pair)
+  assert.notEqual(await value('flow'), 3)
+  await page.keyboard.press('Control+z')
+  assert.equal((await now()).at, opened.at, 'undo never closes the mix')
+  await app.evaluate((el) => el.finishMix('cancel'))
+  step = await now()
+  assert.deepEqual([step.scene, step.at, await value('mist')], [start.scene, branch.at, 71], 'Cancel returns to the step before the mix')
+
+  // Oscillators move the water all the time. None of that is a step, and undo leaves them in phase.
+  const quiet = (await now()).size
+  await page.waitForTimeout(400)
+  assert.equal((await now()).size, quiet, 'a running scene records nothing by itself')
+
+  // A tour that is undone is over, and the edited scene is back.
+  await app.evaluate((el) => el.playTour({ name: 'Undo check', loop: false, cues: ['Red Maple Pass', 'Ember Grotto'].map((scene) => ({ scene, hold: 10, mode: 'Soft morph', out: 1, in: 1 })) }))
+  await page.waitForTimeout(300)
+  assert.equal(await app.evaluate((el) => el.edited.moving), 'tour')
+  await page.keyboard.press('Control+z')
+  step = await now()
+  assert.deepEqual([step.scene, step.at, await value('mist')], [start.scene, branch.at, 71])
+  assert.equal(await app.evaluate((el) => el.tour), null)
+
+  // The window: every step is there, and a click goes to it.
+  const undo = app.getByRole('button', { name: 'Undo', exact: true })
+  await undo.focus()
+  await page.keyboard.press('ArrowDown')
+  const w = page.locator('studio-window#history')
+  const list = w.locator('step-list')
+  await list.getByRole('treeitem').first().waitFor()
+  await picture('history')
+  assert.equal(await list.locator('[aria-current=step]').getAttribute('data-id'), String(branch.at))
+  const fork = list.getByRole('treeitem', { name: /other steps? from here/ })
+  while (await fork.and(list.locator('[aria-expanded=false]')).count()) await fork.and(list.locator('[aria-expanded=false]')).first().click()
+  await settle()
+  await picture('history-open')
+  const total = (await now()).size
+  assert.equal(await list.locator('li:not([data-fork])').count(), total + 1, 'every step and the start are in the list once')
+  await list.locator(`[data-id="${drag}"]`).click()
+  assert.equal(await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 })), dragged, 'a step on another version comes back whole')
+  assert.equal((await now()).size, total, 'going to a step adds none')
+  await w.locator('step-details').getByText('Pour', { exact: true }).waitFor()
+
+  // Arrows only read. Enter goes. The falls stay as they are until then.
+  const at = (await now()).at
+  await list.getByRole('tree').focus()
+  await page.keyboard.press('End')
+  assert.equal((await now()).at, at)
+  await page.keyboard.press('Enter')
+  assert.equal((await now()).at, 0)
+
+  // A text field keeps its own undo.
+  const search = w.getByRole('searchbox', { name: 'Search steps' })
+  await search.fill('mist')
+  await list.locator(`[data-id="${branch.at}"]`).waitFor()
+  await picture('history-search')
+  const before = await now()
+  await search.press('Control+y')
+  assert.equal((await now()).at, before.at)
+  await search.fill('')
+  await w.getByRole('button', { name: /^Close/ }).click()
+  await w.waitFor({ state: 'detached' })
+
+  // An applied mix is a step from the side that was being edited.
+  const scene = () => app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 }))
+  const alone = await scene()
+  await app.evaluate((el) => el.openMix(el.lab.index + 5))
+  await page.waitForFunction(() => document.querySelector('cascade-lab').lab.crossfader)
+  await settle()
+  await app.evaluate((el) => { el.lab.crossfader.seek(0.3); el.finishMix('apply') })
+  await page.waitForFunction(() => !document.querySelector('cascade-lab').lab.crossfader)
+  await settle()
+  while ((await now()).at) await page.keyboard.press('Control+z')
+  assert.equal(await scene(), alone, 'undoing an applied mix brings back the scene before it')
+
+  // Leave the scene as it was found.
+  await app.evaluate((el, id) => el.edits.go(id), start.at)
+}

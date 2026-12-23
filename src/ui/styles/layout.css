@@ -180,7 +180,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .tool-pair {
     display: flex;
     flex-direction: column;
-    width: clamp(32px, calc((100vw - 142px) / 6), 55px);
+    width: clamp(32px, calc((100vw - 175px) / 6), 55px);
     gap: 1px;
   }
   .wood {
@@ -229,6 +229,16 @@ studio-window#mixer:has(> sound-mixer[short]) {
   .transport {
     gap: 1px;
   }
+  /* There is room for one. Redo is the step above the current one in History. */
+  .history {
+    margin: 0;
+  }
+  .history .square {
+    width: 32px;
+  }
+  .redo {
+    display: none;
+  }
   .transport .square {
     width: 23px;
   }
@@ -267,7 +277,10 @@ studio-window#mixer:has(> sound-mixer[short]) {
     font-size: 10px;
   }
   .tool-pair {
-    width: max(32px, calc((100vw - 128px) / 6));
+    width: max(31px, calc((100vw - 132px) / 6));
+  }
+  .speed svg {
+    display: none;
   }
   .dock {
     padding: 4px;

@@ -1,0 +1,149 @@
+:host {
+  display: block;
+  min-width: 0;
+  --lane: 18px;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  outline: none;
+}
+li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding-inline: 4px 10px;
+  border-radius: min(6px, var(--ui-radius));
+  font-size: var(--ui-label);
+  cursor: pointer;
+  user-select: none;
+  scroll-margin-block: 6px;
+}
+li:hover {
+  background: var(--ui-hover);
+}
+li[aria-selected='true'] {
+  background: color-mix(in srgb, var(--aqua) 15%, transparent);
+}
+/* One lane for each version, with a dot on the lane the step belongs to. */
+i {
+  display: flex;
+  flex: none;
+  align-self: stretch;
+}
+b {
+  position: relative;
+  width: var(--lane);
+}
+b::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 calc(50% - 1px);
+  border-inline-start: 2px solid color-mix(in srgb, currentColor 34%, transparent);
+}
+b.tip::before {
+  top: 50%;
+}
+b.start::before {
+  bottom: 50%;
+}
+b.tip.start::before {
+  display: none;
+}
+/* The oldest step of a version bends into the one it was made from. */
+b.joins::before {
+  bottom: 0;
+  inset-inline-start: calc(-50% - 1px);
+  width: calc(var(--lane) + 2px);
+  border: 2px solid color-mix(in srgb, currentColor 34%, transparent);
+  border-width: 0 2px 2px 0;
+  border-end-end-radius: 9px;
+}
+b:last-child::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 5px);
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: color-mix(in srgb, currentColor 70%, #000);
+}
+[data-opens] b:last-child::after {
+  border-radius: 2px;
+}
+[data-fork] b:last-child::after,
+:host([loose]) b::before {
+  display: none;
+}
+[data-state='now'] b:last-child::after {
+  background: var(--aqua);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aqua) 32%, transparent);
+}
+[data-state='undone'] b:last-child::after {
+  background: none;
+  border: 2px solid color-mix(in srgb, currentColor 60%, transparent);
+}
+[data-state='undone'] .words {
+  opacity: 0.62;
+}
+.turn {
+  display: grid;
+  margin-inline: -2px -4px;
+  color: var(--ui-muted);
+  transition: rotate 0.14s;
+}
+[aria-expanded='true'] .turn {
+  rotate: 90deg;
+}
+[data-fork] strong {
+  color: var(--ui-muted);
+  font-weight: 450;
+}
+.words {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+strong {
+  font-weight: 550;
+}
+[data-opens] strong {
+  font-weight: 700;
+}
+small {
+  margin-inline-start: 5px;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+}
+em,
+time {
+  flex: none;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+[data-state='now'] em {
+  color: var(--aqua);
+  font-weight: 650;
+}
+@media (pointer: coarse) {
+  li {
+    min-height: 44px;
+  }
+}
+@media (forced-colors: active) {
+  li[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  b:last-child::after {
+    background: CanvasText;
+  }
+}

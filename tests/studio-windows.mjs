@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
 import { checkExplorerWindow } from './explorer-window.mjs'
 import { checkAchievementsWindow } from './achievements-window.mjs'
+import { checkHistory } from './history-window.mjs'
 
 export async function checkStudioWindows(page) {
   const app = page.locator('cascade-lab')
@@ -40,6 +41,7 @@ export async function checkStudioWindows(page) {
   await checkSimulationWindow(page)
   await checkExplorerWindow(page)
   await checkAchievementsWindow(page)
+  await checkHistory(page)
   await checkColorWindow(page)
   const startFlow = await current('flow')
   await trigger.click()

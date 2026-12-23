@@ -231,6 +231,11 @@ small {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
+/* The falls and the dock stay in view beside the steps. */
+:host(#history) {
+  --window-width: min(640px, 100vw - 16px);
+  left: clamp(8px, 1vw, 18px);
+}
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
@@ -238,13 +243,16 @@ small {
 :is(:host(#encascada), :host(#achievements)) section:has(#content:not([hidden])) {
   height: min(780px, var(--window-height));
 }
-:is(:host(#encascada), :host(#achievements)) #content:not([hidden]) {
+:host(#history) section:has(#content:not([hidden])) {
+  height: min(540px, var(--window-height));
+}
+:is(:host(#encascada), :host(#achievements), :host(#history)) #content:not([hidden]) {
   display: flex;
   flex: 1;
   overflow: hidden;
   padding: 0;
 }
-:is(:host(#encascada), :host(#achievements)) ::slotted(instrument-view) {
+:is(:host(#encascada), :host(#achievements), :host(#history)) ::slotted(instrument-view) {
   flex: 1;
   min-width: 0;
   min-height: 0;

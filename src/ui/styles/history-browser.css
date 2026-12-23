@@ -1,0 +1,71 @@
+/* The list and the details scroll on their own inside a fixed frame. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  height: 100%;
+  padding: 8px;
+  box-sizing: border-box;
+  container-type: inline-size;
+}
+header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+search-field {
+  flex: 1;
+  margin-inline: 4px;
+}
+button[aria-disabled='true'] {
+  opacity: 0.38;
+  cursor: default;
+}
+header small,
+p {
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+}
+header small {
+  padding-inline-end: 4px;
+}
+p {
+  margin: 12px;
+}
+.panes {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  min-height: 0;
+  border-top: var(--ui-stroke);
+}
+.list,
+step-details {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
+}
+.list {
+  padding-block: 4px;
+}
+step-details {
+  padding: 10px 12px;
+  border-inline-start: var(--ui-stroke);
+}
+:host([preview]) .panes {
+  grid-template-columns: minmax(0, 1fr);
+}
+@container (width < 520px) {
+  .panes {
+    grid-template: minmax(0, 1.5fr) minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  step-details {
+    border-inline-start: 0;
+    border-top: var(--ui-stroke);
+  }
+}

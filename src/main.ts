@@ -43,6 +43,8 @@ import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
 import { settingLabel } from './ui/catalog'
 import { LoadedScenes } from './ui/loaded-scenes'
+import { EditHistoryController, type Arrival, type EditedScene, type HistoryShell } from './ui/edit-history-controller'
+import { difference } from './sim/edit-history'
 import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
@@ -139,6 +141,8 @@ const help = [
   ['Fly · Lift · Boost', 'WASD · Q/E · Shift'],
   ['Turn upside down', 'I'],
   ['Randomize · Scene JSON', 'X · J'],
+  ['Undo · Redo', 'Ctrl/⌘ Z · Shift Z'],
+  ['History', 'Hold Undo'],
   ['Pause or resume', 'Space'],
   ['Step 1/120 second', '.'],
   ['Freeze and orbit droplets', 'B'],
@@ -173,7 +177,7 @@ const help = [
 const small = () => matchMedia('(max-width:810px), (max-height:550px)').matches
 type Popup = 'tours' | 'presets' | 'help' | null
 
-export class CascadeLab extends LitElement {
+export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
   private readonly lab = new Lab()
  private readonly pictures = new ScenePictures(
@@ -263,6 +267,7 @@ export class CascadeLab extends LitElement {
   }
   private applyShared(json: string) {
     this.lab.applyScene(json, () => this.resetTrack())
+    this.edits.expect = 'link'
     const mix = this.lab.crossfader
     for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) this.loadedScenes.set(slot, slot.settings)
     this.inputScene = {}
@@ -274,6 +279,7 @@ export class CascadeLab extends LitElement {
     this.lab.keys.clear()
     void this.studio.open(mode, mode === 'json' ? this.lab.json() : '', (text) => {
       this.lab.applyScene(text, () => this.resetTrack())
+      this.edits.expect = 'import'
       this.inputScene = {}
       this.requestUpdate()
     })
@@ -281,6 +287,7 @@ export class CascadeLab extends LitElement {
   }
   private shuffle(e: CustomEvent<Shuffle>) {
     this.resetTrack()
+    this.edits.expect = 'shuffle'
     this.inputScene = {}
     const { index, settings } = randomScene(this.lab.settings, e.detail)
     this.lab.index = index
@@ -317,6 +324,7 @@ export class CascadeLab extends LitElement {
   /** The mix that a performance score set aside. */
   private scoredMix: Crossfader | undefined
   private readonly loadedScenes = new LoadedScenes(() => this.lab.hdrAvailable)
+  private readonly edits = new EditHistoryController(this)
   private colorOpen = false
   private timelineOpen = false
   private colorPicking: ColorPick | 'dye' | { pigment: Pigment } | {lens: 'focus'|'macro'} | undefined
@@ -677,6 +685,7 @@ export class CascadeLab extends LitElement {
     } else if (action === 'cancel' && originalScene) {
       // The cancel snapshot can predate a release. Validate it before
       // removing either deck, just as we would for an imported scene.
+      this.edits.paused = true
       try {
         lab.applyScene(originalScene, () => this.resetTrack(), lab.audio.ceiling ?? null)
         this.inputScene = original
@@ -686,8 +695,12 @@ export class CascadeLab extends LitElement {
       } catch {
         this.hint('The original scene could not be restored. Your mix is still open.')
         return
+      } finally {
+        this.edits.paused = false
       }
+      this.edits.mixCancelled()
     } else {
+      this.edits.paused = action === 'cancel'
       this.resetTrack()
       if (action === 'cancel') {
         lab.index = mix.slot('A').index
@@ -695,6 +708,8 @@ export class CascadeLab extends LitElement {
         this.loadedScenes.carry(mix.slot('A'), original)
         this.inputScene = original
         lab.clear()
+        this.edits.paused = false
+        this.edits.mixCancelled()
       }
       lab.invalidate()
     }
@@ -732,7 +747,7 @@ export class CascadeLab extends LitElement {
   }
   /** Step through the scenes, from the one a morph is heading for. */
   private stepScene(direction: -1 | 1) {
-    if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction)
+    if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction, 'browse')
     const { length } = presets
     const target = ((this.afterMorph ?? this.destination) + direction + length) % length
     if (!this.track.active) return this.morphTo(target, this.manualOptions)
@@ -755,6 +770,8 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private resetTrack() {
+    // A tour, a morph or a mix that ends here is a step before what comes next.
+    const ends = !!this.edited.moving || !!this.lab.crossfader
     this.lab.audio.cancelTransition()
     if (this.lab.crossfader) {
       // The side being edited goes on alone.
@@ -790,6 +807,50 @@ export class CascadeLab extends LitElement {
       present(this.canvas)
     }
     this.track.reset()
+    if (ends) this.edits.look()
+  }
+  /** What the history compares after every update. */
+  get edited(): EditedScene {
+    const { lab, destination } = this
+    return {
+      ready: lab.ready, index: lab.crossfader?.active.index ?? lab.index, settings: this.editable, owner: this.sceneOwner, mix: lab.crossfader,
+      moving: this.scoredMix || this.renderRoot.querySelector<ScorePanel>('score-panel')?.busy ? 'score'
+        : this.tour ? 'tour' : this.track.active || destination !== null ? 'morph' : undefined,
+      heading: this.tour || destination === null ? undefined : destination,
+      heldVolume: lab.audio.ceiling,
+    }
+  }
+  halt() {
+    this.resetTrack()
+    this.updateLayout()
+  }
+  say(message: string) {
+    this.hint(message)
+  }
+  /** Put a state from the history on screen. */
+  arrive({ index, settings, loaded }: Arrival) {
+    const { lab } = this
+    const base = this.editable
+    if (!loaded) {
+      const next = { ...settings, lfoClock: base.lfoClock }
+      this.applyEdit(base, next, difference(base, next).after as Partial<Settings>)
+      return
+    }
+    const mix = lab.crossfader
+    if (mix) {
+      mix.active.index = index
+      mix.edit(settings)
+      this.loadedScenes.set(mix.active, loaded)
+      this.syncMix('active')
+    } else {
+      this.inputScene = {}
+      lab.index = index
+      lab.settings = settings
+      this.loadedScenes.set(this.inputScene, loaded)
+      lab.holdVolume()
+      lab.clear()
+    }
+    this.requestUpdate()
   }
   private toggleMacroTour = () => {
     if (this.tour?.tour.openMacros) this.stopTour()
@@ -1279,7 +1340,7 @@ export class CascadeLab extends LitElement {
     // The material preview applies the blend once, after modulation.
     const source = id === 'liquid' || id === 'walker' || id === 'droplets' ? modulate(this.editable, lab.sim.signalTime, lab.chain) : lab.live
     return html`<instrument-view .app=${id} .doused=${id === 'campfire' && lab.sim.quench.out} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!lab.sim.paused}
-      .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
+      .loupe=${id === 'loupe' ? this.loupeSettings : undefined} .history=${id === 'history' ? this.edits.history : undefined}
       .rig=${id === 'orbit' || id === 'dryft' || id === 'moonbeamz' ? lab.camera : undefined}
       .watchVideo=${this.error ? undefined : lab.watchVideo} .watchSky=${this.error ? undefined : lab.watchSky}
       .audible=${lab.audio.state==='running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit} .readQuench=${this.readQuench}
@@ -1660,6 +1721,10 @@ export class CascadeLab extends LitElement {
     }
     const next = applyPatch(base, patch)
     this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
+    this.applyEdit(base, next, patch)
+  }
+  /** Show an edit of the scene. The patch says what to frame, plant or play again. */
+  private applyEdit(base: Settings, next: Settings, patch: Partial<Settings>) {
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
@@ -1687,8 +1752,9 @@ export class CascadeLab extends LitElement {
     )
       this.lab.camera.frame(this.editable, base.diveEnabled)
   }
-  private load(index: number) {
+  private load(index: number, kind: 'open' | 'browse' = 'open') {
     this.resetTrack()
+    this.edits.expect = kind
     this.inputScene = {}
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
@@ -1838,7 +1904,7 @@ export class CascadeLab extends LitElement {
       if (!e.repeat) void this.lab.snapshot(true)
       return
     }
-    if (command) return
+    if (command) return this.historyKey(e, target)
     if (this.probing && !this.popup && target === this.canvas) {
       this.probe?.key(e, this.canvas)
       if (e.defaultPrevented) return
@@ -1858,7 +1924,7 @@ export class CascadeLab extends LitElement {
       const key = e.key.toLowerCase()
       if (!this.tour && !this.lab.crossfader && (key === 'arrowleft' || key === 'arrowright')) {
         e.preventDefault()
-        if (!e.repeat) this.load(this.index + (key === 'arrowleft' ? -1 : 1))
+        if (!e.repeat) this.load(this.index + (key === 'arrowleft' ? -1 : 1), 'browse')
         return
       }
       const commands: Record<string, () => void> = {
@@ -2027,6 +2093,16 @@ export class CascadeLab extends LitElement {
         return
     }
     e.preventDefault()
+  }
+  private historyKey(e: KeyboardEvent, target: EventTarget | undefined) {
+    const key = e.key.toLowerCase()
+    if (key !== 'z' && (key !== 'y' || e.shiftKey)) return
+    // A text field has its own undo while someone types. A dialog covers the scene.
+    if (target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['range', 'checkbox', 'radio'].includes(target.type)) ||
+        (target instanceof HTMLElement && target.isContentEditable) || this.popup || this.dialogOpen || this.replay.reviewing) return
+    e.preventDefault()
+    if (key === 'y' || e.shiftKey) this.edits.redo(e.repeat)
+    else this.edits.undo(e.repeat)
   }
   private sceneButtons() {
     return html`${action('shuffle', 'Randomize (X)', () => this.open('shuffle'))}
@@ -2216,6 +2292,7 @@ export class CascadeLab extends LitElement {
         </button>
       </div>
       <div class="line"></div>
+      ${this.undoButtons()}
       <div class="transport">
         <button
           class="pause"
@@ -2236,6 +2313,16 @@ export class CascadeLab extends LitElement {
         </div>
       </div>
     </div>`
+  }
+  private undoButtons() {
+    const { canUndo, canRedo, next } = this.edits
+    const key = (name: 'undo' | 'redo', label: string, possible: boolean, what: string | undefined) => html`<button
+      class="square ${name}" aria-label=${label} aria-disabled=${!possible}
+      aria-keyshortcuts=${name === 'undo' ? 'Control+Z Meta+Z' : 'Control+Shift+Z Meta+Shift+Z'}
+      data-tip=${`${label}${what ? ` ${what}` : ''} · Hold for History`}
+      aria-description="Hold or press ↓ to open the history."
+      ${holdAction(() => void this.openInstrument('history'))} @click=${() => this.edits[name]()}>${icon(name, 19)}</button>`
+    return html`<div class="history">${key('undo', 'Undo', canUndo, next.undo)}${key('redo', 'Redo', canRedo, next.redo)}</div>`
   }
   private readHelp(section: 'Controls' | 'Changes' | 'Credits') {
     const back = this.helpSection
@@ -2629,6 +2716,9 @@ export class CascadeLab extends LitElement {
                       @open-instrument=${this.showInstrument}
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' ? lab.camera : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
+                      .history=${id === 'history' ? this.edits.history : undefined}
+                      @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
+                      @history-move=${(e: CustomEvent<number>) => (e.detail < 0 ? this.edits.undo() : this.edits.redo())}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip} @upstream=${this.goUpstream}
                       .dye=${id === 'chroma' ? sim.dye : undefined}

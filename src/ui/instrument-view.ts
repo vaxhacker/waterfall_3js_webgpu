@@ -16,6 +16,7 @@ import type { CameraRig } from '../sim/camera'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
+import type { EditHistory } from '../sim/edit-history'
 import type { DesignTransit } from '../sim/designer-flow'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
@@ -31,6 +32,7 @@ const elements = {
   lfo: literal`lfo-rack`,
   encascada: literal`encascada-book`,
   achievements: literal`achievements-browser`,
+  history: literal`history-browser`,
   ditto: literal`ditto-editor`,
   orbita: literal`clock-studio`,
   designer: literal`waterfall-designer`,
@@ -99,6 +101,7 @@ const elements = {
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     loupe: { attribute: false },
+    history: { attribute: false },
     owner: {attribute:false}, sceneName: {}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
@@ -129,6 +132,7 @@ export class InstrumentView extends AudioPanel {
   declare playing: boolean
   declare audible: boolean
   declare loupe?: LoupeSettings
+  declare history?: EditHistory
   declare rig?: CameraRig
   declare dye?: DyeFlow
   declare traceRevision?: number
@@ -241,6 +245,7 @@ export class InstrumentView extends AudioPanel {
       ))
     }
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
+    if (this.app === 'history') return html`<history-browser .history=${this.history} ?preview=${!this.standalone}></history-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`
