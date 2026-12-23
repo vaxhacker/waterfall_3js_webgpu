@@ -501,13 +501,17 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
   assert.ok(m.sameTour(m.readDocument(compact).tours[0], long))
 })
 
-test('long tours compare quickly', () => {
-  const [one, two] = m.presets.slice(3, 5).map(({ name }) => name)
-  const shots = Array.from({ length: 2000 }, (_, i) => ({ scene: i % 2 ? one : two, hold: 6, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1, flow: 1 + i / 1000 } }))
-  const read = () => m.readDocument(JSON.stringify({ name: 'Long', loop: true, format: 2, shots })).tours[0]
-  const a = read(), b = read()
-  const start = process.cpuUsage()
-  assert.ok(m.sameTour(a, b))
-  const time = spent(start)
-  assert.ok(time < 1000, `took ${time} ms`)
+test('long tours compare quickly, also when one stop differs', () => {
+  // As heavy as 8 MB allows: every stop changes some eighty settings.
+  const names = m.presets.slice(3, 5).map(({ name }) => name)
+  const many = Object.fromEntries(Object.entries(m.preset(9)).filter(([key, value]) => typeof value === 'number' && value !== m.preset(3)[key] && value !== m.preset(4)[key]).slice(0, 80))
+  const text = change => JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({
+    scene: names[i % 2], hold: 6, mode: 'Cut', out: 0, in: 0, patch: { $mix: 1, ...many, flow: 1 + i / 1000, ...(i === 1999 && change) } })) })
+  const [a, b, last] = [{}, {}, { flow: 9 }].map(change => m.readDocument(text(change)).tours[0])
+  for (const [other, same] of [[b, true], [last, false], [{ ...b, openMacros: true }, false], [{ ...b, loop: false }, false]]) {
+    const start = process.cpuUsage()
+    assert.equal(m.sameTour(a, other), same)
+    const time = spent(start)
+    assert.ok(time < 1000, `took ${time} ms`)
+  }
 })

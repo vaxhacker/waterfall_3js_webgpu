@@ -711,12 +711,14 @@ export function sameTour(a: Tour, b: Tour) {
   if (a === b) return true
   if (a.name !== b.name || a.loop !== b.loop || a.cues.length !== b.cues.length) return false
   if (a.cues === b.cues && !!a.openMacros === !!b.openMacros) return true
-  // Compact, so that a long edited tour never writes out every setting. Two
-  // that were opened or saved already match. Only authored ones need reading.
-  const first = tourEntry(a), second = tourEntry(b)
-  if (JSON.stringify(first) === JSON.stringify(second)) return true
-  const normalized = (entry: unknown) => JSON.stringify(tourEntry(readTourEntry(entry)))
-  return normalized(first) === normalized(second)
+  if (!!a.openMacros !== !!b.openMacros) return false
+  // One stop at a time and compact, so that a long tour never writes out all
+  // of its settings. Only a stop that was authored by hand needs reading.
+  const others = compactTour(b).cues
+  const normalized = (stop: unknown) =>
+    JSON.stringify(compactTour(readTourEntry({ name: a.name, loop: a.loop, format: 2, shots: [stop] })).cues)
+  return compactTour(a).cues.every((stop, i) =>
+    JSON.stringify(stop) === JSON.stringify(others[i]) || normalized(stop) === normalized(others[i]))
 }
 
 // Taking a stop apart would build all of its settings.
