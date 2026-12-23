@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict'
+
+/** A folded window leaves the Apps button free at every size, and goes back
+ * to its place when it opens. Tall faces open below the bar on a phone. */
+export async function checkAppsButton(fixture, page) {
+  const viewport = page.viewportSize()
+  const button = fixture.locator('.utilities instrument-menu')
+  const box = locator => locator.evaluate(async el => {
+    // The window moves in its resize observer, before the second frame.
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    const { left, top, right, bottom } = el.getBoundingClientRect()
+    return { left, top, right, bottom }
+  })
+  const covers = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+  const fold = (shell, folded) => shell.evaluate((el, folded) => { el.folded = folded; return el.updateComplete }, folded)
+  const phones = ['orrery', 'moonbeamz', 'dryft']
+  for (const [width, height] of [[1420, 810], [1280, 720], [1100, 710], [900, 600], [800, 390], [768, 1024], [390, 780], [375, 667], [320, 568]]) {
+    await page.setViewportSize({ width, height })
+    for (const id of [...phones, 'drone', 'lens', 'designer', 'splash']) {
+      const label = `${id} at ${width} × ${height}`
+      await fixture.evaluate((el, id) => el.openInstrument(id), id)
+      const shell = fixture.locator('studio-window#' + id)
+      await shell.waitFor()
+      const open = await box(shell), apps = await box(button)
+      if (width <= 810 && height > 550 && phones.includes(id)) {
+        assert.ok(open.top >= apps.bottom, `${label} opens over the Apps button`)
+        assert.ok(open.bottom <= height, `${label} runs off the screen`)
+      }
+      await fold(shell, true)
+      assert.ok(!covers(await box(shell), apps), `${label} is folded over the Apps button`)
+      await fold(shell, false)
+      assert.deepEqual(await box(shell), open, `${label} opens again where it was`)
+      await shell.getByRole('button', { name: /^Close / }).first().evaluate(el => el.click())
+      await shell.waitFor({ state: 'detached' })
+    }
+  }
+  // The same holds for a window moved from its dock.
+  await page.setViewportSize({ width: 900, height: 600 })
+  await fixture.evaluate(el => el.openInstrument('splash'))
+  const shell = fixture.locator('studio-window#splash')
+  await shell.waitFor()
+  await fold(shell, true)
+  const apps = await box(button), handle = shell.locator('.handle')
+  for (const key of ['ArrowRight', 'ArrowUp']) for (let i = 0; i < 20; i++) await handle.press('Shift+' + key)
+  const moved = await box(shell)
+  assert.ok(moved.left < apps.right && moved.right > apps.left, 'the window reached the button')
+  assert.ok(!covers(moved, apps))
+  await handle.press('Home')
+  await shell.getByRole('button', { name: /^Close / }).first().click()
+  await shell.waitFor({ state: 'detached' })
+  await page.setViewportSize(viewport)
+  console.log('Folded windows leave the Apps button free at nine sizes, docked and moved by keyboard')
+}

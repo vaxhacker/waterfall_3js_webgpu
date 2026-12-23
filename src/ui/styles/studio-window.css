@@ -203,7 +203,7 @@ small {
 }
 :host(#moonbeamz) #content { padding: 0; }
 @media (width < 716px) {
-  :host(#moonbeamz) section:has(#content:not([hidden])) { height: min(860px, 100dvh - 16px); }
+  :host(#moonbeamz) section:has(#content:not([hidden])) { height: min(860px, var(--window-height)); }
   :host(#moonbeamz) #content:not([hidden]) { flex: 1; display: flex; }
   :host(#moonbeamz) ::slotted(instrument-view) { flex: 1; min-width: 0; }
 }
@@ -264,6 +264,14 @@ small {
     --face-top: 76px;
     --window-height: calc(100dvh - var(--face-top) - 8px);
     --drawing-room: calc(var(--window-height) - 48px);
+    top: var(--face-top);
+  }
+}
+/* On a phone the same three leave the top bar in view. */
+@media (width <= 810px) and (height > 550px) {
+  :host(#moonbeamz), :host(#orrery), :host(#dryft) {
+    --face-top: 66px;
+    --window-height: calc(100dvh - var(--face-top) - 8px);
     top: var(--face-top);
   }
 }
