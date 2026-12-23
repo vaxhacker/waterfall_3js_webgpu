@@ -20,6 +20,10 @@ Press a body on the dial, or its name in the console, to choose it. The eye show
 
 ![Clock view with the hand at midnight](orrery/clock.png)
 
+On a phone the console sits below the dial:
+
+![Orbit view on a phone](orrery/phone.png)
+
 Press a view again for its guide lines, or for the events on the clock.
 
 Everything opens in the console and nothing opens over the falls. **Mechanics** moves the chosen body. **Light & sky** holds its surface, its light and the ways to Beamz and SKYYB0X1000. The Sun's disc and halo are in SunO))). In orbit, Mechanics also has your latitude, north, meridian and axial tilt. Go back by the same button, by the picture or with Escape.
@@ -53,7 +57,7 @@ The observer and orbit periods use logarithmic dial travel, range mapping, autom
 | Related tests | Seven test files passed together for macros, Orrery, parameter coverage, Planetarium, randomization, render controls and water light |
 | Orrery views | `node tests/orrery-clock.test.mjs` covers engaging and undoing orbits in Hidden Sanctuary, The Dreaming Reef, Lunar Falls and Two Dawns at Longdendale, dial and sky placement, speed changes, winding, event search, phase names, the horizon projection and the camera frame against Three. `node tests/brass-parts.test.mjs` covers the dial scales and the sway |
 | Components | `tests/console-parts-device.mjs` and `tests/orrery-device.mjs` passed in Chrome on their own. The full `npm run play -- --test --background --interface` run, which includes them, has not been repeated on this face. `tests/orrery-device.mjs` checks six window sizes from 320 to 1200 px, every console page and the three ways back, looking without edits, dragging in both motions by mouse and touch, Escape, Shift, keyboard, exact values, mapping, a jump to every key, reduced motion and drawing at rest. It also checks that no text stands over the falls |
-| Whole app | On 1440 × 900 with software WebGPU, a scripted visit opened every console page and view in Lunar Falls. Browsing left every setting unchanged, engaging the orbits moved nothing, and dragging the planet a quarter turn changed its azimuth by 90°. The Chrome smoke fixture has not passed with this face yet: its last attempt stalled on software WebGPU |
+| Whole app | On 1440 × 900 with software WebGPU, a scripted visit opened every console page and view in Lunar Falls. Browsing left every setting unchanged, engaging the orbits moved nothing, and dragging the planet a quarter turn changed its azimuth by 90°. The same visit at 390 × 844 also passed: Undo restored every setting and a quarter turn of the hand moved the clock six hours. The Chrome smoke fixture has not passed with this face yet: its last attempt stalled on software WebGPU |
 | WebGPU pixels | Measured before this face. `npm run play -- --test --background --smoke-only --orrery` runs the smoke fixture and an isolated Chrome SwiftShader study. Set `ORRERY_CAPTURE=1` for optional PNG captures in `.cache`. Ten 384 × 216 frames use the production renderer and a synthetic texture array. They test geometry, light and water independently of photographic texture quality |
 | CPU cost | `node tests/orrery-performance.mjs` on Node 20.20.0, median of five 20,000-evaluation batches after warm-up. Disabled pool 0.016 µs, moving pool 2.107 µs, full nearby model 8.482 µs, heliocentric model 8.528 µs, simultaneous eclipse 9.190 µs. These are local CPU measurements |
 
