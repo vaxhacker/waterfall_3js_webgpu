@@ -274,7 +274,7 @@ export class RockFalls extends LitElement {
     }
     const side = crowd(-1) < crowd(1) ? -1 : 1, x = Math.min(width - r - 3, Math.max(r + 3, c.x + side * (c.wide + r + 9)))
     return svg`<g class="grips">
-      ${this.grip('tilt', x, y - r - 5, r, side, `Tilt ${rock.tilt}°`)}
+      ${this.grip('tilt', x, y - r - 5, r, side, `Tilt ${rock.tilt < 0 ? '−' : ''}${Math.abs(rock.tilt)}°`)}
       ${this.grip('size', x, y + r + 5, r, side, `Size ${rock.size.toFixed(2)} m`)}</g>`
   }
   private stone(rock: Rock, i: number) {
