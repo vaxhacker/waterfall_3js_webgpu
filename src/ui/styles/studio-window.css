@@ -202,6 +202,21 @@ small {
     left: 8px;
   }
 }
+/* Leave the falls and the pool in view beside the basin. */
+:host(#ripplez) {
+  --window-width: min(44vw, 640px);
+  --window-height: calc(100dvh - 98px);
+  left: clamp(8px, 1vw, 18px);
+  top: 88px;
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#ripplez) {
+    --window-width: 100vw;
+    --window-height: 60dvh;
+    left: 8px;
+    top: 38dvh;
+  }
+}
 /* Encascada has a page that scrolls inside a fixed frame. */
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);

@@ -17,6 +17,7 @@ import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
+import type { PoolFeed, PoolMonitor } from './gpu/pool-monitor'
 import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
@@ -379,6 +380,14 @@ export class Lab {
     if (!this.disposed && !this.photoOpen) this.renderer?.paintSky(screen, this.camera, true)
     return () => {
       if (this.skyMonitor === screen) delete this.skyMonitor
+    }
+  }
+  private poolMonitor?: PoolMonitor
+  readonly watchPool: PoolFeed = (screen) => {
+    this.poolMonitor = screen
+    if (!this.disposed && !this.photoOpen) this.renderer?.paintPool(screen, true)
+    return () => {
+      if (this.poolMonitor === screen) delete this.poolMonitor
     }
   }
   // A paused camera can settle between monitor samples. Only an attached
@@ -1072,6 +1081,7 @@ export class Lab {
           for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
+        if (this.poolMonitor && !this.capture && !this.obscured()) renderer.paintPool(this.poolMonitor, refreshMonitors)
         if (logging) {
           sample = {
             atMs: performance.now(),
@@ -1113,6 +1123,7 @@ export class Lab {
         // The sky map survives presentation. Catch up without redrawing
         // the whole stage when only this screen missed the last pose.
         if (this.skyMonitor?.deferred) this.renderer?.paintSky(this.skyMonitor, this.camera, true)
+        if (this.poolMonitor?.deferred) this.renderer?.paintPool(this.poolMonitor, true)
         if (logging) this.stats.suspend()
       }
       if (this.audio.enabled)

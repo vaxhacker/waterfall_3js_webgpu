@@ -66,6 +66,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Simulation → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
+| Apps → RiPPLEZ | Tap the pool from above to start rings and watch them cross. Drag the two small plots to set ring height, spacing, lifetime and speed. **Practice** is a separate still pool with **Pause**, **Step** and **Clear**. It changes the waterfall only when you press **Use in waterfall**. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
 | Apps → [Gallium](reviews/MATERIAL-29.md#shape-the-metal) | Pull the silver bead apart or squeeze it together. Stretch it upward. Set the finish, strand count and how each strand spreads at the pool. |
 | Apps → [Caldera](reviews/MATERIAL-29.md#move-the-cooling-front) | Drag the cooling front. Adjust heat, plate size, fissures, pulses, viscosity, fluidity and crust. |

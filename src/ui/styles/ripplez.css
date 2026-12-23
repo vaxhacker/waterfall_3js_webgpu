@@ -1,0 +1,69 @@
+:host { display: block; min-width: 0; container-type: inline-size; }
+.wall {
+  --aqua: #2ff0dc;
+  --silver-ink: #f1f2f3;
+  --ui-muted: #c8cbcf;
+  --ui-label: 13px;
+  --ui-detail: 12px;
+  --ui-stroke: 1px solid #54575b;
+  --pad-ink: #f1f2f3;
+  --pad-size: 12.5px;
+  --pad: clamp(12px, 2.4cqi, 18px);
+  --concrete: #292b2d;
+  padding: 0 var(--pad) var(--pad);
+  color: #f1f2f3;
+  color-scheme: dark;
+  background:
+    radial-gradient(46% 120px at 20% 34px, #ff3c9d16, transparent),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .6 0 0 0 0 .6 0 0 0 0 .6 .9 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23c)' opacity='.15'/%3E%3C/svg%3E"),
+    linear-gradient(#323537, var(--concrete) 260px);
+}
+header { padding: 6px 0 2px; }
+h1, h2, p { margin: 0; }
+h1 { line-height: 0; }
+.mark { width: clamp(136px, 34cqi, 220px); height: auto; overflow: visible; }
+.places { display: flex; }
+button {
+  min-height: 34px;
+  padding: 0 13px;
+  color: #e3e5e7;
+  background: #17181a;
+  border: 1px solid #54575b;
+  border-radius: 3px;
+  font: 650 13px/1 var(--desk-font, sans-serif);
+  white-space: nowrap;
+}
+.places button:first-child { border-radius: 3px 0 0 3px; }
+.places button:last-child { border-radius: 0 3px 3px 0; margin-left: -1px; }
+.places button[aria-pressed='true'], .send { color: #04110f; background: var(--aqua); border-color: var(--aqua); }
+flow-slider { scroll-margin-top: var(--basin-clear, 440px); }
+/* The water stays in sight while the controls below it scroll. */
+.stage {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 6px var(--pad) 10px;
+  background: var(--concrete);
+  box-shadow: 0 8px 10px -8px #000c;
+}
+[slot='actions'] { display: flex; gap: 4px; }
+.controls { display: grid; gap: 16px 28px; margin-top: 14px; }
+.controls > section { min-width: 0; }
+.controls > section + section { border-top: 1px solid #6a6d7166; padding-top: 12px; }
+h2 { font: 750 16px/1.2 var(--desk-font, sans-serif); }
+p { color: var(--ui-muted); font-size: 13px; line-height: 1.35; margin: 2px 0 6px; }
+.pair { display: grid; gap: 4px 28px; }
+.pair > div { min-width: 0; }
+ring-shape, ring-reach { height: 138px; margin: 4px 0 6px; background: #0a0d10; }
+@container (width >= 520px) {
+  .controls, .pair { grid-template-columns: 1fr 1fr; }
+  .controls > section:nth-child(2) { border-top: 0; padding-top: 0; }
+  .wide { grid-column: 1 / -1; }
+}
+@container (width < 520px) { .stage pool-basin { --basin-aspect: 13 / 6; } }
+@media (pointer: coarse) {
+  button { min-height: 44px; }
+  [slot='actions'] button { padding: 0 8px; font-size: 12.5px; }
+}
+@media (max-height: 620px) { .stage { position: static; } flow-slider { --basin-clear: 0px; } }

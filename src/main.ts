@@ -92,6 +92,7 @@ import type { SensorStudio } from './ui/sensor-studio'
 import './ui/sidechain'
 import type { InputDestination, SideChain } from './ui/sidechain'
 import './ui/instrument-view'
+import type { PoolTap } from './ui/pool-basin'
 import { prepareBehindOpening } from './ui/behind-opening'
 import { handheldScreen } from './gpu/first-device'
 import './ui/instrument-menu'
@@ -1458,6 +1459,11 @@ export class CascadeLab extends LitElement {
     if (this.lab.sim.paused) this.lab.step()
     this.lab.invalidate()
   }
+  private tapPool = ({ detail }: CustomEvent<PoolTap>) => {
+    const { sim } = this.lab
+    // A paused scene shows the new ring where it lands and stays paused.
+    if (sim.touchPool(detail.x, detail.z, this.lab.live, detail.size)) this.lab.invalidate()
+  }
   private routeAmount = (event: CustomEvent<MappingEdit>) => {
     this.change(new CustomEvent('tune', { detail: editMapping(this.editable, event.detail) }))
   }
@@ -2454,6 +2460,7 @@ export class CascadeLab extends LitElement {
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
                       .watchSky=${this.error ? undefined : lab.watchSky}
+                      .watchPool=${id === 'ripplez' && !this.error ? lab.watchPool : undefined} @pool-tap=${this.tapPool}
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}

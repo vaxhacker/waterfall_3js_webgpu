@@ -5,6 +5,7 @@ import { until } from 'lit/directives/until.js'
 import type { Preview } from './browser'
 import type { VideoFeed } from '../gpu/video-monitor'
 import type { SkyFeed } from '../gpu/sky-monitor'
+import type { PoolFeed } from '../gpu/pool-monitor'
 import type { FallsAudio } from '../sim/sound'
 import { EffectRack } from './effect-rack'
 import { AudioPanel } from './audio-panel'
@@ -35,6 +36,7 @@ const elements = {
   gallium: literal`gallium-studio`,
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
+  ripplez: literal`ripplez-studio`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
@@ -108,6 +110,7 @@ export class InstrumentView extends AudioPanel {
     readTransit: { attribute: false },
     readBeamClock: { attribute: false },
     watchSky: { attribute: false },
+    watchPool: { attribute: false },
     watchVideo: { attribute: false },
     renderer: { attribute: false },
     missing: { state: true },
@@ -131,6 +134,7 @@ export class InstrumentView extends AudioPanel {
   declare readTransit?: () => DesignTransit
   declare readBeamClock?: BeamClock
   declare watchSky?: SkyFeed
+  declare watchPool?: PoolFeed
   declare watchVideo?: VideoFeed
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
   declare renderer?: Preview | undefined
@@ -237,6 +241,8 @@ export class InstrumentView extends AudioPanel {
       .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'ripplez') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .watchPool=${this.watchPool} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
