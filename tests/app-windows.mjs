@@ -2,6 +2,7 @@ import { launcher, checkLauncher } from './app-launcher.mjs'
 import { strict as assert } from 'node:assert'
 
 export const apps = {
+  achievements: 'achievements-browser',
   ditto: 'ditto-editor',
   encascada: 'encascada-book',
   orbita:'clock-studio',
