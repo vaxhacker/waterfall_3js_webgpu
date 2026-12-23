@@ -104,7 +104,7 @@ export async function checkAppWindows(fixture, page) {
       assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())
       assert.ok(await shell.locator('suno-studio suno-mark[faceplate]').isVisible())
     }
-    if (id === 'orrery' || id === 'moonbeamz') {
+    if (id === 'orrery' || id === 'moonbeamz' || id === 'panford') {
       const button = await menu.trigger.boundingBox()
       const bounds = await shell.boundingBox()
       assert.ok(bounds.y >= button.y + button.height, id + ' covers the Apps button')

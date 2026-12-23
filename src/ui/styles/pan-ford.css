@@ -22,7 +22,8 @@
 article {
   position: relative;
   display: grid;
-  grid-template: 76px 280px auto 98px / minmax(0, 1fr);
+  /* The picture gives up height first, so every control stays on the page. */
+  grid-template: 76px clamp(160px, 100dvh - 684px, 280px) auto 98px / minmax(0, 1fr);
   padding: 0 21px 4px;
   overflow: clip;
   background:

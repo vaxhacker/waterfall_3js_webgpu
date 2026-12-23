@@ -424,6 +424,8 @@ small {
     --drawing-room: calc(var(--window-height) - 48px);
     top: var(--face-top);
   }
+  /* PAN•FORD is nearly as wide as the screen, so it opens below the bar too. */
+  :host(#panford) { --window-height: calc(100dvh - 84px); top: 76px; }
 }
 /* On a phone the same three leave the top bar in view. */
 @media (width <= 810px) and (height > 550px) {

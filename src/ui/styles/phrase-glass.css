@@ -56,7 +56,7 @@ b { font-size: 23px; font-weight: 500; }
 .left { color: #a3ffe4; }
 .next dd, .left dd { min-width: 4.1em; color: #f0fff9; text-align: end; }
 .next dd { min-width: 4.7em; }
-.off { position: absolute; left: 50%; bottom: 62px; translate: -50%; display: grid; justify-items: center; gap: 10px; }
+.off { position: absolute; left: 50%; bottom: min(62px, 50% - 49px); translate: -50%; display: grid; justify-items: center; gap: 10px; }
 .power {
   display: flex;
   align-items: center;
