@@ -1,0 +1,8 @@
+dl { margin: 0; display: grid; grid-template-columns: repeat(var(--fact-columns, 1), minmax(0, 1fr)); gap: 0 calc(12 * var(--part-u)); }
+div { position: relative; height: calc(var(--fact-height, 50) * var(--part-u)); }
+dt { color: var(--part-soft); font-size: calc(12.5 * var(--part-u)); font-weight: 460; line-height: 1.3; }
+dd { margin: calc(3 * var(--part-u)) 0 0; font-size: calc(15 * var(--part-u)); font-weight: 490; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+p { position: absolute; right: 0; top: 0; margin: 0; display: flex; }
+div:has(p) dd { padding-right: 0; }
+button { display: grid; place-items: center; width: calc(32 * var(--part-u)); height: calc(26 * var(--part-u)); color: var(--part-accent); font-size: calc(14 * var(--part-u)); }
+@media (pointer: coarse) { button { width: max(calc(38 * var(--part-u)), 36px); height: max(calc(32 * var(--part-u)), 32px); } }

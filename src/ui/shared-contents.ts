@@ -1,6 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
+import { tourFlashes } from '../sim/flashes'
 import { presets } from '../sim/settings'
-import { tourFlashes, type SharedDocument } from '../sim/shared-document'
+import type { SharedDocument } from '../sim/shared-document'
 import { sceneIndex, tourDuration } from '../sim/tours'
 import { emit } from './events'
 import { foundation } from './foundation'
@@ -40,7 +41,7 @@ export class SharedContents extends LitElement {
         scene: sceneIndex(tour.cues[0]!.scene),
         label: tour.name,
         detail: `Tour · ${counted(tour.cues.length, 'stop')} · ${tourDuration(tour)}`,
-        flashes: !!tourFlashes(tour),
+        flashes: tourFlashes(tour),
       })
     return rows.map((row, id): Row => ({ ...row, id }))
   }

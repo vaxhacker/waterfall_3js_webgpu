@@ -47,3 +47,15 @@ export function fallsCrop(camera: PictureCamera, shape: number, size = 1.5): Sce
   if (!middle || !lip || !foot || middle.x < 0 || middle.x > 1 || middle.y < -.2 || middle.y > 1.2) return fitCrop(aspect, shape)
   return fitCrop(aspect, shape, middle.x, middle.y, Math.max(.16, size * Math.hypot((lip.x - foot.x) * aspect, lip.y - foot.y)))
 }
+
+/** The largest piece of the picture, up to `size` times the falls, that has
+ * their middle at this place in it. For a glass much larger than the falls. */
+export function fallsAt(camera: PictureCamera, shape: number, size: number, across = .5, down = .5): SceneCrop {
+  const aspect = pictureAspect(camera)
+  const close = fallsCrop(camera, shape, 1)
+  const middle = inPicture(camera, falls.x, falls.y, falls.z)
+  if (!middle || middle.x < 0 || middle.x > 1 || middle.y < -.2 || middle.y > 1.2) return close
+  const room = Math.min(middle.x / across, (1 - middle.x) / (1 - across)) * aspect / shape
+  const height = clamp(close.height * size, .16, Math.max(.16, Math.min(1, room)))
+  return fitCrop(aspect, shape, middle.x + (.5 - across) * height * shape / aspect, middle.y + (.5 - down) * height, height)
+}
