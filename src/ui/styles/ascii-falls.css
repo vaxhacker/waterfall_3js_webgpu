@@ -1,0 +1,15 @@
+/* Seventy-eight characters always fit the width. */
+:host { display: block; container-type: inline-size; }
+pre {
+  margin: 0;
+  font: min(13px, 100cqi / 47.2)/1.15 'DejaVu Sans Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  color: #8fb6e6;
+  cursor: default;
+}
+b { font-weight: 700; color: #fff; }
+.s { color: #cfe2ff; }
+.m { color: #ffe2b0; }
+.w, .e, .f { color: #fff; }
+.e { color: #a9d4ff; }
+.p { color: #9fd2ff; }
+.o { color: #ffbd70; }

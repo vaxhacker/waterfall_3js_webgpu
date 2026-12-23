@@ -43,6 +43,7 @@ const entries = {
     'M7 3h10v7a5 5 0 0 1-10 0ZM7 5H3q0 5 4 6M17 5h4q0 5-4 6M12 15v4M7 21h10M9.5 19h5',
   ],
   ditto: ['ditto notepad notes comment text editor write document preset', 'M4 2h12l4 4v16H4zM15 2v6h5M8 11h8M8 15h8M8 19h5'],
+  lisp: ['waterfalllisp lisp repl command line cli console terminal prompt shell script scripting programming code clisp commands', 'M9 3C4 7 4 17 9 21M15 3c5 4 5 14 0 18M12 8v8'],
   orbita: ['orbita clock tempo metronome tuning song key pitch root swing bpm nixie time soviet', 'M12 2a10 10 0 1 1 0 20a10 10 0 1 1 0-20M12 6v6l5 3'],
   widget: ['performance statistics telemetry fps gpu monitor system audio load cpu latency', 'M2 4h20v16H2zM4 13h4l2-6 4 10 3-6 1 2h2'],
   color:['kolors color colors colour grading palette tints hue eq materials wax crayon crayons tone curves', 'M12 2a10 10 0 1 0 9.8 12q.4-2-2-2h-5q-3 0-2-3l2-5q1-2-2.8-2ZM7 8h.2M6 13h.2M9 17h.2M15 18h.2'],
@@ -249,7 +250,7 @@ const columns = [
     ['Sound design', ['mixer', 'input', 'spectra', 'grains', 'metal', 'spirit']],
     ['Educational', ['encascada']],
     ['Timekeeping', ['orbita']],
-    ['System', ['widget', 'achievements', 'ditto', 'interface']],
+    ['System', ['widget', 'achievements', 'ditto', 'lisp', 'interface']],
   ],
 ] satisfies [string, AppId[]][][]
 

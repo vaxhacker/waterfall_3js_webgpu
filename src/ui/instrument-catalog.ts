@@ -73,6 +73,7 @@ export const instruments = {
   encascada: { title: 'Encascada', group: 'Educational', keys: [] },
   achievements: { title: 'ACHIEV~1.EXE', group: 'Interface', keys: [] },
   ditto: {title:'DITT0', group:'Interface', keys:[]},
+  lisp: { title: 'WaterfallLISP', group: 'Interface', keys: [] },
   orbita: { title: 'Орбита', group: 'Timekeeping', keys: ['audioTempo', 'audioSwing', 'audioRoot'] },
   designer: { title: 'Waterfall Designer', group: 'Water', keys: designerKeys },
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
