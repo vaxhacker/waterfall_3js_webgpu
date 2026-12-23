@@ -8,8 +8,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { legacyColorKey } from './src/sim/material-edits'
-      export { applyPatch } from './src/sim/recipe'
-      export { defaults, preset, presets } from './src/sim/settings'
+      export { applyPatch, sceneRecipe } from './src/sim/recipe'
+      export { controls, defaults, preset, presets } from './src/sim/settings'
       export { choices, searchSettings } from './src/ui/catalog'
       export { macros, readMacros } from './src/sim/macros'
       export { macroKeys } from './src/sim/macro-dials'
@@ -302,6 +302,63 @@ test('automation is a change of its own', () => {
   assert.ok(!('flow' in patch.routes) && !('flow' in patch.routeAmounts))
   assert.deepEqual(m.sceneChanges(scene, applyPatch(mapped, patch)), [])
   assert.deepEqual(m.structureChanges(scene, { ...scene, ...m.editRack(scene, 'Falls', { add: 'BLKH0LE' }) }), ['the order of mixer effects'])
+})
+
+// Both lists are worked out again at every step of a slider drag.
+test('a drag copies no settings to list the scene, and the list is right after any change of scene', () => {
+  const selectors = ['theme', 'liquid', 'path']
+  const listed = (s) => {
+    let baseline = defaults
+    const chosen = selectors.filter((key) => {
+      if (s[key] === baseline[key]) return false
+      baseline = applyPatch(baseline, { [key]: s[key] })
+      return true
+    })
+    const others = Object.keys(defaults).filter((key) => typeof defaults[key] !== 'object' && key !== 'macroLook' && !selectors.includes(key))
+    return [...chosen, ...others.filter((key) => s[key] !== baseline[key] || (s.routes[key] && !m.macroKeys.includes(key) && Object.hasOwn(m.controls, key)))]
+  }
+  // Every copy of the defaults reads each of them once.
+  const { flow } = defaults
+  let copies = 0
+  Object.defineProperty(defaults, 'flow', {
+    get() {
+      copies++
+      return flow
+    },
+    enumerable: true, configurable: true,
+  })
+  try {
+    const scene = applyPatch(defaults, { theme: m.choices.theme[1].find((name) => name !== defaults.theme), liquid: 'Honey' })
+    m.sceneRecipe(scene)
+    copies = 0
+    for (let i = 1; i <= 20; i++) assert.ok(m.sceneRecipe({ ...scene, crestRoll: i / 100 }).includes('liquid'))
+    assert.equal(copies, 0, 'settings copied in 20 steps')
+  } finally {
+    Object.defineProperty(defaults, 'flow', { value: flow, enumerable: true, configurable: true, writable: true })
+  }
+  // Going back and forth must not leave another scene's list behind.
+  for (let i = 0; i < presets.length; i += 3) {
+    const [one, two] = [preset(i), preset((i + 1) % presets.length)]
+    const edited = applyPatch(one, { flow: one.flow === 3 ? 4 : 3, macro1: 90, routes: { ...one.routes, slant: 2, macro2: 1 } })
+    for (const s of [one, two, edited, two, one, applyPatch(one, { path: 'Upstream' }), applyPatch(one, { liquid: 'Methane' })])
+      assert.deepEqual(m.sceneRecipe(s), listed(s), presets[i].name)
+  }
+})
+
+test('comparing scenes looks for automation only where it differs', () => {
+  const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes']
+  let looks = 0
+  const counted = (scene) => new Proxy(scene, {
+    get(target, key) {
+      if (wiring.includes(key)) looks++
+      return target[key]
+    },
+  })
+  const scene = { ...preset(0), routes: { slant: 1 } }
+  assert.deepEqual(m.sceneChanges(counted(scene), counted({ ...scene, flow: scene.flow + 1 })), ['flow'])
+  assert.ok(looks <= 2 * wiring.length, `${looks} looks at the automation for one moved slider`)
+  for (const [part, value] of [['routes', { slant: 1, flow: 1 }], ['routeAmounts', { flow: { 1: 0.5 } }], ['routeRanges', { flow: [1, 2] }], ['chainLanes', { flow: 2 }]])
+    assert.deepEqual(m.sceneChanges(scene, { ...scene, [part]: value }), ['flow'], part)
 })
 
 const disk = (text) => {
