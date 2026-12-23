@@ -266,6 +266,7 @@ test('changes and resets return exactly to the loaded scene', () => {
     assert.deepEqual(m.sceneChanges(scene, back), [], name)
 
     // These move other settings with them.
+    const loaded = comparable(scene)
     for (const [key, value] of [
       ['theme', pick(m.choices.theme[1], scene.theme)], ['liquid', pick(m.choices.liquid[1], scene.liquid)],
       ['path', scene.path === 'Upstream' ? 'Manual' : 'Upstream'], ['macro1', scene.macro1 === 90 ? 10 : 90],
@@ -273,7 +274,7 @@ test('changes and resets return exactly to the loaded scene', () => {
       const moved = applyPatch(scene, { [key]: value })
       assert.ok(m.sceneChanges(scene, moved).includes(key), `${name} ${key}`)
       const reset = applyPatch(moved, m.resetSetting(scene, moved, key))
-      assert.deepEqual(comparable(reset), comparable(scene), `${name}: reset ${key}`)
+      assert.deepEqual(comparable(reset), loaded, `${name}: reset ${key}`)
     }
     const busy = applyPatch(applyPatch(applyPatch(scene, { theme: pick(m.choices.theme[1], scene.theme), liquid: 'Honey' }), { macro2: 80, macro1: 7 }), {
       flow: 1, routes: { ...scene.routes, flow: 3 }, path: 'Upstream', ...m.editRack(scene, 'Falls', { add: 'BLKH0LE' }),

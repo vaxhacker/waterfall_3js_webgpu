@@ -442,8 +442,10 @@ test('Extremes and long shots stay finite and bounded across the full control do
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
   }
+  // Every draw sets all of the dials, so one scene serves them all.
+  const s = { ...circular }
   for (let i = 0; i < 2000; i++) {
-    const s = { ...circular, orrerySolar: i % 2 === 0 }
+    s.orrerySolar = i % 2 === 0
     for (const [key, [, min, max]] of Object.entries(m.orrery.controls)) {
       s[key] = i < 2 ? min : i < 4 ? max : i < 1000 ? (next() < 0.5 ? min : max) : min + next() * (max - min)
     }
@@ -505,7 +507,7 @@ test('Switching on the orrery preserves all authored sky directions even after a
     for (let index = 0; index < m.presets.length; index++) {
       const s = m.preset(index)
       const original = m.manualSky(s, seconds)
-      const linked = { ...s, ...m.matchCurrentSky(s, seconds) }
+      const linked = Object.assign(Object.create(s), m.matchCurrentSky(s, seconds))
       const frame = m.orreryAt(linked, seconds)
       for (const body of ['star', 'moon', 'planet']) along(original[body].axis, frame[body].axis, 1e-7)
       for (const id of ['B', 'C']) {

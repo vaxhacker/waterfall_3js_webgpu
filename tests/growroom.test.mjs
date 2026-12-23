@@ -26,8 +26,10 @@ test('every step of a density slider plants a little more, and none plants a who
   for (const plantLayout of g.plantLayouts) {
     const sites = g.bankSites(plantLayout)
     for (const [key, full] of [['hemp', 100], ['shrubs', 100], ['grass', 100], ['foreground', 1]]) {
-      const planted = level => g.rows.flatMap((_, row) =>
-        g.bankRow({ ...bank, plantLayout, [key]: level }, row, sites).plants).reduce((sum, plant) => sum + plant.size, 0)
+      const planted = level => {
+        const s = { ...bank, plantLayout, [key]: level }
+        return g.rows.flatMap((_, row) => g.bankRow(s, row, sites).plants).reduce((sum, plant) => sum + plant.size, 0)
+      }
       const total = planted(full)
       let before = planted(0)
       assert.equal(before, 0)
