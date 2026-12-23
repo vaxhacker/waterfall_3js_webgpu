@@ -149,7 +149,9 @@ if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the
 
 if (process.env.CASCADE_DAWN) test('Leaf edges count as in front of the pool only on the side of the eye', async () => {
   const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-  const device = await (await create([]).requestAdapter()).requestDevice()
+  const gpu = create([])
+  globalThis.keptGpu = gpu // Dawn ends the process when this object is collected.
+  const device = await (await gpu.requestAdapter()).requestDevice()
   const B = globals.GPUBufferUsage
   // Eye height, then the leaf, then whether the water lies beyond it. The
   // eye is at z 10, the level at 1.4 and the local water .2 above it.

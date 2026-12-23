@@ -13,7 +13,9 @@ test('a palm keeps its shape over the whole range of its settings', {
 }, async () => {
   const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
   const { GPUBufferUsage: B, GPUMapMode } = globals
-  const gpu = create([]), adapter = await gpu.requestAdapter()
+  const gpu = create([])
+  globalThis.keptGpu = gpu // Dawn ends the process when this object is collected.
+  const adapter = await gpu.requestAdapter()
   const device = await adapter.requestDevice()
   const { renderer, device: audit, rig, sim, output, maps } = setup(scene)
   try {
