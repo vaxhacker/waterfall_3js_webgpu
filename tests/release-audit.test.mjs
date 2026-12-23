@@ -912,7 +912,16 @@ test('achievements count a chosen tour that comes in, and the end of the one bef
 const returns = {
   update({ shell }) {
     const other = watching()
+    // A new page restores before it draws. The worker builds the scene on
+    // screen first, so nothing else may be asked of it yet.
+    const { request } = landscapes
+    let early = 0
+    landscapes.request = () => { early++ }
+    other.lab.ready = false
     other.shell.restoreSession(shell.session())
+    other.lab.ready = true
+    landscapes.request = request
+    assert.equal(early, 0)
     return other
   },
   Back(made) {
@@ -957,7 +966,7 @@ for (const [way, restored] of Object.entries(returns)) {
     const passing = watching(briefly('Four', 0, 4), long)
     passing.run(1.5)
     for (let i = 0; i < 4; i++) passing.shell.stepCue(1)
-    while (passing.shell.tour.tour !== long) passing.run(0.1)
+    for (let i = 0; i < 100 && passing.shell.tour.tour !== long; i++) passing.run(0.1)
     passing.run(0.1)
     for (const made of [morphing, passing]) {
       const { flow } = made.lab.settings
@@ -965,6 +974,16 @@ for (const [way, restored] of Object.entries(returns)) {
       assert.deepEqual([again.lab.index, again.lab.settings.flow, again.now], [1, flow, ['Long', 0, undefined]])
       assert.equal(again.run(5.5), '1 4 5')
     }
+    // The same while paused. It flows in once the water runs again.
+    const paused = watching(short, long)
+    paused.run(3.2)
+    paused.lab.sim.paused = true
+    const { flow } = paused.lab.settings
+    const still = restored(paused)
+    assert.deepEqual([still.lab.index, still.lab.settings.flow, still.lab.sim.paused, still.now], [1, flow, true, ['Long', 0, undefined]])
+    assert.equal(still.run(2), '1')
+    still.lab.sim.paused = false
+    assert.equal(still.run(5.5), '1 4 5')
     // Past the middle of a fade its first scene is on screen.
     const fading = watching(short)
     fading.shell.calm = { matches: true }
@@ -1024,7 +1043,7 @@ test('no tour that flows in is louder than the listener’s own slider', async (
       run(2)
       if (muted) await shell.sound()
       shell.playNext(loud('Next', 5), surprise)
-      while (shell.tour.tour.name === 'First') run(0.1)
+      for (let i = 0; i < 100 && shell.tour.tour.name === 'First'; i++) run(0.1)
       for (let i = 0; i < 15; i++) {
         run(0.1)
         assert.equal(audio.ceiling, 10)

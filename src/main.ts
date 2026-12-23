@@ -522,16 +522,22 @@ export class CascadeLab extends LitElement {
   }
   private landing: (() => void) | undefined
   /** Flow into the tour from the scene on screen, which runs on until the
-   * first one is built. While paused it cuts, as Next does. */
-  private enterTour() {
+   * first one is built. A tour picked while paused cuts, as Next does. */
+  private enterTour(restored = false) {
     const { lab, tour: player } = this
     if (!player) return
-    if (!lab.ready || lab.sim.paused) this.jumpToCue(0)
+    if (!restored && (!lab.ready || lab.sim.paused)) this.jumpToCue(0)
     else {
       lab.guardVolume()
       const first = this.tourSound(player.current)
       player.enter(joinTours(lab.settings, first, this.calm.matches))
-      this.waitingForMorph = landscapes.request(first)
+      const request = () => {
+        this.waitingForMorph = landscapes.request(first)
+        return !!this.waitingForMorph
+      }
+      // After an update, the scene on screen is still to be built. It goes first.
+      if (lab.ready) request()
+      else this.waitingForMorph = request
     }
     this.updateLayout()
   }
@@ -1115,7 +1121,7 @@ export class CascadeLab extends LitElement {
         this.tour = player
         this.lab.guardVolume()
         this.presenting = !!state.presenting
-        if (state.entering) this.enterTour()
+        if (state.entering) this.enterTour(true)
         this.surprises = state.surprises ?? []
         if (state.next === true) this.surprise()
         else if (state.next) this.playNext(readTourEntry(state.next))
