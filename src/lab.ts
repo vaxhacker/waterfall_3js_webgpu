@@ -1086,8 +1086,9 @@ export class Lab {
         const display = reconstruct ? this.spatial?.prepare(output, this.budget.limits) : undefined
         // Stills, fixed-size recordings and scored tests keep the full reflection.
         renderer.halfReflections = this.budget.halfReflections && !this.capture && !this.recordSize
+        renderer.finishTrees = !!this.capture
         renderer.gradePreview = this.capture || this.recordSize ? undefined : this.gradePreview
-        this.stage.draw(
+        const growing = this.stage.draw(
           output,
           live,
           steps,
@@ -1132,6 +1133,7 @@ export class Lab {
           this.onStats()
         }
         this.submitted(device, now, sample)
+        if (growing) this.invalidate()
         if (this.capture) {
           const capture = this.capture
           this.capture = undefined

@@ -1,5 +1,6 @@
 import { launcher } from './app-launcher.mjs'
 import { addEffect } from './rack-ui.mjs'
+import { programBar } from './program-bar.mjs'
 import assert from 'node:assert/strict'
 import { checkColorWindow, imageSample } from './color-browser.mjs'
 import { checkExplorerWindow } from './explorer-window.mjs'
@@ -84,7 +85,7 @@ export async function checkStudioWindows(page) {
   await page.keyboard.press('k')
   await region.waitFor()
   assert.equal(await fader.inputValue(), '100')
-  await button('Center all').click()
+  await programBar(rack, 'Macro preset').load('Centered')
   assert.equal(await current('flow'), startFlow)
   await page.keyboard.press('Escape')
   await region.waitFor({ state: 'detached' })

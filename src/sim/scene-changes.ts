@@ -7,7 +7,7 @@ import { defaults, type Settings } from './settings'
 const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 type Wiring = (typeof wiring)[number]
 const all = Object.keys(defaults) as (keyof Settings)[]
-const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && !legacyColorKey(key))
+const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !legacyColorKey(key))
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const wire = (s: Settings, part: Wiring, key: string): unknown =>
@@ -41,6 +41,7 @@ export function structureChanges(from: Settings, to: Settings) {
   if (from.macroMap !== to.macroMap && (from.macroMap.length || to.macroMap.length) &&
     !same(assignments(from), assignments(to))) changed.push('macro assignments')
   if (!same(from.macroLibrary, to.macroLibrary)) changed.push('macro presets')
+  if (!same(from.macroLook, to.macroLook)) changed.push('the look of the Macros panel')
   return changed
 }
 

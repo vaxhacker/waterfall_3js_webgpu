@@ -1,0 +1,96 @@
+/* What each panel is made of. A window and the panel inside it share this
+   sheet, so the title bar, the keys and the knobs come out of one material.
+   One light, above and a little to the left: a raised edge is light on top,
+   a recess is light at the bottom, and a seam is one dark and one light line.
+
+   --panel-wall, -rail, -deck   the case, its title bar and the strip of keys
+   --panel-plate, -frame        a module and its outline
+   --panel-bar, -bar-ink        a module's heading
+   --panel-ink, -mark           print, and the scale around a knob
+   --panel-cut, -lip            the dark and the light line of a seam
+   --panel-key, -key-ink        something to press
+   --panel-slot, -slot-ink      something to read
+   --panel-scroll               the thumb and the track of a scrollbar
+   --panel-lamp                 the one colour that means live */
+:host(:where(:is([kind], [face]):not([kind='Plain'], [face='Plain']))) {
+  --panel-frame: 0 0 0 1px var(--panel-cut), inset 0 1px 0 var(--panel-lip);
+  --panel-type: 'Helvetica Neue', Helvetica, 'Liberation Sans', Arial, sans-serif;
+  --panel-case: #000;
+  /* An instrument looks the same on every desktop theme. */
+  --desk-style: initial; --desk-chrome: initial; --desk-face: var(--panel-ink); --desk-mid: var(--panel-ink);
+  --desk-color: var(--panel-lamp); --desk-text: var(--panel-ink); --desk-inverse: initial; --desk-ink: initial;
+  --desk-pick: var(--panel-lamp); --desk-pick-text: #0c0d0e; --desk-list: initial; --desk-list-ink: initial;
+  --desk-font: var(--panel-type); --desk-corner: 3px; --desk-round: 3px; --desk-card: initial;
+  --desk-ruler: 1px solid var(--panel-cut); --desk-motion: initial; --desk-paper: initial; --desk-heading: initial;
+  --desk-panel: initial; --desk-panel-color: initial; --desk-bar: initial; --desk-rim: initial; --desk-bevel: initial;
+  --desk-button: initial; --desk-button-surface: initial; --desk-control: initial; --desk-highlight: initial;
+  --desk-select: var(--panel-slot); --desk-field: inset 0 1px 2px #000c, 0 1px 0 var(--panel-lip);
+  --desk-field-bg: var(--panel-slot); --desk-field-ink: var(--panel-slot-ink); --desk-head-ink: var(--panel-ink);
+  --desk-head-fill: initial; --desk-title-size: initial; --desk-title-weight: initial; --desk-track: initial; --desk-thumb: initial;
+  --desk-workstation: initial; --desk-name: initial; --desk-badge: initial; --desk-stripe: initial;
+  --desk-stripe-height: initial; --desk-open: initial;
+  --silver-ink: var(--panel-ink); --title-shadow: none; --display: var(--panel-type); --caps: normal;
+  --radius: 5px;
+}
+
+:host(:is([kind='Graphite'], [face='Graphite'])) {
+  --panel-wall: linear-gradient(#232527, #191a1c);
+  --panel-rail: linear-gradient(#3a3d40, #2a2c2e);
+  --panel-plate: linear-gradient(#303235, #27292b);
+  --panel-bar: linear-gradient(#18191a, #0e0f10);
+  --panel-bar-ink: #c6cacc;
+  --panel-ink: #dfe2e3;
+  --panel-mark: #a9aeb1;
+  --panel-cut: #0b0c0c;
+  --panel-lip: #ffffff1c;
+  --panel-key: linear-gradient(#45484b, #333639);
+  --panel-key-ink: #e6e9ea;
+  --panel-slot: #101112;
+  --panel-slot-ink: #e9ecec;
+  --panel-scroll: #6a6f73 #0000;
+  --panel-lamp: #ffa92e;
+  --panel-grain-depth: .05;
+}
+
+:host(:is([kind='Champagne'], [face='Champagne'])) {
+  --panel-wall: linear-gradient(97deg, #b9b1a2, #dad3c6 24%, #e1dbcf 33%, #cbc3b5 58%, #beb6a7 82%, #c8c0b2);
+  --panel-rail: none;
+  --panel-plate: none;
+  --panel-bar: none;
+  --panel-bar-ink: #1f1c18;
+  --panel-ink: #1f1c18;
+  --panel-mark: #26231e;
+  --panel-cut: #57514780;
+  --panel-lip: #fffdf6b8;
+  --panel-cut-light: #fffdf699;
+  --panel-key: linear-gradient(#ece7dd, #c3bbad);
+  --panel-key-ink: #1f1c18;
+  --panel-slot: #191816;
+  --panel-slot-ink: #f4ecdc;
+  --panel-scroll: #6e6659 #0000;
+  --panel-lamp: #f0b35a;
+  --panel-grain-depth: .1;
+}
+
+:host(:is([kind='Crimson'], [face='Crimson'])) {
+  --panel-wall: linear-gradient(#c3232c, #a01820 60%, #8d141b);
+  --panel-deck: linear-gradient(#1a1b1d, #121314);
+  --panel-rail: linear-gradient(#34363a, #1d1e21);
+  --panel-plate: none;
+  --panel-frame: inset 0 0 0 1px #ffffffc4;
+  --panel-bar: #fff;
+  --panel-bar-ink: #a4161f;
+  --panel-bar-span: start;
+  --panel-bar-shape: 3px 0 4px;
+  --panel-ink: #fff;
+  --panel-mark: #fff;
+  --panel-cut: #000;
+  --panel-lip: #ffffff24;
+  --panel-key: linear-gradient(#3b3d41, #26282b);
+  --panel-key-ink: #fff;
+  --panel-slot: #0c0a0b;
+  --panel-slot-ink: #fff;
+  --panel-scroll: #3a0408 #0000;
+  --panel-lamp: #fff;
+  --panel-grain-depth: .05;
+}
