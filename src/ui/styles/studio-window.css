@@ -220,7 +220,7 @@ small {
   :host(#moonbeamz) ::slotted(instrument-view) { flex: 1; min-width: 0; }
 }
 /* Keep the centre of the falls visible while the operator moves the gate. */
-:host(#headworks) {
+:host(#headworks), :host(#river) {
   --window-width: min(46vw, 700px);
   --works-top: clamp(8px, 100dvh - 642px, 88px);
   --window-height: calc(100dvh - var(--works-top) - 10px);
@@ -228,7 +228,7 @@ small {
   top: var(--works-top);
 }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
-  :host(#headworks) {
+  :host(#headworks), :host(#river) {
     --window-width: 100vw;
     --works-top: clamp(26dvh, 100dvh - 535px, 34dvh);
     left: 8px;

@@ -158,6 +158,14 @@ function bedDraft(s: Settings, d: number, shoal: number) {
   return mean * (1 - 0.68 * shoal)
 }
 
+/** Surface and bed heights in metres on one station, bank to bank as in
+ * riverPoint. The illustrated sections cut the same bed that is rendered. */
+export function riverCut(s: Settings, d: number, across = 0) {
+  const { y } = section(s, d)
+  const shoal = relief(s, d, 2 * across)
+  return { surface: level(s, d, y, shoal), bed: y - bedDraft(s, d, shoal), shoal }
+}
+
 function laneX(s: Settings, d: number, u: number) {
   const cross = section(s, d)
   return cross.x + 2 * cross.half * u + shift(s, d, u)
