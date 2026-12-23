@@ -237,6 +237,8 @@ export class Lab {
   onCopyBlocked = (_file: File) => {}
   /** A pointer has splashed, poured, thrown or dropped something. */
   onPlay = (_play: Play, _live: Settings, _stone?: Body) => {}
+  /** A drag has left the pouring nozzle somewhere else. */
+  onNozzle = () => {}
   /** Someone saved or copied the frame, with the settings in it. */
   onPicture: (live: Settings) => void = () => {}
   private exporting = false
@@ -1331,6 +1333,7 @@ export class Lab {
         pourZ: Math.max(-24, Math.min(15, z)),
       }
       this.editTool(patch)
+      this.onNozzle()
       this.invalidate()
       this.onStats()
     }

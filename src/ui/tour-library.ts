@@ -1,11 +1,11 @@
 import type { Preview } from './browser'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
-import { sameTour, tours, type Tour } from '../sim/tours'
+import { sameTour, type Tour } from '../sim/tours'
 import { foundation } from './foundation'
 import { emit } from './fields'
 import { action } from './shared'
 import { icon } from './icons'
-import { firstTour, savedTours, tourActions } from './tours'
+import { findTour, firstTour, savedTours, tourActions } from './tours'
 import './tour-picker'
 import styles from './styles/tour-library.css'
 import actions from './styles/tour-actions.css'
@@ -36,7 +36,7 @@ export class TourLibrary extends LitElement {
     const active = this.activeTour
     if (!changes.has('activeTour') || !active) return
     if (changes.get('activeTour') && sameTour(this.selected, active)) return
-    this.source = [...tours, ...this.saved].find(t => sameTour({ ...t, loop: active.loop }, active)) ?? null
+    this.source = findTour(active, this.saved) ?? null
     this.selected = active
   }
   focusSearch() {
