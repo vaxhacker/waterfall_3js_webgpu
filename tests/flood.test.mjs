@@ -151,6 +151,36 @@ test('Flood history survives paused photo, scene JSON and compact URL. Invalid h
   assert.equal(sim.floodMemory.snapshot(), undefined)
 })
 
+test('Shore life stays on the rock while an LFO, the tide and a morph move the water', () => {
+  const s = { ...high, floodBase: .4, floodPulse: 50, floodLife: 60, orreryEnabled: true, orreryTide: .4, rateA: .3, routes: { floodBase: 1, floodPulse: 1 } }
+  const { device, maps, output, renderer, sim, rig } = setup(s)
+  const band = settings => {
+    device.log.uniforms.length = 0
+    renderer.render(output, rig, sim, settings, 0)
+    return readGlobal(device.log.uniforms.find(u => u.length === globalsLength), 'shore').slice(0, 2)
+  }
+  try {
+    const own = [.4, .9].map(Math.fround), levels = new Set()
+    const other = { ...s, floodBase: 1.1, floodPulse: 90, routes: {} }
+    const budget = new m.DeviceBudget()
+    budget.limits = { ...budget.limits, quality: 'Low', shadows: false }
+    for (const time of [0, .4, 1.3, 2.9]) {
+      sim.time = sim.signalTime = time
+      const drawn = m.renderSettings(s, sim), photo = m.liveSettings(s, sim)
+      levels.add(drawn.floodBase)
+      for (const settings of [drawn, photo, budget.render(photo), m.renderSettings(m.morph(s, other, .5, false), sim)])
+        assert.deepEqual(band(settings), own)
+    }
+    assert.equal(levels.size, 4)
+    const moved = m.applyPatch(m.liveSettings(s, sim), { floodBase: .2 })
+    assert.equal(band(moved)[0], Math.fround(.2))
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+    output.destroy()
+  }
+})
+
 test('Flood uniforms reach every pass and keep the full shader layout below the allocated capacity', () => {
   const {device, maps, output, renderer, sim, rig, s} = setup(high)
   try {

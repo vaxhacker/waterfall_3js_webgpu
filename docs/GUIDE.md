@@ -61,7 +61,9 @@ For a calmer pool under a strong fall, turn down **Surface swell** and **Current
 
 ### Raise the pool and drain it
 
-Open [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9). In **Simulation → Fluid → Flood memory**, set **Flood pulse** to zero. Drag **Pool rise** from 0 to 1.40 m. Watch the steps on the left. Lower it again to expose the wet stone. Leave the simulation running so the stone has time to dry. Turn **Pocket retention** up for slower drying in the joints. Turn **Shore life** up for lichen above the high-water line, with barnacles, mussels and snails below it.
+Open [The Fourteenth Mark](https://thewaterfall.co/#p=193w8w9). In **Simulation → Fluid → Flood memory**, set **Flood pulse** to zero. Drag **Pool rise** from 0 to 1.40 m. Watch the steps on the left. Lower it again to expose the wet stone. Leave the simulation running so the stone has time to dry. Turn **Pocket retention** up for slower drying in the joints.
+
+Shore life grows on natural rock, not on this scene’s stonework. Open [Havasu Falls](https://thewaterfall.co/#p=1tb1aqt) and turn on **Flood memory** in the same place. Set **Flood pulse** to 60% and turn **Shore life** up. Each time the water drops, it uncovers mussels low on the rock and barnacles above them. Lichen grows higher up, where the flood doesn’t reach.
 
 **High water** holds a steady level. **Drawdown** lowers it without wiping the wet line. **Still pool** switches the feature off. A hard floor collects its own volume of runoff. Switch it off in **Pool & shoreline** to raise the entire pond.
 

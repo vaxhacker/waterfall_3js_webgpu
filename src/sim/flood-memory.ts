@@ -69,7 +69,7 @@ export function floodLimit(s: Flood) {
   return s.floodEnabled && !s.hardFloor ? s.floodBase + (1.4 - s.floodBase) * (s.floodPulse / 100) : 0
 }
 
-/** The heights between which the water comes and goes, above the tide. */
+/** The heights shore life grows between, from low water to the top of the flood. */
 export function shoreBand(s: Flood): readonly [low: number, crest: number] {
   return worksRunning(s) && !s.hardFloor ? [.2, basinLimit] : [floodActive(s) ? s.floodBase : 0, floodLimit(s)]
 }

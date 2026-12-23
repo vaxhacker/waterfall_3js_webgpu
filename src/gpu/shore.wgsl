@@ -118,8 +118,10 @@ fn sparkle(p:vec3f,n:vec3f,view:vec3f,pixel:f32)->f32{
 fn shoreLife(p:vec3f,face:vec3f,view:vec3f,pixel:f32,broad:f32,fine:f32,damp:f32,rock:ShoreRock)->ShoreRock{
   let life=g.shore.z;
   var out=rock;
-  let crest=g.shore.y+g.orrery.w;
-  let low=min(g.shore.x+g.orrery.w,crest-.34);
+  // Everything stays where it grows. The flood and the tide move past it.
+  let crest=g.shore.y;
+  let climb=max(.02,crest-g.shore.x);
+  let low=min(g.shore.x,crest-.34);
   let reach=crest-low;
   let wander=(faceNoise(p,face,2.3,2.)-.5)*.34+(faceNoise(p,face,9.1,5.)-.5)*.2;
   let y=p.y+wander*min(1.,reach*1.6);
@@ -153,9 +155,10 @@ fn shoreLife(p:vec3f,face:vec3f,view:vec3f,pixel:f32,broad:f32,fine:f32,damp:f32
     out.glint*=1.-cover;
   }
 
-  // Barnacles sit in the upper half. Mussels hold on lower and in cracks.
+  // Barnacles sit in the upper half. Mussels hold on lower and in cracks, and
+  // the top of their beds comes out of the water in a small flood too.
   let crust=smoothstep(low+.1*reach,low+.36*reach,y)*(1.-smoothstep(crest-.1,crest-.01,y));
-  let beds=smoothstep(low-.5,low-.3,y)*(1.-smoothstep(low+.36*reach,low+.62*reach,y));
+  let beds=smoothstep(low-.5,low-.3,y)*(1.-smoothstep(crest-.64*climb,crest-.38*climb,y));
   if(crust+beds<=0.||life<=0.){return out;}
   let spread=mix(.8,.485,pow(life,.85));
   let whiteAt=spread+.4*(1.-crust);
