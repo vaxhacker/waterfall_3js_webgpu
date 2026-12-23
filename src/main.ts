@@ -2021,7 +2021,9 @@ export class CascadeLab extends LitElement {
         if (!e.repeat) this.stepScene(1)
         break
       case '?':
-        if (!e.repeat) this.menu('help')
+        if (e.repeat) break
+        this.hiddenUI = false
+        this.menu('help')
         break
       default:
         return
