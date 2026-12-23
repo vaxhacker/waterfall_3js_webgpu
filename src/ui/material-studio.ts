@@ -1,6 +1,6 @@
 import { html, LitElement } from 'lit'
 import {
-  activeMaterial, calderaKeys, calderaPrograms, galliumKeys, galliumPrograms,
+  activeMaterial, calderaFireKeys, calderaKeys, calderaPrograms, galliumKeys, galliumPrograms,
   materialDials, materialEdit, materialInDose, materials, switchMaterial, type MaterialKind,
 } from '../sim/material-studio'
 import { shareOf } from '../sim/liquid-mix'
@@ -11,10 +11,10 @@ import styles from './styles/material-channel.css'
 
 const program = { gallium: galliumPrograms, caldera: calderaPrograms }
 const names = { gallium: 'Gallium', caldera: 'Caldera' }
-const keys = { gallium: new Set<string>([...galliumKeys, 'metalTension']), caldera: new Set<string>([...calderaKeys, 'magmaViscosity']) }
+const keys = { gallium: new Set<string>([...galliumKeys, 'metalTension']), caldera: new Set<string>([...calderaKeys, ...calderaFireKeys, 'magmaViscosity']) }
 const observed = [
   'ior', 'dropMin', 'metalTension', 'magmaViscosity',
-  ...galliumKeys, ...calderaKeys, 'liquid', 'liquidB', 'liquidC', 'liquidD', 'liquidMix', 'mixDoseC', 'mixDoseD', 'mixBias',
+  ...galliumKeys, ...calderaKeys, ...calderaFireKeys, 'liquid', 'liquidB', 'liquidC', 'liquidD', 'liquidMix', 'mixDoseC', 'mixDoseD', 'mixBias',
 ] as const
 
 function changed(current?: Settings, previous?: Settings) {

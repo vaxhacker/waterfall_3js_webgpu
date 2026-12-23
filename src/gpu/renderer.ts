@@ -78,6 +78,7 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
+import { FireMap, lavaBurning, lavaFireDraws, lavaFireUniforms, nearFire } from './lava-fire'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
@@ -335,6 +336,7 @@ export class Renderer {
   private readonly frameData = new Float32Array(4096)
   private readonly impact = new RockImpact()
   private rockSpray?: RockSpray
+  private fireMap?: FireMap
   private treeRoots?: TreeRootDraw
   private branches?: BranchDraw
   private pond?: PondLayout
@@ -578,6 +580,11 @@ export class Renderer {
     if (boiling(s).heat) {
       p.warm('bubble', shaped)
       p.warm('vapor', shaped)
+    }
+    if (lavaBurning(s)) {
+      p.warm('lavaMap')
+      p.warm('lavaBoxes')
+      for (const key of ['lavaFlame', 'lavaBlaze', 'lavaStrands'] as const) p.warm(key, shaped)
     }
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
@@ -842,6 +849,7 @@ export class Renderer {
     this.history?.destroy()
     this.floor?.destroy()
     this.rockSpray?.destroy()
+    this.fireMap?.destroy()
     this.treeRoots?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
@@ -1781,6 +1789,7 @@ export class Renderer {
         ...altarUniforms(s),
         ...glassUniforms(s, camera.camera, camera.inspectingMask),
         s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
+        ...lavaFireUniforms(s),
         ...moonlightUniforms(s, moonGain),
         scaleX,
         scaleY,
@@ -2058,11 +2067,12 @@ export class Renderer {
     const hearth = s.fire || sim.hearth.state !== 'Ready'
     const race = s.oreForge > 0 && s.tideWheel > 0 && s.forgeRace > 0 && s.freeze < 100
     const tap = s.oreForge > 0 && s.forgeHeat > 0 && s.forgeTap > 0
-    const flames = s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
+    const burning = lavaBurning(s)
+    const flames = burning || s.oreForge > 0 || hearth || (burningDrums && s.barrelFlame > 0) || sim.drumFires.steaming
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of
     // distant water replace it wherever a gap opens between the logs.
-    const drawHeat = (pass: GPURenderPassEncoder, variant:Variant) => {
+    const drawHeat = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (s.oreForge) {
         pass.setPipeline(variant(p.forgeSparks))
         if (s.forgeHeat > 0) {
@@ -2085,6 +2095,10 @@ export class Renderer {
       if (burningDrums && s.barrelFlame > 0) {
         pass.setPipeline(variant(p.litDrums))
         pass.draw(6, solidCount)
+      }
+      if (burning) {
+        pass.setPipeline(variant(p.lavaFlame))
+        for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
@@ -2301,19 +2315,41 @@ export class Renderer {
     if (spheres && q && !this.miniature) {
       cmd.copyTextureToTexture({ texture: rt.color }, { texture: rt.opaque }, [w, h])
     }
+    if (burning) {
+      this.fireMap ??= new FireMap(device, p)
+      this.fireMap.draw(cmd, globals[0]!)
+    }
     // All overlays share color and depth. Preserve draw order without
     // storing and reloading both attachments between effects.
     const drops = bodyCount - solidCount
     const leaves = s.foliage && s.leafFall > 0
     const rain = precipitationCount(s)
     if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || jets || air || clouds.length) {
-      const pass = cmd.beginRenderPass({
-        colorAttachments: sceneColors(rt.color),
-        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
-      })
-      pass.setBindGroup(0, globals[0]!)
+      const overlay = (depth: GPURenderPassDepthStencilAttachment) => {
+        const pass = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), depthStencilAttachment: depth })
+        pass.setBindGroup(0, globals[0]!)
+        return pass
+      }
+      const over = { ...z(rt.depth), depthLoadOp: 'load' } as const
+      let pass = overlay(over)
       if (spheres) spheres.draw(pass, primary(p.sphere))
       if (flames) drawHeat(pass, primary)
+      if (burning && this.fireMap) {
+        // Fire near the camera stops at solid things, so it reads the depth
+        // that it is tested against.
+        pass.end()
+        const view = this.view(rt.depth)
+        pass = overlay({ view, depthReadOnly: true })
+        if (flowing) {
+          pass.setPipeline(primary(p.lavaStrands))
+          pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
+        }
+        pass.setPipeline(primary(p.lavaBlaze))
+        pass.setBindGroup(1, this.fireMap.inputs(view))
+        pass.draw(nearFire.boxVertices, nearFire.boxes)
+        pass.end()
+        pass = overlay(over)
+      }
       // Composite airborne particles over the pool. In the refraction
       // source their transparent pixels were overwritten at the waterline.
       drawSpray(pass, primary, false)

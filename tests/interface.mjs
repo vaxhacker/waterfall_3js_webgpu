@@ -1619,9 +1619,9 @@ try {
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
   assert.equal(await slides.locator('tour-sequence .clip').count(), 3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
-  // Files leave out Rock spray and the tree settings at their defaults, as
-  // they did before these existed.
-  const later = { rockSpray: 0, mangroves: 0, palmRoots: 0, rootHeight: 0.85, rootSpread: 1, rootDensity: 1, rootReach: 1 }
+  // Files leave out Rock spray, lava fire and the tree settings at their
+  // defaults, as they did before these existed.
+  const later = { rockSpray: 0, magmaFire: 0, magmaFlame: 1, magmaSparks: 35, magmaBlue: 8, mangroves: 0, palmRoots: 0, rootHeight: 0.85, rootSpread: 1, rootDensity: 1, rootReach: 1 }
   const filed = JSON.parse(JSON.stringify(tour, (key, value) => Object.hasOwn(later, key) && value === later[key] ? undefined : value))
   assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   const fileEvent = page.waitForEvent('download')

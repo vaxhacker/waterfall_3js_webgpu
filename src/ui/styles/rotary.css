@@ -20,7 +20,8 @@
   letter-spacing: .025em;
 }
 :host([rotary]) .row > precise-value {
-  grid-area: 3 / 1 / 4 / -1;
+  grid-area: var(--dial-value, 3 / 1 / 4 / -1);
+  justify-self: var(--dial-value-side, center);
   font-family: ui-monospace, monospace;
   text-align: center;
 }
