@@ -34,12 +34,14 @@ fn popOwn(c:vec3f,seed:f32)->vec3f{
   let a=hash(seed*23.7)-.5; let b=hash(seed*37.9)-.5; let d=hash(seed*51.3)-.5;
   return clamp(c*(1.+.34*a)*vec3f(1.+.10*b,1.+.30*d,1.-.16*b),vec3f(0.),vec3f(.93));
 }
-// A bud hangs until it opens. With Drowse a head sinks, then jerks up again.
+// A bud hangs until it opens, and an open flower leans to the light. With
+// Nodding a head sinks, then jerks up again.
 fn popNod(st:f32,kind:f32,seed:f32)->f32{
   let hang=popKind(kind,4u).w*(1.-smoothstep(.14,.25,st));
   let f=fract(g.eye.w*mix(.07,.12,hash(seed*29.3))+hash(seed*13.1));
   let doze=smoothstep(0.,.72,f)*(1.-smoothstep(.80,.94,f));
-  return hang+pop.nod*doze*smoothstep(.24,.32,st)*mix(1.15,.40,smoothstep(.56,.70,st))*(1.-popDry(st));
+  let lean=mix(.30,.72,hash(seed*61.7))*smoothstep(.25,.40,st)*(1.-smoothstep(.56,.68,st));
+  return hang+lean+pop.nod*doze*smoothstep(.24,.32,st)*mix(1.15,.40,smoothstep(.56,.70,st))*(1.-popDry(st));
 }
 // Water settles on the poppies nearest the falls first.
 fn popWet(p:vec3f)->f32{
@@ -433,13 +435,20 @@ fn popHair(i:PoppyIn,gust:vec3f,head:PopStem,element:u32,u:f32,v:f32,nod:f32)->P
   return PopPoint(foot+d*l*v+wide*(u-.5)*.00040*(1.-.8*v),vec3f(u,v,h),out);
 }
 
+// Half a pixel at this point, in metres. A stem never gets thinner, or it
+// would break into dots in the distance.
+fn popPixel(p:vec3f)->f32{
+  let q=scenePoint(p);
+  let deep=g.vp[0][3]*q.x+g.vp[1][3]*q.y+g.vp[2][3]*q.z+g.vp[3][3];
+  return abs(deep)/(length(vec3f(g.vp[0][1],g.vp[1][1],g.vp[2][1]))*g.screen.y);
+}
 fn popStemRadius(i:PoppyIn,s:f32)->f32{
   return i.life.z*popKind(i.life.y,4u).x*mix(.27,.158,s)*mix(.72,1.,popSwell(i.life.x));
 }
 
 struct PopVertex { p:vec3f, n:vec3f, local:vec3f, uv:vec3f, more:vec4f, part:u32, show:bool }
 
-fn popVertex(i:PoppyIn)->PopVertex{
+fn popVertex(i:PoppyIn,thin:f32)->PopVertex{
   let id=i.id;
   let part=id>>29u;
   let element=(id>>21u)&255u;
@@ -514,8 +523,12 @@ fn popVertex(i:PoppyIn)->PopVertex{
       let along=1.-(1.-v)*(1.-.75*v);
       let s=popStem(i,gust,along,nod);
       let ang=2.*PI*u;
-      n=s.x*cos(ang)+s.z*sin(ang);
-      a=PopPoint(s.p+n*popStemRadius(i,along),vec3f(ang,along,0.),n);
+      let out=s.x*cos(ang)+s.z*sin(ang);
+      let r=popStemRadius(i,along);
+      let least=thin*popPixel(s.p);
+      a=PopPoint(s.p+out*max(r,least),vec3f(ang,along,0.),out);
+      // One pixel shows one side of the stem, so all of it takes the light of the side in view.
+      n=normalize(mix(out,normalize(scenePoint(g.eye.xyz)-s.p),.85*sat(1.6*least/r-.4)));
     }
     case 5u:{
       a=popLeaf(i,gust,element,2.*u-1.,v);
@@ -575,14 +588,14 @@ fn popVertex(i:PoppyIn)->PopVertex{
 }
 
 @vertex fn poppyVS(i:PoppyIn)->Poppy{
-  let v=popVertex(i);
+  let v=popVertex(i,1.5);
   let p=warp(v.p);
   var pos=clip(p);
   if(!v.show){pos=vec4f(2.,2.,2.,1.);}
   return Poppy(pos,p,v.n,v.local,v.uv,vec4f(f32(v.part)+8.*i.life.w,i.pose.w,i.life.y,i.life.x),v.more);
 }
 @vertex fn poppySun(i:PoppyIn)->@builtin(position) vec4f{
-  let v=popVertex(i);
+  let v=popVertex(i,0.);
   if(!v.show){return vec4f(2.,2.,2.,1.);}
   return g.light*vec4f(warp(v.p),1.);
 }
@@ -967,7 +980,7 @@ fn popStemSkin(v:Poppy,view:vec3f,geo:vec3f)->PopSkin{
   let dry=popDry(v.info.w);
   let s=v.local.y;
   let a=v.local.x;
-  let grit=noise(vec2f(a*3.+seed*40.,s*160.));
+  let grit=mix(.5,noise(vec2f(a*3.+seed*40.,s*160.)),popFade(max(length(popPx),length(popPy)),.004));
   let long=.5+.45*(noise(vec2f(a*7.+seed*90.,s*9.))-.5);
   let green=mix(vec3f(.115,.215,.072),vec3f(.185,.285,.105),long)*(.85+.3*grit);
   let mu=sat(dot(geo,view));

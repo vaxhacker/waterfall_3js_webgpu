@@ -152,7 +152,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...treeRoots.advice,
   ...poppies.advice,
   poppyKind: 'Choose the poppy that grows on the banks.',
-  poppyOther: 'Choose the poppy mixed in by Second poppy share. At 0% none of it grows.',
+  poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,

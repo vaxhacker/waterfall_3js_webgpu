@@ -21,7 +21,7 @@ export function stemStage(s: { poppyStage: number; poppyAges: number }, ahead: n
 export const poppies = defineDials({
   poppies: [0, 'Poppies', 0, 100, 1, '%',
     'Plant poppies along both banks. Stems come up in a fixed order, so raising this never moves the ones already there.'],
-  poppyShare: [0, 'Second poppy share', 0, 100, 1, '%',
+  poppyShare: [0, 'Second share', 0, 100, 1, '%',
     'Set how many of the stems are the second kind of poppy.'],
   poppySide: [0, 'Left to right', -1, 1, .01, '',
     'Move the poppies toward the left or the right bank. At zero both banks have the same number.'],
@@ -37,7 +37,7 @@ export const poppies = defineDials({
     'Fold the petals like the tissue they come out of the bud as.'],
   poppyFringe: [1, 'Petal fringe', 0, 1.5, .01, '×',
     'Cut the petal edges of fringed kinds deeper. Other kinds keep smooth petals.'],
-  poppyGlow: [1, 'Light through petals', 0, 2, .01, '×',
+  poppyGlow: [1, 'Backlight', 0, 2, .01, '×',
     'Let the sun shine through thin petals. Strongest with the sun behind the flower.'],
   poppySatin: [1, 'Petal satin', 0, 2, .01, '×',
     'Set the soft sheen along the petals.'],
@@ -53,6 +53,6 @@ export const poppies = defineDials({
     'Darken the beads from fresh white to dry brown.'],
   poppySway: [1, 'Stem sway', 0, 3, .01, '×',
     'Bend the stems in the wind.'],
-  poppyNod: [0, 'Drowse', 0, 1, .01, '×',
+  poppyNod: [0, 'Nodding', 0, 1, .01, '×',
     'Let the flowers nod slowly, as if falling asleep.'],
 })
