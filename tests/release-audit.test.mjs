@@ -98,10 +98,12 @@ const { outputFiles } = await build({
       export { landscapes } from './src/gpu/cache'
       export { TourEditor } from './src/ui/tours'
       export { SceneStudio } from './src/ui/studio'
+      export { SceneSharing } from './src/ui/scene-sharing'
       export { GlassMonitor } from './src/gpu/glass-monitor'
       export { SkyMonitor } from './src/gpu/sky-monitor'
       export { VideoMonitor } from './src/gpu/video-monitor'
       export const labDocument = document
+      export const labWindow = window
     `,
   },
   bundle: true,
@@ -112,7 +114,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
   banner: {
     js: `
-      const window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 }
+      const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
       const requestAnimationFrame = draw => { document.nextFrame = draw; return 1 }
       const matchMedia = () => ({matches: false})
       const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => null})
@@ -128,7 +130,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, TourEditor, SceneStudio, GlassMonitor, SkyMonitor, VideoMonitor, labDocument } = await import(
+const { CascadeLab, landscapes, TourEditor, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, labDocument, labWindow } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -451,6 +453,60 @@ test('release recovery preserves a kept mix and the original scene behind Cancel
   assert.equal(copy.lab.settings.flow, 6.789)
   assert.equal(copy.lab.camera.yaw, 0.525)
   assert.ok(copy.lab.sim.paused)
+})
+
+test('an update waits while there is a way back to your own scene', () => {
+  const { shell, lab } = controller()
+  const sharing = new SceneSharing()
+  sharing.host = shell.sharingHost
+  const { querySelector } = shell.renderRoot
+  shell.renderRoot.querySelector = (selector) => selector === 'scene-sharing' ? sharing : querySelector(selector)
+  const template = shell.render()
+  const busy = template.values[template.strings.findIndex((s) => s.endsWith('.busy='))]
+  lab.settings = { ...m.preset(0), flow: 6.789 }
+  assert.equal(busy(), false)
+  sharing.open({ title: 'Theirs', scene: m.sceneJSON(m.preset(1), new m.CameraRig(), new m.Simulation(), 1) }, false)
+  assert.equal(lab.index, 1)
+  assert.equal(busy(), true, 'a reload would lose the way back')
+  sharing.goBack()
+  assert.equal(lab.settings.flow, 6.789)
+  assert.equal(busy(), false)
+})
+
+test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+  const kept = new Map()
+  globalThis.sessionStorage = {
+    getItem: (key) => kept.get(key) ?? null,
+    setItem: (key, text) => kept.set(key, text),
+    removeItem: (key) => kept.delete(key),
+  }
+  t.after(() => delete globalThis.sessionStorage)
+  const open = (preview = false) => {
+    const editor = new TourEditor()
+    Object.assign(editor, { preview, renderRoot: {}, scheduleUpdate() {} })
+    editor.connectedCallback()
+    editor.willUpdate(new Map())
+    return editor
+  }
+  const reload = () => {
+    labWindow.dispatchEvent(new Event('pagehide'))
+    return open()
+  }
+  const first = open()
+  first.settings = { ...m.preset(3), flow: 7.654 }
+  first.index = 3
+  first.updateDraft({ name: 'Two hours of work' })
+  first.add(true)
+  // Apps shows a picture of the editor, which is an editor too.
+  assert.notEqual(open(true).draft.name, 'Two hours of work')
+  const second = reload()
+  assert.equal(second.draft.name, 'Two hours of work')
+  assert.equal(second.draft.cues.length, first.draft.cues.length)
+  assert.equal(second.draft.cues.at(-1).settings.flow, 7.654)
+  second.updateDraft({ name: ' ' })
+  const third = reload()
+  assert.equal(third.draft.name, 'Unsaved tour', 'its name was being typed')
+  assert.equal(third.draft.cues.length, first.draft.cues.length)
 })
 
 test('updates never re-arm the retired gallery or first-visit player', () => {
@@ -1122,6 +1178,45 @@ test('the first automatic launch after a cut uses the arriving collision terrain
   assert.equal(device.log.live, 0)
 })
 
+test('the last picture and every clock hold while a scene compiles, even if that fails', async (t) => {
+  let canceled = 0
+  globalThis.cancelAnimationFrame = () => { canceled++ }
+  t.after(() => { delete globalThis.cancelAnimationFrame })
+  for (const ending of ['resolve', 'reject', 'lost device']) {
+    const { lab, shell } = controller()
+    const cues = [0, 4].map((index) => ({ scene: m.presets[index].name, mode: 'Cut', hold: 1, out: 0, in: 0 }))
+    const draws = []
+    const errors = []
+    lab.onError = (reason) => errors.push(reason)
+    lab.stage.renderer.render = () => draws.push(lab.index)
+    let end
+    lab.stage.renderer.prefetch = () => new Promise((resolve, reject) => { end = { resolve, reject } })
+    lab.animate(20)
+    assert.deepEqual(draws, [0])
+    shell.load(4)
+    shell.tour = new m.TourPlayer({ name: 'Held', loop: false, cues })
+    const before = [lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold]
+    for (const now of [40, 2000, 9000]) lab.animate(now)
+    assert.deepEqual(draws, [0])
+    assert.deepEqual([lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold], before)
+    assert.match(lab.beginPhoto(), /finish loading/)
+    if (ending === 'lost device') {
+      lab.fail('The graphics device was lost.')
+      end.reject(Error('Lost'))
+      assert.deepEqual(errors, ['The graphics device was lost.'])
+      assert.equal(canceled, 1)
+      continue
+    }
+    end[ending](Error('Compile'))
+    await new Promise(setImmediate)
+    lab.animate(9016)
+    assert.deepEqual(draws, [0, 4])
+    // The wait itself is not added to the cue or the water.
+    assert.ok(shell.tour.elapsedHold < 0.1 && lab.sim.time < 0.1)
+    assert.deepEqual(errors, [])
+  }
+})
+
 test('Auto fit keeps the full picture on a slow screen while the GPU is idle', async () => {
   for (const [hz, gpuMs] of [[24, 4], [30, 4], [50, 4], [30, 30]]) {
     const { lab } = controller()
@@ -1193,45 +1288,6 @@ test('a reverse cutoff drains from below and a zero delay closes instantly', () 
   assert.deepEqual(sim.transit.snapshot(), held)
   for (let i = 0; i < 800; i++) sim.tick(dry)
   assert.equal(sim.transit.flowing(dry, 0), false)
-})
-
-test('the last picture and every clock hold while a scene compiles, even if that fails', async (t) => {
-  let canceled = 0
-  globalThis.cancelAnimationFrame = () => { canceled++ }
-  t.after(() => { delete globalThis.cancelAnimationFrame })
-  for (const ending of ['resolve', 'reject', 'lost device']) {
-    const { lab, shell } = controller()
-    const cues = [0, 4].map((index) => ({ scene: m.presets[index].name, mode: 'Cut', hold: 1, out: 0, in: 0 }))
-    const draws = []
-    const errors = []
-    lab.onError = (reason) => errors.push(reason)
-    lab.stage.renderer.render = () => draws.push(lab.index)
-    let end
-    lab.stage.renderer.prefetch = () => new Promise((resolve, reject) => { end = { resolve, reject } })
-    lab.animate(20)
-    assert.deepEqual(draws, [0])
-    shell.load(4)
-    shell.tour = new m.TourPlayer({ name: 'Held', loop: false, cues })
-    const before = [lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold]
-    for (const now of [40, 2000, 9000]) lab.animate(now)
-    assert.deepEqual(draws, [0])
-    assert.deepEqual([lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold], before)
-    assert.match(lab.beginPhoto(), /finish loading/)
-    if (ending === 'lost device') {
-      lab.fail('The graphics device was lost.')
-      end.reject(Error('Lost'))
-      assert.deepEqual(errors, ['The graphics device was lost.'])
-      assert.equal(canceled, 1)
-      continue
-    }
-    end[ending](Error('Compile'))
-    await new Promise(setImmediate)
-    lab.animate(9016)
-    assert.deepEqual(draws, [0, 4])
-    // The wait itself is not added to the cue or the water.
-    assert.ok(shell.tour.elapsedHold < 0.1 && lab.sim.time < 0.1)
-    assert.deepEqual(errors, [])
-  }
 })
 
 test('a late probe cannot label a paused replacement scene or block its first reading', async () => {
