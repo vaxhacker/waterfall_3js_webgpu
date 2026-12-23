@@ -78,7 +78,8 @@ export class SceneLisp {
   private patch: Partial<Record<Field, unknown>> = {}
   private glides = new Map<Parameter, Glide>()
   private readonly history: Partial<Settings>[] = []
-  private undone = false
+  /** Settings this line only puts back. */
+  private readonly putBack = new Set<string>()
   private leaving = false
   private readonly lisp = new Lisp((name) => {
     if (Object.hasOwn(commands, name)) return (args) => this.command(name, args)
@@ -104,14 +105,20 @@ export class SceneLisp {
     this.visit = undefined
     this.patch = {}
     this.glides = new Map()
-    this.undone = this.leaving = false
+    this.putBack.clear()
+    this.leaving = false
+    const history = [...this.history]
+    const functions = [...this.lisp.functions]
     try {
       const program = this.bare(read(text))
       const value = this.lisp.run(program)
       const { patch, glides, visit } = this
       const keys = [...Object.keys(patch), ...glides.keys()] as Field[]
       if (visit !== undefined) this.forgetChanges()
-      else if (keys.length && !this.undone) this.history.push(Object.fromEntries(keys.map((key) => [key, settings[key]])))
+      else {
+        const changed = keys.filter((key) => !this.putBack.has(key))
+        if (changed.length) this.history.push(Object.fromEntries(changed.map((key) => [key, settings[key]])))
+      }
       const changes = keys.map((key): Line => {
         const glide = glides.get(key as Parameter)
         return { text: reading(key, glide ? glide.to : patch[key]), ...(glide && { note: `in ${glide.seconds} s` }) }
@@ -121,6 +128,9 @@ export class SceneLisp {
       if (!this.lines.length && !this.leaving) this.lines.push({ text: this.answer(program.at(-1), value) })
       return { lines: this.lines, patch: patch as Partial<Settings>, glides, visit, bye: this.leaving }
     } catch (error) {
+      this.history.splice(0, Infinity, ...history)
+      this.lisp.functions.clear()
+      for (const [name, made] of functions) this.lisp.functions.set(name, made)
       return { lines: this.complaint(error), patch: {}, glides: new Map(), visit: undefined, bye: false }
     }
   }
@@ -179,6 +189,7 @@ export class SceneLisp {
     if (next === undefined) throw wrong()
     this.glides.delete(key as Parameter)
     delete this.patch[key]
+    this.putBack.delete(key)
     if (seconds && isNumber(key)) this.glides.set(key, { to: next as number, seconds })
     else if (seconds) throw Error(`${name} can’t move gradually. Leave out :over.`)
     else this.patch[key] = next
@@ -213,10 +224,13 @@ export class SceneLisp {
       }
       case 'scene': return this.scene(first === undefined ? undefined : words())
       case 'undo': {
-        const before = this.history.pop()
+        const before = this.visit === undefined ? this.history.pop() : undefined
         if (!before) throw Error('There is nothing to undo.')
-        Object.assign(this.patch, before)
-        this.undone = true
+        for (const [key, value] of Object.entries(before)) {
+          this.glides.delete(key as Parameter)
+          this.patch[key as Field] = value
+          this.putBack.add(key)
+        }
         return null
       }
       default: {

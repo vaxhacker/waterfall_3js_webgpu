@@ -77,6 +77,22 @@ test('undo takes back one line at a time', () => {
   assert.deepEqual(lisp.run('(undo)', { ...at, flow: 18, mist: 80 }).patch, { flow: 8, mist: 15 })
   assert.match(first(lisp.run('(undo)', at)), /nothing to undo/)
 })
+test('a line that fails keeps functions and undo as they were', () => {
+  const lisp = new m.SceneLisp()
+  const at = { ...m.defaults, flow: 8, mist: 15 }
+  lisp.run('(defun storm () (rain 90))', at)
+  const { sources } = lisp
+  lisp.run('(flow 18)', at)
+  for (const line of ['(undo) (flow 99)', "(forget 'storm) (flow 99)", '(defun calm () (rain 0)) (flow 99)', '(defun storm () 1) (flow 99)', '(scene "lamp street") (undo)']) {
+    assert.ok(lisp.run(line, { ...at, flow: 18 }).lines[0].wrong, line)
+    assert.deepEqual(lisp.sources, sources, line)
+  }
+  assert.deepEqual(lisp.run('(undo) (mist 50)', { ...at, flow: 18 }).patch, { flow: 8, mist: 50 })
+  assert.deepEqual(lisp.run('(undo)', { ...at, mist: 50 }).patch, { mist: 15 })
+  lisp.run('(flow 18)', at)
+  const back = lisp.run('(flow 20 :over 3) (undo)', { ...at, flow: 18 })
+  assert.deepEqual([back.patch, back.glides.size], [{ flow: 8 }, 0])
+})
 test('people can add functions, keep them and forget them', () => {
   const lisp = new m.SceneLisp()
   assert.equal(first(lisp.run('(defun storm (n) (rain n) (sky "Sunset"))', m.defaults)), 'STORM')

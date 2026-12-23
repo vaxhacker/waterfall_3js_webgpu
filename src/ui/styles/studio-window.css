@@ -226,12 +226,22 @@ small {
     left: 8px;
   }
 }
+/* Commands change the scene, so the falls stay in view beside the prompt. */
+:host(#lisp) {
+  --window-width: min(540px, 100vw - 16px);
+  left: clamp(8px, 1vw, 18px);
+}
+@media (width < 780px) and (orientation: portrait) {
+  :host(#lisp) {
+    --window-height: min(480px, 56dvh);
+    top: calc(100dvh - var(--window-height) - 90px);
+  }
+}
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {
   --window-width: min(920px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
 }
-:host(#lisp) { --window-width: min(672px, 100vw - 16px); }
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);
   left: clamp(8px, (100vw - var(--window-width)) / 2, 12vw);
