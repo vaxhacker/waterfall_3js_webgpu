@@ -337,7 +337,8 @@ export async function crossfaderTest(page) {
       await fader.elementHandle(),
     )
     const bad = await fader.evaluate((el) =>
-      Array.from(el.shadowRoot.querySelectorAll('section,footer,footer button,.loop-strip,.timing label'))
+      [el, ...el.shadowRoot.querySelectorAll('mix-transport,mix-loop')]
+        .flatMap((part) => [...part.shadowRoot.querySelectorAll('section,footer,footer button,.transport,.transport + button,.loop-strip,.timing label')])
         .filter((node) => node.scrollWidth > node.clientWidth + 1)
         .map((node) => node.outerHTML.slice(0, 140)),
     )

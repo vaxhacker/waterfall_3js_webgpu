@@ -1,0 +1,16 @@
+output {
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+  width: 56px;
+  text-align: right;
+  color: var(--aqua);
+}
+select {
+  border: var(--ui-stroke);
+  border-radius: var(--ui-radius);
+  padding: 6px 9px;
+  color: var(--desk-field-ink, #f3fcff);
+  background: var(--desk-field-bg, hsl(var(--tint) 8% / 0.75));
+  box-shadow: var(--desk-field, none);
+  min-height: 36px;
+}
