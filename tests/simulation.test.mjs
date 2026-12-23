@@ -1214,10 +1214,10 @@ test('prop registry batches by species and reuses the same mesh for reflections'
   const scene = { ...s, birds: 2, bats: 3, fungi: 2, tendrils: 1, palms: 1, spores: 5 }
   for (const level of [0, 0, 1]) registry.draw(pass, scene, level)
   assert.equal(uploads, 2)
-  assert.deepEqual(bound.slice(0, 4), ['macaw', 'bat', 'grove', 'spore'])
+  assert.deepEqual(bound.slice(0, 5), ['macaw', 'bat', 'palms', 'grove', 'spore'])
   assert.deepEqual(
-    draws.slice(0, 4).map((d) => d[1]),
-    [2, 3, 17, 30],
+    draws.slice(0, 5).map((d) => d[1]),
+    [2, 3, 1, 3, 30],
   )
   assert.ok(draws.every(([vertices]) => vertices % 3 === 0))
   registry.destroy()
