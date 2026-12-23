@@ -278,9 +278,10 @@ export class OrreryDial extends LitElement {
     const label = clock ? 'Wind the celestial clock' : view === 'orbit' ? `Turn ${active.name}` : `Place ${active.name} in the sky`
     return html`<svg viewBox="-360 -360 720 720" aria-hidden="true"><defs>${metals}${bezelDefs}</defs>
         ${plan ? nothing : this.horizon()}${bezel(view, compact)}<g class="trim">${trim}</g>${compact ? nameplate.compact : nameplate.wide}
-        ${this.marks(active)}</svg>
+        ${this.marks(active)}</svg><span id="how" hidden>${hint}</span>
+      <!-- Described by hidden text, so the app's hover hint never covers the falls. -->
       <input type="range" class="ring" min=${clock ? -365 : -180} max=${clock ? 365 : 180} step="any" .value=${String(clock ? day : active.azimuth)}
-        ?data-idle=${!plan && !this.placing} ?data-place=${this.placing} aria-label=${label} aria-description=${hint}
+        ?data-idle=${!plan && !this.placing} ?data-place=${this.placing} aria-label=${label} aria-describedby="how"
         aria-valuetext=${clock ? `Day ${signed(day, 3)}` : `${signed(active.azimuth)}° bearing, ${signed(active.altitude)}° altitude`}
         @input=${(e: Event) => {
           const to = (e.currentTarget as HTMLInputElement).valueAsNumber
@@ -295,11 +296,11 @@ export class OrreryDial extends LitElement {
         const style = `left:${(50 + at.x / 7.2).toFixed(3)}%;top:${(50 + at.y / 7.2).toFixed(3)}%`
         const m = bodyModel(s, mark, sky)
         const model = html`<sky-body .star=${mark.star} .surface=${m.surface} .tone=${m.tone} .lit=${mark.light} .right=${m.right} .flat=${m.flat}
-          .turn=${m.turn} .tilt=${m.tilt} .rings=${m.rings} .clouds=${m.clouds} .tint=${m.tint} .scale=${m.scale} .off=${!mark.on} .chosen=${chosen && !clock}></sky-body>`
+          .turn=${m.turn} .tilt=${m.tilt} .rings=${m.rings} .clouds=${m.clouds} .tint=${m.tint} .scale=${m.scale} .off=${!mark.on} .chosen=${chosen && !clock}></sky-body><span id=${`state-${mark.id}`} hidden>${mark.state}.</span>`
         if (clock) return html`<span class="body" data-body=${mark.id} style=${style}>${model}</span>`
         return html`<button type="button" class="body" data-body=${mark.id} style=${style} aria-pressed=${chosen} ?data-off=${!mark.on}
           ?data-still=${view === 'observatory' && !this.placing}
-          aria-label=${`${view === 'orbit' ? 'Turn' : this.placing ? 'Place' : 'Inspect'} ${mark.label}`} aria-description=${`${mark.state}. ${hint}`}
+          aria-label=${`${view === 'orbit' ? 'Turn' : this.placing ? 'Place' : 'Inspect'} ${mark.label}`} aria-describedby=${`state-${mark.id} how`}
           @pointerdown=${(e: PointerEvent) => this.down(e, { body: mark.id })} @pointermove=${this.move} @pointerup=${this.up}
           @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @keydown=${(e: KeyboardEvent) => this.key(e, mark.id)}
           @click=${(e: MouseEvent) => { if (!e.detail) emit(this, 'pick-body', { id: mark.id }) }}>${model}</button>`
