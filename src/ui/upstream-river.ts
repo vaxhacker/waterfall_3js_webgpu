@@ -79,7 +79,7 @@ export class UpstreamRiver extends SettingsPanel {
       <div role="radiogroup" aria-label="Water supply">
         <label data-tip="Feed the lip directly, with no river behind it."><input type="radio" name="supply" .checked=${!on}
           @change=${() => this.tune({ riverEnabled: false })}><span>Direct feed</span></label>
-        <label data-tip=${advice.riverEnabled}><input type="radio" name="supply" data-setting="riverEnabled" .checked=${on}
+        <label data-tip=${advice.riverEnabled}><input type="radio" name="supply" data-setting="riverEnabled" aria-label="River channel" .checked=${on}
           aria-description=${advice.riverEnabled} @change=${() => this.tune({ riverEnabled: true })}><span>River channel</span></label>
       </div>
       <label data-tip=${linked ? 'River and falls carry the same water.' : 'The river moves on its own and leaves the falls alone.'}>

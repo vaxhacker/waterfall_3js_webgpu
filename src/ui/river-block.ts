@@ -261,7 +261,7 @@ export class RiverBlock extends LivePicture {
     const [, , , step, unit] = controls[param], digits = String(step).split('.')[1]?.length ?? 0
     const show = (s: Settings) => `${s[param].toFixed(digits)} ${unit}`
     const text = show(this.settings), now = show(this.water)
-    return html`<div class="call" data-setting=${param}>
+    return html`<div class="call" role="group" aria-label=${label} data-setting=${param}>
       <b><i aria-hidden="true">${number}</i>${label}</b>
       <precise-value .param=${param} .value=${this.settings[param]} .text=${text} .label=${label}></precise-value>
       ${now === text ? nothing : html`<small>now ${now}</small>`}</div>`
