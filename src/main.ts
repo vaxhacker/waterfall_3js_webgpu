@@ -11,6 +11,7 @@ import { ShotPath } from './sim/shot'
 import { positionShot } from './sim/tour-scrub'
 import { Crossfader, type Side } from './sim/crossfader'
 import './ui/crossfader'
+import { refreshMix } from './ui/mix-part'
 import './ui/studio-glass'
 import type { MixAction, SceneCrossfader } from './ui/crossfader'
 import { framingKeys } from './sim/framing'
@@ -631,6 +632,8 @@ export class CascadeLab extends LitElement {
   private mixCollapsed = false
   private mixSide: Side | undefined
   private mixPicker: Side | undefined
+  /** What in Explorer asked for another scene. */
+  private mixAsked: HTMLElement | undefined
   private tourPicker: { editor: TourEditor; cue: number; scene: number } | undefined
   private originalScene: string | undefined
   private get fader() {
@@ -673,6 +676,7 @@ export class CascadeLab extends LitElement {
       mix.stop()
       if (mix.position > 0 && mix.position < 1) this.achievements.did('mix')
       this.mixCollapsed = true
+      refreshMix()
       this.hint(keptMixHint)
     } else if (action === 'cancel' && originalScene) {
       // The cancel snapshot can predate a release. Validate it before
@@ -701,6 +705,20 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
     this.renderRoot.querySelector<HTMLButtonElement>('.mix-launch')?.focus({ preventScroll: true })
   }
+  private chooseEndpoint = (e: CustomEvent<Side>) => {
+    this.mixPicker = e.detail
+    // The fader takes the keyboard after a choice there. Explorer gets it back.
+    const [scene] = e.composedPath()
+    this.mixAsked = scene instanceof HTMLElement && e.currentTarget !== this.fader ? scene : undefined
+    this.menu('presets')
+    if (!small())
+      void this.updateComplete.then(() =>
+        this.renderRoot
+          .querySelector('preset-browser')
+          ?.shadowRoot?.querySelector('input')
+          ?.focus(),
+      )
+  }
   private choosePreset(index: number) {
     if (this.tourPicker) {
       const { editor, cue } = this.tourPicker
@@ -714,6 +732,7 @@ export class CascadeLab extends LitElement {
     this.syncMix(this.mixPicker === mix.side ? 'active' : 'other')
     this.menu(null)
   }
+  private mixChanged = (e: CustomEvent<'active' | undefined>) => this.syncMix(e.detail)
   private syncMix(replace?: 'active' | 'other') {
     const { lab } = this
     const mix = lab.crossfader
@@ -726,7 +745,7 @@ export class CascadeLab extends LitElement {
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its
     // stats and theme, and changes inspector ownership at the midpoint.
-    this.fader?.requestUpdate()
+    refreshMix()
     if (this.mixSide !== mix.side || replace) this.requestUpdate()
     this.mixSide = mix.side
   }
@@ -1210,9 +1229,12 @@ export class CascadeLab extends LitElement {
     const picker = this.tourPicker
     if (this.popup === 'presets') {
       if (picker) this.tourPicker = undefined
-      else if (this.mixPicker) this.fader?.focusSlider()
+      else if (this.mixAsked) {
+        const asked = this.mixAsked
+        void this.updateComplete.then(() => asked.focus({ preventScroll: true }))
+      } else if (this.mixPicker) void this.fader?.focusSlider()
       else this.renderRoot.querySelector<HTMLButtonElement>('.scene')?.focus({ preventScroll: true })
-      this.mixPicker = undefined
+      this.mixPicker = this.mixAsked = undefined
     }
     const sameMenu = this.popup === name
     this.popup = sameMenu ? null : name
@@ -2486,7 +2508,8 @@ export class CascadeLab extends LitElement {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
-          <settings-explorer .base=${this.editable} .origin=${loaded}
+          <settings-explorer .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader}
+            @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
             @open-color=${this.openColor} @open-apps=${this.instrumentFromSearch}
@@ -2726,18 +2749,8 @@ export class CascadeLab extends LitElement {
                         @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}
                         .notice=${this.message}
                         @mix-height=${(e:CustomEvent<number>) => this.style.setProperty('--mix-height', e.detail+'px')}
-                        @crossfade=${(e: CustomEvent<'active' | undefined>) => this.syncMix(e.detail)}
-                        @choose-endpoint=${(e: CustomEvent<Side>) => {
-                          this.mixPicker = e.detail
-                          this.menu('presets')
-                          if (!small())
-                            void this.updateComplete.then(() =>
-                              this.renderRoot
-                                .querySelector('preset-browser')
-                                ?.shadowRoot?.querySelector('input')
-                                ?.focus(),
-                            )
-                        }}
+                        @crossfade=${this.mixChanged}
+                        @choose-endpoint=${this.chooseEndpoint}
                         @finish-mix=${(e: CustomEvent<MixAction>) => this.finishMix(e.detail)}
                       ></scene-crossfader>`
                     : this.dock(live)

@@ -1,0 +1,37 @@
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px;
+}
+.row label {
+  align-items: center;
+}
+.row label,
+.row select,
+.row:has(button + button) button {
+  min-width: 0;
+  flex: 1;
+}
+.row input {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  min-height: 26px;
+  accent-color: var(--aqua);
+}
+.row label, .row:has(select) {
+  display: grid;
+  grid-template-columns: 49px minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.row select {
+  grid-column: 2 / -1;
+}
+p {
+  border-top: var(--ui-stroke);
+  padding-top: 10px;
+  color: var(--ui-muted);
+  font-size: var(--ui-detail);
+  margin: 10px 0;
+}

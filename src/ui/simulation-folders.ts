@@ -19,6 +19,7 @@ import { maskBank } from './mask'
 import { nappeBank } from './nappe'
 import { neonBank } from './neon'
 import { palaceBank } from './palace'
+import type { Crossfader } from '../sim/crossfader'
 import type { ParameterBankSpec } from './parameter-bank'
 import { pondControls } from './pond'
 import { printBank } from './printmaking'
@@ -35,6 +36,7 @@ import { sprayBank } from './whitewater'
 import { materialSends } from './zone-sends'
 import './branch-score'
 import './fire'
+import './mix-controls'
 import './optics'
 import './parameter-bank'
 import './pour'
@@ -46,7 +48,7 @@ import './splash'
 import './wet-patterns'
 import controlStack from './styles/control-stack.css'
 
-export type SimulationPlace = 'Fluid' | 'World' | 'Motion' | 'Sound' | 'Render'
+export type SimulationPlace = 'Fluid' | 'World' | 'Motion' | 'Sound' | 'Render' | 'Mix'
 
 /** One titled folder, or controls that sit between the folders of a place.
  * A name tells untitled pieces apart when only one of them is wanted. */
@@ -62,11 +64,14 @@ export abstract class SimulationPanel extends SettingsPanel {
   static override properties: PropertyDeclarations = {
     base: { attribute: false },
     floodMonitor: { attribute: false },
+    mix: { attribute: false },
     paused: { type: Boolean },
   }
   /** Authored values, for editors that must not follow automation. */
   declare base?: Settings
   declare floodMonitor?: FloodMonitor
+  /** The open A/B mix. Only Explorer has a folder for it. */
+  declare mix?: Crossfader | undefined
   declare paused: boolean
 
   private bank(spec: ParameterBankSpec, content: unknown = nothing) {
@@ -210,6 +215,8 @@ export abstract class SimulationPanel extends SettingsPanel {
       { title: 'Light & texture', body: (p) => html`${p.slider('bloom')}${materialSends('bloom', p)}` },
       { body: (p) => html`${p.control('model')}${p.control('trace')}${p.control('aa')}${p.control('ao')}` },
     ],
+    // The controls of an A/B mix are not scene settings.
+    Mix: [{ body: (p) => html`<mix-controls .mix=${p.mix}></mix-controls>` }],
   }
 }
 
@@ -236,10 +243,11 @@ customElements.define('simulation-folder', SimulationFolder)
 export type PlacedPiece = Readonly<{ place: SimulationPlace; folder: string }>
 /** What there is to open, by place and in the panel's order. Untitled pieces
  * of a place share one empty folder name. Sound lends its two halves to the
- * windows they lead to. */
+ * windows they lead to, and A/B has the controls of the open mix. */
 export const simulationPieces: ReadonlyMap<string, readonly PlacedPiece[]> = new Map<string, readonly PlacedPiece[]>([
   ...(['Fluid', 'World', 'Motion', 'Render'] as const).map((place): [string, PlacedPiece[]] =>
     [place, [...new Set(SimulationPanel.folders[place].map(({ title }) => title ?? ''))].map((folder) => ({ place, folder }))]),
   ['Input', [{ place: 'Sound', folder: 'input' }]],
   ['Mixer', [{ place: 'Sound', folder: 'mixer' }]],
+  ['A/B', [{ place: 'Mix', folder: '' }]],
 ])
