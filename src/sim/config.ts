@@ -359,10 +359,13 @@ export function differsFromPreset(index: number, settings: Settings) {
     Object.keys(laterDefaults).some((key) => isLater(key) && settings[key] !== original[key])
 }
 
-/** For JSON.stringify. Leaves out later settings that are off, so files made
- * before them keep their bytes. */
+/** For JSON.stringify. Leaves later settings that are off out of a scene's
+ * settings, so files made before them keep their bytes. Routes and sidechain
+ * lanes are numbers under the same names, and always stay. */
 export const skipUnused = (key: string, value: unknown) =>
-  isLater(key) && value === laterDefaults[key] ? undefined : value
+  key === 'settings' && value
+    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || setting !== laterDefaults[name]))
+    : value
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
