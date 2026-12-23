@@ -25,7 +25,7 @@
 }
 .assign strong {
   flex: none;
-  color: var(--aqua);
+  color: var(--panel-ink, var(--aqua));
   font-size: var(--ui-detail);
   font-weight: 500;
 }
@@ -113,7 +113,6 @@ panel-surface:not([kind='Plain']) {
   padding: 9px 9px var(--panel-foot, 10px);
   --ui-stroke: 1px solid var(--panel-cut);
   --ui-radius: 3px;
-  --field-type: var(--panel-type);
   --ui-muted: var(--panel-ink);
 }
 panel-surface:not([kind='Plain']) .deck {
@@ -165,6 +164,7 @@ panel-surface:not([kind='Plain']) .group > h3 {
 panel-surface:not([kind='Plain']) .group > h3::after { content: none; }
 panel-surface:not([data-shape='plain']) .group section { grid-column: 1 / -1; }
 panel-surface:not([kind='Plain']) .group section {
+  --aqua: var(--panel-lamp);
   --silver-ink: var(--panel-slot-ink);
   --desk-face: var(--panel-slot-ink);
   --desk-mid: var(--panel-slot-ink);

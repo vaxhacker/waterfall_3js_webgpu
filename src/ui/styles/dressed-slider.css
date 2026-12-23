@@ -41,12 +41,13 @@
 }
 
 /* What you press is printed on the panel and becomes a key under the pointer.
-   A connected source lights it. */
+   A connected source lights it. It is as large as in every other window, and
+   reaches a little over the edges of its row. */
 :host([dressed]) > .row > .map, :host([dressed]) ::slotted(.pin) {
-  width: 24px !important;
-  height: 22px !important;
+  width: 26px !important;
+  height: 26px !important;
   min-height: 0 !important;
-  margin: 0 !important;
+  margin: -2px 0 !important;
   border-radius: 3px !important;
   color: var(--panel-icon, color-mix(in srgb, var(--print) 72%, transparent)) !important;
   background: none !important;
@@ -71,7 +72,7 @@
   --desk-style: initial; --desk-chrome: initial; --desk-face: initial; --desk-mid: initial; --desk-color: initial;
   --desk-text: initial; --desk-pick: initial; --desk-pick-text: initial; --desk-font: initial; --desk-corner: initial;
   --desk-round: initial; --desk-ruler: initial; --desk-select: initial; --desk-field: initial; --desk-field-bg: initial;
-  --desk-field-ink: initial; --desk-head-ink: initial; --field-type: initial;
+  --desk-field-ink: initial; --desk-head-ink: initial;
   --control-chrome: var(--desk-chrome);
   --control-scheme: var(--desk-style);
   --silver-ink: var(--desk-face);
@@ -89,7 +90,7 @@
   grid-template:
     'label label label label label' minmax(18px, auto)
     'face face face face face' 76px
-    '. map value edit .' 22px / minmax(0, 1fr) 24px 56px 24px minmax(0, 1fr);
+    '. map value edit .' 22px / minmax(0, 1fr) 26px 56px 26px minmax(0, 1fr);
   row-gap: 3px;
 }
 :host([dressed='knob']) > .row { display: contents; }
@@ -110,10 +111,9 @@
   height: 100%;
   margin: 0;
   opacity: 0;
-  cursor: grab;
+  cursor: ns-resize;
   touch-action: none;
 }
-:host([dressed='knob']) control-face > input:active { cursor: grabbing; }
 :host([dressed='knob']) control-face:has(> input:focus-visible) {
   outline: 2px solid var(--print);
   outline-offset: 0;
@@ -142,7 +142,7 @@
   --value-width: 100%;
   --value-align: center;
   --input-width: 100%;
-  --desk-field-bg: #000;
+  --desk-field-bg: var(--slot);
 }
 /* The column is narrower than the sources, so they take a second line. */
 :host([dressed='knob']) .channels {
@@ -158,6 +158,7 @@
 /* Room for two lines, so that the grooves of a row stay in line. */
 :host([dressed='slider']) > .row { min-height: 26px; }
 :host([dressed='slider']) > .row > precise-value { --aqua: var(--print); }
+:host([dressed='slider']) > input:focus-visible { outline-color: var(--print); }
 :host([dressed='slider']) > input {
   --groove: inset 0 1px 2px #000c, 0 1px 0 var(--light-edge);
   --cap: linear-gradient(90deg, #0000 5px, #000b 5px 6px, #0000 6px), var(--panel-key, #dfe9e9);
