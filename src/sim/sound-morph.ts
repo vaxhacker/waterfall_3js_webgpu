@@ -202,6 +202,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     private readonly sample?: Listen,
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
+    private readonly ceiling?: () => number | undefined,
   ) {
     this.meters = meterBank(ctx)
     this.library = soundLibrary(ctx)
@@ -255,7 +256,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (!this.voices[index]) {
       const seat = this.tails.seat(this.fade.sides[index].aside)
       this.seats[index] = seat
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, seat)
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, seat, this.ceiling)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)
@@ -445,7 +446,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     this.fade.master.updateMaster(design, this.route.shared, toShared, area)
     this.fade.limiter.update(design)
-    this.tails.follow(design.audioLevel, !!this.listening && this.listening.id !== 'PanFord')
+    this.tails.follow(Math.min(design.audioLevel, this.ceiling?.() ?? Infinity), !!this.listening && this.listening.id !== 'PanFord')
     if (!this.passage && !this.releaseAt) {
       // Closing the strip by hand silences a tail left by an earlier scene.
       // A mute that arrives with a scene leaves it alone.

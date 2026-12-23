@@ -39,13 +39,17 @@ fn companionSpill(n:vec3f,v:vec3f,c:vec3f,rough:f32)->vec3f{
 // Randomly oriented crystals make a ring at fixed angular distance.
 // Horizontal plates concentrate two rays at the source's elevation.
 // Their deviation is in azimuth, not great-circle distance from the sun.
+fn iceRing(theta:f32,width:f32,gain:f32)->vec3f {
+  let band=(theta-g.halo.z-iceSpread())/width;
+  return .108*gain*exp(-1.8*band*band);
+}
+fn iceSpread()->vec3f {return vec3f(-.0053,0.,.0079)*g.iceLight.x;}
 fn icePath(dir:vec3f,axis:vec3f,radius:f32,plate:vec4f,rough:f32)->vec3f {
   let blur=g.halo.w+rough*.24;
   let width=sqrt(blur*blur+.36*radius*radius);
   let theta=acos(clamp(dot(dir,axis),-1.,1.));
-  let spread=vec3f(-.0053,0.,.0079)*g.iceLight.x;
-  let band=(theta-g.halo.z-spread)/width;
-  var light=.108*g.halo.y*exp(-1.8*band*band);
+  let spread=iceSpread();
+  var light=iceRing(theta,width,g.halo.y);
   if(g.iceLight.w>0.){
     let outer=(theta-.80285-2.8*spread)/(width*1.25);
     light+=.056*g.iceLight.w*exp(-outer*outer);
@@ -88,4 +92,25 @@ fn iceOptics(dir:vec3f,rough:f32)->vec3f {
     light+=tint.rgb*spill*4.*icePath(dir,g.stars[i].xyz,tint.w,g.parhelia[j+1u],rough);
   }
   return light*smoothstep(-.021,.007,dir.y);
+}
+
+// Moonlight scattered in front of the sky: the glow of thin cloud around
+// the disc, with its rusty outer edge, and the ring from ice crystals.
+fn lunarAir(dir:vec3f,rough:f32)->vec3f {
+  let theta=acos(clamp(dot(dir,globeAxis(g.moon)),-1.,1.));
+  var light=vec3f(0.);
+  if(g.moonAir.y>0.){
+    let gap=max(0.,theta-g.moon.x);
+    let blur=1.+rough*3.;
+    let edge=(gap-.052)/.02;
+    let veil=.6*exp(-gap*31./blur)+.16*exp(-gap*7.5/blur)+vec3f(.1,.045,.012)*exp(-edge*edge);
+    // Leave most of the contrast on the face of the disc.
+    light+=1.9*g.moonAir.y*veil*mix(.16,1.,smoothstep(.82,1.04,theta/max(.0001,g.moon.x)));
+  }
+  if(g.moonAir.z>0.){
+    let blur=g.halo.w+rough*.24;
+    let width=sqrt(blur*blur+.36*g.moon.x*g.moon.x);
+    light+=6.5*iceRing(theta,width,g.moonAir.z)*(g.halo.w/width)/(1.+rough*23.);
+  }
+  return moonTint()*light*smoothstep(-.021,.007,dir.y);
 }

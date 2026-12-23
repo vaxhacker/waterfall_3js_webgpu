@@ -37,6 +37,7 @@ try {
   await checkHandoffs(page)
   await checkRepeats(page)
   await checkEndings(page)
+  await checkLimit(page)
   assert.deepEqual(errors, [])
 } finally {
   await browser.close()
@@ -59,7 +60,7 @@ function install() {
     }
     return s
   }
-  window.play = async (seconds, start, plan = []) => {
+  window.play = async (seconds, start, plan = [], limit) => {
     const ctx = new OfflineAudioContext(2, seconds * rate, rate)
     let made = 0, running = 0, busiest = 0
     for (const kind of ['Gain', 'BiquadFilter', 'Oscillator', 'Delay', 'WaveShaper', 'ConstantSource', 'BufferSource', 'Analyser']) {
@@ -75,7 +76,7 @@ function install() {
       }
     }
     const sounding = []
-    const mixer = new SoundMixer(ctx, base => ({ settings: base, time: 0, distance: 10 }))
+    const mixer = new SoundMixer(ctx, base => ({ settings: base, time: 0, distance: 10 }), undefined, undefined, () => limit)
     const waiting = [...plan], nodes = [], rooms = []
     let scene = start, move
     const step = async t => {
@@ -184,6 +185,26 @@ async function checkStarts(page) {
   assert.ok(rows.second[1] > rows.second[0] + 3, `the phrase carries on from its first note: ${rows.second}`)
   assert.ok(Math.abs(rows.scene - 3) < 0.15, `a scene change waits for its entry: ${rows.scene} s`)
   assert.ok(Math.abs(rows.pitch[0] - 123.5) < 3 && Math.abs(rows.pitch[1] - 185) < 4, `${rows.pitch} Hz`)
+}
+
+/** The listener's own volume limit holds the bass, its echo and an echo left
+ * by an earlier scene. */
+async function checkLimit(page) {
+  const rows = await page.evaluate(async () => {
+    const { scenes: { preset, quiet }, play, level } = window
+    const run = async (audioLevel, limit) => {
+      const from = preset('Slow ford', { audioLevel, audioPanFordHum: 0 }), to = { ...quiet, audioLevel }
+      const { ears } = await play(9, from, [[4, 'go', to, 'Cut', 0]], limit)
+      return [level(ears, 0, 3), level(ears, 5, 8)]
+    }
+    return { low: await run(20), held: await run(80, 20), loud: await run(80) }
+  })
+  console.log('Volume limit, bass and echo left behind, dB:', JSON.stringify(rows))
+  for (const i of [0, 1]) {
+    assert.ok(rows.low[i] > -90, `heard: ${rows.low}`)
+    assert.ok(Math.abs(rows.held[i] - rows.low[i]) < .3, `held to the limit: ${rows.held} against ${rows.low}`)
+    assert.ok(rows.loud[i] > rows.low[i] + 6)
+  }
 }
 
 async function checkPhrases(page) {

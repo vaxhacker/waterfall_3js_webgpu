@@ -74,7 +74,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
 | Apps → [GR1PH4ND](reviews/WATER-20.md#gr1ph4nd) | Drag the camera path, [dive through the surface](reviews/WATERLINE-23.md) or reset the framing without touching the lens. |
-| Apps → [Beamz](reviews/LIGHT-21.md#beamz) | Place and aim three lamps, light the spray and shape solar and lunar shafts. |
+| Apps → [Beamz](reviews/LIGHT-21.md#beamz) | Place and aim three lamps, light the spray and set how the water catches the light. |
 | Apps → [ALT4R](reviews/LIGHT-21.md#alt4r) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
 | Apps → [SCENE.EXE](reviews/LIGHT-21.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
 | Apps → [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
@@ -97,6 +97,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [ACHIEV~1.EXE](ACHIEVEMENTS.md) | Achievements by category, with search. Nothing here changes the scene. |
 | Apps → Orrery | Place the Sun, Moon, planet and extra suns by hand or in orbit. Set celestial time, eclipse and tide. Surface gravity is independent. |
 | Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
+| Apps → [Moonbeamz](MOONBEAMZ.md) | Shape moonlight, its glint on water, shafts in mist, a lunar ring and the moonbow. Place the moon in Orrery. |
 | Simulation → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
 | Simulation → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
 | Apps → K0LORS | Adjust a material or tint, shape the tone curve, build a palette or edit hue bands. |

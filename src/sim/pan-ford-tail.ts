@@ -234,9 +234,10 @@ export function tailPool(ctx: BaseAudioContext, bus: AudioNode) {
     return {
       get active() { return !!room },
       /** `strip` is the audible channel gain. `scale` times Master is the
-       * output of the deck. `echo` opens the way in, note by note. */
+       * output of the deck. `volume` is that Master, held to the listener's own
+       * limit. `echo` opens the way in, note by note. */
       update(
-        s: TailDesign & { audioPanFord: number; audioLevel: number },
+        s: TailDesign & { audioPanFord: number }, volume: number,
         from: AudioNode, echo: AudioNode | undefined, strip: number, scale: number, meter?: () => AudioNode,
       ) {
         if (leaving) {
@@ -274,7 +275,7 @@ export function tailPool(ctx: BaseAudioContext, bus: AudioNode) {
           input.connect(room.input)
         }
         room.tune(shape, s.audioPanFordSpace)
-        room.level(strip, s.audioLevel, scale)
+        room.level(strip, volume, scale)
         room.meterInto(meter?.())
       },
       /** The scene is on its way out. Hold the tail exactly as it is. */

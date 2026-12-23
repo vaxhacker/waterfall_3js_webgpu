@@ -153,6 +153,7 @@ export function createStudio(
   readKey?: KeyReader,
   /** PAN•FORD's place in a pool that outlives this studio. */
   sharedTail?: TailSeat,
+  ceiling?: () => number | undefined,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
@@ -512,12 +513,18 @@ export function createStudio(
     const follow = s.audioResponse / 100
     const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
-    const loudness = 0.014 * s.audioLevel * response
-    set(output.gain, loudness)
+    // Every master volume passes here, whichever scene, mapping, macro or
+    // transition supplied it. The listener's own limit has the last word.
+    // It drops to that at once: a scene left at full level must not carry over.
+    const most = ceiling?.() ?? Infinity
+    const level = Math.min(s.audioLevel, most), loudness = 0.014 * level * response
+    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? 0.004 : undefined
+    set(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
-    ;(bassFirst ? nodes.initialize : set)(bass.gain, loudness)
+    if (bassFirst) nodes.initialize(bass.gain, loudness)
+    else set(bass.gain, loudness, drop(bass.gain))
     bassFirst = false
-    tail.update(s, panFord.balance, instruments.echo('PanFord'), panFord.level, 0.014 * response, () => mixer.meterWith('PanFord'))
+    tail.update(s, level, panFord.balance, instruments.echo('PanFord'), panFord.level, 0.014 * response, () => mixer.meterWith('PanFord'))
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
     const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)

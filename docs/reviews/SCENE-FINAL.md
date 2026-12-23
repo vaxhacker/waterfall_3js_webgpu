@@ -59,12 +59,12 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 ### Weather
 
 - [ ] 4 · [First Snow](https://thewaterfall.co/#p=1ckwrso) — Pending
-- [ ] 5 · [Jade Monsoon](https://thewaterfall.co/#p=1n64x7i) ⚡ — Pending
+- [ ] 5 · [Jade Monsoon](https://thewaterfall.co/#p=1n64x7i) — Pending
 - [ ] 7 · [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) — Pending
-- [ ] 10 · [Hailstone](https://thewaterfall.co/#p=8reur0) ⚡ — Pending
-- [ ] 46 · [Florida Electric](https://thewaterfall.co/#p=4kotyt) ⚡ — Pending
-- [ ] 48 · [Thunderhead](https://thewaterfall.co/#p=1moruxr) ⚡ — Pending
-- [ ] 55 · [Thundersnow](https://thewaterfall.co/#p=4y5cau) ⚡ — Pending
+- [ ] 10 · [Hailstone](https://thewaterfall.co/#p=8reur0) — Pending
+- [ ] 46 · [Florida Electric](https://thewaterfall.co/#p=4kotyt) — Pending
+- [ ] 48 · [Thunderhead](https://thewaterfall.co/#p=1moruxr) — Pending
+- [ ] 55 · [Thundersnow](https://thewaterfall.co/#p=4y5cau) — Pending
 - [ ] 173 · [Three Winters](https://thewaterfall.co/#p=qxub89) · 1 tour — Pending
 
 ### Ruins
@@ -72,7 +72,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 11 · [Sunken Keep](https://thewaterfall.co/#p=1u6papi) — Pending
 - [ ] 39 · [The Sunken Forum](https://thewaterfall.co/#p=wie5ot) · 1 tour — Pending
 - [ ] 40 · [Temple of Tides](https://thewaterfall.co/#p=xye3og) — Pending
-- [ ] 47 · [Chain Reaction](https://thewaterfall.co/#p=ahnj2t) ⚡ — Pending
+- [ ] 47 · [Chain Reaction](https://thewaterfall.co/#p=ahnj2t) — Pending
 - [ ] 54 · [The Ninth Bath](https://thewaterfall.co/#p=cxmjq6) — Pending
 
 ### Liquids
@@ -154,7 +154,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 73 · [Jade Cathedral](https://thewaterfall.co/#p=1clsrx3) — Pending
 - [ ] 74 · [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz) — Pending
 - [ ] 75 · [Last Flight Out](https://thewaterfall.co/#p=a1qsth) — Pending
-- [ ] 76 · [Storm Organ](https://thewaterfall.co/#p=wtbxxb) ⚡ — Pending
+- [ ] 76 · [Storm Organ](https://thewaterfall.co/#p=wtbxxb) — Pending
 - [ ] 77 · [Ruby Narrows](https://thewaterfall.co/#p=16hotll) — Pending
 - [ ] 78 · [Furnace of Stars](https://thewaterfall.co/#p=1jl90nh) — Pending
 - [ ] 79 · [Two Oceans](https://thewaterfall.co/#p=15ehyec) · 2 tours — Pending
@@ -262,7 +262,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 147 · [The Frost Seal](https://thewaterfall.co/#p=bcp5s7) · 1 tour — Pending
 - [ ] 148 · [The Bell Foundry](https://thewaterfall.co/#p=1igoy6o) · 1 tour — Pending
 - [ ] 149 · [The Crimson Oath](https://thewaterfall.co/#p=c9bacb) · 1 tour — Pending
-- [ ] 150 · [Storm at the Abbey](https://thewaterfall.co/#p=szrlpx) ⚡ · 1 tour — Pending
+- [ ] 150 · [Storm at the Abbey](https://thewaterfall.co/#p=szrlpx) · 1 tour — Pending
 - [ ] 151 · [The First Peal](https://thewaterfall.co/#p=14ecz7s) · 1 tour — Pending
 
 ### Electronica
@@ -525,7 +525,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 349 · [The Court of White Leaves](https://thewaterfall.co/#p=cowgiz) · 1 tour — Pending
 - [ ] 350 · [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4) · 1 tour — Pending
 - [ ] 351 · [The Oath Stones](https://thewaterfall.co/#p=g7x5bq) · 1 tour — Pending
-- [ ] 352 · [The Red Mountain](https://thewaterfall.co/#p=qywhsm) ⚡ · 1 tour — Pending
+- [ ] 352 · [The Red Mountain](https://thewaterfall.co/#p=qywhsm) · 1 tour — Pending
 - [ ] 353 · [Beyond the Western Rain](https://thewaterfall.co/#p=sazqub) · 1 tour — Pending
 
 ### Worlds on a Wire
@@ -730,7 +730,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 - [ ] 486 · [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) · 1 tour — Pending
 - [ ] 487 · [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) · 1 tour — Pending
-- [ ] 488 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) ⚡ · 1 tour — Pending
+- [ ] 488 · [Thunder on Three](https://thewaterfall.co/#p=opg69m) · 1 tour — Pending
 - [ ] 489 · [The Second Arch](https://thewaterfall.co/#p=11gng2w) · 1 tour — Pending
 - [ ] 490 · [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) · 1 tour — Pending
 
