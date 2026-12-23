@@ -64,16 +64,18 @@ test('the view finds rock at the waterline and keeps it while the camera drifts'
   assert.equal(m.findShore(pool, drifted, shore), shore)
   const cut = m.shoreCrop(camera, 1.25, shore), at = m.inPicture(camera, shore.x, .6, shore.z)
   assert.ok(Math.abs(at.x - cut.x) < cut.width / 2 && Math.abs(at.y - cut.y) < cut.height / 2)
-  const { zero, rise } = m.levelScale(cut, camera, shore)
+  const { zero, rise, seen } = m.levelScale(cut, camera, shore)
+  assert.ok(seen)
   for (const level of [0, .4, 1.4]) {
     const point = m.inPicture(camera, shore.x, level, shore.z)
     assert.ok(Math.abs(zero - rise * level - (.5 + (point.y - cut.y) / cut.height)) < .03, String(level))
   }
 })
 
-test('without a shore in view the picture and the lines still work', () => {
+test('without a shore in view the grips still work, and no line is drawn', () => {
   const away = look(-.72, 3, 9, -.72, 3, 40)
   assert.equal(m.findShore(pool, away), undefined)
-  const { zero, rise } = m.levelScale(m.shoreCrop(away, 1.25), away)
+  const { zero, rise, seen } = m.levelScale(m.shoreCrop(away, 1.25), away)
+  assert.equal(seen, false)
   assert.ok(zero < 1 && rise > 0 && zero - rise * 1.4 > 0)
 })

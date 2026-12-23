@@ -81,13 +81,14 @@ export function shoreCrop(camera: PictureCamera, shape: number, shore?: Shore): 
 }
 
 /** Heights of a level on the cut picture, from 0 at its top to 1. Without a
- * shore in view the lines keep an even scale of their own. */
+ * shore in view the grips keep an even scale of their own, and no line is
+ * `seen`, because it would not be where the water goes. */
 export function levelScale(cut: SceneCrop, camera?: PictureCamera, shore?: Shore) {
   const at = (level: number) => {
     const point = camera && shore && inPicture(camera, shore.x, level, shore.z)
     return point && .5 + (point.y - cut.y) / cut.height
   }
   const low = at(0), high = at(highest)
-  if (low === undefined || high === undefined || low - high < least) return { zero: .78, rise: .4 / highest }
-  return { zero: low, rise: (low - high) / highest }
+  if (low === undefined || high === undefined || low - high < least) return { zero: .78, rise: .4 / highest, seen: !camera }
+  return { zero: low, rise: (low - high) / highest, seen: true }
 }

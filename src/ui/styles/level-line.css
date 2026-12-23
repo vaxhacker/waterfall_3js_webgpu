@@ -8,6 +8,7 @@
   opacity: .85;
   filter: drop-shadow(0 0 2px #5a0a2ecc);
 }
+:host([bare])::before { content: none; }
 :host([idle]) { opacity: .4; }
 /* The grip and the words do the showing. The slider keeps its place in the
    tab order and answers the arrow keys. */

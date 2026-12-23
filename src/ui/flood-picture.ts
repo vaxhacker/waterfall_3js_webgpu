@@ -28,7 +28,7 @@ export class FloodPicture extends LitElement {
   declare terrain?: Terrain | undefined
   declare watchVideo?: VideoFeed | undefined
   declare readTime?: (() => number) | undefined
-  declare private scale: { zero: number, rise: number }
+  declare private scale: ReturnType<typeof levelScale>
   declare private state: string
   private cut: SceneCrop = wholeScene
   private shore: Shore | undefined
@@ -53,15 +53,15 @@ export class FloodPicture extends LitElement {
   private readonly follow = () => {
     const time = this.readTime?.() ?? 0
     this.state = floodState(this.live, time)
-    const { zero, rise } = levelScale(this.cut, this.rig?.camera, this.shore)
-    const next = { zero: zero - rise * poolTide(this.live, time), rise }, tall = this.clientHeight
+    const { zero, rise, seen } = levelScale(this.cut, this.rig?.camera, this.shore)
+    const next = { zero: zero - rise * poolTide(this.live, time), rise, seen }, tall = this.clientHeight
     const { scale } = this
-    if (Math.abs(next.zero - scale.zero) * tall > .4 || Math.abs(rise - scale.rise) * highest * tall > .4) this.scale = next
+    if (seen !== scale.seen || Math.abs(next.zero - scale.zero) * tall > .4 || Math.abs(rise - scale.rise) * highest * tall > .4) this.scale = next
   }
   protected override willUpdate() { this.state = floodState(this.live, this.readTime?.() ?? 0) }
 
   protected override render() {
-    const { settings: s, state, scale: { zero, rise } } = this
+    const { settings: s, state, scale: { zero, rise, seen } } = this
     const crest = s.floodBase + (highest - s.floodBase) * s.floodPulse / 100
     const tall = this.clientHeight || 420, edge = 24 / tall
     const at = (level: number) => Math.min(1 - edge, Math.max(edge, zero - rise * level))
@@ -72,9 +72,9 @@ export class FloodPicture extends LitElement {
     const line = (level: number, shift: number) => `top:${(100 * at(level)).toFixed(2)}%;--apart:${shift.toFixed(1)}px`
     return html`<scene-glass .watchVideo=${this.watchVideo} .cut=${this.crop} label="The scene at its waterline, live" @scene-frame=${this.follow}></scene-glass>
       <i class="grade" aria-hidden="true"></i>
-      <level-line data-key="floodPulse" param="floodPulse" label="Flood pulse" name="flood" .text=${`${s.floodPulse}%`} ?idle=${!!idle} .idle=${idle}
+      <level-line data-key="floodPulse" param="floodPulse" label="Flood pulse" name="flood" .text=${`${s.floodPulse}%`} ?idle=${!!idle} .idle=${idle} ?bare=${!seen}
         .settings=${s} .scale=${100 / Math.max(.05, highest - s.floodBase) / (rise * tall)} style=${line(crest, -apart)}></level-line>
-      <level-line data-key="floodBase" param="floodBase" label="Pool rise" name="low water" .text=${`${s.floodBase.toFixed(2)} m`} ?idle=${!!idle} .idle=${idle}
+      <level-line data-key="floodBase" param="floodBase" label="Pool rise" name="low water" .text=${`${s.floodBase.toFixed(2)} m`} ?idle=${!!idle} .idle=${idle} ?bare=${!seen}
         .settings=${s} .scale=${1 / (rise * tall)} style=${line(s.floodBase, apart)}></level-line>
       <p class="state">${works ? 'HEADWORKS sets the water' : state}</p>`
   }

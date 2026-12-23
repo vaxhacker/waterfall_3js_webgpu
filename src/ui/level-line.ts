@@ -9,7 +9,7 @@ import styles from './styles/level-line.css'
 export class LevelLine extends LitElement {
   static override styles = styles
   static override properties = {
-    param: {}, label: {}, name: {}, text: {}, settings: { attribute: false }, scale: { type: Number }, idle: {},
+    param: {}, label: {}, name: {}, text: {}, settings: { attribute: false }, scale: { type: Number }, idle: {}, bare: { type: Boolean, reflect: true },
   }
   declare param: Parameter
   /** The setting's own name, for search and screen readers. */
@@ -22,6 +22,8 @@ export class LevelLine extends LitElement {
   declare scale: number
   /** Why the line can't be moved now. */
   declare idle?: string | undefined
+  /** Only the grip and its value, where the picture has no place for a line. */
+  declare bare: boolean
   private grab: { id: number, y: number, value: number } | undefined
 
   private readonly start = (event: PointerEvent) => {
