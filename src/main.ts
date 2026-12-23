@@ -1324,11 +1324,17 @@ export class CascadeLab extends LitElement {
     // clearing an unrelated notice that has arrived in the meantime.
     this.dismissHint(this.guidance)
     this.guidance = ''
-    return this.jumps.run(place, go)
+    this.fromExplorer = this.explorerOpen && !this.panelFront && this.foreground === 'explorer'
+    return this.jumps.run(place, async (current) => {
+      await go(current)
+      // The editor may have arrived since and made the window taller.
+      if (current()) this.clearExplorer(this.renderRoot.querySelector<StudioWindow>('studio-window#' + place))
+    })
   }
-  /** A jump from Explorer keeps Explorer in view. */
+  /** The last jump started in Explorer, which stays in view. */
+  private fromExplorer = false
   private clearExplorer(panel: StudioWindow | null | undefined) {
-    const explorer = this.explorerOpen && !small() ? this.renderRoot.querySelector('#explorer') : undefined
+    const explorer = this.fromExplorer && this.explorerOpen && !small() ? this.renderRoot.querySelector('#explorer') : undefined
     if (explorer && panel !== explorer) panel?.beside(explorer)
   }
   private openInstrument(id: InstrumentId, field?: Field) {
@@ -1345,7 +1351,7 @@ export class CascadeLab extends LitElement {
     await this.updateComplete
     const panel = this.renderRoot.querySelector<StudioWindow>('#' + id)
     await panel?.expand()
-    if (field) this.clearExplorer(panel)
+    this.clearExplorer(panel)
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
       await view.updateComplete
