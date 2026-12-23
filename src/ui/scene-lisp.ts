@@ -52,7 +52,6 @@ const commands: Record<string, string> = {
   scene: '(scene "lamp street")',
   scenes: '(scenes "rain")',
   find: '(find "fog")',
-  undo: '(undo)',
   forget: "(forget 'storm)",
   help: '(help)',
   bye: '(bye)',
@@ -64,8 +63,8 @@ const help: readonly Line[] = [
   { fill: '(find "fog")', text: '(find "fog")', note: 'Look for settings' },
   { fill: '(scenes "rain")', text: '(scenes "rain")', note: 'Look for scenes' },
   { fill: '(scene "lamp street")', text: '(scene "lamp street")', note: 'Load a scene' },
+  { fill: '(scene (car (scenes "rain")))', text: '(scene (car (scenes "rain")))', note: 'Load the first one found' },
   { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: 'Make your own, then run (storm)' },
-  { fill: '(undo)', text: '(undo)', note: 'Take back the last change' },
 ]
 const most = 12
 
@@ -77,9 +76,6 @@ export class SceneLisp {
   private visit: number | undefined
   private patch: Partial<Record<Field, unknown>> = {}
   private glides = new Map<Parameter, Glide>()
-  private readonly history: Partial<Settings>[] = []
-  /** Settings this line only puts back. */
-  private readonly putBack = new Set<string>()
   private leaving = false
   private readonly lisp = new Lisp((name) => {
     if (Object.hasOwn(commands, name)) return (args) => this.command(name, args)
@@ -94,10 +90,6 @@ export class SceneLisp {
   restore(sources: readonly string[]) {
     for (const source of sources) try { this.lisp.run(read(source)) } catch { /* An older name may now be a setting. */ }
   }
-  /** Values from another scene must not come back in this one. */
-  forgetChanges() {
-    this.history.length = 0
-  }
 
   run(text: string, settings: Settings): Answer {
     this.settings = settings
@@ -105,20 +97,13 @@ export class SceneLisp {
     this.visit = undefined
     this.patch = {}
     this.glides = new Map()
-    this.putBack.clear()
     this.leaving = false
-    const history = [...this.history]
     const functions = [...this.lisp.functions]
     try {
       const program = this.bare(read(text))
       const value = this.lisp.run(program)
       const { patch, glides, visit } = this
       const keys = [...Object.keys(patch), ...glides.keys()] as Field[]
-      if (visit !== undefined) this.forgetChanges()
-      else {
-        const changed = keys.filter((key) => !this.putBack.has(key))
-        if (changed.length) this.history.push(Object.fromEntries(changed.map((key) => [key, settings[key]])))
-      }
       const changes = keys.map((key): Line => {
         const glide = glides.get(key as Parameter)
         return { text: reading(key, glide ? glide.to : patch[key]), ...(glide && { note: `in ${glide.seconds} s` }) }
@@ -128,7 +113,6 @@ export class SceneLisp {
       if (!this.lines.length && !this.leaving) this.lines.push({ text: this.answer(program.at(-1), value) })
       return { lines: this.lines, patch: patch as Partial<Settings>, glides, visit, bye: this.leaving }
     } catch (error) {
-      this.history.splice(0, Infinity, ...history)
       this.lisp.functions.clear()
       for (const [name, made] of functions) this.lisp.functions.set(name, made)
       return { lines: this.complaint(error), patch: {}, glides: new Map(), visit: undefined, bye: false }
@@ -189,7 +173,6 @@ export class SceneLisp {
     if (next === undefined) throw wrong()
     this.glides.delete(key as Parameter)
     delete this.patch[key]
-    this.putBack.delete(key)
     if (seconds && isNumber(key)) this.glides.set(key, { to: next as number, seconds })
     else if (seconds) throw Error(`${name} can’t move gradually. Leave out :over.`)
     else this.patch[key] = next
@@ -223,16 +206,6 @@ export class SceneLisp {
         return found.map((scene) => scene.name)
       }
       case 'scene': return this.scene(first === undefined ? undefined : words())
-      case 'undo': {
-        const before = this.visit === undefined ? this.history.pop() : undefined
-        if (!before) throw Error('There is nothing to undo.')
-        for (const [key, value] of Object.entries(before)) {
-          this.glides.delete(key as Parameter)
-          this.patch[key as Field] = value
-          this.putBack.add(key)
-        }
-        return null
-      }
       default: {
         const own = isName(first) || typeof first === 'string' ? (isName(first) ? first.text : first.toLowerCase()) : ''
         if (!this.lisp.functions.delete(own)) throw Error(`You have no function to forget by that name. It looks like ${commands[name]}`)

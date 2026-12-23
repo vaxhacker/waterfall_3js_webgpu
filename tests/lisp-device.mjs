@@ -45,8 +45,6 @@ export async function checkLisp(page) {
       await say('(defun storm () (rain 90) (wind 3))')
       await say('storm')
       const changed = events.length === 1 && events[0].rain === 90 && events[0].wind === 3
-      await say('(undo)')
-      const undone = events.length === 2 && events[1].rain !== 90
       events.length = 0
       await say('(flow 20 :over 0.2)')
       await new Promise((resolve) => setTimeout(resolve, 600))
@@ -80,7 +78,7 @@ export async function checkLisp(page) {
       let still = false
       for (let i = 0; i < 60 && !still; i++) { await new Promise((resolve) => setTimeout(resolve, 100)); still = !last.timer || last.step === 0 }
       still &&= last.shadowRoot.querySelector('pre').textContent === whole
-      return { moved, fits, changed, undone, glided, stopped, recalled, completed, plainTab, escaped, left, kept, still, private: leaked === 0 }
+      return { moved, fits, changed, glided, stopped, recalled, completed, plainTab, escaped, left, kept, still, private: leaked === 0 }
     } finally {
       document.removeEventListener('keydown', count)
       host.remove()
@@ -89,5 +87,5 @@ export async function checkLisp(page) {
     }
   })
   for (const [feature, ok] of Object.entries(result)) assert.ok(ok, `WaterfallLISP · ${feature}`)
-  console.log('WaterfallLISP · commands, undo, moves, completion, recall, saved functions and 320 px width passed')
+  console.log('WaterfallLISP · commands, moves, completion, recall, saved functions and 320 px width passed')
 }

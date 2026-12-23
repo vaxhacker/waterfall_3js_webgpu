@@ -17,7 +17,6 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 | Find a setting | `(find "fog")` |
 | Find a scene | `(scenes "rain")` |
 | Load a scene | `(scene "lamp street")`. If more than one name fits, it lists them |
-| Take back the last change | `(undo)` |
 | See the basics | `(help)` |
 | Close the window | `(bye)` |
 
@@ -32,9 +31,31 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 
 Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one.
 
-A line happens all at once. If any part of it fails, nothing changes, and one `(undo)` takes back everything it did. Loading a scene clears what can be undone.
+A line happens all at once. If any part of it fails, no setting, scene or function changes.
 
-The language has `if`, `let`, `progn`, `dotimes`, `setq`, `lambda`, `defun` and `quote`, with `+ - * / min max < > = equal not random list length car cdr cons nth`. It stops by itself after 100,000 steps. For a surprise:
+## Lists
+
+```lisp
+(car '(a b c))                         ; a
+(cdr '(a b c))                         ; (b c)
+(cons 1 '(2 3))                        ; (1 2 3)
+(cons 1 2)                             ; (1 . 2)
+(mapcar #'1+ '(1 2 3))                 ; (2 3 4)
+(scene (car (scenes "rain")))          ; load the first scene found
+(dolist (p '((flow . 12) (mist . 40))) ; change settings from a list
+  (funcall (car p) (cdr p)))
+```
+
+| For | There is |
+| --- | --- |
+| Lists | `car cdr cons list first rest last nth length append reverse member assoc`, and `cadr`, `cddr`, `caddr` and the others with two or three letters |
+| Functions | `defun lambda funcall apply mapcar reduce remove-if remove-if-not` |
+| Choosing | `if cond when unless and or` |
+| Names and repeats | `let let* setq progn dotimes dolist quote function` |
+| Numbers | `+ - * / 1+ 1- min max abs mod floor round random` |
+| Comparing | `< > <= >= = eq equal not null atom listp consp numberp stringp` |
+
+A line stops by itself after 100,000 steps. For a surprise:
 
 ```lisp
 (let ((found (scenes "rain"))) (scene (nth (random (length found)) found)))

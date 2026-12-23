@@ -33,7 +33,16 @@ test('the language reads, computes and prints', () => {
     ['(if nil 1 2)', '2'], ["(if '() 1 2)", '2'], ['(if (< 1 2 3) "yes")', '"yes"'], ['(let ((a 2) (b 3)) (* a b))', '6'],
     ['(setq n 0) (dotimes (i 5) (setq n (+ n i))) n', '10'], ['((lambda (x) (* x x)) 7)', '49'],
     ['(defun fact (n) (if (< n 2) 1 (* n (fact (- n 1))))) (fact 10)', '3628800'],
-    ["(cons 1 (cdr '(2 3)))", '(1 3)'], ["(nth 1 '(a b))", 'b'], ['(+ 1 (* 2 3', '7'], ['; nothing', 'nil'], ['(equal (list 1 2) (list 1 2))', 't'],
+    ["(cons 1 (cdr '(2 3)))", '(1 3)'], ["(car '(a b))", 'a'], ["(cdr '(a))", 'nil'], ['(car nil)', 'nil'], ['(cons 1 nil)', '(1)'],
+    ['(cons 1 2)', '(1 . 2)'], ['(cons 0 (cons 1 2))', '(0 1 . 2)'], ['(cdr (cons 1 2))', '2'], ["'(1 . (2 3))", '(1 2 3)'], ["(cdr '(a b . c))", '(b . c)'],
+    ["(cadr '(a b c))", 'b'], ["(cddr '(a b c))", '(c)'], ["(caddr '(a b c))", 'c'], ["(caar '((a) b))", 'a'], ["(cdar '((a z) b))", '(z)'],
+    ["(append '(1) nil '(2 3))", '(1 2 3)'], ["(reverse '(1 2 3))", '(3 2 1)'], ["(last '(1 2 3))", '(3)'], ["(member 2 '(1 2 3))", '(2 3)'],
+    ["(cdr (assoc 'b '((a . 1) (b . 2))))", '2'], ["(mapcar #'+ '(1 2 3) '(10 20))", '(11 22)'], ["(mapcar 'car '((a b) (c d)))", '(a c)'],
+    ["(reduce #'max '(3 9 4))", '9'], ["(apply '+ 1 '(2 3))", '6'], ["(funcall (lambda (x) (* x 2)) 4)", '8'], ["(remove-if-not 'numberp '(1 a 2))", '(1 2)'], ["(remove-if 'numberp '(1 a 2))", '(a)'],
+    ["(list (atom 'a) (atom '(a)) (consp nil) (listp nil) (null '()) (eq 'a 'a))", '(t nil nil t t t)'], ['(mod -1 5)', '4'], ['(max 3 9 4)', '9'], ['(min 3 9 2)', '2'],
+    ['(cond ((< 2 1) "a") ((< 1 2) "b") (t "c"))', '"b"'], ['(and 1 2)', '2'], ['(and 1 nil 2)', 'nil'], ['(or nil 3 (nope))', '3'], ['(when nil 1)', 'nil'], ['(unless nil 1 2)', '2'],
+    ['(let* ((a 2) (b (* a 3))) b)', '6'], ["(setq s 0) (dolist (x '(1 2 3)) (setq s (+ s x))) s", '6'],
+    ["(defun len (l) (if l (1+ (len (cdr l))) 0)) (setq l nil) (dotimes (i 150) (setq l (cons i l))) (len l)", '150'], ["(nth 1 '(a b))", 'b'], ['(+ 1 (* 2 3', '7'], ['; nothing', 'nil'], ['(equal (list 1 2) (list 1 2))', 't'],
     ['(let ((n 5)) (setq f (lambda () n))) (let ((n 9)) (f))', '5'],
   ]) assert.equal(value(text), result, text)
 })
@@ -42,6 +51,8 @@ test('mistakes end with an explanation', () => {
     ['(+ 1 "a")', /works on numbers/], ['(/ 1 0)', /divides by zero/], [')', /too many/], ['x', /no value/], ['(nope)', /There is no nope/],
     ['(defun loop () (loop)) (loop)', /too many times/], ['(dotimes (i 1000000) i)', /100,000 steps/], ['(defun if () 1)', /already means/],
     ['(defun f (a) a) (f)', /takes 1 value, not 0/], ['(car 3)', /needs a list/], ['(1 2)', /not a function/],
+    ["(cadr '(1 . 2))", /needs a list/], ["(length '(1 . 2))", /needs a list/], ["'(1 . )", /dot goes before/], ["(funcall 'if 1)", /passed along/], ["(mapcar 'nope '(1))", /There is no nope/],
+    ["(setq l '(1)) (dotimes (i 60) (setq l (append l l)))", /too long/], ["(setq l '(1)) (dotimes (i 60) (setq l (list l l))) l", /too long/], ['(dotimes (i 1000000))', /100,000 steps/],
   ]) assert.throws(() => value(text), message, text)
 })
 test('every setting has a name of its own', () => {
@@ -49,7 +60,7 @@ test('every setting has a name of its own', () => {
   assert.equal(new Set(keys.map(m.lispName)).size, keys.length)
   for (const key of keys) {
     assert.equal(m.fieldNamed(m.lispName(key)), key)
-    assert.ok(!m.words.includes(m.lispName(key)) && !['scene', 'scenes', 'find', 'undo', 'forget', 'help', 'bye'].includes(m.lispName(key)), key)
+    assert.ok(!m.words.includes(m.lispName(key)) && !['scene', 'scenes', 'find', 'forget', 'help', 'bye'].includes(m.lispName(key)), key)
   }
 })
 test('a line changes settings, or nothing at all', () => {
@@ -68,30 +79,26 @@ test('a line changes settings, or nothing at all', () => {
   const { glides, patch } = lisp.run('(flow 18 :over 4)', at)
   assert.deepEqual([[...glides], patch], [[['flow', { to: 18, seconds: 4 }]], {}])
 })
-test('undo takes back one line at a time', () => {
+test('a line that fails keeps functions as they were', () => {
   const lisp = new m.SceneLisp()
-  const at = { ...m.defaults, flow: 8, mist: 15 }
-  lisp.run('(flow 18) (mist 80)', at)
-  lisp.run('(flow 20 :over 2)', { ...at, flow: 18, mist: 80 })
-  assert.deepEqual(lisp.run('(undo)', { ...at, flow: 20, mist: 80 }).patch, { flow: 18 })
-  assert.deepEqual(lisp.run('(undo)', { ...at, flow: 18, mist: 80 }).patch, { flow: 8, mist: 15 })
-  assert.match(first(lisp.run('(undo)', at)), /nothing to undo/)
-})
-test('a line that fails keeps functions and undo as they were', () => {
-  const lisp = new m.SceneLisp()
-  const at = { ...m.defaults, flow: 8, mist: 15 }
-  lisp.run('(defun storm () (rain 90))', at)
+  lisp.run('(defun storm () (rain 90))', m.defaults)
   const { sources } = lisp
-  lisp.run('(flow 18)', at)
-  for (const line of ['(undo) (flow 99)', "(forget 'storm) (flow 99)", '(defun calm () (rain 0)) (flow 99)', '(defun storm () 1) (flow 99)', '(scene "lamp street") (undo)']) {
-    assert.ok(lisp.run(line, { ...at, flow: 18 }).lines[0].wrong, line)
+  for (const line of ["(forget 'storm) (flow 99)", '(defun calm () (rain 0)) (flow 99)', '(defun storm () 1) (flow 99)']) {
+    assert.ok(lisp.run(line, m.defaults).lines[0].wrong, line)
     assert.deepEqual(lisp.sources, sources, line)
   }
-  assert.deepEqual(lisp.run('(undo) (mist 50)', { ...at, flow: 18 }).patch, { flow: 8, mist: 50 })
-  assert.deepEqual(lisp.run('(undo)', { ...at, mist: 50 }).patch, { mist: 15 })
-  lisp.run('(flow 18)', at)
-  const back = lisp.run('(flow 20 :over 3) (undo)', { ...at, flow: 18 })
-  assert.deepEqual([back.patch, back.glides.size], [{ flow: 8 }, 0])
+})
+test('lists hold settings and scenes too', () => {
+  const lisp = new m.SceneLisp()
+  const at = { ...m.defaults, flow: 8 }
+  assert.deepEqual(lisp.run("(mapcar (lambda (p) (funcall (car p) (cdr p))) '((flow . 12) (mist . 40)))", at).patch, { flow: 12, mist: 40 })
+  assert.deepEqual(lisp.run("(flow (cadr '(3 9)))", at).patch, { flow: 9 })
+  const rain = lisp.run('(scene (car (scenes "rain")))', at)
+  assert.notEqual(rain.visit, undefined)
+  lisp.run("(defun both (f) (mapcar #'1+ (cons 1 '(2 . (3)))))", at)
+  const again = new m.SceneLisp()
+  again.restore(lisp.sources)
+  assert.equal(first(again.run('(both 0)', at)), '(2 3 4)')
 })
 test('people can add functions, keep them and forget them', () => {
   const lisp = new m.SceneLisp()
@@ -121,10 +128,7 @@ test('every example in the help works', () => {
   const lisp = new m.SceneLisp()
   const examples = lisp.run('(help)', m.defaults).lines.filter(({ fill }) => fill)
   assert.ok(examples.length > 6)
-  for (const { fill } of examples) {
-    lisp.run('(flow 9)', m.defaults)
-    assert.ok(!lisp.run(fill, m.defaults).lines.some(({ wrong }) => wrong), fill)
-  }
+  for (const { fill } of examples) assert.ok(!lisp.run(fill, m.defaults).lines.some(({ wrong }) => wrong), fill)
   assert.notEqual(lisp.run('(scene "lamp street")', m.defaults).visit, undefined)
 })
 test('the prompt finishes names and says what fits', () => {

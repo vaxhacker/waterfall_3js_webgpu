@@ -69,7 +69,6 @@ class LispListener extends LitElement {
   protected override willUpdate(changes: PropertyValues<this>) {
     if (!changes.has('scene') || changes.get('scene') === undefined) return
     this.stop()
-    this.lisp.forgetChanges()
   }
 
   private async enter() {
