@@ -2451,7 +2451,7 @@ export class CascadeLab extends LitElement {
         .busy=${() =>
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
-          this.recorder.busy || this.replay.busy || this.dialogOpen}
+          this.recorder.busy || this.replay.busy || this.sharing.holding || this.dialogOpen}
       ></release-notice>
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting ? html`
         <studio-window id="timeline" .heading=${appDirectory.timeline.title}

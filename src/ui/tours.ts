@@ -22,7 +22,9 @@ import {
   cue,
   sceneIndex,
   parseTour,
+  readTourEntry,
   sameTour,
+  tourEntry,
   tourShelf,
   addTours,
   saveTour,
@@ -36,6 +38,7 @@ import { fadeChannels, transitionDefaults } from '../sim/transition'
 import { fadeVisibility, minHold, type TransitionShape, transitions, type Transition } from '../sim/slides'
 
 const storageKey = 'cascade.tours.v1'
+const draftKey = 'cascade:tour-draft'
 
 export function cueChooser(player: TourPlayer, jump: (position: number) => void) {
   const { position, held, departing, current, remaining, progress, tour } = player
@@ -197,6 +200,7 @@ export class TourEditor extends LitElement {
         this.activeCue = this.player.position
         this.offset = this.player.elapsedHold
       }
+      if (!this.preview) this.restoreDraft()
     }
     const previous = changes.get('draft') as Tour | undefined
     if (!this.timing || (changes.has('draft') && (previous?.cues !== this.draft.cues || previous.loop !== this.draft.loop)))
@@ -210,6 +214,32 @@ export class TourEditor extends LitElement {
         this.linkedDraft = active && (this.draft === this.source || this.draft === this.linkedDraft)
           && sameTour(this.draft, active) ? this.draft : undefined
       }
+    }
+  }
+  override connectedCallback() {
+    super.connectedCallback()
+    // A closed window keeps its editor, so go on listening.
+    if (!this.preview) window.addEventListener('pagehide', this.keepDraft)
+  }
+  /** An update reloads the page by itself. Leave unsaved work for the next editor. */
+  private readonly keepDraft = () => {
+    try {
+      if (this.draft === this.source || this.draft === this.saved) sessionStorage.removeItem(draftKey)
+      // A name may be blank while it is retyped, and no reader takes that.
+      else sessionStorage.setItem(draftKey, JSON.stringify(tourEntry({ ...this.draft, name: this.draft.name.trim() || 'Unsaved tour' })))
+    } catch {
+      // Private windows and full disks refuse.
+    }
+  }
+  private restoreDraft() {
+    try {
+      const kept = sessionStorage.getItem(draftKey)
+      if (!kept) return
+      this.draft = readTourEntry(JSON.parse(kept))
+      this.activeCue = this.offset = 0
+      this.message = 'Restored your unsaved tour.'
+    } catch {
+      // Start from the first tour.
     }
   }
   override disconnectedCallback() {

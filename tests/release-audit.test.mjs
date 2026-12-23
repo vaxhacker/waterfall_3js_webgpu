@@ -98,10 +98,12 @@ const { outputFiles } = await build({
       export { landscapes } from './src/gpu/cache'
       export { TourEditor } from './src/ui/tours'
       export { SceneStudio } from './src/ui/studio'
+      export { SceneSharing } from './src/ui/scene-sharing'
       export { GlassMonitor } from './src/gpu/glass-monitor'
       export { SkyMonitor } from './src/gpu/sky-monitor'
       export { VideoMonitor } from './src/gpu/video-monitor'
       export const labDocument = document
+      export const labWindow = window
     `,
   },
   bundle: true,
@@ -112,7 +114,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
   banner: {
     js: `
-      const window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 }
+      const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
       const requestAnimationFrame = () => 1
       const matchMedia = () => ({matches: false})
       const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => null})
@@ -128,7 +130,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, TourEditor, SceneStudio, GlassMonitor, SkyMonitor, VideoMonitor, labDocument } = await import(
+const { CascadeLab, landscapes, TourEditor, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, labDocument, labWindow } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -356,6 +358,60 @@ test('release recovery preserves a kept mix and the original scene behind Cancel
   assert.equal(copy.lab.settings.flow, 6.789)
   assert.equal(copy.lab.camera.yaw, 0.525)
   assert.ok(copy.lab.sim.paused)
+})
+
+test('an update waits while there is a way back to your own scene', () => {
+  const { shell, lab } = controller()
+  const sharing = new SceneSharing()
+  sharing.host = shell.sharingHost
+  const { querySelector } = shell.renderRoot
+  shell.renderRoot.querySelector = (selector) => selector === 'scene-sharing' ? sharing : querySelector(selector)
+  const template = shell.render()
+  const busy = template.values[template.strings.findIndex((s) => s.endsWith('.busy='))]
+  lab.settings = { ...m.preset(0), flow: 6.789 }
+  assert.equal(busy(), false)
+  sharing.open({ title: 'Theirs', scene: m.sceneJSON(m.preset(1), new m.CameraRig(), new m.Simulation(), 1) }, false)
+  assert.equal(lab.index, 1)
+  assert.equal(busy(), true, 'a reload would lose the way back')
+  sharing.goBack()
+  assert.equal(lab.settings.flow, 6.789)
+  assert.equal(busy(), false)
+})
+
+test('an unsaved tour is still in the Tour Editor after a reload', (t) => {
+  const kept = new Map()
+  globalThis.sessionStorage = {
+    getItem: (key) => kept.get(key) ?? null,
+    setItem: (key, text) => kept.set(key, text),
+    removeItem: (key) => kept.delete(key),
+  }
+  t.after(() => delete globalThis.sessionStorage)
+  const open = (preview = false) => {
+    const editor = new TourEditor()
+    Object.assign(editor, { preview, renderRoot: {}, scheduleUpdate() {} })
+    editor.connectedCallback()
+    editor.willUpdate(new Map())
+    return editor
+  }
+  const reload = () => {
+    labWindow.dispatchEvent(new Event('pagehide'))
+    return open()
+  }
+  const first = open()
+  first.settings = { ...m.preset(3), flow: 7.654 }
+  first.index = 3
+  first.updateDraft({ name: 'Two hours of work' })
+  first.add(true)
+  // Apps shows a picture of the editor, which is an editor too.
+  assert.notEqual(open(true).draft.name, 'Two hours of work')
+  const second = reload()
+  assert.equal(second.draft.name, 'Two hours of work')
+  assert.equal(second.draft.cues.length, first.draft.cues.length)
+  assert.equal(second.draft.cues.at(-1).settings.flow, 7.654)
+  second.updateDraft({ name: ' ' })
+  const third = reload()
+  assert.equal(third.draft.name, 'Unsaved tour', 'its name was being typed')
+  assert.equal(third.draft.cues.length, first.draft.cues.length)
 })
 
 test('updates never re-arm the retired gallery or first-visit player', () => {
