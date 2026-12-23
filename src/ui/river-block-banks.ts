@@ -23,6 +23,7 @@ export function* paintShore({ c, reseed, rand, choose, line, dot, clip }: Brush,
         dot(p[0] + s * cos, p[1] + s * sin, rand(.25, 1.9) * size,
           choose(['#443a23be', '#8a7544', '#fff1c1d4', '#efe6ab', '#3c4c30', '#a0885a']), rand(.21, 1.26) * size)
       }
+      if (i % 100 === 99.5) yield
     }
     yield
   }
@@ -45,19 +46,19 @@ export class Nursery {
     draw(plants(brush(c, seed)))
     return { picture: picture.transferToImageBitmap(), height }
   }
-  *grow() {
+  *grow(more: number) {
     for (let kind = 0; kind < 8; kind++) {
       const trees: Sprite[] = [], bushes: Sprite[] = []
       this.trees.push(trees)
       this.bushes.push(bushes)
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 6 * more; i++) {
         const seed = 174 + kind * 31 + i * 7
         trees.push(this.sprite(seed, tall, ({ fir, crown }) => kind < 4 ? fir(0, 0, tall, kind) : crown(0, 0, tall, kind - 4)))
         yield
-        if (kind > 3 && i < 3) bushes.push(this.sprite(seed + 3, 24, ({ crown }) => crown(0, 0, 24, kind - 4, true)))
+        if (kind > 3 && i < 3 * more) bushes.push(this.sprite(seed + 3, 24, ({ crown }) => crown(0, 0, 24, kind - 4, true)))
       }
     }
-    for (let i = 0; i < 14; i++) this.tufts.push(this.sprite(900 + i, 14, ({ grass }) => grass(0, 0, 14)))
+    for (let i = 0; i < 14 * more; i++) this.tufts.push(this.sprite(900 + i, 14, ({ grass }) => grass(0, 0, 14)))
   }
   stamp(c: Surface, list: readonly Sprite[] | undefined, pick: number, x: number, y: number, height: number, flip = false) {
     const sprite = list?.[Math.floor(pick * list.length)]
@@ -86,6 +87,7 @@ export function* paintEdge({ c, reseed, rnd, rand }: Brush, { river, right, left
       if (within(ring, p[0] + 5 * Math.cos(out), p[1] + 5 * Math.sin(out))) continue
       if (rnd() < .66) nursery.stamp(c, nursery.tufts, rnd(), p[0] + s * Math.cos(out), p[1] + s * Math.sin(out), rand(2.2, 8) * size)
       if (rnd() < .55) boulder(p[0] + rand(-2, 2), p[1] + rand(-1, 2), (rnd() < .081 ? rand(3.5, 9) : rand(.65, 3.7)) * size, rnd() < .35)
+      if (j % 100 === 99) yield
     }
     yield
   }

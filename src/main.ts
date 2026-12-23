@@ -3,6 +3,7 @@ import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
+import { riverView } from './sim/river-view'
 import { lookFor } from './sim/macro-schemes'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
@@ -1714,7 +1715,17 @@ export class CascadeLab extends LitElement {
     this.lab.invalidate()
   }
   private goUpstream = () => {
-    this.setEdited(applyPatch(this.editable, { path: 'Upstream', roll: 0, inverted: false }))
+    const { camera } = this.lab.camera
+    // The part of the picture that no open window covers, with room for the falls on their right. On a phone they cover all of it.
+    let left = -.92, right = .92
+    if (!small()) for (const panel of this.renderRoot.querySelectorAll(':is(flow-inspector, studio-window):not([folded], [hidden])')) {
+      const box = panel.getBoundingClientRect(), from = 2 * box.left / innerWidth - 1.08, to = 2 * box.right / innerWidth - .96
+      if (from + to < 0) left = Math.max(left, to)
+      else right = Math.min(right, from)
+    }
+    this.setEdited(applyPatch(this.editable, riverView(this.editable, {
+      aspect: camera.aspect, fov: camera.fov, offset: camera.projectionMatrix.elements[8] ?? 0,
+    }, left, right)))
     this.lab.camera.frame(this.editable)
     this.lab.camera.arrival = this.editable.settle
     this.updateLayout()
