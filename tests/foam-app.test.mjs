@@ -64,25 +64,6 @@ test('bubbles grow where they are, however long the raft has drifted', () => {
   for (const value of Object.values(clock.layout().phases)) assert.ok(value >= 0 && value < 2600, `${value}`)
 })
 
-test('the bubble under the hand stays there from the smallest to the largest', () => {
-  const s = { ...m.defaults, flow: 6, foamCell: 17 }, clock = new m.FoamClock(), hand = [330, 12]
-  for (let i = 0; i < 4000; i++) clock.advance(.05, s)
-  const cell = nearest(clock, s, hand), before = place(clock, s, cell)
-  clock.hold(...hand, s)
-  const held = place(clock, s, cell)
-  assert.ok(Math.hypot(held[0] - before[0], held[1] - before[1]) < 1e-6, 'taking hold moves nothing')
-  for (const foamCell of [1.5, 40, 95]) {
-    const [x, y] = place(clock, { ...s, foamCell }, cell)
-    assert.ok(Math.hypot(x - hand[0], y - hand[1]) <= 2 * m.bubbleRadius(foamCell), `${foamCell} mm`)
-  }
-  const big = { ...s, foamCell: 95 }, grown = place(clock, big, cell)
-  clock.advance(.5, big)
-  assert.ok(Math.abs(place(clock, big, cell)[0] - grown[0] - .5 * 26 * s.foamDrift) < 1e-6, 'it drifts on while held')
-  const last = place(clock, big, cell)
-  clock.letGo(big)
-  assert.ok(Math.hypot(place(clock, big, cell)[0] - last[0], place(clock, big, cell)[1] - last[1]) < 1e-6, 'letting go moves nothing')
-})
-
 test('settings rest with the film off only when the pool ignores them', () => {
   const idle = (key) => !!m.foamIdle({ ...m.defaults, foam: 50, foamFilm: 0 }, key)
   for (const key of ['foamBreak', 'foamRenew', 'foamChop', 'foamScatter']) assert.ok(idle(key), key)

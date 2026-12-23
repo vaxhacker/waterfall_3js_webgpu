@@ -22,7 +22,7 @@ async function open(page) {
   await page.locator('#foam-test foam-raft').waitFor()
 }
 
-/** The bubbles on the pool: grips, the bubble under the hand, drawing. */
+/** The bubbles on the pool: grips and drawing. */
 export async function checkFoam(page) {
   const viewport = page.viewportSize(), view = page.locator('#foam-test'), raft = view.locator('foam-raft')
   await page.setViewportSize({ width: 1080, height: 860 })
@@ -76,26 +76,6 @@ export async function checkFoam(page) {
       assert.ok(Math.abs(await base(key) - was) < 1e-6, `${name} back by keyboard`)
       await reset()
     }
-
-    // Any bubble is a handle too. A pointer the browser takes puts it back.
-    const box = await raft.boundingBox(), bubble = [box.x + box.width * .2, box.y + box.height * .66]
-    await page.mouse.click(...bubble)
-    assert.deepEqual(await changed(), [])
-    await drag(bubble, 25, -20)
-    assert.ok(await base('foamCell') > 17)
-    assert.deepEqual(await changed(), ['foamCell'])
-    await reset()
-    await raft.locator('canvas').evaluate(canvas => canvas.addEventListener('pointerdown', e => { window.foamPointer = e.pointerId }, { once: true }))
-    await page.mouse.move(...bubble)
-    await page.mouse.down()
-    await page.mouse.move(bubble[0] + 30, bubble[1], { steps: 3 })
-    assert.ok(await base('foamCell') > 17)
-    await raft.locator('canvas').evaluate(canvas => canvas.dispatchEvent(new PointerEvent('pointercancel', { pointerId: window.foamPointer, bubbles: true })))
-    assert.equal(await base('foamCell'), 17, 'a cancelled drag puts the size back')
-    await page.mouse.move(bubble[0] + 60, bubble[1])
-    await page.mouse.up()
-    assert.equal(await base('foamCell'), 17, 'and lets go')
-    await reset()
 
     // The grip stands at the set value, and a mark shows the live one.
     assert.equal(await raft.locator('.now').count(), 0)
@@ -201,7 +181,7 @@ export async function checkFoam(page) {
     await open(page)
     await raft.locator('drag-handle').first().waitFor()
     assert.equal(await raft.locator('p').count(), 0)
-    console.log(`Foam grips, held bubbles, live marks, drawing, drift (${early.toFixed(2)}% then ${late.toFixed(2)}%) and lost pictures passed`)
+    console.log(`Foam grips, live marks, drawing, drift (${early.toFixed(2)}% then ${late.toFixed(2)}%) and lost pictures passed`)
   } finally {
     await page.evaluate(() => {
       document.querySelector('#foam-test')?.remove()

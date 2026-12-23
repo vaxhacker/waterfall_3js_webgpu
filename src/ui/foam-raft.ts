@@ -6,7 +6,7 @@ import { bubbleRadius, cellAt, driftReach, foamNote, lifeAt, raftHeight, raftLen
 import { FoamClock } from './foam-clock'
 import { foamPrint, watchFoamPrint } from './foam-slice'
 import { displayValue } from './parameter-help'
-import { PressDrag, snap } from './press-drag'
+import { snap } from './press-drag'
 import './reference/drag-handle'
 import focus from './styles/focus.css'
 import styles from './styles/foam-raft.css'
@@ -43,7 +43,7 @@ const grips: Record<Handle, Grip> = {
     at: (reach) => [110 + reach, 303], along: [1, 0], tag: [18, 0],
   },
   foamCell: {
-    name: 'Bubble size', hint: 'Pull the rim to blow the bubble up. You can also grab any bubble in the raft.', to: (cell) => twice * bubbleRadius(cell), from: (r) => cellAt(r / twice),
+    name: 'Bubble size', hint: 'Pull the rim to blow the bubble up.', to: (cell) => twice * bubbleRadius(cell), from: (r) => cellAt(r / twice),
     at: (r) => [bubble[0] - r * slant, bubble[1] + r * slant], along: [-slant, slant], tag: [0, 0],
   },
 }
@@ -73,7 +73,6 @@ export class FoamRaft extends LitElement {
   private drawable = true
   private unwatch: (() => void) | undefined
   private last: number | undefined
-  private readonly drag = new PressDrag()
   // The meter asks after every update and whenever the picture comes into
   // view. That is the one drawing each of them gets.
   private readonly meter = new VisibleMeter(this, 40, () => {
@@ -124,17 +123,6 @@ export class FoamRaft extends LitElement {
     const [, min, max, step] = controls[key], value = snap(grips[key].from(place), min, max, step)
     if (value !== this.settings[key]) emit(this, 'tune', { [key]: value })
   }
-  /** Any bubble in the raft is a handle for their size. */
-  private readonly grab = (event: PointerEvent) => {
-    const start = twice * bubbleRadius(this.settings.foamCell), unit = width / this.clientWidth, { drag } = this
-    const { left, top } = this.getBoundingClientRect(), x = (event.clientX - left) * unit, y = water - (event.clientY - top) * unit
-    drag.start(event, {
-      begin: () => this.clock.hold(x, y, this.shown),
-      end: () => this.clock.letGo(this.shown),
-      move: (across, down) => this.set('foamCell', start + (across - down) * unit * .5),
-      undo: () => this.set('foamCell', start),
-    })
-  }
   private grip(key: Handle) {
     const { to, at, along, name, hint, tag } = grips[key], [, min, max, step] = controls[key]
     const place = to(this.settings[key]), now = to((this.live ?? this.settings)[key]), [x, y] = at(place)
@@ -161,14 +149,13 @@ export class FoamRaft extends LitElement {
     emit(this, 'tune', { [key]: snap(this.settings[key] + way * (event.shiftKey ? step : by), min, max, step) })
   }
   protected override render() {
-    const { settings: s, preview, drag } = this
+    const { settings: s, preview } = this
     if (!s) return
     this.drawable = !!foamPrint()
     if (!this.drawable) return html`<slot></slot>
       <p class="missing" role="status">This browser cannot draw the foam.${preview ? nothing : ' Every slider below still works.'}</p>`
     const r = twice * bubbleRadius(s.foamCell), reach = driftReach(s.foamDrift), note = foamNote(this.live ?? s)
-    return html`<canvas role="img" aria-label=${`A slice through the foam. ${note || 'Fresh bubbles on the left drift right, drain and pop.'}`}
-        @pointerdown=${preview ? nothing : this.grab} @pointermove=${drag.move} @pointerup=${drag.end} @pointercancel=${drag.cancel}></canvas>
+    return html`<canvas role="img" aria-label=${`A slice through the foam. ${note || 'Fresh bubbles on the left drift right, drain and pop.'}`}></canvas>
       <svg viewBox=${`0 0 ${width} ${height}`} aria-hidden="true">
         <g class="bubble"><circle cx=${bubble[0]} cy=${bubble[1]} r=${r}/><path d=${`M${bubble[0] - r * .55} ${bubble[1] - r * .1}q${r * .08}${-r * .42} ${r * .5}${-r * .46}`}/></g>
         <path class="arrow" d=${`M110 303H${110 + reach}`}/></svg><slot></slot>
