@@ -404,18 +404,35 @@ async function checkWayBack(browser, script, names) {
   const base = JSON.parse(await app.evaluate(el => el.lab.json()))
   const shared = (index, settings = {}, more = {}) => JSON.stringify({ ...base, preset: names[index], settings: { ...base.settings, ...settings }, ...more })
 
-  // Own scene, then A, edited, then B: B leads to A as edited, A to one's own.
+  // Own scene, then A and B as they came: one step leads to one's own scene.
+  const bar = page.locator('go-back button')
   await change({ flow: 3.21 })
   const mine = await read()
   await open(shared(4, { flow: 5 }))
-  await change({ flow: 5.55 })
   await open(shared(7, { flow: 6 }))
-  assert.deepEqual([(await read()).scene, await button('Back to mine').count()], [7, 0])
-  await button('Back').click()
-  assert.deepEqual([(await read()).scene, (await read()).flow], [4, 5.55])
+  assert.equal((await read()).scene, 7)
   await button('Back to mine').click()
   assert.deepEqual(await read(), mine)
-  assert.equal(await page.locator('go-back button').count(), 0)
+  assert.equal(await bar.count(), 0)
+  // Working in A makes it one's own and closes the bar. B then leads back to
+  // it. The listener's volume is no such work.
+  await open(shared(4, { flow: 5 }))
+  await change({ audioLevel: 33 })
+  assert.equal(await bar.count(), 2)
+  await change({ flow: 5.55 })
+  await bar.first().waitFor({ state: 'detached' })
+  await open(shared(7, { flow: 6 }))
+  await button('Back to mine').click()
+  assert.deepEqual([(await read()).scene, (await read()).flow], [4, 5.55])
+  // So does going on to another scene, a tour or an A/B mix.
+  for (const leave of ['load', 'playTour', 'openMix']) {
+    await open(shared(4))
+    await app.evaluate((el, name) => ({
+      load: () => el.load(12), playTour: () => el.playTour(window.catalog.tours[1]), openMix: () => { el.lab.ready = true; el.openMix(9); el.lab.ready = false },
+    })[name](), leave)
+    await bar.first().waitFor({ state: 'detached' })
+    await app.evaluate(el => el.resetTrack())
+  }
   // Keeping an opened scene makes it one's own.
   await open(shared(4))
   await button('Keep the opened scene').click()
@@ -507,18 +524,16 @@ export async function checkSteps(browser, script, names, only = []) {
       await edit({ flow: 5.55 })
       await follow(await link(shared(7, { flow: 6 })))
       assert.deepEqual(await flow(), [7, 6])
-      await back('Back')
+      await back('Back to mine')
       assert.deepEqual(await flow(), [4, 5.55])
       await follow('#t=' + await page.evaluate(() => window.catalog.entryCode(window.catalog.tours[0].name)))
-      await back('Back')
-      assert.deepEqual(await flow(), [4, 5.55])
       await back('Back to mine')
-      assert.equal((await flow())[1], 3.21)
+      assert.deepEqual(await flow(), [4, 5.55])
       // A link followed first of all leads back as well. The address then no
       // longer names it: it can be followed again, and a reload skips it.
       await follow(await link(shared(7, { flow: 6 })))
       await back('Back to mine')
-      assert.equal((await flow())[1], 3.21)
+      assert.deepEqual(await flow(), [4, 5.55])
       assert.equal(await page.evaluate(() => location.hash), '')
     },
     /** Reads the gain that carries the master volume to the speakers, all the
@@ -566,8 +581,7 @@ export async function checkSteps(browser, script, names, only = []) {
         if (peak > slider + 0.1 || shown > slider) louder.push(`${name}: played at ${peak.toFixed(1)}, slider shows ${shown}`)
         await app.evaluate(async (el, base) => {
           await el.lab.audio.resume()
-          el.sharing.opened = undefined
-          el.sharing.trail = []
+          el.sharing.settle()
           el.resetTrack()
           el.change({ detail: { audioLevel: 10 } })
           el.setEdited({ ...base })
@@ -634,9 +648,10 @@ export async function checkSteps(browser, script, names, only = []) {
       await listen('Back to a shared scene', async () => {
         await mute()
         await paste(shared(7, loud))
+        await button('Keep the opened scene').click()
         await paste(shared(8, { ...base, ...mapped }))
         await unmute()
-        await back('Back')
+        await back('Back to mine')
       })
       await listen('restore after an update', async () => {
         await paste(tour('Kept'))
@@ -780,21 +795,10 @@ export async function checkSteps(browser, script, names, only = []) {
         for (const [clocks, key] of [[sim, 'signalTime'], [sim, 'time'], [camera, 'clock'], [camera, 'arrival']]) clocks[key] += 1
       })
       await open(shared(7))
-      await back('Back')
-      assert.deepEqual(await flow(), [4, 5.55])
       await back('Back to mine')
-      assert.equal((await flow())[1], 3.21)
+      assert.deepEqual(await flow(), [4, 5.55])
     },
-    async 'a step that cannot be restored'({ app, open, back, edit, flow, page, shared }) {
-      await edit({ flow: 3.21 })
-      await open(shared(4))
-      await app.evaluate(el => {
-        el.lab.camera.yaw = 1e9
-      })
-      await open(shared(7))
-      await back('Back')
-      assert.equal((await flow())[1], 3.21, 'the step before it opens instead')
-      assert.equal(await page.locator('go-back button').count(), 0)
+    async 'a step that cannot be restored'({ app, open, back, flow, page, shared }) {
       // Nothing to go to leaves everything as it is, the button included.
       await app.evaluate(el => {
         el.lab.camera.yaw = 1e9
@@ -827,14 +831,14 @@ export async function checkSteps(browser, script, names, only = []) {
       assert.equal(await original(), 5)
       await edit({ flow: 5.55 })
       await open(shared(7, { flow: 6 }))
-      await back('Back')
+      await back('Back to mine')
       assert.equal(await original(), 5)
       const side = (index, flow) => ({ preset: names[index], patch: { $mix: 1, flow } })
       await open(shared(4, { flow: 5 }, { crossfader: { a: side(4, 5), b: side(5, 7), position: 0, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false } }))
       assert.equal(await original(), 5)
       await app.evaluate(el => el.setEdited({ ...el.editable, flow: 5.5 }))
       await open(shared(7))
-      await back('Back')
+      await back('Back to mine')
       assert.equal(await original(), 5)
       // The side nobody has looked at yet keeps the sender's settings too.
       await app.evaluate(el => {
@@ -862,7 +866,7 @@ export async function checkSteps(browser, script, names, only = []) {
     },
     async 'a long tour'({ app, open, back, page, shared }) {
       const text = JSON.stringify({ name: 'Long', loop: true, format: 2, shots: Array.from({ length: 2000 }, (_, i) => ({ ...stop(3 + i % 2), patch: { $mix: 1, flow: 1 + i / 1000 } })) })
-      await open(text)
+      await app.evaluate((el, text) => el.playTour(window.catalog.parseTour(text)), text)
       await page.evaluate(() => {
         window.longest = 0
         const write = JSON.stringify
@@ -873,7 +877,7 @@ export async function checkSteps(browser, script, names, only = []) {
         }
       })
       await open(shared(7))
-      await back('Back')
+      await back('Back to mine')
       assert.deepEqual(await app.evaluate(el => [el.tour?.tour.cues.length, el.tour?.tour.cues[1999].settings.flow]), [2000, 2.999])
       const longest = await page.evaluate(() => window.longest)
       assert.ok(longest < 1e6, `going back wrote ${longest} characters at once`)

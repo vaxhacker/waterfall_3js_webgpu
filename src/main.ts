@@ -277,6 +277,7 @@ export class CascadeLab extends LitElement {
     this.lab.keys.clear()
     void this.studio.open(mode, mode === 'json' ? this.lab.json() : '', (text) => {
       this.lab.applyScene(text, () => this.resetTrack())
+      this.leaveShared()
       this.inputScene = {}
       this.requestUpdate()
     })
@@ -525,6 +526,7 @@ export class CascadeLab extends LitElement {
   /** Someone else's scene or tour gives way to one's own, which has no volume limit. */
   private leaveShared() {
     this.lab.audio.ceiling = undefined
+    this.sharing.settle()
   }
   private playTour(tour: Tour, presenting = false, shared = false) {
     // Playing or presenting the same tour again leaves nothing.
@@ -663,6 +665,7 @@ export class CascadeLab extends LitElement {
     if (!lab.crossfader || target !== undefined) {
       this.resetTrack()
       this.originalScene = lab.json()
+      this.sharing.settle()
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
@@ -720,6 +723,7 @@ export class CascadeLab extends LitElement {
     }
     const mix = this.lab.crossfader
     if (!mix || !this.mixPicker) return this.load(index)
+    this.sharing.settle()
     mix.choose(this.mixPicker, index)
     this.syncMix(this.mixPicker === mix.side ? 'active' : 'other')
     this.menu(null)
@@ -1629,13 +1633,14 @@ export class CascadeLab extends LitElement {
     else delete routes[key]
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
   }
-  /** The listener moved the master volume. */
-  private tuneVolume(before: Settings, after: Settings) {
+  /** Any edit but the listener's own volume is work on the scene. */
+  private noteEdit(before: Settings, after: Settings) {
     const { audio } = this.lab
-    if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
+    if (before.audioLevel === after.audioLevel) this.sharing.settle()
+    else if (audio.ceiling !== undefined) audio.ceiling = after.audioLevel
   }
   private setEdited(settings: Settings, restart = false) {
-    this.tuneVolume(this.editable, settings)
+    this.noteEdit(this.editable, settings)
     if (restart && !this.lab.crossfader) this.inputScene = {}
     // Camera commands and speed presets copy the controls without retuning
     // them. The completed feedback samples still belong to this scene.
@@ -1663,6 +1668,7 @@ export class CascadeLab extends LitElement {
       const perform = (s: Settings) => performMacros(s, patch, this.lab.sim.signalTime, this.lab.chain)
       const live = perform(base)
       if (live) {
+        this.sharing.settle()
         this.track.editVisible(perform)
         this.lab.settings = live
         this.lab.invalidate()
@@ -1677,7 +1683,7 @@ export class CascadeLab extends LitElement {
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
         this.lab.settings === base &&
         (appearanceOnly(patch) || isolatedAudioEdit(base, patch))) {
-      this.tuneVolume(base, next)
+      this.noteEdit(base, next)
       this.lab.settings = carryFeedback(base, next)
       this.requestUpdate()
       return
