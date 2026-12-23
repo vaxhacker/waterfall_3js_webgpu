@@ -39,7 +39,7 @@ export class StopSeats {
       const { x, y, lean } = at(n)
       let sum = n * .01
       const look = (px: number, py: number, weight: number) => {
-        if (px < room.left || px > room.right || py < 0 || py > room.bottom) sum += 4 * weight
+        if (px < room.left || px > room.right || py < 0 || py > room.bottom) sum += 12 * weight
         if (taken.some(box => px > box.x - 6 && px < box.x + box.width + 6 && py > box.y - 6 && py < box.y + box.height + 6)) sum += 4 * weight
         if (orbs.some(({ x: cx, y: cy, r, h }) => ((px - cx) / r) ** 2 + ((py - cy) / h) ** 2 < 1)) sum += weight
       }
