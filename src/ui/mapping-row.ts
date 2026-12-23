@@ -30,6 +30,8 @@ export class MappingRow extends ParameterRoutes {
   protected override updated(changed: PropertyValues<this>) {
     if (changed.has('open') && (this.open || changed.get('open'))) emit(this, 'amount-open', this.open)
   }
+  /** What stands on the key for the amounts. */
+  protected get amountFace(): unknown { return 'LFO' }
   /** Show the amount of the connected source, or of the first one. */
   private amount() {
     if (this.editing) return this.closeAmount()
@@ -48,7 +50,7 @@ export class MappingRow extends ParameterRoutes {
         ${assignable(this.param) ? html`<div>${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}</div>` : nothing}
         <div>${assignable(this.param) ? html`${this.routeButton(label, 16, undefined, true)}
           <button type="button" class="depth" aria-label=${'Amount and range · ' + label} aria-expanded=${!!this.editing}
-            data-tip="Set how far the connected source moves this value." @click=${this.amount}>LFO</button>` : nothing}
+            data-tip="Set how far the connected source moves this value." @click=${this.amount}>${this.amountFace}</button>` : nothing}
           ${this.pinned === undefined ? nothing : html`<button type="button" class="keep" aria-label=${pin} aria-pressed=${this.pinned}
             data-tip="Keep this control in Favorites across scenes." @click=${() => emit(this, 'pin-setting', this.param)}>${glyph('pin', 1.5)}</button>`}<slot></slot></div>
       </div>

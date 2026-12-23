@@ -75,7 +75,7 @@ export class ChoiceList extends LitElement {
     return html`<div class="choices" role="group" aria-label=${this.label || nothing} @keydown=${this.key}>
         ${this.choices.slice(first, first + this.size).map(choice => {
           const on = choice.id === this.selected
-          return html`<button type="button" class="lit" data-id=${choice.id} ?data-entry=${on} aria-pressed=${on} ?disabled=${choice.disabled}
+          return html`<button type="button" class="lit" part=${on ? 'choice chosen' : 'choice'} data-id=${choice.id} ?data-entry=${on} aria-pressed=${on} ?disabled=${choice.disabled}
             aria-description=${choice.help ?? nothing} data-tip=${choice.help ?? nothing} @click=${() => emit(this, 'choose', choice.id)}>
             ${choice.art ? html`<div class="art" ?data-lamp=${choice.lamp}>${choice.art}</div>` : choice.glyph ? glyph(choice.glyph) : nothing}<span>${choice.label}${choice.note ? html`<small>${choice.note}</small>` : nothing}</span></button>`
         })}

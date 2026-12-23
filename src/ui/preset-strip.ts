@@ -48,10 +48,10 @@ export class PresetStrip extends LitElement {
     emit(this, 'recipe-applied', name)
   }
   protected override render() {
-    return html`<div role="group" aria-label=${this.label}>${this.presets.map(preset => html`<button type="button"
+    return html`<div role="group" aria-label=${this.label}>${this.presets.map(preset => html`<button type="button" part=${!!this.settings && matchesRecipe(this.settings, preset.patch) ? 'print chosen' : 'print'}
       aria-label=${`${preset.name} preset`} aria-pressed=${!!this.settings && matchesRecipe(this.settings, preset.patch)}
-      @click=${() => this.apply(preset)}>${this.paint ? html`<canvas width="156" height="106" aria-hidden="true"></canvas>` : nothing}
-      <span><small>${String(preset.number).padStart(2, '0')}</small>${preset.name}</span></button>`)}</div>`
+      @click=${() => this.apply(preset)}>${this.paint ? html`<canvas part="picture" width="156" height="106" aria-hidden="true"></canvas>` : nothing}
+      <span><small part="number">${String(preset.number).padStart(2, '0')}</small>${preset.name}</span></button>`)}</div>`
   }
 }
 customElements.define('preset-strip', PresetStrip)
