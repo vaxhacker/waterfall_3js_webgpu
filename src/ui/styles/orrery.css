@@ -89,8 +89,11 @@ fact-list { top: calc(266 * var(--u)); --fact-height: 49; }
 .state { top: calc(138 * var(--u)); margin: 0; color: var(--signal); font-size: calc(14 * var(--u)); font-weight: 470; }
 [data-view='clock'] .foot { top: calc(600 * var(--u)); }
 
-/* The amount of a mapping takes the space above its row. */
-[data-amount] .right :is(.reading, .fine, .light, .events, setting-bank, transport-keys, .speed, fact-list, .second) { visibility: hidden; }
+/* The amount of a mapping takes the space above its row, and more of it with
+   a range. The value it moves stays in sight. */
+[data-amount] .right :is(.fine, .light, .events, .second),
+[data-amount='range'] .right :is(.reading:not([data-on]), setting-bank, fact-list) { visibility: hidden; }
+[data-amount='range'] .altitude { top: calc(229 * var(--u)); }
 
 /* Phone: the same dial above one ledge. */
 :host([compact]) {
@@ -126,6 +129,7 @@ fact-list { top: calc(266 * var(--u)); --fact-height: 49; }
       .routes { top: calc(556 * var(--u)); --choice-height: 43; }
   .index { top: calc(556 * var(--u)); --choice-list-columns: 2; --choice-height: 34; }
   setting-bank, [data-page='light'] setting-bank { top: calc(495 * var(--u)); height: calc(205 * var(--u)); --choice-list-columns: 2; }
+  [data-amount] moved-by, [data-amount='range'] .right > :not(.map) { visibility: hidden; }
 }
 :host([compact]) :is(.face[data-page='select'], .face[data-amount]) .preset,
 :host([compact]) .face:is([data-page='mechanics'], [data-page='light'], [data-page='routes'], [data-page='index'], [data-view='clock']) .preset { display: none; }

@@ -12,10 +12,13 @@ import styles from './styles/mapping-row.css'
  * row's own place. Fires `amount-open` so the owner can clear that space.
  * Buttons of a surrounding view go in the slot. */
 export class MappingRow extends ParameterRoutes {
-  static override properties = { heading: {}, pinned: { attribute: false }, wide: { type: Boolean, reflect: true }, open: { type: Boolean, reflect: true } }
+  static override properties = { heading: {}, amountLabel: {}, pinned: { attribute: false }, wide: { type: Boolean, reflect: true }, open: { type: Boolean, reflect: true } }
   static override styles = [...ParameterRoutes.styles, part, styles]
   /** What the row maps, in plain words above it. */
   declare heading?: string | undefined
+  /** A word on the key for the amounts, which then waits for a connected
+   * source. Without one it is a round key that reads LFO. */
+  declare amountLabel?: string | undefined
   /** Whether the setting is pinned. Leave it out where there are no pins. */
   declare pinned?: boolean | undefined
   /** All seven sockets in one line. */
@@ -31,7 +34,7 @@ export class MappingRow extends ParameterRoutes {
     if (changed.has('open') && (this.open || changed.get('open'))) emit(this, 'amount-open', this.open)
   }
   /** What stands on the key for the amounts. */
-  protected get amountFace(): unknown { return 'LFO' }
+  protected get amountFace(): unknown { return this.amountLabel ?? 'LFO' }
   /** Show the amount of the connected source, or of the first one. */
   private amount() {
     if (this.editing) return this.closeAmount()
@@ -49,7 +52,7 @@ export class MappingRow extends ParameterRoutes {
       <div class="sockets channels" role="group" aria-label=${'Modulation · ' + label}>
         ${assignable(this.param) ? html`<div>${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}</div>` : nothing}
         <div>${assignable(this.param) ? html`${this.routeButton(label, 16, undefined, true)}
-          <button type="button" class="depth" aria-label=${'Amount and range · ' + label} aria-expanded=${!!this.editing}
+          <button type="button" class="depth" ?data-word=${!!this.amountLabel} ?disabled=${!!this.amountLabel && !this.mask && !this.editing} aria-label=${'Amount and range · ' + label} aria-expanded=${!!this.editing}
             data-tip="Set how far the connected source moves this value." @click=${this.amount}>${this.amountFace}</button>` : nothing}
           ${this.pinned === undefined ? nothing : html`<button type="button" class="keep" aria-label=${pin} aria-pressed=${this.pinned}
             data-tip="Keep this control in Favorites across scenes." @click=${() => emit(this, 'pin-setting', this.param)}>${glyph('pin', 1.5)}</button>`}<slot></slot></div>

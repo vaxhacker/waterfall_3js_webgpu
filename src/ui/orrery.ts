@@ -429,6 +429,11 @@ export class OrreryStudio extends SettingsPanel {
       return of === 'altitude' ? undefined : id === 'sun' ? 'orrerySeason' : id === 'moon' ? 'orreryMoonMean' : 'orreryPlanetMean'
     return of === 'azimuth' ? bearings[id] : heights[id]
   }
+  /** The amount on show has a range as well, which takes more room. */
+  private get ranged() {
+    const { used } = this, key = isReading(used) ? this.param(used) : used
+    return !!key && Object.hasOwn(this.settings.routeRanges, key)
+  }
   private event(s: Settings, kind: SkyEventKind, day: number) {
     const kept = this.found.get(kind)
     const inside = kept && (kept.previous?.day ?? -Infinity) < day && day < (kept.next?.day ?? Infinity)
@@ -605,7 +610,7 @@ export class OrreryStudio extends SettingsPanel {
       if (!key || !(key in controls)) return html`<div class="foot"><b>${heading}</b><p>${used === 'altitude' ? 'Typing a height tilts its orbit through that point.'
         : used === 'time' ? 'Winding the clock engages the orbits.' : entry?.note}</p></div>`
       const param = key as Parameter, s = this.settings
-      return html`<mapping-row class="map" .param=${param} .label=${isReading(used) ? `${readings[used][0]}` : entry?.label ?? 'Clock rate'} .heading=${heading} .wide=${this.compact} .sources=${s}
+      return html`<mapping-row class="map" .param=${param} .label=${heading} .heading=${`${heading} · LFO`} amountLabel="Amount" .wide=${this.compact} .sources=${s}
         .mask=${s.routes[param] ?? 0} .amounts=${s.routeAmounts?.[param]} .ranges=${s.routeRanges?.[param]} .pinned=${this.pins?.includes(param)}
         @amount-open=${(e: CustomEvent<boolean>) => { this.amount = e.detail }}>${this.marks?.draw(param, heading) ?? nothing}</mapping-row>`
     }
@@ -676,7 +681,7 @@ export class OrreryStudio extends SettingsPanel {
 
   protected override render() {
     const { page, view, used } = this
-    return html`<div class="face" data-page=${page} data-view=${view} ?data-used=${!!used} ?data-amount=${this.amount && !!used}
+    return html`<div class="face" data-page=${page} data-view=${view} ?data-used=${!!used} data-amount=${this.amount && used ? this.ranged ? 'range' : 'share' : nothing}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
       <orrery-dial .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}
