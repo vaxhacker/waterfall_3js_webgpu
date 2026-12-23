@@ -3,7 +3,7 @@ import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { entryBays } from '../sim/hall-programs'
 import { liminal } from '../sim/liminal'
-import { controls, type Settings } from '../sim/settings'
+import { controls, draftFrame, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { HallView, drawPlan, travel } from './hall-view'
@@ -82,7 +82,7 @@ export class HallScreen extends LitElement {
   }
   private get preview() {
     const s = this.result
-    return this.off ? { ...s, hallBays: s.hallBays || entryBays, hallBypass: false } : s
+    return this.off ? Object.assign(draftFrame(s), { hallBays: s.hallBays || entryBays, hallBypass: false }) : s
   }
   override connectedCallback() {
     super.connectedCallback()
