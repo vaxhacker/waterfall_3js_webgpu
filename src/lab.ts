@@ -220,6 +220,9 @@ export class Lab {
   ready = false
   onStats = () => {}
   onLoading = (_step: number, _label: string) => {}
+  /** The last picture stays while the next scene gets ready, long enough to
+   * look like a missed click. Called again when it ends. */
+  onWait = (_waiting: boolean) => {}
   beforeRender = (_elapsed: number) => {}
   isTour = () => false
   needsLiveReadout = () => false
@@ -762,6 +765,7 @@ export class Lab {
     // Keep the first useful error and prevent a late ready event hiding it.
     if (this.failed || this.disposed) return
     this.failed = true
+    this.reportWait(false)
     this.opening?.mark()
     this.exposure?.abort(new Error(reason))
     this.capture?.cancel(reason)
@@ -952,6 +956,15 @@ export class Lab {
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   private lastPrefetch = -1
+  private waitedFrom = 0
+  private waitShown = false
+  private reportWait(waiting: boolean, now = 0) {
+    this.waitedFrom = waiting ? this.waitedFrom || now : 0
+    const shown = waiting && now - this.waitedFrom > 150
+    if (shown === this.waitShown) return
+    this.waitShown = shown
+    this.onWait(shown)
+  }
   private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
     const submitted = this.pacer.submit(now)
     void device.queue.onSubmittedWorkDone().then(() => {
@@ -976,12 +989,15 @@ export class Lab {
       // Leave the last canvas frame in the compositor behind the menu.
       this.before = this.report = now
       this.frames = 0
+      this.reportWait(false)
       if (this.stats.enabled) this.stats.suspend()
       return
     }
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
-    if (this.waitingForScene?.()) {
+    const waiting = !!this.waitingForScene?.()
+    this.reportWait(waiting, now)
+    if (waiting) {
       this.fit?.suspend()
       this.before = now
       return

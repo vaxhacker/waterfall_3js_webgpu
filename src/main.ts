@@ -1,4 +1,5 @@
 import { toolPointer } from './ui/tool-pointer'
+import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
@@ -190,6 +191,8 @@ export class CascadeLab extends LitElement {
       live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
     }
   })
+  /** The last picture is standing still until the next scene is ready. */
+  private waiting = false
   private get index() {
     return this.lab.index
   }
@@ -1148,6 +1151,10 @@ export class CascadeLab extends LitElement {
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
       this.achievements.follow(this.lab.live)
       this.achievements.warm(this.lab.sim.hearth)
+      this.requestUpdate()
+    }
+    this.lab.onWait = (waiting) => {
+      this.waiting = waiting
       this.requestUpdate()
     }
     this.lab.onLoading = (step, label) => {
@@ -2376,6 +2383,7 @@ export class CascadeLab extends LitElement {
     }
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
     updateWindowStyle(this.style, live, this.renderRoot)
+    this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel

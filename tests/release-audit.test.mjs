@@ -1217,6 +1217,34 @@ test('the last picture and every clock hold while a scene compiles, even if that
   }
 })
 
+test('a scene that keeps the last picture for a while says so until it is over', async (t) => {
+  globalThis.cancelAnimationFrame = () => {}
+  t.after(() => { delete globalThis.cancelAnimationFrame })
+  for (const ending of ['ready', 'menu', 'lost device']) {
+    const { lab, shell } = controller()
+    const told = []
+    lab.onWait = (waiting) => told.push(waiting)
+    lab.onError = () => {}
+    let ready
+    lab.stage.renderer.prefetch = () => new Promise((resolve) => { ready = resolve })
+    lab.animate(20)
+    shell.load(4)
+    for (const now of [40, 60, 180]) lab.animate(now)
+    assert.deepEqual(told, [], 'a short wait passes without a word')
+    for (const now of [200, 220, 2000]) lab.animate(now)
+    assert.deepEqual(told, [true])
+    if (ending === 'lost device') lab.fail('The graphics device was lost.')
+    else if (ending === 'menu') lab.obscured = () => true
+    else {
+      ready()
+      await new Promise(setImmediate)
+    }
+    lab.animate(2020)
+    lab.animate(2040)
+    assert.deepEqual(told, [true, false], ending)
+  }
+})
+
 test('Auto fit keeps the full picture on a slow screen while the GPU is idle', async () => {
   for (const [hz, gpuMs] of [[24, 4], [30, 4], [50, 4], [30, 30]]) {
     const { lab } = controller()

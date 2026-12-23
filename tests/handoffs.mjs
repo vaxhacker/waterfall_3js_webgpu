@@ -45,6 +45,34 @@ async function checkSpace(app, page) {
   await settle(app)
 }
 
+/** While the last picture waits for the next scene, the hourglass shows over
+ * the water and over the button just pressed. It follows the interface. */
+async function checkHourglass(app) {
+  const pointers = (waiting, theme) => app.evaluate(async (el, [waiting, theme]) => {
+    const before = el.lab.settings
+    if (theme) el.lab.settings = { ...before, theme }
+    try {
+      el.waiting = waiting
+      el.requestUpdate()
+      await el.updateComplete
+      const button = el.shadowRoot.querySelector('button[aria-label="Next preset"]')
+      return [button, el.shadowRoot.querySelector('canvas')].map((at) => getComputedStyle(at).cursor)
+    } finally {
+      el.lab.settings = before
+    }
+  }, [waiting, theme])
+  const rest = await pointers(false)
+  assert.equal(rest[0], 'pointer')
+  const glass = await pointers(true)
+  const desktop = await pointers(true, 'Windows 95')
+  for (const [button, water] of [glass, desktop]) {
+    assert.match(button, /^url\("data:image\/svg.*, wait$/)
+    assert.equal(water, button)
+  }
+  assert.notEqual(desktop[0], glass[0], 'each interface has its own hourglass')
+  assert.deepEqual(await pointers(false), rest)
+}
+
 /** The Probe takes the canvas away from a pour in progress. */
 async function checkProbeStopsPour(app, page) {
   const pour = () => app.evaluate(el => ({ at: !!el.lab.sim.pourAt, fingers: el.lab.pointers.size }))
@@ -187,11 +215,12 @@ export async function checkHandoffs(app, page) {
   })
   try {
     await checkHeldKeys(app, page)
+    await checkHourglass(app)
     await checkSpace(app, page)
     await checkProbeStopsPour(app, page)
     await checkInterruptedTyping(app, page)
   } finally {
     await app.evaluate(el => window.removeEventListener('keydown', el.key))
   }
-  console.log('Covered windows, settings beside HEADWORKS, held keys and the Probe handoff passed')
+  console.log('Covered windows, settings beside HEADWORKS, held keys, the hourglass and the Probe handoff passed')
 }
