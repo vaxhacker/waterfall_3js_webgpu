@@ -292,6 +292,29 @@ test('the watch rewards what a hand did, and not what a recipe or the scene brou
   }
 })
 
+test('the check every second copies no settings, and a recipe still counts as the starting point', () => {
+  studio(({ watch, at, edit, got, done }) => {
+    let copies = 0
+    // Copying an object asks for its keys. Nothing may write to the loaded scene.
+    at.loaded = new Proxy(Object.freeze({ ...m.defaults }), {
+      ownKeys(target) {
+        copies++
+        return Reflect.ownKeys(target)
+      },
+    })
+    at.now = at.loaded
+    for (let i = 0; i < 5; i++) watch.measure()
+    at.now = { ...m.defaults, flow: m.defaults.flow + 1 }
+    for (let i = 0; i < 5; i++) watch.measure()
+    assert.equal(copies, 0, 'copies of the scene in ten checks')
+    at.now = m.defaults
+    edit(Object.fromEntries(numbers.slice(0, 200).map((key) => [key, m.defaults[key] + 1])))
+    assert.equal(done('changes-50'), 1, 'a recipe adds nothing to the one change by hand')
+    for (const key of numbers.slice(200, 260)) edit({ [key]: m.defaults[key] + 1 })
+    assert.ok(got('changes-50'))
+  })
+})
+
 test('Start over releases both slider extremes in the same window', () => {
   studio(({ edit, progress, got }) => {
     for (let n = 0; n < 3; n++) {
