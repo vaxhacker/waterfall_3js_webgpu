@@ -189,16 +189,19 @@ test('the app hears which boulders are wet', () => {
 })
 
 test('a change of flow sends the placed rocks to the shader too', () => {
-  const s = withRocks({ 0: rock(), 6: rock('Tooth') }), { terrain } = placed(s), contact = new r.RockContact()
-  const copy = new Float32Array(contact.data.length)
+  const s = withRocks({ 0: rock(), 6: rock('Tooth') }), { terrain } = placed(s)
   globalThis.GPUBufferUsage ??= { STORAGE: 128, COPY_DST: 8 }
-  const gpu = new r.RockSpray({
-    createBuffer: () => ({ destroy() {} }),
-    queue: { writeBuffer: (_, start, data, offset = 0, count = data.length - offset) => copy.set(data.subarray(offset, offset + count), start / 4) },
-  })
-  for (const next of [s, { ...s, lip: s.lip - .05 }, { ...s, rockSpray: .5 }]) {
-    contact.update(next, terrain, falling)
-    gpu.update(next, terrain, falling)
-    assert.deepEqual(copy, contact.data)
+  // Some worlds have no ledges of their own, and so no face.
+  for (const world of [terrain, { rocks: terrain.rocks }]) {
+    const contact = new r.RockContact(), copy = new Float32Array(contact.data.length)
+    const gpu = new r.RockSpray({
+      createBuffer: () => ({ destroy() {} }),
+      queue: { writeBuffer: (_, start, data, offset = 0, count = data.length - offset) => copy.set(data.subarray(offset, offset + count), start / 4) },
+    })
+    for (const next of [s, { ...s, lip: s.lip - .05 }, { ...s, rockSpray: .5 }]) {
+      contact.update(next, world, falling)
+      assert.ok(gpu.update(next, world, falling))
+      assert.deepEqual(copy, contact.data)
+    }
   }
 })

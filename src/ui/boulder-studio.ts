@@ -126,6 +126,10 @@ export class BoulderStudio extends SettingsPanel {
     this.stale = 2
     if (rocks !== this.settings.rocks) this.tune(patch)
   }
+  private readonly told = ({ detail }: CustomEvent<BoulderStatus>) => {
+    this.status = detail
+    if (!detail.holding) this.sprayed = false
+  }
   private readonly add = (event: CustomEvent<BoulderShape>) => {
     if (this.falls?.add(event.detail) !== false) return
     this.full = true
@@ -220,7 +224,7 @@ export class BoulderStudio extends SettingsPanel {
       style="height:${layout.h}px;--right:${layout.right}px;--lower:${layout.lower}px;--cliffs-top:${layout.side ? 6 : layout.cliffs.floor + 6}px">
       <boulder-falls .layout=${layout} .rocks=${problem ? '' : s.rocks} .cliffs=${this.cliffLook} .back=${cliffs} .closed=${!!problem}
         .running=${!!this.running} .preview=${!!this.preview} @rocks-change=${this.change} @shape-tap=${this.add}
-        @boulder-status=${(e: CustomEvent<BoulderStatus>) => { this.status = e.detail }} @cliffs-leave=${() => this.turn('boulders')}
+        @boulder-status=${this.told} @cliffs-leave=${() => this.turn('boulders')}
         @stones-drawn=${(e: CustomEvent<ReadonlyMap<RockMaterial, HTMLCanvasElement>>) => { this.pictures = e.detail }}></boulder-falls>
       ${cliffs ? html`<cliff-sliders .settings=${s} .touched=${this.touched} @cliff-touch=${(e: CustomEvent<CliffKey>) => { this.touched = e.detail }}></cliff-sliders>`
         : problem ? html`<p class="why">${problem}${s.rocks ? ' Your boulders are kept, but not shown.' : ''}</p>`

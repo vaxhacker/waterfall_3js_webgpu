@@ -195,6 +195,40 @@ async function hands(t) {
   await wait(300)
   assert.deepEqual(await shapes(), ['Wedge', '·', '·', '·', '·', '·', '·', '·'])
   assert.deepEqual(await page.evaluate(() => window.sent), [])
+  // The same when the scene loses its falls, or the page is turned, with a boulder in the hand.
+  for (const end of ['river', 'page']) {
+    await page.evaluate((s) => window.start(s), text)
+    await wait(300)
+    const from = await place(1), to = await place(4)
+    await down(from)
+    await move(from, to)
+    const held = await page.evaluate(() => window.studio.settings.rocks)
+    assert.notEqual(held, text)
+    await page.evaluate((end) => {
+      if (end === 'river') window.studio.settings = { ...window.studio.settings, riverEnabled: true }
+      else window.studio.turn('cliffs')
+    }, end)
+    await wait(200)
+    assert.equal(await page.evaluate(() => window.falls().bench.holding), false, end)
+    await move(to, from)
+    await up()
+    await wait(200)
+    assert.equal(await page.evaluate(() => window.studio.settings.rocks), end === 'river' ? held : text, end)
+    await page.evaluate(() => window.studio.turn('boulders'))
+  }
+
+  // Rock spray, turned on by a drag that another scene ended, is not turned off there.
+  await page.evaluate(() => window.start('', { rockSpray: 0 }))
+  await wait(200)
+  const grip = await shelf(0), seat = await place(0)
+  await down(grip)
+  await move(grip, seat)
+  await page.evaluate(() => window.start('2EA', { rockSpray: .5 }))
+  await wait(200)
+  await up()
+  await tap(await place(0))
+  await act('back')
+  assert.deepEqual(await page.evaluate(() => [window.studio.settings.rocks, window.studio.settings.rockSpray]), ['', .5])
   await page.evaluate((s) => window.start(s), text)
   await wait(300)
   return text

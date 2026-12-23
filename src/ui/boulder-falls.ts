@@ -140,6 +140,12 @@ export class BoulderFalls extends LitElement {
         bench.load(this.rocks)
       }
     }
+    // The boulders are out of reach, so nothing may stay in the hand.
+    if (this.press && this.closed) {
+      this.drop(false)
+      this.sent.clear()
+      bench.load(this.rocks)
+    } else if (this.press && this.back) this.drop(true)
     if (['layout', 'rocks', 'cliffs', 'back', 'closed'].some(key => changed.has(key as keyof BoulderFalls))) this.awake = Math.max(this.awake, .6)
   }
   private say() {

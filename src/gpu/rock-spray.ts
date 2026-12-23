@@ -9,7 +9,8 @@ export class RockSpray {
   readonly buffer: GPUBuffer
   private readonly contact = new RockContact()
   private uploaded = 0
-  private uploadedFace: Terrain['face']
+  /** Null until the first upload. A world without ledges has no face at all. */
+  private uploadedFace: Terrain['face'] | null = null
   private strength = 0
   constructor(private readonly device: GPUDevice) {
     this.buffer = device.createBuffer({
