@@ -210,7 +210,7 @@ export class PoppyMonitor {
     const tall = .355, metre = down / tall, count = Math.max(3, Math.round(room / down / .8))
     if (!this.row || key !== this.rowKey) {
       this.row ??= new PoppyBed(device, layout)
-      const look = { ...s, poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0 }
+      const look = { ...s, poppies: 100, poppySide: 0, poppyShare: 0, poppyStage: 50, poppyAges: 100, poppyHeight: 1, poppySize: 1, poppySway: 0, poppyNod: 0 }
       const roots = Array.from({ length: count }, (_, i) => ({
         x: ((i + .5) / count - .5) * room / metre, y: 0, z: 0, lean: [0, 0] as const, yaw: Math.PI / 2 + (i % 2 ? .35 : -.35), seed: (i * .37 + .11) % 1,
         ahead: ((i + .5) / count * 100 - 50) / 85, size: .5, kind: 1, height: .5, cut: 0, wax: .5,
@@ -272,4 +272,4 @@ export class PoppyMonitor {
 }
 
 const rowKey = (s: Settings) => [s.poppyKind, s.poppyCrumple, s.poppyFringe, s.poppyGlow, s.poppySatin, s.poppyWax, s.poppyDew,
-  s.poppyCuts, s.poppyBeads, s.poppyNod].join()
+  s.poppyCuts, s.poppyBeads].join()
