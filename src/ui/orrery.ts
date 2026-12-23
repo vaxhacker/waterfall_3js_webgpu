@@ -145,6 +145,7 @@ export class OrreryStudio extends SettingsPanel {
   private readonly sizes: Partial<Record<Parameter, number>> = {}
   private readonly found = new Map<SkyEventKind, Found>()
   private basis: readonly unknown[] = []
+  private readonly sought: { at: number, settings?: Settings } = { at: 0 }
   private status = ''
   private readonly fit = new ResizeObserver(entries => {
     const width = entries.at(-1)?.contentRect.width
@@ -409,8 +410,15 @@ export class OrreryStudio extends SettingsPanel {
     const s = this.engaged(this.shown, this.seconds), { orbit, bodies } = skyAt(s, this.seconds)
     if (!orbit) return []
     const basis = causes.map(key => s[key])
-    if (basis.some((value, i) => !same(value, this.basis[i]))) this.found.clear()
-    this.basis = basis
+    // A drift or an oscillator can change these all the time. A search costs
+    // too much to follow each step, so it waits two seconds for the next one.
+    const edited = this.sought.settings !== this.settings, now = performance.now()
+    if ((edited || now - this.sought.at > 2000) && basis.some((value, i) => !same(value, this.basis[i]))) {
+      this.found.clear()
+      this.basis = basis
+      this.sought.at = now
+    }
+    this.sought.settings = this.settings
     const { day } = orbit, moonless = !s.orreryMoonRadius
     const fact = (kind: SkyEventKind, name: string): Fact => {
       const off = kind === 'meeting' ? !s.orreryPlanetRadius : moonless
