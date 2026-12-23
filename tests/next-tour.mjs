@@ -123,6 +123,26 @@ export async function checkNextTour(browser, script) {
     await pass()
     await says(name)
     await says('Next: Surprise')
+
+    // A tour of macros leaves them still when it stops, also halfway through
+    // the fade into its first scene. Reduced motion fades into every tour.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    const routed = await app.evaluate((shell) => {
+      const { lab, track } = shell
+      const moving = () => Object.keys(lab.settings.routes).filter((key) => /^macro\d+$/.test(key))
+      shell.canvas = document.createElement('canvas')
+      lab.ready = true
+      shell.toggleMacroTour()
+      for (let i = 0; i < 200 && !track.arriving; i++) {
+        shell.waitingForMorph = undefined
+        shell.advanceTour(0.05)
+      }
+      const before = moving()
+      shell.stopTour()
+      lab.ready = false
+      return [before, moving()]
+    })
+    assert.deepEqual(routed, [['macro1', 'macro2'], []])
     assert.deepEqual(errors, [])
     console.log('Next tour: names, focus, ink in six looks, room at 13 sizes, editor and presenting view passed')
   } finally {

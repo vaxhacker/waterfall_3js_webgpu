@@ -930,7 +930,8 @@ export class CascadeLab extends LitElement {
       this.mixCollapsed = false
     }
     if (this.tour) {
-      if (this.tour.staged?.openMacros) {
+      // Past the middle of a fade the next scene is already on screen.
+      if ((this.track.arriving ? this.tour.tour : this.tour.staged)?.openMacros) {
         this.lab.settings = settleTourMacros(this.lab.settings, this.lab.sim.signalTime, this.lab.chain)
         this.lab.invalidate()
       }
