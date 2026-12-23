@@ -2,11 +2,11 @@
 
 Open **Apps → DRYFT** to place fog and mist and to mix ash, embers, pollen, fireflies and glitter. It holds every setting that used to sit in **World → Particles & fog**. Saved scenes, links, macros and LFO routes keep working, because the settings are the same ones. Opening the app changes nothing.
 
-![DRYFT with the running scene behind its glass, handles on the fog, mist and embers, and eight glass tubes below](studio/dryft.webp)
+![DRYFT with particles drifting in its glass chamber, handles on the fog, mist and embers, and eight glass tubes below](studio/dryft.webp)
 
 ## The picture
 
-The glass shows the scene as it runs. Handles stand where the fog bank, the landing and the campfire are, and they follow the camera.
+The glass is a chamber with the particles alone in it, not a view of the scene. They follow the settings and the clock of the scene. Handles stand where the fog bank, the landing and the campfire are. The chamber is always seen from the front, wherever the camera is.
 
 | Drag | What changes |
 | --- | --- |
@@ -18,7 +18,7 @@ The glass shows the scene as it runs. Handles stand where the fog bank, the land
 
 A drag moves a value from where it was, so a press alone changes nothing. Hold **Shift** to drag finely. Arrow keys move the handle that has the focus. **Escape** during a drag puts the old value back.
 
-When something is out of the picture, its handle waits at the edge. When it is behind the camera, there is no handle. The eye hides all of them.
+When something is out of the picture, its handle waits at the edge. The eye hides all of them.
 
 The wind arrow shows the wind the particles feel, which is the wind of the scene times **Particle wind**. In still air it stays at zero. The wind itself belongs to **Local Forecast**.
 
@@ -46,7 +46,7 @@ Press a tube, a name or a handle to open that layer beside the tubes. The pictur
 
 On a phone the console stands under the picture and everything else is the same.
 
-<img src="reviews/dryft/phone.webp" width="300" alt="DRYFT on a phone, with the scene above eight tubes in two rows">
+<img src="reviews/dryft/phone.webp" width="300" alt="DRYFT on a phone, with the chamber above eight tubes in two rows">
 
 ## Try it
 
@@ -56,7 +56,7 @@ On a phone the console stands under the picture and everything else is the same.
 
 ## Drawing cost
 
-The picture is a copy of a frame the scene has already drawn, at most 24 times a second. It stops when the window is folded, covered or closed. Counts are read four times a second, and a tube draws again only when its number changes.
+The particles in the chamber are drawn at most 30 times a second. Above 200 in a layer, fewer are drawn than the tube counts. Drawing stops when the window is folded, covered or closed. Counts are read four times a second, and a tube draws again only when its number changes.
 
 ## Tests
 
