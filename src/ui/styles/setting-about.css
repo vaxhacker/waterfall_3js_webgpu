@@ -5,6 +5,17 @@
   gap: 8px;
   min-width: 0;
 }
+setting-marks {
+  --jump-mark: none;
+}
+setting-jump {
+  justify-self: start;
+}
+.place {
+  color: var(--ui-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 header {
   display: flex;
   align-items: center;

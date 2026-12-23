@@ -1,0 +1,89 @@
+/* Two pieces let into the panel. Their keys share one outline and are parted
+   by seams, and the display between them is a window cut through to black. */
+:host {
+  --bar: 28px;
+  --cut: var(--panel-cut, color-mix(in srgb, currentColor 30%, transparent));
+  --round: min(var(--ui-radius), 7px);
+  display: flex;
+  gap: 7px;
+  min-width: 0;
+}
+.unit {
+  display: flex;
+  gap: 1px;
+  min-width: 0;
+  height: var(--bar);
+  border-radius: var(--round);
+  background: var(--cut);
+  box-shadow: 0 0 0 1px var(--cut), 0 1px 0 1px var(--panel-lip, transparent);
+}
+.wide { flex: 1; }
+.key, action-menu::part(key) {
+  min-width: 34px;
+  min-height: 0;
+  height: var(--bar);
+  color: var(--panel-key-ink, inherit);
+  background: var(--panel-key, var(--desk-button-surface, hsl(var(--tint, 190 24%) 20%)));
+  box-shadow: inset 0 1px 0 #ffffff26;
+  border-radius: 0;
+  font-size: var(--ui-detail);
+  font-weight: 600;
+}
+.key:enabled:hover, action-menu::part(key):hover {
+  color: var(--panel-key-ink, inherit);
+  background: var(--panel-key, var(--desk-button-surface, hsl(var(--tint, 190 24%) 26%)));
+  filter: brightness(1.13);
+}
+.key:enabled:active, action-menu::part(key):active { filter: brightness(.86); }
+.key:disabled { color: color-mix(in srgb, var(--panel-key-ink, currentColor) 50%, transparent); }
+.key[type='submit'] { padding-inline: 13px; }
+.unit > :first-child { border-radius: var(--round) 0 0 var(--round); }
+.unit > :last-child, .unit > action-menu:last-child::part(key) { border-radius: 0 var(--round) var(--round) 0; }
+.unit > :only-child, .unit > action-menu:only-child::part(key) { border-radius: var(--round); }
+
+.display { position: relative; flex: 1; display: flex; min-width: 0; }
+face-picker { flex: 1; --option-size: 33px; --option-pad: 3px; --option-weight: 500; --option-lit: var(--panel-lamp, var(--aqua)); }
+/* What opens is dark on every panel, whatever the scrollbar of the window is. */
+face-picker, action-menu { scrollbar-color: color-mix(in srgb, var(--desk-field-ink, #d1f6f3) 45%, #0000) #0000; }
+form { margin: 0; }
+input, .name, face-picker::part(trigger) {
+  min-height: 0;
+  height: var(--bar);
+  padding: 0 10px 0 11px;
+  border: 0;
+  border-radius: inherit;
+  color: var(--desk-field-ink, #d1f6f3);
+  background: var(--desk-field-bg, #101e25);
+  box-shadow: inset 0 1px 3px #000c, inset 0 0 0 1px #0006;
+  font: 600 13px/var(--bar) var(--field-type, inherit);
+}
+input { flex: 1; min-width: 0; border-radius: var(--round) 0 0 var(--round); }
+input:focus-visible { outline: 2px solid var(--panel-lamp, var(--aqua)); outline-offset: -2px; }
+input::placeholder { color: inherit; opacity: .62; font-weight: 400; }
+.name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A message covers the name for a moment. The list underneath still opens. */
+.notice:not(:empty) {
+  position: absolute;
+  inset: 1px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  color: var(--desk-field-ink, #d1f6f3);
+  background: var(--desk-field-bg, #101e25);
+  font-size: var(--ui-detail);
+  line-height: 1.2;
+  pointer-events: none;
+}
+.key:focus-visible, face-picker::part(trigger):focus-visible, action-menu::part(key):focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -4px;
+}
+@media (pointer: coarse), (max-width: 600px) {
+  :host { --bar: 44px; }
+  face-picker { --option-size: 46px; }
+  .key, action-menu::part(key) { min-width: 44px; }
+}
+@media (forced-colors: active) {
+  .unit { background: none; box-shadow: none; }
+  .key, action-menu::part(key), input, .name, face-picker::part(trigger) { border: 1px solid ButtonText; }
+}

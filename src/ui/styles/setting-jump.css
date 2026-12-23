@@ -1,0 +1,78 @@
+:host {
+  display: inline-flex;
+  min-width: 0;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--aqua, currentColor);
+  font: inherit;
+  cursor: pointer;
+}
+svg {
+  flex: none;
+}
+:host([look='button']) button {
+  gap: 7px;
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--aqua, currentColor) 55%, transparent);
+  border-radius: min(9px, var(--ui-radius, 9px));
+  background: color-mix(in srgb, var(--aqua, currentColor) 14%, transparent);
+  font-size: var(--ui-label, 13px);
+  font-weight: 600;
+}
+:host([look='button']) button:hover {
+  background: color-mix(in srgb, var(--aqua, currentColor) 24%, transparent);
+}
+span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* The same size and ink as the marks and the pin beside it. */
+:host([look='compact']) button {
+  position: relative;
+  width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--desk-mid, #a6babd);
+}
+:host([look='compact']) button:hover {
+  color: var(--aqua, currentColor);
+  background: color-mix(in srgb, var(--aqua, currentColor) 12%, transparent);
+}
+:host([look='trail']) {
+  justify-self: start;
+}
+:host([look='trail']) button {
+  display: block;
+  min-height: 24px;
+  padding: 2px 0;
+  font-size: 11px;
+  line-height: 1.38;
+  letter-spacing: 0.012em;
+  text-align: left;
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+:host([look='trail']) button:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  :host([look='button']) button {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+  /* As small as the pin beside it, but easier to hit with a finger. */
+  :host([look='compact']) button::after {
+    content: '';
+    position: absolute;
+    inset: -9px -1px;
+  }
+}
