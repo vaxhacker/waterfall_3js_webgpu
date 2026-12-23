@@ -33,6 +33,7 @@ import { neon } from './neon'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
+import { poppies, poppyChoices, type PoppyKind } from './poppies'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -176,6 +177,8 @@ export const motionDefaults = {
   ...syrup.defaults,
   ...evergreen.defaults,
   ...treeRoots.defaults,
+  ...poppies.defaults,
+  ...poppyChoices,
   ...airjet.defaults,
   ...orbits.defaults,
   ...checker.defaults,
@@ -630,6 +633,7 @@ export const controls = {
   ...syrup.controls,
   ...evergreen.controls,
   ...treeRoots.controls,
+  ...poppies.controls,
   ...airjet.controls,
   ...orbits.controls,
   ...checker.controls,
@@ -1098,6 +1102,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     horizonStyle: (typeof horizonStyles)[number]
     plantLayout: (typeof plantLayouts)[number]
     hempForm: (typeof hempForms)[number]
+    poppyKind: PoppyKind
+    poppyOther: PoppyKind
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean

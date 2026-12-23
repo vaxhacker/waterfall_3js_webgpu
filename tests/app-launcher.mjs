@@ -146,6 +146,7 @@ export async function checkLauncher(root, page, apps) {
     ['weather storms', 'forecast'],
     ['environmental sensor', 'sensor'],
     ['vegetation', 'growroom'],
+    ['poppies', 'opium'],
     ['steel pan', 'steel'],
     ['ambient chord', 'drone'],
   ]) {

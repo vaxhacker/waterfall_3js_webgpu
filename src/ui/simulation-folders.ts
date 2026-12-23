@@ -23,6 +23,7 @@ import { palaceBank } from './palace'
 import type { Crossfader } from '../sim/crossfader'
 import type { ParameterBankSpec } from './parameter-bank'
 import { pondControls } from './pond'
+import { poppyBank } from './poppies'
 import { printBank } from './printmaking'
 import { relicBank } from './relics'
 import { stabilityBank } from './stability'
@@ -166,6 +167,7 @@ export abstract class SimulationPanel extends SettingsPanel {
       { title: 'Evergreen trees', body: (p) => p.bank(pineBank) },
       { title: 'Palm trees', body: (p) => p.sliders('palms', 'palmHeight', 'palmLean', 'palmGirth', 'palmTaper', 'palmCurve', 'palmBark', 'palmFronds', 'palmReach', 'palmWidth', 'palmDroop', 'palmSplits', 'palmRibs', 'palmSway', 'palmTempo', 'palmTint', 'palmDry', 'palmLight', 'palmTwist', 'palmRoots') },
       { title: 'Mangroves & roots', body: (p) => p.sliders('mangroves', 'rootHeight', 'rootSpread', 'rootDensity', 'rootReach') },
+      { title: 'Poppies', body: (p) => p.bank(poppyBank) },
       { title: 'Mushrooms', body: (p) => html`
         ${p.control('mushroom')}
         ${p.sliders('fungi', 'fungusSize', 'capWidth', 'stemHeight', 'gillCount', 'capFleck', 'capWave', 'capGlow', 'alienHue', 'bioGlow', 'spores', 'tendrils')}` },

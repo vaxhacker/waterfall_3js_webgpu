@@ -35,6 +35,7 @@ import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
 import { readRocks } from './placed-rocks'
+import { poppyKinds } from './poppies'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -112,6 +113,8 @@ const choices = {
   horizonStyle: horizonStyles,
   plantLayout: plantLayouts,
   hempForm: hempForms,
+  poppyKind: poppyKinds,
+  poppyOther: poppyKinds,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,

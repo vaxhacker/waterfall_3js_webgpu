@@ -4,7 +4,7 @@ import { poolSite } from './pool-site'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
-type Species = 'grass' | 'hemp' | 'fern' | 'shrub' | 'palm' | 'fungus' | 'bamboo'
+type Species = 'grass' | 'hemp' | 'fern' | 'shrub' | 'palm' | 'fungus' | 'bamboo' | 'poppy'
 const radius: Record<Species, number> = {
   grass: 0.08,
   hemp: 0.146,
@@ -13,6 +13,7 @@ const radius: Record<Species, number> = {
   palm: 0.33,
   fungus: 0.11,
   bamboo: 0.18,
+  poppy: 0.09,
 }
 const siteLimit: Record<Species, number> = {
   grass: 3.1,
@@ -22,6 +23,7 @@ const siteLimit: Record<Species, number> = {
   palm: 2.8,
   fungus: 2.7,
   bamboo: 3.3,
+  poppy: 3.4,
 }
 const slope: Record<Species, number> = {
   grass: 1.36,
@@ -31,6 +33,7 @@ const slope: Record<Species, number> = {
   palm: 0.78,
   fungus: 1.4,
   bamboo: 0.93,
+  poppy: 1.2,
 }
 type Site = { x: number; y: number; z: number; dx: number; dz: number }
 const directions = [0, 1, 2, 3, 4, 5, 6, 7].map(
@@ -60,7 +63,8 @@ export function plantSite(
   const footprint = Math.max(terrain.spacing, radius[species])
   const wet = species === 'fern' || species === 'fungus' || species === 'grass'
   const limit = siteLimit[species]
-  const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 : 0.31
+  const clearance = species === 'palm' ? 0.73 : species === 'bamboo' ? 0.16 : species === 'hemp' ? 0.08 :
+    species === 'poppy' ? 0.055 : 0.31
   let best: Site | undefined
   let score = -Infinity
   for (let i = 0; i < attempts; i++) {
