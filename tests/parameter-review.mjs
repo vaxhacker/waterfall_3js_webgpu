@@ -13,8 +13,12 @@ export function createHintReview() {
   // Some controls describe themselves without a floating hint. A broken
   // reference or empty help text must still fail the review.
   function description(node) {
-    const ref = node.getAttribute('aria-describedby')
-    return node.getAttribute('aria-description')?.trim() || (ref && node.getRootNode().getElementById(ref)?.textContent.trim())
+    const text = node.getAttribute('aria-description')?.trim()
+    const ids = node.getAttribute('aria-describedby')?.trim()
+    if (text || !ids) return text
+    const root = node.getRootNode()
+    const parts = ids.split(/\s+/).map(id => root.getElementById(id)?.textContent.trim())
+    return parts.every(Boolean) ? parts.join(' ') : undefined
   }
   function inspect(root, key = '') {
     if (!root) return

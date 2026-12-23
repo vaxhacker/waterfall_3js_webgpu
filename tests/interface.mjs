@@ -1014,10 +1014,10 @@ try {
       `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const otherLocations:Record<string,string[]>={\n${others.sort().join('\n')}\n}\n`,
     )
   }
-  assert.deepEqual(result.issues, [])
-  assert.deepEqual(result.hints.empty, [])
-  assert.deepEqual(result.missing, [])
-  assert.deepEqual(result.missingRoutes, [])
+  const { issues, hints, missing, missingRoutes } = result
+  assert.deepEqual({ issues, empty: hints.empty, missing, missingRoutes }, {
+    issues: [], empty: [], missing: [], missingRoutes: [],
+  })
   const chooser = (label) => page.getByLabel(label, { exact: true })
   // Re-enter the inspector from outside its shadow root for the delegated focus hint.
   await page.mouse.click(900, 20)
