@@ -18,6 +18,13 @@ export async function revealSetting(panel: LitElement, field: Field) {
     for (const item of host.shadowRoot.querySelectorAll<HTMLElement>('[data-setting]')) {
       if (item.dataset.setting !== field) continue
       if (native(item)) return item
+      // A console part marks the control that stands for its value.
+      for (const el of [item, ...item.querySelectorAll('*')]) {
+        if (!el.shadowRoot || !('updateComplete' in el)) continue
+        await (el as LitElement).updateComplete
+        const entry = el.shadowRoot.querySelector<Native>('[data-entry]')
+        if (entry) return entry
+      }
       // Video controls have an exact-value editor alongside the joystick.
       const value = item.querySelector<LitElement>('precise-value')
       if (value) {
