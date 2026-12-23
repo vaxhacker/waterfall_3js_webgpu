@@ -2314,7 +2314,7 @@ export class Renderer {
     }
     this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: uniformLength - 14, mesh: meshSize, bind: bindView, world: (pass, vp) => {
       const projected = this.field.project(s, vp, false)
-      this.field.draw(pass, p.scanned, s.foliage, projected)
+      this.field.draw(pass, scanned, s.foliage, projected)
       if (this.stones?.any) {
         this.stones.draw(pass, stone())
         if (parted) this.stones.draw(pass, p.rockWater)
