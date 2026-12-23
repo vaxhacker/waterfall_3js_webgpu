@@ -1,0 +1,26 @@
+:host {
+  display: block;
+  flex: none;
+  width: 112px;
+}
+svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+/* The grays of an OS/2 settings page. */
+.face {
+  fill: #cecfce;
+}
+.edge {
+  fill: #848284;
+}
+.paper {
+  fill: #f7f7f2;
+}
+.mark {
+  fill: #1fa324;
+}
+.sheen {
+  fill: #9be88b;
+}

@@ -4,11 +4,9 @@ import { ripplezKeys } from '../sim/ripples'
 import { controls, defaults, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { SettingsPanel } from './fields'
-import type { Recipe } from './preset-picker'
 import { ripplezMark } from './ripplez-mark'
 import './maker-mark'
 import './pool-basin'
-import './preset-picker'
 import styles from './styles/ripplez.css'
 
 type Wave = (typeof ripplezKeys)[number]
@@ -20,22 +18,6 @@ const detail: readonly Dial[] = [
 ]
 const swell: readonly Dial[] = [['waveK', 'Wave number'], ['harmonic', 'Harmonics'], ['phase', 'Phase']]
 const pool: readonly Dial[] = [['travel', 'Travel'], ['damping', 'Damping'], ['chop', 'Chop']]
-
-/** Every preset sets all of RiPPLEZ, so none depends on the one before. */
-const stock = Object.fromEntries(ripplezKeys.map((key) => [key, defaults[key]])) as Pick<Settings, Wave>
-const recipe = (name: string, description: string, patch: Partial<Pick<Settings, Wave>>): Recipe =>
-  ({ name, description, patch: { ...stock, ...patch } })
-export const ripplezPresets: readonly Recipe[] = [
-  recipe('Stock', 'Every wave setting back to its default.', {}),
-  recipe('Slow vinyl', 'Tight, long-lived grooves over still water.',
-    { rippleBands: 0.6, rippleRate: 0.45, rippleDecay: 2.6, rippleSharp: 0.5, swell: 0.1, harmonic: 0.2, travel: 0.6 }),
-  recipe('Fat drops', 'A few tall, wide rings.', { ripple: 120, rippleSize: 2.2, rippleBands: 2, rippleSharp: 0.6, rippleDecay: 1.6, swell: 0.3 }),
-  recipe('Scratch', 'Fast twisted rings with a second set.',
-    { rippleRate: 2, rippleTwist: 0.8, rippleEcho: 0.7, rippleDecay: 1.5, rippleGlint: 1, swell: 0.6 }),
-  recipe('Night bus', 'Long rolling swell with rings pulled downstream.',
-    { ripple: 110, swell: 2.2, waveK: 1.4, harmonic: 0.3, rippleDrift: 0.7, rippleSkew: 1.6, chop: 0.4 }),
-  recipe('Flat calm', 'No swell, and rings that die at once.', { swell: 0, rippleDecay: 0.4, rippleSize: 0.6, damping: 3, chop: 0 }),
-]
 
 /** Three models add up to the pool's surface: rings from impacts, long
  * swells, and the solver that turns waves back at the banks. */
@@ -65,7 +47,7 @@ export class RipplezStudio extends SettingsPanel {
       : (key === 'waveK' || key === 'harmonic' || key === 'phase') && !swell && 'Turn the swell on first.'
     const choose = () => { this.chosen = key }
     return html`<div class=${kind} ?data-chosen=${key === this.chosen} ?data-idle=${!!idle} title=${idle || nothing}
-      @focusin=${choose} @pointerdown=${choose}>
+      @focusin=${choose} @pointerup=${choose} @tune=${choose}>
       <flow-slider .param=${key} .label=${name} .rotary=${kind !== 'fader'} .compact=${true} .direct=${true} .mask=${0}
         .value=${this.settings[key]}></flow-slider>
       ${routed ? html`<i class="lamp" title="Mapped"></i>` : nothing}
@@ -92,7 +74,6 @@ export class RipplezStudio extends SettingsPanel {
     return html`<section class="slab" aria-label="RiPPLEZ">
       <pool-basin .settings=${this.live ?? this.settings} .watchPool=${this.watchPool}>
         <h1 slot="mark">${ripplezMark}</h1>
-        <preset-picker class="recess" compact instant .subject=${'Wave'} .recipes=${ripplezPresets} .settings=${this.settings}></preset-picker>
         <div class="panel">
           <maker-mark></maker-mark>
           ${this.strip(this.chosen)}

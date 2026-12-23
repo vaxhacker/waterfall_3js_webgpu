@@ -324,3 +324,33 @@
     to { opacity: 1; }
   }
 }
+
+/* A ridged blue caption with gray keys at its right end. */
+@container style(--desk-chrome: warp) {
+  .glass > header:has(> h2) {
+    --gadget: linear-gradient(#ececec, #bdbdbd);
+    --gadget-ink: #14151c;
+    --gadget-inset: 5px 2px;
+    --gadget-radius: 2px;
+    padding: 0 5px 0 7px;
+  }
+  .glass > header .handle { text-shadow: 1px 1px #060d3d; }
+  .glass > header .handle::after {
+    content: '';
+    flex: 1;
+    min-width: 0;
+    height: 15px;
+    margin: 0 8px 0 4px;
+    background: radial-gradient(circle at 1px 1px, #a9c0ff 0 0.8px, transparent 1.1px) 0 0 / 4px 4px,
+      radial-gradient(circle at 2px 2px, #060d3d 0 0.8px, transparent 1.1px) 0 0 / 4px 4px;
+  }
+  .glass > header button.square[aria-expanded] svg { visibility: hidden; }
+  .glass > header button.square[aria-expanded]::after {
+    content: '';
+    position: absolute;
+    width: 7px;
+    height: 7px;
+    border: 2px solid #14151c;
+  }
+  .glass > header button.square[aria-expanded='false']::after { width: 13px; height: 13px; }
+}
