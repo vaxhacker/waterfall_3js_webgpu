@@ -3,6 +3,7 @@ import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
+import { riverView } from './sim/river-view'
 import { lookFor } from './sim/macro-schemes'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
 
@@ -1714,7 +1715,8 @@ export class CascadeLab extends LitElement {
     this.lab.invalidate()
   }
   private goUpstream = () => {
-    this.setEdited(applyPatch(this.editable, { path: 'Upstream', roll: 0, inverted: false }))
+    // On a wide screen the app's window covers the left side.
+    this.setEdited(applyPatch(this.editable, riverView(this.editable, innerWidth > 810 ? .2 : 0)))
     this.lab.camera.frame(this.editable)
     this.lab.camera.arrival = this.editable.settle
     this.updateLayout()
