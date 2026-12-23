@@ -1,10 +1,12 @@
 :host {
-  display: block;
+  display: grid;
+  grid-template-columns: 100%;
   flex: none;
   width: 208px;
 }
 svg {
   display: block;
+  grid-area: 1 / 1;
   width: 100%;
   overflow: visible;
 }
@@ -16,6 +18,12 @@ svg {
 }
 .skin {
   fill: #ffcc99;
+}
+.lash {
+  fill: none;
+  stroke: #111;
+  stroke-width: 1.8;
+  stroke-linecap: round;
 }
 .shade {
   fill: #e0986a;
@@ -95,7 +103,20 @@ svg {
 .ash {
   fill: #dcdcdc;
 }
-/* Only the smoke moves. It leans, and stays where the cigar is. */
+/* Of his stopwatch, which has its middle there. */
+.hand {
+  transform: rotate(var(--ticked));
+  transform-origin: 260px 101px;
+}
+/* It rises from the cigar, wherever he has that. */
+.smoke {
+  grid-area: 1 / 1;
+  align-self: start;
+  width: 10%;
+  transform-origin: 50% 90%;
+}
+/* While he rests only the smoke moves. It leans, and needs no work from the
+   page. */
 @media (prefers-reduced-motion: no-preference) {
   .smoke {
     animation: drift 3.2s ease-in-out infinite alternate;
