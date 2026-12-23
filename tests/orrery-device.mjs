@@ -60,7 +60,7 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
       await el.updateComplete
       return ['azimuth', 'altitude'].map(name => el.shadowRoot.querySelector(`[data-reading="${name}"]`).value)
     }),
-    state: async () => (await host.locator('.eye').innerText()).trim(),
+    state: async () => (await host.locator('.place').innerText()).trim(),
     /** The line under a reading: what moves the body, where it is now and the way out. */
     mover: of => host.locator(`.reading.${of} moved-by`).evaluate(async el => {
       await el.updateComplete
@@ -148,7 +148,7 @@ async function checkMotion(page) {
     assert.equal(await o.button('Undo').count(), 0)
     await o.motion()
     const after = await o.places()
-    for (const id of bodies) if (!seen[id][2].startsWith('Off')) for (const i of [0, 1])
+    for (const id of bodies) if (seen[id][2] !== 'Not in the sky') for (const i of [0, 1])
       assert.ok(Math.abs(wrap(after[id][i] - seen[id][i])) < .06, `${scene} ${id} ${seen[id]} → ${after[id]}`)
     assert.deepEqual(await o.dial.boundingBox(), anchor, 'The dial stays put')
   }
@@ -335,13 +335,25 @@ async function checkPages(page) {
   }
   assert.equal(await o.settings(), before)
   assert.deepEqual(await o.writes(), [])
-  // The eye hides a body and shows it again at the size it had.
+  // The switch hides a body and shows it again at the size it had.
   await o.view('orbit')
-  for (const id of ['sun', 'planet', 'moon', 'B', 'C', 'lunar']) {
+  for (const id of bodies) {
     await o.pick(id)
-    await o.click('.eye')
-    assert.equal(await o.state(), 'Off · Show', id)
-    await o.click('.eye')
+    await o.click('.shown button')
+    assert.equal(await o.state(), 'Not in the sky', id)
+    await o.click('.shown button')
+    assert.equal(await o.settings(), before, id)
+  }
+  // In the list a name chooses and closes. A switch does neither.
+  await o.pick('sun')
+  await o.click('.title button')
+  for (const id of bodies) {
+    const toggle = o.host.locator(`.bodies [data-switch="${id}"]`).getByRole('switch')
+    for (const on of ['false', 'true']) {
+      await toggle.click()
+      assert.equal(await toggle.getAttribute('aria-checked'), on, id)
+      assert.deepEqual([await at(), await o.host.locator('.title').evaluate(el => el.label)], ['select', 'Sun'])
+    }
     assert.equal(await o.settings(), before, id)
   }
 }
@@ -488,11 +500,11 @@ async function checkObservatory(page) {
     m[8] = Math.sin(a)
   }, angle)
   await look(Math.PI)
-  await o.host.locator('.eye').getByText('Out of frame').waitFor()
+  await o.host.locator('.place').getByText('Out of frame').waitFor()
   await page.waitForTimeout(250)
   assert.notEqual(await outline(), ahead)
   await look(0)
-  await o.host.locator('.eye').getByText('In frame').waitFor()
+  await o.host.locator('.place').getByText('In frame').waitFor()
   await page.waitForTimeout(250)
   assert.equal(await outline(), ahead)
   assert.deepEqual(await o.writes(), [])

@@ -24,6 +24,7 @@ span[data-on] { color: var(--part-ink); font-weight: 595; }
   transition: left .16s ease-out;
 }
 :host([checked]) .thumb { left: calc(20.6 * var(--part-u)); }
+:host([checked]) .slot[data-lone] { border-color: var(--part-accent); background: linear-gradient(#0c2c3b, #1d6078 45%, #3f9db4 90%, #5cbdd1); }
 .thumb[data-held]::before, .thumb[data-held]::after {
   content: '';
   position: absolute;

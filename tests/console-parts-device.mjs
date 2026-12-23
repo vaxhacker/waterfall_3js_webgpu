@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 
-const names = ['value-input', 'value-use', 'value-done', 'drag-start', 'drag-end', 'drag-cancel', 'choose', 'page-change', 'switch-change',
+const names = ['value-input', 'value-use', 'value-done', 'drag-start', 'drag-end', 'drag-cancel', 'choose', 'choice-switch', 'page-change', 'switch-change',
   'stop-mover', 'transport', 'step', 'amount-open', 'map-lfo', 'route-amount', 'pin-setting', 'bank-change', 'use-setting', 'tune']
 
 /** One element alone, with its events on record. */
@@ -145,6 +145,18 @@ async function checkChoices(page) {
   await p.host.getByRole('button', { name: 'Choice a' }).focus()
   await page.keyboard.press('ArrowDown')
   assert.equal(await p.host.evaluate(el => el.shadowRoot.activeElement.textContent.trim()), 'Choice b')
+  // A choice with a switch of its own: the name chooses, the switch does not.
+  const q = await mount(page, 'choice-list', { choices: choices.map((c, i) => ({ ...c, on: i !== 1 })), selected: 'a', label: 'Letters' })
+  const toggle = q.host.getByRole('switch', { name: 'Show Choice b' })
+  assert.equal(await toggle.getAttribute('aria-checked'), 'false')
+  await q.heard()
+  await toggle.click()
+  await q.host.getByRole('button', { name: 'Choice b' }).click()
+  assert.deepEqual(await q.heard(), [['choice-switch', { id: 'b', on: true }], ['choose', 'b']])
+  // An arrow key goes on from the row of the switch.
+  await toggle.focus()
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await q.host.evaluate(el => el.shadowRoot.activeElement.dataset.id), 'c')
 }
 
 async function checkButtons(page) {
@@ -153,6 +165,9 @@ async function checkButtons(page) {
   assert.equal(await s.host.locator('[data-tip],[aria-description]').count(), 0, 'no hover hint over the picture')
   await s.host.getByRole('switch', { name: 'Sync' }).click()
   assert.deepEqual(await s.heard(), [['switch-change', true]])
+  // At the end of a row its two words are left out.
+  const lone = await mount(page, 'slide-switch', { label: 'Show Moon', on: '', off: '', checked: true })
+  assert.equal(await lone.host.getByRole('switch', { name: 'Show Moon' }).innerText(), '')
   const d = await mount(page, 'drawer-button', { label: 'More', open: false })
   assert.equal(await d.host.getByRole('button', { name: 'More' }).getAttribute('aria-expanded'), 'false')
   const t = await mount(page, 'transport-keys', { direction: 0, subject: 'the tape' })
@@ -218,4 +233,10 @@ async function checkBody(page) {
   assert.equal(await night(), 'scale(1)')
   await p.set({ lit: 1 })
   assert.equal(await night(), undefined)
+  // Off, it is a faint body in a list and an empty ring where it is chosen.
+  const drawn = () => p.host.locator('svg *').count(), whole = await drawn()
+  await p.set({ off: true })
+  assert.ok(await drawn() > whole / 2)
+  await p.set({ chosen: true })
+  assert.equal(await p.host.locator('svg > *').count(), 2)
 }

@@ -14,7 +14,6 @@ import { settingScale, valueScale } from '../sim/value-scale'
 import { settingLabel } from './catalog'
 import './choice-list'
 import type { Choice } from './choice-list'
-import { glyph } from './console-glyphs'
 import './drag-value'
 import './drawer-button'
 import { emit } from './events'
@@ -281,15 +280,15 @@ export class OrreryStudio extends SettingsPanel {
     if (this.saved) this.apply(patch)
     else this.change(patch)
   }
-  private see() {
-    const id = this.body, on = this.sight().mark.on
+  /** Switch a body on or off. Its size or light comes back as it was. */
+  private see(id: Body, on: boolean) {
     const key: Parameter = id === 'sun' ? 'sunlight' : id === 'B' ? 'sunBPower' : id === 'C' ? 'sunCPower' : id === 'lunar' ? 'lunarRadius'
       : id === 'moon' ? this.orbit ? 'orreryMoonRadius' : 'moon' : this.orbit ? 'orreryPlanetRadius' : 'planet'
-    if (on) this.sizes[key] = this.settings[key]
+    if (!on) this.sizes[key] = this.settings[key]
     const usual: Partial<Record<Parameter, number>> = { planet: 7, moon: 3, lunarRadius: 9, sunBPower: 1, sunCPower: 1 }
-    this.apply({ [key]: on ? 0 : this.sizes[key] || usual[key] || defaults[key] || 1 })
+    this.apply({ [key]: on ? this.sizes[key] || usual[key] || defaults[key] || 1 : 0 })
     this.used = undefined
-    this.said = `${this.sight().mark.name} ${on ? 'hidden' : 'visible'}`
+    this.said = `${names[id]} ${on ? 'on' : 'off'}`
   }
 
   private motion(of: Place) { return motionOf(this.settings, this.body, of, this.seconds) }
@@ -418,7 +417,7 @@ export class OrreryStudio extends SettingsPanel {
   private sight() {
     const [mark, set] = [this.shown, this.settings].map(s => readSky(s, this.seconds, this.rig?.camera).marks.find(({ id }) => id === this.body))
     if (!mark || !set) throw Error('Missing celestial body')
-    const text = !mark.on ? 'Off · Show' : mark.state + (!mark.star && mark.state !== 'Below horizon' && mark.state !== 'Out of frame' ? ` · ${(mark.light * 100).toFixed(0)}% lit` : '')
+    const text = !mark.on ? 'Not in the sky' : mark.state + (!mark.star && mark.state !== 'Below horizon' && mark.state !== 'Out of frame' ? ` · ${(mark.light * 100).toFixed(0)}% lit` : '')
     return { mark, set, text }
   }
   /** The setting a reading stands for, if one setting carries it. */
@@ -521,12 +520,14 @@ export class OrreryStudio extends SettingsPanel {
         .open=${strip} @click=${() => { if (strip) this.home(); else this.flip('presets') }}></drawer-button>`
   }
   private header() {
-    const { mark, text } = this.sight(), open = this.page === 'select'
+    const { mark, set, text } = this.sight(), open = this.page === 'select'
     this.status = text
     return html`<h3 class="kind">Celestial body</h3>
-      <drawer-button class="title" ?data-long=${mark.name.length > 7} .label=${mark.name} .name=${`Select body, ${mark.name}`} .open=${open} @click=${() => this.flip('select')}></drawer-button>
-      <button type="button" class="eye lit" ?data-seen=${mark.on && mark.state === 'In frame'} aria-pressed=${mark.on} aria-label=${`${mark.on ? 'Hide' : 'Show'} ${mark.name}, ${text}`}
-        @click=${this.see}>${glyph(mark.on ? 'eye' : 'hidden', 1.75)}<span>${text}</span></button><hr>`
+      <drawer-button class="title" ?data-long=${mark.name.length > 7} .label=${mark.name} .name=${`Select body, ${mark.name}`} .open=${open}
+        help="Choose the body to edit, or switch bodies on and off." @click=${() => this.flip('select')}></drawer-button>
+      <slide-switch class="shown" .checked=${set.on} .label=${`Show ${mark.name}`}
+        @switch-change=${(e: CustomEvent<boolean>) => this.see(this.body, e.detail)}></slide-switch>
+      <p class="place" ?data-seen=${mark.on && mark.state === 'In frame'}>${text}</p><hr>`
   }
   /** A reading is where the body is set, so it follows the hand and stands
    * still under an oscillator. The line below it says what moves the body. */
@@ -593,10 +594,10 @@ export class OrreryStudio extends SettingsPanel {
       { id: 'beamz', label: 'Beamz', note: 'Artificial lights', glyph: 'light', help: 'Open Beamz' }, { id: 'skybox', label: 'SKYYB0X1000', note: 'Background sky', glyph: 'horizon', help: 'Open SKYYB0X1000' }]
   }
   private bodies(): readonly Choice[] {
-    const s = this.shown, { sky, marks } = readSky(s, this.seconds, this.rig?.camera)
+    const s = this.settings, { sky, marks } = readSky(s, this.seconds)
     return (['planet', 'sun', 'moon', 'B', 'C', 'lunar'] as const).map(id => {
       const mark = marks.find(item => item.id === id)!, m = bodyModel(s, mark, sky)
-      return { id, label: mark.name, help: mark.state, lamp: mark.on, art: html`<sky-body .star=${mark.star} .surface=${m.surface} .tone=${m.tone} .lit=${mark.light} .right=${m.right}
+      return { id, label: mark.name, on: mark.on, art: html`<sky-body .star=${mark.star} .surface=${m.surface} .tone=${m.tone} .lit=${mark.light} .right=${m.right}
         .turn=${m.turn} .tilt=${m.tilt} .rings=${m.rings} .clouds=${m.clouds} .tint=${m.tint} .off=${!mark.on}></sky-body>` }
     })
   }
@@ -620,7 +621,7 @@ export class OrreryStudio extends SettingsPanel {
     }}>Undo</button></div>`
     const bank = this.banks[this.bank], entry = bank?.entries?.find(({ key }) => key === this.chosen) ?? bank?.entries?.[0]
     const [title, note, more] = page === 'mechanics' || page === 'light' ? [entry?.label ?? bank?.title, entry?.note ?? bank?.note]
-      : page === 'select' ? ['', 'Blue dots show visibility'] : page === 'presets' && this.compact ? ['', this.strip ? 'Each preset sets a whole sky.' : 'These change the rate and keep positions.'] : page === 'routes' ? ['Studio', 'Choose a destination'] : page === 'index' ? ['', '']
+      : page === 'select' ? ['', 'Name picks. Switch shows or hides.'] : page === 'presets' && this.compact ? ['', this.strip ? 'Each preset sets a whole sky.' : 'These change the rate and keep positions.'] : page === 'routes' ? ['Studio', 'Choose a destination'] : page === 'index' ? ['', '']
       : view === 'clock' ? page === 'events' ? ['Sky events', 'Two-body model', 'No calendar dates']
         : [!this.orbit || !this.settings.orreryRate ? 'Sky paused' : !this.running ? 'Sky waits for the water' : this.settings.orreryRate > 0 ? 'Sky forward' : 'Sky reverse', 'One turn per day', this.running ? 'Waterfall running' : 'Waterfall paused']
       : page === 'guides' ? view === 'orbit' ? ['Orbit guide', '0° faces the falls'] : ['Sky grid', '0° is the horizon']
@@ -663,7 +664,8 @@ export class OrreryStudio extends SettingsPanel {
     if (view === 'clock') return html`${this.time()}${this.foot()}`
     const inside = page === 'mechanics' || page === 'light'
     return html`${compact && inside ? nothing : this.header()}
-      ${inside ? this.bankView() : page === 'select' ? html`<choice-list class="bodies" .look=${compact ? 'grid' : 'list'} label="Celestial bodies" .choices=${this.bodies()} .selected=${this.body}
+      ${inside ? this.bankView() : page === 'select' ? html`<choice-list class="bodies" label="Celestial bodies" .choices=${this.bodies()} .selected=${this.body}
+          @choice-switch=${(e: CustomEvent<{ id: Body, on: boolean }>) => this.see(e.detail.id, e.detail.on)}
           @choose=${(e: CustomEvent<Body>) => {
             this.body = e.detail
             this.home()
@@ -681,7 +683,8 @@ export class OrreryStudio extends SettingsPanel {
 
   protected override render() {
     const { page, view, used } = this
-    return html`<div class="face" data-page=${page} data-view=${view} ?data-used=${!!used} data-amount=${this.amount && used ? this.ranged ? 'range' : 'share' : nothing}
+    // On a phone a hint would cover the very controls it is about.
+    return html`<div class="face" ?data-no-tips=${this.compact} data-page=${page} data-view=${view} ?data-used=${!!used} data-amount=${this.amount && used ? this.ranged ? 'range' : 'share' : nothing}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
       <orrery-dial .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}

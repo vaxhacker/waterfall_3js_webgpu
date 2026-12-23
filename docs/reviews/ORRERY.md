@@ -12,7 +12,7 @@ The **Motion** switch says who moves the sky. On **Manual**, every body stays wh
 
 **Azimuth** and **Altitude** say where the chosen body is set. While something moves it, the line below the number names every cause: the orbit, a drift, an oscillator, the sidechain or a macro. The button beside it brings the body to rest. **Stop** lets go of it, **Undo** connects it again, and **Hold sky** holds the celestial clock until **Resume**. A mapping swings the body around the place where it is set, so the number stands still and the line shows where the body is now. On the dial a hollow mark stands at the set place, and an arc leads from it to the body. An orbit or a drift carries the place itself along, so the number runs with it, in blue.
 
-Press a body on the dial, or its name in the console, to choose it. The eye shows where it is and turns it off or on: in the camera's frame, out of frame or below the horizon.
+Press a body on the dial, or its name in the console, to choose it. The switch under the name shows or hides it, and the line below says where it is: in the camera's frame, out of frame or below the horizon. In the list a name chooses a body and closes the list. The switch at the end of its row shows or hides that body and leaves the list as it is. A hidden body that is chosen keeps an empty ring on the dial.
 
 | View | Use |
 | --- | --- |

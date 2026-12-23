@@ -15,17 +15,10 @@ span { min-width: 0; line-height: 1.25; }
 /* --choice-art is the space a picture takes, --choice-picture its size. */
 .art { position: relative; flex: none; display: grid; place-items: center; width: calc(var(--choice-art, 44) * var(--part-u)); height: calc(var(--choice-art, 44) * var(--part-u)); }
 .art > * { flex: none; width: calc(var(--choice-picture, var(--choice-art, 44)) * var(--part-u)); }
-.art[data-lamp]::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: calc(9 * var(--part-u));
-  height: calc(9 * var(--part-u));
-  border: max(1px, calc(1.5 * var(--part-u))) solid #08111b;
-  border-radius: 50%;
-  background: var(--part-signal);
-}
+/* A choice with its own switch: the button fills the row up to it. */
+.row { display: flex; align-items: center; gap: calc(6 * var(--part-u)); min-width: 0; }
+.row button { flex: 1; }
+.row slide-switch { flex: none; }
 small { display: block; color: var(--part-soft); font-size: calc(13 * var(--part-u)); font-weight: 440; }
 [aria-pressed='true'] { color: var(--part-accent); font-weight: 610; }
 /* A gilt point beside the current choice. */
