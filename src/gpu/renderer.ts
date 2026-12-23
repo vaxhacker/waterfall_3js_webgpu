@@ -1140,7 +1140,10 @@ export class Renderer {
     }
     const clock = darkroom?.clock ?? this.optics
     if (this.reset && !motion) clock.reset()
-    const exposureStep = motion ? sim.fractionalTime : 0
+    // The screen also shows the time since the last step, or slow motion would
+    // stand still between steps. A pause keeps it. A still is taken on the step.
+    const dt = film ? sim.fractionalTime : sim.remainder
+    const exposureStep = film && !motion ? 0 : dt
     camera.pictureTime = sim.time + exposureStep
     const optics = clock.tick(camera.pictureTime, s)
     if (!film && !inspecting && s.shutter && !layer?.source) {
@@ -1276,7 +1279,7 @@ export class Renderer {
     const spheres = this.spheres
     let uniformLength = 0
     let photoOffset = 0
-    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, sim.fractionalTime, stream?.mask, batch) ?? noSphereCasts
+    const sphereCasts = spheres?.prepare(s, sim.time, this.miniature, this.view(rt.opaque), sim.spheres.responses, sim.riverTravel, sim.spheres.dripPhase, sim.bodies, dt, stream?.mask, batch) ?? noSphereCasts
     const flowing = sim.transit.flowing(s, discharge) || this.impact.active
     const mirrorSheet = localSheet(s, this.miniature, flowing)
     // The liquid forms already have a filtered, depth-aware view of the
@@ -1299,7 +1302,6 @@ export class Renderer {
         bindings.reflections.set(cube, curtain)
       }
     }
-    const dt = sim.fractionalTime
     let habitat = emptyPond
     if (pondActive(s)) {
       this.pond ??= new PondLayout()
@@ -1618,7 +1620,7 @@ export class Renderer {
         s.sigil,
         +s.altar,
         ...riverSurface(s),
-        sim.riverTravel + sim.fractionalTime * riverVelocity(s),
+        sim.riverTravel + dt * riverVelocity(s),
         ...this.roots,
         stream?.mask ?? 0xffffff,
         (mix?.shape.feather ?? 0) / 100,
