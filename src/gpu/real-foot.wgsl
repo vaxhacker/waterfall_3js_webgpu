@@ -31,8 +31,8 @@ fn footPool(white:vec3f,foam:f32,line:f32,at:vec2f,roller:vec2f,lane:f32,froth:v
   let grit=sat(.42+1.3*(froth.x-.5)+1.1*(froth.y-.5)+.5*froth.z);
   return vec4f(mix(white,footLight(white,n,visibility,grit),fresh),max(old,fresh));
 }
-// The foot of the sheet. Splash stands up out of the foam in small clumps and
-// loose drops, up to half a metre high, and jumps with the water that arrives.
+// The foot of the sheet. Splash stands up out of the foam in small clumps, up
+// to half a metre high, and jumps with the water that arrives.
 // The broad froth above it gives way to the strands.
 fn footSheet(bare:vec3f,frothed:vec3f,line:f32,p:vec3f,froth:vec3f,n:vec3f,visibility:f32,power:f32)->vec3f{
   let along=dot(p.xz,g.impactAxis.xy);
