@@ -141,7 +141,7 @@ function controller() {
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
   lab.ready = true
   lab.beforeRender = shell.advanceTour
-  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, matches: () => true, syncTerrain() {} }
+  lab.stage.renderer = { render() {}, clear() {}, prefetch() {}, compile() {}, matches: () => true, syncTerrain() {} }
   lab.device = { limits: { maxTextureDimension2D: 16384 }, queue: { onSubmittedWorkDone: async () => {} } }
   lab.context = { getCurrentTexture: () => ({ width: 1280, height: 720, format: 'bgra8unorm' }) }
   lab.pacer.allow = () => true
@@ -992,7 +992,7 @@ test('a reopened monitor and moving or resized glass refresh independently of ot
   assert.deepEqual(draws.video, [0, 50, 52, 54, 100, 150])
 })
 
-test('the first automatic launch after a cut uses the arriving collision terrain', () => {
+test('the first automatic launch after a cut uses the arriving collision terrain', async () => {
   const from = m.sceneIndex('Through the Ferns')
   const to = m.sceneIndex('Soft Reset')
   const { lab, shell } = controller()
@@ -1000,17 +1000,18 @@ test('the first automatic launch after a cut uses the arriving collision terrain
   try {
     lab.stage.attach(renderer)
     lab.context.getCurrentTexture = () => output
-    const first = (time) => {
+    const first = async (time) => {
       shell.load(to)
+      await new Promise(setImmediate) // its effects compile first
       lab.animate(time)
       const stone = lab.sim.bodies.find((b) => b.kind === 'stone')
       assert.ok(stone)
       return [lab.sim.time, ...stone.p.toArray(), ...stone.v.toArray()]
     }
-    const fresh = first(20)
+    const fresh = await first(20)
     shell.load(from)
     lab.animate(40)
-    assert.deepEqual(first(60), fresh)
+    assert.deepEqual(await first(60), fresh)
   } finally {
     lab.stage.destroy()
     output.destroy()
@@ -1072,6 +1073,45 @@ test('a reverse cutoff drains from below and a zero delay closes instantly', () 
   assert.deepEqual(sim.transit.snapshot(), held)
   for (let i = 0; i < 800; i++) sim.tick(dry)
   assert.equal(sim.transit.flowing(dry, 0), false)
+})
+
+test('the last picture and every clock hold while a scene compiles, even if that fails', async (t) => {
+  let canceled = 0
+  globalThis.cancelAnimationFrame = () => { canceled++ }
+  t.after(() => { delete globalThis.cancelAnimationFrame })
+  for (const ending of ['resolve', 'reject', 'lost device']) {
+    const { lab, shell } = controller()
+    const cues = [0, 4].map((index) => ({ scene: m.presets[index].name, mode: 'Cut', hold: 1, out: 0, in: 0 }))
+    const draws = []
+    const errors = []
+    lab.onError = (reason) => errors.push(reason)
+    lab.stage.renderer.render = () => draws.push(lab.index)
+    let end
+    lab.stage.renderer.prefetch = () => new Promise((resolve, reject) => { end = { resolve, reject } })
+    lab.animate(20)
+    assert.deepEqual(draws, [0])
+    shell.load(4)
+    shell.tour = new m.TourPlayer({ name: 'Held', loop: false, cues })
+    const before = [lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold]
+    for (const now of [40, 2000, 9000]) lab.animate(now)
+    assert.deepEqual(draws, [0])
+    assert.deepEqual([lab.sim.time, lab.sim.signalTime, shell.tour.position, shell.tour.elapsedHold], before)
+    assert.match(lab.beginPhoto(), /finish loading/)
+    if (ending === 'lost device') {
+      lab.fail('The graphics device was lost.')
+      end.reject(Error('Lost'))
+      assert.deepEqual(errors, ['The graphics device was lost.'])
+      assert.equal(canceled, 1)
+      continue
+    }
+    end[ending](Error('Compile'))
+    await new Promise(setImmediate)
+    lab.animate(9016)
+    assert.deepEqual(draws, [0, 4])
+    // The wait itself is not added to the cue or the water.
+    assert.ok(shell.tour.elapsedHold < 0.1 && lab.sim.time < 0.1)
+    assert.deepEqual(errors, [])
+  }
 })
 
 test('a late probe cannot label a paused replacement scene or block its first reading', async () => {

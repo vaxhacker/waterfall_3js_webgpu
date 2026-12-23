@@ -721,6 +721,8 @@ export class Lab {
       if (this.disposed || signal.aborted) return
       if (!stage.renderer) stage.attach(this.renderer!.preview(this.format, settings, prepared))
       else stage.renderer.syncTerrain(settings, stage.sim, prepared)
+      await stage.renderer?.compile(settings)
+      if (this.disposed || signal.aborted) return
       before = performance.now()
       // A returning scene can already be resident. Submit its opening as
       // soon as the worker or cache is ready, then follow the display clock.
@@ -799,10 +801,15 @@ export class Lab {
     const renderer = this.renderer
     this.waitingForScene = undefined
     if (!this.ready || !renderer) return
-    if (!renderer.matches(settings)) this.waitingForScene = landscapes.request(settings)
-    // Immediate cuts have no compilation window. Let the first draw
-    // create each effect once, and still request the new material maps.
-    renderer.prefetch(this.budget.render(settings), !!this.waitingForScene)
+    const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
+    // Drawing a new effect compiles it on the thread that presents the page,
+    // and everything stops. Compile it in the background and keep the last
+    // picture until then. A phone's immediate cut still compiles as it draws.
+    const effects = renderer.prefetch(this.budget.render(settings), !!landscape || !landscapes.compact)
+    let compiling = !!effects
+    const compiled = () => { compiling = false }
+    void effects?.then(compiled, compiled)
+    if (landscape || effects) this.waitingForScene = () => !!landscape?.() || compiling
   }
   clear(framing = this.settings) {
     this.pendingSteps = 0
@@ -1166,7 +1173,10 @@ export class Lab {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
           this.lastPrefetch = this.index
           const next = this.suggestedScene()
-          if (next) landscapes.prefetch(next)
+          if (next) {
+            landscapes.prefetch(next)
+            if (!landscapes.compact) this.renderer?.compile(this.budget.render(next))
+          }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden &&
