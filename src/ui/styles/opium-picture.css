@@ -3,7 +3,7 @@
   display: grid;
   place-items: center;
 }
-scene-glass {
+scene-glass, poppy-glass {
   position: absolute;
   inset: 0;
   background: #14181a;

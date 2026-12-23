@@ -65,7 +65,7 @@ opium-picture { height: clamp(150px, 31cqi, 300px); }
 
 .groups {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   padding: 4px 2px 10px;
 }
 .groups section { min-width: 0; padding: 8px 12px 4px; }
@@ -85,7 +85,15 @@ flow-slider {
 .life .level + .level { margin-top: 0; }
 [data-idle] { opacity: .5; }
 flow-slider::part(label) { font-size: 12.5px; }
-.groups face-picker { margin: 2px 0 6px; }
+.second {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 4px;
+  color: #e6d9e4;
+  font-size: 12.5px;
+}
 output {
   color: #ffb9aa;
   font: 11px/1.2 system-ui, sans-serif;

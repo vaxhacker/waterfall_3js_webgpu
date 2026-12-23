@@ -1,13 +1,16 @@
 import { html, LitElement } from 'lit'
+import { poppyLife, stemStage } from '../sim/poppies'
 import { emit } from './events'
 import { PressDrag, snap } from './press-drag'
 import styles from './styles/poppy-life.css'
 
-/** Where each age begins on Bloom stage, in percent. */
-const ages = [['Bud', 0], ['Flower', 30], ['Petals fall', 58], ['Green pod', 68], ['Dry pod', 90]] as const
-/** Half the width of the band when the ages are fully mixed. */
-const reach = 50
-const inside = (value: number) => Math.min(100, Math.max(0, value))
+const { opens, falls, bare, dry } = poppyLife
+/** Each age and where it begins on Bloom stage. */
+const ages = [['Bud', 0], ['Flower', opens], ['Petals fall', falls], ['Green pod', bare], ['Dry pod', dry]] as const
+/** The youngest or the oldest stem of the field. */
+const edge = (poppyStage: number, poppyAges: number, side: -1 | 1) => stemStage({ poppyStage, poppyAges }, side)
+/** How far the band reaches for one percent of Mixed ages. */
+const reach = edge(50, 10, 1) / 10 - 5
 
 /** The life of a poppy from bud to dry pod. A line marks the age of the field
  * and the band around it how far apart the stems are. The ends of the band
@@ -30,7 +33,7 @@ export class PoppyLife extends LitElement {
     }
     this.pull.start(event, {
       axis: 'x',
-      move: across => change(start + side * across / width * 100 * 100 / reach),
+      move: across => change(start + side * across / width * 100 / reach),
       undo: () => change(start),
     })
   }
@@ -40,8 +43,8 @@ export class PoppyLife extends LitElement {
       @pointerdown=${(e: PointerEvent) => this.grab(e, side)} @pointermove=${pull.move} @pointerup=${pull.end} @pointercancel=${pull.cancel}></span>`
   }
   protected override render() {
-    const { stage, mixed } = this, half = mixed / 100 * reach
-    return html`<div class="strip" style=${`--at:${inside(stage)};--from:${inside(stage - half)};--to:${inside(stage + half)}`}>
+    const { stage, mixed } = this
+    return html`<div class="strip" style=${`--at:${stage};--from:${edge(stage, mixed, -1)};--to:${edge(stage, mixed, 1)}`}>
         <slot></slot>
         <div class="veil"></div><div class="veil" data-side="1"></div><i></i>
         ${this.end(-1)}${this.end(1)}

@@ -11,9 +11,12 @@ import { displayValue } from './parameter-help'
 import { poppySamples } from './poppy-samples'
 import './face-picker'
 import './opium-picture'
+import './poppy-glass'
 import './poppy-life'
 import styles from './styles/opium.css'
 
+/** Names that would not fit beside their value. */
+const short: Partial<Record<Parameter, string>> = { poppyGlow: 'Backlight', poppyShare: 'Second share' }
 const none = 'None'
 const second: readonly FaceChoice<PoppyKind | typeof none>[] = [{ id: none, label: none }, ...poppySamples.options]
 
@@ -31,7 +34,7 @@ export class OpiumStudio extends InstrumentPanel {
   }
 
   private level(key: Parameter) {
-    const [name, , , step] = controls[key], idle = opiumIdle(key, this.settings)
+    const [full, , , step] = controls[key], name = short[key] ?? full, idle = opiumIdle(key, this.settings)
     const value = this.live?.[key] ?? this.settings[key]
     const moving = !idle && value !== this.settings[key]
     const reading = displayValue(key, Number(value.toFixed(String(step).split('.')[1]?.length ?? 0)))
@@ -60,18 +63,21 @@ export class OpiumStudio extends InstrumentPanel {
         @plant=${() => this.tune({ poppies: 60 })}></opium-picture>
       <section class="life" aria-label="Life of the poppy">
         ${this.level('poppyStage')}${this.level('poppyAges')}
-        <poppy-life .stage=${live.poppyStage} .mixed=${live.poppyAges} .set=${s.poppyAges}></poppy-life>
+        <poppy-life .stage=${live.poppyStage} .mixed=${live.poppyAges} .set=${s.poppyAges}>
+          <poppy-glass shot="ages" inset="12" .watchVideo=${this.watchVideo} label="A poppy from bud to dry pod"></poppy-glass>
+        </poppy-life>
       </section>
       <div class="groups">
-        ${this.group('Field', field)}
-        ${this.group('Petals', petals)}
-        ${this.group('Pods', pods)}
-        <div>${this.group('Motion', motion)}
-          <section aria-label="Second poppy"><h3>Second poppy ${this.pin('poppyOther', 'Second poppy')}</h3>
+        <section aria-label="Field"><h3>Field</h3>
+          ${this.level('poppies')}
+          <div class="second"><span>Second poppy</span>
             <face-picker frames setting="poppyOther" label="Second poppy" .value=${s.poppyShare || s.routes.poppyShare ? s.poppyOther : none}
               .options=${second} @choose=${(e: CustomEvent<PoppyKind | typeof none>) => this.mix(e.detail)}></face-picker>
-            ${this.level('poppyShare')}</section>
-        </div>
+            ${this.pin('poppyOther', 'Second poppy')}</div>
+          ${['poppyShare' as const, ...field].map(key => this.level(key))}
+        </section>
+        <div>${this.group('Petals', petals)}${this.group('Motion', motion)}</div>
+        ${this.group('Pods', pods)}
       </div>
     </article>`
   }

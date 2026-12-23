@@ -12,6 +12,7 @@ import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
+import type { PoppyFrame, PoppyMonitor } from './poppy-monitor'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -363,6 +364,9 @@ export class Renderer {
   private treeSun?: GPUBindGroup
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
+  private readonly windowBank = new BankView(false)
+  /** What a window needs to look at this frame from another place. */
+  private latest: Pick<PoppyFrame, 's' | 'photo' | 'bind' | 'world'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -809,6 +813,12 @@ export class Renderer {
     const world = camera.camera.matrixWorld.elements
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
+  }
+  /** The poppies once more, for a window, after the frame has been submitted. */
+  paintPoppies(screen: PoppyMonitor, force: boolean) {
+    const { latest, terrain, poppies: bed, p } = this
+    if (!latest || !this.images || this.bindings?.rt !== this.images) return
+    screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
   /** Mangroves and palm roots are still catching up with their settings. */
   get growing() {
@@ -2091,6 +2101,24 @@ export class Renderer {
         pass.draw(6, 8 * 32, 0, 384)
       }
     }
+    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, bind: bindView, world: (pass, vp) => {
+      pass.setVertexBuffer(0, this.stone)
+      this.drawBanks(pass, count, density, false, ordinary, this.windowBank.project(this.architecture.bounds, s, vp))
+      this.field.draw(pass, p.scanned, s.foliage, this.field.project(s, vp, false))
+      treeRoots?.draw(pass, () => p.prop(treeRootProp))
+      pass.setPipeline(p.sky)
+      pass.draw(3)
+      if (flowing || s.riverEnabled) {
+        pass.setPipeline(struck ? p.struckCurtain : p.curtain)
+        pass.setBindGroup(1, bindings.curtain)
+        pass.setIndexBuffer(this.assets.grid(meshSize), gridFormat(meshSize))
+        pass.drawIndexed(meshSize * meshSize * 6, single ? 1 : 5)
+      }
+      pass.setPipeline(p.probePool)
+      pass.setBindGroup(1, waterGroup)
+      pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
+      pass.drawIndexed(grid.n * grid.n * 6)
+    } }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool

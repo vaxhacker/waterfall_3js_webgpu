@@ -2,12 +2,12 @@ import type { PoppyKind } from '../sim/poppies'
 import type { Settings } from '../sim/settings'
 import type { Field } from './fields'
 
-export const field = ['poppies', 'poppySide', 'poppyHeight', 'poppySize'] as const
+export const field = ['poppySide', 'poppyHeight', 'poppySize'] as const
 export const petals = ['poppyGlow', 'poppySatin', 'poppyCrumple', 'poppyFringe'] as const
 export const pods = ['poppyWax', 'poppyDew', 'poppyCuts', 'poppyCutShare', 'poppyBeads'] as const
 export const motion = ['poppySway', 'poppyNod'] as const
 export const opiumKeys = [
-  ...field, 'poppyKind', 'poppyOther', 'poppyShare', 'poppyStage', 'poppyAges', ...petals, ...pods, ...motion,
+  'poppies', ...field, 'poppyKind', 'poppyOther', 'poppyShare', 'poppyStage', 'poppyAges', ...petals, ...pods, ...motion,
 ] as const satisfies readonly Field[]
 
 const fringed: readonly PoppyKind[] = ['Scarlet fringe', 'Peony form', 'Danish flag']
