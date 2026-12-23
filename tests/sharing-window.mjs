@@ -457,7 +457,7 @@ async function checkWayBack(browser, script, names) {
   }
   // One's own mix comes back with each side at its own level.
   const uneven = { ...mix, a: { ...slot(4), patch: { audioLevel: 10 } }, b: { ...slot(5), patch: { audioLevel: 40 } }, position: 0 }
-  await app.evaluate((el, text) => el.lab.applyScene(text, undefined, null), shared(4, { audioLevel: 10 }, { crossfader: uneven }))
+  await app.evaluate((el, text) => el.lab.applyScene(text), shared(4, { audioLevel: 10 }, { crossfader: uneven }))
   await open(loud[1])
   await button('Back to mine').click()
   assert.deepEqual((await read()).sides, [10, 40])
@@ -603,20 +603,6 @@ export async function checkSteps(browser, script, names, only = []) {
         await follow(new URL(await page.evaluate(tour => window.catalog.tourURL(tour, 'https://cascade.test/'), tour('Linked'))).hash)
         await run(3)
       })
-      await listen('Scene JSON window', () => app.evaluate((el, text) => {
-        let apply
-        const { open } = el.studio
-        el.studio.open = (_mode, _text, done) => {
-          apply = done
-        }
-        el.open('json')
-        el.studio.open = open
-        apply(text)
-      }, shared(7, loud, { crossfader: mix })))
-      await listen('saved tour, Play', async () => {
-        await app.evaluate((el, tour) => el.startFromLibrary({ detail: tour }), tour('Saved'))
-        await run(3)
-      })
       await listen('Present', async () => {
         await paste(tour('Shown'))
         await app.evaluate(el => {
@@ -672,6 +658,29 @@ export async function checkSteps(browser, script, names, only = []) {
         await back('Back to mine')
         assert.equal(await app.evaluate(el => el.lab.settings.audioLevel), 60)
       }, 60)
+      // One's own and built-in tours and scenes follow their mappings, also
+      // right after something shared.
+      const free = async () => assert.ok(await page.evaluate(() => window.peak) > 90)
+      await listen('Scene JSON window', async () => {
+        await app.evaluate((el, text) => {
+          let apply
+          const { open } = el.studio
+          el.studio.open = (_mode, _text, done) => {
+            apply = done
+          }
+          el.open('json')
+          el.studio.open = open
+          apply(text)
+        }, shared(7, loud, { crossfader: mix }))
+        await page.waitForTimeout(400)
+        await free()
+      }, 100)
+      for (const [name, start] of [['saved tour, Play', 'startFromLibrary'], ['tour in the editor', 'cueTour']]) await listen(name, async () => {
+        await paste(shared(7, loud))
+        await app.evaluate((el, [tour, start]) => el[start]({ detail: tour }), [tour('Saved'), start])
+        await run(3)
+        await free()
+      }, 100)
       // So do the mappings a person makes in a scene from the gallery.
       await listen('own mapping', async () => {
         await app.evaluate(el => el.load(12))

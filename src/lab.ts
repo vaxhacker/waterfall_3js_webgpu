@@ -178,14 +178,11 @@ export class Lab {
       this.crossfader?.serialize(this.sim.signalTime),
     )
   }
-  private get ownLevel() {
+  /** The loudest that something made by someone else may play. */
+  get ownLevel() {
     return this.audio.ceiling ?? (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
-  /** From here on nothing plays louder than the listener's own slider. */
-  guardVolume() {
-    this.audio.ceiling = this.ownLevel
-  }
-  /** With sound on, every slider shows the listener's own volume. */
+  /** With sound on, a shared scene's sliders show the listener's own volume. */
   holdVolume() {
     const { audio: { ceiling, enabled }, crossfader } = this
     if (!enabled || ceiling === undefined) return
@@ -194,9 +191,8 @@ export class Lab {
     this.settings = hold(this.settings)
     for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = hold(slot.settings)
   }
-  /** Any text may come from someone else, so it opens under the listener's
-   * volume. Pass null only for their own scene, kept earlier in this page. */
-  applyScene(text: string, beforeReplace?: () => void, ceiling: number | null = this.ownLevel) {
+  /** Pass a ceiling for a scene from someone else, usually ownLevel. */
+  applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
     const saved: unknown = JSON.parse(text)?.crossfader
     const mix = saved === undefined ? undefined : Crossfader.restore(saved)
     const { index, settings } = restoreScene(text, this.camera, this.sim)
@@ -207,7 +203,7 @@ export class Lab {
     this.crossfader = mix
     this.index = index
     this.settings = settings
-    this.audio.ceiling = ceiling ?? undefined
+    this.audio.ceiling = ceiling
     this.holdVolume()
     this.prepareSwitch(this.settings)
     this.renderer?.clear()

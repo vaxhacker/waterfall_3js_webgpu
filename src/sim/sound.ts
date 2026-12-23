@@ -27,9 +27,8 @@ export class FallsAudio {
   private stopWatching: (() => void) | undefined
   private cancelRetire: (() => void) | undefined
   enabled = false
-  /** The loudest master volume the listener allows: their own slider, from the
-   * moment a scene or tour that others may have made opens. Unset, a scene
-   * from the gallery follows its own mappings. */
+  /** The loudest master volume a scene or tour opened from a link, file or gist
+   * may reach: the listener's own slider. Everything else has no limit. */
   ceiling: number | undefined
   get state(): AudioContextState | 'interrupted' | 'off' | 'starting' {
     if (this.starting) return 'starting'

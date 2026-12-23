@@ -240,7 +240,10 @@ export class CascadeLab extends LitElement {
   private readonly sharingHost: SharingHost = {
     scene: () => this.lab.json(),
     openScene: json => this.applyShared(json),
-    openTour: tour => this.playTour(tour),
+    openTour: tour => {
+      this.lab.audio.ceiling = this.lab.ownLevel
+      this.playTour(tour, false, true)
+    },
     session: () => {
       const state = this.snapshot()
       return () => {
@@ -262,7 +265,7 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private applyShared(json: string) {
-    this.lab.applyScene(json, () => this.resetTrack())
+    this.lab.applyScene(json, () => this.resetTrack(), this.lab.ownLevel)
     const mix = this.lab.crossfader
     for (const slot of mix ? [mix.slot('A'), mix.slot('B')] : []) this.loadedScenes.set(slot, slot.settings)
     this.inputScene = {}
@@ -285,6 +288,7 @@ export class CascadeLab extends LitElement {
     const { index, settings } = randomScene(this.lab.settings, e.detail)
     this.lab.index = index
     this.lab.settings = settings
+    this.leaveShared()
     this.lab.clear()
     this.requestUpdate()
   }
@@ -492,6 +496,7 @@ export class CascadeLab extends LitElement {
   private cueTour = (e: CustomEvent<Tour>) => {
     const selected = e.detail
     if (this.tour && sameTour(this.tour.tour, selected)) return
+    this.leaveShared()
     this.resetTrack()
     this.tour = new TourPlayer(structuredClone(selected), true)
     this.jumpToCue(0)
@@ -517,7 +522,13 @@ export class CascadeLab extends LitElement {
     this.foreground = 'macros'
     this.panelFront = this.hiddenUI = false
   }
-  private playTour(tour: Tour, presenting = false) {
+  /** Someone else's scene or tour gives way to one's own, which has no volume limit. */
+  private leaveShared() {
+    this.lab.audio.ceiling = undefined
+  }
+  private playTour(tour: Tour, presenting = false, shared = false) {
+    // Playing or presenting the same tour again leaves nothing.
+    if (!shared && !(this.tour && sameTour(this.tour.tour, tour))) this.leaveShared()
     this.resetTrack()
     this.inputScene = {}
     if (presenting && this.probing) this.toggleProbe()
@@ -546,7 +557,6 @@ export class CascadeLab extends LitElement {
   }
   private jumpToCue = (position: number, offset?: number) => {
     const player = this.tour
-    if (player) this.lab.guardVolume()
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
     this.upcoming = undefined
@@ -678,7 +688,7 @@ export class CascadeLab extends LitElement {
       // The cancel snapshot can predate a release. Validate it before
       // removing either deck, just as we would for an imported scene.
       try {
-        lab.applyScene(originalScene, () => this.resetTrack(), lab.audio.ceiling ?? null)
+        lab.applyScene(originalScene, () => this.resetTrack(), lab.audio.ceiling)
         this.inputScene = original
         // The original may differ from both decks after a swap or a
         // replacement. Only use its preset once the snapshot has validated.
@@ -937,7 +947,10 @@ export class CascadeLab extends LitElement {
         this.advanceShot(this.tour.current, 0, this.tour.elapsedHold)
         if (this.ahead) this.leaveFor(this.tour.position + this.ahead)
         this.ahead = 0
-      } else onward = this.afterMorph
+      } else {
+        onward = this.afterMorph
+        this.leaveShared()
+      }
       this.afterMorph = undefined
     }
     if (frame.swap) this.lab.invalidate()
@@ -984,7 +997,7 @@ export class CascadeLab extends LitElement {
     const arrived = !!tour?.next && this.track.arriving
     return {
       scene: this.lab.json(),
-      ceiling: this.lab.audio.ceiling ?? null,
+      ceiling: this.lab.audio.ceiling,
       originalScene: this.originalScene,
       mixCollapsed: this.mixCollapsed,
       macrosOpen: this.macrosOpen,
@@ -1002,7 +1015,7 @@ export class CascadeLab extends LitElement {
   private restoreSession(snapshot: string | object) {
     const updated = typeof snapshot === 'string'
     const state = updated ? JSON.parse(snapshot) : snapshot
-    this.lab.applyScene(state.scene, updated ? undefined : () => this.resetTrack(), state.ceiling)
+    this.lab.applyScene(state.scene, updated ? undefined : () => this.resetTrack(), state.ceiling ?? undefined)
     const mix = this.lab.crossfader
     this.inputScene = {}
     this.loadedScenes.restore(this.sceneOwners, state.loaded)
@@ -1023,7 +1036,6 @@ export class CascadeLab extends LitElement {
           throw Error('Unavailable cue')
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
         this.tour = player
-        this.lab.guardVolume()
         this.presenting = !!state.presenting
       } catch {
         // An unavailable cue must not discard the restored scene in favour
@@ -1692,7 +1704,7 @@ export class CascadeLab extends LitElement {
     this.inputScene = {}
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
-    this.lab.audio.ceiling = undefined
+    this.leaveShared()
     this.lab.clear()
     this.achievements.visited(presets[this.index]?.name, this.lab.settings)
     this.menu(null)
