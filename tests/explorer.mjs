@@ -409,12 +409,15 @@ async function jumpAlone(page) {
 
 // These know settings, but nothing of the explorer.
 async function settingElementsAlone(page) {
-  await page.evaluate(() => mount('setting-marks', { field: 'wind', label: 'Wind', was: '2 m/s', tags: ['storm'] }, ['edit-tags', 'reset-setting', 'open-apps']))
+  await page.evaluate(() => mount('setting-marks', { field: 'wind', label: 'Wind', was: '2 m/s', tags: ['storm'], selected: true }, ['edit-tags', 'reset-setting', 'open-apps']))
   const marks = page.locator('setting-marks')
   await marks.getByRole('button', { name: /^Open Wind in/ }).click()
   await marks.getByRole('button', { name: 'Reset Wind' }).click()
   await marks.getByRole('button', { name: 'Tags for Wind' }).click()
   assert.deepEqual(await marks.evaluate((el) => el.heard), [['open-apps', 'wind'], ['reset-setting', 'wind'], ['edit-tags', 'wind']])
+  // Any other setting keeps only what puts it back.
+  await marks.evaluate((el) => { el.selected = false; return el.updateComplete })
+  assert.deepEqual(await marks.getByRole('button').evaluateAll((els) => els.map((el) => el.ariaLabel)), ['Reset Wind'])
 
   await page.evaluate(() => drive(mount('setting-row', {
     field: 'flow', path: 'World', tags: ['opening'], change: { was: '1.00', now: '2.00', rewired: true },
@@ -665,6 +668,23 @@ async function views(page) {
 
   // Tags: add from any control, find by tag, filter by tag, rename, delete.
   await click('~favorites')
+  // The arrow and the tag are on the setting in use only. Tab gets to both.
+  const marks = (n) => x.locator('setting-row').nth(n).locator('setting-marks').getByRole('button')
+  const tabTo = async (name) => {
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab')
+      if (await page.evaluate((name) => focused().at(-1).ariaLabel?.startsWith(name), name)) return
+    }
+    assert.fail(`no ${name} in the Tab order`)
+  }
+  assert.deepEqual([await marks(0).count(), await marks(1).count()], [2, 0], 'the one just pinned')
+  for (const [on, off] of [[0, 1], [1, 0]]) {
+    await tabTo('Open ')
+    await tabTo('Tags for ')
+    assert.deepEqual([await marks(on).count(), await marks(off).count()], [2, 0])
+  }
+  await x.locator('setting-row').first().getByRole('slider').first().click()
+  assert.deepEqual([await marks(0).count(), await marks(1).count()], [2, 0])
   await x.locator('setting-row').first().getByRole('button', { name: /^Tags for / }).click()
   const editor = x.locator('tag-editor')
   await editor.getByLabel('New tag').fill('night shoot')
@@ -717,12 +737,19 @@ async function focusStays(page) {
     await inside(`deleting ${name}`)
   }
   // Text typed for one setting is not offered to the next.
-  const tags = x.getByRole('button', { name: /^Tags for / })
-  await tags.nth(0).click()
+  const tagsOf = async (n) => {
+    const row = x.locator('setting-row').nth(n)
+    await row.getByRole('button', { name: /^(Pin|Unpin) / }).focus()
+    await row.getByRole('button', { name: /^Tags for / }).click()
+  }
+  await tagsOf(0)
   await x.getByLabel('New tag').fill('half typed')
-  await tags.nth(1).click()
+  await tagsOf(1)
   assert.equal(await x.getByLabel('New tag').inputValue(), '')
-  await x.getByRole('button', { name: 'Close tags' }).click()
+  // Closing them from another setting has no button to go back to.
+  await x.locator('setting-row').first().getByRole('button', { name: /^(Pin|Unpin) / }).focus()
+  await press(x.getByRole('button', { name: 'Close tags' }))
+  await inside('tags closed from another setting')
   // Another scene brings its own rows, even while a control has the keyboard.
   await x.locator('setting-row').first().getByRole('slider').focus()
   await x.evaluate(async (el) => {
@@ -885,8 +912,7 @@ async function noKeyIsLost(page) {
         x.dispatchEvent(new CustomEvent('pin-setting', { detail: 'wind' }))
         x.tagged.tags.add('wind', 'night')
         x.tagged.tags.add('flow', 'day')
-        x.opened = true
-        x.chosen = 'wind'
+        x.opened = x.chosen = 'wind'
         x.filtering = text !== ''
         x.query = text
         await place(x, at, [at, `${at}#wind`, `${at} › Atmosphere`, 'Fluid'])
@@ -898,7 +924,7 @@ async function noKeyIsLost(page) {
         const found = new Map()
         const visit = (root) => {
           for (const el of root.querySelectorAll('*')) {
-            if (el.matches('button:enabled, summary, [role=treeitem]') && el.checkVisibility()) {
+            if (el.matches('button:enabled, summary, [role=treeitem]') && el.checkVisibility({ visibilityProperty: true })) {
               const names = [root.host.localName, el.localName, el.className, el.closest('section, h3, .near, .spread, .row')?.className,
                 el.getAttribute('aria-expanded'), el.dataset.id?.replace(/[^~›#]/g, ''), (el.ariaLabel ?? el.textContent).trim().split(/\s/)[0]]
               if (!found.has(names.join('|'))) found.set(names.join('|'), el)
@@ -946,6 +972,8 @@ async function tagRecovery(page) {
   await search.fill('wind')
   const matches = await x.evaluate((el) => el.list.length)
   assert.ok(matches > 1)
+  const pin = first.getByRole('button', { name: /^Pin / })
+  await pin.focus()
   await tags.click()
   const input = editor.getByLabel('New tag')
   await input.fill('harbor')
@@ -959,6 +987,7 @@ async function tagRecovery(page) {
   assert.deepEqual(await chosen(), ['harbor'])
   await search.press('Escape')
   assert.equal(await search.inputValue(), '')
+  await pin.focus()
   await tags.click()
   await editor.getByRole('button', { name: 'Remove harbor' }).click()
   await editor.getByRole('button', { name: 'Close tags' }).click()
@@ -1187,13 +1216,17 @@ async function browsing(page) {
   await x.evaluate((el) => place(el, 'Fluid › Whirlpool', ['Fluid', 'Fluid › Whirlpool']))
   await x.evaluate((el) => { el.heard = [] })
   const leaf = item('Fluid › Whirlpool#whirlSpeed')
-  assert.equal(await leaf.locator('setting-jump').isVisible(), false, 'the button waits for its row')
   await leaf.focus()
   await page.keyboard.press('Shift+Enter')
   await leaf.locator('> .row').hover()
-  await leaf.locator('setting-jump').getByRole('button').click()
-  assert.deepEqual(await x.evaluate((el) => el.heard.splice(0)), [['open-simulation', 'whirlSpeed'], ['open-simulation', 'whirlSpeed']])
   assert.equal(await x.evaluate((el) => el.current), 'Fluid › Whirlpool', 'the row itself was not chosen')
+  // The button is on the selected row only.
+  const arrows = x.locator('tree-view setting-jump').filter({ visible: true })
+  assert.equal(await arrows.count(), 0)
+  await leaf.locator('> .row').click()
+  await leaf.locator('setting-jump').getByRole('button').click()
+  assert.equal(await arrows.count(), 1)
+  assert.deepEqual(await x.evaluate((el) => el.heard.splice(0)), [['open-simulation', 'whirlSpeed'], ['open-simulation', 'whirlSpeed']])
 
   // The breadcrumb leads back up.
   await x.evaluate((el) => place(el, 'Fluid › Whirlpool'))
@@ -1437,6 +1470,13 @@ async function onPhones(browser, code, errors) {
     await x.getByRole('button', { name: 'Details of Swirl speed' }).tap()
     await x.locator('aside setting-about').waitFor()
     await x.getByRole('button', { name: 'Close details' }).tap()
+    // The arrow and the tag are on the setting opened last.
+    const marked = () => x.locator('[slot] setting-marks[selected]').evaluateAll((all) => all.map((el) => el.field))
+    assert.deepEqual(await marked(), ['whirlSpeed'])
+    await tap('Fluid › Whirlpool#whirlRadius')
+    assert.deepEqual(await marked(), ['whirlRadius'])
+    assert.equal(await x.locator('[slot]').getByRole('button', { name: /^Tags for / }).count(), 1)
+    assert.equal(await x.locator('tree-view setting-jump').filter({ visible: true }).count(), 1)
     // The breadcrumb goes back to the folder.
     await x.getByRole('navigation', { name: 'Folder path' }).getByRole('button', { name: 'Fluid' }).tap()
     await page.waitForFunction(() => focused().at(-1).dataset?.id === 'Fluid')
@@ -1528,7 +1568,7 @@ async function details(browser, code, errors) {
   }
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
-  await x.evaluate(async (el) => { el.opened = false; await settle(el) })
+  await x.evaluate(async (el) => { el.opened = undefined; await settle(el) })
   await pane.waitFor({ state: 'detached' })
   const slider = x.locator('.settings flow-slider').first()
   await slider.locator('label').hover()
@@ -1540,6 +1580,11 @@ async function details(browser, code, errors) {
   await about.waitFor()
   assert.equal(await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
   await shoot(page, 'narrow')
+  // The details stay with their setting while another one is in use.
+  const [subject, next] = await x.locator('.settings flow-slider').evaluateAll((all) => all.map((el) => el.param))
+  await x.locator('.settings flow-slider').nth(1).locator('input[type=range]').press('ArrowRight')
+  assert.deepEqual(await x.evaluate((el) => [el.shadowRoot.querySelector('aside setting-about').field, el.chosen]), [subject, next])
+  assert.equal(await about.getByRole('button', { name: /^Tags for / }).isVisible(), true)
   // The pane under the list prints one setting. Only the others pop up.
   await slider.locator('input[type=range]').hover()
   await page.waitForTimeout(700)

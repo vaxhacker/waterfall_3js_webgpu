@@ -42,6 +42,7 @@ export class SettingRow extends SettingsPanel {
     inactive: {},
     tags: { attribute: false },
     change: { attribute: false },
+    selected: { type: Boolean },
   }
   static override styles = [...super.styles, controlStack, styles]
   declare field: Field
@@ -55,11 +56,13 @@ export class SettingRow extends SettingsPanel {
   declare inactive?: 'macro' | 'insert'
   declare tags: readonly string[]
   declare change?: SettingChange | undefined
+  /** It is the one in use. See setting-marks. */
+  declare selected: boolean
 
   constructor() {
     super()
     this.path = ''
-    this.located = this.unnamed = false
+    this.located = this.unnamed = this.selected = false
     this.tags = []
   }
   // Live values arrive on every frame. Only this setting matters here.
@@ -74,7 +77,7 @@ export class SettingRow extends SettingsPanel {
   }
   protected override pin(field: Field, label: string) {
     return html`<span class="beside"><setting-marks .scene=${this.settings} .field=${field} .label=${label} .tags=${this.tags}
-></setting-marks>${super.pin(field, label)}</span>`
+      ?selected=${this.selected}></setting-marks>${super.pin(field, label)}</span>`
   }
   private readonly reset = () => {
     // This button goes away with the change. Keep the keyboard on the row.

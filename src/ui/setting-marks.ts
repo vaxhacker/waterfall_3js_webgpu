@@ -8,7 +8,7 @@ import './setting-jump'
 import styles from './styles/setting-marks.css'
 
 /** The small buttons beside a setting: open its window, tag it, and put it
- * back. It shows only what it is given.
+ * back. The first two show on the selected setting only.
  *
  * @fires edit-tags the field
  * @fires reset-setting the field, when `was` is set
@@ -21,6 +21,7 @@ export class SettingMarks extends LitElement {
     scene: { attribute: false },
     tags: { attribute: false },
     was: {},
+    selected: { type: Boolean, reflect: true },
   }
   static override styles = [...foundation, styles]
   declare field: Field
@@ -30,11 +31,13 @@ export class SettingMarks extends LitElement {
   declare tags: readonly string[]
   /** The value a reset returns to, in words. */
   declare was?: string | undefined
+  declare selected: boolean
 
   constructor() {
     super()
     this.label = ''
     this.tags = []
+    this.selected = false
   }
   /** Return the keyboard here without a hint over the control. */
   override focus() {

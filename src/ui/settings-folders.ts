@@ -35,6 +35,7 @@ export class SettingsFolders extends SettingsPanel {
     changes: { attribute: false },
     floodMonitor: { attribute: false },
     paused: { type: Boolean },
+    selected: {},
     stray: { state: true },
   }
   static override styles = [...super.styles, styles]
@@ -45,6 +46,8 @@ export class SettingsFolders extends SettingsPanel {
   declare changes: ReadonlyMap<Field, SettingChange>
   declare floodMonitor?: FloodMonitor | undefined
   declare paused: boolean
+  /** The setting in use. */
+  declare selected?: Field | undefined
   /** A setting someone asked for that its folder leaves out for now. */
   declare private stray: Field | undefined
   private sections: readonly Folder[] = []
@@ -86,7 +89,7 @@ export class SettingsFolders extends SettingsPanel {
     const { base, settings, pins } = this
     return html`<div class="stray"><small>This scene does not use it right now.</small>
       <setting-row .field=${field} .path=${inspectorPath(field, base.riverLinked)} .settings=${settings} .pins=${pins}
-        .tags=${this.tags.get(field) ?? []} .change=${this.changes.get(field)}></setting-row></div>`
+        .tags=${this.tags.get(field) ?? []} .change=${this.changes.get(field)} .selected=${field === this.selected}></setting-row></div>`
   }
   private heading(section: Folder) {
     // Say only what the breadcrumb above does not.
@@ -100,7 +103,7 @@ export class SettingsFolders extends SettingsPanel {
       ${repeat(this.growing.visible(this.sections), ({ id }) => id, (section) => html`<section>
         ${section.id === folder.id ? nothing : this.heading(section)}
         <setting-folder .folder=${section} .settings=${settings} .base=${base} .pins=${pins} .tags=${tags}
-          .changes=${changes} .floodMonitor=${this.floodMonitor} .paused=${this.paused}></setting-folder>
+          .changes=${changes} .floodMonitor=${this.floodMonitor} .paused=${this.paused} .selected=${this.selected}></setting-folder>
       </section>`)}
       ${this.growing.tail()}`
   }
