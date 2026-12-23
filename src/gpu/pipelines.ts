@@ -9,6 +9,8 @@ import webLight from './web-light.wgsl'
 import checkerShader from './checker.wgsl'
 import breakfast from './breakfast.wgsl'
 import motes from './motes.wgsl'
+import mistShader from './mist.wgsl'
+import { mistPlan, type MistPlan } from './mist'
 import pondShader from './pond.wgsl'
 import frogShader from './frog.wgsl'
 import waterline from './waterline.wgsl'
@@ -179,6 +181,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     struck ??= shader('Rock spray', ...cascade, rockSprayShader)
     return struck
   }
+  // The mist follows the sheet's own path, struck rock included.
+  const mistFiles: (ShaderSource | undefined)[] = []
+  const mistModule = (rock: boolean) => (mistFiles[+rock] ??= shader('Mist', ...cascade, ...(rock ? [rockSprayShader] : []), mistShader))
+  const mistPlans: (MistPlan | undefined)[] = []
+  const mist = (rock: boolean) => (mistPlans[+rock] ??= mistPlan(device, mistModule(rock)))
   let forge: ShaderSource | undefined
   function forgeModule() {
     forge ??= shader('Water forge', forgeShader)
@@ -410,6 +417,9 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     struckRealCurtain: () => sheet(struckDrops(), 'write', true),
     struckRealGlisten: () => sheet(struckDrops(), 'read', true),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    mistLayer: () => descriptor(mistModule(false), 'mistLayerVS', 'mistLayerFS', { transparent: true, extra: mist(false).view }),
+    mistSpray: () => descriptor(mistModule(false), 'sprayVS', 'mistSprayFS', { depth: 'read', transparent: true, extra: mist(false).spray }),
+    struckMistSpray: () => descriptor(mistModule(true), 'sprayVS', 'mistSprayFS', { depth: 'read', transparent: true, extra: mist(true).spray }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -555,6 +565,24 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get struckSpray() {
       return effect('struckSpray')
+    },
+    mist,
+    /** Everything the first frame with mist will ask for. */
+    warmMist(rock: boolean, shaped?: boolean) {
+      const job = mist(rock).warm((start) => variants.inTurn(start))
+      if (job) variants.queue(job)
+      warm('mistLayer', effects.mistLayer, shaped)
+      const spray = rock ? 'struckMistSpray' : 'mistSpray'
+      warm(spray, effects[spray], shaped)
+    },
+    get mistLayer() {
+      return effect('mistLayer')
+    },
+    get mistSpray() {
+      return effect('mistSpray')
+    },
+    get struckMistSpray() {
+      return effect('struckMistSpray')
     },
     get glass() {
       return effect('glass')

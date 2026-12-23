@@ -5,10 +5,10 @@
 // they do not pay for it.
 override realFalls:bool=true;
 // Strength of the landing, 0 to 1. Only photographic, liquid, moving water
-// has one.
+// has one. Taller falls hide theirs in mist.
 fn footLine()->f32{
   if(!realFalls||g.realLand.x<=0.||(g.style.x!=3.&&g.style.x!=4.)){return 0.;}
-  return g.realLand.x*openWater()*sat(1.-5.*g.ice.x)*sat(5.*abs(g.cascadePhase.z));
+  return g.realLand.x*(1.-smoothstep(9.,24.,g.realLand.y))*openWater()*sat(1.-5.*g.ice.x)*sat(5.*abs(g.cascadePhase.z));
 }
 fn footLuma(c:vec3f)->f32{return dot(c,vec3f(.21,.72,.07));}
 // Fresh foam faces the whole sky, where the sheet behind it sees half. It is

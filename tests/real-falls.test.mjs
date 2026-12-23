@@ -18,6 +18,7 @@ const { outputFiles } = await build({
 const { realFalls, realFallsBank, realFallsUniforms, settingLocations } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(realFalls.defaults)
+const amounts = ['realFootLine', 'realVeil', 'realPlume', 'realGlow']
 const saved = (settings, index) => {
   const rig = new m.CameraRig()
   rig.frame(settings)
@@ -30,7 +31,7 @@ test('every built-in scene starts with real falls off', () => {
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], realFalls.defaults[key], p.name + ' ' + key)
   })
-  assert.equal(realFalls.defaults.realFootLine, 0)
+  for (const key of amounts) assert.equal(realFalls.defaults[key], 0, key)
 })
 
 test('files and links made earlier open and save with the same bytes', async () => {
@@ -49,7 +50,7 @@ test('files and links made earlier open and save with the same bytes', async () 
 })
 
 test('a scene keeps the real falls it was saved with', async () => {
-  const changed = { ...m.preset(0), realFootLine: .6 }
+  const changed = { ...m.preset(0), realFootLine: .6, realHeight: 60, realPlume: 1.2, realVeil: .4, realGlow: .8 }
   const text = saved(changed, 0)
   const shared = await m.readShare(new URL(await m.shareURL(text, site)).hash)
   for (const file of [text, shared]) {
@@ -58,9 +59,14 @@ test('a scene keeps the real falls it was saved with', async () => {
   }
 })
 
-test('the panel and Explorer cover the same settings', () => {
-  assert.deepEqual([...realFallsBank.fields].sort(), [...keys].sort())
+test('the panel, Explorer and presets cover the same settings', () => {
+  const shown = [...realFallsBank.fields, ...realFallsBank.groups.flatMap((g) => g.fields)]
+  assert.deepEqual([...shown].sort(), [...keys].sort())
   const located = Object.entries(settingLocations).filter(([at]) => at.startsWith('Fluid › Real falls')).flatMap(([, v]) => v.split(' '))
   assert.deepEqual([...located].sort(), [...keys].sort())
+  for (const [name, recipe] of Object.entries(realFallsBank.recipes)) for (const [key, value] of Object.entries(recipe)) {
+    const [, min, max] = realFalls.controls[key]
+    assert.ok(value >= min && value <= max, name + ' ' + key)
+  }
   assert.equal(realFallsUniforms(m.preset(0)).length % 4, 0)
 })

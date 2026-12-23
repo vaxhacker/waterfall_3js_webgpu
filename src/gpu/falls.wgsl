@@ -1256,6 +1256,8 @@ fn jetDirection(angle:f32, aperture:f32)->vec3f {
   let z=w*cos(pitch)-v*sin(pitch);
   return vec3f(u*cos(yaw)+z*sin(yaw),v*cos(pitch)+w*sin(pitch),z*cos(yaw)-u*sin(yaw));
 }
+// Flat banks of mist make way for the plume over its first third.
+fn bankShare()->f32{return 1.-smoothstep(0.,.3,g.realLand.w);}
 fn waterSpray(id:u32,i:u32)->SprayParticle{
   let nozzle=i>=65544u;
   let second=select(i>=32768u,i>=98312u,nozzle);
@@ -1425,7 +1427,7 @@ fn waterSpray(id:u32,i:u32)->SprayParticle{
       // windows between the bursts so the rolling water remains visible.
       let wake=smoothstep(.13,.87,.59*tongue.x+.41*billow);
       let cover=(.56+.85*outside+.83*(billow-.5)*curl)*mix(1.,.23+.96*wake,openWater()*sat(curl));
-      alpha*=.062*budget*g.optics.w*g.rebound.w*sin(PI*t)*strength*max(.14,cover);
+      alpha*=.062*budget*g.optics.w*g.rebound.w*sin(PI*t)*strength*max(.14,cover)*bankShare();
     }else{
       let incoming=2.*s.z/max(.16,g.physics.z)*rebound;
       let launch=incoming*restitution*g.rebound.x*sqrt(flow)*(.59+.71*tongue.x+.18*(r.y-.5));
@@ -1719,7 +1721,8 @@ fn materialSpray(id:u32,i:u32)->Particle {
   return gradeSample(particleColor(v),
     Z_PROPS,v.world.y,gradeRain(v.world.y),v.speed,v.pos.xy);
 }
-@fragment fn particleFS(v:SprayParticle)->ZonePixel {
+@fragment fn particleFS(v:SprayParticle)->ZonePixel {return sprayPixel(v);}
+fn sprayPixel(v:SprayParticle)->ZonePixel {
   let footprint=length(vec2f(dpdx(v.uv.x),dpdy(v.uv.x)))*g.sampling.x;
   if(v.attrs.x>=SPRAY_AIR){return airFilm(v,footprint);}
   if(v.attrs.x<SPRAY_BEAD){
@@ -1763,7 +1766,7 @@ fn materialSpray(id:u32,i:u32)->Particle {
     let sky=skyTint()*(.49+.25*sat(p.y)+.29*cotton+.18*bank);
     let beam=lightColor()*g.whitewater.x*g.jetSpray.w*visibility;
     let rim=.63+.55*r2+.52*fleck;
-    let scatter=.04+.39*phase.x+.28*phase.y;
+    let scatter=sprayGlow(dot(-view,g.sun.xyz));
     let color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
     let cover=smoothstep(-.03,.16,p.y-poolStage())*density;
     return gradeSample(vec4f(color,sat(cover*v.attrs.y)),

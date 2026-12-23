@@ -47,6 +47,22 @@ fn sprayScatter(cosine:f32)->vec2f{
   let d=vec2f(.16+1.2*q,.04+1.6*q);
   return vec2f(.064,.008)*inverseSqrt(d)/d;
 }
+// Real drops send most light onward and very little to the side. x: light
+// that met one drop, y: light passed about inside a cloud of them. Both
+// integrate to one over the sphere, close to the total of the lobes above.
+fn dropPhase(cosine:f32)->vec2f{
+  let u=clamp(cosine,-1.,1.);
+  let q=1.36-1.2*u;
+  return vec2f(min(1.3,.0509*(1.+30.*u*u)/(18.2*q*sqrt(q))),.052+.0209/pow(1.25-u,1.5));
+}
+// Share of the sunlight that loose spray turns toward the eye.
+fn sprayGlow(cosine:f32)->f32{
+  let lobes=sprayScatter(cosine);
+  let plain=.04+.39*lobes.x+.28*lobes.y;
+  if(g.realMist.y<=0.){return plain;}
+  let real=dropPhase(cosine);
+  return mix(plain,mix(real.x,real.y,.3),g.realMist.y);
+}
 
 fn photoSheet()->bool {return g.style.x==3.||g.style.x==4.;}
 
