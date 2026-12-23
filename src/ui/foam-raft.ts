@@ -1,13 +1,13 @@
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { html, LitElement, nothing } from 'lit'
 import { controls, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { emit } from './events'
 import { bubbleRadius, cellAt, driftReach, foamNote, lifeAt, raftHeight, raftLength, slice, stopped } from './foam-settings'
-import { foamPrint, type FoamClock } from './foam-slice'
+import { FoamClock } from './foam-clock'
+import { foamPrint, watchFoamPrint } from './foam-slice'
 import { displayValue } from './parameter-help'
 import { PressDrag, snap } from './press-drag'
 import './reference/drag-handle'
-import { requiredElements } from './required-element'
 import focus from './styles/focus.css'
 import styles from './styles/foam-raft.css'
 import { VisibleMeter } from './visible-meter'
@@ -69,9 +69,13 @@ export class FoamRaft extends LitElement {
   declare readTime?: () => number
   declare preview?: boolean
   private readonly still = matchMedia('(prefers-reduced-motion: reduce)')
-  private readonly clock: FoamClock = { time: 0, shift: 0, made: 1 }
+  private readonly clock = new FoamClock()
+  private drawable = true
+  private unwatch: (() => void) | undefined
   private last: number | undefined
   private readonly drag = new PressDrag()
+  // The meter asks after every update and whenever the picture comes into
+  // view. That is the one drawing each of them gets.
   private readonly meter = new VisibleMeter(this, 40, () => {
     if (this.hasUpdated) this.paint()
     return !!this.running && !this.still.matches
@@ -81,43 +85,39 @@ export class FoamRaft extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this.still.addEventListener('change', this.restart)
+    this.unwatch = watchFoamPrint(this.restart)
+    this.restart()
   }
   override disconnectedCallback() {
     this.still.removeEventListener('change', this.restart)
+    this.unwatch?.()
     super.disconnectedCallback()
   }
   protected override firstUpdated() {
-    if (stopped(this.live ?? this.settings)) this.clock.made = 0
+    if (stopped(this.shown)) this.clock.made = 0
+    this.paint()
   }
+  private get shown() { return this.live ?? this.settings }
   /** Move with the scene. A jump in its clock moves nothing. */
   private advance(s: Settings) {
     const now = this.readTime?.() ?? 0, step = now - (this.last ?? now), { clock } = this
     this.last = now
-    const falls = !stopped(s)
-    if (this.still.matches) {
-      clock.made = falls ? 1 : 0
-      return
-    }
-    if (step <= 0 || step > .5) return
-    clock.time = (clock.time + step) % 2600
-    clock.shift += step * s.foamDrift * 26
-    clock.made = falls ? Math.min(1, clock.made + step * 1.5) : clock.made * Math.exp(-step / s.foamLife)
+    if (this.still.matches) clock.made = stopped(s) ? 0 : 1
+    else if (step > 0 && step <= .5) clock.advance(step, s)
   }
   private paint() {
-    const s = this.live ?? this.settings
+    const s = this.shown
     if (!s || !this.meter.shown) return
     this.advance(s)
-    const canvas = requiredElements(this.renderRoot)<HTMLCanvasElement>('canvas'), print = foamPrint()
+    const canvas = this.renderRoot.querySelector('canvas'), print = foamPrint()
+    if (!!print !== this.drawable) this.requestUpdate()
     const wide = Math.round(this.clientWidth * Math.min(2, Math.max(1, devicePixelRatio))), tall = Math.round(wide * height / width)
-    if (!wide || !print) return
+    if (!wide || !print || !canvas) return
     if (canvas.width !== wide || canvas.height !== tall) {
       canvas.width = wide
       canvas.height = tall
     }
-    canvas.getContext('2d')?.drawImage(print.paint(wide, tall, { ...s, foam: s.hardFloor ? 0 : s.foam }, this.clock, !stopped(s)), 0, 0)
-  }
-  protected override updated(_changed: PropertyValues<this>) {
-    this.paint()
+    canvas.getContext('2d')?.drawImage(print.paint(wide, tall, { ...s, foam: s.hardFloor ? 0 : s.foam }, this.clock), 0, 0)
   }
 
   private set(key: Handle, place: number) {
@@ -127,7 +127,10 @@ export class FoamRaft extends LitElement {
   /** Any bubble in the raft is a handle for their size. */
   private readonly grab = (event: PointerEvent) => {
     const start = twice * bubbleRadius(this.settings.foamCell), unit = width / this.clientWidth, { drag } = this
+    const { left, top } = this.getBoundingClientRect(), x = (event.clientX - left) * unit, y = water - (event.clientY - top) * unit
     drag.start(event, {
+      begin: () => this.clock.hold(x, y, this.shown),
+      end: () => this.clock.letGo(this.shown),
       move: (across, down) => this.set('foamCell', start + (across - down) * unit * .5),
       undo: () => this.set('foamCell', start),
     })
@@ -160,6 +163,9 @@ export class FoamRaft extends LitElement {
   protected override render() {
     const { settings: s, preview, drag } = this
     if (!s) return
+    this.drawable = !!foamPrint()
+    if (!this.drawable) return html`<slot></slot>
+      <p class="missing" role="status">This browser cannot draw the foam.${preview ? nothing : ' Every slider below still works.'}</p>`
     const r = twice * bubbleRadius(s.foamCell), reach = driftReach(s.foamDrift), note = foamNote(this.live ?? s)
     return html`<canvas role="img" aria-label=${`A slice through the foam. ${note || 'Fresh bubbles on the left drift right, drain and pop.'}`}
         @pointerdown=${preview ? nothing : this.grab} @pointermove=${drag.move} @pointerup=${drag.end} @pointercancel=${drag.cancel}></canvas>

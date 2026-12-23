@@ -16,10 +16,11 @@ export const foamGroups: readonly { title: string; keys: readonly FoamKey[] }[] 
   { title: 'Light in the foam', keys: ['foamScatter', 'foamGlint', 'foamWall', 'foamShade', 'foamUnder', 'foamCool'] },
 ]
 
-/** These work through the bubble film, so they rest while it is at zero. */
+/** These work through the bubble film, so they rest while it is at zero.
+ * Air entrainment and Splash entrainment feed the pool either way. */
 const filmed: ReadonlySet<Parameter> = new Set<Parameter>([
-  'foamCoast', 'foamLace', 'foamCluster', 'foamShear', 'foamRise', 'foamFeed', 'foamJets', 'foamImpact', 'foamDrain', 'foamSort', 'foamPores',
-  'foamThickness', 'foamSpread', 'foamGrowth', 'foamStretch', 'foamCell', 'foamGlint', 'foamWall', 'foamShade', 'foamUnder', 'foamCool',
+  'foamCoast', 'foamLace', 'foamCluster', 'foamShear', 'foamRise', 'foamBreak', 'foamRenew', 'foamJets', 'foamImpact', 'foamChop', 'foamDrain', 'foamSort', 'foamPores',
+  'foamThickness', 'foamSpread', 'foamGrowth', 'foamStretch', 'foamCell', 'foamScatter', 'foamGlint', 'foamWall', 'foamShade', 'foamUnder', 'foamCool',
 ])
 export const stopped = (s: Settings) => s.flow <= 0 || s.fallDirection <= 0 || s.freeze >= 100
 /** Why the pool shows no foam, or none of the bubbles. */
@@ -47,5 +48,12 @@ export const lifeAt = (length: number) => shortest * (longest / shortest) ** ((l
 /** Half the width of a fresh bubble in the picture, for its real size in millimeters. */
 export const bubbleRadius = (cell: number) => 2.6 * (cell / finest) ** .55
 export const cellAt = (radius: number) => finest * (radius / 2.6) ** (1 / .55)
+/** Width and height of a cell, and how far it leans for each unit up. */
+export function cellSize(s: Settings) {
+  const size = 2 * bubbleRadius(s.foamCell), stretch = Math.sqrt(s.foamStretch)
+  return [size * stretch, size / stretch, .2 * s.foamShear] as const
+}
+export const clusterSpan = (s: Settings) => 14 + 60 * s.foamCluster ** .6
+export const landSpan = (s: Settings) => 55 + 70 * s.foamCluster ** .6
 export const raftHeight = (foam: number) => .56 * foam
 export const driftReach = (drift: number) => 26 + 50 * drift

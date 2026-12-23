@@ -63,4 +63,5 @@ p {
   .tag b { display: none; }
   p { font-size: 12px; }
 }
+p.missing { left: 50%; top: 66%; max-width: 88%; }
 @media (forced-colors: active) { .tag, p { border: 1px solid CanvasText; } }
