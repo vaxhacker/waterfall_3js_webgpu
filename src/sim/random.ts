@@ -65,6 +65,7 @@ import { nappe } from './nappe'
 import { neon } from './neon'
 import { whitewater } from './whitewater'
 import { rockSpray } from './rock-spray'
+import { placedDefaults } from './placed-rock'
 import { veil } from './veil'
 import { sandDefaults } from './sand'
 import { whirlDefaults } from './whirlpool'
@@ -173,6 +174,7 @@ export const lockGroups = {
     ...keys(whitewater.defaults),
     ...keys(nappe.defaults),
     ...keys(rockSpray.defaults),
+    ...keys(placedDefaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
     ...keys(cascadeDefaults),
@@ -904,6 +906,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(resortDefaults),
   ...keys(floodDefaults),
   ...keys(headworksDefaults),
+  ...keys(placedDefaults),
   ...keys(pond.defaults),
   ...keys(neon.defaults),
   'shimmerAir',

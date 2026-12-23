@@ -210,6 +210,7 @@ struct Globals {
   rockLand:array<vec4f,3>, // pool xz, intercepted fraction and delayed impulse
   rockTrace:array<vec4f,90>, // 3 upper jets x 5 lanes x 6 points
   runoff:array<vec4f,4>, // delayed discharge beyond the first flight
+  strikes:array<vec4f,8>, // eighths of the falls off a placed rock: pool xz and share
   hemp:vec4f, // leaflet width (0 for Classic), flowers, sheen, fiber contrast
   hempTone:vec4f, // RGB leaf tint and plum in bract folds
   dropShape:vec4f, // base ellipsoid length, taper, waist and lateral bend

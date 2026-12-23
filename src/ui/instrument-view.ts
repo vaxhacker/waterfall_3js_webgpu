@@ -16,6 +16,7 @@ import type { CameraRig } from '../sim/camera'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { DesignTransit } from '../sim/designer-flow'
+import type { Terrain } from '../sim/terrain'
 import { loadStudios, studiosReady } from './studio-loader'
 import { loupeDefaults, type LoupeSettings } from './loupe'
 
@@ -35,6 +36,7 @@ const elements = {
   gallium: literal`gallium-studio`,
   caldera: literal`caldera-studio`,
   headworks: literal`headworks-studio`,
+  rocks: literal`rock-studio`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
   orrery: literal`orrery-studio`,
@@ -106,6 +108,7 @@ export class InstrumentView extends AudioPanel {
     readTime: { attribute: false },
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
+    readTerrain: { attribute: false },
     readBeamClock: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
@@ -129,6 +132,7 @@ export class InstrumentView extends AudioPanel {
   declare readTime: () => number
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
+  declare readTerrain?: () => Terrain
   declare readBeamClock?: BeamClock
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
@@ -237,6 +241,9 @@ export class InstrumentView extends AudioPanel {
       .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+    if (this.app === 'rocks') return html`<${tag} .settings=${this.base ?? this.settings}
+      .live=${this.settings} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
+      .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`

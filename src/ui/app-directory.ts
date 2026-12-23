@@ -54,6 +54,10 @@ const entries = {
     'magma lava molten rock eruption hot basalt heat cooling front crust plates fissures fracture volcanic fire',
     'M2 21l7-13h6l7 13H2zm5 0 4-9 2 6 1-4 3 7M12 5V2M6 4l2 2m8 0 2-2',
   ],
+  rocks: [
+    'rocks stone boulders cliff ledge bank formation strata minerals crystals collision impact strike',
+    'M2 20l3-8 5-3 4 4 3-2 5 9zM10 9l1 6 3-2M12 1v5m4-4-1 5M8 2l1 4',
+  ],
   headworks: [
     'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
     'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
@@ -215,7 +219,7 @@ const entries = {
 const columns = [
   [
     ['Water', ['designer', 'headworks', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
+    ['Scene', ['rocks', 'growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],

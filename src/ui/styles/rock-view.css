@@ -1,0 +1,54 @@
+:host { display: block; min-width: 0; }
+.frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 3px;
+  background: linear-gradient(#202a30, #33434a);
+  box-shadow: inset 0 0 0 1px #0a0e10, 0 1px 0 #ffffff1f;
+}
+canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.land { fill: #77756d; stroke: #b9b5a8; stroke-width: 3; }
+.pool { fill: #2d6272; }
+.level { stroke: #a8dbe6; stroke-width: 2; }
+.water polyline { fill: none; stroke: #d9f4fb; stroke-width: 7; stroke-linejoin: round; opacity: .55; }
+:host([plane="profile"]) .water polyline { stroke-width: 16; opacity: .85; }
+.water .foot { fill: #f3fdff; opacity: .7; }
+.water .hit { fill: #fff; stroke: #1d3036; stroke-width: 2; }
+.water[data-idle] .hit { fill: none; stroke: #fff; }
+.rock { outline: none; }
+.rock .body {
+  fill: #c9b79a59;
+  stroke: #ffb347;
+  stroke-width: 4;
+  stroke-linejoin: round;
+  cursor: grab;
+  touch-action: none;
+}
+.rock[data-still] .body { stroke: #d5d0c4; stroke-dasharray: 8 6; cursor: default; }
+:host([plane="profile"]) .rock .body { fill: #a2937de0; }
+.rock:active .body { cursor: grabbing; }
+.rock:focus-visible .body { stroke: #fff; stroke-width: 6; }
+.arrows, .mark, .stem { fill: none; pointer-events: none; stroke-linecap: round; stroke-linejoin: round; }
+.arrows { stroke: #fff; stroke-width: 2; filter: drop-shadow(0 0 3px #000b); }
+.stem { stroke: #ffb347; stroke-width: 3; }
+.reach { fill: transparent; }
+[data-grip] { touch-action: none; }
+[data-grip="size"] { cursor: nwse-resize; }
+[data-grip="tilt"] { cursor: ew-resize; }
+.grip { fill: #ffb347; stroke: #2a1c08; stroke-width: 2; }
+.mark { stroke: #2a1c08; stroke-width: 1.6; }
+.name, .edge {
+  position: absolute;
+  font: 600 12px/1 var(--desk-font, sans-serif);
+  color: #fff;
+  text-shadow: 0 1px 2px #000, 0 0 5px #000a;
+  pointer-events: none;
+}
+.name { left: 8px; top: 8px; font-size: 13px; }
+.edge { font-weight: 500; opacity: .9; }
+:host([plane="plan"]) .edge { right: 8px; }
+:host([plane="plan"]) .start { top: 8px; }
+:host([plane="plan"]) .end { bottom: 8px; }
+:host([plane="profile"]) .edge { bottom: 8px; }
+:host([plane="profile"]) .start { left: 8px; }
+:host([plane="profile"]) .end { right: 8px; }

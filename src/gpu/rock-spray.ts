@@ -18,6 +18,10 @@ export class RockSpray {
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     })
   }
+  /** Where water thrown off a placed rock meets the pool. */
+  get strikes() {
+    return this.contact.strikes
+  }
   /** Whether the falls strike rock now. */
   update(s: Settings, terrain: Terrain, transit: CascadeTransit) {
     const { contact } = this

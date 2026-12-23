@@ -78,6 +78,9 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
+import { placedKey } from '../sim/placed-rock'
+import { placeRock } from './placed-rock'
+import { noStrikes } from '../sim/rock-contact'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
 import { WaveGrid } from './solver'
@@ -348,7 +351,10 @@ export class Renderer {
   private shadow: GPUTexture
   private readonly noise: GPUTexture
   private readonly uniforms: GPUBuffer[]
+  /** What water, objects and the camera meet: the land and any placed rock. */
   terrain: Terrain
+  private land: Terrain
+  private rockKey: string | undefined
   private bed: GPUBuffer
   private floor?: GPUBuffer
   private readonly shared: GPUBindingResource[]
@@ -433,7 +439,7 @@ export class Renderer {
     this.architecture = architecture
     this.counts = [solidCount, withoutHemp, vertices.length / 8]
     this.hemp = hemp
-    this.terrain = terrain
+    this.land = this.terrain = terrain
     this.field.update(settings, this.terrain, field)
     rootedPatches(settings, this.terrain, this.roots)
     if (staged) {
@@ -968,7 +974,8 @@ export class Renderer {
       this.architecture = architecture
       this.counts = [solidCount, withoutHemp, vertices.length / 8]
       this.hemp = hemp
-      this.terrain = terrain
+      this.land = this.terrain = terrain
+      this.rockKey = undefined
       this.field.update(s, this.terrain, field)
       rootedPatches(s, this.terrain, this.roots)
       // Queue writes follow previously submitted draws. Old tail vertices
@@ -986,7 +993,23 @@ export class Renderer {
         this.clear()
       }
     }
+    this.placeRock(s)
     sim.terrain = this.terrain
+  }
+
+  // A few milliseconds for each move, once a frame. The banks, their plants
+  // and the waves already in the pool stay as they are.
+  private placeRock(s: Settings) {
+    const key = placedKey(s)
+    if (key === this.rockKey) return
+    this.rockKey = key
+    if (!key && !this.field.hasRock) return
+    const placed = key ? placeRock(s, this.land) : undefined
+    this.terrain = placed?.terrain ?? this.land
+    this.field.place(placed?.instance)
+    this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
+    this.shadowKey = ''
+    this.releaseFixedShadow()
   }
 
   render(
@@ -1151,7 +1174,8 @@ export class Renderer {
       delete this.bindings
     }
     const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
-    grid.advance(cmd, sim, s, steps, this.impact.land)
+    const strikes = struck ? this.rockSpray!.strikes : noStrikes
+    grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
     // the same live pigment. The shutter only animates the waterline.
     if (!film) {
@@ -1730,6 +1754,7 @@ export class Renderer {
         ...this.impact.land,
         ...this.impact.trace,
         ...sim.transit.runoff,
+        ...strikes,
         ...hempUniforms(s),
         ...shapeUniforms(s),
         ...orreryUniforms(s,orbit),

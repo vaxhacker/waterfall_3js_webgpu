@@ -144,6 +144,7 @@ export const switches = {
   aa: 'Anti-aliasing · FXAA',
   ao: 'Ambient occlusion',
   shadows: 'Sun shadows',
+  boulder: 'Placed rock',
   worksEnabled: 'HEADWORKS',
   worksDivider: 'Flow divider',
   floodEnabled: 'Flood memory',

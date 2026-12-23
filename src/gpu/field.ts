@@ -21,6 +21,9 @@ import { waterfrontTerrain } from '../sim/waterfront'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 
+/** The scan used for the placed rock, one of the four the banks are built of. */
+export const boulderScan = 3
+
 export const fieldKey = (s: Settings) =>
   [
     s.region,
@@ -407,6 +410,7 @@ export function uploadScans(device: GPUDevice) {
     indices: upload(narrow ? new Uint16Array(scans.indices) : scans.indices, GPUBufferUsage.INDEX),
     indexFormat,
     boxes,
+    boulder: scans.meshes[boulderScan]!,
     get reflection() {
       if (narrow) reflection ??= createReflection()
       return reflection
@@ -427,6 +431,7 @@ export class Field {
   private local?: GPUBuffer
   private sun?: ScanView
   private readonly instances: GPUBuffer
+  private placed?: GPUBuffer | undefined
   private draws: ReturnType<typeof populate>['draws'] = []
   constructor(
     private readonly device: GPUDevice,
@@ -455,6 +460,21 @@ export class Field {
     const packed = this.sun.update(s, undefined, false)
     if (packed) this.device.queue.writeBuffer(this.instances, 0, packed)
     this.draws = this.sun.draws
+  }
+  get hasRock() {
+    return !!this.placed
+  }
+  /** The author's rock. Every pass that draws the banks' rocks draws it too. */
+  place(instance?: Float32Array<ArrayBuffer>) {
+    if (!instance) {
+      this.placed?.destroy()
+      this.placed = undefined
+      return
+    }
+    this.placed ??= this.device.createBuffer({
+      label: 'Placed rock', size: instance.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST,
+    })
+    this.device.queue.writeBuffer(this.placed, 0, instance)
   }
   releaseLocal() {
     if (!this.local) return
@@ -492,9 +512,17 @@ export class Field {
     projected?: ReturnType<Field['project']>,
     mode: 'all' | 'leaves' | 'reflection' = 'all',
   ) {
-    if (!this.draws.length) return
+    const placed = mode === 'leaves' ? undefined : this.placed
+    if (!this.draws.length && !placed) return
     pass.setPipeline(pipeline)
     pass.setVertexBuffer(0, this.meshes.vertices)
+    if (placed) {
+      const { start, length } = this.meshes.boulder
+      pass.setVertexBuffer(1, placed)
+      pass.setIndexBuffer(this.meshes.indices, this.meshes.indexFormat)
+      pass.drawIndexed(length, 1, start)
+    }
+    if (!this.draws.length) return
     pass.setVertexBuffer(1, projected?.buffer ?? this.instances, projected?.offset ?? 0, slotBytes)
     let bound: GPUBuffer | undefined
     for (const d of projected?.draws ?? this.draws) {
@@ -511,6 +539,7 @@ export class Field {
   }
   destroy() {
     this.instances.destroy()
+    this.placed?.destroy()
     this.local?.destroy()
   }
 }

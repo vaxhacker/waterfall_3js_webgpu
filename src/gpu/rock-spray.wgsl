@@ -9,7 +9,8 @@ const ROCK_GRID=160u;
 // Flight fraction and share of the water at the contact, the way the rock
 // faces, the extra reach down it, whether it can carry water at all, and
 // whether the water ends on a shelf.
-struct RockHit { t:f32, cover:f32, n:vec3f, run:f32, carry:f32, shelf:f32 }
+// A placed rock also turns the water aside and leaves a dry gap behind it.
+struct RockHit { t:f32, cover:f32, n:vec3f, run:f32, carry:f32, shelf:f32, aside:f32, gap:f32 }
 fn rockAmount()->f32 {return floorField[0].x;}
 
 // Neighboring lanes blend only when both hit the same surface. Otherwise the
@@ -27,9 +28,10 @@ fn rockHit(x:f32)->RockHit {
   let same=1.-smoothstep(.06,.12,abs(a.x-b.x));
   let k=mix(step(lo,hi),hi/max(.00001,lo+hi),same);
   let v=mix(a,b,k);
-  let after=mix(floorField[1u+ROCK_LANES+i].xyz,floorField[2u+ROCK_LANES+i].xyz,f);
+  let after=mix(floorField[1u+ROCK_LANES+i],floorField[2u+ROCK_LANES+i],f);
   let n=normalize(vec3f(v.z,sqrt(max(.01,1.-v.z*v.z-v.w*v.w)),v.w));
-  return RockHit(v.x,lo+hi,n,after.x,after.y,after.z);
+  let part=smoothstep(.22,.6,abs(floorField[2u+ROCK_LANES+i].w-floorField[1u+ROCK_LANES+i].w));
+  return RockHit(v.x,lo+hi,n,after.x,after.y,after.z,after.w,part);
 }
 fn rockCell(i:u32,j:u32)->f32 {
   let k=ROCK_GRID*j+i;
@@ -69,6 +71,7 @@ fn rockDrape(p:vec3f,x:f32,fall:f32,layer:f32)->vec3f {
   let past=sat((fall-hit.t)/max(.02,1.-hit.t));
   var q=p;
   q.z+=hit.run*amount*past*past;
+  q.x+=hit.aside*amount*smoothstep(0.,.55,past);
   // Past the foot the end dips under the pool, so no edge shows above it.
   let top=rockTop(q.x,q.z-q.y);
   let rise=top+mix(-.1,.04+.03*layer,smoothstep(0.,.1,top))-q.y;
@@ -107,10 +110,11 @@ fn rockTear(r:Ribbon,strands:f32,front:f32,clump:f32)->vec3f {
   // through it in patches.
   let back=r.layer<.5&&r.feed<-.999;
   let left=select((.36+.6*threads)*select(1.,.4*(1.-smoothstep(.02,.06,past)),r.layer>.5),0.,back);
+  let parted=1.-hit.gap*hold*smoothstep(0.,.06,past);
   let dry=hold*smoothstep(0.,.06,past)*smoothstep(-.02,.16,r.world.y-poolStage());
   // What ends on a shelf soaks away instead of stopping at an edge.
   let soak=hit.shelf*hold*smoothstep(.5,.97,past/max(.02,1.-hit.t)+.3*(threads-.5))*smoothstep(.03,.12,r.world.y-poolStage());
-  return vec3f(burst,(1.-soak)*mix(1.,left,hold*smoothstep(0.,select(.06,.012,back),past)),1.-dry);
+  return vec3f(burst,parted*(1.-soak)*mix(1.,left,hold*smoothstep(0.,select(.06,.012,back),past)),1.-dry);
 }
 
 fn rockTakes(x:f32,family:f32,haze:bool)->bool {

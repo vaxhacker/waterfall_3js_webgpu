@@ -202,6 +202,21 @@ small {
     left: 8px;
   }
 }
+/* The falls stay in view beside the drawings, or above them on a phone. */
+:host(#rocks) {
+  --window-width: min(44vw, 640px);
+  --rocks-top: 72px;
+  --window-height: calc(100dvh - var(--rocks-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--rocks-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#rocks) {
+    --window-width: 100vw;
+    --rocks-top: 42dvh;
+    left: 8px;
+  }
+}
 /* Encascada has a page that scrolls inside a fixed frame. */
 :host(#encascada) {
   --window-width: min(1080px, 100vw - var(--desk-reserve, 0px) - 16px);

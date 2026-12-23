@@ -21,7 +21,8 @@ struct Step {
 struct FrameForcing {
   section:vec4f, // number of cords, roll, neck, footprint
   transfer:vec4f, // liquid share, pressure gain, flight phase intercept and rate
-  world:vec4f, // topology, unchanged during all substeps of this frame
+  world:vec4f, // topology and whether a placed rock is struck, unchanged during all substeps of this frame
+  strikes:array<vec4f,8>,
 }
 @group(0) @binding(5) var<uniform> frame:FrameForcing;
 fn ground(p:vec2i)->f32 {
@@ -125,6 +126,11 @@ fn integrate(@builtin(global_invocation_id) gid:vec3u){
       contact=foot.w*exp(-.89*r2);
     }
     impact=mix(main,frame.transfer.y*(.22*main+1.9*contact),frame.transfer.x);
+  }
+  // Water that strikes the author's rock no longer lands straight below the
+  // lip. It reaches the pool where it runs off.
+  if(frame.world.y>0.&&flow>0.){
+    impact=impact*(1.-.85*strikeShare(q.x,frame.strikes))+strikePressure(coord,u.axis,t,frame.strikes).x;
   }
   var runoff=0.;
   if(u.jets.x>0.){

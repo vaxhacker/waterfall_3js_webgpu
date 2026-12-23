@@ -116,6 +116,27 @@ fn sidePressure(q:vec2f,radius:f32,axis:vec4f,jets:vec4f,t:f32,land:array<vec4f,
 // The diverted share lands in world space, independently of the original
 // landing axis. Its residual pressure already includes delayed discharge
 // and the shorter second fall, even when the main curtain has run dry.
+// How much of the water at this place along the crest a placed rock takes.
+fn strikeShare(along:f32,strikes:array<vec4f,8>)->f32 {
+  let x=clamp(4.*along+3.5,0.,7.);
+  let i=min(u32(x),6u);
+  return mix(strikes[i].z,strikes[i+1u].z,x-f32(i));
+}
+// The same water again where it lands beyond that rock, with its gradient.
+fn strikePressure(p:vec2f,axis:vec4f,t:f32,strikes:array<vec4f,8>)->vec3f {
+  let size=vec2f(.27,.2+.12*axis.z);
+  var sum=vec3f(0.);
+  for(var i=0u;i<8u;i++){
+    let hit=strikes[i];
+    let local=p-hit.xy;
+    if(hit.z<=0.||abs(local.x)>3.*size.x||abs(local.y)>1.4){continue;}
+    let phase=t*(4.3+.31*f32(i))+2.39*f32(i);
+    let d=(local-vec2f(.05*sin(phase),.07*cos(phase)))/size;
+    let gain=.62*hit.z*(.86+.27*sin(1.62*phase));
+    sum+=gain*exp(-dot(d,d))*vec3f(1.,-2.*d/size);
+  }
+  return sum;
+}
 fn rockPressure(p:vec2f,axis:vec4f,jets:vec4f,t:f32,land:array<vec4f,3>)->vec3f {
   if(land[0].w+land[1].w+land[2].w<=0.||abs(p.x)>6.||abs(p.y)>4.){return vec3f(0.);}
   let size=vec2f(.37,.19+.16*axis.z);

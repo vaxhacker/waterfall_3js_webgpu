@@ -12,9 +12,12 @@ import { transportWeight } from './transit-tube'
 export const contactLanes = 33
 const near = .5, rows = 46, from = .2, step = (1 - from) / rows
 // The main outlet in landing.wgsl: its center, brink height and depth.
-const outletX = -.72, brink = 6.48, outletZ = -3.26
+export const outlet = { x: -.72, brink: 6.48, z: -3.26 } as const
 const lanesAt = 4, runsAt = lanesAt + contactLanes * 4, drapeAt = runsAt + contactLanes * 4
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
+
+const strikeCount = 8
+export const noStrikes = new Float32Array(strikeCount * 4)
 
 /** The part that needs no terrain. Hard floors keep their own field where the
  * contact would go, and the famous falls have paths of their own. */
@@ -32,10 +35,14 @@ export class RockContact {
   readonly data = new Float32Array(drapeAt + FACE * FACE)
   /** Flight fraction at contact, share of the lane that lands, normal x and z. */
   readonly lanes = this.data.subarray(lanesAt, runsAt)
-  /** Extra reach over the rock before the pool, whether it can carry water, and
-   * whether the water ends on a shelf. */
+  /** Extra reach over the rock before the pool, whether it can carry water,
+   * whether the water ends on a shelf, and how far a placed rock turns it aside. */
   readonly runs = this.data.subarray(runsAt, drapeAt)
   readonly drape = this.data.subarray(drapeAt)
+  /** The falls in eighths: where each lands in the pool after a placed rock,
+   * and the share of it that rock takes. The banks' own rocks add none. */
+  readonly strikes = new Float32Array(strikeCount * 4)
+  private readonly shares = new Float32Array(strikeCount)
   active = false
   /** Counts geometry changes. Spray strength alone only changes the first float. */
   revision = 0
@@ -54,6 +61,7 @@ export class RockContact {
       this.revision++
       this.found = this.find(s, terrain, face, transit)
     }
+    for (let i = 0; i < strikeCount; i++) this.strikes[4 * i + 2] = this.shares[i]! * Math.min(1, s.rockSpray)
     this.active = this.found
   }
 
@@ -79,6 +87,8 @@ export class RockContact {
     const { lanes, runs } = this
     lanes.fill(0)
     runs.fill(0)
+    this.strikes.fill(0)
+    this.shares.fill(0)
     for (let i = 1; i < runs.length; i += 4) runs[i] = 1
     const liquid = Math.min(1, shareOf(s, 'Water')) * (1 - smooth(.04, .94, s.freeze / 100))
     if (!liquid) return false
@@ -86,13 +96,14 @@ export class RockContact {
     const surface = designSurface(steady(s), 0, transit)
     const stations = Array.from({ length: rows + 1 }, (_, row) => surface.station(from + row * step))
     let found = false
+    const owned: { lane: number; x: number; z: number }[] = []
     for (let lane = 0; lane < contactLanes; lane++) {
       const path = surface.filament(lane / (contactLanes - 1) - .5), k = lane * 4
       let px = 0, py = 0, pz = 0, clear = false, hit = 0, deepest = 0, climb = 0, brow = 0
       // Two rows at a time while no rock is near, then back one and on by ones.
       for (let row = 0, stride = 1; row <= rows; row += stride) {
         const at = path(stations[row]!)
-        const t = from + row * step, x = outletX + at.x, y = brink * (1 - t * t), z = outletZ + at.z + .09 * liquid
+        const t = from + row * step, x = outlet.x + at.x, y = outlet.brink * (1 - t * t), z = outlet.z + at.z + .09 * liquid
         const depth = faceHeight(face, x, z - y) - y
         if (stride > 1 && depth > -near) {
           row -= stride
@@ -124,16 +135,43 @@ export class RockContact {
       if (!hit) continue
       // Stone that rises far above the contact is a wall beside the water,
       // not a landing.
-      const carry = 1 - smooth(.25, .5, climb)
+      // The author's rock stands in the water, which parts around its face.
+      const at = path(surface.station(hit)), x = outlet.x + at.x, z = outlet.z + at.z + .09 * liquid
+      const rock = terrain.placed
+      const own = rock && Math.hypot(x - rock.x, brow - rock.y, z - rock.z) < 1.35 * rock.size
+      const carry = own ? 1 : 1 - smooth(.25, .5, climb)
       const cover = liquid * smooth(.1, .4, brow) * smooth(.005, .08, deepest) * carry
       lanes[k] = hit
       lanes[k + 1] = cover
       runs[k] = runoff(this.drape, terrain, px, pz)
       runs[k + 1] = carry
       if (cover) found = true
+      if (own && cover) {
+        // Off the nearer shoulder. Water near the crown has furthest to go.
+        const dx = x - rock.x
+        runs[k + 3] = .8 * (dx < 0 ? -1 : 1) * Math.max(0, rock.size - Math.abs(dx))
+        owned.push({ lane, x: px, z: pz })
+      }
     }
     this.levelRuns()
+    this.land(owned)
     return found
+  }
+
+  private land(owned: readonly { lane: number; x: number; z: number }[]) {
+    const { lanes, runs, strikes, shares } = this
+    for (const { lane, x, z } of owned) {
+      const i = Math.floor(lane * strikeCount / contactLanes), k = 4 * lane
+      const w = lanes[k + 1]! * strikeCount / contactLanes
+      shares[i]! += w
+      strikes[4 * i]! += w * (x + runs[k + 3]!)
+      strikes[4 * i + 1]! += w * (z + runs[k]!)
+    }
+    for (let i = 0; i < strikeCount; i++) {
+      if (!shares[i]) continue
+      strikes[4 * i]! /= shares[i]!
+      strikes[4 * i + 1]! /= shares[i]!
+    }
   }
 
   /** A lane that ends on a shelf slides as far as the lanes beside it, and
@@ -173,7 +211,7 @@ export class RockContact {
 }
 
 // Live settings read through a prototype, which a spread would lose.
-const steady = (s: Settings): Settings =>
+export const steady = (s: Settings): Settings =>
   Object.assign(Object.create(s) as Settings, { pulse: 0, fallFlutter: 0, laminarRipple: 0 })
 
 /** How far past its free landing the water must slide to reach the pool, or
