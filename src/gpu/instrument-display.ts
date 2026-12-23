@@ -15,7 +15,7 @@ struct Point {
 `
 
 interface Comparison {
-  reference: GPUTexture
+  reference?: GPUTexture
   params: Float32Array<ArrayBuffer>
 }
 
@@ -70,7 +70,7 @@ export class InstrumentDisplay {
           {binding:1, resource:sampler},
           ...(view && crop ? [
             {binding:2, resource:{buffer:crop}},
-            {binding:3, resource:view.reference.createView()},
+            ...(view.reference ? [{binding:3, resource:view.reference.createView()}] : []),
           ] : []),
         ]
       })
