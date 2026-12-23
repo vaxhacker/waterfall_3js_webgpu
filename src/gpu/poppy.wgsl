@@ -1069,7 +1069,7 @@ fn popWater(v:Poppy,view:vec3f,geo:vec3f)->vec3f{
   popNear=f32(u32(v.info.x+.5)>>3u);
   popVeil=vec3f(1.);
   popGlint=select(select(20.,.15,part==4u||part==5u),.05,part==0u);
-  popSheen=select(20.,.15,part==0u&&popNear<2.5);
+  popSheen=select(20.,.15,popGlint<1.&&popNear<2.5);
   let raw=normalize(v.normal);
   let geo=select(-raw,raw,dot(raw,view)>=0.);
   var skin:PopSkin;
