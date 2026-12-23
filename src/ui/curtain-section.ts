@@ -50,7 +50,7 @@ function waterLevels(s: Settings): WaterLevels {
   }
 }
 
-type LayerName = 'ground' | 'threads' | 'sheet' | 'torn' | 'pool' | 'rebound' | 'plume' | 'arcs' | 'dry' | 'front'
+type LayerName = 'ground' | 'threads' | 'sheet' | 'torn' | 'pool' | 'rebound' | 'plume' | 'arcs' | 'light' | 'dry' | 'front'
 type Layer = { image: OffscreenCanvas; c: OffscreenCanvasRenderingContext2D; ink: CobaltInk; key: string }
 /** One step of a picture: its layer, how strongly, and its stretch. */
 type Place = readonly [name: LayerName, alpha: number, stretch?: readonly number[]]
@@ -137,7 +137,9 @@ export class CurtainSection extends LitElement {
     const ground = this.layer(face), plain = this.layer(face)
     ground.ink.ground()
     plain.ink.plain()
-    this.pictures.set('ground', ground).set('dry', plain)
+    const light = this.layer(face)
+    light.ink.sunlight()
+    this.pictures.set('ground', ground).set('light', light).set('dry', plain)
     yield
     const slow: [LayerName, (ink: CobaltInk) => Generator<void>][] = [
       ['torn', function* (ink) { yield* ink.strands(false); yield* ink.flung() }],
@@ -233,7 +235,7 @@ export class CurtainSection extends LitElement {
     const stack: readonly Place[] = [
       ['ground', 1], ['threads', carried], ['sheet', carried && 1], ['torn', carried], ['pool', 1],
       ['rebound', thrown, sprayStretch.rebound(lift, reach)], ['plume', mist],
-      ['arcs', thrown, sprayStretch.arcs(lift, reach)], [landing && this.pictures.has('front') ? 'front' : 'dry', 1],
+      ['arcs', thrown, sprayStretch.arcs(lift, reach)], ['light', carried], [landing && this.pictures.has('front') ? 'front' : 'dry', 1],
     ]
     const shown = JSON.stringify(stack.map((place) => [place, this.pictures.get(place[0])?.key]))
     if (shown === this.shown) return

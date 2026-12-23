@@ -45,6 +45,39 @@ water-fader :is(button.pin, .beside) {
 }
 water-fader button.pin:is(:hover, [aria-pressed='true']) { color: #ff8a5c; }
 
+/* Under the drops of a summer advertisement: the name again in katakana, and
+   one line that says "Bathe in the waterfall". */
+.kana, .tagline {
+  position: absolute;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  font-family: "Hiragino Kaku Gothic StdN", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  color: #fff;
+  background: none;
+}
+.kana {
+  writing-mode: vertical-rl;
+  rotate: -4deg;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: .16em;
+  text-shadow: 0 1px 2px #02134a;
+}
+.tagline {
+  right: 20px;
+  display: block;
+  height: auto;
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1.15;
+  font-feature-settings: "palt";
+  letter-spacing: .02em;
+  text-shadow: 0 2px 0 #06164c, 0 0 14px #0a2fa8;
+}
+[data-compact] .tagline { right: 16px; font-size: 24px; }
+
 /* Which page is up, and how many there are. */
 .where {
   position: absolute;
@@ -136,21 +169,17 @@ preset-picker::part(select) {
 [data-compact] .plate i { display: none; }
 [data-compact] preset-picker::part(select) { padding-inline: 14px 44px; font-size: 15px; }
 
-/* Pressed into the rail under the splash. */
+/* On the rail under the splash, like the maker's line on a can. */
 maker-mark {
   position: absolute;
-  right: 74px;
-  bottom: 10px;
-  transform: skewX(-12deg);
-  --maker-ink: #dcebff;
-  --maker-shadow: 0 1.5px 0 #020a3c;
-  --maker-font: Arial, Helvetica, sans-serif;
-  --maker-weight: 800;
+  right: 26px;
+  bottom: 7px;
+  --maker-ink: #f1f7ff;
+  --maker-shadow: 0 1px 1px #020a3c;
+  --maker-font: Arial, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", Meiryo, "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
   --maker-size: 12px;
-  --maker-spacing: .13em;
-  --maker-case: uppercase;
 }
-[data-compact] maker-mark { right: auto; left: 20px; bottom: 11px; --maker-size: 11px; }
+[data-compact] maker-mark { right: auto; left: 18px; }
 @media (forced-colors: active) {
   .face { forced-color-adjust: none; }
 }

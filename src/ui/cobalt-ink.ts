@@ -59,10 +59,16 @@ export class CobaltInk {
     this.c.stroke()
   }
 
+  /** Off the face, or over the maker's line on the rail. */
+  private misses(x: number, y: number) {
+    const { width: w, height: h, compact } = this.face
+    if (x < 0 || x > w || y < 0 || y > h) return true
+    return y > h - 34 && (compact ? x < 266 : x > w - 268 && x < w - 20)
+  }
   /** A dark upper edge, the bright refraction below it and a hard key light. */
   private bead(x: number, y: number, r: number, turn: number, stretch = 1, alpha = 1) {
-    const { c, face } = this
-    if (x < 0 || x > face.width || y < 0 || y > face.height) return
+    const { c } = this
+    if (this.misses(x, y)) return
     c.save()
     c.globalAlpha = alpha
     c.translate(x, y)
@@ -78,8 +84,8 @@ export class CobaltInk {
     c.restore()
   }
   private speck(x: number, y: number, r: number, turn: number, stretch: number, light: number) {
-    const { c, face } = this
-    if (x < 0 || x > face.width || y < 0 || y > face.height) return
+    const { c } = this
+    if (this.misses(x, y)) return
     if (r > 1.68) return this.bead(x, y, r, turn, stretch, light)
     c.globalAlpha = light
     this.oval(x, y, r * stretch, r, r < .42 ? '#a6ddff' : '#f9feff', turn)
@@ -95,7 +101,7 @@ export class CobaltInk {
     this.fill(body, this.ramp(0, H, W, 0, [[0, '#1232b8'], [.32, '#0c31c6'], [.53, '#0a249b'], [.74, '#143ce7'], [1, '#2d74ff']]))
     this.within(body, () => {
       this.glow(W * .28, H * .33, W * .64, H * .64, [[0, '#246bff'], [.52, '#0046ff80'], [1, '#1039df00']])
-      this.glow(foot, H * .71, W * .72, H * .48, [[0, '#010d3f'], [.5, '#031353e0'], [1, '#00166300']])
+      this.glow(foot, H * .71, W * .72, H * .48, [[0, '#0b3fae'], [.5, '#0726839c'], [1, '#00166300']])
       this.glow(W * .12, H * .18, W * .42, H * .35, [[0, '#03124c'], [1, '#08196300']])
     })
   }
@@ -237,6 +243,31 @@ export class CobaltInk {
       [[0, '#cffdffe8'], [.28, '#58c4ffab'], [.57, '#116afc45'], [1, '#2056e600']])
   }
 
+  /** Sun through the falls and the splash. */
+  sunlight() {
+    const { c, face } = this, { foot, base, width: W, lerp } = face
+    const reach = lerp(190, 280), x = foot + lerp(34, 70), y = base - lerp(70, 105)
+    this.glow(x, y, reach, reach * .92, [[0, '#ffffff66'], [.3, '#e2f8ff3d'], [.7, '#7fd0ff1a'], [1, '#7fd0ff00']])
+    for (const [from, to, wide, light] of [[.3, .82, .1, '#ffffff3d'], [.46, 1.02, .05, '#ffffff2b']] as const) {
+      const beam = new Path2D(`M${W * from} 0H${W * (from + wide)}L${W * (to + wide * 2.4)} ${base}H${W * to}Z`)
+      c.fillStyle = this.ramp(0, 0, 0, base, [[0, light], [.55, '#ffffff1a'], [1, '#ffffff00']])
+      c.fill(beam)
+    }
+  }
+  /** One crisp point of sun on a drop. */
+  private glint() {
+    const { face } = this, { width: W, base, lerp } = face
+    const x = W - lerp(29, 38), y = base - lerp(152, 150), r = lerp(22, 30)
+    this.glow(x, y, r * 1.2, r * 1.2, [[0, '#ffffffb3'], [.3, '#d8f4ff59'], [1, '#8fd8ff00']])
+    const star = new Path2D(`M0 ${-r}Q.4 -.5 ${r * .7} 0Q.4 .5 0 ${r}Q-.4 .5 ${-r * .7} 0Q-.4 -.5 0 ${-r}Z`)
+    this.c.save()
+    this.c.translate(x, y)
+    this.c.rotate(.2)
+    this.fill(star, '#fff')
+    this.c.restore()
+    this.glow(x, y, 9, 9, [[0, '#fff'], [.35, '#fffffff0'], [1, '#e8f8ff00']])
+  }
+
   /** The rim, and the rail the last of the spray lands on. */
   private rim() {
     const { width: W, height: H } = this.face
@@ -344,6 +375,7 @@ export class CobaltInk {
     for (const [nx, ny, r] of rim) this.hanging(W * nx, H * ny, r, r * 1.36, r * 1.76, '#000439cc', 1.18, -1.24)
   }
   private hanging(x: number, y: number, r: number, a: number, b: number, shade: string, stretch: number, turn: number) {
+    if (this.misses(x, y)) return
     this.glow(x + .4 * r, y + .6 * r, a, b, [[0, shade], [1, '#00043900']], -.14)
     this.bead(x, y, r, turn, stretch, .98)
   }
@@ -370,13 +402,19 @@ export class CobaltInk {
       }
       yield
     }
+    // A few cold beads on the lacquer, clear of the controls.
+    const cold = compact
+      ? [[.67, .431, 2.4], [.77, .428, 1.4], [.885, .433, 2.9], [.15, .869, 2.2], [.31, .867, 1.3], [.036, .72, 1.8]] as const
+      : [[.747, .493, 2.6], [.781, .502, 1.5], [.884, .499, 3.2], [.922, .504, 1.6], [.094, .981, 2.6], [.144, .977, 1.4],
+        [.267, .983, 3.2], [.375, .979, 1.8], [.0235, .661, 1.8], [.022, .741, 2.6], [.978, .265, 2.1]] as const
+    for (const [nx, ny, r] of cold) this.hanging(W * nx, H * ny, r, r * 1.4, r * 1.6, '#001362', 1.1, .28)
     for (let i = 0; i < 165; i++) {
       const t = next(), x = foot + range(-30, 100) + sin(t * 8) * 11, y = base + 45 + range(-37, H - base - 39) * t
       this.speck(x, y, .26 + next() ** 5 * 2.1, range(.39, 1.97), range(1, 1.85), range(.45, 1))
     }
   }
 
-  private letters(word: keyof typeof words, x: number, y: number, w: number, h: number, turn = 0) {
+  private letters(word: keyof typeof words, x: number, y: number, w: number, h: number, turn = 0, logo = false) {
     const c = this.c, glyphs = words[word]
     c.save()
     c.translate(x, y)
@@ -385,8 +423,24 @@ export class CobaltInk {
     c.transform(1, 0, -.21256, 1, 0, 0)
     c.translate(0, -h)
     c.scale(w / (glyphs.reduce((sum, [width]) => sum + width + 5.4, -5.4)), h / 100)
-    const face = this.ramp(0, 0, 0, 100, [[0, '#fff'], [.63, '#fbfeff'], [1, '#d2e8ff']])
-    for (const [dx, dy, paint] of [[-4, 8, '#051463'], [-1, 3, '#6996ff'], [0, 0, face]] as const) {
+    const face = this.ramp(0, 0, 0, 100, logo
+      ? [[0, '#fff'], [.47, '#fff'], [.5, '#c3daf2'], [.68, '#f2f9ff'], [1, '#fff']]
+      : [[0, '#fff'], [.63, '#fbfeff'], [1, '#d2e8ff']])
+    // The big name wears a silver keyline, like a logo printed on a can.
+    if (logo) {
+      c.lineJoin = 'round'
+      const silver = this.ramp(0, 0, 0, 100, [[0, '#fff'], [.45, '#b9d2ee'], [.55, '#f6fbff'], [1, '#8fb2dc']])
+      for (const [paint, width] of [['#03104f', 27], [silver, 21], ['#0a2794', 13]] as const) {
+        c.save()
+        for (const [advance, outline] of glyphs) {
+          this.stroke(new Path2D(outline), paint, width)
+          c.translate(advance + 5.4, 0)
+        }
+        c.restore()
+      }
+    }
+    const relief = [[-4, 8, '#051463'], [-1, 3, '#6996ff'], [0, 0, face]] as const
+    for (const [dx, dy, paint] of logo ? relief.slice(2) : relief) {
       c.save()
       c.translate(dx, dy)
       for (const [width, outline] of glyphs) {
@@ -399,7 +453,7 @@ export class CobaltInk {
   }
   private lettering() {
     const { lerp } = this.face
-    this.letters('WHITEWATER', lerp(28, 34), lerp(331, 396), lerp(157, 218), lerp(35, 54), -94)
+    this.letters('WHITEWATER', lerp(28, 34), lerp(331, 396), lerp(157, 218), lerp(35, 54), -94, true)
     this.letters('SHEET', lerp(174, 310), lerp(69, 86), lerp(64, 95), lerp(22, 29))
     this.letters('IMPACT', lerp(20, 28), lerp(361, 432), lerp(54, 74), lerp(20, 27))
   }
@@ -419,6 +473,7 @@ export class CobaltInk {
     yield* this.spill()
     this.mouldings()
     yield* this.drops()
+    this.glint()
     this.lettering()
     this.c.restore()
   }
