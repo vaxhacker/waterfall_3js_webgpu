@@ -10,6 +10,7 @@ const { outputFiles } = await build({
       export { EditHistory, difference, opens } from './src/sim/edit-history'
       export { applyPatch } from './src/sim/recipe'
       export { controls, defaults, preset, presets } from './src/sim/settings'
+      export { timeline } from './src/ui/timeline-layout'
       export { macroKeys } from './src/sim/macro-dials'
       export { choices } from './src/ui/catalog'
     `,
@@ -114,6 +115,23 @@ test('only a step that changed the volume can change it back', () => {
   assert.equal(history.volume(3, 1, 45), 30)
   assert.equal(history.volume(1, 0, 30), 30)
   assert.equal(history.volume(0, 3, 30), 45)
+})
+test('the timeline runs forward and keeps every step in its lane', () => {
+  const { history, now } = start()
+  const { line } = history
+  const at = (flow) => applyPatch(now, { flow })
+  assert.deepEqual(m.timeline(history).dots.map(({ x }) => x), [0])
+  history.edit(line, at(1), { at: 1000 })
+  history.edit(line, at(2), { at: 2000 })
+  const before = m.timeline(history).dots.map(({ lane }) => lane)
+  history.go(line, 1, at(1))
+  history.edit(line, at(3), { at: 3_600_000 })
+  const { dots, lanes } = m.timeline(history)
+  assert.deepEqual([lanes, dots.map(({ lane }) => lane)], [2, [...before, 1]])
+  assert.equal(dots[3].from, dots[1])
+  assert.ok(dots.every(({ x }, i) => !i || x > dots[i - 1].x))
+  assert.equal(dots[3].x, 1)
+  assert.ok(dots[1].x > 0.1, 'an hour away leaves room for the rest')
 })
 test('a macro is one step with everything it moved, under its own name', () => {
   const { history, now } = start()

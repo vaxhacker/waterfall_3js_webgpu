@@ -148,10 +148,70 @@ export async function checkHistory(page, picture = async () => {}) {
   await picture('history-open')
   const total = (await now()).size
   assert.equal(await list.locator('li:not([data-fork])').count(), total + 1, 'every step and the start are in the list once')
+  const here = (await now()).at
   await list.locator(`[data-id="${drag}"]`).click()
+  assert.equal((await now()).at, here, 'selecting a step leaves the scene alone')
+  const goTo = w.getByRole('button', { name: 'Go to', exact: true })
+  await goTo.click()
   assert.equal(await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 })), dragged, 'a step on another version comes back whole')
   assert.equal((await now()).size, total, 'going to a step adds none')
-  await w.locator('step-details').getByText('Pour', { exact: true }).waitFor()
+
+  // The sheet has a line for every step. It sorts, and shares the selection.
+  const sheet = w.locator('step-sheet')
+  const line = (id) => sheet.locator(`tbody tr[data-id="${id}"]`)
+  assert.equal(await sheet.locator('tbody tr').count(), total + 1)
+  assert.equal(await line(drag).getAttribute('aria-selected'), 'true')
+  const cells = await line(drag).locator('td').allInnerTexts()
+  assert.match(cells[1], /\d:\d\d:\d\d/, 'times have seconds')
+  assert.ok(cells[3] && cells[4] && cells[3] !== cells[4], 'before and after')
+  assert.deepEqual([cells[6], cells[8].split(',')[0], cells[11]], ['Pour', 'Drag', 'Now'])
+  const numbers = () => sheet.locator('td[data-column=step]').allInnerTexts().then((all) => all.map(Number))
+  const down = await numbers()
+  assert.deepEqual(down, [...down].sort((a, b) => b - a))
+  await sheet.getByRole('button', { name: '#' }).click()
+  assert.deepEqual(await numbers(), [...down].reverse())
+  await sheet.getByRole('button', { name: '#' }).click()
+  await line(branch.at).dblclick()
+  assert.equal((await now()).at, branch.at)
+  assert.equal(await list.locator('[aria-selected=true]').getAttribute('data-id'), String(branch.at))
+
+  // Morph to a step: it moves, arrives at exactly those settings, and adds nothing.
+  const plain = () => app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 }))
+  const wanted = (id) => app.evaluate((el, n) => JSON.stringify({ ...el.edits.history.state(n, el.lab.settings), lfoClock: 0 }), id)
+  const still = () => page.waitForFunction(() => !document.querySelector('cascade-lab').edited.moving, null, { timeout: 20000 })
+  const morph = w.getByRole('button', { name: 'Morph to', exact: true })
+  const elsewhere = await app.evaluate((el) => [...el.edits.history.children().values()].flat().find((s) => s.visit.index !== el.lab.index).id)
+  for (const id of [drag, elsewhere, branch.at]) {
+    const goal = await wanted(id)
+    await line(id).click()
+    await morph.click()
+    assert.equal(await app.evaluate((el) => el.edited.moving), 'morph')
+    await still()
+    assert.deepEqual([(await now()).at, (await now()).size], [id, total])
+    const [a, b] = [await plain(), goal].map((text) => JSON.parse(text))
+    assert.deepEqual(Object.keys(b).filter((key) => JSON.stringify(a[key]) !== JSON.stringify(b[key])), [], `morph to step ${id}`)
+    assert.equal(await app.evaluate((el) => el.loadedScenes.known(el.sceneOwner).mist !== 71), true, 'Reset knows the scene as it was loaded')
+  }
+  // Dragging along the timeline selects. A double-click goes.
+  const track = w.locator('step-timeline svg')
+  assert.equal(await track.locator('circle').count(), total + 1)
+  const rail = await track.boundingBox()
+  await page.mouse.move(rail.x + rail.width * 0.6, rail.y + 27)
+  await page.mouse.down()
+  await page.mouse.move(rail.x + 1, rail.y + 27, { steps: 5 })
+  await page.mouse.up()
+  assert.equal(await line(0).getAttribute('aria-selected'), 'true')
+  assert.equal((await now()).at, branch.at)
+
+  // Undo on the way returns to where the morph began.
+  const from = await plain()
+  await line(elsewhere).click()
+  await morph.click()
+  await page.waitForTimeout(500)
+  await picture('history-morph')
+  await page.keyboard.press('Control+z')
+  assert.equal(await plain(), from)
+  assert.deepEqual([(await now()).at, (await now()).size], [branch.at, total])
 
   // Arrows only read. Enter goes. The falls stay as they are until then.
   const at = (await now()).at

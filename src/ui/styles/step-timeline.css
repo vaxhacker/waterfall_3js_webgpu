@@ -1,0 +1,60 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+div {
+  overflow: auto;
+  max-height: 106px;
+  padding-inline: 14px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted) transparent;
+}
+svg {
+  display: block;
+  overflow: visible;
+  cursor: pointer;
+  touch-action: pan-y;
+  user-select: none;
+}
+text {
+  fill: var(--ui-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+line {
+  stroke: color-mix(in srgb, currentColor 30%, transparent);
+  stroke-width: 2;
+}
+circle {
+  fill: color-mix(in srgb, currentColor 55%, #000);
+}
+/* The way to the step on screen. Undone steps are open rings. */
+[data-state='done'] line {
+  stroke: var(--aqua);
+}
+circle[data-state='done'] {
+  fill: var(--aqua);
+}
+circle[data-state='undone'] {
+  fill: #0c1614;
+  stroke: color-mix(in srgb, currentColor 60%, transparent);
+  stroke-width: 2;
+}
+circle[data-selected] {
+  stroke: white;
+  stroke-width: 2.5;
+}
+.now {
+  stroke: var(--aqua);
+  stroke-width: 1.5;
+  opacity: 0.6;
+}
+@media (forced-colors: active) {
+  circle {
+    fill: CanvasText;
+  }
+  circle[data-selected] {
+    stroke: Highlight;
+  }
+}

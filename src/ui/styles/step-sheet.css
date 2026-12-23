@@ -1,0 +1,86 @@
+:host {
+  display: block;
+  min-width: 0;
+  --rule: 1px solid color-mix(in srgb, currentColor 13%, transparent);
+}
+table {
+  min-width: 100%;
+  border-spacing: 0;
+  font-size: var(--ui-detail);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+th {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 0;
+  background: var(--sheet-head, #10201f);
+  border-bottom: var(--ui-stroke);
+  border-inline-end: var(--rule);
+  text-align: start;
+}
+th button {
+  justify-content: flex-start;
+  gap: 5px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--ui-muted);
+  font-size: inherit;
+  font-weight: 600;
+}
+[aria-sort] button {
+  color: var(--aqua);
+}
+[aria-sort] button::after {
+  content: '↑';
+}
+[aria-sort='descending'] button::after {
+  content: '↓';
+}
+td {
+  overflow: hidden;
+  max-width: 170px;
+  height: 27px;
+  padding: 0 8px;
+  border-bottom: var(--rule);
+  border-inline-end: var(--rule);
+  text-overflow: ellipsis;
+}
+td:is([data-column='step'], [data-column='changes'], [data-column='from']) {
+  text-align: end;
+}
+td[data-column='name'] {
+  font-weight: 600;
+}
+tbody tr {
+  cursor: pointer;
+  scroll-margin-block: 32px 6px;
+}
+tbody tr:hover {
+  background: var(--ui-hover);
+}
+tr[aria-selected='true'] {
+  background: color-mix(in srgb, var(--aqua) 17%, transparent);
+}
+tr:is([data-state='Undone'], [data-state='Other version']) td {
+  color: var(--ui-muted);
+}
+tr[data-state='Now'] td:is([data-column='step'], [data-column='state']) {
+  color: var(--aqua);
+  font-weight: 700;
+}
+/* The highlighted line shows where the keys are. */
+tbody:focus-visible {
+  outline: none;
+}
+@media (forced-colors: active) {
+  tr[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

@@ -31,6 +31,8 @@ export interface HistoryShell extends ReactiveControllerHost {
   /** End a tour or morph where it is. */
   halt(): void
   arrive(arrival: Arrival): void
+  /** Blend into it, then call `arrived`. */
+  morphInto(arrival: Required<Arrival>): void
   say(message: string): void
 }
 interface Place {
@@ -55,6 +57,10 @@ export class EditHistoryController implements ReactiveController {
   /** Where the scene was before the mix, for Cancel. */
   private before: Place | undefined
   private moved: 'morph' | 'tour' | undefined
+  /** The step a morph is on its way to, with its settings. */
+  private toward: { id: number; settings: Settings } | undefined
+  /** Such a morph was stopped, so the screen shows no step at all. */
+  private adrift = false
   private last = { serial: -1, at: 0 }
   private volume: number | undefined
 
@@ -90,7 +96,7 @@ export class EditHistoryController implements ReactiveController {
       if (this.sides) this.mixApplied(this.history, scene.owner)
       if (this.place) this.compare(this.history, this.place, scene, scene.owner)
     }
-    this.expect = this.moved = undefined
+    this.expect = this.moved = this.toward = undefined
     this.volume = scene.heldVolume
   }
 
@@ -177,6 +183,11 @@ export class EditHistoryController implements ReactiveController {
   undo(held = false) {
     if (!this.settle() || !this.history) return
     const { history } = this
+    // The morph had not arrived. Undo it alone.
+    if (this.adrift) {
+      this.travel(history.line.at)
+      return this.shell.say(`Back to ${history.line.at ? this.words(history.line.at) : sceneName(history.root)}`)
+    }
     const step = history.step(history.line.at)
     const back = history.back()
     if (back === undefined || !step) return this.shell.say('Nothing to undo')
@@ -196,10 +207,31 @@ export class EditHistoryController implements ReactiveController {
   }
   /** Go to any step, on any version. */
   go(id: number) {
-    if (!this.settle() || !this.history || id === this.history.line.at) return
-    if (id && !this.history.step(id)) return
+    if (!this.has(id) || !this.settle() || !this.history || (id === this.history.line.at && !this.adrift)) return
     this.travel(id)
     this.shell.say(id ? `Now at ${this.words(id)}` : `Back to the start, ${sceneName(this.history.root)}`)
+  }
+  /** Blend from the picture on screen into any step. */
+  morph(id: number) {
+    // The two sides of a mix are a blend already.
+    if (this.shell.edited.mix) return this.go(id)
+    if (!this.has(id) || !this.settle() || !this.history || (id === this.history.line.at && !this.adrift)) return
+    const { settings, visit } = this.target(this.history, id)
+    this.shell.morphInto({ index: visit.index, settings, loaded: this.history.loaded(visit, settings) })
+    this.toward = { id, settings }
+  }
+  /** The morph is over and its step is on screen. */
+  arrived() {
+    const { history, place, toward } = this
+    if (!history || !place || !toward) return
+    history.go(place.line, toward.id, toward.settings)
+    this.landed(place)
+    // An edit made on the way is a step from here.
+    place.line.seen = toward.settings
+    this.toward = undefined
+  }
+  private has(id: number) {
+    return id === 0 || !!this.history?.step(id)
   }
   private words(id: number, back = false) {
     const step = this.history?.step(id)
@@ -216,7 +248,13 @@ export class EditHistoryController implements ReactiveController {
     const { moving, heading, settings } = shell.edited
     if (!history || !this.place || this.gesture.held || moving === 'score') return false
     if (!moving) this.look()
-    else if (heading === undefined) shell.halt()
+    else if (this.toward) {
+      this.paused = true
+      shell.halt()
+      this.paused = false
+      this.toward = this.moved = undefined
+      this.adrift = true
+    } else if (heading === undefined) shell.halt()
     else {
       // Redo opens the scene a morph was going to, not the blend it had reached.
       this.paused = true
@@ -227,19 +265,31 @@ export class EditHistoryController implements ReactiveController {
     }
     return true
   }
+  /** The settings of a step, at the volume in use if it is the same scene. */
+  private target(history: EditHistory, id: number) {
+    const { line } = history
+    const now = this.shell.edited.settings
+    const settings = history.state(id, now)
+    const visit = history.step(id)?.visit ?? history.root
+    if (visit === line.visit) settings.audioLevel = history.volume(line.at, id, now.audioLevel)
+    return { settings, visit }
+  }
   private travel(id: number) {
     const { history, shell, place } = this
     if (!history || !place) return
     const { line } = place
-    const from = line.visit
-    const settings = history.state(id, shell.edited.settings)
-    const audioLevel = history.volume(line.at, id, shell.edited.settings.audioLevel)
+    const { settings, visit } = this.target(history, id)
+    const same = visit === line.visit && !this.adrift
     history.go(line, id, settings)
-    const { visit } = line
-    if (visit === from) settings.audioLevel = audioLevel
     this.paused = true
-    shell.arrive({ index: visit.index, settings, ...(visit === from ? {} : { loaded: history.loaded(visit, settings) }) })
+    shell.arrive({ index: visit.index, settings, ...(same ? {} : { loaded: history.loaded(visit, settings) }) })
     this.paused = false
+    this.landed(place)
+  }
+  private landed(place: Place) {
+    const { line } = place
+    const { shell } = this
+    this.adrift = false
     const { mix, owner, settings: now } = shell.edited
     place.owner = mix ? mix.active : owner
     line.seen = mix ? mix.active.settings : now

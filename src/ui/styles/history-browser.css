@@ -38,11 +38,19 @@ p {
 .panes {
   display: grid;
   flex: 1;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 330px) minmax(0, 1fr);
   min-height: 0;
   border-top: var(--ui-stroke);
 }
+.side {
+  display: grid;
+  grid-template-rows: minmax(0, 1.4fr) minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  border-inline-start: var(--ui-stroke);
+}
 .list,
+.sheet,
 step-details {
   min-height: 0;
   overflow: auto;
@@ -54,18 +62,26 @@ step-details {
   padding-block: 4px;
 }
 step-details {
+  --facts: none;
   padding: 10px 12px;
-  border-inline-start: var(--ui-stroke);
+  border-top: var(--ui-stroke);
 }
 :host([preview]) .panes {
   grid-template-columns: minmax(0, 1fr);
 }
-@container (width < 520px) {
+/* A sheet needs more room than this. The details say the same about one step. */
+@container (width < 620px) {
   .panes {
     grid-template: minmax(0, 1.5fr) minmax(0, 1fr) / minmax(0, 1fr);
   }
+  .side {
+    grid-template-rows: minmax(0, 1fr);
+    border: 0;
+  }
+  .sheet {
+    display: none;
+  }
   step-details {
-    border-inline-start: 0;
-    border-top: var(--ui-stroke);
+    --facts: grid;
   }
 }

@@ -131,6 +131,11 @@ export class GestureWatch {
   private readonly key = (event: KeyboardEvent) => {
     if (this.held || event.ctrlKey || event.metaKey || ['Shift', 'Alt', 'Tab'].includes(event.key)) return
     this.start(event, 'Keyboard', event.repeat || nudges.has(event.key))
+    // Any other key on a focused button is a shortcut, not that button.
+    if (event.key !== 'Enter' && event.key !== ' ' && event.composedPath()[0] instanceof HTMLButtonElement) {
+      this.place = undefined
+      this.read = () => undefined
+    }
   }
   private readonly wheel = (event: WheelEvent) => {
     if (!this.held) this.start(event, 'Wheel', true)

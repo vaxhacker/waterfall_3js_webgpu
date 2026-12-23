@@ -5,15 +5,16 @@ import { foundation } from './foundation'
 import { GrowingList } from './growing-list'
 import type { HistoryRow } from './history-rows'
 import { icon } from './icons'
+import { rowForKey } from './row-keys'
 import styles from './styles/step-list.css'
 
-export const clockTime = (at: number, seconds = false) =>
-  new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', ...(seconds && { second: '2-digit' }) })
+export const clockTime = (at: number) =>
+  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
 
 /** Steps from the newest down, joined by a line that shows where versions part.
  *
- * @fires select-row a row's id, moved to with the keys
- * @fires choose-row a row's id, clicked or opened with Enter
+ * @fires select-row a row's id, clicked or moved to with the keys
+ * @fires choose-row a row's id, clicked twice or opened with Enter. One click opens a folded row
  */
 export class StepList extends LitElement {
   static override properties: PropertyDeclarations = {
@@ -44,14 +45,10 @@ export class StepList extends LitElement {
   }
   private readonly keys = (event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    const { rows } = this
-    const at = rows.findIndex(({ id }) => id === this.selected)
-    const row = rows[at]
-    const to = { ArrowDown: at + 1, ArrowUp: at - 1, PageDown: at + 10, PageUp: at - 10, Home: 0, End: rows.length - 1 }[event.key]
-    if (to !== undefined) {
-      const next = rows[Math.max(0, Math.min(rows.length - 1, to))]
-      if (next && next !== row) emit(this, 'select-row', next.id)
-    } else if (row && (event.key === 'Enter' || event.key === ' ')) emit(this, 'choose-row', row.id)
+    const row = this.rows.find(({ id }) => id === this.selected)
+    const next = rowForKey(event, this.rows, this.selected)
+    if (next) emit(this, 'select-row', next.id)
+    else if (row && (event.key === 'Enter' || event.key === ' ')) emit(this, 'choose-row', row.id)
     else if (row?.fork && event.key === (row.fork === 'open' ? 'ArrowLeft' : 'ArrowRight')) emit(this, 'choose-row', row.id)
     else if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
@@ -64,7 +61,7 @@ export class StepList extends LitElement {
     return html`<li role="treeitem" id=${`row-${i}`} data-id=${id} aria-level=${level + 1} aria-selected=${id === this.selected}
         aria-expanded=${fork ? fork === 'open' : nothing} aria-current=${state === 'now' ? 'step' : nothing}
         data-state=${state ?? nothing} ?data-opens=${row.opens} ?data-fork=${!!fork}
-        @click=${() => emit(this, 'choose-row', id)}>
+        @click=${() => emit(this, fork ? 'choose-row' : 'select-row', id)} @dblclick=${() => !fork && emit(this, 'choose-row', id)}>
       <i aria-hidden="true">${lines}</i>
       ${fork ? html`<span class="turn">${icon('right', 13)}</span>` : nothing}
       <span class="words"><strong>${name}</strong> <small>${effect}</small></span>

@@ -14,6 +14,8 @@ export interface StepWords {
   readonly changes: ReadonlyMap<Field, SettingChange>
   /** Changes that belong to no single setting. */
   readonly structure: readonly string[]
+  /** The change that names the step, if one does. */
+  readonly lead?: SettingChange
 }
 
 const ways: Partial<Record<StepKind, string>> = {
@@ -35,7 +37,7 @@ function edited(step: Step): StepWords {
   const count = changes.size + structure.length
   const moved = ({ was, now }: SettingChange) => (was === now ? 'automation changed' : `${was} → ${now}`)
   const about = (name: string, change: SettingChange): StepWords =>
-    ({ name, changes, structure, effect: count > 1 ? `${moved(change)}, moves ${amount(count - 1, 'other')}` : moved(change) })
+    ({ name, changes, structure, lead: change, effect: count > 1 ? `${moved(change)}, moves ${amount(count - 1, 'other')}` : moved(change) })
 
   const [first] = changes
   if (step.kind === 'mix') return { name: 'Applied the A/B mix', effect: amount(count, 'setting'), changes, structure }
@@ -45,7 +47,7 @@ function edited(step: Step): StepWords {
   if (step.origin.control) return { name: step.origin.control, effect: amount(count, 'setting'), changes, structure }
   if (lead && change) return about((isMacro(lead) && step.macro) || settingLabel(lead), change)
   if (!first) return { name: capital(structure[0] ?? 'Scene data'), effect: 'changed', changes, structure }
-  return { name: settingLabel(first[0]), effect: `${moved(first[1])}, and ${amount(count - 1, 'other')}`, changes, structure }
+  return { name: settingLabel(first[0]), effect: `${moved(first[1])}, and ${amount(count - 1, 'other')}`, changes, structure, lead: first[1] }
 }
 
 // Steps are replaced, never altered, so their words can be kept.

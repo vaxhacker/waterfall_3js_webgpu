@@ -3,6 +3,27 @@
   min-width: 0;
   font-size: var(--ui-label);
 }
+header {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+header div {
+  flex: 1;
+  min-width: 0;
+}
+header button {
+  flex: none;
+  min-height: 30px;
+  padding-inline: 11px;
+  border: var(--ui-stroke);
+  font-size: var(--ui-label);
+  font-weight: 600;
+}
+header button[aria-disabled='true'] {
+  opacity: 0.38;
+  cursor: default;
+}
 h3,
 h4,
 p {
@@ -25,8 +46,9 @@ small {
   color: var(--ui-muted);
   font-size: var(--ui-detail);
 }
+/* Beside the sheet, which has all of this, they stay out of the way. */
 dl {
-  display: grid;
+  display: var(--facts, grid);
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 5px 12px;
   align-items: baseline;

@@ -233,7 +233,7 @@ small {
 }
 /* The falls and the dock stay in view beside the steps. */
 :host(#history) {
-  --window-width: min(640px, 100vw - 16px);
+  --window-width: min(920px, 100vw - 16px);
   left: clamp(8px, 1vw, 18px);
 }
 :host(#encascada) {
@@ -244,7 +244,7 @@ small {
   height: min(780px, var(--window-height));
 }
 :host(#history) section:has(#content:not([hidden])) {
-  height: min(540px, var(--window-height));
+  height: min(560px, var(--window-height));
 }
 :is(:host(#encascada), :host(#achievements), :host(#history)) #content:not([hidden]) {
   display: flex;

@@ -14,11 +14,21 @@ One drag is one step, however far it goes. Loading a scene, randomizing, opening
 
 Undo a few steps and change something else. That starts a new version. The steps you left are still in History, folded into one row at the point where the two part. Click the row to open it.
 
-Click any step to go to it. Redo then follows that version. Going to a step adds nothing to the list.
+## The timeline
+
+The session runs from left to right across the top, with a lane for each version. The bright line leads to the step on screen. Larger dots opened a scene. Drag along it to select a step. Pauses take more room than quick steps, up to a limit.
+
+## The spreadsheet
+
+The versions are on the left. On the right every step of the session has its own line, on any version: its number, time, setting, old and new value, how many settings changed, the window, the control, how it was made, the scene and the step it came from. Click a heading to sort. The settings changed by the selected step are below. On a phone the details take the place of the sheet.
+
+## Go back, or morph
+
+Click a step on either side to select it. **Go to** brings back every setting exactly as it was. **Morph to** blends into it from what is on screen, with the same timing as a morph between scenes. A double-click or Enter goes there at once. Redo then follows that version. Neither adds a step to the list. Undo during such a morph returns to where it started.
 
 ## What a step tells you
 
-Select a step with the arrow keys to read about it without going there. You see the time, the window and control it was made with, how long a drag took, the scene, the step it was made from, and each setting before and after. Search finds steps by setting, scene or window.
+Selecting a step leaves the scene alone. Times are to the second. A drag also says how long it took. Search finds steps by setting, scene or window.
 
 ## Good to know
 
@@ -36,4 +46,4 @@ Select a step with the arrow keys to read about it without going there. You see 
 | [Controller](../src/ui/edit-history-controller.ts) | Compares the scene after each update, records steps and moves between them |
 | [Gesture watch](../src/ui/gesture-watch.ts) | Makes one drag one step, and notes where it was made |
 | [Step words](../src/ui/step-words.ts) | Names a step |
-| [Window](../src/ui/history-browser.ts), [list](../src/ui/step-list.ts), [rows](../src/ui/history-rows.ts), [details](../src/ui/step-details.ts) | The app |
+| [Window](../src/ui/history-browser.ts), [timeline](../src/ui/step-timeline.ts) and [its layout](../src/ui/timeline-layout.ts), [list](../src/ui/step-list.ts), [sheet](../src/ui/step-sheet.ts), [rows](../src/ui/history-rows.ts), [sheet rows](../src/ui/sheet-rows.ts), [details](../src/ui/step-details.ts) | The app |

@@ -2,18 +2,23 @@ import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValu
 import type { EditHistory } from '../sim/edit-history'
 import { emit } from './events'
 import { foundation } from './foundation'
-import { findSteps, historyRows } from './history-rows'
+import { historyRows, rowsFor, unfold } from './history-rows'
 import { icon } from './icons'
+import { sheetRows } from './sheet-rows'
 import './search-field'
 import './step-details'
 import './step-list'
+import './step-sheet'
+import './step-timeline'
 import { amount } from './step-words'
 import styles from './styles/history-browser.css'
 
-/** Everything done in this session, on every version. It arranges the list
- * and the details. The steps are in EditHistory, and the app does the moving.
+/** Everything done in this session. The timeline runs across the top. The
+ * versions are on the left. On the right
+ * every step is a line of a sheet, above the settings it changed. The steps are in EditHistory, and the app does the moving.
  *
  * @fires history-go the step to stand on
+ * @fires history-morph the step to blend into
  * @fires history-move -1 to undo, 1 to redo
  */
 export class HistoryBrowser extends LitElement {
@@ -65,6 +70,12 @@ export class HistoryBrowser extends LitElement {
     if (at !== this.at) this.selected = String(at)
     this.at = at
   }
+  /** A line of the sheet can be on a version that is folded on the left. */
+  private readonly pick = ({ type, detail }: CustomEvent<string>) => {
+    this.selected = detail
+    if (this.history) this.open = unfold(this.history, this.open, Number(detail))
+    if (type === 'choose-row') emit(this, 'history-go', Number(detail))
+  }
   private readonly choose = ({ detail }: CustomEvent<string>) => {
     this.selected = detail
     if (!detail.startsWith('from-')) return emit(this, 'history-go', Number(detail))
@@ -80,7 +91,8 @@ export class HistoryBrowser extends LitElement {
   protected override render() {
     const { history, selected, query } = this
     if (!history) return html`<p>The history starts with the scene.</p>`
-    const rows = query.trim() ? findSteps(history, query) : historyRows(history, this.open)
+    const lines = sheetRows(history, query)
+    const rows = query.trim() ? rowsFor(history, lines.map(({ id }) => id)) : historyRows(history, this.open)
     // A row for other steps has no details of its own. Show the step they part from.
     const step = Number(selected.replace('from-', ''))
     return html`<header>
@@ -88,11 +100,15 @@ export class HistoryBrowser extends LitElement {
         <search-field label="Search steps" .value=${query} @search-change=${(e: CustomEvent<string>) => { this.query = e.detail }}></search-field>
         <small>${amount(history.size, 'step')}</small>
       </header>
+      ${this.preview ? nothing : html`<step-timeline .history=${history} .selected=${selected} .revision=${this.revision}
+        @select-row=${this.pick} @choose-row=${this.pick}></step-timeline>`}
       <div class="panes">
         <div class="list">${rows.length ? html`<step-list .rows=${rows} .selected=${selected} ?loose=${!!query.trim()}
           @select-row=${(e: CustomEvent<string>) => { this.selected = e.detail }} @choose-row=${this.choose}></step-list>`
           : html`<p role="status">No steps found.</p>`}</div>
-        ${this.preview ? nothing : html`<step-details .history=${history} .step=${history.step(step) ? step : 0} .revision=${this.revision}></step-details>`}
+        ${this.preview ? nothing : html`<div class="side">
+          <div class="sheet"><step-sheet .rows=${lines} .selected=${selected} @select-row=${this.pick} @choose-row=${this.pick}></step-sheet></div>
+          <step-details .history=${history} .step=${history.step(step) ? step : 0} .revision=${this.revision}></step-details></div>`}
       </div>`
   }
 }

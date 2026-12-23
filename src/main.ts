@@ -636,6 +636,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private destination: number | null = null
+  /** A step of the history that the morph is going to, in place of a preset. */
+  private arrival: Required<Arrival> | undefined
   private mixCollapsed = false
   private mixSide: Side | undefined
   private mixPicker: Side | undefined
@@ -760,9 +762,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
   private morphTo(index: number, options?: SlideOptions) {
+    this.startMorph(index, preset(index, this.lab.settings), options)
+  }
+  morphInto(arrival: Required<Arrival>) {
+    this.startMorph(arrival.index, arrival.settings)
+    this.arrival = arrival
+  }
+  private startMorph(index: number, settings: Settings, options?: SlideOptions) {
     this.resetTrack()
     this.manualOptions = options
-    this.waitingForMorph = landscapes.request(preset(index, this.lab.settings))
+    this.waitingForMorph = landscapes.request(settings)
     this.destination = index
     this.lab.sim.paused = false
     this.menu(null)
@@ -799,6 +808,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.ahead = 0
     this.shown = undefined
     this.destination = null
+    this.arrival = undefined
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
     if (this.track.active) this.loadedScenes.set(this.inputScene, this.lab.settings)
@@ -966,7 +976,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         ? this.upcoming?.cue === next
           ? this.upcoming.settings
           : this.tourSound(next)
-        : undefined,
+        : this.arrival?.settings,
     )
     if (!frame) return
     this.lab.index = frame.index
@@ -990,6 +1000,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.inputScene = {}
       this.destination = null
       this.upcoming = undefined
+      if (this.arrival) {
+        this.loadedScenes.set(this.inputScene, this.arrival.loaded)
+        this.arrival = undefined
+        this.edits.arrived()
+      }
       if (this.tour) {
         this.tour.advance()
         this.shown = undefined
@@ -2718,6 +2733,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .history=${id === 'history' ? this.edits.history : undefined}
                       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
+                      @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
                       @history-move=${(e: CustomEvent<number>) => (e.detail < 0 ? this.edits.undo() : this.edits.redo())}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip} @upstream=${this.goUpstream}

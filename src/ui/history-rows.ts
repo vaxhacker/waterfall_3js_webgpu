@@ -1,5 +1,4 @@
 import { opens, type EditHistory, type Step } from '../sim/edit-history'
-import { settingLabel } from './catalog'
 import { amount, sceneName, stepWords } from './step-words'
 
 export interface HistoryRow {
@@ -65,16 +64,20 @@ export function historyRows(history: EditHistory, open: ReadonlySet<string>): Hi
   return rows
 }
 
-/** Every step on any version that has all the words, newest first. */
-export function findSteps(history: EditHistory, query: string): HistoryRow[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  return [...history.children().values()].flat()
-    .filter((step) => {
-      const { name, effect, changes } = stepWords(step)
-      const text = [name, effect, sceneName(step.visit), step.origin.place, step.origin.input, ...[...changes.keys()].map(settingLabel)]
-        .join(' ').toLowerCase()
-      return words.every((word) => text.includes(word))
-    })
-    .sort((a, b) => b.id - a.id)
-    .map((step) => ({ ...row(step, 0), ...(step.id === history.line.at ? { state: 'now' as const } : {}) }))
+/** The rows for these steps, newest first, whatever version they are on. */
+export function rowsFor(history: EditHistory, ids: readonly string[]): HistoryRow[] {
+  return ids.map(Number).sort((a, b) => b - a).flatMap((id) => {
+    const step = history.step(id)
+    return step ? [{ ...row(step, 0), ...(id === history.line.at ? { state: 'now' as const } : {}) }] : []
+  })
+}
+/** The folded rows to open so that a step can be seen. */
+export function unfold(history: EditHistory, open: ReadonlySet<string>, id: number) {
+  const all = new Set(open)
+  for (;;) {
+    const shown = new Set(historyRows(history, all).map((row) => row.id))
+    const from = history.trail(id).find((at) => shown.has(String(at)))
+    if (from === id || from === undefined || all.has(`from-${from}`)) return all
+    all.add(`from-${from}`)
+  }
 }
