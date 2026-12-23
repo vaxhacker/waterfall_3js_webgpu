@@ -171,6 +171,7 @@ fn realRoom()->f32{return smoothstep(.8,3.8,g.jetSection.x);}
 // Real falls below some 8 m have no clumps. The older shading marks a clump
 // twice, in its strands and in its opacity, so it takes fewer.
 fn realForm()->vec3f{
+  if(!realFalls){return vec3f(0.);}
   let clumps=realTallness(g.realLand.y)*mix(.4,.7,whiteLight());
   return vec3f(g.realBody.w,g.realClump.x*realRoom(),g.realClump.y*clumps)*openWater()*(1.-whiteIce());
 }

@@ -33,7 +33,8 @@ export const realFalls = defineDials({
 })
 
 /** Whether the falls need the shader that carries these settings. */
-export const reshapesFalls = (s: Settings) => s.realFootLine > 0
+export const reshapesFalls = (s: Settings) =>
+  s.realFootLine > 0 || s.realLight > 0 || s.realCoarsen > 0 || s.realGaps > 0 || s.realClumps > 0
 
 export function realFallsUniforms(s: Settings) {
   return [

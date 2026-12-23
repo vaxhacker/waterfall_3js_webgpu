@@ -401,6 +401,9 @@ fn poolSwell(p:vec2f)->vec3f {
 fn openWater()->f32 {
   return ingredientShare(0.)*(1.-smoothstep(.04,.94,g.ice.x));
 }
+// Scenes that leave Real falls at zero draw the falls with this off, so that
+// they do not pay for it.
+override realFalls:bool=true;
 // Water that starts to freeze soon stops falling in clumps and foam, so ice
 // keeps its own look.
 fn whiteIce()->f32{return smoothstep(0.,.3,g.ice.x);}
@@ -408,7 +411,7 @@ fn whiteIce()->f32{return smoothstep(0.,.3,g.ice.x);}
 // photographic looks. Stylised looks keep their own.
 fn whiteLight()->f32{
   let photo=g.style.x==3.||g.style.x==4.;
-  return select(0.,g.realBody.x*(1.-whiteIce()),photo);
+  return select(0.,g.realBody.x*(1.-whiteIce()),photo&&realFalls);
 }
 // White water returns every colour alike. The cyan of the day sky and the
 // orange of a low sun are far stronger here than in real ones, so foam lit
