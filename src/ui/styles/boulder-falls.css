@@ -4,5 +4,4 @@ canvas { position: absolute; left: 0; top: 0; display: block; touch-action: pan-
 :host([held]) canvas { cursor: grabbing; }
 .seat { appearance: none; position: absolute; padding: 0; border: 0; background: none; pointer-events: none; }
 .seat:focus { outline: none; }
-.seat:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 9px; }
 p { position: absolute; inset: 20% 24px auto; margin: 0; text-align: center; font-weight: 600; }

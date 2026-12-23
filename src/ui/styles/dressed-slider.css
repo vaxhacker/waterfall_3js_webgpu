@@ -155,7 +155,6 @@
 /* Room for two lines, so that the grooves of a row stay in line. */
 :host([dressed='slider']) > .row { min-height: 26px; }
 :host([dressed='slider']) > .row > precise-value { --aqua: var(--print); }
-:host([dressed='slider']) > input:focus-visible { outline-color: var(--print); }
 :host([dressed='slider']) > input {
   --groove: inset 0 1px 2px #000c, 0 1px 0 var(--light-edge);
   --cap: linear-gradient(90deg, #0000 5px, #000b 5px 6px, #0000 6px), var(--panel-key, #dfe9e9);

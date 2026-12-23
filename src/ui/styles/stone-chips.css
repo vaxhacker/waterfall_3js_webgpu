@@ -8,6 +8,5 @@ button::after { content: ""; position: absolute; inset: 0; border-radius: 10px; 
 [aria-checked="true"] { transform: translateY(-3px); }
 [aria-checked="true"]::after { box-shadow: 0 0 0 2px #07090b, 0 0 0 4px #ffc940; }
 button:focus { outline: none; }
-button:focus-visible { outline: 2px solid #fff; outline-offset: 5px; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } }
 @media (forced-colors: active) { [aria-checked="true"] { outline: 3px solid Highlight; } }

@@ -35,7 +35,9 @@ flow-slider { position: absolute; left: 14px; top: -20px; width: 40px; height: 4
   box-shadow: 0 0 0 3px #ffffff59, 0 2px 8px #40051fb3;
 }
 svg { position: relative; width: 17px; height: 17px; fill: none; stroke: #c3103f; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-flow-slider:focus-within + .grip::before { box-shadow: 0 0 0 3px #c3103f, 0 0 0 6px #fff; }
+@media (forced-colors: active) {
+  flow-slider:focus-within + .grip::before { box-shadow: 0 0 0 3px #c3103f, 0 0 0 6px #fff; }
+}
 p {
   position: absolute;
   left: 60px;
