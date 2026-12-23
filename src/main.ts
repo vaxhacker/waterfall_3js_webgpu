@@ -98,7 +98,7 @@ import { handheldScreen } from './gpu/first-device'
 import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
 import type { SceneVisit } from './ui/encascada/scene-visit'
-import { instrumentEntry, instrumentFor, instruments, isInstrument, type InstrumentId } from './ui/instrument-catalog'
+import { instrumentEntry, instrumentFor, instruments, isInstrument, isOpaque, type InstrumentId } from './ui/instrument-catalog'
 import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
@@ -2476,7 +2476,7 @@ export class CascadeLab extends LitElement {
                   </studio-window>` : nothing
                 }
                 ${this.presenting ? nothing : repeat(this.apps, id => id, id => html`<studio-window
-                    id=${id} class="instrument" ?tool=${isToolApp(id)} .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
+                    id=${id} class="instrument" ?tool=${isToolApp(id)} ?opaque=${isOpaque(id)} .heading=${instruments[id].title} .subtitle=${presets[this.index]?.name}
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${cover}>
                     <instrument-view standalone .app=${id}
@@ -2490,7 +2490,8 @@ export class CascadeLab extends LitElement {
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
-                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' ? lab.camera : undefined}
+                      .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' ? lab.camera : undefined}
+                      .terrain=${id === 'flood' ? sim.terrain : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip}

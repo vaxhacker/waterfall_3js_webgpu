@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+
+/** Flood Memory in its window: two water levels to drag, seven dials, the
+ * switch, HEADWORKS in charge, and a phone. */
+export async function checkFlood(page) {
+  const viewport = page.viewportSize()
+  const view = page.locator('#flood-test')
+  const role = (kind, name) => view.getByRole(kind, { name, exact: true })
+  const base = key => view.evaluate((el, key) => el.base[key], key)
+  const patch = values => view.evaluate((el, values) => el.set(values), values)
+  const changed = () => view.evaluate(el => Object.keys(el.base).filter(key => typeof el.base[key] !== 'object' && el.base[key] !== el.first[key]).sort())
+  const drag = async (locator, dy) => {
+    const box = await locator.boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x, y + dy, { steps: 4 })
+    await page.mouse.up()
+  }
+  const grip = key => view.locator(`level-line[data-key=${key}] .grip`)
+  await page.setViewportSize({ width: 1080, height: 860 })
+  await page.evaluate(() => {
+    const { defaults, Simulation, liveSettings, applyPatch, updateWindowStyle } = window.model
+    const el = document.createElement('instrument-view')
+    el.id = 'flood-test'
+    el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:640px;z-index:9999'
+    const first = { ...defaults, riverEnabled: true }
+    Object.assign(el, { standalone: true, app: 'flood', base: first, first, sim: new Simulation(), edits: [], maps: [], opened: [], readTime: () => el.sim.time })
+    el.set = patch => {
+      el.base = applyPatch(el.base, patch)
+      el.settings = liveSettings(el.base, el.sim)
+      el.playing = true
+      updateWindowStyle(el.style, el.base)
+    }
+    el.addEventListener('tune', e => { el.edits.push(e.detail); el.set(e.detail) })
+    el.addEventListener('map-lfo', e => el.maps.push(e.detail))
+    el.addEventListener('open-instrument', e => el.opened.push(e.detail))
+    el.set({})
+    document.body.append(el)
+  })
+  try {
+    await grip('floodBase').waitFor()
+    assert.equal(await view.evaluate(el => el.edits.length), 0)
+    assert.equal(await view.locator('maker-mark').getAttribute('aria-label'), 'Waterfall Co.')
+    assert.equal(await view.locator('.state').textContent(), 'Off')
+
+    // The first move of a control starts the flood with the same edit.
+    await drag(grip('floodBase'), -30)
+    assert.ok(await base('floodBase') > .18)
+    assert.deepEqual(await changed(), ['floodBase', 'floodEnabled'])
+    assert.equal(await view.locator('.state').textContent(), 'Flooding')
+    await patch({ floodBase: .18 })
+    await drag(grip('floodPulse'), 20)
+    assert.ok(await base('floodPulse') < 38)
+    assert.deepEqual(await changed(), ['floodEnabled', 'floodPulse'])
+    await patch({ floodPulse: 38 })
+    for (const name of ['Flood period', 'Crest hold', 'Soak time', 'Drying time', 'Pocket retention', 'High-water stain', 'Wet moss']) {
+      const before = await changed()
+      await role('slider', name).press('ArrowUp')
+      assert.equal((await changed()).length, before.length + 1, name)
+    }
+    await role('slider', 'Pool rise').press('ArrowUp')
+    assert.equal(await base('floodBase'), .19)
+    await role('slider', 'Flood pulse').press('Home')
+    assert.equal(await base('floodPulse'), 0)
+    assert.equal(await view.locator('.state').textContent(), 'Steady')
+    await patch({ floodPulse: 38 })
+    await role('button', 'Edit value · Drying time').click()
+    await role('textbox', 'Exact value · Drying time').fill('20')
+    await page.keyboard.press('Enter')
+    assert.equal(await base('floodDry'), 20)
+
+    // One quiet line maps and pins the control last used.
+    for (const key of await page.evaluate(() => window.model.instruments.flood.keys.filter(key => key !== 'floodEnabled'))) {
+      await view.locator(`[data-key=${key}] input[type=range]`).focus()
+      assert.equal(await view.locator('flood-studio .strip parameter-routes').evaluate(el => el.param), key)
+      assert.equal(await view.locator('flood-studio .strip [part~=socket]').count(), 5, key)
+    }
+    await role('button', 'Flood memory').click()
+    assert.equal(await base('floodEnabled'), false)
+    await role('button', 'Flood memory').click()
+    assert.equal(await base('floodEnabled'), true)
+
+    // HEADWORKS sets the water. The levels say so and hold still.
+    await patch({ worksEnabled: true })
+    const opened = role('button', 'HEADWORKS sets the water')
+    await opened.click()
+    assert.deepEqual(await view.evaluate(el => el.opened), ['headworks'])
+    assert.equal(await grip('floodBase').count(), 0)
+    await patch({ worksEnabled: false })
+    await grip('floodBase').waitFor()
+
+    // On a phone nothing leaves the face.
+    await page.setViewportSize({ width: 390, height: 844 })
+    await view.evaluate(el => { el.style.width = '374px' })
+    for (const floodBase of [0, 1.4]) {
+      await patch({ floodBase })
+      assert.deepEqual(await view.locator('flood-studio').evaluate(el => {
+        const face = el.shadowRoot.querySelector('article').getBoundingClientRect()
+        const lines = [...el.shadowRoot.querySelector('flood-picture').shadowRoot.querySelectorAll('level-line')].flatMap(line => [...line.shadowRoot.querySelectorAll('.grip, p')])
+        const dials = [...el.shadowRoot.querySelectorAll('.dials flow-slider')].flatMap(dial => [...dial.shadowRoot.querySelectorAll('label, precise-value')])
+        return [...lines, ...dials].filter(item => {
+          const box = item.getBoundingClientRect()
+          return !box.width || box.left < face.left || box.right > face.right || box.bottom > face.bottom || box.top < face.top
+        }).map(item => item.textContent.trim())
+      }), [], String(floodBase))
+    }
+    for (const key of await page.evaluate(() => window.model.instruments.flood.keys))
+      assert.ok(await view.locator('flood-studio').evaluate((el, key) => window.model.revealSetting(el, key), key), key)
+  } finally {
+    await view.evaluate(el => el.remove())
+    if (viewport) await page.setViewportSize(viewport)
+  }
+}

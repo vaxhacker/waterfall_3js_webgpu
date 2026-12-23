@@ -1,0 +1,33 @@
+:host { position: relative; display: block; min-height: 0; overflow: hidden; isolation: isolate; background: #3a0a20; }
+/* A light pink print of the scene. Water, rock and leaves keep their own
+   colors underneath. */
+scene-glass { position: absolute; inset: 0; background: #3a0a20; filter: saturate(1.12) contrast(.97); }
+.grade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(#ff9cc0, #ff6f9f 50%, #e0386f);
+  mix-blend-mode: soft-light;
+  opacity: .5;
+}
+.grade::after {
+  opacity: .3;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#ff7fab, #ff4d88);
+}
+.state {
+  position: absolute;
+  right: 14px;
+  top: 12px;
+  margin: 0;
+  padding: 5px 13px;
+  border: 0;
+  border-radius: 16px;
+  font: 600 17px/22px var(--flood-font);
+  color: #fff;
+  background: #5a0a2ecc;
+}
+button.state { font-size: 14px; cursor: pointer; text-decoration: underline; }
+button.state:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

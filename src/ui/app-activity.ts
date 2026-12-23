@@ -87,6 +87,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
+    case 'flood': return s.floodEnabled && !s.hardFloor ? 'Flood cycle' : ''
     case 'liquid': return blendNames(s).join(' + ')
     case 'gallium': return shareOf(s, 'Liquid metal') > 0 ? 'Liquid metal' : ''
     case 'caldera': return shareOf(s, 'Magma') > 0 ? 'Magma' : ''

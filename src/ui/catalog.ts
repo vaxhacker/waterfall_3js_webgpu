@@ -1,6 +1,7 @@
 import { once } from '../sim/once'
 import { calderaKeys, galliumKeys } from '../sim/material-studio'
 import { headworksKeys } from '../sim/headworks-design'
+import { floodKeys } from './flood-cycle'
 import { filmKeys, liquidKeys, walkerKeys } from './liquid-programs'
 import { altarForms, altarMarks, altarStones } from '../sim/altar'
 import { demoKeys, juliaKeys, ridgeDials } from '../sim/post-programs'
@@ -325,7 +326,8 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(galliumKeys.filter(k => k.startsWith('metal')).map(k => [k, 'gallium liquid metal mercury silver chrome beads drop specular reflection'])),
   ...Object.fromEntries(calderaKeys.filter(k => k.startsWith('magma') || k === 'crust').map(k => [k, 'caldera magma hot lava cooling thermal crust basalt molten rock'])),
   ...Object.fromEntries(headworksKeys.map(key => [key, 'headworks hydraulics engineering reservoir dam sluice weir flood control river storage outlet volume overflow'])),
-  floodEnabled: 'surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
+  ...Object.fromEntries(floodKeys.map(key => [key, 'flood memory high water waterline wet rock drying'])),
+  floodEnabled: 'flood memory surge river overflow soak shore drying drawdown high water marks waterline tide wet rocks moss reservoir pool',
   hardFloor: 'solid dry ground collision bounce puddles checkerboard',
   floorRelief: 'hard floor depression puddles',
   floorDrain: 'hard floor drainage flooding runoff drain',
