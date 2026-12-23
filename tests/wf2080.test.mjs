@@ -91,6 +91,26 @@ test('Strings are heard within half a second, and changing sounds never clicks o
   assert.equal(rms(p.play(0.5).l), 0)
 })
 
+test('a sound that is let go never swells', () => {
+  const steady = sound => {
+    const p = processor()
+    p.set({ ...base, audioWf2080Sound: sound })
+    return { p, level: rms(p.play(8).l.subarray(4 * rate)) }
+  }
+  const levels = [0, 1, 2].map(sound => steady(sound).level)
+  for (const from of [0, 1, 2]) for (const to of [0, 1, 2, 'rest']) {
+    if (from === to) continue
+    const { p } = steady(from), usual = Math.max(levels[from], levels[to] ?? 0)
+    if (to === 'rest') p.send(to)
+    else p.set({ ...base, audioWf2080Sound: to })
+    const { l } = p.play(0.5)
+    for (let i = 0; i + 2400 <= l.length; i += 2400) {
+      const db = 20 * Math.log10(rms(l.subarray(i, i + 2400)) / usual)
+      assert.ok(db < 2, `${from} to ${to}: ${db.toFixed(1)} dB after ${i / 48} ms`)
+    }
+  }
+})
+
 test('a stream of sound changes costs little, never clicks and ends on the last one', () => {
   const p = processor(), cost = work => {
     const before = p.spent()

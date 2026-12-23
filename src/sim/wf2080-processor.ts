@@ -228,7 +228,8 @@ export function wfKernel(rate: number, sourceRate: number, initial: WfFrame, wav
     clock += step / shared[sweepTime]!
     for (let i = 0; i < 4; i++) {
       sweeps[i] = shared[sweeping]! * Math.sin(2 * Math.PI * (clock * (1 - 0.137 * i) + i * 0.29))
-      share[i] = 1 / Math.sqrt(Math.max(1, notes[i]!.length))
+      // Once the chord is let go, what still sounds keeps its share.
+      if (notes[i]!.length) share[i] = 1 / Math.sqrt(notes[i]!.length)
       levels[i] = levels[i]! + (goal.level[i]! - levels[i]!) * smooth
       pans[i] = pans[i]! + (goal.pan[i]! - pans[i]!) * smooth
       cutoffs[i] = cutoffs[i]! + (goal.cutoff[i]! - cutoffs[i]!) * smooth
