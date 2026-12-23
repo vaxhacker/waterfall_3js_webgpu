@@ -19,6 +19,9 @@ const keys = [...Object.keys(wf2080.defaults) as Wf2080Key[], 'audioRoot'] as co
 const script = (source: string) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
 
 async function install(ctx: BaseAudioContext) {
+  // Chrome refuses audio modules from blobs on a page opened as a file, as
+  // the offline edition is. The same code in a data address loads there.
+  if (origin === 'null') return ctx.audioWorklet.addModule(`data:text/javascript,${encodeURIComponent(wfSource())}`)
   const url = script(wfSource())
   try {
     await ctx.audioWorklet.addModule(url)
