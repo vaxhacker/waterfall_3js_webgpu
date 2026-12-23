@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { tuneAnswer } from './src/ui/whip'
+      export { fitPicture } from './src/ui/stream-picture'
+      export { clock } from './src/ui/on-air-clock'
+      export { findApps } from './src/ui/app-directory'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary' }, bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+test('ON AIR is found by what it does', () => {
+  for (const words of ['twitch', 'stream', 'obs', 'go live']) assert.ok(m.findApps(words).ids.includes('onair'), words)
+})
+
+test('the answer asks for a good start and stereo, and touches nothing else', () => {
+  const sdp = ['v=0', 'a=rtpmap:102 H264/90000', 'a=fmtp:102 packetization-mode=1', 'a=rtpmap:103 rtx/90000', 'a=fmtp:103 apt=102',
+    'a=rtpmap:111 opus/48000/2', 'a=fmtp:111 minptime=10', ''].join('\r\n')
+  assert.deepEqual(m.tuneAnswer(sdp, 4e6).split('\r\n').filter(line => line.startsWith('a=fmtp')), [
+    'a=fmtp:102 packetization-mode=1;x-google-start-bitrate=2800', 'a=fmtp:103 apt=102',
+    'a=fmtp:111 minptime=10;stereo=1;sprop-stereo=1;maxaveragebitrate=160000',
+  ])
+})
+
+test('the frame is filled by a similar shape and keeps a very different one whole', () => {
+  const frame = { width: 1280, height: 720 }
+  const same = m.fitPicture({ width: 2560, height: 1440 }, frame)
+  assert.deepEqual([same.from, same.to, same.bars], [[0, 0, 2560, 1440], [0, 0, 1280, 720], false])
+  const wide = m.fitPicture({ width: 2000, height: 1000 }, frame)
+  assert.equal(wide.bars, false)
+  assert.ok(Math.abs(wide.from[2] / wide.from[3] - 16 / 9) < 1e-9)
+  for (const source of [{ width: 390, height: 844 }, { width: 5000, height: 1000 }]) {
+    const { from, to, bars } = m.fitPicture(source, frame)
+    assert.deepEqual(from, [0, 0, source.width, source.height])
+    assert.ok(bars && Math.abs(to[2] / to[3] - source.width / source.height) < 1e-9)
+  }
+  // The UI must reach viewers uncut, whatever the shape of the window.
+  assert.deepEqual(m.fitPicture({ width: 2000, height: 1000 }, frame, true).from, [0, 0, 2000, 1000])
+})
+
+test('the clock reads minutes, then hours', () => {
+  assert.deepEqual([7, 67, 3753].map(s => m.clock(0, s * 1000)), ['0:07', '1:07', '1:02:33'])
+})

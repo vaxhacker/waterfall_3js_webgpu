@@ -293,6 +293,8 @@ export class Lab {
     this.onStats()
   }
   onError = (_reason: string) => {}
+  /** The canvas holds a new picture. Copy it now, before it is presented. */
+  onDrawn = (_canvas: HTMLCanvasElement) => {}
   private canvas?: HTMLCanvasElement
   private context?: GPUCanvasContext
   private device?: GPUDevice
@@ -935,6 +937,14 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed || this.failed) return
     this.frame = requestAnimationFrame(this.animate)
+    this.advance(now)
+  }
+  /** Browsers stop animation frames on a hidden page. A stream still needs
+   * its pictures, so it asks for them here. */
+  readonly drawHidden = () => {
+    if (document.hidden && this.ready && !this.disposed && !this.failed) this.advance(performance.now())
+  }
+  private advance(now: number) {
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
     if (this.photoOpen || this.exposure || (this.ready && this.obscured() && !this.capture)) {
       this.fit?.suspend()
@@ -1099,6 +1109,7 @@ export class Lab {
         )
         renderer.gradePreview = undefined
         renderer.gpuSample = undefined
+        if (!this.capture) this.onDrawn(canvas)
         if (this.glass && !this.capture && !this.obscured()) this.glass.paint(device, output, now, refreshMonitors)
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)

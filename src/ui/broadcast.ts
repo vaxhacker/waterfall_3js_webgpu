@@ -1,0 +1,375 @@
+import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import type { FallsAudio } from '../sim/sound'
+import { StreamPicture } from './stream-picture'
+import { IngestRefusal, lost, publish, twitchIngest, type Uplink } from './whip'
+
+/** Rates follow Twitch's advice, which tops out near 6 Mb/s. */
+export const streamSizes = {
+  '720p30': { label: '720p · 30 fps', width: 1280, height: 720, fps: 30, bitrate: 4_000_000 },
+  '720p60': { label: '720p · 60 fps', width: 1280, height: 720, fps: 60, bitrate: 5_000_000 },
+  '1080p30': { label: '1080p · 30 fps', width: 1920, height: 1080, fps: 30, bitrate: 6_000_000 },
+  '1080p60': { label: '1080p · 60 fps', width: 1920, height: 1080, fps: 60, bitrate: 6_000_000 },
+} as const
+export type StreamSize = keyof typeof streamSizes
+export type StreamView = 'scene' | 'window'
+export type StreamState = 'idle' | 'connecting' | 'live' | 'retrying'
+
+export interface StreamReading { kbps: number; fps: number; dropped: number }
+
+// About two minutes. A router restart fits inside it.
+const waits = [1, 2, 4, 8, 15, 15, 30, 30]
+
+const pause = (seconds: number, signal: AbortSignal) => new Promise<void>(resolve => {
+  const done = () => {
+    clearTimeout(limit)
+    signal.removeEventListener('abort', done)
+    resolve()
+  }
+  const limit = setTimeout(done, seconds * 1000)
+  signal.addEventListener('abort', done)
+})
+
+/** Page timers slow to a crawl when a page is hidden. A worker's do not. */
+function steadyTimer(fps: number, tick: () => void) {
+  const address = URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${1000 / fps})`], { type: 'text/javascript' }))
+  const worker = new Worker(address)
+  URL.revokeObjectURL(address)
+  worker.onmessage = tick
+  return () => worker.terminate()
+}
+
+/** One outgoing stream. It belongs to the app rather than to a window, so
+ * closing the window leaves it running. Nothing starts it but `start`. */
+export class Broadcast extends EventTarget {
+  readonly picture = new StreamPicture()
+  state: StreamState = 'idle'
+  message = ''
+  view: StreamView = 'scene'
+  size: StreamSize = '720p30'
+  sound = true
+  since = 0
+  reading: StreamReading | undefined
+  ingest = twitchIngest
+  /** Ask the simulator for a picture. A paused scene draws none by itself. */
+  refresh = () => {}
+  /** Move the simulator on by one picture while the page is hidden. */
+  drawHidden = () => {}
+  private watched = false
+
+  /** Kept in memory for this visit, so a second start asks for nothing. */
+  private key = ''
+  private run: AbortController | undefined
+  private uplink: Uplink | undefined
+  private context: AudioContext | undefined
+  private silence: MediaStreamTrack | undefined
+  private tap: { track: MediaStreamTrack; detach(): void; output: unknown } | undefined
+  private tab: { stream: MediaStream; video: HTMLVideoElement } | undefined
+  private timer = 0
+  private stopHidden: (() => void) | undefined
+  private lock: WakeLockSentinel | undefined
+  private counted = { bytes: 0, at: 0, keys: 0, keyAt: 0 }
+
+  constructor(private readonly audio: () => FallsAudio) { super() }
+
+  get active() { return this.state !== 'idle' }
+  /** Viewers are watching the scene itself, so menus should not freeze it. */
+  get showingScene() { return this.active && this.view === 'scene' }
+  /** The window shows the outgoing picture before the stream starts. */
+  get previewing() { return this.watched }
+  set previewing(on: boolean) {
+    this.watched = on
+    if (on) this.refresh()
+  }
+  /** A key was pasted earlier in this visit. */
+  get remembers() { return !!this.key }
+  /** Only Chromium can offer the current tab by itself. */
+  readonly canShowWindow = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getDisplayMedia && 'CropTarget' in globalThis
+
+  private changed() { this.dispatchEvent(new Event('change')) }
+
+  /** Called with every picture the simulator draws. */
+  readonly drawScene = (canvas: HTMLCanvasElement) => {
+    if (this.view === 'scene' && (this.active || this.previewing)) this.picture.draw(canvas, canvas)
+  }
+
+  setSize(size: StreamSize) {
+    if (this.active) return
+    this.size = size
+    this.picture.resize(streamSizes[size])
+    this.picture.fps = streamSizes[size].fps
+    this.refresh()
+    this.changed()
+  }
+  setSound(sound: boolean) {
+    this.sound = sound
+    this.syncSound()
+    this.changed()
+  }
+  /** Switch what viewers see without restarting the stream. Before a stream
+   * it is only a choice, and the browser asks when the stream starts. */
+  async setView(view: StreamView) {
+    if (view === this.view) return
+    if (view === 'window' && this.active && !await this.shareTab()) return this.changed()
+    this.view = view
+    if (view === 'scene') {
+      this.releaseTab()
+      this.refresh()
+    }
+    this.message = ''
+    this.changed()
+  }
+
+  /** Takes a Twitch stream key, or uses the one from earlier in this visit. */
+  async start(pasted: string) {
+    if (this.active) return
+    const key = pasted.trim() || this.key
+    if (!/^live_[\x21-\x7e]+$/.test(key)) {
+      this.message = 'Paste your Twitch stream key first. It starts with live_.'
+      return this.changed()
+    }
+    // The field is already empty. Only a refusal makes anyone paste again.
+    this.key = key
+    if (this.view === 'scene' && this.picture.blank) {
+      this.message = 'There is no picture yet. Wait for the scene to appear.'
+      return this.changed()
+    }
+    const run = new AbortController()
+    this.run = run
+    this.state = 'connecting'
+    this.message = ''
+    this.changed()
+    // Ask while the click still counts as the person's own action.
+    const context = new AudioContext({ latencyHint: 'playback' })
+    this.context = context
+    const resumed = context.resume()
+    if (this.view === 'window' && !await this.shareTab()) return this.finish(run, this.message)
+    await resumed.catch(() => {})
+    if (run.signal.aborted) return
+    this.silence = context.createMediaStreamDestination().stream.getAudioTracks()[0]!
+    const video = this.picture.track()
+    video.contentHint = 'motion'
+    run.signal.addEventListener('abort', () => this.picture.release(video))
+    this.timer = window.setInterval(this.tick, 500)
+    addEventListener('beforeunload', this.warn)
+    document.addEventListener('visibilitychange', this.follow)
+    this.follow()
+    this.refresh()
+    await this.keepUp(key, video, run)
+  }
+
+  stop() {
+    if (this.run) this.finish(this.run, '')
+  }
+
+  private async keepUp(key: string, video: MediaStreamTrack, run: AbortController) {
+    const { signal } = run, { bitrate, fps } = streamSizes[this.size]
+    let misses = 0, reached = false
+    while (!signal.aborted) {
+      let trouble = 'The connection to Twitch dropped.', up = 0
+      try {
+        this.syncSound()
+        const audio = this.tap?.track ?? this.silence!
+        const uplink = await publish({ url: this.ingest, key, video, audio, bitrate, fps, signal })
+        if (signal.aborted) {
+          uplink.peer.close()
+          return
+        }
+        this.uplink = uplink
+        // The sound may have been switched while the call was being set up.
+        void uplink.audio.replaceTrack(this.tap?.track ?? this.silence!).catch(() => {})
+        this.counted = { bytes: 0, at: 0, keys: 0, keyAt: 0 }
+        if (!reached) this.since = Date.now()
+        reached = true
+        up = performance.now()
+        this.state = 'live'
+        this.message = ''
+        this.changed()
+        await lost(uplink.peer, signal)
+        uplink.peer.close()
+      } catch (error) {
+        if (signal.aborted) return
+        if (error instanceof Error) trouble = error.message
+        // A key that has already worked may be refused while Twitch is still
+        // closing the last connection.
+        if (!reached && error instanceof IngestRefusal) this.key = ''
+        if (!reached || error instanceof IngestRefusal && misses > 2) return this.finish(run, trouble)
+      }
+      if (signal.aborted) return
+      this.uplink = undefined
+      this.reading = undefined
+      if (up && performance.now() - up > 30_000) misses = 0
+      const wait = waits[misses++]
+      if (wait === undefined) return this.finish(run, `${trouble} The stream has stopped.`)
+      this.state = 'retrying'
+      this.message = `${trouble} Reconnecting…`
+      this.changed()
+      await pause(wait, signal)
+    }
+  }
+
+  private finish(run: AbortController, message: string) {
+    if (run !== this.run) return
+    this.run = undefined
+    run.abort()
+    this.uplink?.peer.close()
+    this.uplink = undefined
+    clearInterval(this.timer)
+    removeEventListener('beforeunload', this.warn)
+    document.removeEventListener('visibilitychange', this.follow)
+    this.stopHidden?.()
+    this.stopHidden = undefined
+    void this.lock?.release().catch(() => {})
+    this.lock = undefined
+    this.releaseTab()
+    this.tap?.detach()
+    this.tap?.track.stop()
+    this.tap = undefined
+    this.silence?.stop()
+    this.silence = undefined
+    void this.context?.close().catch(() => {})
+    this.context = undefined
+    this.reading = undefined
+    this.state = 'idle'
+    this.message = message
+    this.changed()
+  }
+
+  /** The simulator's mix only. No microphone and no other tab. */
+  private syncSound() {
+    if (!this.active) return
+    const audio = this.audio(), wanted = this.sound && audio.enabled
+    if (wanted ? this.tap?.output === audio.output : !this.tap) return
+    this.tap?.detach()
+    this.tap?.track.stop()
+    this.tap = undefined
+    const capture = wanted ? audio.capture() : undefined
+    if (capture) this.tap = { ...capture, output: audio.output }
+    if (this.silence) void this.uplink?.audio.replaceTrack(this.tap?.track ?? this.silence).catch(() => {})
+  }
+
+  private async shareTab() {
+    const run = this.run
+    let stream: MediaStream
+    try {
+      stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: { ideal: streamSizes[this.size].fps } }, audio: false,
+        preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', monitorTypeSurfaces: 'exclude',
+      } as DisplayMediaStreamOptions)
+    } catch {
+      this.message = 'The tab was not shared, so viewers cannot see the UI.'
+      return false
+    }
+    const [track] = stream.getVideoTracks()
+    if (!track || run !== this.run || track.getSettings().displaySurface !== 'browser') {
+      for (const item of stream.getTracks()) item.stop()
+      this.message = 'Choose this tab to show the UI. Windows and screens stay private.'
+      return false
+    }
+    this.releaseTab()
+    const video = document.createElement('video')
+    video.muted = true
+    video.srcObject = stream
+    const tab = { stream, video }
+    this.tab = tab
+    const copy = () => {
+      if (this.tab !== tab) return
+      if (this.view === 'window') this.picture.draw(video, { width: video.videoWidth, height: video.videoHeight }, true)
+      video.requestVideoFrameCallback(copy)
+    }
+    video.requestVideoFrameCallback(copy)
+    // The browser has its own Stop sharing button. Stay live without the UI.
+    track.addEventListener('ended', () => {
+      if (this.tab !== tab) return
+      this.releaseTab()
+      this.view = 'scene'
+      this.refresh()
+      this.message = 'Tab sharing ended. Viewers now see the scene only.'
+      this.changed()
+    })
+    await video.play().catch(() => {})
+    return true
+  }
+  private releaseTab() {
+    const tab = this.tab
+    this.tab = undefined
+    if (!tab) return
+    for (const track of tab.stream.getTracks()) track.stop()
+    tab.video.srcObject = null
+  }
+
+  private readonly warn = (event: BeforeUnloadEvent) => event.preventDefault()
+  private readonly follow = () => {
+    if (document.hidden && this.picture.background) this.stopHidden ??= steadyTimer(streamSizes[this.size].fps, () => this.drawHidden())
+    else {
+      this.stopHidden?.()
+      this.stopHidden = undefined
+    }
+    this.stayAwake()
+  }
+  /** A sleeping computer would end the stream. */
+  private stayAwake() {
+    if (document.hidden || !navigator.wakeLock) return
+    const run = this.run
+    navigator.wakeLock.request('screen').then(lock => {
+      if (run && run === this.run) this.lock = lock
+      else void lock.release()
+    }, () => {})
+  }
+
+  private readonly tick = () => {
+    this.picture.hold()
+    this.syncSound()
+    void this.measure()
+  }
+  private async measure() {
+    const uplink = this.uplink
+    if (!uplink) return
+    const report = await uplink.peer.getStats().catch(() => undefined)
+    if (!report || uplink !== this.uplink) return
+    let sent: RTCOutboundRtpStreamStats | undefined, source: { frames?: number } | undefined
+    report.forEach((item: { type: string; kind?: string }) => {
+      if (item.kind !== 'video') return
+      if (item.type === 'outbound-rtp') sent = item as RTCOutboundRtpStreamStats
+      if (item.type === 'media-source') source = item as { frames?: number }
+    })
+    if (!sent) return
+    const now = performance.now(), was = this.counted
+    const keys = sent.keyFramesEncoded ?? 0
+    const keyAt = keys !== was.keys || !was.keyAt ? now : was.keyAt
+    if (now - was.at >= 1000) {
+      const bytes = sent.bytesSent ?? 0
+      if (was.at) this.reading = {
+        kbps: Math.max(0, Math.round((bytes - was.bytes) * 8 / (now - was.at))),
+        fps: Math.round(sent.framesPerSecond ?? 0),
+        dropped: Math.max(0, (source?.frames ?? 0) - (sent.framesEncoded ?? 0)),
+      }
+      this.counted = { bytes, at: now, keys, keyAt }
+      this.changed()
+    } else this.counted = { ...was, keys, keyAt }
+    // Viewers can join only at a key frame. Ask when the service has not.
+    if (now - keyAt > 1900) {
+      this.counted.keyAt = now
+      const send = uplink.video.setParameters.bind(uplink.video) as (
+        parameters: RTCRtpSendParameters, options: { encodingOptions: { keyFrame: boolean }[] }) => Promise<void>
+      await send(uplink.video.getParameters(), { encodingOptions: [{ keyFrame: true }] }).catch(() => {})
+    }
+  }
+}
+
+/** Redraws a Lit element when the stream changes. */
+export class BroadcastWatch implements ReactiveController {
+  private watched: Broadcast | undefined
+  constructor(private readonly host: ReactiveControllerHost, private readonly read: () => Broadcast | undefined) {
+    host.addController(this)
+  }
+  private readonly refresh = () => this.host.requestUpdate()
+  private follow(next: Broadcast | undefined) {
+    if (next === this.watched) return
+    this.watched?.removeEventListener('change', this.refresh)
+    this.watched = next
+    next?.addEventListener('change', this.refresh)
+  }
+  hostConnected() { this.follow(this.read()) }
+  hostUpdate() { this.follow(this.read()) }
+  hostDisconnected() { this.follow(undefined) }
+}
