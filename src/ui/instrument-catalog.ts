@@ -99,6 +99,7 @@ export const instruments = {
   forecast: { title: 'Local Forecast', group: 'Sky', keys: forecastKeys },
   skybox: { title: 'SKYYB0X1000', group: 'Sky', keys: skyboxKeys },
   saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
+  onair: { title: 'ON AIR', group: 'Interface', keys: [] },
   hall: { title: 'Liminal Spaces', group: 'Video', keys: hallKeys },
   lens: { title: 'LENS', group: 'Video', keys: lensKeys },
   darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },

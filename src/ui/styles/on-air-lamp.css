@@ -1,0 +1,27 @@
+:host { display: block; }
+div {
+  box-sizing: border-box;
+  padding: .28em .7em .24em;
+  border: .1em solid #15100f;
+  border-radius: .24em;
+  background: linear-gradient(#3a1512, #240c0b 48%, #2e100e);
+  box-shadow: inset 0 .05em 0 #ffffff26, inset 0 0 .5em #000a, 0 .06em .18em #0008;
+  text-align: center;
+  transition: background .25s, box-shadow .25s;
+}
+b {
+  color: #8b5b55;
+  font: 800 1em/1 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif;
+  letter-spacing: .13em;
+  margin-right: -.13em;
+  white-space: nowrap;
+  transition: color .25s, text-shadow .25s;
+}
+:host([state='wait']) div { background: linear-gradient(#7c2a1b, #571a12 48%, #692116); }
+:host([state='wait']) b { color: #f0b7a2; }
+:host([state='on']) div {
+  background: radial-gradient(ellipse at 50% 45%, #ff5b45, #e02516 55%, #a9140c);
+  box-shadow: inset 0 .05em 0 #ffffff59, inset 0 0 .45em #7a0a0599, 0 0 .7em #ff3a2688;
+}
+:host([state='on']) b { color: #fff6ea; text-shadow: 0 0 .28em #ffd9b0; }
+@media (prefers-reduced-motion: reduce) { div, b { transition: none; } }

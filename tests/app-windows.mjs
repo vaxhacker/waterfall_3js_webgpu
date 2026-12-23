@@ -5,6 +5,7 @@ export const apps = {
   achievements: 'achievements-browser',
   ditto: 'ditto-editor',
   lisp: 'lisp-listener',
+  onair: 'on-air',
   encascada: 'encascada-book',
   orbita:'clock-studio',
   textures:'texture-studio',
