@@ -67,6 +67,14 @@ async function checkValue(page) {
   assert.deepEqual((await p.heard()).filter(([name]) => name !== 'value-use'), [['value-input', .25], ['value-done', null]])
   await page.keyboard.press('ArrowUp')
   assert.deepEqual((await p.heard()).at(-1), ['value-input', .51])
+  // The value moves on by itself. The open text waits for what is typed over it.
+  await page.mouse.click(at.x, at.y)
+  for (const value of [.6123, .7]) await p.set({ value })
+  await page.keyboard.type('.3')
+  await p.set({ value: .8 })
+  assert.equal(await field.inputValue(), '.3')
+  await page.keyboard.press('Enter')
+  assert.deepEqual((await p.heard()).slice(-2), [['value-input', .3], ['value-done', null]])
 }
 
 /** Right after a click opened the text, the next press still drags the value. */

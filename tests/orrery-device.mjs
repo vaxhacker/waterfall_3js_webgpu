@@ -227,7 +227,8 @@ async function checkMovers(page) {
   assert.ok(Math.abs(wrap(to - from)) > 1, `${from} → ${to}`)
   // A bearing typed or stepped on the way is where the planet is now.
   await d.click('.azimuth drag-value button')
-  await d.host.locator('.azimuth drag-value input').fill('30')
+  await d.jump(60.4)
+  await page.keyboard.type('30')
   await page.keyboard.press('Enter')
   near((await d.place())[0], 30)
   await page.keyboard.press('ArrowUp')

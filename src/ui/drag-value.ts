@@ -53,6 +53,8 @@ export class DragValue extends LitElement {
   declare private editing: boolean
   declare private wrong: boolean
   private grab?: { id: number, x: number, y: number, at: number, moved: boolean, across?: boolean }
+  /** The text as it opened. The value can move on by itself while someone types. */
+  private start = ''
   /** The last press has done its work, so the click that follows has none. */
   private spent = false
 
@@ -70,6 +72,7 @@ export class DragValue extends LitElement {
   }
   private async edit() {
     this.wrong = false
+    this.start = this.entry ?? String(this.value)
     this.editing = true
     emit(this, 'value-use', undefined)
     await this.updateComplete
@@ -205,8 +208,7 @@ export class DragValue extends LitElement {
         if (!e.detail || !this.spent) void this.edit()
       }}
       ><output aria-live="off">${this.text}</output></button>`
-    const { min, max } = this.scale
-    const start = this.entry ?? String(this.value)
+    const { start, scale: { min, max } } = this
     return html`<label ?data-wrong=${this.wrong} @pointerdown=${(e: PointerEvent) => {
         const input = this.renderRoot.querySelector('input')
         if (!input || input.value !== input.defaultValue || input.selectionStart !== 0 || input.selectionEnd !== input.value.length) return
