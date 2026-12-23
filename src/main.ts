@@ -86,7 +86,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
-import { defaults, draftFrame, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
+import { copySettings, defaults, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
 import './ui/release-notes'
@@ -2335,7 +2335,8 @@ export class CascadeLab extends LitElement {
     const editFrame = () => {
       if (sampled) return sampled
       const state = modulate(this.editable, sim.signalTime, lab.chain)
-      sampled = state.worksEnabled ? bindWorks(draftFrame(state), sim.works) : state
+      // Windows spread these settings, so hand them every key.
+      sampled = state.worksEnabled ? bindWorks(state === this.editable ? copySettings(state) : state, sim.works) : state
       return sampled
     }
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
