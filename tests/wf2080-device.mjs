@@ -49,6 +49,8 @@ export async function checkWf2080(page) {
     view.id = 'wf-test'
     view.style.cssText = 'position:fixed;left:0;top:0;width:640px;z-index:900'
     view.tuned = []
+    view.woken = []
+    view.addEventListener('wake-voice', e => view.woken.push(e.detail))
     Object.assign(view, { app: 'wf2080', settings: window.model.defaults, playing: true, audible: true })
     view.addEventListener('tune', e => {
       view.tuned.push(e.detail)
@@ -70,6 +72,46 @@ export async function checkWf2080(page) {
     await button('Drone').click()
     assert.deepEqual(await tuned(), [{ audioWf2080: 0 }])
     await button('Both').click()
+    await tuned()
+
+    // With the app's sound off a press asks for it, and opens a closed strip.
+    const woken = () => page.locator('#wf-test').evaluate(el => el.woken.splice(0))
+    assert.deepEqual(await woken(), [])
+    await page.locator('#wf-test').evaluate(el => Object.assign(el, { audible: false, settings: { ...el.settings, audioMixWf2080Mute: 1 } }))
+    assert.equal(await rack.locator('.sound[aria-pressed=true]').count(), 0)
+    await button('Both').click()
+    assert.deepEqual(await tuned(), [{ audioWf2080Sound: 2, audioMixWf2080Mute: 0 }])
+    assert.deepEqual(await woken(), ['Wf2080'])
+    assert.equal(await button('Both').getAttribute('aria-pressed'), 'true', 'lit while the sound starts')
+    await button('Both').click()
+    assert.deepEqual([await tuned(), await woken()], [[], []], 'a double click starts it once')
+    await page.locator('#wf-test').evaluate(el => { el.audible = true })
+
+    // Every setting is on the face, whichever picture is showing.
+    for (const [at, name] of ['Tone', 'Swell', 'Motion', 'Chord'].entries()) {
+      const want = 30 + 20 * at
+      await button(name + ' page').click()
+      for (let i = 1; i <= 4; i++) {
+        const bar = await rack.locator(`[data-key=audioWf2080Layer${i}]`).first().boundingBox()
+        await page.mouse.click(bar.x + bar.width * want / 120, bar.y + bar.height / 2)
+        const level = (await tuned()).at(-1)[`audioWf2080Layer${i}`]
+        assert.ok(Math.abs(level - want) < 5, `layer ${i} on ${name}: ${level}`)
+      }
+      assert.equal(await button(name + ' page').getAttribute('aria-pressed'), 'true')
+    }
+
+    // Chord length reads, steps and types in bars.
+    await button('Edit value · Length').click()
+    await rack.getByLabel('Exact value · Length').fill('4')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await tuned(), [{ audioWf2080Hold: 4 / 3 }])
+    const length = rack.getByRole('slider', { name: 'Length', exact: true })
+    assert.equal(await length.getAttribute('aria-valuetext'), '4 bars')
+    await length.focus()
+    await page.keyboard.press('ArrowUp')
+    assert.equal(await length.getAttribute('aria-valuetext'), '5 bars')
+    await button('Lower WF-2080 chord length').click()
+    assert.equal(await length.getAttribute('aria-valuetext'), '4 bars')
     await tuned()
 
     // A fader: keyboard, pointer and exact value. It opens its own page.

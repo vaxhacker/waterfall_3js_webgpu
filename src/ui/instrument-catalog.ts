@@ -61,6 +61,9 @@ export interface InstrumentSpec {
   voice?: VoiceId
   monitor?: MonitoredVoice
   keys: readonly string[]
+  /** The face has its own channel controls, so its window leaves out the
+   * strip and the rack. Both stay in the Mixer. */
+  console?: boolean
   /** The face covers its whole window, so only the title bar needs glass. */
   opaque?: boolean
 }
@@ -109,7 +112,7 @@ export const instruments = {
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
   brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Brin', voice: 'Brin', keys: Object.keys(brin.controls) },
   city: { title: '2815', group: 'Sound', bus: 'City', voice: 'City', keys: Object.keys(city.controls) },
-  wf2080: { title: 'WF-2080', group: 'Sound', bus: 'Wf2080', voice: 'Wf2080', keys: Object.keys(wf2080.controls), opaque: true },
+  wf2080: { title: 'WF-2080', group: 'Sound', bus: 'Wf2080', voice: 'Wf2080', keys: Object.keys(wf2080.controls), opaque: true, console: true },
   choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
   bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },

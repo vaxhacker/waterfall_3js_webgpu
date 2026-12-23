@@ -182,7 +182,7 @@ export class InstrumentView extends AudioPanel {
       ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
-    if(!this.standalone || !track) return this.instrument()
+    if(!this.standalone || !track || this.spec.console) return this.instrument()
     return html`<section class="app-chain" aria-label=${trackName(track)+' signal chain'}>
       ${this.instrument()}
       ${this.effects.channel(track, {

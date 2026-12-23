@@ -7,9 +7,9 @@ import { DotDisplay } from './dot-display'
 
 export const wfPages = ['Tone', 'Swell', 'Motion', 'Chord'] as const
 export type WfPage = (typeof wfPages)[number]
-/** The page that draws what a setting does. Volume and Sound have none. */
+/** The page that draws what a setting does. The layers are on all of them,
+ * and Volume and Sound have none. */
 export const pageOf: Partial<Record<Wf2080Key, WfPage>> = {
-  ...Object.fromEntries(wfLayerKeys.map(key => [key, 'Tone'])),
   audioWf2080Bright: 'Tone',
   audioWf2080Bloom: 'Swell', audioWf2080Attack: 'Swell', audioWf2080Release: 'Swell',
   audioWf2080Sweep: 'Motion', audioWf2080Speed: 'Motion', audioWf2080Drift: 'Motion',
@@ -40,7 +40,8 @@ const plain = (note: string) => note.replace('♯', '#').replace('♭', 'b').rep
 /** The marked layer is drawn whole, the others thinned out. */
 const thinned = (whole: boolean) => (x: number, y: number) => whole || (x + y) % 3 > 0
 
-function tone(d: DotDisplay, { settings: s, sound, layer }: WfView) {
+/** The four layers and their levels stay beside every picture. */
+function layers(d: DotDisplay, { settings: s, sound, layer }: WfView) {
   const { top, row, width: list, from, reach } = layerRows(d.height, d.width)
   sound.layers.forEach((t, i) => {
     const y = top + i * row, on = i === layer, bar = y + row - 9
@@ -52,7 +53,12 @@ function tone(d: DotDisplay, { settings: s, sound, layer }: WfView) {
     d.box(from, bar + 1, level, 3, !on)
     d.box(from + level - 1, bar - 1, 3, 7, !on)
   })
-  const x0 = list + 5, width = d.width - x0 - 2, high = d.height - 13 - top - 10, base = top + high
+  return { left: list + 5, width: d.width - list - 7 }
+}
+interface Area { left: number; width: number }
+
+function tone(d: DotDisplay, { settings: s, sound, layer }: WfView, { left: x0, width }: Area) {
+  const top = 15, high = d.height - 13 - top - 10, base = top + high
   // From 60 Hz to 16 kHz.
   const span = 8.06, place = (octave: number) => octave / span * width
   for (let octave = 1; octave < 8; octave++) for (let y = top; y < base; y += 4) d.dot(x0 + place(octave), y)
@@ -91,15 +97,15 @@ function tone(d: DotDisplay, { settings: s, sound, layer }: WfView) {
 }
 
 /** Name and value pairs in one line above a drawing. */
-function facts(d: DotDisplay, entries: readonly string[]) {
-  const pitch = d.width / entries.length
-  for (const [i, entry] of entries.entries()) d.text(entry, Math.round(i * pitch) + 3, 15)
+function facts(d: DotDisplay, { left, width }: Area, entries: readonly string[]) {
+  const pitch = width / entries.length
+  for (const [i, entry] of entries.entries()) d.text(entry, Math.round(left + i * pitch), 15)
 }
 
-function swell(d: DotDisplay, { settings: s, sound, layer }: WfView) {
+function swell(d: DotDisplay, { settings: s, sound, layer }: WfView, area: Area) {
   const frame = wfFrame(sound, s), t = frame.tones[layer]!
-  facts(d, [`Layer ${layer + 1}`, `in ${seconds(t.attack)}`, `out ${seconds(t.release)}`])
-  const top = 28, base = d.height - 25, high = base - top, left = 3, width = d.width - 6
+  facts(d, area, [`in ${seconds(t.attack)}`, `out ${seconds(t.release)}`])
+  const top = 28, base = d.height - 25, high = base - top, { left, width } = area
   // A held note in the first part, then its release. Both share one scale.
   const attack = Math.max(...frame.tones.map(({ attack }) => attack)), release = Math.max(...frame.tones.map(({ release }) => release))
   const held = attack * 1.25, scale = (held + release * 0.75) / width, off = Math.round(held / scale)
@@ -120,15 +126,15 @@ function swell(d: DotDisplay, { settings: s, sound, layer }: WfView) {
     if (i === layer) d.curve(left, width, x => mine(x) + 1)
   })
   d.text('Note on', left, base + 3)
-  d.text('Note off', Math.min(left + off - 10, d.width - 50), base + 3)
+  d.text('Note off', Math.max(left + 48, Math.min(left + off - 10, d.width - 50)), base + 3)
 }
 
-function motion(d: DotDisplay, { settings: s, sound, layer }: WfView) {
+function motion(d: DotDisplay, { settings: s, sound, layer }: WfView, area: Area) {
   const frame = wfFrame(sound, s)
-  facts(d, [`Sweep ${seconds(frame.sweepTime)}`, `Ensemble ${Math.round(frame.ensemble * 100)}%`, `Width ${Math.round(frame.width * 100)}%`])
-  const top = 28, base = d.height - 25, middle = (top + base) / 2, half = (base - top) / 2 - 1, width = d.width - 6
+  facts(d, area, [`One sweep ${seconds(frame.sweepTime)}`])
+  const top = 28, base = d.height - 25, middle = (top + base) / 2, half = (base - top) / 2 - 1, { left, width } = area
   const minute = 60 / width
-  for (let x = 0; x < width; x += 4) d.dot(3 + x, middle)
+  for (let x = 0; x < width; x += 4) d.dot(left + x, middle)
   for (let i = 0; i < 4; i++) {
     // Drift is the finer wobble on each slow sweep.
     const drift = frame.tones[i]!.drift
@@ -138,21 +144,21 @@ function motion(d: DotDisplay, { settings: s, sound, layer }: WfView) {
       const wander = drift * 0.13 * (0.6 * Math.sin(at * 0.62 + i * 2) + 0.4 * Math.sin(at * 1.7 + i))
       return middle - half * Math.max(-1, Math.min(1, sweep + wander))
     }
-    d.curve(3, width, y, thinned(i === layer))
-    if (i === layer) d.curve(3, width, x => y(x) + 1)
+    d.curve(left, width, y, thinned(i === layer))
+    if (i === layer) d.curve(left, width, x => y(x) + 1)
   }
-  d.box(3, base, width, 1)
-  d.text('0', 3, base + 3)
-  d.text('30 s', 3 + width / 2 - 10, base + 3)
+  d.box(left, base, width, 1)
+  d.text('0', left, base + 3)
+  d.text('30 s', left + width / 2 - 10, base + 3)
   d.text('60 s', d.width - 25, base + 3)
 }
 
-function chord(d: DotDisplay, { settings: s, sound, bar }: WfView) {
+function chord(d: DotDisplay, { settings: s, sound, bar }: WfView, area: Area) {
   const bars = barsOf(sound, s), shown = 8, first = bars ? Math.floor(bar / bars) : 0
   // Stay on one page of eight chords and move the mark along it.
   const page = Math.floor(first / shown) * shown
-  facts(d, bars ? [`${bars} bar${bars > 1 ? 's' : ''} each`, `${(bars * 240 / s.audioTempo).toFixed(1)} s`] : ['One chord', 'held'])
-  const top = 28, base = d.height - 25, left = 3, width = d.width - 6, columns = bars ? shown : 1, pitch = width / columns
+  facts(d, area, bars ? [`${bars} bar${bars > 1 ? 's' : ''} each`, `${(bars * 240 / s.audioTempo).toFixed(1)} s`] : ['One chord', 'held'])
+  const top = 28, base = d.height - 25, { left, width } = area, columns = bars ? shown : 1, pitch = width / columns
   const chords = Array.from({ length: columns }, (_, i) => {
     const at = (page + i) * bars, voices = wfNotes(sound, s, at)
     return { hz: [...new Set(voices.flat())].sort((a, b) => a - b), root: sound.scale.notes[wfDegree(sound, s, at)] ?? 0 }
@@ -171,7 +177,7 @@ function chord(d: DotDisplay, { settings: s, sound, bar }: WfView) {
   d.box(left, base, width, 1)
 }
 
-const draw: Record<WfPage, (d: DotDisplay, view: WfView) => void> = { Tone: tone, Swell: swell, Motion: motion, Chord: chord }
+const draw: Record<WfPage, (d: DotDisplay, view: WfView, area: Area) => void> = { Tone: tone, Swell: swell, Motion: motion, Chord: chord }
 
 export function paintWf2080(canvas: HTMLCanvasElement, view: WfView, phone: boolean) {
   const { width, height } = wfScreen(phone), d = new DotDisplay(width, height), { settings: s, sound, page, status } = view
@@ -181,7 +187,7 @@ export function paintWf2080(canvas: HTMLCanvasElement, view: WfView, phone: bool
   const right = status || `${plain(pitchName(s.audioRoot))} ${sound.scale.name} ${Math.round(s.audioTempo)}`
   d.text(right, width - d.measure(right) - 2, 2)
   d.box(0, 11, width, 1)
-  draw[page](d, view)
+  draw[page](d, view, layers(d, view))
   const tab = width / wfPages.length
   wfPages.forEach((label, i) => {
     const x = Math.round(i * tab), w = Math.round(tab) - 2, on = label === page

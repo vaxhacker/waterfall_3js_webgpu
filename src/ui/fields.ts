@@ -27,9 +27,16 @@ export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K :
 export type Field = SettingKey<number | string | boolean>
 
 export class FlowSlider extends ParameterRoutes {
-  static override properties = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {} }
+  static override properties = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {},
+    text: {}, count: {type:Number}, hint: {} }
   declare rotary: boolean
   declare idleHint?: string
+  /** The value in words, where its number says little. */
+  declare text?: string
+  /** See PreciseValue. The slider then moves by one whole thing at a time. */
+  declare count?: number
+  /** Says what this control does when the setting's own help would mislead. */
+  declare hint?: string
   /** The same value in a second, point-of-use editor. Show existing routes,
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
@@ -45,13 +52,14 @@ export class FlowSlider extends ParameterRoutes {
   }
   static override styles = [...super.styles, rotaryStyles]
   protected override render() {
-    const [name, min, max, step, unit] = controls[this.param]
+    const [name, low, max, fine, unit] = controls[this.param], { count } = this
+    const step = count ? 1 / count : fine, min = count ? Math.ceil(low * count) / count : low
     const label = this.label ?? name
     const value = this.value
     const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
-    const digits = String(step).split('.')[1]?.length ?? 0
-    const display = value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
+    const digits = String(fine).split('.')[1]?.length ?? 0
+    const display = this.text ?? value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
       const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
@@ -65,7 +73,7 @@ export class FlowSlider extends ParameterRoutes {
     const routing = mappable && (this.rotary || !this.compact || this.mapping)
       ? this.routeRow(label, this.rotary)
       : nothing
-    const description = this.idleHint ?? this.sliderHint()
+    const description = this.idleHint ?? this.hint ?? this.sliderHint()
     const hint = this.rotary
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to reset.`
       : description
@@ -93,7 +101,7 @@ export class FlowSlider extends ParameterRoutes {
       />`
     return html`<div class="row" part="row">
         <label part="label" data-tip=${description} for="v"><span>${label}</span></label>
-        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
+        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .count=${count} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing

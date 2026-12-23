@@ -77,7 +77,7 @@ export const wf2080 = defineDials({
   audioWf2080Drift: [100, 'WF-2080 drift', 0, 300, 1, '%', 'Let the notes wander and beat against each other in pitch and level.'],
   audioWf2080Ensemble: [100, 'WF-2080 ensemble', 0, 125, 1, '%', 'Blend in six moving copies for a wide, swirling chorus.'],
   audioWf2080Width: [100, 'WF-2080 width', 0, 140, 1, '%', 'Narrow or widen everything above the bass. Zero gives mono.'],
-  audioWf2080Hold: [1, 'WF-2080 chord length', 0.5, 8, 0.5, '×', 'Hold each chord for less or more time. Drone keeps one chord.'],
+  audioWf2080Hold: [1, 'WF-2080 chord length', 0.5, 8, 0.01, '×', 'Hold each chord for less or more time. Drone keeps one chord.'],
   audioWf2080Layer1: layer(1),
   audioWf2080Layer2: layer(2),
   audioWf2080Layer3: layer(3),

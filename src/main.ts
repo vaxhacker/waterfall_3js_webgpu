@@ -1681,6 +1681,12 @@ export class CascadeLab extends LitElement {
       this.hint('Audio is unavailable in this browser.')
     }
   }
+  /** An instrument's own switch. It may turn the sound on, unlike its settings. */
+  private wakeVoice = async () => {
+    const { audio, sim } = this.lab
+    if (sim.paused) this.pause()
+    if (audio.state !== 'running') await this.sound()
+  }
   private key = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
     const path = e.composedPath()
@@ -2450,6 +2456,7 @@ export class CascadeLab extends LitElement {
                         e.detail(() => lab.audio.readTick() ?? lab.sim.signalTime * lab.live.audioTempo / 15)}
                       @get-audio=${(e: CustomEvent<(c: Lab['audio']) => void>) => e.detail(lab.audio)}
                       .audioState=${lab.audio.state} .paused=${sim.paused}
+                      @wake-voice=${this.wakeVoice}
                       .reader=${lab.audio.enabled && !cover ? lab.audio.meterLevels : undefined}
                       .sampleRate=${lab.audio.sampleRate}
                       .settings=${lab.crossfader ? editFrame() : live}
@@ -2491,6 +2498,7 @@ export class CascadeLab extends LitElement {
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'orrery' ? lab.camera : undefined}
+                      @wake-voice=${this.wakeVoice}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
                       @test-splash=${this.testSplash} @test-skip=${this.testSkip}

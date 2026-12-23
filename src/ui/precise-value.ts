@@ -12,6 +12,7 @@ export class PreciseValue extends LitElement {
     label: {},
     value: { type: Number },
     text: {},
+    count: { type: Number },
     editing: { state: true },
   }
   static override styles = [focus, styles]
@@ -19,10 +20,13 @@ export class PreciseValue extends LitElement {
   declare label: string
   declare value: number
   declare text: string
+  /** How many of the things shown a value of 1 stands for, as in bars. They
+   * are then typed as well as shown. */
+  declare count?: number
   declare editing: boolean
   private draft = ''
   private async edit() {
-    this.draft = String(this.value)
+    this.draft = String(this.count ? Math.round(this.value * this.count) : this.value)
     this.editing = true
     await this.updateComplete
     const input = this.renderRoot.querySelector('input')
@@ -33,11 +37,13 @@ export class PreciseValue extends LitElement {
     if (!this.editing) return
     const input = this.renderRoot.querySelector('input')
     if (commit && input) {
-      const value = exactValue(this.param, input.value)
+      const typed = this.count && input.value.trim() ? String(Number(input.value) / this.count) : input.value
+      const value = exactValue(this.param, typed)
       if (value === undefined) {
         if (focus) {
           const [, lo, hi, step] = controls[this.param]
-          input.setCustomValidity(`Enter ${step === 1 ? 'a whole number' : 'a number'} from ${lo} to ${hi}.`)
+          const per = this.count ?? 1
+          input.setCustomValidity(`Enter ${step === 1 ? 'a whole number' : 'a number'} from ${lo * per} to ${hi * per}.`)
           input.reportValidity()
           return
         }
@@ -55,12 +61,12 @@ export class PreciseValue extends LitElement {
   }
   protected override render() {
     const [, min, max] = controls[this.param]
-    const range = `${min} to ${displayValue(this.param, max)}`
+    const range = this.count ? `${min * this.count} to ${max * this.count}` : `${min} to ${displayValue(this.param, max)}`
     if (!this.editing) {
       return html`<button
         type="button"
         aria-label=${'Edit value · ' + this.label}
-        aria-description=${`Current value ${displayValue(this.param, this.value)}. Enter a value from ${range}.`}
+        aria-description=${`Current value ${this.count ? this.text : displayValue(this.param, this.value)}. Enter a value from ${range}.`}
         @click=${this.edit}
       >
         <output aria-live="off">${this.text}</output>
