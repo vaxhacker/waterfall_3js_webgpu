@@ -95,7 +95,9 @@ fn treePoint(v:Geometry,speed:ptr<function,f32>)->vec3f{
       color=mix(vec3f(.118,.075,.043),vec3f(.225,.152,.09),grain);
       color=mix(color,vec3f(.2,.079,.043),.65*smoothstep(.35,.95,age));
       color*=1.+clear*.8*(fiber-.5);
-      shade=mix(.52,1.,smoothstep(.0,.26,length(v.local.xz)-.12));
+      // The crown of the roots shares the warm fibre of the trunk above.
+      color=mix(color,mix(vec3f(.2,.105,.045),vec3f(.31,.17,.07),grain)*(1.+clear*.6*(fiber-.5)),1.-smoothstep(.16,.32,age));
+      shade=mix(.84,1.,smoothstep(.0,.26,length(v.local.xz)-.12));
     }
     n=normalize(n+clear*(vec3f(grain,fiber,blotch)-.5)*.42);
     // Three bands meet at the water: a fresh film that rides the waves,

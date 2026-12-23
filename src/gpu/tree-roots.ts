@@ -469,7 +469,7 @@ function palmFoot(mesh: Mesh, s: Settings, terrain: Terrain, x: number, y: numbe
     // Strands run in loose bundles, with bare ground between them.
     const bundle = Math.sin((i % 7) * 12.99 + index * 4.1) * 43758.5
     const angle = seek ? wet + 2.1 * (bundle - Math.floor(bundle) - 0.5) + 0.34 * (a - 0.5) : i * 2.39996 + 0.6 * a
-    const h = ground + 0.36 * swell * (0.12 + 0.8 * b)
+    const h = ground + 0.36 * swell * (0.05 + 0.5 * b)
     const t0 = clamp((h - ground + 0.24) / (0.24 + 0.36 * swell))
     const core = trunk(h)
     const r0 = core.r * Math.max(1, 0.78 + 0.95 * swell * (1 - t0) ** 1.7)
