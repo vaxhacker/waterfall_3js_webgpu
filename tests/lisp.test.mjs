@@ -101,6 +101,16 @@ test('scenes are found and loaded by name', () => {
   assert.match(first(lisp.run('(scene "zzz")', m.defaults)), /No scene is called/)
   assert.ok(lisp.run('(find "fog")', m.defaults).lines.length > 3)
 })
+test('every example in the help works', () => {
+  const lisp = new m.SceneLisp()
+  const examples = lisp.run('(help)', m.defaults).lines.filter(({ fill }) => fill)
+  assert.ok(examples.length > 6)
+  for (const { fill } of examples) {
+    lisp.run('(flow 9)', m.defaults)
+    assert.ok(!lisp.run(fill, m.defaults).lines.some(({ wrong }) => wrong), fill)
+  }
+  assert.notEqual(lisp.run('(scene "lamp street")', m.defaults).visit, undefined)
+})
 test('the prompt finishes names and says what fits', () => {
   const lisp = new m.SceneLisp()
   assert.equal(lisp.suggest('(visc', m.defaults).rest, 'osity')

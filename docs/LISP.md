@@ -16,7 +16,7 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 | --- | --- |
 | Find a setting | `(find "fog")` |
 | Find a scene | `(scenes "rain")` |
-| Load a scene | `(scene "gate")` loads the only scene with that word in its name, or lists them |
+| Load a scene | `(scene "lamp street")`. If more than one name fits, it lists them |
 | Take back the last change | `(undo)` |
 | See the basics | `(help)` |
 | Close the window | `(bye)` |

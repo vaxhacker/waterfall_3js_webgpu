@@ -56,6 +56,16 @@ class LispListener extends LitElement {
     super.disconnectedCallback()
     this.stop()
   }
+  /** Opening a window puts the keyboard on its title. Here people came to type.
+   * A window that comes back with the page leaves the keyboard alone. */
+  protected override firstUpdated() {
+    if (this.preview || matchMedia('(pointer: coarse)').matches) return
+    setTimeout(() => {
+      const root = this.getRootNode()
+      const pane = root instanceof ShadowRoot ? root.host.closest('studio-window') : null
+      if (pane?.matches(':focus-within')) this.field.value?.focus({ preventScroll: true })
+    })
+  }
   protected override willUpdate(changes: PropertyValues<this>) {
     if (!changes.has('scene') || changes.get('scene') === undefined) return
     this.stop()

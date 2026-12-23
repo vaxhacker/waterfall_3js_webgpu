@@ -49,7 +49,7 @@ export function accepts(key: Field) {
 }
 
 const commands: Record<string, string> = {
-  scene: '(scene "gate")',
+  scene: '(scene "lamp street")',
   scenes: '(scenes "rain")',
   find: '(find "fog")',
   undo: '(undo)',
@@ -63,7 +63,7 @@ const help: readonly Line[] = [
   { fill: '(flow 18 :over 4)', text: '(flow 18 :over 4)', note: 'Get there in 4 seconds' },
   { fill: '(find "fog")', text: '(find "fog")', note: 'Look for settings' },
   { fill: '(scenes "rain")', text: '(scenes "rain")', note: 'Look for scenes' },
-  { fill: '(scene "gate")', text: '(scene "gate")', note: 'Load a scene' },
+  { fill: '(scene "lamp street")', text: '(scene "lamp street")', note: 'Load a scene' },
   { fill: '(defun storm () (rain 90) (wind 3))', text: '(defun storm () (rain 90) (wind 3))', note: 'Make your own, then run (storm)' },
   { fill: '(undo)', text: '(undo)', note: 'Take back the last change' },
 ]
