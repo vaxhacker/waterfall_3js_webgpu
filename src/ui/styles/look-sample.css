@@ -41,14 +41,16 @@ hr {
   box-shadow: 0 1px 0 var(--panel-cut, #0004), 0 2px 0 var(--panel-lip, #0000);
 }
 div { display: grid; justify-items: center; gap: 5px; }
+/* A name of two lines leaves its knob in line with the other. */
+div:has(control-face) { align-self: end; padding-bottom: 14px; }
 b {
   max-width: 124px;
-  overflow: hidden;
   font: 500 13px/18px var(--desk-font, Inter), 'Segoe UI', Arial, sans-serif;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+  text-wrap: balance;
 }
-b:is(.Print, .Engraved) { font: 700 10.5px/18px var(--panel-type, inherit); letter-spacing: .025em; text-transform: uppercase; }
+b:is(.Print, .Engraved) { padding: 3px 0 2px; font: 700 10.5px/13px var(--panel-type, inherit); letter-spacing: .025em; text-transform: uppercase; }
 b.Engraved { text-shadow: 0 1px 0 var(--panel-cut-light, #0000); }
 /* The plain slider. */
 i {

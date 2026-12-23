@@ -54,7 +54,9 @@
   button.square svg { width: 13px; }
   button.square:hover::before { filter: brightness(1.18); }
   button.square:active::before { filter: brightness(.82); }
-  #content { padding: 0; border-top: 0; }
+  /* The bar has no room around its keys, so a ring stays inside. */
+  :is(.handle, button.square):focus-visible { outline-color: var(--panel-ink); outline-offset: -4px; }
+  #content { padding: 0; border-top: 0; scrollbar-color: var(--panel-scroll); }
 }
 @media (forced-colors: active) {
   :host([face]:not([face='Plain'])) section.glass::before { display: none; }

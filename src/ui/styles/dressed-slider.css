@@ -15,23 +15,23 @@
   font-family: var(--panel-type, inherit);
 }
 
-/* The name: one line of small capitals, or a strip of tape. The tape is a
-   picture, so keep the words for the control's name and for search. */
+/* The name in small capitals, or on tape. A long one takes a second line and
+   is never cut off. The tape is a picture, so keep the words for the control's
+   name and for search. */
 :host([dressed]) > .row > label {
   display: block;
   min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 :host(:is([lettering='Print'], [lettering='Engraved'])) > .row > label {
   font-size: 10.5px;
+  line-height: 13px;
   font-weight: 700;
   letter-spacing: .025em;
   text-transform: uppercase;
 }
 :host([lettering='Engraved']) > .row > label { text-shadow: 0 1px 0 var(--panel-cut-light, #0000); }
-:host([lettering='Masking tape']) > .row > label { overflow: visible; }
 :host([lettering='Masking tape']) > .row > label > span {
   position: absolute;
   width: 1px;
@@ -111,18 +111,22 @@
 /* A knob has the same sizes everywhere, so a row of them is a straight row. */
 :host([dressed='knob']) {
   display: grid;
-  grid-template: 'label label label' 18px 'face face face' 76px 'map value edit' 22px / 24px 56px 24px;
+  grid-template:
+    'label label label label label' minmax(18px, auto)
+    'face face face face face' 76px
+    '. map value edit .' 22px / minmax(0, 1fr) 24px 56px 24px minmax(0, 1fr);
   row-gap: 3px;
-  justify-content: center;
 }
 :host([dressed='knob']) > .row { display: contents; }
 :host([dressed='knob']) > .row > label {
   grid-area: label;
-  justify-self: center;
-  max-width: 124px;
-  line-height: 18px;
+  place-self: end center;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 3px 3px 2px;
   text-align: center;
 }
+:host([dressed='knob'][lettering='Masking tape']) > .row > label { padding: 0; }
 :host([dressed='knob']) control-face { grid-area: face; justify-self: center; }
 :host([dressed='knob']) control-face > input {
   position: absolute;
@@ -178,7 +182,8 @@
 /* In a panel the slider is a groove with a small cap in it. A plain window
    keeps its own. */
 :host([dressed]:not([dressed='knob'])) > .routing > button:not(.input-link) { min-width: 25px; }
-:host([dressed='slider']) > .row { min-height: 22px; }
+/* Room for two lines, so that the grooves of a row stay in line. */
+:host([dressed='slider']) > .row { min-height: 26px; }
 :host([dressed='slider']) > .row > precise-value { --aqua: var(--print); }
 :host([dressed='slider']) > input {
   --groove: inset 0 1px 2px #000c, 0 1px 0 var(--light-edge);
@@ -212,7 +217,7 @@
   :host([dressed='knob']) { display: block; }
   :host([dressed='knob'])::after { content: none; }
   :host([dressed='knob']) > .row { display: flex; }
-  :host([dressed]) > .row > label { max-width: none; text-align: start; white-space: normal; }
+  :host([dressed='knob']) > .row > label { text-align: start; }
   :host([dressed]) > .row > label > span { position: static !important; width: auto !important; height: auto !important; clip-path: none !important; }
   :host([dressed='knob']) control-face { justify-self: stretch; width: auto; height: auto; }
   :host([dressed='knob']) control-face:has(> input:focus-visible) { outline: none; }

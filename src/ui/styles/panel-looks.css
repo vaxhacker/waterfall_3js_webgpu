@@ -10,6 +10,7 @@
    --panel-cut, -lip            the dark and the light line of a seam
    --panel-key, -key-ink        something to press
    --panel-slot, -slot-ink      something to read
+   --panel-scroll               the thumb and the track of a scrollbar
    --panel-lamp                 the one colour that means live */
 :host(:where(:is([kind], [face]):not([kind='Plain'], [face='Plain']))) {
   --panel-frame: 0 0 0 1px var(--panel-cut), inset 0 1px 0 var(--panel-lip);
@@ -46,6 +47,7 @@
   --panel-key-ink: #e6e9ea;
   --panel-slot: #101112;
   --panel-slot-ink: #e9ecec;
+  --panel-scroll: #6a6f73 #0000;
   --panel-lamp: #ffa92e;
   --panel-grain-depth: .05;
 }
@@ -65,6 +67,7 @@
   --panel-key-ink: #1f1c18;
   --panel-slot: #191816;
   --panel-slot-ink: #f4ecdc;
+  --panel-scroll: #6e6659 #0000;
   --panel-lamp: #f0b35a;
   --panel-grain-depth: .1;
 }
@@ -87,6 +90,7 @@
   --panel-key-ink: #fff;
   --panel-slot: #0c0a0b;
   --panel-slot-ink: #fff;
+  --panel-scroll: #3a0408 #0000;
   --panel-lamp: #fff;
   --panel-grain-depth: .05;
 }

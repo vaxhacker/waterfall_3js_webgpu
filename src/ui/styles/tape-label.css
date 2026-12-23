@@ -1,5 +1,6 @@
+:host { display: grid; gap: 1px; width: 112px; }
+div { position: relative; height: 18px; }
 /* The picture is a little larger than the strip, for its shadow. */
-:host { position: relative; display: block; width: 112px; height: 18px; }
 canvas { position: absolute; inset: -3px; width: 118px; height: 24px; }
 span {
   position: absolute;

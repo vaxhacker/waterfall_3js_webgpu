@@ -130,6 +130,11 @@ panel-surface:not([data-shape='plain']) .group {
   grid-auto-flow: row dense;
   row-gap: 10px;
 }
+/* Neighbours share the rows for a name, a knob, its number and its sources, so
+   a name of two lines never puts its knob out of line. */
+panel-surface[data-shape='knob'] .group { row-gap: 3px; }
+panel-surface[data-shape='knob'] :is(flow-slider, .assign) { grid-row: span 4; grid-template-rows: subgrid; padding-bottom: 4px; }
+panel-surface[data-shape='knob'] .group > h3 { margin-bottom: 7px; }
 panel-surface[data-shape='slider'] .group { grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); column-gap: 10px; }
 panel-surface[data-shape='slider']:not([kind='Plain']) .group { padding-inline: 10px; column-gap: 20px; }
 panel-surface[data-shape='slider']:not([kind='Plain']) .group > h3 { margin-inline: -10px; }
@@ -141,6 +146,7 @@ panel-surface:not([kind='Plain']) .group {
   background: var(--panel-plate);
   box-shadow: var(--panel-frame);
 }
+panel-surface[data-shape='knob']:not([kind='Plain']) .group { padding-bottom: 3px; }
 panel-surface:not([kind='Plain']) .group > h3 {
   justify-self: var(--panel-bar-span, stretch);
   height: 19px;
@@ -171,31 +177,32 @@ panel-surface:not([kind='Plain']) .group section {
   box-shadow: inset 0 1px 3px #000c, 0 1px 0 var(--panel-lip);
 }
 panel-surface[data-shape='slider']:not([kind='Plain']) .group section { margin-inline: 0; }
+panel-surface[data-shape='knob'] .group section { margin-bottom: 7px; }
 /* A position without a control: its name, a blanked hole and what to do. */
 [data-shape='knob'] .assign {
   display: grid;
-  grid-template: 18px 76px 22px / minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   place-content: stretch;
   place-items: center;
   gap: 3px;
-  padding: 0;
+  padding: 0 0 4px;
   border: 0;
   background: none;
   text-align: center;
 }
 [data-shape='knob'] .assign > span {
   grid-row: 1;
-  max-width: 124px;
-  overflow: hidden;
+  align-self: end;
+  padding: 3px 3px 2px;
   font-size: 10.5px;
   font-weight: 700;
+  line-height: 13px;
   letter-spacing: .025em;
-  text-overflow: ellipsis;
   text-transform: uppercase;
-  white-space: nowrap;
+  text-wrap: balance;
   opacity: .72;
 }
-[data-shape='knob'] .assign > tape-label { grid-row: 1; }
+[data-shape='knob'] .assign > tape-label { grid-row: 1; align-self: end; }
 .assign > tape-label + span {
   position: absolute;
   width: 1px;
@@ -227,4 +234,5 @@ panel-surface:not([kind='Plain']) :is(.pin, .assign):focus-visible { outline-col
 /* Without the drawings every control is a slider with its name in words. */
 @media (forced-colors: active) {
   panel-surface[data-shape='knob'] .group { grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); column-gap: 20px; }
+  panel-surface[data-shape='knob'] flow-slider { grid-row: auto; }
 }

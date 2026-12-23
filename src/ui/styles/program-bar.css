@@ -43,6 +43,8 @@
 
 .display { position: relative; flex: 1; display: flex; min-width: 0; }
 face-picker { flex: 1; --option-size: 33px; --option-pad: 3px; --option-weight: 500; --option-lit: var(--panel-lamp, var(--aqua)); }
+/* What opens is dark on every panel, whatever the scrollbar of the window is. */
+face-picker, action-menu { scrollbar-color: color-mix(in srgb, var(--desk-field-ink, #d1f6f3) 45%, #0000) #0000; }
 form { margin: 0; }
 input, .name, face-picker::part(trigger) {
   min-height: 0;

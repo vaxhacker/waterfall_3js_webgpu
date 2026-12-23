@@ -1,18 +1,19 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, type PropertyValues } from 'lit'
 import { Density } from './hardware/density'
-import { drawTape } from './hardware/tape'
+import { drawTape, pieces } from './hardware/tape'
 import styles from './styles/tape-label.css'
 
-/** A name in marker on a strip of masking tape. The same seed always tears
- * the tape and forms the letters the same way. It is a picture, so keep a
- * real label beside it. */
+/** A name in marker on masking tape, on two strips when it is long. The same
+ * seed always tears the tape and forms the letters the same way. It is a
+ * picture, so keep a real label beside it. */
 export class TapeLabel extends LitElement {
   static override styles = styles
-  static override properties = { text: {}, seed: {}, plain: { state: true } }
+  static override properties = { text: {}, seed: {}, typed: { state: true } }
   declare text: string
   declare seed?: string | undefined
-  /** The name when the hand has no letters for it. */
-  declare private plain?: string
+  /** Which strips are set in type, because the hand has no letters for them. */
+  declare private typed?: readonly boolean[]
+  private names: readonly string[] = []
   private readonly density = new Density(this)
   private drawn = ''
 
@@ -20,15 +21,19 @@ export class TapeLabel extends LitElement {
     super.connectedCallback()
     this.setAttribute('aria-hidden', 'true')
   }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (changed.has('text')) this.names = pieces(this.text)
+  }
   protected override updated() {
     const { text, density: { now } } = this, seed = this.seed ?? text
     const key = [text, seed, now].join('/')
     if (key === this.drawn) return
     this.drawn = key
-    this.plain = drawTape(this.renderRoot.querySelector('canvas')!, text, seed, now) ? '' : text
+    const strips = this.renderRoot.querySelectorAll('canvas')
+    this.typed = this.names.map((name, i) => !drawTape(strips[i]!, name, i ? `${seed}/${i}` : seed, now))
   }
   protected override render() {
-    return html`<canvas></canvas><span>${this.plain}</span>`
+    return this.names.map((name, i) => html`<div><canvas></canvas><span>${this.typed?.[i] ? name : ''}</span></div>`)
   }
 }
 customElements.define('tape-label', TapeLabel)

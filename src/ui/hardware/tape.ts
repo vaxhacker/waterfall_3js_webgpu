@@ -21,6 +21,22 @@ const capital = 9.2
 /** The most a name may take of the tape's length. */
 export const room = 100
 
+/** A name in one piece, or in two for two strips when one would squeeze its
+ * letters out of shape. It breaks between words, nearest the middle. */
+export function pieces(text: string): string[] {
+  const width = (part: string) => {
+    const writing = write(part, { ...marker, wander: 0 }, part)
+    // Letters the hand does not know are set in type of about this width.
+    return writing ? writing.width * capital / 100 : part.length * 8.5
+  }
+  if (width(text) <= 1.22 * room) return [text]
+  const breaks = [...text.matchAll(/\s+/g)].map(({ index, 0: gap }) => [text.slice(0, index), text.slice(index + gap.length)])
+  const middle = Math.ceil(text.length / 2)
+  const longest = (parts: string[]) => Math.max(...parts.map(width))
+  return breaks.filter(parts => parts.every(Boolean)).sort((a, b) => longest(a) - longest(b))[0] ??
+    [text.slice(0, middle), text.slice(middle)]
+}
+
 /** Crepe paper tape: two clean long edges, torn ends, a hairline of thickness
  * and streaks across it as fine as the screen can show. One seed always gives
  * the same strip. */
