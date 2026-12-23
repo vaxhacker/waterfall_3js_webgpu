@@ -29,7 +29,7 @@ async function checkLauncherFinishes(host) {
     const rows = []
     try {
       for (const theme of ['Windows 3.11', 'Atari ST', 'Amiga Workbench', 'DOS ASCII', 'Windows 7', 'Lagoon',
-        'CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX']) {
+        'CDE', 'Solaris OpenWindows', 'Sun NeWS', 'OSF/Motif', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp']) {
         menu.settings = { ...initial, theme }
         await menu.updateComplete
         await mark.updateComplete
@@ -47,7 +47,7 @@ async function checkLauncherFinishes(host) {
   })
   assert.deepEqual(results.map(row => row[0]), [
     'pixel', 'mono', 'workbench', 'dos', 'glass', 'glass',
-    'workstation', 'workstation', 'mono', 'workstation', 'workstation', 'workstation',
+    'workstation', 'workstation', 'mono', 'workstation', 'workstation', 'workstation', 'pixel',
   ])
   // Catch a shared tile style overriding the real desktop palettes.
   assert.equal(new Set(results.slice(0, 4).map(row => row[5])).size, 4)
@@ -129,6 +129,7 @@ export async function checkLauncher(root, page, apps) {
   await page.screenshot({ path: '.cache/apps-directory.png' })
   assert.equal(await state(),before)
   await checkAppFavorites(root, page)
+  await checkAppList(root, page)
   await search.fill('antikythera')
   await search.fill('eclipse')
   await search.fill('')
@@ -282,6 +283,48 @@ async function checkAppFavorites(root, page) {
   assert.deepEqual(await root.evaluate((el) => [el.lab.tool, el.lab.settings, [...el.apps], el.lab.audio.enabled]), initial)
   assert.equal(await search.evaluate(el => el.matches(':focus')), true)
   console.log('Apps favorites, persistence, keyboard, keywords, lore and stable empty state passed')
+}
+
+/** Names only, or a compact list that says what each app does. */
+async function checkAppList(root, page) {
+  const { host, dialog, search } = launcher(root)
+  const view = (name) => dialog.getByRole('button', { name, exact: true })
+  const about = dialog.locator('[role=option] .about')
+  const rows = dialog.getByRole('option')
+  const before = page.viewportSize()
+  const count = await rows.count()
+  const order = () => rows.evaluateAll((els) => els.map((el) => el.dataset.app))
+  const ids = await order()
+  assert.equal(await about.count(), 0, 'The grid is the default')
+  await view('List with descriptions').click()
+  assert.equal(await about.count(), count)
+  // The description is already in aria-description. Keep the option name stable in both layouts.
+  const sun = dialog.getByRole('option', { name: 'SunO)))', exact: true })
+  assert.equal(await sun.count(), 1)
+  assert.ok((await sun.getAttribute('aria-description')).includes(await sun.locator('.about').textContent()))
+  assert.deepEqual(await order(), ids)
+  assert.ok((await about.allTextContents()).every((text) => text.length > 12))
+  for (const [width, height, tallest] of [[1600, 900, 32], [1100, 800, 68], [820, 700, 68], [420, 800, 72]]) {
+    await page.setViewportSize({ width, height })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+    const boxes = await rows.evaluateAll((els) => els.map((el) => {
+      const box = el.getBoundingClientRect()
+      return [el.dataset.app, box.height, el.scrollWidth - el.clientWidth, el.querySelector('.about').clientWidth]
+    }))
+    assert.deepEqual(boxes.filter(([, high, over, text]) => high > tallest || over > 0 || text < 120), [], `${width} wide`)
+    await page.screenshot({ path: `.cache/apps-list-${width}.png` })
+  }
+  await page.setViewportSize(before)
+  await search.fill('euclidean')
+  await search.press('ArrowDown')
+  assert.match(await about.first().textContent(), /\w/)
+  await search.fill('')
+  const kept = await host.evaluate((el) => document.createElement(el.localName).view)
+  assert.equal(kept, 'list', 'The choice is remembered')
+  await view('Names only').click()
+  assert.equal(await about.count(), 0)
+  await search.focus()
+  console.log('Apps list with descriptions passed')
 }
 
 export async function checkTouchLauncher(browser, script) {

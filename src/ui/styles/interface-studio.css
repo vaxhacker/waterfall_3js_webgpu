@@ -223,6 +223,9 @@ tip-surface {
     border-radius: 14px;
   }
 }
+@container style(--desk-chrome: warp) {
+  .monitor { --wallpaper: radial-gradient(circle at 30% 20%,#5f8fb0,#2a5074 60%,#1b3352); }
+}
 @container style(--desk-chrome: gem) { .monitor { --wallpaper: #009d39; } }
 @container style(--desk-chrome: workbench) { .monitor { --wallpaper: #0055aa; } }
 @container style(--desk-chrome: win1) or style(--desk-chrome: win2) { .monitor { --wallpaper: #0c8d47; } }

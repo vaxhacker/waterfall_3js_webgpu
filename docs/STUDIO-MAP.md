@@ -2,7 +2,7 @@
 
 **Select a channel name to open its rack.** Mixer opens on **Active**. Choose **All** to see all 26 sources plus the two returns and Master. A strip you edit stays visible until you close Mixer, even if you turn the sound off. Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
 
-Open **Apps** from the waterfall orb or pixel tile beside Input, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
+Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
 
 **Find an app** by typing its name, its function or a keyword such as **#audio**. Hover or use the arrow keys for a live preview. Click the star beside a name to save it. Filter with the star by the search box.
 
@@ -92,6 +92,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Simulation → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Simulation → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
 | Apps → [Encascada](ENCASCADA.md) | Search Contents, choose a topic or region, or open a model in Diagrams. Select a title to read the article. Reading leaves the scene alone. |
+| Apps → [ACHIEV~1.EXE](ACHIEVEMENTS.md) | Achievements by category, with search. Nothing here changes the scene. |
 | Apps → Orrery | Place the Sun, Moon, planet and extra suns by hand or in orbit. Set celestial time, eclipse and tide. Surface gravity is independent. |
 | Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
 | Simulation → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |

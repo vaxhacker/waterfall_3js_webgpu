@@ -84,7 +84,8 @@ const { outputFiles } = await build({
    Object.assign(window.model, {CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
-   Object.assign(window.model,{instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
+   import {showPicture} from './src/ui/live-picture'
+   Object.assign(window.model,{showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
    import {controls,preset,defaults} from './src/sim/settings'
    import {assignable} from './src/sim/modulation'
@@ -107,6 +108,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   await (await import('./replay-audio.mjs')).checkReplayAudio(browser)
   await (await import('./explorer.mjs')).checkExplorer(browser)
+  await (await import('./achievements-device.mjs')).checkAchievements(browser)
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } })
   const errors = []
   page.on('pageerror', (e) => console.warn(e.message))
@@ -1556,13 +1558,15 @@ try {
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
   assert.equal(await slides.locator('tour-sequence .clip').count(), 3)
   await slides.getByRole('button', { name: 'JSON', exact: true }).click()
-  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
+  // Files leave out Rock spray when it is off, as they did before it existed.
+  const filed = JSON.parse(JSON.stringify(tour, (key, value) => key === 'rockSpray' && !value ? undefined : value))
+  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   const fileEvent = page.waitForEvent('download')
   await slides.getByRole('button', { name: 'Download JSON' }).click()
   const tourFile = await fileEvent
   assert.match(tourFile.suggestedFilename(), /WaterfallSim-tour-[0-9]+\.json$/)
   const rawTour = await readFile(await tourFile.path())
-  assert.deepEqual(JSON.parse(rawTour.toString()), tour)
+  assert.deepEqual(JSON.parse(rawTour.toString()), filed)
   const fileSelector = page.waitForEvent('filechooser')
   await slides.getByRole('button', { name: 'Open JSON' }).click()
   const fileInput = await fileSelector
@@ -1574,7 +1578,7 @@ try {
   await slides.locator('input[type=file]').setInputFiles(packedTour(rawTour))
   await slides.getByText(/Opened “My tour”/).waitFor()
   assert.equal(await chooser('Tour name').inputValue(), 'My tour')
-  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), tour)
+  assert.deepEqual(JSON.parse(await chooser('Tour JSON').inputValue()), filed)
   await page.setViewportSize({ width: 320, height: 568 })
   assert.ok(
     await slides.locator('.transfer').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),

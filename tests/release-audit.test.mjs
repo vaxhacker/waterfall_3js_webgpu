@@ -95,6 +95,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { CascadeLab } from './src/main'
+      export { landscapes } from './src/gpu/cache'
       export { TourEditor } from './src/ui/tours'
       export { SceneStudio } from './src/ui/studio'
       export { GlassMonitor } from './src/gpu/glass-monitor'
@@ -127,7 +128,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, TourEditor, SceneStudio, GlassMonitor, SkyMonitor, VideoMonitor, labDocument } = await import(
+const { CascadeLab, landscapes, TourEditor, SceneStudio, GlassMonitor, SkyMonitor, VideoMonitor, labDocument } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -147,6 +148,21 @@ function controller() {
   lab.onError = (reason) => assert.fail(reason)
   return { shell, lab }
 }
+
+test('planting a new bank goes to the worker, so the page never waits for it', () => {
+  const { shell, lab } = controller()
+  const sent = []
+  lab.prepareSwitch = settings => sent.push([settings.hempForm, settings.plantLayout, settings.foliage])
+  const tune = detail => shell.change({ detail })
+  const { plantLayout } = lab.settings
+  tune({ hemp: 80, hempHeight: 1.4 })
+  assert.deepEqual(sent, [])
+  tune({ hempForm: 'Indica' })
+  tune({ plantLayout: 'Cultivated' })
+  tune({ foliage: false })
+  tune({ foliage: true })
+  assert.deepEqual(sent, [['Indica', plantLayout, true], ['Indica', 'Cultivated', true], ['Indica', 'Cultivated', true]])
+})
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
   const edited = { ...m.preset(0), timeScale: 0.375 }
@@ -282,6 +298,39 @@ test('frozen orbit persists on the active A/B camera when the fader moves', () =
   assert.equal(lab.crossfader.frame().settings.path, 'Manual')
 })
 
+test('a rejected lens throw cannot take credit for an earlier automatic stone', () => {
+  const { lab } = controller()
+  const eye = lab.camera.camera.position
+  lab.sim.skip(eye, eye.clone().set(0, 0, -1), lab.live)
+  const played = []
+  lab.onPlay = (action, live, body) => played.push({ action, shape: live.skipShape, body })
+  const tap = point => {
+    lab.position = () => ({ point })
+    lab.drag = { x: 0, y: 0, action: 'Skip', point, lens: true }
+    lab.up({ type: 'pointerup', clientX: 0, clientY: 0, pointerId: 1 })
+  }
+  tap(eye.clone())
+  assert.equal(lab.sim.bodies.length, 1)
+  assert.deepEqual(played, [])
+  lab.settings = { ...lab.settings, skipShape: 'Tile' }
+  tap(eye.clone().addScalar(1))
+  assert.equal(lab.sim.bodies.length, 2)
+  assert.deepEqual(played, [{ action: 'skip', shape: 'Tile', body: lab.sim.bodies[1] }])
+  assert.equal(played[0].body.stone.skipShape, 'Tile')
+})
+
+test('Confluence requires a blend when keeping a mix', () => {
+  const { shell, lab } = controller()
+  lab.crossfader = new m.Crossfader({ index: 0, settings: lab.settings })
+  const earned = []
+  shell.achievements.did = deed => earned.push(deed)
+  for (const position of [0, 1, 0.5]) {
+    lab.crossfader.seek(position)
+    shell.finishMix('keep')
+    assert.deepEqual(earned, position === 0.5 ? ['mix'] : [])
+  }
+})
+
 test('release recovery preserves a kept mix and the original scene behind Cancel', () => {
   const { shell, lab } = controller()
   lab.settings = { ...m.preset(0), flow: 6.789 }
@@ -362,6 +411,247 @@ test('an unavailable tour after an update still recovers the edited scene', () =
   assert.equal(lab.settings.flow, 8.125)
   assert.equal(shell.tour, null)
   assert.equal(shell.slideshow, undefined)
+})
+
+// Follow every frame the app would show and report the largest step in one
+// interpolated dial, so a cut in the middle of a morph cannot hide.
+function watchMorph(shell, lab, key, frames, dt = 1 / 60) {
+  const cleared = lab.clear
+  let cuts = 0
+  let step = 0
+  lab.clear = (...args) => { cuts++; return cleared.apply(lab, args) }
+  const seen = [lab.index]
+  for (let i = 0; i < frames; i++) {
+    const before = lab.settings[key]
+    shell.advanceTour(dt)
+    step = Math.max(step, Math.abs(lab.settings[key] - before))
+    if (seen.at(-1) !== lab.index) seen.push(lab.index)
+  }
+  lab.clear = cleared
+  return { cuts, step, seen }
+}
+
+test('Next during a tour morph lands it early and flows on without a cut', () => {
+  const { shell, lab } = controller()
+  lab.stage.transition = lab.stage.prepare = () => {}
+  const cues = m.presets.slice(0, 5).map(({ name }) => ({ scene: name, mode: 'Soft morph', hold: 30, out: 4, in: 4 }))
+  shell.tour = new m.TourPlayer({ name: 'Rehearsal', loop: false, cues })
+  lab.index = 0
+  lab.settings = m.preset(0)
+  shell.stepCue(1)
+  const early = watchMorph(shell, lab, 'flow', 60)
+  assert.ok(shell.track.active && !early.cuts)
+  // Two more presses pass over the third scene.
+  shell.stepCue(1)
+  shell.stepCue(1)
+  const landing = watchMorph(shell, lab, 'flow', 60)
+  assert.equal(landing.cuts, 0, 'the running morph is never thrown away')
+  assert.deepEqual(landing.seen, [0, 1], 'it lands on the scene it was heading for')
+  assert.equal(shell.tour.next.scene, m.presets[3].name)
+  assert.ok(shell.tour.departing)
+  const rest = watchMorph(shell, lab, 'flow', 8 * 60 + 5)
+  assert.deepEqual([rest.cuts, rest.seen], [0, [1, 3]])
+  assert.equal(shell.tour.position, 3)
+  assert.equal(shell.tour.departing, false, 'the presses are used up')
+  const range = Math.max(...[0, 1, 3].map((i) => m.preset(i).flow)) - Math.min(...[0, 1, 3].map((i) => m.preset(i).flow))
+  assert.ok(landing.step <= range * 0.08, `largest step ${landing.step} of ${range}`)
+})
+
+test('two presses before the first frame land the requested cue before continuing', () => {
+  const { shell, lab } = controller()
+  lab.stage.transition = lab.stage.prepare = () => {}
+  const cues = m.presets.slice(0, 3).map(({ name }) => ({ scene: name, mode: 'Soft morph', hold: 30, out: 4, in: 4 }))
+  shell.tour = new m.TourPlayer({ name: 'Cold start', loop: false, cues })
+  lab.index = 0
+  lab.settings = m.preset(0)
+  shell.stepCue(1)
+  shell.waitingForMorph = () => true
+  shell.stepCue(1)
+  assert.equal(shell.tour.position, 0, 'the first cue is still on screen')
+  assert.equal(shell.tour.next.scene, cues[1].scene)
+  assert.deepEqual(watchMorph(shell, lab, 'flow', 6).seen, [0])
+  shell.waitingForMorph = undefined
+  assert.deepEqual(watchMorph(shell, lab, 'flow', 60).seen, [0, 1])
+  assert.deepEqual(watchMorph(shell, lab, 'flow', 8 * 60 + 5).seen, [1, 2])
+  assert.equal(shell.tour.position, 2)
+  assert.equal(shell.tour.departing, false)
+})
+
+// A tour whose landscapes are built only when the test says so. The cache is
+// the real one, holding a single landscape as on a phone.
+function slowTour(t, { scenes = 5, from = 0, loop = false, mode = 'Soft morph' } = {}) {
+  const { shell, lab } = controller()
+  const { compact, limit } = landscapes
+  const { Worker } = globalThis
+  const megabytes = (n) => ({ byteLength: n * 1024 ** 2 })
+  const landscape = () => ({
+    vertices: { buffer: megabytes(32) }, terrain: { heights: megabytes(0) }, field: { values: megabytes(0) },
+    architecture: { bounds: megabytes(0) },
+  })
+  const asked = []
+  const names = new Map()
+  const { tourSound } = shell
+  let finish
+  let taken
+  let missing = 0
+  shell.tourSound = (cue) => {
+    const settings = tourSound.call(shell, cue)
+    names.set(settings, m.sceneIndex(cue.scene))
+    return settings
+  }
+  lab.stage.prepare = () => {}
+  lab.stage.transition = (frame) => {
+    // A morph takes its landscape with its first frame, a fade when it swaps.
+    if (m.isBlend(frame.mode) ? frame.target === taken : !frame.swap) return
+    if (!landscapes.has(frame.target)) missing++
+    taken = frame.target
+  }
+  Object.assign(landscapes, { compact: true, limit: 48 * 1024 ** 2 })
+  landscapes.worker.build = (settings) => {
+    assert.equal(finish, undefined, 'one landscape at a time')
+    asked.push(names.get(settings))
+    return new Promise((resolve) => {
+      finish = () => { finish = undefined; resolve(landscape()) }
+    })
+  }
+  globalThis.Worker = class {}
+  t.after(() => {
+    delete landscapes.worker.build
+    landscapes.cache.clear()
+    landscapes.current = landscapes.next = undefined
+    Object.assign(landscapes, { compact, limit, bytes: 0 })
+    if (Worker === undefined) delete globalThis.Worker
+    else globalThis.Worker = Worker
+  })
+  const cues = m.presets.slice(0, scenes).map(({ name }) => ({ scene: name, mode, hold: 30, out: 4, in: 4 }))
+  shell.tour = new m.TourPlayer({ name: 'Cold start', loop, cues })
+  shell.jumpToCue(from)
+  return {
+    shell, lab, asked,
+    get missing() { return missing },
+    press: (...steps) => { for (const step of steps) shell.stepCue(step) },
+    built: async () => { finish?.(); await new Promise((resolve) => setImmediate(resolve)) },
+    /** Play until the tour rests on a scene again. */
+    async settle() {
+      const seen = [lab.index]
+      let cuts = 0
+      for (let i = 0; shell.tour.departing; i++) {
+        assert.ok(i < 40, 'the tour never comes to rest')
+        const run = watchMorph(shell, lab, 'flow', 30)
+        seen.push(...run.seen.slice(1))
+        cuts += run.cuts
+        await this.built()
+      }
+      return { cuts, seen }
+    },
+  }
+}
+
+test('Previous takes back a press of Next that has not begun', async (t) => {
+  await t.test('while the first landscape loads', async (t) => {
+    const tour = slowTour(t)
+    tour.press(1, 1, 1, -1)
+    assert.deepEqual(await tour.settle(), { cuts: 0, seen: [0, 1, 2] })
+  })
+  await t.test('from a scene in the middle', async (t) => {
+    const tour = slowTour(t, { from: 2 })
+    tour.press(1, 1, -1)
+    assert.deepEqual(await tour.settle(), { cuts: 0, seen: [2, 3] })
+  })
+  await t.test('during a morph', async (t) => {
+    const tour = slowTour(t)
+    tour.press(1)
+    await tour.built()
+    watchMorph(tour.shell, tour.lab, 'flow', 60)
+    assert.ok(tour.shell.track.active)
+    tour.press(1, 1, -1)
+    assert.deepEqual(await tour.settle(), { cuts: 0, seen: [0, 1, 2] })
+  })
+  await t.test('after more presses than there are scenes', async (t) => {
+    const tour = slowTour(t, { scenes: 3 })
+    tour.press(1, 1, 1, 1, 1, -1)
+    assert.deepEqual(await tour.settle(), { cuts: 0, seen: [0, 1] })
+  })
+})
+
+test('a press while paused counts the presses that were waiting', async (t) => {
+  for (const [title, options, step, scene] of [
+    ['Next goes where they lead', {}, 1, 3],
+    ['Previous goes one scene less', {}, -1, 2],
+    ['a loop goes on from its first scene', { scenes: 4, from: 2, loop: true }, 1, 1],
+  ]) await t.test(title, (t) => {
+    const { shell, lab, press } = slowTour(t, options)
+    press(1, 1, 1)
+    lab.sim.paused = true
+    press(step)
+    assert.deepEqual([lab.index, shell.tour.position, shell.tour.departing], [scene, scene, false])
+  })
+})
+
+for (const mode of ['Soft morph', 'Fade']) {
+  test(`rapid presses build the last scene while a ${mode} lands the one before it`, async (t) => {
+    const tour = slowTour(t, { mode })
+    const { shell, lab, asked } = tour
+    tour.press(1, 1, 1)
+    watchMorph(shell, lab, 'flow', 6)
+    assert.deepEqual(asked, [1], 'the worker still builds the first one')
+    await tour.built()
+    let frames = 0
+    while (asked.length < 2) {
+      watchMorph(shell, lab, 'flow', 1)
+      assert.ok(shell.track.active, 'requested only after landing')
+      frames++
+    }
+    // Finish the last scene as early as it can be. A cache that holds one
+    // landscape must not lose the one that is still to be drawn.
+    await tour.built()
+    assert.equal(frames === 1, m.isBlend(mode))
+    assert.deepEqual(await tour.settle(), { cuts: 0, seen: mode === 'Fade' ? [1, 3] : [0, 1, 3] })
+    assert.deepEqual([asked, tour.missing], [[1, 3], 0])
+  })
+}
+
+test('each press during a morph builds the scene it leads to', async (t) => {
+  const tour = slowTour(t)
+  const { shell, lab, asked } = tour
+  tour.press(1)
+  await tour.built()
+  watchMorph(shell, lab, 'flow', 6)
+  for (const [step, scene] of [[1, 2], [1, 3], [-1, 2]]) {
+    tour.press(step)
+    watchMorph(shell, lab, 'flow', 1)
+    assert.equal(asked.at(-1), scene)
+    await tour.built()
+  }
+  assert.deepEqual(await tour.settle(), { cuts: 0, seen: [0, 1, 2] })
+})
+
+test('Next at the end of a tour lands on the last scene and stops there', () => {
+  const { shell, lab } = controller()
+  lab.stage.transition = lab.stage.prepare = () => {}
+  const cues = m.presets.slice(0, 2).map(({ name }) => ({ scene: name, mode: 'Soft morph', hold: 30, out: 4, in: 4 }))
+  shell.tour = new m.TourPlayer({ name: 'Short', loop: false, cues })
+  shell.stepCue(1)
+  watchMorph(shell, lab, 'flow', 30)
+  for (let i = 0; i < 4; i++) shell.stepCue(1)
+  const end = watchMorph(shell, lab, 'flow', 90)
+  assert.deepEqual([end.cuts, lab.index, shell.tour.position, shell.tour.departing], [0, 1, 1, false])
+})
+
+test('Next during a scene morph continues from where the morph is heading', () => {
+  const { shell, lab } = controller()
+  lab.stage.transition = lab.stage.prepare = () => {}
+  lab.index = 0
+  lab.settings = m.preset(0)
+  shell.morphTo(6, { mode: 'Soft morph', hold: 0, out: 3, in: 3 })
+  watchMorph(shell, lab, 'flow', 45)
+  assert.ok(shell.track.active)
+  shell.stepScene(1)
+  const landing = watchMorph(shell, lab, 'flow', 60)
+  assert.deepEqual([landing.cuts, landing.seen], [0, [0, 6]])
+  assert.equal(shell.destination, 7)
+  const rest = watchMorph(shell, lab, 'flow', 6 * 60 + 5)
+  assert.deepEqual([rest.cuts, rest.seen, shell.destination], [0, [6, 7], null])
 })
 
 test('a release reload waits for a paused fade to finish and saves the arriving cue', () => {

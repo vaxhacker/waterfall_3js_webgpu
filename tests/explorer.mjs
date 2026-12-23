@@ -666,6 +666,201 @@ async function focusStays(page) {
   await inside('Reset all')
 }
 
+// One check for each way focus or a place in the tree once got lost.
+async function keepsItsPlace(page) {
+  const x = page.locator('settings-explorer')
+  const { item, row, click, count } = treeOf(x)
+  const fresh = async (width = 560, change = {}) => {
+    await page.evaluate(async ([width, change]) => {
+      localStorage.clear()
+      window.x = explore({ ...model.preset(0), ...change }, model.preset(0), 'Test scene', width)
+      await settle(x)
+    }, [width, change])
+  }
+  const steady = () => x.evaluate(async (el) => {
+    for (let i = 0; i < 4; i++) { await settle(el); await new Promise(requestAnimationFrame) }
+  })
+  /** The names of the elements that have focus, from the outside in. */
+  const at = async () => { await steady(); return page.evaluate(() => focused().map((el) => el.dataset?.id ?? el.localName + (el.className ? `.${el.className}` : ''))) }
+  const press = async (button) => { await button.focus(); await button.press('Enter') }
+  const top = () => x.evaluate((el) => el.shadowRoot.querySelector('.scroll').scrollTop)
+
+  // Collapse all disables itself.
+  await fresh()
+  await x.evaluate((el) => place(el, 'Fluid › Ripples', ['Fluid', 'Fluid › Ripples']))
+  await press(x.getByRole('button', { name: 'Collapse all' }))
+  assert.deepEqual((await at()).slice(1), ['tree-view', 'Fluid'], 'Collapse all')
+
+  // A heading leaves with its folder. The path keeps the keyboard.
+  await x.evaluate((el) => place(el, 'Fluid'))
+  await press(x.locator('settings-folders h3 button').first())
+  assert.deepEqual((await at()).slice(1), ['section.settings'], 'a folder heading')
+  assert.notEqual(await x.evaluate((el) => el.current), 'Fluid')
+  await press(x.locator('crumb-trail').getByRole('button', { name: 'Fluid', exact: true }))
+  assert.equal((await at())[1], 'crumb-trail', 'a part of the path')
+
+  // The first press on a tag in the Tags branch counts, once.
+  await x.evaluate((el) => { el.tagged.tags.add('flow', 'night'); el.tagged.tags.add('wind', 'day') })
+  await click('~tags')
+  await press(x.locator('tag-shelf [data-key="night"]'))
+  assert.equal((await at())[0], 'settings-explorer', 'a tag in the Tags branch')
+  assert.deepEqual(await x.evaluate((el) => [...el.picked]), ['night'])
+  assert.equal(await x.locator('tag-shelf').count(), 1)
+  await press(x.locator('tag-shelf [data-key="night"]'))
+  assert.deepEqual(await x.evaluate((el) => [...el.picked]), [])
+  // Renaming a tag keeps its row chosen and open.
+  const tags = x.getByRole('button', { name: 'Rename or delete' })
+  await x.evaluate((el) => place(el, '~tags › night', ['~tags', '~tags › night']))
+  if (!(await tags.count())) await x.locator('.tags').click()
+  await tags.click()
+  await x.getByLabel('Rename night').fill('Dusk & dawn')
+  await x.getByLabel('Rename night').press('Enter')
+  await steady()
+  assert.equal(await x.evaluate((el) => el.current), '~tags › dusk%20%26%20dawn')
+  assert.equal(await item('~tags › dusk%20%26%20dawn').getAttribute('aria-expanded'), 'true')
+
+  // A slider that is back where it was is no change, even before it is let go.
+  for (const width of [380, 560]) {
+    await fresh(width, { flow: 9.5 })
+    await x.evaluate((el) => place(el, '~changed'))
+    await x.getByRole('button', { name: 'Expand all below Changed' }).click()
+    const flow = await x.evaluate((el) => el.origin.flow)
+    if (width === 380) await x.locator('[role=treeitem][data-id^="~changed"][data-id$="#flow"]').locator('> .row').click()
+    const slider = x.locator('setting-row').getByRole('slider').first()
+    await slider.focus()
+    await count('~changed', 1)
+    for (const undo of [false, true]) {
+      if (undo) await x.evaluate((el, flow) => { el.base = el.settings = { ...el.base, flow } }, flow)
+      else await slider.evaluate((el, flow) => el.dispatchEvent(new CustomEvent('tune', { detail: { flow }, bubbles: true, composed: true })), flow)
+      await count('~changed', 0)
+      assert.equal(await x.locator('setting-row').count(), 1, 'the row waits for the hand')
+      if (undo) break
+      await x.evaluate((el) => { el.base = el.settings = { ...el.base, flow: 9.5 } })
+      await count('~changed', 1)
+    }
+    await x.getByLabel('Search settings').focus()
+    await x.locator('setting-row').waitFor({ state: 'detached' })
+  }
+
+  // A search gives the tree back as it was, or shows what was chosen in it.
+  for (const width of [380, 560, 900]) {
+    await page.setViewportSize({ width: 1000, height: 860 })
+    await fresh(width)
+    const world = await x.evaluate((el) => el.all.find(({ id }) => id === 'World').children.map(({ id }) => id))
+    await x.evaluate((el, world) => place(el, 'World', ['Fluid', 'World', ...world]), world)
+    await x.evaluate(async (el) => { await el.tree.showNode('World › Growth & vines', 'start') })
+    await steady()
+    const before = await top()
+    assert.ok(before > 1000, `${width}: ${before}`)
+    const search = x.getByLabel('Search settings')
+    await search.fill('wind')
+    await steady()
+    await search.press('Escape')
+    await steady()
+    assert.ok(Math.abs((await top()) - before) < 2, `${width}: a search moved the tree from ${before} to ${await top()}`)
+    // Turning a phone, or pulling the window wider.
+    await x.evaluate((el, width) => { el.style.width = `${width}px` }, width === 380 ? 560 : 380)
+    await steady()
+    await steady()
+    const turned = await x.evaluate((el) => el.tree.anchor(el.shadowRoot.querySelector('.scroll')).id)
+    assert.ok(turned.startsWith('World › Growth & vines'), `${width}: ${turned} is on top after a turn`)
+  }
+  await chooseAndClear()
+
+  // Unpinning in Favorites takes the row away.
+  for (const width of [380, 560, 900]) {
+    await fresh(width)
+    await x.evaluate(async (el) => {
+      for (const detail of ['flow', 'wind']) if (!el.pins.includes(detail)) el.dispatchEvent(new CustomEvent('pin-setting', { detail }))
+      await place(el, '~favorites', ['~favorites', '~favorites#flow', '~favorites#wind'])
+    })
+    await press(x.locator('setting-row').first().locator('button.pin'))
+    assert.equal((await at())[0], 'settings-explorer', `${width}: unpinned`)
+    assert.equal(await x.evaluate((el) => el.pins.length), 1)
+  }
+  await page.evaluate(() => localStorage.clear())
+  await page.setViewportSize({ width: 700, height: 860 })
+
+  async function chooseAndClear() {
+    await fresh()
+    const search = x.getByLabel('Search settings')
+    await search.fill('sunlight')
+    await x.evaluate((el) => {
+      const all = (nodes) => nodes.flatMap((node) => [node.id, ...all(node.children ?? [])])
+      el.open = new Set(all(el.nodes))
+    })
+    const found = x.locator('[role=treeitem][data-id*="#"]:not([data-id^="~"])').last()
+    const id = await found.getAttribute('data-id')
+    await row(id).click()
+    await search.fill('')
+    await steady()
+    assert.equal(await x.evaluate((el) => el.current), id)
+    assert.ok(await item(id).evaluate((el) => {
+      const [a, b] = [el, el.getRootNode().host.closest('.scroll')].map((e) => e.getBoundingClientRect())
+      return a.top >= b.top - 1 && a.top < b.bottom
+    }), 'the chosen row is in sight')
+  }
+}
+
+/** Press Enter on every kind of button and row, each in a fresh Explorer. */
+async function noKeyIsLost(page) {
+  let pressed = 0
+  for (const [width, at, text = ''] of [[380, '~changed'], [380, '~scene', 'wind'], [560, '~favorites'], [560, '~tags'], [560, 'Fluid'], [900, '~changed'], [900, 'World › Growth & vines', 'wind']]) {
+    const lost = await page.evaluate(async ([width, at, text]) => {
+      const make = async () => {
+        localStorage.clear()
+        window.x?.remove()
+        window.x = explore({ ...model.preset(0), flow: 9.5, wind: 3 }, model.preset(0), 'Test scene', width)
+        x.dispatchEvent(new CustomEvent('pin-setting', { detail: 'wind' }))
+        x.tagged.tags.add('wind', 'night')
+        x.tagged.tags.add('flow', 'day')
+        x.opened = true
+        x.chosen = 'wind'
+        x.filtering = text !== ''
+        x.query = text
+        await place(x, at, [at, `${at}#wind`, `${at} › Atmosphere`, 'Fluid'])
+        // The number of columns follows the first measurement.
+        await new Promise(requestAnimationFrame)
+        await settle(x)
+      }
+      const kinds = () => {
+        const found = new Map()
+        const visit = (root) => {
+          for (const el of root.querySelectorAll('*')) {
+            if (el.matches('button:enabled, summary, [role=treeitem]') && el.checkVisibility()) {
+              const names = [root.host.localName, el.localName, el.className, el.closest('section, h3, .near, .spread, .row')?.className,
+                el.getAttribute('aria-expanded'), el.dataset.id?.replace(/[^~›#]/g, ''), (el.ariaLabel ?? el.textContent).trim().split(/\s/)[0]]
+              if (!found.has(names.join('|'))) found.set(names.join('|'), el)
+            }
+            if (el.shadowRoot) visit(el.shadowRoot)
+          }
+        }
+        visit(x.shadowRoot)
+        return found
+      }
+      const lost = []
+      await make()
+      const all = [...kinds().keys()]
+      for (const kind of all) {
+        await make()
+        const el = kinds().get(kind)
+        if (!el) continue
+        el.focus()
+        // What Enter does to a button and to a row.
+        if (el.matches('[role=treeitem]')) el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, composed: true, cancelable: true }))
+        else el.click()
+        for (let i = 0; i < 4; i++) { await settle(x); await new Promise(requestAnimationFrame) }
+        if (document.activeElement !== x) lost.push(kind)
+      }
+      return { lost, pressed: all.length }
+    }, [width, at, text])
+    assert.deepEqual(lost.lost, [], `${width}, ${at}, ${text || 'no search'}: focus fell to the page`)
+    pressed += lost.pressed
+  }
+  assert.ok(pressed > 200, `${pressed} controls`)
+  await page.evaluate(() => { localStorage.clear(); x.remove() })
+}
+
 // Controls above and below the tree share the scene shortcut boundary.
 // Losing the last tag through a row or a storage event must free the list.
 async function tagRecovery(page) {
@@ -1041,8 +1236,8 @@ async function liveTree(page) {
   const { item, count } = treeOf(x)
   await x.locator('setting-row').getByRole('slider').focus()
   await page.evaluate(async () => { x.base = x.settings = { ...x.base, whirlSpeed: x.origin.whirlSpeed }; await settle(x) })
-  assert.equal(await x.locator('setting-row').count(), 1, 'the row stays under the hand')
-  await count('~changed › Fluid › Whirlpool', 1)
+  assert.equal(await x.locator('setting-row').count(), 1, 'the row stays under the hand, and no number has it')
+  await count('~changed › Fluid › Whirlpool', 0)
   await item('~changed').focus()
   await page.evaluate(async () => { x.base = x.settings = { ...x.base, wind: x.base.wind + 1 }; await settle(x) })
   assert.equal(await item('~changed › Fluid › Whirlpool').count(), 0)
@@ -1233,19 +1428,66 @@ async function details(browser, code, errors) {
   await near.click()
   await about.getByRole('heading', { name, exact: true }).waitFor()
   await page.waitForFunction(() => focused().some((el) => el.localName === 'settings-folders' || el.localName === 'setting-list'))
+  // The pane says what a setting does, so pointing at it repeats nothing.
+  // Its other buttons still explain themselves.
+  const tip = page.getByRole('tooltip')
+  const first = x.locator('.settings flow-slider').first()
+  for (const spot of [first.locator('label'), first.locator('input[type=range]'), about.locator('flow-slider input[type=range]').first()]) {
+    await spot.hover()
+    await page.waitForTimeout(700)
+    assert.deepEqual(await tip.allTextContents(), [], 'the description shows once')
+  }
+  for (const name of [/^Pin /, /^Tags for /]) {
+    await x.locator('.settings').getByRole('button', { name }).first().hover()
+    await tip.waitFor()
+    await page.mouse.move(1, 1)
+    await tip.waitFor({ state: 'detached' })
+  }
   // Two columns: using a control opens nothing. Its name does.
   await x.evaluate((el) => (el.style.width = '560px'))
   await x.evaluate(async (el) => { el.opened = false; await settle(el) })
   await pane.waitFor({ state: 'detached' })
   const slider = x.locator('.settings flow-slider').first()
+  await slider.locator('label').hover()
+  await tip.waitFor()
+  await page.mouse.move(1, 1)
   await slider.locator('input[type=range]').press('ArrowRight')
   assert.equal(await pane.count(), 0, 'moving a slider leaves the layout alone')
   await slider.locator('label').click()
   await about.waitFor()
   assert.equal(await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
   await shoot(page, 'narrow')
+  // The pane under the list prints one setting. Only the others pop up.
+  await slider.locator('input[type=range]').hover()
+  await page.waitForTimeout(700)
+  assert.deepEqual(await tip.allTextContents(), [], 'the open setting is described once')
+  await x.locator('.settings flow-slider').nth(1).locator('input[type=range]').hover()
+  await tip.waitFor()
+  await page.mouse.move(1, 1)
   await pane.getByRole('button', { name: 'Close details' }).click()
   await pane.waitFor({ state: 'detached' })
+
+  // Key and Fill have identical help. Opening one must not hide the other.
+  await x.evaluate(async el => {
+    el.pins = ['keyPower', 'fillPower']
+    await settle(el)
+    await place(el, '~favorites', ['~favorites'])
+  })
+  const powers = x.locator('.settings flow-slider')
+  assert.deepEqual(await powers.evaluateAll(nodes => nodes.map(node => node.param)), ['keyPower', 'fillPower'])
+  await powers.first().locator('label').click()
+  await about.waitFor()
+  const key = powers.first().locator('input[type=range]')
+  const fill = powers.last().locator('input[type=range]')
+  const help = await key.getAttribute('aria-description')
+  assert.ok(help)
+  assert.equal(await fill.getAttribute('aria-description'), help)
+  await key.hover()
+  await page.waitForTimeout(700)
+  assert.deepEqual(await tip.allTextContents(), [])
+  await fill.hover()
+  await tip.waitFor()
+  assert.ok((await tip.textContent()).includes(help))
   await page.close()
 }
 const shoot = (page, name) => process.env.PICTURES && page.screenshot({ path: `${process.env.PICTURES}/${name}.png` })
@@ -1262,6 +1504,8 @@ export async function checkExplorer(browser) {
   await views(page)
   await tagRecovery(page)
   await focusStays(page)
+  await keepsItsPlace(page)
+  await noKeyIsLost(page)
   await usableControls(page)
   await browsing(page)
   await oneTree(page)

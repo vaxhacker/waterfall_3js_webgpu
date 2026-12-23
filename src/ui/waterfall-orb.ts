@@ -20,6 +20,7 @@ export function launcherFinish(theme: string) {
     case 'win1':
     case 'win2':
     case 'win3':
+    case 'warp':
     case 'classic':
     case 'platinum':
     case 'motif': return 'pixel'

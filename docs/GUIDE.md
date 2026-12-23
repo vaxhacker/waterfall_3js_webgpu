@@ -582,7 +582,7 @@ Try **[Apps → Screensavers](VIDEO.md#screensavers)** to combine tesseracts, th
 | --- | --- | --- |
 | [![Blue caption bar and grey beveled controls](../renders/Win311.png)](../renders/Win311.png) | [![Blue work surface with orange accents](../renders/Workbench.png)](../renders/Workbench.png) | [![Rounded silver buttons with a glossy top edge](../renders/Aqua.png)](../renders/Aqua.png) |
 
-Open **Apps → UI Settings → Window theme**. The [Workstations gallery](reviews/WORKSTATIONS-30.md) opens CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX on the same waterfall. Use **Copy URL** to save your own combination.
+Open **Apps → UI Settings → Window theme**. The [Workstations gallery](reviews/WORKSTATIONS-30.md) opens CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX on the same waterfall. **OS/2 Warp** is in the same group, with ridged blue captions and gray keys. Use **Copy URL** to save your own combination.
 
 For a classic PC desktop, set **Window theme** to Windows 3.11. For a different palette, try Rainy Day, Hot Dog or Ocean. Open **Classic desktop effects** and set **Gadget bevel** to 2 px, then compare **Window opening** at 0 and 200 ms. Choose Amiga Workbench to see **Title stripe pitch** in action. Reduced motion skips the window animation.
 
@@ -603,7 +603,7 @@ For a subtle fractal, leave the demoscene effect off. Open **Render → Julia se
 
 ## Throw, pour and skip
 
-Tap **Skip** and drag across the pool to throw a stone. Hold **Skip** to select it and open its editor. Choosing **Apps → Tools → Skip** also selects Skip and opens its editor. Closing the editor leaves the tool active. The same gestures work for Orbit, Pour, Splash, Drop and Loupe. A tap on Loupe toggles magnification.
+Tap **Skip** and drag across the pool to throw a stone. Hold **Skip** to select it and open its editor. Choosing **Apps → Tools → Skip** also selects Skip and opens its editor. Closing the editor leaves the tool active. The same gestures work for Orbit, Pour, Splash, Drop and Loupe. A tap on Loupe toggles magnification. Over the scene, the mouse pointer shows the active tool: a hand for Orbit, and a small ring with the tool's icon for the others. The tool acts at the center of the ring.
 
 With a tool focused, press **↓** or **Shift+Enter** to open its editor. Windows stay open when you touch the water or switch tools. Drag a title bar to move a window, double-click to fold it or click **×** to close it.
 

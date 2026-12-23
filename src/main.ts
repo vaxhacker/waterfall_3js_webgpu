@@ -1,3 +1,5 @@
+import { toolPointer } from './ui/tool-pointer'
+import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
 import { applyPatch, isolatedAudioEdit } from './sim/recipe'
 import { performMacros, settleTourMacros } from './sim/macro-sessions'
@@ -41,6 +43,7 @@ import { LoadedScenes } from './ui/loaded-scenes'
 import { revealSetting } from './ui/reveal'
 import './ui/studio-launch'
 import './ui/settings-explorer'
+import { AchievementWatch } from './achievements/watch'
 import './ui/objects'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
@@ -67,6 +70,7 @@ import { present } from './ui/present'
 import './ui/tour-library'
 import { cueChooser, tourHold, tourLoop, type PlayTourAt, type TourEditor } from './ui/tours'
 import { LitElement, html, nothing } from 'lit'
+import { styleMap } from 'lit/directives/style-map.js'
 import { cache } from 'lit/directives/cache.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
@@ -95,6 +99,7 @@ import './ui/instrument-menu'
 import {appDirectory, type AppId} from './ui/app-directory'
 import type { SceneVisit } from './ui/encascada/scene-visit'
 import { instrumentEntry, instrumentFor, instruments, isInstrument, type InstrumentId } from './ui/instrument-catalog'
+import { replants } from './ui/growroom-settings'
 import { repeat } from 'lit/directives/repeat.js'
 import type { StudioWindow } from './ui/studio-window'
 import { PictureCache, ScenePictures, type PictureRequest } from './ui/scene-pictures'
@@ -165,6 +170,14 @@ export class CascadeLab extends LitElement {
  private readonly requestPicture = (event: Event) => {
    this.pictures.request((event as CustomEvent<PictureRequest>).detail)
  }
+  private readonly achievements = new AchievementWatch(this, () => this.lab.ready && !this.lab.sim.paused, () => {
+    const { lab } = this
+    if (!lab.ready || this.tour || this.track.active || this.presenting) return
+    return {
+      now: this.editable, loaded: this.loadedScene,
+      live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
+    }
+  })
   private get index() {
     return this.lab.index
   }
@@ -324,6 +337,7 @@ export class CascadeLab extends LitElement {
     this.probing = !this.probing
     if (this.probing) {
       this.stopLoupe()
+      this.lab.letGo()
       let focused = document.activeElement
       while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement
       this.probeReturn = focused instanceof HTMLElement && focused !== document.body ? focused : this.canvas
@@ -466,6 +480,7 @@ export class CascadeLab extends LitElement {
     // The first stop is already on screen. Resume it without reconstructing
     // the simulation, restarting held notes or losing an orbit adjustment.
     if (player.held) player.toggleHold()
+    this.achievements.progress.collect('tour', player.tour.name)
     this.lab.sim.paused = false
     if (player.tour.openMacros) {
       this.macrosOpen = true
@@ -483,6 +498,7 @@ export class CascadeLab extends LitElement {
     if (presenting) this.stopLoupe()
     this.presenting = presenting
     this.tour = new TourPlayer(tour, presenting)
+    this.achievements.progress.collect('tour', tour.name)
     if (tour.openMacros && !presenting) {
       this.macrosOpen = true
       this.foreground = 'macros'
@@ -510,6 +526,8 @@ export class CascadeLab extends LitElement {
     if (!player || !(offset === undefined ? player.seek(position) : player.playAt(position, offset))) return
     this.track.reset()
     this.upcoming = undefined
+    this.waitingForMorph = undefined
+    this.ahead = 0
     present(this.canvas)
     this.lab.index = sceneIndex(player.current.scene)
     this.inputScene = {}
@@ -528,13 +546,42 @@ export class CascadeLab extends LitElement {
     const player = this.tour
     if (!player) return
     const { position, tour } = player
-    if (direction === 1 && player.next && !player.departing && !this.lab.sim.paused) {
-      player.depart()
+    const back = direction === -1 && this.ahead > 0
+    if (!this.lab.sim.paused && (back || (direction === 1 && player.next))) {
+      if (back) this.skip(-1)
+      else if (player.departing || this.track.active) {
+        // A cold destination already owns the worker before its first
+        // frame. Keep that request and the displayed cue together.
+        if (player.later(2 + this.ahead)) this.skip(1)
+        this.track.hurry()
+      } else this.leaveFor(position + 1)
       this.requestUpdate()
       return
     }
-    const dest = position + direction
+    // While paused, a press cuts. Count the presses that were still waiting.
+    const dest = position + this.ahead + (back ? 0 : direction)
     this.jumpToCue(tour.loop ? (dest + tour.cues.length) % tour.cues.length : dest)
+  }
+  /** Presses of Next still to honor once the running transition lands, and
+   * whether the landscape they lead to has been requested. */
+  private ahead = 0
+  private requested = false
+  private skip(by: 1 | -1) {
+    this.ahead += by
+    this.requested = false
+  }
+  /** Travel from the scene on screen to a later cue, passing over any between. */
+  private leaveFor(position: number) {
+    const player = this.tour
+    if (!player) return
+    const { cues, loop } = player.tour
+    const target = loop ? position % cues.length : Math.min(position, cues.length - 1)
+    if (target === player.position && !player.departing) return
+    const before = (target + cues.length - 1) % cues.length
+    if (before !== player.position) player.seek(before)
+    player.depart()
+    // The world on screen keeps running while its successor is built.
+    this.waitingForMorph = landscapes.request(this.tourSound(cues[target]!))
   }
   private loopTour = () => {
     const player = this.tour
@@ -593,6 +640,7 @@ export class CascadeLab extends LitElement {
     const original = this.inputScene
     if (action === 'keep') {
       mix.stop()
+      if (mix.position > 0 && mix.position < 1) this.achievements.did('mix')
       this.mixCollapsed = true
       this.hint('Mix kept · Select A/B to adjust it')
     } else if (action === 'cancel' && originalScene) {
@@ -650,6 +698,18 @@ export class CascadeLab extends LitElement {
     if (this.mixSide !== mix.side || replace) this.requestUpdate()
     this.mixSide = mix.side
   }
+  /** Step through the scenes, from the one a morph is heading for. */
+  private stepScene(direction: -1 | 1) {
+    if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction)
+    const { length } = presets
+    const target = ((this.afterMorph ?? this.destination) + direction + length) % length
+    if (!this.track.active) return this.morphTo(target, this.manualOptions)
+    this.afterMorph = target
+    this.track.hurry()
+    landscapes.request(preset(target, this.lab.settings))
+    this.requestUpdate()
+  }
+  private afterMorph: number | undefined
   private manualOptions: SlideOptions | undefined
   private waitingForMorph: (() => boolean) | undefined
   private morphTo(index: number, options?: SlideOptions) {
@@ -685,6 +745,8 @@ export class CascadeLab extends LitElement {
     }
     this.manualOptions = undefined
     this.waitingForMorph = undefined
+    this.afterMorph = undefined
+    this.ahead = 0
     this.destination = null
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
@@ -736,8 +798,8 @@ export class CascadeLab extends LitElement {
       return
     }
     const manual = this.destination !== null
-    // Keep the outgoing world running while a cold manual destination loads.
-    if (manual && this.waitingForMorph?.()) return
+    // Keep the outgoing world running while a cold destination loads.
+    if (this.waitingForMorph?.()) return
     this.waitingForMorph = undefined
     const next = this.tour?.next
     const elapsed = Math.min(dt, 0.2)
@@ -773,6 +835,7 @@ export class CascadeLab extends LitElement {
       return
     }
     if (this.tour && !next) {
+      this.achievements.did('tour-end')
       this.resetTrack()
       this.requestUpdate()
       return
@@ -793,9 +856,8 @@ export class CascadeLab extends LitElement {
     }
     // An immediate exit has no dwell in which to build its destination.
     // Use the preceding transition, including the wrap of a looping tour.
-    if (this.tour && !this.track.active && next?.hold === 0) {
-      const { tour, position } = this.tour
-      const after = tour.cues[tour.loop ? (position + 2) % tour.cues.length : position + 2]
+    if (this.tour && !this.track.active && next?.hold === 0 && !this.ahead) {
+      const after = this.tour.later(2)
       if (after) landscapes.prefetch(this.tourSound(after))
     }
     const frame = this.track.advance(
@@ -815,6 +877,17 @@ export class CascadeLab extends LitElement {
     this.lab.audio.transition(this.lab.settings, frame)
     this.lab.settings = frame.settings
     this.lab.stage.transition(frame)
+    const passed = !frame.complete && this.ahead && this.tour?.later(1 + this.ahead)
+    if (passed) {
+      this.track.hurry()
+      // Build the scene the presses lead to while this one lands. A phone
+      // caches one landscape, so wait until this transition has used its own.
+      if (!this.requested && (isBlend(frame.mode) || frame.incoming)) {
+        this.requested = true
+        landscapes.request(this.tourSound(passed))
+      }
+    }
+    let onward: number | undefined
     if (frame.complete) {
       this.inputScene = {}
       this.destination = null
@@ -824,10 +897,14 @@ export class CascadeLab extends LitElement {
         // The first fraction of this hold can fall inside the callback
         // that completed the previous transition.
         this.advanceShot(this.tour.current, 0, this.tour.elapsedHold)
-      }
+        if (this.ahead) this.leaveFor(this.tour.position + this.ahead)
+        this.ahead = 0
+      } else onward = this.afterMorph
+      this.afterMorph = undefined
     }
     if (frame.swap) this.lab.invalidate()
     present(this.canvas, frame)
+    if (onward !== undefined && onward !== frame.index) this.morphTo(onward, this.manualOptions)
     this.requestUpdate()
     return frame
   }
@@ -904,6 +981,7 @@ export class CascadeLab extends LitElement {
     super()
     // A route editor in any window should name the connected input's lanes.
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
+    this.addEventListener('tour-saved', (e) => this.achievements.toured((e as CustomEvent<Tour>).detail))
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
       receive(this.lab.chain)
@@ -996,6 +1074,8 @@ export class CascadeLab extends LitElement {
         void launch?.reveal(!this.lab.pacer.software)
       }
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
+      this.achievements.follow(this.lab.live)
+      this.achievements.warm(this.lab.sim.hearth)
       this.requestUpdate()
     }
     this.lab.onLoading = (step, label) => {
@@ -1004,6 +1084,8 @@ export class CascadeLab extends LitElement {
         launch.label = label
       }
     }
+    this.lab.onPlay = (play, live, stone) => this.achievements.played(play, live, stone)
+    this.lab.onPicture = (live) => this.achievements.pictured(live)
     this.lab.needsLiveReadout = () => this.math
     this.lab.onNotice = (message) => this.hint(message)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
@@ -1153,7 +1235,12 @@ export class CascadeLab extends LitElement {
           this.menu(null)
           this.hiddenUI = false
           void this.showColor()
-        } else if (e.detail === 'mixer' || e.detail === 'input') void this.showStudio(e.detail)
+        } else if (e.detail === 'mixer' || e.detail === 'input') {
+          // An open window can still be behind the scene library or Help.
+          this.menu(null)
+          this.hiddenUI = false
+          void this.showStudio(e.detail)
+        }
         else if (isToolApp(e.detail)) this.editTool(e.detail)
         else void this.openInstrument(e.detail)
       }}></instrument-menu>`
@@ -1163,6 +1250,7 @@ export class CascadeLab extends LitElement {
     this.menu(null)
     this.hiddenUI = this.panelFront = false
     this.apps = new Set(this.apps).add(id)
+    this.achievements.progress.collect('app', id)
     this.foreground = id
     this.requestUpdate()
     await this.updateComplete
@@ -1186,6 +1274,8 @@ export class CascadeLab extends LitElement {
       const { focus, hint } = instrumentEntry(field, this.editable)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
       const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
+      // The window was closed, or its editor could not load and says so.
+      if (!view.isConnected || !studiosReady()) return
       if (!found) this.missed(field)
       else if (hint) this.hint(hint)
     }
@@ -1232,6 +1322,7 @@ export class CascadeLab extends LitElement {
     if (open) {
       this.panelFront = false
       this.foreground = id
+      this.achievements.progress.collect('app', id)
     }
     else if (this.foreground === id) this.foreground = this.remainingWindow()
     if (open) {
@@ -1394,6 +1485,7 @@ export class CascadeLab extends LitElement {
     const { key, bit } = event.detail
     const routes = { ...this.editable.routes }
     const mask = (routes[key] ?? 0) ^ bit
+    if (mask & bit) this.achievements.did('route')
     if (mask) routes[key] = mask
     else delete routes[key]
     this.setEdited(retune(this.editable, { ...this.editable, routes }, this.lab.sim.signalTime, this.lab.chain))
@@ -1434,6 +1526,7 @@ export class CascadeLab extends LitElement {
       }
     }
     const next = applyPatch(base, patch)
+    this.achievements.tuned(patch, base, this.track.active ? base : this.loadedScenes.known(this.sceneOwner), next)
     // A paused shot can be very expensive to render again at export size.
     // Retain the regular edit path during a tour, A/B, or an active morph.
     if (this.lab.sim.paused && !this.lab.crossfader && !this.track.active && !this.tour &&
@@ -1446,6 +1539,8 @@ export class CascadeLab extends LitElement {
     if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
       this.lab.camera.arrival = 0
     this.setEdited(retuneEdit(base, next, this.lab.sim.signalTime, this.lab.chain))
+    // The worker plants the new bank. The page stays awake and the picture holds until it is ready.
+    if (replants(patch) && !this.lab.crossfader) this.lab.prepareSwitch(this.editable)
     if (patch.path) {
       this.lab.camera.auto = false
       this.lab.camera.clock = 0
@@ -1464,6 +1559,7 @@ export class CascadeLab extends LitElement {
     this.lab.index = (index + presets.length) % presets.length
     this.lab.settings = preset(this.index, this.lab.settings)
     this.lab.clear()
+    this.achievements.visited(presets[this.index]?.name, this.lab.settings)
     this.menu(null)
     this.requestUpdate()
   }
@@ -1578,6 +1674,7 @@ export class CascadeLab extends LitElement {
       const audio = this.lab.audio
       if (audio.enabled && audio.state !== 'running' && audio.state !== 'starting') await audio.resume()
       else await audio.toggle()
+      if (audio.enabled) this.achievements.did('sound')
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
     } catch {
@@ -1731,23 +1828,23 @@ export class CascadeLab extends LitElement {
         if (!e.repeat) this.flip()
         break
       case 'x':
-        this.open('shuffle')
+        if (!e.repeat) this.open('shuffle')
         break
       case 'j':
-        this.open('json')
+        if (!e.repeat) this.open('json')
         break
       case ' ':
         if (target instanceof HTMLButtonElement && target.matches(':focus-visible')) return
         if (!e.repeat) this.pause()
         break
       case 'b':
-        this.bullet()
+        if (!e.repeat) this.bullet()
         break
       case 'r':
-        this.home(e.shiftKey)
+        if (!e.repeat) this.home(e.shiftKey)
         break
       case 'h':
-        this.hide()
+        if (!e.repeat) this.hide()
         break
       case 'n':
         if (!e.repeat && !this.presenting) this.togglePanel()
@@ -1768,7 +1865,7 @@ export class CascadeLab extends LitElement {
         if (!e.repeat && !this.presenting) this.toggleMacros()
         break
       case 'm':
-        this.showMath()
+        if (!e.repeat) this.showMath()
         break
       case 'c':
         if (!e.repeat && !e.shiftKey) void this.lab.snapshot()
@@ -1778,13 +1875,13 @@ export class CascadeLab extends LitElement {
         this.requestUpdate()
         break
       case '[':
-        this.load(this.index - 1)
+        if (!e.repeat) this.stepScene(-1)
         break
       case ']':
-        this.load(this.index + 1)
+        if (!e.repeat) this.stepScene(1)
         break
       case '?':
-        this.menu('help')
+        if (!e.repeat) this.menu('help')
         break
       default:
         return
@@ -1835,14 +1932,14 @@ export class CascadeLab extends LitElement {
                   <button
                     class="square"
                     aria-label="Next cue"
-                    title="Next cue (→) · Press again to skip the transition"
+                    title="Next cue (→) · Press again to move on sooner"
                     ?disabled=${!tour.next}
                     @click=${() => this.stepCue(1)}
                   >
                     ${icon('right', 17)}
                   </button>
                 `
-              : html`${action('left', 'Previous preset', () => this.load(this.index - 1), 17)}
+              : html`${action('left', 'Previous preset', () => this.stepScene(-1), 17)}
                   <button
                     class="scene"
                     aria-expanded=${this.popup === 'presets'}
@@ -1852,7 +1949,7 @@ export class CascadeLab extends LitElement {
                     ><small>${String(this.index + 1).padStart(2, '0')} / ${presets.length}</small
                     >${icon(this.popup === 'presets' ? 'up' : 'down', 15)}
                   </button>
-                  ${action('right', 'Next preset', () => this.load(this.index + 1), 17)}`
+                  ${action('right', 'Next preset', () => this.stepScene(1), 17)}`
           }
           ${
             !tour
@@ -2129,8 +2226,15 @@ export class CascadeLab extends LitElement {
           this.scoredMix = undefined
         }}
       ></score-panel>
-      <photo-studio></photo-studio>
-      <clip-recorder></clip-recorder>
+      <photo-studio @photo-developed=${(e: CustomEvent<number>) => {
+        this.achievements.did('photo')
+        this.achievements.pictured(this.lab.live)
+        this.achievements.progress.reach('photoWidth', e.detail)
+      }}></photo-studio>
+      <clip-recorder @clip-ready=${(e: CustomEvent<number>) => {
+        this.achievements.did('clip')
+        this.achievements.progress.reach('clipSeconds', e.detail)
+      }}></clip-recorder>
       <instant-replay
         ?concealed=${this.hiddenUI || this.presenting || !!this.popup}
         @armed-change=${() => this.requestUpdate()}
@@ -2148,7 +2252,8 @@ export class CascadeLab extends LitElement {
         aria-label=${this.probing
           ? 'Scene probe. Arrows aim by one pixel, Shift by ten. Enter samples. Shift Enter starts a ramp. Plus or minus adjusts area. Z changes source. Escape cancels.'
           : 'Interactive waterfall. Press question mark for controls.'}
-        class=${this.probing ? 'probing' : lab.tool === 'Orbit' ? 'orbit' : ''}
+        class=${this.probing ? 'probing' : ''}
+        style=${styleMap(this.probing ? {} : toolPointer(lab.tool, live.ball === 'Stick'))}
         @pointerdown=${(e: PointerEvent) => {
           // The gesture that dismisses Apps must not pour or throw an object.
           if (!lab.ready || this.renderRoot.querySelector('instrument-menu[expanded]')) return
@@ -2322,7 +2427,7 @@ export class CascadeLab extends LitElement {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'input'}
                     .subtitle=${lab.crossfader ? 'Editing ' + lab.crossfader.side + ' · Mix ' + Math.round(100 * lab.crossfader.position) + '% B'
                       : presets[this.index]?.name}
-                    @dismiss=${this.toggleInput}>
+                    @dismiss=${this.toggleInput} ?hidden=${cover}>
                     <side-chain .owner=${lab.crossfader?.active ?? this.inputScene}
                       .paused=${sim.paused} .playing=${lab.audio.enabled}
                       .settings=${lab.crossfader ? editFrame() : live}

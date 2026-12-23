@@ -8,12 +8,14 @@ import type { Settings } from '../sim/settings'
 import { findsAudioInput, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
+import { controlField } from './events'
 import { nodeIcon } from './explorer-icon'
-import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, trailTo, type ExplorerNode, type TagBranch } from './explorer-nodes'
+import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, type ExplorerNode, type TagBranch } from './explorer-nodes'
 import { readPlace, writePlace } from './explorer-place'
 import { emit, SettingsPanel, type Field } from './fields'
 import type { FloodMonitor } from './flood'
 import { icon } from './icons'
+import { KeepFocus } from './keep-focus'
 import { KeepScroll } from './keep-scroll'
 import { pathFor } from './paths'
 import { PinController } from './pins'
@@ -31,7 +33,7 @@ import { cleanTag, TagController, tagLength, type TagMap } from './setting-tags'
 import { byPlace } from './setting-tree'
 import type { SettingsFolders } from './settings-folders'
 import type { TagEditor } from './tag-editor'
-import { openBodies, type TreeView } from './tree-view'
+import { openBodies, type TreeAnchor, type TreeView } from './tree-view'
 import './column-splitter'
 import './crumb-trail'
 import './scene-recipe'
@@ -70,9 +72,7 @@ function settingAt(event: Event) {
     if (at === event.currentTarget) return
     if (!(at instanceof HTMLElement)) continue
     if (at.localName === 'label') named = true
-    const { param, field } = at as HTMLElement & { param?: string; field?: string }
-    const key = at.localName === 'flow-slider' ? param
-      : at.localName === 'flow-select' || at.localName === 'setting-row' ? field : at.dataset.setting
+    const key = controlField(at)
     if (key && known(key)) return { key, named }
   }
   return
@@ -161,6 +161,10 @@ export class SettingsExplorer extends SettingsPanel {
   private list: readonly Field[] | undefined
   /** Counts loaded scenes, so that each one starts with rows of its own. */
   private loads = 0
+  /** Where the tree was before a search took its rows. */
+  private place: { readonly anchor: TreeAnchor | undefined; readonly current: string } | undefined
+  private drawnShape: Shape | undefined
+  private waiting: ReturnType<typeof setTimeout> | undefined
   /** What the marks last showed. */
   private drawnTags?: TagMap
   private drawnChanges?: ReadonlyMap<Field, SettingChange>
@@ -171,6 +175,7 @@ export class SettingsExplorer extends SettingsPanel {
     super()
     new PinController(this)
     new KeepScroll(this)
+    new KeepFocus(this, () => this.holdFocus())
     const { open, at, tree, about } = readPlace()
     this.current = at || branches.scene
     this.open = new Set(open)
@@ -184,6 +189,7 @@ export class SettingsExplorer extends SettingsPanel {
     this.addEventListener('keydown', (event) => {
       if (event.key.startsWith('Arrow') && !event.altKey && !event.ctrlKey && !event.metaKey) event.stopPropagation()
     })
+    this.addEventListener('focusout', this.letGo)
   }
 
   override connectedCallback() {
@@ -194,6 +200,8 @@ export class SettingsExplorer extends SettingsPanel {
   }
   override disconnectedCallback() {
     clearTimeout(this.later)
+    clearTimeout(this.waiting)
+    this.waiting = undefined
     this.recipe = empty
     this.size.disconnect()
     super.disconnectedCallback()
@@ -231,7 +239,39 @@ export class SettingsExplorer extends SettingsPanel {
       this.loads++
       if (this.editing) this.holdFocus()
     }
+    this.keepTree()
     this.arrange(changed)
+  }
+  /** Rows held for a control go once it is let go. A pointer that is still
+   * down would miss what it presses if the rows moved now. */
+  private readonly letGo = () => {
+    if (this.waiting || (this.held.changed.length === this.changes.size && this.held.scene.length === this.recipe.length)) return
+    const release = () => {
+      this.waiting = this.matches(':active') ? setTimeout(release, 50) : undefined
+      if (!this.waiting) this.requestUpdate()
+    }
+    this.waiting = setTimeout(release)
+  }
+  /** Searching and another number of columns both replace the rows of the
+   * tree. Come back to the same ones, or to a row chosen in the meantime. */
+  private keepTree() {
+    const { shape, searching, tree, current } = this
+    const area = tree?.closest('.scroll')
+    const reshaped = this.drawnShape && this.drawnShape !== shape
+    this.drawnShape = shape
+    const now = () => ({ anchor: tree && area ? tree.anchor(area) : undefined, current })
+    if (searching) {
+      this.place ??= now()
+      return
+    }
+    const place = this.place ?? (reshaped ? now() : undefined)
+    this.place = undefined
+    if (place) void this.updateComplete.then(async () => {
+      const next = this.tree
+      const scrolled = next?.closest('.scroll')
+      if (this.current !== place.current) await next?.showNode(this.current)
+      else if (scrolled && place.anchor) await next?.restore(scrolled, place.anchor)
+    })
   }
   /** Work out the branches, where we are in them, and what to list. */
   private arrange(changed: PropertyValues<this>) {
@@ -250,7 +290,8 @@ export class SettingsExplorer extends SettingsPanel {
       changed: this.kept(held.changed, [...this.changes.keys()]),
     }
     const tags = this.ownTags()
-    this.all = this.model.nodes({ base, ...this.held, favorites: this.favorites, tags, whole: this.shape === 'one' })
+    this.all = this.model.nodes({ base, ...this.held, restored: new Set(this.held.changed.filter((key) => !this.changes.has(key))),
+      favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
     this.nodes = matches ? pruned(this.all, new Set(matches), base) : this.all
     const trail = trailTo(this.all, this.current)
@@ -430,7 +471,9 @@ export class SettingsExplorer extends SettingsPanel {
       await this.showControl(node.field)
     } else this.toTop()
   }
-  private readonly visit = async ({ detail: id }: CustomEvent<string>) => {
+  private readonly visit = async ({ detail: id, target }: CustomEvent<string>) => {
+    // A heading goes away with its folder. The path stays.
+    if ((target as Element).localName !== 'crumb-trail') this.holdFocus()
     if (id) this.go(id)
     else this.scoped = false
     await this.updateComplete
@@ -445,7 +488,11 @@ export class SettingsExplorer extends SettingsPanel {
     const place = this.trail.at(-1)
     const here = place && trailTo(this.nodes, place.id).at(-1)
     if (open && here) this.open = new Set([...this.open, ...trailTo(this.all, here.id).map(({ id }) => id), ...foldersIn(here)])
-    else if (!open) this.open = new Set()
+    else if (!open) {
+      // The button has nothing left to close.
+      this.tree?.focus({ preventScroll: true })
+      this.open = new Set()
+    }
     this.remember()
   }
   private resetOne({ detail }: CustomEvent<Field>) {
@@ -454,7 +501,14 @@ export class SettingsExplorer extends SettingsPanel {
     if (this.current.startsWith(branches.changed) && !this.searching) this.holdFocus()
     this.tune(resetSetting(this.origin, this.base, detail))
   }
+  /** An unpinned setting leaves Favorites, and its row goes. */
+  private readonly unpinned = () => {
+    if (this.current.startsWith(branches.favorites) && !this.searching) this.holdFocus()
+  }
   private pick(tag: string) {
+    // The tags in the Tags branch make room for what they find.
+    if (!this.filtering) this.focusTags()
+    this.filtering = true
     const picked = new Set(this.picked)
     const name = tag.toLowerCase()
     if (!picked.delete(name)) picked.add(name)
@@ -513,12 +567,17 @@ export class SettingsExplorer extends SettingsPanel {
     return html`<tag-shelf .tags=${this.ownTags().map(({ name, keys }) => ({ name, count: keys.length }))}
       .picked=${this.picked} .noun=${noun} .limit=${tagLength}
       hint="Use the tag button beside any setting to add your own tags."
-      @pick-tag=${(e: CustomEvent<string>) => this.pick(e.detail)}
+      @pick-tag=${(e: CustomEvent<string>) => { e.stopPropagation(); this.pick(e.detail) }}
       @clear-tags=${() => { this.focusTags(); this.picked = new Set() }}
       @rename-tag=${({ detail: { from, to } }: CustomEvent<{ from: string; to: string }>) => {
         const name = cleanTag(to)
         if (!name) return
         tags.rename(from, name)
+        const [was, now] = [tagId(from), tagId(name)]
+        const moved = (id: string) => id === was || id.startsWith(`${was}#`) ? now + id.slice(was.length) : id
+        this.current = moved(this.current)
+        this.open = new Set([...this.open].map(moved))
+        this.remember()
         this.picked = new Set([...this.picked].map((tag) => (tag === from.toLowerCase() ? name.toLowerCase() : tag)))
       }}
       @delete-tag=${(e: CustomEvent<string>) => {
@@ -652,11 +711,13 @@ export class SettingsExplorer extends SettingsPanel {
       </div>
       ${this.filtering ? this.shelf() : nothing}
       <div class="panes" data-shape=${this.shape} style=${this.grid}
+        data-described=${this.shape === 'three' ? '' : this.detailed ?? nothing}
         @open-section=${(e: CustomEvent<Field>) => { e.stopPropagation(); void this.reveal(e.detail) }}
         @reset-setting=${this.resetOne}
+        @pin-setting=${this.unpinned}
         @edit-tags=${this.editTags}
         @choose-setting=${(e: CustomEvent<Field>) => void this.choose(e.detail)}
-        @pick-tag=${(e: CustomEvent<string>) => { this.holdFocus(); this.filtering = true; this.pick(e.detail) }}>
+        @pick-tag=${(e: CustomEvent<string>) => { this.focusTags(); this.pick(e.detail) }}>
         ${this.width ? this.panes() : nothing}</div>
       ${tagging ? keyed(tagging, html`<tag-editor .subject=${this.opener?.label || settingLabel(tagging)} .tags=${tags.of(tagging)} .limit=${tagLength}
         .known=${tags.all().map(({ name }) => name)}

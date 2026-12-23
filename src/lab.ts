@@ -21,7 +21,8 @@ import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
 import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
-import { STEP } from './sim/dynamics'
+import { STEP, type Body } from './sim/dynamics'
+import type { Play } from './achievements/watch'
 import { pickHearth } from './sim/steam'
 import { SlideTrack, type SlideOptions } from './sim/slides'
 import { present } from './ui/present'
@@ -202,6 +203,10 @@ export class Lab {
   needsLiveReadout = () => false
   onNotice = (_message: string) => {}
   onCopyBlocked = (_file: File) => {}
+  /** A pointer has splashed, poured, thrown or dropped something. */
+  onPlay = (_play: Play, _live: Settings, _stone?: Body) => {}
+  /** Someone saved or copied the frame, with the settings in it. */
+  onPicture: (live: Settings) => void = () => {}
   private exporting = false
   private photoOpen = false
   private exposure: AbortController | undefined
@@ -852,6 +857,7 @@ export class Lab {
       if (!this.disposed) this.onCopyBlocked(file)
     })
     this.exporting = false
+    if (request.delivered) this.onPicture(this.live)
     if (!this.disposed) this.onNotice(message)
     return message
   }
@@ -1196,7 +1202,10 @@ export class Lab {
     if (action === 'Orbit' || action === 'pan') {
       this.camera.auto = false
     }
-    if (action === 'Pour') this.sim.beginPour(point, this.live)
+    if (action === 'Pour') {
+      this.sim.beginPour(point, this.live)
+      this.onPlay('pour', this.live)
+    }
     if (action === 'Stick' && this.sim.hearth.state !== 'Ready') this.sim.hearth.lift()
     this.invalidate()
     this.onStats()
@@ -1223,6 +1232,13 @@ export class Lab {
     }
     this.invalidate()
   }
+  /** Drop every gesture in progress. The Probe takes over the canvas, so
+   * the release of a finger that is already down never reaches `up`. */
+  letGo() {
+    this.pointers.clear()
+    this.sim.pourAt = null
+    delete this.drag
+  }
   up = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId)
     if (
@@ -1248,9 +1264,12 @@ export class Lab {
     const clicked = Math.hypot(e.clientX - x, e.clientY - y) < 7
     const target = this.position(e).point
     const dir = target.clone().sub(point).normalize()
-    if (action === 'Drop') this.sim.float(point, this.live, clicked ? new Vector3() : dir)
+    if (action === 'Drop') {
+      this.sim.float(point, this.live, clicked ? new Vector3() : dir)
+      this.onPlay('drop', this.live)
+    }
     if (action === 'Stick') this.sim.hearth.release(this.live, target)
-    if (action === 'Splash')
+    if (action === 'Splash') {
       this.sim.splash(
         point,
         this.live,
@@ -1259,7 +1278,10 @@ export class Lab {
         !clicked && target.y > 0 && target.y > this.sim.poolLevel(this.live, target.x, target.z) + 0.01
           ? target : undefined,
       )
+      this.onPlay('splash', this.live)
+    }
     if (action === 'Skip') {
+      const next = this.sim.bodies.length
       if(clicked && lens) this.sim.skipToLens(this.camera.camera.position,point,this.live)
       else if (clicked && point.y > 5) {
         // Aim a tap down the current. Dragging still sets a custom heading.
@@ -1269,6 +1291,10 @@ export class Lab {
         start.y = this.sim.poolLevel(this.live, start.x, start.z)
         this.sim.skip(start, point.sub(start), this.live)
       } else this.sim.skip(point, dir, this.live)
+      // A full pool or a rejected lens shot cannot claim the previous
+      // stone, which could even belong to an automatic throw.
+      const body = this.sim.bodies[next]
+      if (body?.kind === 'stone') this.onPlay('skip', this.live, body)
     }
     this.invalidate()
     this.onStats()

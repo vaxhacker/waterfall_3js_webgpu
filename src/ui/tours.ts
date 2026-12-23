@@ -14,6 +14,7 @@ import './shot-controls'
 import type { ShotMove } from '../sim/shot'
 import type { TourPosition } from '../sim/tour-scrub'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
+import { skipUnused } from '../sim/config'
 import { emit } from './fields'
 import { icon } from './icons'
 import { presets, type Settings } from '../sim/settings'
@@ -260,7 +261,7 @@ export class TourEditor extends LitElement {
   }
   private write(tour: Tour) {
     this.draft = tour
-    if (this.json !== null && !this.pendingImport) this.json = JSON.stringify(tour, null, 2)
+    if (this.json !== null && !this.pendingImport) this.json = JSON.stringify(tour, skipUnused, 2)
     this.message = this.pendingImport ? 'Import tour to use the edited JSON.' : ''
   }
   private updateDraft(patch: Partial<Tour>) {
@@ -378,6 +379,7 @@ export class TourEditor extends LitElement {
       }
       localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), tour))
       this.saved = this.draft
+      emit(this, 'tour-saved', tour)
       this.message = `Saved “${tour.name}” in this browser.`
     } catch (error) {
       this.message = error instanceof Error ? error.message : String(error)
@@ -598,7 +600,7 @@ export class TourEditor extends LitElement {
           <button aria-expanded=${this.json !== null}
             @click=${() => {
               this.pendingImport = false
-              this.json = this.json === null ? JSON.stringify(draft,null,2) : null
+              this.json = this.json === null ? JSON.stringify(draft,skipUnused,2) : null
             }}>JSON</button>
           <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
           <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>

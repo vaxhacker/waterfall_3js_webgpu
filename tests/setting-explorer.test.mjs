@@ -24,6 +24,7 @@ const { outputFiles } = await build({
       export { folderTrail, placeOf, SettingTree } from './src/ui/setting-tree'
       export { cleanTag, SettingTags, tagLength } from './src/ui/setting-tags'
       export { LoadedScenes } from './src/ui/loaded-scenes'
+      export { KeepFocus } from './src/ui/keep-focus'
       export { openBodies, treeTrail } from './src/ui/tree-view'
       export { ExplorerTree, fieldsIn, foldersIn, pruned, tagId, trailTo } from './src/ui/explorer-nodes'
       export { settingLabel } from './src/ui/catalog'
@@ -181,6 +182,8 @@ test('one tree holds the branches and every folder, down to each setting', () =>
   }))
   assert.deepEqual(nodes.map((node) => node.label), ['This scene', 'Changed', 'Favorites', 'Tags', ...simulation, 'Color', 'Mixer', 'Input', 'Macros', 'Apps', 'A/B'])
   assert.deepEqual(nodes.slice(0, 4).map((node) => node.count), [2, 1, 2, 2])
+  const held = new m.ExplorerTree().nodes(explore(base, { changed: ['whirlSpeed', 'flow'], restored: new Set(['whirlSpeed']) }))[1]
+  assert.deepEqual([held.count, m.fieldsIn(held).length], [1, 2], 'a row that waits to go is not counted')
   const all = every(nodes)
   assert.equal(new Set(all.map((node) => node.id)).size, all.length, 'two rows share an id')
   assert.equal(all.filter((node) => node.field === 'whirlSpeed').length, 5, 'one row in each branch and one in its folder')
@@ -403,6 +406,14 @@ test('a scene is remembered as it loaded, by side, and HDR the display refused i
   assert.equal(loaded.of(later, first).flow, preset(5).flow)
 })
 
+test('asking for a known scene lets a load of several steps finish', () => {
+  const loaded = new m.LoadedScenes(() => true)
+  const owner = {}
+  assert.equal(loaded.known(owner), undefined)
+  assert.equal(loaded.of(owner, { ...preset(5), elevation: 57 }).elevation, 57)
+  assert.equal(loaded.known(owner).elevation, 57)
+})
+
 test('recovering a snapshot only falls back to the preset for a missing owner', () => {
   const loaded = new m.LoadedScenes(() => true)
   const [original, restored, withoutOriginal] = [{}, {}, {}]
@@ -415,4 +426,33 @@ test('recovering a snapshot only falls back to the preset for a missing owner', 
   assert.deepEqual(m.sceneChanges(loaded.of(restored, edit), edit), ['flow'])
   loaded.carry(restored, withoutOriginal)
   assert.equal(loaded.of(withoutOriginal, edit).flow, preset(0).flow, 'older snapshots can fall back to deck A')
+})
+
+test('reopening Explorer within a frame leaves a single focus check and closing cancels it', (t) => {
+  const frames = new Map()
+  let id = 0
+  const stubs = {
+    Element: EventTarget,
+    requestAnimationFrame: (fn) => { frames.set(++id, fn); return id },
+    cancelAnimationFrame: (key) => frames.delete(key),
+  }
+  for (const [name, value] of Object.entries(stubs)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, name)
+    t.after(() => {
+      if (original) Object.defineProperty(globalThis, name, original)
+      else delete globalThis[name]
+    })
+    globalThis[name] = value
+  }
+  const host = Object.assign(new EventTarget(), { addController() {} })
+  const focus = new m.KeepFocus(host, () => assert.fail('closed window tried to take focus'))
+  for (let i = 0; i < 2; ++i) {
+    focus.hostConnected()
+    host.dispatchEvent(new Event('focusin'))
+    focus.hostUpdated()
+    focus.hostUpdated()
+    assert.equal(frames.size, 1)
+    focus.hostDisconnected()
+    assert.equal(frames.size, 0)
+  }
 })
