@@ -186,7 +186,7 @@ drag-handle::part(grip) { opacity: 0; }
   transform: translateY(-50%);
 }
 .strip strong { flex: 1; min-width: 0; font: 800 12.5px/1 var(--desk-font); letter-spacing: -.15px; }
-.strip parameter-routes { --aqua: #6fd3f5; flex: none; }
+.strip parameter-routes { --aqua: #1f7fc4; flex: none; }
 .strip parameter-routes::part(socket) {
   flex: none;
   width: 27px;
@@ -199,12 +199,12 @@ drag-handle::part(grip) { opacity: 0; }
   border: 1.4px solid var(--navy);
   border-radius: 4px;
 }
-.strip parameter-routes::part(connected) { background: var(--signal); }
+.strip parameter-routes::part(connected) { color: #0b1514; background: var(--signal); }
 .strip .pin { color: var(--navy); margin: 0; }
 .strip .pin[aria-pressed='true'] { color: var(--red); }
 
 article[data-phone] {
-  height: clamp(540px, 100dvh - var(--ice-top, 0px) - 62px, 700px);
+  height: clamp(560px, 100dvh - var(--ice-top, 0px) - 62px, 700px);
   --value-size: 12px;
   --value-pad: 1px 2px;
   --wide: 42px;

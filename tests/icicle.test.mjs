@@ -14,7 +14,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, format: 'esm', platform: 'node', loader: { '.css': 'text', '.webp': 'dataurl' },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
-const sizes = [[640, 756], [640, 606], [632, 700], [600, 640], [500, 700], [390, 700], [360, 540]]
+const sizes = [[640, 756], [640, 606], [632, 700], [600, 640], [500, 700], [390, 700], [360, 560]]
 const ice = patch => ({ ...m.defaults, freeze: 40, ...patch })
 
 test('a grip travels in proportion to its setting and stays behind the glass', () => {

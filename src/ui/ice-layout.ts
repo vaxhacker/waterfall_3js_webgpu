@@ -19,7 +19,7 @@ function falls(width: number, height: number, phone: boolean) {
     /** The tip travels from the lip down to the cubes. */
     stem: { x: width * .326, from: roof, to: sea + 4 },
     /** Half the distance between the two radius grips. */
-    belly: { x: width * .706, y: roof + span * .42, from: 16 * (.5 + scale * .5), to: 66 * (.4 + scale * .6) },
+    belly: { x: width * .706, y: roof + span * (phone ? .52 : .42), from: 16 * (.5 + scale * .5), to: 66 * (.4 + scale * .6) },
   }
 }
 export type Falls = ReturnType<typeof falls>
@@ -28,16 +28,16 @@ export type Falls = ReturnType<typeof falls>
  * of it read the same numbers, so a painted grip is under its slider. A low
  * window takes height from the sign first and then from the door. */
 export function chest(width: number, height: number) {
-  const phone = width < 632, tall = phone ? clamp((height - 560) / 96) : clamp((height - 560) / 196), m = phone ? 8 : 14
-  const sign = Math.round(phone ? mix(98, 146, tall) : mix(118, 204, tall))
-  const top = sign + (phone ? 35 : 49), bottom = height - (phone ? 278 : 266), frame = phone ? 11 : 15
+  const phone = width < 632, tall = phone ? clamp((height - 580) / 96) : clamp((height - 560) / 196), m = phone ? 8 : 14
+  const sign = Math.round(phone ? mix(96, 146, tall) : mix(118, 204, tall))
+  const top = sign + (phone ? 35 : 49), bottom = height - (phone ? 300 : 266), frame = phone ? 11 : 15
   const door = { x: m, y: top, width: width - m * 2 - (phone ? 14 : 24), height: bottom - top }
   const glass = { x: door.x + frame, y: door.y + frame, width: door.width - frame * 2, height: door.height - frame * 2 }
   const panel = { y: bottom + (phone ? 6 : 9), height: height - bottom - (phone ? 12 : 17) }, y = panel.y
   const knob = (i: number): Part => {
     const column = i % 4, row = i >> 2, r = phone ? 14 : 19
     const x = phone ? m + 4 + (width - m * 2 - 8) * (column + .5) / 4 : m + 312 + (width - m * 2 - 316) * (column + .5) / 4
-    const at = y + (phone ? 119 + row * 73 : 62 + row * 102)
+    const at = y + (phone ? 126 + row * 81 : 62 + row * 102)
     return { kind: 'knob', x, y: at, r, name: { x, y: at - r - 11 }, value: { x, y: at + r + (phone ? 14 : 15) } }
   }
   const lever = (i: number): Part => {
@@ -45,10 +45,10 @@ export function chest(width: number, height: number) {
       const x = m + 186 + i * 80
       return { kind: 'lever', x, y: y + 110, from: y + 162, to: y + 59, name: { x, y: y + 41 }, value: { x, y: y + 187 } }
     }
-    const at = y + 31 + i * 41
+    const at = y + 30 + i * 40
     return { kind: 'slide', x: 0, y: at, from: m + 126, to: width - m - 88, name: { x: m + 118, y: at - 11 }, value: { x: width - m - 42, y: at } }
   }
-  const dial = phone ? { x: m + 60, y: y + 50, r: 33 } : { x: m + 73, y: y + 118, r: 65 }
+  const dial = phone ? { x: m + 60, y: y + 53, r: 31 } : { x: m + 73, y: y + 118, r: 65 }
   const parts = {
     airTemp: { kind: 'thermometer', ...dial, name: { x: dial.x, y: dial.y - dial.r - (phone ? 3 : 15) }, value: { x: dial.x, y: dial.y + dial.r * .64 } },
     iceHours: lever(0),
@@ -58,8 +58,8 @@ export function chest(width: number, height: number) {
   return {
     width, height, phone, margin: m, sign, door, frame, glass, panel, parts,
     falls: falls(glass.width, glass.height, phone),
-    letters: { x: phone ? 26 : 48, y: Math.round(phone ? 21 : mix(26, 30, tall)), width: width - (phone ? 60 : 110), height: Math.round(phone ? mix(36, 64, tall) : mix(46, 98, tall)) },
-    slogan: { x: width / 2, y: sign - 24, size: phone ? 16 : Math.round(mix(19, 24, tall)) },
+    letters: { x: phone ? 26 : 48, y: Math.round(phone ? 21 : mix(26, 30, tall)), width: width - (phone ? 60 : 110), height: Math.round(phone ? mix(33, 64, tall) : mix(46, 98, tall)) },
+    slogan: { x: width / 2, y: sign - (phone ? 21 : 24), size: phone ? 16 : Math.round(mix(19, 24, tall)) },
     rail: { from: phone ? 122 : 206, to: width - (phone ? 86 : 122), y: sign + (phone ? 16 : 22) },
     badge: { x: width - (phone ? 40 : 60), y: sign + (phone ? 10 : 14), r: phone ? 35 : 52 },
     /** The routes and the pin of the control last touched. */
