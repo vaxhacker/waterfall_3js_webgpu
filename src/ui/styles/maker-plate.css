@@ -1,0 +1,46 @@
+/* Queries use em, so the seal takes over at the right width whatever
+   size an instrument chooses for the letters. */
+:host {
+  --screw: var(--maker-screws, #69462c);
+  container-type: inline-size;
+  display: block;
+  min-width: 0;
+  font: italic 700 var(--maker-size, 14px)/1 var(--maker-font, Georgia, 'Times New Roman', 'Liberation Serif', serif);
+  text-align: center;
+  pointer-events: none;
+  user-select: none;
+}
+:host([hidden]) { display: none; }
+.plate {
+  display: inline-flex;
+  align-items: center;
+  gap: .4em;
+  vertical-align: top;
+  height: 1.9em;
+  box-sizing: border-box;
+  padding: 0 1.2em;
+  border: 1px solid var(--maker-edge, #88623f);
+  border-radius: 2px;
+  background:
+    radial-gradient(circle, var(--screw) 1px, transparent 1.7px) left .3em center / .5em .5em no-repeat,
+    radial-gradient(circle, var(--screw) 1px, transparent 1.7px) right .3em center / .5em .5em no-repeat,
+    var(--maker-metal, linear-gradient(115deg, #b68153, #efd493 24%, #bb8e5f 55%, #dec387 82%, #b18355));
+  box-shadow: var(--maker-lift, 0 0 0 1px #100d09, inset 0 1px #fff0bb, inset 0 -1px #61472f, 0 2px 2px #0007);
+  color: var(--maker-ink, #2b1b10);
+  text-shadow: 0 1px var(--maker-shine, #fff1b477);
+  white-space: nowrap;
+}
+company-seal {
+  flex: none;
+  width: 2.15em;
+  margin: 0;
+  filter: var(--maker-seal, none);
+}
+@container (width < 14.5em) {
+  .plate { padding: 0; border: none; background: none; box-shadow: none; }
+  .plate span { display: none; }
+  company-seal { width: 2.5em; }
+}
+@media (forced-colors: active) {
+  .plate { border-color: CanvasText; background: Canvas; box-shadow: none; color: CanvasText; text-shadow: none; }
+}

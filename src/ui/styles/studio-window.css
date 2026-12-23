@@ -187,6 +187,14 @@ small {
 :host(#designer) {
   --window-width: 990px;
 }
+:host(#dryft) {
+  --window-width: 1102px;
+}
+:host(#dryft) #content { padding: 0; overflow-x: hidden; --dryft-room: calc(var(--window-height) - 46px); }
+/* The picture and the console stand on top of each other here. */
+@media (width <= 810px) {
+  :host(#dryft) { top: 8px; --window-height: calc(100dvh - 16px); }
+}
 /* Keep the centre of the falls visible while the operator moves the gate. */
 :host(#headworks) {
   --window-width: min(46vw, 700px);
