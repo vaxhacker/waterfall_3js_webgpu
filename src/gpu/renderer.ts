@@ -13,6 +13,7 @@ import { orreryAt, orreryUniforms } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
+import { poolViewCode } from './pool-view'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -802,7 +803,7 @@ export class Renderer {
   /** The uniforms and wave grid still hold the frame that was just drawn. */
   paintPool(screen: PoolMonitor, force = false) {
     if (this.grid && this.capturedSky.revision)
-      screen.paint(this.device, { frame: this.uniforms[0]!, water: this.grid.current }, force)
+      screen.paint(this.device, { frame: this.uniforms[0]!, water: this.grid.current, code: poolViewCode }, force)
   }
   get beamClock(): Readonly<Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>> {
     return this.optics

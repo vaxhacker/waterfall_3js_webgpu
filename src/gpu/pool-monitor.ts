@@ -1,6 +1,3 @@
-import common from './common.wgsl'
-import waterline from './waterline.wgsl'
-import poolView from './pool-view.wgsl'
 import { ShaderSource } from './shader-source'
 import { reflectionMargin, type PuddleArt, type PuddleLayout } from '../ui/puddle'
 
@@ -47,14 +44,15 @@ export interface PoolScene {
 export interface PoolSource {
   frame: GPUBuffer
   water: GPUBuffer
+  code: readonly string[]
 }
 export type PoolFeed = (monitor: PoolMonitor) => () => void
 
-function connect(device: GPUDevice, canvas: HTMLCanvasElement, art: PuddleArt) {
+function connect(device: GPUDevice, canvas: HTMLCanvasElement, art: PuddleArt, code: readonly string[]) {
   const context = canvas.getContext('webgpu')
   if (!context) throw Error('The pool view needs a WebGPU canvas')
   const format = navigator.gpu.getPreferredCanvasFormat()
-  const module = new ShaderSource(device, 'Pool view', common, waterline, poolView)
+  const module = new ShaderSource(device, 'Pool view', ...code)
     .module('poolViewVertex', 'poolViewFragment')
   const pipeline = device.createRenderPipeline({
     label: 'Pool view', layout: 'auto',
@@ -93,7 +91,7 @@ export class PoolMonitor {
   constructor(private readonly canvas: HTMLCanvasElement, private readonly update: (drawn: boolean) => void) {}
 
   /** Called by the renderer with the scene's pool. */
-  paint(device: GPUDevice, { frame, water }: PoolSource, force: boolean) {
+  paint(device: GPUDevice, { frame, water, code }: PoolSource, force: boolean) {
     const { art, layout } = this
     if (this.failed || !art || !layout || !this.canvas.width || !this.canvas.height) return
     this.deferred = !force && performance.now() - this.last < 30
@@ -101,7 +99,7 @@ export class PoolMonitor {
     try {
       if (this.connection?.device !== device || this.connection.art !== art) {
         this.close()
-        this.connection = connect(device, this.canvas, art)
+        this.connection = connect(device, this.canvas, art, code)
       }
       const { context, pipeline, params, shore, lights, sampler, groups } = this.connection
       const { left, top, width, height } = this.area
