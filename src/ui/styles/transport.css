@@ -32,7 +32,7 @@
   -webkit-touch-callout: none;
 }
 .tool[data-holding]::after,
-.history [data-holding]::after,
+:is(.undo, .redo)[data-holding]::after,
 .volume[data-holding]::after {
   content: '';
   position: absolute;
@@ -48,7 +48,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .tool[data-holding]::after,
-  .history [data-holding]::after,
+  :is(.undo, .redo)[data-holding]::after,
   .volume[data-holding]::after { animation: none; }
 }
 .dock .line {
@@ -60,13 +60,13 @@
   align-items: center;
   margin-inline-end: 6px;
 }
-.history .square {
+.square:is(.undo, .redo) {
   position: relative;
   touch-action: manipulation;
   user-select: none;
   -webkit-touch-callout: none;
 }
-.history [aria-disabled='true'] {
+.square:is(.undo, .redo)[aria-disabled='true'] {
   opacity: 0.38;
   cursor: default;
 }

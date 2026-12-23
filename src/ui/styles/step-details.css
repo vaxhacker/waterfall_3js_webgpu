@@ -65,7 +65,7 @@ ul {
 }
 li {
   display: flex;
-  justify-content: space-between;
+  align-items: flex-start;
   gap: 10px;
   padding: 6px 0;
   border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
@@ -74,10 +74,18 @@ li span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-li span:last-child {
-  max-width: 60%;
+li span + span {
+  max-width: 55%;
+  margin-inline-start: auto;
   text-align: end;
   font-variant-numeric: tabular-nums;
+}
+setting-jump {
+  flex: none;
+  margin: -4px -4px 0 0;
+}
+setting-jump + setting-jump {
+  margin-inline-start: -8px;
 }
 li small {
   display: block;

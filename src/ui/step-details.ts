@@ -4,6 +4,7 @@ import { settingLabel } from './catalog'
 import { emit } from './events'
 import { foundation } from './foundation'
 import { GrowingList } from './growing-list'
+import './setting-jump'
 import { pathFor } from './paths'
 import { clockTime } from './step-list'
 import { amount, describeInput, sceneName, stepWords } from './step-words'
@@ -14,6 +15,7 @@ import styles from './styles/step-details.css'
  *
  * @fires history-go the step to stand on
  * @fires history-morph the step to blend into
+ * @fires the open events of setting-jump
  */
 export class StepDetails extends LitElement {
   static override properties: PropertyDeclarations = {
@@ -55,7 +57,8 @@ export class StepDetails extends LitElement {
       ${step && !opens(step) ? html`<h4>${amount(changes.length + (words?.structure.length ?? 0), 'change')}</h4>
         <ul>${this.growing.visible(changes).map(([key, { was, now, rewired }]) => html`<li>
           <span>${settingLabel(key)}<small>${pathFor(key)}</small></span>
-          <span>${was === now ? 'Automation' : html`<s>${was}</s> → <b>${now}</b>${rewired ? ' and automation' : nothing}`}</span></li>`)}
+          <span>${was === now ? 'Automation' : html`<s>${was}</s> → <b>${now}</b>${rewired ? ' and automation' : nothing}`}</span>
+          <setting-jump look="compact" .field=${key}></setting-jump><setting-jump look="compact" explorer .field=${key}></setting-jump></li>`)}
           ${words?.structure.map((name) => html`<li><span>${name.charAt(0).toUpperCase() + name.slice(1)}</span><span>Changed</span></li>`)}
         </ul>${this.growing.tail()}` : nothing}`
   }

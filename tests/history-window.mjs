@@ -55,10 +55,14 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.equal(await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 })), dragged)
   await pour.getByRole('button', { name: /^Close/ }).click()
   await pour.waitFor({ state: 'detached' })
-  await app.getByRole('button', { name: 'Undo', exact: true }).click()
+  await app.locator('.dock').getByRole('button', { name: 'Undo', exact: true }).click()
   assert.equal(await app.evaluate((el) => JSON.stringify({ ...el.lab.settings, lfoClock: 0 })), base)
   await page.keyboard.press('Control+y')
   assert.equal((await now()).at, step.at)
+  // The toolbar has the same button.
+  await app.locator('.utilities').getByRole('button', { name: 'Undo', exact: true }).click()
+  assert.equal((await now()).at, start.at)
+  await page.keyboard.press('Control+y')
 
   // Undo then another edit starts a version. The first one is kept.
   await page.keyboard.press('Control+z')
@@ -134,7 +138,7 @@ export async function checkHistory(page, picture = async () => {}) {
   assert.equal(await app.evaluate((el) => el.tour), null)
 
   // The window: every step is there, and a click goes to it.
-  const undo = app.getByRole('button', { name: 'Undo', exact: true })
+  const undo = app.locator('.dock').getByRole('button', { name: 'Undo', exact: true })
   await undo.focus()
   await page.keyboard.press('ArrowDown')
   const w = page.locator('studio-window#history')
@@ -202,6 +206,30 @@ export async function checkHistory(page, picture = async () => {}) {
   await page.mouse.up()
   assert.equal(await line(0).getAttribute('aria-selected'), 'true')
   assert.equal((await now()).at, branch.at)
+
+  // A changed setting can be opened where it lives, or in Explorer.
+  const settingOf = () => page.evaluate(() => {
+    for (let node = document.activeElement, found; ; node = node.shadowRoot.activeElement) {
+      found = node?.param ?? node?.field ?? node?.dataset?.setting ?? found
+      if (!node?.shadowRoot?.activeElement) return found
+      if (found) return found
+    }
+  })
+  const [moved] = await app.evaluate((el, id) => Object.keys(el.edits.history.step(id).after), drag)
+  const steps = w.locator('step-details')
+  for (const [name, id] of [[/ in Pour$/, 'pour'], [/ in Explorer$/, 'explorer']]) {
+    await line(drag).click()
+    await steps.getByRole('button', { name }).click()
+    const target = page.locator(`studio-window#${id}`)
+    await target.waitFor()
+    await page.waitForFunction(() => document.querySelector('cascade-lab').shadowRoot.activeElement?.id !== 'history')
+    await page.waitForTimeout(700)
+    await picture(`history-jump-${id}`)
+    assert.equal(await settingOf(), moved, `${id} puts the keys on the setting`)
+    await target.getByRole('button', { name: /^Close/ }).click()
+    await target.waitFor({ state: 'detached' })
+  }
+  assert.deepEqual([(await now()).at, (await now()).size], [branch.at, total], 'a jump is not a step')
 
   // Undo on the way returns to where the morph began.
   const from = await plain()

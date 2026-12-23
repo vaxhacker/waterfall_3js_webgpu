@@ -38,6 +38,7 @@ import './ui/volume-panel'
 import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
+import type { SettingsExplorer } from './ui/settings-explorer'
 import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
@@ -1115,6 +1116,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     super()
     // A route editor in any window should name the connected input's lanes.
     this.addEventListener('open-simulation', e => void this.sectionFromInstrument(e as CustomEvent<Field>))
+    this.addEventListener('open-explorer', e => void this.jumpInto('explorer', (e as CustomEvent<Field>).detail,
+      (panel, field) => panel?.querySelector<SettingsExplorer>('settings-explorer')?.reveal(field)))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
     this.addEventListener('tour-saved', (e) => this.achievements.toured((e as CustomEvent<Tour>).detail))
@@ -2220,7 +2223,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         </div>
       </div>
       <div class="glass utilities">
-        <div class="studio-actions">${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
+        <div class="studio-actions">${this.presenting ? nothing : this.historyButton('undo', 17)}${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}
         ${this.presenting ? nothing : html`<studio-launch kind="simulation" .settings=${live} .expanded=${this.panel}
           @toggle-window=${this.togglePanel}></studio-launch>`}
@@ -2307,7 +2310,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         </button>
       </div>
       <div class="line"></div>
-      ${this.undoButtons()}
+      <div class="history">${this.historyButton('undo', 19)}${this.historyButton('redo', 19)}</div>
       <div class="transport">
         <button
           class="pause"
@@ -2329,15 +2332,17 @@ export class CascadeLab extends LitElement implements HistoryShell {
       </div>
     </div>`
   }
-  private undoButtons() {
-    const { canUndo, canRedo, next } = this.edits
-    const key = (name: 'undo' | 'redo', label: string, possible: boolean, what: string | undefined) => html`<button
+  private historyButton(name: 'undo' | 'redo', size: number) {
+    const { edits } = this
+    const label = name === 'undo' ? 'Undo' : 'Redo'
+    const possible = name === 'undo' ? edits.canUndo : edits.canRedo
+    const what = edits.next[name]
+    return html`<button
       class="square ${name}" aria-label=${label} aria-disabled=${!possible}
       aria-keyshortcuts=${name === 'undo' ? 'Control+Z Meta+Z' : 'Control+Shift+Z Meta+Shift+Z'}
       data-tip=${`${label}${what ? ` ${what}` : ''} · Hold for History`}
       aria-description="Hold or press ↓ to open the history."
-      ${holdAction(() => void this.openInstrument('history'))} @click=${() => this.edits[name]()}>${icon(name, 19)}</button>`
-    return html`<div class="history">${key('undo', 'Undo', canUndo, next.undo)}${key('redo', 'Redo', canRedo, next.redo)}</div>`
+      ${holdAction(() => void this.openInstrument('history'))} @click=${() => edits[name]()}>${icon(name, size)}</button>`
   }
   private readHelp(section: 'Controls' | 'Changes' | 'Credits') {
     const back = this.helpSection

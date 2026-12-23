@@ -4,7 +4,7 @@ Undo any change to the scene, in any window. Everything you undo is kept, so you
 
 | To | Do this |
 | --- | --- |
-| Undo | Ctrl/⌘ + Z, or the arrow beside Pause |
+| Undo | Ctrl/⌘ + Z, or the arrow beside Pause or in the toolbar |
 | Redo | Ctrl/⌘ + Shift + Z or Ctrl + Y |
 | Open History | Hold Undo, or **Apps → History** |
 
@@ -27,6 +27,8 @@ The versions are on the left. On the right every step of the session has its own
 Click a step on either side to select it. **Go to** brings back every setting exactly as it was. **Morph to** blends into it from what is on screen, with the same timing as a morph between scenes. A double-click or Enter goes there at once. Redo then follows that version. Neither adds a step to the list. Undo during such a morph returns to where it started.
 
 ## What a step tells you
+
+Each setting has two buttons. The arrow opens it where it lives and highlights the control. The streams show it in [Explorer](PARAMETERS.md#explorer).
 
 Selecting a step leaves the scene alone. Times are to the second. A drag also says how long it took. Search finds steps by setting, scene or window.
 
