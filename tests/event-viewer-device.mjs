@@ -17,8 +17,8 @@ export async function checkEventViewer(page) {
     const viewer = document.createElement('event-viewer')
     window.eventsBefore = viewer.log.events
     viewer.log.clear()
-    for (let i = 0; i < 200; i++) viewer.log.add('Information', 'Scene', `Opened scene ${i}`, '', 1e12 + i * 1000)
-    viewer.log.add('Warning', 'Sound', 'Audio is unavailable', '', 1e12 + 300_000)
+    for (let i = 0; i < 200; i++) viewer.log.add({ level: 'Information', source: 'Scene', message: `Opened scene ${i}`, at: 1e12 + i * 1000 })
+    viewer.log.add({ level: 'Warning', source: 'Sound', message: 'Audio is unavailable', at: 1e12 + 300_000 })
     console.warn('A console warning')
     window.dispatchEvent(new ErrorEvent('error', { message: 'Test failure', error: new Error('Test failure') }))
     host.append(viewer)

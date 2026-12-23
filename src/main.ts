@@ -254,8 +254,8 @@ export class CascadeLab extends LitElement {
       return () => {
         try {
           this.restoreSession(state)
-        } catch {
-          this.hint('This scene could not be restored', 'Warning')
+        } catch (error) {
+          this.hint('This scene could not be restored', 'Warning', error)
           return false
         }
         this.hint('Back to what you had')
@@ -330,6 +330,7 @@ export class CascadeLab extends LitElement {
     return {
       ready: lab.ready, adapter: lab.adapterLabel, scene: presets[lab.crossfader?.active.index ?? this.index]?.name, tour: this.tour?.tour.name,
       mix: !!lab.crossfader, sound: lab.audio.state, fit: lab.fit?.level, stream: this.broadcast.state,
+      streamNote: this.broadcast.message,
     }
   })
   private colorOpen = false
@@ -701,8 +702,8 @@ export class CascadeLab extends LitElement {
         // The original may differ from both decks after a swap or a
         // replacement. Only use its preset once the snapshot has validated.
         this.loadedScenes.usePresetIfMissing(original, lab.index, lab.settings)
-      } catch {
-        this.hint('The original scene could not be restored. Your mix is still open.', 'Warning')
+      } catch (error) {
+        this.hint('The original scene could not be restored. Your mix is still open.', 'Warning', error)
         return
       }
     } else {
@@ -1003,8 +1004,8 @@ export class CascadeLab extends LitElement {
       if (location.hash !== hash || !this.isConnected) return
       if (change) this.sharing.open({ title: readCredit(JSON.parse(json).title, undefined).title ?? '', scene: json }, true)
       else this.applyShared(json)
-    } catch {
-      if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning')
+    } catch (error) {
+      if (location.hash === hash) this.hint('This link is invalid or out of date.', 'Warning', error)
     }
   }
   private session = () => JSON.stringify({ ...this.snapshot(), loaded: undefined })
@@ -1060,10 +1061,10 @@ export class CascadeLab extends LitElement {
         this.tour = player
         this.lab.guardVolume()
         this.presenting = !!state.presenting
-      } catch {
+      } catch (error) {
         // An unavailable cue must not discard the restored scene in favour
         // of a stale URL.
-        this.hint('Updated · Scene restored. The previous tour is unavailable.', 'Warning')
+        this.hint('Updated · Scene restored. The previous tour is unavailable.', 'Warning', error)
         return
       }
     }
@@ -1098,8 +1099,8 @@ export class CascadeLab extends LitElement {
         this.restoreSession(snapshot)
         resumed = true
       }
-    } catch {
-      this.hint('Updated · Unable to restore the previous scene', 'Warning')
+    } catch (error) {
+      this.hint('Updated · Unable to restore the previous scene', 'Warning', error)
     }
     this.lab.onDrawn = this.broadcast.drawScene
     this.broadcast.refresh = () => this.lab.invalidate()
@@ -1189,10 +1190,10 @@ export class CascadeLab extends LitElement {
     this.lab.onPlay = (play, live, stone) => this.achievements.played(play, live, stone)
     this.lab.onPicture = (live) => this.achievements.pictured(live)
     this.lab.needsLiveReadout = () => this.math
-    this.lab.onNotice = (message) => this.hint(message)
+    this.lab.onNotice = (message, problem) => this.hint(message, problem === undefined ? 'Information' : 'Warning', problem)
     this.lab.onCopyBlocked = (file) => void this.imagePreview.open(file)
-    this.lab.onError = (message) => {
-      this.events.failed(message)
+    this.lab.onError = (message, cause) => {
+      this.events.failed(message, cause)
       console.error(message)
       this.broadcast.sceneLost()
       this.error = message
@@ -1206,7 +1207,7 @@ export class CascadeLab extends LitElement {
       if (!resumed) await this.readLink()
       if (this.isConnected) await this.lab.start(this.canvas)
     }
-    void startup().catch((error) => this.lab.onError(String(error)))
+    void startup().catch((error) => this.lab.onError(String(error), error))
     if (!handheldScreen()) prepareBehindOpening()
     window.addEventListener('keydown', this.key)
     window.addEventListener('keyup', this.release)
@@ -1230,8 +1231,8 @@ export class CascadeLab extends LitElement {
     document.removeEventListener('fullscreenchange', this.updateLayout)
   }
   /** A line over the picture for a moment. The log keeps it, unless its level is null. */
-  private hint(message: string, level: Level | null = 'Information') {
-    if (level) eventLog.add(level, 'Message', message)
+  private hint(message: string, level: Level | null = 'Information', problem?: unknown) {
+    if (level) eventLog.add({ level, source: 'Message', message, detail: problem })
     this.message = message
     clearTimeout(this.timer)
     this.timer = window.setTimeout(() => {
@@ -1850,8 +1851,8 @@ export class CascadeLab extends LitElement {
     try {
       if (document.fullscreenElement) await document.exitFullscreen()
       else await this.requestFullscreen()
-    } catch {
-      this.hint('Fullscreen is unavailable in this browser.', 'Warning')
+    } catch (error) {
+      this.hint('Fullscreen is unavailable in this browser.', 'Warning', error)
     }
   }
   /** Tap to mute, hold to set the level. Each place it appears opens the one panel. */
@@ -1881,8 +1882,8 @@ export class CascadeLab extends LitElement {
       if (audio.enabled) this.achievements.did('sound')
       if (!this.lab.audio.enabled && this.lab.chain.mode === 'Mix') this.lab.chain.disconnect()
       this.requestUpdate()
-    } catch {
-      this.hint('Audio is unavailable in this browser.', 'Warning')
+    } catch (error) {
+      this.hint('Audio is unavailable in this browser.', 'Warning', error)
     }
   }
   private key = (e: KeyboardEvent) => {

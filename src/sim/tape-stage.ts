@@ -1,3 +1,4 @@
+import { logger } from './event-log'
 import {headKeys, tapeKey, type TapeDesign, type TapeId} from './tape-design'
 import type { TapeFrame, TapeMeter } from './tape-kernel'
 import { tapeProcessor, tapeSource } from './tape-processor'
@@ -49,7 +50,8 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
     meter.inputL = meter.inputR = meter.outputL = meter.outputR = meter.cents = meter.peakL = meter.peakR = 0
   }
 
-  function unavailable() {
+  function unavailable(cause?: unknown) {
+    if (!closed && meter.state !== 'unavailable') logger('Sound').warn('The tape effect stopped. The sound goes on without it', cause)
     meter.state = 'unavailable'
     retire()
   }
@@ -85,15 +87,15 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId) {
           seed: id === 'Tape' ? 10493 : id === 'TapeA' ? 52637 : 83063,
         },
       })
-      node.onprocessorerror = unavailable
+      node.onprocessorerror = () => unavailable()
       node.port.onmessage = (e: MessageEvent<TapeMeter>) => {
         if (e.target === node?.port) Object.assign(meter, e.data)
       }
       source.connect(node).connect(target)
       apply(true)
       meter.state = 'active'
-    } catch {
-      unavailable()
+    } catch (error) {
+      unavailable(error)
     } finally {
       opening = undefined
     }

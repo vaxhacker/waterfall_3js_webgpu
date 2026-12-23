@@ -222,7 +222,8 @@ export class Lab {
   beforeRender = (_elapsed: number) => {}
   isTour = () => false
   needsLiveReadout = () => false
-  onNotice = (_message: string) => {}
+  /** A line over the picture. With a problem it is about something that failed. */
+  onNotice = (_message: string, _problem?: unknown) => {}
   onCopyBlocked = (_file: File) => {}
   /** A pointer has splashed, poured, thrown or dropped something. */
   onPlay = (_play: Play, _live: Settings, _stone?: Body) => {}
@@ -293,7 +294,7 @@ export class Lab {
     this.dirty = true
     this.onStats()
   }
-  onError = (_reason: string) => {}
+  onError = (_reason: string, _cause?: unknown) => {}
   /** The canvas holds a new picture. Copy it now, before it is presented. */
   onDrawn = (_canvas: HTMLCanvasElement) => {}
   private canvas?: HTMLCanvasElement
@@ -468,11 +469,11 @@ export class Lab {
     try {
       const reading = await sample
       if (current()) this.onReading(reading)
-    } catch {
+    } catch (error) {
       if (current()) {
         this.probe = undefined
         this.onProbeReset('unavailable')
-        this.onNotice('Probe unavailable on this device')
+        this.onNotice('Probe unavailable on this device', error)
       }
     } finally {
       this.pendingProbe = false
@@ -498,7 +499,7 @@ export class Lab {
     try {
       await this.initialize(canvas)
     } catch (error) {
-      this.fail(error instanceof Error ? error.message : String(error))
+      this.fail(error instanceof Error ? error.message : String(error), error)
     }
   }
 
@@ -755,7 +756,7 @@ export class Lab {
       }, 1600)
     }
   }
-  private fail(reason: string) {
+  private fail(reason: string, cause?: unknown) {
     // A single device loss can reject the frame fence and several pipelines.
     // Keep the first useful error and prevent a late ready event hiding it.
     if (this.failed || this.disposed) return
@@ -769,7 +770,7 @@ export class Lab {
       if (this.maps) streamedMaps(this.maps)?.stop()
       this.device?.destroy()
     }
-    this.onError(reason || 'The browser stopped the WebGPU device.')
+    this.onError(reason || 'The browser stopped the WebGPU device.', cause)
   }
   dispose() {
     this.motionPreference.removeEventListener('change', this.syncMotion)
@@ -881,7 +882,7 @@ export class Lab {
     })
     this.exporting = false
     if (request.delivered) this.onPicture(this.live)
-    if (!this.disposed) this.onNotice(message)
+    if (!this.disposed) this.onNotice(message, request.problem)
     return message
   }
   step() {
@@ -932,7 +933,7 @@ export class Lab {
         this.opening?.complete()
         this.onStats()
       }
-    }, (error: unknown) => this.fail(error instanceof Error ? error.message : String(error)))
+    }, (error: unknown) => this.fail(error instanceof Error ? error.message : String(error), error))
   }
 
   private animate = (now: number) => {
@@ -1191,7 +1192,7 @@ export class Lab {
         this.onStats()
       }
     } catch (error) {
-      this.fail(String(error))
+      this.fail(String(error), error)
     }
   }
   private position(e: PointerEvent) {

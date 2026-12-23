@@ -1,4 +1,4 @@
-import { eventLog } from '../sim/event-log'
+import { logger } from '../sim/event-log'
 import { foundation } from './foundation'
 import { LitElement, css, html, nothing } from 'lit'
 
@@ -119,7 +119,7 @@ export class ReleaseNotice extends LitElement {
       if (!page.ok || !(await page.text()).includes('name="cascade-version" content="' + release + '"'))
         return
       this.next = release
-      eventLog.add('Information', 'App', 'A new version is ready', release)
+      logger('App').info('A new version is ready', release)
       this.seconds = 15
     } catch {
       /* Keep running through transient network errors. */

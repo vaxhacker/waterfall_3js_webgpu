@@ -1,4 +1,4 @@
-import { eventLog, type Level } from '../sim/event-log'
+import { asText, eventLog, logger, type Level } from '../sim/event-log'
 import { version, versionLabel } from './release'
 
 // Loaded before the rest of the app, so the log also has what goes wrong
@@ -8,17 +8,10 @@ const storageKey = 'waterfallsim.events.v1'
 /** A shorter wait is not worth a line. */
 const stallMs = 250
 
-function inWords(value: unknown): string {
-  if (value instanceof Error) return value.message || value.name
-  if (typeof value === 'string') return value
-  try {
-    return JSON.stringify(value) ?? String(value)
-  } catch {
-    return String(value)
-  }
-}
-const stackOf = (values: readonly unknown[]) =>
-  values.map((value) => (value instanceof Error ? value.stack : undefined)).filter(Boolean).join('\n\n')
+const app = logger('App'), network = logger('Network'), performanceLog = logger('Performance')
+
+const inWords = (value: unknown) => (value instanceof Error ? value.message || value.name : asText(value))
+const stackOf = (values: readonly unknown[]) => values.filter((value) => value instanceof Error).map(asText).join('\n\n')
 
 /** Keep the events over a reload. "Try again" after a failure is one. */
 function keepOverReload() {
@@ -44,6 +37,17 @@ function keepOverReload() {
   window.addEventListener('pagehide', save)
 }
 
+/** Many parts save something and carry on without. Say it once for all. */
+function noteStorage() {
+  const key = 'waterfallsim.events.check'
+  try {
+    localStorage.setItem(key, '1')
+    localStorage.removeItem(key)
+  } catch (error) {
+    app.warn('This browser saves nothing here. Favorites, tours and progress last until the tab closes', error)
+  }
+}
+
 function watchConsole() {
   const ways: Record<'error' | 'warn' | 'info' | 'log', Level> = { error: 'Error', warn: 'Warning', info: 'Information', log: 'Information' }
   for (const [way, level] of Object.entries(ways) as [keyof typeof ways, Level][]) {
@@ -52,7 +56,7 @@ function watchConsole() {
       print(...values)
       const message = values.map(inWords).join(' ')
       // Whoever logged an event themselves may print it as well.
-      if (message !== eventLog.events.at(-1)?.message) eventLog.add(level, 'Console', message, stackOf(values))
+      if (message !== eventLog.events.at(-1)?.message) eventLog.add({ level, source: 'Console', message, detail: stackOf(values) })
     }
   }
 }
@@ -63,17 +67,17 @@ function watchFailures() {
       // The browser's way to say that a layout goes on in the next frame.
       if (event.message.startsWith('ResizeObserver loop')) return
       const place = event.filename ? `${event.filename}:${event.lineno}:${event.colno}` : ''
-      return eventLog.add('Error', 'App', event.message, stackOf([event.error]) || place)
+      return app.error(event.message, stackOf([event.error]) || place)
     }
     // A picture, script or style that did not load. These do not bubble.
     const target = event.target as Partial<HTMLImageElement & HTMLLinkElement> | null
     const address = target?.src || target?.href
-    if (address) eventLog.add('Warning', 'Network', 'A file did not load', address)
+    if (address) network.warn('A file did not load', address)
   }, true)
   window.addEventListener('unhandledrejection', ({ reason }) =>
-    eventLog.add('Error', 'App', inWords(reason), stackOf([reason])))
-  window.addEventListener('offline', () => eventLog.add('Warning', 'Network', 'The connection was lost'))
-  window.addEventListener('online', () => eventLog.add('Information', 'Network', 'The connection is back'))
+    app.error(inWords(reason), stackOf([reason])))
+  window.addEventListener('offline', () => network.warn('The connection was lost'))
+  window.addEventListener('online', () => network.info('The connection is back'))
 }
 
 interface LongFrame extends PerformanceEntry {
@@ -90,7 +94,7 @@ function watchStalls() {
     const script = [...(worst.scripts ?? [])].sort((a, b) => b.duration - a.duration)[0]
     const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`
     const total = stalls.reduce((sum, { duration }) => sum + duration, 0)
-    eventLog.add('Warning', 'Performance',
+    performanceLog.warn(
       stalls.length > 1 ? `The page stood still ${stalls.length} times, ${seconds(total)} in all` : `The page stood still for ${seconds(total)}`,
       script ? `Longest part: ${script.sourceFunctionName || script.invoker}, ${seconds(script.duration)}\n${script.sourceURL}` : '')
     stalls = []
@@ -104,8 +108,12 @@ function watchStalls() {
   }).observe({ type, buffered: true })
 }
 
-keepOverReload()
-eventLog.add('Information', 'App', version ? `WaterfallSim ${versionLabel} opened` : 'WaterfallSim opened', navigator.userAgent)
-watchConsole()
-watchFailures()
-watchStalls()
+// Tests load the app's code without a page. There is nothing to catch there.
+if ('addEventListener' in window) {
+  keepOverReload()
+  noteStorage()
+  app.info(version ? `WaterfallSim ${versionLabel} opened` : 'WaterfallSim opened', navigator.userAgent)
+  watchConsole()
+  watchFailures()
+  watchStalls()
+}
