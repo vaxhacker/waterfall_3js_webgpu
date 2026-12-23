@@ -50,9 +50,6 @@
   box-shadow: 0 1px #ffffff45, inset 0 1px 2px black, 0 -1px #090f10;
 }
 .track[data-selected] {
-  outline: 1px solid #ff986570;
-  outline-offset: -1px;
-  border-radius: 3px;
   --cap: linear-gradient(#ffe4bb 0 7%, #ffae7c 9%, #ee5d28 23%, #ff8758 37% 43%, #37170e 44% 56%, #ffad6b 57% 62%, #ff7338 76%, #db4e21 81%, #963c19);
 }
 .track input {
