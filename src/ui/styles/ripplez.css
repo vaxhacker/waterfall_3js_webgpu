@@ -82,10 +82,10 @@ maker-mark {
   border-radius: 5px;
   box-shadow: inset 0 1px #ffffff45, inset 0 0 0 1px #08090b, 0 2px #08090b, 0 5px 10px #000b;
 }
+.modules > .overall { grid-column: 1 / -1; padding-block: 5px; }
+.overall flow-slider { display: grid; grid-template-columns: 206px minmax(0, 1fr); align-items: center; gap: 16px; }
 h2 { font: 900 italic 17px/20px var(--desk-font); letter-spacing: .3px; text-transform: uppercase; text-shadow: 0 -1px #000; }
-.modules > section:not(.rings) { display: grid; grid-template: auto auto auto / auto 1fr; column-gap: 12px; align-content: start; }
-.cut { grid-area: 2 / 1; }
-.fader { grid-area: 1 / 2 / 3 / 3; padding-top: 1px; }
+.modules > section:not(.rings, .overall) { display: grid; grid-template: auto auto / auto 1fr; column-gap: 12px; align-content: space-between; align-items: start; }
 .trio { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); }
 .rings { grid-column: 1 / -1; display: grid; grid-template-columns: 344px 1fr; gap: 0 8px; }
 .rings h2 { position: absolute; left: 14px; top: 7px; }
@@ -134,28 +134,6 @@ flow-slider::part(wheel)::after {
   background: #55ffe0;
   box-shadow: 0 0 6px #55ffe0, 0 0 0 1px #000;
 }
-/* A mixer's kill switch in lit rubber. */
-.cut {
-  display: flex;
-  gap: 6px;
-  width: 58px;
-  height: 28px;
-  color: #e5e8e4;
-  background: linear-gradient(#343639, #1a1c20 50%, #202326);
-  border: 1px solid #414346;
-  border-bottom-color: #101114;
-  border-radius: 3px;
-  box-shadow: inset 0 1px #ffffff30, 0 2px #090a0a;
-  font: 700 14px/1 var(--desk-font);
-}
-.cut span { width: 7px; height: 7px; border-radius: 50%; background: #3a1a10; box-shadow: 0 0 0 1px #000; }
-.cut[aria-checked='true'], .cut:enabled:hover[aria-checked='true'] {
-  color: #130c09;
-  background: linear-gradient(#ff7b44, #ff602f 65%, #ff6b2e);
-  border-color: #ff904d #d4491c #d4491c;
-  box-shadow: 0 0 6px #ff602f4d, inset 0 1px #ffaf69, inset 0 -1px 2px #98200c;
-}
-.cut[aria-checked='true'] span { background: #fff3c4; box-shadow: 0 0 5px #fff, 0 0 0 1px #8a2f10; }
 button:focus-visible { outline: 2px solid #ff8e5a; outline-offset: 1px; }
 
 @container (width <= 560px) {
@@ -171,5 +149,4 @@ button:focus-visible { outline: 2px solid #ff8e5a; outline-offset: 1px; }
   .rings { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .details { border: 0; box-shadow: none; gap: 8px 0; }
   .small { --knob: 52px; }
-  .cut { height: 40px; }
 }

@@ -5,7 +5,6 @@
   font: 700 15px Arial, Helvetica, sans-serif;
 }
 :host(:is(:hover, :focus-within)) { z-index: 1; }
-:host([mapping]) { z-index: 3; }
 .row { height: 24px; }
 label {
   height: 24px;
@@ -33,7 +32,7 @@ label span {
   box-shadow: 0 1px #8aabee, 0 2px #061466, 0 3px 3px #071884, inset 1px 1px #b8c9ed;
 }
 :host(:active) .row::after { background: #ffe9dc; box-shadow: 0 0 0 2px #ff5829; }
-.row:has(.map.active)::after { box-shadow: inset 4px 0 #ff5829, 0 1px #8aabee, 0 2px #061466; }
+:host([data-mapped]) .row::after { box-shadow: inset 4px 0 #ff5829, 0 1px #8aabee, 0 2px #061466; }
 .row { position: relative; z-index: 0; }
 precise-value {
   order: 3;
@@ -52,34 +51,6 @@ precise-value::part(value) {
   font: 800 15px/22px Arial, Helvetica, sans-serif;
   letter-spacing: -.25px;
   transform: skewX(-6deg);
-}
-
-/* The keys lie over the end of the label, so nothing moves. */
-.map, ::slotted(*) {
-  position: absolute;
-  top: 0;
-  opacity: 0;
-}
-.map {
-  right: 93px;
-  width: 26px;
-  height: 24px;
-  margin: 0;
-  border-radius: 3px 0 0 3px;
-  background: #041448;
-  color: #c5d9ff;
-}
-::slotted(*) {
-  right: 67px;
-  height: 24px;
-  border-radius: 0 3px 3px 0;
-  background: #041448;
-}
-:host(:is(:hover, :focus-within, [mapping])) .map { opacity: 1; }
-:host(:is(:hover, :focus-within, [mapping])) ::slotted(*) { opacity: 1; }
-.map:is(:hover, .active, [aria-expanded='true']) {
-  background: #041448;
-  color: #ff8a5c;
 }
 
 /* Slot, rule and wedge. The native range stays on top for every input. */
@@ -158,25 +129,6 @@ input[part='track']::-moz-range-thumb {
 :host {
   --wedge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 27' preserveAspectRatio='none'%3E%3ClinearGradient id='e' x2='0' y2='1'%3E%3Cstop stop-color='%23ffd49f'/%3E%3Cstop offset='.1' stop-color='%23ff915b'/%3E%3Cstop offset='.39' stop-color='%23ff5726'/%3E%3Cstop offset='.75' stop-color='%23ff4515'/%3E%3Cstop offset='1' stop-color='%23ed2a05'/%3E%3C/linearGradient%3E%3Cpath fill='%23040e2f' d='M7 1H33L27 23 22 26H1l-1-5z'/%3E%3Cpath fill='%239b1804' d='M8 2H32L26 22 22 25H2L1 21z'/%3E%3Cpath fill='%23fc4109' d='M23 20l8-18 1 1-6 18-4 4Z'/%3E%3Cpath fill='url(%23e)' d='M8 1H32L24 21H1Z'/%3E%3Cpath fill='%23ff9760' d='M8 2H31L28 7H6Z'/%3E%3Cpath fill='%23fff5c7' d='M8 1H31V2H8L2 20H1Z'/%3E%3Cpath fill='%23a7250b' d='M13 5h2L11 17H9zM22 5h2L20 17H18Z'/%3E%3Cpath fill='%23ffb272' d='M13 6h.9L10 17H9ZM22 6h.9L19 17h-1Z'/%3E%3Cpath fill='%23fff' d='M18 2h3L14 21h-3Z'/%3E%3C/svg%3E");
 }
-
-/* The mapping strip opens above its row, clear of the slot. */
-.routing {
-  position: absolute;
-  box-sizing: border-box;
-  bottom: 100%;
-  right: var(--strip-right, 0);
-  left: var(--strip-left, auto);
-  width: 236px;
-  margin: 0 0 3px;
-  padding: 6px;
-  border: 2px solid #030e39;
-  border-radius: 4px;
-  background: linear-gradient(155deg, #1549ea, #06164c 75%);
-  box-shadow: inset 0 0 0 1px #779dff, 0 5px 14px #020c4dbf;
-  color: #fff;
-  font-weight: 700;
-}
-.routing .input-link { color: #fff; }
 
 :host([narrow]) { height: 52px; font-size: 14px; }
 :host([narrow]) .row::after { width: 55px; height: 21px; }

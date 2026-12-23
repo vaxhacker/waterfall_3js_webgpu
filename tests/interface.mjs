@@ -911,6 +911,17 @@ try {
           }
         }
       }
+      if (app === 'ripplez') {
+        const { shadowRoot } = view.shadowRoot.querySelector('ripplez-studio')
+        // The Apps panel's picture gets no pool feed. WebGPU can still work.
+        if (/WebGPU/.test(shadowRoot.querySelector('pool-basin').message)) issues.push('RiPPLEZ preview blames WebGPU')
+        // Ripple strength scales every wave, so at zero nothing else looks alive.
+        view.settings = { ...inspector.settings, ripple: 0 }
+        await view.updateComplete
+        await shadowRoot.host.updateComplete
+        const alive = [...shadowRoot.querySelectorAll('.modules flow-slider')].filter(dial => !dial.closest('[data-idle]')).map(dial => dial.param)
+        if (alive.join() !== 'ripple') issues.push('RiPPLEZ at zero strength keeps ' + alive)
+      }
       if (app === 'spheres') {
         const device = view.shadowRoot.querySelector('spheres-studio')
         for (const line of device.shadowRoot.querySelectorAll('nav button')) {

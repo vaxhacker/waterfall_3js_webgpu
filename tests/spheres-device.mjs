@@ -12,7 +12,7 @@ export async function checkSpheres(page) {
   const strip = () => studio.locator('.strip strong').textContent()
   const frames = () => studio.locator('record-sleeve').evaluate(el => el.painter?.frames ?? 0)
   const settle = () => page.waitForTimeout(140)
-  /** Wait until the frame has brought the group back to the middle. */
+  /** Wait until the picture has settled. */
   const rest = () => studio.locator('record-sleeve').evaluate(async el => {
     for (let same = 0, was = ''; same < 4;) {
       await new Promise(resolve => setTimeout(resolve, 60))
@@ -96,9 +96,11 @@ export async function checkSpheres(page) {
     near(across, 24)
     near(up, -20)
     assert.deepEqual(await fresh(), ['orbX', 'orbY'])
-    // Let go, the group comes back to the middle of the sleeve.
-    const back = await rest()
-    for (const key of ['x', 'y', 'scale']) near(back[key], middle[key])
+    // Let go, the group stays there.
+    const put = await rest()
+    near(put.x, middle.x + 24)
+    near(put.y, middle.y - 20)
+    near(put.scale, middle.scale)
     assert.ok(await base('orbX') > 0 && await base('orbY') > 2.7)
     await patch({ orbX: 0, orbY: 2.7 })
     const outward = await studio.locator('orb-stop.tether').evaluate(el => el.hasAttribute('data-back') ? -1 : 1)
@@ -135,19 +137,18 @@ export async function checkSpheres(page) {
     await role('button', 'Pin Satellite beads').click()
     await role('button', 'Unpin Satellite beads').click()
 
-    // River says beforehand that it opens the channel. Pool leaves it open.
-    assert.equal(await studio.locator('.rail small').textContent(), '+ channel')
-    assert.match(await role('button', 'River').getAttribute('data-tip'), /^Enable the river/)
+    // The slider moves the group and nothing else. The River button also opens
+    // the channel, and says so. Lip leaves it open.
     await role('slider', 'Anchor blend').press('End')
-    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, true])
-    assert.equal(await studio.locator('.rail small').count(), 0)
+    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, false])
+    assert.match(await role('button', 'River').getAttribute('data-tip'), /^Enable the river/)
     await role('slider', 'Across channel, on the picture').press('ArrowRight')
     assert.equal(await base('orbAcross'), .1)
-    await role('button', 'Lip').click()
-    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [1, true])
-    await patch({ riverEnabled: false })
+    await role('button', 'Pool').click()
     await role('button', 'River').click()
     assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, true])
+    await role('button', 'Lip').click()
+    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [1, true])
     await role('button', 'Pool').click()
 
     // The bank's own presets.

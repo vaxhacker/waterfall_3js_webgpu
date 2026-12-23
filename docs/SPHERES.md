@@ -6,7 +6,7 @@ Open **Apps → Spheres** to shape the orbs of liquid that hang in the scene. It
 
 ## The sleeve
 
-The orbs are the scene's own: their number, size, stretch, drips and ribbons, in the places they have in the scene. The sleeve keeps the whole group in view. When the group changes, the view follows in about a second. While you hold a stop, it waits.
+The orbs are the scene's own: their number, size, stretch, drips and ribbons, in the places they have in the scene. The sleeve keeps the whole group in view. When the group changes, the view follows in about a second. While you hold a stop, it waits. A group you drag stays where you put it, until it would leave the sleeve.
 
 | Drag | What changes |
 | --- | --- |
@@ -16,7 +16,7 @@ The orbs are the scene's own: their number, size, stretch, drips and ribbons, in
 
 Arrow keys move the stop that has the focus, ten steps at a time with **Shift**. **Escape** during a drag puts the old value back. Press a value to type an exact one.
 
-The rail on the left hangs the group over the pool, the lip or the river. **River** also turns the river channel on, which the small **+ channel** says until the channel is on.
+The rail on the left hangs the group over the pool, the lip or the river. The **River** button also turns the river channel on.
 
 A scene without orbs shows a bare sleeve. **Add the first sphere** sets **Suspended spheres** to 1.
 
