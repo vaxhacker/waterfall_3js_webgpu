@@ -23,7 +23,7 @@ async function checkParts(page) {
     box.id = 'moon-parts'
     box.style.cssText = 'position:fixed;left:0;top:0;width:420px;height:420px;z-index:600;background:#ccc'
     box.events = []
-    for (const name of ['press', 'pull-start', 'pull', 'pull-end', 'step', 'adjust', 'pick', 'tune', 'recipe-applied', 'map-lfo', 'route-amount', 'route-chosen'])
+    for (const name of ['press', 'pull-start', 'pull', 'pull-end', 'step', 'adjust', 'pick', 'tune', 'recipe-applied'])
       box.addEventListener(name, e => box.events.push([name, e.detail]))
     const add = (name, css, props) => {
       const el = Object.assign(document.createElement(name), props)
@@ -37,7 +37,6 @@ async function checkParts(page) {
     add('key-rack', 'width:300px;height:60px;margin-top:10px', {
       label: 'Keys', chosen: 'a', keys: [{ id: 'a', label: 'One', range: { value: 5, min: 0, max: 10, step: 1 } }, { id: 'b', label: 'Two' }, { id: 'c', label: 'Away', away: true }],
     })
-    add('route-rack', 'width:300px;height:60px;margin-top:10px', { param: 'mist', label: 'Mist', mask: 2, amounts: { 2: .5 }, chosen: 0 })
     add('preset-strip', 'width:300px;height:60px;margin-top:10px', {
       settings: window.model.defaults, paint: (canvas, patch) => { canvas.dataset.painted = JSON.stringify(patch) },
       presets: [{ name: 'Same', number: 1, patch: { mist: window.model.defaults.mist } }, { name: 'Other', number: 2, patch: { mist: 77 } }],
@@ -81,21 +80,6 @@ async function checkParts(page) {
     assert.ok(moved.length && moved.every(([name, d]) => name === 'adjust' && d.id === 'a') && moved.at(-1)[1].value > 5)
     await key('One').press('ArrowDown')
     assert.deepEqual(await drain(), [['adjust', { id: 'a', value: 4 }]])
-
-    // Mapping stays inside the row. The first press on a connected source
-    // shows its amount, the second one disconnects it.
-    const route = name => box.getByRole('group', { name: 'Modulation · Mist' }).getByRole('button', { name: new RegExp('^' + name) })
-    assert.equal(await route('LFO B').getAttribute('aria-pressed'), 'true')
-    await route('LFO A').click()
-    assert.deepEqual(await drain(), [['map-lfo', { key: 'mist', bit: 1 }], ['route-chosen', 1]])
-    await route('LFO B').click()
-    assert.deepEqual(await drain(), [['route-chosen', 2]])
-    await box.locator('route-rack').evaluate(async el => { el.chosen = 2; await el.updateComplete })
-    await route('LFO B').press('ArrowUp')
-    assert.deepEqual(await drain(), [['route-amount', { key: 'mist', bit: 2, amount: .51 }]])
-    await route('LFO B').click()
-    assert.deepEqual(await drain(), [['map-lfo', { key: 'mist', bit: 2 }], ['route-chosen', 0]])
-    assert.equal(await box.locator('[popover]').count(), 0)
 
     const print = name => box.getByRole('button', { name: name + ' preset' })
     assert.deepEqual([await print('Same').getAttribute('aria-pressed'), await print('Other').getAttribute('aria-pressed')], ['true', 'false'])
@@ -270,19 +254,27 @@ export async function checkMoonbeamz(page) {
     // Mapping, pinning and the way to the source, all in the strip.
     await grip('mist').click()
     await key('Map Moonlit mist').click()
-    await app.getByRole('button', { name: /^LFO A/ }).click()
-    assert.equal((await read('routes')).moonBeamMist, 1)
-    assert.match(await meter.innerText(), /LFO A\s*\+100%/)
-    await app.getByRole('button', { name: /^LFO A/ }).press('ArrowDown')
-    assert.equal((await read('routeAmounts')).moonBeamMist[1], .99)
-    await app.locator('[data-key=lfo]').click()
-    await app.getByRole('button', { name: /^Sidechain/ }).click()
-    await app.locator('[data-key=lfo]').click()
-    await app.locator('[data-key=pin]').click()
-    assert.equal(await app.locator('[data-key=pin]').getAttribute('aria-pressed'), 'true')
-    const routed = await drain()
-    assert.deepEqual(routed.filter(([name]) => name.startsWith('open')), [['open-apps', 'rateA'], ['open-input', { target: 'moonBeamMist' }]])
-    assert.deepEqual(routed.at(-1), ['pin-setting', 'moonBeamMist'])
+    const socket = name => app.locator('mapping-row').getByRole('button', { name: `${name} · Moonlit mist` })
+    for (const [name, bit] of [['LFO A', 1], ['LFO B', 2], ['LFO C', 4], ['LFO D', 8], ['Sidechain', 16]]) {
+      await socket(name).click()
+      assert.equal((await read('routes')).moonBeamMist, bit)
+      await socket('Amount and range').click()
+      // The amount takes the place of the meter and never leaves the strip.
+      const depth = app.getByRole('slider', { name: `${name} amount · Moonlit mist` })
+      assert.equal(await meter.count(), 0)
+      const [editor, deck] = [await app.locator('mapping-row .amount').boundingBox(), await app.locator('.deck').boundingBox()]
+      assert.ok(editor.y >= deck.y - 1 && editor.y + editor.height <= deck.y + deck.height, 'the falls stay clear')
+      await depth.press('ArrowLeft')
+      assert.equal((await read('routeAmounts')).moonBeamMist[bit], .99)
+      if (bit === 16) await app.locator('mapping-row .input-link').click()
+      else await app.getByRole('button', { name: 'Close amount' }).click()
+      await meter.waitFor()
+      await socket(name).click()
+      assert.equal((await read('routes')).moonBeamMist ?? 0, 0)
+    }
+    await app.locator('mapping-row').getByRole('button', { name: 'Pin Moonlit mist' }).click()
+    await app.locator('mapping-row').getByRole('button', { name: 'Unpin Moonlit mist' }).click()
+    assert.deepEqual((await drain()).filter(([name]) => name.startsWith('open') || name.startsWith('pin')), [['open-input', { target: 'moonBeamMist' }], ['pin-setting', 'moonBeamMist'], ['pin-setting', 'moonBeamMist']])
     await key('Back').click()
     assert.equal(await strip(), 'detail')
     await page.keyboard.press('Escape')

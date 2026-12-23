@@ -15,6 +15,7 @@ import type { Field } from './fields'
 import './key-rack'
 import type { RackKey } from './key-rack'
 import { LivePanel } from './live-panel'
+import './mapping-row'
 import './moon-glass'
 import { trimText, type MoonGlass } from './moon-glass'
 import { glyph, moonEmblem, moonLogo, type Glyph } from './moon-marks'
@@ -28,8 +29,6 @@ import { matchesRecipe } from './preset-picker'
 import './preset-strip'
 import type { StripPreset } from './preset-strip'
 import { revealSetting } from './reveal'
-import './route-rack'
-import { routeName } from './route-rack'
 import './trim-wheel'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/moonbeamz.css'
@@ -56,7 +55,7 @@ const degree = (n: number) => n.toFixed(1) + '°'
 export class MoonbeamzStudio extends LivePanel {
   static override properties = {
     ...super.properties, rig: { attribute: false }, watchVideo: { attribute: false },
-    page: { state: true }, optic: { state: true }, param: { state: true }, bit: { state: true }, wide: { type: Boolean, reflect: true },
+    page: { state: true }, optic: { state: true }, param: { state: true }, depth: { state: true }, wide: { type: Boolean, reflect: true },
   }
   static override styles = [...super.styles, styles]
   declare rig?: CameraRig | undefined
@@ -64,8 +63,8 @@ export class MoonbeamzStudio extends LivePanel {
   declare private page: Page
   declare private optic: Optic
   declare private param: MoonbeamKey
-  /** The route whose amount is on the meter. */
-  declare private bit: number
+  /** The amount of a route is open in place of the meter and the wheel. */
+  declare private depth: boolean
   declare wide: boolean
   private state!: MoonState
   private view: MoonView | undefined
@@ -82,7 +81,7 @@ export class MoonbeamzStudio extends LivePanel {
     this.page = ''
     this.optic = 'beams'
     this.param = 'moonBeamWidth'
-    this.bit = 0
+    this.depth = false
     this.wide = true
     new VisibleMeter(this, 160, () => {
       const s = this.shown
@@ -132,7 +131,7 @@ export class MoonbeamzStudio extends LivePanel {
     const from = event?.composedPath()[0]
     if (!this.page && from instanceof HTMLElement) this.opener = from
     this.page = page
-    this.bit = 0
+    this.depth = false
   }
   private readonly back = (event: Event) => {
     if (!this.page) this.go('detail', event)
@@ -227,19 +226,10 @@ export class MoonbeamzStudio extends LivePanel {
         <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15 15 3M4 3h11v11"/></svg></button>` : nothing}`
   }
   private mapping() {
-    const { param, settings: s, bit } = this, pinned = !!this.pins?.includes(param)
-    const keys: RackKey[] = [
-      bit === 16 ? { id: 'lfo', label: 'Input', icon: glyph('wave'), away: true, hint: 'Choose what the sidechain listens to.' }
-        : { id: 'lfo', label: 'LFO', icon: glyph('wave'), away: true, hint: `Open ${bit ? routeName(bit) : 'LFO A'} in LFO Studio.` },
-    ]
-    if (this.pins) keys.push({ id: 'pin', label: 'Pin', icon: glyph('pin'), on: pinned, hint: pinned ? 'Remove this control from Pinned.' : 'Keep this control in Pinned.' })
-    return html`<route-rack .param=${param} .label=${controls[param][0]} .mask=${s.routes[param] ?? 0} .amounts=${s.routeAmounts[param]} .chosen=${bit}
-        @route-chosen=${(e: CustomEvent<number>) => { this.bit = e.detail }}></route-rack>
-      <key-rack class="aux" .label=${'More for ' + controls[param][0]} .keys=${keys} .chosen=${''} @pick=${(e: CustomEvent<string>) => {
-        if (e.detail === 'pin') emit(this, 'pin-setting', param)
-        else if (bit === 16) emit(this, 'open-input', { target: param })
-        else emit(this, 'open-apps', `rate${'ABCD'[bit ? Math.log2(bit) : 0]}`)
-      }}></key-rack>`
+    const { param, settings: s } = this, label = controls[param][0]
+    return html`<mapping-row wide .param=${param} .label=${label} .heading=${label} .value=${s[param]} .mask=${s.routes[param] ?? 0} .sources=${s}
+      .amounts=${s.routeAmounts[param]} .ranges=${s.routeRanges[param]} .pinned=${this.pins?.includes(param)}
+      @amount-open=${(e: CustomEvent<boolean>) => { this.depth = e.detail }}>${this.marks?.draw(param, label) ?? nothing}</mapping-row>`
   }
   /** Settings of other apps that decide how this light looks. */
   private links(): readonly (readonly [string, string, Field])[] {
@@ -296,19 +286,17 @@ export class MoonbeamzStudio extends LivePanel {
         <p><small>Spread</small>${trimText('moonBeamWidth', this.settings.moonBeamWidth)}</p></div>`
   }
   private meter() {
-    const { param, settings: s, bit, page } = this, [name, min, max, step] = controls[param], value = s[param], live = this.shown[param]
-    const route = page === 'map' && bit, text = trimText(param, value), hint = advice[param] ?? ''
-    const amount = Math.round((s.routeAmounts[param]?.[bit] ?? 1) * 100)
-    return html`<div class="inset meter" @click=${(e: Event) => { if (e.target === e.currentTarget && !route) this.type() }}>
+    const { param } = this, [name, min, max, step] = controls[param], value = this.settings[param], live = this.shown[param]
+    const text = trimText(param, value)
+    return html`<div class="inset meter" @click=${(e: Event) => { if (e.target === e.currentTarget) this.type() }}>
         <canvas width="164" height="98" aria-hidden="true"></canvas>
-        <span class="mode">${route ? routeName(bit) : trimName[param]}</span>
-        ${route ? html`<output class="big">${amount > 0 ? '+' : ''}${amount}%</output>`
-          : html`<precise-value class="big" .param=${param} .label=${name} .value=${value} .text=${text}></precise-value>`}
-        ${live !== value && !route ? html`<output class="live" aria-live="off" aria-label=${`${name}, live`}>${trimText(param, live)}</output>` : nothing}
+        <span class="mode">${trimName[param]}</span>
+        <precise-value class="big" .param=${param} .label=${name} .value=${value} .text=${text}></precise-value>
+        ${live !== value ? html`<output class="live" aria-live="off" aria-label=${`${name}, live`}>${trimText(param, live)}</output>` : nothing}
       </div>
-      ${page === 'map' ? nothing : html`<trim-wheel .label=${name + ' wheel'} .value=${value} .min=${min} .max=${max} .step=${step} .text=${text} .hint=${hint}
+      <trim-wheel .label=${name + ' wheel'} .value=${value} .min=${min} .max=${max} .step=${step} .text=${text} .hint=${advice[param] ?? ''}
         .low=${param === 'moonWarmth' ? 'Cool' : ''} .high=${param === 'moonWarmth' ? 'Warm' : ''}
-        @adjust=${(e: CustomEvent<number>) => this.set(e.detail)} @press=${this.type}></trim-wheel>`}`
+        @adjust=${(e: CustomEvent<number>) => this.set(e.detail)} @press=${this.type}></trim-wheel>`
   }
   protected override render() {
     const { page, state } = this, open = !!page, mapped = !!this.settings.routes[this.param] || !!this.pins?.includes(this.param)
@@ -323,7 +311,7 @@ export class MoonbeamzStudio extends LivePanel {
         ${open ? html`<div class="choices">${page === 'detail' ? this.optics() : page === 'map' ? this.mapping() : page === 'linked' ? this.linked()
           : page === 'orrery' ? this.orbit() : this.shelf()}</div>
           ${this.maker()}` : this.brand()}
-        ${!open || this.tuning ? this.meter() : nothing}
+        ${!open || this.tuning && !this.depth ? this.meter() : nothing}
         ${this.tuning && assignable(this.param) ? html`<button type="button" class="key map" aria-expanded=${page === 'map'} ?data-mapped=${mapped}
           aria-label=${`Map ${controls[this.param][0]}`} @click=${() => this.go(page === 'map' ? 'detail' : 'map')}>
           <svg viewBox="0 0 24 20" aria-hidden="true"><path d="M5 14v-3c0-4 5-3 5-5V4M5 11c0-3 13 0 13-5V4"/><circle cx="5" cy="16" r="2.4"/><circle cx="10" cy="3" r="2.3"/><circle cx="18" cy="3" r="2.3"/></svg>Map</button>` : nothing}

@@ -184,7 +184,7 @@ export class ParameterRoutes extends LitElement {
     const name = bit === 16 ? 'Sidechain' : 'LFO ' + channels[Math.log2(bit)]
     const value = Math.round((this.amounts?.[bit] ?? 1) * 100)
     return html`<div
-      class="amount" popover=${this.docked ? nothing : 'manual'} role="group" aria-label=${name + ' mapping · ' + label}
+      class="amount" part="amount" popover=${this.docked ? nothing : 'manual'} role="group" aria-label=${name + ' mapping · ' + label}
       @toggle=${(event: ToggleEvent) => {
         if (event.newState === 'closed' && this.editing === bit) this.editing = 0
       }}
