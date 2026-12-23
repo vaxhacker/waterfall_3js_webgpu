@@ -272,4 +272,4 @@ export class PoppyMonitor {
 }
 
 const rowKey = (s: Settings) => [s.poppyKind, s.poppyCrumple, s.poppyFringe, s.poppyGlow, s.poppySatin, s.poppyWax, s.poppyDew,
-  s.poppyCuts, s.poppyBeads].join()
+  s.poppyCuts, s.poppyCutShare > 0, s.poppyBeads].join()
