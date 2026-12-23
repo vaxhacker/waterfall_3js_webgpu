@@ -82,15 +82,14 @@ test('museum JPEGs share the stream, load once on demand and remain optional on 
     document: {
       getElementById: (id) => id === 'cascade-museum' && offline ? { textContent: JSON.stringify(embedded) } : null,
     },
-    Image: class {
-      async decode() {
-        decoded.push(this.src)
-        if (this.src.endsWith(corrupt)) throw Error('Missing image')
-      }
+    fetch: async (src) => {
+      decoded.push(src)
+      return { blob: async () => src }
     },
-    createImageBitmap: async (_src, options) => ({
-      width: options.resizeWidth, height: options.resizeHeight, close() {},
-    }),
+    createImageBitmap: async (file, options) => {
+      if (file.endsWith(corrupt)) throw Error('Missing image')
+      return { width: options.resizeWidth ?? 1200, height: options.resizeHeight ?? 900, close() {} }
+    },
   }
   const original = Object.getOwnPropertyDescriptors(globalThis)
   t.after(() => {
