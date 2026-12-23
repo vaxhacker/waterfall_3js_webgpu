@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { programBar } from './program-bar.mjs'
 
-const keep = 'Keep this setup for this scene', recall = 'Bring back the kept setup'
+const store = 'Store setup', recall = 'Recall setup'
 
 export async function exerciseMacros(inspector) {
   const setting = (key) => inspector.evaluate((panel, id) => panel.settings[id], key)
@@ -57,12 +57,12 @@ export async function exerciseMacros(inspector) {
   await button('Next macro preset').click()
   assert.deepEqual(await values(), levels)
   // A name is typed in the display. Escape leaves everything as it was.
-  await presets.pick('Save these positions as…')
+  await presets.pick('Save preset as…')
   await presets.field.fill('Never kept')
   await presets.field.press('Escape')
   assert.equal((await setting('macroLibrary')).takes.length, 0)
   assert.ok(await picker.evaluate(el => el.matches(':focus')))
-  await presets.pick('Save these positions as…')
+  await presets.pick('Save preset as…')
   await presets.field.fill('Sunrise')
   await presets.field.press('Enter')
   assert.deepEqual((await setting('macroLibrary')).takes[0], {name:'Sunrise',positions:levels})
@@ -179,8 +179,8 @@ export async function exerciseMacros(inspector) {
   })
   const others = programBar(mirror, 'Macro preset')
   assert.equal(await others.offers(recall), false)
-  await presets.pick(keep)
-  assert.match(await presets.notice.innerText(), /Setup kept/)
+  await presets.pick(store)
+  assert.match(await presets.notice.innerText(), /Setup stored/)
   await presets.load('Centered')
   await others.pick(recall)
   assert.equal(await setting('flow'), 5.5)
@@ -189,7 +189,7 @@ export async function exerciseMacros(inspector) {
   await mirror.evaluate((el) => {
     el.base = el.settings = document.querySelector('flow-inspector').settings
   })
-  await others.pick(keep)
+  await others.pick(store)
   await mirror.evaluate((el) => el.remove())
   await flood.press('Home')
   await presets.pick(recall)
@@ -273,7 +273,7 @@ export async function exerciseMacros(inspector) {
   await presets.pick(recall)
   assert.equal(await setting('macro1'), 50)
   await presets.menu.click()
-  await presets.row(keep).evaluate((el) => {
+  await presets.row(store).evaluate((el) => {
     const save = Storage.prototype.setItem
     try {
       Storage.prototype.setItem = () => {

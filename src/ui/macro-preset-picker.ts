@@ -43,7 +43,6 @@ export class MacroPresetPicker extends LitElement {
     scene: {},
     playing: {},
     notice: {},
-    keys: { attribute: false },
     actions: { attribute: false },
   }
   static override styles = [...foundation, style]
@@ -52,8 +51,7 @@ export class MacroPresetPicker extends LitElement {
   /** The tour that is moving these macros, in place of a preset's name. */
   declare playing?: string | undefined
   declare notice?: string | undefined
-  /** Keys and menu rows of the panel around it. Their `act` events pass through. */
-  declare keys?: readonly Action[]
+  /** Menu rows of the panel around it. Their `act` events pass through. */
   declare actions?: readonly Action[]
   private entries: Entry[] = []
   /** The last preset on the controls. Moving one by hand edits it. */
@@ -148,7 +146,7 @@ export class MacroPresetPicker extends LitElement {
     const { personal, playing, edited } = this
     const named = (verb: string) => `${verb} “${personal?.name}”`
     const actions: Action[] = [
-      { id: 'save', label: 'Save these positions as…', hint: 'Your presets are part of the scene. Keep the setup to find them here next time.' },
+      { id: 'save', label: 'Save preset as…', hint: 'Name the positions you see. Presets are part of the scene. Store the setup to find them here next time.' },
       ...(personal ? [
         ...(edited ? [{ id: 'replace', label: named('Replace'), hint: 'Save the positions you see under this name.' }] : []),
         { id: 'rename', label: `${named('Rename')}…` },
@@ -160,7 +158,7 @@ export class MacroPresetPicker extends LitElement {
       hint="Load the positions shown in the bars. Your assignments stay in place."
       .placeholder=${playing ?? 'Custom'} .value=${playing ? undefined : this.loaded}
       .note=${playing ? 'Move a control to take it over' : edited && this.loaded ? 'edited' : undefined}
-      .notice=${this.notice} .keys=${this.keys ?? []} .actions=${actions}
+      .notice=${this.notice} .actions=${actions}
       .options=${this.entries.map(({ id, preset, group }): FaceChoice => ({
         id, label: preset.name, diagram: bars(preset), ...(group ? { group } : {}),
       }))}

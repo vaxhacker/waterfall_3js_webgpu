@@ -219,7 +219,7 @@ async function everyControl(page, rack) {
   await page.emulateMedia({ forcedColors: null })
 }
 
-/** One row holds the name, the keys beside it and a menu for the rest. */
+/** One row holds the name, the keys that step it and a menu for the rest. */
 async function bar(page, rack) {
   await rack.evaluate(() => dress(undefined))
   const presets = programBar(rack, 'Macro preset')
@@ -232,12 +232,12 @@ async function bar(page, rack) {
   await presets.menu.press('Enter')
   await presets.row('Look…').waitFor()
   const names = await rack.getByRole('menuitem').evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
-  assert.deepEqual(names, ['Save these positions as…', 'Keep this setup for this scene', 'Look…'])
+  assert.deepEqual(names, ['Save preset as…', 'Store setup', 'Look…'])
   assert.equal(await focused(page), names[0])
   await page.keyboard.press('ArrowUp')
   assert.equal(await focused(page), 'Look…')
   await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('k')
+  await page.keyboard.press('s')
   assert.equal(await focused(page), names[1])
   await page.keyboard.press('Escape')
   assert.equal(await focused(page), 'Macro preset menu')
@@ -247,34 +247,33 @@ async function bar(page, rack) {
   await presets.menu.click()
   assert.equal(await presets.row('Look…').count(), 0, 'A second press closes the menu')
   // Naming and messages happen in the display and push nothing down.
-  await presets.pick('Save these positions as…')
+  await presets.pick('Save preset as…')
   await presets.field.waitFor()
   assert.equal(await focused(page), 'Macro preset name')
   assert.deepEqual(await shape(), calm)
   await page.keyboard.press('Escape')
   assert.equal(await focused(page), 'Macro preset')
-  await presets.pick('Keep this setup for this scene')
-  assert.match(await presets.notice.innerText(), /Setup kept/)
+  await presets.pick('Store setup')
+  assert.match(await presets.notice.innerText(), /Setup stored/)
   assert.deepEqual(await shape(), calm)
-  assert.ok(await presets.offers('Bring back the kept setup'))
+  assert.ok(await presets.offers('Recall setup'))
   await page.evaluate(() => {
     localStorage.removeItem('cascade.macros.v1.Hidden Sanctuary')
     window.dispatchEvent(new StorageEvent('storage'))
   })
-  // The tour has a key where it visits, and a row in the menu elsewhere.
-  const tour = rack.getByRole('button', { name: 'Tour', exact: true }), row = presets.row('Play Macro Sessions')
-  assert.equal(await tour.count(), 0)
-  await rack.evaluate((panel) => { panel.tour = 'ready' })
-  await tour.click()
-  await rack.evaluate((panel) => { panel.tour = 'playing' })
-  await rack.getByRole('button', { name: 'Stop', exact: true }).click()
+  // The tour starts and stops from the menu, and the display says it plays.
+  const play = (tour) => rack.evaluate((panel, state) => { panel.tour = state; return panel.updateComplete }, tour)
+  await play('ready')
+  await presets.pick('Play tour')
+  await play('playing')
   assert.match(await presets.list.innerText(), /Macro Sessions/)
-  await rack.evaluate((panel) => { panel.tour = 'ready'; panel.scene = 'Runout Groove' })
-  await presets.menu.click()
-  await row.click()
-  assert.equal(await tour.count(), 0)
-  assert.deepEqual(await page.evaluate(() => window.acts), ['tour', 'tour', 'tour'])
-  await rack.evaluate((panel) => { panel.tour = undefined; panel.scene = 'Hidden Sanctuary' })
+  assert.ok(!await presets.offers('Play tour'))
+  await presets.pick('Stop tour')
+  assert.deepEqual(await page.evaluate(() => window.acts), ['tour', 'tour'])
+  // Two arrows, the name and the menu are all there is above the controls.
+  const keys = () => rack.locator('macro-preset-picker').getByRole('button').evaluateAll((all) => all.map((key) => key.getAttribute('aria-label')))
+  assert.deepEqual(await keys(), ['Previous macro preset', 'Next macro preset', 'Macro preset menu'])
+  await play(undefined)
 }
 
 /** The samples fill the sheet, however much room there is for it. */

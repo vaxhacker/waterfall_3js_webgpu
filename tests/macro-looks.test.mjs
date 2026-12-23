@@ -22,7 +22,6 @@ const { outputFiles } = await build({
       'sim/dynamics',
       'sim/share',
       'sim/slides',
-      'ui/lettering/pen',
       'ui/hardware/tape',
       'ui/window-theme',
     ]
@@ -188,38 +187,20 @@ test('every macro name can be written, and fits its strip', () => {
   }
   // Other scripts fall back to the system's letters instead of losing the name.
   for (const text of ['滝の音', 'Водопад']) assert.equal(m.inMarker(text, text, 1), undefined)
-  for (const letters of ['Capitals', 'Print'])
-    for (const text of names) assert.ok(m.write(text, { letters, width: 14 }, text), `${letters} cannot write ${text}`)
-})
-
-test('a stencil holds every closed letter together and breaks nothing else', () => {
-  const pen = { letters: 'Machine', width: 23, even: true, track: 36 }
-  const parts = (sign, bridges) => m.write(sign, { ...pen, bridges }, 'sign').strokes.length
-  for (const sign of 'ABDOPQR04689ÖÅØ') assert.ok(parts(sign, true) > parts(sign, false), `${sign} would fall out`)
-  for (const sign of 'CEFGHIJKLMNSTUVWXYZ12357') assert.equal(parts(sign, true), parts(sign, false), `${sign} is broken`)
-  // One bridge opens the bar of an A or a 4. A bowl needs one at either side.
-  assert.deepEqual([...'A469'].map((sign) => parts(sign, true) - parts(sign, false)), [1, 1, 2, 2])
-  // Its square ends would leave nothing of a dot.
-  const [dot] = m.write('.', { ...pen, bridges: true }, 'sign').strokes
-  const [from, to] = [...dot.matchAll(/[ML]([\d.]+)/g)].map(([, x]) => Number(x))
-  assert.equal(to - from, pen.width)
 })
 
 test('names are spelled with their accents', () => {
-  const write = (text, letters = 'Print') => m.write(text, { letters, width: 10, even: true }, 'name')
-  const heights = (text) => write(text).strokes.join('').match(/ -?[\d.]+/g).map(Number)
-  // A mark sits close over a small letter, and one below keeps to the line.
-  assert.equal(Math.min(...heights('É')), -34)
-  assert.equal(Math.min(...heights('é')), 6)
-  assert.equal(Math.max(...heights('ç')), Math.max(...heights('Ç')))
-  assert.equal(write('í').strokes.length, 2, 'An accent takes the place of the dot')
+  const write = (text) => m.inMarker(text, 'name', 2)?.strokes
+  // A mark is one more stroke of the same pen, above its letter or below it.
+  const mark = (text) => write(text).at(-1).match(/-?[\d.]+/g).map(Number).filter((_, i) => i % 2)
+  assert.equal(write('É').length, write('E').length + 1)
+  assert.ok(Math.max(...mark('É')) < 0 && Math.min(...mark('Ç')) > 90)
   assert.notDeepEqual(write('Øl'), write('Ol'))
   // However the name was typed, it is written the same.
   assert.deepEqual(write('caf\u00e9'), write('cafe\u0301'))
   assert.deepEqual(write('Wait… off'), write('Wait... off'))
-  for (const letters of ['Capitals', 'Print', 'Machine'])
-    for (const text of ['Łódź', 'Ősz', 'Żar', 'Ångström', '2× zoom', 'Naïve día'])
-      assert.ok(write(text, letters), `${letters} cannot write ${text}`)
+  assert.deepEqual(write('Größe'), write('GRÖSSE'))
+  for (const text of ['Łódź', 'Ősz', 'Żar', 'Ångström', '2× zoom', 'Naïve día', 'œuvre']) assert.ok(write(text), text)
   // Better the system's letters than a name with a mark missing.
   assert.equal(write('Tiếng'), undefined)
 })

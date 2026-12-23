@@ -19,8 +19,8 @@ export interface NameRequest {
 }
 
 /** The one row a window needs for its presets. The name is a list, with a key
- * at either end to step through it. Keys of the window's own and a menu for
- * everything rare stand beside it. Reports `choose` and `act` with an id. */
+ * at either end to step through it, and one menu holds everything else.
+ * Reports `choose` and `act` with an id. */
 export class ProgramBar extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = {
@@ -31,12 +31,11 @@ export class ProgramBar extends LitElement {
     note: {},
     notice: {},
     options: { attribute: false },
-    keys: { attribute: false },
     actions: { attribute: false },
     request: { state: true },
     draft: { state: true },
   }
-  /** Names the list. The other keys take their names from it. */
+  /** Names the list. The keys beside it take their names from it. */
   declare label: string
   declare hint?: string | undefined
   declare options: readonly FaceChoice[]
@@ -47,7 +46,6 @@ export class ProgramBar extends LitElement {
   declare note?: string | undefined
   /** A message in place of the name. */
   declare notice?: string | undefined
-  declare keys?: readonly Action[]
   declare actions?: readonly Action[]
   declare private request: NameRequest | undefined
   declare private draft: string
@@ -118,7 +116,7 @@ export class ProgramBar extends LitElement {
       data-tip=${this.step(by).label}
       @click=${() => emit(this, 'choose', this.step(by).id)}>${icon(by > 0 ? 'right' : 'left', 16)}</button>`
     const several = options.length > 1
-    const { keys = [], actions = [] } = this
+    const { actions = [] } = this
     return html`<div class="unit wide">
         ${several ? stepper(-1) : nothing}
         <div class="display">
@@ -129,12 +127,7 @@ export class ProgramBar extends LitElement {
         </div>
         ${several ? stepper(1) : nothing}
       </div>
-      ${keys.length || actions.length ? html`<div class="unit">
-        ${keys.map(({ id, symbol, label: name, hint }) => html`<button type="button" class="key"
-          aria-label=${name} aria-description=${hint ?? nothing} data-tip=${hint ?? name}
-          @click=${() => emit(this, 'act', id)}>${symbol ? icon(symbol, 15) : name}</button>`)}
-        ${actions.length ? html`<action-menu .label=${`${label} menu`} .actions=${actions}></action-menu>` : nothing}
-      </div>` : nothing}`
+      ${actions.length ? html`<div class="unit"><action-menu .label=${`${label} menu`} .actions=${actions}></action-menu></div>` : nothing}`
   }
 }
 customElements.define('program-bar', ProgramBar)

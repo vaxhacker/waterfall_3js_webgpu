@@ -58,7 +58,7 @@ const symbols = {
   atom: 'M4 18C-2 12 17 0 20 6S7 23 4 18ZM4 6c5-6 21 8 16 12S0 11 4 6ZM11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
   plus: 'M5 12h14M12 5v14',
   minus: 'M5 12h14',
-  menu: 'M4 6.5h16M4 12h16M4 17.5h16',
+  more: 'M4.2 12a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0M11.2 12a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0M18.2 12a.8.8 0 1 0 1.6 0 .8.8 0 1 0-1.6 0',
 }
 export type Icon = keyof typeof symbols
 

@@ -1,10 +1,10 @@
 import { html, LitElement, nothing } from 'lit'
 import { emit, focusWindow } from './events'
 import { foundation } from './foundation'
-import { icon, type Icon } from './icons'
+import { icon } from './icons'
 import styles from './styles/action-menu.css'
 
-/** Something to do, as a row in a menu or as a key of its own. */
+/** Something to do, as a row in a menu. */
 export interface Action {
   readonly id: string
   readonly label: string
@@ -13,7 +13,6 @@ export interface Action {
   readonly detail?: string
   /** Begins a new group of rows. */
   readonly apart?: boolean
-  readonly symbol?: Icon
 }
 
 /** One key for the things that are used now and then. A choice closes the
@@ -102,7 +101,7 @@ export class ActionMenu extends LitElement {
           event.preventDefault()
           if (this.open) this.close()
           else void this.show()
-        }}>${icon('menu', 17)}</button>
+        }}>${icon('more', 18)}</button>
       <div id="menu" popover="auto" role="menu" aria-label=${label} @keydown=${this.walk}
         @beforetoggle=${(event: ToggleEvent) => {
           if (event.newState !== 'closed') return

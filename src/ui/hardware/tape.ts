@@ -16,7 +16,7 @@ const drift = (seed: number, x: number) => {
 }
 
 /** A felt marker in a steady hand: block capitals of one height and weight. */
-const marker: Pen = { letters: 'Machine', width: 16.5, flat: 0.82, hold: 62, wander: 0.45, pool: 0.05, set: 1, track: 26, slant: 2.5 }
+const marker: Pen = { width: 16.5, flat: 0.82, hold: 62, wander: 0.45, pool: 0.05, set: 1, track: 26, slant: 2.5 }
 const capital = 9.2
 /** The most a name may take of the tape's length. */
 export const room = 100
@@ -79,7 +79,7 @@ export function inMarker(text: string, seed: string, density: number) {
   let writing = write(text, pen, seed)
   if (!writing) return
   const excess = writing.width * scale / room
-  if (excess > 1) writing = write(text, { ...pen, set: pen.set! / excess * 0.97, track: 18 }, seed)!
+  if (excess > 1) writing = write(text, { ...pen, set: pen.set / excess * 0.97, track: 18 }, seed)!
   return { ...writing, across: scale * Math.min(1, room / (writing.width * scale)), down: scale }
 }
 

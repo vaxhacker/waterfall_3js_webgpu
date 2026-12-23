@@ -114,7 +114,7 @@ export class SceneMacros extends SettingsPanel {
     try {
       localStorage.setItem(this.storage, packMacros(this.base))
       banks.dispatchEvent(new Event('change'))
-      this.say('Setup kept for this scene on this device', true)
+      this.say('Setup stored on this device', true)
     } catch {
       this.say('Storage unavailable. Copy URL keeps all macro settings.')
     }
@@ -123,17 +123,17 @@ export class SceneMacros extends SettingsPanel {
     if (!this.saved) return
     try {
       this.tune(unpackMacros(this.saved))
-      this.say('Setup brought back', true)
+      this.say('Setup recalled', true)
       this.editing = undefined
     } catch {
-      this.say('This kept setup could not be loaded.')
+      this.say('This stored setup could not be loaded.')
     }
   }
 
   private act(event: CustomEvent<string>) {
     this.say()
     const { detail } = event
-    if (detail === 'keep') this.remember()
+    if (detail === 'store') this.remember()
     else if (detail === 'recall') this.recall()
     else if (detail === 'tour') emit(this, 'toggle-tour', null)
     else if (detail === 'look') {
@@ -316,26 +316,21 @@ export class SceneMacros extends SettingsPanel {
     // Consecutive macros with one section name stand together on the panel.
     const starts = all.filter(i => i === 0 || heading(i) !== heading(i - 1))
     const playing = this.tour === 'playing'
-    const tour: Action = {
-      id: 'tour', symbol: playing ? 'pause' : 'play', label: playing ? 'Stop' : 'Tour',
-      hint: playing ? 'Stop this tour and keep the controls where they are.'
-        : 'Play Macro Sessions with moving controls. Take over any of them as you go.',
-    }
-    const inTour = playing || (!!this.tour && macroTour.cues.some(cue => cue.scene === scene))
-    const rare: Action[] = [
-      { id: 'keep', label: 'Keep this setup for this scene', apart: true,
-        hint: 'Store the assignments, positions, named presets and look in this browser.' },
-      ...(this.saved ? [{ id: 'recall', label: 'Bring back the kept setup',
-        hint: 'Recall the assignments, positions, named presets and look kept for this scene.' }] : []),
+    const rows: Action[] = [
+      { id: 'store', label: 'Store setup', apart: true,
+        hint: 'Store the assignments, positions, named presets and look for this scene in this browser.' },
+      ...(this.saved ? [{ id: 'recall', label: 'Recall setup',
+        hint: 'Bring back the assignments, positions, named presets and look stored for this scene.' }] : []),
       { id: 'look', label: 'Look…', apart: true, detail: (this.base.macroLook ? matchingScheme(look)?.name : 'Automatic') ?? 'Custom',
         hint: 'Choose the wallpaper, controls and labels of this panel. The choice is saved with the scene.' },
-      ...(this.tour && !inTour ? [{ ...tour, label: `Play ${macroTour.name}` }] : []),
+      ...(this.tour ? [{ id: 'tour', label: playing ? 'Stop tour' : 'Play tour', detail: macroTour.name,
+        hint: playing ? 'The controls stay where they are.' : 'The controls move by themselves. Take over any of them as you go.' }] : []),
     ]
     const title = (i: number) => hasSections ? html`<h3>${heading(i)}</h3>` : nothing
     return html`<panel-surface .kind=${look.wallpaper} data-shape=${plain ? 'plain' : isKnob(look.control) ? 'knob' : 'slider'}>
       <div class="deck">${keyed(scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
-        .playing=${this.tour === 'playing' ? macroTour.name : undefined} .notice=${this.notice}
-        .keys=${inTour ? [tour] : []} .actions=${rare} @tune=${guard} @choose=${() => this.say()}
+        .playing=${playing ? macroTour.name : undefined} .notice=${this.notice}
+        .actions=${rows} @tune=${guard} @choose=${() => this.say()}
         @act=${this.act}></macro-preset-picker>`)}</div>
       ${repeat(starts, key, (from, n) => html`<div class="group">
         ${title(from)}${repeat(all.slice(from, starts[n + 1]), key, row)}
