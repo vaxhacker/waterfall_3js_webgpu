@@ -3,6 +3,7 @@ import { rippleUniforms, ripplezKeys } from '../sim/ripples'
 import { defaults, type Settings } from '../sim/settings'
 import type { PoolArea, PoolSource } from './pool-monitor'
 import { WaveGrid } from './solver'
+import { layoutKey, shore, type PuddleLayout } from '../ui/puddle'
 
 const cells = 192, bedSide = 256, basin = 16
 const vectors = 23 + 2 + 6 + 58
@@ -16,10 +17,8 @@ export function practiceSettings(s: Settings): Settings {
   return { ...defaults, ...kept, basin, flow: 0, sideJets: 0, outfallCount: 0, spray: 0, current: 0, whirlSpeed: 0,
     riverEnabled: false, hardFloor: false, freeze: 0, space: 'Gorge', routes: {} }
 }
-export function practiceArea(width: number, height: number): PoolArea {
-  const across = 13, down = (across * height) / Math.max(1, width)
-  return { left: -across / 2, top: originZ - down / 2, width: across, height: down }
-}
+/** The middle of the private pool, in its own metres. */
+export const practiceSpot = { x: 0, z: originZ }
 /** Frame values in the order of practice-frame.wgsl. */
 export function practiceFrame(s: Settings, sim: Pick<Simulation, 'time' | 'rings'>) {
   const frame = new Float32Array(vectors * 4)
@@ -30,14 +29,13 @@ export function practiceFrame(s: Settings, sim: Pick<Simulation, 'time' | 'rings
   ])
   return frame
 }
-/** A bank all round, just inside the picture, so waves have a wall to meet. */
-function puddle({ width, height }: PoolArea) {
+/** The bank follows the drawn shoreline, so waves turn back where it is. */
+function puddle(layout: PuddleLayout, area: PoolArea) {
   const bed = new Float32Array(bedSide ** 2)
-  const x0 = width / 2 - 0.35, z0 = height / 2 - 0.35, corner = 1.6
   for (let j = 0; j < bedSide; j++) for (let i = 0; i < bedSide; i++) {
-    const x = Math.abs((i / bedSide - 0.5) * basin), z = Math.abs((j / bedSide - 0.5) * basin)
-    const out = Math.hypot(Math.max(0, x - x0 + corner), Math.max(0, z - z0 + corner)) - corner
-    bed[j * bedSide + i] = out > 0 ? 2 : -3
+    const x = (i / bedSide - 0.5) * basin, z = (j / bedSide - 0.5) * basin + originZ
+    const u = (x - area.left) / area.width, v = (z - area.top) / area.height
+    bed[j * bedSide + i] = shore(layout, u * layout.width, v * layout.height) > 0 ? 2 : -3
   }
   return bed
 }
@@ -50,7 +48,7 @@ export class PracticePool {
   private grid?: WaveGrid
   private bed?: GPUBuffer
   private frame?: GPUBuffer
-  private shape = 0
+  private shape = ''
   private owed = 0
 
   tap(x: number, z: number, s: Settings, size: number) {
@@ -62,16 +60,17 @@ export class PracticePool {
     this.close()
   }
   /** Move on by some seconds and return what to draw. */
-  advance(device: GPUDevice, authored: Settings, seconds: number, area: PoolArea): PoolSource {
+  advance(device: GPUDevice, authored: Settings, seconds: number, layout: PuddleLayout, area: PoolArea): PoolSource {
     const s = practiceSettings(authored)
     if (this.device !== device) this.close()
     this.device = device
     this.bed ??= device.createBuffer({ size: bedSide ** 2 * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST })
     this.frame ??= device.createBuffer({ size: vectors * 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     this.grid ??= new WaveGrid(device, cells, this.bed)
-    if (this.shape !== area.height) {
-      this.shape = area.height
-      device.queue.writeBuffer(this.bed, 0, puddle(area))
+    const shape = layoutKey(layout)
+    if (this.shape !== shape) {
+      this.shape = shape
+      device.queue.writeBuffer(this.bed, 0, puddle(layout, area))
     }
     this.owed = Math.min(0.1, this.owed + seconds)
     const steps = Math.min(Math.floor(this.owed / STEP + 1e-6), Math.floor(128 / solverSteps(s, cells)))
@@ -93,6 +92,7 @@ export class PracticePool {
     delete this.bed
     delete this.frame
     delete this.device
-    this.shape = this.owed = 0
+    this.shape = ''
+    this.owed = 0
   }
 }

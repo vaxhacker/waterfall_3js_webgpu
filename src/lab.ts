@@ -385,6 +385,12 @@ export class Lab {
   private poolMonitor?: PoolMonitor
   readonly watchPool: PoolFeed = (screen) => {
     this.poolMonitor = screen
+    const { sim } = this
+    screen.scene = {
+      get time() { return sim.time },
+      get rings() { return sim.rings },
+      wet: (x, z) => (sim.terrain?.at(x, z) ?? -1) < 0,
+    }
     if (!this.disposed && !this.photoOpen) this.renderer?.paintPool(screen, true)
     return () => {
       if (this.poolMonitor === screen) delete this.poolMonitor

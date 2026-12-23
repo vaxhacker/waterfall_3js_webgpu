@@ -24,10 +24,10 @@ canvas:focus-visible { outline: 3px solid #ffffe2; outline-offset: -4px; }
 span {
   position: absolute;
   inset: auto 0 0;
-  font: bold var(--pad-size, 11px)/1.3 ui-monospace, monospace;
+  font: bold var(--pad-size, 11px)/1.3 var(--pad-font, ui-monospace, monospace);
   color: var(--pad-ink, #fffbdc);
   text-align: center;
   padding: 6px 2px;
-  background: #04101ad9;
+  background: var(--pad-tape, #04101ad9);
   pointer-events: none;
 }

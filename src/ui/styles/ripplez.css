@@ -1,69 +1,169 @@
 :host { display: block; min-width: 0; container-type: inline-size; }
-.wall {
-  --aqua: #2ff0dc;
-  --silver-ink: #f1f2f3;
-  --ui-muted: #c8cbcf;
-  --ui-label: 13px;
-  --ui-detail: 12px;
+.slab {
+  --aqua: #ff8a5c;
+  --silver-ink: #e1e6e1;
+  --ui-muted: #c3c8c4;
+  --ui-label: 15px;
+  --ui-detail: 13px;
   --ui-stroke: 1px solid #54575b;
-  --pad-ink: #f1f2f3;
-  --pad-size: 12.5px;
-  --pad: clamp(12px, 2.4cqi, 18px);
-  --concrete: #292b2d;
-  padding: 0 var(--pad) var(--pad);
-  color: #f1f2f3;
+  --control-chrome: crossfader;
+  --value-size: 14px;
+  --value-pad: 1px 5px;
+  --input-width: 8ch;
+  --pad-ink: #f1f4ee;
+  --pad-size: 14px;
+  --pad-font: var(--desk-font);
+  --pad-tape: #1b1e21;
+  --desk-font: 'Archivo Narrow', 'Arial Narrow', 'Liberation Sans Narrow', 'Roboto Condensed', Arial, sans-serif;
+  --desk-style: dark;
+  --desk-corner: 2px;
+  --desk-mid: #a9afab;
+  --desk-face: #fff;
+  --desk-field-ink: #fff;
+  --desk-field-bg: #08090b;
+  --desk-ruler: 1px solid #414346;
+  --desk-control: none;
+  --desk-bevel: none;
+  --desk-field: none;
+  --desk-highlight: none;
+  height: clamp(470px, 100cqh, 800px);
+  color: #e1e6e1;
   color-scheme: dark;
-  background:
-    radial-gradient(46% 120px at 20% 34px, #ff3c9d16, transparent),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' seed='5' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .6 0 0 0 0 .6 0 0 0 0 .6 .9 0 0 0 -.33'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23c)' opacity='.15'/%3E%3C/svg%3E"),
-    linear-gradient(#323537, var(--concrete) 260px);
+  font: 700 15px/1 var(--desk-font);
+  text-shadow: none;
 }
-header { padding: 6px 0 2px; }
-h1, h2, p { margin: 0; }
-h1 { line-height: 0; }
-.mark { width: clamp(136px, 34cqi, 220px); height: auto; overflow: visible; }
-.places { display: flex; }
-button {
-  min-height: 34px;
-  padding: 0 13px;
-  color: #e3e5e7;
-  background: #17181a;
-  border: 1px solid #54575b;
+h1 { margin: 0; }
+.mark {
+  position: absolute;
+  left: 4px;
+  top: -3px;
+  width: calc(100% - 295px);
+  height: auto;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(1px 5px 3px #0000008a);
+}
+/* A black well that the plates, keys and faders sit in. */
+.recess {
+  display: flex;
+  padding: 4px;
+  background: #08090b;
+  border-radius: 5px;
+  box-shadow: 0 -1px 1px #000, 0 1px #8f9092, 0 4px 8px #06080aba;
+}
+.transport { position: absolute; top: 21px; right: 18px; }
+.plate {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 118px;
+  height: 47px;
+  padding: 0 0 1px 9px;
+  color: #12161a;
+  background: repeating-linear-gradient(0deg, #0001 0, transparent 1px, #fff2 2px, transparent 3px),
+    linear-gradient(102deg, #afb2b1, #e5e6df 45%, #b6bab9 80%, #949b9b);
+  box-shadow: inset 0 1px 1px #f4fffc, inset 1px 0 #ffffff6b, inset -1px 0 #404343, 0 2px #686c6e;
+  border-radius: 2px;
+  text-shadow: 0 1px #ffffff9c;
+  cursor: pointer;
+}
+.plate:focus-within { outline: 2px solid #ff6939; }
+.plate svg { position: absolute; right: 8px; top: 13px; }
+.title { font: italic 900 17px/21px var(--desk-font); letter-spacing: .1px; text-transform: uppercase; white-space: nowrap; }
+.detail { font: 700 13px/15px var(--desk-font); color: #32383a; white-space: nowrap; }
+.plate select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; }
+.keys { display: flex; gap: 3px; }
+.transport .keys { margin-left: 5px; }
+.keys button {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 44px;
+  height: 47px;
+  padding: 0 4px;
+  color: #e5e8e4;
+  background: linear-gradient(#343639, #1a1c20 50%, #202326);
+  border: 1px solid #414346;
+  border-bottom-color: #101114;
   border-radius: 3px;
-  font: 650 13px/1 var(--desk-font, sans-serif);
-  white-space: nowrap;
+  box-shadow: inset 0 1px #ffffff30, 0 2px #090a0a;
+  font: 700 13px/1 var(--desk-font);
+  text-shadow: 0 -1px 1px #000;
+  touch-action: manipulation;
 }
-.places button:first-child { border-radius: 3px 0 0 3px; }
-.places button:last-child { border-radius: 0 3px 3px 0; margin-left: -1px; }
-.places button[aria-pressed='true'], .send { color: #04110f; background: var(--aqua); border-color: var(--aqua); }
-flow-slider { scroll-margin-top: var(--basin-clear, 440px); }
-/* The water stays in sight while the controls below it scroll. */
-.stage {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  margin: 0 calc(-1 * var(--pad));
-  padding: 6px var(--pad) 10px;
-  background: var(--concrete);
-  box-shadow: 0 8px 10px -8px #000c;
+.keys button:enabled:hover { color: #fff; background: linear-gradient(#494a4e, #2c3033); }
+.keys button:disabled { color: #878c89; cursor: default; }
+.keys button:is([aria-pressed='true'], :enabled:active, .hot) {
+  color: #130c09;
+  background: linear-gradient(#ff7b44, #ff602f 65%, #ff6b2e);
+  border-color: #ff904d #d4491c #d4491c;
+  box-shadow: 0 0 6px #ff602f4d, inset 0 1px #ffaf69, inset 0 -1px 2px #98200c;
+  text-shadow: 0 1px 1px #ffd5a762;
 }
-[slot='actions'] { display: flex; gap: 4px; }
-.controls { display: grid; gap: 16px 28px; margin-top: 14px; }
-.controls > section { min-width: 0; }
-.controls > section + section { border-top: 1px solid #6a6d7166; padding-top: 12px; }
-h2 { font: 750 16px/1.2 var(--desk-font, sans-serif); }
-p { color: var(--ui-muted); font-size: 13px; line-height: 1.35; margin: 2px 0 6px; }
-.pair { display: grid; gap: 4px 28px; }
-.pair > div { min-width: 0; }
-ring-shape, ring-reach { height: 138px; margin: 4px 0 6px; background: #0a0d10; }
-@container (width >= 520px) {
-  .controls, .pair { grid-template-columns: 1fr 1fr; }
-  .controls > section:nth-child(2) { border-top: 0; padding-top: 0; }
-  .wide { grid-column: 1 / -1; }
+.keys button:is([aria-pressed='true'], :enabled:active) { translate: 0 1px; }
+button:focus-visible { outline: 2px solid #ff8e5a; outline-offset: 1px; }
+/* Stencilled on the pavement in worn road paint. */
+maker-mark {
+  position: absolute;
+  left: 22px;
+  bottom: 190px;
+  rotate: -3deg;
+  opacity: .82;
+  --maker-ink: #d9ddd6;
+  --maker-font: var(--desk-font);
+  --maker-size: 14px;
+  --maker-weight: 900;
+  --maker-spacing: .1em;
+  --maker-case: uppercase;
+  --maker-shadow: 0 0 2px #000;
 }
-@container (width < 520px) { .stage pool-basin { --basin-aspect: 13 / 6; } }
-@media (pointer: coarse) {
-  button { min-height: 44px; }
-  [slot='actions'] button { padding: 0 8px; font-size: 12.5px; }
+.draft { position: absolute; right: 18px; bottom: 182px; }
+.draft button { height: 34px; padding: 0 12px; font-size: 14px; }
+/* The controls stand on the dry pavement under the puddle. */
+.deck { position: absolute; inset: auto 14px 10px; display: grid; gap: 6px; }
+.pager { gap: 5px; }
+.pager .keys { flex: 1; }
+.pager .keys button { flex: 1; }
+.pager .plate { width: 136px; }
+.banks { display: flex; justify-content: space-between; gap: 22px; }
+.bank {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: 2px 0;
+  height: 104px;
+  min-width: 0;
+  padding: 4px 9px 3px;
+  background: linear-gradient(#1f2225, #131518);
+  outline: 3px solid #08090b;
+  outline-offset: -1px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #6c7072 transparent;
 }
-@media (max-height: 620px) { .stage { position: static; } flow-slider { --basin-clear: 0px; } }
+.bank flow-slider { min-width: 0; }
+button.pin { border-radius: 2px; }
+ring-shape, ring-reach { height: 97px; margin: 0 -5px; border-radius: 2px; background: #08090b; box-shadow: none; }
+@container (width <= 560px) {
+  .mark { left: 2px; top: 4px; width: min(340px, 100% - 155px); }
+  .transport { top: 10px; right: 11px; display: grid; gap: 5px; }
+  .transport .keys { margin: 0; justify-content: space-between; }
+  .transport .plate { width: 134px; }
+  .transport .plate, .transport .keys button { height: 44px; }
+  .deck { inset-inline: 8px; }
+  .pager { gap: 4px; padding: 3px; }
+  .pager .keys { flex: 1; gap: 2px; }
+  .pager .keys button { flex: 1; width: 0; min-width: 0; padding: 0; }
+  .pager .plate { width: 92px; padding-left: 6px; }
+  .pager .plate svg { right: 5px; top: 28px; }
+  .pager .title { font-size: 14px; }
+  maker-mark { left: 12px; bottom: 179px; rotate: 0deg; --maker-size: 11px; }
+  .draft { right: 11px; }
+  .draft button { height: 44px; }
+  /* One scrolling column: the thumb only has to reach one place. */
+  .banks { gap: 0; height: 104px; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #6c7072 transparent;
+    flex-direction: column; justify-content: start; background: #131518; outline: 3px solid #08090b; outline-offset: -1px; border-radius: 5px; }
+  .bank { flex: none; height: auto; overflow: visible; outline: 0; border-radius: 0; box-shadow: none; background: none; }
+}

@@ -2,7 +2,7 @@ import { poolDisplacement } from '../sim/ripples'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { clamp, MotionPad } from './motion-pad'
 
-const ink = '#2ff0dc', trough = '#f8429f', faint = '#ffffff38'
+const ink = '#55ffe0', trough = '#ae83ff', faint = '#ffffff38'
 const sampleAge = 0.6
 const oneRing = new Float32Array([0, 0, 0, 1])
 const speed = (s: Settings) => Math.sqrt(s.gravity * 0.64) * s.rippleRate
@@ -22,20 +22,19 @@ export function ringHeight(s: Settings, metresFromFront: number) {
   return poolDisplacement(plain, sampleAge, sampleAge * speed(s) + metresFromFront, 0, oneRing, 0)
 }
 function grip(ctx: CanvasRenderingContext2D, x: number, y: number) {
-  ctx.beginPath()
-  ctx.arc(x, y, 9, 0, 7)
+  ctx.fillStyle = '#08090b'
+  ctx.fillRect(x - 10, y - 10, 20, 20)
+  ctx.fillStyle = '#ff602f'
+  ctx.fillRect(x - 8, y - 8, 16, 16)
   ctx.fillStyle = '#fff'
-  ctx.fill()
-  ctx.lineWidth = 3
-  ctx.strokeStyle = '#101113'
-  ctx.stroke()
+  ctx.fillRect(x - 1, y - 8, 2, 16)
 }
 function directions(ctx: CanvasRenderingContext2D, up: string, right: string, w: number) {
-  ctx.font = '600 12px system-ui, sans-serif'
+  ctx.font = '700 13px "Archivo Narrow", "Arial Narrow", "Liberation Sans Narrow", Arial, sans-serif'
   ctx.fillStyle = '#d5d8db'
-  ctx.fillText(`↑ ${up}`, 10, 18)
+  ctx.fillText(`↑ ${up}`, 8, 15)
   ctx.textAlign = 'right'
-  ctx.fillText(`${right} →`, w - 10, 18)
+  ctx.fillText(`${right} →`, w - 8, 15)
 }
 
 /** A cut through one ring. Up and down sets its height, sideways the
@@ -46,7 +45,7 @@ export class RingShape extends MotionPad {
   protected watch() { return false }
   private place(s: Settings, w: number, h: number) {
     const x = (m: number) => w * (0.3 + m * 0.5)
-    const y = (m: number) => h * (0.55 - m * 1.6)
+    const y = (m: number) => h * (0.5 - m * 1.6)
     return { x, y, crest: x(crestSpacing(s) / 4), next: x(crestSpacing(s) * 1.25), top: y(0.068 * s.rippleSize) }
   }
   protected draw(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -74,7 +73,7 @@ export class RingShape extends MotionPad {
     ctx.stroke()
     grip(ctx, next, top)
     directions(ctx, 'taller', 'wider', w)
-    this.readout(`${Math.round(crestSpacing(this.settings) * 100)} cm apart, at 100% strength`)
+    this.readout(`${Math.round(crestSpacing(this.settings) * 100)} cm apart at 100%`)
   }
   protected drag(x0: number, y0: number, w: number, h: number) {
     const { rippleSize, rippleBands } = this.settings
@@ -102,10 +101,10 @@ export class RingReach extends MotionPad {
   protected help = 'How far a ring travels before it fades. A steeper line is a faster ring. Drag right for rings that last longer and up for faster rings. Arrow keys do the same.'
   protected watch() { return false }
   protected draw(ctx: CanvasRenderingContext2D, w: number, h: number) {
-    const floor = h - 32, x = (t: number) => 12 + (t / seconds) * (w - 28)
+    const floor = h - 26, x = (t: number) => 12 + (t / seconds) * (w - 28)
     const end = ringLife(this.settings), reach = end * speed(this.settings)
     const scale = reachScale(reach)
-    const y = (m: number) => Math.max(30, floor - (m / scale) * (floor - 30))
+    const y = (m: number) => Math.max(22, floor - (m / scale) * (floor - 22))
     ctx.clearRect(0, 0, w, h)
     ctx.fillStyle = faint
     for (let t = 0; t <= seconds; t += 2) ctx.fillRect(x(t), floor - 6, 1, 6)
@@ -126,7 +125,7 @@ export class RingReach extends MotionPad {
     ctx.globalAlpha = 1
     grip(ctx, x(end), y(reach))
     directions(ctx, 'faster', 'lasts longer', w)
-    this.readout(`Gone after ${end.toFixed(1)} s, ${reach.toFixed(1)} m out`)
+    this.readout(`${end.toFixed(1)} s, ${reach.toFixed(1)} m out`)
   }
   protected drag(x0: number, y0: number, w: number, h: number) {
     const { rippleDecay, rippleRate } = this.settings
@@ -135,7 +134,7 @@ export class RingReach extends MotionPad {
     // Sideways changes only the lifetime, and up and down only the speed.
     return (x: number, y: number): Partial<Settings> => ({
       rippleDecay: limit('rippleDecay', rippleDecay + ((x - x0) / (w - 28)) * seconds / 2.6),
-      rippleRate: limit('rippleRate', rippleRate + (((y0 - y) / (h - 62)) * scale) / (life * base)),
+      rippleRate: limit('rippleRate', rippleRate + (((y0 - y) / (h - 48)) * scale) / (life * base)),
     })
   }
   protected nudge(dx: number, dy: number): Partial<Settings> {

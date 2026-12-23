@@ -11,6 +11,8 @@ const { outputFiles } = await build({
       export { poolDisplacement, ripplezKeys } from './src/sim/ripples'
       export { instrumentFor } from './src/ui/instrument-catalog'
       export { pathFor } from './src/ui/paths'
+      export { puddleArea, wettestSpot } from './src/gpu/pool-monitor'
+      export { shore } from './src/ui/puddle'
       export { practiceFrame, practiceSettings } from './src/gpu/practice-pool'
     `,
     resolveDir: process.cwd(),
@@ -76,4 +78,17 @@ test('every wave setting has RiPPLEZ as its home', () => {
     assert.equal(m.instrumentFor(key), 'ripplez', key)
     assert.equal(m.pathFor(key), 'Apps › RiPPLEZ', key)
   }
+})
+
+test('the puddle stays on its spot until another holds clearly more water', () => {
+  const layout = { width: 632, height: 757, top: 69, bottom: 579, narrow: false }
+  assert.ok(m.shore(layout, 316, 324) < 0)
+  assert.ok(m.shore(layout, 316, 740) > 0)
+  const { left, top, width, height } = m.puddleArea(layout, 1, 2)
+  near(left + width / 2, 1)
+  near(top + height * 324 / 757, 2)
+  const spot = m.wettestSpot(layout, () => true)
+  assert.deepEqual([Math.round(spot.x * 10), spot.z], [0, .8])
+  assert.equal(m.wettestSpot(layout, () => true, { x: .6, z: 1.3 }).x, .6)
+  assert.ok(m.wettestSpot(layout, (x) => x > 1, spot).x > 1)
 })
