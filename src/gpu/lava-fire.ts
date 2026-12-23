@@ -45,11 +45,11 @@ interface FirePipelines {
 /** Where gas burns on the pool near the camera and how high it reaches,
  * redrawn each frame. A renderer makes this the first time its lava burns. */
 export class FireMap {
-  readonly inputs: GPUBindGroup
+  private solid?: { depth: GPUTextureView; inputs: GPUBindGroup }
   private readonly seams: GPUBindGroup
   private readonly textures: GPUTexture[]
   private readonly views: GPUTextureView[]
-  constructor(device: GPUDevice, p: FirePipelines) {
+  constructor(private readonly device: GPUDevice, private readonly p: FirePipelines) {
     const make = (label: string, size: number) => device.createTexture({
       label,
       size: [size, size],
@@ -59,11 +59,18 @@ export class FireMap {
     const map = make('Burning seams', mapSize), boxes = make('Boxes of fire', Math.sqrt(nearFire.boxes))
     this.textures = [map, boxes]
     this.views = this.textures.map(texture => texture.createView())
-    const resources = this.views.map((resource, binding) => ({ binding, resource }))
-    this.seams = device.createBindGroup({ layout: p.fireMapInput, entries: resources.slice(0, 1) })
-    this.inputs = device.createBindGroup({ layout: p.fireInputs, entries: resources })
+    this.seams = device.createBindGroup({ layout: p.fireMapInput, entries: [{ binding: 0, resource: this.views[0]! }] })
   }
-  draw(cmd: GPUCommandEncoder, frame: GPUBindGroup, p: FirePipelines) {
+  /** Resizing replaces the depth of the scene, so follow it. */
+  inputs(depth: GPUTextureView) {
+    if (this.solid?.depth !== depth) {
+      const entries = [...this.views, depth].map((resource, binding) => ({ binding, resource }))
+      this.solid = { depth, inputs: this.device.createBindGroup({ layout: this.p.fireInputs, entries }) }
+    }
+    return this.solid.inputs
+  }
+  draw(cmd: GPUCommandEncoder, frame: GPUBindGroup) {
+    const { p } = this
     for (const [i, pipeline] of [p.lavaMap, p.lavaBoxes].entries()) {
       const pass = cmd.beginRenderPass({
         label: 'Burning seams',

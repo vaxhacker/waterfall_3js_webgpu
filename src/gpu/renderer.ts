@@ -2042,7 +2042,7 @@ export class Renderer {
     // Only the opaque logs belong in depth before refraction. Rendering
     // translucent fire against the banks before the pool lets a patch of
     // distant water replace it wherever a gap opens between the logs.
-    const drawHeat = (pass: GPURenderPassEncoder, variant: Variant, fireMap?: FireMap) => {
+    const drawHeat = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (s.oreForge) {
         pass.setPipeline(variant(p.forgeSparks))
         if (s.forgeHeat > 0) {
@@ -2069,15 +2069,6 @@ export class Renderer {
       if (burning) {
         pass.setPipeline(variant(p.lavaFlame))
         for (const [count, first] of lavaFireDraws(s, flowing, q)) pass.draw(6, count, 0, first)
-        if (fireMap) {
-          if (flowing) {
-            pass.setPipeline(variant(p.lavaStrands))
-            pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
-          }
-          pass.setPipeline(variant(p.lavaBlaze))
-          pass.setBindGroup(1, fireMap.inputs)
-          pass.draw(nearFire.boxVertices, nearFire.boxes)
-        }
       }
       if (sim.drumFires.steaming) {
         pass.setPipeline(variant(p.plume))
@@ -2294,7 +2285,7 @@ export class Renderer {
     }
     if (burning) {
       this.fireMap ??= new FireMap(device, p)
-      this.fireMap.draw(cmd, globals[0]!, p)
+      this.fireMap.draw(cmd, globals[0]!)
     }
     // All overlays share color and depth. Preserve draw order without
     // storing and reloading both attachments between effects.
@@ -2302,13 +2293,31 @@ export class Renderer {
     const leaves = s.foliage && s.leafFall > 0
     const rain = precipitationCount(s)
     if (spheres || flames || heat.heat || drops || leaves || rain || sprayCount || drips || jets || air || clouds.length) {
-      const pass = cmd.beginRenderPass({
-        colorAttachments: sceneColors(rt.color),
-        depthStencilAttachment: { ...z(rt.depth), depthLoadOp: 'load' },
-      })
-      pass.setBindGroup(0, globals[0]!)
+      const overlay = (depth: GPURenderPassDepthStencilAttachment) => {
+        const pass = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color), depthStencilAttachment: depth })
+        pass.setBindGroup(0, globals[0]!)
+        return pass
+      }
+      const over = { ...z(rt.depth), depthLoadOp: 'load' } as const
+      let pass = overlay(over)
       if (spheres) spheres.draw(pass, primary(p.sphere))
-      if (flames) drawHeat(pass, primary, burning ? this.fireMap : undefined)
+      if (flames) drawHeat(pass, primary)
+      if (burning && this.fireMap) {
+        // Fire near the camera stops at solid things, so it reads the depth
+        // that it is tested against.
+        pass.end()
+        const view = this.view(rt.depth)
+        pass = overlay({ view, depthReadOnly: true })
+        if (flowing) {
+          pass.setPipeline(primary(p.lavaStrands))
+          pass.draw(nearFire.strandVertices, nearFire.streams * nearFire.layers)
+        }
+        pass.setPipeline(primary(p.lavaBlaze))
+        pass.setBindGroup(1, this.fireMap.inputs(view))
+        pass.draw(nearFire.boxVertices, nearFire.boxes)
+        pass.end()
+        pass = overlay(over)
+      }
       // Composite airborne particles over the pool. In the refraction
       // source their transparent pixels were overwritten at the waterline.
       drawSpray(pass, primary, false)

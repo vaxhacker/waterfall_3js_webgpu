@@ -4,6 +4,7 @@
 // the flames of lava-fire.wgsl take over.
 @group(1) @binding(0) var fireMap:texture_2d<f32>; // seam, flame height, surface height, blue
 @group(1) @binding(1) var fireBoxes:texture_2d<f32>; // lowest and highest lava, tallest flame
+@group(1) @binding(2) var fireDepth:texture_depth_2d; // of the solid scene
 const FIRE_WINDOW=10.; // meters across the map
 const FIRE_CELLS=20u; // boxes along each side of it
 const FIRE_STREAMS=5u;
@@ -177,6 +178,14 @@ fn gasAt(at:vec3f,air:FireAir)->Gas{
   return Gas(density,y,core,fine,f.w);
 }
 
+// Meters along a ray to the solid scene, so no fire shows from behind it.
+fn solidAlong(ray:vec3f,world:vec3f,pixel:vec2f)->f32{
+  let at=g.vp*vec4f(world,1.);
+  let size=vec2i(textureDimensions(fireDepth));
+  let depth=textureLoad(fireDepth,clamp(vec2i(pixel),vec2i(0),size-1),0);
+  let hit=g.inv*vec4f(at.xy/at.w,depth,1.);
+  return dot(hit.xyz/hit.w-g.eye.xyz,ray);
+}
 @fragment fn lavaBlazeFS(v:BlazeBox)->FlameSample{
   let eye=g.eye.xyz;
   let ray=normalize(v.world-eye);
@@ -186,7 +195,7 @@ fn gasAt(at:vec3f,air:FireAir)->Gas{
   let near=min(a,b);
   let far=max(a,b);
   let entry=max(FIRE_LENS,max(near.x,max(near.y,near.z)));
-  let exit=min(far.x,min(far.y,far.z));
+  let exit=min(min(far.x,min(far.y,far.z)),solidAlong(ray,v.world,v.pos.xy));
   if(exit<=entry){discard;}
   let stride=max((exit-entry)/52.,mix(.036,.016,g.post.w*.5)*(1.+.6*smoothstep(2.,6.,entry)));
   let jitter=fract(52.9829189*fract(dot(floor(v.pos.xy),vec2f(.06711056,.00583715))));

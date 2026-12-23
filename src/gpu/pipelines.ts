@@ -154,7 +154,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const rays = layoutFor(device, [storage(0), storage(5)])
   const lens = layoutFor(device, [texture(0)])
   const fireMapInput = layoutFor(device, [texture(0)])
-  const fireInputs = layoutFor(device, [texture(0), texture(1, false, V)])
+  const fireInputs = layoutFor(device, [texture(0), texture(1, false, V), texture(2, true)])
   const curtainInputs = layoutFor(device, [
     texture(0), { binding: 1, visibility: F, texture: { viewDimension: 'cube' } },
   ])
