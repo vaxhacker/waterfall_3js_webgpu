@@ -1,0 +1,67 @@
+/* --d is one unit of the drawing, a 720th of the dial. */
+:host { position: relative; aspect-ratio: 1; container-type: size; }
+:host > *, svg { --d: calc(100cqw / 720); }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.figures { fill: #fff3d5; text-anchor: middle; font-family: var(--part-serif); }
+.guide { opacity: .095; transition: opacity .36s; }
+.grid { opacity: .015; transition: opacity .36s; }
+:host([near]) .guide, .guide[data-lit], :host([guides]) .guide { opacity: .85; transition-duration: .12s; }
+:host([near]) .grid { opacity: .52; transition-duration: .12s; }
+:host([guides]) .grid { opacity: .85; }
+.ring {
+  position: absolute;
+  inset: calc(17 * var(--d));
+  width: auto;
+  height: auto;
+  border-radius: 50%;
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+}
+/* An input keeps its own width unless told. */
+input.ring { width: calc(686 * var(--d)); height: calc(686 * var(--d)); }
+.ring:active { cursor: grabbing; }
+.ring[data-place] { cursor: crosshair; }
+.ring[data-idle] { cursor: default; }
+:host(:has(.ring:focus-visible))::after {
+  content: '';
+  position: absolute;
+  inset: calc(100cqw * 14 / 720);
+  border-radius: 50%;
+  border: 2px solid #9ee5ff;
+  pointer-events: none;
+}
+.body, .grip {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: calc(var(--hit) * var(--d));
+  height: calc(var(--hit) * var(--d));
+  translate: -50% -50%;
+  border-radius: 50%;
+  touch-action: none;
+  cursor: grab;
+}
+.body { --hit: 58; --size: 74; }
+.body[data-body='planet'] { --hit: 76; --size: 94; }
+.body[aria-pressed='true'] { --hit: 90; --size: 100; }
+.body[aria-pressed='true'][data-body='planet'] { --hit: 136; --size: 158; }
+.body sky-body { width: calc(var(--size) * var(--d)); flex: none; }
+.body:active { cursor: grabbing; }
+.body[data-still] { cursor: pointer; }
+:host([view='observatory']) .body { --hit: 46; --size: 39; }
+:host([view='observatory']) .body[data-body='planet'] { --size: 47; }
+:host([view='observatory']) .body[aria-pressed='true'] { --hit: 60; --size: 63; }
+:host([view='observatory'][compact]) .body { --hit: 72; --size: 52; }
+:host([view='observatory'][compact]) .body[data-body='planet'] { --size: 62; }
+:host([view='observatory'][compact]) .body[aria-pressed='true'] { --hit: 80; --size: 83; }
+:host([compact]:not([view='observatory'])) .body { --hit: 80; }
+:host([compact]:not([view='observatory'])) .body[aria-pressed='true'] { --hit: 96; }
+:host([compact]:not([view='observatory'])) .body[aria-pressed='true'][data-body='planet'] { --hit: 136; }
+span.body, :host([compact]) span.body { --hit: 46; --size: 46; pointer-events: none; }
+span.body[data-body='planet'], :host([compact]) span.body[data-body='planet'] { --hit: 58; --size: 58; }
+.body:focus-visible, .grip:focus-visible { outline: 2px solid #ffe7b7; border-radius: 50%; }
+.grip { --hit: 40; cursor: ns-resize; }
+:host([compact]) .grip { --hit: 80; }
+@media (hover: hover) { .body:hover::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid #ffe7b780; } }
+@media (prefers-reduced-motion: reduce) { .guide, .grid { transition: none; } }
