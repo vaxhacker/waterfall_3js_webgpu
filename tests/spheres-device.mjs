@@ -137,19 +137,18 @@ export async function checkSpheres(page) {
     await role('button', 'Pin Satellite beads').click()
     await role('button', 'Unpin Satellite beads').click()
 
-    // River says beforehand that it opens the channel. Pool leaves it open.
-    assert.equal(await studio.locator('.rail small').textContent(), '+ channel')
-    assert.match(await role('button', 'River').getAttribute('data-tip'), /^Enable the river/)
+    // The slider moves the group and nothing else. The River button also opens
+    // the channel, and says so. Lip leaves it open.
     await role('slider', 'Anchor blend').press('End')
-    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, true])
-    assert.equal(await studio.locator('.rail small').count(), 0)
+    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, false])
+    assert.match(await role('button', 'River').getAttribute('data-tip'), /^Enable the river/)
     await role('slider', 'Across channel, on the picture').press('ArrowRight')
     assert.equal(await base('orbAcross'), .1)
-    await role('button', 'Lip').click()
-    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [1, true])
-    await patch({ riverEnabled: false })
+    await role('button', 'Pool').click()
     await role('button', 'River').click()
     assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [2, true])
+    await role('button', 'Lip').click()
+    assert.deepEqual([await base('orbAnchor'), await base('riverEnabled')], [1, true])
     await role('button', 'Pool').click()
 
     // The bank's own presets.

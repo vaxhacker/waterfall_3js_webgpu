@@ -16,7 +16,7 @@ The orbs are the scene's own: their number, size, stretch, drips and ribbons, in
 
 Arrow keys move the stop that has the focus, ten steps at a time with **Shift**. **Escape** during a drag puts the old value back. Press a value to type an exact one.
 
-The rail on the left hangs the group over the pool, the lip or the river. **River** also turns the river channel on, which the small **+ channel** says until the channel is on.
+The rail on the left hangs the group over the pool, the lip or the river. The **River** button also turns the river channel on.
 
 A scene without orbs shows a bare sleeve. **Add the first sphere** sets **Suspended spheres** to 1.
 
