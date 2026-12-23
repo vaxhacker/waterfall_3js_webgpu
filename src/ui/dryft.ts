@@ -1,8 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
 import type { DesignTransit } from '../sim/designer-flow'
 import type { Family } from '../sim/mote-air'
-import type { PictureCamera } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
 import type { Quench } from '../sim/steam'
 import './brass-gauge'
@@ -25,21 +23,19 @@ const mix: DeskView = { at: 'mix' }
 /** Below this width the console stacks under the picture. */
 const narrow = 940
 
-/** DRYFT edits the particle layers of the scene. The running scene stays in
- * view behind the glass. Eight tubes set how many, and the console beside
+/** DRYFT edits the particle layers of the scene. They drift in
+ * a vessel that the tubes feed. Eight tubes set how many, and the console beside
  * them opens the controls of one layer at a time. */
 export class DryftStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean }, watchVideo: { attribute: false }, camera: { attribute: false },
+    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
     readTime: { attribute: false }, readTransit: { attribute: false }, readQuench: { attribute: false },
     view: { state: true }, active: { state: true }, noted: { state: true }, phone: { state: true },
   }
   declare live?: Settings
   declare running?: boolean
   declare preview?: boolean
-  declare watchVideo?: VideoFeed
-  declare camera?: PictureCamera
   declare readTime?: () => number
   declare readTransit?: () => DesignTransit
   declare readQuench?: () => Quench
@@ -138,6 +134,14 @@ export class DryftStudio extends SettingsPanel {
     else emit(this, instrumentFor(field) ? 'open-apps' : 'open-section', field)
   }
 
+  /** Embers and their ash rise from the campfire. Asking for them lights it. */
+  private readonly light = (event: CustomEvent<Partial<Settings>>) => {
+    const { cinders, fireAsh } = event.detail
+    if (this.settings.fire || !(cinders || fireAsh)) return
+    event.stopPropagation()
+    emit(this, 'tune', { ...event.detail, fire: true })
+  }
+
   private why({ state, cause, live }: LayerReading) {
     return state === 'closed' ? 'Closed' : cause && !live ? cause[0]!.toUpperCase() + cause.slice(1) : ''
   }
@@ -185,11 +189,10 @@ export class DryftStudio extends SettingsPanel {
     this.drawn = air.revision
     const total = readings.reduce((sum, item) => sum + item.live, 0), set = readings.reduce((sum, item) => sum + item.configured, 0)
     const hue = view.at === 'layer' ? deskLayer(view.layer).hue : '#d4adff'
-    return html`<article aria-label="DRYFT" ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
+    return html`<article aria-label="DRYFT" @tune=${this.light} ?inert=${this.preview} ?data-phone=${phone} ?data-open=${view.at !== 'mix'} style=${`--hue:${hue}`} @keydown=${this.keys}
       @open-view=${(e: CustomEvent<DeskView>) => void this.open(e.detail)} @close-desk=${() => void this.close()}
       @pick-setting=${(e: CustomEvent<Parameter | undefined>) => { this.active = e.detail }} @open-cause=${(e: CustomEvent<Field>) => this.openCause(e.detail)}>
       <div class="rim"><dryft-picture .settings=${s} .live=${live} .air=${air} .readings=${readings} .view=${view} .active=${this.active} .phone=${phone}
-        .camera=${this.camera} .watchVideo=${this.watchVideo}
         @open-layer=${(e: CustomEvent<OpenLayer>) => void this.open({ at: 'layer', layer: e.detail.layer, page: 0 }, e.detail.key)}
         @open-vane=${() => void (view.at === 'engine' ? this.close() : this.open({ at: 'engine', page: 0 }, 'moteWind'))}
         @open-desk=${(e: CustomEvent<'presets' | 'engine'>) => void (view.at === e.detail ? this.close() : this.open(e.detail === 'engine' ? { at: 'engine', page: 0 } : { at: 'presets' }))}

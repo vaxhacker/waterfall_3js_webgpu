@@ -19,8 +19,11 @@ const lipX = -0.72
 const lipZ = -3.26
 /** Drag slows the mist from the first moment. See moteVS. */
 export const mistTravel = (life: number) => Math.log(1 + 1.2 * life) / 1.2
-/** Meters the mean billow climbs in one lifetime for each m/s of lift. */
-export const mistClimb = (s: Settings) => mistTravel(s.mistLife) * 0.93 * Math.sqrt(s.gravity / 9.81)
+/** The age in seconds at which a handle marks its layer. It is fixed, so that
+ * a longer lifetime does not move a handle that sets something else. */
+export const markedAge = 2
+/** Meters the mean billow climbs by then for each m/s of lift. */
+export const mistClimb = (s: Settings) => mistTravel(markedAge) * 0.93 * Math.sqrt(s.gravity / 9.81)
 
 /** One reading of the scene's air, shared by the picture, the tubes and the console.
  * Repeated calls at one scene time with the same settings cost nothing. */
@@ -38,6 +41,7 @@ export class ChamberAir {
 
   get live() { return this.source().live }
   get settings() { return this.source().settings }
+  get seconds() { return this.source().seconds }
 
   sync() {
     const now = this.source(), was = this.at
@@ -78,10 +82,10 @@ export class ChamberAir {
     return { falls: (impact || chutes) && !frozen, fire: live.fire && !quench?.out }
   }
 
-  /** Reach of the mean billow at the end of its life. */
+  /** Reach of the mean billow at the marked age. */
   plume(s = this.live) {
     return {
-      width: 2 * (this.site.half + s.mistFan * mistTravel(s.mistLife)),
+      width: 2 * (this.site.half + s.mistFan * mistTravel(markedAge)),
       height: 0.08 + s.mistRise * mistClimb(s),
     }
   }

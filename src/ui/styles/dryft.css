@@ -4,7 +4,7 @@
 :host {
   --dryft-serif: Georgia, 'Times New Roman', 'Liberation Serif', serif;
   --gauge-serif: var(--dryft-serif);
-  --dryft-height: 720px;
+  --dryft-height: 520px;
   --dryft-deck: 229px;
   display: block;
   color-scheme: dark;
@@ -19,7 +19,7 @@ article {
   --ui-hover: #edce9c13;
   position: relative;
   isolation: isolate;
-  height: clamp(480px, var(--dryft-height), var(--dryft-room, 100dvh - 62px));
+  height: clamp(440px, var(--dryft-height), var(--dryft-room, 100dvh - 62px));
   background: radial-gradient(140% 130% at 15% 3%, #37323b 1%, #16151d 54%, #0e0d13 100%);
   box-shadow: inset 0 2px 1px #5a5352, inset 0 -4px 5px #020208;
   color: #f6f1e6;

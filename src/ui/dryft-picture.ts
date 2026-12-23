@@ -1,7 +1,7 @@
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
-import type { VideoFeed } from '../gpu/video-monitor'
+import { PerspectiveCamera } from 'three'
 import type { Family } from '../sim/mote-air'
-import { fitCrop, inPicture, type PictureCamera, pictureAspect, type SceneCrop, wholeScene } from '../sim/scene-crop'
+import { wholeScene } from '../sim/scene-crop'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import type { ChamberAir, Readings } from './dryft-air'
 import { deskLayer, type DeskView, parts } from './dryft-desk'
@@ -9,10 +9,10 @@ import { type Grip, type GripId, type Guides, readGuides } from './dryft-guides'
 import { dryftMark } from './dryft-mark'
 import { emit } from './events'
 import { icon } from './icons'
+import './particle-chamber'
 import './picture-grip'
 import type { GripPlace } from './picture-grip'
 import { PressDrag } from './press-drag'
-import './scene-glass'
 import { reading, travel } from './setting-step'
 import focus from './styles/focus.css'
 import styles from './styles/dryft-picture.css'
@@ -22,12 +22,12 @@ const nowhere: Guides = { grips: [], traces: [], dots: [] }
 /** Pressing a handle opens its layer at the setting it moves up and down. */
 export interface OpenLayer { readonly layer: Family; readonly key: Parameter }
 
-/** The running scene behind glass, with a handle on every layer that has a
- * place in it. The handles follow the camera with each picture. */
+/** A vessel that holds the particles, with a handle on every layer that has a
+ * place in it. The handles sit where their layer drifts. */
 export class DryftPicture extends LitElement {
   static override properties = {
     settings: { attribute: false }, live: { attribute: false }, air: { attribute: false }, readings: { attribute: false }, view: { attribute: false },
-    camera: { attribute: false }, watchVideo: { attribute: false }, phone: { type: Boolean, reflect: true }, active: {},
+    phone: { type: Boolean, reflect: true }, active: {},
     guides: { state: true }, near: { state: true }, held: { state: true }, clean: { state: true },
   }
   static override styles = [focus, styles]
@@ -36,15 +36,14 @@ export class DryftPicture extends LitElement {
   declare air: ChamberAir
   declare readings: Readings
   declare view: DeskView
-  declare camera?: PictureCamera | undefined
-  declare watchVideo?: VideoFeed | undefined
   declare phone: boolean
   declare active: Parameter | undefined
   declare private guides: Guides
   declare private near: GripId | undefined
   declare private held: boolean
   declare private clean: boolean
-  private crop: SceneCrop = wholeScene
+  /** It looks into the vessel from the front and never moves. */
+  private readonly camera = new PerspectiveCamera(20)
   private placed = ''
   private size = { width: 1, height: 1 }
   private hold: { grip: Grip, start: Partial<Settings>, move: ReturnType<Grip['grab']> } | undefined
@@ -52,6 +51,7 @@ export class DryftPicture extends LitElement {
     const box = entries.at(-1)?.contentRect
     if (!box?.width) return
     this.size = { width: box.width, height: box.height }
+    this.frame()
     this.place()
   })
 
@@ -70,22 +70,21 @@ export class DryftPicture extends LitElement {
     super.disconnectedCallback()
   }
 
-  /** As much of the picture as the glass can show, low enough that the
-   * landing and the bank in front of it are both in view. */
-  private readonly cut = (shape: number) => {
-    const { camera } = this
-    if (!camera) return wholeScene
-    const { site } = this.air, foot = inPicture(camera, site.x, 1.1, site.z + 1.2)
-    const inside = foot && foot.x > -0.2 && foot.x < 1.2 && foot.y > 0 && foot.y < 1.3
-    return fitCrop(pictureAspect(camera), shape, inside && this.phone ? foot.x : 0.5, inside ? foot.y : 0.5)
+  /** Keep the landing, the fire and the swarms in view at any shape. */
+  private frame() {
+    const { camera } = this, { width, height } = this.size, middle = -1, room = Math.max(6.4, 11.5 * height / width)
+    camera.aspect = width / height
+    camera.position.set(middle, room / 2 + 1.4, 4 + room / 2 / Math.tan(camera.fov / 2 * Math.PI / 180))
+    camera.lookAt(middle, room / 2 - .7, 1)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
   }
-  /** Follow the camera, the water and the settings. Draw only a change. */
+  /** Follow the water and the settings. Draw only a change. */
   private readonly place = () => {
     const { camera } = this, { width, height } = this.size
-    if (!camera || !this.air) return
+    if (!this.air) return
     this.air.sync()
-    this.crop = this.cut(width / height)
-    const guides = readGuides({ camera, crop: this.crop, width, height, settings: this.settings, live: this.live, air: this.air, view: this.view, phone: this.phone })
+    const guides = readGuides({ camera, crop: wholeScene, width, height, settings: this.settings, live: this.live, air: this.air, view: this.view, phone: this.phone })
     const placed = JSON.stringify([guides, width, height], (_, value) => typeof value === 'number' ? Math.round(value * 2) / 2 : value)
     // Handles also carry the authored values a drag starts from.
     this.latest = guides
@@ -96,7 +95,7 @@ export class DryftPicture extends LitElement {
   private latest: Guides = nowhere
 
   protected override willUpdate(changed: PropertyValues<this>) {
-    if ((['settings', 'live', 'view', 'camera', 'phone'] as const).some(name => changed.has(name))) this.place()
+    if ((['settings', 'live', 'view', 'phone'] as const).some(name => changed.has(name))) this.place()
     if (changed.has('view')) this.near = undefined
   }
 
@@ -210,7 +209,7 @@ export class DryftPicture extends LitElement {
     const { pull, clean, view } = this, vane = view.at === 'mix' || view.at === 'presets' || (view.at === 'engine' && !view.page)
     return html`<div class="glass" ?data-clean=${clean} @pointerdown=${this.start} @pointermove=${(e: PointerEvent) => { pull.move(e); this.hover(e) }}
         @pointerup=${pull.end} @pointercancel=${pull.cancel} @pointerleave=${this.leave} @keydown=${pull.escape}>
-      <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} label="The scene, live, with its airborne particles" @scene-frame=${this.place}></scene-glass>
+      <particle-chamber .air=${this.air} .camera=${this.camera} .noted=${view.at === 'layer' ? view.layer : family} @chamber-frame=${this.place}></particle-chamber>
       <div class="tint"></div>${dryftMark}<div class="glint"></div>
       ${clean ? nothing : html`<svg class="traces" aria-hidden="true">
           ${guides.traces.map(({ layer, d, dash }) => svg`<path d=${d} ?data-lit=${layer === family} stroke-dasharray=${dash ? '3 5' : 'none'}/>`)}
