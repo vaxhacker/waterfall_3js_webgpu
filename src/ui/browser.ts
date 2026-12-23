@@ -255,7 +255,7 @@ export class PresetBrowser extends LitElement {
   }
   private toggleStar(i: number) {
     const name = sceneCatalog()[i]!.name
-    this.stars = toggleStar(storageKey, this.stars, name)
+    this.stars = toggleStar(storageKey, this.stars, name, savedSceneNames)
     if (this.starred) {
       this.release()
       this.inspected = -1

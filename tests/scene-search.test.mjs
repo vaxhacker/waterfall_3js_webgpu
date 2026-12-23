@@ -13,6 +13,8 @@ const { outputFiles } = await build({
       export { tours } from './src/sim/tours'
       export { preset, presets, presetView, defaults, materializeFrame } from './src/sim/settings'
       export { sceneTags } from './src/sim/tags'
+      export { loadStars, toggleStar } from './src/ui/library-controls'
+      export { PinController } from './src/ui/pins'
     `,
     resolveDir: process.cwd(),
   },
@@ -42,6 +44,7 @@ const {
   toggleTag,
   searchTours,
   tours,
+  sceneStarsKey, loadStars, toggleStar, PinController,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('sparse startup views read the same settings as all editable scenes', () => {
@@ -369,4 +372,29 @@ test('Apps favorites keep catalog order, ignore invalid ids, and narrow every ke
   assert.deepEqual(findApps('', saved).ids, ['designer','skip','fire'])
   assert.deepEqual(findApps('#water', saved).ids, ['designer','skip'])
   assert.deepEqual(findApps('#water', new Set()).ids, [])
+})
+
+test('favorites and pinned settings from another tab are kept', (t) => {
+  const stored = new Map()
+  globalThis.localStorage = { getItem: (key) => stored.get(key) ?? null, setItem: (key, text) => stored.set(key, text) }
+  t.after(() => delete globalThis.localStorage)
+  const list = (key) => JSON.parse(stored.get(key))
+  for (const [key, decode, [ours, theirs]] of [
+    ['waterfallsim.app-stars.v1', savedApps, ['agate', 'skip']],
+    [sceneStarsKey, savedSceneNames, [presets[0].name, presets[1].name]],
+  ]) {
+    let saved = loadStars(key, decode)
+    stored.set(key, JSON.stringify([theirs]))
+    saved = toggleStar(key, saved, ours, decode)
+    assert.deepEqual(list(key), [theirs, ours])
+    toggleStar(key, saved, ours, decode)
+    assert.deepEqual(list(key), [theirs])
+  }
+  const panel = { addController() {}, addEventListener(_, toggle) { this.pin = (detail) => toggle({ detail, stopPropagation() {} }) } }
+  new PinController(panel).hostConnected()
+  stored.set('cascade.pins.v1', '["flow"]')
+  panel.pin('gravity')
+  assert.deepEqual(list('cascade.pins.v1'), ['flow', 'gravity'])
+  panel.pin('gravity')
+  assert.deepEqual(list('cascade.pins.v1'), ['flow'])
 })
