@@ -23,7 +23,7 @@ import { VisibleMeter } from './visible-meter'
 
 const mix: DeskView = { at: 'mix' }
 /** Below this width the console stacks under the picture. */
-const narrow = 900
+const narrow = 940
 
 /** DRYFT edits the particle layers of the scene. The running scene stays in
  * view behind the glass. Eight tubes set how many, and the console beside

@@ -9,11 +9,11 @@ import type { ChamberAir, Readings } from './dryft-air'
 import { desk, deskLayer, type DeskPage, type DeskView, parts } from './dryft-desk'
 import { emit, type Field, SettingsPanel } from './fields'
 import { icon } from './icons'
-import './mapping-row'
-import type { MappingRow } from './mapping-row'
 import './preset-strip'
 import type { PresetPainter } from './preset-strip'
 import { travel } from './setting-step'
+import './socket-row'
+import type { SocketRow } from './socket-row'
 import styles from './styles/dryft-station.css'
 
 const airPage: DeskPage = { name: 'Air', keys: ['moteWind', 'moteTurbulence', 'moteSeed'], axes: ['moteWind', 'moteTurbulence'] }
@@ -84,7 +84,7 @@ export class DryftStation extends SettingsPanel {
   }
   private go(view: DeskView) { emit(this, 'open-view', view) }
   /** One level up. False when the console is ready to close. */
-  back() { return this.renderRoot.querySelector<MappingRow>('mapping-row')?.back() ?? false }
+  back() { return this.renderRoot.querySelector<SocketRow>('socket-row')?.back() ?? false }
   private step(key: Parameter, way: number) {
     const value = this.settings[key], next = travel(key, value, way * controls[key][3])
     if (next !== value) this.tune({ [key]: next })
@@ -111,9 +111,9 @@ export class DryftStation extends SettingsPanel {
         <button type="button" aria-label=${`Decrease ${name}`} @click=${() => this.step(key, -1)}>${icon('minus', 15)}</button>
         <span>${parts[key]?.[0]}</span>
         <button type="button" aria-label=${`Increase ${name}`} @click=${() => this.step(key, 1)}>${icon('plus', 15)}</button></div>
-      <mapping-row wide heading="" .param=${key} .value=${this.settings[key]} .label=${name} .mask=${this.settings.routes[key] ?? 0} .pinned=${pinned}
+      <socket-row wide .param=${key} .value=${this.settings[key]} .label=${name} .mask=${this.settings.routes[key] ?? 0} .pinned=${pinned}
         .amounts=${this.settings.routeAmounts?.[key]} .ranges=${this.settings.routeRanges?.[key]} .sources=${this.settings}
-        @amount-open=${(e: CustomEvent<boolean>) => { this.amount = e.detail }}></mapping-row></div>`
+        @amount-open=${(e: CustomEvent<boolean>) => { this.amount = e.detail }}></socket-row></div>`
   }
   private controls({ keys, shared }: DeskPage, hue: string) {
     const plan = keys[0] === 'fogX'

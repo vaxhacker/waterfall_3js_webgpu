@@ -192,7 +192,7 @@ export async function checkDryft(page) {
     assert.deepEqual(await covered(), [])
     await page.keyboard.press('Escape')
     await settle()
-    assert.equal(await station.locator('mapping-row').count(), 1, 'Escape leaves the amount first')
+    assert.equal(await station.locator('socket-row').count(), 1, 'Escape leaves the amount first')
     await page.keyboard.press('Escape')
     await settle()
 

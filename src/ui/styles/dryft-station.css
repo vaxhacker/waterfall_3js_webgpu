@@ -1,4 +1,4 @@
-:host { display: flex; flex-direction: column; min-width: 0; --row-ink: #e5d6bd; }
+:host { container-type: inline-size; display: flex; flex-direction: column; min-width: 0; --row-ink: #e5d6bd; }
 header { display: flex; align-items: center; justify-content: space-between; flex: none; gap: 12px; height: 43px; padding: 0 10px; }
 button { min-height: 34px; border-radius: 18px; color: var(--row-ink); font-size: 13px; font-weight: 520; white-space: nowrap; }
 button:where(:enabled):hover { background: #edce9c13; color: #fff; }
@@ -28,9 +28,8 @@ nav button[aria-pressed='true']::before { content: ''; width: 5px; height: 5px; 
 .nudge button { justify-content: center; width: 34px; padding: 0; }
 .nudge span { min-width: 72px; color: var(--hue); font-size: 13px; text-align: center; white-space: nowrap; }
 /* Round brass sockets. A connected one takes the color of its source. */
-mapping-row {
-  flex: 0 0 278px;
-  --socket-gap: 0;
+socket-row {
+  flex: 0 1 278px;
   --socket-size: 29px;
   --socket-rim: #ba946290;
   --socket-face: linear-gradient(150deg, #362f38, #1d1922 60%);
@@ -71,6 +70,14 @@ preset-strip {
 .router button { justify-content: space-between; min-height: 27px; padding: 0 6px; color: #d4c6c0; font-size: 12px; font-weight: 450; }
 .router span { color: #edcc91; }
 
+/* A console between a phone's and a full one. */
+@container (width < 440px) {
+  header { gap: 4px; padding: 0 4px; }
+  nav button { padding: 0 8px; }
+  .source { padding: 0 2px; }
+  .source svg:first-child, .nudge span { display: none; }
+}
+
 :host([phone]) { --regulator-height: 54px; --regulator-size: 12px; --plan-height: 69px; --row-size: 44px; --row-inset: 5px; --regulator-target: 44px; }
 :host([phone]) header { position: static; justify-content: center; gap: 12px; height: 44px; padding: 0; }
 :host([phone]) button { min-height: 44px; }
@@ -81,7 +88,7 @@ preset-strip {
 :host([phone]) .chart > div { gap: 4px; }
 :host([phone]) .chart brass-regulator { --regulator-target: 44px; }
 :host([phone]) .nudge span { display: none; }
-:host([phone]) mapping-row { flex: 1; --socket-size: 36px; }
+:host([phone]) socket-row { flex: 1; --socket-size: 36px; }
 :host([phone]) .status { min-height: 33px; margin: 0; padding: 0 4px; }
 :host([phone]) preset-strip { --print-width: 92px; font-size: 12px; }
 :host([phone]) .index { padding: 0; }
