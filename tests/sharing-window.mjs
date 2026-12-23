@@ -412,7 +412,8 @@ async function checkWayBack(browser, script, names) {
   await open(shared(4, { flow: 5 }))
   await change({ audioLevel: 33 })
   assert.equal(await bar.count(), 2)
-  await change({ flow: 5.55 })
+  // A macro can move the volume along with the rest.
+  await change({ audioLevel: 34, flow: 5.55 })
   await bar.first().waitFor({ state: 'detached' })
   await open(shared(7, { flow: 6 }))
   await button('Back to mine').click()
