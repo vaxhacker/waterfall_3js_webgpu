@@ -135,7 +135,7 @@ test('isolated studies respond to every program and retain the original frame at
     const s = { ...base, ...patch }
     const draw = Object.hasOwn(m.demoPrograms, name)
       ? (...args) => render.demo(...args)
-      : (...args) => Array.from(render.orbitRows(...args))
+      : (...args) => render.orbit(...args)
     draw(output, s, .37)
     const copy = output.slice()
     assert.equal(copy.every((v, i) => v === input[i]), name === 'Clear', name)
@@ -146,4 +146,53 @@ test('isolated studies respond to every program and retain the original frame at
   }
   assert.equal(m.ridge({ ...base, detailGain: 0 }, 1.1, .4, 1), .5)
   assert.notEqual(m.ridge(base, 1.1, .4, 1), m.ridge(base, 1.1, .4, 12))
+})
+
+test('the orbit worker draws the pixels of the page, one picture at a time', () => {
+  const workers = [], shown = []
+  // The worker's text runs with nothing of the page in reach.
+  class Thread {
+    constructor(code) {
+      this.self = { postMessage: (data, { transfer }) => { this.reply = structuredClone(data, { transfer }) } }
+      new Function('self', code)(this.self)
+      workers.push(this)
+    }
+    postMessage(data) { this.job = structuredClone(data) }
+    finish() {
+      this.self.onmessage({ data: this.job })
+      this.onmessage({ data: this.reply })
+    }
+    terminate() { this.closed = true }
+  }
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'Worker'), { Blob } = globalThis
+  const { createObjectURL, revokeObjectURL } = URL
+  globalThis.Worker = Thread
+  globalThis.Blob = class { constructor([text]) { this.text = text } }
+  URL.createObjectURL = blob => blob.text
+  URL.revokeObjectURL = () => {}
+  try {
+    const raster = new m.OrbitRaster()
+    const draw = (patch, width) => raster.draw(
+      { plan: m.orbitPlan({ ...base, ...patch }, .37), width, height: width * 9 / 16 }, drawn => shown.push(drawn))
+    for (const [name, patch] of Object.entries(m.juliaPrograms)) for (const width of [96, 64]) {
+      const height = width * 9 / 16, expected = new Uint8ClampedArray(4 * width * height)
+      new m.ScreenStudy(width, height, m.orbitGrid(width, height)).orbit(expected, { ...base, ...patch }, .37)
+      assert.equal(draw(patch, width), true)
+      assert.equal(draw({}, 32), false, 'a second picture was sent to a busy worker')
+      workers[0].finish()
+      const [{ pixels, spent }] = shown.splice(0)
+      assert.deepEqual(pixels, expected, name)
+      assert.ok(spent >= 0)
+    }
+    draw({}, 32)
+    raster.close()
+    assert.equal(workers[0].closed, true, 'nothing draws behind a hidden display')
+    assert.equal(draw({}, 32), true, 'a display that is shown again never waits for the picture it left')
+    assert.equal(workers.length, 2)
+  } finally {
+    Object.assign(globalThis, { Blob })
+    Object.assign(URL, { createObjectURL, revokeObjectURL })
+    if (before) Object.defineProperty(globalThis, 'Worker', before)
+    else delete globalThis.Worker
+  }
 })

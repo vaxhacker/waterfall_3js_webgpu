@@ -87,6 +87,7 @@ const { outputFiles } = await build({
       'sim/bash-programs',
       'sim/post-programs',
       'ui/post-study',
+      'ui/orbit-raster',
       'sim/water-light',
       'sim/suns',
       'sim/veil',
