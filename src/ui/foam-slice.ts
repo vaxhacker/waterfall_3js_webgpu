@@ -170,16 +170,6 @@ void main() {
       c = mix(c, mix(cream, fill, foamFilm), solid);
     }
   }
-  // Something falls in now and then and whips up bubbles of its own.
-  float turn = time / 5.2, beat = fract(turn), at = 300. + 90. * (hash(vec2(floor(turn), 3.)).x - .5);
-  if (beat < .13) c = mix(c, cream, on(5. - length((p - vec2(at, level + 150. * (1. - beat / .13))) * vec2(1., .72))));
-  else {
-    float since = (beat - .13) * 5.2, r = 17. * foamBurst * min(1., since * 5.) * exp(-since / 1.8);
-    vec2 q = p - vec2(at + since * foamDrift * 26., level);
-    b = beads(q, 8., .95);
-    b.x *= step(length((q + b.zw) * vec2(.75, 1.25)), r);
-    c = mix(c, mix(pale, cream, b.y), b.x * amount);
-  }
   // Air caught by a breaking crest.
   float crest = foamBreak * fade(0., .2, foamFilm);
   b = beads(p + vec2(-time * 9., 0.), 7., min(1., crest * 1.6)); mid = p + b.zw;
