@@ -5,7 +5,7 @@ A few achievements come easily: splash, skip a stone, turn the sound on. The res
 Open **Apps → ACHIEV~1.EXE** for all of them. Open a divider tab for one category, or search by name or task. Select one to read it, or move with the arrow keys. Sort by **Closest to done** to see what is nearly yours.
 
 - The yellow note says what to do. Once an achievement is unlocked, its lore is there too.
-- When there is something to count, a beaker fills up and the foreman points at the water. Otherwise he stands beside a check box, which gets its green mark when you are done. He has something short to say about it. Click him for another line.
+- When there is something to count, a beaker fills up and the foreman points at the water. Otherwise he stands beside a check box, which gets its green mark when you are done. He has something short to say about it. Click him for another line: he says it, looks at what he means and taps it.
 - A locked secret shows only how hard it is and an empty box. Search and the tabs do not give it away.
 - Each one is Easy, Medium, Hard or Expert.
 - Only what you do yourself counts. Tours, modulation and a scene that throws its own stones do not. Goals about one scene count what you add to it. What the scene came with, and any preset or recipe of more than four settings, is not yours. Neither are settings that a macro moves.
@@ -40,9 +40,11 @@ Add an entry to [the catalog](../src/achievements/catalog.ts): an id, a title, t
 
 ## The foreman
 
-He, the beaker and the check box each have one place in the window and never leave it, whatever the text. In a low or narrow window they are smaller. A pose changes only his free arm and his face, and what he points at only the other arm.
+He, the beaker and the check box each have one place in the window and never leave it, whatever the text. In a low or narrow window they are smaller. A pose changes only his free arm and his face, and what he points at only the other arm. His feet and his coat never move.
 
-He is told how high to point, in pixels above the floor, and [that arm](../src/ui/foreman-arm.ts) works out the rest. The beaker says where it has painted the water each time that changes, and he points there. So the pointer rises and falls with the water, and the two cannot disagree. The check box has one height, the end of its mark. With nothing to point at he lowers the pointer.
+He is told how high to point, in pixels above the floor, and [that arm](../src/ui/foreman-arm.ts) works out the rest. The beaker says where it has painted the water each time that changes, and he points there. So the pointer rises and falls with the water, and the two cannot disagree. The check box has one height, the end of its mark. With nothing to point at he lowers the pointer. He follows one thing exactly, and swings his arm over to another.
+
+[How he acts](../src/ui/foreman-acting.ts) is a few plain functions of time. He says a line with his mouth open once for each syllable, looks at what he means and taps it twice at the same height, and then rests. Every few seconds he does something small that suits his pose. In between he is not drawn at all, and only the smoke moves, with nothing for the page to lay out. [What runs him](../src/ui/short-moves.ts) works for any element that moves now and then. With less motion he keeps his pose.
 
 What he says is picked by the achievement's place in the catalog, not at random, so a page says the same thing each time it is opened. He only talks about the beaker or the box when it is there. Add a line to [the list](../src/achievements/foreman.ts) and the tests check that it can be lettered and fits. There are letters, spaces and `! ? ' - . ,` but no digits yet.
 

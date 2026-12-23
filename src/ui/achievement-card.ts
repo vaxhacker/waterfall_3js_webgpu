@@ -67,7 +67,7 @@ export class AchievementCard extends LitElement {
       ${this.prop(title, checkbox)}
       <button type="button" aria-label=${`“${line}” says the foreman`} title="Ask him again" @click=${() => this.turn++}>
         <brush-lettering .text=${line}></brush-lettering>
-        <clip-art-foreman .pose=${poses[mood]} .aim=${checkbox ? mark : this.water}></clip-art-foreman>
+        <clip-art-foreman .pose=${poses[mood]} .line=${line} .thing=${checkbox ? 'box' : 'beaker'} .aim=${checkbox ? mark : this.water}></clip-art-foreman>
       </button>
     </div>`
   }
