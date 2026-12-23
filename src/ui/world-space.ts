@@ -1,6 +1,6 @@
 import { PerspectiveCamera, Vector3 } from 'three'
 import type { Settings } from '../sim/settings'
-import type { ModelId, WorldKey } from './wrlds-settings'
+import { type ModelId, shownAmount, type WorldKey } from './wrlds-settings'
 
 const { cos, sin, PI, max, min, abs, round } = Math
 const radians = PI / 180
@@ -17,10 +17,7 @@ function place(p: Vector3, x: number, z: number, scale: number, yaw: number) {
   const [a, b] = turned(p.x, p.z, yaw)
   return at(x + a * scale, p.y * scale, z + b * scale)
 }
-/** A model that is switched off is still outlined at this size, so it can be
- * placed before it appears. */
-export const shownScale = (amount: number) => amount > 0 ? amount : 1
-const mill = (p: Vector3, s: Settings) => place(p, s.vrMillX, s.vrMillZ, shownScale(s.vrMill), s.vrMachYaw * radians)
+const mill = (p: Vector3, s: Settings) => place(p, s.vrMillX, s.vrMillZ, shownAmount('mill', s), s.vrMachYaw * radians)
 
 /** One point on the turning path of the sails. */
 function sailRim(degrees: number, s: Settings) {
@@ -42,17 +39,17 @@ const onDisc = (x: number, y: number, z: number, r: number, degrees: number) => 
   const [a, b] = turned(0, r, degrees * radians)
   return at(x + a, y, z + b)
 }
-const studySize = (s: Settings) => shownScale(s.vrShapes)
+const studySize = (s: Settings) => shownAmount('study', s)
 
 /** The two settings that can be moved on each model itself. */
 export const handles: Record<ModelId, readonly [Handle, Handle]> = {
   temple: [{
     key: 'vrMachYaw', kind: 'ring',
-    path: (v, s) => onDisc(s.vrShrineX, .3, s.vrShrineZ, 3.1 * shownScale(s.vrTemple), v),
-    guide: s => circle(a => onDisc(s.vrShrineX, .3, s.vrShrineZ, 3.1 * shownScale(s.vrTemple), a / radians)),
+    path: (v, s) => onDisc(s.vrShrineX, .3, s.vrShrineZ, 3.1 * shownAmount('temple', s), v),
+    guide: s => circle(a => onDisc(s.vrShrineX, .3, s.vrShrineZ, 3.1 * shownAmount('temple', s), a / radians)),
   }, {
     key: 'vrOrb', kind: 'arrow',
-    path: (v, s) => at(s.vrShrineX + (.7 + v * 1.9) * shownScale(s.vrTemple), 1.94 * shownScale(s.vrTemple), s.vrShrineZ),
+    path: (v, s) => at(s.vrShrineX + (.7 + v * 1.9) * shownAmount('temple', s), 1.94 * shownAmount('temple', s), s.vrShrineZ),
   }],
   mill: [{
     key: 'vrSailStart', kind: 'ring', path: sailRim,
@@ -87,12 +84,12 @@ export const handles: Record<ModelId, readonly [Handle, Handle]> = {
 export function boundsOf(id: ModelId, s: Settings) {
   let x = 0, z = 0, reach = 0, deep = 0, low = 0, high = 0
   if (id === 'temple' || id === 'mill') {
-    const scale = shownScale(id === 'mill' ? s.vrMill : s.vrTemple)
+    const scale = shownAmount(id, s)
     ;[x, z] = id === 'mill' ? [s.vrMillX, s.vrMillZ] : [s.vrShrineX, s.vrShrineZ]
     reach = deep = (id === 'mill' ? 3.1 : 2.7) * scale
     high = (id === 'mill' ? 6.7 : 5.4) * scale
   } else if (id === 'towers') {
-    const back = (max(1, round(s.vrTowers)) - 1) * s.vrRepeat
+    const back = (max(1, round(shownAmount('towers', s))) - 1) * s.vrRepeat
     x = -.52
     z = s.vrRowZ + back / 2
     reach = s.vrSetback + s.vrDeck
@@ -149,6 +146,17 @@ export function poseFor(id: ModelId, s: Settings, aspect: number): Pose {
     else low = t
   }
   return pose(high)
+}
+
+/** The part of the picture that a model covers. */
+export function areaOf(id: ModelId, s: Settings, camera: PerspectiveCamera, width: number, height: number) {
+  const points = boundsOf(id, s).map(corner => onPicture(corner, camera, width, height))
+  const span = (values: number[], size: number, room: number) => {
+    const low = max(4, min(...values)), high = min(size - 4, max(...values)), middle = min(size - 4 - room / 2, max(4 + room / 2, (low + high) / 2))
+    return high - low < room ? [middle - room / 2, room] as const : [low, high - low] as const
+  }
+  const [x, w] = span(points.map(p => p.x), width, 110), [y, h] = span(points.map(p => p.y), height, 60)
+  return { x, y, w, h }
 }
 
 /** A point of the scene in picture pixels. */

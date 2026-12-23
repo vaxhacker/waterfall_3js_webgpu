@@ -109,6 +109,7 @@ export class InstrumentView extends AudioPanel {
     readTargetDistance: { attribute: false },
     readTransit: { attribute: false },
     readBeamClock: { attribute: false },
+    readSails: { attribute: false },
     watchSky: { attribute: false },
     watchVideo: { attribute: false },
     renderer: { attribute: false },
@@ -132,6 +133,7 @@ export class InstrumentView extends AudioPanel {
   declare readTargetDistance?: () => number
   declare readTransit?: () => DesignTransit
   declare readBeamClock?: BeamClock
+  declare readSails?: () => number | undefined
   declare watchSky?: SkyFeed
   declare watchVideo?: VideoFeed
   /** Draws another scene in a small picture. Only the encyclopedia asks. */
@@ -241,7 +243,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
-      .running=${this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
+      .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'designer') return html`<${tag} .settings=${this.base ?? this.settings}
       .live=${this.settings} .running=${this.playing} .readTime=${this.readTime}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`

@@ -11,6 +11,14 @@ export const modelKeys = {
 } as const satisfies Record<ModelId, WorldKey>
 export const modelIds = Object.keys(modelKeys) as ModelId[]
 
+/** What puts a model in the scene at a normal size. Its outline is drawn the
+ * same way, so nothing jumps when it is added. */
+const usual: Record<ModelId, number> = { temple: 1, mill: 1, towers: 2, ships: 4, study: 1 }
+export const addition = (id: ModelId) => ({ [modelKeys[id]]: usual[id] })
+export const shownAmount = (id: ModelId, s: Settings) => s[modelKeys[id]] > 0 ? s[modelKeys[id]] : usual[id]
+/** Neither set nor modulated into the scene. */
+export const absent = (id: ModelId, s: Settings, live: Settings) => !(s[modelKeys[id]] > 0) && !(live[modelKeys[id]] > 0)
+
 /** What the four thumbwheels turn: depth or height on the left, then sideways
  * and heading below, then size on the right. A model without one of these
  * leaves that wheel blank. */

@@ -11,15 +11,16 @@ import styles from './styles/world-view.css'
 import { VisibleMeter } from './visible-meter'
 import { handleMesh } from './world-backdrop'
 import { worldRenderer } from './world-gl'
-import { cameraAt, handles, nearestValue, onPicture, poseFor, type Handle, type Pose } from './world-space'
-import { type ModelId, worldChanged, worldText } from './wrlds-settings'
+import { areaOf, cameraAt, handles, nearestValue, onPicture, poseFor, type Handle, type Pose } from './world-space'
+import { absent, addition, type ModelId, modelKeys, worldChanged, worldText } from './wrlds-settings'
 
 const still = matchMedia('(prefers-reduced-motion: reduce)')
 const glideTime = 420
 
 /** The examiner: the scene's own models in a small valley, with two handles
  * on the chosen one. The picture shows live values and the handles set the
- * authored ones. */
+ * authored ones. A model the scene does not have is dotted, and pressing it
+ * adds it. */
 export class WorldView extends LivePicture {
   static override styles = [focus, styles]
   static override properties = {
@@ -28,6 +29,7 @@ export class WorldView extends LivePicture {
     picked: {},
     running: { type: Boolean },
     readTime: { attribute: false },
+    readSails: { attribute: false },
     size: { state: true },
   }
   declare settings: Settings
@@ -35,13 +37,15 @@ export class WorldView extends LivePicture {
   declare picked: ModelId
   declare running?: boolean
   declare readTime?: () => number
+  /** How far round the scene's own sails are, in turns. */
+  declare readSails?: () => number | undefined
   private declare size: string
   /** The view being left, while the camera moves to another model. */
   private leaving: { pose: Pose; since: number } | undefined
   private pose: Pose | undefined
   private camera: PerspectiveCamera | undefined
   private sails = 0
-  private clock = -1
+  private late = 0
   private grab?: { id: number; handle: Handle; dx: number; dy: number } | undefined
   private readonly fit = new ResizeObserver(([entry]) => {
     const { width = 0, height = 0 } = entry?.contentRect ?? {}
@@ -59,6 +63,7 @@ export class WorldView extends LivePicture {
   }
   override disconnectedCallback() {
     this.fit.disconnect()
+    clearTimeout(this.late)
     super.disconnectedCallback()
   }
   /** Whether anything in the picture turns or flies by itself. */
@@ -87,23 +92,28 @@ export class WorldView extends LivePicture {
     this.pose = pose
     this.camera = cameraAt(pose, aspect)
   }
-  /** The sails keep their angle when their speed changes, as in the scene. */
-  private turnSails(s: Settings) {
-    const time = this.readTime?.() ?? 0, { clock } = this
-    this.sails = clock < 0 || time < clock ? time * s.vrSails : this.sails + (time - clock) * s.vrSails
-    this.sails -= Math.floor(this.sails)
-    this.clock = time
-    return time
+  /** The scene adds up its turns, so only the scene knows the angle once the
+   * speed has changed. Without a scene, start from the clock as it does. */
+  private get turns() { return this.readSails?.() ?? (this.readTime?.() ?? 0) * this.live.vrSails }
+  protected override updated() {
+    super.updated()
+    // A new scene resets its sails a frame after its settings arrive here.
+    clearTimeout(this.late)
+    this.late = window.setTimeout(() => {
+      if (this.isConnected && this.live && this.sails !== this.turns) this.repaint()
+    }, 300)
   }
+  private get off() { return absent(this.picked, this.settings, this.live) }
   protected override *paint({ width, height, density }: Sheet) {
     const gl = worldRenderer(), canvas = this.renderRoot.querySelector('canvas'), { camera, pose, live, settings } = this
     if (!gl || !canvas || !camera || !pose) return
-    const time = this.turnSails(live), size = pose.from.length() / 16.5
-    const marks = handles[this.picked].map(handle => {
+    const time = this.readTime?.() ?? 0, size = pose.from.length() / 16.5, outline = this.off
+    this.sails = this.turns
+    const marks = outline ? [] : handles[this.picked].map(handle => {
       const [, low, high] = controls[handle.key]
       return handleMesh(handle, settings[handle.key], settings, (high - low) / 400, size)
     })
-    gl.view({ camera, settings: live, time, sails: this.sails, picked: this.picked, handles: marks }, Math.round(width * density), Math.round(height * density))
+    gl.view({ camera, settings: live, time, sails: this.sails, picked: this.picked, handles: marks, outline }, Math.round(width * density), Math.round(height * density))
     showPicture(canvas, gl.canvas)
   }
 
@@ -148,7 +158,25 @@ export class WorldView extends LivePicture {
       return box
     })
   }
+  /** Put the chosen model in the scene, and keep the keyboard on it. */
+  private readonly add = async (event: MouseEvent) => {
+    emit(this, 'tune', addition(this.picked))
+    if (event.detail) return
+    await new Promise(requestAnimationFrame)
+    await this.updateComplete
+    this.renderRoot.querySelector<HTMLElement>('.grip')?.focus({ preventScroll: true })
+  }
+  private missing() {
+    const { width, height } = this.box, name = sliderLabel(modelKeys[this.picked])
+    const { x, y, w, h } = this.camera ? areaOf(this.picked, this.settings, this.camera, width, height) : { x: 0, y: 0, w: width, h: height }
+    return html`<p class="off tag" role="status">Not in the scene: ${name}</p>
+      <button class="add" type="button" aria-label=${`Add ${name} to the scene`} data-key=${modelKeys[this.picked]}
+        style=${`left:${x.toFixed(1)}px;top:${y.toFixed(1)}px;width:${w.toFixed(1)}px;height:${h.toFixed(1)}px`}
+        @click=${this.add}><span class="tag">Click to add</span></button>`
+  }
   protected override render() {
+    const drawn = worldRenderer() ? nothing : html`<p>This browser cannot draw the models. Every control still works.</p>`
+    if (this.off) return html`<canvas aria-hidden="true"></canvas>${this.missing()}${drawn}`
     const pair = handles[this.picked], s = this.settings
     const spots = pair.map(handle => this.spot(handle, s[handle.key]))
     const names = pair.map(({ key }) => sliderLabel(key)), places = this.labels(spots, names)
@@ -163,7 +191,7 @@ export class WorldView extends LivePicture {
       })}
       ${pair.map(({ key }, i) => html`<div class="tag" data-key=${key} style=${`left:${places[i]!.x.toFixed(1)}px;top:${places[i]!.y.toFixed(1)}px`}>
         <span>${names[i]}</span><precise-value .param=${key} .label=${names[i]!} .value=${s[key]} .text=${worldText(key, s[key])}></precise-value></div>`)}
-      ${worldRenderer() ? nothing : html`<p>This browser cannot draw the models. Every control still works.</p>`}`
+      ${drawn}`
   }
 }
 customElements.define('world-view', WorldView)

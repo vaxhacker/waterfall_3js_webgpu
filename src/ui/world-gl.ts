@@ -3,8 +3,7 @@ import { mill, pavilion, saucer, study, tower } from '../gpu/web-worlds'
 import type { Settings } from '../sim/settings'
 import { backdrop } from './world-backdrop'
 import { modelFS, modelVS, plainFS, plainVS, skyFS, skyVS } from './world-shaders'
-import { shownScale } from './world-space'
-import { type ModelId, modelIds, modelKeys } from './wrlds-settings'
+import { type ModelId, modelIds, modelKeys, shownAmount } from './wrlds-settings'
 
 const { PI, cos, sin, max, min, round } = Math
 const sun = [.4801, .6648, .5725] as const
@@ -23,7 +22,7 @@ interface Copy { origin: readonly [number, number, number]; scale: number; headi
 /** Every copy of a model, as webShip and archiveVS place them. */
 export function copiesOf(id: ModelId, s: Settings, time: number, outline = false): Copy[] {
   const yaw = s.vrMachYaw * PI / 180, spin = 2 * PI * time * s.vrSpin
-  const amount = s[modelKeys[id]], size = outline ? shownScale(amount) : amount
+  const amount = s[modelKeys[id]], size = outline ? shownAmount(id, s) : amount
   if (!(size > 0)) return []
   if (id === 'temple') return [{ origin: [s.vrShrineX, 0, s.vrShrineZ], scale: size, heading: yaw }]
   if (id === 'mill') return [{ origin: [s.vrMillX, 0, s.vrMillZ], scale: size, heading: yaw }]
@@ -49,6 +48,8 @@ export interface View {
   sails: number
   picked: ModelId
   handles: readonly Float32Array[]
+  /** The chosen model is not in the scene. */
+  outline: boolean
 }
 
 /** Draws every WRLDS picture. One context serves the viewer and the shelf,
@@ -176,7 +177,7 @@ class WorldRenderer {
       gl.drawArrays(gl.TRIANGLES, 0, mesh.count)
     }
   }
-  view({ camera, settings: s, time, sails, picked, handles }: View, width: number, height: number) {
+  view({ camera, settings: s, time, sails, picked, handles, outline }: View, width: number, height: number) {
     const { gl, model, plain, sky, marks } = this, { land, water } = this.valley()
     this.begin(width, height)
     gl.useProgram(sky.id)
@@ -195,7 +196,7 @@ class WorldRenderer {
     gl.uniform1i(model.at('ghost'), 0)
     this.dress(s, time, sails)
     for (const id of modelIds) this.drawModel(id, copiesOf(id, s, time))
-    if (!(s[modelKeys[picked]] > 0)) {
+    if (outline) {
       gl.uniform1i(model.at('ghost'), 1)
       this.drawModel(picked, copiesOf(picked, s, time, true))
     }

@@ -34,6 +34,21 @@ test('every wheel and handle belongs to a listed setting', () => {
   }
 })
 
+test('adding a model gives it the size of its outline', () => {
+  for (const id of m.modelIds) {
+    const without = { ...m.defaults, [m.modelKeys[id]]: 0 }, added = { ...without, ...m.addition(id) }
+    assert.ok(m.absent(id, without, without) && !m.absent(id, added, added), id)
+    assert.ok(!m.absent(id, without, added), `${id} is brought in by modulation`)
+    assert.deepEqual(m.boundsOf(id, without), m.boundsOf(id, added), id)
+    const [, low, high, step] = m.controls[m.modelKeys[id]], amount = added[m.modelKeys[id]]
+    assert.ok(amount > low && amount <= high && Number.isInteger((amount - low) / step), id)
+    for (const [width, height] of [[490, 288], [250, 178]]) {
+      const { x, y, w, h } = m.areaOf(id, without, m.cameraAt(m.poseFor(id, without, width / height), width / height), width, height)
+      assert.ok(x >= 0 && y >= 0 && x + w <= width && y + h <= height, `${id} ${width}`)
+    }
+  }
+})
+
 test('a handle stays under the pointer over its whole range', () => {
   const settings = { ...m.defaults, vrTemple: .8, vrMill: 1.1, vrTowers: 2, vrShips: 4, vrShapes: .7 }
   for (const aspect of [1.7, 1.45]) for (const id of m.modelIds) {

@@ -338,6 +338,7 @@ export class Lab {
     this.invalidate()
   }
   readonly readBeamClock = () => this.renderer?.beamClock
+  readonly readSails = () => this.renderer?.sailTurns
   readonly readInk = () => this.renderer?.inkTurns
   private glass?: GlassMonitor
   readonly watchGlass: GlassFeed = (glass) => {

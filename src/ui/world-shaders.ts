@@ -117,6 +117,6 @@ void main(){
  vec3 a=lit,b=spark;
  if(flatly)shade(world,normalize(cross(dFdx(world),dFdy(world))),a,b);
  vec3 c=mix(tint*a+b,tint*mix(.42,1.,ink==6.?glow:1.),ink==5.?.55:ink==6.?.9:0.);
- if(ghost>0)c=mix(c,vec3(1.,.93,.45),.75);
+ if(ghost>0)c=mix(c,vec3(1.,.88,.22),.9);
  o=print(c,w);
 }`

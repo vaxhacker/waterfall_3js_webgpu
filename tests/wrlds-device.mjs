@@ -76,6 +76,22 @@ export async function checkWrlds(page) {
     assert.notEqual(await base('vrMillReach'), reach)
     assert.deepEqual((await changed()).sort(), ['vrMillReach', 'vrMillX'])
 
+    // A model the scene does not have says so, and Enter on it adds it.
+    await role('button', 'Sphere & box').click()
+    await view.getByText('Not in the scene: Sphere & box').waitFor()
+    assert.equal(await app.locator('world-view .grip').count(), 0)
+    await role('button', 'Add Sphere & box to the scene').press('Enter')
+    assert.equal(await base('vrShapes'), 1)
+    await app.locator('world-view .grip').first().waitFor()
+    assert.equal(await app.locator('world-view .off').count(), 0)
+    assert.deepEqual((await changed()).sort(), ['vrMillReach', 'vrMillX', 'vrShapes'])
+    await role('button', 'Windmill').click()
+    await wheel.focus()
+
+    // The sails stand where the scene's do, not where the clock would put them.
+    await view.evaluate(el => { el.readSails = () => .37; el.set({ vrSails: .5 }) })
+    await page.waitForFunction(() => document.querySelector('#wrlds-test').shadowRoot.querySelector('wrlds-studio').shadowRoot.querySelector('world-view').sails === .37)
+
     // The control last used gets the mapping strip.
     await app.locator('footer').getByRole('button', { name: /^LFO A/ }).click()
     assert.equal(await view.evaluate(el => el.maps.length), 1)

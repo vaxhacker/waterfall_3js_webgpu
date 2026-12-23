@@ -26,6 +26,7 @@ export class WrldsStudio extends SettingsPanel {
     running: { type: Boolean },
     preview: { type: Boolean, reflect: true },
     readTime: { attribute: false },
+    readSails: { attribute: false },
     tab: { state: true },
     picked: { state: true },
     touched: { state: true },
@@ -35,6 +36,7 @@ export class WrldsStudio extends SettingsPanel {
   declare running?: boolean
   declare preview?: boolean
   declare readTime?: () => number
+  declare readSails?: () => number | undefined
   private declare tab: string
   private declare picked: ModelId
   /** The setting last used or focused. Its mapping sits in the status line. */
@@ -142,7 +144,7 @@ export class WrldsStudio extends SettingsPanel {
       <div class="inner">
         <menu-tabs label="WRLDS settings" .tabs=${worldTabs} .selected=${this.tab} .narrow=${narrow} @change-view=${this.show}></menu-tabs>
         <section class="exam" aria-label="Examiner">
-          <world-view ?small=${narrow} .settings=${s} .live=${this.live ?? s} .picked=${this.picked} .running=${!!this.running && !preview} .readTime=${this.readTime}></world-view>
+          <world-view ?small=${narrow} .settings=${s} .live=${this.live ?? s} .picked=${this.picked} .running=${!!this.running && !preview} .readTime=${this.readTime} .readSails=${this.readSails}></world-view>
           ${(['left', 'across', 'heading', 'right'] as const).map(place => this.wheel(place))}
         </section>
         ${this.shelf()}${this.list()}${this.status()}
