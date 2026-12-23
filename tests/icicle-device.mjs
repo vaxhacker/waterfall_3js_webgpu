@@ -8,16 +8,18 @@ export async function checkIcicle(page) {
   const role = (kind, name) => view.getByRole(kind, { name, exact: true })
   const base = key => view.evaluate((el, key) => el.base[key], key)
   const patch = values => view.evaluate((el, values) => el.set(values), values)
-  const now = () => view.locator('icicle-studio .now strong').textContent()
+  /** What the badge says, with the reason for it. */
+  const now = () => view.locator('icicle-studio .now').getAttribute('aria-label')
   /** The middle of a painted grip, from the layout the picture uses. */
   const grip = key => view.locator('icicle-studio').evaluate((el, key) => {
-    const { layout, settings } = el, { iceLayout, tipOf, halfOf, faderOf, fraction, shelves } = window.model
-    const box = el.shadowRoot.querySelector('article').getBoundingClientRect(), at = iceLayout(layout.width, layout.height), { rail, stem, belly } = at
-    const column = shelves.map(({ keys }) => keys.indexOf(key)).find(i => i >= 0)
-    const [x, y] = key === 'freeze' ? [rail.from + (rail.to - rail.from) * fraction(key, settings.freeze), rail.y]
-      : key === 'icicles' ? [stem.x, tipOf(at, settings)]
-      : key === 'left' ? [belly.x - halfOf(at, settings), belly.y]
-      : key === 'iceRidge' ? [belly.x + halfOf(at, settings), belly.y] : [at.columns[column], faderOf(at, key, settings)]
+    const { layout, settings } = el, { chest, tipOf, halfOf, fraction } = window.model
+    const box = el.shadowRoot.querySelector('article').getBoundingClientRect(), { rail, glass, falls, parts } = chest(layout.width, layout.height), { stem, belly } = falls
+    const part = parts[key], along = ({ from, to }) => from + (to - from) * fraction(key, settings[key])
+    const [x, y] = key === 'freeze' ? [along(rail), rail.y]
+      : key === 'icicles' ? [glass.x + stem.x, glass.y + tipOf(falls, settings)]
+      : key === 'left' ? [glass.x + belly.x - halfOf(falls, settings), glass.y + belly.y]
+      : key === 'iceRidge' ? [glass.x + belly.x + halfOf(falls, settings), glass.y + belly.y]
+      : part.kind === 'lever' ? [part.x, along(part)] : part.kind === 'slide' ? [along(part), part.y] : [part.x, part.y]
     return { x: box.x + x, y: box.y + y }
   }, key)
   const drag = async (key, dx, dy) => {
@@ -59,7 +61,7 @@ export async function checkIcicle(page) {
     assert.equal(await view.locator('maker-mark').getAttribute('aria-label'), 'Waterfall Co.')
     // Cold exposure adds ice. Both amounts are on show.
     assert.equal(await role('button', 'Edit value · Frozen fraction').textContent().then(text => text.trim()), '45%')
-    assert.equal(await now(), '52%')
+    assert.equal(await now(), 'Now 52% frozen. 4.1 h at -12 °C added 7%')
 
     // Each painted grip follows the pointer and changes its own setting alone.
     const near = (value, target) => assert.ok(Math.abs(value - target) <= 5, `${value} vs ${target}`)
@@ -77,9 +79,17 @@ export async function checkIcicle(page) {
     near((await drag('left', 10, 0))[0], 10)
     assert.ok(await base('iceRidge') < wide)
     await patch({ iceRidge: 1.1 })
-    near((await drag('translucency', 0, -20))[1], -20)
-    assert.deepEqual(await changed(), ['translucency'])
-    await patch({ translucency: 36 })
+    near((await drag('iceHours', 0, -12))[1], -12)
+    assert.deepEqual(await changed(), ['iceHours'])
+    await patch({ iceHours: 4.1 })
+    for (const [key, was] of [['translucency', 36], ['frost', 0], ['airTemp', -12]]) {
+      await patch({ [key]: was })
+      const others = await changed()
+      await drag(key, 0, -20)
+      assert.ok(await base(key) > was, key)
+      assert.deepEqual((await changed()).filter(name => !others.includes(name)), others.includes(key) ? [] : [key])
+      await view.evaluate((el, key) => el.set({ [key]: el.first[key] }), key)
+    }
 
     // Keyboard, exact values, mapping and pins.
     await role('slider', 'Icicle length').press('ArrowUp')
@@ -91,38 +101,35 @@ export async function checkIcicle(page) {
     await page.keyboard.press('Enter')
     assert.equal(await base('translucency'), 100)
     assert.deepEqual((await changed()).sort(), ['iceGlaze', 'icicles', 'translucency'])
-    await role('button', 'Map LFO · Frozen fraction').click()
+    // One strip carries the routes and the pin of the control last touched.
+    const strip = () => view.locator('icicle-studio .strip strong').textContent()
+    assert.equal(await strip(), 'Ice transparency')
+    await role('slider', 'Frozen fraction').focus()
+    assert.equal(await strip(), 'Frozen fraction')
     await role('button', 'LFO A · Frozen fraction').click()
-    assert.deepEqual(await view.evaluate(el => el.maps.map(map => map.key)), ['freeze'])
-    await role('button', 'Map LFO · Frozen fraction').click()
+    await role('button', 'Sidechain · Frozen fraction').click()
+    assert.deepEqual(await view.evaluate(el => el.maps.map(map => [map.key, map.bit])), [['freeze', 1], ['freeze', 16]])
     await role('button', 'Pin Frozen fraction').click()
     await role('button', 'Unpin Frozen fraction').click()
     await role('button', 'Pin Frozen fraction').waitFor()
+    for (const key of await page.evaluate(() => window.model.instruments.icicle.keys)) {
+      await view.locator(`icicle-studio .spot[data-key=${key}] input[type=range]`).focus()
+      assert.equal(await view.locator('icicle-studio .strip parameter-routes').evaluate(el => el.param), key)
+      assert.equal(await view.locator('icicle-studio .strip [part~=socket]').count(), 5, key)
+    }
+    await patch({ iceGlaze: .8 })
 
-    // The slabs in the pool change the shelf, and so does the keyboard.
-    const shelf = () => view.locator('icicle-studio nav [aria-pressed="true"]').textContent()
-    await role('button', 'Cold air').click()
-    near((await drag('iceHours', 0, -12))[1], -12)
-    assert.ok(await base('iceHours') > 4.1)
-    await patch({ iceHours: 4.1, iceGlaze: .8 })
-    assert.match(await view.locator('ice-reason p').textContent(), /4\.1 h at -12 °C added 7%/)
-    await role('slider', 'Frost').focus()
-    assert.equal(await shelf(), 'Detail')
-
-    // No ice, exposure that freezes on its own, thaw and a solid fall.
-    const state = () => view.locator('icicle-studio .state').textContent().then(text => text.trim())
+    // No ice, exposure that freezes on its own, and thaw.
     await patch({ freeze: 0, iceHours: 0 })
-    assert.equal(await state(), 'Running water')
-    assert.equal(await now(), '0%')
+    assert.equal(await now(), 'Now 0% frozen. No cold exposure')
     await patch({ iceHours: 4.1 })
-    assert.equal(await now(), '25%')
-    assert.match(await view.locator('ice-reason p').textContent(), /alone freezes 25%/)
+    assert.match(await now(), /^Now 25% frozen\. .* alone freezes 25%/)
     await patch({ freeze: 60, airTemp: 5 })
-    assert.match(await view.locator('ice-reason p').textContent(), /melted/)
+    assert.match(await now(), /melted/)
     await patch({ freeze: 100, airTemp: -12 })
-    assert.equal(await state(), 'Frozen solid')
+    assert.match(await now(), /^Now 100%/)
 
-    // At a phone's width every plate stays on the face.
+    // At a phone's width every name and value stays on the face.
     await page.setViewportSize({ width: 390, height: 844 })
     await view.evaluate(el => { el.style.width = '360px' })
     await patch({ freeze: 50 })
@@ -130,10 +137,10 @@ export async function checkIcicle(page) {
       await patch({ icicles, iceRidge })
       assert.deepEqual(await view.locator('icicle-studio').evaluate(el => {
         const face = el.shadowRoot.querySelector('article').getBoundingClientRect()
-        return [...el.shadowRoot.querySelectorAll('.spot:not(.away) flow-slider')].filter(dial => {
-          const row = dial.shadowRoot.querySelector('.row').getBoundingClientRect()
-          return row.left < face.left - 1 || row.right > face.right + 1 || row.bottom > face.bottom + 1
-        }).map(dial => dial.param)
+        return [...el.shadowRoot.querySelectorAll('flow-slider')].filter(dial => [...dial.shadowRoot.querySelectorAll('label, precise-value')].some(item => {
+          const box = item.getBoundingClientRect()
+          return !box.width || box.left < face.left || box.right > face.right || box.bottom > face.bottom
+        })).map(dial => dial.param)
       }), [], `${icicles} ${iceRidge}`)
     }
     for (const key of await page.evaluate(() => window.model.instruments.icicle.keys))

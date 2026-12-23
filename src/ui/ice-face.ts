@@ -1,16 +1,18 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { riverFlow } from '../sim/discharge'
-import type { Parameter, Settings } from '../sim/settings'
+import type { Settings } from '../sim/settings'
 import { IceBlades } from './ice-blades'
+import { paintChest, paintGlass, poolCover } from './ice-chest'
 import { iceChanged } from './ice-forms'
-import type { IceLayout } from './ice-layout'
-import { paintFrame, paintGrips } from './ice-shelf'
+import { paintGrips } from './ice-grips'
+import { type Chest, panelKeys } from './ice-layout'
 import { paintFalls, paintRunning } from './ice-water'
 import styles from './styles/ice-face.css'
 import { VisibleMeter } from './visible-meter'
 
-const layers = ['falls', 'running', 'blades', 'frame', 'grips'] as const
-type Layer = (typeof layers)[number]
+/** Behind the glass of the door, from back to front. */
+const inside = ['falls', 'running', 'blades', 'glass'] as const
+type Layer = 'chest' | (typeof inside)[number] | 'grips'
 const beat = 40
 
 /** The picture of Icicle. Each layer is painted again only when something in
@@ -21,15 +23,13 @@ export class IceFace extends LitElement {
     layout: { attribute: false },
     settings: { attribute: false },
     live: { attribute: false, hasChanged: iceChanged },
-    keys: { attribute: false },
     running: { type: Boolean },
     preview: { type: Boolean },
   }
-  declare layout: IceLayout
+  declare layout: Chest
   /** The grips stand at these values and the ice at the live ones. */
   declare settings: Settings
   declare live: Settings
-  declare keys: readonly Parameter[]
   declare running: boolean
   declare preview: boolean
   private readonly blades = new IceBlades()
@@ -54,8 +54,8 @@ export class IceFace extends LitElement {
     }
     if (!this.cutting) return
     const settled = performance.now() - this.moved > 260
-    this.cutting = this.blades.work(this.layout, this.live, settled, 7) || !settled
-    this.layer('blades', ctx => this.blades.paint(ctx, this.layout, this.live))
+    this.cutting = this.blades.work(this.layout.falls, this.live, settled, 7) || !settled
+    this.layer('blades', ctx => this.blades.paint(ctx, this.layout.falls, this.live))
     if (!this.cutting) this.requestUpdate()
   }
 
@@ -65,7 +65,7 @@ export class IceFace extends LitElement {
     this.painted.set(name, key ?? '')
     const canvas = this.renderRoot.querySelector<HTMLCanvasElement>(`#${name}`), ctx = canvas?.getContext('2d')
     if (!canvas || !ctx) return
-    const { width, height } = this.layout, scale = this.preview ? 1 : 2
+    const { width, height } = name === 'chest' || name === 'grips' ? this.layout : this.layout.glass, scale = this.preview ? 1 : 2
     if (canvas.width !== Math.round(width * scale) || canvas.height !== Math.round(height * scale)) {
       canvas.width = Math.round(width * scale)
       canvas.height = Math.round(height * scale)
@@ -76,7 +76,7 @@ export class IceFace extends LitElement {
   }
   private stream() {
     const flow = Math.min(1, riverFlow(this.live) / 6)
-    this.layer('running', ctx => paintRunning(ctx, this.layout, this.live, flow, this.blades.tips, this.clock, this.drip))
+    this.layer('running', ctx => paintRunning(ctx, this.layout.falls, this.live, flow, this.blades.tips, this.clock, this.drip))
   }
 
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -87,20 +87,26 @@ export class IceFace extends LitElement {
   protected override updated(changed: PropertyValues<this>) {
     const { layout, live, settings } = this
     if (!layout) return
-    const size = `${layout.width} ${layout.height}`
-    this.layer('falls', ctx => paintFalls(ctx, layout), size)
+    const { falls } = layout, size = `${layout.width} ${layout.height}`
+    this.layer('chest', ctx => paintChest(ctx, layout), size)
+    this.layer('falls', ctx => paintFalls(ctx, falls), size)
     if (changed.has('live') || changed.has('layout')) {
       // The first picture is rough and complete. The fine cut follows.
-      if (!this.painted.has('blades')) while (this.blades.work(layout, live, false, 1000));
-      this.layer('blades', ctx => this.blades.paint(ctx, layout, live))
-      this.layer('frame', ctx => paintFrame(ctx, layout, live), [size, Math.round(live.frost / 4), live.iceGlaze, Math.round(live.freeze / 5)].join())
+      if (!this.painted.has('blades')) while (this.blades.work(falls, live, false, 1000));
+      this.layer('blades', ctx => this.blades.paint(ctx, falls, live))
+      this.layer('glass', ctx => paintGlass(ctx, falls, live), [size, Math.round(live.frost / 2), poolCover(live).toFixed(2)].join())
       this.stream()
     }
-    this.layer('grips', ctx => paintGrips(ctx, layout, settings, live, this.keys),
-      [size, live.freeze.toFixed(1), settings.freeze, settings.icicles, settings.iceRidge, ...this.keys.map(key => settings[key]), ...this.keys].join())
+    this.layer('grips', ctx => paintGrips(ctx, layout, settings, live),
+      [size, Math.round(live.freeze * 2), settings.freeze, settings.icicles, settings.iceRidge, ...panelKeys.map(key => settings[key])].join())
   }
   protected override render() {
-    return html`${layers.map(name => html`<canvas id=${name} aria-hidden="true"></canvas>`)}`
+    const { x, y, width, height } = this.layout.glass
+    return html`<canvas id="chest" aria-hidden="true"></canvas>
+      <div style=${`left:${x}px;top:${y}px;width:${width}px;height:${height}px`}>
+        ${inside.map(name => html`<canvas id=${name} aria-hidden="true"></canvas>`)}
+      </div>
+      <canvas id="grips" aria-hidden="true"></canvas>`
   }
 }
 customElements.define('ice-face', IceFace)

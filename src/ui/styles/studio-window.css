@@ -204,7 +204,7 @@ small {
 }
 /* Keep the falls in view beside the ice, or above it on a phone. */
 :host(#icicle) {
-  --window-width: min(48vw, 640px);
+  --window-width: min(50vw, 640px);
   --ice-top: clamp(8px, 100dvh - 818px, 72px);
   --window-height: calc(100dvh - var(--ice-top) - 10px);
   left: clamp(8px, 1vw, 18px);
@@ -213,11 +213,18 @@ small {
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#icicle) {
     --window-width: 100vw;
-    --ice-top: clamp(8px, 100dvh - 716px, 24dvh);
+    --ice-top: clamp(16dvh, 100dvh - 625px, 26dvh);
     left: 8px;
   }
 }
-/* The ice runs right up to the frame. */
+/* The chest hides whatever is behind it. Its glass is the title bar alone:
+   a blur behind the whole window is worked out again on every frame in
+   which the water in the door moves. */
+:host(#icicle) section.glass { backdrop-filter: none; }
+:host(#icicle:not([covered])) .edge[hidden] ~ section.glass > header {
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
+}
+/* The chest runs right up to the frame. */
 :host(#icicle.instrument) #content {
   padding: 0;
   border-top: 0;

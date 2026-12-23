@@ -1,13 +1,13 @@
 import type { Settings } from '../sim/settings'
 import { clamp, IceBrush, ripple, type Surface } from './ice-brush'
 import type { Tip } from './ice-blades'
-import type { IceLayout } from './ice-layout'
+import type { Falls } from './ice-layout'
 
 /** The three channels that keep running longest. */
 const channels = [.147, .519, .868] as const
 
 /** The cascade and its pool. Only a new size paints this again. */
-export function paintFalls(ctx: Surface, layout: IceLayout) {
+export function paintFalls(ctx: Surface, layout: Falls) {
   const { width: W, height: H, roof, sea, foot, scale } = layout, brush = new IceBrush(ctx)
   const drop = sea - roof, wide = 640, high = Math.ceil(sea + 6)
   const image = new OffscreenCanvas(wide, high), sheet = image.getContext('2d') as OffscreenCanvasRenderingContext2D
@@ -81,7 +81,7 @@ const light = ['#dcfaff', '#91dfff', '#fff', '#7bd9ff'] as const
 
 /** The threads, the spray and the drops. The only part drawn again while the
  * scene runs. Both clocks count milliseconds. */
-export function paintRunning(ctx: Surface, layout: IceLayout, live: Settings, flow: number, tips: readonly Tip[], ms: number, dripped: number) {
+export function paintRunning(ctx: Surface, layout: Falls, live: Settings, flow: number, tips: readonly Tip[], ms: number, dripped: number) {
   const { width: W, roof, sea, span, scale: s } = layout, brush = new IceBrush(ctx)
   const open = clamp((100 - live.freeze) / 28) * clamp(flow * 1.4)
   if (flow < 1) brush.rect(0, roof, W, sea - roof, brush.down(roof, sea, ['#0c1440', '#0d1a4e', '#17306b']), .9 * (1 - flow))

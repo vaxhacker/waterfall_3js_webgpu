@@ -1,7 +1,6 @@
 import type { Settings } from '../sim/settings'
 import { clamp, IceBrush, mix, ripple, speckle, type Surface } from './ice-brush'
-import type { IceLayout } from './ice-layout'
-import { tipOf } from './ice-layout'
+import { type Falls, tipOf } from './ice-layout'
 import { smooth } from './ice-forms'
 
 interface Blade {
@@ -210,7 +209,7 @@ export class IceBlades {
   private readonly cuts = new Map<Blade, Cut>()
   private job: Generator<void, void> | undefined
 
-  private place(layout: IceLayout, live: Settings) {
+  private place(layout: Falls, live: Settings) {
     const { width, roof, sea, scale } = layout, start = roof - 12, ice = live.freeze / 100
     const main = tipOf(layout, live) - start, thick = (.3 + .7 * live.iceRidge / 1.42) * scale * (.82 + .25 * ice)
     return blades.flatMap(one => {
@@ -222,7 +221,7 @@ export class IceBlades {
   }
 
   /** Cut for at most this many milliseconds. True while there is more to do. */
-  work(layout: IceLayout, live: Settings, settled: boolean, budget: number) {
+  work(layout: Falls, live: Settings, settled: boolean, budget: number) {
     this.job ??= this.recut(layout, live, settled)
     const until = performance.now() + budget
     do if (this.job.next().done) {
@@ -231,7 +230,7 @@ export class IceBlades {
     } while (performance.now() < until)
     return true
   }
-  private *recut(layout: IceLayout, live: Settings, settled: boolean): Generator<void, void> {
+  private *recut(layout: Falls, live: Settings, settled: boolean): Generator<void, void> {
     const look = grain(live), name = look.join()
     for (const { one, radius, length, lean } of this.place(layout, live)) {
       const old = this.cuts.get(one)
@@ -246,7 +245,7 @@ export class IceBlades {
     this.cuts.clear()
   }
 
-  paint(ctx: Surface, layout: IceLayout, live: Settings) {
+  paint(ctx: Surface, layout: Falls, live: Settings) {
     const { width: W, roof, sea, span, scale } = layout, brush = new IceBrush(ctx), ice = live.freeze / 100
     this.tips.length = 0
     if (ice > .75) this.veil(brush, layout, live)
@@ -272,7 +271,7 @@ export class IceBlades {
   }
 
   /** The last open channels close behind a sheet of blue ice. */
-  private veil(brush: IceBrush, { width: W, roof, sea, span }: IceLayout, live: Settings) {
+  private veil(brush: IceBrush, { width: W, roof, sea, span }: Falls, live: Settings) {
     const t = (live.freeze - 75) / 25
     brush.seed = 8032
     brush.rect(0, roof, W, sea - roof + 1, brush.down(roof, sea, ['#568dde', '#429acf', '#7fbcde', '#3265a1', '#c2f0ff']), t)

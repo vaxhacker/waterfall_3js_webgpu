@@ -1,37 +1,88 @@
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { clamp, mix } from './ice-brush'
 
-/** The ice shelf holds four faders at a time. */
-export const shelves = [
-  { name: 'Look', keys: ['translucency', 'iceFissure', 'iceScatter', 'iceGlaze'] },
-  { name: 'Cold air', keys: ['airTemp', 'iceHours', 'iceGrowth'] },
-  { name: 'Detail', keys: ['iceVeins', 'iceDrip', 'iceGrain', 'frost'] },
-] as const satisfies readonly { name: string; keys: readonly Parameter[] }[]
+interface Point { x: number; y: number }
+/** A round control turns. A lever travels up from `from` to `to`, or to the
+ * right when it lies down. */
+export type Part = Point & { name: Point; value: Point } & (
+  { kind: 'knob' | 'thermometer'; r: number } | { kind: 'lever' | 'slide'; from: number; to: number })
+export type PanelKey = 'airTemp' | 'iceHours' | 'iceGrowth' | (typeof knobs)[number]
 
-/** Where everything is on the face. The drawing and the controls on top of
- * it read the same numbers, so a drawn grip is always under its slider. */
-export function iceLayout(width: number, height: number) {
-  const phone = width <= 520
-  const roof = phone ? 72 : 84, foot = height - (phone ? 189 : 204), sea = foot - (phone ? 47 : 57)
-  const span = sea - roof
+const knobs = ['translucency', 'iceFissure', 'iceScatter', 'iceGlaze', 'iceVeins', 'iceDrip', 'iceGrain', 'frost'] as const
+
+/** What hangs behind the glass, measured from the corner of the glass. */
+function falls(width: number, height: number, phone: boolean) {
+  const pool = Math.min(phone ? 38 : 48, height * .24), scale = width / 640
+  const roof = 1, sea = height - pool, span = sea - roof
   return {
-    width, height, phone, roof, foot, sea, span,
-    scale: width / 640,
-    rail: { from: width * .334, to: width * (phone ? .96 : .953), y: phone ? 50 : 55 },
-    /** The tip travels from the lip down to the edge of the shelf. */
-    stem: { x: width * .326, from: roof, to: foot - 8 },
+    width, height, phone, scale, roof, sea, span, foot: height - pool * .35, pool,
+    /** The tip travels from the lip down to the cubes. */
+    stem: { x: width * .326, from: roof, to: sea + 4 },
     /** Half the distance between the two radius grips. */
-    belly: { x: width * .706, y: roof + Math.max(88, span * .36), from: phone ? 15 : 20, to: phone ? 52 : 74 },
-    fader: { top: foot + (phone ? 54 : 58), bottom: height - (phone ? 69 : 73), value: height - (phone ? 37 : 39) },
-    columns: (phone ? [.146, .359, .646, .861] : [.137, .359, .642, .863]).map(at => at * width),
+    belly: { x: width * .706, y: roof + span * .42, from: 16 * (.5 + scale * .5), to: 66 * (.4 + scale * .6) },
   }
 }
-export type IceLayout = ReturnType<typeof iceLayout>
+export type Falls = ReturnType<typeof falls>
+
+/** Where everything is on the ice chest. The paint and the controls on top
+ * of it read the same numbers, so a painted grip is under its slider. A low
+ * window takes height from the sign first and then from the door. */
+export function chest(width: number, height: number) {
+  const phone = width < 632, tall = phone ? clamp((height - 560) / 96) : clamp((height - 560) / 196), m = phone ? 8 : 14
+  const sign = Math.round(phone ? mix(98, 146, tall) : mix(118, 204, tall))
+  const top = sign + (phone ? 35 : 49), bottom = height - (phone ? 278 : 266), frame = phone ? 11 : 15
+  const door = { x: m, y: top, width: width - m * 2 - (phone ? 14 : 24), height: bottom - top }
+  const glass = { x: door.x + frame, y: door.y + frame, width: door.width - frame * 2, height: door.height - frame * 2 }
+  const panel = { y: bottom + (phone ? 6 : 9), height: height - bottom - (phone ? 12 : 17) }, y = panel.y
+  const knob = (i: number): Part => {
+    const column = i % 4, row = i >> 2, r = phone ? 14 : 19
+    const x = phone ? m + 4 + (width - m * 2 - 8) * (column + .5) / 4 : m + 312 + (width - m * 2 - 316) * (column + .5) / 4
+    const at = y + (phone ? 119 + row * 73 : 62 + row * 102)
+    return { kind: 'knob', x, y: at, r, name: { x, y: at - r - 11 }, value: { x, y: at + r + (phone ? 14 : 15) } }
+  }
+  const lever = (i: number): Part => {
+    if (!phone) {
+      const x = m + 186 + i * 80
+      return { kind: 'lever', x, y: y + 110, from: y + 162, to: y + 59, name: { x, y: y + 41 }, value: { x, y: y + 187 } }
+    }
+    const at = y + 31 + i * 41
+    return { kind: 'slide', x: 0, y: at, from: m + 126, to: width - m - 88, name: { x: m + 118, y: at - 11 }, value: { x: width - m - 42, y: at } }
+  }
+  const dial = phone ? { x: m + 60, y: y + 50, r: 33 } : { x: m + 73, y: y + 118, r: 65 }
+  const parts = {
+    airTemp: { kind: 'thermometer', ...dial, name: { x: dial.x, y: dial.y - dial.r - (phone ? 3 : 15) }, value: { x: dial.x, y: dial.y + dial.r * .64 } },
+    iceHours: lever(0),
+    iceGrowth: lever(1),
+    ...Object.fromEntries(knobs.map((key, i) => [key, knob(i)])),
+  } as Record<PanelKey, Part>
+  return {
+    width, height, phone, margin: m, sign, door, frame, glass, panel, parts,
+    falls: falls(glass.width, glass.height, phone),
+    letters: { x: phone ? 26 : 48, y: Math.round(phone ? 21 : mix(26, 30, tall)), width: width - (phone ? 60 : 110), height: Math.round(phone ? mix(36, 64, tall) : mix(46, 98, tall)) },
+    slogan: { x: width / 2, y: sign - 24, size: phone ? 16 : Math.round(mix(19, 24, tall)) },
+    rail: { from: phone ? 122 : 206, to: width - (phone ? 86 : 122), y: sign + (phone ? 16 : 22) },
+    badge: { x: width - (phone ? 40 : 60), y: sign + (phone ? 10 : 14), r: phone ? 35 : 52 },
+    /** The routes and the pin of the control last touched. */
+    strip: { y: panel.y + panel.height - (phone ? 20 : 19), height: phone ? 25 : 28 },
+  }
+}
+export type Chest = ReturnType<typeof chest>
+
+export const panelKeys = ['airTemp', 'iceHours', 'iceGrowth', ...knobs] as const satisfies readonly Parameter[]
 
 export function fraction(key: Parameter, value: number) {
   const [, min, max] = controls[key]
   return clamp((value - min) / (max - min))
 }
-export const tipOf = ({ stem }: IceLayout, s: Settings) => mix(stem.from, stem.to, fraction('icicles', s.icicles))
-export const halfOf = ({ belly }: IceLayout, s: Settings) => mix(belly.from, belly.to, fraction('iceRidge', s.iceRidge))
-export const faderOf = ({ fader }: IceLayout, key: Parameter, s: Settings) => mix(fader.bottom, fader.top, fraction(key, s[key]))
+/** Where the tickets with the two big settings hang, clear of the grips. */
+export function ticketsOf(at: Falls, s: Settings) {
+  const { phone, stem, belly, width, height } = at, tip = tipOf(at, s), half = phone ? 73 : 86, inside = (y: number) => Math.max(17, Math.min(height - 17, y))
+  const beside = tip > belly.y + 36 ? stem.x + 31 + half : stem.x - 97
+  const radius = Math.min(belly.x, width - half)
+  return {
+    icicles: phone ? { x: Math.min(stem.x - 15, radius - 142), y: tip + 52 > height ? tip - 36 : tip + 34 } : { x: beside, y: inside(tip) },
+    iceRidge: { x: radius, y: inside(belly.y - (phone ? 33 : 40)) },
+  }
+}
+export const tipOf = ({ stem }: Falls, s: Settings) => mix(stem.from, stem.to, fraction('icicles', s.icicles))
+export const halfOf = ({ belly }: Falls, s: Settings) => mix(belly.from, belly.to, fraction('iceRidge', s.iceRidge))

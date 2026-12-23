@@ -71,6 +71,64 @@ export class IceBrush {
   across(x: number, x2: number, stops: Stops) { return this.linear(x, 0, x2, 0, stops) }
   down(y: number, y2: number, stops: Stops) { return this.linear(0, y, 0, y2, stops) }
 
+  /** From a bright spot at fx, fy out to the edge of a circle. */
+  radial(x: number, y: number, r: number, stops: Stops, fx = x, fy = y) {
+    const ink = this.ctx.createRadialGradient(fx, fy, 0, x, y, r)
+    for (const [i, stop] of stops.entries()) {
+      if (typeof stop === 'string') ink.addColorStop(i / (stops.length - 1), stop)
+      else ink.addColorStop(stop[0], stop[1])
+    }
+    return ink
+  }
+  /** Fill, then outline, whatever path stands on the canvas. */
+  ink(fill: Ink | undefined, edge?: Ink, width = 1) {
+    const { ctx } = this
+    if (fill) {
+      ctx.fillStyle = fill
+      ctx.fill()
+    }
+    if (edge) {
+      ctx.strokeStyle = edge
+      ctx.lineWidth = width
+      ctx.stroke()
+    }
+  }
+  round(x: number, y: number, w: number, h: number, r: number, fill?: Ink, edge?: Ink, width = 1) {
+    this.ctx.beginPath()
+    this.ctx.roundRect(x, y, w, h, r)
+    this.ink(fill, edge, width)
+  }
+  disc(x: number, y: number, r: number, fill?: Ink, edge?: Ink, width = 1) {
+    this.ctx.beginPath()
+    this.ctx.arc(x, y, r, 0, Math.PI * 2)
+    this.ink(fill, edge, width)
+  }
+  /** Whatever is drawn casts a soft shadow. Canvas shadows ignore its scale. */
+  cast(color: string, blur: number, y: number, draw: () => void) {
+    const { ctx } = this, scale = ctx.getTransform().a
+    ctx.save()
+    ctx.shadowColor = color
+    ctx.shadowBlur = blur * scale
+    ctx.shadowOffsetY = y * scale
+    draw()
+    ctx.restore()
+  }
+  clipped(draw: () => void) {
+    this.ctx.save()
+    this.ctx.clip()
+    draw()
+    this.ctx.restore()
+  }
+  text(text: string, x: number, y: number, font: string, ink: Ink, spacing = 0) {
+    const { ctx } = this
+    ctx.font = font
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.letterSpacing = `${spacing}px`
+    ctx.fillStyle = ink
+    ctx.fillText(text, x + spacing / 2, y)
+  }
+
   glow(x: number, y: number, w: number, h: number, rgb: string, alpha = 1) {
     const { ctx } = this
     ctx.save()

@@ -97,7 +97,6 @@ export class FlowSlider extends ParameterRoutes {
             : !this.compact
               ? routing
               : html`<button
-                  part="map"
                   class=${mapped ? 'map active' : 'map'}
                   aria-label=${'Map LFO · ' + label}
                   aria-expanded=${!!this.mapping}
