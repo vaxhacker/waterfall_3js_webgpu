@@ -482,6 +482,8 @@ Click to pin the sample and open its color editor. GPU tags identify plants, mac
 
 For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and drag over the curtain diagram to aim the light. The **Air & water** page changes the way spray and water catch it. **Orrery** still moves the actual Sun and Moon: drag them from above in **Orbit** or, on **Manual**, across the sky in **Observatory**.
 
+For a night scene, open **Apps → [Moonbeamz](MOONBEAMZ.md)**. Drag the grips on the live picture to shape the moon’s light, its shafts, the mist, the silver glint on the pool and the moonbow. Press a grip for the rest of its settings. A line on the glass says why an effect cannot appear, such as a moon below the horizon.
+
 Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](reviews/LIGHT-21.md).
 
 ## Photograph a drop
@@ -505,7 +507,7 @@ Start with [Double Rainbow All the Way](https://thewaterfall.co/#p=1u6axdp). Kee
 - **Mist placement** moves the illuminated volume. Give the cloud a narrow span and move it sideways to reveal one end of the arc. Raise **Rainbow mist** to see the whole curve. Moving the camera changes how much illuminated air you look through.
 - **Arc geometry** moves both arcs or adjusts their separation and the dark region between them. Leave the radius at 1 and the offsets at zero for the refraction angles. Press **M → Optics** for the numbers.
 - In [The Third Red Edge](https://thewaterfall.co/#p=1qqr717), increase **Mist drop diameter** to draw the narrow inner arcs closer together. A wide range of sizes blurs the interference. [The White Bow](https://thewaterfall.co/#p=1s1jft5) uses very fine droplets to wash out the color.
-- Turn the polarizer through 90° to compare opposing parts of the arc. For [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq), change lunar position and moonlight instead of the sun.
+- Turn the polarizer through 90° to compare opposing parts of the arc. For [Moon Crossing the Spray](https://thewaterfall.co/#p=159v3tq), change lunar position in **Orrery** and moonlight in **Moonbeamz** instead of the sun.
 
 The [ray angles](../src/sim/water-light.ts) use the refractive index and one or two internal reflections. The [mist shader](../src/gpu/rainbow.wgsl) estimates scattering with seven color samples, a smooth density profile and filtered interference bands. The drop-size control follows an approximate inverse two-thirds power law. For the measured behavior, see [Philip Laven on supernumerary arcs](https://doi.org/10.1364/AO.56.00G104) and [Physics World on the subtlety of rainbows](https://physicsworld.com/a/the-subtlety-of-rainbows/).
 

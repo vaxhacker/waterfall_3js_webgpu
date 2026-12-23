@@ -19,6 +19,7 @@ import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
 import { skyboxEntry, skyboxKeys, sunoKeys } from '../sim/skybox-programs'
+import { moonbeamKeys, moonEntry } from '../sim/moonlight'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
 import { resortKeys } from '../sim/resort'
@@ -87,6 +88,7 @@ export const instruments = {
   beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
   suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
+  moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
@@ -229,7 +231,7 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
   }
   if (instrumentFor(key) === 'altar' && darkInscription(s, key))
     return { focus: 'sigil', hint: 'Raise Altar glow to show the engraving and edge light.' }
-  const sky = skyboxEntry(key, s)
+  const sky = skyboxEntry(key, s) ?? moonEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {
     return { focus: 'filter', hint: 'Choose a display format in PHiLTER to edit strength and pixel size.' }

@@ -249,6 +249,13 @@ export async function checkScripture(page) {
     assert.equal(await status.textContent(),'SCRIPTURE muted')
     assert.equal(await play.isDisabled(),true)
     await set({audioMixScriptureMute:0,audioScriptureJitter:0})
+    // The 55 ms meter may already show the same word while the offline
+    // context is still rendering. Sample once after each suspension before
+    // comparing the displayed playhead, waveform or gate with that instant.
+    const nextMeter = async () => {
+      const reads = await host.evaluate(el => el.log.reads)
+      await page.waitForFunction(n => document.querySelector('#scripture-test').log.reads > n, reads)
+    }
     await host.evaluate(async el => {
       const ctx = new OfflineAudioContext(2,32000*25,32000)
       const nodes = window.model.audioNodes(ctx)
@@ -261,17 +268,16 @@ export async function checkScripture(page) {
       el.rendered = ctx.startRendering()
       await pause
     })
+    await nextMeter()
     await panel.getByText('Reading',{exact:true}).waitFor()
     assert.deepEqual(loaded,['audio/scripture/sweet-wine.mp3'])
-    // The status may have switched at the first 55 ms sample, before the
-    // offline renderer reaches the requested 1.2 s suspension point.
     await panel.locator('scripture-matrix .line[data-word="4"]').waitFor()
     const active = panel.locator('scripture-matrix .lit')
     assert.deepEqual(await active.allTextContents(), ['drop'])
     assert.equal(await panel.locator('scripture-matrix .active text').textContent(), 'DROP')
     await photo('reading')
     const head = await panel.locator('.head').evaluate(n=>parseFloat(n.style.left))
-    assert.ok(head>23 && head<26)
+    assert.ok(head>23 && head<26, `Playhead at 1.2 s was ${head}%`)
     assert.equal(await panel.locator('.speaker').isVisible(),true)
     assert.match(await panel.locator('.peak').textContent(),/-?\d+ dBFS/)
     await page.setViewportSize({width:390,height:844})
@@ -284,32 +290,26 @@ export async function checkScripture(page) {
     assert.match(await panel.locator('.peak').textContent(),/-?\d+ dBFS/)
     await page.emulateMedia({reducedMotion:'no-preference'})
     await page.setViewportSize({width:1200,height:2000})
-    await host.evaluate(async el => {
-      el.style.width = '900px'
-      const pause = el.ctx.suspend(5.32)
-      await el.ctx.resume()
-      await pause
-    })
+    const renderTo = async time => {
+      await host.evaluate(async (el, at) => {
+        await el.voice.ready
+        const pause = el.ctx.suspend(at)
+        await el.ctx.resume()
+        await pause
+      }, time)
+      await nextMeter()
+    }
+    await host.evaluate(el => { el.style.width = '900px' })
+    await renderTo(5.32)
     await panel.getByText(/Sweet wine in \d+ s/).waitFor()
     assert.equal(await panel.locator('.gate').textContent(),'32%')
     assert.equal(await panel.locator('.cursor').isVisible(),true)
     await photo('tail')
     await play.click()
     assert.deepEqual(await host.evaluate(el=>el.log.notes),[['Scripture',0]])
-    await host.evaluate(async el => {
-      await el.voice.ready
-      const pause = el.ctx.suspend(5.9)
-      await el.ctx.resume()
-      await pause
-    })
+    await renderTo(5.9)
     await panel.getByText('Reading',{exact:true}).waitFor()
     assert.ok(await panel.locator('.head').evaluate(n=>parseFloat(n.style.left)<13))
-    const renderTo = time => host.evaluate(async (el,at)=>{
-      await el.voice.ready
-      const pause = el.ctx.suspend(at)
-      await el.ctx.resume()
-      await pause
-    },time)
     await renderTo(10.4)
     await panel.getByText(/Sweet wine in \d+ s/).waitFor()
     await panel.getByLabel('Edit value · Start delay').click()

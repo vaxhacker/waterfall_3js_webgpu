@@ -65,16 +65,39 @@ fn antialias(uv:vec2f,c:vec3f)->vec3f {
   let soft=0.5*sharp+0.25*(sampleHDR(uv-shift/2.)+sampleHDR(uv+shift/2.));
   return select(soft,sharp,luma(soft)<lo || luma(soft)>hi);
 }
-fn shaftField(uv:vec2f,delta:vec2f,jitter:f32)->f32{
-  let distance=length(delta);
-  if(distance>=1.45){return 0.;}
+// March toward a source at infinity and count the open sky on the way.
+// The Sun and the Moon share it. Leak is the light an obstacle lets by.
+fn openSky(uv:vec2f,delta:vec2f,jitter:f32,leak:f32)->f32{
   var rays=0.;
   for(var i=0;i<32;i++){
     let k=(f32(i)+jitter)/32.;
     let coord=uv+delta*k*0.79;
-    rays+=smoothstep(0.9974,0.99999,sampleZ(coord))*(1.-k);
+    rays+=max(leak,smoothstep(0.9974,0.99999,sampleZ(coord)))*(1.-k);
   }
-  return rays*exp(-distance*2.48)*0.0625;
+  return rays;
+}
+fn shaftField(uv:vec2f,delta:vec2f,jitter:f32)->f32{
+  let distance=length(delta);
+  if(distance>=1.45){return 0.;}
+  return openSky(uv,delta,jitter,0.)*exp(-distance*2.48)*0.0625;
+}
+// Density of the air and light along the ray, for one point of the picture.
+fn moonShafts(uv:vec2f,center:vec2f,jitter:f32)->vec2f{
+  // Angular gaps in the scattered light. Work in disc-relative
+  // coordinates so texture does not slide as the Moon travels.
+  let delta=(center-uv)*vec2f(g.screen.x/g.screen.y,1.);
+  let radial=delta/max(.001,length(delta))*g.moonRays.x;
+  var gaps=noise(vec2f(125.,270.)+radial*6.2)*.65+noise(vec2f(175.,214.)+radial*13.5)*.35;
+  if(g.moonRays.y!=1.){gaps=sat(.5+(gaps-.5)*g.moonRays.y);}
+  let density=mix(.58,.16+1.05*gaps*gaps,smoothstep(.04,.2,length(delta)));
+  let distance=length(center-uv)*g.moonRays.z;
+  let mist=moonMist(uv);
+  if(distance>=1.45&&mist<=0.){return vec2f(0.);}
+  let open=openSky(uv,center-uv,jitter,g.moonRays.w);
+  let air=select(0.,open*exp(-distance*2.48)*.0625,distance<1.45);
+  // The cloud around the falls is denser than clear air and close to the
+  // camera, so its light falls off more slowly with the angle to the disc.
+  return vec2f(density,air+mist*open*exp(-distance*.9)*.0625);
 }
 @fragment fn bloomFS(q:Quad)->@location(0) vec4f {
   let uv=filmUV(q.uv);
@@ -107,13 +130,8 @@ fn shaftField(uv:vec2f,delta:vec2f,jitter:f32)->f32{
     let clip=g.vp*vec4f(axis,0.);
     if(clip.w>0.0001){
       let center=filmUV(clip.xy/clip.w*vec2f(.5,-.5)+.5);
-      // Angular gaps in the scattered light. Work in disc-relative
-      // coordinates so texture does not slide as the Moon travels.
-      let delta=(center-uv)*vec2f(g.screen.x/g.screen.y,1.);
-      let radial=delta/max(.001,length(delta));
-      let gaps=noise(vec2f(125.,270.)+radial*6.2)*.65+noise(vec2f(175.,214.)+radial*13.5)*.35;
-      let density=mix(.58,.16+1.05*gaps*gaps,smoothstep(.04,.2,length(delta)));
-      light+=satelliteTint(g.moon)*g.bounce.z*density*shaftField(uv,center-uv,jitter);
+      let shafts=moonShafts(uv,center,jitter);
+      light+=moonTint()*g.bounce.z*shafts.x*shafts.y;
     }
   }
   return vec4f(light,rays);
