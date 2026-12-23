@@ -99,6 +99,14 @@ function hibiscus(c: CanvasRenderingContext2D) {
     c.stroke()
   })
   disc(c, '#7d0a35', 0, 0, 0.17)
+  // The one bright spot. Both flowers have their hearts in the foot.
+  c.strokeStyle = '#ffd23f'
+  c.lineWidth = 0.06
+  c.beginPath()
+  c.moveTo(0, 0)
+  c.quadraticCurveTo(0.12, -0.02, 0.34, 0.12)
+  c.stroke()
+  for (const [x, y] of [[0.2, -0.06], [0.24, 0.12], [0.31, 0], [0.33, 0.21], [0.41, 0.1]] as const) disc(c, '#ffd23f', x, y, 0.045)
 }
 
 function tropical({ c, w, h, s }: Sheet) {
@@ -176,19 +184,19 @@ function space({ c, w, h, s }: Sheet) {
 }
 
 function ice({ c, w, h, foot, s }: Sheet) {
-  c.fillStyle = '#bfe1ee'
+  c.fillStyle = '#a5d6e8'
   c.fillRect(0, 0, w, h)
   const sea = h - foot * 0.72
-  disc(c, '#d3ecf4', w * 0.3, sea - 230 * s, 150 * s)
-  disc(c, '#e6f5fa', w * 0.3, sea - 230 * s, 96 * s)
+  disc(c, '#bce2ef', w * 0.3, sea - 230 * s, 150 * s)
+  disc(c, '#e3f4fa', w * 0.3, sea - 230 * s, 96 * s)
   // One berg after another, as flat faces of light and shade.
   const berg = (left: number, wide: number, high: number, faces: readonly (readonly [string, ...Point[]])[]) => {
     for (const [fill, ...points] of faces) shape(c, fill, points.map(([x, y]) => [left + x * wide, sea - y * high]))
   }
   berg(w * -0.08, w * 0.62, 150 * s, [
-    ['#9fd0e2', [0, 0], [0.06, 0.4], [0.2, 0.62], [0.3, 1], [0.44, 0.74], [0.6, 0.82], [0.76, 0.4], [0.94, 0.26], [1, 0]],
+    ['#86c1da', [0, 0], [0.06, 0.4], [0.2, 0.62], [0.3, 1], [0.44, 0.74], [0.6, 0.82], [0.76, 0.4], [0.94, 0.26], [1, 0]],
     ['#d9eff6', [0.3, 1], [0.44, 0.74], [0.4, 0.3], [0.26, 0.42]],
-    ['#7fbcd6', [0.2, 0.62], [0.3, 1], [0.26, 0.42], [0.12, 0]],
+    ['#62a8c9', [0.2, 0.62], [0.3, 1], [0.26, 0.42], [0.12, 0]],
     ['#d9eff6', [0.6, 0.82], [0.76, 0.4], [0.7, 0.2], [0.58, 0.36]],
   ])
   berg(w * 0.36, w * 0.76, 330 * s, [
@@ -203,8 +211,10 @@ function ice({ c, w, h, foot, s }: Sheet) {
   ])
   c.fillStyle = '#0a4a72'
   c.fillRect(0, sea, w, h - sea)
-  c.fillStyle = '#4f9cc2'
-  for (let i = 0; i < 26; i++) {
+  shape(c, '#2f80ab', [[w * 0.42, sea], [w * 1.1, sea], [w * 0.98, h], [w * 0.6, h]])
+  shape(c, '#2f80ab', [[w * -0.06, sea], [w * 0.42, sea], [w * 0.3, sea + foot * 0.5], [w * 0.08, sea + foot * 0.5]])
+  c.fillStyle = '#8fd0e8'
+  for (let i = 0; i < 22; i++) {
     const y = sea + 5 + (i % 5) * foot * 0.14, long = spread(i, 18, 90) * s
     c.fillRect(spread(i + 60, -0.1, 1) * w, y, long, 2)
   }

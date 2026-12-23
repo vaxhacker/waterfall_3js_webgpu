@@ -122,7 +122,7 @@
   --panel-lamp: #ffb45c;
 }
 :host([kind='Ice']) {
-  --panel-wall: #bfe1ee;
+  --panel-wall: #a5d6e8;
   --panel-bar: #06304d; --panel-bar-ink: #e6f5fa;
   --panel-ink: #04263d;
   --panel-cut: #06304d; --panel-cut-light: #ffffffb0;
