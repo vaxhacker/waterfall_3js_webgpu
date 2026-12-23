@@ -198,3 +198,20 @@ test('the settings sit beside the palms', () => {
   assert.match(settingLocations['World › Palm trees'], /palmRoots/)
   assert.deepEqual(settingLocations['World › Mangroves & roots'].split(' ').sort(), keys.filter((k) => k !== 'palmRoots').sort())
 })
+
+test('a paused scene settles when a drag returns to the mesh that just finished', () => {
+  const { s, terrain, palms } = grow('Palm Spring', { mangroves: 2 })
+  const draw = new TreeRootDraw(() => ({ destroy() {} }))
+  const update = (rootSpread) => draw.update({ ...s, rootSpread }, terrain, 'here', palms, 1)
+  update(1)
+  update(1.25)
+  assert.ok(draw.growing)
+  const initial = draw.revision
+  for (let i = 0; i < 80 && draw.revision === initial; i++) update(1.5)
+  assert.equal(draw.revision, initial + 1)
+  assert.ok(draw.growing, 'the requested spread has moved on')
+  update(1.25)
+  assert.equal(draw.revision, initial + 1, 'the completed mesh already matches')
+  assert.equal(draw.growing, false, 'the paused scene must stop requesting frames')
+  draw.destroy()
+})

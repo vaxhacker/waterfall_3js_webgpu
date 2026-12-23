@@ -43,7 +43,11 @@ export class TreeRootDraw {
       this.growth = key ? growTrees({ ...s }, terrain, palms.slice(), level) : undefined
       if (!key) this.replace(undefined)
     }
-    if (!this.growth) return
+    if (!this.growth) {
+      // A drag can return to the mesh we just finished before the next frame.
+      this.stale = false
+      return
+    }
     let step = this.growth.next()
     while (!live && !step.done) step = this.growth.next()
     if (!step.done) return
