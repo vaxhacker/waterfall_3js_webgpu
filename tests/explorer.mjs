@@ -783,6 +783,23 @@ async function focusStays(page) {
   await inside('Reset all')
 }
 
+// A reset button leaves with the change. The keyboard stays on its setting, also
+// when the pointer comes from a slider beside it.
+async function resetKeepsFocus(page) {
+  await page.evaluate(async () => {
+    localStorage.clear()
+    window.x = explore({ ...model.preset(0), flow: 9.5, whirlRadius: 2.5 }, model.preset(0), 'Test scene', 900)
+    await settle(x)
+    await place(x, 'Fluid › Whirlpool', ['Fluid'])
+  })
+  const folders = page.locator('settings-folders')
+  const reset = folders.getByRole('button', { name: 'Reset Core radius' })
+  await folders.getByRole('slider', { name: 'Swirl speed', exact: true }).focus()
+  await reset.click()
+  await reset.waitFor({ state: 'detached' })
+  assert.equal(await page.evaluate(() => focused().at(-1).ariaLabel), 'Tags for Core radius')
+}
+
 // One check for each way focus or a place in the tree once got lost.
 async function keepsItsPlace(page) {
   const x = page.locator('settings-explorer')

@@ -135,7 +135,7 @@ const { CascadeLab, landscapes, TourEditor, SceneStudio, GlassMonitor, SkyMonito
 
 function controller() {
   const shell = new CascadeLab()
-  shell.renderRoot = { querySelector: () => ({ focus() {}, settle() {} }), querySelectorAll: () => [] }
+  shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
   shell.style = { setProperty() {}, getPropertyValue() {} }
   const lab = shell.lab
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }
@@ -1021,62 +1021,357 @@ test('Back to your own scene ends a tour that another one flowed into', () => {
   assert.deepEqual([shell.tour, lab.index, lab.settings.flow, run(9)], [null, 20, 3.21, '20'])
 })
 
-test('someone else’s scene keeps its volume limit until a tour of one’s own is there', async () => {
-  const loud = (name, from) => {
-    const tour = briefly(name, from, from + 2)
-    for (const { settings } of tour.cues) settings.audioLevel = 100
-    return tour
-  }
-  const opened = (muted = false) => {
-    const { shell, lab, run } = watching()
-    const { audio } = lab
-    audio.toggle = async () => { audio.enabled = !audio.enabled }
-    audio.enabled = !muted
-    lab.settings = { ...lab.settings, audioLevel: 10 }
-    audio.ceiling = 10
-    const arrive = () => {
-      for (let i = 0; i < 100 && shell.tour.entering; i++) {
-        assert.equal(audio.ceiling, 10, 'on the way in')
-        if (audio.enabled) assert.equal(lab.settings.audioLevel, 10)
-        run(0.1)
+// Someone else's scenes and tours play no louder than the listener's slider,
+// which stands at 10 here. Everything shared is saved at 100.
+const loud = (name, from) => {
+  const tour = briefly(name, from, from + 2)
+  for (const { settings } of tour.cues) settings.audioLevel = 100
+  return tour
+}
+const loudScene = m.sceneJSON({ ...m.preset(8), audioLevel: 100 }, new m.CameraRig(), new m.Simulation(), 8)
+function listening({ muted = false, scene = true } = {}) {
+  const made = watching()
+  const { shell, lab } = made
+  const { audio } = lab
+  audio.toggle = async () => { audio.enabled = !audio.enabled }
+  audio.enabled = !muted
+  lab.settings = { ...lab.settings, audioLevel: 10 }
+  lab.stage.scrub = () => {}
+  if (scene) shell.sharingHost.openScene(loudScene)
+  return Object.assign(made, {
+    audio,
+    /** Runs until the tour is at its first scene. Until then the limit stays. */
+    arrive(tour) {
+      for (let i = 0; i < 300 && (shell.tour.tour.name !== tour.name || shell.tour.entering); i++) {
+        assert.equal(audio.ceiling, 10, `on the way to ${tour.name}`)
+        made.run(0.1)
       }
-      assert.deepEqual([shell.tour.entering, audio.ceiling], [false, undefined])
-      if (!muted) assert.equal(lab.settings.audioLevel, 10, 'the slider stays')
-    }
-    return { shell, lab, run, audio, arrive }
-  }
+      assert.deepEqual([shell.tour.tour.name, shell.tour.entering], [tour.name, false])
+    },
+    /** A gallery scene, with the slider back where it was. */
+    gallery() {
+      shell.load(3)
+      shell.change({ detail: { audioLevel: 10 } })
+    },
+    /** The limit and the slider, once the sound is on. */
+    async heard() {
+      if (!audio.enabled) await shell.sound()
+      return [audio.ceiling, shell.editable.audioLevel]
+    },
+  })
+}
+const limited = [10, 10], free = [undefined, 10]
+
+test('someone else’s scene keeps its volume limit until a tour of one’s own is there', async () => {
+  const mine = loud('Mine', 0)
   for (const muted of [false, true]) {
-    const { shell, run, arrive } = opened(muted)
-    shell.playTour(loud('Mine', 0))
-    run(0.5)
-    if (muted) await shell.sound()
-    assert.ok(shell.tour.entering)
-    arrive()
+    const made = listening({ muted })
+    made.shell.playTour(mine)
+    made.run(0.5)
+    // The sound can come on before the tour is there.
+    if (muted) assert.deepEqual(await made.heard(), limited)
+    made.arrive(mine)
+    assert.deepEqual(await made.heard(), free)
   }
-  for (const surprise of [false, true]) {
-    const { shell, run, audio, arrive } = opened()
+  // A cut, as while paused, has no way in.
+  for (const cut of [
+    ({ shell, run }) => { shell.playTour(mine); run(0.3); shell.jumpToCue(1) },
+    ({ shell, lab }) => { lab.sim.paused = true; shell.cueTour({ detail: mine }) },
+    ({ shell }) => shell.playFromMarker({ detail: { tour: mine, index: 1, offset: 0 } }),
+  ]) {
+    const made = listening()
+    cut(made)
+    assert.deepEqual(await made.heard(), free)
+  }
+  // Picked in the Tours window first and then presented.
+  const picked = listening()
+  picked.shell.cueTour({ detail: mine })
+  picked.run(0.3)
+  picked.shell.playTour(structuredClone(mine), true)
+  for (let i = 0; i < 40; i++) picked.run(0.1)
+  assert.deepEqual(await picked.heard(), free)
+})
+
+test('a tour that waited or a surprise lifts the limit of a shared tour, paused or not', async () => {
+  for (const surprise of [false, true]) for (const paused of [false, true]) for (const next of [false, true]) {
+    const made = listening({ scene: false })
+    const { shell, lab } = made
     shell.sharingHost.openTour(loud('Theirs', 0))
     shell.playNext(loud('Next', 5), surprise)
-    for (let i = 0; i < 100 && shell.tour.tour.name === 'Theirs'; i++) {
-      assert.equal(audio.ceiling, 10)
-      run(0.1)
+    assert.deepEqual(await made.heard(), limited)
+    lab.sim.paused = paused
+    if (next || paused) {
+      shell.stepCue(1)
+      shell.stepCue(1)
     }
+    if (!paused) made.arrive({ name: 'Next' })
     assert.equal(shell.tour.tour.name, 'Next')
-    arrive()
+    assert.deepEqual(await made.heard(), free, JSON.stringify({ surprise, paused, next }))
   }
-  // Started again, the shared tour is still someone else's.
-  const again = opened()
+})
+
+test('a shared tour is limited however it is started again, and from the first moment', async () => {
   const theirs = loud('Theirs', 0)
-  again.shell.sharingHost.openTour(theirs)
-  again.shell.playTour(theirs, true)
-  for (let i = 0; i < 30; i++) again.run(0.1)
-  assert.deepEqual([again.shell.tour.entering, again.audio.ceiling], [false, 10])
-  // A cut, as while paused, has no way in.
-  const cut = opened()
-  cut.shell.playTour(loud('Mine', 0))
-  cut.run(0.3)
-  cut.shell.jumpToCue(1)
-  assert.equal(cut.audio.ceiling, undefined)
+  for (const again of [
+    ({ shell }) => shell.playTour(shell.tour.tour, true),
+    ({ shell }) => shell.playTour(structuredClone(shell.tour.tour), true),
+    ({ shell }) => { const { tour } = shell.tour; shell.stopTour(); shell.playTour(tour, true) },
+    ({ shell, gallery }) => { const { tour } = shell.tour; gallery(); shell.playTour(tour) },
+    ({ shell }) => { shell.tour.setLoop(false); shell.playTour(shell.tour.tour) },
+  ]) {
+    const made = listening({ scene: false })
+    made.shell.sharingHost.openTour(theirs)
+    again(made)
+    made.arrive(theirs)
+    made.run(1.3)
+    assert.deepEqual(await made.heard(), limited, String(again))
+  }
+  // Opened while a tour of one's own flows in over a shared scene.
+  const between = listening()
+  between.shell.playTour(loud('Mine', 3))
+  between.run(0.5)
+  assert.ok(between.shell.tour.entering)
+  between.shell.sharingHost.openTour(theirs)
+  for (let i = 0; i < 30; i++) {
+    assert.deepEqual(await between.heard(), limited)
+    between.run(0.1)
+  }
+  // Stopped before it is there, nothing of it is on screen. Halfway, it is.
+  for (const [seconds, expected] of [[0, free], [0.75, limited]]) {
+    const made = listening({ scene: false })
+    made.shell.playTour({ ...theirs, shared: true })
+    made.run(seconds)
+    assert.ok(made.shell.tour.entering && made.shell.track.active === seconds > 0)
+    made.shell.stopTour()
+    assert.deepEqual(await made.heard(), expected)
+  }
+})
+
+test('a shared scene opened while muted leaves none of its volume behind', async () => {
+  const drive = (made) => { for (let i = 0; i < 60; i++) made.run(0.1) }
+  const builtIn = m.tours.find(({ name }) => name === 'Water study')
+  const ways = {
+    'a built-in tour': (made) => { made.shell.playTour(builtIn); drive(made) },
+    'a built-in tour while paused': ({ shell, lab }) => { lab.sim.paused = true; shell.cueTour({ detail: builtIn }) },
+    'a morph': (made) => { made.shell.morphTo(12); drive(made) },
+    'a remix': ({ shell }) => shell.shuffle({ detail: { seed: 'a', remix: true, wild: false, strength: 0.5, shape: 1, tilt: 0, locks: [], recipe: 'Any scene', motion: 'Scene', includeAudio: false } }),
+    'the other side of a mix': ({ shell, lab }) => {
+      shell.openMix(12)
+      lab.crossfader.seek(1)
+      shell.syncMix()
+      shell.finishMix('apply')
+    },
+  }
+  for (const [name, leave] of Object.entries(ways)) {
+    const made = listening({ muted: true })
+    assert.equal(made.lab.settings.audioLevel, 100, 'it arrives as it was saved')
+    leave(made)
+    assert.deepEqual(await made.heard(), free, name)
+  }
+})
+
+test('an A/B mix with a shared scene in it has the limit of what is kept', async () => {
+  const other = 12
+  for (const muted of [false, true]) for (const [name, act, expected] of [
+    ['open', () => {}, limited],
+    ['the shared side', ({ shell }) => shell.finishMix('apply'), limited],
+    ['the built-in side', ({ shell, to }) => { to(1); shell.finishMix('apply') }, free],
+    ['something of both', ({ shell, to }) => { to(0.8); shell.finishMix('apply') }, limited],
+    ['a capture of both', ({ lab, shell, to }) => {
+      to(0.8)
+      lab.crossfader.capture('B')
+      shell.syncMix('active')
+      shell.finishMix('apply')
+    }, limited],
+    ['the shared side replaced', ({ shell }) => { shell.mixPicker = 'A'; shell.choosePreset(3) }, free],
+    ['the shared side replaced, then Cancel', ({ shell }) => {
+      shell.mixPicker = 'A'
+      shell.choosePreset(3)
+      shell.finishMix('cancel')
+    }, limited],
+  ]) {
+    const made = listening({ muted })
+    const { shell, lab } = made
+    shell.openMix(other)
+    act({ shell, lab, to: (position) => { lab.crossfader.seek(position); shell.syncMix() } })
+    assert.deepEqual(await made.heard(), expected, `${name}, ${muted ? 'muted' : 'with sound'}`)
+  }
+})
+
+/** The Tour Editor beside the app, with its events connected as in the page. */
+function editing(made, t) {
+  const { shell } = made
+  globalThis.localStorage = { getItem: () => null, setItem() {} }
+  t.after(() => delete globalThis.localStorage)
+  const editor = new TourEditor()
+  const sync = () => {
+    const changes = new Map([['player', editor.player], ['touring', editor.touring], ['draft', editor.seen]])
+    editor.player = shell.tour ?? undefined
+    editor.touring = shell.tour?.tour
+    editor.willUpdate(changes)
+    editor.seen = editor.draft
+  }
+  editor.dispatchEvent = ({ type, detail }) => {
+    if (type === 'present-tour') shell.playTour(detail, true)
+    if (type === 'play-tour-at') shell.playFromMarker({ detail })
+    return true
+  }
+  sync()
+  return {
+    editor,
+    async start(mode) {
+      sync()
+      editor.run(mode)
+      assert.equal(editor.message, '')
+      for (let i = 0; i < 300 && shell.tour.entering; i++) made.run(0.1)
+      made.run(0.5)
+      const now = [shell.tour.entering, ...await made.heard()]
+      sync()
+      return now
+    },
+  }
+}
+
+test('a shared tour in the Tour Editor stays someone else’s until it is saved', async (t) => {
+  const changes = {
+    'left as it is': () => {},
+    'a longer hold': (editor) => editor.edit({ hold: 1.5 }),
+    'no loop': (editor) => editor.updateDraft({ loop: false }),
+    'one stop less, then undone': (editor) => { editor.move(1); editor.history(true) },
+    'its JSON imported again': (editor) => {
+      editor.json = editor.text(editor.draft)
+      assert.ok(!editor.json.includes('shared'))
+      importText(editor)
+    },
+  }
+  const importText = (editor) => {
+    const button = editor.transfer().values.filter((value) => typeof value === 'function').at(-1)
+    button()
+  }
+  for (const [name, change] of Object.entries(changes)) for (const mode of ['play-tour', 'present-tour']) {
+    for (const leave of [({ shell }) => shell.stopTour(), ({ gallery }) => gallery()]) {
+      const made = listening({ scene: false })
+      made.shell.sharingHost.openTour(loud('Theirs', 0))
+      const { editor, start } = editing(made, t)
+      leave(made)
+      change(editor)
+      assert.deepEqual(await start(mode), [false, ...limited], `${name}, ${leave}, ${mode}`)
+    }
+  }
+  // Back to mine leaves it in the editor.
+  const made = listening({ scene: false })
+  const back = made.shell.sharingHost.session()
+  made.shell.sharingHost.openTour(loud('Theirs', 0))
+  const { editor, start } = editing(made, t)
+  assert.ok(back())
+  assert.deepEqual(await made.heard(), free)
+  assert.deepEqual(await start('play-tour'), [false, ...limited])
+  // Saved, it is one's own from the next start on.
+  editor.run('save')
+  assert.match(editor.message, /^Saved/)
+  assert.deepEqual(await made.heard(), limited, 'nothing changes while it plays')
+  editor.message = ''
+  assert.deepEqual((await start('present-tour'))[1], undefined)
+  // A file is someone else's too. What the person writes is not.
+  const other = listening({ scene: false })
+  const desk = editing(other, t)
+  Object.defineProperty(desk.editor, 'isConnected', { value: true })
+  await desk.editor.read({ size: 9, text: async () => JSON.stringify(loud('File', 0)) })
+  assert.equal(desk.editor.draft.name, 'File')
+  desk.editor.message = ''
+  assert.deepEqual(await desk.start('play-tour'), [false, ...limited])
+  desk.editor.json = JSON.stringify(loud('Typed', 0))
+  desk.editor.pendingImport = true
+  importText(desk.editor)
+  assert.equal(desk.editor.draft.name, 'Typed')
+  assert.equal((await desk.start('play-tour'))[1], undefined)
+})
+
+test('Scene JSON limits a file and what is shared on screen, never what the person typed', async () => {
+  const applied = async (muted, scene, act) => {
+    const made = listening({ muted, scene })
+    const { shell } = made
+    const studio = new SceneStudio()
+    const field = { value: '' }
+    Object.defineProperty(studio, 'updateComplete', { value: Promise.resolve() })
+    studio.renderRoot = { querySelector: (selector) => selector === 'textarea' ? field : { open: true, showModal() {}, close() {} } }
+    const { renderRoot } = shell
+    shell.renderRoot = { ...renderRoot, querySelector: (selector) => selector === 'scene-studio' ? studio : renderRoot.querySelector(selector) }
+    shell.open('json')
+    await new Promise(setImmediate)
+    await act({
+      read: () => studio.read({ name: 'a.json', size: 9, text: async () => loudScene }),
+      type(text) {
+        field.value = text ?? field.value
+        const typed = studio.json().values.find((value) => typeof value === 'function')
+        typed.call(studio)
+      },
+    })
+    studio.restore()
+    assert.equal(studio.status.replace(/^Loaded.*/, ''), '')
+    return made.heard()
+  }
+  for (const muted of [false, true]) {
+    assert.deepEqual(await applied(muted, false, ({ read }) => read()), limited, 'a file')
+    assert.deepEqual(await applied(muted, true, () => {}), limited, 'the shared scene as it is')
+    assert.deepEqual(await applied(muted, false, () => {}), free, 'one’s own scene as it is')
+    assert.deepEqual(await applied(muted, true, ({ type }) => type(loudScene)), [undefined, 100], 'typed')
+    assert.deepEqual(await applied(muted, false, async ({ read, type }) => { await read(); type() }), [undefined, 100], 'a file, then edited')
+  }
+})
+
+test('an update and Back keep whose scene and tour it is', async () => {
+  const mine = loud('Mine', 0)
+  for (const [way, restored] of Object.entries(returns)) {
+    const reopen = async (made) => {
+      const again = restored(made)
+      const { audio } = again.lab
+      audio.toggle = async () => { audio.enabled = !audio.enabled }
+      if (!audio.enabled) await again.shell.sound()
+      return Object.assign(again, { heard: () => [audio.ceiling, again.shell.editable.audioLevel] })
+    }
+    // One's own tour is on its way in over a shared scene, muted or not.
+    for (const muted of [false, true]) {
+      const entering = listening({ muted })
+      entering.shell.playTour(mine)
+      entering.run(0.5)
+      const again = await reopen(entering)
+      assert.ok(again.shell.tour.entering)
+      assert.deepEqual(again.heard(), limited, way)
+      for (let i = 0; i < 40; i++) again.run(0.1)
+      assert.deepEqual([again.shell.tour.entering, ...again.heard()], [false, ...free], way)
+      // Past the middle of a fade its first scene is on screen already.
+      const fading = listening({ muted })
+      fading.shell.calm = { matches: true }
+      fading.shell.playTour(mine)
+      for (let i = 0; i < 300 && !fading.shell.track.arriving; i++) fading.run(0.05)
+      assert.ok(fading.shell.track.active && fading.shell.tour.entering)
+      const landed = await reopen(fading)
+      assert.deepEqual([landed.shell.tour.entering, ...landed.heard()], [false, ...free], way)
+    }
+    // A shared tour, a shared scene and either side of a mix stay limited.
+    const touring = listening({ scene: false })
+    touring.shell.sharingHost.openTour(loud('Theirs', 0))
+    const tour = await reopen(touring)
+    tour.run(3)
+    assert.deepEqual(tour.heard(), limited, way)
+    assert.deepEqual((await reopen(listening())).heard(), limited, way)
+    const mixing = listening()
+    mixing.shell.openMix(12)
+    const mix = await reopen(mixing)
+    mix.shell.mixPicker = 'A'
+    mix.shell.choosePreset(3)
+    assert.deepEqual(mix.heard(), free, way)
+  }
+  // Text kept by an earlier version only has the limit.
+  const { shell } = listening()
+  const { owners, ...before } = JSON.parse(shell.session())
+  assert.deepEqual(owners.map(({ shared }) => shared), [true])
+  const updated = watching()
+  updated.shell.restoreSession(JSON.stringify(before))
+  assert.equal(updated.lab.audio.ceiling, 10)
+  updated.shell.load(12)
+  assert.equal(updated.lab.audio.ceiling, undefined)
 })
 
 test('Turn on pressed twice while the sound starts leaves it on', async () => {

@@ -25,6 +25,8 @@ export interface SharingHost {
   scene: () => string
   openScene: (json: string) => void
   openTour: (tour: Tour) => void
+  /** Whether the person made or changed anything on screen. */
+  worked: () => boolean
   /** Remembers the scene, mix and tour playing. The function it returns brings
    * them back, or returns false and leaves everything as it is. */
   session: () => () => boolean
@@ -97,14 +99,13 @@ export class SceneSharing extends LitElement {
   /** Opens something shared and keeps one step back to the person's own work. */
   open(request: OpenRequest, linked = location.hash.startsWith('#gist=')) {
     // Something opened earlier and left as it was is not their work.
-    const { mine } = this, restore = mine?.restore ?? this.host.session()
+    const { mine } = this, restore = mine && !this.host.worked() ? mine.restore : this.host.session()
     if ('scene' in request) this.host.openScene(request.scene)
     else this.host.openTour(request.tour)
     this.mine = { restore, linked: linked || !!mine?.linked }
     this.opened = request.title || 'the shared scene'
   }
-  /** What was opened is now the person's own. */
-  settle = () => {
+  private settle = () => {
     this.mine = this.opened = undefined
   }
   private goBack = () => {

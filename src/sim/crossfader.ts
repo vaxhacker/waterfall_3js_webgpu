@@ -8,7 +8,8 @@ import { readShape, transitionDefaults, type TransitionShape } from './transitio
 
 export type Side = 'A' | 'B'
 export type MorphMode = 'Soft morph' | 'Cascade morph' | 'Match'
-export type SceneSlot = { index: number; settings: Settings }
+/** The marks are those of SceneOwner. They are never saved with the mix. */
+export type SceneSlot = { index: number; settings: Settings; shared?: boolean | undefined; edited?: boolean | undefined }
 
 type SavedSlot = { preset: string; patch: Partial<Settings> }
 export interface CrossfaderState {
@@ -177,7 +178,9 @@ export class Crossfader {
       side === this.side
         ? keepBlend(settings)
         : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock }
-    this.assign(side, { index, settings: captured })
+    // It holds something of both, so it is someone else's if either is.
+    const shared = !!(this.left.shared || this.right.shared)
+    this.assign(side, { index, settings: captured, shared, edited: shared })
     this.seek(side === 'A' ? 0 : 1)
   }
 

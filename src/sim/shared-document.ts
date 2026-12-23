@@ -5,7 +5,7 @@ import { Simulation } from './dynamics'
 import { sceneFlashes } from './flashes'
 import { savedSceneNames } from './scene-finder'
 import type { Credit } from './share'
-import { readTourEntry, tourEntry, type Tour } from './tours'
+import { plainTour, readTourEntry, tourEntry, type Tour } from './tours'
 
 /** What people send each other as text: a scene file, a tour file, or a pack
  * of both. A scene or tour keeps its ordinary format, so any of the three
@@ -157,7 +157,7 @@ export function tourText(tour: Tour, format: 'gist' | 'file' = 'gist') {
   if (tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
   // Prefer the full Tour Editor format when saving a file.
   if (format === 'file') {
-    const full = JSON.stringify(tour, skipUnused, 2)
+    const full = JSON.stringify(plainTour(tour), skipUnused, 2)
     if (fitsDocument(full)) return full
   }
   return checkedText(JSON.stringify(tourEntry(tour), null, 2))

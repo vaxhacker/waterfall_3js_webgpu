@@ -28,7 +28,11 @@ export interface Tour {
   loop: boolean
   cues: Cue[]
   openMacros?: boolean
+  /** Opened from someone else and not saved. Every copy made here keeps it, and saved text never has it. */
+  shared?: boolean
 }
+/** A tour as it is saved or sent. */
+export const plainTour = ({ shared, ...tour }: Tour): Tour => tour
 export const maxAccentWindow = 5
 export function tourDuration({ cues, loop }: Tour) {
   if (cues.some((c) => c.wait)) return 'Manual stops'
@@ -757,7 +761,8 @@ export function readTourEntry(entry: unknown) {
 
 /** The same tour in the least text: stops keep only what differs from their
  * scene. Browser saves, gists and packs all use it. */
-export function tourEntry(tour: Tour) {
+export function tourEntry(source: Tour) {
+  const tour = plainTour(source)
   if (!tour.cues.some(cue => 'settings' in cue)) return tour
   const { cues, ...header } = compactTour(tour)
   return { ...header, format: 2, shots: cues }

@@ -23,6 +23,7 @@ import {
   cue,
   sceneIndex,
   parseTour,
+  plainTour,
   sameTour,
   tourShelf,
   addTours,
@@ -274,8 +275,20 @@ export class TourEditor extends LitElement {
   }
   private write(tour: Tour) {
     this.draft = tour
-    if (this.json !== null && !this.pendingImport) this.json = JSON.stringify(tour, skipUnused, 2)
+    if (this.json !== null && !this.pendingImport) this.json = this.text(tour)
     this.message = this.pendingImport ? 'Import tour to use the edited JSON.' : ''
+  }
+  private text(tour: Tour) {
+    return JSON.stringify(plainTour(tour), skipUnused, 2)
+  }
+  /** The draft as the player needs it. It stays someone else's until it is saved. */
+  private checked() {
+    const { draft: { shared }, linkedPlayer } = this
+    // A linked player already owns this exact validated draft. Do not
+    // serialize megabytes of settings on every seek within one edit.
+    if (linkedPlayer && !!linkedPlayer.tour.shared === !!shared) return linkedPlayer.tour
+    const tour = parseTour(JSON.stringify(this.draft))
+    return shared ? { ...tour, shared } : tour
   }
   private updateDraft(patch: Partial<Tour>) {
     if (!this.gesture) this.remember(this.state())
@@ -369,9 +382,7 @@ export class TourEditor extends LitElement {
         emit(this, 'tour-playback', transport)
         return
       }
-      // A linked player already owns this exact validated draft. Do not
-      // serialize megabytes of settings on every seek within one edit.
-      const tour = this.linkedPlayer?.tour ?? parseTour(JSON.stringify(this.draft))
+      const tour = this.checked()
       if (mode !== 'save') {
         if (marker) {
           const interval = this.timing.intervals[marker.index]
@@ -391,6 +402,7 @@ export class TourEditor extends LitElement {
         return
       }
       localStorage.setItem(storageKey, saveTour(localStorage.getItem(storageKey), tour))
+      delete this.draft.shared
       this.saved = this.draft
       emit(this, 'tour-saved', tour)
       this.message = `Saved “${tour.name}” in this browser.`
@@ -406,7 +418,7 @@ export class TourEditor extends LitElement {
       const text = await readJSON(file)
       if (!current()) return
       const tour = parseTour(text)
-      this.replace(tour)
+      this.replace({ ...tour, shared: true })
       this.message = 'Opened “' + tour.name + '”. Save keeps it in this browser.'
     } catch (error) {
       if (current()) this.message = 'Could not open tour. ' + String(error)
@@ -433,7 +445,9 @@ export class TourEditor extends LitElement {
         }}>Copy JSON</button>
         <button @click=${() => {
           try {
-            this.replace(parseTour(this.json ?? ''))
+            const tour = parseTour(this.json ?? '')
+            // Text left as it was is still the same tour.
+            this.replace(this.draft.shared && !this.pendingImport ? { ...tour, shared: true } : tour)
             this.json = null
           } catch (e) { this.message = String(e) }
         }}>Import tour</button>
@@ -613,7 +627,7 @@ export class TourEditor extends LitElement {
           <button aria-expanded=${this.json !== null}
             @click=${() => {
               this.pendingImport = false
-              this.json = this.json === null ? JSON.stringify(draft,skipUnused,2) : null
+              this.json = this.json === null ? this.text(draft) : null
             }}>JSON</button>
           <button aria-label="Undo tour edit" ?disabled=${!this.past.length && !this.gesture} @click=${() => this.history(true)}>↶</button>
           <button aria-label="Redo tour edit" ?disabled=${!this.future.length} @click=${() => this.history(false)}>↷</button>

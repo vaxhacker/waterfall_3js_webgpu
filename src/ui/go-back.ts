@@ -4,7 +4,7 @@ import { foundation } from './foundation'
 import { action } from './shared'
 import styles from './styles/go-back.css'
 
-/** Stays until it is used, closed or the opened scene is changed. */
+/** Stays until it is used or closed, so a way back never times out. */
 export class GoBack extends LitElement {
   static override styles = [...foundation, styles]
   static override properties = { opened: {} }
