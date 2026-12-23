@@ -20,7 +20,7 @@ import { whirlAt, whirlField } from './whirlpool'
 import { bindWorks, Headworks, worksFrame } from './headworks'
 import { worksRunning } from './headworks-design'
 import { FloodMemory, prescribedFlood } from './flood-memory'
-import { displacementLimit, poolDisplacement, poolStage } from './ripples'
+import { displacementLimit, poolDisplacement, poolStage, poolSurface } from './ripples'
 import type { WaterInput } from './sidechain'
 import { grainRestitution } from './sand'
 import { pickRiver, riverAt, riverCeiling, RiverWakes } from './channel'
@@ -834,12 +834,16 @@ export class Simulation {
     const stick = this.hearth.wood
     const pressureLoad = airLoad(s)
     const first = this.hearth.moving ? -1 : 0
+    // Thousands of drops read these each step.
+    const { gravity, wind, space, basin, riverEnabled, barrelCount, fire, depth: poolDepth } = s
     const lenses = this.spheres.advance(s,this.time,this.riverTravel,previousTravel,STEP,
       this.bodies.length>0||this.hearth.moving,this.shed)
     // Each stage is shared by every contact in this tick, including spray.
     const oldTide = previousStage ?? poolStage(s, this.time - STEP)
     const band = floor ? FLOOR_RIM :
       this.bodies.length || this.hearth.moving ? displacementLimit(s, this.time - STEP, this.rings) : 0
+    const poolBefore = poolSurface(s, this.time - STEP, this.rings, oldTide)
+    const poolNow = poolSurface(s, this.time, this.rings, tide)
     for (let i = this.bodies.length - 1; i >= first; i--) {
       const b = i < 0 ? stick : this.bodies[i]!
       const { p, v, radius, kind } = b
@@ -851,15 +855,15 @@ export class Simulation {
       const vortex = field && oldY <= band + oldHalf ? whirlAt(s, field, p.x, p.z) : undefined
       b.age += STEP
       if (b.drive) steerChecker(s, b, STEP)
-      v.y -= s.gravity * STEP
-      v.x += (s.wind - v.x) * STEP * pressureLoad * (kind === 'drop' ? 0.19 : 0.012)
+      v.y -= gravity * STEP
+      v.x += (wind - v.x) * STEP * pressureLoad * (kind === 'drop' ? 0.19 : 0.012)
       if (fan && p.y > 0) {
         const delta = fanSpeed(s, fan, p.x, p.y, p.z) * STEP * pressureLoad * (kind === 'drop' ? 0.54 : 0.044)
         v.x += delta * fan.x
         v.y += delta * fan.y
         v.z += delta * fan.z
       }
-      if (s.space === 'Vortex') {
+      if (space === 'Vortex') {
         v.x -= p.z * STEP * s.warp
         v.z += p.x * STEP * s.warp
       }
@@ -870,7 +874,7 @@ export class Simulation {
         before?.height ??
         floor?.level(p.x, p.z) ??
         (vortex?.height ?? 0) +
-          (oldY <= oldHalf + band ? poolDisplacement(s, this.time - STEP, p.x, p.z, this.rings, oldTide) : 0)
+          (oldY <= oldHalf + band ? poolBefore(p.x, p.z) : 0)
       if (kind !== 'drop') {
         const density = solidDensity[kind]
         const water = floor && !before ? floor.sample(p.x, p.z, 1) : Infinity
@@ -889,8 +893,8 @@ export class Simulation {
           if (submerged && !before && !floor) {
             const dx = -Math.sin(b.angle) * radius
             const dz = Math.cos(b.angle) * radius
-            const bow = poolDisplacement(s, this.time - STEP, p.x + dx, p.z + dz, this.rings, oldTide)
-            const stern = poolDisplacement(s, this.time - STEP, p.x - dx, p.z - dz, this.rings, oldTide)
+            const bow = poolBefore(p.x + dx, p.z + dz)
+            const stern = poolBefore(p.x - dx, p.z - dz)
             slope = Math.atan2(bow - stern, 2 * radius)
           }
           trimDuck(b, s, fraction, STEP, slope)
@@ -941,7 +945,7 @@ export class Simulation {
       // Airborne spray needs no inverse crest solve until it can touch
       // something. Outside the pool the river also controls drop lifetime.
       const checkRiver =
-        s.riverEnabled &&
+        riverEnabled &&
         p.y > 4 &&
         !b.overBrink &&
         (kind !== 'drop' || fires || p.y < height || p.y <= riverCeiling(s, p.z) || outsidePool(p, s.basin))
@@ -960,9 +964,9 @@ export class Simulation {
               fallTime(s),
           )
       }
-      if (!river && s.space === 'Klein bottle') wrapKlein(p, v, s.basin)
-      if (!river && s.space === 'Möbius strip') wrapEnd(p, v, s.basin)
-      if (s.space === 'Saddle') {
+      if (!river && space === 'Klein bottle') wrapKlein(p, v, basin)
+      if (!river && space === 'Möbius strip') wrapEnd(p, v, basin)
+      if (space === 'Saddle') {
         v.x -= STEP * s.warp * p.x * 0.5
         v.z += STEP * s.warp * p.z * 0.5
       }
@@ -978,8 +982,8 @@ export class Simulation {
         }
       } else if (
         kind === 'drop' &&
-        ((s.barrelCount > 0 && s.barrelFlame > 0 && this.drumFires.drop(p, s, oldY, radius)) ||
-          ((s.fire || this.hearth.state !== 'Ready') && this.quench.drop(s, p, oldY, radius)))
+        ((barrelCount > 0 && s.barrelFlame > 0 && this.drumFires.drop(p, s, oldY, radius)) ||
+          ((fire || this.hearth.state !== 'Ready') && this.quench.drop(s, p, oldY, radius)))
       ) {
         this.hit(p, 0.22, Math.max(0.18, radius * 2))
         p.y = -s.depth - 1
@@ -1019,7 +1023,7 @@ export class Simulation {
       const surface =
         river?.height ??
         floor?.level(p.x, p.z) ??
-        (funnel ?? 0) + (p.y <= half + band ? poolDisplacement(s, this.time, p.x, p.z, this.rings, tide) : 0)
+        (funnel ?? 0) + (p.y <= half + band ? poolNow(p.x, p.z) : 0)
       const water = floor && !river ? floor.sample(p.x, p.z, 1)
         : !river && !b.overBrink && height > 0 ? Math.max(0, surface - height) : Infinity
       if (kind === 'Oil drum' && b.heat && p.y <= surface && water > 0.001) {
@@ -1027,7 +1031,7 @@ export class Simulation {
         b.heat = 0
       }
       if (
-        p.y > -s.depth - 0.2 &&
+        p.y > -poolDepth - 0.2 &&
         p.y - half <= surface &&
         (river || b.overBrink || height <= Math.max(0, surface)) &&
         (water >= 0.0001 || kind === 'drop') &&
@@ -1093,9 +1097,9 @@ export class Simulation {
       }
       if (
         (kind === 'drop' && p.y <= surface) ||
-        p.y < -s.depth - 0.2 ||
+        p.y < -poolDepth - 0.2 ||
         (!b.drive && b !== stick && b.age > 30) ||
-        (!river && outsidePool(p, s.basin) && !(lenses && this.spheres.inReach(p)))
+        (!river && outsidePool(p, basin) && !(lenses && this.spheres.inReach(p)))
       ) {
         if (b === stick) {
           this.hearth.reset()

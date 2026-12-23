@@ -201,6 +201,8 @@ const {
   solverSteps,
   waveSpeed,
   wrapKlein,
+  poolDisplacement,
+  poolSurface,
   defaults,
   preset,
   presets,
@@ -798,6 +800,31 @@ test('articulated macaw mesh has a complete, finite triangle list with two wings
   }
   assert.equal(materials.size, 6)
   assert.equal(wings.size, 2)
+})
+test('a step reads the settings once however many drops fly, and a ring added during it reaches the next drop', () => {
+  const reads = (drops) => {
+    const sim = new Simulation()
+    sim.rings.set([0, 3, 0, 1])
+    for (let i = 0; i < drops; i++)
+      sim.bodies.push({
+        kind: 'drop', p: new Vector3((i % 9) / 3 - 1, 0.04, 3), v: new Vector3(0, 1, 0),
+        radius: 0.01, angle: 0, age: 0, skips: 0,
+      })
+    let count = 0
+    sim.tick(new Proxy(s, { get(target, key) {
+      count++
+      return target[key]
+    } }))
+    assert.equal(sim.bodies.length, drops)
+    return count
+  }
+  assert.equal(reads(1000), reads(10))
+  const rings = new Float32Array(32)
+  const height = poolSurface(s, 2, rings, 0.1)
+  const calm = height(0.3, 3)
+  rings.set([0, 3, 1.9, 1.2])
+  assert.notEqual(height(0.3, 3), calm)
+  assert.equal(height(0.3, 3), poolDisplacement(s, 2, 0.3, 3, rings, 0.1))
 })
 test('skip produces a narrow wake and fine spray, with serializable sub-millimetre drops', () => {
   const sim = new Simulation(),
