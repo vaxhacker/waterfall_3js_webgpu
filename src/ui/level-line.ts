@@ -9,13 +9,13 @@ import styles from './styles/level-line.css'
 export class LevelLine extends LitElement {
   static override styles = styles
   static override properties = {
-    param: {}, label: {}, name: {}, text: {}, settings: { attribute: false }, scale: { type: Number }, idle: {}, bare: { type: Boolean, reflect: true },
+    param: {}, label: {}, note: {}, text: {}, settings: { attribute: false }, scale: { type: Number }, idle: {}, bare: { type: Boolean, reflect: true },
   }
   declare param: Parameter
-  /** The setting's own name, for search and screen readers. */
+  /** The setting's own name. */
   declare label: string
-  /** The words beside the grip. */
-  declare name: string
+  /** What the line shows, in plain words. */
+  declare note: string
   declare text: string
   declare settings: Settings
   /** The change in the setting for one pixel up. */
@@ -53,7 +53,7 @@ export class LevelLine extends LitElement {
       ${this.idle ? nothing : html`<div class="grip" aria-hidden="true" @pointerdown=${this.start} @pointermove=${this.move}
         @lostpointercapture=${() => { this.grab = undefined }}>
         <svg viewBox="0 0 20 20"><path d="M10 2v16M6 6l4-4 4 4M6 14l4 4 4-4"/></svg></div>
-      <p>${this.name} <precise-value .param=${this.param} .label=${this.label} .value=${this.settings[this.param]} .text=${this.text}></precise-value></p>`}`
+      <p>${this.label} <precise-value .param=${this.param} .label=${this.label} .value=${this.settings[this.param]} .text=${this.text}></precise-value>${this.bare ? nothing : ` · ${this.note}`}</p>`}`
   }
 }
 customElements.define('level-line', LevelLine)

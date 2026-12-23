@@ -10,7 +10,7 @@ export const flood = defineDials({
   ],
   floodPulse: [
     38, 'Flood pulse', 0, 100, 1, '%',
-    'How high each flood climbs above low water. At 0% the pool stays still, at 100% it reaches 1.40 m.',
+    'How high each flood climbs above Pool rise. At 0% the pool stays still, at 100% it reaches 1.40 m.',
   ],
   floodPeriod: [
     38, 'Flood period', 4, 300, 0.1, 's',
@@ -42,7 +42,7 @@ export const flood = defineDials({
   ],
   floodLife: [
     0, 'Shore life', 0, 100, 1, '%',
-    'How many barnacles, mussels and snails hold on between low water and the flood, with lichen above. They stay when the rock is dry.',
+    'How many barnacles, mussels and snails hold on between Pool rise and the top of the flood, with lichen above. They stay when the rock is dry.',
   ],
 })
 

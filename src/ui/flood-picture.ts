@@ -72,9 +72,9 @@ export class FloodPicture extends LitElement {
     const line = (level: number, shift: number) => `top:${(100 * at(level)).toFixed(2)}%;--apart:${shift.toFixed(1)}px`
     return html`<scene-glass .watchVideo=${this.watchVideo} .cut=${this.crop} label="The scene at its waterline, live" @scene-frame=${this.follow}></scene-glass>
       <i class="grade" aria-hidden="true"></i>
-      <level-line data-key="floodPulse" param="floodPulse" label="Flood pulse" name="flood" .text=${`${s.floodPulse}%`} ?idle=${!!idle} .idle=${idle} ?bare=${!seen}
+      <level-line data-key="floodPulse" param="floodPulse" label="Flood pulse" note="water rises to here" .text=${`${s.floodPulse}%`} ?idle=${!!idle} .idle=${idle} ?bare=${!seen}
         .settings=${s} .scale=${100 / Math.max(.05, highest - s.floodBase) / (rise * tall)} style=${line(crest, -apart)}></level-line>
-      <level-line data-key="floodBase" param="floodBase" label="Pool rise" name="low water" .text=${`${s.floodBase.toFixed(2)} m`} ?idle=${!!idle} .idle=${idle} ?bare=${!seen}
+      <level-line data-key="floodBase" param="floodBase" label="Pool rise" note="water drops to here" .text=${`${s.floodBase.toFixed(2)} m`} ?idle=${!!idle} .idle=${idle} ?bare=${!seen}
         .settings=${s} .scale=${1 / (rise * tall)} style=${line(s.floodBase, apart)}></level-line>
       <p class="state">${works ? 'HEADWORKS sets the water' : state}</p>`
   }
