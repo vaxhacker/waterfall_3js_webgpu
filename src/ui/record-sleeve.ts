@@ -36,13 +36,15 @@ export class RecordSleeve extends LitElement {
   private frame: Frame | undefined
   private seen = 0
   private failed = false
+  /** A preview needs one picture. After it, only a new setting draws. */
+  private get drawn() { return this.failed || !!this.painter?.frames }
   private held: number | undefined
   private readonly still = window.matchMedia('(prefers-reduced-motion: reduce)')
   private readonly meter: VisibleMeter
 
   constructor() {
     super()
-    this.meter = new VisibleMeter(this, beat, () => !this.preview && !!this.layout, () => this.look())
+    this.meter = new VisibleMeter(this, beat, () => !!this.layout && !(this.preview && this.drawn), () => this.look())
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
@@ -69,7 +71,7 @@ export class RecordSleeve extends LitElement {
     return this.frame
   }
   protected override updated() {
-    if (this.preview || this.meter.shown) this.look()
+    if (this.meter.shown) this.look()
   }
   /** The painter, once its programs are built. The plain sheet shows until
    * then, and in place of a picture that cannot be drawn. */
@@ -96,6 +98,7 @@ export class RecordSleeve extends LitElement {
     } catch (error) {
       // The sheet, the index and every control still work on plain paper.
       console.warn('Spheres shows plain paper', error)
+      this.painter?.close()
       this.painter = undefined
       this.renderRoot.querySelector('canvas')?.remove()
       this.failed = true
@@ -105,7 +108,7 @@ export class RecordSleeve extends LitElement {
   private look() {
     const { layout, field } = this, s = this.live ?? this.settings
     if (!layout || !s) return
-    const sim = this.readSpheres?.(), calm = this.still.matches
+    const sim = this.readSpheres?.(), calm = this.still.matches || this.preview
     if (calm) this.held ??= sim?.time ?? 0
     else this.held = undefined
     const time = this.held ?? sim?.time ?? 0, travel = sim?.riverTravel ?? 0, frame = this.follow(time, travel, calm)
@@ -113,8 +116,11 @@ export class RecordSleeve extends LitElement {
     const flying = field.appendBeads(s, calm ? 0 : sim?.spheres.dripPhase ?? 0, calm ? [] : sim?.bodies ?? [], 0)
     const density = this.preview ? 1 : Math.min(2, Math.max(1.5, devicePixelRatio))
     const painter = this.open()
-    if (painter?.paint(field, flying, s, time, travel, frame, layout, density, getComputedStyle(this).fontFamily) && painter.frames === 1)
+    if (painter?.paint(field, flying, s, time, travel, frame, layout, density, getComputedStyle(this).fontFamily) && painter.frames === 1) {
       this.renderRoot.querySelector('canvas')?.removeAttribute('hidden')
+      // A preview can stop looking now.
+      if (this.preview) this.requestUpdate()
+    }
     const spots: Spot[] = []
     for (let i = 0, n = s.orbCount < .5 ? 0 : Math.round(s.orbCount) + Math.round(s.orbSatellites); i < n; i++) {
       const spot = spotOf(field, i, s, travel, frame)

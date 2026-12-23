@@ -174,6 +174,26 @@ export async function checkSpheres(page) {
       await view.evaluate(el => { el.style.display = 'block' })
     } else console.log('Spheres: no WebGL here, so the picture itself was not checked')
 
+    // The app list's picture is painted once, then waits for a new setting.
+    if (await studio.locator('record-sleeve canvas').count()) {
+      const painted = await page.evaluate(async () => {
+        const full = document.querySelector('#spheres-test'), el = document.createElement('instrument-view')
+        el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:640px;z-index:10000'
+        Object.assign(el, { app: 'spheres', base: full.base, settings: full.settings, readSpheres: full.readSpheres })
+        document.body.append(el)
+        await el.updateComplete
+        const sleeve = () => el.shadowRoot.querySelector('spheres-studio').shadowRoot.querySelector('record-sleeve')
+        for (let i = 0; i < 100 && !sleeve()?.painter?.frames; i++) await new Promise(resolve => setTimeout(resolve, 50))
+        const first = sleeve().painter?.frames
+        await new Promise(resolve => setTimeout(resolve, 400))
+        const frames = [first, sleeve().painter?.frames]
+        el.remove()
+        return frames
+      })
+      assert.ok(painted[0] > 0)
+      assert.ok(painted[1] <= painted[0] + 1, `${painted}`)
+    }
+
     // A phone shows one name at a time, and a list for the index.
     await page.setViewportSize({ width: 390, height: 844 })
     await view.evaluate(el => { el.style.width = '374px' })
