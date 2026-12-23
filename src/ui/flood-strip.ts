@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues, svg } from 'lit'
 import type { Settings } from '../sim/settings'
-import { cycling, type FloodKey, floodShape } from './flood-cycle'
+import { cycling, type FloodKey, floodShape, floodTimes } from './flood-cycle'
 import { VisibleMeter } from './visible-meter'
 import styles from './styles/flood-strip.css'
 
@@ -42,22 +42,18 @@ export class FloodStrip extends LitElement {
   protected override render() {
     const { shape, settings: s } = this
     if (!shape) return
-    const { line, damp, top, x, share } = shape, hold = s.floodHold / 100, moving = 1 - hold, period = s.floodPeriod, crest = x(.32 * moving * period)
-    const fill = `M0,${height} L${line.join(' ')} L${width},${height}Z`
-    const middle = 100 * share * (.32 * moving + hold / 2), dry = 100 * share * Math.min(.82, .32 * moving + hold + .48 * moving + .02)
+    const { line, damp, top, x, leaves, dried } = shape, { crest, turn } = floodTimes(s), last = damp.length - 1
+    const fill = `M0,${height} L${line.join(' ')} L${width},${height}Z`, across = (time: number) => `${(100 * x(time) / width).toFixed(2)}%`
     return html`<svg viewBox=${`0 0 ${width} ${height}`} preserveAspectRatio="none" role="img"
-        aria-label=${`One flood every ${period} seconds. Rock is half dry ${s.floodDry} seconds after the water leaves it.`}>
-        <defs>
-          <linearGradient id="damp">${damp.map((wet, i) => i % 4 ? '' : svg`<stop offset=${i / (damp.length - 1)} stop-color="#ff7fab" stop-opacity=${(i / (damp.length - 1) * width > crest ? .72 * wet : 0).toFixed(3)}/>`)}</linearGradient>
-          <linearGradient id="later"><stop offset=${share} stop-color="#fff"/><stop offset=${Math.min(1, share + .001)} stop-color="#fff" stop-opacity="0"/></linearGradient>
-          <mask id="one"><rect width=${width} height=${height} fill="url(#later)"/></mask>
-        </defs>
-        <g mask="url(#one)"><rect class="damp" y=${top} width=${width} height=${Math.max(0, height - top)} fill="url(#damp)"/><path class="water" d=${fill}/><polyline points=${line.join(' ')}/></g>
-        <path class="crest" d=${`M${crest},${top}H${x((.32 * moving + hold) * period)}`}/>
-        <path class="period" d=${`M0,${height - 1.5}H${x(period)}`}/>
+        aria-label=${`One flood every ${s.floodPeriod} seconds. Rock is half dry ${s.floodDry} seconds after the water leaves it.`}>
+        <defs><linearGradient id="damp">${damp.map((wet, i) => i % 2 ? '' : svg`<stop offset=${i / last} stop-color="#ff7fab" stop-opacity=${(.72 * wet).toFixed(3)}/>`)}</linearGradient></defs>
+        <rect class="damp" y=${top} width=${width} height=${height - top} fill="url(#damp)"/>
+        <path class="water" d=${fill}/><polyline points=${line.join(' ')}/>
+        <path class="crest" d=${`M${x(crest)},${top}H${x(turn)}`}/>
+        <path class="period" d=${`M0,${height - 1.5}H${width}`}/>
       </svg>
-      ${s.floodPulse ? html`<span class="flood" style=${`left:${middle}%`}>flood</span>` : ''}
-      ${s.floodPulse ? html`<span class="drying" style=${`left:${dry}%`}>drying</span>` : ''}
+      ${s.floodPulse ? html`<span class="flood" style=${`left:${across((crest + turn) / 2)}`}>flood</span>
+        <div class="drying" style=${`left:${across(leaves)};width:${across(dried - leaves)}`}><span>drying</span></div>` : ''}
       <i ?hidden=${!cycling(s)}></i>`
   }
 }

@@ -27,7 +27,7 @@ const look = (x, y, z, tx = -.72, ty = 2, tz = -2.9) => {
 }
 
 test('Flood Memory holds every flood setting', () => {
-  assert.equal(m.floodKeys.length, 10)
+  assert.equal(m.floodKeys.length, 11)
   assert.deepEqual([...m.floodKeys].sort(), Object.keys(m.defaults).filter(key => key.startsWith('flood')).sort())
   assert.deepEqual(m.instruments.flood.keys, m.floodKeys)
 })
@@ -41,11 +41,16 @@ test('the state follows one flood from rise to drying', () => {
   assert.equal(m.floodState({ ...s, worksEnabled: true, riverEnabled: true }, 5), 'HEADWORKS')
 })
 
-test('the strip draws time: longer cycles are wider and slow rock stays wet', () => {
+test('the strip runs from one flood to the next, with drying as long as the rock takes', () => {
   const shape = patch => m.floodShape(on(patch), 600, 60)
-  assert.ok(shape({ floodPeriod: 120 }).share > shape({ floodPeriod: 20 }).share)
-  const wetAtEnd = floodDry => { const { damp, share } = shape({ floodDry }); return damp[Math.round(share * 160)] }
-  assert.ok(wetAtEnd(60) > wetAtEnd(4) + .2)
+  const { line, x } = shape({})
+  assert.equal(line[0].split(',')[0], '0.0')
+  assert.equal(line.at(-1).split(',')[0], '600.0')
+  assert.equal(line[0].split(',')[1], line.at(-1).split(',')[1])
+  const quick = shape({ floodDry: 2 }), slow = shape({ floodDry: 4 }), endless = shape({ floodDry: 100 })
+  assert.ok(Math.abs((slow.dried - slow.leaves) / (quick.dried - quick.leaves) - 2) < 1e-9)
+  assert.equal(x(endless.dried), 600)
+  assert.ok(endless.damp.at(-1) > .7 && quick.damp.at(-1) < .05)
   for (const { line, damp } of [shape({}), shape({ floodPulse: 0 }), shape({ floodBase: 1.4 })]) {
     assert.ok(line.every(point => point.split(',').every(n => Number.isFinite(+n))))
     assert.ok(damp.every(wet => wet >= 0 && wet <= 1))

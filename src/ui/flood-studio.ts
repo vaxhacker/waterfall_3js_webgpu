@@ -13,7 +13,10 @@ import './flood-strip'
 import './maker-mark'
 import styles from './styles/flood-studio.css'
 
-const dials: readonly FloodKey[] = ['floodPeriod', 'floodHold', 'floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss']
+const dials: readonly FloodKey[] = ['floodPeriod', 'floodHold', 'floodSoak', 'floodDry', 'floodPocket', 'floodStain', 'floodMoss', 'floodLife']
+
+/** The two levels go by what they are called on the picture. */
+const spoken: Partial<Record<FloodKey, string>> = { floodPulse: 'flood height', floodBase: 'low water' }
 
 /** Flood Memory: the scene's own waterline in a window, one flood as a strip
  * of time, and a dial for everything that isn't a water level. */
@@ -91,9 +94,7 @@ export class FloodStudio extends SettingsPanel {
             aria-description=${advice.floodEnabled} data-tip=${advice.floodEnabled} @click=${() => this.tune({ floodEnabled: !s.floodEnabled })}><i></i>${s.floodEnabled ? 'On' : 'Off'}</button>
           ${this.pin('floodEnabled', 'Flood memory')}
           <div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}>
-            <strong>${name}</strong>
-            ${chosen === 'floodBase' || chosen === 'floodPulse' ? html`<precise-value .param=${chosen} .label=${name} .value=${s[chosen]}
-              .text=${chosen === 'floodBase' ? `${s.floodBase.toFixed(2)} m` : `${s.floodPulse}%`}></precise-value>` : nothing}
+            <p>Move <b>${spoken[chosen] ?? name.toLowerCase()}</b> with an LFO (A&nbsp;to&nbsp;D) or the sidechain (SC)</p>
             ${this.routing(chosen, name)}
           </div>
           <maker-mark></maker-mark>

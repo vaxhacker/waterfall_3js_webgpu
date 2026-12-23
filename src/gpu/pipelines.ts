@@ -27,6 +27,7 @@ import neonShader from './neon.wgsl'
 import glacier from './glacier.wgsl'
 import growthShader from './growth.wgsl'
 import hempShader from './hemp.wgsl'
+import shoreShader from './shore.wgsl'
 import scenery from './scenery.wgsl'
 import cataract from './cataract.wgsl'
 import rainbowShader from './rainbow.wgsl'
@@ -165,7 +166,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       foundryShader, skycityShader, liminalShader, machinesShader, sunsShader, ...files)
   const env = shader(
       'Landscape',
-      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, shiftShader,
+      maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, shoreShader, scene, shiftShader,
     ),
     cascade = [
       airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,

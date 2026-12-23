@@ -53,7 +53,7 @@ export async function checkFlood(page) {
     assert.ok(await base('floodPulse') < 38)
     assert.deepEqual(await changed(), ['floodEnabled', 'floodPulse'])
     await patch({ floodPulse: 38 })
-    for (const name of ['Flood period', 'Crest hold', 'Soak time', 'Drying time', 'Pocket retention', 'High-water stain', 'Wet moss']) {
+    for (const name of ['Flood period', 'Crest hold', 'Soak time', 'Drying time', 'Pocket retention', 'High-water stain', 'Wet moss', 'Shore life']) {
       const before = await changed()
       await role('slider', name).press('ArrowUp')
       assert.equal((await changed()).length, before.length + 1, name)

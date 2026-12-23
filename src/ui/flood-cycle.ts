@@ -27,28 +27,25 @@ export function floodState(s: Settings, time: number) {
 /** Whether the flood cycle itself sets the water. */
 export const cycling = (s: Settings) => s.floodEnabled && !s.hardFloor && !worksRunning(s)
 
-/** One flood and how wet it leaves the rock halfway up, sampled for a strip
- * that is `width` wide and `height` tall. Longer cycles are drawn wider, and
- * the next flood begins after the first. */
+/** One flood across the whole width of a strip, and how wet it leaves the
+ * rock halfway up. Drying starts when the water leaves that rock and lasts
+ * until a tenth of the wetness is left, or until the next flood covers it. */
 export function floodShape(source: Settings, width: number, height: number, samples = 160) {
-  const s = { ...source, floodEnabled: true, hardFloor: false }
-  const [, low, high] = flood.controls.floodPeriod
-  const share = .5 + .42 * Math.log(s.floodPeriod / low) / Math.log(high / low), span = s.floodPeriod / share
+  const s = { ...source, floodEnabled: true, hardFloor: false }, period = s.floodPeriod
   const top = floodLimit({ ...s, worksEnabled: false }), half = (s.floodBase + top) / 2, surge = top - s.floodBase
   // Time only. The picture shows how high the water goes.
-  const x = (t: number) => t / span * width, y = (level: number) => height * (.86 - (surge ? .78 * (level - s.floodBase) / surge : 0))
+  const x = (t: number) => t / period * width, y = (level: number) => height * (.86 - (surge ? .78 * (level - s.floodBase) / surge : 0))
   const level = (t: number) => prescribedFlood(s, t)
-  const line = Array.from({ length: samples + 1 }, (_, i) => i / samples * span)
-  // Run two floods first, so the strip starts as wet as the last one left it.
+  const { turn, low } = floodTimes(s), leaves = (turn + low) / 2
+  const dried = Math.min(period, leaves + s.floodDry * Math.log2(10))
   let wet = 0
-  const step = span / samples, damp: number[] = []
-  for (let t = -2 * s.floodPeriod; t <= span + step / 2; t += step) {
+  const step = period / samples, damp: number[] = [], line: string[] = []
+  for (let i = -2 * samples; i <= samples; i++) {
+    const t = i * step
     wet = level(t) > half ? 1 - (1 - wet) * 2 ** (-step / s.floodSoak) : wet * 2 ** (-step / s.floodDry)
-    if (t > -step / 2) damp.push(wet)
+    if (i < 0) continue
+    damp.push(surge && t >= turn ? wet : 0)
+    line.push(`${x(t).toFixed(1)},${y(level(Math.min(t, period - 1e-6))).toFixed(1)}`)
   }
-  return {
-    x, y, share, top: y(top), base: y(s.floodBase), level,
-    line: line.map(t => `${x(t).toFixed(1)},${y(level(t)).toFixed(1)}`),
-    damp: s.floodPulse ? damp : damp.map(() => 0),
-  }
+  return { x, y, top: y(top), level, line, damp, leaves, dried }
 }

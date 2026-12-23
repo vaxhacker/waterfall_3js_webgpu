@@ -543,25 +543,27 @@ fn retainedWater(p:vec3f,face:vec3f,broad:f32,fine:f32,pixel:f32)->vec3f{
   // Stone dries in patches. Raised faces in the sun turn pale while much
   // water is left, and cracks stay dark until the last of it.
   let raised=sat(1.05-shelter+.35*(fine-.5)*detail)*(.55+.45*sat(dot(face,g.sun.xyz)));
-  let turn=.07+.38*raised;
-  let wet=smoothstep(.5*turn,turn+.1,damp);
+  let wet=smoothstep(.03+.27*raised,.5+.38*raised,damp);
   let mask=smoothstep(0.,.36,edge)*smoothstep(-.08,-.01,p.y-poolStage())*
     (1.-smoothstep(1.87,2.04,p.y-wick));
   // Moss takes the damp hollows first. More of it spreads over the face.
-  let clump=mix(.5,noise((p.xz+p.y*vec2f(.71,.44))*7.3),1.-smoothstep(.03,.12,pixel));
-  let tuft=.45*broad+.33*clump+.22*mix(.5,fine,detail)+.13*ledge;
-  let growth=smoothstep(0.,.3,g.flood.z)*smoothstep(.71-.36*g.flood.z,.80-.30*g.flood.z,tuft)*
-    smoothstep(.04,.42,levels.y)*smoothstep(-.45,.1,face.y);
+  let clump=mix(.5,.5*faceNoise(p,face,6.3,0.)+.3*faceNoise(p,face,27.,4.)+.2*faceNoise(p,face,110.,8.),1.-smoothstep(.03,.12,pixel));
+  let tuft=.45*broad+.33*clump+.22*mix(.5,fine,detail)+.13*ledge+.12*detail*(faceNoise(p,face,190.,3.)-.5);
+  let growth=smoothstep(0.,.3,g.flood.z)*smoothstep(.71-.34*g.flood.z,.765-.32*g.flood.z,tuft)*
+    smoothstep(.04,.6,levels.y)*smoothstep(-.45,.1,face.y);
   return mask*vec3f(wet*g.flood.y,growth,ledge*shelter*levels.y*g.flood.y);
 }
 
 // Water fills the pores, so less light comes back and its color deepens.
-// Pale porous stone loses the most. The film also darkens by .31 later.
+// Pale porous stone loses the most. Strongly colored stone keeps more of
+// its light, or red rock would turn black. The film also darkens by .31 later.
 fn floodStain(base:vec3f,memory:vec3f,fine:f32)->vec3f{
   let light=dot(base,vec3f(.3,.59,.11));
-  let deep=max(vec3f(0.),mix(vec3f(light),base,1.42));
-  let stone=mix(base,deep*mix(.52,.36,smoothstep(.04,.36,light)),memory.x);
-  let moss=mix(vec3f(.014,.044,.008),vec3f(.125,.24,.04),smoothstep(.22,.8,fine));
+  let high=max(base.r,max(base.g,base.b));
+  let vivid=smoothstep(.55,.88,1.-min(base.r,min(base.g,base.b))/max(high,.001));
+  let deep=max(vec3f(0.),mix(vec3f(light),base,mix(1.24,1.1,vivid)));
+  let stone=mix(base,deep*mix(mix(.76,.6,smoothstep(.04,.36,light)),.8,vivid),memory.x);
+  let moss=mix(vec3f(.012,.036,.007),vec3f(.1,.2,.034),smoothstep(.22,.8,fine));
   return mix(stone,moss*(.8+.35*light),.88*memory.y);
 }
 // Smooth where a film covers the pits, and soft where moss covers the film.
@@ -1084,6 +1086,11 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       wetHeight=coat.height*(1.-snow);
     }
   }
+  var glisten=vec3f(0.);
+  if(g.flood.w>0.&&!plant&&(kind==0||kind==4)&&metallic<.5){
+    let shore=shoreDress(p,normalize(v.normal),n,view,footprint,blotch,fine,flooded,color,rough);
+    color=shore.base;n=shore.normal;rough=shore.rough;glisten=shore.glint*(1.-snow);
+  }
   let shrine=g.nocturne.w>0.&&kind==4&&abs(p.z-3.14)<1.&&abs(p.x+.52)<1.4;
   if(shrine && (g.altarFinish.w>0.||g.altarFinish.z>0.)){
     // Keep the original pores, wetness and snow. The finish changes the
@@ -1168,7 +1175,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
       lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
-      if(g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded);}
+      if(g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
       if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
     }
   }
@@ -1302,8 +1309,10 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   var wet=g.fx.x*max(max(g.weather.z*.83,splatter),(1.-smoothstep(.05,1.65+blotch*1.3,p.y))*sat((8.-length(p.xz))*.8+.3));
   if(finish>=220 && finish<240){wet=max(wet,maskFilm(v.local,blotch,footprint));}
   var surface=builtMaterial(v,normalize(v.normal),view,finish,wet,footprint);
+  var flooded=vec3f(0.);
   if(g.flood.w>0.){
     let memory=retainedWater(p,normalize(v.normal),blotch,grain,footprint)*(1.-surface.metalness);
+    flooded=memory;
     let film=memory.x*(1.-memory.y);
     surface.base=floodStain(surface.base,memory,grain)*(1.-.31*film);
     wet=max(wet,film);
@@ -1317,6 +1326,11 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
     surface.normal=garden.normal;
     surface.rough=garden.rough;
     surface.glow+=garden.glow;
+  }
+  var glisten=vec3f(0.);
+  if(g.flood.w>0.&&surface.metalness<.5){
+    let shore=shoreDress(p,normalize(v.normal),surface.normal,view,footprint,blotch,grain,flooded,surface.base,surface.rough);
+    surface.base=shore.base;surface.normal=shore.normal;surface.rough=shore.rough;glisten=shore.glint;
   }
   let n=surface.normal;
   let snow=unmelted(p)*smoothstep(.59,.91,n.y*.47+blotch*.65+g.ice.z*.54-.18)*g.ice.z*smoothstep(-.01,.34,p.y);
@@ -1340,6 +1354,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   {
     let reflectedDir=reflect(-view,n);
     lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic);
+    if(g.flood.w>0.){lit+=glisten*(.3+.7*l)*(1.-snow);}
     if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
   }
 
@@ -1612,6 +1627,11 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       wetHeight=coat.height;
     }
   }
+  var glisten=vec3f(0.);
+  if(g.flood.w>0.&&!plant&&millMetal<.5){
+    let shore=shoreDress(p,normalize(v.n),n,view,footprint,broad,fine,flooded,albedo,rough);
+    albedo=shore.base;n=shore.normal;rough=shore.rough;glisten=shore.glint;
+  }
   if(!glacier){snow=unmelted(p)*g.ice.z*smoothstep(.31,.93,n.y+fine*.42);}
   if(g.wetPattern.x>0.){livingGlow+=wetGlow*(1.-snow);}
   if(g.wetPigments.w>0.){n=wetNormal(p,n,wetHeight*(1.-snow));}
@@ -1637,7 +1657,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       let dir=reflect(-view,n);
       let fresnel=schlick(.04,sat(dot(n,view)));
       c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
-      if(g.flood.w>0.){c+=floodShine(n,view,rough,shade,flooded);}
+      if(g.flood.w>0.){c+=floodShine(n,view,rough,shade,flooded)+glisten*(.3+.7*shade)*(1.-snow);}
       if(g.scene.x==4.){c=mix(c,environment(dir,rough)*.82,.71);}
       if(g.scene.x==7.){c+=albedo*environment(dir,rough)*.64;}
       if(millMetal>0.){

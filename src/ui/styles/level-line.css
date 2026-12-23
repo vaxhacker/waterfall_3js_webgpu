@@ -47,4 +47,4 @@ p {
   font: 500 14px/18px var(--flood-font);
   background: #5a0a2ecc;
 }
-b { font-weight: 700; font-variant-numeric: tabular-nums; }
+precise-value { pointer-events: auto; --aqua: #fff; --value-size: 14px; --value-weight: 700; --value-pad: 0 2px; --input-width: 6ch; }

@@ -11,7 +11,7 @@ const close = (a, b, e = 1e-6) => assert.ok(Math.abs(a-b) <= e, a + ' vs ' + b)
 
 test('Flood programs are reproducible, bounded and isolated from the lunar tide and other controls', () => {
   const keys = Object.keys(m.floodDefaults)
-  assert.equal(keys.length, 10)
+  assert.equal(keys.length, 11)
   assert.equal(Object.keys(m.floodRecipes).length, 6)
   for (const [name, recipe] of Object.entries(m.floodRecipes)) {
     assert.deepEqual(Object.keys(recipe).sort(), keys.toSorted())

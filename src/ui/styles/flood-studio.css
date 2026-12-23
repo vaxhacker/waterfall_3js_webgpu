@@ -21,7 +21,7 @@ article {
 :host([preview]) article { height: 700px; }
 .panel { padding: 14px 16px 8px; background: linear-gradient(#3a0a20, #24030f); }
 flood-strip[data-off] { opacity: .35; }
-.dials { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0 2px; margin-top: 12px; }
+.dials { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0 2px; margin-top: 12px; }
 .dial { position: relative; min-width: 0; }
 .dial > i { position: absolute; right: 6px; top: 24px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 2px #c3103f; }
 flow-slider { display: grid; grid-template-columns: 1fr; }
@@ -40,7 +40,8 @@ footer { display: flex; align-items: center; gap: 8px; min-height: 38px; margin-
 .power[aria-pressed="true"] i::after { left: 19px; }
 .power:focus-visible { outline: 2px solid #fff; outline-offset: 3px; border-radius: 6px; }
 .strip { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 7px; }
-.strip strong { font-weight: 600; white-space: nowrap; }
+.strip p { flex: 0 1 200px; margin: 0; font: 500 12px/15px var(--flood-font); color: #ffc6d8; text-align: right; }
+.strip b { font-weight: 700; color: #fff; }
 .strip parameter-routes { flex: none; }
 .strip parameter-routes::part(socket) { width: 26px; height: 24px; flex: none; }
 maker-mark { --maker-ink: #ff9dc0; --maker-font: var(--flood-font); --maker-weight: 500; --maker-size: 12px; }
@@ -51,5 +52,6 @@ maker-mark { --maker-ink: #ff9dc0; --maker-font: var(--flood-font); --maker-weig
   flow-slider::part(label) { min-height: 0; white-space: nowrap; font-size: 11px; letter-spacing: -.35px; }
   footer { flex-wrap: wrap; justify-content: space-between; margin-top: 4px; }
   .power + * { margin-right: auto; }
-  .strip { order: 1; flex: 1 0 100%; justify-content: flex-start; }
+  .strip { order: 1; flex: 1 0 100%; justify-content: space-between; }
+  .strip p { text-align: left; }
 }

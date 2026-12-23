@@ -95,7 +95,7 @@ import { effluentUniforms } from '../sim/effluent'
 import { liminalUniforms } from '../sim/liminal'
 import { resortUniforms } from '../sim/resort'
 import { backwater } from '../sim/headworks'
-import { floodActive, floodLevel } from '../sim/flood-memory'
+import { floodActive, floodLevel, shoreBand } from '../sim/flood-memory'
 import { palaceUniforms } from '../sim/palace'
 import { machinePresent, machinesUniforms } from '../sim/machines'
 import { sunsUniforms } from '../sim/suns'
@@ -1746,6 +1746,7 @@ export class Renderer {
         ...resortUniforms(s),
         floodLevel(s, sim.time + exposureStep), s.floodStain / 100, s.floodMoss / 100,
         +floodActive(s),
+        ...shoreBand(s), s.floodLife / 100, 0,
         ...sim.floodMemory.bands,
         +(s.diveEnabled && camera.dive.active), camera.dive.surface, camera.dive.depth, camera.dive.immersion,
         camera.dive.wet, camera.dive.age, s.diveBubbles * .01, s.diveDry,

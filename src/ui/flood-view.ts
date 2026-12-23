@@ -4,13 +4,16 @@ import type { Terrain } from '../sim/terrain'
 /** The highest flood the pool can hold, in meters. */
 export const highest = 1.4
 /** How many meters of the shore the picture shows from top to bottom. */
-const tall = 3.9
+const tall = 3.3
 /** The least of the picture the whole range may take up. A camera looking
  * straight down would otherwise put both lines on one pixel. */
 const least = .12
 const falls = { x: -.72, z: -2.9 }
 /** Where the falling water hides the rock behind it: half its width, and how far out it lands. */
 const sheet = { half: 2.5, front: -1.2 }
+
+/** Where the falls land, and how far the mist hangs around it. */
+const plunge = { z: -1.6, reach: 4.6 }
 
 type Ground = Pick<Terrain, 'at'>
 /** A spot where rock rises out of the pool, and which way it rises. */
@@ -37,8 +40,15 @@ function curtained(camera: PictureCamera, { x, z }: Shore) {
 const visible = (ground: Ground, camera: PictureCamera, { x, z }: Shore) =>
   inside(inPicture(camera, x, .6, z), .06) && !curtained(camera, { x, z, side: 1 }) && clear(ground, camera, x, .7, z)
 
-/** Find rock at the water's edge that the camera can see, as close to the
- * falls and the middle of the picture as there is. Keeps the last one while
+/** How much mist hangs between the camera and this spot, from none to one. */
+function misted({ matrixWorld: { elements: m } }: PictureCamera, { x, z }: Shore) {
+  const cx = m[12] ?? 0, cz = m[14] ?? 0, dx = cx - x, dz = cz - z
+  const t = Math.min(1, Math.max(0, ((falls.x - x) * dx + (plunge.z - z) * dz) / (dx * dx + dz * dz || 1)))
+  return Math.max(0, 1 - Math.hypot(x + t * dx - falls.x, z + t * dz - plunge.z) / plunge.reach)
+}
+
+/** Find rock at the water's edge that the camera can see, clear of the
+ * mist but as close to the falls and the middle of the picture as there is. Keeps the last one while
  * it stays in view, so a moving camera doesn't hop along the bank. */
 export function findShore(ground: Ground, camera: PictureCamera, last?: Shore): Shore | undefined {
   if (last && ground.at(last.x + last.side * .5, last.z) > .4 && ground.at(last.x - last.side * .2, last.z) < .5 && visible(ground, camera, last)) return last
@@ -50,7 +60,7 @@ export function findShore(ground: Ground, camera: PictureCamera, last?: Shore): 
       // A bank keeps rising past the highest flood. A loose stone does not.
       const shore = { x, z, side }, rise = Math.min(highest, ground.at(x + side * .7, z))
       if (rise > .55 && visible(ground, camera, shore)) {
-        const at = inPicture(camera, x, .6, z), cost = Math.hypot(x - falls.x, z - falls.z) + 5 * Math.abs((at?.x ?? 0) - .5) + 3 * (highest - rise)
+        const at = inPicture(camera, x, .6, z), cost = Math.hypot(x - falls.x, z - falls.z) + 5 * Math.abs((at?.x ?? 0) - .5) + 3 * (highest - rise) + 14 * misted(camera, shore)
         if (cost < least) { best = shore; least = cost }
       }
       break
