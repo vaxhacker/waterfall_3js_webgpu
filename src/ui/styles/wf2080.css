@@ -45,7 +45,7 @@ article {
 .main {
   height: 373px;
   padding: 0 28px;
-  grid-template: 48px 258px 1fr / 72px 404px 1fr;
+  grid-template: 48px 258px 1fr / 72px 404px minmax(0, 1fr);
   grid-template-areas: 'head head head' 'volume glass value' 'volume pages value';
 }
 .controls {
@@ -130,7 +130,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .key { display: grid; grid-template-columns: 100%; justify-items: center; gap: 5px; padding: 0; border: 0; background: none; }
 .key span { color: var(--ink); white-space: nowrap; }
 .key[aria-pressed='true'] span { color: #fff; }
-.key i, .key.bare::after {
+.key i {
   content: '';
   width: 100%;
   height: 15px;
@@ -149,7 +149,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   box-shadow: inset 0 0 1px #000;
 }
 .key[aria-pressed='true'] i::after { background: #ff5a4d; box-shadow: 0 0 5px 1px #ff2f24, 0 0 13px 2px #ff32238c, inset 0 0 2px #ffd9d0; }
-.key:active i, .key.bare:active::after { translate: 0 1.5px; }
+.key:active i { translate: 0 1.5px; }
 .pages { grid-area: pages; display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; align-content: start; padding: 11px 18px 0; }
 
 /* Knobs. Their marks turn with the value inside the shared slider. */
@@ -191,18 +191,16 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .value {
   grid-area: value;
   display: grid;
-  grid-template-columns: 38px 38px;
-  justify-content: center;
   align-content: start;
-  gap: 0 16px;
-  padding: 10px 0 0 12px;
-  --round: 88px;
+  padding: 10px 0 0 8px;
+  --round: 98px;
 }
 .value .ink { white-space: nowrap; }
-.value > :is(.ink, .knob) { grid-column: 1 / -1; justify-self: center; }
-.value .knob { margin: 9px 0 12px; }
-.value flow-slider::part(label), .value flow-slider::part(value) { display: none; }
-.value flow-slider { row-gap: 0; grid-template-rows: var(--round); }
+.value > :is(.ink, .knob) { justify-self: center; }
+.value .knob { margin-top: 9px; }
+.value flow-slider::part(label), .value[data-choice] flow-slider::part(value) { display: none; }
+.value flow-slider::part(value) { grid-row: 2; font-family: var(--desk-font); }
+.value flow-slider { row-gap: 9px; grid-template-rows: var(--round); }
 .value flow-slider::part(knob) { grid-row: 1; }
 .value flow-slider::part(wheel) {
   width: var(--round);
@@ -229,7 +227,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 
 /* Lit pads */
-.layers { position: absolute; right: 30px; top: 240px; width: 92px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px 8px; }
+.layers { position: absolute; right: 27px; top: 223px; width: 98px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .layers legend { margin-bottom: 6px; }
 .pad, .sound {
   padding: 0;
@@ -239,7 +237,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   background: linear-gradient(#3d4346, #2b2f32);
   box-shadow: 0 0 0 1.5px #0b0c0d, 0 2.5px 2px 1px #000000b3, inset 0 1px #ffffff3d;
 }
-.pad { height: 30px; font-size: 16px; font-weight: 700; }
+.pad { height: 42px; font-size: 18px; font-weight: 700; }
 .pad[aria-pressed='true'] { color: #ffd9a0; box-shadow: 0 0 0 1.5px var(--amber), 0 2.5px 2px 2px #000000b3, inset 0 1px #ffffff3d; }
 .sounds { grid-area: sounds; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 2px 4px 0; }
 .sound { border-radius: 5px; font-size: 24px; font-weight: 700; letter-spacing: -.4px; color: #cfd5d7; }
@@ -330,7 +328,6 @@ button { font: inherit; color: inherit; cursor: pointer; }
 [data-phone] .value { position: relative; padding: 0; --round: 68px; }
 [data-phone] .value .ink { padding-top: 4px; white-space: nowrap; }
 [data-phone] .value .knob { margin: 7px 0 0; }
-[data-phone] .value .bare { display: none; }
 [data-phone] .layers { position: static; grid-area: layers; width: auto; grid-template-columns: repeat(4, 1fr); align-content: start; padding: 4px 6px 0; }
 [data-phone] .pad { height: 44px; }
 [data-phone] .controls {

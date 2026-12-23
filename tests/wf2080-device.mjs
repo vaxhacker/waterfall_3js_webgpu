@@ -113,7 +113,8 @@ export async function checkWf2080(page) {
     await length.focus()
     await page.keyboard.press('ArrowUp')
     assert.equal(await length.getAttribute('aria-valuetext'), '5 bars')
-    await button('Lower WF-2080 chord length').click()
+    const wheel = name => rack.getByRole('slider', { name: `Value · ${name}`, exact: true })
+    await wheel('WF-2080 chord length').press('ArrowDown')
     assert.equal(await length.getAttribute('aria-valuetext'), '4 bars')
     await tuned()
 
@@ -132,12 +133,15 @@ export async function checkWf2080(page) {
     await page.keyboard.press('Enter')
     assert.deepEqual(await tuned(), [{ audioWf2080Width: 57 }])
 
-    // Value, Up and Down follow the control touched last, as does the strip.
-    await button('Raise WF-2080 width').click()
-    assert.ok((await tuned())[0].audioWf2080Width > 57)
+    // The Value wheel follows the control touched last, as does the strip.
+    await wheel('WF-2080 width').press('ArrowUp')
+    assert.deepEqual(await tuned(), [{ audioWf2080Width: 58 }])
     await button('Layer 3, Glass').click()
-    await button('Lower WF-2080 layer 3').click()
-    assert.ok((await tuned())[0].audioWf2080Layer3 < 100)
+    await button('Edit value · Value · WF-2080 layer 3').click()
+    await rack.getByLabel('Exact value · Value · WF-2080 layer 3').fill('41')
+    await page.keyboard.press('Enter')
+    assert.deepEqual(await tuned(), [{ audioWf2080Layer3: 41 }])
+    assert.equal(await rack.getByRole('button', { name: /^(Lower|Raise) / }).count(), 0)
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 layer 3' }).waitFor()
   } finally {
     await page.evaluate(() => document.getElementById('wf-test')?.remove())

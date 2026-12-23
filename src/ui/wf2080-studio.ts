@@ -40,13 +40,6 @@ function fraction(key: Wf2080Key, value: number) {
   const [, min, max] = controls[key]
   return logarithmicDial(key) ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
 }
-/** One press of Up or Down: a hundredth of the travel, one step or one bar. */
-function nudge(key: Wf2080Key, value: number, way: number, count?: number) {
-  const [, min, max, step] = controls[key]
-  if (count) return Number(Math.max(min, Math.min(max, (Math.round(value * count) + way) / count)).toFixed(2))
-  const next = logarithmicDial(key) ? value * (max / min) ** (way / 100) : value + way * Math.max(step, (max - min) / 100)
-  return Number(Math.max(min, Math.min(max, Math.round(next / step) * step)).toFixed(2))
-}
 
 /** WF-2080: a rack synthesizer that plays a drone, strings or both. */
 export class Wf2080Studio extends InstrumentPanel {
@@ -54,7 +47,7 @@ export class Wf2080Studio extends InstrumentPanel {
   static override properties = {
     chosen: { state: true }, page: { state: true }, layer: { state: true }, phone: { state: true }, heard: { state: true }, waking: { state: true },
   }
-  /** The last control touched. The strip, Value, Up and Down act on it. */
+  /** The last control touched. The strip and the Value wheel act on it. */
   private declare chosen: Wf2080Key
   private declare page: WfPage
   private declare layer: number
@@ -189,11 +182,6 @@ export class Wf2080Studio extends InstrumentPanel {
   private lit(label: string, on: boolean, press: () => void, name: string, tip: string) {
     return html`<button type="button" class="key" aria-pressed=${on} aria-label=${name} data-tip=${tip} @click=${press}><span>${label}</span><i></i></button>`
   }
-  private step(way: number) {
-    const key = this.chosen
-    if (key === 'audioWf2080Sound') return this.tune({ [key]: (Math.round(this.settings[key]) + way + wfSounds.length) % wfSounds.length })
-    this.tune({ [key]: nudge(key, this.settings[key], way, this.count(key)) })
-  }
 
   protected override render() {
     const { settings: s, chosen, page, layer, phone } = this, screen = wfScreen(phone), rows = layerRows(screen.height, screen.width)
@@ -222,11 +210,9 @@ export class Wf2080Studio extends InstrumentPanel {
           this.lit(`F${i + 1}`, title === page, () => { this.page = title }, `${title} page`, pictures[title]))}</div>
         <div class="volume">${this.spot('audioWf2080', 'Volume', 'knob')}<i class="dial-ticks" aria-hidden="true"></i></div>
         <i class="vents"></i>
-        <div class="value">
+        <div class="value" ?data-choice=${chosen === 'audioWf2080Sound'}>
           <span class="ink" aria-hidden="true">Value: ${touched}</span>
-          ${this.spot(chosen, `Value · ${name}`, 'knob', '', `Turns the control you touched last: ${touched}.`)}
-          <button type="button" class="key bare" aria-label=${`Lower ${name}`} data-tip=${`One small step down for ${touched}.`} @click=${() => this.step(-1)}><span>Down</span></button>
-          <button type="button" class="key bare" aria-label=${`Raise ${name}`} data-tip=${`One small step up for ${touched}.`} @click=${() => this.step(1)}><span>Up</span></button>
+          ${this.spot(chosen, `Value · ${name}`, 'knob', '', `Turns the control you touched last: ${touched}. Arrow keys move it one step.`)}
         </div>
         <fieldset class="layers">
           <legend>Layer</legend>
