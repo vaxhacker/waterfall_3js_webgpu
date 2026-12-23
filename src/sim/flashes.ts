@@ -34,6 +34,10 @@ function canFlash(s: Settings, partner: Depths = {}) {
 
 const morphs = (mode: Transition) => mode.endsWith('morph')
 
+/** Whether a morph from one scene to another shows lightning: that of either,
+ * or what the second adds to the first on the way. */
+export const morphFlashes = (from: Settings, to: Settings) => canFlash(to) || canFlash(from, to)
+
 /** Lightning in the scene, or on either side of its A/B mix. */
 export function sceneFlashes(settings: Settings, mix?: Crossfader) {
   return canFlash(settings) || (!!mix && (sideFlashes(mix, 'A') || sideFlashes(mix, 'B')))

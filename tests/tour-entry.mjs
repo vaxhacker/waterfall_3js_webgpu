@@ -37,8 +37,17 @@ export async function checkTourEntry(page, url) {
   assert.equal(await opening.getAttribute('aria-selected'),'true')
   await button('Play tour').click()
   await button('Hold tour').waitFor()
-  assert.deepEqual(await state(),{...selected,held:false})
+  const playing={...selected,held:false}
+  assert.deepEqual(await state(),playing)
+  // Another tour can be looked at, and wait, while this one plays.
+  await button('Choose a tour').click()
+  await app.getByRole('option',{name:'After dark',exact:true}).click()
+  assert.deepEqual(await state(),playing)
+  await button('Play after this one').click()
+  await app.locator('.next-tour').getByText('Next: After dark',{exact:true}).waitFor()
+  assert.deepEqual(await state(),playing)
   await button('Stop tour').click()
+  assert.equal(await app.locator('.next-tour').count(),0)
   assert.deepEqual(await state(),quiet)
   await visit()
   await (await import('./tour-editor-browser.mjs')).checkEditorPlayback(page)
