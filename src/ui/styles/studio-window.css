@@ -54,6 +54,13 @@
 :host([covered]) section.glass {
   backdrop-filter: none;
 }
+/* An opaque face hides what is behind it, so only the title bar is glass. A
+   blur behind the whole window is worked out again on every frame in which
+   anything on that face moves. */
+:host([opaque]) :is(.edge, section.glass) { backdrop-filter: none; }
+:host([opaque]:not([covered])) section.glass > header {
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
+}
 section {
   display: flex;
   flex-direction: column;
@@ -216,13 +223,6 @@ small {
     --ice-top: clamp(16dvh, 100dvh - 625px, 26dvh);
     left: 8px;
   }
-}
-/* The chest hides whatever is behind it. Its glass is the title bar alone:
-   a blur behind the whole window is worked out again on every frame in
-   which the water in the door moves. */
-:host(#icicle) section.glass { backdrop-filter: none; }
-:host(#icicle:not([covered])) .edge[hidden] ~ section.glass > header {
-  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
 }
 /* The chest runs right up to the frame. */
 :host(#icicle.instrument) #content {

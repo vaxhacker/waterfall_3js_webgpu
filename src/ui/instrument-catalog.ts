@@ -61,6 +61,8 @@ export interface InstrumentSpec {
   voice?: VoiceId
   monitor?: MonitoredVoice
   keys: readonly string[]
+  /** The face covers its whole window, so only the title bar needs glass. */
+  opaque?: boolean
 }
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
@@ -75,7 +77,7 @@ export const instruments = {
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
-  icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys },
+  icicle: { title: 'Icicle', group: 'Water', keys: icicleKeys, opaque: true },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
     title: 'LFO Studio',
@@ -158,6 +160,7 @@ export const instruments = {
 export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
+export const isOpaque = (id: InstrumentId) => !!(instruments[id] as InstrumentSpec).opaque
 const owners = new Map<Field, InstrumentId>()
 const sources = new Map<Bus, InstrumentId>()
 for (const id of instrumentIds) {
