@@ -199,6 +199,27 @@ fn windSample(p:vec3f,bend:f32,phase:f32)->vec4f{
   return vec4f(delta,speed);
 }
 fn windBend(p:vec3f,bend:f32,phase:f32)->vec3f{return windSample(p,bend,phase).xyz;}
+// Ferns, shrubs and grass shrink away from falling water and come back when it
+// moves. Follow the steady flow, so a pulse doesn't pump the plants.
+fn clearOfFalls(p:vec3f)->f32{
+  if(g.fluid.x<=0.||g.pattern.x!=0.||p.y>6.2){return 1.;}
+  let flow=sqrt(g.fluid.x/10.5);
+  let reach=g.impactAxis.w*(1.48+.75*flow);
+  // Compare each height with the part of the sheet that passes it.
+  let q=landing(p.xz+vec2f(0.,reach*(1.-sqrt(1.-max(0.,p.y)/6.48))),g.jetFlight.x,flow,g.ice.x,g.impactSpan,g.impactAxis);
+  var away=max((abs(q.x)-1.)*landingRadius(flow,g.ice.x,g.impactSpan),abs(q.y)*g.impactAxis.z-.45);
+  if(g.plunging.z==0.&&g.entrain.w>.05){
+    for(var i=1u;i<5u;i++){
+      // The side streams run down the rock and clear their whole chute.
+      let jet=freeOutlet(i);
+      let fall=1.-max(0.,p.y)/jet.z;
+      if(fall<=0.){continue;}
+      let side=abs(p.x-jet.x-.19*fall)-.5*jet.y*g.cascade.y;
+      away=min(away,max(side,max(jet.w-p.z,p.z-jet.w-reach*sqrt(fall)-.35)));
+    }
+  }
+  return smoothstep(.05,.35,away);
+}
 fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
   // Most bank vertices are fixed stone. Its position is already final
   // in unwarped space, unless a negative shade marks a river bank.
@@ -246,7 +267,11 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
       p=pivot+(p-pivot)*vec3f(g.grove.y,g.grove.x,g.grove.y)*sprout;
     }
     if(kind==11.){p=v.n+(p-v.n)*sprout;}
-    if(kind==8.||kind==9.){p.y-=max(.0,length(v.n)-1.)*(1.-sprout);}
+    if(kind==8.||kind==9.){
+      let h=max(.0,length(v.n)-1.);
+      // Sink a tuft under falling water. Its corners must stay together.
+      p.y-=h*(1.-sprout)+(1.1*h+.12)*(1.-clearOfFalls(p-vec3f(0.,h,0.)));
+    }
   }
   if(kind>=7. || kind==3. || kind==1.){
     let blade=kind==8.||kind==9.;
@@ -381,7 +406,21 @@ fn displace(v:Geometry,speed:ptr<function,f32>)->vec3f {
     local=vec3f(f32((code>>18u)&31u)/24.,f32(across)-1.,select(shade,-1.,stem));
     let h=select(sat(length(v.n)-1.),sat(v.p.y-v.n.y),stalk);
     let dir=v.p-v.n;
-    normal=select(normalize(v.n),normalize(vec3f(dir.x,select(.4,.001,stem),dir.z)),stalk);
+    if(!stalk){
+      // Never thinner than a pixel, or a blade seen from its edge breaks
+      // into dashes. Widen it across the line of sight.
+      let pixel=2.*g.sampling.x*clip(p).w/(g.screen.y*length(vec3f(g.vp[0].y,g.vp[1].y,g.vp[2].y)));
+      let out=normalize(v.n.xz);
+      let side=normalize(cross(scenePoint(g.eye.xyz)-p,v.n));
+      let facing=dot(side,vec3f(-out.y,0.,out.x));
+      p+=side*select(-1.,1.,facing>0.)*local.y*max(0.,max(.55*pixel,.0015)-.003*(1.-local.x)*abs(facing));
+      normal=normalize(vec3f(.45*out.x,.85,.45*out.y));
+      // Darken it by the share of the pixel it doesn't fill, like the gaps
+      // around it, or the thin ends sparkle as the camera moves.
+      shade*=mix(.58,1.,min(1.,.004*(1.15-local.x)/(.55*pixel)));
+    }else{
+      normal=normalize(vec3f(dir.x,select(.4,.001,stem),dir.z));
+    }
     if(stem){
       local.y=dot(normal.xz,vec2f(.78,.62));
       local.z=-1.-hash(dot(v.n,vec3f(371.,73.,511.)));
@@ -1340,6 +1379,11 @@ struct Scan {
   @location(3) data:vec4f,
   @location(4) motion:f32,
 }
+// Most shrubs turn red, some copper or gold. Ferns go copper.
+fn autumnLeaf(id:f32,seed:f32,broad:f32)->vec3f{
+  if(id==7.){return mix(vec3f(2.7,.45,.2),vec3f(2.4,1.05,.24),broad);}
+  return mix(vec3f(2.7,.42,.2),vec3f(2.7,1.5,.24),smoothstep(.7,1.1,hash(seed*7.31)+.35*broad-.1));
+}
 fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
   let q=vec4f(v.p,1.);
   var p=vec3f(dot(i.x,q),dot(i.y,q),dot(i.z,q));
@@ -1347,7 +1391,7 @@ fn scanPoint(v:Geometry,i:Instance,speed:ptr<function,f32>)->vec3f{
     let threshold=select(g.forest.x,g.pool.w,i.data.y<0.);
     if(abs(i.data.y)>threshold){return vec3f(0.,-140.,0.);}
     let base=vec3f(i.x.w,i.y.w,i.z.w);
-    p=base+(p-base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
+    p=base+(p-base)*clearOfFalls(base)*plantProgress(base,i.data.w)*(1.+.51*g.living.z*(hash(i.data.w)-.5));
     let weight=smoothstep(.052,.85,length(p-base));
     let sample=windSample(p,weight,i.data.w);
     let amount=select(1.,g.flex.z,i.data.x==7.);
@@ -1397,7 +1441,8 @@ fn coreOpacity()->f32 {
   let n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
   let sky=g.ambient.x*skyTint()*(.25+.42*(.48+.38*n.y))*(.42+.58*g.droplet.w);
   let direct=lightColor()*(sat(dot(n,g.sun.xyz))*.32+leafGlint(n,view))*shadow(v.p+n*.006);
-  let pigment=mix(vec3f(.815,.99,.57),vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z));
+  let broad=fbm((v.p.xz+v.p.y*vec2f(.41,.77))*1.7+v.data.w);
+  let pigment=mix(vec3f(.815,.99,.57),autumnLeaf(round(v.data.x),v.data.w,broad),smoothstep(.44,.94,g.grove.z));
   let c=pow(tex.rgb,vec3f(2.2))*v.data.z*pigment*(sky+direct);
   return gradeSample(vec4f(atmospheric(v.p,gradeTarget(c,g.plantGrade)),smoothstep(low,coreOpacity(),a)),
     Z_PLANTS,v.p.y,gradeRain(v.p.y),v.motion,v.pos.xy);
@@ -1445,7 +1490,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   if(plant){
     n=normalize(v.n)*select(-1.,1.,dot(v.n,view)>0.);
     let hue=mix(vec3f(.49,.86,.48),vec3f(1.14,1.12,.66),broad);
-    albedo*=mix(hue,vec3f(2.7,.42,.22),smoothstep(.44,.94,g.grove.z+.6*(fine-.5)));
+    albedo*=mix(hue,autumnLeaf(f32(id),v.data.w,broad),smoothstep(.44,.94,g.grove.z+.6*(fine-.5)));
     rough=.42;
   }else if(glacier){
     wet=max(wet,shelfFilm(p,fine,footprint));

@@ -1003,8 +1003,16 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
   // Fractional material IDs set the density threshold for a whole plant.
   // Fans and bamboo store their root in the normal slot for live growth.
   const { blade, stem } = bankBlades(tri, preview)
+  // One blade stands and a longer one arches over beside it. Low bends them
+  // in fewer places.
+  const joints = lightGround ? 2 : 3
+  const tuft = (root: Vertex, u: number, length: number, h: number, width: number, mat: number, shade: number) => {
+    blade(root, u, length, h, width, mat, shade, 0.3 * h, joints)
+    blade(root, u + 2.1, 0.12 + 0.32 * h + length, 0.48 * h, width, mat, shade * 0.92, 1.6 * h, joints + 1)
+  }
   if (s.riverEnabled && !s.cityBasin) {
     onRiver = true
+    const plant = lightGround ? blade : tuft
     for (const side of [-1, 1]) {
       for (let i = 0; i < (preview ? 58 : 142); i++) {
         const x = riverX + side * (3.08 + rand() * 1.4)
@@ -1015,7 +1023,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
           const rz = z + rand() * 0.22
           const root: Vertex = [rx, riverGround(rx, rz) - 0.114, rz]
           const start = cursor
-          blade(root, rand() * TAU, 0.12 + rand() * 0.24, 0.16 + rand() * 0.64, 0.021, mat, 0.81)
+          plant(root, rand() * TAU, 0.12 + rand() * 0.24, 0.16 + rand() * 0.64, 0.008, mat, 0.81)
           for (let n = start; n < cursor; n += 8) {
             const h = data[n + 1]! - root[1]
             const scale = 1 + Math.max(0, h - 0.085)
@@ -1042,7 +1050,7 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         u = rand() * TAU
       const start = cursor
       const root: Vertex = [x + rand() * 0.4, y, z + rand() * 0.4]
-      const length = 0.095 + rand() * 0.23, width = 0.009 + rand() * 0.011
+      const length = 0.095 + rand() * 0.23, width = 0.0045 + rand() * 0.0045
       const at = bankPosition(s, root[0], root[2])
       if (site && Math.abs(at - poolAxis) < site.width && root[2] > site.start && root[2] < site.end) {
         // The head draws seven groups of three random values. Advance
@@ -1050,36 +1058,21 @@ export function landscape(s: Settings, preview = false, scratch?: Float32Array, 
         if (j % 8 === 0) for (let k = 0; k < 21; k++) rand()
         continue
       }
-      blade(root, u, length, h, width, 8 + chance, shade, 0.42)
+      tuft(root, u, length, h, width, 8 + chance, shade)
       if (j % 8 === 0) {
-        const r: Vertex = [root[0] + 0.17 * Math.cos(u), y + h, root[2] + 0.17 * Math.sin(u)]
-        blade(root, u, 0.17, h, 0.009, 8 + chance, shade)
+        // A plume of fine strands opens around the top of one bowed stalk.
+        const reach = 0.27, top = h + 0.24, flowers = j % 16 === 0
+        if (flowers) blade(root, u, reach, top, 0.0028, 8 + chance, shade, 0, 3)
         for (let n = 0; n < 7; n++) {
-          const off = u + rand() * 2
+          const off = rand() - 0.5
           const len = 0.12 + rand() * 0.15
           const rise = 0.14 + rand() * 0.27
-          {
-            // Fine paired awns follow a bowed central stalk.
-            const t = n / 7
-            const anchor: Vertex = [
-              r[0] + 0.1 * t * Math.cos(u),
-              r[1] + t * 0.245,
-              r[2] + 0.1 * t * Math.sin(u),
-            ]
-            blade(anchor, u, 0.1 / 7, 0.245 / 7, 0.0046, 9 + chance, shade, 0, 2)
-            for (const side of [-1, 1])
-              blade(
-                anchor,
-                off + side * 1.6,
-                len * 0.29 * (1 - t * 0.52),
-                rise * 0.32,
-                0.0047,
-                9 + chance,
-                shade * (1 - 0.29 * t),
-                0.042,
-                2,
-              )
-          }
+          const t = 1 - (0.3 * (1 - n / 7)) / top
+          const run = reach * t * (0.39 + 0.61 * t)
+          const anchor: Vertex = [root[0] + run * Math.cos(u), y + top * t, root[2] + run * Math.sin(u)]
+          if (!flowers) continue
+          for (const side of [0, 1])
+            blade(anchor, u + n * 2.4 + side * 2.8 + off, len * 0.38, rise * 0.46, 0.003, 9 + chance, shade, 0.06, joints)
         }
       }
       roots.push({ x: at, y, z: root[2], start, end: cursor })
