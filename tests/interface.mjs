@@ -586,6 +586,7 @@ try {
         hints.inspect(shadow.querySelector('precise-value')?.shadowRoot, slider.param)
         seen.add(slider.param)
       }
+      for (const fader of fields('water-fader')) capture(fader, fader.param)
       for (const field of fields('flow-select')) {
         capture(field, field.field)
         await field.updateComplete
@@ -916,6 +917,16 @@ try {
           line.click()
           await device.updateComplete
           await collect(view.shadowRoot)
+        }
+      }
+      if (app === 'whitewater' || app === 'wrlds') {
+        // These show their settings a page at a time, and WHITEWATER lays
+        // itself out by its size, a frame after it opens.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const device = view.shadowRoot.querySelector(app + '-studio')
+        for (const field of window.model.instruments[app].keys) {
+          if (!await device.reveal(field)) issues.push(app + ' jump to ' + field)
+          await collect(device.shadowRoot)
         }
       }
       if (app === 'panford') {
