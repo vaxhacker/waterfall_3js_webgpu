@@ -52,11 +52,11 @@ The glass shows the running waterfall with one loop drawn over it: the bass in w
 
 ## The echo
 
-The echo listens after the strip's devices and pan. It follows the strip fader, mute and solo, and it fades with its scene like every other effect. **Volume** at zero lets the last echo ring out. **Amount** at zero, **Stop echo**, **Turn off** and a pause end it. Neither network can gain level: each pass loses some, and a soft ceiling limits what enters a delay line.
+The echo listens after the strip's devices and pan. It follows the strip fader, mute and solo, and it goes with its scene, however another one takes over. **Volume** at zero lets the last echo ring out. **Amount** at zero, **Stop echo**, **Turn off** and a pause end it. Neither network can gain level: each pass loses some, and a soft ceiling limits what enters a delay line.
 
 The strip's send to Return B starts closed, since PAN•FORD brings its own echo. Raise it to add the shared reverb.
 
-The notes and their echo skip the shared Overdrive, Tone cutoff and Dotted echo, Master Tape and EQ, and the soft peak guard behind them, which bends a sine and pulls it down when the water is loud. The window shows none of these. The strip's own effects in the Mixer do apply, and so does Swing.
+The notes and their echo skip the shared Overdrive, Tone cutoff and Dotted echo, and the soft peak guard behind them, which bends a sine and pulls it down when the water is loud. The window shows none of those three. Master Tape and EQ do apply. While PAN•FORD plays they work after Master volume, on the whole mix. The strip's own effects in the Mixer apply too, and so does Swing.
 
 A browser without audio worklets plays the instrument without its echo.
 

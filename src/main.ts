@@ -815,6 +815,7 @@ export class CascadeLab extends LitElement {
     lab.index = frame.index
     lab.settings = frame.settings
     lab.stage.scrub(frame, replace)
+    if (replace) lab.audio.clearTail((replace === 'active') === mix.reverse ? 'to' : 'from')
     lab.invalidate()
     // During a throw repaint only the mixer. The shell still refreshes its
     // stats and theme, and changes inspector ownership at the midpoint.

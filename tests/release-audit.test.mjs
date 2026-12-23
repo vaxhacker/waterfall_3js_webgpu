@@ -1055,6 +1055,57 @@ test('no tour that flows in is louder than the listener’s own slider', async (
   }
 })
 
+test('Turn on pressed twice while the sound starts leaves it on', async () => {
+  const { shell, lab: { audio } } = controller()
+  let started
+  const ctx = { state: 'suspended', currentTime: 0, resume: () => new Promise(done => { started = done }) }
+  audio.studio = { ctx, beginVoice() {}, cancelTransition() {}, silence() {} }
+  const presses = [1, 2].map(() => shell.wakeVoice({ detail: 'PanFord' }))
+  assert.equal(audio.state, 'starting')
+  ctx.state = 'running'
+  started()
+  await Promise.all(presses)
+  assert.deepEqual([audio.enabled, audio.state], [true, 'running'])
+})
+
+test('a scene that takes over at once ends the echo of the last one, and an edit keeps it', () => {
+  const { shell, lab } = controller()
+  const cleared = []
+  lab.audio.clearTail = end => { cleared.push(end ?? 'all') }
+  const after = act => { cleared.length = 0; act(); return [...cleared] }
+  let apply
+  Object.defineProperty(shell, 'fader', { value: undefined })
+  Object.defineProperty(shell, 'studio', { value: { open: (_mode, _text, done) => { apply = done } } })
+  const text = lab.json(), back = shell.sharingHost.session()
+  for (const [name, act] of Object.entries({
+    gallery: () => shell.load(3),
+    'arrow keys': () => shell.stepScene(1),
+    'Surprise me': () => shell.shuffle({ detail: { wild: false, strength: 50, tilt: 0, shape: 50, includeDisplay: false } }),
+    link: () => shell.applyShared(text),
+    JSON: () => { shell.open('json'); apply(text) },
+    Back: () => assert.ok(back()),
+  })) assert.ok(after(act).includes('all'), name)
+
+  // An A/B mix loses the echo of the side that is replaced. The side left
+  // behind loses its deck.
+  lab.stage.scrub = () => {}
+  shell.openMix(5)
+  shell.mixPicker = 'B'
+  assert.deepEqual(after(() => shell.choosePreset(6)), ['to'])
+  shell.mixPicker = 'A'
+  assert.deepEqual(after(() => shell.choosePreset(7)), ['from'])
+  assert.deepEqual(after(() => { lab.crossfader.seek(0.8); shell.syncMix() }), [])
+  assert.deepEqual(after(() => shell.change({ detail: { audioPanFordSpace: 90 } })), [])
+  shell.mixPicker = 'A'
+  assert.deepEqual(after(() => shell.choosePreset(8)), ['from'])
+  assert.deepEqual(after(() => shell.finishMix('apply')), [])
+  assert.deepEqual(after(() => { shell.openMix(5); shell.finishMix('cancel') }), ['all'])
+
+  for (const patch of [{ audioPanFordSpace: 40 }, { audioPanFord: 0 }, { flow: 3 }, { path: 'Drift' }])
+    assert.deepEqual(after(() => shell.change({ detail: patch })), [], JSON.stringify(patch))
+  assert.deepEqual(after(() => shell.flip()), [])
+})
+
 test('Stop on the way in settles only the faders of a macro tour that is on screen', () => {
   const { shell, lab, run } = watching()
   lab.settings = { ...lab.settings, routes: { ...lab.settings.routes, macro1: 1 } }

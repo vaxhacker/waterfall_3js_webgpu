@@ -2,7 +2,7 @@ import { blendDive, createDiveFilter, type DiveAudio } from './dive-audio'
 import { atAudioTime, immediate, mixTiming } from './audio-timing'
 import type { MonitoredVoice, VoiceId } from './voice'
 import type { EQScope, EQSolo } from './equalizer'
-import { channelIds, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
+import { channelIds, deviceKeys, insertKeys, insertReverbDefaults, isInsert, type ChannelId } from './insert-design'
 import { createInsert, followEQ, sameOrder } from './insert'
 import { blkhole } from './blkhole-design'
 import { effectOrder, masterEffects, type RackEffect } from './effect-chains'
@@ -23,6 +23,7 @@ import type { Parameter, Settings } from './settings'
 import type { SlideFrame } from './slides'
 import type { SoundScene } from './soundscape'
 import { createStudio, soundLibrary } from './sound-studio'
+import { eqProbe } from './insert-path'
 
 // The renderer owns the two simulations. Read their clocks, listener
 // positions and terrain here without importing a renderer into audio.
@@ -91,6 +92,10 @@ function crossesFader(order: readonly RackEffect[], s: SoundScene, worklets: boo
   }
   return false
 }
+// PAN•FORD joins behind its deck's Tape and EQ. When either is shaping the
+// sound, move them to the shared bus so they shape PAN•FORD as well.
+const masterEQ = eqProbe(deviceKeys('Master'))
+const shapesDeck = (s: SoundScene) => masterEQ(s) || (s.audioTapeBypass < 0.5 && s.audioTapeMix > 0)
 function masterRoute(order: readonly RackEffect[], crossed = false) {
   const local = (name: RackEffect) => name === 'Tape' || name === 'EQ'
   const deck = crossed ? [] : order.filter(local)
@@ -177,6 +182,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private eqSolo: EQSolo | undefined
   private readonly view: ReturnType<typeof followEQ>
   private listening: { id: Bus } | undefined
+  /** PAN•FORD has played since the last cut or morph. Its echo may still ring. */
+  private joined = false
   constructor(
     readonly ctx: C,
     private readonly sample?: Listen,
@@ -260,8 +267,12 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     const { beginning: waiting, lead } = this
     if (waiting && (this.ctx.currentTime > waiting.until || lead?.beginVoice(waiting.id))) this.beginning = undefined
   }
-  /** Let PAN•FORD's echo go now, on purpose. */
-  readonly clearTail = () => this.lead?.clearTail()
+  /** Let PAN•FORD's echo go now, in every deck or in one end of an A/B mix. */
+  readonly clearTail = (end?: 'from' | 'to') => {
+    const { voices, active, other } = this
+    if (end !== 'to') voices[active]?.clearTail()
+    if (end !== 'from') voices[other]?.clearTail()
+  }
   readonly holdGrain = (pitch: number) => this.quiet ? undefined : this.lead?.holdGrain(pitch)
   readonly grainMeter = () => this.quiet ? undefined : this.lead?.grainMeter()
   readonly readField = () => this.quiet ? undefined : this.lead?.readField()
@@ -339,6 +350,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private begin(from: Settings, to: Settings, kind: Passage['kind'], progress: number, complete: boolean) {
     this.endMonitor()
     this.cancelTransition()
+    this.joined = from.audioPanFord > 0
     if (!samePatch(from, to))
       this.passage = { from, to, kind, progress, complete, opened: false, entered: false }
   }
@@ -389,7 +401,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     this.quiet = false
     const order = effectOrder(design, 'Master')
-    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet)
+    this.joined ||= [design, this.passage?.from, this.passage?.to].some(s => s && s.audioPanFord > 0)
+    const crossed = crossesFader(order, design, !!this.ctx.audioWorklet) || (this.joined && shapesDeck(design))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {
       const previous = this.route
