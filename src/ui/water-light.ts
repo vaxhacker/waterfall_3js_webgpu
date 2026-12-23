@@ -55,7 +55,7 @@ export const lightBank: ParameterBankSpec = {
       title: 'Spray rainbows',
       open: true,
       slot: 'bow-angle',
-      fields: ['bowGain', 'bowVeil', 'bowWidth', 'bowChroma', 'bowEcho', 'bowMoon', 'sun', 'elevation'],
+      fields: ['bowGain', 'bowVeil', 'bowWidth', 'bowChroma', 'bowEcho', 'sun', 'elevation'],
     },
     {
       title: 'Mist placement',

@@ -12,6 +12,7 @@ Each CSS file exports one Lit `CSSResult` through the [esbuild plugin](../../../
 | Achievements | [Browser](achievements-browser.css), [card](achievement-card.css), [pixel icon](pixel-icon.css), [record list](record-list.css), [notebook](divider-notebook.css), [bent title](warp-title.css), [small waterfall](falls-banner.css), [beaker](water-beaker.css), [check box](clip-art-checkbox.css), [foreman](clip-art-foreman.css), [ink of both](ink.css), [brush lettering](brush-lettering.css), [yellow note](desk-note.css), [Warp colors](warp.css) |
 | Growroom | [Panel](growroom.css), [picture](growroom-view.css), [drawn layers](growroom-layer.css), [potting bench](potting-bench.css) and the [things on it](growroom-prop.css) |
 | Scene library | [Layout](library.css), [cards](cards.css), [preview](preview.css) and [breakpoints](library-layout.css) |
+| Macros panel | [Layout](scene-macros.css), [wallpapers](panel-surface.css), [knobs and faders](control-face.css), [labels](label-strip.css), [a slider that wears them](dressed-slider.css), [samples](look-sample.css) and [the picker](macro-look-picker.css) |
 
 ## Add a settings panel
 
@@ -54,14 +55,40 @@ For a plain `LitElement`, start with `...foundation`. For a small isolated field
 - [CrumbTrail](../crumb-trail.ts) is a path of buttons and [ColumnSplitter](../column-splitter.ts) a line to drag or move with the arrow keys. Neither knows about settings, and the owner keeps the width.
 - [SettingBrief](../setting-brief.ts) is a value with its marks in one line. It reads a [SettingFeed](../setting-feed.ts), so a value that moves every frame updates that row and not the tree. [ExplorerTree](../explorer-nodes.ts) makes the rows.
 - [ControlMarks](../control-marks.ts) lets a view draw its own buttons beside every pin inside it, however deep. Without one, panels look as they always did.
+- [SettingJump](../setting-jump.ts) opens a setting in its own window, as a button with the window's name, a small icon for a row, or a path. Give it a `field`. [setting-place](../setting-place.ts) knows the window for every setting, and `jumpTo` goes there from anywhere else.
+- [SettingSpotlight](../setting-spotlight.ts) rings any element with `spotlight(element)`. It follows the element, takes no focus or pointer, and leaves by itself. [revealSetting](../reveal.ts) calls it, so every jump ends with a ring.
+- [JumpLine](../jump-line.ts) puts jumps in order. A later jump wins: a slow one still loading gives up its focus and ring. After anything slow in a jump, check `overtaken(this)` first.
 - [KeepFocus](../keep-focus.ts) is for any panel whose controls come and go. If the one in use is removed, disabled or hidden, it calls you to put the keyboard somewhere that stays, so the next arrow key does not load another scene.
 - [SimulationPanel.folders](../simulation-folders.ts) holds the content of every Simulation folder. The side panel and Explorer both draw from it, so add a control there and not in `inspector.ts`.
+
+## Dress a panel
+
+The Macros panel is built from pieces that know nothing about macros. All of them are drawn with CSS and SVG. Use one alone or all together.
+
+```ts
+import './panel-surface'
+
+html`<panel-surface .kind=${'Walnut'} data-shape="dial">
+  ${this.slider('flow', 'Discharge', undefined, false, undefined,
+    { control: 'Synth knob', label: 'Masking tape', seed: 'my-panel/flow', roll: 'my-panel', tone: 0 })}
+</panel-surface>`
+```
+
+- [PanelSurface](../panel-surface.ts) paints a wallpaper and its screws or trim behind whatever you put inside. It hands readable colors down as `--wall-ink`, `--wall-mark`, `--wall-base` and `--wall-light`. The list at the top of [its stylesheet](panel-surface.css) explains each one. A new wallpaper needs an ink and a mark of at least 4.5:1 against its base.
+- [ControlFace](../control-face.ts) draws a knob, fader or lever. Set `--at` from 0 to 1 to move it, and put a native range inside. The native range keeps the keyboard, the name and the value. `controlShape(kind)` tells you whether it is a dial, an upright fader or a level one.
+- [LabelStrip](../label-strip.ts) writes a name on tape, a plate or the panel. The same `seed` always tears the tape and forms the letters the same way. Strips with the same `roll` come off one roll. It is hidden from assistive technology, so keep a real label beside it.
+- [FlowSlider](../fields.ts) puts these together when it has a `dress`. Without one it looks as it always did. A dial turns with a drag up or right. The wheel moves a drawn control only while it has the focus.
+- [LookSample](../look-sample.ts) is a small panel made from the same parts, or one part alone with `only`.
+- [MacroLookPicker](../macro-look-picker.ts) chooses a ready-made look or mixes one. It reports a `tune` event with `macroLook`, or with `undefined` to let the scene choose.
+
+Add a ready-made look to [macro-schemes.ts](../../sim/macro-schemes.ts) and pick looks for well-known scenes in [scene-looks.ts](../../sim/scene-looks.ts). Names of wallpapers, controls and labels are saved in scenes and links, so never rename one. Handwriting, stencils and engraving are drawn in [lettering](../lettering/pen.ts) from strokes, so they need no font file. The stop tab, carved stone and typed card use the system’s own type, and so does any letter that the alphabets lack.
 
 ## Draw a live picture
 
 An illustration that follows the settings is drawn in code. Nothing pre-rendered ships with the app. [Growroom](../growroom-view.ts) is made of these parts.
 
 - [LivePicture](../live-picture.ts) is the base for a canvas that depends on settings. Write `*paint({ width, height, density })` and `yield` between strokes. The element repaints when its settings, size or screen change and while it can be seen. [Brushwork](../brushwork.ts) spreads the work over frames, and the old picture stays up until the new one is whole. `updateComplete` resolves when it is on screen.
+- `lift(panel)` from [lift](../lift.ts) brings a panel that lies under the windows over them until someone turns to something else.
 - [Sway](../sway.ts) leans a stack of layers in the wind. Speed and reach change without a jump, a pause holds the pose and reduced motion turns it off.
 - [HempMark](../hemp-mark.ts) is the mark of Waterfall Co. Hemp. Set `--mark-size`. Fine lines drop out below 40 pixels. `plain` prints it in the current color. [HempSign](../hemp-sign.ts) puts it on a painted board with the letters of [signLetters](../sign-letters.ts).
 - [ClayPot](../clay-pot.ts), [GrowLamp](../grow-lamp.ts), [GrowerTag](../grower-tag.ts), [HashJar](../hash-jar.ts), [HempSack](../hemp-sack.ts) and [StencilCrate](../stencil-crate.ts) take the width of their place. [ToneStrip](../tone-strip.ts) shows a row of colors.

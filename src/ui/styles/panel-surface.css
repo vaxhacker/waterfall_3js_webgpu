@@ -1,0 +1,20 @@
+:host { display: block; position: relative; isolation: isolate; }
+:host([kind='Plain']) { display: contents; }
+:host(:not([kind='Plain'])) {
+  color: var(--panel-ink);
+  background: var(--panel-wall);
+  font-family: var(--panel-type);
+}
+/* Fine enough to feel and too faint to read. */
+:host(:not([kind='Plain']))::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--panel-grain, none);
+  opacity: var(--panel-grain-depth, 0);
+}
+@media (forced-colors: active) {
+  :host(:not([kind='Plain']))::before { display: none; }
+}

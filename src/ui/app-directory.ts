@@ -66,6 +66,10 @@ const entries = {
     'whitewater rapids aeration air bubbles froth breakup threads strands crest lip impact plunge plume rebound splash',
     'M3 4h6q6 1 6 13M3 8h4q4 1 4 9M2 20q2-2 5 0t5 0 5 0 5 0M18 15q2-5 3-1M8 15Q5 10 4 15M18 9h.1M21 7h.1',
   ],
+  river: [
+    'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
+    'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
+  ],
   sensor: [
     'sensor environmental scene signals modulation sidechain water pickup contacts impacts followers triggers thresholds crest spray rain lightning wind fire patterns branching pigment',
     'M2 12h4l2-7 4 15 3-13 2 5h5M4 6a10 10 0 0 1 16 0M4 18a10 10 0 0 0 16 0',
@@ -111,6 +115,10 @@ const entries = {
   suno: [
     'suno sun solar sunlight lighting shafts beams shadows ambient sky fill starlight ice crystals halo sundogs pillars rainbow parhelion',
     'M14 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0M6 11v.3m4-.3v.3M6 14q2 2 4 0M8 2v2m0 16v2M1 5l1.5 1.5M1 19l1.5-1.5M15 7q4 5 0 10M18 4q7 8 0 16',
+  ],
+  moonbeamz: [
+    'moonbeams moonlight moonbow lunar optics silver glint reflection moonlit mist corona night telescope',
+    'M13 2a8 8 0 1 0 6 12A7 7 0 0 1 13 2ZM15 15l5 7M11 17l2 5M6 16l-2 6',
   ],
   orrery: [
     'planet solar sun moon tide sky orbit position elevation bearing size radius eclipse moonlight antikythera',
@@ -209,6 +217,10 @@ const entries = {
     'camp campfire scouting scout bonfire wood campsite visual fireplace embers warmth flames relight douse quench sparks smoke steam',
     'M3 21l18-5M3 16l18 5M12 2C13 7 8 7 8 11c-1-1-2-2-2-4-3 5 0 8 6 8s8-5 4-10c0 3-1 4-2 4 0-3-1-5-2-7Z',
   ],
+  dryft: [
+    'drift dryft particles fog mist haze ash embers cinders pollen fireflies insects gnats glitter flakes motes dust atmosphere vapor vapour plume etherite',
+    'M8 2h8M9 2v3Q4 8 4 13v8h16v-8q0-5-5-8V2M7 17q2.5-2.5 5 0t5 0M8 13h.1m4-3h.1m3 3h.1',
+  ],
   fire: [
     'firesound crackle audio flame embers logs combustion',
     'M11 2q2 6-4 10l-1-4Q-2 20 12 22q12-1 7-14l-2 3q0-6-6-9Zm0 19q-3-4 2-7 3 5-1 7',
@@ -222,8 +234,8 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'whitewater', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
-    ['Scene', ['growroom', 'campfire', 'altar', 'beamz', 'orrery', 'suno', 'forecast', 'skybox', 'hall']],
+    ['Water', ['designer', 'headworks', 'river', 'whitewater', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [
     ['Image', ['color', 'lens', 'grip', 'textures', 'darkroom', 'philter']],

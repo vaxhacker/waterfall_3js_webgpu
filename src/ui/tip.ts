@@ -127,6 +127,17 @@ function alreadyPrinted(node: Element, message: string) {
   return false
 }
 
+/** A view whose picture must stay clear carries data-no-tips. Its controls
+ * keep their descriptions for assistive technology. */
+function muted(node: Element) {
+  for (let at: Element | undefined = node; at;) {
+    if (at.closest('[data-no-tips]')) return true
+    const root: Node = at.getRootNode()
+    at = root instanceof ShadowRoot ? root.host : undefined
+  }
+  return false
+}
+
 class ControlTip extends LitElement {
   static override properties = { settings: { attribute: false } }
   declare settings?: Settings
@@ -223,6 +234,7 @@ class ControlTip extends LitElement {
     this.hide()
     if (!node || (e.type === 'focusin' && receivingFocus(node)) || this.pointerDown || (e instanceof PointerEvent && (e.buttons || e.pointerType === 'touch')))
       return
+    if (muted(node)) return
     const hint = controlHint(node)
     if (!hint?.message) return
     if (alreadyPrinted(node, hint.message)) return
@@ -291,11 +303,28 @@ class ControlTip extends LitElement {
       width = tip.offsetWidth
       height = tip.offsetHeight
     }
-    const left = box.left + (box.width - width) / 2
+    const center = box.left + (box.width - width) / 2
+    const left = Math.max(10, Math.min(innerWidth - width - 10, center))
     const below = box.bottom + 9
-    const top = below + height <= innerHeight - 8 ? below : box.top - height - 9
-    vars.left = Math.max(10, Math.min(innerWidth - width - 10, left)) + 'px'
-    vars.top = Math.max(8, Math.min(innerHeight - height - 8, top)) + 'px'
+    const bottom = innerHeight - height - 8
+    let top = Math.max(8, Math.min(bottom, below <= bottom ? below : box.top - height - 9))
+    // A window can open under a stationary pointer. Keep its hover tip
+    // clear of both the highlighted control and the instructions beside it.
+    const ring = document.querySelector<HTMLElement>('setting-spotlight:not([leaving])')
+    if (ring && ring.style.visibility !== 'hidden') {
+      const obstacles = [ring, ring.shadowRoot?.querySelector('span')]
+        .flatMap((el) => el ? [el.getBoundingClientRect()] : [])
+        .filter((r) => r.left < left + width && left < r.right)
+      if (obstacles.some((r) => r.top < top + height && top < r.bottom)) {
+        const under = Math.max(box.bottom, ...obstacles.map((r) => r.bottom)) + 9
+        const over = Math.min(box.top, ...obstacles.map((r) => r.top)) - height - 9
+        if (under <= bottom) top = under
+        else if (over >= 8) top = over
+        else return this.hide()
+      }
+    }
+    vars.left = left + 'px'
+    vars.top = top + 'px'
   }
 }
 customElements.define('control-tip', ControlTip)

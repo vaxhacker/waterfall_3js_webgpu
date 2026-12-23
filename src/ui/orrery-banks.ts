@@ -86,10 +86,6 @@ export function mechanics(body: Body, s: Settings, seconds: () => number): reado
   }
 }
 
-/** Brightness and shafts of the moonlight belong together and stand on
- * their own, so they can move to another instrument as one piece. */
-const moonlight: Bank = { title: 'Moonlight', entries: [entry('moonLight', 'Light', 'On the falls'), entry('moonShafts', 'Beams', 'Shafts through the mist')] }
-
 const omitAir = ['aerialHaze', 'hazeHue', 'hazeAltitude', 'hazeClouds'] as const
 // A globe preset should resize the globe that is in use. Preserve the
 // independent panorama and any stored manual positions during playback.
@@ -97,7 +93,7 @@ const orbitalPlanets: readonly Recipe[] = Object.entries(planetariumRecipes).map
 
 export function light(body: Body, s: Settings): { title: string, note: string, banks: readonly Bank[] } | undefined {
   switch (body) {
-    case 'moon': return { title: 'Moonlight', note: 'Light, face & craters', banks: [moonlight,
+    case 'moon': return { title: 'Moon surface', note: 'Style, craters & clearance', banks: [
       { title: 'Moon style', entries: [entry('moonType', 'Moon style', 'Its surface')] },
       { title: 'Surface', entries: [entry('craters', 'Craters', 'Depth of relief'), entry('moonClearance', 'Clearance', 'Clear sky around it')] }] }
     case 'lunar': return { title: 'Glow', note: 'Light, corona & craters', banks: [

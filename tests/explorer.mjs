@@ -22,6 +22,8 @@ const bundle = async () => (await build({
       import {settingLocations} from './src/ui/setting-locations'
       import {legacyColorKey} from './src/sim/material-edits'
       import {revealSetting} from './src/ui/reveal'
+      import {spotlight} from './src/ui/setting-spotlight'
+      import {settingPlace} from './src/ui/setting-place'
       import {settingLabel} from './src/ui/catalog'
       import {Simulation} from './src/sim/dynamics'
       import {applyPatch} from './src/sim/recipe'
@@ -30,6 +32,7 @@ const bundle = async () => (await build({
       import {editMapping} from './src/sim/modulation'
       import {defaults,preset,presets} from './src/sim/settings'
       window.model={SettingTree,simulationPieces,macros,editRack,openBodies,LoadedScenes,settingLocations,legacyColorKey,revealSetting,settingLabel,Simulation,applyPatch,editMapping,defaults,preset,presets}
+      Object.assign(window,{spotlight});model.settingPlace=settingPlace
       // Keys that get past the element, as main.ts would see them.
       window.outside=[]
       addEventListener('keydown',e=>outside.push(e.key))
@@ -60,7 +63,7 @@ const bundle = async () => (await build({
       }
       // One column is 380 pixels here, two 560 and three 900.
       window.explore=(settings,origin=settings,scene='Test scene',width=560)=>{
-        const el=mount('settings-explorer',{origin,scene},['open-mixer','open-color','open-input','open-macros','open-apps','open-section'])
+        const el=mount('settings-explorer',{origin,scene},['open-mixer','open-color','open-input','open-macros','open-apps','open-simulation','open-mix','open-section'])
         el.style.cssText='position:fixed;inset:0 auto 0 0;width:min('+width+'px,100vw)'
         return drive(el,settings)
       }
@@ -337,11 +340,78 @@ async function smallElementsAlone(page) {
   assert.deepEqual(await filters.evaluate((el) => el.heard), [['toggle-tag', 'v']])
 }
 
+// One jump button in three forms, and one ring for what it leads to.
+async function jumpAlone(page) {
+  const heard = () => page.evaluate(() => document.querySelector('main').firstChild.heard.splice(0))
+  const events = ['open-apps', 'open-color', 'open-input', 'open-macros', 'open-mix', 'open-mixer', 'open-simulation', 'open-section']
+  const jump = page.locator('setting-jump')
+  for (const [field, name, event] of [['whirlSpeed', 'Simulation', 'open-simulation'], ['pourX', 'Pour', 'open-apps'], ['dropTaper', 'Droplets', 'open-apps'],
+    ['audioLevel', 'Mixer', 'open-mixer'], ['macro1', 'Scene macros', 'open-macros'], ['revealLevel', 'A/B mix', 'open-mix'], ['chainDepth', 'Input', 'open-input'], ['gradeBypass', 'K0LORS', 'open-color']]) {
+    for (const look of ['button', 'compact']) {
+      await page.evaluate(([field, look, events]) => mount('setting-jump', { field, look }, events), [field, look, events])
+      const button = jump.getByRole('button', { name: new RegExp(`^Open .* in ${name}$`) })
+      if (look === 'button') assert.equal((await button.innerText()).trim(), `Open in ${name}`)
+      await button.press('Enter')
+      assert.deepEqual(await heard(), [[event, field]])
+    }
+  }
+  await page.evaluate((events) => mount('setting-jump', { field: 'whirlSpeed', look: 'trail', path: 'Fluid › Whirlpool' }, events), events)
+  await jump.getByRole('button').click()
+  assert.deepEqual(await heard(), [['open-section', 'whirlSpeed']], 'the path of a folder leads to that folder')
+
+  // A ring around something that has nothing to do with settings.
+  const at = () => page.evaluate(() => {
+    const ring = document.querySelector('setting-spotlight')
+    if (!ring) return null
+    const box = (el) => { const { left, top, right, bottom } = el.getBoundingClientRect(); return [left, top, right, bottom] }
+    const [a, b] = [box(ring), box(document.querySelector('#it'))]
+    return ring.style.visibility === 'hidden' ? 'hidden' : a.map((v, i) => Math.round((v - b[i]) * (i < 2 ? -1 : 1)))
+  })
+  const show = () => page.evaluate(async () => {
+    spotlight(document.querySelector('#it'))
+    await new Promise((done) => setTimeout(done, 60))
+  })
+  await page.evaluate(() => {
+    document.querySelector('main').innerHTML = '<div id="area" style="position:absolute;left:40px;top:40px;width:300px;height:200px;overflow:auto"><input><button id="it" style="display:block;margin:120px 40px 500px;width:90px;height:30px">Bell</button></div>'
+    document.querySelector('main input').focus()
+    window.sizes = () => [document.documentElement.scrollHeight, document.documentElement.scrollWidth].join()
+    window.was = sizes()
+  })
+  await show()
+  assert.deepEqual(await at(), [7, 7, 7, 7])
+  assert.deepEqual(await page.evaluate(() => [sizes() === was, document.activeElement.localName, document.elementFromPoint(120, 196).id]), [true, 'input', 'it'], 'no layout, focus or pointer is taken')
+  await page.evaluate(() => { document.querySelector('#area').scrollTop = 60 })
+  await page.waitForTimeout(60)
+  assert.deepEqual(await at(), [7, 7, 7, 7], 'it follows a scroll')
+  await page.evaluate(() => { document.querySelector('#area').style.left = '200px' })
+  await page.waitForTimeout(60)
+  assert.deepEqual(await at(), [7, 7, 7, 7], 'it follows a drag')
+  await page.evaluate(() => { document.querySelector('#area').scrollTop = 260 })
+  await page.waitForTimeout(60)
+  assert.equal(await at(), 'hidden', 'nothing is ringed once the control has scrolled away')
+  await page.evaluate(() => { document.querySelector('#area').scrollTop = 0 })
+  await show()
+  assert.equal(await page.locator('setting-spotlight').count(), 1, 'only one ring')
+  assert.equal(await page.locator('setting-spotlight').evaluate((el) => getComputedStyle(el).animationName), 'none', 'a still ring with reduced motion')
+  await page.emulateMedia({ forcedColors: 'active' })
+  assert.notEqual(await page.locator('setting-spotlight').evaluate((el) => getComputedStyle(el).borderTopColor), 'rgb(255, 216, 61)')
+  await page.emulateMedia({ forcedColors: 'none' })
+  await page.keyboard.press('a')
+  await page.waitForFunction(() => !document.querySelector('setting-spotlight'), null, { timeout: 1000 })
+  await show()
+  await page.waitForTimeout(3000)
+  assert.equal(await page.locator('setting-spotlight').count(), 1)
+  await page.waitForFunction(() => !document.querySelector('setting-spotlight'), null, { timeout: 3500 })
+  await show()
+  await page.evaluate(() => document.querySelector('#it').remove())
+  await page.waitForFunction(() => !document.querySelector('setting-spotlight'), null, { timeout: 1000 })
+}
+
 // These know settings, but nothing of the explorer.
 async function settingElementsAlone(page) {
-  await page.evaluate(() => mount('setting-marks', { field: 'wind', label: 'Wind', path: 'Apps › Weather', was: '2 m/s', tags: ['storm'] }, ['edit-tags', 'reset-setting', 'open-apps']))
+  await page.evaluate(() => mount('setting-marks', { field: 'wind', label: 'Wind', was: '2 m/s', tags: ['storm'] }, ['edit-tags', 'reset-setting', 'open-apps']))
   const marks = page.locator('setting-marks')
-  await marks.getByRole('button', { name: 'Open Wind in Weather' }).click()
+  await marks.getByRole('button', { name: /^Open Wind in/ }).click()
   await marks.getByRole('button', { name: 'Reset Wind' }).click()
   await marks.getByRole('button', { name: 'Tags for Wind' }).click()
   assert.deepEqual(await marks.evaluate((el) => el.heard), [['open-apps', 'wind'], ['reset-setting', 'wind'], ['edit-tags', 'wind']])
@@ -519,7 +589,8 @@ async function everySettingIsReachable(page) {
   })
   assert.deepEqual(result.lost, [])
   assert.equal(result.edits, 0, 'looking around changed the scene')
-  assert.ok(result.all >= 1171, `${result.all} settings live in the Simulation panel`)
+  // 58 particle settings moved to DRYFT and the moonbow slider moved to Moonbeamz.
+  assert.ok(result.all >= 1112, `${result.all} settings live in the Simulation panel`)
   return result
 }
 
@@ -1112,6 +1183,18 @@ async function browsing(page) {
   await page.keyboard.press('k')
   assert.deepEqual(await page.evaluate(() => outside.splice(0)), ['k'], 'elsewhere letters still reach the app, arrows do not')
 
+  // A row has a button and a key for its window.
+  await x.evaluate((el) => place(el, 'Fluid › Whirlpool', ['Fluid', 'Fluid › Whirlpool']))
+  await x.evaluate((el) => { el.heard = [] })
+  const leaf = item('Fluid › Whirlpool#whirlSpeed')
+  assert.equal(await leaf.locator('setting-jump').isVisible(), false, 'the button waits for its row')
+  await leaf.focus()
+  await page.keyboard.press('Shift+Enter')
+  await leaf.locator('> .row').hover()
+  await leaf.locator('setting-jump').getByRole('button').click()
+  assert.deepEqual(await x.evaluate((el) => el.heard.splice(0)), [['open-simulation', 'whirlSpeed'], ['open-simulation', 'whirlSpeed']])
+  assert.equal(await x.evaluate((el) => el.current), 'Fluid › Whirlpool', 'the row itself was not chosen')
+
   // The breadcrumb leads back up.
   await x.evaluate((el) => place(el, 'Fluid › Whirlpool'))
   const path = x.getByRole('navigation', { name: 'Folder path' })
@@ -1499,6 +1582,7 @@ export async function checkExplorer(browser) {
   await treeAlone(page)
   await navigationAlone(page)
   await smallElementsAlone(page)
+  await jumpAlone(page)
   await settingElementsAlone(page)
   await foldersAlone(page)
   await views(page)

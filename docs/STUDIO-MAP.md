@@ -8,6 +8,8 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
+**[DRYFT](DRYFT.md)** places fog and mist by handles on the running scene and mixes ash, embers, pollen, fireflies and glitter in eight glass tubes. Each tube shows what is set, what is in the air and why a layer is missing.
+
 Press **Y** to open [Explorer](PARAMETERS.md#explorer). Browse the tree or search for a setting, pin it, or tag related settings together. **Changed** lists your edits since the scene loaded.
 
 **Bottom tools** select on tap. Hold to select and edit. Open the same editor from **Apps** to leave the selected tool alone. Drag a flight plot or turn a dial to edit the same scene values you see in Simulation. The Loupe controls affect only the inspection view.
@@ -72,7 +74,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
 | Apps → [GR1PH4ND](reviews/WATER-20.md#gr1ph4nd) | Drag the camera path, [dive through the surface](reviews/WATERLINE-23.md) or reset the framing without touching the lens. |
-| Apps → [Beamz](reviews/LIGHT-21.md#beamz) | Place and aim three lamps, light the spray and shape solar and lunar shafts. |
+| Apps → [Beamz](reviews/LIGHT-21.md#beamz) | Place and aim three lamps, light the spray and set how the water catches the light. |
 | Apps → [ALT4R](reviews/LIGHT-21.md#alt4r) | Build a stone altar and engrave a seal. Turn the sample to check the finish. |
 | Apps → [SCENE.EXE](reviews/LIGHT-21.md#sceneexe) | Distort the picture with a tunnel, mirrored folds, copper bars or liquid glass. |
 | Apps → [JUL1A FRACTER](reviews/LIGHT-21.md#jul1a-fracter) | Pan and zoom the fractal field. Route light and refraction to materials independently. |
@@ -95,11 +97,12 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [ACHIEV~1.EXE](ACHIEVEMENTS.md) | Achievements by category, with search. Nothing here changes the scene. |
 | Apps → Orrery | Place the Sun, Moon, planet and extra suns by hand or in orbit. Set celestial time, eclipse and tide. Surface gravity is independent. |
 | Apps → SunO))) | Shape sunlight, rays and ice optics. Place suns in Orrery and choose the background in SKYYB0X1000. |
+| Apps → [Moonbeamz](MOONBEAMZ.md) | Shape moonlight, its glint on water, shafts in mist, a lunar ring and the moonbow. Place the moon in Orrery. |
 | Simulation → Fluid → Pressure & flight | [Change the air load and cooling](reviews/LUNAR-FLIGHT.md) without moving the sky or changing gravity. |
 | Simulation → Fluid → Whitewater | Shape the flowing sheet, scattering, crest, foam and contact. |
 | Apps → K0LORS | Adjust a material or tint, shape the tone curve, build a palette or edit hue bands. |
 | Eyedropper | Inspect the picked surface. The preview outlines which material the controls will affect. |
-| Macros | Move multiple scene controls together within the ranges of this scene’s assignments. |
+| Macros | Move multiple scene controls together within the ranges of this scene’s assignments. Choose **Look** for the panel’s wallpaper, controls and labels. |
 | Apps → [Sens0R](audio/SENSOR.md) | Follow ten independent scene levels or triggers, or put the combined Water signal on the shared input. |
 | Input | Test a microphone or an audio tab, set detector EQ and dynamics, then assign the incoming signal to controls. |
 | Mixer | Edit generative instruments, their effects, sends and output. Input permission stays in Input. |

@@ -10,6 +10,7 @@ import { cycleHelp } from '../sim/forecast-cycle'
 import { diveAdvice } from '../sim/dive-design'
 import { frameAdvice } from '../sim/framing'
 import { illuminationAdvice } from '../sim/illumination'
+import { moonlight } from '../sim/moonlight'
 import { night, terminal } from '../sim/night-effects'
 import { reliefs } from '../sim/reliefs'
 import { terraces } from '../sim/terraces'
@@ -103,6 +104,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   effectChains: 'Choose the effects in each signal chain and drag their headers to change the processing order.',
   macroLibrary: 'Save named macro positions for this scene. Picking a preset moves the faders while keeping their assignments.',
   macroMap: 'Rename a master slider, choose its targets and shape each range.',
+  macroLook: 'Choose the wallpaper, controls and labels of the Macros panel for this scene.',
   ...lamps,
   ...moteAdvice,
   ...saverAdvice,
@@ -116,6 +118,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...stationAdvice,
   ...waterfrontAdvice,
   ...illuminationAdvice,
+  ...moonlight.advice,
   ...night.advice,
   ...altarDials.advice,
   altarForm: 'Change the stone silhouette on the same foundation in the pool.',

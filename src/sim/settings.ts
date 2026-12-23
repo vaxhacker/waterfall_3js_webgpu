@@ -9,6 +9,7 @@ import { carryForecast, cycleDefaults, schedule } from './forecast-cycle'
 import { diveDefaults, diveDials } from './dive-design'
 import { frameControls, frameDefaults } from './framing'
 import { illuminationControls, illuminationDefaults } from './illumination'
+import { moonlight } from './moonlight'
 import { lensDefaults, lensControls, type lensProfiles, type opticalFilters } from './lens'
 import { mixtureDefaults, mixtureControls } from './liquid-mix'
 import { nozzle } from './nozzle'
@@ -40,6 +41,7 @@ import { webWorld } from './vr-world'
 import { idle } from './idle'
 import { emptyLibrary, type MacroLibrary } from './macro-library'
 import { sceneMasters, type SceneMacro } from './macro-dials'
+import type { MacroLook } from './macro-look'
 import { growth } from './growth'
 import { wetPatterns } from './wet-patterns'
 import { stability } from './stability'
@@ -145,6 +147,7 @@ export const motionDefaults = {
   ...oilDefaults,
   ...skyDefaults,
   ...illuminationDefaults,
+  ...moonlight.defaults,
   ...cycleDefaults,
   ...diveDefaults,
   ...frameDefaults,
@@ -185,6 +188,7 @@ export const motionDefaults = {
   effectChains: emptyChains,
   macroMap: [],
   macroLibrary: emptyLibrary,
+  macroLook: undefined,
   ...whitewater.defaults,
   ...nappe.defaults,
   ...rockSpray.defaults,
@@ -593,6 +597,7 @@ export const controls = {
   ...oilControls,
   ...skyControls,
   ...illuminationControls,
+  ...moonlight.controls,
   ...schedule.controls,
   ...diveDials.controls,
   ...frameControls,
@@ -1041,6 +1046,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     effectChains: EffectChains
     macroMap: readonly SceneMacro[]
     macroLibrary: MacroLibrary
+    macroLook: MacroLook | undefined
     lfoClock: LfoClock
     mushroom: (typeof mushrooms)[number]
     routeAmounts: Partial<Record<Parameter, Partial<Record<number, number>>>>

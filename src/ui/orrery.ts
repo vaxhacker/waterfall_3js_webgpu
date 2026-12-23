@@ -10,6 +10,7 @@ import { cruise, findEvent, moonWaxing, phaseName, searchDays, setClock, type Sk
 import { heights, type SkyEdit } from '../sim/sky-edit'
 import { skyAt, skyMoves, type Sky } from '../sim/sky-state'
 import { settingScale, valueScale } from '../sim/value-scale'
+import { settingLabel } from './catalog'
 import './choice-list'
 import type { Choice } from './choice-list'
 import { glyph } from './console-glyphs'
@@ -375,7 +376,11 @@ export class OrreryStudio extends SettingsPanel {
       if (!key) continue
       this.turnToKey(key)
       await this.updateComplete
-      if (await revealSetting(this, key)) return true
+      const found = await revealSetting(this, key)
+      if (!found) continue
+      if (key === field) return found
+      if (key === 'orreryEnabled') return `Switch ${this.orbit ? 'off' : 'on'} In orbit to set ${settingLabel(field)}.`
+      return `In orbit, ${settingLabel(key)} sets this.`
     }
     return false
   }
@@ -542,6 +547,7 @@ export class OrreryStudio extends SettingsPanel {
   private routes(): readonly Choice[] {
     const own = light(this.body, this.settings), star = this.body === 'sun' || this.body === 'B' || this.body === 'C'
     return [...own ? [{ id: 'own', label: own.title, note: own.note, glyph: star ? 'light' as const : 'world' as const }] : [],
+      ...this.body === 'moon' ? [{ id: 'moonbeamz', label: 'Moonbeamz', note: 'Moonlight & beams', glyph: 'light' as const, help: 'Open Moonbeamz' }] : [],
       ...star ? [{ id: 'suno', label: 'SunO)))', note: 'Disc, halo & flare', glyph: 'orbit' as const, help: 'Open SunO)))' }] : [],
       { id: 'beamz', label: 'Beamz', note: 'Artificial lights', glyph: 'light', help: 'Open Beamz' }, { id: 'skybox', label: 'SKYYB0X1000', note: 'Background sky', glyph: 'horizon', help: 'Open SKYYB0X1000' }]
   }

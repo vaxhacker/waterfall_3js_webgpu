@@ -1,0 +1,6 @@
+:host { display: block; }
+button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px; min-height: 44px; border: 0; background: none; color: var(--vane-ink, #f6e4c6); font-family: inherit; font-size: var(--vane-size, 13px); text-shadow: 0 1px 4px #04010c; white-space: nowrap; cursor: ew-resize; touch-action: none; }
+button:hover { color: #fff; }
+strong { font-weight: 560; }
+svg { width: 104px; height: 21px; overflow: visible; filter: drop-shadow(0 1px 2px #08050ae0); }
+[hidden] { display: none; }

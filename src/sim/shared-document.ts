@@ -2,10 +2,10 @@ import { CameraRig } from './camera'
 import { differsFromPreset, restoreScene, skipUnused } from './config'
 import { Crossfader } from './crossfader'
 import { Simulation } from './dynamics'
+import { sceneFlashes } from './flashes'
 import { savedSceneNames } from './scene-finder'
-import { presets } from './settings'
 import type { Credit } from './share'
-import { cueView, readTourEntry, sceneIndex, tourEntry, type Tour } from './tours'
+import { readTourEntry, tourEntry, type Tour } from './tours'
 
 /** What people send each other as text: a scene file, a tour file, or a pack
  * of both. A scene or tour keeps its ordinary format with an optional title
@@ -58,8 +58,8 @@ function readScene(data: Fields): SharedScene {
   const json = JSON.stringify(data)
   const { index, settings } = restoreScene(json, new CameraRig(), new Simulation())
   // Lab restores the mix separately, so check it here before anyone agrees.
-  if (data.crossfader !== undefined) Crossfader.restore(data.crossfader)
-  return { json, index, changed: differsFromPreset(index, settings), flashes: settings.lightning > 0 }
+  const mix = data.crossfader === undefined ? undefined : Crossfader.restore(data.crossfader)
+  return { json, index, changed: differsFromPreset(index, settings), flashes: sceneFlashes(settings, mix) }
 }
 
 function readTour(data: unknown): Tour {
@@ -70,10 +70,6 @@ function readTour(data: unknown): Tour {
   const tour = readTourEntry(data)
   return { ...tour, name: plainText(tour.name, maxName) || 'Untitled tour' }
 }
-
-/** The same warning as the tour library. */
-export const tourFlashes = (tour: Tour) =>
-  tour.cues.some(cue => (cueView(cue) ?? presets[sceneIndex(cue.scene)]?.options)?.lightning)
 
 function checked<T>(what: string, read: () => T): T {
   try {
