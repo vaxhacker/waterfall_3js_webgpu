@@ -54,6 +54,13 @@
 :host([covered]) section.glass {
   backdrop-filter: none;
 }
+/* An opaque face hides what is behind it, so only the title bar is glass. A
+   blur behind the whole window is worked out again on every frame in which
+   anything on that face moves. */
+:host([opaque]) :is(.edge, section.glass) { backdrop-filter: none; }
+:host([opaque]:not([covered])) section.glass > header {
+  backdrop-filter: var(--window-filter, blur(var(--blur)) saturate(125%));
+}
 section {
   display: flex;
   flex-direction: column;
@@ -201,6 +208,25 @@ small {
     --works-top: clamp(26dvh, 100dvh - 535px, 34dvh);
     left: 8px;
   }
+}
+/* The rack runs right up to the frame. On a phone the falls stay above it. */
+:host(#wf2080) {
+  --window-width: 640px;
+  --rack-top: clamp(8px, 100dvh - 818px, 72px);
+  --window-height: calc(100dvh - var(--rack-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--rack-top);
+}
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#wf2080) {
+    --window-width: 100vw;
+    --rack-top: 22dvh;
+    left: 8px;
+  }
+}
+:host(#wf2080.instrument) #content {
+  padding: 0;
+  border-top: 0;
 }
 /* These have a page that scrolls inside a fixed frame. */
 :host(#achievements) {

@@ -43,6 +43,7 @@ import { apollo } from '../sim/apollo-design'
 import { scripture } from '../sim/scripture-design'
 import { brin } from '../sim/brin-design'
 import { city } from '../sim/city-design'
+import { wf2080 } from '../sim/wf2080-design'
 import { rainmaker } from '../sim/rainmaker-design'
 import { tekher } from '../sim/tekher-design'
 import { spirit } from '../sim/spirit-design'
@@ -60,6 +61,8 @@ export interface InstrumentSpec {
   voice?: VoiceId
   monitor?: MonitoredVoice
   keys: readonly string[]
+  /** The face covers its whole window, so only the title bar needs glass. */
+  opaque?: boolean
 }
 
 /** Shared by Apps, parameter search and the source strip. Metadata does not
@@ -106,6 +109,7 @@ export const instruments = {
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
   brin: { title: 'Brïn Éo', group: 'Sound', bus: 'Brin', voice: 'Brin', keys: Object.keys(brin.controls) },
   city: { title: '2815', group: 'Sound', bus: 'City', voice: 'City', keys: Object.keys(city.controls) },
+  wf2080: { title: 'WF-2080', group: 'Sound', bus: 'Wf2080', voice: 'Wf2080', keys: Object.keys(wf2080.controls), opaque: true },
   choir: { title: 'Choir', group: 'Sound', bus: 'Choir', keys: ['audioChoir','audioVowel'] },
   bells: { title: 'Belfry', group: 'Sound', bus: 'Bells', keys: ['audioBells','audioHammer','audioBellWidth'] },
   falls: { title: 'Falls', group: 'Sound', bus: 'Falls', keys: ['audioRoar','audioSpray','audioDrops','audioSwell','audioCycle'] },
@@ -156,6 +160,7 @@ export const instruments = {
 export type InstrumentId = keyof typeof instruments
 export const instrumentIds = Object.keys(instruments) as InstrumentId[]
 export const isInstrument = (id: string): id is InstrumentId => Object.hasOwn(instruments, id)
+export const isOpaque = (id: InstrumentId) => !!(instruments[id] as InstrumentSpec).opaque
 const owners = new Map<Field, InstrumentId>()
 const sources = new Map<Bus, InstrumentId>()
 for (const id of instrumentIds) {

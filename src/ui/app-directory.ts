@@ -162,6 +162,10 @@ const entries = {
   synth: ['synthesizer bass acid step sequence', 'M2 5h20v14H2zM8 5v14m8-14v14M6 5v8h4V5m4 0v8h4V5'],
   bells: ['chime hammer campanology', 'M4 17h16q-3-4-3-9a5 5 0 0 0-10 0q0 5-3 9Zm6 3q2 3 4 0M12 2v1'],
   drone: ['pads ambient chord sustained', 'M2 9q5-7 10 0t10 0M2 13q5-7 10 0t10 0M2 17q5-7 10 0t10 0'],
+  wf2080: [
+    'waterfall 2080 synthesizer module synth rack 1990s nineties digital drone strings pad ambient chords shoegaze',
+    'M2 6h20v12H2zM5 9h8v6H5zM16 10h3M16 14h3',
+  ],
   city: [
     'midnight neon city ambient synthwave wet streets asphalt cars traffic tires spray sirens chords skyline',
     'M2 17V9h5v8m0-9V5h5v12m0-6h5v6m0-11h4v11M3 20h7m3 0h8M9 5V2m10 4V4',
@@ -230,7 +234,7 @@ const columns = [
   [
     ['Rhythm', ['lfo', 'sensor', 'drums', 'infinity', 'agate', 'tekher']],
     ['Instruments', ['synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku']],
-    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier']],
+    ['Voices & drones', ['chant', 'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080']],
   ],
   [
     ['Soundscape', ['falls', 'fire', 'birds', 'crickets', 'field', 'apollo', 'scripture']],

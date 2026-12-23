@@ -333,6 +333,7 @@ try {
   await (await import('./scripture-device.mjs')).checkScripture(page)
   await (await import('./apollo-device.mjs')).checkApollo(page)
   await (await import('./city-device.mjs')).checkCity(page)
+  await (await import('./wf2080-device.mjs')).checkWf2080(page)
   await (await import('./tekher-device.mjs')).checkTekher(page)
   await (await import('./spirit-device.mjs')).checkSpirit(page)
   await (await import('./didgeridoo-device.mjs')).checkDidgeridoo(page)
@@ -840,6 +841,23 @@ try {
             }
           }
         }
+      }
+      if (app === 'wf2080') {
+        // One strip maps whichever control was touched last.
+        const rack = view.shadowRoot.querySelector('wf2080-studio'), root = rack.shadowRoot
+        const touch = async key => {
+          await rack.updateComplete
+          const routes = root.querySelector('.strip parameter-routes')
+          await routes.updateComplete
+          if (routes.param === key && routes.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(key)
+        }
+        for (const slider of root.querySelectorAll('[data-key] flow-slider')) {
+          const { param } = slider
+          slider.shadowRoot.querySelector('input').focus({ preventScroll: true })
+          await touch(param)
+        }
+        root.querySelector('.sound').click()
+        await touch('audioWf2080Sound')
       }
       if (app === 'orrery') {
         const device = view.shadowRoot.querySelector('orrery-studio')

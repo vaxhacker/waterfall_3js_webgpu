@@ -1,25 +1,21 @@
 import type { PulseClock } from './pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
-import { toneKey, toneNumbers, wf2080, type Wf2080, type Wf2080Settings } from './wf2080-design'
-import { wfFrame, wfProcessor, wfSource, type WfMessage } from './wf2080-processor'
+import { barsOf, soundOf, wf2080, wfSounds, type Wf2080Key, type Wf2080Settings, type WfSound } from './wf2080-design'
+import { waveOf, wfFrame, wfProcessor, wfSource, type WfMessage } from './wf2080-processor'
 import { wfNotes } from './wf2080-score'
 import { computeWave, loopRate, type LoopZone } from './wf2080-waves'
 
 export interface WfReading extends VoiceReading {
   state: 'loading' | 'active' | 'unavailable'
-  /** Held pitches in Hz for each tone, before its own tuning. */
+  /** The sound being heard. A new choice waits for its loops. */
+  sound: number
+  bar: number
+  /** Held pitches in Hz for each layer, before its own octave. */
   notes: readonly (readonly number[])[]
 }
 
-// These widen to VoiceBuilder once the dials join the shared sound design.
-export interface WfVoice extends Omit<InstrumentVoice, 'update' | 'pulse' | 'read'> {
-  update(s: Wf2080Settings, sceneTime: number): void
-  pulse(s: Wf2080Settings, step: number, when: number): void
-  read(): WfReading
-}
-
 const modules = new WeakMap<BaseAudioContext, Promise<void>>()
-const keys = [...Object.keys(wf2080.defaults) as (keyof Wf2080)[], 'audioRoot'] as const
+const keys = [...Object.keys(wf2080.defaults) as Wf2080Key[], 'audioRoot'] as const
 const script = (source: string) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
 
 async function install(ctx: BaseAudioContext) {
@@ -52,15 +48,16 @@ function waveWorker(receive: (wave: number, zones: LoopZone[]) => void, fail: ()
  * loop is computed and no code reaches the audio thread. */
 export function createWf2080(
   { ctx, gain, set }: VoiceNodes, destination: AudioNode, clock?: PulseClock,
-): WfVoice {
+): InstrumentVoice {
   const bus = gain(0)
   bus.connect(destination)
   const current = {} as Wf2080Settings
-  const asked = new Set<number>()
-  const reading: WfReading = { state: 'loading', time: 0, notes: [] }
+  const asked = new Set<number>(), arrived = new Set<number>()
+  const reading: WfReading = { state: 'loading', time: 0, sound: 0, bar: 0, notes: [] }
   let node: AudioWorkletNode | undefined
   let bar = Math.max(0, Math.floor((clock?.points.at(-1)?.step ?? 0) / 16))
-  let resting = false, closed = false, received = 0
+  let resting = false, closed = false
+  let playing: WfSound | undefined
   let ready: Promise<void> | undefined
 
   const send = (message: WfMessage, transfer: Transferable[] = []) => node?.port.postMessage(message, transfer)
@@ -72,8 +69,10 @@ export function createWf2080(
   let settle = () => {}
   const loops = waveWorker((wave, zones) => {
     send({ wave, zones }, zones.map(z => z.data.buffer))
-    if (++received < asked.size) return
+    arrived.add(wave)
+    if (arrived.size < asked.size) return
     reading.state = 'active'
+    if (playing !== soundOf(current)) refresh()
     settle()
   }, () => {
     fail()
@@ -82,14 +81,18 @@ export function createWf2080(
 
   function refresh() {
     if (!node) return
-    for (const n of toneNumbers) {
-      const wave = Math.round(current[toneKey('Wave', n)])
+    const wanted = soundOf(current), waves = wanted.layers.map(waveOf)
+    for (const wave of waves) {
       if (asked.has(wave)) continue
       asked.add(wave)
       loops.ask(wave)
     }
-    reading.notes = wfNotes(current, bar)
-    send({ frame: wfFrame(current), notes: wfNotes(current, bar) })
+    // Keep the old sound until all four loops of the new one are here.
+    if (!playing || waves.every(wave => arrived.has(wave))) playing = wanted
+    reading.sound = wfSounds.indexOf(playing)
+    reading.bar = bar
+    reading.notes = wfNotes(playing, current, bar)
+    send({ sound: reading.sound, frame: wfFrame(playing, current), notes: wfNotes(playing, current, bar) })
   }
   async function start() {
     try {
@@ -98,7 +101,7 @@ export function createWf2080(
       if (closed || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, wfProcessor, {
         numberOfInputs: 0, outputChannelCount: [2],
-        processorOptions: { frame: wfFrame(current), sourceRate: loopRate },
+        processorOptions: { sourceRate: loopRate },
       })
       node.onprocessorerror = fail
       node.connect(bus)
@@ -112,7 +115,7 @@ export function createWf2080(
   }
   return {
     get ready() { return ready },
-    update(s) {
+    update(s: Wf2080Settings) {
       if (closed) return
       let changed = resting
       resting = false
@@ -125,12 +128,13 @@ export function createWf2080(
       ready ??= start()
       if (changed) refresh()
     },
-    pulse(s, step, when) {
+    pulse(s: Wf2080Settings, step, when) {
       if (step % 16 || closed) return
-      bar = step / 16
-      if (bar % Math.max(1, Math.round(s.audioWf2080Bars))) return
-      reading.notes = wfNotes(s, bar)
-      send({ when, notes: wfNotes(s, bar) })
+      reading.bar = bar = step / 16
+      const bars = playing && barsOf(playing, s)
+      if (!playing || !bars || bar % bars) return
+      reading.notes = wfNotes(playing, s, bar)
+      send({ when, notes: wfNotes(playing, s, bar) })
     },
     read() {
       reading.time = ctx.currentTime

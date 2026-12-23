@@ -54,8 +54,11 @@ export class FlowSlider extends ParameterRoutes {
     const display = value.toFixed(digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit
     const set = (event: Event) => {
       const x = (event.target as HTMLInputElement).valueAsNumber
-      const raw = log ? min * (max / min) ** (x / 1000) : x
-      emit(this, 'tune', { [this.param]: Number(raw.toFixed(digits)) })
+      const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
+      // One notch of a logarithmic slider can be finer than its step. An
+      // arrow key must still move it.
+      const way = log && next === value ? Math.sign(x - Math.round(pct * 1000)) : 0
+      emit(this, 'tune', { [this.param]: Number(Math.max(min, Math.min(max, next + way * step)).toFixed(digits)) })
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
@@ -88,9 +91,9 @@ export class FlowSlider extends ParameterRoutes {
         @lostpointercapture=${this.rotary ? () => this.drag?.end() : nothing}
         @dblclick=${this.rotary ? () => emit(this, 'tune', { [this.param]: defaults[this.param] }) : nothing}
       />`
-    return html`<div class="row">
+    return html`<div class="row" part="row">
         <label part="label" data-tip=${description} for="v"><span>${label}</span></label>
-        <precise-value ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
+        <precise-value part="value" ?inert=${!!this.idleHint} .param=${this.param} .value=${value} .text=${display} .label=${label}></precise-value>
         ${
           !mappable || this.rotary
             ? nothing

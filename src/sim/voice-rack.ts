@@ -11,6 +11,7 @@ import { createCity } from './city'
 import { createRainmaker } from './rainmaker'
 import { createTekher } from './tekher'
 import { createSpirit } from './spirit'
+import { createWf2080 } from './wf2080'
 import { createDidgeridoo } from './didgeridoo'
 import { createSteelPan } from './steel-pan'
 import type { InstrumentVoice, VoiceBuilder, VoiceId, VoiceNodes } from './voice'
@@ -27,6 +28,7 @@ export function voiceBuilders() {
     City: createCity,
     Apollo: apolloRadio(),
     Scripture: scriptureVoice(),
+    Wf2080: createWf2080,
   } satisfies Record<VoiceId, VoiceBuilder>
 }
 type Inputs = Readonly<Record<VoiceId, AudioNode>>

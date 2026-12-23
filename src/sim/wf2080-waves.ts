@@ -1,8 +1,4 @@
-/** The names and order are stored in scenes. Append new waves at the end. */
-export const waveNames = [
-  'Silk saws', 'Phase pulse', 'Hollow', 'Vox ah', 'Vox oo', 'Glass',
-  'Breath', 'Foundry', 'Drawbars', 'Deep sine', 'Comb', 'Frost',
-] as const
+export const waveNames = ['Silk saws', 'Phase pulse', 'Hollow', 'Vox ah', 'Vox oo', 'Glass', 'Foundry', 'Frost'] as const
 
 export interface LoopZone {
   /** Pitch of the recording in Hz, at its own sample rate. */
@@ -20,7 +16,8 @@ export const loopRate = 32000
  *
  * Self-contained: this function is serialized into a worker. */
 export function computeWave(wave: number, rate: number): LoopZone[] {
-  let seed = 7919 * (wave + 3)
+  // These starts are part of the sound: they fix how each stack beats.
+  let seed = 7919 * [3, 4, 5, 6, 7, 8, 10, 14][wave]!
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
     return seed / 4294967296
@@ -121,15 +118,6 @@ export function computeWave(wave: number, rate: number): LoopZone[] {
       const partials = [[1, 1], [2, 0.34], [2.756, 0.27], [4, 0.22], [5.404, 0.17], [6.79, 0.05], [8.02, 0.1], [11.34, 0.06], [16.1, 0.035]] as const
       for (const [ratio, gain] of partials) for (const c of [-5, 6]) tone(ratio * cents(c), gain, k => (k === 1 ? 1 : 0))
     } else if (wave === 6) {
-      // Above forty harmonics the bands overlap into even noise.
-      const merge = Math.min(top, 40.5 * root)
-      for (let k = 1; k <= 40; k++) {
-        const f = k * root
-        band(f * 0.96, f * 1.04, x => bell(x, f, f * 0.013) / Math.sqrt(f * 0.013) / k ** 0.8)
-      }
-      band(merge, top, f => 1.12 / Math.sqrt(root) / (f / root) ** 0.8)
-      band(900, 13000, f => 0.0032 * bell(f, 5200, 3600))
-    } else if (wave === 7) {
       // Sidebands of an inharmonic pair, spread a little so that every
       // partial has a slow beating neighbor.
       for (let k = -5; k <= 9; k++) {
@@ -139,14 +127,6 @@ export function computeWave(wave: number, rate: number): LoopZone[] {
         for (const c of [-4, 5]) tone(ratio * cents(c + 3 * random()), gain, h => (h < 3 ? 1 / h ** 2 : 0))
       }
       tone(1, 0.9, k => (k < 6 ? 1 / k : 0))
-    } else if (wave === 8) {
-      for (const [ratio, gain] of [[0.5, 0.42], [1, 1], [1.5, 0.3], [2, 0.7], [3, 0.36], [4, 0.33], [6, 0.12], [8, 0.17]] as const)
-        for (const c of [-3, 4]) tone(ratio * cents(c), gain, k => (k === 1 ? 1 : k === 2 ? 0.05 : 0))
-    } else if (wave === 9) {
-      tone(1, 1, k => (k === 1 ? 1 : k === 2 ? 0.16 : k === 3 ? 0.07 : 0), 0)
-    } else if (wave === 10) {
-      for (const c of [-10, -1, 9])
-        tone(cents(c), 1, k => (0.2 + Math.abs(Math.sin(k * 0.62))) / k ** 0.92 * (k % 7 ? 1 : 0.1))
     } else {
       for (const c of [-13, -3, 7, 14]) tone(cents(c), 0.5, k => 1 / k ** 1.3)
       for (const [ratio, gain] of [[4, 0.2], [6, 0.15], [8, 0.15], [12, 0.1], [16, 0.08]] as const)

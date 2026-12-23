@@ -57,6 +57,7 @@ const elements = {
   drone: literal`drone-studio`,
   brin: literal`brin-studio`,
   city: literal`city-studio`,
+  wf2080: literal`wf2080-studio`,
   choir: literal`choir-studio`,
   bells: literal`bells-studio`,
   falls: literal`falls-studio`,
