@@ -16,13 +16,16 @@ const wire = (s: Settings, part: Wiring, key: string): unknown =>
 const kept = (key: keyof Settings) => key !== 'lfoClock'
 
 /** Whether automation of one setting differs, even if its value does not. */
-export function rewired(from: Settings, to: Settings, key: string) {
-  return wiring.some((part) => from[part] !== to[part] && !same(wire(from, part, key), wire(to, part, key)))
+export function rewired(from: Settings, to: Settings, key: string, parts: readonly Wiring[] = wiring) {
+  return parts.some((part) => from[part] !== to[part] && !same(wire(from, part, key), wire(to, part, key)))
 }
 
 /** Settings whose value or automation differs from the loaded scene. */
 export function sceneChanges(from: Settings, to: Settings): EditableKey[] {
-  return from === to ? [] : keys.filter((key) => from[key] !== to[key] || rewired(from, to, key))
+  if (from === to) return []
+  // Most edits leave the automation alone. Find that out once, not per setting.
+  const parts = wiring.filter((part) => from[part] !== to[part])
+  return keys.filter((key) => from[key] !== to[key] || rewired(from, to, key, parts))
 }
 
 // A slider move can recenter a target (home and at). Compare the actual
