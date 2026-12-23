@@ -118,12 +118,15 @@ fn sidePressure(q:vec2f,radius:f32,axis:vec4f,jets:vec4f,t:f32,land:array<vec4f,
 // and the shorter second fall, even when the main curtain has run dry.
 // How much of the water at this place along the crest a placed rock takes.
 fn strikeShare(along:f32,strikes:array<vec4f,8>)->f32 {
+  // The first w tells whether there are any.
+  if(strikes[0].w<=0.){return 0.;}
   let x=clamp(4.*along+3.5,0.,7.);
   let i=min(u32(x),6u);
   return mix(strikes[i].z,strikes[i+1u].z,x-f32(i));
 }
 // The same water again where it lands beyond that rock, with its gradient.
 fn strikePressure(p:vec2f,axis:vec4f,t:f32,strikes:array<vec4f,8>)->vec3f {
+  if(strikes[0].w<=0.){return vec3f(0.);}
   let size=vec2f(.27,.2+.12*axis.z);
   var sum=vec3f(0.);
   for(var i=0u;i<8u;i++){

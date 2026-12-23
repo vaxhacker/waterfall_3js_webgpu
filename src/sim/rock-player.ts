@@ -7,7 +7,7 @@ type Strike = (bus: 'Bells' | 'Drums', begin: number, end: number, length: numbe
 /** Plays strikes on placed rocks through the channels of the instruments
  * they borrow, whether or not those play a part of their own. */
 export function rockPlayer(strike: Strike, makePan: () => InstrumentVoice) {
-  const last = new Map<number, number>()
+  const last = new Map<string, number>()
   let steel: InstrumentVoice | undefined
   const play = ({ sound, note, level, pan, ring }: RockStrike, root: number) => {
     const pitch = root * 2 ** (note / 12)
@@ -27,8 +27,9 @@ export function rockPlayer(strike: Strike, makePan: () => InstrumentVoice) {
       // not. Live settings read through a prototype, which a spread would lose.
       steel?.update(Object.assign(Object.create(s) as AudioDesign, { audioSteel: 60, audioSteelHits: 0 }), seconds)
       for (const one of strikes) {
-        if (Math.abs(one.at - (last.get(one.rock) ?? -Infinity)) < .001) continue
-        last.set(one.rock, one.at)
+        const key = `${one.rock} ${one.sound}`
+        if (Math.abs(one.at - (last.get(key) ?? -Infinity)) < .001) continue
+        last.set(key, one.at)
         play(one, s.audioRoot)
       }
     },

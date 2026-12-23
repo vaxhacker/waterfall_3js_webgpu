@@ -259,6 +259,8 @@ export class RockContact {
       strikes[4 * i]! /= shares[i]!
       strikes[4 * i + 1]! /= shares[i]!
     }
+    // Tells the pool whether there is anything to look for.
+    strikes[3] = +(free.length > 0)
   }
 
   /** A lane that ends on a shelf slides as far as the lanes beside it, and
