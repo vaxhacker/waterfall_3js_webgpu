@@ -45,7 +45,7 @@ const half = 'C.04 .12 .14 .2 .26 .18C.42 .16 .56 .04 .59 -.1Q.4 -.05 .2 -.1Q.42
   'Q.17 -.74 .08 -.62Q.14 -.81 .17 -.95C.1 -1.02 .05 -1.07 0 -1.12Z'
 const veins = 'M0 .3V-1.08M0 -.02Q.2 .02 .42 .06M0 -.06Q.28 -.1 .56 -.24M0 -.2Q.26 -.3 .5 -.54M0 -.4Q.2 -.56 .34 -.78M0 -.62Q.12 -.78 .15 -.92'
 function monstera(c: CanvasRenderingContext2D, fill: string, vein: string) {
-  const leaf = new Path2D('M0 0' + half), ribs = new Path2D(veins)
+  const leaf = new Path2D(`M0 0${half}`), ribs = new Path2D(veins)
   for (const side of [1, -1]) {
     c.save()
     c.scale(side, 1)
