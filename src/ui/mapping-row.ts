@@ -11,7 +11,7 @@ import styles from './styles/mapping-row.css'
  * properties and events, drawn for a console. Amount and range open in the
  * row's own place. Fires `amount-open` so the owner can clear that space.
  * Buttons of a surrounding view go in the slot. An owner with other keys can
- * restyle the parts heading, sockets, socket, tool and amount. */
+ * restyle the parts heading, sockets, run, socket, tool and amount. */
 export class MappingRow extends ParameterRoutes {
   static override properties = { heading: {}, pinned: { attribute: false }, wide: { type: Boolean, reflect: true }, open: { type: Boolean, reflect: true } }
   static override styles = [...ParameterRoutes.styles, part, styles]
@@ -46,8 +46,8 @@ export class MappingRow extends ParameterRoutes {
     const pin = `${this.pinned ? 'Unpin' : 'Pin'} ${label}`
     return html`<p part="heading">${this.heading ?? label}</p>
       <div class="sockets channels" part="sockets" role="group" aria-label=${'Modulation · ' + label}>
-        ${assignable(this.param) ? html`<div>${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}</div>` : nothing}
-        <div>${assignable(this.param) ? html`${this.routeButton(label, 16, undefined, true)}
+        ${assignable(this.param) ? html`<div part="run">${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}</div>` : nothing}
+        <div part="run">${assignable(this.param) ? html`${this.routeButton(label, 16, undefined, true)}
           <button type="button" class="depth" part="socket tool" aria-label=${'Amount and range · ' + label} aria-expanded=${!!this.editing}
             data-tip="Set how far the connected source moves this value." @click=${this.amount}>LFO</button>` : nothing}
           ${this.pinned === undefined ? nothing : html`<button type="button" class="keep" part="socket tool" aria-label=${pin} aria-pressed=${this.pinned}

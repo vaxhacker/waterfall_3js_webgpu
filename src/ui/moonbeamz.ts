@@ -15,6 +15,7 @@ import type { Field } from './fields'
 import './key-rack'
 import type { RackKey } from './key-rack'
 import { LivePanel } from './live-panel'
+import './maker-plate'
 import './mapping-row'
 import './moon-glass'
 import { trimText, type MoonGlass } from './moon-glass'
@@ -194,13 +195,9 @@ export class MoonbeamzStudio extends LivePanel {
       <p class="notice" role="status">${notice}</p>`
   }
 
-  /** The seal already carries the name for a screen reader. */
-  private maker(trade?: unknown) {
-    return html`<p class="maker"><company-seal></company-seal><span aria-hidden="true">${brand.company}${trade}</span></p>`
-  }
   private brand() {
     return html`<div class="brand"><h2 aria-label="Moonbeamz">${moonEmblem}${moonLogo}</h2>
-      ${this.maker(html`<span class="trade"> / Lunar optics</span>`)}</div><i class="divider"></i>`
+      <p class="maker"><company-seal></company-seal><span aria-hidden="true">${brand.company}<span class="trade"> / Lunar optics</span></span></p></div><i class="divider"></i>`
   }
   private optics() {
     const keys = opticKeys[this.optic], [level] = keys
@@ -310,7 +307,7 @@ export class MoonbeamzStudio extends LivePanel {
         <i class="bolt"></i><i class="bolt"></i>
         ${open ? html`<div class="choices">${page === 'detail' ? this.optics() : page === 'map' ? this.mapping() : page === 'linked' ? this.linked()
           : page === 'orrery' ? this.orbit() : this.shelf()}</div>
-          ${this.maker()}` : this.brand()}
+          <maker-plate></maker-plate>` : this.brand()}
         ${!open || this.tuning && !this.depth ? this.meter() : nothing}
         ${this.tuning && assignable(this.param) ? html`<button type="button" class="key map" aria-expanded=${page === 'map'} ?data-mapped=${mapped}
           aria-label=${`Map ${controls[this.param][0]}`} @click=${() => this.go(page === 'map' ? 'detail' : 'map')}>

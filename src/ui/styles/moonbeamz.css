@@ -87,8 +87,20 @@ h2 { margin: 0; font-size: 0; }
 @container (width < 900px) { .trade { display: none; } }
 @container (385px <= width < 700px) { .trade { display: inline; } }
 /* While the strip shows settings, the mark sits on its lower edge. */
-.deck > .maker { left: calc(66 * var(--u)); top: auto; bottom: calc(4 * var(--u)); font-size: max(9.5px, 10.5 * var(--u)); }
-.deck > .maker company-seal { width: calc(23 * var(--u)); }
+maker-plate {
+  left: calc(53 * var(--u)); bottom: calc(1 * var(--u)); width: calc(240 * var(--u));
+  text-align: left;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  --maker-size: max(9.5px, calc(10.5 * var(--u)));
+  --maker-font: var(--sans);
+  --maker-metal: none;
+  --maker-edge: transparent;
+  --maker-ink: var(--enamel-ink);
+  --maker-shine: var(--enamel-lift);
+  --maker-screws: transparent;
+  --maker-lift: none;
+}
 .divider { left: calc(392 * var(--u)); top: calc(26 * var(--u)); height: calc(54 * var(--u)); border-left: 1px solid #999c96; box-shadow: 1px 0 #f7f6ef; }
 
 .inset { background: #111b1c; border: 2px solid #22272b; border-radius: calc(7 * var(--u)); box-shadow: 0 1px 1px 1px #f4f2eb, 0 -1px 1px 1px #797b77, inset 0 1px 3px 2px #05060a; color: var(--amber); text-shadow: 0 0 8px #fd953659; }
@@ -133,16 +145,17 @@ key-rack { flex: 1; font: 600 max(10px, 13 * var(--u))/1.15 var(--sans); --rack-
 mapping-row { flex: 1; --signal: var(--amber); --ink: var(--amber-soft); --accent: var(--amber); --soft: #c0d5cb; }
 mapping-row::part(heading) { display: none; }
 mapping-row::part(sockets) { height: 100%; margin: 0; padding: 3px; border-radius: 7px; background: var(--well); box-shadow: var(--well-edge); }
+mapping-row::part(run) { height: 100%; align-items: stretch; }
 mapping-row::part(socket) { flex: 1; width: auto; height: 100%; margin: 0 1px; border: 0; border-radius: 3px; color: #212a29; background: var(--key); box-shadow: var(--key-edge); font: 600 calc(16 * var(--u))/1 var(--mono); }
 mapping-row::part(tool) { font: 600 max(10px, 12 * var(--u))/1 var(--sans); }
 mapping-row::part(connected) { color: var(--amber); background: linear-gradient(155deg, #202a2a, #101a1b); box-shadow: inset 0 2px 5px #060c0c; }
 /* Amount and range take the place of the meter and the wheel. */
 mapping-row::part(amount) {
   inset: calc(-10 * var(--u)) auto auto calc(372 * var(--u));
-  width: calc(494 * var(--u)); height: calc(92 * var(--u)); max-height: none;
-  display: grid; grid: auto auto / auto-flow 1fr; align-content: center; gap: 2px calc(16 * var(--u));
+  width: calc(416 * var(--u)); height: calc(92 * var(--u)); max-height: none;
+  display: grid; grid: auto auto / auto-flow auto; grid-template-columns: 1fr 1.45fr; align-content: center; gap: 2px calc(16 * var(--u));
   padding: 4px calc(12 * var(--u));
-  border: 2px solid #22272b; border-radius: calc(7 * var(--u)); background: #111b1c;
+  border: 2px solid #22272b; border-radius: calc(7 * var(--u)); background: #111b1c; text-shadow: none;
 }
 .single { flex: .56; }
 [data-open] .meter, [data-open] trim-wheel { top: calc(18 * var(--u)); }
@@ -198,7 +211,7 @@ preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --st
 :host(:not([wide])) .big { left: 65px; top: 19px; font-size: 24px; letter-spacing: 0; --value-size: 24px; }
 :host(:not([wide])) trim-wheel { left: 49%; right: 16px; top: 63px; width: auto; height: 64px; }
 /* Open, everything moves up a little for the mark on the lower edge. */
-:host(:not([wide])) .deck > .maker { left: 24px; top: auto; bottom: 3px; }
+:host(:not([wide])) maker-plate { left: 14px; bottom: 0; width: 200px; }
 :host(:not([wide])) .choices { left: 14px; right: 88px; top: 6px; width: auto; height: 54px; gap: 10px; }
 :host(:not([wide])) [data-open] .detail { right: 14px; width: 66px; top: 10px; padding: 0 3px; gap: 3px; font-size: 12px; letter-spacing: .02em; }
 :host(:not([wide])) [data-open] .detail svg { width: 15px; }
@@ -206,7 +219,7 @@ preset-strip { flex: 1; font: 600 max(11px, 14 * var(--u))/1.2 var(--sans); --st
 :host(:not([wide])) [data-open] trim-wheel { left: 48%; right: 78px; top: 60px; width: auto; height: 58px; }
 :host(:not([wide])) [data-open] .map { left: auto; right: 14px; top: 70px; width: 52px; }
 :host(:not([wide])) key-rack { font-size: 12px; letter-spacing: -.01em; --rack-figure: 500 12px/1.4 var(--mono); }
-:host(:not([wide])) mapping-row::part(amount) { inset: 0 0 auto; width: auto; height: 116px; overflow: auto; }
+:host(:not([wide])) mapping-row::part(amount) { display: block; inset: 0 0 auto; width: auto; height: 116px; padding: 8px 12px; overflow: auto; }
 :host(:not([wide])) .jump { padding-right: 16px; font-size: 13px; }
 :host(:not([wide])) .jump small { font-size: 11px; }
 :host(:not([wide])) .jump svg { right: 0; width: 14px; }
