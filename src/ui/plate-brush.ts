@@ -12,7 +12,10 @@ export const between = (a: Point, b: Point, t: number): Point => [mix(a[0], b[0]
 /** The same numbers every time, so a repainted plate keeps every leaf. */
 export function dice(start: number) {
   let seed = start
-  const rnd = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
+  const rnd = () => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
   return {
     rnd,
     rand: (a: number, b: number) => a + (b - a) * rnd(),
@@ -37,7 +40,10 @@ export const wash = (x: number, y: number) =>
 /** The strokes an illustrated plate is made of, on one canvas. */
 export function brush(c: Surface, seed = 1) {
   const grad = (g: CanvasGradient, stops: readonly Stop[]) => {
-    stops.forEach((s, i) => typeof s === 'string' ? g.addColorStop(i / (stops.length - 1), s) : g.addColorStop(s[0], s[1]))
+    for (const [i, s] of stops.entries()) {
+      if (typeof s === 'string') g.addColorStop(i / (stops.length - 1), s)
+      else g.addColorStop(s[0], s[1])
+    }
     return g
   }
   const lin = (x: number, y: number, X: number, Y: number, ...stops: Stop[]) => grad(c.createLinearGradient(x, y, X, Y), stops)

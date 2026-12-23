@@ -109,7 +109,9 @@ function layRiver(s: Settings, narrow: boolean) {
     const known = depths[i]
     if (known !== undefined) return known
     const cut = riverCut(s, i / 23 * slice * length, -.5)
-    return (depths[i] = 44 * Math.max(.02, cut.surface - cut.bed) ** .75)
+    const depth = 44 * Math.max(.02, cut.surface - cut.bed) ** .75
+    depths[i] = depth
+    return depth
   }
   const bedY = (x: number) => {
     const n = clamp((corner[0] - x) / Math.max(1, corner[0] - end)) * 23, i = Math.min(22, Math.floor(n))

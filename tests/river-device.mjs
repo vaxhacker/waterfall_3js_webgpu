@@ -116,7 +116,7 @@ export async function checkRiver(page) {
     // Settings that rest in the present link state keep their value and say why.
     const resting = () => app.evaluate((el) => [...el.shadowRoot.querySelectorAll('flow-slider')].filter((s) => s.shadowRoot.querySelector('input').disabled).map((s) => s.param).sort())
     assert.deepEqual(await resting(), [...own].sort())
-    await app.evaluate((el) => el.shadowRoot.querySelectorAll('.away').forEach((b) => b.click()))
+    await app.evaluate((el) => el.shadowRoot.querySelectorAll('.away').forEach((b) => { b.click() }))
     assert.deepEqual(await view.evaluate((el) => el.opened), ['flow', 'turbulence', 'chop', 'foam'])
     await link.uncheck()
     assert.deepEqual(await resting(), ['riverSpeed'])
@@ -139,7 +139,7 @@ export async function checkRiver(page) {
     await set({ fallDirection: -1 })
     assert.match(await reading.innerText(), /-\d.* m\/s/)
     await set({ fallDirection: 1, freeze: 100 })
-    assert.match(await reading.innerText(), /0\.00 thawed[^]*0\.00 m\/s/)
+    assert.match(await reading.innerText(), /0\.00 thawed[\s\S]*0\.00 m\/s/)
     // Still water has no moving glints.
     assert.ok(await app.locator('river-block').evaluate(async (el) => {
       await new Promise((done) => setTimeout(done, 150))
