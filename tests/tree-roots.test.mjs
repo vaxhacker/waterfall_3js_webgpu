@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { deviceForAudit, m } from './gpu-commands.mjs'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { treeRootMesh, mangroveSites } from './src/gpu/tree-roots'
+      export { TreeRootDraw } from './src/gpu/tree-root-draw'
+      export { rootedPatches } from './src/gpu/planting'
+      export { treeRoots, hasTreeRoots } from './src/sim/tree-roots'
+      export { settingLocations } from './src/ui/setting-locations'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const { treeRootMesh, mangroveSites, TreeRootDraw, rootedPatches, treeRoots, hasTreeRoots, settingLocations } =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const keys = Object.keys(treeRoots.defaults)
+const on = { mangroves: 8, palmRoots: 1, palms: 6 }
+const scenes = ['Hidden Sanctuary', 'Palm Spring', 'Florida Electric', 'Under the Mango Trees']
+
+function grow(name, patch = on, level = 1) {
+  const s = { ...m.preset(m.presets.findIndex((p) => p.name === name)), ...patch }
+  const { terrain } = m.landscapes.read(s)
+  const palms = new Float32Array(32 * 4)
+  rootedPatches(s, terrain, palms)
+  return { s, terrain, palms, mesh: treeRootMesh(s, terrain, palms, level) }
+}
+
+test('every scene starts with mangroves and palm roots off', () => {
+  for (let i = 0; i < m.presets.length; i++) {
+    const s = m.preset(i)
+    for (const key of keys) assert.equal(s[key], treeRoots.defaults[key], m.presets[i].name + ' ' + key)
+    assert.equal(hasTreeRoots(s), false)
+  }
+  assert.equal(hasTreeRoots({ ...m.preset(0), palmRoots: 1, palms: 0 }), false, 'palm roots need a palm')
+})
+
+test('saved scenes keep their bytes, and older ones open with the trees off', () => {
+  for (const index of [0, 45, 130]) {
+    const s = m.preset(index), rig = new m.CameraRig()
+    rig.frame(s)
+    const text = m.sceneJSON(s, rig, new m.Simulation(), index)
+    for (const key of keys) assert.ok(!text.includes(`"${key}"`), key)
+    assert.deepEqual(m.validateSettings(JSON.parse(text).settings), s)
+    assert.ok(!keys.some((key) => key in m.presetPatch(index, s)))
+    const changed = { ...s, mangroves: 3, rootReach: 1.4 }
+    assert.deepEqual(m.presetPatch(index, changed), { ...m.presetPatch(index, s), mangroves: 3, rootReach: 1.4 })
+    const again = JSON.parse(m.sceneJSON(changed, rig, new m.Simulation(), index)).settings
+    assert.deepEqual(m.validateSettings(again), changed)
+  }
+})
+
+test('nothing is built when off, and one mesh is reused until a root setting changes', () => {
+  const { s, terrain, palms } = grow('Palm Spring')
+  const buffers = []
+  const draw = new TreeRootDraw((data) => {
+    const buffer = { size: data.byteLength, live: true, destroy() { this.live = false } }
+    buffers.push(buffer)
+    return buffer
+  })
+  const update = (patch) => draw.update({ ...s, ...patch }, terrain, 'here', palms, 1)
+  update({ mangroves: 0, palmRoots: 0 })
+  assert.deepEqual([buffers.length, draw.active, draw.revision], [0, false, 0])
+  update({})
+  update({ flow: 3 })
+  assert.equal(buffers.length, 2)
+  update({ rootSpread: 1.3 })
+  assert.deepEqual(buffers.map((b) => b.live), [false, false, true, true])
+  update({ mangroves: 0, palmRoots: 0 })
+  assert.ok(buffers.every((b) => !b.live))
+  assert.equal(draw.active, false)
+})
+
+test('mangrove roots leave the trunk above the water and end in the bed', () => {
+  let trees = 0
+  for (const name of scenes) {
+    for (const patch of [on, { ...on, rootHeight: .3 }, { ...on, rootHeight: 1.6, rootSpread: 1.8, rootReach: 2.5, rootDensity: 2 }]) {
+      for (const level of [0, 1]) {
+        const { s, terrain, mesh } = grow(name, patch, level)
+        const sites = mangroveSites(s, terrain)
+        assert.ok(mesh.vertices.every(Number.isFinite))
+        const roots = mesh.roots.filter((r) => !r.palm)
+        trees += sites.length
+        for (const [i, site] of sites.entries()) {
+          assert.ok(site.y < .12 && site.y > -1.8, name + ' stands in the shallows')
+          const own = roots.filter((r) => r.tree === 32 + i)
+          assert.ok(own.length >= 5, `${name} tree ${i} has ${own.length} roots`)
+          for (const { from, to, bed } of own) {
+            assert.ok(from.y > .05, name + ' leaves above the water')
+            assert.ok(to.y < bed - .02, `${name} ends ${to.y} over ${bed}`)
+          }
+          // A wide tree also braces itself on the bank behind it.
+          const share = own.filter((r) => r.bed < 0).length / own.length
+          assert.ok(share > (patch === on ? .3 : .15), `${name} tree ${i} has ${share} of its roots in water`)
+        }
+      }
+    }
+  }
+  assert.ok(trees > 60)
+})
+
+test('palm roots start on the trunk, and some reach the water', () => {
+  const { s, palms, terrain, mesh } = grow('Hidden Sanctuary', { ...on, mangroves: 0 })
+  let wet = 0
+  for (const { tree, from, to } of mesh.roots) {
+    const x = palms[4 * tree], y = palms[4 * tree + 1], z = palms[4 * tree + 2]
+    assert.ok(Math.hypot(from.x - x, from.z - z) < .36 * s.palmGirth)
+    assert.ok(from.y > y + .1 && from.y < y + .8)
+    if (to.y < 0) wet++
+    else {
+      const d = terrain.spacing
+      const near = [-d, 0, d].flatMap((a) => [-d, 0, d].map((b) => terrain.at(to.x + a, to.z + b)))
+      assert.ok(to.y <= Math.max(...near), 'a dry end lies on the ground')
+    }
+  }
+  assert.ok(wet > 10, `${wet} roots in the water`)
+})
+
+test('another mangrove never moves the ones already there', () => {
+  const two = grow('Palm Spring', { mangroves: 2 }).mesh, three = grow('Palm Spring', { mangroves: 3 }).mesh
+  assert.deepEqual(three.vertices.subarray(0, two.vertices.length), two.vertices)
+  assert.deepEqual(three.indices.subarray(0, two.indices.length), two.indices)
+})
+
+test('only a scene with roots compiles or draws them', async () => {
+  const opened = async (patch) => {
+    const device = deviceForAudit(), labels = []
+    for (const make of ['createRenderPipeline', 'createRenderPipelineAsync']) {
+      const original = device[make]
+      device[make] = (spec) => (labels.push(spec.vertex.entryPoint), original(spec))
+    }
+    const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+    const output = device.createTexture({ size: [960, 540], format: 'bgra8unorm' })
+    const s = { ...m.preset(0), ...patch }, renderer = await m.Renderer.overlap(device, 'bgra8unorm')(maps, s)
+    const sim = new m.Simulation(), rig = new m.CameraRig()
+    rig.frame(s)
+    sim.terrain = renderer.terrain
+    rig.update(16 / 9, s.fov, 0, s, sim.terrain, sim)
+    renderer.render(output, rig, sim, s, 0)
+    renderer.destroy()
+    return labels.filter((l) => l === 'treeVS' || l === 'treeSun').sort()
+  }
+  assert.deepEqual(await opened({}), [])
+  assert.deepEqual(await opened({ mangroves: 2 }), ['treeSun', 'treeVS'])
+})
+
+test('the settings sit beside the palms', () => {
+  assert.match(settingLocations['World › Palm trees'], /palmRoots/)
+  assert.deepEqual(settingLocations['World › Mangroves & roots'].split(' ').sort(), keys.filter((k) => k !== 'palmRoots').sort())
+})

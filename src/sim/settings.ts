@@ -31,6 +31,7 @@ import { drawing } from './drawing'
 import { neon } from './neon'
 import { syrup } from './syrup'
 import { evergreen } from './evergreen'
+import { treeRoots } from './tree-roots'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -168,6 +169,7 @@ export const motionDefaults = {
   ...neon.defaults,
   ...syrup.defaults,
   ...evergreen.defaults,
+  ...treeRoots.defaults,
   ...airjet.defaults,
   ...orbits.defaults,
   ...checker.defaults,
@@ -616,6 +618,7 @@ export const controls = {
   ...neon.controls,
   ...syrup.controls,
   ...evergreen.controls,
+  ...treeRoots.controls,
   ...airjet.controls,
   ...orbits.controls,
   ...checker.controls,

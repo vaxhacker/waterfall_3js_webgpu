@@ -153,6 +153,8 @@ export function identify(id: number, s: Settings): Pick<Reading, 'label' | 'deta
     95: 'Evergreen',
     36: 'Mushroom',
     37: 'Tendril',
+    38: 'Tree root',
+    39: 'Mangrove leaf',
   }
   if (plant[id])
     return {

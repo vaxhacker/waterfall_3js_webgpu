@@ -29,6 +29,7 @@ import { drawing } from '../sim/drawing'
 import { neon } from '../sim/neon'
 import { syrup } from '../sim/syrup'
 import { evergreen } from '../sim/evergreen'
+import { treeRoots } from '../sim/tree-roots'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -144,6 +145,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...neon.advice,
   ...syrup.advice,
   ...evergreen.advice,
+  ...treeRoots.advice,
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,

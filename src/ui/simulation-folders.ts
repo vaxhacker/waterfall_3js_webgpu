@@ -155,7 +155,8 @@ export abstract class SimulationPanel extends SettingsPanel {
       { title: 'Power station', body: (p) => p.bank(stationControlsFor(p.settings)) },
       { title: 'Rock formations', body: (p) => p.sliders('terrainSeed', 'rockHeight', 'rockWidth', 'rockTilt', 'strata', 'efflorescence', 'crystalScale', 'mineralHeight', 'mineralGlint') },
       { title: 'Evergreen trees', body: (p) => p.bank(pineBank) },
-      { title: 'Palm trees', body: (p) => p.sliders('palms', 'palmHeight', 'palmLean', 'palmGirth', 'palmTaper', 'palmCurve', 'palmBark', 'palmFronds', 'palmReach', 'palmWidth', 'palmDroop', 'palmSplits', 'palmRibs', 'palmSway', 'palmTempo', 'palmTint', 'palmDry', 'palmLight', 'palmTwist') },
+      { title: 'Palm trees', body: (p) => p.sliders('palms', 'palmHeight', 'palmLean', 'palmGirth', 'palmTaper', 'palmCurve', 'palmBark', 'palmFronds', 'palmReach', 'palmWidth', 'palmDroop', 'palmSplits', 'palmRibs', 'palmSway', 'palmTempo', 'palmTint', 'palmDry', 'palmLight', 'palmTwist', 'palmRoots') },
+      { title: 'Mangroves & roots', body: (p) => p.sliders('mangroves', 'rootHeight', 'rootSpread', 'rootDensity', 'rootReach') },
       { title: 'Mushrooms', body: (p) => html`
         ${p.control('mushroom')}
         ${p.sliders('fungi', 'fungusSize', 'capWidth', 'stemHeight', 'gillCount', 'capFleck', 'capWave', 'capGlow', 'alienHue', 'bioGlow', 'spores', 'tendrils')}` },

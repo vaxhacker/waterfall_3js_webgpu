@@ -500,6 +500,9 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // submerged legs are visible through refraction and do not make bank foam.
   let frog=g.pondLife.z>0.&&filmAlpha==48.;
   var gap=select(thickness,max(thickness,2.45),falling || frog || (hard && filmAlpha==91.));
+  // A tree root is a thin post, not a bank. Its foam is a narrow collar.
+  let post=filmAlpha==38.;
+  if(post){gap*=4.5;}
   let shore=exp(-gap*3.);
   var wall=bank;
   if(water>0.&&gap<.75){
@@ -514,7 +517,7 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   // Capillary rise turns the normal toward open water. At the join,
   // the reflected image and transmitted bed meet the true silhouette.
   let meniscus=water*exp(-gap*64.)*(1.-smoothstep(.009,.048,pixel));
-  let contact=water*(1.-smoothstep(.0,select(.105,.105+g.pondFrog.x,frog),select(gap,thickness,frog)));
+  let contact=water*(1.-smoothstep(.0,select(.105,.105+g.pondFrog.x,frog),select(gap,thickness,frog || post)));
   let t=mix(g.eye.w,1.61*g.cascadePhase.y,g.sugar.w)*g.waves.y*g.pattern.w/(1.+g.fluid.y*0.57);
   // Bend the current around the same contour. Cross-fade two bounded
   // displacements so the flow map cannot stretch with simulation time.
