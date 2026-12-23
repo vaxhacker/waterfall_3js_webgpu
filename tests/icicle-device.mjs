@@ -28,7 +28,7 @@ export async function checkIcicle(page) {
     el.id = 'icicle-test'
     el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:600px;max-height:100dvh;overflow:auto;z-index:9999'
     const first = { ...defaults, freeze: 45, airTemp: -12, iceHours: 4.1, icicles: 1.6, iceRidge: 1.1, iceGlaze: .8 }
-    Object.assign(el, { standalone: true, app: 'icicle', base: first, first, sim: new Simulation(), edits: [], maps: [], pins: [], readTime: () => el.sim.time })
+    Object.assign(el, { standalone: true, app: 'icicle', base: first, first, sim: new Simulation(), edits: [], maps: [], readTime: () => el.sim.time })
     el.set = patch => {
       el.base = applyPatch(el.base, patch)
       el.settings = liveSettings(el.base, el.sim)
@@ -37,7 +37,6 @@ export async function checkIcicle(page) {
     }
     el.addEventListener('tune', e => { el.edits.push(e.detail); el.set(e.detail) })
     el.addEventListener('map-lfo', e => el.maps.push(e.detail))
-    el.addEventListener('pin-setting', e => { el.pins = [...el.pins, e.detail] })
     el.set({})
     document.body.append(el)
   })
@@ -78,8 +77,12 @@ export async function checkIcicle(page) {
     await role('slider', 'Ice transparency').press('End')
     assert.equal(await base('translucency'), 100)
     assert.deepEqual((await changed()).sort(), ['iceGlaze', 'icicles', 'translucency'])
+    await role('button', 'Map LFO · Frozen fraction').click()
+    await role('button', 'LFO A · Frozen fraction').click()
+    assert.deepEqual(await view.evaluate(el => el.maps.map(map => map.key)), ['freeze'])
     await role('button', 'Pin Frozen fraction').click()
-    assert.deepEqual(await view.evaluate(el => el.pins), ['freeze'])
+    await role('button', 'Unpin Frozen fraction').click()
+    await role('button', 'Pin Frozen fraction').waitFor()
 
     // No ice, exposure that freezes on its own, thaw and a solid fall.
     const state = () => view.locator('ice-curtain .state').textContent()
