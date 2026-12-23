@@ -113,7 +113,7 @@ const { outputFiles } = await build({
   banner: {
     js: `
       const window = { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 }
-      const requestAnimationFrame = () => 1
+      const requestAnimationFrame = draw => { document.nextFrame = draw; return 1 }
       const matchMedia = () => ({matches: false})
       const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => null})
       class IntersectionObserver {
@@ -804,6 +804,29 @@ function displays(t) {
 }
 
 const windowBox = { left: 10, top: 20, right: 50, bottom: 60 }
+
+test('a scene preview draws at the frame limit, not below it', async () => {
+  // Screens report each refresh to a tenth of a millisecond, some of them early.
+  for (const [hz, fps] of [[60, 60], [60, 30], [120, 60], [120, 24]]) {
+    const { lab } = controller()
+    const stage = new lab.stage.constructor(lab.budget)
+    let drawn = 0
+    stage.renderer = lab.stage.renderer
+    stage.draw = () => { drawn++ }
+    lab.previewStage = stage
+    lab.previewPacer.allow = () => true
+    lab.setLimits({ ...lab.budget.limits, fps })
+    lab.preview({
+      dataset: {},
+      hasAttribute: () => false,
+      getContext: () => ({ configure() {}, getCurrentTexture() {} }),
+    }, 0, undefined, undefined, m.preset(0))
+    await new Promise((resolve) => setImmediate(resolve))
+    const start = performance.now()
+    for (let i = 0; i <= 5 * hz; i++) labDocument.nextFrame(start + Math.floor((10_000 * i) / hz) / 10)
+    assert.ok(Math.abs(drawn - 5 * fps) <= 1, `${drawn / 5} fps under a limit of ${fps} at ${hz} Hz`)
+  }
+})
 
 test('live edits keep the ordinary monitor cadence and glass scissor, resize and paused changes paint immediately', async t => {
   const { lab, glass, sky, video, draws, draw } = displays(t)
