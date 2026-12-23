@@ -17,6 +17,8 @@ const primary: Partial<Record<Field, string>> = {
   sugar: 'Fluid › Kool-Aid',
   warp: 'World › Vortex',
 }
+/** Simulation shows a control for it. An app can own it as well. */
+export const inSimulation = (key: Field) => /^(Fluid|World|Motion|Render)\b/.test(index.get(key) ?? '')
 export function pathFor(key: Field, scene?: Settings) {
   const app = instrumentFor(key, scene)
   if (app) return `Apps › ${instruments[app].title}`

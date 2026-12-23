@@ -8,6 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       export { appFor, settingPlace } from './src/ui/setting-place'
+      export { simulationEntry } from './src/ui/simulation-entry'
       export { JumpLine } from './src/ui/jump-line'
       export { pathFor } from './src/ui/paths'
       export { otherLocations, settingLocations } from './src/ui/setting-locations'
@@ -91,4 +92,24 @@ test('the button names the app that opens in this scene', () => {
   assert.equal(m.pathFor('rasterLines'), 'Apps › Textures')
   assert.equal(m.pathFor('rasterLines', crt), 'Apps › PHiLTER')
   assert.equal(m.settingPlace('rasterLines', crt).name, 'PHiLTER')
+})
+
+test('a setting that an app takes over leads to the switch in that app', () => {
+  const works = { ...m.defaults, worksEnabled: true, fallDirection: 1, hardFloor: false }
+  const roof = { ...m.defaults, region: 'Power station', citySluice: 0, cityBasin: 0, machineCut: 0, hallBypass: false, hallBays: 3 }
+  const waterline = ['floodEnabled', 'floodBase', 'floodPulse', 'floodPeriod', 'floodHold']
+  const crew = ['roofWorkers', 'roofInterval']
+  for (const [keys, scene, focus, app] of [
+    [waterline, works, 'worksEnabled', 'headworks'],
+    [crew, { ...roof, resortEnabled: true }, 'resortEnabled', 'resort'],
+    [crew, { ...roof, resortEnabled: false, hallCut: 50 }, 'hallCut', 'hall'],
+  ]) for (const key of keys) {
+    assert.equal(m.simulationEntry(key, scene).focus, focus, key)
+    assert.equal(m.settingPlace(key, scene).app, app, key)
+  }
+  // Simulation has these itself, or the gate is off.
+  assert.equal(m.settingPlace('floodSoak', works).window, 'simulation')
+  assert.equal(m.settingPlace('floodBase', { ...works, hardFloor: true }).window, 'simulation')
+  assert.equal(m.settingPlace('floodBase', { ...works, worksEnabled: false }).window, 'simulation')
+  assert.equal(m.settingPlace('sugar', { ...m.defaults, liquid: 'Water' }).window, 'simulation')
 })

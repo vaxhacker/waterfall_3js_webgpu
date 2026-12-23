@@ -5,6 +5,7 @@ import type { Field } from './fields'
 import { instrumentFor, instrumentIds, instruments, type InstrumentId } from './instrument-catalog'
 import { pathFor, pathWindow } from './paths'
 import { otherLocations } from './setting-locations'
+import { takenOver } from './simulation-entry'
 
 /** The window a setting has a control in, by the name on that window. */
 export interface SettingPlace {
@@ -37,7 +38,7 @@ export function settingPlace(key: Field, scene?: Settings): SettingPlace {
   if (window === 'input') return { window, name: 'Input', app: 'input' }
   if (window === 'macros') return { window, name: 'Scene macros' }
   if (path.startsWith('A/B')) return { window: 'mix', name: 'A/B mix' }
-  const app = appFor(key, scene)
+  const app = (scene && takenOver(key, scene)) ?? appFor(key, scene)
   if (app) return { window: 'apps', name: instruments[app].title, app }
   return { window: 'simulation', name: 'Simulation' }
 }

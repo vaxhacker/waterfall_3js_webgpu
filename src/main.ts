@@ -46,6 +46,7 @@ import { JumpLine } from './ui/jump-line'
 import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
+import { simulationEntry, takenOver } from './ui/simulation-entry'
 import { explain, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
@@ -1289,7 +1290,7 @@ export class CascadeLab extends LitElement {
       if (beam && await beam.reveal(field)) return
       // The windows edit the active A/B side, so its own switches decide
       // which control stands in for a setting that is out of play.
-      const { focus, hint } = instrumentEntry(field, this.editable)
+      const { focus, hint } = (takenOver(field, this.editable) ? simulationEntry : instrumentEntry)(field, this.editable)
       const rack = view.shadowRoot?.querySelector<import('./ui/lfo').LfoRack>('lfo-rack')
       const found = rack ? await rack.reveal(focus) : await revealSetting(view, focus)
       // The window was closed, or its editor could not load and says so.
@@ -1337,6 +1338,7 @@ export class CascadeLab extends LitElement {
     else if (typeof found === 'string') this.hint(found)
   }
   private sectionFromInstrument(event: CustomEvent<Field>) {
+    if (takenOver(event.detail, this.editable)) return this.instrumentFromSearch(event)
     return this.jumps.run('simulation', (current) => this.openSection(event, current))
   }
   private async openSection(event: CustomEvent<Field>, current: () => boolean) {
@@ -1349,7 +1351,7 @@ export class CascadeLab extends LitElement {
     if (hint && current()) this.hint(hint)
   }
   private instrumentFromSearch(event: CustomEvent<Field>) {
-    const id = appFor(event.detail, this.editable)
+    const id = takenOver(event.detail, this.editable) ?? appFor(event.detail, this.editable)
     if (id) void this.openInstrument(id, event.detail)
   }
   private remainingWindow(): StudioId | InstrumentId {

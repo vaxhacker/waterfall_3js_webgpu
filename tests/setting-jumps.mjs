@@ -152,6 +152,10 @@ const cases = [
   { key: 'foam', scene: { riverEnabled: true, riverLinked: false }, found: 'foam' },
   { key: 'warp', scene: { space: 'Vortex' }, found: 'warp' },
   { key: 'sugar', scene: { liquid: 'Kool-Aid' }, found: 'sugar' },
+  // The switch that brings these back is in an app, not in Simulation.
+  { key: 'floodBase', scene: { worksEnabled: true, fallDirection: 1, hardFloor: false }, found: 'worksEnabled', name: 'HEADWORKS', hint: /Turn off HEADWORKS/ },
+  { key: 'roofWorkers', scene: { region: 'Power station', resortEnabled: true, hallBypass: false, hallBays: 3 }, found: 'resortEnabled', name: 'Riveria', hint: /removes the station roof/ },
+  { key: 'roofInterval', scene: { region: 'Power station', resortEnabled: false, hallBypass: false, hallBays: 3, hallCut: 50 }, found: 'hallCut', name: 'Liminal Spaces', hint: /removes the station roof/ },
   { key: 'riverVelocity', scene: { riverEnabled: true, riverLinked: true }, found: 'riverLinked', hint: /Turn off/ },
   { key: 'rasterLines', scene: { filter: 'CRT', look: 'Ultra photorealistic' }, found: 'rasterLines', name: 'PHiLTER' },
   { key: 'revealLevel', mix: 'through', found: 'revealLevel' },
@@ -162,9 +166,10 @@ const cases = [
   { key: 'revealLevel', mix: 'through', size: [390, 844], found: 'revealLevel' },
 ]
 
-export async function checkJumpCases(browser) {
+export async function checkJumpCases(browser, only) {
   const wrong = []
   for (const { key, scene, mix, kept, after, size: [width, height] = [1440, 900], found, option, hint, name } of cases) {
+    if (only && !only.includes(key)) continue
     const { page, errors } = await openWindows(browser, { viewport: { width, height } })
     const say = (why) => wrong.push(`${key} ${JSON.stringify(scene ?? mix ?? width)}: ${why}`)
     try {
@@ -286,7 +291,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const value = (name) => { const at = process.argv.indexOf(name); return at < 0 ? undefined : process.argv[at + 1] }
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   try {
-    if (process.argv.length < 3 || process.argv.includes('--cases')) console.log(await checkJumpCases(browser), 'cases passed')
+    if (process.argv.length < 3 || process.argv.includes('--cases')) console.log(await checkJumpCases(browser, value('--only')?.split(',')), 'cases passed')
     const results = await checkSettingJumps(browser, value('--only')?.split(',') ?? (process.argv.includes('--all') || process.argv.includes('--shuffle') ? 'all' : undefined), value('--report'), value('--scene'), Number(value('--shuffle') ?? 0), process.argv.includes('--phone'))
     const own = results.filter(({ key, found }) => key === found).length
     console.log(`${results.length} jumps: ${own} on the setting's own control, ${results.length - own} on the choice that brings it back`)

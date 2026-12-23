@@ -20,7 +20,7 @@ import { SimulationPanel } from './simulation-folders'
 import { emit, type Field } from './fields'
 import { icon } from './icons'
 import { action } from './shared'
-import { simulationEntry } from './simulation-entry'
+import { simulationEntry, takenOver } from './simulation-entry'
 
 const tabs = ['Quick', 'Fluid', 'World', 'Motion', 'Sound', 'Render'] as const
 const tabHelp = {
@@ -122,6 +122,8 @@ export class FlowInspector extends SimulationPanel {
    * to say about it. */
   async openSection(event: CustomEvent<Field>): Promise<string | undefined> {
     const requested = event.detail
+    // The control that brings this one back is in an app.
+    if (takenOver(requested, this.base ?? this.settings)) return void emit(this, 'open-apps', requested)
     const { focus: field, hint } = simulationEntry(requested, this.base ?? this.settings)
     const { riverEnabled, riverLinked } = this.base ?? this.settings
     const path = inspectorPath(field, riverEnabled && riverLinked)

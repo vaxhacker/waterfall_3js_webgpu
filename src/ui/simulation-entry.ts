@@ -6,6 +6,8 @@ import { stationRoof } from '../sim/station'
 import { settingLabel } from './catalog'
 import { checkerBank } from './checker'
 import type { Field } from './fields'
+import { instrumentFor } from './instrument-catalog'
+import { inSimulation } from './paths'
 
 const either = (field: Field, ...fields: Field[]) => fields.includes(field)
 const river = ['riverLinked', 'riverSpeed', 'riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam', 'riverWidth', 'riverDepth',
@@ -30,7 +32,7 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
   }
   if (key.startsWith('flood')) {
     if (s.hardFloor) return off('hardFloor')
-    // HEADWORKS is an app. Its own switch cannot stand here.
+    if (worksRunning(s) && either(key, ...waterline)) return ['worksEnabled', 'HEADWORKS sets the waterline. Turn off HEADWORKS']
     if (!worksRunning(s) && !s.floodEnabled && key !== 'floodEnabled') return on('floodEnabled')
   }
   if (ball.includes(key) && !s.checkerBall) return on('checkerBall')
@@ -53,7 +55,13 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
 export function simulationEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
   const found = gate(key, s)
   if (found) return { focus: found[0], hint: `${found[1]} to set ${settingLabel(key)}.` }
-  if (either(key, ...waterline) && worksRunning(s))
-    return { focus: key, hint: `HEADWORKS sets the waterline. ${settingLabel(key)} works once its gates are off.` }
   return { focus: key }
+}
+
+/** The app that has taken a Simulation setting over, and holds the choice
+ * that gives it back. */
+export function takenOver(key: Field, s: Settings) {
+  if (!inSimulation(key)) return
+  const { focus } = simulationEntry(key, s)
+  return inSimulation(focus) ? undefined : instrumentFor(focus, s)
 }
