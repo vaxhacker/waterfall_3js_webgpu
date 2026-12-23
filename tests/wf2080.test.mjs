@@ -43,7 +43,7 @@ function processor(order = waves.keys()) {
     spent: () => spent,
     set(s, bar = 0) {
       const sound = m.soundOf(s)
-      send({ sound: m.wfSounds.indexOf(sound), frame: m.wfFrame(sound, s), notes: m.wfNotes(sound, s, bar) })
+      send({ sound: m.wfSounds.indexOf(sound), frame: m.wfFrame(sound, s), notes: m.wfSteps(sound, s, bar) })
     },
     play(seconds) {
       const l = new Float32Array(Math.round(seconds * rate / 128) * 128), r = new Float32Array(l.length)
@@ -176,6 +176,32 @@ test('a dial that moves leaves the chords and their timing alone', async () => {
   assert.deepEqual(await take(true), still)
 })
 
+test('Root bends the notes that sound and never piles them up', async () => {
+  const strings = async (seconds, root) => {
+    const c = context(), deck = c.deck()
+    let most = 0
+    deck.update(base)
+    await deck.ready
+    c.play(4)
+    const parts = []
+    for (let frame = 0; frame < seconds * 60; frame++) {
+      deck.update({ ...base, audioRoot: Math.round(root(frame / 60)) })
+      parts.push(...c.play(1 / 60))
+      most = Math.max(most, c.voices())
+    }
+    return { most, level: 20 * Math.log10(rms(parts)) }
+  }
+  const still = await strings(8, () => 110)
+  assert.equal(still.most, 16)
+  // An LFO at a quarter of a cycle a second, 12% of the range deep.
+  const moved = await strings(8, t => 110 + 33 * Math.sin(Math.PI / 2 * t))
+  assert.ok(moved.most <= 48, `${moved.most} voices`)
+  assert.ok(Math.abs(moved.level - still.level) < 2, `${moved.level} dB against ${still.level}`)
+  let turn = 0
+  const thrown = await strings(2, () => turn++ % 2 ? 40 : 300)
+  assert.ok(thrown.most <= 100, `${thrown.most} voices`)
+})
+
 test('a stream of sound changes costs little, never clicks and ends on the last one', () => {
   const p = processor(), cost = work => {
     const before = p.spent()
@@ -248,7 +274,7 @@ test('Drone keeps its ring when the loops arrive one at a time', () => {
     // Only the first layer, with or without the ring in its frame.
     const frame = m.wfFrame(m.wfSounds[0], s)
     frame.tones.forEach((tone, i) => { if (i) tone.level = 0 })
-    p.send({ sound: 0, frame: drop ? { ...frame, ring: 0 } : frame, notes: m.wfNotes(m.wfSounds[0], s, 0) })
+    p.send({ sound: 0, frame: drop ? { ...frame, ring: 0 } : frame, notes: m.wfSteps(m.wfSounds[0], s, 0) })
     return p.play(3).l
   }
   const rung = take(false), plain = take(true)
@@ -260,7 +286,7 @@ test('every setting changes the sound', () => {
     const p = processor()
     p.set(s)
     const first = p.play(3)
-    p.send({ when: 0, notes: m.wfNotes(m.soundOf(s), s, 2) })
+    p.send({ when: 0, notes: m.wfSteps(m.soundOf(s), s, 2) })
     return [...first.l, ...p.play(2).l]
   }
   const plain = take(base)

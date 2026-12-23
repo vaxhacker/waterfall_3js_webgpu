@@ -3,7 +3,7 @@ import type { PulseClock } from './pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
 import { barsOf, soundOf, wf2080, wfSounds, type Wf2080Key, type Wf2080Settings, type WfSound } from './wf2080-design'
 import { waveOf, wfFrame, wfProcessor, wfSource, type WfMessage } from './wf2080-processor'
-import { wfNotes } from './wf2080-score'
+import { wfSteps } from './wf2080-score'
 import { computeWave, loopRate, type LoopZone } from './wf2080-waves'
 
 export interface WfReading extends VoiceReading {
@@ -11,8 +11,6 @@ export interface WfReading extends VoiceReading {
   /** The sound being heard. A new choice waits for its loops. */
   sound: number
   bar: number
-  /** Held pitches in Hz for each layer, before its own octave. */
-  notes: readonly (readonly number[])[]
 }
 
 const keys = [...Object.keys(wf2080.defaults) as Wf2080Key[], 'audioRoot'] as const
@@ -46,7 +44,7 @@ export function createWf2080(
   bus.connect(destination)
   const current = {} as Wf2080Settings
   const asked = new Set<number>(), arrived = new Set<number>()
-  const reading: WfReading = { state: 'loading', time: 0, sound: 0, bar: 0, notes: [] }
+  const reading: WfReading = { state: 'loading', time: 0, sound: 0, bar: 0 }
   let node: AudioWorkletNode | undefined
   let bar = Math.max(0, Math.floor((clock?.points.at(-1)?.step ?? 0) / 16))
   let resting = false, closed = false
@@ -72,7 +70,7 @@ export function createWf2080(
     settle()
   })
 
-  /** Send the sound and its chord. A new key or a new sound needs both. */
+  /** Send the sound and its chord. */
   function refresh() {
     if (!node) return
     const wanted = soundOf(current), waves = wanted.layers.map(waveOf)
@@ -85,8 +83,7 @@ export function createWf2080(
     if (!playing || waves.every(wave => arrived.has(wave))) playing = wanted
     reading.sound = wfSounds.indexOf(playing)
     reading.bar = bar
-    reading.notes = wfNotes(playing, current, bar)
-    send({ sound: reading.sound, frame: wfFrame(playing, current), notes: wfNotes(playing, current, bar) })
+    send({ sound: reading.sound, frame: wfFrame(playing, current), notes: wfSteps(playing, current, bar) })
   }
   async function start() {
     try {
@@ -115,7 +112,7 @@ export function createWf2080(
       for (const key of keys) {
         if (current[key] === s[key]) continue
         current[key] = s[key]
-        if (key === 'audioWf2080Sound' || key === 'audioRoot') anew = true
+        if (key === 'audioWf2080Sound') anew = true
         else turned ||= key !== 'audioWf2080'
       }
       set(bus.gain, s.audioWf2080 / 100)
@@ -128,8 +125,7 @@ export function createWf2080(
       reading.bar = bar = step / 16
       const bars = playing && barsOf(playing, s)
       if (!playing || !bars || bar % bars) return
-      reading.notes = wfNotes(playing, s, bar)
-      send({ when, notes: wfNotes(playing, s, bar) })
+      send({ when, notes: wfSteps(playing, s, bar) })
     },
     read() {
       reading.time = ctx.currentTime
