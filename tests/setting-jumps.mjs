@@ -140,6 +140,8 @@ const cases = [
   // The Add effect list a jump opens must not stay over the next one.
   { key: 'audioBreakRate', after: 'audioGlueMix', found: 'audioBreakRate' },
   { key: 'orreryYear', found: 'orreryEnabled', option: 'In orbit', hint: /Switch on In orbit/ },
+  { key: 'moonPhase', scene: { orreryEnabled: true, orreryPhaseLock: false }, found: 'orreryPhaseLock', hint: /^Turn on Manual phases to set Lunar phase\.$/ },
+  { key: 'orreryShadow', scene: { orreryEnabled: true, orreryPhaseLock: true }, found: 'orreryPhaseLock', hint: /^Turn off Manual phases to set / },
   { key: 'moonLight', scene: { orreryEnabled: false, moon: 5 }, found: 'moonLight', name: 'Moonbeamz' },
   { key: 'impactMist', after: 'orreryYear', found: 'impactMist', name: 'DRYFT' },
   { key: 'riverSpeed', scene: { riverEnabled: true, riverLinked: false }, found: 'riverLinked', hint: /Turn on Link to waterfall/ },
@@ -254,6 +256,19 @@ export async function checkJumpCases(browser, only) {
       if (!focused.some((el) => el.localName === 'flow-inspector')) wrong.push(`${slow} took the keyboard from a later jump`)
       customElements.get('studio-window').prototype.expand = own
     }
+    // The Orrery looks on several pages. A later jump ends the search.
+    const orrery = customElements.get('orrery-studio').prototype
+    const turnToKey = orrery.turnToKey
+    let pages = 0
+    orrery.turnToKey = function (key) {
+      if (!pages++) void press('whirlSpeed')
+      return turnToKey.call(this, key)
+    }
+    await press('orreryYear')
+    await wait(1500)
+    orrery.turnToKey = turnToKey
+    if (pages !== 1) wrong.push(`the Orrery turned ${pages} pages after a later jump`)
+    if (document.querySelector('setting-spotlight')?.control?.param !== 'whirlSpeed') wrong.push('the Orrery took the ring from a later jump')
     return wrong
   }))
   await page.close()
