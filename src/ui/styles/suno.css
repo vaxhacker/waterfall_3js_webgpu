@@ -94,6 +94,12 @@ preset-picker {
   gap: var(--gap);
   padding: 15px var(--gap) 17px;
 }
+/* A layer for each column. In one layer a slider that moves draws the
+   header and the other columns again. */
+.desk > * {
+  position: relative;
+  will-change: left;
+}
 section {
   display: grid;
   grid-template-columns: minmax(0,1fr);
