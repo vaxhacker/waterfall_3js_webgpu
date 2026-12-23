@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict'
+
+const names = ['value-input', 'value-use', 'value-done', 'drag-start', 'drag-end', 'drag-cancel', 'choose', 'page-change', 'switch-change',
+  'transport', 'step', 'amount-open', 'map-lfo', 'route-amount', 'pin-setting', 'bank-change', 'use-setting', 'tune']
+
+/** One element alone, with its events on record. */
+async function mount(page, tag, props, width = 160) {
+  await page.evaluate(({ tag, props, width, names }) => {
+    document.getElementById('part-test')?.remove()
+    const el = document.createElement(tag)
+    el.id = 'part-test'
+    el.style.cssText = `position:fixed;left:40px;top:40px;width:${width}px;z-index:900`
+    el.heard = []
+    for (const name of names) el.addEventListener(name, e => el.heard.push([name, e.detail ?? null]))
+    Object.assign(el, props)
+    // Settings are too many to send, so a part that reads them gets the defaults.
+    for (const key of ['settings', 'sources']) if (key in props) el[key] = window.model.defaults
+    document.body.append(el)
+  }, { tag, props, width, names })
+  const host = page.locator('#part-test')
+  await host.evaluate(el => el.updateComplete)
+  return { host, heard: () => host.evaluate(el => el.heard.splice(0)), set: props => host.evaluate((el, p) => { Object.assign(el, p); return el.updateComplete }, props).then(() => {}) }
+}
+const middle = async locator => {
+  const { x, y, width, height } = await locator.boundingBox()
+  return { x: x + width / 2, y: y + height / 2, width }
+}
+
+/** The reusable parts of an instrument console, each on its own. */
+export async function checkConsoleParts(page) {
+  try {
+    await checkValue(page)
+    await checkMeter(page)
+    await checkChoices(page)
+    await checkButtons(page)
+    await checkMapping(page)
+    await checkBank(page)
+    await checkBody(page)
+  } finally {
+    await page.evaluate(() => document.getElementById('part-test')?.remove())
+  }
+  console.log('Console value, dial, choices, switch, transport, facts, mapping, bank and body parts passed')
+}
+
+async function checkValue(page) {
+  const p = await mount(page, 'drag-value', { label: 'Power', value: .5, text: '0.50', unit: '×' })
+  const at = await middle(p.host)
+  // Drag, and give the value back with Escape.
+  await page.mouse.move(at.x, at.y)
+  await page.mouse.down()
+  await page.mouse.move(at.x + 72, at.y, { steps: 3 })
+  await page.keyboard.press('Escape')
+  await page.mouse.up()
+  const drag = await p.heard()
+  assert.deepEqual([drag[0][0], drag[1][0], drag.at(-1)[0]], ['value-use', 'drag-start', 'drag-cancel'])
+  assert.ok(Math.abs(drag.at(-2)[1] - .6) < .011)
+  // Type a value. One out of range stays open and says why.
+  await page.mouse.click(at.x, at.y)
+  const field = p.host.getByLabel('Exact value · Power')
+  await field.fill('7')
+  await field.press('Enter')
+  assert.equal(await field.getAttribute('aria-invalid'), 'true')
+  await field.fill('.25')
+  await field.press('Enter')
+  assert.deepEqual((await p.heard()).filter(([name]) => name !== 'value-use'), [['value-input', .25], ['value-done', null]])
+  await page.keyboard.press('ArrowUp')
+  assert.deepEqual((await p.heard()).at(-1), ['value-input', .51])
+}
+
+async function checkMeter(page) {
+  const p = await mount(page, 'round-meter', { label: 'Power', value: .5, text: '0.50' }, 120)
+  const { x, y, width } = await middle(p.host)
+  await page.mouse.move(x, y - width * .4)
+  await page.mouse.down()
+  await page.mouse.move(x + width * .4, y, { steps: 6 })
+  await page.mouse.up()
+  const drag = await p.heard()
+  assert.equal(drag.at(-1)[0], 'drag-end')
+  // A quarter turn of the hand, from the middle of its sweep.
+  assert.ok(drag.at(-2)[1] > .75 && drag.at(-2)[1] < .95, String(drag.at(-2)[1]))
+}
+
+async function checkChoices(page) {
+  const choices = ['a', 'b', 'c', 'd', 'e'].map(id => ({ id, label: 'Choice ' + id }))
+  const p = await mount(page, 'choice-list', { choices, selected: 'd', label: 'Letters', size: 2 })
+  assert.equal(await p.host.locator('.choices button').count(), 2)
+  assert.equal(await p.host.getByRole('button', { name: 'Choice d' }).getAttribute('aria-pressed'), 'true')
+  await p.heard()
+  await p.host.getByRole('button', { name: 'Next page' }).click()
+  await p.host.getByRole('button', { name: 'Choice e' }).click()
+  assert.deepEqual(await p.heard(), [['page-change', 2], ['choose', 'e']])
+  await p.set({ selected: 'a' })
+  assert.ok(await p.host.getByRole('button', { name: 'Choice a' }).isVisible())
+  await p.host.getByRole('button', { name: 'Choice a' }).focus()
+  await page.keyboard.press('ArrowDown')
+  assert.equal(await p.host.evaluate(el => el.shadowRoot.activeElement.textContent.trim()), 'Choice b')
+}
+
+async function checkButtons(page) {
+  const s = await mount(page, 'slide-switch', { label: 'Sync', on: 'On', off: 'Off', checked: false, help: 'Follows the beat.' })
+  assert.equal(await s.host.getByRole('switch', { description: 'Follows the beat.' }).count(), 1)
+  assert.equal(await s.host.locator('[data-tip],[aria-description]').count(), 0, 'no hover hint over the picture')
+  await s.host.getByRole('switch', { name: 'Sync' }).click()
+  assert.deepEqual(await s.heard(), [['switch-change', true]])
+  const d = await mount(page, 'drawer-button', { label: 'More', open: false })
+  assert.equal(await d.host.getByRole('button', { name: 'More' }).getAttribute('aria-expanded'), 'false')
+  const t = await mount(page, 'transport-keys', { direction: 0, subject: 'the tape' })
+  for (const i of [0, 1, 2]) await t.host.locator('button').nth(i).click()
+  assert.deepEqual(await t.heard(), [['transport', -1], ['transport', 0], ['transport', 1]])
+  const f = await mount(page, 'fact-list', { label: 'Now', facts: [{ id: 'x', name: 'Eclipse', value: 'in 2 d', before: false, after: true }, { id: 'y', name: 'Tide', value: '0' }] })
+  assert.ok(await f.host.getByRole('button', { name: 'Previous eclipse' }).isDisabled())
+  await f.host.getByRole('button', { name: 'Next eclipse' }).click()
+  assert.deepEqual(await f.heard(), [['step', { id: 'x', way: 1 }]])
+}
+
+async function checkMapping(page) {
+  const p = await mount(page, 'mapping-row', { param: 'rings', label: 'Rings', mask: 1, pinned: false, sources: {} }, 170)
+  await p.host.locator('button[data-bit="2"]').click()
+  await p.host.locator('.keep').click()
+  assert.deepEqual(await p.heard(), [['map-lfo', { key: 'rings', bit: 2 }], ['pin-setting', 'rings']])
+  await p.host.locator('.depth').click()
+  await p.host.locator('.amount').waitFor()
+  assert.deepEqual(await p.heard(), [['amount-open', true]])
+  await p.host.locator('.depth').click()
+  await p.host.locator('.amount').waitFor({ state: 'detached' })
+  assert.deepEqual(await p.heard(), [['amount-open', false]])
+}
+
+async function checkBank(page) {
+  const banks = [{ title: 'Rings', entries: [{ key: 'rings', label: 'Opacity', note: '' }, { key: 'ringTilt', label: 'Tilt', note: '' }] },
+    { title: 'Style', entries: [{ key: 'planetType', label: 'Style', note: '' }] }]
+  const p = await mount(page, 'setting-bank', { banks, bank: 0, chosen: 'rings', subject: 'Planet', settings: {} }, 170)
+  await p.heard()
+  await p.host.locator('.tabs button[data-id="ringTilt"]').click()
+  await p.host.locator('.next').click()
+  assert.deepEqual(await p.heard(), [['bank-change', { bank: 0, key: 'ringTilt' }], ['bank-change', { bank: 1, key: 'planetType' }]])
+  await p.set({ bank: 1, chosen: 'planetType' })
+  await p.host.getByRole('button', { name: 'Mars', exact: true }).or(p.host.getByRole('button', { name: 'Next page' })).first().click()
+  assert.equal(await p.host.locator('choice-list').count(), 1)
+}
+
+async function checkBody(page) {
+  const p = await mount(page, 'sky-body', { surface: 'Ice', lit: .4, right: true }, 80)
+  const night = () => p.host.evaluate(el => [...el.shadowRoot.querySelectorAll('path')].find(n => n.getAttribute('fill') === '#050d19')?.getAttribute('transform'))
+  assert.equal(await night(), 'scale(-1 1)')
+  await p.set({ right: false })
+  assert.equal(await night(), 'scale(1)')
+  await p.set({ lit: 1 })
+  assert.equal(await night(), undefined)
+}
