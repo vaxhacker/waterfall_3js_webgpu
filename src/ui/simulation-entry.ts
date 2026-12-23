@@ -10,8 +10,6 @@ import { instrumentFor } from './instrument-catalog'
 import { inSimulation } from './paths'
 
 const either = (field: Field, ...fields: Field[]) => fields.includes(field)
-const river = ['riverLinked', 'riverSpeed', 'riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam', 'riverWidth', 'riverDepth',
-  'riverLength', 'meander', 'riverGrade', 'rapids', 'riverRiffles', 'riverShear', 'riverSilt'] satisfies Field[]
 const waterline = ['floodEnabled', 'floodBase', 'floodPulse', 'floodPeriod', 'floodHold'] satisfies Field[]
 const ball: readonly Field[] = [...checkerBank.fields.filter((key) => key !== 'checkerBall' && key !== 'checkerFloor'), ...checkerBank.groups[0]!.fields]
 const board: readonly Field[] = checkerBank.groups[1]!.fields
@@ -25,11 +23,6 @@ function gate(key: Field, s: Settings): readonly [Field, string] | undefined {
   if (key === 'highlights' && !s.hdr) return on('hdr')
   if (either(key, 'floorDrain', 'floorRelief') && !s.hardFloor) return on('hardFloor')
   if (key === 'depth' && s.hardFloor) return off('hardFloor')
-  if (either(key, ...river)) {
-    if (!s.riverEnabled) return on('riverEnabled')
-    if (either(key, 'riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam') && s.riverLinked) return off('riverLinked')
-    if (key === 'riverSpeed' && !s.riverLinked) return on('riverLinked')
-  }
   if (key.startsWith('flood')) {
     if (s.hardFloor) return off('hardFloor')
     if (worksRunning(s) && either(key, ...waterline)) return ['worksEnabled', 'HEADWORKS sets the waterline. Turn off HEADWORKS']

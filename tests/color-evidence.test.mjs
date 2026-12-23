@@ -171,14 +171,15 @@ function makeChart() {
   return { data: new Float32Array(rows), perZone: colors.length, count: rows.length / 8 }
 }
 
-// Use the assembled Optics module, which already contains gradeSample,
-// gradeTarget and developPrint. Reuse the actual exposure, tonal tint and
-// print block of finish(). No CPU color model stands in for the output.
-function probeCode(code) {
+// finish() owns the print stage, but the renderer trims material grading
+// from its shader. Include a graded material pass, then let the production
+// compiler select just the declarations the measurement needs from both.
+function colorProbe(device, pipelines) {
+  const code = pipelines.output.fragment.module.code
   const start = code.search(/c\s*\*=\s*g\.film\.y/)
   const end = code.search(/c\s*=\s*paper\.base\s*;/)
   assert.ok(start >= 0 && end > start, 'Update the Color probe to match the print stage of finish()')
-  return `${code}
+  const probe = `
     struct Swatch { light:vec4f, properties:vec4f }
     @group(0) @binding(18) var<storage,read> chart:array<Swatch>;
     @group(0) @binding(19) var<storage,read_write> samples:array<Swatch>;
@@ -205,13 +206,28 @@ function probeCode(code) {
       ${code.slice(start, end)}
       samples[i]=Swatch(scene,vec4f(paper.base,1.));
     }`
+  return new m.ShaderSource(device, 'Color measurements', pipelines.flame.fragment.module.code, code, probe)
+    .module('measureColor')
 }
+
+test('The Color probe includes material grading and print even when pipelines are trimmed', () => {
+  const { renderer, device, output, maps } = setup()
+  try {
+    const { code } = colorProbe(device, renderer.p)
+    for (const name of ['Z_SKY', 'Z_STONE', 'Z_PLANTS', 'Z_PROPS', 'gradeTarget', 'gradeSample', 'developPrint']) {
+      assert.equal(code.match(new RegExp(`(?:const|fn)\\s+${name}\\b`, 'g'))?.length, 1, name)
+    }
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
 
 async function instrument(device, globals, chart, fixture) {
   const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode } = globals
   const { s, renderer, output, rig, sim, device: audit } = fixture
-  const code = probeCode(renderer.p.output.fragment.module.code)
-  const module = device.createShaderModule({ code })
+  const module = colorProbe(device, renderer.p)
   const info = await module.getCompilationInfo()
   assert.deepEqual(
     info.messages.filter((message) => message.type === 'error').map((message) => message.message),

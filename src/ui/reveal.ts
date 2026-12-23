@@ -15,6 +15,8 @@ function wholeControl(found: HTMLElement, field: Field): HTMLElement {
   const item = found.closest<HTMLElement>(`[data-setting="${field}"]`) ?? found
   const root = item.getRootNode()
   if (root instanceof ShadowRoot) {
+    const part = root.host.closest<HTMLElement>(`[data-setting="${field}"]`)
+    if (part) return part
     const { param, key, field: named } = root.host as HTMLElement & { param?: string; key?: string; field?: string }
     if (param === field || key === field || named === field) return root.host as HTMLElement
   }
@@ -49,6 +51,13 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
       if (item.dataset.setting !== field) continue
       if (item instanceof HTMLInputElement && item.type === 'radio' && !(option ? item.ariaLabel === option : item.checked)) continue
       if (native(item)) return item
+      // A console part marks the control that stands for its value.
+      for (const el of [item, ...item.querySelectorAll('*')]) {
+        if (!el.shadowRoot || !('updateComplete' in el)) continue
+        await (el as LitElement).updateComplete
+        const entry = el.shadowRoot.querySelector<Native>('[data-entry]')
+        if (entry) return entry
+      }
       // Video controls have an exact-value editor alongside the joystick.
       const value = item.querySelector<LitElement>('precise-value')
       if (value) {
@@ -85,6 +94,9 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   }
   if (!(native(slider))) await slider.updateComplete
   if (!slider.isConnected || overtaken(panel)) return false
+  // A resting slider has a separate switch that makes it editable.
+  const wake = slider.dataset.wake as Field | undefined
+  if (wake && slider.shadowRoot?.querySelector('input:disabled')) return revealSetting(panel, wake)
   slider.scrollIntoView({ block: 'center', inline: 'nearest' })
   const target = native(slider) ? slider : slider.shadowRoot?.querySelector<HTMLElement>('input:enabled, select:enabled') ??
     slider.shadowRoot?.querySelector<HTMLElement>('button:enabled')

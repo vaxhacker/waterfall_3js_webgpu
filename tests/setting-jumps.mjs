@@ -38,7 +38,6 @@ const visit = async (keys) => {
   const results = []
   for (const key of keys) {
     document.querySelector('setting-spotlight')?.remove()
-    app.message = ''
     const { base } = explorer
     jump.field = key
     await jump.updateComplete
@@ -140,7 +139,11 @@ const cases = [
   { key: 'audioMixFallsMute', size: [700, 900], found: 'audioMixFallsMute' },
   // The Add effect list a jump opens must not stay over the next one.
   { key: 'audioBreakRate', after: 'audioGlueMix', found: 'audioBreakRate' },
-  { key: 'orreryYear', found: 'orreryEnabled', option: 'Orbit' },
+  { key: 'orreryYear', found: 'orreryEnabled', option: 'In orbit', hint: /Switch on In orbit/ },
+  { key: 'moonLight', scene: { orreryEnabled: false, moon: 5 }, found: 'moonLight', name: 'Moonbeamz' },
+  { key: 'impactMist', after: 'orreryYear', found: 'impactMist', name: 'DRYFT' },
+  { key: 'riverSpeed', scene: { riverEnabled: true, riverLinked: false }, found: 'riverLinked', hint: /Turn on Link to waterfall/ },
+  { key: 'riverDepth', scene: { riverEnabled: true }, found: 'riverDepth', name: 'Upstream River' },
   { key: 'chainEqAGain', scene: { chainEqAType: 3 }, found: 'chainEqAType', hint: /bell or a shelf/ },
   { key: 'audioEqAGain', scene: { audioEqAType: 3, effectChains: { Master: ['EQ'] } }, found: 'audioEqAType', hint: /bell or a shelf/ },
   { key: 'floorDrain', scene: { hardFloor: false }, found: 'hardFloor', hint: /Turn on Hard floor/ },
@@ -192,8 +195,8 @@ export async function checkJumpCases(browser, only) {
         jump.field = key
         await jump.updateComplete
       }, { scene, mix, kept, key })
-      if (after) await page.evaluate(visit, [after])
       const label = await page.evaluate(() => jump.shadowRoot.querySelector('button').ariaLabel)
+      if (after) await page.evaluate(visit, [after])
       const [got] = await page.evaluate(visit, [key])
       if (!got.around) say('no ring on show')
       if (got.searched && !got.hint) say('only a search result shows it')

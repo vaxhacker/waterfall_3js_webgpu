@@ -126,7 +126,8 @@ import { fireUniforms } from '../sim/fire'
 import { stationUniforms } from '../sim/station'
 import { forgeUniforms } from '../sim/forge'
 import { waterfrontUniforms } from '../sim/waterfront'
-import { illuminationUniforms, lunarBeams } from '../sim/illumination'
+import { illuminationUniforms, lunarGain } from '../sim/illumination'
+import { moonlightUniforms } from '../sim/moonlight'
 
 // A grid has (n + 1)^2 vertices. The 256-cell wave grid already
 // exceeds 16 bits even though the regular 152-cell Ultra sheet fits.
@@ -1214,7 +1215,8 @@ export class Renderer {
     const { sun, lamp, light, sunScreen } = this
     const orbit = s.orreryEnabled ? orreryAt(s,sim.time + exposureStep) : undefined
     const moonBounce = orbit?.moon.bounce ?? orbitalIrradiance(s.moon, s.moonPhase, s.moonLight, s.worldSunHeight)
-    const moonBeam = s.moonShafts ? lunarBeams(s, moonBounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase) : 0
+    const moonGain = lunarGain(s, moonBounce, orbit?.moon.altitude ?? s.moonY, orbit?.moon.phase)
+    const moonBeam = s.moonShafts * .01 * moonGain
     const azimuth = orbit?.star.azimuth ?? s.sun, altitude = orbit?.star.altitude ?? s.elevation
     if (orbit) sun.set(...orbit.star.axis)
     else sun.setFromSphericalCoords(1, ((90 - altitude) * Math.PI) / 180, ((180 - azimuth) * Math.PI) / 180)
@@ -1758,6 +1760,7 @@ export class Renderer {
         ...altarUniforms(s),
         ...glassUniforms(s, camera.camera, camera.inspectingMask),
         s.magmaFront / 100, s.magmaFracture / 100, 2 ** ((50 - s.magmaPlate) / 32), s.magmaPulse / 100,
+        ...moonlightUniforms(s, moonGain),
         scaleX,
         scaleY,
         dx,

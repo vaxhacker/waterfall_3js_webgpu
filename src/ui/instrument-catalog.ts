@@ -5,10 +5,13 @@ import type { Field } from './fields'
 import { designerKeys } from './designer-programs'
 import { calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
 import { headworksKeys } from '../sim/headworks-design'
+import { settingLabel } from './catalog'
+import { riverKeys } from './river-settings'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
 import { campfireKeys } from './campfire-design'
+import { moteKeys } from '../sim/mote-layers'
 import { fireSound } from '../sim/fire-sound'
 import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
@@ -18,6 +21,7 @@ import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
 import { skyboxEntry, skyboxKeys, sunoKeys } from '../sim/skybox-programs'
+import { moonbeamKeys, moonEntry } from '../sim/moonlight'
 import { saverKeys } from '../sim/saver-programs'
 import { hallKeys } from '../sim/hall-programs'
 import { resortKeys } from '../sim/resort'
@@ -74,6 +78,7 @@ export const instruments = {
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
+  river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {
     title: 'LFO Studio',
@@ -86,6 +91,7 @@ export const instruments = {
   beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
   suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
+  moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },
   grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
@@ -101,6 +107,7 @@ export const instruments = {
   julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
   bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
   campfire: { title: 'Campfire', group: 'World', keys: campfireKeys },
+  dryft: { title: 'DRYFT', group: 'World', keys: moteKeys },
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },
   metal: { title: 'Metal', group: 'Sound', bus: 'Metal', keys: ['audioNoise',...Object.keys(metalDials.controls)] },
   drone: { title: 'Strata', group: 'Sound', bus: 'Drone', monitor: 'Strata', keys: ['audioPad','audioPadEnter','audioDrift','audioDetune'] },
@@ -187,6 +194,13 @@ export function scriptureDelayIdle(s: Settings) {
 /** Search may arrive before an effect is enabled. Lead to the one control
  * that exposes its settings without silently changing the user's scene. */
 export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?: string } {
+  if (instrumentFor(key) === 'river' && key !== 'riverEnabled') {
+    if (!s.riverEnabled) return { focus: 'riverEnabled', hint: `Turn on Upstream river to set ${settingLabel(key)}.` }
+    if (key === 'riverSpeed' && !s.riverLinked)
+      return { focus: 'riverLinked', hint: 'Turn on Link to waterfall to set Feed velocity.' }
+    if (s.riverLinked && ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'].includes(key))
+      return { focus: 'riverLinked', hint: `Turn off Link to waterfall to set ${settingLabel(key)}.` }
+  }
   if (key === 'metalTension' && !materialInDose('gallium', s))
     return { focus: 'tension', hint: 'Gallium uses the base liquid’s tension. Use Liquid metal in a secondary inlet to edit its tension separately.' }
   if (key === 'magmaViscosity' && !materialInDose('caldera', s))
@@ -233,7 +247,7 @@ export function instrumentEntry(key: Field, s: Settings): { focus: Field; hint?:
   }
   if (instrumentFor(key) === 'altar' && darkInscription(s, key))
     return { focus: 'sigil', hint: 'Raise Altar glow to show the engraving and edge light.' }
-  const sky = skyboxEntry(key, s)
+  const sky = skyboxEntry(key, s) ?? moonEntry(key, s)
   if (sky) return sky
   if ((key === 'pixel' || key === 'filterMix') && s.filter === 'None') {
     return { focus: 'filter', hint: 'Choose a display format in PHiLTER to edit strength and pixel size.' }

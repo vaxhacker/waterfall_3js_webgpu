@@ -28,6 +28,7 @@ const { outputFiles } = await build({
    import {instrumentIds,instruments} from './src/ui/instrument-catalog'
    import './src/ui/color-console'
    import './src/ui/studio-window'
+   import './src/ui/scene-glass'
    import './src/ui/instrument-view'
    import './src/ui/encascada/encascada-book'
    import { entries as encyclopediaEntries } from './src/encyclopedia/index'
@@ -75,14 +76,22 @@ const { outputFiles } = await build({
    import {category} from './src/sim/gallery'
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
-   window.model={entries:encyclopediaEntries,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   import {moteLayers} from './src/sim/mote-layers'
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,legacyColorKey,channelIds,revealSetting,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,editors,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
    import {CascadeTransit} from './src/sim/cascade'
-   Object.assign(window.model, {CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
+   import {orreryPrograms} from './src/sim/orrery-programs'
+   Object.assign(window.model, {orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
+   import './src/ui/drawer-button'
+   import './src/ui/fact-list'
+   import './src/ui/mapping-row'
+   import './src/ui/setting-bank'
+   import './src/ui/sky-body'
+   import './src/ui/transport-keys'
    import {showPicture} from './src/ui/live-picture'
    Object.assign(window.model,{showPicture,instrumentEntry,oscillator,frequency,retune,voiceBuilders,SoundMixer})
    import './src/ui/browser'
@@ -344,8 +353,12 @@ try {
   await (await import('./forecast-device.mjs')).checkForecast(page, browser, outputFiles[0].text)
   await (await import('./sensor-device.mjs')).checkSensor(page, browser, outputFiles[0].text)
   await (await import('./droplets-device.mjs')).checkDroplets(page, browser, outputFiles[0].text)
+  await (await import('./scene-glass-device.mjs')).checkSceneGlass(page)
+  await (await import('./console-parts-device.mjs')).checkConsoleParts(page)
   await (await import('./orrery-device.mjs')).checkOrrery(page)
   await (await import('./suno-device.mjs')).checkSuno(page)
+  await (await import('./maker-plate-device.mjs')).checkMakerPlate(await browser.newContext())
+  await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
   await (await import('./encascada-motion.mjs')).checkDiagramsInMotion(browser, outputFiles[0].text)
@@ -369,9 +382,13 @@ try {
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
+  await (await import('./river-device.mjs')).checkRiver(page)
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)
+  const { checkBrassGauge, checkDryft } = await import('./dryft-device.mjs')
+  await checkBrassGauge(page)
+  await checkDryft(page)
   await (await import('./liquid-device.mjs')).checkLiquids(page, browser, outputFiles[0].text)
   await (await import('./altar-device.mjs')).checkAltar(page)
   await (await import('./post-device.mjs')).checkPost(page)
@@ -498,7 +515,7 @@ try {
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
-      for (const routes of fields('parameter-routes')) {
+      for (const routes of fields('parameter-routes, socket-row, mapping-keys')) {
         const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
         if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
           mapped.add(routes.param)
@@ -520,7 +537,14 @@ try {
       for (const picker of fields('[data-setting]')) {
         capture(picker, picker.dataset.setting)
         if (window.schema.includes(picker.dataset.setting)) seen.add(picker.dataset.setting)
-        if (!picker.ariaLabel || (picker.matches('button') && !picker.getAttribute('aria-description')))
+        // A console value can be a whole gauge. Check the native control
+        // reached by search, including the selected item of a named group.
+        const part = picker.querySelector(':scope > drag-value') ?? picker
+        const exact = picker.querySelector(':scope > precise-value')
+        const entry = part.shadowRoot?.querySelector('[data-entry]') ?? exact?.shadowRoot?.querySelector('input,button') ?? picker
+        const group = entry.closest('[role="group"]')
+        const namedChoice = group?.ariaLabel && entry.matches('button[aria-pressed="true"]') && entry.textContent.trim()
+        if (!(entry.ariaLabel || namedChoice) || (entry.matches('button') && !hints.description(entry)))
           issues.push(picker.dataset.setting)
       }
       for (const slider of fields('flow-slider')) {
@@ -759,7 +783,7 @@ try {
     mixer.remove()
     for (const app of window.model.instrumentIds) {
       const view = document.createElement('instrument-view')
-      Object.assign(view, { app, standalone: app === 'campfire', settings: inspector.settings, playing: false, audible: false })
+      Object.assign(view, { app, standalone: app === 'campfire' || app === 'dryft', settings: inspector.settings, playing: false, audible: false })
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
@@ -773,6 +797,35 @@ try {
         for (const field of ['fillPower', 'rimPower', 'lampMist', 'tubeMotion']) {
           if (!await beam.reveal(field)) issues.push(`Beamz jump to ${field}`)
           await collect(beam.shadowRoot)
+        }
+      }
+      if (app === 'moonbeamz') {
+        const device = view.shadowRoot.querySelector('moonbeamz-studio')
+        for (const field of window.model.instruments.moonbeamz.keys) {
+          if (!await device.reveal(field)) { issues.push('Moonbeamz jump to ' + field); continue }
+          await collect(device.shadowRoot)
+          // The strip shows the five mapping keys in place of the trims.
+          const map = device.shadowRoot.querySelector('button.map')
+          if (map) {
+            map.click()
+            await device.updateComplete
+            await collect(device.shadowRoot)
+          }
+        }
+      }
+      if (app === 'dryft') {
+        const device = view.shadowRoot.querySelector('dryft-studio')
+        const amounts = new Set(window.model.moteLayers.map(layer => layer.amount))
+        for (const field of window.model.instruments.dryft.keys) {
+          if (!await device.reveal(field)) { issues.push('DRYFT jump to ' + field); continue }
+          // The tube opens its layer. Focus its exact value to bring up the sockets.
+          if (amounts.has(field)) {
+            const gauge = device.shadowRoot.querySelector('brass-regulator[bare]')
+            const value = gauge.shadowRoot.querySelector('precise-value')
+            value.shadowRoot.querySelector('button').focus()
+            await device.updateComplete
+          }
+          await collect(device.shadowRoot)
         }
       }
       if (app === 'sensor') {
@@ -846,15 +899,26 @@ try {
       }
       if (app === 'orrery') {
         const device = view.shadowRoot.querySelector('orrery-studio')
-        const tabs = device.shadowRoot.querySelector('studio-tabs')
+        const active = () => {
+          let node = document.activeElement
+          while (node.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
+          return node
+        }
+        // Each value stands alone in the console and brings its own mapping.
         for (const [orreryEnabled, orreryPhaseLock] of [[false, true], [true, true], [true, false]]) {
           view.settings = { ...inspector.settings, orreryEnabled, orreryPhaseLock }
           await view.updateComplete
           await device.updateComplete
-          for (const tab of tabs.shadowRoot.querySelectorAll('[role="tab"]')) {
-            tab.click()
-            await device.updateComplete
+          for (const key of window.model.instruments.orrery.keys) {
+            if (!await device.reveal(key)) { issues.push('Orrery jump to ' + key); continue }
             await collect(view.shadowRoot)
+            const entry = active()
+            if (!entry.getRootNode().host.matches('drag-value')) continue
+            entry.click()
+            await device.updateComplete
+            const row = device.shadowRoot.querySelector('mapping-row')
+            await row?.updateComplete
+            if (row?.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(row.param)
           }
         }
       }
@@ -997,10 +1061,10 @@ try {
       `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const otherLocations:Record<string,string[]>={\n${others.sort().join('\n')}\n}\n`,
     )
   }
-  assert.deepEqual(result.issues, [])
-  assert.deepEqual(result.hints.empty, [])
-  assert.deepEqual(result.missing, [])
-  assert.deepEqual(result.missingRoutes, [])
+  const { issues, hints, missing, missingRoutes } = result
+  assert.deepEqual({ issues, empty: hints.empty, missing, missingRoutes }, {
+    issues: [], empty: [], missing: [], missingRoutes: [],
+  })
   const chooser = (label) => page.getByLabel(label, { exact: true })
   // Re-enter the inspector from outside its shadow root for the delegated focus hint.
   await page.mouse.click(900, 20)

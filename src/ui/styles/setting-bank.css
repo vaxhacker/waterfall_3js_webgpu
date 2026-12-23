@@ -1,0 +1,23 @@
+:host { display: flex; flex-direction: column; min-width: 0; }
+h4 { margin: 0; height: calc(36 * var(--part-u)); display: grid; place-items: center; color: var(--part-accent); font-size: calc(13.5 * var(--part-u)); font-weight: 600; }
+.body { flex: 1; min-height: 0; padding-top: calc(10 * var(--part-u)); }
+.gauge { display: flex; flex-direction: column-reverse; align-items: center; gap: calc(6 * var(--part-u)); position: relative; }
+.gauge drag-value { --value-size: 31; --value-align: center; --value-text-align: center; width: 100%; height: calc(46 * var(--part-u)); }
+.live { position: absolute; top: calc(-9 * var(--part-u)); right: 0; color: var(--part-signal); font-size: calc(12 * var(--part-u)); }
+.switch { display: grid; justify-items: center; gap: calc(8 * var(--part-u)); padding-top: calc(16 * var(--part-u)); }
+.switch p { margin: 0; color: var(--part-soft); font-size: calc(13 * var(--part-u)); font-weight: 430; line-height: 1.4; }
+.foot { display: flex; align-items: center; color: var(--part-soft); font-size: calc(14 * var(--part-u)); font-weight: 470; }
+.foot button { display: flex; align-items: center; justify-content: center; min-width: calc(30 * var(--part-u)); min-height: calc(34 * var(--part-u)); }
+.foot .next { flex: 1; min-width: 0; gap: calc(8 * var(--part-u)); }
+.foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.foot .glyph { color: var(--part-accent); }
+
+/* A low console: the dial on the left and its number beside it. */
+:host([wide]) .gauge { flex-direction: row-reverse; justify-content: space-between; }
+:host([wide]) .gauge round-meter { width: calc(110 * var(--part-u)); margin-left: calc(18 * var(--part-u)); }
+:host([wide]) .gauge drag-value { flex: 1; --value-size: 33; }
+:host([wide]) .foot { width: calc(170 * var(--part-u)); }
+:host([wide]) .tabs { --tab-size: 15; }
+:host([wide]) .switch { grid-template-columns: auto 1fr; align-items: center; gap: calc(18 * var(--part-u)); }
+:host([wide]) .live { right: calc(12 * var(--part-u)); top: auto; bottom: calc(8 * var(--part-u)); }
+@media (pointer: coarse) { .foot button { min-height: max(calc(34 * var(--part-u)), 40px); min-width: 40px; } }
