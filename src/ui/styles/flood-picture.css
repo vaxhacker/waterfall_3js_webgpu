@@ -29,5 +29,3 @@ scene-glass { position: absolute; inset: 0; background: #3a0a20; filter: saturat
   color: #fff;
   background: #5a0a2ecc;
 }
-button.state { font-size: 14px; cursor: pointer; text-decoration: underline; }
-button.state:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

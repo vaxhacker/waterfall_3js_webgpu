@@ -24,7 +24,7 @@ export async function checkFlood(page) {
     el.id = 'flood-test'
     el.style.cssText = 'display:block;position:fixed;left:0;top:0;width:640px;z-index:9999'
     const first = { ...defaults, riverEnabled: true }
-    Object.assign(el, { standalone: true, app: 'flood', base: first, first, sim: new Simulation(), edits: [], maps: [], opened: [], readTime: () => el.sim.time })
+    Object.assign(el, { standalone: true, app: 'flood', base: first, first, sim: new Simulation(), edits: [], maps: [], readTime: () => el.sim.time })
     el.set = patch => {
       el.base = applyPatch(el.base, patch)
       el.settings = liveSettings(el.base, el.sim)
@@ -33,7 +33,6 @@ export async function checkFlood(page) {
     }
     el.addEventListener('tune', e => { el.edits.push(e.detail); el.set(e.detail) })
     el.addEventListener('map-lfo', e => el.maps.push(e.detail))
-    el.addEventListener('open-instrument', e => el.opened.push(e.detail))
     el.set({})
     document.body.append(el)
   })
@@ -82,9 +81,7 @@ export async function checkFlood(page) {
 
     // HEADWORKS sets the water. The levels say so and hold still.
     await patch({ worksEnabled: true })
-    const opened = role('button', 'HEADWORKS sets the water')
-    await opened.click()
-    assert.deepEqual(await view.evaluate(el => el.opened), ['headworks'])
+    await view.getByText('HEADWORKS sets the water', { exact: true }).waitFor()
     assert.equal(await grip('floodBase').count(), 0)
     await patch({ worksEnabled: false })
     await grip('floodBase').waitFor()

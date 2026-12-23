@@ -6,7 +6,6 @@ import { poolTide } from '../sim/orrery'
 import { type SceneCrop, wholeScene } from '../sim/scene-crop'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
-import { emit } from './events'
 import { floodState } from './flood-cycle'
 import { findShore, highest, levelScale, type Shore, shoreCrop } from './flood-view'
 import './level-line'
@@ -77,9 +76,7 @@ export class FloodPicture extends LitElement {
         .settings=${s} .scale=${100 / Math.max(.05, highest - s.floodBase) / (rise * tall)} style=${line(crest, -apart)}></level-line>
       <level-line data-key="floodBase" param="floodBase" label="Pool rise" name="low water" .text=${`${s.floodBase.toFixed(2)} m`} ?idle=${!!idle} .idle=${idle}
         .settings=${s} .scale=${1 / (rise * tall)} style=${line(s.floodBase, apart)}></level-line>
-      ${works ? html`<button type="button" class="state" @click=${() => emit(this, 'open-instrument', 'headworks')}
-        data-tip="HEADWORKS sets the water while its gate runs. Open it to change the level.">HEADWORKS sets the water</button>`
-        : html`<p class="state">${state}</p>`}`
+      <p class="state">${works ? 'HEADWORKS sets the water' : state}</p>`
   }
 }
 customElements.define('flood-picture', FloodPicture)
