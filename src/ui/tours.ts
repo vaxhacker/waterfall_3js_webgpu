@@ -108,6 +108,9 @@ export function savedTours(): Tour[] {
     return []
   }
 }
+/** The same tour as Tours lists it, whichever way its loop switch stands. */
+export const findTour = (tour: Tour, saved: readonly Tour[] = savedTours()) =>
+  [...tours, ...saved].find(known => sameTour({ ...known, loop: tour.loop }, tour))
 /** Add shared tours to the saved ones. Returns how many were new. */
 export function keepTours(incoming: readonly Tour[]) {
   const { added, text } = addTours(localStorage.getItem(storageKey), incoming)

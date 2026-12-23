@@ -180,7 +180,7 @@ export class Crossfader {
         : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock }
     // It holds something of both, so it is someone else's if either is.
     const shared = !!(this.left.shared || this.right.shared)
-    this.assign(side, { index, settings: captured, shared, edited: shared })
+    this.assign(side, { index, settings: captured, shared, edited: true })
     this.seek(side === 'A' ? 0 : 1)
   }
 

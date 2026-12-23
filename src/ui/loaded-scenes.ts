@@ -5,7 +5,7 @@ import { preset, type Settings } from '../sim/settings'
 export interface SceneOwner {
   /** Someone else made it. */
   shared?: boolean | undefined
-  /** The person has changed it since it was opened. Only kept for a shared one. */
+  /** The person has changed it since it was opened, or blended it from two. */
   edited?: boolean | undefined
 }
 
