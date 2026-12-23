@@ -1471,6 +1471,9 @@ export class CascadeLab extends LitElement {
       const falls = view.shadowRoot?.querySelector<import('./ui/whitewater-studio').WhitewaterStudio>('whitewater-studio')
       if (falls && await falls.reveal(field)) return
       if (device && await device.reveal(field)) return
+      const worlds = view.shadowRoot?.querySelector<import('./ui/wrlds-studio').WrldsStudio>('wrlds-studio')
+      const placed = await worlds?.reveal(field)
+      if (placed) return this.landed(field, placed)
       const beam = view.shadowRoot?.querySelector<import('./ui/beamz').Beamz>('beamz-studio')
       if (beam && await beam.reveal(field)) return
       const drift = view.shadowRoot?.querySelector<import('./ui/dryft').DryftStudio>('dryft-studio')
@@ -2751,6 +2754,7 @@ export class CascadeLab extends LitElement {
                       .audible=${lab.audio.state === 'running'} .readTime=${id === 'lfo' ? this.readSignalTime : this.readSimTime} .readTransit=${this.readTransit}
                       .readQuench=${this.readQuench}
                       .readBeamClock=${id === 'beamz' ? lab.readBeamClock : undefined}
+                      .readSails=${id === 'wrlds' ? lab.readSails : undefined}
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
                       @open-instrument=${this.showInstrument}

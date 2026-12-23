@@ -41,6 +41,7 @@ const elements = {
   headworks: literal`headworks-studio`,
   ripplez: literal`ripplez-studio`,
   whitewater: literal`whitewater-studio`,
+  wrlds: literal`wrlds-studio`,
   river: literal`upstream-river`,
   icicle: literal`icicle-studio`,
   spheres: literal`spheres-studio`,
@@ -119,6 +120,7 @@ export class InstrumentView extends AudioPanel {
     readTransit: { attribute: false },
     readSpheres: { attribute: false },
     readBeamClock: { attribute: false },
+    readSails: { attribute: false },
     readQuench: { attribute: false },
     watchSky: { attribute: false },
     watchPool: { attribute: false },
@@ -145,6 +147,7 @@ export class InstrumentView extends AudioPanel {
   declare readTransit?: () => DesignTransit
   declare readSpheres?: SphereFeed
   declare readBeamClock?: BeamClock
+  declare readSails?: () => number | undefined
   declare readQuench?: () => Quench
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed
@@ -263,6 +266,8 @@ export class InstrumentView extends AudioPanel {
       .owner=${this.owner} .watchPool=${this.watchPool} .pins=${this.pins}></${tag}>`
     if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.standalone && this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
+    if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .pins=${this.pins}></${tag}>`
     if (this.app === 'icicle') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}

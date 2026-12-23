@@ -831,6 +831,9 @@ export class Renderer {
   get beamClock(): Readonly<Pick<OpticalClock, 'ballastTurns' | 'restartTurns'>> {
     return this.optics
   }
+  get sailTurns() {
+    return this.optics.sailTurns
+  }
   get inkTurns() {
     return this.optics.inkTurns
   }

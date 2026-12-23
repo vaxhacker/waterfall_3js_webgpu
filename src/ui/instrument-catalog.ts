@@ -21,6 +21,7 @@ import { desktopFor } from '../sim/desktops'
 import { appearanceKeys } from './window-theme'
 import { beamKeys } from './lighting'
 import { orreryKeys } from './sky-bodies'
+import { worldKeys } from './wrlds-settings'
 import { rhythmControls } from '../sim/rhythm'
 import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
@@ -101,6 +102,7 @@ export const instruments = {
   beamz: { title: 'Beamz', group: 'Sky', keys: beamKeys },
   orrery: { title: 'Orrery', group: 'Sky', keys: orreryKeys },
   suno: { title: 'SunO)))', group: 'Sky', keys: sunoKeys },
+  wrlds: { title: 'WRLDS.WRL', group: 'World', keys: worldKeys, opaque: true },
   moonbeamz: { title: 'Moonbeamz', group: 'Sky', keys: moonbeamKeys },
   growroom: { title: 'Growroom', group: 'World', keys: growroomKeys },
   chroma: { title: 'Chroma Flow', group: 'Water', keys: chromaKeys },

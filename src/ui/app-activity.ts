@@ -1,3 +1,5 @@
+import { sliderLabel } from './catalog'
+import { modelIds, modelKeys } from './wrlds-settings'
 import { blendNames, shareOf } from '../sim/liquid-mix'
 import { moteLayers } from '../sim/mote-layers'
 import { moteCounts } from '../sim/motes'
@@ -88,6 +90,7 @@ export function sceneActivity(id: AppId, s?: Settings) {
     case 'suno': return s.sunlight ? s.sky : ''
     case 'moonbeamz': return (s.orreryEnabled ? s.orreryMoonRadius : s.moon) && s.moonLight ? s.moonShafts ? 'Moon beams' : 'Moonlight' : ''
     case 'orrery': return s.orreryEnabled ? 'Orbital motion' : ''
+    case 'wrlds': return modelIds.filter(model => s[modelKeys[model]] > 0).map(model => sliderLabel(modelKeys[model])).join(' + ')
     case 'designer': return s.flow ? 'Water flow' : ''
     case 'headworks': return !s.worksEnabled ? '' : s.fallDirection <= 0 ? 'Held' : 'Gate control'
     case 'whitewater': return s.flow ? 'Falling water' : ''
