@@ -291,6 +291,12 @@ canvas.probing {
     left: 0;
   }
 }
+/* Where the way back from something opened would cover the line, it moves down. */
+@media (width > 810px) and (height > 550px), (width <= 375px) {
+  scene-sharing:has(~ .top .next-tour button) {
+    --next-tour: 44px;
+  }
+}
 .mix-launch {
   height: 34px;
   gap: 3px;

@@ -63,22 +63,28 @@ export async function checkNextTour(browser, script) {
     await says('Next: The Orchard Above the Storm')
 
     // Close to the toolbar and clear of everything else, with room for a finger.
+    // The way back from something opened stands below it.
+    await app.evaluate(async ({ sharing }) => {
+      sharing.opened = 'Night walk by the river'
+      await sharing.updateComplete
+    })
     for (const [width, height] of [[320, 640], [360, 740], [375, 667], [376, 740], [390, 844], [475, 900], [476, 900], [600, 900],
       [810, 900], [811, 760], [844, 390], [1160, 760], [1440, 900]]) {
       await page.setViewportSize({ width, height })
       const found = await app.evaluate((shell) => {
-        const box = (query) => shell.shadowRoot.querySelector(query)?.getBoundingClientRect()
+        const box = (query) => (query === 'go-back' ? shell.sharing : shell).shadowRoot.querySelector(query)?.getBoundingClientRect()
         const text = box('.next-tour span')
         const cross = box('.next-tour button')
         const area = { left: text.left, top: Math.min(text.top, cross.top), right: cross.right, bottom: cross.top + 44 }
-        const over = ['.brand', '.mobile-help', '.chooser', '.utilities', '.readouts', '.dock'].filter((query) => {
+        const over = ['.brand', '.mobile-help', '.chooser', '.utilities', '.readouts', '.dock', 'go-back'].filter((query) => {
           const other = box(query)
           return other?.width && other.left < area.right && other.right > area.left && other.top < area.bottom && other.bottom > area.top
         })
-        return { over, inside: area.left >= 0 && area.right <= innerWidth, named: text.width > 80, wide: cross.width >= 44 }
+        return { over, back: box('go-back').height > 40, inside: area.left >= 0 && area.right <= innerWidth, named: text.width > 80, wide: cross.width >= 44 }
       })
-      assert.deepEqual(found, { over: [], inside: true, named: true, wide: true }, `${width} × ${height}`)
+      assert.deepEqual(found, { over: [], back: true, inside: true, named: true, wide: true }, `${width} × ${height}`)
     }
+    await button('Keep the opened scene').click()
 
     // A finger just below the cross still meets it. The keyboard stays in the toolbar.
     const cross = await button('Cancel next tour').boundingBox()
