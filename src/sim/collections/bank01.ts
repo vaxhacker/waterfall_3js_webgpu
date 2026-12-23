@@ -92,7 +92,7 @@ export const bank01 = {
     audioMixBirdsMidHz: 590,
   },
   'Red Maple Pass': {
-    leafTransmission: 1.45, leafGold: 0.37, leafFall: 34, leafSize: 0.84, ambient: 1.63,
+    leafTransmission: 1.45, leafGold: 0.1, leafFall: 62, leafSize: 0.84, ambient: 1.63,
     shadowFloor: 0.11, tintPlantsHue: 12, tintPlantsAmount: 21, fallBend: -0.16, fallLace: 1.26,
     plumeHeight: 0.86,
     audioRoar: 68, audioField: 43, audioSpray: 22, audioGrains: 21, audioGrainSize: 157,
