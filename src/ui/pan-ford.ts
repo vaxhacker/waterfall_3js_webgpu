@@ -124,7 +124,7 @@ export class PanFordStudio extends InstrumentPanel {
   private cell(cell: Cell) {
     const { settings: s, stored, picked } = this
     if (cell.kind === 'lamps') return html`<div class="cell lamps" data-cell=${cell.lamps.map(({ key }) => key).join(' ')}>
-      ${cell.lamps.map(({ key, hint }) => html`<button type="button" class="key" data-setting=${key} aria-label=${nameOf(key)} aria-pressed=${s[key] >= .5} data-tip=${hint}
+      ${cell.lamps.map(({ key, hint }) => html`<button type="button" class="key" data-setting=${key} aria-label=${nameOf(key)} aria-pressed=${s[key] >= .5} aria-description=${hint} data-tip=${hint}
         @click=${() => this.tune({ [key]: s[key] >= .5 ? 0 : 1 })}>${nameOf(key)}</button>`)}</div>`
     if (cell.kind === 'stop') return html`<div class="cell choice"><button type="button" class="key stop" ?disabled=${!this.running}
       data-tip="Silence every echo that is still ringing. New notes start new ones." @click=${() => emit(this, 'clear-tail', undefined)}>Stop echo</button></div>`
@@ -139,6 +139,7 @@ export class PanFordStudio extends InstrumentPanel {
     }
     if (cell.kind === 'strike') return html`<div class="cell" data-cell=${key}><button type="button" class="key strike" data-setting=${key}
       aria-label=${label} aria-pressed=${picked === key} ?data-linked=${!!s.routes[key]} data-tip="Choose what plays a note: press this, then an LFO or SC in the line below."
+      aria-description="Choose what plays a note: press this, then an LFO or SC in the line below."
       @click=${() => { this.picked = key }}>${label}</button></div>`
     return html`<div class="cell choice" data-cell=${key} ?data-off=${off} ?inert=${off}><span class="tag">${label}</span>
       ${cell.kind === 'step' ? html`<choice-wheel .options=${cell.options} .value=${at} .label=${label} .hint=${advice[key]} .setting=${key} ?picked=${picked === key}
