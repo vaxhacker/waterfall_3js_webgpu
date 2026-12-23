@@ -1,0 +1,14 @@
+:host { display: block; font-variant-numeric: tabular-nums; }
+svg { display: block; width: 100%; overflow: visible; }
+svg:not(.small) { border-radius: 50%; box-shadow: 0 5px 9px #060307ee; }
+.mark { font-size: 12px; fill: #f7e5c8; }
+.count { font: 18px ui-monospace, 'DejaVu Sans Mono', monospace; letter-spacing: 1.6px; fill: #e5cbff; }
+.caption { font: 12px var(--gauge-serif, Georgia, 'Times New Roman', 'Liberation Serif', serif); letter-spacing: 2px; fill: #f5d9a5; }
+.needle { transform-origin: 91px 91px; transition: transform .2s ease-out; }
+.small .needle { transform-origin: 24px 24px; }
+g.needle { filter: drop-shadow(1px 2px 1.4px #030206); }
+:host([strip]) { display: flex; align-items: center; justify-content: space-between; }
+:host([strip]) div { display: flex; align-items: center; gap: 9px; color: #ebd5b3; font-size: 13px; }
+:host([strip]) b { color: #fff4db; font: 25px var(--gauge-serif, Georgia, 'Times New Roman', 'Liberation Serif', serif); }
+.small { width: 48px; }
+@media (prefers-reduced-motion: reduce) { .needle { transition: none; } }
