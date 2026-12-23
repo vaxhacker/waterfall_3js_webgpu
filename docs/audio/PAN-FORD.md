@@ -1,35 +1,43 @@
 # PAN•FORD
 
-PAN•FORD plays a few soft bass notes, then leaves room. It writes its own phrases. Its long tail belongs to the mixer, so the last note of one scene can fade across the next.
+PAN•FORD plays a few very low bass notes, then leaves room. Every note is a recording of a finger on the low string of a hollowbody bass. Now and then one escapes into a long dark tail. The tail belongs to the mixer, so the last note of one scene can fade across the next.
 
-With playback and audio running, open **PAN•FORD** in Apps and choose a preset. The first choice raises **Level** if it was at zero. Later choices leave Level alone. Presets also leave the mixer strip, Audio tempo and Root pitch as they are.
+With playback and audio running, open **PAN•FORD** in Apps and choose a preset. The choice plays one note at once, since the phrase may start with half a minute of silence. The first choice raises **Level** if it was at zero. Later choices leave Level alone. Presets also leave the mixer strip, Audio tempo and Root pitch as they are.
 
 | Preset | What it plays |
 | --- | --- |
-| Slow ford | Round notes in ones, twos and threes, about ten seconds apart, over a very faint hum. A new scene starts here |
-| Small and rare | Two short struck notes every eight bars over a steady hum |
-| Standing water | A restrained drone. The hum leads under two long notes in sixteen bars |
-| Low water dub | Three short soft notes in eight bars, answered by the spring |
-| One boom | One soft low hit every sixteen bars with a 16 second tail |
+| Slow ford | Four bars of silence, one full note just behind the beat, a small stopped answer in bar 6, silence. A new scene starts here |
+| Long wait | Twelve bars of silence, a note and its answer, and much later the small note by itself. 24 bars |
+| Step down | Two full notes in sixteen bars, the second three semitones lower, and a stopped one |
+| Standing water | A quiet drone with one note against it in sixteen bars |
+| Far bank | One note in sixteen bars, always with a 16 second hall |
+
+## The recordings
+
+The notes come from Karoryfer's [Black And Blue Basses](https://shop.karoryfer.com/pages/free-black-and-blue-basses), released under CC0 1.0. They are finger-played takes of B, D, E, G and A on the lowest strings, between 31 and 55 Hz. Other notes retune the nearest take by one semitone. D has four full and four stopped takes, the others three and two, so a repeat is a different pluck.
+
+[pan-ford-takes.mjs](../../build/pan-ford-takes.mjs) prepares them once with [pan-ford-note.mjs](../../build/pan-ford-note.mjs): some weight below 56 Hz, a little warmth, less treble above 390 Hz after the first 40 milliseconds of the pluck, and a fade at the end. The app plays the result as it is. All 28 files take 718 kB. A phrase fetches only the pitches it needs, and only while PAN•FORD is above zero. The first preset needs 192 kB.
+
+There is no synthesized bass under the notes.
 
 ## Shape the phrase
 
-- **Interval** picks one of eleven figures. Every repeat plays the same notes. **Ones and twos** also sets how hard each note is played and how long it rings.
-- **Phrase** sets one to 32 bars at Audio tempo. **Pace** sets how many notes share it. At zero the generator rests and **Boom** still plays.
-- **Entry** delays the first note. **Silence** keeps the end of the phrase free of new ones. **Hold** and **Decay** decide how far a note reaches.
-- **Hum** holds a quiet drone under everything. Leave it at zero to keep the silences empty.
+- **Figure** picks which notes answer each other. A **stopped** note is a small one, cut short by the hand.
+- **Phrase** sets one to 32 bars at Audio tempo. **Pace** sets how many notes share it. At zero the player rests and the hand key still plays.
+- **Entry** delays the first note. **Silence** keeps the end of the phrase free of new ones. **Late** sets how far a note sits behind the beat.
+- **Drift** lets each repeat wander a little in time and strength. The first pass is played as written.
+- **Root** counts up from the shared Root pitch. Notes always fold into the octave above the low B.
+- A new note ends the one before it, as on one string.
 
 ## Shape the sound
 
-**Round** chooses the voice. At 100% each note is two soft tones a few cents apart, so it swells and dips as they drift, and the hum is an octave, a root and a fifth that rise and fall separately. At zero a note is struck: it falls into its pitch and has a reedy edge. Between them you hear both.
-
-**Depth** is the pure fundamental. **Harmonics** adds partials that a small speaker can play, and **Filter** decides how many pass. **Glide** slides between notes. **Drift** lets pitch and tone wander over about half a minute. **Pulse** is a tremolo on the notes and **Rate** is its speed in cycles a second. A round note takes a new Depth, Harmonics or Decay the next time one starts.
+**Depth**, **Harmonics** and **Touch** leave the recording alone at 50%. Depth takes away or adds weight below 60 Hz. Harmonics turns the string itself down or up. Touch makes the finger softer or harder. **Length** stops the string sooner. **Pulse** moves the level and **Rate** is its speed. **Hum** holds a synthesized drone of a root, a fifth and an octave under everything. It is off unless you raise it or choose Standing water.
 
 The rim of the glass is one phrase. The arcs are its notes. The three waves are recent samples of the harmonics, the fundamental and the tail, and their height follows the level in decibels. The falls behind them bend with the fundamental. With reduced motion the waves and the water hold still.
 
 ## The tail
 
-**Space** is a wide hall. **Spring** sends each hit round and round, a little darker each time. With **Bar sync** on, **Return beats** sets the time between repeats. With it off, **Return time** sets it in seconds. A synced return never exceeds eight seconds.
+**Echoes** chooses how many notes go into the tail. A quarter sends every fourth note and leaves the others dry. **Space** is a wide hall. **Spring** sends each hit round and round, a little darker each time. With **Bar sync** on, **Return beats** sets the time between repeats. With it off, **Return time** sets it in seconds. A synced return never exceeds eight seconds.
 
 The tail listens after the strip's devices and pan. It follows the strip fader, mute and solo. It passes through the shared Master devices and limiter. The strip's send to Return B starts closed, since PAN•FORD brings its own reverb. Raising that send gives you a second reverb that ends with its scene, like any other.
 
@@ -50,7 +58,7 @@ A browser without audio worklets plays the instrument without its tail.
 
 ## Sounding Line
 
-This two-scene tour plays the first preset once over a quiet river. The last note stands alone, three seconds before **Slack Tide** cuts to **The Far Bank**, which has no PAN•FORD of its own and hears the rest of the tail.
+This two-scene tour runs at 64 BPM over a river turned well down. **Slack Tide** plays a low note and its small answer, waits, and plays the note again. Only that last one goes into the hall. Two and a half seconds later the scene cuts to **The Far Bank**, which has no PAN•FORD of its own and hears the rest of it.
 
 ## What was measured
 
@@ -64,4 +72,4 @@ Chrome rendered these through the full mixer at 24 kHz, 96 BPM and Level 60% wit
 
 Run `node --test tests/pan-ford.test.mjs` for phrases, presets and the two networks. Run `node tests/pan-ford-render.mjs` for the renders. [pan-ford-device.mjs](../../tests/pan-ford-device.mjs) checks the window.
 
-The figures, presets and tour are original. The falls in the glass are a frame of Emerald Falls rendered by this app.
+The figures, presets and tour are original. The bass recordings are Karoryfer's. The falls in the glass are a frame of Emerald Falls rendered by this app.

@@ -180,8 +180,8 @@ export function drawGlass(
     pen.stroke()
   }
   const lane = radius + 6
-  for (const { step, hold } of frame.notes) {
-    const from = step / frame.steps, share = Math.min(1, hold / frame.steps)
+  for (const { step, stroke } of frame.notes) {
+    const from = step / frame.steps, share = (stroke === 'full' ? 3 : 1) / frame.steps
     const place = frame.phase === undefined ? -1 : (frame.phase - from + 1) % 1
     const sounding = place >= 0 && place < Math.max(share, 0.5 / bars / 4)
     pen.strokeStyle = pen.fillStyle = sounding ? '#c8ffee' : '#3d9d8f'

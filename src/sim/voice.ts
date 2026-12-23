@@ -35,5 +35,7 @@ export interface InstrumentVoice {
   silence(): void
   close(): void
   readonly ready?: Promise<unknown> | undefined
+  /** A signal between 0 and 1 that opens the way into the voice's own tail. */
+  readonly echo?: AudioNode
 }
 export type VoiceBuilder = (nodes: VoiceNodes, destination: AudioNode, clock?: PulseClock) => InstrumentVoice

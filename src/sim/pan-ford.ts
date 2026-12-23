@@ -1,8 +1,8 @@
 import type { AudioDesign } from './audio-design'
 import { stereoAnalysers } from './audio-nodes'
 import { createHum } from './pan-ford-hum'
-import { createRound } from './pan-ford-round'
-import { fordPhrase, fordRoot } from './pan-ford-score'
+import { fordPhrase, lowString, touchOf } from './pan-ford-score'
+import { bassTakes, lowestHz, takeSeconds, type Stroke } from './pan-ford-takes'
 import type { VoiceBuilder, VoiceReading } from './voice'
 
 export interface PanFordReading extends VoiceReading {
@@ -11,101 +11,51 @@ export interface PanFordReading extends VoiceReading {
   traces?: { deep?: Float32Array; reed?: Float32Array; tail?: Float32Array }
   /** Which repeat of the phrase is playing. */
   cycle?: number
+  /** When the last note went into the tail. */
+  sent?: number
   /** Stereo RMS of the tail. */
   bloom?: number
   rate?: number
 }
 
-/** Tuning lives on one shared line, in cents above this pitch. */
+/** The hum is tuned in cents above this pitch. */
 const reference = 55
-const lanes = 3
-type Note = [
-  at: number, semitone: number, velocity: number, attack: number, hold: number, decay: number, glide: number,
-]
-/** Enough of the wave to steady the picture on a low E. */
+/** Enough of the wave to steady the picture on a low B. */
 export const traceSeconds = 0.12
+/** The finger lands on the string at the start of a take and lets go here. */
+const plucked = 0.028
 
-/** Bass generator. The struck voice is a few oscillators that take turns for
- * as long as the scene lasts, and the round voice makes a pair for each note.
- * Round mixes the two. The long tail belongs to the mixer. */
+interface Ringing { at: number; mute(at: number): void }
+
+/** Bass player. Each note is one recorded pluck of a low string. Like on the
+ * instrument, a new note ends the one before it. All settings of the tone
+ * leave the recording alone at their default. The long tail belongs to the
+ * mixer, and `echo` lets single notes into it. */
 export const createPanFord: VoiceBuilder = (nodes, destination) => {
-  const { ctx, gain, filter, oscillator, set, initialize, slowly } = nodes
+  const { ctx, gain, filter, oscillator, set, initialize, slowly, track } = nodes
   const sources: AudioScheduledSourceNode[] = []
-  function tone(hz: number) {
-    const source = slowly(oscillator(hz), 'frequency', 'detune')
-    sources.push(source)
-    return source
-  }
-  function wave(partials: number[]) {
-    const real = new Float32Array(partials.length + 1), imag = Float32Array.from([0, ...partials])
-    return ctx.createPeriodicWave(real, imag, { disableNormalization: true })
-  }
+  const takes = bassTakes(ctx)
 
-  // Every pitched source follows the root and the slow wander together.
-  const tuning = nodes.track(ctx.createConstantSource())
+  const notes = gain(1), hum = gain(1), level = gain(1), output = gain(0)
+  const weight = slowly(filter('lowshelf', 60), 'frequency'), edge = slowly(filter('highshelf', 130), 'frequency')
+  notes.connect(weight).connect(edge).connect(level).connect(output).connect(destination)
+
+  const tuning = track(ctx.createConstantSource())
   tuning.offset.value = 0
   tuning.start()
-  sources.push(tuning)
-  const pitch = gain(1)
-  tuning.connect(pitch)
-  const wander = gain(0)
-  tone(0.061).connect(wander)
-  tone(0.0973).connect(wander)
-  wander.connect(pitch)
-
-  const deep = gain(1), reed = gain(0)
-  const sub = gain(0), body = gain(1)
-  sub.connect(deep)
-  const low = slowly(filter('lowpass', 420), 'frequency', 'detune')
-  low.Q.value = -1
-  body.connect(low).connect(reed)
-  const hum = gain(0)
-  const drone = tone(reference)
-  drone.setPeriodicWave(wave([0.72, 0.24, 0.1, 0.03]))
-  pitch.connect(drone.detune)
-  drone.connect(hum).connect(deep)
-
-  // One swell moves level and brightness together at Rate.
-  const swell = tone(0.2)
-  const throb = gain(0), shade = gain(0)
-  const level = gain(1)
+  const chord = createHum(nodes, reference, tuning, hum)
+  hum.connect(level)
+  const swell = slowly(oscillator(0.3), 'frequency', 'detune'), throb = gain(0)
   swell.connect(throb).connect(level.gain)
-  swell.connect(shade).connect(low.detune)
-  const tint = gain(34)
-  wander.connect(tint).connect(low.detune)
+  const echo = track(ctx.createConstantSource())
+  echo.offset.value = 0
+  echo.start()
+  sources.push(tuning, swell, echo)
 
-  const drive = gain(1)
-  const curve = ctx.createWaveShaper()
-  curve.curve = Float32Array.from({ length: 2049 }, (_, i) => 0.56 * Math.tanh((i / 1024 - 1) * 2.4))
-  const output = gain(0)
-  deep.connect(level)
-  reed.connect(level)
-  drive.connect(curve).connect(output).connect(destination)
-
-  const round = createRound(nodes, reference, pitch, throb, output)
-  const chord = createHum(nodes, reference, pitch, output)
-  // The struck side leaves the graph while Round is at 100%.
-  const struck = nodes.layer([level, drive])
-
-  // The last lane belongs to the hand, so a boom never steals a phrase note.
-  // Its reeds lean on the second and third partials, which a small speaker
-  // can play when the fundamental is out of reach.
-  const reeds = wave(Array.from({ length: 14 }, (_, i) => i ? 0.78 / (i + 1) ** 1.05 * (i % 2 ? 0.82 : 1) : 0.4))
-  const players = Array.from({ length: lanes + 1 }, () => {
-    const low = tone(reference), high = tone(reference)
-    high.setPeriodicWave(reeds)
-    const fall = gain(0), rise = gain(0)
-    low.connect(fall).connect(sub)
-    high.connect(rise).connect(body)
-    pitch.connect(low.detune)
-    pitch.connect(high.detune)
-    return { low, high, fall: fall.gain, rise: rise.gain }
-  })
-
-  const history: { at: number; note: number; semitone: number }[] = []
+  const history: { at: number; note: number; string: number }[] = []
+  const ringing = new Set<Ringing>()
   let clock: { at: number; step: number; seconds: number } | undefined
-  let turn = 0, previous = 0, phrase = ''
-  let held: { semitone: number; until: number } | undefined
+  let echoUntil = 0, sent = -1, byHand = 0
   let current: AudioDesign | undefined
   let leaving = false, closed = false, initialized = false
   let reader: { deep: ReturnType<typeof stereoAnalysers>; reed: ReturnType<typeof stereoAnalysers> } | undefined
@@ -113,113 +63,110 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   const adjust = (param: AudioParam, value: number, constant = 0.035) =>
     initialized ? set(param, value, constant) : initialize(param, value)
 
-  // Only targets, never ramps. A new note can take over from any level
-  // without a step, and cancelling the queue leaves the present fade alone.
-  function strike(
-    player: (typeof players)[number],
-    ...[at, semitone, velocity, attack, hold, decay, glide]: Note
-  ) {
-    const hz = reference * 2 ** (semitone / 12), from = reference * 2 ** (previous / 12)
-    for (const { frequency } of [player.low, player.high]) {
-      frequency.cancelScheduledValues(at)
-      frequency.setValueAtTime(glide > 0.005 ? from : hz, at)
-      if (glide > 0.005) frequency.setTargetAtTime(hz, at, glide / 3)
+  function pluck(s: AudioDesign, at: number, string: number, stroke: Stroke, velocity: number, turn: number, escapes: boolean) {
+    const take = takes.find(string, stroke, turn)
+    if (!take) return false
+    const source = track(ctx.createBufferSource()), envelope = gain(velocity)
+    source.buffer = take.buffer
+    source.playbackRate.value = take.rate
+    source.connect(envelope).connect(notes)
+    const finger = (s.audioPanFordTouch - 50) * 0.16
+    if (finger) {
+      envelope.gain.setValueAtTime(velocity * 10 ** (finger / 20), at)
+      envelope.gain.setTargetAtTime(velocity, at + plucked + 0.02, 0.018)
     }
-    // A fast attack falls into its pitch, like a struck skin.
-    const snap = Math.max(0, 1 - attack / 0.1)
-    if (snap) {
-      player.low.detune.setValueAtTime(820 * snap * velocity, at)
-      player.low.detune.setTargetAtTime(0, at + 0.004, 0.034)
+    const note: Ringing = {
+      at,
+      mute(when) {
+        envelope.gain.cancelScheduledValues(when)
+        envelope.gain.setTargetAtTime(0, when, 0.015)
+        source.stop(when + 0.2)
+      },
     }
-    const end = at + Math.max(attack, hold)
-    player.fall.cancelScheduledValues(at)
-    player.fall.setTargetAtTime(velocity, at, attack / 3)
-    player.fall.setTargetAtTime(0, end, decay / 5)
-    // The upper partials arrive with the note and die away sooner.
-    player.rise.cancelScheduledValues(at)
-    player.rise.setTargetAtTime(velocity * velocity, at, attack / 3)
-    player.rise.setTargetAtTime(velocity * 0.55, at + attack, 0.12 + 0.3 * decay)
-    player.rise.setTargetAtTime(0, end, decay / 7)
-    low.detune.cancelScheduledValues(at)
-    low.detune.setTargetAtTime(700 * velocity, at, Math.max(0.004, attack / 4))
-    low.detune.setTargetAtTime(0, at + attack, 0.1 + 0.2 * decay)
-    previous = semitone
+    // The hand may play before a note that is already on its way.
+    let next = Infinity
+    for (const other of ringing) {
+      if (other.at <= at) other.mute(at + plucked - 0.015)
+      else next = Math.min(next, other.at)
+    }
+    source.start(at)
+    const length = take.buffer.duration / take.rate
+    const end = Math.min(next, s.audioPanFordLength < 100 ? at + plucked + (length - plucked) * s.audioPanFordLength / 100 : Infinity)
+    if (end < at + length) note.mute(end)
+    ringing.add(note)
+    source.addEventListener('ended', () => {
+      ringing.delete(note)
+      envelope.disconnect()
+    }, { once: true })
+    if (escapes) {
+      echo.offset.cancelScheduledValues(at)
+      echo.offset.setTargetAtTime(1, at, 0.004)
+      echoUntil = Math.max(echoUntil, at + takeSeconds[stroke] / take.rate)
+      echo.offset.setTargetAtTime(0, echoUntil, 0.02)
+      sent = at
+    }
+    return true
   }
-
-  function hit(s: AudioDesign, player: (typeof players)[number], ...note: Note) {
-    const [at, semitone, ...rest] = note
-    round.strike(s, at, semitone, previous, ...rest)
-    strike(player, ...note)
-  }
-
   function quiet() {
     const now = ctx.currentTime
-    round.quiet()
-    for (const { fall, rise } of players) {
-      for (const param of [fall, rise]) {
-        param.cancelScheduledValues(now)
-        param.setTargetAtTime(0, now, 0.012)
-      }
-    }
+    for (const note of ringing) note.mute(now)
+    ringing.clear()
+    echo.offset.cancelScheduledValues(now)
+    echo.offset.setTargetAtTime(0, now, 0.012)
+    echoUntil = 0
   }
   function silence() {
     if (!current) return
     current = undefined
-    clock = held = undefined
+    clock = undefined
     history.length = 0
+    sent = -1
     set(output.gain, 0, 0.012)
     quiet()
   }
 
   return {
+    echo,
+    get ready() { return takes.ready },
     update(s) {
       if (closed || leaving) return
       if (s.audioPanFord <= 0) return silence()
       current = s
-      const harmonics = s.audioPanFordHarmonics / 100, drift = s.audioPanFordDrift / 100, pulse = s.audioPanFordPulse / 100
-      adjust(tuning.offset, 1200 * Math.log2(fordRoot(s.audioRoot, s.audioPanFordRoot) / reference), 0.05)
-      adjust(wander.gain, 9 * drift)
-      const reedy = 1 - s.audioPanFordRound / 100
-      round.update(s)
+      const root = lowString(s.audioRoot, s.audioPanFordRoot), pulse = s.audioPanFordPulse / 100
+      takes.want([root, ...fordPhrase(s).notes.map(({ semitone }) => lowString(s.audioRoot, s.audioPanFordRoot + semitone))])
+      adjust(tuning.offset, 1200 * Math.log2(2 * lowestHz / reference) + 100 * root, 0.05)
       chord.update(s)
-      struck(reedy > 0)
-      adjust(sub.gain, 0.78 * reedy * s.audioPanFordDepth / 100)
-      adjust(reed.gain, 1.2 * reedy * harmonics)
-      adjust(low.frequency, s.audioPanFordFilter)
-      adjust(hum.gain, 0.42 * reedy * s.audioPanFordHum / 100, 0.4)
+      adjust(weight.gain, (s.audioPanFordDepth - 50) * 0.12)
+      adjust(edge.gain, (s.audioPanFordHarmonics - 50) * 0.18)
       adjust(swell.frequency, s.audioPanFordRate)
       adjust(level.gain, 1 - pulse / 2)
       adjust(throb.gain, pulse / 2)
-      adjust(shade.gain, 900 * pulse)
-      adjust(drive.gain, 0.8 + 0.5 * harmonics)
       initialized = true
       set(output.gain, s.audioPanFord / 100, 0.017)
     },
     pulse(s, step, when, duration) {
       if (!current || leaving || step < 0) return
       const { steps, notes } = fordPhrase(s)
-      const at = step % steps
-      // After a pause, or when a new phrase is chosen in the middle of a
-      // cycle, take up the note that should be sounding. A long one may last
-      // for minutes. Leave it alone if the same pitch is still held.
-      const written = notes.map(note => `${note.step} ${note.semitone}`).join() + `/${steps}`
-      const joining = !clock || written !== phrase
-      phrase = written
       clock = { at: when, step, seconds: duration }
-      const index = notes.findLastIndex(note => note.step === at || (joining && note.step < at && note.step + note.hold > at + 1))
-      const note = notes[index]
-      if (!note || (note.step !== at && held && held.semitone === note.semitone && held.until > when)) return
-      held = { semitone: note.semitone, until: when + (note.hold - at + note.step) * duration }
-      hit(s, players[turn++ % lanes]!, when, note.semitone, note.velocity, s.audioPanFordAttack,
-        (note.hold - at + note.step) * duration, s.audioPanFordDecay * note.length, s.audioPanFordGlide)
-      history.push({ at: when, note: index, semitone: note.semitone })
+      const index = notes.findIndex(note => note.step === step % steps)
+      if (index < 0) return
+      const { late, velocity, take, echo } = touchOf(s, notes, index, Math.floor(step / steps))
+      const { semitone, stroke } = notes[index]!, at = when + late, string = lowString(s.audioRoot, s.audioPanFordRoot + semitone)
+      if (!pluck(s, at, string, stroke, velocity, take, echo)) return
+      history.push({ at, note: index, string })
       if (history.length > 6) history.shift()
     },
     play(note, velocity) {
       if (!current || leaving) return
-      const s = current, at = ctx.currentTime + 0.004
-      hit(s, players[lanes]!, at, Math.max(-12, Math.min(12, note)), velocity,
-        Math.min(0.02, s.audioPanFordAttack), 0.06, s.audioPanFordDecay, 0)
+      const asked = ctx.currentTime, turn = byHand++
+      const now = () => {
+        if (!current || leaving) return true
+        const share = current.audioPanFordEcho / 100
+        return pluck(current, ctx.currentTime + 0.004, lowString(current.audioRoot, current.audioPanFordRoot + note), 'full', velocity, turn,
+          Math.floor((turn + 1) * share + 1e-6) > Math.floor(turn * share + 1e-6))
+      }
+      // The first press may come before its recording has arrived.
+      if (!now()) void takes.ready.then(() => { if (ctx.currentTime < asked + 2) now() })
     },
     leave(on) {
       leaving = on
@@ -228,14 +175,13 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       if (!current) return
       const time = ctx.currentTime
       if (!reader) {
-        // Split a round note for the display. This goes nowhere else.
-        const split = (tap: GainNode, type: BiquadFilterType) => {
-          const seen = gain(1)
-          tap.connect(seen)
-          round.notes.connect(filter(type, 150)).connect(seen)
+        // Split the sound for the display. This goes nowhere else.
+        const split = (type: BiquadFilterType) => {
+          const seen = filter(type, 58)
+          level.connect(seen)
           return stereoAnalysers(ctx, seen, traceSeconds)
         }
-        reader = { deep: split(deep, 'lowpass'), reed: split(reed, 'highpass') }
+        reader = { deep: split('lowpass'), reed: split('highpass') }
       }
       const wave = (tap: ReturnType<typeof stereoAnalysers>) => {
         tap.meters[0]!.getFloatTimeDomainData(tap.samples)
@@ -248,7 +194,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
         time, rate: ctx.sampleRate,
         traces: { deep: wave(reader.deep), reed: wave(reader.reed) },
         ...(place === undefined ? {} : { phase: Math.max(0, place % steps) / steps, cycle: Math.floor(place / steps) }),
-        ...(latest ? { note: latest.note, points: [[latest.semitone, latest.at]] as const } : {}),
+        ...(sent < 0 || sent > time ? {} : { sent }),
+        ...(latest ? { note: latest.note, points: [[latest.string, latest.at]] as const } : {}),
       }
     },
     silence,
@@ -256,13 +203,13 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       if (closed) return
       closed = true
       silence()
+      takes.close()
       tuning.addEventListener('ended', () => {
         reader?.deep.disconnect()
         reader?.reed.disconnect()
         output.disconnect()
       }, { once: true })
       for (const source of sources) source.stop(ctx.currentTime + 0.1)
-      round.close(ctx.currentTime + 0.1)
       chord.close(ctx.currentTime + 0.1)
     },
   }

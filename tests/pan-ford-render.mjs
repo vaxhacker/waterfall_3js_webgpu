@@ -1,6 +1,10 @@
 // Render PAN•FORD through the real sound mixer in Chrome, offline and without
-// a speaker. Most checks compare a scene change with the same boom left alone.
+// a speaker. Most checks compare a scene change with the same note left alone.
+//   node tests/pan-ford-render.mjs [--approved FOLDER] [--write FOLDER]
+// --approved also compares the first preset with low-d.wav and eight-bars.wav.
 import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
 import { build } from 'esbuild'
 import { chromium } from 'playwright-core'
 
@@ -17,16 +21,25 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.webp': 'dataurl' },
   bundle: true, write: false, minify: true, target: 'es2022',
 })
+const option = name => process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : undefined
+const approved = option('--approved'), folder = option('--write')
+const fetched = []
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
   const page = await browser.newPage()
   const errors = []
   page.on('pageerror', e => errors.push(e.message))
-  await page.route('**/*', route => new URL(route.request().url()).pathname === '/'
-    ? route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' }) : route.abort())
+  await page.route('**/*', route => {
+    const { pathname } = new URL(route.request().url())
+    if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' })
+    if (!pathname.startsWith('/audio/pan-ford/')) return route.abort()
+    fetched.push(basename(pathname))
+    return route.fulfill({ contentType: 'audio/flac', path: `public${pathname}` })
+  })
   await page.goto('https://cascade.test/')
   await page.addScriptTag({ content: outputFiles[0].text })
   await page.evaluate(install)
+  if (approved) await checkApproved(page)
   await checkPhrases(page)
   await checkHandoffs(page)
   await checkRepeats(page)
@@ -40,7 +53,9 @@ try {
  * on the audio clock, as the app drives it. */
 function install() {
   const { SoundMixer, defaults, controls, panFordPresets } = window.ford
-  const rate = 24000, frame = 1 / 30
+  const frame = 1 / 30
+  let rate = 24000
+  window.setRate = hz => { rate = hz }
   const quiet = { ...defaults, audioField: 0, audioRoar: 0, audioSpray: 0, audioDrops: 0, audioResponse: 0, audioSwell: 0 }
   const preset = (name, patch) => ({ ...quiet, ...panFordPresets.find(p => p.name === name).patch, audioPanFord: 60, ...patch })
   const between = (from, to, x) => {
@@ -60,7 +75,7 @@ function install() {
       ctx['create' + kind] = (...args) => {
         made++
         const node = create(...args)
-        if (kind === 'Oscillator') {
+        if (kind === 'BufferSource') {
           busiest = Math.max(busiest, ++running)
           node.addEventListener('ended', () => running--)
         }
@@ -77,7 +92,7 @@ function install() {
         if (action === 'go') move = { at, from: scene, to: value, mode, length }
         else if (action === 'seek') { mixer.seek(scene, value); scene = value }
         else if (action === 'set') scene = { ...scene, ...value }
-        else mixer[action]()
+        else mixer[action](value, mode, length)
       }
       if (move) {
         const { at, from, to, mode, length } = move
@@ -125,33 +140,91 @@ function install() {
   window.scenes = { quiet, preset }
 }
 
+/** The approved clips at unity gain, against the first preset in the engine. */
+async function checkApproved(page) {
+  for (const [name, seconds, lead] of [['low-d', 6, 2], ['eight-bars', 30, 0]]) {
+    const wav = await readFile(join(approved, `${name}.wav`))
+    const result = await page.evaluate(async ({ name, seconds, lead, wav }) => {
+      const { setRate, play, scenes: { preset } } = window
+      setRate(44100)
+      const bytes = Uint8Array.from(atob(wav), c => c.charCodeAt(0))
+      const wanted = (await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes.buffer)).getChannelData(0)
+      const start = preset('Slow ford', { audioTempo: 64, audioPanFord: 100, ...(name === 'low-d' ? { audioPanFordNotes: 0 } : {}) })
+      const { ears } = await play(seconds, start, name === 'low-d' ? [[lead, 'playVoice', 'PanFord', 0, 1]] : [])
+      setRate(24000)
+      const [left, right] = ears
+      // Find the shift with the least error, then the one gain that fits best.
+      const at = (shift, gain) => {
+        let error = 0, energy = 0, cross = 0, own = 0
+        for (let i = 0; i < wanted.length; i++) {
+          const x = wanted[i], y = left[i + shift] ?? 0
+          error += (y - gain * x) ** 2; energy += x * x; cross += x * y; own += y * y
+        }
+        return { error, energy, gain: cross / energy, match: cross / Math.sqrt(energy * own || 1) }
+      }
+      const middle = Math.round(lead * 44100), span = name === 'low-d' ? 3000 : 800
+      let best = { shift: 0, match: -1 }
+      for (let shift = Math.max(0, middle - span); shift < middle + span; shift++) {
+        const { match } = at(shift, 1)
+        if (match > best.match) best = { shift, match }
+      }
+      const { gain } = at(best.shift, 1), { error, energy } = at(best.shift, gain)
+      const shape = name === 'low-d' ? [best.shift, best.shift + wanted.length] : [0, seconds * 44100]
+      const cut = left.slice(...shape)
+      let sides = 0, silence = 0
+      for (let i = 0; i < left.length; i++) {
+        sides = Math.max(sides, Math.abs(left[i] - right[i]))
+        if (i < best.shift + (name === 'low-d' ? 0 : 15 * 44100)) silence = Math.max(silence, Math.abs(left[i]))
+      }
+      const text = new Uint8Array(cut.buffer)
+      let out = ''
+      for (let i = 0; i < text.length; i += 32768) out += String.fromCharCode(...text.subarray(i, i + 32768))
+      return { shift: best.shift - middle, gain: 20 * Math.log10(gain), error: 10 * Math.log10(error / energy), match: best.match, sides, silence, cut: btoa(out) }
+    }, { name, seconds, lead, wav: wav.toString('base64') })
+    const { cut, ...numbers } = result
+    console.log(`Approved ${name}: ${JSON.stringify(numbers)}`)
+    if (folder) {
+      const pcm = new Float32Array(Uint8Array.from(Buffer.from(cut, 'base64')).buffer), wide = Buffer.alloc(44 + pcm.length * 3)
+      wide.write('RIFF', 0); wide.writeUInt32LE(wide.length - 8, 4); wide.write('WAVEfmt ', 8); wide.writeUInt32LE(16, 16)
+      wide.writeUInt16LE(1, 20); wide.writeUInt16LE(1, 22); wide.writeUInt32LE(44100, 24); wide.writeUInt32LE(132300, 28)
+      wide.writeUInt16LE(3, 32); wide.writeUInt16LE(24, 34); wide.write('data', 36); wide.writeUInt32LE(pcm.length * 3, 40)
+      for (const [i, x] of pcm.entries()) wide.writeIntLE(Math.round(Math.max(-1, Math.min(1, x)) * 0x7fffff), 44 + 3 * i, 3)
+      await writeFile(join(folder, `engine-${name}.wav`), wide)
+    }
+    assert.ok(result.error < -40, `${name} differs by ${result.error} dB`)
+  }
+  assert.ok(fetched.every(file => file.startsWith('d-')), `only one pitch is needed: ${fetched}`)
+}
+
 async function checkPhrases(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { preset }, play, level, peak } = window
-    // Four bars at 96 BPM last ten seconds, and this phrase rests at the end.
-    const dry = await play(40, preset('Small and rare', {
-      audioTempo: 96, audioPanFordBars: 4, audioPanFordRest: 30, audioPanFordDecay: 1, audioPanFordHum: 0, audioPanFordSpace: 0,
-    }))
-    // The round voice makes a pair for each note and must give it back.
-    const soft = await play(40, preset('Slow ford', { audioTempo: 200, audioPanFordBars: 8, audioPanFordDecay: 2 }))
-    const gap = await play(33, preset('Slow ford', { audioPanFordHum: 0, audioPanFordSpace: 0 }))
-    const cycles = [0, 10, 20, 30].map(t => [level(dry.ears, t + 0.5, t + 6), level(dry.ears, t + 9.3, t + 9.9)])
-    const loud = []
-    for (const { name } of window.ford.panFordPresets) {
-      const { ears } = await play(12, preset(name, { audioPanFord: 100, audioPanFordSpace: 200, audioPanFordHum: 100, audioLevel: 100 }))
+    // Four bars at 96 BPM last ten seconds.
+    const dry = await play(40, preset('Slow ford', { audioTempo: 96, audioPanFordBars: 4, audioPanFordEntry: 0, audioPanFordEcho: 0 }))
+    const cycles = [0, 10, 20, 30].map(t => [level(dry.ears, t, t + 2), level(dry.ears, t + 6, t + 9.9)])
+    // Pushed far past any preset, one note still ends the one before it.
+    const busy = await play(20, preset('Slow ford', { audioTempo: 200, audioPanFordBars: 1, audioPanFordNotes: 8, audioPanFordEntry: 0 }))
+    const loud = [], echoes = []
+    for (const { name, patch } of window.ford.panFordPresets) {
+      const { ears } = await play(12, preset(name, {
+        audioPanFord: 100, audioPanFordSpace: 200, audioPanFordHum: 100, audioPanFordEcho: 100, audioPanFordTouch: 100, audioPanFordDepth: 100,
+        audioPanFordHarmonics: 100, audioPanFordEntry: 0, audioLevel: 100,
+      }))
       loud.push([name, peak(ears)])
+      // How far the tail of this preset sits below its note.
+      const one = { audioPanFordEntry: 0, audioPanFordBars: 16, audioPanFordNotes: 1, audioPanFordHum: 0 }
+      const [wet, plain] = [await play(12, preset(name, { ...one, audioPanFordEcho: 100 })), await play(12, preset(name, { ...one, audioPanFordEcho: 0 }))]
+      echoes.push([name, patch.audioPanFordEcho, level(plain.ears, 0, 2), level(wet.ears, 0, 12, plain.ears), level(wet.ears, 2.6, 5)])
     }
-    return { cycles, loud, early: dry.nodesAt(8), late: dry.nodesAt(39.9), busiest: soft.busiest, rest: soft.runningAt(0),
-      again: [9.6, 19.2, 28.8, 38.4].map(soft.runningAt), notes: level(gap.ears, 17.2, 19), hush: level(gap.ears, 31.5, 32.8) }
+    return { cycles, loud, echoes, early: dry.nodesAt(9), late: dry.nodesAt(39.9), busiest: busy.busiest, rest: busy.runningAt(0) }
   })
-  for (const [sound, rest] of rows.cycles) assert.ok(sound > -30 && rest < sound - 35, `phrase ${sound} dB, silence ${rest} dB`)
-  assert.equal(rows.late, rows.early, 'a phrase that repeats creates no nodes')
-  assert.ok(rows.busiest <= rows.rest + 16, `${rows.busiest - rows.rest} oscillators for round notes`)
-  assert.ok(Math.max(...rows.again) <= rows.rest + 6, `round notes stop: ${rows.again} after ${rows.rest}`)
-  assert.ok(rows.notes > -40 && rows.hush < rows.notes - 30, `round notes ${rows.notes} dB, gap ${rows.hush} dB`)
-  console.log(`Round notes ${rows.notes.toFixed(1)} dB, gap ${rows.hush.toFixed(1)} dB, ${rows.busiest - rows.rest} extra oscillators at most`)
+  for (const [sound, rest] of rows.cycles) assert.ok(sound > -36 && rest < -150, `phrase ${sound} dB, silence ${rest} dB`)
+  // Eight notes in four passes, each one source and one gain.
+  assert.ok(rows.late - rows.early <= 16, `${rows.late - rows.early} new nodes in three repeats`)
+  assert.ok(rows.busiest <= rows.rest + 3, `${rows.busiest - rows.rest} plucks at once`)
   console.log('PAN•FORD phrase and silence, dB:', rows.cycles.map(pair => pair.map(Math.round).join(' / ')).join(', '))
-  console.log('Peak with level, space, hum and master at full:', rows.loud.map(([name, peak]) => `${name} ${peak.toFixed(2)}`).join(', '))
+  console.log('Peak with everything at full:', rows.loud.map(([name, peak]) => `${name} ${peak.toFixed(2)}`).join(', '))
+  console.log('Note, tail, and what is left after the note, dB:', rows.echoes.map(([name, , ...db]) => `${name} ${db.map(Math.round).join(' / ')}`).join(', '))
   for (const [name, peak] of rows.loud) assert.ok(peak > 0.01 && peak <= 1, `${name} peaks at ${peak}`)
 }
 
@@ -159,9 +232,10 @@ async function checkHandoffs(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { quiet, preset }, play, level } = window
     const out = []
-    for (const name of ['Slow ford', 'One boom', 'Low water dub']) {
+    for (const name of ['Slow ford', 'Far bank']) {
+      // The note starts on beat 3 of 16 bars at 96 BPM and is over before the cut.
       const start = preset(name, {
-        audioPanFordInterval: 1, audioPanFordNotes: 1, audioPanFordEntry: 5, audioPanFordBars: 16, audioPanFordHum: 0, audioPanFordTailDecay: 16,
+        audioPanFordInterval: 1, audioPanFordNotes: 1, audioPanFordEntry: 3, audioPanFordBars: 16, audioPanFordEcho: 100, audioPanFordTailDecay: 16,
       })
       const alone = await play(20, start)
       for (const [mode, length] of [['Cut', 0], ['Soft morph', 4], ['Fade', 1.5]]) {
@@ -183,7 +257,7 @@ async function checkHandoffs(page) {
 async function checkRepeats(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { quiet, preset }, play, level, peak } = window
-    const start = preset('One boom', { audioPanFordEntry: 2, audioPanFordBars: 16 })
+    const start = preset('Far bank', { audioPanFordEntry: 2, audioPanFordBars: 16 })
     const back = await play(16, start, [[4, 'go', quiet, 'Cut', 0], [8, 'go', start, 'Cut', 0]])
     const plan = Array.from({ length: 18 }, (_, i) => [3 * (i + 1), 'go', i % 2 ? start : quiet, 'Cut', 0])
     const loop = await play(58, start, plan)
@@ -193,7 +267,7 @@ async function checkRepeats(page) {
       rooms: Math.max(...loop.rooms, ...rapid.rooms), last: loop.rooms.at(-1) }
   })
   console.log(`Loop levels ${rows.levels.map(x => x.toFixed(1)).join(', ')} dB. ${rows.rooms} tails at most.`)
-  assert.ok(rows.again > rows.gap + 6, 'returning to the instrument plays a new boom')
+  assert.ok(rows.again > rows.gap + 6, 'returning to the instrument plays a new note')
   assert.ok(Math.max(...rows.levels) - Math.min(...rows.levels) < 2.5, `a loop does not build up: ${rows.levels}`)
   assert.ok(rows.peak < 1, `rapid cuts peak at ${rows.peak}`)
   assert.ok(rows.rooms <= 6 && rows.last <= 4, `${rows.rooms} tails at once`)
@@ -202,7 +276,7 @@ async function checkRepeats(page) {
 async function checkEndings(page) {
   const rows = await page.evaluate(async () => {
     const { scenes: { quiet, preset }, play, level } = window
-    const start = preset('One boom', { audioPanFordEntry: 2, audioPanFordBars: 16 })
+    const start = preset('Far bank', { audioPanFordEntry: 2, audioPanFordBars: 16 })
     const out = {}
     const cut = [4, 'go', quiet, 'Cut', 0]
     for (const [name, plan] of Object.entries({

@@ -97,6 +97,7 @@ export function createVoiceRack(
       if (paused || !Number.isFinite(note) || !Number.isFinite(velocity) || velocity <= 0) return
       live.get(id)?.play?.(note, Math.min(1, velocity))
     },
+    echo: (id: VoiceId) => live.get(id)?.echo,
     leave(on: boolean) {
       for (const voice of live.values()) voice.leave?.(on)
     },

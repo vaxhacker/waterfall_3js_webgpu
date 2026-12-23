@@ -31,9 +31,9 @@ class PanFordStudio extends StrikePanel {
     return monitorStatus(s, this.running, 'PanFord', 'PAN•FORD') || (s.audioPanFord > 0 ? '' : 'Level at zero')
   }
 
-  /** A lone boom may be a minute away. Let the listener hear what they chose. */
+  /** The first note may be half a minute away. Let the listener hear the choice. */
   private readonly audition = (event: CustomEvent<Partial<Settings>>) => {
-    if (event.detail.audioPanFordNotes !== 1) return
+    if (event.detail.audioPanFordNotes === undefined) return
     window.setTimeout(() => {
       if (this.isConnected && !this.status) this.playNote(0, 1)
     }, 120)
@@ -47,6 +47,7 @@ class PanFordStudio extends StrikePanel {
     const spring = s.audioPanFordTail >= 0.5, synced = s.audioPanFordSync >= 0.5
     const { audioPanFordTail: character, audioPanFordSync: sync } = panFord.advice
     return html`<knob-bay class="tail" heading="Tail">
+      ${this.dial('audioPanFordEcho', 'Echoes')}
       ${this.dial('audioPanFordTailDecay', 'Decay')}
       ${this.dial('audioPanFordDamp', 'Damping')}
       ${this.repeat('audioPanFordBeats', 'Return beats', !spring ? waiting : synced ? undefined : 'Switch on Bar sync to use this setting.')}
@@ -83,26 +84,23 @@ class PanFordStudio extends StrikePanel {
         ${this.dial('audioPanFordNotes', 'Pace')}
         ${this.dial('audioPanFordEntry', 'Entry')}
         ${this.dial('audioPanFordRest', 'Silence')}
-        ${this.dial('audioPanFordHold', 'Hold')}
+        ${this.dial('audioPanFordLate', 'Late')}
       </knob-bay>
       <div class="center">
         <ford-glass .settings=${s} .running=${!!this.running && s.audioLevel > 0} .readVoice=${this.readVoice} .status=${this.status}></ford-glass>
         <div class="output">
           ${this.dial('audioPanFord', 'Level')}
           <button type="button" class="boom" ?disabled=${!!this.status}
-            data-tip="Play one short boom on the root. The phrase carries on."
-            @click=${() => this.playNote(0, 1)}>Boom</button>
+            data-tip="Play one low note on the root. The phrase carries on."
+            @click=${() => this.playNote(0, 1)}>Note</button>
           ${this.dial('audioPanFordSpace', 'Space')}
         </div>
       </div>
       <knob-bay class="synthesis" heading="Synthesis">
-        ${this.dial('audioPanFordRound', 'Round')}
         ${this.dial('audioPanFordDepth', 'Depth')}
         ${this.dial('audioPanFordHarmonics', 'Harmonics')}
-        ${this.dial('audioPanFordFilter', 'Filter')}
-        ${this.dial('audioPanFordGlide', 'Glide')}
-        ${this.dial('audioPanFordAttack', 'Attack')}
-        ${this.dial('audioPanFordDecay', 'Decay')}
+        ${this.dial('audioPanFordTouch', 'Touch')}
+        ${this.dial('audioPanFordLength', 'Length')}
       </knob-bay>
       <knob-bay class="movement" heading="Movement">
         ${this.dial('audioPanFordDrift', 'Drift')}

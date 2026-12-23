@@ -29,7 +29,7 @@ export async function checkPanFord(page) {
     const traces = { deep: wave(55), reed: wave(165), tail: wave(55) }
     // Time moves only while the voice is read, like a real audio clock.
     el.readVoice = () => (el.reads++, el.off ? undefined
-      : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[7, 0]], traces, bloom: 0.1 })
+      : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[3, 0]], traces, bloom: 0.1 })
     document.body.append(el)
   })
   const host = page.locator('#pan-ford-test')
@@ -44,8 +44,8 @@ export async function checkPanFord(page) {
     // Opening the window writes nothing and explains the silence.
     await glass.getByRole('status').getByText('Audio off or paused').waitFor()
     assert.equal(await host.evaluate(el => el.changes.length), 0)
-    assert.ok(await button('Boom').isDisabled() && await button('Clear tail').isDisabled())
-    assert.equal(await field('bar'), '– / 22')
+    assert.ok(await button('Note').isDisabled() && await button('Clear tail').isDisabled())
+    assert.equal(await field('bar'), '– / 8')
     await page.waitForTimeout(150)
     const still = await picture()
     await page.waitForTimeout(150)
@@ -56,7 +56,7 @@ export async function checkPanFord(page) {
     await picker.selectOption('Slow ford')
     assert.ok(await read('audioPanFord') > 0, 'the values a new scene starts with can be chosen')
     await host.evaluate(el => { el.settings = { ...el.settings, audioPanFord: 0 } })
-    await picker.selectOption('Low water dub')
+    await picker.selectOption('Long wait')
     const level = await read('audioPanFord')
     assert.ok(level > 0)
     assert.equal(await read('audioPanFordTail'), 1)
@@ -69,27 +69,27 @@ export async function checkPanFord(page) {
     await page.waitForFunction(() => document.querySelector('#pan-ford-test').reads > 3)
     assert.equal(await field('bar'), '5 / 16')
     assert.equal(await field('cycle'), '7')
-    assert.equal(await field('note'), 'E3')
+    assert.equal(await field('note'), 'D1')
     const moving = await picture()
     await page.waitForTimeout(200)
     assert.notEqual(await picture(), moving)
-    const names = ['Level', 'Space', 'Root', 'Phrase', 'Pace', 'Entry', 'Silence', 'Hold', 'Round', 'Depth', 'Harmonics', 'Filter',
-      'Glide', 'Attack', 'Decay', 'Drift', 'Rate', 'Pulse', 'Hum', 'Damping', 'Return beats', 'Return time']
+    const names = ['Level', 'Space', 'Root', 'Phrase', 'Pace', 'Entry', 'Silence', 'Late', 'Depth', 'Harmonics', 'Touch',
+      'Length', 'Echoes', 'Decay', 'Drift', 'Rate', 'Pulse', 'Hum', 'Damping', 'Return beats', 'Return time']
     for (const name of names) assert.ok(await dial(name).count() >= 1, name)
     await dial('Phrase').press('Home')
     assert.deepEqual(await last(), { audioPanFordBars: 1 })
-    await dial('Filter').press('End')
-    assert.deepEqual(await last(), { audioPanFordFilter: 4000 })
-    await host.getByRole('combobox', { name: 'Interval', exact: true }).selectOption('Undertow')
-    assert.deepEqual(await last(), { audioPanFordInterval: 10 })
+    await dial('Touch').press('End')
+    assert.deepEqual(await last(), { audioPanFordTouch: 100 })
+    await host.getByRole('combobox', { name: 'Interval', exact: true }).selectOption('Fourth above')
+    assert.deepEqual(await last(), { audioPanFordInterval: 5 })
 
-    await button('Boom').click()
-    assert.deepEqual(await host.evaluate(el => el.notes), [{ note: 0, velocity: 1 }])
+    await button('Note').click()
+    assert.deepEqual(await host.evaluate(el => el.notes.splice(0).at(-1)), { note: 0, velocity: 1 })
     await button('Clear tail').click()
     assert.equal(await host.evaluate(el => el.cleared), 1)
-    // Choosing a lone boom plays it once, since the next may be a minute away.
-    await picker.selectOption('One boom')
-    await page.waitForFunction(() => document.querySelector('#pan-ford-test').notes.length === 2)
+    // Choosing a preset plays one note, since its first may be half a minute away.
+    await picker.selectOption('Far bank')
+    await page.waitForFunction(() => document.querySelector('#pan-ford-test').notes.length === 1)
 
     // Return belongs to Spring. Bar sync swaps beats for seconds.
     assert.ok(await dial('Return beats').isDisabled() && await dial('Return time').isDisabled())
@@ -108,7 +108,7 @@ export async function checkPanFord(page) {
     assert.equal(await field('cycle'), '–')
     await host.evaluate(el => { el.off = false; el.settings = { ...el.settings, audioMixPanFordMute: 1 } })
     await glass.getByRole('status').getByText('PAN•FORD muted').waitFor()
-    assert.ok(await button('Boom').isDisabled())
+    assert.ok(await button('Note').isDisabled())
     await host.evaluate(el => { el.settings = { ...el.settings, audioMixPanFordMute: 0 } })
 
     await page.emulateMedia({ reducedMotion: 'reduce' })

@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
+import { readdir, readFile, stat } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-kernel', 'pan-ford-tour', 'reels', 'tours', 'settings', 'config', 'mixer', 'modulation']
+      ...['pan-ford-design', 'pan-ford-score', 'pan-ford-takes', 'pan-ford-kernel', 'pan-ford-tour', 'reels', 'tours', 'settings', 'config', 'mixer', 'modulation']
         .map(name => `export * from './src/sim/${name}'`),
-      "export { traceHeight, traceWindow } from './src/ui/pan-ford-trace'",
+      "export { traceHeight } from './src/ui/pan-ford-trace'",
     ].join('\n'),
     resolveDir: process.cwd(),
   },
@@ -47,7 +48,12 @@ test('every preset recalls the whole instrument but not its level', () => {
   assert.ok(find('Standing water').audioPanFordHum > 40, 'the drone sustains')
   assert.equal(m.panFordPresets[0].name, 'Slow ford')
   for (const key of keys) assert.equal(m.panFordPresets[0].patch[key], base[key], `a new scene starts on the first preset: ${key}`)
-  assert.equal(find('Low water dub').audioPanFordTail, 1, 'the dub uses the spring')
+  assert.equal(base.audioPanFordHum, 0, 'the default leaves its silences empty')
+  // At 64 BPM no preset plays more than three notes in half a minute.
+  for (const { name, patch } of m.panFordPresets) {
+    const { steps, notes } = m.fordPhrase(patch)
+    assert.ok(notes.length <= 3 && notes.length / (steps * 15 / 64) <= 0.1, name)
+  }
 })
 
 test('a phrase repeats exactly, stays in order and keeps its silence', () => {
@@ -63,7 +69,7 @@ test('a phrase repeats exactly, stays in order and keeps its silence', () => {
           for (const [i, note] of notes.entries()) {
             assert.ok(Number.isInteger(note.step) && note.step >= 0 && note.step < steps)
             assert.ok(!i || note.step > notes[i - 1].step)
-            assert.ok(note.hold >= 0)
+            assert.ok(note.stroke in m.takeSeconds)
           }
           // New notes stop where Silence begins.
           assert.ok(!notes.length || notes.at(-1).step <= steps * (1 - rest / 100) + 1)
@@ -72,39 +78,52 @@ test('a phrase repeats exactly, stays in order and keeps its silence', () => {
   assert.deepEqual(boom.notes.map(note => note.step), [113])
 })
 
-test('the first preset plays the approved figure, in small groups with long gaps', () => {
+test('the first preset plays the approved eight bars on the first pass', () => {
   const { steps, notes } = m.fordPhrase(base)
-  const seconds = notes.map(({ step }) => step * 15 / 96)
-  const wanted = [4, 6.6, 17, 19.6, 21.4, 33, 35.6, 46]
-  assert.equal(notes.length, wanted.length)
-  for (const [i, at] of wanted.entries()) assert.ok(Math.abs(seconds[i] - at) < 0.11, `note ${i + 1} at ${seconds[i]}, not ${at}`)
-  assert.deepEqual(notes.map(note => note.semitone), [45, 40, 45, 43, 40, 45, 40, 38].map(midi => midi - 45))
-  assert.deepEqual(notes.map(note => note.velocity), [0.9, 0.6, 0.8, 0.5, 0.65, 0.85, 0.55, 0.75])
-  assert.equal(steps, 22 * 16)
-  assert.equal(m.fordRoot(110, base.audioPanFordRoot), 110)
-})
-
-test('Small and rare keeps the settings of the approved clip', () => {
-  const { patch } = m.panFordPresets.find(preset => preset.name === 'Small and rare')
-  // The clip used a root an octave up from the old fold, which is the root now.
-  assert.deepEqual(patch, {
-    audioPanFordRound: 0, audioPanFordRoot: 0, audioPanFordInterval: 4, audioPanFordBars: 8, audioPanFordNotes: 2,
-    audioPanFordEntry: 0, audioPanFordRest: 62, audioPanFordHold: 6, audioPanFordAttack: 0.03, audioPanFordDecay: 3.4,
-    audioPanFordDepth: 62, audioPanFordHarmonics: 38, audioPanFordFilter: 420, audioPanFordGlide: 0, audioPanFordHum: 7,
-    audioPanFordDrift: 30, audioPanFordRate: 3.6, audioPanFordPulse: 0, audioPanFordSpace: 46, audioPanFordTail: 0,
-    audioPanFordTailDecay: 9, audioPanFordDamp: 62, audioPanFordSync: 1, audioPanFordBeats: 2, audioPanFordTime: 0.75,
+  assert.equal(steps, 128)
+  const played = notes.map((note, i) => {
+    const { late, velocity, take, echo } = m.touchOf(base, notes, i, 0)
+    return { at: +(note.step * 15 / 64 + late).toFixed(6), string: m.lowString(110, base.audioPanFordRoot + note.semitone), stroke: note.stroke, velocity, take, echo }
   })
-  assert.equal(m.figures[patch.audioPanFordInterval].name, 'Fourth below')
-  assert.deepEqual(m.fordPhrase(patch).notes.map(({ step, semitone }) => [step, semitone]), [[0, 0], [32, -5]])
+  const low = { string: 3, velocity: 1, take: 0, echo: false }
+  assert.deepEqual(played, [{ at: 15.016, stroke: 'full', ...low }, { at: 19.22475, stroke: 'stopped', ...low }])
 })
 
-test('the root always folds into the octave above D2, whatever the shared pitch', () => {
-  for (const root of [20, 55, 98, 330, 440]) {
-    const hz = m.fordRoot(root, 0)
-    assert.ok(hz >= 73.4 && hz < 146.8, String(root))
-    assert.ok(Math.abs(Math.log2(root / hz) % 1) < 1e-9)
-    assert.ok(Math.abs(m.fordRoot(root, 12) / hz - 2) < 1e-9)
+test('each repeat is another pluck, a little loose, and one note in four escapes', () => {
+  const { notes } = m.fordPhrase(base)
+  const passes = Array.from({ length: 8 }, (_, cycle) => notes.map((_, i) => m.touchOf(base, notes, i, cycle)))
+  assert.deepEqual(passes.map(([full]) => full.take), [0, 1, 2, 3, 4, 5, 6, 7])
+  assert.deepEqual(passes.flat().map(({ echo }) => +echo).join(''), '0001000100010001')
+  for (const { late, velocity } of passes.flat()) assert.ok(late >= 0 && late < 0.03 && velocity > 0.89 && velocity <= 1)
+  assert.ok(new Set(passes.map(([full]) => full.late)).size > 6)
+  const strict = { ...base, audioPanFordDrift: 0 }
+  for (let cycle = 0; cycle < 4; cycle++) assert.equal(m.touchOf(strict, notes, 0, cycle).late, 0.016)
+  for (const share of [0, 100]) for (let cycle = 0; cycle < 3; cycle++)
+    assert.equal(m.touchOf({ ...base, audioPanFordEcho: share }, notes, 1, cycle).echo, share === 100)
+})
+
+test('every note stays on the lowest strings, whatever the shared pitch', () => {
+  assert.equal(m.lowString(110, 5), 3, 'D')
+  for (const root of [20, 55, 98, 110, 330, 440]) for (let up = -12; up <= 12; up++) {
+    const string = m.lowString(root, up)
+    assert.ok(Number.isInteger(string) && string >= 0 && string < 12)
+    const steps = 12 * Math.log2(m.lowestHz * 2 ** (string / 12) / root) - up
+    assert.ok(Math.abs(steps - 12 * Math.round(steps / 12)) <= 0.5, `${root} ${up}`)
   }
+})
+
+test('the shipped takes match their list and stay small', async () => {
+  const takes = JSON.parse(await readFile('src/sim/pan-ford-takes.json', 'utf8'))
+  assert.deepEqual((await readdir('public/audio/pan-ford')).sort(), takes.map(({ file }) => `${file}.flac`).sort())
+  let total = 0, first = 0
+  for (const { file } of takes) {
+    const { size } = await stat(`public/audio/pan-ford/${file}.flac`)
+    total += size
+    if (file.startsWith('d-')) first += size
+  }
+  assert.ok(total < 750_000 && first < 200_000, `${total} bytes, ${first} for the first preset`)
+  const notices = await readFile('public/THIRD-PARTY-NOTICES.txt', 'utf8')
+  assert.match(notices, /Karoryfer.*Black And Blue Basses.*CC0 1\.0/s)
 })
 
 const rate = 24000
@@ -154,27 +173,22 @@ test('synced returns follow the tempo and stay inside the delay line', () => {
   assert.equal(m.returnSeconds({ ...s, audioPanFordSync: 0, audioPanFordTime: 0.33 }, 90), 0.33)
 })
 
-test('Sounding Line is appended, and its last note stands alone before the cut', () => {
+test('Sounding Line plays three notes, and only the last one crosses the cut', () => {
   assert.equal(m.reels.at(-1).name, 'Sounding Line')
   assert.deepEqual(m.presets.slice(-2).map(preset => preset.name), ['Slack Tide', 'The Far Bank'])
   const { cues } = m.tours.find(tour => tour.name === 'Sounding Line')
   const [first, second] = cues.map(cue => m.cueSettings(cue, m.preset(0)))
-  const { steps, notes } = m.fordPhrase(first)
-  const step = 15 / first.audioTempo, [before, at] = notes.slice(-2).map(note => note.step * step)
-  assert.ok(at - before > 9, 'the last note has the room to itself')
-  assert.ok(cues[0].mode === 'Cut' && at < cues[0].hold - 1 && at > cues[0].hold - 5, `${at} of ${cues[0].hold}`)
-  assert.ok(cues[0].hold < steps * step, 'the phrase must not come round again')
+  const { steps, notes } = m.fordPhrase(first), step = 15 / first.audioTempo
+  const heard = [0, 1].flatMap(cycle => notes.map((note, i) => ({
+    at: (cycle * steps + note.step) * step, stroke: note.stroke, ...m.touchOf(first, notes, i, cycle),
+  }))).filter(({ at }) => at < cues[0].hold)
+  assert.deepEqual(heard.map(({ stroke, echo }) => `${stroke} ${echo}`), ['full false', 'stopped false', 'full true'])
+  const rest = cues[0].hold - heard[2].at
+  assert.ok(cues[0].mode === 'Cut' && rest > m.takeSeconds.full && rest < 4, `${rest} s before the cut`)
   assert.equal(second.audioPanFord, 0)
 })
 
-test('the display holds a wave still and shows its height in decibels', () => {
-  const wave = Float32Array.from({ length: 8192 }, (_, i) => Math.sin(2 * Math.PI * 55 * i / 48000 + 1))
-  const { from, length } = m.traceWindow(wave, 48000, 0.05, 0)
-  assert.ok(wave[from - 1] < 0 && wave[from] >= 0)
-  const slipped = m.traceWindow(wave, 48000, 0.05, 0.5)
-  assert.ok(Math.abs(slipped.from - from - 48000 / 110) < 2)
-  assert.ok(from + length < wave.length && slipped.from + slipped.length < wave.length)
-  assert.deepEqual(m.traceWindow(new Float32Array(64), 48000, 1, 0.9).from, 0)
+test('the display shows a height in decibels', () => {
   assert.equal(m.traceHeight(0), 0)
   assert.equal(m.traceHeight(1e-5), 0)
   assert.ok(Math.abs(m.traceHeight(Math.SQRT1_2) - 1) < 1e-6)

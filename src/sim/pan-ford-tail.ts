@@ -213,6 +213,16 @@ export function tailPool(ctx: BaseAudioContext, bus: AudioNode) {
     let room: Room | undefined
     let input: AudioNode | undefined
     let source: AudioNode | undefined
+    // Shut until the player lets a note through. Most notes stay dry.
+    const gate = ctx.createGain()
+    gate.gain.value = 0
+    let opener: AudioNode | undefined
+    function openWith(next: AudioNode | undefined) {
+      if (opener === next) return
+      opener?.disconnect(gate.gain)
+      opener = next
+      opener?.connect(gate.gain)
+    }
     let leaving = false, idleSince = Infinity
     function drop() {
       if (!room) return
@@ -224,10 +234,10 @@ export function tailPool(ctx: BaseAudioContext, bus: AudioNode) {
     return {
       get active() { return !!room },
       /** `strip` is the audible channel gain. `scale` times Master is the
-       * output of the deck. */
+       * output of the deck. `echo` opens the way in, note by note. */
       update(
         s: TailDesign & { audioPanFord: number; audioLevel: number },
-        from: AudioNode, strip: number, scale: number, meter?: () => AudioNode,
+        from: AudioNode, echo: AudioNode | undefined, strip: number, scale: number, meter?: () => AudioNode,
       ) {
         if (leaving) {
           room?.follow(fader, auditioning)
@@ -243,11 +253,15 @@ export function tailPool(ctx: BaseAudioContext, bus: AudioNode) {
           return
         }
         idleSince = Infinity
-        input ??= side()
+        if (!input) {
+          input = side()
+          gate.connect(input)
+        }
+        openWith(echo)
         if (source !== from) {
-          source?.disconnect(input)
+          source?.disconnect(gate)
           source = from
-          source.connect(input)
+          source.connect(gate)
         }
         const shape = shapeOf(s)
         if (room?.fading) room = undefined
@@ -271,10 +285,11 @@ export function tailPool(ctx: BaseAudioContext, bus: AudioNode) {
       read: () => room?.read(),
       close() {
         drop()
-        if (!input) return
-        source?.disconnect(input)
+        openWith(undefined)
+        source?.disconnect(gate)
         source = undefined
-        input.disconnect()
+        gate.disconnect()
+        input?.disconnect()
       },
     }
   }

@@ -505,7 +505,7 @@ export function createStudio(
     const intensity = Math.min(1, Math.sqrt(Math.max(0, flow) / 17)) / (1 + 0.033 * distance)
     const response = 1 - follow + follow * intensity
     set(output.gain, 0.014 * s.audioLevel * response)
-    tail.update(s, panFord.balance, panFord.level, 0.014 * response, () => mixer.meterWith('PanFord'))
+    tail.update(s, panFord.balance, instruments.echo('PanFord'), panFord.level, 0.014 * response, () => mixer.meterWith('PanFord'))
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, s.audioSwell * 0.005)
     const cutoff = 7200 * (1 - follow) + follow * (2100 + 7000 * intensity)

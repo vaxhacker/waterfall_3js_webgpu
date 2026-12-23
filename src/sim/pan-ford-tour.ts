@@ -1,22 +1,22 @@
 import type { ReelCue } from './reels'
 import { dissolve, shoot } from './shoot'
 
-// PAN•FORD plays its first preset once through over a river turned well down.
-// The last note stands alone, a little before the cut. The far bank has no
-// instrument of its own and inherits what is left of it.
-export const tempo = 96
-const lastNote = 46
+// PAN•FORD plays one low note and its small answer over a river turned well
+// down, waits, and plays the note again. That one goes into the hall just
+// before the cut. The far bank has no instrument of its own and inherits it.
+export const tempo = 64
+const lastNote = 37.5
 
 const river = shoot(
   {
     audioTempo: tempo,
     tempo,
-    // The river is only air above the bass. Its own low end would hide the hum.
+    // The river is only air above the bass. Its own low end would hide the bass.
     audioField: 0,
     audioDrops: 0,
     audioSwell: 20,
     audioCycle: 40,
-    audioMixFallsBass: -18,
+    audioMixFallsBass: -24,
     audioMixFallsDry: -6,
     audioRoot: 110,
     grain: 4,
@@ -35,8 +35,8 @@ const river = shoot(
 export const scenes = [
   river(
     'Slack Tide',
-    'Black pool · A few soft notes',
-    'Someone on the other side is playing very slowly, and leaving most of it out.',
+    'Black pool · Three low notes',
+    'Someone on the other side has a bass, and is leaving most of it out.',
     'Falls',
     {
       theme: 'Lagoon',
@@ -86,18 +86,24 @@ export const scenes = [
       tintWaterLightness: 20,
       tintWaterAmount: 78,
       audioResponse: 20,
-      audioRoar: 22,
-      audioSpray: 7,
-      audioPanFord: 80,
-      audioPanFordHum: 40,
+      audioRoar: 9,
+      audioSpray: 4,
+      audioPanFord: 90,
+      audioPanFordEntry: 25,
+      // The third note is the first to escape.
+      audioPanFordEcho: 34,
+      audioPanFordSpace: 90,
+      audioPanFordTail: 0,
+      audioPanFordTailDecay: 20,
+      audioPanFordDamp: 60,
     },
-    { ...dissolve(lastNote + 3, 6), mode: 'Cut' },
+    { ...dissolve(lastNote + 2.5, 6), mode: 'Cut' },
     ['night', 'moonlight'],
   ),
   river(
     'The Far Bank',
     'First light · No instrument',
-    'They have stopped playing. It is still arriving over here.',
+    'They have stopped playing. The last note is still arriving over here.',
     'Falls',
     {
       theme: 'Polar',
@@ -137,8 +143,8 @@ export const scenes = [
       tintStoneLightness: 40,
       tintStoneAmount: 40,
       audioResponse: 20,
-      audioRoar: 20,
-      audioSpray: 11,
+      audioRoar: 8,
+      audioSpray: 5,
     },
     dissolve(24, 6),
     ['dawn', 'mist'],

@@ -5,7 +5,7 @@ import type { VoiceNodes } from './voice'
  * swells once in this many seconds, so they rarely rise together. */
 const chord = [[0.5, 0.03, 19], [1, 0.026, 27], [2 ** (7 / 12), 0.009, 35]] as const
 
-/** The very quiet chord under the round notes. `pitch` tunes it in cents. */
+/** The very quiet chord under the bass. `pitch` tunes it in cents. */
 export function createHum(
   { gain, oscillator, slowly, set, layer }: VoiceNodes, reference: number, pitch: AudioNode, output: AudioNode,
 ) {
@@ -30,7 +30,7 @@ export function createHum(
   let first = true
   return {
     update(s: AudioDesign) {
-      const level = s.audioPanFordRound / 100 * s.audioPanFordHum / 20
+      const level = s.audioPanFordHum / 20
       // It creeps in under the first note.
       set(parts.gain, level, first ? 3 : 0.4)
       humming(level > 0)

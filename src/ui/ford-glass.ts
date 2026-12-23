@@ -1,7 +1,8 @@
 import { LitElement, html } from 'lit'
 import type { PanFordDesign } from '../sim/pan-ford-design'
 import type { PanFordReading } from '../sim/pan-ford'
-import { figureOf, fordPhrase, fordRoot } from '../sim/pan-ford-score'
+import { fordPhrase, lowString } from '../sim/pan-ford-score'
+import { lowestHz } from '../sim/pan-ford-takes'
 import { pitchName } from '../sim/note'
 import { drawGlass } from './pan-ford-trace'
 import { foundation } from './foundation'
@@ -86,8 +87,8 @@ export class FordGlass extends LitElement {
     const bar = reading?.phase === undefined ? undefined : Math.floor(reading.phase * bars) + 1
     put('bar', `${bar ?? '–'} / ${bars}`)
     put('cycle', reading?.cycle === undefined ? '–' : String(reading.cycle + 1))
-    const latest = reading?.points?.[0]?.[0] ?? figureOf(this.settings).notes[0][0]
-    const hz = fordRoot(this.settings.audioRoot, this.settings.audioPanFordRoot + latest)
+    const latest = reading?.points?.[0]?.[0] ?? lowString(this.settings.audioRoot, this.settings.audioPanFordRoot)
+    const hz = lowestHz * 2 ** (latest / 12)
     put('note', pitchName(hz))
     put('hz', `${hz.toFixed(1)} Hz`)
   }
