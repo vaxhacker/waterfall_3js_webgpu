@@ -339,7 +339,7 @@ async function checkPages(page) {
   const o = await mount(page, { patch: crowded })
   const before = await o.settings(), anchor = await o.dial.boundingBox()
   const at = () => o.host.locator('.face').getAttribute('data-page')
-  const pages = [['.title button', 'select'], ['.preset button', 'presets'], ['.fine button', 'mechanics'], ['.light button', 'routes']]
+  const pages = [['.title button', 'select'], ['.preset button', 'presets'], ['.fine button', 'mechanics'], ['.light button', 'routes'], ['.guide button', 'guides']]
   for (const [button, name] of pages) {
     for (const back of ['same', 'escape', 'picture']) {
       await o.click(button)
@@ -377,14 +377,17 @@ async function checkPages(page) {
     return count
   })
   assert.equal(heard, 1)
-  // A second press on a view brings up its guides, or the events of the sky.
-  for (const [view, name] of [['orbit', 'guides'], ['observatory', 'guides'], ['clock', 'events']]) {
-    if (await o.host.locator('.face').getAttribute('data-view') !== view) await o.view(view)
-    assert.equal(await at(), 'home')
-    await o.view(view)
-    assert.equal(await at(), name)
-    await o.view(view)
-    assert.equal(await at(), 'home')
+  // Guides and events have a button of their own. A second press on a view does nothing.
+  for (const [view, name, page] of [['orbit', 'Orbit guide', 'guides'], ['observatory', 'Sky grid', 'guides'], ['clock', 'Sky events', 'events']]) {
+    for (let i = 0; i < 3; i++) {
+      await o.view(view)
+      assert.deepEqual([await at(), await o.dial.getAttribute('view')], ['home', view])
+    }
+    for (const wanted of [page, 'home']) {
+      await o.button(name).click()
+      assert.equal(await at(), wanted)
+      assert.equal(await o.dial.evaluate(async el => { await el.updateComplete; return el.hasAttribute('guides') }), wanted === 'guides')
+    }
   }
   assert.equal(await o.settings(), before)
   assert.deepEqual(await o.writes(), [])
@@ -580,7 +583,6 @@ async function checkObservatory(page) {
   // A press on the open sky puts the body there. In orbit it is for looking.
   const hub = await center(o.dial)
   await o.view('observatory')
-  if (await o.host.locator('.face').getAttribute('data-page') !== 'home') await o.view('observatory')
   await page.mouse.click(hub.x - 60, hub.y - 120)
   const put = await center(o.body('moon'))
   assert.ok(Math.hypot(put.x - hub.x + 60, put.y - hub.y + 120) < 2)
@@ -853,8 +855,8 @@ async function checkLayouts(page) {
     const small = width < 760
     let anchor
     for (const view of ['orbit', 'observatory', 'clock']) {
-      const home = async () => { if (await o.host.locator('.presets').count()) await page.keyboard.press('Escape'); await o.view(view); if (await o.host.locator('.face').getAttribute('data-page') !== 'home') await o.view(view) }
-      const steps = view === 'clock' ? ['', '.events button', '.fine button'] : ['', '.title button', '.fine button', '.light button', '.preset button']
+      const home = async () => { if (await o.host.locator('.presets').count()) await page.keyboard.press('Escape'); await o.view(view) }
+      const steps = view === 'clock' ? ['', '.events button', '.fine button'] : ['', '.title button', '.fine button', '.light button', '.guide button', '.preset button']
       for (const step of steps) {
         await home()
         if (step) await o.click(step)

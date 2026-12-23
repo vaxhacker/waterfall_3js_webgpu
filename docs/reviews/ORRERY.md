@@ -26,7 +26,7 @@ On a phone the console sits below the dial:
 
 ![Orbit view on a phone](orrery/phone.png)
 
-Press a view again for its guide lines, or for the events on the clock.
+**Orbit guide**, or **Sky grid** in the Observatory, lights up the guide lines of the view.
 
 Everything opens in the console and nothing opens over the falls. **Mechanics** moves the chosen body. **Light & sky** holds its surface, its light and the ways to Beamz and SKYYB0X1000. The Sun's disc and halo are in SunO))). In orbit, Mechanics also has your latitude, north, meridian and axial tilt. Go back by the same button, by the picture or with Escape.
 
