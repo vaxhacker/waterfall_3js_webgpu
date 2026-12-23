@@ -14,7 +14,7 @@ import { chasingDaylight } from './chasing-daylight'
 import { presetIndex, presetPatch, readTourPatch, sparsePatch, validateSettings } from './config'
 import { once } from './once'
 import { initialClock, presets, preset, presetView, type Settings } from './settings'
-import { defaultSlides, minHold, transitions, type SlideOptions, type Transition } from './slides'
+import { minHold, transitions, type SlideOptions, type Transition } from './slides'
 
 export interface Cue extends SlideOptions {
   scene: string
@@ -151,10 +151,6 @@ function withOverrides(cue: Cue, patch: Partial<Settings>, directed: boolean): C
 export function cueView(c: Cue) {
   const patch = overrides.get(c)
   return patch ? Object.assign(presetView(sceneIndex(c.scene)), patch) : c.settings
-}
-/** Whether the Tours window warns of lightning in this tour. */
-export function flashes({ cues }: Tour) {
-  return cues.some(c => (cueView(c) ?? presets[sceneIndex(c.scene)]?.options)?.lightning)
 }
 
 type ProgramCue = Cue & Pick<ReelCue, 'patch'>
@@ -853,21 +849,6 @@ export function cueSettings(c: Cue, display: Settings): Settings {
     quality: display.quality,
     size: display.size,
   }
-}
-const softly: SlideOptions = { ...defaultSlides, mode: 'Soft morph', out: 1.2, in: 1.8, feather: 97, warp: 6, swirl: 0 }
-/** The way into a tour: the morph that ends the tour before it, or else a soft
- * one. With reduced motion a fade. */
-export function joinTours(from: Tour | undefined, calm: boolean): SlideOptions {
-  const last = from?.cues.at(-1)
-  if (calm) return defaultSlides
-  return last?.mode.endsWith('morph') && transitionDuration(last) ? last : softly
-}
-/** A built-in tour picked at random. Nobody sees its name first, so nothing
- * could warn of lightning: those tours stay out. */
-export function surpriseTour(except: readonly string[], random = Math.random): Tour {
-  const choices = tours.filter(({ name }) => !except.includes(name))
-  const tour = choices[Math.floor(random() * choices.length)]!
-  return flashes(tour) ? surpriseTour([...except, tour.name], random) : tour
 }
 /** The tour that waits for the one on screen to end. */
 export interface NextTour {

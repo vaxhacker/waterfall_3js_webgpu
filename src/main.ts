@@ -57,11 +57,10 @@ import { readShare, readTour } from './sim/share'
 import { readCredit } from './sim/shared-document'
 import './ui/link-button'
 import { resumeAfterReload, version, versionLabel } from './ui/release'
+import { joinTours, surpriseTour } from './sim/next-tour'
 import {
-  joinTours,
   readTourEntry,
   sameTour,
-  surpriseTour,
   TourPlayer,
   tours,
   tourEntry,
@@ -529,8 +528,9 @@ export class CascadeLab extends LitElement {
     if (!player) return
     if (!lab.ready || lab.sim.paused) this.jumpToCue(0)
     else {
-      player.enter(joinTours(undefined, this.calm.matches))
-      this.waitingForMorph = landscapes.request(this.tourSound(player.current))
+      const first = this.tourSound(player.current)
+      player.enter(joinTours(lab.settings, first, this.calm.matches))
+      this.waitingForMorph = landscapes.request(first)
     }
     this.updateLayout()
   }
@@ -559,8 +559,9 @@ export class CascadeLab extends LitElement {
   }
   /** Let a tour wait for the one on screen to end. Only one waits. */
   private playNext(tour: Tour, surprise = false) {
-    const { calm, tour: player } = this
+    const { calm, lab, tour: player } = this
     if (!player) return
+    const first = cueSettings(tour.cues[0]!, lab.settings)
     const begin = () => {
       if (surprise) {
         this.surprises = [tour.name, ...this.surprises.slice(0, 4)]
@@ -570,7 +571,7 @@ export class CascadeLab extends LitElement {
       if (!surprise && !this.presenting) this.showTourMacros(tour)
       this.hint(tour.name)
     }
-    player.follow = { tour, surprise, begin, get exit() { return joinTours(player.tour, calm.matches) } }
+    player.follow = { tour, surprise, begin, get exit() { return joinTours(lab.settings, first, calm.matches, player.tour) } }
     this.requestUpdate()
   }
   /** The last few that played, newest first. */

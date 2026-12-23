@@ -655,10 +655,14 @@ test('Next during a scene morph continues from where the morph is heading', () =
 })
 
 // In these tours every scene rests for a second and every change takes one.
+// None of them has lightning.
+const calmly = (index) => ({ ...m.preset(index), lightning: 0 })
 const briefly = (name, from, to, loop = true) => ({
   name,
   loop,
-  cues: m.presets.slice(from, to).map((preset) => ({ scene: preset.name, mode: 'Soft morph', hold: 1, out: 0.5, in: 0.5 })),
+  cues: m.presets.slice(from, to).map((preset, i) => (
+    { scene: preset.name, mode: 'Soft morph', hold: 1, out: 0.5, in: 0.5, settings: calmly(from + i) }
+  )),
 })
 const [short, long] = [briefly('Short', 0, 2), briefly('Long', 4, 7)]
 function watching(tour, next) {
@@ -756,10 +760,50 @@ test('a tour chosen on the way back to the first scene waits for another round',
 test('a tour comes in with a morph, whatever ends the one before it', () => {
   for (const mode of Object.keys(m.transitions)) {
     const last = { scene: m.presets[0].name, mode, hold: 1, out: 1, in: 1, punch: 8, flash: 1 }
-    const join = m.joinTours({ name: mode, loop: true, cues: [last] }, false)
+    const join = m.joinTours(calmly(0), calmly(1), false, { name: mode, loop: true, cues: [last] })
     assert.ok(join.mode.endsWith('morph') && join.out + join.in > 0, mode)
     assert.equal(join === last, mode.endsWith('morph'))
   }
+})
+
+// A mapping of lightning waits for an oscillator that is off. It stays dark by
+// itself, and flashes on the way to a scene that turns the oscillator up.
+const dark = { ...calmly(0), routes: {}, depthA: 0 }
+const primed = { ...dark, routes: { lightning: 1 } }
+const waking = { ...dark, depthA: 80 }
+const showing = (name, ...scenes) => ({ name, loop: true, cues: scenes.map((settings) => ({ ...short.cues[0], settings })) })
+
+test('a tour fades in where a morph from the scene on screen would flash', () => {
+  const next = showing('Next', waking, dark)
+  const enters = (own, start) => {
+    const { shell, lab, run } = watching()
+    let way
+    lab.settings = own
+    lab.stage.transition = ({ mode, settings, target }) => {
+      if (target.depthA) way ??= mode
+      assert.ok(!m.sceneFlashes(settings), 'no frame has lightning')
+    }
+    start(shell)
+    run(9)
+    assert.equal(shell.tour.tour.name, 'Next')
+    return way
+  }
+  const after = (...scenes) => (shell) => {
+    shell.openTour(showing('Before', ...scenes))
+    shell.playNext(next)
+  }
+  const play = (shell) => shell.playTour(next)
+  assert.deepEqual([enters(dark, play), enters(primed, play)], ['Soft morph', 'Fade'])
+  assert.deepEqual([enters(dark, after(primed, dark)), enters(dark, after(dark, primed))], ['Soft morph', 'Fade'])
+  // Four presses pass over the last two scenes, so the second one leads in.
+  assert.equal(enters(dark, (shell) => {
+    after(dark, primed, dark, dark)(shell)
+    for (let i = 0; i < 4; i++) shell.stepCue(1)
+  }), 'Fade')
+  // Lightning in either scene counts as well.
+  for (const pair of [[dark, waking], [primed, dark]]) assert.equal(m.joinTours(...pair, false).mode, 'Soft morph')
+  const storm = { ...dark, lightning: 50 }
+  for (const pair of [[storm, dark], [dark, storm]]) assert.equal(m.joinTours(...pair, false), m.defaultSlides)
 })
 
 test('only the last tour chosen waits, and none after a cancel, Stop or Play', () => {
@@ -824,14 +868,24 @@ test('surprises go on until one is cancelled or a tour is chosen', () => {
   assert.equal(shell.tour.follow, undefined)
 })
 
-test('a surprise is any built-in tour without lightning, apart from the ones left out', () => {
+test('a surprise is any built-in tour that never flashes, apart from the ones left out', (t) => {
+  // No scene in these has lightning. A cut, a quick white fade and the way back
+  // to the first scene flash.
+  const [stop] = short.cues
+  const flashing = [
+    { ...short, name: 'Cut', cues: [{ ...stop, mode: 'Cut', cutFlash: 100, cutRelease: 0.3 }] },
+    { ...short, name: 'White', cues: [{ ...stop, mode: 'Fade', out: 0.2, in: 0.2, fadeLight: 100 }] },
+    showing('Loop', waking, primed),
+  ]
+  m.tours.push(...flashing)
+  t.after(() => m.tours.splice(-flashing.length))
   const found = new Set()
   for (let i = 0; i < m.tours.length; i++) {
     const { name } = m.surpriseTour(['Moonfall', 'One Heat'], () => i / m.tours.length)
     found.add(name)
   }
-  const calm = m.tours.filter((tour) => !m.flashes(tour)).map(({ name }) => name)
-  assert.ok(calm.length < m.tours.length && found.size > 60)
+  const calm = m.tours.filter((tour) => !m.tourFlashes(tour)).map(({ name }) => name)
+  assert.ok(calm.length < m.tours.length - flashing.length && found.size > 60)
   assert.ok([...found].every((name) => calm.includes(name) && name !== 'Moonfall' && name !== 'One Heat'))
 })
 
