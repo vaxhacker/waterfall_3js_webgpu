@@ -9,6 +9,7 @@ const { outputFiles } = await build({
       export { fitPicture } from './src/ui/stream-picture'
       export { clock } from './src/ui/on-air-clock'
       export { streamAddress, StreamHealth } from './src/ui/broadcast'
+      export { PageRest } from './src/page-rest'
       export { findApps } from './src/ui/app-directory'
     `,
     resolveDir: process.cwd(),
@@ -63,11 +64,39 @@ test('an open connection without video is found out, and a paused scene is not',
   assert.deepEqual(run(20, s => ({ made: s * 2, sent: s * 2, heard: s })), [true, undefined])
   assert.deepEqual(run(20, s => ({ made: s * 30, sent: s * 30, heard: undefined })), [true, undefined])
   assert.deepEqual(run(5, s => ({ made: s * 30, sent: 0, heard: s })), [false, undefined])
-  assert.deepEqual(run(7, s => ({ made: s * 30, sent: 0, heard: s })), [false, 'sending'])
-  assert.deepEqual(run(20, s => ({ made: s * 30, sent: Math.min(s, 10) * 30, heard: s })), [false, 'sending'])
+  assert.deepEqual(run(11, s => ({ made: s * 30, sent: 0, heard: s })), [false, 'sending'])
+  assert.deepEqual(run(20, s => ({ made: s * 30, sent: Math.min(s, 8) * 30, heard: s })), [false, 'sending'])
   assert.deepEqual(run(20, s => ({ made: s * 30, sent: s * 30, heard: Math.min(s, 5) })), [true, 'silence'])
+  // A struggling encoder keeps the stream, however choppy.
+  assert.deepEqual(run(60, s => ({ made: s * 30, sent: s * 2, heard: s })), [true, undefined])
+  // Neither is a page that froze, unless the video stays away afterwards.
+  const frozen = (after, sent) => {
+    const health = new m.StreamHealth()
+    for (let s = 0; s <= 10; s++) health.look({ at: s * 1000, made: s * 30, sent: s * 30, heard: s })
+    for (let s = 0; s <= after; s++) health.look({ at: (30 + s) * 1000, made: (10 + s) * 30, sent: (10 + s * sent) * 30, heard: 10 })
+    return health.stuck
+  }
+  assert.deepEqual([frozen(0, 0), frozen(5, 1), frozen(12, 0)], [undefined, undefined, 'sending'])
   // One slow second is not a failure.
   assert.deepEqual(run(10, s => ({ made: s * 30, sent: (s < 10 ? s : 9) * 30, heard: s })), [true, undefined])
+})
+
+test('a covered window is found by its frames, whatever the page says', () => {
+  const rest = new m.PageRest()
+  const paint = (from, to, step) => { for (let t = from; t <= to; t += step) rest.paint(t) }
+  paint(0, 1000, 16)
+  assert.equal(rest.check(1010, false), false)
+  assert.equal(rest.check(1010, true), true)
+  paint(1016, 2000, 16)
+  assert.equal(rest.check(2010, false), false)
+  // One frame a second, as behind another window, never looks like a return.
+  for (let s = 3; s < 8; s++) {
+    rest.paint(s * 1000)
+    assert.equal(rest.check(s * 1000 + 33, false), s > 3 || rest.resting)
+    assert.equal(rest.check(s * 1000 + 300, false), true)
+  }
+  paint(9000, 9100, 16)
+  assert.equal(rest.check(9110, false), false)
 })
 
 test('the clock reads minutes, then hours', () => {

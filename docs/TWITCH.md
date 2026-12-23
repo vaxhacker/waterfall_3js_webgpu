@@ -45,8 +45,8 @@ flowchart LR
 
 - [whip.ts](../src/ui/whip.ts) makes the call. Twitch’s WebRTC address takes the stream key as a bearer token and accepts pages from any site. Twitch does not advertise it, and could change it.
 - [stream-picture.ts](../src/ui/stream-picture.ts) holds the outgoing picture. A window close to 16:9 is trimmed at the edges. Others get bars. A paused scene repeats its last picture.
-- Browsers stop drawing hidden pages. While a stream runs, a [worker’s timer](../src/ui/broadcast.ts) moves the simulator on instead, and each picture goes to the call without waiting for the page to be painted.
-- [broadcast.ts](../src/ui/broadcast.ts) owns the stream, its sound and its reconnects. After a drop it calls again for about two minutes, then stops with a reason. An open connection is not enough: when no video leaves for six seconds, or the other end stops reporting on it, it calls once more and then stops.
+- Browsers stop drawing hidden pages, and slow a covered window to about one frame a second without saying so. While a stream runs, a [worker’s timer](../src/ui/broadcast.ts) [notices](../src/page-rest.ts) and moves the simulator on instead, and each picture goes to the call without waiting for the page to be painted.
+- [broadcast.ts](../src/ui/broadcast.ts) owns the stream, its sound and its reconnects. After a drop it calls again for about two minutes, then stops with a reason. An open connection is not enough: when no video at all leaves for ten seconds, or the other end stops reporting on it, it calls once more and then stops. A choppy stream stays up, and the window says so.
 - [on-air.ts](../src/ui/on-air.ts) is the window, [on-air-light.ts](../src/ui/on-air-light.ts) the light and [on-air-badge.ts](../src/ui/on-air-badge.ts) the sign.
 
 WebRTC sends in real time. It repeats lost packets and lowers the bitrate on a weak upload instead of queueing seconds of video. Viewers have Twitch’s own buffer of a few seconds.

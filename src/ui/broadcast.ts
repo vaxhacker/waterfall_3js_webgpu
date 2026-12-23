@@ -27,6 +27,8 @@ export class StreamHealth {
   private answered: number | undefined
   /** Pictures are leaving. */
   flowing = false
+  /** Most pictures are being dropped, as on a busy computer or a slow upload. */
+  struggling = false
   /** Why it is not working, after giving it time to recover. */
   stuck: 'sending' | 'silence' | undefined
 
@@ -37,13 +39,22 @@ export class StreamHealth {
       this.flowed = now.at
       return
     }
+    // The page itself was frozen, as while a heavy scene loads. That time says
+    // nothing about the stream, so it counts against neither end.
+    const frozen = now.at - last.at - 2500
+    if (frozen > 0) {
+      this.flowed += frozen
+      if (this.answered !== undefined) this.answered += frozen
+    }
     const made = now.made - last.made, sent = now.sent - last.sent
+    // A choppy stream is still a stream. Only one that sends nothing is dead.
+    const moved = sent > 0
     // A paused scene makes two pictures a second, so compare, never count.
-    const moved = sent > 0 && sent >= made * .25
+    this.struggling = made > 4 && sent < made * .5
     if (moved) this.flowed = now.at
     this.flowing = moved || this.flowing && now.at - this.flowed < 2500
     if (now.heard !== last.heard) this.answered = now.at
-    this.stuck = now.at - this.flowed > 6000 ? 'sending'
+    this.stuck = now.at - this.flowed > 10_000 ? 'sending'
       // Not every service sends reports. Miss them only once there were some.
       : this.answered !== undefined && now.at - this.answered > 10_000 ? 'silence' : undefined
   }
@@ -98,7 +109,7 @@ export class Broadcast extends EventTarget {
   address: string | undefined
   /** Ask the simulator for a picture. A paused scene draws none by itself. */
   refresh = () => {}
-  /** Move the simulator on by one picture while the page is hidden. */
+  /** Move the simulator on by one picture if the browser is not painting. */
   drawHidden = () => {}
   private watched = false
 
@@ -215,6 +226,8 @@ export class Broadcast extends EventTarget {
     video.contentHint = 'motion'
     run.signal.addEventListener('abort', () => this.picture.release(video))
     this.timer = window.setInterval(this.tick, 500)
+    // Always on: a covered window does not say that it is hidden.
+    if (this.picture.background) this.stopHidden = steadyTimer(streamSizes[this.size].fps, () => this.drawHidden())
     addEventListener('beforeunload', this.warn)
     document.addEventListener('visibilitychange', this.follow)
     this.follow()
@@ -384,11 +397,6 @@ export class Broadcast extends EventTarget {
 
   private readonly warn = (event: BeforeUnloadEvent) => event.preventDefault()
   private readonly follow = () => {
-    if (document.hidden && this.picture.background) this.stopHidden ??= steadyTimer(streamSizes[this.size].fps, () => this.drawHidden())
-    else {
-      this.stopHidden?.()
-      this.stopHidden = undefined
-    }
     this.stayAwake()
   }
   /** A sleeping computer would end the stream. */
@@ -406,6 +414,7 @@ export class Broadcast extends EventTarget {
     if (this.message || !this.active) return this.message
     if (this.state !== 'live') return 'Connecting…'
     if (!this.onAir) return 'Connected. Waiting for the video to get through…'
+    if (this.health.struggling) return 'Live, but choppy. This computer or the upload cannot keep up. A smaller size may help.'
     return this.address === undefined ? 'Sending to Twitch. Viewers are a few seconds behind.' : 'Sending to your server.'
   }
 

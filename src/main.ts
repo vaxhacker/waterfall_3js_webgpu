@@ -734,6 +734,8 @@ export class CascadeLab extends LitElement {
     if (this.mixSide !== mix.side || replace) this.requestUpdate()
     this.mixSide = mix.side
   }
+  /** Nobody is watching. Viewers of a stream still are when the tab is hidden. */
+  private get away() { return document.hidden && !this.broadcast.showingScene }
   /** Step through the scenes, from the one a morph is heading for. */
   private stepScene(direction: -1 | 1) {
     if (this.destination === null || this.tour || this.lab.sim.paused) return this.load(this.index + direction)
@@ -819,7 +821,7 @@ export class CascadeLab extends LitElement {
         mix.moving &&
         !this.lab.stage.waitingForPartner &&
         !this.popup &&
-        !document.hidden &&
+        !this.away &&
         !this.dialogOpen &&
         mix.advance(Math.min(dt, 0.2))
       )
@@ -830,7 +832,7 @@ export class CascadeLab extends LitElement {
       (!this.tour && this.destination === null) ||
       this.popup ||
       (!seeking && this.lab.sim.paused) ||
-      document.hidden || this.dialogOpen
+      this.away || this.dialogOpen
     ) {
       this.tour?.disarm()
       return
