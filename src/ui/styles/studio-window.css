@@ -307,7 +307,7 @@ small {
    where the face scrolls inside. */
 :host(#whitewater) {
   --window-width: clamp(390px, 46vw, 640px);
-  --water-top: clamp(8px, 100dvh - 812px, 88px);
+  --water-top: clamp(8px, 100dvh - 846px, 88px);
   --window-height: calc(100dvh - var(--water-top) - 10px);
   left: clamp(8px, 1vw, 18px);
   top: var(--water-top);
