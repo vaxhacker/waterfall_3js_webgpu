@@ -1,9 +1,16 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { opticalKeys, relevantZones, sendKey, spatialActive, zoneNames, type Coverage, type ZoneEffect } from '../sim/zone-effects'
 import { zoneLabels } from '../sim/zones'
-import { emit, SettingsPanel } from './fields'
+import { emit, type Field, SettingsPanel } from './fields'
 import controls from './styles/color-controls.css'
 import styles from './styles/zone-sends.css'
+
+/** The light controls of a second scene. Bending and depth need water. */
+const lightKeys = (mode: Coverage) => opticalKeys.filter((key) =>
+  key !== 'revealLevel' && key !== 'revealMask' && (mode === 'through' || (key !== 'revealBend' && key !== 'revealDepth')))
+/** Every setting of the second scene that a blend has a control for. */
+export const revealFields = (mode: Coverage): readonly Field[] =>
+  ['revealLevel', ...relevantZones(mode).map((zone) => sendKey('reveal', zone)), ...lightKeys(mode)]
 
 /** An effect owns its boundaries. Changes never select another effect,
  * navigate to a global editor or turn on a second scene. */
@@ -35,10 +42,7 @@ export class ZoneSends extends SettingsPanel {
     </div>
     ${fx === 'reveal' ? html`
       <strong>${thru ? 'Through water' : 'Second scene light'}</strong>
-      <div class="sends">${opticalKeys.filter((k) => {
-        if (k === 'revealLevel' || k === 'revealMask') return false
-        return thru || (k !== 'revealBend' && k !== 'revealDepth')
-      }).map((k) => this.slider(k))}</div>
+      <div class="sends">${lightKeys(this.mode!).map((k) => this.slider(k))}</div>
     ` : nothing}`
   }
 }

@@ -14,6 +14,8 @@ A wide window also shows details of the setting in use. Drag the lines between t
 
 Explorer opens where you left it, with the same folder, open branches and column widths. This browser keeps them apart from your scenes. With the keyboard, use the arrow keys, Home, End, Enter, or type a name.
 
+**Open in …** takes you to a setting in its own window. It brings the window to the front, opens the right section, puts the keyboard on the control and rings it for a few seconds. The button is in the details, and as a small ↗ on the row in use and beside each control. On a row in the tree, press Shift + Enter. A setting without an app opens in Simulation. If something else hides a control right now, the jump rings the switch or list that brings it back and says what to do. It never changes the scene.
+
 **Search** covers every setting. The tree shows how many matches each folder has. Choose a folder to see only its matches, and **All results** to see the rest again.
 
 **Favorites** uses your Simulation pins. Add tags beside a setting and filter by any combination of tags. The browser stores them by setting key, so they follow a setting when it moves. Removing the last use of a tag also clears that filter. Arrow keys stay inside Explorer while its controls have focus.
