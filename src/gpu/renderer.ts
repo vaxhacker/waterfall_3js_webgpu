@@ -9,7 +9,7 @@ import { incomingDimensions } from '../sim/performance'
 import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
 import { RenderTimer } from './timer'
-import { orreryAt, orreryUniforms } from '../sim/orrery'
+import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
 import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
@@ -1261,7 +1261,9 @@ export class Renderer {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }
-    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
+    // Boulders follow the pool. A scene without them keeps its contact.
+    const level = this.stones?.any ? poolTide(s, camera.pictureTime) + floodLevel(s, camera.pictureTime) : 0
+    const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     const parted = struck && !!this.stones?.any
     const strikes = struck ? this.rockSpray!.strikes : noStrikes
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
