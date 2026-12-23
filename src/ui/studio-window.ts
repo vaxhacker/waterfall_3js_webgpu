@@ -54,6 +54,11 @@ export class StudioWindow extends LitElement {
     if (!overtaken(this)) this.focusHandle()
   }
 
+  /** Leave another window in view. */
+  beside(other: Element) {
+    this.motion.beside(other.getBoundingClientRect())
+  }
+
   focusHandle() {
     this.motion.focus()
   }
