@@ -8,6 +8,7 @@ import type { Settings } from '../sim/settings'
 import { findsAudioInput, settingLabel } from './catalog'
 import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
+import { controlField } from './events'
 import { nodeIcon } from './explorer-icon'
 import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, type ExplorerNode, type TagBranch } from './explorer-nodes'
 import { readPlace, writePlace } from './explorer-place'
@@ -71,9 +72,7 @@ function settingAt(event: Event) {
     if (at === event.currentTarget) return
     if (!(at instanceof HTMLElement)) continue
     if (at.localName === 'label') named = true
-    const { param, field } = at as HTMLElement & { param?: string; field?: string }
-    const key = at.localName === 'flow-slider' ? param
-      : at.localName === 'flow-select' || at.localName === 'setting-row' ? field : at.dataset.setting
+    const key = controlField(at)
     if (key && known(key)) return { key, named }
   }
   return

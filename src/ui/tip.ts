@@ -1,4 +1,4 @@
-import { receivingFocus } from './events'
+import { controlField, receivingFocus } from './events'
 import { brand } from '../brand'
 import tipStyles from './styles/tip.css'
 import { advice } from './advice'
@@ -115,9 +115,12 @@ const descriptions: ReadonlySet<string> = new Set(Object.values(advice))
  * pointer moves inside one control. */
 function alreadyPrinted(node: Element, message: string) {
   if (!descriptions.has(message)) return false
+  // Different settings, such as Key and Fill power, can share the same advice.
+  let owner: string | undefined
   for (let at: Element | undefined = node; at;) {
+    if (at instanceof HTMLElement) owner ??= controlField(at)
     const field = at.closest<HTMLElement>('[data-described]')?.dataset.described
-    if (field !== undefined) return !field || advice[field as keyof typeof advice] === message
+    if (field !== undefined) return !field || (field === owner && advice[field as keyof typeof advice] === message)
     const root: Node = at.getRootNode()
     at = root instanceof ShadowRoot ? root.host : undefined
   }

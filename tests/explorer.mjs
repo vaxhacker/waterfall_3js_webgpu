@@ -1466,6 +1466,28 @@ async function details(browser, code, errors) {
   await page.mouse.move(1, 1)
   await pane.getByRole('button', { name: 'Close details' }).click()
   await pane.waitFor({ state: 'detached' })
+
+  // Key and Fill have identical help. Opening one must not hide the other.
+  await x.evaluate(async el => {
+    el.pins = ['keyPower', 'fillPower']
+    await settle(el)
+    await place(el, '~favorites', ['~favorites'])
+  })
+  const powers = x.locator('.settings flow-slider')
+  assert.deepEqual(await powers.evaluateAll(nodes => nodes.map(node => node.param)), ['keyPower', 'fillPower'])
+  await powers.first().locator('label').click()
+  await about.waitFor()
+  const key = powers.first().locator('input[type=range]')
+  const fill = powers.last().locator('input[type=range]')
+  const help = await key.getAttribute('aria-description')
+  assert.ok(help)
+  assert.equal(await fill.getAttribute('aria-description'), help)
+  await key.hover()
+  await page.waitForTimeout(700)
+  assert.deepEqual(await tip.allTextContents(), [])
+  await fill.hover()
+  await tip.waitFor()
+  assert.ok((await tip.textContent()).includes(help))
   await page.close()
 }
 const shoot = (page, name) => process.env.PICTURES && page.screenshot({ path: `${process.env.PICTURES}/${name}.png` })
