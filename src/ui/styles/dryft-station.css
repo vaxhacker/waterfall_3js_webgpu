@@ -22,27 +22,12 @@ nav button[aria-pressed='true']::before { content: ''; width: 5px; height: 5px; 
 .cue { display: flex; align-items: center; justify-content: center; gap: 7px; color: #c3b7b4; font-size: 12px; }
 .cue svg { color: #ddb97e; }
 .cue em { margin-left: 8px; padding-left: 12px; border-left: 1px solid #dec19a38; color: var(--hue); font-style: normal; }
-.tray[inert] { visibility: hidden; }
 .hand { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .nudge { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .nudge button { justify-content: center; width: 34px; padding: 0; }
 .nudge span { min-width: 72px; color: var(--hue); font-size: 13px; text-align: center; white-space: nowrap; }
-/* Round brass sockets. A connected one takes the color of its source. */
-socket-row {
-  flex: 0 1 278px;
-  --socket-size: 29px;
-  --socket-rim: #ba946290;
-  --socket-face: linear-gradient(150deg, #362f38, #1d1922 60%);
-  --socket-ink: #f9e9ce;
-  --socket-on-rim: #edcc91;
-  --socket-on-ink: #150e1c;
-  --socket-on-face: radial-gradient(ellipse at 50% 30%, #fffcf5, var(--signal, var(--hue)) 68%, #100a16);
-  --socket-lamp: none;
-  --accent: #edcc91;
-  --ink: #f9e9ce;
-  --amount-room: 136;
-  --amount-reach: 170px;
-}
+/* LFO A keeps the window's own accent. The fog's violet is close to LFO C. */
+parameter-routes { --aqua: var(--window-accent, #6be3cc); }
 .states { flex: 1; display: flex; align-items: center; }
 .states p { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; margin: 0; padding: 0 6px; color: #faecd7; font-size: 15px; text-align: center; }
 .states span { color: var(--ink); font-size: 13px; }
@@ -79,7 +64,6 @@ preset-strip {
   nav button { padding: 0 8px; }
   .source { padding: 0 2px; }
   .source svg:first-child, .nudge span { display: none; }
-  socket-row { --amount-reach: 60px; }
 }
 
 :host([phone]) { --regulator-height: 54px; --regulator-size: 12px; --plan-height: 69px; --row-size: 44px; --row-inset: 5px; --regulator-target: 44px; }
@@ -92,7 +76,6 @@ preset-strip {
 :host([phone]) .chart > div { gap: 4px; }
 :host([phone]) .chart brass-regulator { --regulator-target: 44px; }
 :host([phone]) .nudge span { display: none; }
-:host([phone]) socket-row { flex: 1; --socket-size: 36px; --amount-reach: 80px; }
 :host([phone]) .status { min-height: 33px; margin: 0; padding: 0 4px; }
 :host([phone]) preset-strip { --print-width: 92px; font-size: 12px; }
 :host([phone]) .index { padding: 0; }

@@ -10,7 +10,7 @@ import { desk, deskLayer, type DeskView, findView } from './dryft-desk'
 import './dryft-picture'
 import type { OpenLayer } from './dryft-picture'
 import { pipework, type Tap } from './dryft-pipes'
-import { type DryftStation, tubeCurve } from './dryft-station'
+import { tubeCurve } from './dryft-station'
 import { emit, type Field, SettingsPanel } from './fields'
 import './glass-tube'
 import { instrumentFor } from './instrument-catalog'
@@ -123,7 +123,7 @@ export class DryftStudio extends SettingsPanel {
   private readonly keys = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || this.view.at === 'mix') return
     event.stopPropagation()
-    if (!this.renderRoot.querySelector<DryftStation>('dryft-station')?.back()) void this.close()
+    void this.close()
   }
   private press(layer: Family) {
     const { view } = this
