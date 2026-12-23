@@ -88,7 +88,9 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
         if (target) return target
       }
       // Rock shapes, colors and waterfall profiles use a bank of tiles.
+      // One that is switched off can have no tile pressed.
       const selected = item.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')
+        ?? item.querySelector<HTMLButtonElement>(':scope[role="group"] > button[aria-pressed]')
       if (selected) return selected
     }
     for (const child of host.shadowRoot.querySelectorAll<LitElement>('*')) {
