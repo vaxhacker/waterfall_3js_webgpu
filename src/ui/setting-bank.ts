@@ -153,7 +153,7 @@ export class SettingBank extends SettingsPanel {
     if (!entry) return nothing
     const { key, label } = entry
     if (isChoice(key)) return html`<choice-list data-setting=${key} .label=${choices[key][0]} .size=${this.size} .selected=${s[key]} look="list"
-      .choices=${choices[key][1].map(name => ({ id: name, label: name }))} @choose=${(e: CustomEvent<string>) => {
+      .choices=${choices[key][1].map(name => ({ id: name, label: name, help: advice[key] }))} @choose=${(e: CustomEvent<string>) => {
         e.stopPropagation()
         this.use(key)
         this.tune({ [key]: e.detail })

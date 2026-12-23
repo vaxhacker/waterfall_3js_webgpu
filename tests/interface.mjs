@@ -531,7 +531,13 @@ try {
       for (const picker of fields('[data-setting]')) {
         capture(picker, picker.dataset.setting)
         if (window.schema.includes(picker.dataset.setting)) seen.add(picker.dataset.setting)
-        if (!picker.ariaLabel || (picker.matches('button') && !picker.getAttribute('aria-description')))
+        // A console value can be a whole gauge. Check the native control
+        // reached by search, including the selected item of a named group.
+        const part = picker.querySelector(':scope > drag-value') ?? picker
+        const entry = part.shadowRoot?.querySelector('[data-entry]') ?? picker
+        const group = entry.closest('[role="group"]')
+        const namedChoice = group?.ariaLabel && entry.matches('button[aria-pressed="true"]') && entry.textContent.trim()
+        if (!(entry.ariaLabel || namedChoice) || (entry.matches('button') && !hints.description(entry)))
           issues.push(picker.dataset.setting)
       }
       for (const slider of fields('flow-slider')) {
@@ -865,15 +871,26 @@ try {
       }
       if (app === 'orrery') {
         const device = view.shadowRoot.querySelector('orrery-studio')
-        const tabs = device.shadowRoot.querySelector('studio-tabs')
+        const active = () => {
+          let node = document.activeElement
+          while (node.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
+          return node
+        }
+        // Each value stands alone in the console and brings its own mapping.
         for (const [orreryEnabled, orreryPhaseLock] of [[false, true], [true, true], [true, false]]) {
           view.settings = { ...inspector.settings, orreryEnabled, orreryPhaseLock }
           await view.updateComplete
           await device.updateComplete
-          for (const tab of tabs.shadowRoot.querySelectorAll('[role="tab"]')) {
-            tab.click()
-            await device.updateComplete
+          for (const key of window.model.instruments.orrery.keys) {
+            if (!await device.reveal(key)) { issues.push('Orrery jump to ' + key); continue }
             await collect(view.shadowRoot)
+            const entry = active()
+            if (!entry.getRootNode().host.matches('drag-value')) continue
+            entry.click()
+            await device.updateComplete
+            const row = device.shadowRoot.querySelector('mapping-row')
+            await row?.updateComplete
+            if (row?.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(row.param)
           }
         }
       }
@@ -1016,10 +1033,10 @@ try {
       `// Generated from Lit controls by npm run play -- --test --interface --write-paths.\nexport const settingLocations:Record<string,string>={\n${data}\n}\nexport const otherLocations:Record<string,string[]>={\n${others.sort().join('\n')}\n}\n`,
     )
   }
-  assert.deepEqual(result.issues, [])
-  assert.deepEqual(result.hints.empty, [])
-  assert.deepEqual(result.missing, [])
-  assert.deepEqual(result.missingRoutes, [])
+  const { issues, hints, missing, missingRoutes } = result
+  assert.deepEqual({ issues, empty: hints.empty, missing, missingRoutes }, {
+    issues: [], empty: [], missing: [], missingRoutes: [],
+  })
   const chooser = (label) => page.getByLabel(label, { exact: true })
   // Re-enter the inspector from outside its shadow root for the delegated focus hint.
   await page.mouse.click(900, 20)
