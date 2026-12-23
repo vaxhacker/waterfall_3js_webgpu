@@ -3,7 +3,7 @@ import { guard } from 'lit/directives/guard.js'
 import { sputterValve } from '../sim/nozzle'
 import { LIP } from '../sim/nappe'
 import { defaults, type Settings } from '../sim/settings'
-import { designSurface } from './designer-flow'
+import { designSurface } from '../sim/designer-flow'
 import { designerBanks, designerKeys } from './designer-programs'
 import { home, projection } from './designer-view'
 

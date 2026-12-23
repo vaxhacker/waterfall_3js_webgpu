@@ -30,7 +30,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- | --- |
 | ![An amber waterfall in a rainy city](docs/reviews/studio-33/canal.webp) | ![Macaws fly through a stone court](docs/reviews/studio-33/macaws.webp) | ![A striped planet fills the sky above the falls](docs/reviews/studio-33/ceiling.webp) |
 
-[**Campfire and the field guide · Preview 32**](docs/reviews/FIELD-GUIDE-32.md) · Open the waterfall orb beside **Input**. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
+[**Campfire and the field guide · Preview 32**](docs/reviews/FIELD-GUIDE-32.md) · Open the waterfall orb at the end of the toolbar. Type **#fire #light** and open **Campfire**. Choose **Bonfire** and drag the flame to bend it in the wind. Star an app to save it to your favorites in this browser.
 
 [![Campfire with a scout badge, a tent at sunset and a draggable fire by the falls](docs/reviews/studio-32/campfire.webp)](docs/reviews/FIELD-GUIDE-32.md#make-a-fire)
 
@@ -40,7 +40,7 @@ Use a browser with WebGPU and hardware acceleration. On a [compatible phone or t
 | --- | --- |
 | [![Morpheus displaying separate paths for water, light and lens](docs/reviews/studio-31/morpheus.webp)](docs/reviews/MORPHEUS-31.md#shape-one-transition) | [![Flight paths of a Lotus nozzle above the flow, height and speed dials](docs/reviews/studio-31/pour.webp)](docs/reviews/MORPHEUS-31.md#play-the-water) |
 
-[**Workstations · Preview 30**](docs/reviews/WORKSTATIONS-30.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon beside **Input**, then choose **UI Settings → Window theme → Workstations**.
+[**Workstations · Preview 30**](docs/reviews/WORKSTATIONS-30.md) · Try six UNIX desktops on the same waterfall. Open the larger waterfall icon at the end of the toolbar, then choose **UI Settings → Window theme → Workstations**.
 
 [![Simulation in CDE, Solaris OpenWindows, Sun NeWS, OSF/Motif, NeXTSTEP and SGI IRIX](docs/reviews/studio-30/comparison.webp)](docs/reviews/WORKSTATIONS-30.md)
 

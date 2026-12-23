@@ -61,6 +61,7 @@ import channel from './channel.wgsl'
 import millShader from './mill.wgsl'
 import scene from './scene.wgsl'
 import falls from './falls.wgsl'
+import rockSprayShader from './rock-spray.wgsl'
 import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
@@ -166,10 +167,16 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       'Landscape',
       maskShader, airjetShader, planetariumShader, channel, landingShader, foamState, scenery, growthShader, hempShader, station, waterfrontShader, terraceShader, reliefShader, millShader, glacier, resortShader, palaceShader, altarShader, scene, shiftShader,
     ),
-    drops = shader(
-      'Cascade',
+    cascade = [
       airjetShader, channel, station, landingShader, foamState, waterline, floatingSurface, plungeShader, nappeShader, silverShader, waterLightShader, localRay, dyeShader, dropProfile, duck, diveBubbles, falls, cataract, elements, weather, botany, firShader, marine, motes, practicals,
-    )
+    ],
+    drops = shader('Cascade', ...cascade)
+  // Later functions replace earlier ones of the same name.
+  let struck: ShaderSource | undefined
+  function struckDrops() {
+    struck ??= shader('Rock spray', ...cascade, rockSprayShader)
+    return struck
+  }
   let forge: ShaderSource | undefined
   function forgeModule() {
     forge ??= shader('Water forge', forgeShader)
@@ -385,6 +392,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     glisten: () => descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    // The same three passes where the main falls strike rock.
+    struckCurtain: () =>
+      descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'write', transparent: true, extra: curtainInputs }),
+    struckGlisten: () =>
+      descriptor(struckDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
+    struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
     glass: () => descriptor(drops, 'bodiesVS', 'lensFS', { depth: 'write', extra: lens }),
     bodies: () => descriptor(drops, 'solidVS', 'solidFS', { depth: 'write' }),
     crown: () => descriptor(drops, 'crownVS', 'crownFS', { depth: 'read', transparent: true }),
@@ -413,6 +426,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
+    inTurn: <T>(start: () => Promise<T>) => variants.inTurn(start),
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     rays,
@@ -428,7 +442,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmRayGrid() {
       if (rayGrid || preparingRays || !device.createComputePipelineAsync) return
       preparingRays = true
-      variants.queue(device.createComputePipelineAsync(rayGridSpec).then(
+      variants.queue(variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
         (pipeline) => { rayGrid ??= pipeline },
         () => { preparingRays = false },
       ))
@@ -522,6 +536,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     get glisten() {
       return effect('glisten')
     },
+    get struckCurtain() {
+      return effect('struckCurtain')
+    },
+    get struckGlisten() {
+      return effect('struckGlisten')
+    },
+    get struckSpray() {
+      return effect('struckSpray')
+    },
     get glass() {
       return effect('glass')
     },
@@ -552,7 +575,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     /** The browser compiles in this order, a few at a time. Put the scene's own
      * effects behind the water, which takes longest. Serial compiles one shared
-     * pass after another and nothing else, for a phone's memory. */
+     * pass after another and nothing else, for a phone's memory. Later effects
+     * then take turns too. */
     async prepare(serial = false, first: readonly Effect[] = []) {
       if (!device.createRenderPipelineAsync) return this.now()
       const build = async (pass: Pass) => {
@@ -569,6 +593,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         }
       }
       if (serial) {
+        variants.takeTurns()
         for (const pass of passes) await build(pass)
       } else await Promise.all(passes.map((pass, i) => {
         if (i === 2) for (const key of first) warm(key, effects[key])

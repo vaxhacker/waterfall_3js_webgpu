@@ -58,6 +58,9 @@ export const fieldKey = (s: Settings) =>
     s.opening,
     s.bankStart,
   ].join('/')
+/** The ground alone. The same bed carries any planting, so water keeps moving over it. */
+export const bedKey = (s: Settings) =>
+  fieldKey(Object.create(s, { foliage: { value: false }, plantLayout: { value: 'Wild bank' } }) as Settings)
 
 function decode(geometry: Uint8Array) {
   const stream = new DataView(geometry.buffer, geometry.byteOffset, geometry.byteLength)

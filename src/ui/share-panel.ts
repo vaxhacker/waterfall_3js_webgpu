@@ -4,7 +4,7 @@ import { loadStars } from './library-controls'
 import { savedSceneNames, sceneStarsKey } from '../sim/scene-finder'
 import { presets } from '../sim/settings'
 import { shareURL, tourURL, type Credit } from '../sim/share'
-import { fileName, maxDocument, packText, readCredit, sceneText, tourText } from '../sim/shared-document'
+import { fileName, packText, readCredit, sceneText, tourText } from '../sim/shared-document'
 import { presetIndex } from '../sim/config'
 import { sameTour, tourDuration, tours, type Tour } from '../sim/tours'
 import { beginCopy } from './clipboard'
@@ -17,7 +17,7 @@ import { saveJSON } from './json-files'
 import './manual-copy'
 import './pick-list'
 import type { PickItem } from './pick-list'
-import { counted, shareBase } from './sharing-text'
+import { counted, problemText, shareBase } from './sharing-text'
 import styles from './styles/sharing-form.css'
 import { savedTours } from './tours'
 
@@ -61,6 +61,7 @@ export class SharePanel extends LitElement {
   private playing: Tour[] = []
   private favorites: string[] = []
   private url?: Promise<string>
+  private revision = 0
 
   constructor() {
     super()
@@ -82,14 +83,18 @@ export class SharePanel extends LitElement {
       this.picked = new Set(['scene', ...(own < 0 ? [] : ['tour-' + own])])
       this.heading = ''
     }
-    if (['scene', 'tour', 'subject', 'chosen', 'heading', 'maker'].some(key => changes.has(key))) {
+    const refresh = ['visit', 'scene', 'tour', 'subject', 'chosen', 'heading', 'maker'].some(key => changes.has(key))
+    if (refresh) {
       // Ready before the click: the clipboard and the share sheet only
       // answer while the browser still counts it as one.
       this.url = this.makeURL()
       this.url.catch(() => {})
     }
-    if (['scene', 'tour', 'subject', 'chosen', 'picked', 'heading', 'maker'].some(key => changes.has(key)))
+    if (refresh || changes.has('picked')) {
+      this.revision++
+      this.pasting = false
       this.notice = this.manual = ''
+    }
   }
   private get credit(): Credit {
     return readCredit(this.heading, this.maker)
@@ -117,19 +122,26 @@ export class SharePanel extends LitElement {
         : []),
     ]
   }
-  private text() {
-    if (this.subject === 'scene') return sceneText(this.scene, this.credit)
-    if (this.subject === 'tour') return tourText(this.chosen, this.credit)
-    return packText({
-      ...(this.picked.has('scene') ? { scene: this.scene } : {}),
-      tours: this.saved.filter((_, i) => this.picked.has('tour-' + i)),
-      favorites: this.picked.has('favorites') ? this.favorites : [],
-    }, this.credit)
+  private text(format: 'gist' | 'file') {
+    try {
+      if (this.subject === 'scene') return sceneText(this.scene, this.credit)
+      if (this.subject === 'tour') return tourText(this.chosen, this.credit, format)
+      return packText({
+        ...(this.picked.has('scene') ? { scene: this.scene } : {}),
+        tours: this.saved.filter((_, i) => this.picked.has('tour-' + i)),
+        favorites: this.picked.has('favorites') ? this.favorites : [],
+      }, this.credit)
+    } catch (error) {
+      this.notice = problemText(error, 'This selection could not be saved.')
+      return undefined
+    }
   }
 
   /** True once the clipboard holds the text. Otherwise show it, selected. */
   private async copy(text: string) {
-    const current = beginCopy()
+    const latest = beginCopy()
+    const revision = this.revision
+    const current = () => latest() && revision === this.revision
     this.notice = this.manual = ''
     try {
       await navigator.clipboard.writeText(text)
@@ -140,14 +152,15 @@ export class SharePanel extends LitElement {
     }
   }
   private async withLink(use: (url: string) => Promise<void>) {
+    const revision = this.revision
     let url: string
     try {
       url = await this.url!
     } catch {
-      this.notice = 'This is too much for a link. Use Share to Gist or Save file.'
+      if (revision === this.revision) this.notice = 'This is too much for a link. Use Share to Gist or Save file.'
       return
     }
-    await use(url)
+    if (revision === this.revision) await use(url)
   }
   private copyLink = () => this.withLink(async url => {
     if (await this.copy(url)) this.notice = 'Link copied.'
@@ -161,17 +174,19 @@ export class SharePanel extends LitElement {
     }
   })
   private gist = async () => {
-    const copied = await this.copy(this.text())
+    const text = this.text('gist')
+    if (!text) return
     this.pasting = true
+    const copied = await this.copy(text)
     // Copy first: a page that has lost the focus may not use the clipboard.
     if (!copied) return
     this.notice = `Copied. On the GitHub page, paste it, name the file ${fileName(this.name)} and save.`
     window.open(gistPage, '_blank', 'noopener,noreferrer')
   }
   private save = () => {
-    // A file of one tour stays the full copy that the Tour Editor saves.
-    const full = this.subject === 'tour' ? JSON.stringify({ ...this.credit, ...this.chosen }, null, 2) : undefined
-    saveJSON(full && full.length <= maxDocument ? full : this.text(), this.subject === 'scene' ? '' : this.subject)
+    const text = this.text('file')
+    if (!text) return
+    saveJSON(text, this.subject === 'scene' ? '' : this.subject)
     this.notice = 'File saved.'
   }
 

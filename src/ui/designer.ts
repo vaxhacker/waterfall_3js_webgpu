@@ -7,7 +7,7 @@ import { nozzle, sputterValve } from '../sim/nozzle'
 import { controls, type Settings } from '../sim/settings'
 import { diagram, type Diagram, type DesignPreview } from './designer-diagram'
 import { dialText, type DesignerDial } from './designer-dial'
-import type { DesignTransit } from './designer-flow'
+import type { DesignTransit } from '../sim/designer-flow'
 import {
   designerBanks,
   designerKeys,

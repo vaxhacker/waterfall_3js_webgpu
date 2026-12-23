@@ -138,6 +138,19 @@ export async function checkSharing(browser, script) {
   await button('Copy short link').click()
   await page.waitForFunction(() => window.copied.at(-1).includes('#gist='))
   await shot('share-gist-wide')
+  // The short link belongs to the scene just copied, never a different tour.
+  await page.getByRole('radio', { name: /A tour/ }).check()
+  await button('Copy short link').waitFor({ state: 'detached' })
+  await page.getByRole('radio', { name: /The current scene/ }).check()
+  await button('Share to Gist').click()
+  await page.getByLabel(/Paste its address here/).fill('https://gist.github.com/ada/' + id)
+  await button('Copy short link').waitFor()
+  await button('Close sharing').click()
+  await button('Share or open').first().click()
+  await dialog.waitFor()
+  await button('Copy short link').waitFor({ state: 'detached' })
+  await page.getByLabel('Title').fill('Red evening')
+  const tabsBeforeDeniedCopy = await page.evaluate(() => window.pages.length)
   await page.evaluate(() => {
     window.refuseCopy = true
   })
@@ -148,7 +161,7 @@ export async function checkSharing(browser, script) {
   assert.deepEqual(await manual.evaluate(el => [el.selectionStart, el.selectionEnd === el.value.length, el.matches(':focus')]), [0, true, true])
   await button('Share to Gist').click()
   await page.waitForFunction(() => document.querySelector('sharing-fixture').shadowRoot.querySelector('scene-sharing').shadowRoot.querySelector('share-panel').shadowRoot.querySelector('manual-copy')?.text.startsWith('{'))
-  assert.equal((await page.evaluate(() => window.pages)).length, 1, 'no new tab when nothing was copied')
+  assert.equal((await page.evaluate(() => window.pages)).length, tabsBeforeDeniedCopy, 'no new tab when nothing was copied')
   await page.evaluate(() => {
     window.refuseCopy = false
   })
