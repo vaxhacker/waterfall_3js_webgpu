@@ -96,6 +96,7 @@ export class ActionMenu extends LitElement {
     const { label, open } = this
     return html`<button type="button" class="key" part="key" popovertarget="menu" aria-haspopup="menu"
         aria-label=${label} aria-expanded=${!!open} data-tip=${open ? nothing : label}
+        @keydown=${open ? this.walk : nothing}
         @click=${(event: Event) => {
           // The native target keeps a second press from reopening the menu.
           event.preventDefault()

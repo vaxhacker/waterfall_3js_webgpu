@@ -243,6 +243,14 @@ async function bar(page, rack) {
   assert.equal(await focused(page), 'Macro preset menu')
   assert.equal(await presets.menu.getAttribute('aria-expanded'), 'false')
   assert.equal(await page.evaluate(() => window.escaped), 0)
+  // Focus can return to the opener while the menu is still visible.
+  // Escape should close only that menu, leaving the Macros window in place.
+  await presets.menu.click()
+  await presets.row('Look…').waitFor()
+  await presets.menu.press('Escape')
+  assert.equal(await presets.menu.getAttribute('aria-expanded'), 'false')
+  assert.equal(await focused(page), 'Macro preset menu')
+  assert.equal(await page.evaluate(() => window.escaped), 0, 'Escape on the open menu button reached the app')
   await presets.menu.click()
   await presets.menu.click()
   assert.equal(await presets.row('Look…').count(), 0, 'A second press closes the menu')

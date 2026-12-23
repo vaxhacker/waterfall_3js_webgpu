@@ -485,6 +485,7 @@ export class CascadeLab extends LitElement {
     : defaultSlides
   private readonly track = new SlideTrack()
   private tour: TourPlayer | null = null
+  private pendingMacroPlay = false
   private readonly shotPath = new ShotPath()
   private upcoming: { cue: Cue; settings: Settings; sound: boolean } | undefined
   private presenting = false
@@ -504,14 +505,17 @@ export class CascadeLab extends LitElement {
     if (player.held) player.toggleHold()
     this.achievements.progress.collect('tour', player.tour.name)
     this.lab.sim.paused = false
-    if (player.tour.openMacros) {
-      this.macrosOpen = true
-      this.foreground = 'macros'
-      this.hiddenUI = false
-    }
+    this.showTourMacros(player.tour)
     this.menu(null)
     this.updateLayout()
     this.canvas.focus({ preventScroll: true })
+  }
+  private showTourMacros(tour: Tour) {
+    this.pendingMacroPlay = false
+    if (!tour.openMacros) return
+    this.macrosOpen = true
+    this.foreground = 'macros'
+    this.panelFront = this.hiddenUI = false
   }
   private playTour(tour: Tour, presenting = false) {
     this.resetTrack()
@@ -521,11 +525,7 @@ export class CascadeLab extends LitElement {
     this.presenting = presenting
     this.tour = new TourPlayer(tour, presenting)
     this.achievements.progress.collect('tour', tour.name)
-    if (tour.openMacros && !presenting) {
-      this.macrosOpen = true
-      this.foreground = 'macros'
-      this.hiddenUI = false
-    }
+    if (!presenting) this.showTourMacros(tour)
     this.jumpToCue(0)
     this.lab.sim.paused = false
     this.menu(null)
@@ -773,6 +773,7 @@ export class CascadeLab extends LitElement {
         this.lab.invalidate()
       }
       this.tour = null
+      this.pendingMacroPlay = false
       if (this.presenting) this.exitPresentation()
     }
     this.manualOptions = undefined
@@ -1519,9 +1520,14 @@ export class CascadeLab extends LitElement {
   private playFromMarker = ({ detail }: CustomEvent<PlayTourAt>) => {
     const { tour, index, offset } = detail
     if (!Number.isInteger(index) || !tour.cues[index] || !Number.isFinite(offset)) return
+    // The editor starts playback here. Scrubbing and seeking within a tour
+    // should not bring the panel back after someone has closed it.
+    const starting = this.tour?.tour !== tour || this.pendingMacroPlay
     this.resetTrack()
     this.presenting = false
     this.tour = new TourPlayer(tour)
+    if (starting && !detail.paused) this.showTourMacros(tour)
+    else if (starting) this.pendingMacroPlay = !!tour.openMacros
     this.jumpToCue(index, offset)
     this.lab.sim.paused = !!detail.paused
     this.updateLayout()
@@ -1758,6 +1764,7 @@ export class CascadeLab extends LitElement {
   private pause() {
     const sim = this.lab.sim
     sim.paused = !sim.paused
+    if (!sim.paused && this.pendingMacroPlay && this.tour) this.showTourMacros(this.tour.tour)
     if (sim.paused && this.magnifying) this.lab.invalidate()
     this.lab.camera.auto = false
     this.requestUpdate()
