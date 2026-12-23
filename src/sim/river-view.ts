@@ -70,6 +70,8 @@ export function riverView(s: Settings, film: Film = wall, left = -.92) {
   const looks = [left, (left - .92) / 2, -.92].flatMap(edge => (edge > -.92 ? [-35, -25, -15] : [-35, -25, -15, 0, 15, 30, 45]).map(yaw => [edge, yaw] as const))
   let view: ReturnType<typeof frameRiver>
   for (const [edge, yaw] of looks) if (view ??= frameRiver(s, film, edge, yaw)) break
+  // A long lens cannot take in the whole river. Center what it can.
+  view ??= frameRiver(s, { ...film, fov: wall.fov }, -.92, -15)
   return {
     path: 'Manual', roll: 0, inverted: false,
     ...view ?? { frameRadius: 34, frameYaw: -15, framePitch: 20, frameX: -.72, frameY: 6, frameZ: -10 },
