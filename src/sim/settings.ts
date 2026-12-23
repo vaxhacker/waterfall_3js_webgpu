@@ -1263,6 +1263,22 @@ export function draftFrame(source: Settings): Settings {
   return frame
 }
 
+// The scene a frame or a copy was made from, before an LFO, a morph or a
+// device limit changed any of its values.
+const authored = new WeakMap<Settings, Settings>()
+export function authoredSettings(s: Settings): Settings {
+  for (;;) {
+    const from = authored.get(s) ?? Object.getPrototypeOf(s) as Settings | null
+    if (!from || from.lip === undefined) return s
+    s = from
+  }
+}
+/** A blend that is kept is a scene of its own from now on. */
+export function keepBlend(s: Settings) {
+  authored.delete(s)
+  return s
+}
+
 export function copySettings(source: Settings) {
   const result: Record<string, unknown> = {}
   let base = source
@@ -1270,6 +1286,7 @@ export function copySettings(source: Settings) {
   for (const key of Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
+  authored.set(result as Settings, authoredSettings(source))
   return result as Settings
 }
 
@@ -4018,7 +4035,7 @@ export function presetView(index: number): Readonly<Settings> {
 }
 
 export function preset(index: number, current: Settings = defaults): Settings {
-  return populatePreset(copySettings(defaults), index, current)
+  return populatePreset({ ...defaults }, index, current)
 }
 
 export function resolution(size: Settings['size'], width: number, height: number, limit: number) {

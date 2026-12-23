@@ -2,7 +2,7 @@ import { fullSweep, mirrorSweep, validSweep, SweepClock, type Sweep } from './sw
 import type { Coverage } from './zone-effects'
 import { carryFeedback, snapshotLfo } from './modulation'
 import { presetIndex, presetPatch, restorePatch, validateSettings } from './config'
-import { initialClock, preset, presets, type Settings } from './settings'
+import { initialClock, keepBlend, preset, presets, type Settings } from './settings'
 import { defaultSlides, pairedMorph, type SlideFrame, type SlideOptions } from './slides'
 import { readShape, transitionDefaults, type TransitionShape } from './transition'
 
@@ -175,7 +175,7 @@ export class Crossfader {
     // and keep the current simulation's edit timestamps on this side.
     const captured =
       side === this.side
-        ? settings
+        ? keepBlend(settings)
         : { ...settings, lfoClock: settings.lfoClock.time ? initialClock : settings.lfoClock }
     this.assign(side, { index, settings: captured })
     this.seek(side === 'A' ? 0 : 1)

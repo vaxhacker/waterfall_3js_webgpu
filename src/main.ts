@@ -86,7 +86,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
-import { defaults, draftFrame, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
+import { defaults, draftFrame, keepBlend, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
 import './ui/release-notes'
@@ -785,7 +785,7 @@ export class CascadeLab extends LitElement {
     this.destination = null
     this.upcoming = undefined
     // Stopping between two scenes keeps the blend. It is a scene of its own.
-    if (this.track.active) this.loadedScenes.set(this.inputScene, this.lab.settings)
+    if (this.track.active) this.loadedScenes.set(this.inputScene, keepBlend(this.lab.settings))
     if (this.track.active || this.lab.stage.preparing) {
       this.lab.stage.cancel()
       present(this.canvas)

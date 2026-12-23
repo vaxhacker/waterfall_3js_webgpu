@@ -2,19 +2,9 @@ import { designSurface } from './designer-flow'
 import { readRocks, rocksPlaced, type Boulders, type RockPose } from './placed-rocks'
 import { outlet, steady } from './rock-contact'
 import { stand } from './rock-places'
-import type { Settings } from './settings'
+import { authoredSettings, type Settings } from './settings'
 
 const lanes = 17
-
-/** The author's own values, without what an LFO or a sensor adds. Rocks stay
- * where they are while the wind swings the water on and off them. */
-function resting(s: Settings): Settings {
-  for (let base = s; ;) {
-    const next = Object.getPrototypeOf(base) as Settings | null
-    if (!next || next.lip === undefined) return base
-    base = next
-  }
-}
 
 let held: { text: string; rocks: Boulders } = { text: '', rocks: [] }
 function parsed(text: string) {
@@ -22,9 +12,11 @@ function parsed(text: string) {
   return held.rocks
 }
 
-/** The mean path of the falls with nothing in the way. */
+/** The mean path of the falls with nothing in the way, from the author's own
+ * values. Rocks stay where they are while the wind swings the water on and
+ * off them. */
 export function openFalls(s: Settings) {
-  const surface = designSurface(steady(resting(s)), 0)
+  const surface = designSurface(steady(authoredSettings(s)), 0)
   const filaments = Array.from({ length: lanes }, (_, i) => surface.filament(i / (lanes - 1) - .5))
   /** The strands at a height, from left to right. */
   return (y: number) => {

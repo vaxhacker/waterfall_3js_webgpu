@@ -17,7 +17,11 @@ const { outputFiles } = await build({
       export { rockProblem, RockViewer } from './src/sim/rock-view'
       export { bedKey, fieldKey } from './src/gpu/field'
       export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
-      export { preset, presets } from './src/sim/settings'
+      export { draftFrame, keepBlend, preset, presets } from './src/sim/settings'
+      export { morph, pairedMorph } from './src/sim/slides'
+      export { DeviceBudget, unrestricted } from './src/sim/device-budget'
+      export { liveSettings } from './src/sim/modulation'
+      export { Simulation } from './src/sim/dynamics'
     `,
     resolveDir: process.cwd(),
   },
@@ -156,9 +160,34 @@ test('no boulder floats in any scene, and wide falls cover the middle of each', 
   assert.ok(scenes > 300, `${scenes} scenes take boulders`)
 })
 
-test('a boulder never rebuilds the land, and an LFO never moves it', () => {
+test('a boulder never rebuilds the land, and stays put under an LFO, a morph, in photos and on limited devices', () => {
   const s = withRocks(low), blown = Object.assign(Object.create(s), { lip: s.lip + .3, pour: s.pour + 1 })
-  assert.equal(r.seatKey(r.seatRocks(blown)), r.seatKey(r.seatRocks(s)))
+  const key = (scene) => r.seatKey(r.seatRocks(scene)), home = key(s)
+  assert.equal(key(blown), home)
+  // A morph moves the water of both sides, and each keeps its own boulders where they are.
+  const to = { ...withRocks({ 1: rock('Dome') }), lip: s.lip + .3, wind: s.wind + 1 }
+  assert.notEqual(key({ ...s, lip: to.lip, wind: to.wind }), home, 'this water would move a boulder')
+  const between = r.morph(s, to, .5, false), [a, b] = r.pairedMorph(s, to).at(.5, true, .36)
+  assert.notEqual(between.lip, s.lip)
+  assert.equal(key(between), home)
+  assert.equal(key(r.draftFrame(between)), home)
+  assert.equal(key(a), home)
+  assert.equal(key(b), key(to))
+  // Photos and film read a flat copy of the live scene.
+  const routed = { ...s, routes: { wind: 1, lip: 1 }, depthA: 100 }, sim = new r.Simulation()
+  sim.signalTime = 1.3
+  const live = r.liveSettings(routed, sim)
+  assert.notEqual(live.wind, routed.wind)
+  assert.equal(key(live), home)
+  // A device limit copies the scene that is already moving.
+  const budget = new r.DeviceBudget()
+  budget.limits = { ...r.unrestricted, quality: 'Low' }
+  const limited = budget.render(r.draftFrame(live))
+  assert.equal(limited.quality, 'Low')
+  assert.equal(key(limited), home)
+  // A blend that is kept becomes a scene of its own, like the same values loaded from a file.
+  const kept = r.keepBlend(r.morph(s, to, .5, false))
+  assert.equal(key(kept), key({ ...kept }))
   assert.equal(r.fieldKey(s), r.fieldKey(scene))
   assert.equal(r.bedKey(s), r.bedKey(scene))
   assert.equal(r.seatKey(r.seatRocks(scene)), '')
