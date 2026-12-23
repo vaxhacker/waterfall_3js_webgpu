@@ -574,6 +574,54 @@ test('Previous takes back a press of Next that has not begun', async (t) => {
   })
 })
 
+test('Previous during a transition returns to the scene it is leaving', async (t) => {
+  await t.test('while the landscape loads', (t) => {
+    const { shell, lab, press } = slowTour(t, { from: 2 })
+    press(1)
+    assert.ok(shell.tour.departing)
+    press(-1)
+    assert.deepEqual([lab.index, shell.tour.position, shell.tour.departing], [2, 2, false])
+  })
+  await t.test('during a morph', async (t) => {
+    const { shell, lab, press, built } = slowTour(t, { from: 2 })
+    press(1)
+    await built()
+    watchMorph(shell, lab, 'flow', 60)
+    assert.ok(shell.track.active)
+    press(-1)
+    assert.deepEqual([lab.index, shell.tour.position, shell.tour.departing], [2, 2, false])
+    press(-1)
+    assert.equal(shell.tour.position, 1, 'at rest it goes back one')
+  })
+  await t.test('after taking back a press that was waiting', (t) => {
+    const { shell, lab, press } = slowTour(t)
+    press(1, 1, -1, -1)
+    assert.deepEqual([lab.index, shell.tour.position, shell.tour.departing], [0, 0, false])
+  })
+  await t.test('while paused', (t) => {
+    const { shell, lab, press } = slowTour(t, { from: 2 })
+    press(1)
+    lab.sim.paused = true
+    press(-1)
+    assert.deepEqual([lab.index, shell.tour.position, shell.tour.departing], [2, 2, false])
+  })
+  await t.test('with the button, from the first scene', (t) => {
+    const { shell, press } = slowTour(t)
+    const disabled = () => {
+      const find = (part) => {
+        if (Array.isArray(part)) return part.map(find).find((found) => found !== undefined)
+        if (!part?.strings) return
+        const label = part.strings.findIndex((text) => text.includes('aria-label="Previous cue"'))
+        return label < 0 ? find(part.values) : part.values[label]
+      }
+      return find(shell.render())
+    }
+    assert.equal(disabled(), true)
+    press(1)
+    assert.equal(disabled(), false)
+  })
+})
+
 test('a press while paused counts the presses that were waiting', async (t) => {
   for (const [title, options, step, scene] of [
     ['Next goes where they lead', {}, 1, 3],
