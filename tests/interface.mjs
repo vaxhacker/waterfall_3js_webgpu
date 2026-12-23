@@ -797,7 +797,7 @@ try {
     mixer.remove()
     for (const app of window.model.instrumentIds) {
       const view = document.createElement('instrument-view')
-      Object.assign(view, { app, standalone: app === 'campfire' || app === 'dryft', settings: inspector.settings, playing: false, audible: false })
+      Object.assign(view, { app, standalone: ['campfire', 'dryft', 'foam'].includes(app), settings: inspector.settings, playing: false, audible: false })
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)
