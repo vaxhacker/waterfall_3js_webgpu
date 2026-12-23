@@ -515,10 +515,10 @@ export class Renderer {
     const layout = coverageForEdit(s, key)
     if (layout) this.hint(s, false, false, layout)
   }
-  /** Compile what a first placed rock needs while Boulder opens, so adding
-   * it does not hold up a frame. */
+  /** Compile what a first placed rock needs while Boulder is open, so adding
+   * it does not hold up a frame. What is there already costs nothing. */
   prepareRocks(s: Settings) {
-    if (rockBlocked(s) || this.stones) return
+    if (rockBlocked(s)) return
     const rocks = s.rocks || writeRocks([{ shape: 'Round', material: 'Slate', turn: 0 }])
     // Live settings read through a prototype, which a spread would lose.
     this.hint(Object.assign(Object.create(s) as Settings, { rocks, rockSpray: s.rockSpray || 1 }), false)

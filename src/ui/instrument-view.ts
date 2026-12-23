@@ -254,7 +254,7 @@ export class InstrumentView extends AudioPanel {
     if (this.app === 'headworks') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'boulder') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
+      .live=${this.settings} .sceneName=${this.sceneName} .running=${this.playing} ?preview=${!this.standalone} .readTerrain=${this.readTerrain}
       .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
     if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .pins=${this.pins}></${tag}>`

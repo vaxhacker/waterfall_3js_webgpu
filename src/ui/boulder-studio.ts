@@ -34,12 +34,13 @@ const counted = ['', 'One boulder', 'Two boulders', 'Three boulders', 'Four boul
 export class BoulderStudio extends SettingsPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    live: { attribute: false }, running: { type: Boolean }, preview: { type: Boolean },
+    live: { attribute: false }, sceneName: {}, running: { type: Boolean }, preview: { type: Boolean },
     readTerrain: { attribute: false }, readTransit: { attribute: false },
     page: { state: true }, layout: { state: true }, status: { state: true }, touched: { state: true },
     full: { state: true }, cleared: { state: true }, view: { state: true }, pictures: { state: true },
   }
   declare live?: Settings
+  declare sceneName?: string | undefined
   declare running?: boolean
   declare preview?: boolean
   declare readTerrain?: () => Terrain | undefined
@@ -61,6 +62,8 @@ export class BoulderStudio extends SettingsPanel {
   /** Rock spray was turned on for the boulder that is still in the hand. */
   private sprayed = false
   private fullTimer = 0
+  /** The scene that is ready for its first boulder. */
+  private ready: string | undefined
   private readonly resize = new ResizeObserver(() => this.measure())
 
   constructor() {
@@ -163,9 +166,12 @@ export class BoulderStudio extends SettingsPanel {
     }
     if (this.cleared && before && Object.keys(before).some(other)) this.cleared = ''
   }
-  protected override firstUpdated(changed: PropertyValues<this>) {
-    super.firstUpdated(changed)
-    if (!this.preview) emit(this, 'prepare-rocks', undefined)
+  protected override updated(changed: PropertyValues<this>) {
+    super.updated(changed)
+    // Another scene can need other shaders, and one without boulders none.
+    const ready = this.preview || rockProblem(this.live ?? this.settings) ? undefined : this.sceneName ?? ''
+    if (ready !== undefined && ready !== this.ready) emit(this, 'prepare-rocks', undefined)
+    this.ready = ready
   }
 
   /** The words under the stones, and the buttons that go with them. */

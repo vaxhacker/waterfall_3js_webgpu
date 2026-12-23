@@ -26,6 +26,8 @@ const { outputFiles } = await build({
         studio.settings = { ...studio.settings, ...e.detail }
       })
       studio.addEventListener('map-lfo', e => window.routed.push(e.detail))
+      window.prepared = 0
+      studio.addEventListener('prepare-rocks', () => window.prepared++)
       window.pile = () => readRocks(studio.settings.rocks)
       window.falls = () => studio.shadowRoot.querySelector('boulder-falls')
       window.start()
@@ -101,6 +103,18 @@ async function hands(t) {
   assert.deepEqual(await page.evaluate(() => window.sent), [], 'opening changes nothing')
   assert.equal(await said(), 'Drag a boulder into the falls.')
   assert.equal(await page.locator('.seat').count(), 0)
+
+  // The first boulder is prepared for when the window opens, and again for another scene.
+  const prepared = () => page.evaluate(() => window.prepared)
+  assert.equal(await prepared(), 1)
+  await page.evaluate(() => window.start('', { riverEnabled: true }))
+  assert.equal(await prepared(), 1, 'not for a scene that takes no boulders')
+  await page.evaluate(() => window.start())
+  assert.equal(await prepared(), 2)
+  await page.evaluate(() => window.start('', { lip: 1 }))
+  assert.equal(await prepared(), 2, 'not for every change')
+  await page.evaluate(() => { window.studio.sceneName = 'Another'; return window.studio.updateComplete })
+  assert.equal(await prepared(), 3)
 
   // The first boulder turns Rock spray on, and taking it out again on the way turns it off.
   await page.evaluate(() => window.start('', { rockSpray: 0 }))
