@@ -1715,8 +1715,11 @@ export class CascadeLab extends LitElement {
     this.lab.invalidate()
   }
   private goUpstream = () => {
+    const { camera } = this.lab.camera
     // On a wide screen the app's window covers the left side.
-    this.setEdited(applyPatch(this.editable, riverView(this.editable, innerWidth > 810 ? .2 : 0)))
+    this.setEdited(applyPatch(this.editable, riverView(this.editable, {
+      aspect: camera.aspect, fov: camera.fov, offset: camera.projectionMatrix.elements[8] ?? 0,
+    }, innerWidth > 810 ? Math.min(.2, 1410 / innerWidth - 1) : -.92)))
     this.lab.camera.frame(this.editable)
     this.lab.camera.arrival = this.editable.settle
     this.updateLayout()

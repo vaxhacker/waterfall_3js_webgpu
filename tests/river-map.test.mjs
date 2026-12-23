@@ -4,10 +4,13 @@ import { build } from 'esbuild'
 
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `export { layBlock, layStop } from './src/ui/river-block-map'
-    export { controls, defaults } from './src/sim/settings'` },
+    export { controls, defaults } from './src/sim/settings'
+    export { CameraRig } from './src/sim/camera'
+    export { riverPoint } from './src/sim/channel'
+    export { riverView } from './src/sim/river-view'` },
   bundle: true, write: false, format: 'esm', platform: 'node',
 })
-const { layBlock, layStop, controls, defaults } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
+const { layBlock, layStop, controls, defaults, CameraRig, riverPoint, riverView } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`)
 const river = (patch) => ({ ...defaults, riverEnabled: true, riverWidth: 5, riverLength: 12, riverGrade: .03, riverDepth: .6, meander: 0, ...patch })
 
 /** How far the far bank bows from the straight line between two places on it. */
@@ -34,5 +37,29 @@ test('every stop moves one way over the whole range of its setting', () => {
       const way = Math.sign(at[8] - at[0])
       for (let i = 1; i < 9; i++) assert.ok((at[i] - at[i - 1]) * way > 0, `${stop} at ${riverWidth} x ${riverLength} m, bend ${meander}: ${at}`)
     }
+  }
+})
+
+test('River view shows the whole river, clear of its window where there is room', () => {
+  const missed = []
+  for (const [aspect, left] of [[1.74, -.06], [1.33, .2], [.75, .2], [.46, -.92]]) for (const riverLength of [4, 12, 20]) for (const riverGrade of [.03, .14]) for (const meander of [-3, 3]) {
+    const s = river({ riverLength, riverGrade, meander, riverWidth: 5 }), view = riverView(s, { aspect, fov: 42, offset: 0 }, left)
+    for (const key of ['frameX', 'frameY', 'frameZ', 'frameRadius', 'framePitch']) assert.ok(view[key] >= controls[key][1] && view[key] <= controls[key][2], `${key} ${view[key]}`)
+    const rig = new CameraRig(), framed = { ...s, ...view, intro: 0, breath: 0 }
+    rig.frame(framed)
+    rig.update(aspect, 42, 0, framed)
+    for (const d of [0, .25, .5, .75, 1]) for (const side of [-.5, .5]) {
+      const at = riverPoint(s, d * riverLength, side).applyMatrix4(rig.vp)
+      // A squarer screen may need the room behind the window.
+      if (!(at.x > (aspect > 1.6 ? left : -.92) - .04 && at.x < .96 && at.y < .8 && at.y > -.92)) missed.push(`${[aspect, riverLength, riverGrade, meander, d]} ${JSON.stringify(view)}: ${at.x}, ${at.y}`)
+    }
+  }
+  assert.deepEqual(missed, [])
+})
+
+test('the Width stops move over the whole range at a narrow lip', () => {
+  for (const lipScale of [.4, .72, 1]) for (const riverLength of [4, 12, 20]) {
+    const at = Array.from({ length: 8 }, (_, i) => layStop(river({ lip: lipScale, riverLength, riverWidth: i + 1 }), false, 'riverWidth')[0])
+    for (let i = 1; i < 8; i++) assert.ok(at[i - 1] - at[i] > .8, `${lipScale} ${riverLength}: ${at}`)
   }
 })

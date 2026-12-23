@@ -41,7 +41,9 @@ function layRiver(s: Settings, narrow: boolean) {
   const rise = (x: number, y: number) => lift * (1 - ease((x - 380) / 150)) * mix(.25, 1, clamp((y - 60) / 130))
   const X = new Float64Array(count + 1), Y = new Float64Array(count + 1)
   const U = new Float64Array(count + 1), V = new Float64Array(count + 1)
-  const mouth = stationWidth(s, 0), room = Math.max(mouth, s.riverWidth / 2.1)
+  const mouth = stationWidth(s, 0), ratio = s.riverWidth / mouth
+  // A river much wider than its lip keeps growing on the plate, more slowly.
+  const room = ratio > 1.6 ? s.riverWidth / (1.6 + .35 * Math.log(1 + (ratio - 1.6) / .35)) : mouth
   for (let i = 0; i <= count; i++) {
     const d = i / count * length, far = d / (d + middle)
     // The lip fills its edge of the block. Upstream, one scale serves every width.
