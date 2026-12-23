@@ -445,7 +445,8 @@ const startingControls: Partial<Record<Field, string[]>> = {
   wind: ['wind gusts', 'wind'],
   shapeA: ['lfo', 'low frequency oscillator'],
 }
-const searchIndex = once(() => fields.filter(key => !legacyColorKey(key)).map((key) => {
+const searchable = once(() => fields.filter(key => !legacyColorKey(key)))
+function describe(key: Field) {
   const label = normalize(settingLabel(key))
   const options = isChoice(key) ? choices[key][1].join(' ') : ''
   const qualified = searchPaths(key).map((path) => normalize(path) + ' ' + label)
@@ -455,7 +456,18 @@ const searchIndex = once(() => fields.filter(key => !legacyColorKey(key)).map((k
     qualified.some(path => path.startsWith('apps gr1ph4nd')) ? 'motion camera travel grip hand griphand' : ''
   const text = normalize([...qualified, section, key, synonyms[key], beamAliases.get(key), ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
   return { key, label, qualified, text }
-}))
+}
+const described: ReturnType<typeof describe>[] = []
+/** Describe one more setting for the search, until none are left. */
+export function indexNextSetting() {
+  const key = searchable()[described.length]
+  if (key) described.push(describe(key))
+  return described.length < searchable().length
+}
+function searchIndex() {
+  while (indexNextSetting());
+  return described
+}
 
 export function searchSettings(query: string, scene?: Settings) {
   const value = normalize(query)

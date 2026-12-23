@@ -9,7 +9,8 @@ const { outputFiles } = await build({
       export { appDirectory, findApps, savedApps } from './src/ui/app-directory'
       export { appNotes } from './src/ui/app-notes'
       export * from './src/sim/scene-finder'
-      export { searchTours } from './src/sim/tour-search'
+      export * from './src/sim/tour-search'
+      export * from './src/ui/catalog'
       export { tours } from './src/sim/tours'
       export { preset, presets, presetView, defaults, materializeFrame } from './src/sim/settings'
       export { sceneTags } from './src/sim/tags'
@@ -22,6 +23,10 @@ const { outputFiles } = await build({
   format: 'esm',
   write: false,
 })
+/** Each number is a copy of the app that has not searched yet. */
+function load(copy = 0) {
+  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}#${copy}`)
+}
 const {
   appDirectory, findApps, savedApps, appNotes,
   preset,
@@ -42,7 +47,7 @@ const {
   toggleTag,
   searchTours,
   tours,
-} = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+} = await load()
 
 test('sparse startup views read the same settings as all editable scenes', () => {
   const keys = Object.keys(defaults)
@@ -160,6 +165,58 @@ test('tour search finds named inspirations and ranks dedicated shows before shar
   assert.ok(shows('After Dark').includes('Midnight desktop'))
   assert.ok(shows('FSOL').includes('Future Sound of Manchester'))
   assert.ok(shows('#matrix').includes('After Hours'))
+})
+
+test('both search indexes can be built in small steps, so the first letter has nothing left to read', async () => {
+  // Count every look at a shot, or at the name and options of a setting.
+  const counted = async (copy) => {
+    const app = await load(copy)
+    const looks = { shots: 0, settings: 0 }
+    const watch = (object, key, kind) => {
+      const value = object[key]
+      Object.defineProperty(object, key, { configurable: true, enumerable: true, get() {
+        looks[kind]++
+        return value
+      } })
+    }
+    for (const tour of app.tours) for (const cue of tour.cues) watch(cue, 'scene', 'shots')
+    for (const key of Object.keys(app.choices)) watch(app.choices, key, 'settings')
+    const during = (kind, work) => {
+      looks[kind] = 0
+      const result = work()
+      return [looks[kind], result]
+    }
+    return { app, during }
+  }
+  const steps = async (copy, kind, step, search, after) => {
+    const { app, during } = await counted(copy)
+    let more = true
+    let most = 0
+    let taken = 0
+    for (; more && taken < after; taken++) {
+      const [looks, left] = during(kind, () => app[step]?.() ?? false)
+      more = left
+      most = Math.max(most, looks)
+    }
+    const [looks, found] = during(kind, () => search(app))
+    return { taken, most, looks, found }
+  }
+  const kinds = [
+    ['shots', 'indexNextShot', (app) => app.searchTours(app.tours, 'n').map(({ name }) => name)],
+    ['settings', 'indexNextSetting', (app) => app.searchSettings('w', app.defaults)],
+  ]
+  let copy = 1
+  for (const [kind, step, search] of kinds) {
+    const whole = await steps(copy++, kind, step, search, 0)
+    assert.ok(whole.looks > 50, `${whole.looks} looks at the ${kind} without any steps`)
+    const all = await steps(copy++, kind, step, search, Infinity)
+    assert.equal(all.looks, 0, `looks at the ${kind} for the first letter, after ${all.taken} steps`)
+    assert.ok(all.most < 10, `${all.most} looks at the ${kind} in one step`)
+    // Someone may type before the steps are through.
+    const some = await steps(copy++, kind, step, search, presets.length + 100)
+    assert.deepEqual(all.found, whole.found, kind)
+    assert.deepEqual(some.found, whole.found, kind)
+  }
 })
 
 test('saved tours match real cue overrides and require combined tags on a single shot', () => {
