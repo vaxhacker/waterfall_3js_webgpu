@@ -27,10 +27,12 @@ export class RipplezStudio extends SettingsPanel {
   static override properties = {
     live: { attribute: false },
     watchPool: { attribute: false },
+    preview: { type: Boolean },
     chosen: { state: true },
   }
   declare live?: Settings
   declare watchPool?: PoolFeed
+  declare preview?: boolean
   /** The setting on the patch strip: the last one touched or focused. */
   declare private chosen: Wave
 
@@ -62,7 +64,7 @@ export class RipplezStudio extends SettingsPanel {
   protected override render() {
     const dials = (list: readonly Dial[], kind: 'big' | 'small') => list.map((dial) => this.one(dial, kind))
     return html`<section class="slab" aria-label="RiPPLEZ">
-      <pool-basin .settings=${this.live ?? this.settings} .watchPool=${this.watchPool}>
+      <pool-basin .settings=${this.live ?? this.settings} .watchPool=${this.watchPool} ?preview=${this.preview}>
         <h1 slot="mark">${ripplezMark}</h1>
         <div class="panel">
           <maker-mark></maker-mark>
