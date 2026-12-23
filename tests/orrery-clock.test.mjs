@@ -80,11 +80,11 @@ test('Whatever moves a body by itself is named, and letting go leaves the body w
       const motion = m.motionOf(s, id, of, 3), note = `${name}: ${id} ${of}`
       if (skies.some(sky => Math.abs(m.wrapDegrees(sky[id][of] - skies[0][id][of])) > .05)) {
         moved++
-        assert.ok(motion && motion.orbit !== 'held', `${note} moves and nothing says why`)
+        assert.ok(motion || m.orbitOf(s, id) === 'running', `${note} moves and nothing says why`)
       }
-      if (!motion || motion.orbit) continue
-      const still = { ...s, ...motion.release }, rest = m.motionOf(still, id, of, 3)
-      assert.ok(!rest || rest.orbit === 'held', `${note} still moves`)
+      if (!motion) continue
+      const still = { ...s, ...motion.release }
+      assert.equal(m.motionOf(still, id, of, 3), undefined, `${note} still moves`)
       near(m.wrapDegrees(m.skyAt(still, 3).bodies[id][of] - set[id][of]), 0, .001, note)
     }
   }
@@ -103,17 +103,32 @@ test('The words for what moves a body name every mover that reaches it', () => {
   assert.equal(by(drift, 'planet'), 'Drifting')
   assert.equal(by(drift, 'planet', 'altitude'), undefined)
   assert.equal(by({ ...drift, routes: { longitude: 2 } }, 'planet'), 'Drift + LFO B')
-  assert.equal(by(orbit), 'In orbit')
-  assert.equal(by(orbit, 'sun', 'altitude'), 'In orbit')
-  assert.equal(by({ ...orbit, routes: { orreryBearing: 8 } }), 'Orbit + LFO D')
-  assert.equal(by({ ...orbit, orreryRate: 0 }), 'Sky held')
-  assert.equal(by({ ...orbit, sunBPower: 1, sunBTrack: 0 }, 'B'), undefined)
+  // The orbits are a matter of their own. They are held and never let go.
+  const turns = (patch, id = 'sun') => m.orbitOf({ ...m.defaults, ...patch }, id)
+  assert.deepEqual([turns({}), turns(orbit), turns({ ...orbit, orreryRate: 0 }), turns({ ...orbit, sunBPower: 1, sunBTrack: 0 }, 'B')], [undefined, 'running', 'held', undefined])
+  assert.equal(by(orbit), undefined)
   // A macro moves nothing until a mapping turns it.
   const target = key => ({ key, low: 0, high: 9, home: m.defaults[key], at: .5, curve: 1 }), routes = { [m.macroKeys[0]]: 1 }
   const macroMap = [{ label: 'Dawn', targets: [target('sun'), target('flow')] }]
   assert.equal(by({ macroMap }), undefined)
   assert.equal(by({ macroMap, routes }), 'Dawn')
   assert.deepEqual(m.motionOf({ ...m.defaults, macroMap, routes }, 'sun', 'azimuth', 5).release.macroMap[0].targets, [target('flow')])
+})
+
+test('A line and its notice name every setting that is let go, when it moves more than the reading above', () => {
+  const sky = { ...crowded, ...program('Spring tide') }
+  const words = (routes, id = 'sun', of = 'azimuth', s = sky) => {
+    const { by, freed, release } = m.motionOf({ ...s, routes }, id, of, 5)
+    assert.deepEqual(release.routes, {})
+    return [by, freed]
+  }
+  // Each of these moves every body of the model at once. North turns no height.
+  for (const [key, name] of [['orreryLatitude', 'Latitude'], ['orreryBearing', 'North'], ['orreryTilt', 'Axial tilt']])
+    for (const id of ['sun', 'moon', 'planet']) for (const of of key === 'orreryBearing' ? ['azimuth'] : ['azimuth', 'altitude'])
+      assert.deepEqual(words({ [key]: 2 }, id, of), [`LFO B on ${name}`, `LFO B let go of ${name}.`], `${id} ${of}`)
+  assert.deepEqual(words({ orreryLatitude: 1, orreryBearing: 16 }), ['LFO A + Sidechain on Latitude + North', 'LFO A + Sidechain let go of Latitude + North.'])
+  // A setting that is the number itself goes without saying in the line.
+  assert.deepEqual(words({ moonX: 1 }, 'moon', 'azimuth', crowded), ['Drift + LFO A', 'LFO A let go of Azimuth.'])
 })
 
 test('A dial drag tracks the pointer along each path and leaves the other bodies alone', () => {

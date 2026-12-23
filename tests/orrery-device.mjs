@@ -61,12 +61,18 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
       return ['azimuth', 'altitude'].map(name => el.shadowRoot.querySelector(`[data-reading="${name}"]`).value)
     }),
     state: async () => (await host.locator('.place').innerText()).trim(),
-    /** The line under a reading: what moves the body, where it is now and the way out. */
-    mover: of => host.locator(`.reading.${of} moved-by`).evaluate(async el => {
-      await el.updateComplete
-      return ['p', 'output', 'button'].map(part => el.shadowRoot.querySelector(part)?.textContent.trim() ?? '').join('|')
+    /** The lines under a reading, each as what moves the body and its button.
+     * Before them where the body is now, when something swings it. */
+    mover: of => host.locator(`.reading.${of}`).evaluate(async el => {
+      await el.getRootNode().host.updateComplete
+      const lines = [...el.querySelectorAll('moved-by')]
+      await Promise.all(lines.map(line => line.updateComplete))
+      const words = (root, ...parts) => parts.map(part => root.querySelector(part)?.textContent.trim()).filter(Boolean)
+      return [...words(el, '.now'), ...lines.map(line => words(line.shadowRoot, 'p', 'button').join('|'))]
     }),
-    stop: of => host.locator(`.reading.${of} moved-by`).getByRole('button').click(),
+    /** The button that lets go of a body, or the one that holds the sky. */
+    stopper: of => host.locator(`.reading.${of} moved-by`).last().getByRole('button'),
+    holder: of => host.locator(`.reading.${of} moved-by`).first().getByRole('button'),
     foot: async () => (await host.locator('.foot').innerText()).replace(/\s+/g, ' ').trim(),
     read: key => host.evaluate((el, k) => el.settings[k], key),
     settings: () => host.evaluate(el => JSON.stringify(el.settings)),
@@ -83,6 +89,13 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
       }
     }, time),
     day: () => host.locator('[data-reading="time"]').evaluate(el => el.value),
+    /** The name of the control that has the keyboard. */
+    focused: () => host.evaluate(async el => {
+      await el.updateComplete
+      let node = document.activeElement
+      while (node.shadowRoot?.activeElement) node = node.shadowRoot.activeElement
+      return node.getAttribute('aria-label') ?? node.textContent.trim()
+    }),
   }
   o.places = async () => {
     const all = {}
@@ -173,30 +186,41 @@ async function checkMovers(page) {
   const near = (a, b) => assert.ok(Math.abs(wrap(a - b)) < .06, `${a} ≉ ${b}`)
   // Two oscillators swing the Sun around the bearing it is set to.
   const o = await mount(page, { scene: 'Hidden Sanctuary' })
-  assert.deepEqual([await o.mover('azimuth'), await o.mover('altitude')], ['||', '||'], 'Nothing moves it')
-  await o.set({ routes: { sun: 3 } })
-  await o.host.evaluate(el => el.swing())
-  const set = await o.place(), lines = new Set()
-  for (const time of [41, 42.3, 43.9]) {
-    await o.jump(time)
-    assert.deepEqual(await o.place(), set, 'The number stands still')
-    lines.add(await o.mover('azimuth'))
+  assert.deepEqual([await o.mover('azimuth'), await o.mover('altitude')], [[], []], 'Nothing moves it')
+  const swings = async line => {
+    await o.host.evaluate(el => el.swing())
+    const set = await o.place(), seen = new Set()
+    for (const time of [41, 42.3, 43.9]) {
+      await o.jump(time)
+      assert.deepEqual(await o.place(), set, 'The number stands still')
+      const [now, ...lines] = await o.mover('azimuth')
+      assert.match(now, /^→ [+−]?\d+°$/)
+      assert.deepEqual(lines, [line])
+      seen.add(now)
+    }
+    assert.equal(seen.size, 3)
+    assert.deepEqual(await o.mover('altitude'), [])
+    return set
   }
-  assert.equal(lines.size, 3)
-  for (const line of lines) assert.match(line, /^LFO A\+B\|→ [+−]?\d+°\|Stop$/)
-  assert.equal(await o.mover('altitude'), '||')
-  const mapped = await o.settings()
-  await o.stop('azimuth')
+  await o.set({ routes: { sun: 3 } })
+  const set = await swings('LFO A+B|Stop'), mapped = await o.settings()
+  await o.stopper('azimuth').press('Enter')
   assert.deepEqual(await o.writes(), [{ routes: {} }])
-  assert.equal(await o.mover('azimuth'), '||')
+  assert.deepEqual(await o.mover('azimuth'), [])
   assert.equal(await o.foot(), 'LFO A+B let go of Azimuth. Undo')
   assert.deepEqual(await o.place(), set)
-  await o.button('Undo').click()
+  // The pressed button is gone. The keyboard goes to the way back, and then to the number.
+  assert.equal(await o.focused(), 'Undo')
+  await page.keyboard.press('Enter')
   assert.equal(await o.settings(), mapped)
+  assert.match(await o.focused(), /^Edit value · Sun azimuth/)
+  // A macro that is mapped itself swings the Sun as well.
+  await o.set({ macroMap: [{ label: 'Dawn', targets: [{ key: 'sun', low: -40, high: 60, home: set[0], at: .5, curve: 1 }] }], routes: { macro1: 1 } })
+  await swings('Dawn|Stop')
   // A drifting planet carries its number along, and stays where it is stopped.
   const d = await mount(page, { scene: 'Lunar Falls', running: true, patch: { orbitSpeed: .4 } })
   await d.pick('planet')
-  assert.equal(await d.mover('azimuth'), 'Drifting||Stop')
+  assert.deepEqual(await d.mover('azimuth'), ['Drifting|Stop'])
   const [from] = await d.place()
   await d.jump(60)
   const [to] = await d.place()
@@ -209,26 +233,47 @@ async function checkMovers(page) {
   await page.keyboard.press('ArrowUp')
   near((await d.place())[0], 30.1)
   assert.deepEqual([...new Set((await d.writes()).flatMap(Object.keys))], ['longitude'])
-  await d.stop('azimuth')
+  await d.stopper('azimuth').click()
   assert.match(await d.foot(), /holds here\. Undo$/)
   await d.jump(90)
   near((await d.place())[0], 30.1)
-  assert.equal(await d.mover('azimuth'), '||')
+  assert.deepEqual(await d.mover('azimuth'), [])
   // One clock turns every orbit. It is held where it is and goes on from there.
   const b = await mount(page, { scene: 'Lunar Falls', running: true })
   await b.preset('Retrograde')
   const rate = await b.read('orreryRate')
   await b.jump(300)
-  for (const of of ['azimuth', 'altitude']) assert.equal(await b.mover(of), 'In orbit||Hold sky')
+  for (const of of ['azimuth', 'altitude']) assert.deepEqual(await b.mover(of), ['In orbit|Hold sky'])
   const held = await b.place()
-  await b.stop('altitude')
+  await b.holder('altitude').click()
   assert.equal(await b.read('orreryRate'), 0)
   await b.jump(400)
   for (const i of [0, 1]) near((await b.place())[i], held[i])
-  for (const of of ['azimuth', 'altitude']) assert.equal(await b.mover(of), 'Sky held||Resume')
-  await b.stop('azimuth')
+  for (const of of ['azimuth', 'altitude']) assert.deepEqual(await b.mover(of), ['Sky held|Resume'])
+  await b.holder('azimuth').click()
   assert.equal(await b.read('orreryRate'), rate)
   for (const i of [0, 1]) near((await b.place())[i], held[i])
+  // With a mapping in the orbits, one place holds the sky and starts it again,
+  // to its lowest edge, and another lets go of the mapping and is empty after that.
+  const routes = { orreryLatitude: 1 }
+  await b.set({ routes })
+  const hold = await center(b.holder('azimuth')), edge = hold.y + hold.height / 2 - .8
+  for (const [y, wanted] of [[hold.y, 0], [hold.y, rate], [edge, 0], [edge, rate], [edge, 0]]) {
+    await page.mouse.click(hold.x, y)
+    assert.deepEqual([await b.read('orreryRate'), await b.read('routes')], [wanted, routes])
+  }
+  for (const of of ['azimuth', 'altitude']) {
+    const [now, ...lines] = await b.mover(of)
+    assert.match(now, /^→ [+−]?\d+°$/)
+    assert.deepEqual(lines, ['Sky held|Resume', 'LFO A on Latitude|Stop'])
+  }
+  const stop = await center(b.stopper('azimuth'))
+  await page.mouse.click(stop.x, stop.y)
+  assert.equal(await b.foot(), 'LFO A let go of Latitude. Undo')
+  assert.deepEqual([await b.read('orreryRate'), await b.read('routes')], [0, {}])
+  const rest = await b.settings()
+  await page.mouse.click(stop.x, stop.y)
+  assert.equal(await b.settings(), rest)
 }
 
 /** A body and its number stay under the hand, whatever else moves the body. */
@@ -785,7 +830,9 @@ async function checkIdle(page) {
 
 /** One picture at every size: nothing cut off, nothing over the falls. */
 async function checkLayouts(page) {
-  const o = await mount(page, { patch: { ...crowded, orreryEnabled: true, orreryPlanetRadius: 4, orreryMoonRadius: 5 } })
+  // The Sun is chosen, held in its orbit and swung by every oscillator.
+  const o = await mount(page, { patch: { ...crowded, orreryEnabled: true, orreryPlanetRadius: 4, orreryMoonRadius: 5, orreryRate: 0, routes: { orreryTilt: 15 }, orrerySeason: 60 } })
+  assert.deepEqual((await o.mover('altitude')).slice(-2), ['Sky held|Resume', 'LFO A+B+C+D on Axial tilt|Stop'])
   for (const [width, height] of [[1200, 800], [1024, 768], [844, 390], [768, 1024], [390, 844], [320, 640]]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(120)
@@ -810,6 +857,7 @@ async function checkLayouts(page) {
                 const x = Math.max(r.left, Math.min(hub[0], r.right)), y = Math.max(r.top, Math.min(hub[1], r.bottom))
                 if (Math.hypot(x - hub[0], y - hub[1]) < inner) out.push(`${n.localName}.${n.className} covers the falls`)
               }
+              if (n.localName === 'p' && (n.scrollWidth > n.clientWidth + 1 || n.scrollHeight > n.clientHeight + 1)) out.push(`${n.textContent} is cut`)
               if (n.shadowRoot) walk(n.shadowRoot)
             }
           }

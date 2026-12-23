@@ -207,15 +207,15 @@ async function checkMapping(page) {
 }
 
 async function checkMover(page) {
-  const p = await mount(page, 'moved-by', { value: 'Moon azimuth' })
+  const p = await mount(page, 'moved-by', { by: 'LFO A', value: 'Moon azimuth' })
   const { height } = await p.host.boundingBox()
-  assert.equal(await p.host.getByRole('button').count(), 0)
-  await p.set({ by: 'LFO A', now: '+12°' })
-  const words = await p.host.locator('p, output, button').allInnerTexts()
-  assert.deepEqual(words, ['LFO A', '→ +12°', 'Stop'])
-  assert.equal((await p.host.boundingBox()).height, height, 'An empty line keeps its room')
+  assert.deepEqual(await p.host.locator('p, button').allInnerTexts(), ['LFO A', 'Stop'])
   await p.host.getByRole('button', { name: 'Stop · Moon azimuth', description: 'LFO A' }).click()
   assert.deepEqual(await p.heard(), [['stop-mover', null]])
+  // A long name takes a second line. Nothing of it is cut.
+  await p.set({ by: 'LFO A+B+C+D on Latitude' })
+  assert.ok((await p.host.boundingBox()).height > height)
+  assert.ok(await p.host.locator('p').evaluate(el => el.scrollHeight <= el.clientHeight + 1))
 }
 
 async function checkBank(page) {
