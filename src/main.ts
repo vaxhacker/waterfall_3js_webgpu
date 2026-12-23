@@ -476,6 +476,9 @@ export class CascadeLab extends LitElement {
     this.lab.probe = e.detail ?? undefined
     this.pinning = !!e.detail?.commit
   }
+  /** The button last pressed with a pointer. Any key turns :focus-visible on
+   * in Chrome, so that cannot tell a clicked button from one reached by Tab. */
+  private clicked: EventTarget | undefined
   private hiddenUI = false
   private error = ''
   private message = ''
@@ -1041,6 +1044,9 @@ export class CascadeLab extends LitElement {
     this.addEventListener('open-simulation', e => void this.sectionFromInstrument(e as CustomEvent<Field>))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
+    this.addEventListener('pointerdown', (e) => {
+      this.clicked = e.composedPath().find(node => node instanceof HTMLButtonElement)
+    }, { capture: true })
     this.addEventListener('tour-saved', (e) => this.achievements.toured((e as CustomEvent<Tour>).detail))
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
@@ -1974,7 +1980,7 @@ export class CascadeLab extends LitElement {
         if (!e.repeat) this.open('json')
         break
       case ' ':
-        if (target instanceof HTMLButtonElement && target.matches(':focus-visible')) return
+        if (target instanceof HTMLButtonElement && target !== this.clicked) return
         if (!e.repeat) this.pause()
         break
       case 'b':
