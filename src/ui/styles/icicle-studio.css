@@ -1,48 +1,256 @@
-:host { display: block; min-width: 0; container-type: inline-size; }
+:host { display: block; min-width: 0; }
 article {
-  --asked: #ffc46b;
-  --frozen: #8fdcff;
-  --desk-font: "Segoe UI", Arial, sans-serif;
-  --desk-face: #eaf4f9;
-  --desk-mid: #a9c0cc;
-  --desk-paper: #12222d;
-  --desk-style: dark;
-  --desk-field-bg: #0b1821;
-  --desk-field-ink: #eaf4f9;
-  --desk-track: 5px;
-  --desk-corner: 3px;
-  --desk-round: 3px;
-  --desk-thumb: 14px;
+  --aqua: #4c29ae;
+  --silver-ink: #151b40;
+  --ui-muted: #3b4777;
+  --ui-label: 15px;
+  --ui-detail: 13px;
+  --ui-stroke: 1px solid #a9bfe8;
+  --ui-radius: 4px;
+  --ui-hover: #6842ca1f;
+  --desk-font: system-ui, sans-serif;
+  --desk-face: #151b40;
+  --desk-mid: #3b4777;
+  --desk-paper: #f4fbff;
+  --desk-style: light;
+  --desk-field-bg: #f4fbff;
+  --desk-field-ink: #151b40;
+  --desk-field: none;
+  --desk-bevel: 0 1px 2px #151b4066;
   --desk-highlight: none;
-  --desk-button-surface: #1d3441;
-  --control-scheme: dark;
-  --silver-ink: #eaf4f9;
-  --aqua: var(--frozen);
-  --ui-muted: var(--desk-mid);
-  --ui-label: 13px;
-  --ui-stroke: 1px solid #35505f;
-  --ui-radius: 3px;
-  --ui-hover: #ffffff14;
-  --value-size: 13px;
-  --pad: clamp(8px, 2cqi, 16px);
-  color: var(--desk-face);
-  color-scheme: dark;
-  background: #12222d;
-  font: 14px/1.25 var(--desk-font);
-  font-variant-numeric: tabular-nums;
+  --desk-control: none;
+  --desk-corner: 4px;
+  --desk-thumb: 28px;
+  --control-scheme: ice;
+  --control-chrome: ice;
+  --value-size: 17px;
+  --value-weight: 700;
+  --value-pad: 6px 8px;
+  --input-width: 62px;
+  position: relative;
+  height: clamp(606px, 100dvh - var(--ice-top, 0px) - 62px, 756px);
+  overflow: hidden;
+  color: #151b40;
+  color-scheme: light;
+  background: #c1e0ff;
+  font: 15px/1.2 system-ui, sans-serif;
   letter-spacing: normal;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  touch-action: manipulation;
 }
-/* The result stays in sight while a setting further down changes it. */
-header { position: sticky; top: 0; z-index: 2; padding: 6px var(--pad); background: #12222d; }
-.controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px calc(2 * var(--pad));
-  padding: 12px var(--pad) 16px;
+:host([preview]) article { height: 756px; }
+h1, p { margin: 0; }
+h1 { position: absolute; top: 9px; left: 4.1%; width: 23.6%; height: 52px; }
+h1 svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 1px 0 white); }
+maker-mark {
+  position: absolute;
+  top: 63px;
+  left: 15.9%;
+  transform: translateX(-50%);
+  --maker-ink: #3a4486;
+  --maker-shadow: 0 1px 0 #fff;
+  --maker-weight: 650;
+  --maker-size: 10.5px;
+  --maker-spacing: .11em;
 }
-section { min-width: 0; }
-h2 { margin: 0; font-size: 14px; font-weight: 650; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid #2c4552; }
-flow-slider { margin-top: 5px; }
-@container (max-width: 430px) {
-  .controls { grid-template-columns: minmax(0, 1fr); }
+
+/* Each shared slider covers the whole face and lets the pointer through
+   except on its own parts. Its track is clear glass over a painted grip. */
+.spot, section { position: absolute; inset: 0; pointer-events: none; }
+section { z-index: 2; }
+.spot { z-index: 1; }
+flow-slider { position: absolute; inset: 0; font-size: 15px; }
+flow-slider::part(row) { position: absolute; display: block; }
+flow-slider::part(track) {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: calc(var(--reach) + 28px);
+  height: 44px;
+  margin: 0;
+  opacity: 0;
+  pointer-events: auto;
+  touch-action: none;
+  transform: translate(-50%, -50%) rotate(var(--turn, 0deg));
 }
+flow-slider::part(label) { font-weight: 600; letter-spacing: -.25px; line-height: 1.1; }
+flow-slider::part(value) { display: grid; place-items: center; pointer-events: auto; }
+flow-slider::part(map) { pointer-events: auto; margin: 0; }
+flow-slider > :is(.pin, .beside) { pointer-events: auto; margin: 0; }
+flow-slider::part(label), flow-slider::part(value) { white-space: nowrap; }
+.ring {
+  position: absolute;
+  z-index: 3;
+  width: 30px;
+  height: 30px;
+  margin: -15px;
+  transform: rotate(45deg);
+  pointer-events: none;
+  outline: 3px solid #6842ca;
+  box-shadow: 0 0 0 5px white;
+  border-radius: 3px;
+  background: none;
+  clip-path: polygon(evenodd, -8px -8px, 38px -8px, 38px 38px, -8px 38px, -8px -8px, 1px 1px, 29px 1px, 29px 29px, 1px 29px, 1px 1px);
+}
+
+/* The frozen edge runs along the rail in the crown. */
+.freeze flow-slider::part(row) { display: flex; align-items: center; left: 33%; right: 4%; top: 3px; height: 38px; gap: 0; }
+.freeze flow-slider::part(label) { flex: none; margin-right: auto; }
+.freeze flow-slider::part(value) { grid-auto-flow: column; color: #5232aa; font-weight: 600; --value-size: 19px; }
+.freeze flow-slider::part(value)::before { content: 'Set'; font-size: 14px; }
+.freeze flow-slider > :is(.pin, .beside) { margin-right: 104px; }
+.now { position: absolute; z-index: 1; right: 4%; top: 3px; height: 38px; display: flex; align-items: center; font-size: 14px; font-weight: 600; color: #126083; }
+.now strong { font-size: 19px; margin-left: 7px; min-width: 3ch; text-align: right; letter-spacing: -.45px; }
+
+/* Length and radius carry their names on plates of cut ice. */
+.length { --turn: 90deg; }
+:is(.length, .radius) flow-slider::part(row) {
+  left: var(--tag-x);
+  top: var(--tag-y);
+  z-index: 1;
+  height: 44px;
+  padding: 0 7px 2px 13px;
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  pointer-events: auto;
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 2px 1px #03123c6b) drop-shadow(0 1px 4px #081b4540);
+}
+:is(.length, .radius) flow-slider::part(row)::before,
+:is(.length, .radius) flow-slider::part(row)::after {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  inset: 4px 0;
+  background: linear-gradient(150deg, #d3ecff 5%, #fff 9%, #69a2d7 32%, #f8fdff 34%, #96b5f3 68%, #e8fcff 73%, #6898c6 96%);
+  clip-path: polygon(0 27%, 8px 0, calc(100% - 7px) 0, 100% 24%, 100% 74%, calc(100% - 9px) 100%, 7px 100%, 0 76%);
+}
+:is(.length, .radius) flow-slider::part(row)::after {
+  z-index: -1;
+  inset: 5px 2px 7px;
+  background: linear-gradient(115deg, #c4e7ff, #f4fbff 13%, #fff 41%, #edf7ff 42%, #fff 84%, #d6e7ff);
+}
+:is(.length, .radius) flow-slider::part(value) { --aqua: #151b40; margin-left: 9px; border-left: 1px solid #a5badc; min-width: 66px; }
+:is(.length, .radius) flow-slider::part(map), :is(.length, .radius) flow-slider > .pin { width: 24px; }
+
+/* Four faders stand on the shelf. */
+.fader { --turn: -90deg; --aqua: #151b40; transition: opacity .16s; }
+.away { opacity: 0; }
+.away flow-slider { pointer-events: none; }
+.away flow-slider::part(track), .away flow-slider::part(value), .away flow-slider::part(map), .away flow-slider > :is(.pin, .beside) { pointer-events: none; }
+.fader flow-slider::part(row) { inset: 0; }
+.fader flow-slider::part(label) {
+  position: absolute;
+  left: var(--x);
+  top: calc(var(--foot) + 26px);
+  transform: translate(-50%, -50%);
+  text-align: center;
+  text-shadow: 0 1px 0 #fff;
+}
+.fader flow-slider::part(value) { position: absolute; left: var(--x); top: var(--value); transform: translate(-50%, -50%); }
+.fader flow-slider::part(map), .fader flow-slider > :is(.pin, .beside) { position: absolute; top: calc(var(--value) - 58px); }
+.fader flow-slider::part(map) { left: calc(var(--x) - var(--half)); }
+.fader flow-slider > :is(.pin, .beside) { left: calc(var(--x) + var(--half) - 26px); }
+
+/* The LFO sockets open on a slab above the control. */
+flow-slider::part(sockets) {
+  position: absolute;
+  z-index: 4;
+  box-sizing: border-box;
+  width: 264px;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 7px 9px;
+  pointer-events: auto;
+  color: #151b40;
+  background: linear-gradient(115deg, #d3e9ff, #f4fbff 13%, #fff 41%, #edf7ff 42%, #fff 84%, #d6e7ff);
+  border: 1px solid #86a7da;
+  border-radius: 5px;
+  box-shadow: 0 5px 16px #060d3680;
+}
+flow-slider::part(socket) { color: #151b40; background: #dfeaff; border-color: #8fa8d8; }
+flow-slider::part(connected) { color: #0b1514; background: var(--signal); border-color: #151b40; }
+.freeze flow-slider::part(sockets) { right: 4%; top: 76px; }
+.length flow-slider::part(sockets) { left: 8px; top: calc(var(--tag-y) - 76px); }
+.radius flow-slider::part(sockets) { right: 8px; top: calc(var(--tag-y) + 78px); }
+.fader flow-slider::part(sockets) { left: clamp(8px, var(--x) - 132px, 100% - 272px); top: calc(var(--foot) - 46px); }
+
+.state {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  pointer-events: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f4fbff;
+  text-shadow: 0 1px 3px #0d1745, 0 0 7px #0b153c;
+}
+.state svg { width: 20px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; filter: drop-shadow(0 1px 2px #10204d); }
+
+/* Loose slabs in the pool change what the shelf holds. */
+nav { position: absolute; z-index: 1; right: 4%; display: flex; gap: 7px; transform: translateY(-50%); filter: drop-shadow(0 3px 2px #0b1f5c99); }
+nav button {
+  position: relative;
+  isolation: isolate;
+  min-height: 34px;
+  padding: 0 17px;
+  color: #22306a;
+  font: 600 14px/1 system-ui, sans-serif;
+  background: linear-gradient(100deg, #cfe7ff, #8fb9ee 48%, #c9e3ff 50%, #7fa8e2);
+  clip-path: polygon(0 34%, 9px 4%, 46% 0, calc(100% - 8px) 7%, 100% 40%, calc(100% - 5px) 88%, 62% 100%, 11px 94%);
+}
+nav button::before { content: ''; position: absolute; z-index: -1; inset: 1.5px 2px 3px; background: linear-gradient(115deg, #b9d8fb, #d9ebff 44%, #c3defb 45%, #aecdf5); clip-path: inherit; }
+nav button::after { content: ''; position: absolute; inset: -6px 0; }
+nav button[aria-pressed='true'] { color: #151b40; }
+nav button[aria-pressed='true']::before { background: linear-gradient(115deg, #e9f6ff, #fff 44%, #eef8ff 45%, #fff); box-shadow: inset 0 -3px 0 #6842ca; }
+nav button:hover::before { background: #fff; }
+nav button:focus-visible { outline: none; color: #fff; }
+nav button:focus-visible::before { background: #4c29ae; }
+
+ice-reason {
+  position: absolute;
+  z-index: 1;
+  width: 128px;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #126083;
+  text-shadow: 0 1px 0 #fff;
+}
+ice-reason[hidden] { display: none; }
+drag-handle { position: absolute; inset: 0; z-index: 1; }
+drag-handle::part(grip) { opacity: 0; }
+
+[data-phone] h1 { top: 7px; left: 3%; width: 26.5%; height: 42px; }
+[data-phone] maker-mark { top: 51px; left: 16.2%; --maker-size: 9px; --maker-spacing: .05em; }
+[data-phone] .now { right: 3.3%; font-size: 13px; }
+[data-phone] .now strong { font-size: 16px; margin-left: 4px; }
+[data-phone] .freeze flow-slider::part(row) { right: 3.3%; top: 0; }
+[data-phone] .now { top: 0; }
+/* Room for the first word of the name. */
+[data-phone] .freeze flow-slider::part(label) { width: 3.45em; margin: 0 6px 0 0; overflow: hidden; font-size: 14px; }
+[data-phone] .freeze flow-slider::part(value) { --value-size: 16px; --value-pad: 6px 3px; margin-right: auto; }
+[data-phone] .freeze flow-slider::part(value)::before { font-size: 13px; }
+[data-phone] .freeze flow-slider > :is(.pin, .beside) { margin-right: 80px; }
+[data-phone] :is(.length, .radius) flow-slider { --value-size: 15px; --value-pad: 6px 4px; }
+[data-phone] :is(.length, .radius) flow-slider::part(label) { font-size: 13px; }
+[data-phone] :is(.length, .radius) flow-slider::part(row) { padding: 0 4px 2px 10px; }
+[data-phone] :is(.length, .radius) flow-slider::part(value) { margin-left: 6px; min-width: 52px; }
+[data-phone] .fader flow-slider { --value-size: 16px; --value-pad: 6px 2px; }
+[data-phone] .fader flow-slider::part(label) { white-space: normal; font-size: 13px; width: 78px; justify-content: center; }
+[data-phone] .fader flow-slider::part(map), [data-phone] .fader flow-slider > :is(.pin, .beside) { width: 24px; }
+[data-phone] nav { right: 3%; gap: 4px; }
+[data-phone] nav button { padding: 0 12px; font-size: 13px; }
+[data-phone] ice-reason { width: 86px; font-size: 13px; }
+
+@media (forced-colors: active) {
+  .ring { outline-color: Highlight; }
+}
+@media (prefers-reduced-motion: reduce) { .fader { transition: none; } }

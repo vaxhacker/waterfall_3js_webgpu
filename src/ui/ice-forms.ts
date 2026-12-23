@@ -25,43 +25,6 @@ export function noise(x: number) {
   return hash(i + 41) * (1 - t) + hash(i + 42) * t
 }
 
-/** Height of the lip above the pool in metres. */
-export const drop = 6.48
-export const count = 54
-
-export interface Icicle {
-  /** Across the curtain, from −0.5 at the left bank to 0.5 at the right. */
-  across: number
-  /** Metres. */
-  length: number
-  radius: number
-  /** How much of the taper is a broad shoulder against the bank. */
-  mass: number
-  seed: number
-}
-
-/** Follows iceVS in falls.wgsl with every second taper: ice starts at the
- * banks, and one length and one radius scale the whole row. */
-export function icicleRow(s: Pick<Settings, 'freeze' | 'icicles' | 'iceRidge'>): Icicle[] {
-  const ice = s.freeze / 100
-  return Array.from({ length: count }, (_, i) => {
-    const seed = i * 9.726
-    const a = hash(seed + 13), b = hash(seed + 18), c = hash(seed + 7)
-    const across = (i + a) / count - .5
-    const edge = smooth(.21, .49, Math.abs(across))
-    const cluster = noise(across * 13 + 17)
-    const mass = edge * smooth(.13, .67, ice) * (.42 + .58 * cluster) * (.66 + .84 * smooth(.21, .81, noise(across * 8.4 + 5.31)))
-    const cover = Math.max(smooth(a * .89, a * .89 + .1, ice * (.83 + .17 * edge)), sat(1.68 * mass))
-    const rod = .22 + drop * (.07 + .7 * c * c) * (.26 + cluster)
-    const skirt = drop * mass * (.47 + .52 * c)
-    return {
-      across, mass, seed,
-      length: Math.min(drop + .3, (rod + skirt) * s.icicles * Math.sqrt(ice) * cover),
-      radius: (.045 + .122 * b) * s.iceRidge * cover * Math.sqrt(ice) * (1 + 1.23 * mass),
-    }
-  })
-}
-
 /** 1 where water still runs, 0 where the curtain is ice. The banks close
  * first and the middle last, as in the falls shader. Gaps also change with
  * height in metres, so a channel can close below and stay open above. */
@@ -73,6 +36,14 @@ export function openWater(across: number, freeze: number, height = 0) {
   const gap = noise(column + low * 57) * (1 - row + low) + noise(column + (low + 1) * 57) * (row - low)
   const line = .59 + .29 * (1 - bank) + .38 * (noise(across * 11.7 + 5) - .5) + .24 * (gap - .5)
   return smooth(ice - .2, ice + .21, line) * (1 - smooth(.83, 1, ice))
+}
+
+/** What the falls are doing, in two words. */
+export function iceState(s: Settings) {
+  if (s.freeze > 99.5) return 'Frozen solid'
+  if (riverFlow(s) <= 0) return 'No water'
+  for (let i = 0; i < 54; i++) if (openWater((i + .5) / 54 - .5, s.freeze) > .12) return 'Running water'
+  return 'Channels closed'
 }
 
 /** Why the falls hold more or less ice than was asked for. */

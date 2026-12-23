@@ -12,11 +12,9 @@
 svg { position: absolute; inset: 1px; width: 20px; height: 20px; transform: rotate(var(--turn)); fill: var(--book-accent); }
 input {
   position: absolute;
-  /* A picture may let more of itself be grabbed around the grip. */
-  left: calc(11px - var(--reach-x, 44px) / 2);
-  top: calc(11px - var(--reach-y, 44px) / 2);
-  width: var(--reach-x, 44px);
-  height: var(--reach-y, 44px);
+  inset: -11px;
+  width: 44px;
+  height: 44px;
   margin: 0;
   opacity: 0;
   cursor: grab;

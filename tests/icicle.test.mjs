@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from './src/ui/ice-forms'
+      export * from './src/ui/ice-layout'
       export { airState } from './src/sim/environment'
       export { defaults, presets } from './src/sim/settings'
       export { instrumentFor } from './src/ui/instrument-catalog'`,
@@ -14,22 +15,27 @@ const { outputFiles } = await build({
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'))
 const ice = patch => ({ ...m.defaults, freeze: 40, ...patch })
-const total = (row, key) => row.reduce((sum, one) => sum + one[key], 0)
 
-test('length and radius each scale the whole row and leave the other alone', () => {
-  const row = m.icicleRow(ice({ icicles: 1, iceRidge: 1 }))
-  const long = m.icicleRow(ice({ icicles: 1.5, iceRidge: 1 })), thick = m.icicleRow(ice({ icicles: 1, iceRidge: 2 }))
-  for (const [i, one] of row.entries()) {
-    assert.equal(long[i].radius, one.radius)
-    assert.equal(thick[i].length, one.length)
-    assert.ok(Math.abs(thick[i].radius - 2 * one.radius) < 1e-9)
-    assert.ok(long[i].length >= one.length && long[i].length <= m.drop + .3)
+test('a grip travels in proportion to its setting and stays on the ice', () => {
+  for (const [width, height] of [[640, 756], [640, 606], [360, 606], [390, 656]]) {
+    const at = m.iceLayout(width, height), tip = icicles => m.tipOf(at, ice({ icicles })), half = iceRidge => m.halfOf(at, ice({ iceRidge }))
+    assert.equal(tip(0), at.roof)
+    assert.ok(tip(3) > at.sea && tip(3) < at.foot)
+    assert.ok(Math.abs(tip(1.5) - (tip(0) + tip(3)) / 2) < 1e-9)
+    assert.ok(at.belly.y > at.roof && at.belly.y < at.sea)
+    // Both radius grips stay on the face at the widest setting.
+    assert.ok(half(.25) > 0 && at.belly.x + half(2.5) + 14 <= width)
+    assert.ok(at.columns.every(x => x > 0 && x < width) && at.fader.bottom - at.fader.top > 60)
   }
-  assert.ok(total(long, 'length') > 1.3 * total(row, 'length'))
+})
+
+test('the grips and the three shelves hold every ice setting once', () => {
+  const held = ['freeze', 'icicles', 'iceRidge', ...m.shelves.flatMap(({ keys }) => keys)]
+  assert.deepEqual(held.toSorted(), [...m.icicleKeys].sort())
+  assert.ok(m.shelves.every(({ keys }) => keys.length <= 4))
 })
 
 test('ice starts at the banks and the middle keeps running longest', () => {
-  assert.equal(total(m.icicleRow(ice({ freeze: 0 })), 'length'), 0)
   const mean = (freeze, near, far) => {
     let sum = 0
     for (let i = 0; i <= 20; i++) sum += m.openWater(near + (far - near) * i / 20, freeze) / 21
@@ -38,6 +44,9 @@ test('ice starts at the banks and the middle keeps running longest', () => {
   assert.ok(Math.abs(mean(0, 0, .5) - 1) < 1e-9)
   assert.equal(mean(100, 0, .5), 0)
   assert.ok(mean(60, 0, .15) > mean(60, .35, .5) + .1)
+  assert.equal(m.iceState(ice({ freeze: 100 })), 'Frozen solid')
+  assert.equal(m.iceState(ice({ freeze: 40 })), 'Running water')
+  assert.equal(m.iceState(ice({ freeze: 40, flow: 0, riverEnabled: false })), 'No water')
 })
 
 test('cold exposure puts ice back, and the reason says so', () => {
