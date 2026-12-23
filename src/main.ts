@@ -2621,7 +2621,7 @@ export class CascadeLab extends LitElement {
                       .subtitle=${presets[this.index]?.name} @dismiss=${this.toggleMacros}
                       ?hidden=${cover}>
                     <scene-macros floating .compactSliders=${true} .scene=${presets[this.index]?.name}
-                      .tour=${this.tour?.tour.openMacros ? 'playing' : 'ready'} @toggle-tour=${this.toggleMacroTour}
+                      .tour=${this.tour?.tour.openMacros ? 'playing' : 'ready'} .tourName=${this.tour?.tour.name} @toggle-tour=${this.toggleMacroTour}
                       .base=${this.editable}
                       .settings=${separate ? editFrame() : live}
                       @tune=${this.change} @map-lfo=${this.mapLFO} @route-amount=${this.routeAmount}></scene-macros>

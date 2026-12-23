@@ -41,6 +41,7 @@ export class SceneMacros extends SettingsPanel {
     base: { attribute: false },
     scene: {},
     tour: {},
+    tourName: {},
     editing: { state: true },
     query: { state: true },
     notice: { state: true },
@@ -51,6 +52,8 @@ export class SceneMacros extends SettingsPanel {
   declare scene?: string
   /** Set when the app can play the macro tour, and while it plays. */
   declare tour?: 'ready' | 'playing' | undefined
+  /** What the playing tour is called. Any tour can open this panel. */
+  declare tourName?: string | undefined
   declare private editing: number | undefined
   declare private query?: string
   declare private notice?: string
@@ -316,6 +319,7 @@ export class SceneMacros extends SettingsPanel {
     // Consecutive macros with one section name stand together on the panel.
     const starts = all.filter(i => i === 0 || heading(i) !== heading(i - 1))
     const playing = this.tour === 'playing'
+    const tourName = playing && this.tourName || macroTour.name
     const rows: Action[] = [
       { id: 'store', label: 'Store setup', apart: true,
         hint: 'Store the assignments, positions, named presets and look for this scene in this browser.' },
@@ -323,13 +327,13 @@ export class SceneMacros extends SettingsPanel {
         hint: 'Bring back the assignments, positions, named presets and look stored for this scene.' }] : []),
       { id: 'look', label: 'Look…', apart: true, detail: (this.base.macroLook ? matchingScheme(look)?.name : 'Automatic') ?? 'Custom',
         hint: 'Choose the wallpaper, controls and labels of this panel. The choice is saved with the scene.' },
-      ...(this.tour ? [{ id: 'tour', label: playing ? 'Stop tour' : 'Play tour', detail: macroTour.name,
+      ...(this.tour ? [{ id: 'tour', label: playing ? 'Stop tour' : 'Play tour', detail: tourName,
         hint: playing ? 'The controls stay where they are.' : 'The controls move by themselves. Take over any of them as you go.' }] : []),
     ]
     const title = (i: number) => hasSections ? html`<h3>${heading(i)}</h3>` : nothing
     return html`<panel-surface .kind=${look.wallpaper} data-shape=${plain ? 'plain' : isKnob(look.control) ? 'knob' : 'slider'}>
       <div class="deck" slot="bar">${keyed(scene, html`<macro-preset-picker .base=${this.base} .scene=${scene}
-        .playing=${playing ? macroTour.name : undefined} .notice=${this.notice}
+        .playing=${playing ? tourName : undefined} .notice=${this.notice}
         .actions=${rows} @tune=${guard} @choose=${() => this.say()}
         @act=${this.act}></macro-preset-picker>`)}</div>
       ${repeat(starts, key, (from, n) => html`<div class="group">
