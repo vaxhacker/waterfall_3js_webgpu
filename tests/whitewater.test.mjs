@@ -7,7 +7,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export * from './src/sim/whitewater'
-      export {sprayBank,whitewaterFolder,sheetPages,impactPages,foldPages} from './src/ui/whitewater'
+      export {sprayBank,sheetPages,impactPages,foldPages} from './src/ui/whitewater'
       export {cobaltFace,gripAt,gripPull} from './src/ui/cobalt-face'
       export {instruments,instrumentFor} from './src/ui/instrument-catalog'
       export {pathFor} from './src/ui/paths'
@@ -24,35 +24,28 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary' },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const backlight = ['sheetBeam', 'beamFog', 'beamFocus', 'beamRibs']
+const { fields, groups, recipes, base } = m.sprayBank
+const folder = [...fields, ...groups.flatMap((group) => group.fields)]
+const foam = folder.filter((key) => !m.curtainKeys.includes(key))
 
-test('the old bank is split once between the falls, the pool foam and Beamz', () => {
-  const fields = [...m.sprayBank.fields, ...m.sprayBank.groups.flatMap((group) => group.fields)]
-  assert.equal(m.curtainKeys.length, 36)
-  assert.equal(m.foamKeys.length, 32)
-  assert.deepEqual([...m.curtainKeys, ...m.foamKeys].sort(), fields.sort())
-  const written = new Set([...Object.keys(m.whitewater.defaults), 'foamLife'])
-  const owned = new Set([...m.curtainKeys, ...m.foamKeys, ...backlight])
-  owned.delete('rockSpray')
-  assert.deepEqual([...owned].sort(), [...written].sort())
-})
-
-test('a recipe sets all of its own part and leaves every other setting alone', () => {
-  for (const [recipes, keys] of [[m.curtainRecipes, m.curtainKeys.filter((key) => key !== 'rockSpray')], [m.foamRecipes, m.foamKeys]]) {
-    for (const [name, patch] of Object.entries(recipes)) {
-      assert.deepEqual(Object.keys(patch).sort(), [...keys].sort(), name)
-      const before = { ...m.defaults, rockSpray: .4, flow: 7.7, sheetBeam: 1.9 }
-      for (const key of m.curtainKeys) if (!keys.includes(key)) before[key] = .31
-      for (const key of m.foamKeys) if (!keys.includes(key)) before[key] = .31
-      const after = m.applyPatch(before, patch)
-      for (const key of Object.keys(before)) if (!keys.includes(key)) assert.deepEqual(after[key], before[key], `${name} keeps ${key}`)
-      for (const key of keys) {
-        const old = m.waterRecipes[name][key] ?? (key === 'foamLife' ? 1 : m.whitewater.defaults[key])
-        assert.equal(after[key], old, `${name} still sets ${key}`)
-      }
+test('Simulation has one list of all the recipes, and each sets the falls and the foam', () => {
+  assert.equal(Object.keys(recipes).length, 11)
+  for (const [name, recipe] of Object.entries(recipes)) {
+    const after = m.applyPatch({ ...m.defaults, ...Object.fromEntries(folder.map((key) => [key, .31])) }, { ...base, ...recipe })
+    for (const key of folder) {
+      const set = key === 'rockSpray' ? .31 : recipe[key] ?? (key === 'foamLife' ? 1 : m.whitewater.defaults[key])
+      assert.equal(after[key], set, `${name} sets ${key}`)
     }
   }
-  assert.deepEqual(new Set([...Object.keys(m.curtainRecipes), ...Object.keys(m.foamRecipes)]), new Set(Object.keys(m.waterRecipes)))
+})
+
+test('a recipe in WHITEWATER sets the falls as Simulation does and leaves the foam alone', () => {
+  assert.equal(m.curtainKeys.length, 36)
+  assert.equal(foam.length, 32)
+  for (const [name, patch] of Object.entries(m.curtainRecipes)) {
+    assert.deepEqual(Object.keys(patch).sort(), m.curtainKeys.filter((key) => key !== 'rockSpray').sort(), name)
+    for (const [key, value] of Object.entries(patch)) assert.equal(value, recipes[name][key] ?? base[key], `${name} ${key}`)
+  }
 })
 
 test('the falls live in WHITEWATER, the foam keeps its place in Simulation, and the folder still shows both', () => {
@@ -62,12 +55,12 @@ test('the falls live in WHITEWATER, the foam keeps its place in Simulation, and 
     assert.equal(m.pathFor(key), 'Apps › WHITEWATER', key)
     assert.ok(m.otherLocations[key].includes('Apps › WHITEWATER'), key)
   }
-  for (const key of m.foamKeys) {
+  for (const key of foam) {
     assert.equal(m.instrumentFor(key), undefined, key)
     assert.match(m.pathFor(key), /^Fluid › Whitewater/, key)
   }
   const listed = Object.entries(m.settingLocations).filter(([path]) => path.startsWith('Fluid › Whitewater')).flatMap(([, keys]) => keys.split(' '))
-  assert.deepEqual(listed.sort(), [...m.curtainKeys, ...m.foamKeys].sort())
+  assert.deepEqual(listed.sort(), folder.sort())
 })
 
 test('every setting of WHITEWATER has a fader, on full pages at both sizes', () => {

@@ -705,32 +705,16 @@ export const curtainKeys = [
   'plumeHeight', 'plumeSpread', 'impactWidth', 'impactSurge',
   'toeLift', 'rockSpray', 'toeReach', 'sprayGrain', 'plumeDensity',
 ] as const satisfies readonly (keyof Settings)[]
-/** Foam floating on the pool, edited in Fluid > Whitewater. */
-export const foamKeys = [
-  'foamDrift', 'foamCurl', 'foamRaft', 'foamLife', 'foamVeins',
-  'foamFilm', 'foamFeed', 'foamDrain', 'foamRenew', 'foamBreak', 'foamBurst',
-  'foamCell', 'foamSpread', 'foamGrowth', 'foamStretch', 'foamCluster', 'foamRise',
-  'foamSort', 'foamPores', 'foamThickness', 'foamChop',
-  'foamJets', 'foamImpact', 'foamLace', 'foamShear', 'foamCoast',
-  'foamScatter', 'foamWall', 'foamGlint', 'foamShade', 'foamUnder', 'foamCool',
-] as const satisfies readonly (keyof Settings)[]
-
-// Rock spray depends on the rocks of a scene. Recipes leave it alone.
-const recipeBase: Partial<Settings> = { ...whitewater.defaults, foamLife: 1 }
-function recipesFor(keys: readonly (keyof Settings)[], names: readonly (keyof typeof waterRecipes)[]) {
-  return Object.fromEntries(names.map((name) => {
-    const full: Partial<Settings> = { ...recipeBase, ...waterRecipes[name] }
-    return [name, Object.fromEntries(keys.filter((key) => key in full).map((key) => [key, full[key]]))]
-  })) as Record<string, Partial<Settings>>
-}
-/** Each recipe sets every value of its own part and nothing of the other. */
-export const curtainRecipes = recipesFor(curtainKeys, [
+/** WHITEWATER's recipes: the ones that shape the falls. Each sets every value
+ * of the falls and leaves the foam on the pool alone. */
+export const curtainRecipes = Object.fromEntries(([
   'Crystal brink', 'Silver veil', 'Boiling plunge', 'Fine lace', 'Flood mist', 'Silk veil', 'Broken glass',
   'Natural spray',
-])
-export const foamRecipes = recipesFor(foamKeys, [
-  'Spindrift', 'Sea glass', 'Fresh snow', 'Boiling plunge', 'Natural spray',
-])
+] as const).map((name) => {
+  const full: Partial<Settings> = { ...whitewater.defaults, ...waterRecipes[name] }
+  // Rock spray depends on the rocks of a scene, so it has no default here.
+  return [name, Object.fromEntries(curtainKeys.filter((key) => key in full).map((key) => [key, full[key]]))]
+})) as Record<string, Partial<Settings>>
 
 // Reduced form of sculptFall at the pool. For a twisted jet, rotate
 // the impact axes and compress the span with the same bounded z travel.
