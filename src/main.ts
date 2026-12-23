@@ -123,6 +123,7 @@ import type { ImagePreview } from './ui/image-preview'
 import type { SceneStudio, StudioMode } from './ui/studio'
 
 type StudioId = 'input' | 'macros' | 'mixer' | 'color' | 'timeline' | 'explorer'
+const keptMixHint = 'Mix kept · Select A/B to adjust it'
 const hints: Record<Tool, string> = {
   Orbit: 'Drag to orbit · Scroll to zoom · Shift + drag to pan',
   Pour: 'Hold and drag over the pool to pour',
@@ -654,6 +655,7 @@ export class CascadeLab extends LitElement {
       lab.crossfader = new Crossfader({ index: this.index, settings: lab.settings }, target, this.options)
       this.loadedScenes.carry(this.inputScene, lab.crossfader.slot('A'))
     } else if (!this.mixCollapsed) return this.finishMix('keep')
+    this.dismissHint(keptMixHint)
     this.mixCollapsed = false
     this.stopLoupe()
     lab.keys.clear()
@@ -670,7 +672,7 @@ export class CascadeLab extends LitElement {
       mix.stop()
       if (mix.position > 0 && mix.position < 1) this.achievements.did('mix')
       this.mixCollapsed = true
-      this.hint('Mix kept · Select A/B to adjust it')
+      this.hint(keptMixHint)
     } else if (action === 'cancel' && originalScene) {
       // The cancel snapshot can predate a release. Validate it before
       // removing either deck, just as we would for an imported scene.
@@ -1189,6 +1191,12 @@ export class CascadeLab extends LitElement {
     }, 3200)
     this.requestUpdate()
   }
+  private dismissHint(message: string) {
+    if (!message || this.message !== message) return
+    clearTimeout(this.timer)
+    this.message = ''
+    this.requestUpdate()
+  }
   private menu(name: Popup, e?: MouseEvent) {
     this.helpSection = 'Controls'
     if (name) this.panelFront = false
@@ -1312,11 +1320,7 @@ export class CascadeLab extends LitElement {
   private runJump(place: string, go: (current: () => boolean) => Promise<void>) {
     // A second jump may need no explanation. Retire the last one without
     // clearing an unrelated notice that has arrived in the meantime.
-    if (this.guidance && this.message === this.guidance) {
-      clearTimeout(this.timer)
-      this.message = ''
-      this.requestUpdate()
-    }
+    this.dismissHint(this.guidance)
     this.guidance = ''
     return this.jumps.run(place, go)
   }

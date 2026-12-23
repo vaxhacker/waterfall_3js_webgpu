@@ -171,8 +171,8 @@ const cases = [
 
 export async function checkJumpCases(browser, only) {
   const wrong = []
-  for (const { key, scene, mix, kept, after, size: [width, height] = [1440, 900], found, option, hint, name } of cases) {
-    if (only && !only.includes(key)) continue
+  const selected = only ? cases.filter(({ key }) => only.includes(key)) : cases
+  for (const { key, scene, mix, kept, after, size: [width, height] = [1440, 900], found, option, hint, name } of selected) {
     const { page, errors } = await openWindows(browser, { viewport: { width, height } })
     const say = (why) => wrong.push(`${key} ${JSON.stringify(scene ?? mix ?? width)}: ${why}`)
     try {
@@ -207,6 +207,21 @@ export async function checkJumpCases(browser, only) {
       if (hint ? !hint.test(got.hint) : found === key && got.hint) say(`it says “${got.hint}”`)
       if (name && !label.endsWith(name)) say(`the button says “${label}”`)
       if (!got.same) say('the scene changed')
+      if (key === 'riverWidth') {
+        // Opening the river under a stationary pointer can summon the tip on
+        // the row below the highlighted switch. Both hints should be readable.
+        await page.locator('upstream-river').getByRole('slider', { name: 'Riffles', exact: true }).hover({ timeout: 4000 })
+        const tip = page.locator('tip-surface')
+        await tip.waitFor({ timeout: 3500 })
+        if (await tip.evaluate((tip) => {
+          const box = tip.getBoundingClientRect()
+          const ring = document.querySelector('setting-spotlight:not([leaving])')
+          return [ring, ring.shadowRoot.querySelector('span')].some((el) => {
+            const r = el.getBoundingClientRect()
+            return box.left < r.right && box.right > r.left && box.top < r.bottom && box.bottom > r.top
+          })
+        })) say('a tooltip covers the switch or its explanation')
+      }
       if (errors.length) say(errors.join())
     } catch (error) { say(error.message.split('\n')[0]) }
     await page.close()
@@ -243,7 +258,7 @@ export async function checkJumpCases(browser, only) {
   }))
   await page.close()
   assert.deepEqual(wrong, [])
-  return cases.length
+  return selected.length
 }
 
 export async function checkSettingJumps(browser, only = sample, report, scene, shuffle, phone) {
