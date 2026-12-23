@@ -47,6 +47,45 @@ async function checkProbeStopsPour(app, page) {
   }
 }
 
+/** A tour that moves on takes away the field being typed in. */
+async function checkInterruptedTyping(app, page) {
+  const state = () => app.evaluate(el => ({ hidden: el.hiddenUI, popup: el.popup, index: el.index, paused: el.lab.sim.paused }))
+  await app.evaluate(el => el.toggleMacros())
+  await settle(app)
+  const macros = app.locator('scene-macros')
+  await macros.evaluate(el => {
+    el.editing = 0
+    return el.updateComplete
+  })
+  const name = macros.locator('section input[type=text]').first()
+  await name.click()
+  const start = await state()
+  const field = await name.elementHandle()
+  await app.evaluate((el, input) => input.addEventListener('input', () => el.stepScene(1), { once: true }), field)
+  await page.keyboard.type('mist? his]')
+  await settle(app)
+  assert.equal(await field.evaluate(el => el.isConnected), false)
+  assert.deepEqual(await state(), { ...start, index: start.index + 1 }, 'The rest of the words are not shortcuts')
+  await page.waitForTimeout(1100)
+  await page.keyboard.press('[')
+  await settle(app)
+  assert.deepEqual(await state(), start, 'Shortcuts work again after a pause')
+  await app.evaluate(el => el.toggleMacros())
+  // Enter ends the typing itself, as when an app saves a name.
+  await app.evaluate(el => {
+    const input = document.createElement('input')
+    input.type = 'text'
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') input.remove() })
+    el.shadowRoot.append(input)
+    input.focus()
+  })
+  await page.keyboard.type('mist\nh')
+  await settle(app)
+  assert.equal((await state()).hidden, true, 'A shortcut works right after Enter')
+  await page.keyboard.press('h')
+  await settle(app)
+}
+
 /** Help and the scene library cover every window, Input included. */
 async function checkCoveredWindows(app) {
   await app.evaluate(el => {
@@ -126,6 +165,7 @@ export async function checkHandoffs(app, page) {
   try {
     await checkHeldKeys(app, page)
     await checkProbeStopsPour(app, page)
+    await checkInterruptedTyping(app, page)
   } finally {
     await app.evaluate(el => window.removeEventListener('keydown', el.key))
   }
