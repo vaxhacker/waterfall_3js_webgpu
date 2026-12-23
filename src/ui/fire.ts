@@ -92,7 +92,7 @@ export class FireControls extends SettingsPanel {
       </settings-details>
       <settings-details heading="Sparks &amp; smoke">
         ${this.sliders(...controls.sparks, ...controls.smoke)}
-        <small>For drifting embers and ash, open Particles &amp; fog.</small>
+        <small>For drifting embers and ash, open DRYFT in Apps.</small>
       </settings-details>
       <settings-details heading="Water &amp; steam">
         <small

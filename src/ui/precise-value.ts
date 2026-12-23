@@ -25,7 +25,8 @@ export class PreciseValue extends LitElement {
   declare count?: number
   declare editing: boolean
   private draft = ''
-  private async edit() {
+  /** Turn the figure into a text field. */
+  async edit() {
     this.draft = String(this.count ? Math.round(this.value * this.count) : this.value)
     this.editing = true
     await this.updateComplete
