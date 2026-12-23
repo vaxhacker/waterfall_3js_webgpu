@@ -117,11 +117,13 @@ fn rockTear(r:Ribbon,strands:f32,front:f32,clump:f32)->vec3f {
   // through it in patches.
   let back=r.layer<.5&&r.feed<-.999;
   let left=select((.36+.6*threads)*select(1.,.4*(1.-smoothstep(.02,.06,past)),r.layer>.5),0.,back);
-  if(ROCK_STANDS&&hit.own>.5){
+  if(ROCK_STANDS&&hit.own>0.){
     // The sheet ends raggedly on the crown of a placed rock.
     let ragged=past+.07*(front-.5)+.06*(clump-.5)+.03*(strands-.5);
     let mist=hold*smoothstep(-.09,-.005,ragged);
-    return vec3f(mist,1.-hold*smoothstep(-.012,.03,ragged),1.);
+    // The water beside it frays into the gap instead of ending at a lane.
+    let cut=smoothstep(.03,.97,hit.own+3.4*hit.own*(1.-hit.own)*(.4*strands+.3*front+.3*noise(r.world.xy*vec2f(17.,5.)+vec2f(0.,6.*g.eye.w))-.5));
+    return vec3f(mist*cut,1.-hold*cut*smoothstep(-.012,.03,ragged),1.);
   }
   let dry=hold*smoothstep(0.,.06,past)*smoothstep(-.02,.16,r.world.y-poolStage());
   // What ends on a shelf soaks away instead of stopping at an edge.

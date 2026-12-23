@@ -2042,7 +2042,7 @@ export class Renderer {
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
       if (parted && sprayCount) {
         pass.setPipeline(variant(p.rockSplash))
-        pass.draw(6, [260, 900, 2000][q]! * (mirror ? .4 : 1))
+        pass.draw(6, [400, 1200, 2800][q]! * (mirror ? .4 : 1))
       }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
       pass.setPipeline(variant(struck ? p.struckSpray : p.spray))
