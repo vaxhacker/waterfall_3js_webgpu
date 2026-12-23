@@ -527,6 +527,9 @@ fn floodBand(i:u32)->vec2f{
   return select(bands.xy,bands.zw,(i&1u)!=0u);
 }
 
+// Wet rock and shore life cost time even when skipped, so a dry scene's
+// passes are compiled without them.
+override flooding:bool=false;
 fn retainedWater(p:vec3f,face:vec3f,broad:f32,fine:f32,pixel:f32)->vec3f{
   if(p.y<poolStage()-.08||p.y>2.07){return vec3f(0.);}
   let edge=.5*g.pool.x-max(abs(p.x),abs(p.z-g.pool.y));
@@ -1042,7 +1045,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(!plant){
     let face=normalize(v.normal);
     if(kind>=0){film=max(cap.x,shoreFilm(p,face,blotch,fine,footprint))*(1.-metallic)*(1.-snow);}
-    if(g.flood.w>0.&&(kind==0||kind==4)){
+    if(flooding&&g.flood.w>0.&&(kind==0||kind==4)){
       let memory=retainedWater(p,face,blotch,fine,footprint)*(1.-snow)*(1.-metallic);
       color=floodStain(color,memory,fine);
       film=max(film,memory.x*(1.-memory.y));
@@ -1057,7 +1060,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
   if(!plant && (kind==0 || kind==4)){
     let crust=evaporite(p,n,view,footprint);
     var lime=vec4f(crust.rgb,.53);
-    if(g.flood.w>0.){lime=vec4f(floodStain(lime.rgb,flooded,fine),floodRough(lime.w,flooded));}
+    if(flooding&&g.flood.w>0.){lime=vec4f(floodStain(lime.rgb,flooded,fine),floodRough(lime.w,flooded));}
     color=mix(color,lime.rgb,crust.a);
     rough=mix(rough,lime.w,crust.a);
   }
@@ -1088,7 +1091,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
     }
   }
   var glisten=vec3f(0.);
-  if(g.flood.w>0.&&!plant&&(kind==0||kind==4)&&metallic<.5){
+  if(flooding&&g.flood.w>0.&&!plant&&(kind==0||kind==4)&&metallic<.5){
     let shore=shoreDress(p,normalize(v.normal),n,view,footprint,blotch,fine,flooded,color,rough);
     color=shore.base;n=shore.normal;rough=shore.rough;glisten=shore.glint*(1.-snow);
   }
@@ -1176,7 +1179,7 @@ fn wetLobe(rough:f32,wet:f32,n:vec3f,view:vec3f,pixel:f32,variance:f32)->f32{
       let reflectedDir=reflect(-view,n);
       lit*=1.-.17*cap.y*g.post.y;
       lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic+.33*film);
-      if(g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
+      if(flooding&&g.flood.w>0.){lit+=floodShine(n,view,rough,l,flooded)+glisten*(.3+.7*l);}
       if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
     }
   }
@@ -1311,7 +1314,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   if(finish>=220 && finish<240){wet=max(wet,maskFilm(v.local,blotch,footprint));}
   var surface=builtMaterial(v,normalize(v.normal),view,finish,wet,footprint);
   var flooded=vec3f(0.);
-  if(g.flood.w>0.){
+  if(flooding&&g.flood.w>0.){
     let memory=retainedWater(p,normalize(v.normal),blotch,grain,footprint)*(1.-surface.metalness);
     flooded=memory;
     let film=memory.x*(1.-memory.y);
@@ -1329,7 +1332,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
     surface.glow+=garden.glow;
   }
   var glisten=vec3f(0.);
-  if(g.flood.w>0.&&surface.metalness<.5){
+  if(flooding&&g.flood.w>0.&&surface.metalness<.5){
     let shore=shoreDress(p,normalize(v.normal),surface.normal,view,footprint,blotch,grain,flooded,surface.base,surface.rough);
     surface.base=shore.base;surface.normal=shore.normal;surface.rough=shore.rough;glisten=shore.glint;
   }
@@ -1355,7 +1358,7 @@ fn builtMaterial(v:Varyings,n:vec3f,view:vec3f,finish:i32,wet:f32,px:f32)->Found
   {
     let reflectedDir=reflect(-view,n);
     lit+=environment(reflectedDir,rough)*max(0.,reflectedDir.y+0.3)*schlick(0.04,dot(view,n))*(0.48*wet+metallic);
-    if(g.flood.w>0.){lit+=glisten*(.3+.7*l)*(1.-snow);}
+    if(flooding&&g.flood.w>0.){lit+=glisten*(.3+.7*l)*(1.-snow);}
     if(finishShare(4.)>0.){lit+=finishTint()*0.48*wet*finishShare(4.);}
   }
 
@@ -1591,7 +1594,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   if(!plant){
     let face=normalize(v.n);
     film=shoreFilm(p,face,broad,fine,footprint)*(1.-snow);
-    if(g.flood.w>0.){
+    if(flooding&&g.flood.w>0.){
       let memory=retainedWater(p,face,broad,fine,footprint)*(1.-snow)*(1.-millMetal);
       albedo=floodStain(albedo,memory,fine);
       film=max(film,memory.x*(1.-memory.y));
@@ -1606,7 +1609,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
   if(!plant){
     let crust=evaporite(p,n,view,footprint);
     var lime=vec4f(crust.rgb,.53);
-    if(g.flood.w>0.){lime=vec4f(floodStain(lime.rgb,flooded,fine),floodRough(lime.w,flooded));}
+    if(flooding&&g.flood.w>0.){lime=vec4f(floodStain(lime.rgb,flooded,fine),floodRough(lime.w,flooded));}
     albedo=mix(albedo,lime.rgb,crust.a);
     rough=mix(rough,lime.w,crust.a);
   }
@@ -1629,7 +1632,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
     }
   }
   var glisten=vec3f(0.);
-  if(g.flood.w>0.&&!plant&&millMetal<.5){
+  if(flooding&&g.flood.w>0.&&!plant&&millMetal<.5){
     let shore=shoreDress(p,normalize(v.n),n,view,footprint,broad,fine,flooded,albedo,rough);
     albedo=shore.base;n=shore.normal;rough=shore.rough;glisten=shore.glint;
   }
@@ -1658,7 +1661,7 @@ fn surfaceNormal(dx:vec3f,dy:vec3f,ds:vec2f,dt:vec2f,n:vec3f,tangent:vec3f)->vec
       let dir=reflect(-view,n);
       let fresnel=schlick(.04,sat(dot(n,view)));
       c+=environment(dir,rough)*fresnel*(.035+.63*wet+.33*film)*sat(dir.y+.25);
-      if(g.flood.w>0.){c+=floodShine(n,view,rough,shade,flooded)+glisten*(.3+.7*shade)*(1.-snow);}
+      if(flooding&&g.flood.w>0.){c+=floodShine(n,view,rough,shade,flooded)+glisten*(.3+.7*shade)*(1.-snow);}
       if(g.scene.x==4.){c=mix(c,environment(dir,rough)*.82,.71);}
       if(g.scene.x==7.){c+=albedo*environment(dir,rough)*.64;}
       if(millMetal>0.){

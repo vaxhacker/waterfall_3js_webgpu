@@ -217,6 +217,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     fs: string,
     opts: {
       drawing?: boolean
+      flooding?: boolean
       geometry?: boolean
       scanned?: boolean
       depth?: 'write' | 'read'
@@ -239,6 +240,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
         module,
         entryPoint: fs,
         ...(opts.drawing ? { constants: { drawing: 1 } } : {}),
+        ...(opts.flooding ? { constants: { flooding: 1 } } : {}),
         targets: [
           {
             format: opts.output ?? FLOAT,
@@ -391,6 +393,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', transparent: true }),
     floor: () => descriptor(env, 'floorVS', 'rockFS', { depth: 'write', extra: bankPhase }),
     built: () => descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase }),
+    floodRocks: () =>
+      descriptor(env, 'rockVS', 'rockFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+    floodBuilt: () =>
+      descriptor(env, 'rockVS', 'builtFS', { geometry: true, depth: 'write', extra: bankPhase, flooding: true }),
+    floodScanned: () => descriptor(env, 'scanVS', 'scanFS', { scanned: true, depth: 'write', flooding: true }),
     ice: () => descriptor(drops, 'iceVS', 'iceFS', { depth: 'write', transparent: true }),
     glisten: () => descriptor(drops, 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
     // The same three passes where the main falls strike rock.
@@ -530,6 +537,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get built() {
       return effect('built')
+    },
+    get floodRocks() {
+      return effect('floodRocks')
+    },
+    get floodBuilt() {
+      return effect('floodBuilt')
+    },
+    get floodScanned() {
+      return effect('floodScanned')
     },
     get ice() {
       return effect('ice')

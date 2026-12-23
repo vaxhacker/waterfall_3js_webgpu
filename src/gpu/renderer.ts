@@ -382,6 +382,7 @@ export class Renderer {
   private quality = -1
   private width = 0
   private height = 0
+  private flooded = false
 
   // Queue shared shader work while the worker builds the opening scene.
   // No geometry or textures are held if loading is cancelled.
@@ -536,7 +537,12 @@ export class Renderer {
       s.cityBasin || s.citySluice || s.cityTowers || s.cityWorks || s.citySigns || s.cityPipes ||
       s.outfallCount || s.barrelCount || s.resortEnabled || (!s.hallBypass && s.hallBays) || s.maskScale || s.signalTower || s.tideWheel ||
       s.skiff || s.jetty || s.palaceHeight || machinePresent(s)
-    if (built) p.warm('built', shaped)
+    const flooded = floodActive(s)
+    if (flooded) {
+      p.warm('floodRocks', shaped)
+      p.warm('floodScanned', shaped)
+    }
+    if (built) p.warm(flooded ? 'floodBuilt' : 'built', shaped)
     if (s.hardFloor) p.warm('floor', shaped)
     if (!edit && s.shadows) {
       p.warm('shadow')
@@ -938,14 +944,14 @@ export class Renderer {
     variant: Variant = ordinary, hidden?: readonly number[],
   ) {
     const { start, end } = this.architecture
-    pass.setPipeline(variant(this.p.rocks))
+    pass.setPipeline(variant(this.flooded ? this.p.floodRocks : this.p.rocks))
     pass.setBindGroup(1, this.assets.bankPasses[+depthOnly]!)
     const first = this.drawGaps(pass, hidden)
     if (start === end) this.bankVertices(pass, limit, density, first)
     else {
       if (first < start) pass.draw(start - first, 1, first)
       if (limit > end) this.bankVertices(pass, limit, density, end)
-      pass.setPipeline(variant(this.p.built))
+      pass.setPipeline(variant(this.flooded ? this.p.floodBuilt : this.p.built))
       pass.draw(end - start, 1, start)
     }
   }
@@ -1007,6 +1013,8 @@ export class Renderer {
     const world = layer?.source === false ? layer.image : undefined
     const q = detail.indexOf(s.quality)
     const { device, p } = this
+    this.flooded = floodActive(s)
+    const scanned = this.flooded ? p.floodScanned : p.scanned
     const w = layer?.source ? layer.width : output.width,
       h = layer?.source ? layer.height : output.height
     this.syncTerrain(s, sim)
@@ -2081,7 +2089,7 @@ export class Renderer {
         this.banks[slot] ??= new BankView(true)
         const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
         this.drawBanks(pass, count, density, false, ordinary, hidden)
-        this.field.draw(pass, p.scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
+        this.field.draw(pass, scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim)
@@ -2146,7 +2154,7 @@ export class Renderer {
         pass.drawIndexed(grid.n * grid.n * 6)
       }
       const projected = this.field.project(s, vp, !!i)
-      this.field.draw(pass, variant(p.scanned), s.foliage, projected, i ? mirrorScans : 'all')
+      this.field.draw(pass, variant(scanned), s.foliage, projected, i ? mirrorScans : 'all')
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
