@@ -89,6 +89,10 @@ export async function checkWf2080(page) {
     await button('Drone').click()
     await button('Both').click()
     assert.deepEqual(await tuned(), [{ audioWf2080: 0 }, { audioWf2080Sound: 2, audioWf2080: 40 }])
+    // That volume is used once. A drag to zero afterwards ends it.
+    await put(0)
+    await button('Drone').click()
+    assert.deepEqual(await tuned(), [{ audioWf2080Sound: 0, audioWf2080: 72 }])
     // A press maps the sound on the strip, but the wheel never holds it.
     await rack.getByRole('slider', { name: 'Value · WF-2080 brightness', exact: true }).waitFor()
     await rack.locator('.strip').getByRole('button', { name: 'LFO B · WF-2080 sound' }).waitFor()

@@ -107,6 +107,7 @@ export class Wf2080Studio extends InstrumentPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
+    this.followVolume('audioWf2080', (this.base ?? this.settings).audioWf2080)
     if (this.running) this.waking = false
   }
   protected override updated() {

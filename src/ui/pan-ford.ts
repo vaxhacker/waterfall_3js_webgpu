@@ -1,4 +1,4 @@
-import { html, type PropertyDeclarations } from 'lit'
+import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets } from '../sim/pan-ford-design'
 import type { PanFordReading } from '../sim/pan-ford'
 import { busAudible, type MeterReader } from '../sim/mixer'
@@ -61,6 +61,10 @@ export class PanFordStudio extends InstrumentPanel {
     this.addEventListener('use-setting', take)
     this.addEventListener('switch-voice', this.power)
     this.addEventListener('tune', this.hearChange)
+  }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    this.followVolume('audioPanFord', this.stored.audioPanFord)
   }
   private get stored() { return this.base ?? this.settings }
   private get status() {
