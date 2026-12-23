@@ -81,6 +81,17 @@ async function checkSlider(page) {
   const values = (await p.heard()).map(([, detail]) => detail.viscosity)
   assert.ok(values.length > 30 && values.at(-1) > .1, String(values))
   assert.deepEqual(values, values.toSorted((a, b) => a - b))
+  // The first arrow key after a drag goes its own way, wherever the drag ended.
+  for (const [from, key] of [[70, 'ArrowRight'], [75, 'ArrowLeft'], [81, 'ArrowRight'], [88, 'ArrowLeft'], [94, 'ArrowRight']]) {
+    await page.mouse.move(at.x + 200, y)
+    await page.mouse.down()
+    await page.mouse.move(at.x + from, y, { steps: 4 })
+    await page.mouse.up()
+    const before = (await p.heard()).at(-1)[1].viscosity
+    await track.press(key)
+    const after = (await p.heard()).at(-1)[1].viscosity
+    assert.ok(key === 'ArrowRight' ? after > before : after < before, `${from} ${key}: ${before} to ${after}`)
+  }
   // An arrow key moves it by a whole step.
   await p.set({ value: .1 })
   await track.press('ArrowRight')

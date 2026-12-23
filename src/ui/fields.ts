@@ -61,8 +61,8 @@ export class FlowSlider extends ParameterRoutes {
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
   private drag?: RotaryDrag
-  /** An arrow key is down. */
-  private arrow = false
+  /** The way an arrow key that is down moves the value. */
+  private arrow = 0
 
   private sliderHint() {
     if (!this.sources || !isMacro(this.param)) return advice[this.param]
@@ -96,7 +96,7 @@ export class FlowSlider extends ParameterRoutes {
       const next = Number((log ? min * (max / min) ** (x / 1000) : x).toFixed(digits))
       // One notch of a logarithmic slider can be finer than its step. An
       // arrow key must still move it.
-      const way = this.arrow && log && next === value ? Math.sign(x - Math.round(pct * 1000)) : 0
+      const way = log && next === value ? this.arrow : 0
       emit(this, 'tune', { [this.param]: Number(Math.max(min, Math.min(max, next + way * step)).toFixed(digits)) })
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
@@ -135,8 +135,8 @@ export class FlowSlider extends ParameterRoutes {
         aria-description=${this.idleHint ?? hint}
         style="--fill:${pct * 100}%"
         @input=${set}
-        @keydown=${log ? (e: KeyboardEvent) => { this.arrow = e.key.startsWith('Arrow') } : nothing}
-        @keyup=${log ? () => { this.arrow = false } : nothing}
+        @keydown=${log ? (e: KeyboardEvent) => { this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0 } : nothing}
+        @keyup=${log ? () => { this.arrow = 0 } : nothing}
         @pointerdown=${turning ? start : nothing}
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${turning ? () => this.drag?.end() : nothing}

@@ -921,6 +921,11 @@ try {
         await shadowRoot.host.updateComplete
         const alive = [...shadowRoot.querySelectorAll('.modules flow-slider')].filter(dial => !dial.closest('[data-idle]')).map(dial => dial.param)
         if (alive.join() !== 'ripple') issues.push('RiPPLEZ at zero strength keeps ' + alive)
+        // An LFO can raise it from zero.
+        view.settings = { ...view.settings, routes: { ripple: 1 }, swell: 1, rippleFoam: 1 }
+        await view.updateComplete
+        await shadowRoot.host.updateComplete
+        if (shadowRoot.querySelector('.modules [data-idle]')) issues.push('RiPPLEZ under an LFO is dimmed')
       }
       if (app === 'spheres') {
         const device = view.shadowRoot.querySelector('spheres-studio')

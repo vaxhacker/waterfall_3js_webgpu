@@ -45,9 +45,9 @@ export class RipplezStudio extends SettingsPanel {
   private one([key, name]: Dial, kind: 'big' | 'small' | 'fader') {
     const { routes, ripple, rippleFoam, rippleGlint, swell } = this.settings, routed = !!routes[key]
     // These act on another setting, so say so while that one is at zero.
-    const idle = key !== 'ripple' && !ripple ? 'Turn up Ripple strength first.'
-      : key === 'rippleScatter' ? !rippleFoam && !rippleGlint && 'Turn up Foam or Glint first.'
-      : (key === 'waveK' || key === 'harmonic' || key === 'phase') && !swell && 'Turn up the swell’s Height first.'
+    const idle = key !== 'ripple' && !ripple && !routes.ripple ? 'Turn up Ripple strength first.'
+      : key === 'rippleScatter' ? !rippleFoam && !rippleGlint && !routes.rippleFoam && !routes.rippleGlint && 'Turn up Foam or Glint first.'
+      : (key === 'waveK' || key === 'harmonic' || key === 'phase') && !swell && !routes.swell && 'Turn up the swell’s Height first.'
     const choose = () => { this.chosen = key }
     return html`<div class=${kind} ?data-chosen=${key === this.chosen} ?data-idle=${!!idle} title=${idle || nothing}
       @focusin=${choose} @pointerup=${choose} @tune=${choose}>
