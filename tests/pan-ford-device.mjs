@@ -45,7 +45,7 @@ export async function checkPanFord(page) {
       : { time: el.reads / 20, rate: 48000, phase: 0.3, cycle: 6, points: [[123.5, Math.floor(el.reads / 40) * 2]], sounding: !el.gap, sent: 0, traces, note: 0 })
     document.body.append(el)
   })
-  const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), line = host.locator('mapping-line')
+  const host = page.locator('#pan-ford-test'), glass = host.locator('phrase-glass'), line = host.locator('.line parameter-routes')
   const button = name => host.getByRole('button', { name, exact: true })
   const group = name => host.getByRole('region', { name, exact: true })
   const knob = (where, name) => group(where).getByRole('slider', { name, exact: true })
@@ -203,27 +203,22 @@ export async function checkPanFord(page) {
     assert.equal(await button('Solo').getAttribute('data-tip'), 'Hear only PAN•FORD.')
     await button('Solo').click()
 
-    // One line connects the setting in hand. The amount opens beside its keys.
+    // One line connects the setting in hand. Its buttons open the ordinary popup.
     await knob('Tone', 'Depth').click()
     await line.locator('[data-bit="1"]').click()
     assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordDepth', bit: 1 }])
-    await line.locator('.depth').click()
-    assert.equal(await places(), before, 'the amount covers no control')
+    await line.locator('[data-bit="1"]').click({ button: 'right' })
+    assert.equal(await places(), before, 'the popup moves no control')
     await line.locator('#amt').press('Home')
     assert.deepEqual(await heard('route-amount'), [{ key: 'audioPanFordDepth', bit: 1, amount: -1 }])
     await page.keyboard.press('Escape')
     assert.equal(await line.locator('#amt').count(), 0)
     await line.locator('[data-bit="16"]').click({ button: 'right' })
-    const spill = await host.evaluate(el => {
-      const strip = el.shadowRoot.querySelector('.line').getBoundingClientRect(), lanes = el.shadowRoot.querySelector('mapping-line').shadowRoot.querySelector('.lanes').getBoundingClientRect()
-      return lanes.bottom - strip.bottom
-    })
-    assert.ok(spill <= 0, `the sidechain inputs fit the line: ${spill}`)
-    await line.locator('.lanes button').nth(1).click()
+    await line.getByRole('combobox', { name: 'Sidechain source · Depth' }).selectOption('1')
     assert.equal((await heard('route-amount')).at(-1).lane, 1)
-    await line.locator('.keep').click()
-    assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
     await page.keyboard.press('Escape')
+    await host.getByRole('button', { name: 'Pin Depth' }).click()
+    assert.deepEqual(await host.evaluate(el => el.pins), ['audioPanFordDepth'])
     await button('Kick, splash or LFO plays a note').click()
     await line.locator('[data-bit="16"]').click()
     assert.deepEqual(await heard('map-lfo'), [{ key: 'audioPanFordStrike', bit: 16 }])
@@ -241,7 +236,7 @@ export async function checkPanFord(page) {
         el.openSetting(key)
         await el.updateComplete
         const cell = el.shadowRoot.querySelector(`[data-cell~="${key}"]`), { top, bottom } = cell.getBoundingClientRect()
-        return el.shadowRoot.querySelector('mapping-line').param === key && top >= 0 && bottom <= innerHeight
+        return el.shadowRoot.querySelector('.line parameter-routes').param === key && top >= 0 && bottom <= innerHeight
       }, key)
       assert.ok(found, `${key} is on show and in hand`)
     }

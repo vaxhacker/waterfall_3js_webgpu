@@ -528,7 +528,7 @@ try {
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
-      for (const routes of fields('parameter-routes, socket-row, mapping-keys, mapping-line')) {
+      for (const routes of fields('parameter-routes, socket-row, mapping-keys')) {
         const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
         if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
           mapped.add(routes.param)

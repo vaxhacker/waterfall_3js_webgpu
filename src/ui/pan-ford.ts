@@ -16,7 +16,6 @@ import { reading } from './setting-text'
 import './choice-wheel'
 import './key-rack'
 import './maker-plate'
-import './mapping-line'
 import './phrase-glass'
 import './precise-value'
 import './setting-face'
@@ -149,10 +148,9 @@ export class PanFordStudio extends InstrumentPanel {
   }
   /** What moves the setting in hand. */
   private line() {
-    const { picked, settings: s } = this
-    return html`<mapping-line .param=${picked} .label=${nameOf(picked)} .heading=${picked === 'audioPanFordStrike' ? 'Play a note with an LFO (A to D), or with a kick or splash (SC)' : `Move ${nameOf(picked)} with an LFO (A to D) or the sidechain (SC)`}
-      .sources=${s} .value=${s[picked]} .mask=${s.routes[picked] ?? 0} .amounts=${s.routeAmounts?.[picked]} .ranges=${s.routeRanges?.[picked]}
-      .pinned=${!!this.pins?.includes(picked)}></mapping-line>`
+    const { picked } = this
+    return html`<p>${picked === 'audioPanFordStrike' ? 'Play a note with an LFO (A to D), or with a kick or splash (SC)' : `Move ${nameOf(picked)} with an LFO (A to D) or the sidechain (SC)`}</p>
+      ${this.routing(picked, nameOf(picked))}`
   }
 
   protected override render() {
