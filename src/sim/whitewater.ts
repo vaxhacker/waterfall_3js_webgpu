@@ -705,16 +705,32 @@ export const curtainKeys = [
   'plumeHeight', 'plumeSpread', 'impactWidth', 'impactSurge',
   'toeLift', 'rockSpray', 'toeReach', 'sprayGrain', 'plumeDensity',
 ] as const satisfies readonly (keyof Settings)[]
-/** WHITEWATER's recipes: the ones that shape the falls. Each sets every value
- * of the falls and leaves the foam on the pool alone. */
-export const curtainRecipes = Object.fromEntries(([
+/** Foam floating on the pool. The Foam app edits these. */
+export const foamKeys = [
+  'foamDrift', 'foamCurl', 'foamRaft', 'foamLife', 'foamVeins',
+  'foamFilm', 'foamFeed', 'foamDrain', 'foamRenew', 'foamBreak', 'foamBurst',
+  'foamCell', 'foamSpread', 'foamGrowth', 'foamStretch', 'foamCluster', 'foamRise',
+  'foamSort', 'foamPores', 'foamThickness', 'foamChop',
+  'foamJets', 'foamImpact', 'foamLace', 'foamShear', 'foamCoast',
+  'foamScatter', 'foamWall', 'foamGlint', 'foamShade', 'foamUnder', 'foamCool',
+] as const satisfies readonly (keyof Settings)[]
+
+function recipesFor(keys: readonly (keyof Settings)[], names: readonly (keyof typeof waterRecipes)[]) {
+  return Object.fromEntries(names.map((name) => {
+    // Rock spray depends on the rocks of a scene, so it has no default here.
+    const full: Partial<Settings> = { ...whitewater.defaults, foamLife: 1, ...waterRecipes[name] }
+    return [name, Object.fromEntries(keys.filter((key) => key in full).map((key) => [key, full[key]]))]
+  })) as Record<string, Partial<Settings>>
+}
+/** WHITEWATER's recipes set every value of the falls and leave the foam on the
+ * pool alone. The Foam app's do the opposite. */
+export const curtainRecipes = recipesFor(curtainKeys, [
   'Crystal brink', 'Silver veil', 'Boiling plunge', 'Fine lace', 'Flood mist', 'Silk veil', 'Broken glass',
   'Natural spray',
-] as const).map((name) => {
-  const full: Partial<Settings> = { ...whitewater.defaults, ...waterRecipes[name] }
-  // Rock spray depends on the rocks of a scene, so it has no default here.
-  return [name, Object.fromEntries(curtainKeys.filter((key) => key in full).map((key) => [key, full[key]]))]
-})) as Record<string, Partial<Settings>>
+])
+export const foamRecipes = recipesFor(foamKeys, [
+  'Spindrift', 'Sea glass', 'Fresh snow', 'Boiling plunge', 'Natural spray',
+])
 
 // Reduced form of sculptFall at the pool. For a twisted jet, rotate
 // the impact axes and compress the span with the same bounded z travel.

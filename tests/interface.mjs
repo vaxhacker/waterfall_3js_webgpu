@@ -395,6 +395,7 @@ try {
   await (await import('./river-device.mjs')).checkRiver(page)
   await (await import('./icicle-device.mjs')).checkIcicle(page)
   await (await import('./spheres-device.mjs')).checkSpheres(page)
+  await (await import('./foam-device.mjs')).checkFoam(page)
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)
   await (await import('./campfire-device.mjs')).checkCampfire(page)
@@ -797,7 +798,7 @@ try {
     mixer.remove()
     for (const app of window.model.instrumentIds) {
       const view = document.createElement('instrument-view')
-      Object.assign(view, { app, standalone: app === 'campfire' || app === 'dryft', settings: inspector.settings, playing: false, audible: false })
+      Object.assign(view, { app, standalone: ['campfire', 'dryft', 'foam'].includes(app), settings: inspector.settings, playing: false, audible: false })
       document.body.append(view)
       await view.updateComplete
       await collect(view.shadowRoot)

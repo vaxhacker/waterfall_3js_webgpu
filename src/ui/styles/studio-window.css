@@ -245,6 +245,26 @@ small {
     left: 8px;
   }
 }
+/* A box front over its settings, which scroll inside. The falls stay in
+   view beside it, or above it on a phone. */
+:host(#foam) {
+  --window-width: min(44vw, 560px);
+  --foam-top: clamp(8px, 100dvh - 700px, 88px);
+  --window-height: min(720px, 100dvh - var(--foam-top) - 10px);
+  left: clamp(8px, 1vw, 18px);
+  top: var(--foam-top);
+}
+:host(#foam) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#foam) #content:not([hidden]) { display: flex; flex: 1; overflow: hidden; padding: 0; }
+:host(#foam) ::slotted(instrument-view) { flex: 1; min-width: 0; min-height: 0; }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#foam) {
+    --window-width: 100vw;
+    --foam-top: 42dvh;
+    --window-height: calc(58dvh - 8px);
+    left: 8px;
+  }
+}
 /* Keep the falls in view beside the ice, or above it on a phone. */
 :host(#icicle) {
   --window-width: min(50vw, 640px);

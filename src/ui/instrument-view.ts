@@ -41,6 +41,7 @@ const elements = {
   headworks: literal`headworks-studio`,
   ripplez: literal`ripplez-studio`,
   whitewater: literal`whitewater-studio`,
+  foam: literal`foam-studio`,
   wrlds: literal`wrlds-studio`,
   river: literal`upstream-river`,
   icicle: literal`icicle-studio`,
@@ -268,6 +269,8 @@ export class InstrumentView extends AudioPanel {
       .watchPool=${this.watchPool} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'whitewater') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.standalone && this.playing} .readTime=${this.readTime} .readTransit=${this.readTransit} .pins=${this.pins}></${tag}>`
+    if (this.app === 'foam') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
+      .running=${this.standalone && this.playing} .readTime=${this.readTime} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'wrlds') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}
       .running=${this.playing} .readTime=${this.readTime} .readSails=${this.readSails} ?preview=${!this.standalone} .pins=${this.pins}></${tag}>`
     if (this.app === 'river') return html`<${tag} .settings=${this.base ?? this.settings} .live=${this.settings}

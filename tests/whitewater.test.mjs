@@ -48,7 +48,7 @@ test('a recipe in WHITEWATER sets the falls as Simulation does and leaves the fo
   }
 })
 
-test('the falls live in WHITEWATER, the foam keeps its place in Simulation, and the folder still shows both', () => {
+test('the falls live in WHITEWATER, the foam floats in its own app, and the folder still shows both', () => {
   assert.deepEqual(m.instruments.whitewater.keys, m.curtainKeys)
   for (const key of m.curtainKeys) {
     assert.equal(m.instrumentFor(key), 'whitewater', key)
@@ -56,8 +56,8 @@ test('the falls live in WHITEWATER, the foam keeps its place in Simulation, and 
     assert.ok(m.otherLocations[key].includes('Apps › WHITEWATER'), key)
   }
   for (const key of foam) {
-    assert.equal(m.instrumentFor(key), undefined, key)
-    assert.match(m.pathFor(key), /^Fluid › Whitewater/, key)
+    assert.equal(m.instrumentFor(key), 'foam', key)
+    assert.equal(m.pathFor(key), 'Apps › Foam', key)
   }
   const listed = Object.entries(m.settingLocations).filter(([path]) => path.startsWith('Fluid › Whitewater')).flatMap(([, keys]) => keys.split(' '))
   assert.deepEqual(listed.sort(), folder.sort())
