@@ -135,7 +135,7 @@ const { CascadeLab, landscapes, TourEditor, SceneStudio, GlassMonitor, SkyMonito
 
 function controller() {
   const shell = new CascadeLab()
-  shell.renderRoot = { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }
+  shell.renderRoot = { querySelector: () => ({ focus() {}, settle() {} }), querySelectorAll: () => [] }
   shell.style = { setProperty() {}, getPropertyValue() {} }
   const lab = shell.lab
   shell.canvas = lab.canvas = { width: 1280, height: 720, clientWidth: 1280, clientHeight: 720, style: {} }

@@ -1636,8 +1636,10 @@ export class CascadeLab extends LitElement {
   /** Any edit but the listener's own volume is work on the scene. */
   private noteEdit(before: Settings, after: Settings) {
     const { audio } = this.lab
-    if (before.audioLevel === after.audioLevel) this.sharing.settle()
-    else if (audio.ceiling !== undefined) audio.ceiling = after.audioLevel
+    if (audio.ceiling !== undefined && before.audioLevel !== after.audioLevel) audio.ceiling = after.audioLevel
+    // Every edit brings a new clock.
+    if ((Object.keys(after) as (keyof Settings)[]).some((key) => key !== 'audioLevel' && key !== 'lfoClock' && after[key] !== before[key]))
+      this.sharing.settle()
   }
   private setEdited(settings: Settings, restart = false) {
     this.noteEdit(this.editable, settings)
