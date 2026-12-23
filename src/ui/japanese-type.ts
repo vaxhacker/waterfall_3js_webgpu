@@ -9,7 +9,8 @@ export function hasJapanese() {
   const size = 48, canvas = new OffscreenCanvas(size * 2, size * 2)
   const c = canvas.getContext('2d', { willReadFrequently: true })
   if (!c) return false
-  c.font = `${size}px ${japaneseFonts}`
+  // The tagline's own weight. Another one is a second font to load, for 0.1 s.
+  c.font = `900 ${size}px ${japaneseFonts}`
   answer = ['滝', 'ホ', 'び'].every((letter) => {
     c.clearRect(0, 0, canvas.width, canvas.height)
     c.fillText(letter, size / 2, size * 1.4)
