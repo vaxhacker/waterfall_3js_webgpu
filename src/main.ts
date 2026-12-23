@@ -1951,7 +1951,8 @@ export class CascadeLab extends LitElement {
   private wakeVoice = async ({ detail }: CustomEvent<VoiceId>) => {
     const { audio, sim } = this.lab
     if (sim.paused) this.pause()
-    if (audio.state !== 'running') await this.sound()
+    // While it starts, the speaker's own press would mute it again.
+    if (audio.state !== 'running' && audio.state !== 'starting') await this.sound()
     audio.beginVoice(detail)
   }
   private key = (e: KeyboardEvent) => {
@@ -2755,7 +2756,7 @@ export class CascadeLab extends LitElement {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${cover}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' || id === 'ripplez' ? this.sceneOwner : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? this.sceneOwner : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}

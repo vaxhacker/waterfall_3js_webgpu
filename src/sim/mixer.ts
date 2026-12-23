@@ -73,7 +73,7 @@ type MixerSettings = Record<MixerKey, number>
 type MixerFrame = (MixerSettings | (MixerSettings & TapeDesign)) & { effectChains?: EffectChains }
 export const mixKey = (id: Bus, field: Dial): MixerKey => `audioMix${id}${field}`
 /** Return B where a strip starts apart from the usual −6 dB. WF-2080 is written
- * for a hall. PAN•FORD brings its own tail and stays out until asked for. */
+ * for a hall. PAN•FORD brings its own echo and stays out until asked for. */
 const roomSends: Partial<Record<Bus, number>> = { Wf2080: 3, PanFord: -60 }
 export const mixerDefaults = {} as MixerSettings
 export const mixerControls = {} as Record<MixerKey, readonly [string, number, number, number, string]>
@@ -328,8 +328,7 @@ export function createMixer(
       dryKey: mixKey(id, 'Dry'),
       panKey: mixKey(id, 'Pan'),
       balance,
-      output: dry as AudioNode,
-      level: 0,
+      output: dry,
     }
   })
   let first = true
@@ -361,8 +360,7 @@ export function createMixer(
       strip.insert.update(s, timing.sources, open, false, area)
       if (strip.a(s, open)) sentA = true
       if (strip.b(s, open)) sentB = true
-      strip.level = open && !returnsOnly ? busGain(s[strip.dryKey]) : 0
-      adjust(strip.dry, strip.level)
+      adjust(strip.dry, open && !returnsOnly ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
     tape?.update(deck, sentA, sentB, returnsOnly, timing.returns, area)
@@ -381,18 +379,9 @@ export function createMixer(
   return { inputs, update, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
-    /** For an instrument with a private return. Feed it after the inserts and
-     * pan like any send, and give it the fader and mute of its strip. */
+    /** For an instrument with its own echo: the strip behind its devices and
+     * pan, and its fader. */
     strip: (id: Bus) => strips.find(strip => strip.id === id)!,
-    /** Let the strip's meters read its private return as well. */
-    meterWith(id: Bus) {
-      const strip = strips.find(strip => strip.id === id)!
-      if (taps[id] !== strip.output) return taps[id]
-      const both = gain(1)
-      strip.output.connect(both)
-      taps[id] = both
-      return both
-    },
     get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
     get timing(){return timing},
     align(plan: MixTiming) {

@@ -71,8 +71,8 @@ test('fire that is off adds no draw, and fire that is on reaches the card', () =
     for (const value of frame(s)) assert.equal(value[0], 0)
     assert.equal(flames().length, 0)
     assert.equal(near().size, 0)
-    for (const value of frame({ ...s, magmaFire: 50, magmaFlame: 2, magmaSparks: 25, magmaBlue: 75 }))
-      assert.deepEqual(value, [.5, 2, .25, .75])
+    for (const value of frame({ ...s, magmaFire: 50, magmaFlame: 2, magmaSparks: 25 }))
+      assert.deepEqual(value, [.5, 2, .25, 0])
     assert.ok(flames().length >= 3)
     assert.equal(near().size, 3)
   } finally {
@@ -114,6 +114,21 @@ test('scenes saved before the fire existed write the same file and link', async 
     assert.equal(back.magmaFlame, 1.5)
   }
   assert.ok(checked >= 10)
+})
+
+test('a scene that holds the removed Blue flame setting still opens', async () => {
+  const index = m.presets.findIndex((_, i) => m.preset(i).liquid === 'Magma'), rig = new m.CameraRig()
+  rig.frame(m.preset(index))
+  const data = JSON.parse(m.sceneJSON({ ...m.preset(index), magmaFire: 60 }, rig, new m.Simulation(), index))
+  Object.assign(data.settings, { magmaBlue: 40, routes: { magmaBlue: 1, magmaFire: 2 }, routeAmounts: { magmaBlue: { 1: .5 } },
+    routeRanges: { magmaBlue: { 1: { min: 0, max: 50, scale: 50, curve: 1 } } }, chainLanes: { magmaBlue: 1 } })
+  const opened = await m.readShare(new URL(await m.shareURL(JSON.stringify(data), 'https://example.org/')).hash)
+  for (const file of [JSON.stringify(data), opened]) {
+    const { settings } = m.restoreScene(file, new m.CameraRig(), new m.Simulation())
+    assert.equal(settings.magmaFire, 60)
+    assert.deepEqual(settings.routes, { magmaFire: 2 })
+    assert.ok(!('magmaBlue' in settings))
+  }
 })
 
 test('each fire setting takes an LFO like its neighbors and is filed under Caldera', () => {

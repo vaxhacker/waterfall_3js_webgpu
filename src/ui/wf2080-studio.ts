@@ -3,10 +3,10 @@ import type { WfReading } from '../sim/wf2080'
 import { barsOf, soundOf, wf2080, wfLayerKeys, wfSounds, type Wf2080Key } from '../sim/wf2080-design'
 import { logarithmicDial } from '../sim/dials'
 import { busAudible } from '../sim/mixer'
-import { controls, defaults } from '../sim/settings'
+import { controls, defaults, type Settings } from '../sim/settings'
 import { sliderLabel } from './catalog'
 import { emit } from './fields'
-import { InstrumentPanel } from './instrument-panel'
+import { InstrumentPanel, keepVolume, lastVolume } from './instrument-panel'
 import './maker-mark'
 import { monitorStatus } from './monitor-status'
 import { VisibleMeter } from './visible-meter'
@@ -45,8 +45,9 @@ function fraction(key: Wf2080Key, value: number) {
 export class Wf2080Studio extends InstrumentPanel {
   static override styles = [...super.styles, styles]
   static override properties = {
-    chosen: { state: true }, mapped: { state: true }, page: { state: true }, layer: { state: true }, phone: { state: true }, heard: { state: true }, waking: { state: true },
+    base: { attribute: false }, chosen: { state: true }, mapped: { state: true }, page: { state: true }, layer: { state: true }, phone: { state: true }, heard: { state: true }, waking: { state: true },
   }
+  declare base?: Settings
   /** The last dial touched, which the Value wheel turns. Never Sound: a wheel
    * would run through the three in a blink. */
   private declare chosen: Wf2080Key
@@ -61,7 +62,6 @@ export class Wf2080Studio extends InstrumentPanel {
   private declare waking: boolean
   private wakeTimer = 0
   private startedAt = -Infinity
-  private volume = usual
   private readonly fit = new ResizeObserver(([entry]) => {
     if (entry?.contentRect.width) this.phone = entry.contentRect.width < 560
   })
@@ -107,7 +107,6 @@ export class Wf2080Studio extends InstrumentPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    if (this.settings.audioWf2080) this.volume = this.settings.audioWf2080
     if (this.running) this.waking = false
   }
   protected override updated() {
@@ -139,13 +138,17 @@ export class Wf2080Studio extends InstrumentPanel {
     this.mapped = 'audioWf2080Sound'
     if (on && Math.round(s.audioWf2080Sound) === index) {
       // The second half of a double click must not stop what the first began.
-      if (performance.now() - this.startedAt > 600) this.tune({ audioWf2080: 0 })
+      if (performance.now() - this.startedAt > 600) {
+        // The stored volume, not the one an LFO has it at.
+        keepVolume('audioWf2080', (this.base ?? s).audioWf2080)
+        this.tune({ audioWf2080: 0 })
+      }
       return
     }
     this.startedAt = performance.now()
     this.tune({
       audioWf2080Sound: index,
-      ...(s.audioWf2080 ? {} : { audioWf2080: this.volume }),
+      ...(s.audioWf2080 ? {} : { audioWf2080: lastVolume('audioWf2080', usual) }),
       ...(s.audioMixWf2080Mute ? { audioMixWf2080Mute: 0 } : {}),
       // With another strip on Solo, join it.
       ...(busAudible({ ...s, audioMixWf2080Mute: 0 }, 'Wf2080') ? {} : { audioMixWf2080Solo: 1 }),

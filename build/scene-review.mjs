@@ -21,7 +21,7 @@ export async function sceneReview({ sceneCatalog, presetURL, tours, cell }, chec
   const names = new Set()
   for (const group of groups) {
     rows.push('### ' + group, '')
-    for (const { name, index, lightning } of sceneCatalog.filter((s) => s.group === group)) {
+    for (const { name, index, flashes } of sceneCatalog.filter((s) => s.group === group)) {
       const title = cell(name)
       assert.ok(!names.has(title), title)
       names.add(title)
@@ -29,7 +29,7 @@ export async function sceneReview({ sceneCatalog, presetURL, tours, cell }, chec
       results.delete(title)
       const count = tours.filter((t) => t.cues.some((cue) => cue.scene === name)).length
       const joins = count ? ` · ${count} tour${count > 1 ? 's' : ''}` : ''
-      rows.push(`- [${mark}] ${index + 1} · [${title}](${presetURL(index)})${lightning ? ' ⚡' : ''}${joins} — ${evidence}`)
+      rows.push(`- [${mark}] ${index + 1} · [${title}](${presetURL(index)})${flashes ? ' ⚡' : ''}${joins} — ${evidence}`)
     }
     rows.push('')
   }

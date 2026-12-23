@@ -106,15 +106,7 @@ export class SpheresStudio extends SettingsPanel {
     await this.updateComplete
     return revealSetting(this, field)
   }
-  /** River at the end of the scale means the river, as its button does. */
-  private moors(patch: Partial<Settings>) { return patch.orbAnchor === 2 && !patch.riverEnabled && !this.settings.riverEnabled }
   private readonly take = (event: Event) => {
-    if (event.type === 'tune' && this.moors((event as CustomEvent<Partial<Settings>>).detail)) {
-      event.stopPropagation()
-      this.tune({ orbAnchor: 2, riverEnabled: true })
-      this.chosen = 'orbAnchor'
-      return
-    }
     const keys = event.type === 'tune' ? Object.keys((event as CustomEvent<object>).detail) : []
     const key = keys.length ? keys.length === 1 ? keys[0] : undefined
       : event.composedPath().find((el): el is HTMLElement => el instanceof HTMLElement && !!el.dataset.key)?.dataset.key
@@ -188,8 +180,7 @@ export class SpheresStudio extends SettingsPanel {
         .compact=${true} .direct=${true} .mask=${0} .value=${s.orbAnchor}></flow-slider>
       <div class="rail"><i style=${`top:${at * 50}%`}></i>
         ${anchors.map(({ name, patch, description }, i) => html`<button type="button" style=${`top:${i * 50}%`} aria-pressed=${s.orbAnchor === i}
-          aria-description=${description} data-tip=${description} @click=${() => this.tune(patch)}>${name}</button>`)}
-        ${s.riverEnabled ? nothing : html`<small>+ channel</small>`}</div>
+          aria-description=${description} data-tip=${description} @click=${() => this.tune(patch)}>${name}</button>`)}</div>
     </div>`
   }
   private strip() {
@@ -222,7 +213,6 @@ export class SpheresStudio extends SettingsPanel {
           @click=${() => { this.page = i }}>${entry.title}<i></i><b>${entry.fields.length}</b></button>`)}</nav>`}
       <section aria-label=${title} ?data-dense=${fields.filter(key => !counted.has(key)).length > 6}>
         ${fields.map(key => this.row(key))}
-        ${fields.includes('orbAnchor') && !s.riverEnabled ? html`<small>River, at 2.00, also turns the river channel on.</small>` : nothing}
         ${layout.phone ? this.presets() : nothing}
       </section>
       ${layout.phone ? nothing : this.presets()}

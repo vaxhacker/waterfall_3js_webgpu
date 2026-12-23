@@ -1,7 +1,7 @@
 import { html, LitElement, type PropertyValues } from 'lit'
 import { designSurface, type DesignTransit } from '../sim/designer-flow'
 import { controls, type Settings } from '../sim/settings'
-import { cobaltFace, limit, type CobaltFace } from './cobalt-face'
+import { cobaltFace, gripAt, gripPull, limit, type CobaltFace, type Grip } from './cobalt-face'
 import { CobaltInk, movingWater, sprayStretch } from './cobalt-ink'
 import { cobaltWater, wetSteps, type WaterLevels, type WaterPass } from './cobalt-water'
 import { emit } from './events'
@@ -17,28 +17,8 @@ const grips = {
   fallChunks: { turn: -29, help: 'Drag away from the falls to break the stream into lobes.' },
   plumeHeight: { turn: -90, help: 'Drag up for a taller plume.' },
   plumeSpread: { turn: 0, help: 'Drag away from the falls for a wider plume.' },
-} as const
-type Grip = keyof typeof grips
+} as const satisfies Record<Grip, object>
 const names = Object.keys(grips) as Grip[]
-const share = (key: Grip, s: Settings) => {
-  const [, min, max] = controls[key]
-  return (s[key] - min) / (max - min)
-}
-/** Where a grip stands on the picture. */
-function gripAt(key: Grip, s: Settings, face: CobaltFace): readonly [number, number] {
-  const { flow, foot, base, lerp, jet } = face
-  if (key === 'airPath') return jet(flow * (.178 + .203 * share(key, s)), .94)
-  if (key === 'fallChunks') return jet(flow * .39, -.78 - .38 * share(key, s))
-  if (key === 'plumeHeight') return [foot + lerp(50, 85), base - lerp(128, 177) - (s.plumeHeight - 1.09) * lerp(25, 27)]
-  return [foot - lerp(26, 72) - lerp(29, 79) * share(key, s), base - lerp(53, 69)]
-}
-/** Travel towards a higher value, in pixels. */
-const along: Record<Grip, (dx: number, dy: number) => number> = {
-  airPath: (dx, dy) => .65 * dy + .45 * dx,
-  fallChunks: (dx, dy) => .44 * dy - dx,
-  plumeHeight: (_, dy) => -dy,
-  plumeSpread: (dx) => -dx,
-}
 
 // Small movements of an LFO share one picture.
 const near = (n: number, step = .02) => Math.round(n / step) * step
@@ -277,10 +257,10 @@ export class CurtainSection extends LitElement {
   }
   private move(event: PointerEvent) {
     const drag = this.gesture
-    if (drag?.id !== event.pointerId) return
+    if (drag?.id !== event.pointerId || !this.face) return
     const [, min, max] = controls[drag.key]
-    const pixels = along[drag.key](event.clientX - drag.x, event.clientY - drag.y) / drag.scale
-    this.send(drag.key, drag.from + pixels * (max - min) / (this.face?.compact ? 136 : 220))
+    const pull = gripPull(drag.key, (event.clientX - drag.x) / drag.scale, (event.clientY - drag.y) / drag.scale, this.face)
+    this.send(drag.key, drag.from + pull * (max - min))
   }
   private stop(event: PointerEvent) {
     if (this.gesture?.id === event.pointerId) this.gesture = undefined
@@ -309,7 +289,7 @@ export class CurtainSection extends LitElement {
         ? `top:${face.base + 14}px;right:34px;font-size:34px`
         : `top:${face.base - 47}px;right:44px;font-size:${face.lerp(20, 39)}px`}>滝を、浴びろ。</span>` : ''}
       ${names.map((key) => {
-        const [name, min, max] = controls[key], [x, y] = gripAt(key, s, face), { turn, help } = grips[key]
+        const [name, min, max] = controls[key], [x, y] = gripAt(key, (s[key] - min) / (max - min), face), { turn, help } = grips[key]
         return html`<div class="grip" role="slider" tabindex="0" data-grip=${key} ?data-compact=${face.compact}
           style=${`left:${x.toFixed(1)}px;top:${y.toFixed(1)}px`}
           aria-label=${name + ' on the picture'} aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${s[key]}

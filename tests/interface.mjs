@@ -529,7 +529,7 @@ try {
         await eq.updateComplete
       }
       for (const r of roots) hints.inspect(r)
-      for (const routes of fields('parameter-routes, socket-row, mapping-keys, mapping-line')) {
+      for (const routes of fields('parameter-routes, socket-row, mapping-keys')) {
         const keys = routes.shadowRoot.querySelectorAll('.channels button[data-bit]')
         if (keys.length === 5 && new Set([...keys].map((b) => b.dataset.bit)).size === 5)
           mapped.add(routes.param)
@@ -911,6 +911,17 @@ try {
             }
           }
         }
+      }
+      if (app === 'ripplez') {
+        const { shadowRoot } = view.shadowRoot.querySelector('ripplez-studio')
+        // The Apps panel's picture gets no pool feed. WebGPU can still work.
+        if (/WebGPU/.test(shadowRoot.querySelector('pool-basin').message)) issues.push('RiPPLEZ preview blames WebGPU')
+        // Ripple strength scales every wave, so at zero nothing else looks alive.
+        view.settings = { ...inspector.settings, ripple: 0 }
+        await view.updateComplete
+        await shadowRoot.host.updateComplete
+        const alive = [...shadowRoot.querySelectorAll('.modules flow-slider')].filter(dial => !dial.closest('[data-idle]')).map(dial => dial.param)
+        if (alive.join() !== 'ripple') issues.push('RiPPLEZ at zero strength keeps ' + alive)
       }
       if (app === 'spheres') {
         const device = view.shadowRoot.querySelector('spheres-studio')

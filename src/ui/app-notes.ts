@@ -152,7 +152,7 @@ export const appNotes = {
     'Layer plucked strings, flute and drum patterns in a generative ensemble.',
     'Rehearsals begin when the last ferry leaves the opposite bank.'),
   panford: note(['audio', 'bass', 'drone'],
-    'Let slow bass phrases play themselves and carry their long tail into the next scene.',
+    'Let slow bass phrases play themselves into a long echo.',
     'The hydrophone picked it up twice a day, always just after the ferry had gone.'),
 
   orbit: note(['tool', 'camera', 'orbit'],

@@ -48,7 +48,7 @@ export async function checkCaldera(page) {
     await front.waitFor()
     assert.equal(await power.getAttribute('aria-checked'), 'false')
     assert.equal(await display.locator('.sample').count(), 1)
-    assert.equal(await app.locator('flow-slider').count(), 12)
+    assert.equal(await app.locator('flow-slider').count(), 11)
     assert.equal(await preset.locator('option').count(), 7)
     assert.equal(await control('slider', 'Viscosity').getAttribute('aria-valuetext'), '18000.0 mPa·s')
     const programs = await app.locator('preset-picker').evaluate(el => el.recipes)
@@ -119,8 +119,8 @@ export async function checkCaldera(page) {
     assert.equal(await read('magmaFront'), 0)
     await power.click()
     assert.equal(await read('liquid'), 'Water')
-    for (const name of ['Lava fire', 'Flame height', 'Sparks', 'Blue flame']) await control('slider', name).press('End')
-    const fire = { magmaFire: 100, magmaFlame: 2.5, magmaSparks: 100, magmaBlue: 100 }
+    for (const name of ['Lava fire', 'Flame height', 'Sparks']) await control('slider', name).press('End')
+    const fire = { magmaFire: 100, magmaFlame: 2.5, magmaSparks: 100 }
     for (const program of programs) {
       const total = await changes()
       await preset.selectOption(program.name)

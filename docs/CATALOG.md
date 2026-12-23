@@ -84,13 +84,12 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [The Water Clocks In](https://thewaterfall.co/#t=1y78px1) | 2 min 43 s | 11 | Flood by Appointment | Each Skip a Lantern |
 | [Colourfast](https://thewaterfall.co/#t=bin093) | 2 min 50 s | 12 | One Red Stitch | One Red Stitch |
 | [Last Call at the Pier](https://thewaterfall.co/#t=8f8yet) | 2 min | 8 | Sodium Over the Cut | No Clocks Downstairs |
-| [Sounding Line](https://thewaterfall.co/#t=14y748e) | 1 min 10 s | 2 | Slack Tide | The Far Bank |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 515 scenes across 79 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 513 scenes across 78 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -134,12 +133,12 @@ Use Find in your browser to search 515 scenes across 79 collections. Numbers mat
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
 | 4 | [First Snow](https://thewaterfall.co/#p=1ckwrso) | Water | Ultra photorealistic | Water still runs between the frozen ribs of the falls. |
-| 5 | [Jade Monsoon](https://thewaterfall.co/#p=1n64x7i) | Water | Ultra photorealistic | Sheets of rain race through bamboo as the river spills over the ledge. |
+| 5 | [Jade Monsoon](https://thewaterfall.co/#p=1n64x7i) ⚡ | Water | Ultra photorealistic | Sheets of rain race through bamboo as the river spills over the ledge. |
 | 7 | [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) | Water | Ultra photorealistic | Snow races past a frozen cascade into the rippling pool below. |
-| 10 | [Hailstone](https://thewaterfall.co/#p=8reur0) | Water | Ultra photorealistic | Lightning catches the hail as it bounces off the pool. |
-| 46 | [Florida Electric](https://thewaterfall.co/#p=4kotyt) | Water | Ultra photorealistic | Watch for the fine forks of lightning behind the slanting rain. |
-| 48 | [Thunderhead](https://thewaterfall.co/#p=1moruxr) | Water | Ultra photorealistic | A flash behind the clouds picks out the whole arch at once. |
-| 55 | [Thundersnow](https://thewaterfall.co/#p=4y5cau) | Water | Ultra photorealistic | Lightning crawls across the sky above a ragged fringe of ice. |
+| 10 | [Hailstone](https://thewaterfall.co/#p=8reur0) ⚡ | Water | Ultra photorealistic | Lightning catches the hail as it bounces off the pool. |
+| 46 | [Florida Electric](https://thewaterfall.co/#p=4kotyt) ⚡ | Water | Ultra photorealistic | Watch for the fine forks of lightning behind the slanting rain. |
+| 48 | [Thunderhead](https://thewaterfall.co/#p=1moruxr) ⚡ | Water | Ultra photorealistic | A flash behind the clouds picks out the whole arch at once. |
+| 55 | [Thundersnow](https://thewaterfall.co/#p=4y5cau) ⚡ | Water | Ultra photorealistic | Lightning crawls across the sky above a ragged fringe of ice. |
 | 173 | [Three Winters](https://thewaterfall.co/#p=qxub89) | Water | Ultra photorealistic | The bright arcs on either side of the sun come from a halo of ice crystals. |
 
 ### Ruins
@@ -149,7 +148,7 @@ Use Find in your browser to search 515 scenes across 79 collections. Numbers mat
 | 11 | [Sunken Keep](https://thewaterfall.co/#p=1u6papi) | Water | Medieval | Ink hatching traces the old arch above a sandstone pool. |
 | 39 | [The Sunken Forum](https://thewaterfall.co/#p=wie5ot) | Water | Ultra photorealistic | Three macaws pass over the pale stone of the flooded forum. |
 | 40 | [Temple of Tides](https://thewaterfall.co/#p=xye3og) | Water | Ultra photorealistic | A blue planet hangs over the ruins. A small fire warms the bank. |
-| 47 | [Chain Reaction](https://thewaterfall.co/#p=ahnj2t) | Water | Ultra photorealistic | An arc of lightning jumps across the ruins in six links. |
+| 47 | [Chain Reaction](https://thewaterfall.co/#p=ahnj2t) ⚡ | Water | Ultra photorealistic | An arc of lightning jumps across the ruins in six links. |
 | 54 | [The Ninth Bath](https://thewaterfall.co/#p=cxmjq6) | Water | Ultra photorealistic | Nine hot springs steam in the last strip of sunlight across the baths. |
 
 ### Liquids
@@ -249,7 +248,7 @@ Use Find in your browser to search 515 scenes across 79 collections. Numbers mat
 | 73 | [Jade Cathedral](https://thewaterfall.co/#p=1clsrx3) | Water | Ultra photorealistic | The view slips between the ferns. Watch the light catch the spray as the falls swell. |
 | 74 | [A Fire in the Snow](https://thewaterfall.co/#p=1dro0xz) | Water | Ultra photorealistic | Sparks climb through falling snow. The camera draws closer to the fire, then backs away. |
 | 75 | [Last Flight Out](https://thewaterfall.co/#p=a1qsth) | Water | Ultra photorealistic | The birds cross the low sun in loose formation. Their colors return over the black rock. |
-| 76 | [Storm Organ](https://thewaterfall.co/#p=wtbxxb) | Water | Ultra photorealistic | Count eight seconds between strikes. Each bolt throws the broken columns into relief. |
+| 76 | [Storm Organ](https://thewaterfall.co/#p=wtbxxb) ⚡ | Water | Ultra photorealistic | Count eight seconds between strikes. Each bolt throws the broken columns into relief. |
 | 77 | [Ruby Narrows](https://thewaterfall.co/#p=16hotll) | Kool-Aid | Ultra photorealistic | A scarlet pulse travels down the icy gorge every five seconds as the camera rises. |
 | 78 | [Furnace of Stars](https://thewaterfall.co/#p=1jl90nh) | Magma | Ultra photorealistic | Behind the near fire, a wall of lava brightens. Its black crust starts closing again. |
 | 79 | [Two Oceans](https://thewaterfall.co/#p=15ehyec) | Liquid metal | Ultra photorealistic | Look for the blue planet twice, above the cliff and upside down in the silver water. |
@@ -373,7 +372,7 @@ Use Find in your browser to search 515 scenes across 79 collections. Numbers mat
 | 147 | [The Frost Seal](https://thewaterfall.co/#p=bcp5s7) | Water | Guild classic | A red mark beats beneath the snow. Its light points to the foundry below. |
 | 148 | [The Bell Foundry](https://thewaterfall.co/#p=1igoy6o) | Magma | Guild classic | A thread of molten rock widens into a pool of fire. The smith casts a new bell. |
 | 149 | [The Crimson Oath](https://thewaterfall.co/#p=c9bacb) | Blood | Pulse | The mark from the ice burns on the abbey steps. Two red streams twist around each other. |
-| 150 | [Storm at the Abbey](https://thewaterfall.co/#p=szrlpx) | Water | Guild classic | A bolt strikes between the pillars. Rain scours the last of the red from the falls. |
+| 150 | [Storm at the Abbey](https://thewaterfall.co/#p=szrlpx) ⚡ | Water | Guild classic | A bolt strikes between the pillars. Rain scours the last of the red from the falls. |
 | 151 | [The First Peal](https://thewaterfall.co/#p=14ecz7s) | Water | Guild classic | At sunrise the falls take the shape of a bell. Three familiar stones skip across the golden pool. |
 
 ### Electronica
@@ -692,7 +691,7 @@ Use Find in your browser to search 515 scenes across 79 collections. Numbers mat
 | 349 | [The Court of White Leaves](https://thewaterfall.co/#p=cowgiz) | Water | Ultra photorealistic | White pillars stand in the sun. High in the empty court, a voice begins a song the river still remembers. |
 | 350 | [The Drowned Forge](https://thewaterfall.co/#p=ku2hd4) | Water | Ultra photorealistic | The flood reached the casting floor a hundred winters ago. Far under the mountain the bellows still breathe, and the river still swings the hammer. |
 | 351 | [The Oath Stones](https://thewaterfall.co/#p=g7x5bq) | Water | Ultra photorealistic | The moon hangs between two stones. Here the ferrymen swore to carry every exile home. |
-| 352 | [The Red Mountain](https://thewaterfall.co/#p=qywhsm) | Magma | Ultra photorealistic | At the spring where the river was born, the rock splits open. Fire pours down the old watercourse. |
+| 352 | [The Red Mountain](https://thewaterfall.co/#p=qywhsm) ⚡ | Magma | Ultra photorealistic | At the spring where the river was born, the rock splits open. Fire pours down the old watercourse. |
 | 353 | [Beyond the Western Rain](https://thewaterfall.co/#p=sazqub) | Water | Ultra photorealistic | A lamp burns in the little boat where the rain ends. The ferrymen have kept their oath. |
 
 ### Worlds on a Wire
@@ -943,7 +942,7 @@ Use Find in your browser to search 515 scenes across 79 collections. Numbers mat
 | ---: | --- | --- | --- | --- |
 | 486 | [The Glass Is Falling](https://thewaterfall.co/#p=1d85iyv) | Water | Ultra photorealistic | The storm is somewhere else. Its flood gets here first. |
 | 487 | [The Field Leans In](https://thewaterfall.co/#p=1hkbge0) | Water | Ultra photorealistic | The grass goes over first, then the waterfall. |
-| 488 | [Thunder on Three](https://thewaterfall.co/#p=opg69m) | Water | Ultra photorealistic | The bolt lands on one. The thunder answers on three. |
+| 488 | [Thunder on Three](https://thewaterfall.co/#p=opg69m) ⚡ | Water | Ultra photorealistic | The bolt lands on one. The thunder answers on three. |
 | 489 | [The Second Arch](https://thewaterfall.co/#p=11gng2w) | Water | Ultra photorealistic | Stone, then light, then light again in reverse. |
 | 490 | [Sky Left on the Floor](https://thewaterfall.co/#p=xlumft) | Water | Ultra photorealistic | The terrace starts dry. Watch the water bring the sky down. |
 
@@ -994,10 +993,3 @@ Use Find in your browser to search 515 scenes across 79 collections. Numbers mat
 | 511 | [Sodium Over the Cut](https://thewaterfall.co/#p=15feknb) | Water | Ultra photorealistic | Rain falls on an amber canal. For one bar in every eight, somebody opens the club door. |
 | 512 | [No Clocks Downstairs](https://thewaterfall.co/#p=1qvypt9) | Water | Ultra photorealistic | A red curtain flares on two and four, and the mirror ball answers on one and three. The acid line takes eight bars to open. |
 | 513 | [The Pier Keeps Time](https://thewaterfall.co/#p=194wlaf) | Water | Ultra photorealistic | The lamp turns in time and a beam crosses the city once a bar. A horn answers every eight. |
-
-### Sounding Line
-
-| No. | Open scene | Liquid | Look | What to watch |
-| ---: | --- | --- | --- | --- |
-| 514 | [Slack Tide](https://thewaterfall.co/#p=1ezutqp) | Water | Ultra photorealistic | Someone on the other side has a bass, and is leaving most of it out. |
-| 515 | [The Far Bank](https://thewaterfall.co/#p=1g25i3x) | Water | Ultra photorealistic | They have stopped playing. The last note is still arriving over here. |

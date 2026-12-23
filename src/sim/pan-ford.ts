@@ -6,17 +6,14 @@ import { escapes, fordPhrase, fordPitch, fordRoot, touchOf } from './pan-ford-sc
 import type { VoiceBuilder, VoiceReading } from './voice'
 
 export interface PanFordReading extends VoiceReading {
-  /** Recent samples of the fundamental, the harmonics and the tail. The
-   * tail can sound on its own after its scene has gone. */
-  traces?: { deep?: Float32Array; reed?: Float32Array; tail?: Float32Array }
+  /** Recent samples of the fundamental and the harmonics. */
+  traces?: { deep?: Float32Array; reed?: Float32Array }
   /** Which repeat of the phrase is playing. */
   cycle?: number
   /** A note can be heard now. */
   sounding?: boolean
-  /** When the last note went into the tail. */
+  /** When the last note went into the echo. */
   sent?: number
-  /** Stereo RMS of the tail. */
-  bloom?: number
   rate?: number
 }
 
@@ -26,7 +23,7 @@ const reference = 110
 export const traceSeconds = 0.12
 
 /** Bass player: soft near-sine notes that ring into each other over a faint
- * hum. The long tail belongs to the mixer, and `echo` lets notes into it. */
+ * hum. The long echo joins behind the strip, and `echo` lets notes into it. */
 export const createPanFord: VoiceBuilder = (nodes, destination) => {
   const { ctx, gain, filter, set, initialize, track } = nodes
   const sources: ConstantSourceNode[] = []
@@ -51,7 +48,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   /** The listener has just started the phrase, on this step of it. */
   let begun: { at: number; step: number } | undefined
   let current: AudioDesign | undefined
-  let leaving = false, closed = false, initialized = false
+  let closed = false, initialized = false
   let silentSince = -Infinity
   let reader: { deep: ReturnType<typeof stereoAnalysers>; reed: ReturnType<typeof stereoAnalysers> } | undefined
 
@@ -61,7 +58,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   function strike(s: AudioDesign, at: number, semitone: number, velocity: number, length: number, escaping: boolean) {
     const { end } = notes.strike(s, at, semitone, velocity, length)
     if (escaping) sent = at
-    // With every echo on, the way into the tail stays open.
+    // With every echo on, the way in stays open.
     if (open) return
     echo.offset.cancelScheduledValues(at)
     echo.offset.setTargetAtTime(escaping ? 1 : 0, at, 0.016)
@@ -85,7 +82,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
   return {
     echo,
     update(s) {
-      if (closed || leaving) return
+      if (closed) return
       if (s.audioPanFord <= 0) return silence()
       // With nothing left to fade, open at once: a ramp would soften the first note.
       const opening = !current && ctx.currentTime - silentSince > 0.15
@@ -105,7 +102,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       else set(output.gain, s.audioPanFord / 100, 0.012)
     },
     pulse(s, step, when, duration) {
-      if (!current || leaving || step < 0) return
+      if (!current || step < 0) return
       const { steps, notes: written } = fordPhrase(s)
       const from = begun
       if (from) origin = step - from.step - Math.round((when - from.at) / duration)
@@ -122,7 +119,7 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
     },
     begin() {
       const s = current
-      if (!s || leaving) return false
+      if (!s) return false
       const at = ctx.currentTime + 0.004, { notes: written } = fordPhrase(s), first = written[0]
       notes.recall(ctx.currentTime)
       if (!first) {
@@ -135,11 +132,8 @@ export const createPanFord: VoiceBuilder = (nodes, destination) => {
       return true
     },
     play(note, velocity) {
-      if (!current || leaving) return
+      if (!current) return
       strike(current, ctx.currentTime + 0.004, Math.max(-12, Math.min(12, note)), velocity, 1, escapes(current, byHand++))
-    },
-    leave(on) {
-      leaving = on
     },
     read(): PanFordReading | undefined {
       if (!current) return

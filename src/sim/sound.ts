@@ -166,7 +166,7 @@ export class FallsAudio {
   }
 
   jump(from: Settings, to: Settings) {
-    if (this.enabled) this.studio?.seek(from, to)
+    if (this.enabled) this.studio?.jump(from, to)
   }
 
   cancelTransition() {
