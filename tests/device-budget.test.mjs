@@ -117,6 +117,38 @@ test('frame ceilings track uneven refresh, never accumulate sleep debt and stop 
   assert.equal(g.scale, 0.6)
 })
 
+test('the resolution settles when full size is just too slow, and a new scene starts afresh', () => {
+  const g = new ResolutionGovernor()
+  g.configure(60, 0)
+  // Each sample is 400 ms. This scene holds 60 at 90% and 50 at full size.
+  const heavy = () => g.sample(g.scale > 0.95 ? 50 : 60)
+  const light = () => g.sample(60)
+  const play = (samples, sample) => {
+    let changes = 0
+    for (let i = 0; i < samples; i++) {
+      const { scale } = g
+      if (sample() !== scale) changes++
+    }
+    return changes
+  }
+  play(600, heavy)
+  const changes = play(150, heavy)
+  assert.ok(changes <= 4, `${changes} size changes a minute`)
+  // The same scene gets lighter. Once a raise holds, the next one comes as soon as ever.
+  play(128, light)
+  assert.equal(g.scale, 1)
+  play(10, light)
+  for (let i = 0; i < 4; i++) g.sample(30)
+  assert.equal(g.scale, 0.8)
+  play(16, light)
+  assert.equal(g.scale, 1)
+  // Neither does another scene pay for this one.
+  play(600, heavy)
+  g.enter(1)
+  play(8, light)
+  assert.equal(g.scale, 1)
+})
+
 test('light startup only tightens limits, invalid device data and storage denial fall back safely', () => {
   assert.deepEqual(laptopStart(unrestricted), deviceProfiles.Laptop)
   const lean = { ...deviceProfiles.Battery, edge: 640 }

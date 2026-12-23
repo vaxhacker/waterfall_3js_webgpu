@@ -111,6 +111,7 @@ export class Lab {
       !this.sim.paused && !this.previewStage && !this.stage.blending
   }
   private checkPerformance(now:number,eligible:boolean) {
+    this.governor.enter(this.index)
     const fit = this.fit
     if(!fit) return
     if (this.measuredScene!==this.index || !eligible) {
