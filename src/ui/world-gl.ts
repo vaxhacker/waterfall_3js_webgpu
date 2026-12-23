@@ -90,7 +90,10 @@ class WorldRenderer {
     const known = new Map<string, WebGLUniformLocation | null>()
     return { id, at: name => {
       let place = known.get(name)
-      if (place === undefined) known.set(name, place = gl.getUniformLocation(id, name))
+      if (place === undefined) {
+        place = gl.getUniformLocation(id, name)
+        known.set(name, place)
+      }
       return place
     } }
   }
@@ -109,15 +112,20 @@ class WorldRenderer {
   }
   private shape(id: ModelId) {
     let mesh = this.meshes.get(id)
-    if (!mesh) this.meshes.set(id, mesh = this.mesh(shapes[id](), [3, 3, 2]))
+    if (!mesh) {
+      mesh = this.mesh(shapes[id](), [3, 3, 2])
+      this.meshes.set(id, mesh)
+    }
     return mesh
   }
   private valley() {
     let land = this.meshes.get('land'), water = this.meshes.get('water')
     if (!land || !water) {
       const parts = backdrop()
-      this.meshes.set('land', land = this.mesh(parts.land, [3, 3, 4]))
-      this.meshes.set('water', water = this.mesh(parts.water, [3, 3, 4]))
+      land = this.mesh(parts.land, [3, 3, 4])
+      this.meshes.set('land', land)
+      water = this.mesh(parts.water, [3, 3, 4])
+      this.meshes.set('water', water)
     }
     return { land, water }
   }
@@ -233,7 +241,8 @@ export function worldRenderer() {
   if (renderer?.lost) renderer = undefined
   if (failed) return
   try {
-    return renderer ??= new WorldRenderer()
+    renderer ??= new WorldRenderer()
+    return renderer
   } catch (error) {
     failed = true
     console.warn('The WRLDS viewer cannot draw.', error)

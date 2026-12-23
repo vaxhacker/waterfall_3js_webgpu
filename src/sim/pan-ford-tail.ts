@@ -1,5 +1,6 @@
 import { audioNodes, atAudioTime, stereoAnalysers } from './audio-nodes'
 import { traceSeconds, type PanFordReading } from './pan-ford'
+import { audioModule } from './audio-module'
 import { tailProcessor, tailSource, type TailShape } from './pan-ford-kernel'
 import { longestReturn, returnSeconds, type PanFordDesign } from './pan-ford-design'
 
@@ -22,15 +23,7 @@ const shapeOf = (s: TailDesign): TailShape => ({
 // one down a little, so Tail decay changes the length more than the level.
 const loudness = ({ spring, decay }: TailShape) => spring ? 0.95 : 0.62 * (6 / (6 + decay)) ** 0.35
 
-const modules = new WeakMap<BaseAudioContext, Promise<void>>()
-async function install(ctx: BaseAudioContext) {
-  const url = URL.createObjectURL(new Blob([tailSource()], { type: 'text/javascript' }))
-  try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+const install = audioModule(tailSource)
 
 /** One processor holds the whole network, so a ringing tail is one node. A
  * browser without audio worklets plays the instrument dry. */
@@ -49,12 +42,7 @@ function network(input: AudioNode, output: AudioNode, initial: TailShape) {
   }
   async function start() {
     try {
-      let module = modules.get(ctx)
-      if (!module) {
-        module = install(ctx)
-        modules.set(ctx, module)
-      }
-      await module
+      await install(ctx)
       if (closed || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, tailProcessor, {
         channelCount: 2, channelCountMode: 'explicit', outputChannelCount: [2],

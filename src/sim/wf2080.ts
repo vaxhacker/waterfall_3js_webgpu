@@ -1,3 +1,4 @@
+import { audioModule } from './audio-module'
 import type { PulseClock } from './pulse-clock'
 import type { InstrumentVoice, VoiceNodes, VoiceReading } from './voice'
 import { barsOf, soundOf, wf2080, wfSounds, type Wf2080Key, type Wf2080Settings, type WfSound } from './wf2080-design'
@@ -14,21 +15,10 @@ export interface WfReading extends VoiceReading {
   notes: readonly (readonly number[])[]
 }
 
-const modules = new WeakMap<BaseAudioContext, Promise<void>>()
 const keys = [...Object.keys(wf2080.defaults) as Wf2080Key[], 'audioRoot'] as const
 const script = (source: string) => URL.createObjectURL(new Blob([source], { type: 'text/javascript' }))
 
-async function install(ctx: BaseAudioContext) {
-  // Chrome refuses audio modules from blobs on a page opened as a file, as
-  // the offline edition is. The same code in a data address loads there.
-  if (origin === 'null') return ctx.audioWorklet.addModule(`data:text/javascript,${encodeURIComponent(wfSource())}`)
-  const url = script(wfSource())
-  try {
-    await ctx.audioWorklet.addModule(url)
-  } finally {
-    URL.revokeObjectURL(url)
-  }
-}
+const install = audioModule(wfSource)
 
 /** Compute loops away from the page and the audio thread. The result moves
  * straight on to the audio thread, so only one copy of a wave ever exists. */
@@ -99,8 +89,7 @@ export function createWf2080(
   }
   async function start() {
     try {
-      if (!modules.has(ctx)) modules.set(ctx, install(ctx))
-      await modules.get(ctx)
+      await install(ctx)
       if (closed || ctx.state === 'closed') return
       node = new AudioWorkletNode(ctx, wfProcessor, {
         numberOfInputs: 0, outputChannelCount: [2],

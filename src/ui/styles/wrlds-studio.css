@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/correctness/noUnknownPseudoClass: these are WebKit's own scrollbar states. */
 :host { display: block; min-width: 0; }
 article {
   --face: #b5b1c1;
