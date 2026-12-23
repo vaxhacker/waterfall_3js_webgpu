@@ -40,7 +40,9 @@ const shader = `
   var sum=vec3f(0.);
   for(var i=0u;i<4u;i++){
     let c=max(vec3f(0.),textureSampleLevel(picture,linear,p.uv+step*(vec2f(f32(i&1u),f32(i>>1u))*2.-1.),0.).rgb)*look.z;
-    sum+=pow(c*(2.51*c+.03)/(c*(2.43*c+.59)+.14),vec3f(1./2.2));
+    // The camera's own print, with its brightest light held back.
+    let d=c/(1.+look.w*c);
+    sum+=pow(d*(2.51*d+.03)/(d*(2.43*d+.59)+.14),vec3f(1./2.5));
   }
   return vec4f(sum*.25,1.);
 }
@@ -120,7 +122,7 @@ export class PoppyMonitor {
       bed.draw(pass, view, frame.s.poppyDew > 0, close ? undefined : 2)
       pass.end()
       device.queue.submit([cmd.finish()])
-      this.params.set([width, height, close ? 1.7 * frame.s.exposure : 1])
+      this.params.set([width, height, ...(close ? [frame.s.exposure, .6] : [1, 0])])
       this.display.draw(device, color, width, height, true, { params: this.params, plain: true })
       this.last = performance.now()
       this.rowKey = key
@@ -142,9 +144,10 @@ export class PoppyMonitor {
       stem = stems.reduce((best, one) => cost(one) < cost(best) ? one : best)
       this.subject = { terrain, x: stem.x, z: stem.z }
     }
-    const { x, z, lean, height, scale } = stem, y = stem.y + height
+    const { x, z, lean, height, scale } = stem, y = stem.y + height - 1.8 * hang(stem.stage)
     target.set(x + lean[0] * height, y, z + lean[1] * height)
-    const away = Math.atan2(target.x, target.z), size = Math.max(.8, scale) * .58
+    // Turned a little from the falls, which then stand beside the flower.
+    const away = .3 * Math.atan2(target.x, target.z), size = Math.max(.8, scale) * .5
     camera.position.set(target.x + size * Math.sin(away), y + .25 * size, target.z + size * Math.cos(away))
     camera.fov = 26
     camera.aspect = aspect
