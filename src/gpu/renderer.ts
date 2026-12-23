@@ -1404,7 +1404,8 @@ export class Renderer {
       this.poppies.destroy()
       delete this.poppies
     }
-    this.poppies?.plant(s, this.terrain, this.area)
+    // Rocks someone places leave the poppies where they grow.
+    this.poppies?.plant(s, this.land, this.area)
     const poppies = this.poppies?.stems.length ? this.poppies : undefined
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
