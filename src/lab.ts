@@ -655,9 +655,10 @@ export class Lab {
     const draw = (now: number) => {
       if (this.disposed || signal.aborted) return
       const elapsed = (now - before) / 1000
+      // A refresh can come slightly early. Allow what DeviceBudget allows.
       if (
         !pace.allow(now) ||
-        (!warmup && elapsed < 1 / Math.min(thumbnail ? 20 : 65, this.budget.limits.fps || Infinity))
+        (!warmup && elapsed + 0.00035 < 1 / Math.min(thumbnail ? 20 : 65, this.budget.limits.fps || Infinity))
       ) {
         frame = requestAnimationFrame(draw)
         return
