@@ -1,6 +1,6 @@
 import { html, svg } from 'lit'
 import type { CameraRig } from '../sim/camera'
-import type { Settings } from '../sim/settings'
+import { draftFrame, type Settings } from '../sim/settings'
 import { emit } from './events'
 import { framing } from './shot-scope'
 import { ToolControls } from './tool-face'
@@ -14,7 +14,7 @@ class OrbitControls extends ToolControls {
   // An orbit may have moved since the last camera edit. The first gesture
   // starts at the current camera, including its pan and zoom.
   protected override get dialValues() {
-    return { ...this.settings, ...framing(this.settings, this.rig) }
+    return Object.assign(draftFrame(this.settings), framing(this.settings, this.rig))
   }
   private position(e: CustomEvent<Partial<Settings>>) {
     e.stopPropagation()
