@@ -59,7 +59,7 @@ export class RiverProfile extends RiverFigure {
       <path d=${`M0 ${high - 6}H${end - 5}Q${end} ${high - 6} ${end} ${high + 1}`} fill="none" stroke="#6f8f45" stroke-width="3"/>`,
     a.riverEnabled ? html`
       ${this.grip('riverGrade', 'Slope', 'Lift the source to steepen the river.', 'y', source, y(riverCut(a, a.riverLength).surface),
-        -1 / (upright * a.riverLength))}
+        -1 / (upright * a.riverLength), source > 80 ? 'left' : 'right')}
       ${this.grip('riverRiffles', 'Riffles', 'Raise the rocky step in the bed.', 'y', x(place), y(riverCut(a, place).bed),
         -1 / Math.max(2, .68 * a.riverDepth * upright * rise))}` : '')
   }

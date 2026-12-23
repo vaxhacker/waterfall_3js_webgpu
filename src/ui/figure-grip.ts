@@ -42,9 +42,10 @@ export class FigureGrip extends LitElement {
     const box = this.offsetParent?.getBoundingClientRect()
     if (held?.id !== e.pointerId || !box) return
     const moved = this.at(e) - held.from
-    // A press without a drag keeps an exact typed value.
-    if (moved || this.value !== held.value)
-      this.set(held.value + moved / (this.axis === 'x' ? box.width : box.height) * held.span)
+    // A press, or a drag back to where it began, keeps an exact typed value.
+    if (!moved) {
+      if (this.value !== held.value) emit(this, 'tune', { [this.param]: held.value })
+    } else this.set(held.value + moved / (this.axis === 'x' ? box.width : box.height) * held.span)
   }
   private up = (e: PointerEvent) => {
     if (this.held?.id === e.pointerId) this.held = undefined
