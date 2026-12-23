@@ -816,12 +816,12 @@ export function cueSettings(c: Cue, display: Settings): Settings {
   }
 }
 const softly: SlideOptions = { ...defaultSlides, mode: 'Soft morph', out: 1.2, in: 1.8, feather: 97, warp: 6, swirl: 0 }
-/** The transition into a tour: the ending of the tour before it, or a soft morph
- * if that has no length or lines up two landmarks. With reduced motion a fade. */
+/** The way into a tour: the morph that ends the tour before it, or else a soft
+ * one. With reduced motion a fade. */
 export function joinTours(from: Tour | undefined, calm: boolean): SlideOptions {
   const last = from?.cues.at(-1)
   if (calm) return defaultSlides
-  return last && last.mode !== 'Match' && transitionDuration(last) ? last : softly
+  return last?.mode.endsWith('morph') && transitionDuration(last) ? last : softly
 }
 /** A built-in tour picked at random. Nobody sees its name first, so nothing
  * could warn of lightning: those tours stay out. */
@@ -847,12 +847,15 @@ export class TourPlayer {
   private waiting: boolean
   private leaving = false
   private forced = false
-  private wrapping = false
+  /** On the way back from the last scene to the first. */
+  wrapping = false
   private lastAttack: number | undefined
   /** Picked in the Tours window and not started yet. */
   cued = false
   /** What comes after the last scene, even if this tour loops. */
   follow: NextTour | undefined
+  /** The tour whose scene is on screen. On the way in, that is the one before. */
+  staged: Tour | undefined
   /** Discard events that arrived while a dialog owned the clock. */
   disarm() {
     this.lastAttack = undefined
@@ -928,6 +931,7 @@ export class TourPlayer {
     this.disarm()
     this.index = index
     this.entrance = undefined
+    this.staged = this.tour
     // Only settled cues can be restored. Old snapshots start at zero.
     this.elapsed = Number.isFinite(elapsed) ? Math.min(this.current.hold, Math.max(0, elapsed)) : 0
     this.wrapping = this.leaving = this.forced = false
@@ -940,7 +944,7 @@ export class TourPlayer {
   playAt(index: number, offset: number) {
     if (!Number.isFinite(offset) || !this.seek(index)) return false
     this.manual = this.waiting = false
-    const end = this.current.hold + (this.next ? transitionDuration(this.exit) : 0)
+    const end = this.current.hold + (this.next ? transitionDuration(this.current) : 0)
     this.elapsed = Math.min(end, Math.max(0, offset))
     return true
   }

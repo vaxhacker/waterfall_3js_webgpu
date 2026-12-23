@@ -474,7 +474,9 @@ export class CascadeLab extends LitElement {
   private cueTour = (e: CustomEvent<Tour>) => {
     const selected = e.detail
     // Looking at another tour never ends the one that plays.
-    if (this.tour && (!this.tour.cued || sameTour(this.tour.tour, selected))) return
+    if (this.tour && !this.tour.cued) return
+    this.landing = undefined
+    if (this.tour && sameTour(this.tour.tour, selected)) return
     this.settle(() => {
       this.resetTrack()
       this.tour = new TourPlayer(structuredClone(selected), true)
@@ -488,6 +490,7 @@ export class CascadeLab extends LitElement {
     // The first stop is already on screen. Resume it without reconstructing
     // the simulation, restarting held notes or losing an orbit adjustment.
     if (player.held) player.toggleHold()
+    this.landing = undefined
     this.achievements.progress.collect('tour', player.tour.name)
     this.lab.sim.paused = false
     this.showTourMacros(player.tour)
@@ -544,27 +547,25 @@ export class CascadeLab extends LitElement {
   }
   /** Let a tour wait for the one on screen to end. Only one waits. */
   private playNext(tour: Tour, surprise = false) {
-    const player = this.tour
+    const { calm, tour: player } = this
     if (!player) return
     const begin = () => {
-      // Chosen late, it can still be loading. The scene on screen runs on until then.
-      this.waitingForMorph = landscapes.request(this.tourSound(player.current))
-      if (surprise) this.surprise()
-      else this.achievements.progress.collect('tour', tour.name)
-      if (this.presenting || this.hiddenUI) return
-      if (!surprise) this.showTourMacros(tour)
+      if (surprise) {
+        this.surprises = [tour.name, ...this.surprises.slice(0, 4)]
+        this.surprise()
+      } else this.achievements.progress.collect('tour', tour.name)
+      if (this.hiddenUI) return
+      if (!surprise && !this.presenting) this.showTourMacros(tour)
       this.hint(tour.name)
     }
-    player.follow = { tour, surprise, begin, exit: joinTours(player.tour, this.calm.matches) }
+    player.follow = { tour, surprise, begin, get exit() { return joinTours(player.tour, calm.matches) } }
     this.requestUpdate()
   }
+  /** The last few that played, newest first. */
   private surprises: string[] = []
   /** Let a random tour wait, and after it another, until one is chosen. */
   private surprise() {
-    if (!this.tour) return
-    const tour = surpriseTour([this.tour.tour.name, ...this.surprises])
-    this.surprises = [tour.name, ...this.surprises.slice(0, 4)]
-    this.playNext(tour, true)
+    if (this.tour) this.playNext(surpriseTour([this.tour.tour.name, ...this.surprises]), true)
   }
   private readonly cancelNext = () => {
     if (!this.tour) return
@@ -596,6 +597,7 @@ export class CascadeLab extends LitElement {
     this.track.reset()
     this.upcoming = undefined
     this.waitingForMorph = undefined
+    this.landing = undefined
     this.ahead = 0
     present(this.canvas)
     this.lab.index = sceneIndex(player.current.scene)
@@ -630,7 +632,8 @@ export class CascadeLab extends LitElement {
     // While paused, a press cuts. Count the presses that were still waiting.
     const { length } = tour.cues
     const dest = position + this.ahead + (back ? 0 : direction)
-    if (dest < length || !player.follow) return this.jumpToCue(tour.loop ? (dest + length) % length : dest)
+    if (!player.follow || dest < (player.wrapping ? 2 * length : length))
+      return this.jumpToCue(tour.loop ? (dest + length) % length : dest)
     player.seek(length - 1)
     player.depart()
     this.jumpToCue(0)
@@ -805,7 +808,7 @@ export class CascadeLab extends LitElement {
       this.mixCollapsed = false
     }
     if (this.tour) {
-      if (this.tour.tour.openMacros) {
+      if (this.tour.staged?.openMacros) {
         this.lab.settings = settleTourMacros(this.lab.settings, this.lab.sim.signalTime, this.lab.chain)
         this.lab.invalidate()
       }
@@ -881,8 +884,16 @@ export class CascadeLab extends LitElement {
     }
     const playing = this.tour?.tour
     const transitionTime = this.tour ? this.tour.tick(elapsed, attack) : elapsed
-    if (playing && playing !== this.tour?.tour && !playing.loop) this.achievements.did('tour-end')
-    if (this.waitingForMorph) return
+    if (this.tour && playing !== this.tour.tour) {
+      // The tour that waited takes over. Chosen late, it can still be loading:
+      // the scene on screen runs on, and the way in starts when it is there.
+      if (!playing?.loop) this.achievements.did('tour-end')
+      this.waitingForMorph = landscapes.request(this.tourSound(this.tour.current))
+      if (this.waitingForMorph) {
+        this.tour.enter(this.tour.exit)
+        return
+      }
+    }
     if (transitionTime === undefined) {
       if (this.tour && next) {
         const display = this.lab.settings
@@ -1020,7 +1031,8 @@ export class CascadeLab extends LitElement {
       manual: this.tour?.manual,
       held: this.tour?.held,
       cued: this.tour?.cued,
-      next: follow && (follow.surprise ? 'surprise' : tourEntry(follow.tour)),
+      next: follow && (follow.surprise || tourEntry(follow.tour)),
+      surprises: this.surprises,
       presenting: this.presenting,
       options: this.options,
     })
@@ -1043,14 +1055,17 @@ export class CascadeLab extends LitElement {
     if (state.tour && !state.gallery && !state.welcoming && state.tour.name !== 'Showcase') {
       try {
         const player = new TourPlayer(parseTour(JSON.stringify(state.tour)), !!state.manual)
-        if (!player.seek(state.position ?? 0, state.elapsed) || sceneIndex(player.current.scene) !== this.index)
-          throw Error('Unavailable cue')
+        const arrived = player.seek(state.position ?? 0, state.elapsed) && sceneIndex(player.current.scene) === this.index
+        if (!arrived && state.position !== 0) throw Error('Unavailable cue')
         if (typeof state.held === 'boolean' && player.held !== state.held) player.toggleHold()
         player.cued = !!state.cued
         this.tour = player
         this.presenting = !!state.presenting
-        if (state.next === 'surprise') this.surprise()
+        this.surprises = state.surprises ?? []
+        if (state.next === true) this.surprise()
         else if (state.next) this.playNext(readTourEntry(state.next))
+        // It was still on the way in.
+        if (!arrived) this.enterTour()
       } catch {
         // An unavailable cue must not discard the restored scene in favour
         // of a stale URL.
@@ -2072,7 +2087,7 @@ export class CascadeLab extends LitElement {
           </div>
         </div>
       </div>
-      ${tour ? tourNext(tour.follow, this.cancelNext) : nothing}
+      ${tour ? tourNext(tour.follow, this.cancelNext, this.presenting ? this.message : '') : nothing}
       <div class="glass utilities">
         <div class="studio-actions">${this.sceneButtons()}${action('share', 'Share or open', () => this.share())}<span class="line"></span></div>
         ${this.soundButton(soundLabel)}
@@ -2403,7 +2418,7 @@ export class CascadeLab extends LitElement {
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'timeline'}
           @dismiss=${() => this.toggleStudio('timeline')} ?hidden=${cover}
           @present-tour=${(event: CustomEvent<Tour>) => this.playTour(event.detail, true)}>
-          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .paused=${sim.paused}
+          <tour-editor .scrub=${lab.scrubTour} .settings=${lab.settings} .index=${this.index} .player=${this.tour} .touring=${this.tour?.tour} .paused=${sim.paused}
             @play-tour-at=${this.playFromMarker} @tour-playback=${this.draftPlayback}
             @choose-tour-scene=${this.draftScene}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>

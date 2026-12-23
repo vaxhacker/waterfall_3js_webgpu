@@ -18,8 +18,8 @@ export async function checkNextTour(browser, script) {
     const app = page.locator('toolbar-fixture')
     const button = (name) => app.getByRole('button', { name, exact: true })
     const option = (name) => app.getByRole('option', { name, exact: true })
-    const line = app.locator('.next-tour')
-    const says = (words) => line.getByRole('status').filter({ hasText: new RegExp(`^${words}$`) }).waitFor({ state: 'attached' })
+    const says = (words) => page.waitForFunction((words) => document.querySelector('toolbar-fixture').shadowRoot
+      .querySelector('.next-tour [role=status]').textContent.trim() === words, words)
     const focused = (target) => target.evaluate((node) => node.matches(':focus'))
     await app.evaluate(async (shell) => {
       shell.full = true
@@ -83,9 +83,36 @@ export async function checkNextTour(browser, script) {
     await button('Choose a tour').click()
     await button('Surprise me').click()
     await says('Next: Surprise')
+
+    // An open editor lets go of a tour that ends, although its player goes on.
+    await app.evaluate(async (shell) => {
+      await shell.setTour('tour')
+      shell.timelineOpen = true
+    })
+    await button('Choose a tour').click()
+    await option('Moonfall').click()
+    await button('Play after this one').click()
+    const editor = app.locator('tour-editor')
+    await editor.getByRole('button', { name: 'Pause tour', exact: true }).waitFor()
+    const pass = () => app.evaluate((shell) => {
+      shell.tour.seek(shell.tour.tour.cues.length - 1)
+      shell.tour.depart()
+      shell.requestUpdate()
+    })
+    await pass()
+    await editor.getByRole('button', { name: 'Play tour', exact: true }).waitFor()
+
+    // Presenting, the line also names the tour that starts.
     await app.evaluate((shell) => shell.setTour('manual'))
+    await button('Choose a tour').click()
+    await button('Surprise me').click()
+    await says('Next: Surprise')
+    const name = await app.evaluate((shell) => shell.tour.follow.tour.name)
+    await pass()
+    await says(name)
+    await says('Next: Surprise')
     assert.deepEqual(errors, [])
-    console.log('Next tour: names, focus, ink in six looks and room at 13 sizes passed')
+    console.log('Next tour: names, focus, ink in six looks, room at 13 sizes, editor and presenting view passed')
   } finally {
     await page.close()
   }

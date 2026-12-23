@@ -85,10 +85,11 @@ export function tourLoop(loop: boolean, toggle: () => void) {
   </button>`
 }
 
-/** One line below the toolbar: the tour that waits, and a way to call it off. */
-export function tourNext(next: NextTour | undefined, cancel: () => void) {
+/** One line below the toolbar: the tour that waits, and a way to call it off.
+ * The presenting view has no dock, so its hints show here too. */
+export function tourNext(next: NextTour | undefined, cancel: () => void, hint: string) {
   return html`<div class="next-tour">
-    <span role="status">${next ? `Next: ${next.surprise ? 'Surprise' : next.tour.name}` : nothing}</span>
+    <span role="status">${hint || (next ? `Next: ${next.surprise ? 'Surprise' : next.tour.name}` : nothing)}</span>
     ${next ? action('close', 'Cancel next tour', cancel, 13) : nothing}
   </div>`
 }
@@ -158,7 +159,7 @@ export class TourEditor extends LitElement {
     scrub: { attribute: false },
     draft: { state: true }, activeCue: { state: true }, offset: { state: true },
     message: { state: true }, json: { state: true }, index: { type: Number },
-    settings: { attribute: false }, player: { attribute: false }, playing: { type: Boolean },
+    settings: { attribute: false }, player: { attribute: false }, touring: { attribute: false }, playing: { type: Boolean },
     preview: { type: Boolean }, paused: { type: Boolean }, inspecting: { state: true },
   }
   static override styles = [...foundation, actions, toursStyles]
@@ -172,6 +173,8 @@ export class TourEditor extends LitElement {
   declare index: number
   declare settings?: Settings
   declare player?: TourPlayer
+  /** What it plays. A tour that waited takes over the same player. */
+  declare touring?: Tour
   declare playing?: boolean
   declare preview?: boolean
   declare paused?: boolean
@@ -213,7 +216,7 @@ export class TourEditor extends LitElement {
       this.timing = tourTiming(this.draft)
     const current = this.interval
     this.offset = limit(this.offset, 0, current.end - current.start)
-    if (changes.has('player')) {
+    if (changes.has('player') || changes.has('touring')) {
       const active = this.player?.tour
       if (this.linked !== active) {
         this.linked = active
