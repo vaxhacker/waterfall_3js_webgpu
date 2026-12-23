@@ -162,6 +162,10 @@ test('planting a new bank goes to the worker, so the page never waits for it', (
   tune({ foliage: false })
   tune({ foliage: true })
   assert.deepEqual(sent, [['Indica', plantLayout, true], ['Indica', 'Cultivated', true], ['Indica', 'Cultivated', true]])
+  // These move the camera too. The new view must not open on the old place.
+  tune({ region: 'Pyramids' })
+  tune({ riverEnabled: true })
+  assert.equal(sent.length, 5)
 })
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
@@ -546,6 +550,86 @@ function slowTour(t, { scenes = 5, from = 0, loop = false, mode = 'Soft morph' }
     },
   }
 }
+
+test('a landscape slider builds in the worker, shows each landscape that arrives and ends on the last value', async (t) => {
+  const { build } = landscapes.worker
+  const { Worker } = globalThis
+  const empty = { byteLength: 0 }
+  t.after(() => {
+    landscapes.worker.build = build
+    landscapes.cache.clear()
+    landscapes.current = landscapes.next = undefined
+    if (Worker === undefined) delete globalThis.Worker
+    else globalThis.Worker = Worker
+  })
+  for (const [paused, works] of [[false, true], [true, true], [false, false]]) {
+    const { shell, lab } = controller()
+    lab.sim.paused = paused
+    landscapes.cache.clear()
+    const jobs = []
+    if (works) globalThis.Worker = class {}
+    else delete globalThis.Worker
+    landscapes.worker.build = (settings) => new Promise((resolve) => {
+      jobs.push([settings.basin, () => resolve({
+        vertices: { buffer: empty }, terrain: { heights: empty }, field: { values: empty }, architecture: { bounds: empty },
+      })])
+    })
+    let area = m.fieldKey(lab.settings)
+    let onPage = 0
+    const seen = []
+    Object.assign(lab.stage.renderer, {
+      matches: (s) => m.fieldKey(s) === area,
+      syncTerrain(s) {
+        if (m.fieldKey(s) === area) return
+        if (!landscapes.has(s)) onPage++
+        area = m.fieldKey(s)
+      },
+      render(_output, _camera, _sim, s) {
+        assert.equal(m.fieldKey(s), area, 'water and rock come from the same settings')
+        if (seen.at(-1) !== s.basin) seen.push(s.basin)
+      },
+    })
+    let now = 0
+    const frame = () => {
+      now += 16
+      lab.animate(now)
+    }
+    const finish = async () => {
+      jobs.at(-1)[1]()
+      await new Promise(setImmediate)
+      frame()
+    }
+    frame()
+    const { basin } = lab.settings
+    const drag = (n) => {
+      shell.change({ detail: { basin: basin + n } })
+      frame()
+    }
+    for (const n of [1, 2, 3]) drag(n)
+    if (!works) {
+      assert.deepEqual(seen, [0, 1, 2, 3].map((n) => basin + n))
+      assert.equal(onPage, 3)
+      continue
+    }
+    assert.deepEqual(seen, [basin])
+    await finish()
+    assert.deepEqual(seen, [basin, basin + 1])
+    for (const n of [4, 5]) drag(n)
+    await finish()
+    assert.deepEqual(seen, [basin, basin + 1, basin + 3])
+    await finish()
+    assert.deepEqual(seen, [basin, basin + 1, basin + 3, basin + 5])
+    assert.deepEqual(jobs.map(([value]) => value), [basin + 1, basin + 3, basin + 5])
+    assert.equal(onPage, 0)
+    // Another scene ends the drag at once.
+    drag(6)
+    assert.ok(lab.following)
+    lab.settings = { ...lab.settings, basin }
+    frame()
+    assert.equal(lab.following, undefined)
+    await finish()
+  }
+})
 
 test('Previous takes back a press of Next that has not begun', async (t) => {
   await t.test('while the first landscape loads', async (t) => {

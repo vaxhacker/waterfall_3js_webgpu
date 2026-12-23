@@ -1673,8 +1673,12 @@ export class CascadeLab extends LitElement {
     if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
       this.lab.camera.arrival = 0
     this.setEdited(retuneEdit(base, next, this.lab.sim.signalTime, this.lab.chain))
-    // The worker plants the new bank. The page stays awake and the picture holds until it is ready.
-    if (replants(patch) && !this.lab.crossfader) this.lab.prepareSwitch(this.editable)
+    // The worker builds the new landscape and the page stays awake. The picture
+    // holds for a new bank or place, and otherwise follows the hand.
+    if (!this.lab.crossfader) {
+      if (replants(patch) || patch.region || patch.riverEnabled !== undefined) this.lab.prepareSwitch(this.editable)
+      else this.lab.follow(base)
+    }
     if (patch.path) {
       this.lab.camera.auto = false
       this.lab.camera.clock = 0

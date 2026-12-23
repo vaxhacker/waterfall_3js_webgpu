@@ -802,6 +802,31 @@ export class Lab {
     // create each effect once, and still request the new material maps.
     renderer.prefetch(this.budget.render(settings), !!this.waitingForScene)
   }
+  /** After an edit, show each new landscape as soon as the worker has built
+   * it. Until then the frame keeps the last settings that have one, so the
+   * water always runs over its own rock. */
+  follow(before: Settings) {
+    if (!this.ready || !this.renderer || this.waitingForScene) return
+    if (this.following) this.following.edited = this.settings
+    else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
+  }
+  private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
+  /** The settings to draw now. The newest edit is built next, not every step. */
+  private settingsToDraw() {
+    const { settings, following } = this
+    if (following?.edited === settings) {
+      if (following.waiting?.()) return following.shown
+      const { asked } = following
+      this.dirty = true
+      if (asked && landscapes.has(asked)) following.shown = asked
+      following.asked = settings
+      following.waiting = asked === settings ? undefined : landscapes.request(settings)
+      if (following.waiting) return following.shown
+    }
+    // Its landscape is ready, or without a worker the page has to build it.
+    this.following = undefined
+    return settings
+  }
   clear(framing = this.settings) {
     this.pendingSteps = 0
     this.stage.cancel()
@@ -995,7 +1020,8 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        settings = renderSettings(this.settings, this.sim, this.chain)
+        scene = this.settingsToDraw(),
+        settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
@@ -1038,11 +1064,11 @@ export class Lab {
         // the same 24-step budget used by real-time playback at 2× speed.
         const steps = this.pendingSteps
           ? Math.min(24, this.pendingSteps)
-          : advanceLive(this.sim, dt, this.settings, settings, this.chain)
+          : advanceLive(this.sim, dt, scene, settings, this.chain)
         if (this.pendingSteps) {
           this.pendingSteps -= steps
           for (let i = 0; i < steps; i++) {
-            this.sim.tick(i === 0 ? settings : renderSettings(this.settings, this.sim, this.chain))
+            this.sim.tick(i === 0 ? settings : renderSettings(scene, this.sim, this.chain))
             this.sim.signalTime += STEP
           }
           this.onStats()
@@ -1052,7 +1078,7 @@ export class Lab {
         const refreshMonitors = resized || (this.sim.paused && (this.dirty || steps > 0 || !moving))
         this.dirty = false
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
-        const live = renderSettings(this.settings, this.sim, this.chain)
+        const live = renderSettings(scene, this.sim, this.chain)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
