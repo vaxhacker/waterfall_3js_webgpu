@@ -10,7 +10,7 @@ const frames: Record<ModelId, readonly [middle: number, wide: number, tall: numb
   temple: [1.9, 2.55, 3.55, .55], mill: [2.65, 3.1, 4.2, -.42], towers: [1.7, 1.25, 3, .6], ships: [.08, 1.08, .62, .6], study: [0, 1.85, 1.05, .6],
 }
 /** The settings that show in a picture this small. */
-const shown = ['vrMachHue', 'vrMachLamp', 'vrFloors', 'vrOrb', 'vrSailDye', 'vrSailCloth', 'vrSailStart', 'vrMillRoof', 'vrMillBrick'] as const
+const shown = ['vrMachHue', 'vrMachLamp', 'vrFloors', 'vrOrb', 'vrSailDye', 'vrSailCloth', 'vrSailBelly', 'vrSailStart', 'vrMillRoof', 'vrMillBrick', 'vrMillAge'] as const
 
 /** One model as a desktop icon: a hard shade per face, a dark outline and a
  * checked shadow. Drawn from the scene's own model and kept until its looks change. */

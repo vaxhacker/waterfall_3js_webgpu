@@ -57,12 +57,15 @@ export class WorldView extends LivePicture {
     this.size = '490 288'
     new VisibleMeter(this, 33, () => this.moving, () => this.repaint())
   }
+  private readonly settle = () => { this.requestUpdate() }
   override connectedCallback() {
     super.connectedCallback()
+    still.addEventListener('change', this.settle)
     this.fit.observe(this)
   }
   override disconnectedCallback() {
     this.fit.disconnect()
+    still.removeEventListener('change', this.settle)
     clearTimeout(this.late)
     super.disconnectedCallback()
   }

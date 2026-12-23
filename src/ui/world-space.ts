@@ -19,6 +19,10 @@ function place(p: Vector3, x: number, z: number, scale: number, yaw: number) {
 }
 const mill = (p: Vector3, s: Settings) => place(p, s.vrMillX, s.vrMillZ, shownAmount('mill', s), s.vrMachYaw * radians)
 
+function jettyTip(reach: number, past: number, s: Settings) {
+  const [x, z] = turned(0, 1.4 + (jettyEnd - 1.4) * reach / 100 + past, -PI / 4)
+  return mill(at(x, .62, z), s)
+}
 /** One point on the turning path of the sails. */
 function sailRim(degrees: number, s: Settings) {
   const a = (degrees + 135) * radians, [y, z] = turned(sin(a) * rim, .18, tilt)
@@ -56,10 +60,7 @@ export const handles: Record<ModelId, readonly [Handle, Handle]> = {
     guide: s => circle(a => sailRim(a / radians, s)),
   }, {
     key: 'vrMillReach', kind: 'arrow',
-    path: (v, s) => {
-      const [x, z] = turned(0, 1.4 + (jettyEnd - 1.4) * v / 100 + .42, -PI / 4)
-      return mill(at(x, .62, z), s)
-    },
+    path: (v, s) => jettyTip(v, .42, s),
   }],
   towers: [{
     key: 'vrRepeat', kind: 'ring',
@@ -80,14 +81,18 @@ export const handles: Record<ModelId, readonly [Handle, Handle]> = {
   }, { key: 'vrShapesY', kind: 'arrow', path: (v, s) => at(-.72, v + 1.3 * studySize(s), s.vrShapesZ) }],
 }
 
-/** The corners of the box around a model, with every copy of it. */
+/** The corners of the box around a model, with every copy of it, then
+ * anything that reaches out of the box. */
 export function boundsOf(id: ModelId, s: Settings) {
+  const jetty: Vector3[] = []
   let x = 0, z = 0, reach = 0, deep = 0, low = 0, high = 0
   if (id === 'temple' || id === 'mill') {
     const scale = shownAmount(id, s)
     ;[x, z] = id === 'mill' ? [s.vrMillX, s.vrMillZ] : [s.vrShrineX, s.vrShrineZ]
     reach = deep = (id === 'mill' ? 3.1 : 2.7) * scale
     high = (id === 'mill' ? 6.7 : 5.4) * scale
+    // The jetty can run well past the quay.
+    if (id === 'mill') jetty.push(jettyTip(s.vrMillReach, 0, s))
   } else if (id === 'towers') {
     const back = (max(1, round(shownAmount('towers', s))) - 1) * s.vrRepeat
     x = -.52
@@ -104,7 +109,7 @@ export function boundsOf(id: ModelId, s: Settings) {
     low = y - (ships ? 1 : size)
     high = y + (ships ? 1 : size)
   }
-  return [x - reach, x + reach].flatMap(px => [low, high].flatMap(py => [z - deep, z + deep].map(pz => at(px, py, pz))))
+  return [...[x - reach, x + reach].flatMap(px => [low, high].flatMap(py => [z - deep, z + deep].map(pz => at(px, py, pz)))), ...jetty]
 }
 
 export interface Pose { target: Vector3; from: Vector3; fov: number }

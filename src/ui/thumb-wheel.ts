@@ -32,6 +32,8 @@ export class ThumbWheel extends LitElement {
   declare toward?: boolean
   /** Where the rim is, in unrounded units, while it moves. */
   private rim = 0
+  /** The step the rim last came to. Any other value came from elsewhere. */
+  private own: number | undefined
   private speed = 0
   private frame = 0
   private grab?: { id: number; last: number; time: number } | undefined
@@ -48,7 +50,12 @@ export class ThumbWheel extends LitElement {
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: Map<PropertyKey, unknown>) {
+    if (changed.has('value') && this.value !== this.own) {
+      this.own = undefined
+      this.halt()
+    }
     if (changed.has('param')) {
+      this.own = undefined
       this.halt()
       this.grab = undefined
     }
@@ -69,6 +76,7 @@ export class ThumbWheel extends LitElement {
     const [, low, high, step] = controls[this.param], places = String(step).split('.')[1]?.length ?? 0
     this.rim = min(high, max(low, this.rim + units))
     const next = Number((low + round((this.rim - low) / step) * step).toFixed(places))
+    this.own = next
     if (next !== this.value) {
       this.value = next
       emit(this, 'tune', { [this.param]: next })
@@ -77,6 +85,8 @@ export class ThumbWheel extends LitElement {
   }
   private coast = (before: number) => {
     this.frame = requestAnimationFrame(now => {
+      // Folded, covered up or left in the background: stay where it is.
+      if (now - before > 250 || !this.checkVisibility()) return this.halt()
       const dt = min(50, now - before)
       this.turn(this.speed * dt)
       this.speed *= .994 ** dt
@@ -117,11 +127,10 @@ export class ThumbWheel extends LitElement {
     const [, , , step] = controls[this.param], delta = event.deltaY || event.deltaX
     if (!delta) return
     event.preventDefault()
-    if (!this.frame) this.rim = this.value
     this.halt()
-    // One notch moves at least one step.
+    // One notch moves at least one step. The small steps of a trackpad add up.
     const units = -delta * abs(this.perPixel) * .25
-    if (abs(delta) >= 40) this.rim = this.value
+    if (abs(delta) >= 40 || this.own !== this.value) this.rim = this.value
     this.turn(abs(delta) >= 40 ? sign(units) * max(step, abs(units)) : units)
   }
   /** The ridges crowd together where the drum turns away. */

@@ -62,6 +62,19 @@ export async function checkWrlds(page) {
     await page.mouse.wheel(0, -100)
     await page.waitForFunction(v => document.querySelector('#wrlds-test').base.vrMillX > v, before)
     assert.deepEqual(await changed(), ['vrMillX'])
+    // The small deltas of a trackpad add up.
+    const fine = await base('vrMillX')
+    for (let i = 0; i < 24; i++) await page.mouse.wheel(0, 2)
+    await page.waitForFunction(v => document.querySelector('#wrlds-test').base.vrMillX < v, fine)
+    // A value from elsewhere stops a wheel that is still coasting.
+    const at = await wheel.boundingBox()
+    await page.mouse.move(at.x + 40, at.y + 12)
+    await page.mouse.down()
+    for (let i = 1; i < 6; i++) await page.mouse.move(at.x + 40 + i * 14, at.y + 12)
+    await page.mouse.up()
+    await view.evaluate(el => el.set({ vrMillX: -5 }))
+    await page.waitForTimeout(200)
+    assert.equal(await base('vrMillX'), -5)
 
     // A model without a heading leaves that wheel blank.
     await role('button', 'Saucer formation').click()

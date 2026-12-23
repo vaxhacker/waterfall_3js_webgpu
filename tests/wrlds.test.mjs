@@ -49,6 +49,14 @@ test('adding a model gives it the size of its outline', () => {
   }
 })
 
+test('the longest jetty of the largest mill stays in the picture', () => {
+  for (const heading of [-180, -90, 0, 90, 180]) for (const [width, height] of [[490, 288], [250, 178]]) {
+    const s = { ...m.defaults, vrMill: 3, vrMillReach: 180, vrMachYaw: heading }, camera = m.cameraAt(m.poseFor('mill', s, width / height), width / height)
+    const { x, y } = m.onPicture(m.boundsOf('mill', s).at(-1), camera, width, height)
+    assert.ok(x > -8 && x < width + 8 && y > 0 && y < height * 1.1, `${heading}: ${x} ${y}`)
+  }
+})
+
 test('a handle stays under the pointer over its whole range', () => {
   const settings = { ...m.defaults, vrTemple: .8, vrMill: 1.1, vrTowers: 2, vrShips: 4, vrShapes: .7 }
   for (const aspect of [1.7, 1.45]) for (const id of m.modelIds) {
