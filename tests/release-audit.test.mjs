@@ -303,7 +303,7 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   const eye = lab.camera.camera.position
   lab.sim.skip(eye, eye.clone().set(0, 0, -1), lab.live)
   const played = []
-  lab.onPlay = (action, live, stone) => played.push({ action, stone })
+  lab.onPlay = (action, live, body) => played.push({ action, shape: live.skipShape, body })
   const tap = point => {
     lab.position = () => ({ point })
     lab.drag = { x: 0, y: 0, action: 'Skip', point, lens: true }
@@ -312,9 +312,11 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   tap(eye.clone())
   assert.equal(lab.sim.bodies.length, 1)
   assert.deepEqual(played, [])
+  lab.settings = { ...lab.settings, skipShape: 'Tile' }
   tap(eye.clone().addScalar(1))
   assert.equal(lab.sim.bodies.length, 2)
-  assert.deepEqual(played, [{ action: 'skip', stone: lab.sim.bodies[1] }])
+  assert.deepEqual(played, [{ action: 'skip', shape: 'Tile', body: lab.sim.bodies[1] }])
+  assert.equal(played[0].body.stone.skipShape, 'Tile')
 })
 
 test('Confluence requires a blend when keeping a mix', () => {
