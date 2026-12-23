@@ -481,7 +481,7 @@ Click to pin the sample and open its color editor. GPU tags identify plants, mac
 
 ## Light and shape the scene
 
-For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and drag over the curtain diagram to aim the light. The **Air & water** page changes the way spray and water catch it. **Orrery** still moves the actual Sun and Moon.
+For a ribbon of bright water, open **Apps → Beamz**, select **Glacier** and drag over the curtain diagram to aim the light. The **Air & water** page changes the way spray and water catch it. **Orrery** still moves the actual Sun and Moon: drag them from above in **Orbit** or, on **Manual**, across the sky in **Observatory**.
 
 Use **ALT4R** to place the stone tablet, change its form and vary the engraving. For mirrored repeats or a fractal overlay, open **SCENE.EXE** or **JUL1A FRACTER**. Each can be bypassed independently. [Compare the four windows and matching renders](reviews/LIGHT-21.md).
 

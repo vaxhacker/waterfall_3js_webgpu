@@ -254,6 +254,13 @@ small {
 ::slotted(instrument-view) {
   display: block;
 }
+/* The Orrery's face keeps its shape and fits the screen as one picture. */
+:host(#orrery) {
+  --window-width: min(1100px, 100vw - 16px, max(880px, (100dvh - 64px) * 1100 / 720));
+  top: clamp(8px, (100dvh - 764px) / 2, 72px);
+  left: max(8px, (100vw - var(--window-width)) / 2);
+}
+:host(#orrery) #content { padding: 0; }
 
 :host(#input) {
   --window-width: 694px;

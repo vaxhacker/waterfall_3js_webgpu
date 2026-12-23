@@ -233,7 +233,7 @@ export abstract class SettingsPanel extends LitElement {
     return true
   }
   private wake: MutationObserver | undefined
-  private marks: ControlMarks | undefined
+  protected marks: ControlMarks | undefined
   override connectedCallback() {
     super.connectedCallback()
     this.marks = this.findMarks()
