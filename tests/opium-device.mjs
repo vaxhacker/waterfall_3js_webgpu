@@ -51,20 +51,23 @@ export async function checkOpium(page) {
     await stage.focus()
     await stage.press('ArrowRight')
     assert.deepEqual(await asked(), [{ poppyStage: 51 }])
+    // A bolder line shows the keyboard focus. The strip gets no outline.
+    const line = () => strip.evaluate(el => [getComputedStyle(el).outlineStyle, getComputedStyle(el.shadowRoot.querySelector('i')).width])
     await stage.press('Shift+Tab')
+    assert.deepEqual(await line(), ['none', '2px'])
     await page.keyboard.press('Tab')
-    assert.equal(await strip.evaluate(el => getComputedStyle(el).outlineStyle), 'solid', 'the strip shows the keyboard focus')
+    assert.deepEqual(await line(), ['none', '4px'])
     await stage.press('End')
     assert.equal((await asked()).at(-1).poppyStage, 100)
     const box = await strip.boundingBox()
     await page.mouse.click(box.x + box.width / 4, box.y + 20)
     const { poppyStage } = (await asked()).at(-1)
     assert.ok(Math.abs(poppyStage - 25) <= 2, `a press a quarter of the way along asks for ${poppyStage}`)
-    const line = await strip.evaluate(el => {
+    const stands = await strip.evaluate(el => {
       const root = el.shadowRoot, mark = root.querySelector('i').getBoundingClientRect(), all = root.querySelector('.strip').getBoundingClientRect()
       return (mark.x + mark.width / 2 - all.x) / all.width
     })
-    assert.ok(Math.abs(line - .25) < .02, `the line stands at ${line}`)
+    assert.ok(Math.abs(stands - .25) < .02, `the line stands at ${stands}`)
 
     // Either end of the band mixes the ages.
     await stage.fill('50')

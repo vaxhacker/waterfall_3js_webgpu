@@ -44,6 +44,9 @@ i::before {
   border-radius: 8px 8px 0 0;
   background: inherit;
 }
+/* The keyboard is on the slider: a bolder line and a larger knob. */
+:host([data-focus]) i { width: 4px; margin-left: -2px; }
+:host([data-focus]) i::before { left: -10px; width: 24px; height: 15px; border-radius: 12px 12px 0 0; }
 /* Above the slider, which takes every other press on the strip. */
 .end {
   position: absolute;

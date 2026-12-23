@@ -61,7 +61,6 @@ opium-picture { height: clamp(150px, 31cqi, 300px); }
   cursor: ew-resize;
   --desk-thumb: calc(2 * var(--life-inset));
 }
-poppy-life[data-focus] { outline: 2px solid var(--aqua); outline-offset: 2px; }
 
 .groups {
   display: grid;
@@ -111,4 +110,5 @@ output {
 }
 @media (forced-colors: active) {
   article, .life { border: 1px solid CanvasText; }
+  poppy-life[data-focus] { outline: 2px solid Highlight; outline-offset: 2px; }
 }
