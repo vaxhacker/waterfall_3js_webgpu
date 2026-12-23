@@ -1326,6 +1326,11 @@ export class CascadeLab extends LitElement {
     this.guidance = ''
     return this.jumps.run(place, go)
   }
+  /** A jump from Explorer keeps Explorer in view. */
+  private clearExplorer(panel: StudioWindow | null | undefined) {
+    const explorer = this.explorerOpen && !small() ? this.renderRoot.querySelector('#explorer') : undefined
+    if (explorer && panel !== explorer) panel?.beside(explorer)
+  }
   private openInstrument(id: InstrumentId, field?: Field) {
     return this.runJump(id, (current) => this.showInstrumentAt(id, field, current))
   }
@@ -1340,6 +1345,7 @@ export class CascadeLab extends LitElement {
     await this.updateComplete
     const panel = this.renderRoot.querySelector<StudioWindow>('#' + id)
     await panel?.expand()
+    if (field) this.clearExplorer(panel)
     const view = panel?.querySelector<LitElement>('instrument-view')
     if (view && field) {
       await view.updateComplete
@@ -1486,6 +1492,7 @@ export class CascadeLab extends LitElement {
     return this.runJump('input', async (current) => {
       const panel = await this.showStudio('input')
       if (!current()) return
+      this.clearExplorer(panel)
       const found = await panel?.querySelector<SideChain>('side-chain')?.reveal(destination)
       if (typeof destination === 'string' && current()) this.landed(destination, found)
     })
@@ -1547,6 +1554,7 @@ export class CascadeLab extends LitElement {
     return this.runJump(id, async (current) => {
       const panel = await this.showStudio(id)
       if (!field || !current()) return
+      this.clearExplorer(panel)
       const found = await reveal(panel, field)
       if (current()) this.landed(field, found)
     })
