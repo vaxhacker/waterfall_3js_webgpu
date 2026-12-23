@@ -203,7 +203,8 @@ export async function transferTest(root = 'dist', mbps = 24) {
       assert.ok(data.active && !data.tour)
       assert.ok(data.frames.at(-1).clock > data.frames[0].clock)
       assert.ok(data.terrain && data.reveal)
-      assert.equal(data.workers.length, 1)
+      // The one that asks for fonts starts later, two seconds after the reveal.
+      assert.equal(data.workers.filter((w) => w.opened < data.reveal).length, 1)
       assert.ok(data.workers[0].opened < data.app)
       assert.ok(data.gpu.requestAdapter < data.app)
       assert.equal(terrainRequests.length, visit === 'cold' ? 1 : 0)
