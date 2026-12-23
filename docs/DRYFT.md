@@ -42,7 +42,7 @@ Press a tube, a name or a handle to open that layer beside the tubes. The pictur
 - The row at the bottom is for the setting in your hand: a step down or up, LFOs **A** to **D**, the sidechain **SC** and the pin. The wave button opens the amount and the range of a source.
 - Ground fog has a plan view. Campfire ash and embers fly on the same settings. Both kinds of ash share their flakes. The console names the layer that moves along.
 - **Presets** shows what each one leaves in the tubes and applies it at once. **Reset** restores the original particles and leaves the fire and the wind of the scene alone.
-- **Engine** holds wind, eddies and seed. **Sources** freezes or frees the falls and puts out or lights the campfire. These are settings of the scene. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
+- **Engine** holds wind, eddies and seed. **Sources** says whether the falls and the campfire are running, counts what they feed and names the place of the setting when one is off. **Explorer** lists all eight layers and opens rain, liquid spray, city exhaust and the fog machine where they live.
 
 On a phone the console stands under the picture and everything else is the same.
 
@@ -50,7 +50,7 @@ On a phone the console stands under the picture and everything else is the same.
 
 ## Try it
 
-1. Set **Impact mist** to 120 and **Ground fog** to 80. Open **Engine → Sources** and freeze the waterfall. The mist clears and the fog stays.
+1. Set **Impact mist** to 120 and **Ground fog** to 80. Open **World → Ice waterfall** and set **Frozen fraction** to 100%. The mist clears and the fog stays.
 2. Light the fire and raise both **Falling ash** and **Campfire ash**. Open **Campfire** and douse it. Campfire ash fades over a few seconds. Falling ash carries on.
 3. Open **Ground fog**, press the value of **X** and connect LFO **A**. The bank and its handle move together. The value stays where you set it.
 

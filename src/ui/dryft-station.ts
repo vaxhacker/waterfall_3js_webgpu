@@ -1,10 +1,10 @@
 import { html, nothing } from 'lit'
 import { moteDefaults, moteRecipes } from '../sim/motes'
+import { worksRunning } from '../sim/headworks-design'
 import type { Family } from '../sim/mote-air'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import './bank-plan'
 import './brass-regulator'
-import './brass-switch'
 import type { ChamberAir, Readings } from './dryft-air'
 import { desk, deskLayer, type DeskPage, type DeskView, parts } from './dryft-desk'
 import { emit, type Field, SettingsPanel } from './fields'
@@ -67,8 +67,6 @@ export class DryftStation extends SettingsPanel {
   /** The amount of a modulation source is open over the tray. */
   declare private amount: boolean
   declare private chosen: string
-  /** How frozen the falls were before the switch stopped them. */
-  private thaw = 0
 
   constructor() {
     super()
@@ -131,30 +129,17 @@ export class DryftStation extends SettingsPanel {
   }
 
   private sources() {
-    const { falls, fire } = this.air.sources, { settings: s } = this, mist = this.readings.find(({ id }) => id === 'mist')
-    const frozen = s.freeze >= 100
-    const pressFalls = () => {
-      if (frozen) this.tune({ freeze: this.thaw })
-      else if (!falls && mist?.field) emit(this, 'open-cause', mist.field)
-      else {
-        this.thaw = s.freeze
-        this.tune({ freeze: 100 })
-      }
-    }
-    const pressFire = () => {
-      // Doused logs stay switched on. They need lighting, as in Campfire.
-      if (s.fire && !fire) emit(this, 'hearth-action', 'relight')
-      else this.tune({ fire: !s.fire })
-    }
-    const stopped = mist?.cause === 'gate shut' ? 'Gate shut' : 'Stopped'
-    return html`<div class="switches">
-        <brass-switch label="Waterfall" .state=${frozen ? 'Frozen' : falls ? 'Flowing' : stopped} .on=${falls} hue="#9cdaff" @switch-press=${pressFalls}></brass-switch>
-        <brass-switch label="Campfire" .state=${fire ? 'Burning' : s.fire ? 'Doused' : 'Fire out'} .on=${fire} @switch-press=${pressFire}></brass-switch></div>
+    const { live, sources: { falls, fire } } = this.air
+    const water = falls ? ['Flowing'] : live.freeze >= 100 ? ['Frozen', 'Frozen fraction is in World → Ice waterfall']
+      : worksRunning(live) ? ['Gate shut', 'The gate is in Apps → HEADWORKS'] : ['Stopped', 'Flow rate is in Apps → Waterfall Designer']
+    const hearth = fire ? ['Burning'] : live.fire ? ['Doused', 'Relight is in Apps → Campfire'] : ['Fire out', 'Its switch is in Apps → Campfire']
+    return html`<div class="states">${[['Waterfall', '#9cdaff', ...water], ['Campfire', '#ffac71', ...hearth]].map(([name, hue, state, where]) =>
+        html`<p style=${`--ink:${where ? '#d1c8c4' : hue}`}>${name}<span>${state}</span>${where ? html`<small>${where}</small>` : nothing}</p>`)}</div>
       <dl>${(['mist', 'fireAsh', 'embers'] as const).map(id => {
         const { name, hue } = deskLayer(id)
         return html`<div style=${`--ink:${hue}`}><dt>${name}</dt><dd>${this.live(id)} live</dd></div>`
       })}</dl>
-      <p class="status">These change the scene · Ground fog and falling ash need no source</p>`
+      <p class="status">Ground fog and falling ash need no source</p>`
   }
   private live(id: Family) { return this.readings.find(item => item.id === id)?.live ?? 0 }
 
