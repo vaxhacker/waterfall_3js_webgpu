@@ -1,9 +1,8 @@
 // CASCADE_DAWN=/path/to/dawn.node node tests/loupe-gpu.mjs
 // Use the production loupe shader with a readable stand-in for the swapchain.
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   entryPoints: ['src/gpu/loupe.ts'], bundle:true, write:false, format:'esm', target:'es2022',
@@ -11,9 +10,8 @@ const { outputFiles } = await build({
 const { LoupeMonitor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
-const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+const { gpu, globals } = nativeGpu(process.platform === 'linux' ? ['backend=vulkan'] : [])
 Object.assign(globalThis,globals)
-const gpu = create(process.platform === 'linux' ? ['backend=vulkan'] : [])
 if (!globalThis.navigator) globalThis.navigator = {}
 Object.defineProperty(navigator,'gpu',{value:{getPreferredCanvasFormat:()=> 'rgba8unorm'}})
 const device = await (await gpu.requestAdapter()).requestDevice()

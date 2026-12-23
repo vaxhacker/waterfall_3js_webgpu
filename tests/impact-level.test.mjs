@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { Vector3 } from 'three'
 import { deviceForAudit, m } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const pulse = {
   ...m.defaults, basin: 24, liquid: 'Water', liquidMix: 0, flow: 20, riverEnabled: false,
@@ -62,8 +61,7 @@ test('every wave substep uses the discharge arriving on its physics tick', () =>
 
 if (process.env.CASCADE_DAWN)
   test('GPU impacts displace water without draining the pool', async (t) => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create([])
+    const { gpu, globals } = nativeGpu()
     const device = await (await gpu.requestAdapter()).requestDevice()
     const saved = { GPUBufferUsage: globalThis.GPUBufferUsage, GPUShaderStage: globalThis.GPUShaderStage }
     const B = globals.GPUBufferUsage

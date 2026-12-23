@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const palms = m.sceneProps.find((p) => p.id === 'palms')
 const scene = m.preset(m.presets.findIndex((p) => p.name === 'Palm Spring'))
@@ -11,10 +10,8 @@ const keys = Object.keys(m.defaults).filter((k) => /^palm[A-Z]/.test(k) && typeo
 test('a palm keeps its shape over the whole range of its settings', {
   skip: !process.env.CASCADE_DAWN, timeout: 120000,
 }, async () => {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+  const { gpu, globals } = nativeGpu()
   const { GPUBufferUsage: B, GPUMapMode } = globals
-  const gpu = create([])
-  globalThis.keptGpu = gpu // Dawn ends the process when this object is collected.
   const adapter = await gpu.requestAdapter()
   const device = await adapter.requestDevice()
   const { renderer, device: audit, rig, sim, output, maps } = setup(scene)

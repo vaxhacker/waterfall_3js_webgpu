@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { m, setup, readGlobal, globalsLength } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const waterline = {
   quality: 'High', diveEnabled: true, diveEase: 0, diveHeight: -.88, diveBubbles: 80,
@@ -86,8 +85,7 @@ async function pureShader(file, name) {
 }
 
 if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the critical cone and bounds the submerged distance', async () => {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-  const gpu = create([])
+  const { gpu, globals } = nativeGpu()
   const adapter = await gpu.requestAdapter()
   const device = await adapter.requestDevice()
   const B = globals.GPUBufferUsage
@@ -148,9 +146,7 @@ if (process.env.CASCADE_DAWN) test('WGSL interface matches Fresnel including the
 })
 
 if (process.env.CASCADE_DAWN) test('Leaf edges count as in front of the pool only on the side of the eye', async () => {
-  const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-  const gpu = create([])
-  globalThis.keptGpu = gpu // Dawn ends the process when this object is collected.
+  const { gpu, globals } = nativeGpu()
   const device = await (await gpu.requestAdapter()).requestDevice()
   const B = globals.GPUBufferUsage
   // Eye height, then the leaf, then whether the water lies beyond it. The

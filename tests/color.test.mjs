@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, setup, readGlobal, globalSpan } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const base = m.preset(0)
 const close = (a, b, eps = 0.0001) => assert.ok(Math.abs(a - b) < eps, `${a} ≠ ${b}`)
@@ -307,9 +306,8 @@ test('A/B shares fractional Color dials, preserves each source choice and keeps 
 // actual Globals upload. No extra package is needed for ordinary tests.
 if (process.env.CASCADE_DAWN) {
   test('WebGPU preserves HDR and tags at bypass and grades angular, zone and material ranges at the source', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: MapMode } = globals
-    const gpu = create([])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const { renderer, output, rig, sim, s, device: audit, maps } = setup({ shadows: false, reflection: 0 })

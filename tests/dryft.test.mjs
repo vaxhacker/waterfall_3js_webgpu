@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -311,12 +312,9 @@ test('a new scene is unchanged by the instrument', () => {
 // CASCADE_DAWN=.cache/dawn.node node --test tests/dryft.test.mjs
 if (process.env.CASCADE_DAWN) {
   test('the chamber places and counts particles as the shader does', async () => {
-    const { createRequire } = await import('node:module')
-    const { resolve } = await import('node:path')
     const { globalsLength, setup } = await import('./gpu-commands.mjs')
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: MapMode } = globals
-    const gpu = create([])
     const device = await (await gpu.requestAdapter()).requestDevice()
     const amounts = Object.fromEntries(moteLayers.map(({ amount }) => [amount, Math.min(200, m.controls[amount][2])]))
     const { renderer, output, rig, device: audit, s: base } = setup({ ...amounts, foliage: false, fire: true })

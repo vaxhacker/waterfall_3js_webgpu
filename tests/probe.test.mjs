@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { DataUtils, Vector3 } from 'three'
 import { build } from 'esbuild'
 import { deviceForAudit, m } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -274,8 +273,7 @@ test('Foliage, wildlife, sculptures, fire and structures select their own grade 
 // authored textures. The Chrome test checks the final live rendering.
 if (process.env.CASCADE_DAWN) {
   test('WebGPU reads both grids, aperture edges, HDR, object IDs and coverage in one submission', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
-    const gpu = create(['backend=vulkan'])
+    const { gpu, globals } = nativeGpu(['backend=vulkan'])
     const device = await (await gpu.requestAdapter()).requestDevice()
     const { GPUTextureUsage: T, GPUBufferUsage: B, GPUMapMode } = globals
     const saved = Object.fromEntries(['GPUTextureUsage', 'GPUBufferUsage', 'GPUMapMode'].map((k) => [k, globalThis[k]]))

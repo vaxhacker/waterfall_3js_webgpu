@@ -1,8 +1,7 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { globalsLength, m, readGlobal, setup } from './gpu-commands.mjs'
+import { nativeGpu } from './native-gpu.mjs'
 
 test('both projecting cap stones are rooted in the moving sill at preview and full resolution', () => {
   const settings = { ...m.preset(0), foliage: false, riverEnabled: false }
@@ -34,9 +33,8 @@ test('both projecting cap stones are rooted in the moving sill at preview and fu
 // dependency. CASCADE_DAWN=.cache/dawn.node node tests/crest.test.mjs
 if (process.env.CASCADE_DAWN) {
   test('the rendered crest joins the bank and the inner skin without a dropped first row', async () => {
-    const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+    const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUTextureUsage: T, GPUMapMode: MapMode } = globals
-    const gpu = create([])
     const adapter = await gpu.requestAdapter()
     const device = await adapter.requestDevice()
     const { renderer, output, rig, device: audit, maps, s, sim } = setup({ foliage: false })
@@ -213,9 +211,8 @@ if (process.env.CASCADE_DAWN) {
 
   for (const [name, ledge] of [['The Big Drip', 0], ['Water for Bones', 0.71]]) {
     test(`${name} beads fall to the bed, pause and retrace the same arc on reversal`, async () => {
-      const { create, globals } = createRequire(import.meta.url)(resolve(process.env.CASCADE_DAWN))
+      const { gpu, globals } = nativeGpu()
       const { GPUBufferUsage: B, GPUMapMode: Mode } = globals
-      const gpu = create([])
       const adapter = await gpu.requestAdapter()
       const device = await adapter.requestDevice()
       const scene = m.preset(m.presets.findIndex((p) => p.name === name))
