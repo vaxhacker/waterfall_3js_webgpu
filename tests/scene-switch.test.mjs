@@ -183,3 +183,97 @@ test('cutting to a smaller landscape reuses storage and switching foliage preser
   }
   assert.equal(device.log.live, 0)
 })
+
+// Hold every background compile until the test lets it finish or fail.
+function gated(device) {
+  const compile = device.createRenderPipeline
+  const drawn = [], jobs = []
+  const name = (d) => `${d.fragment?.entryPoint ?? d.vertex.entryPoint} ${d.label ?? ''}`.trim()
+  device.createRenderPipeline = (d) => {
+    drawn.push(name(d))
+    return compile(d)
+  }
+  device.createRenderPipelineAsync = (d) => new Promise((resolve, reject) => {
+    jobs.push({ name: name(d), finish: () => resolve(compile(d)), fail: () => reject(Error('Lost')) })
+  })
+  return { drawn, jobs }
+}
+const settled = async (promise) => {
+  await new Promise(setImmediate)
+  return await Promise.race([promise.then(() => true), new Promise(setImmediate).then(() => false)])
+}
+
+test('a cut waits for its own new effects and then draws without building one', async () => {
+  // Two rock falls, their spray and lightning, then a campfire.
+  const rock = m.preset(4), fire = m.preset(2)
+  const alone = setup(m.preset(0))
+  const needed = gated(alone.device).jobs
+  alone.renderer.prefetch(fire)
+  alone.renderer.destroy()
+  const shared = needed.map((job) => job.name)
+  const { rig, sim, renderer, device, maps, output } = setup(m.preset(0))
+  const { drawn, jobs } = gated(device)
+  try {
+    const first = renderer.prefetch(rock)
+    assert.ok(first && jobs.length >= 4)
+    const own = jobs.filter((job) => !shared.includes(job.name))
+    assert.ok(own.length >= 4)
+    // A second scene does not wait for the one passed by.
+    const second = renderer.prefetch(fire)
+    assert.equal(await settled(second), false)
+    for (const job of jobs) if (shared.includes(job.name)) job.finish()
+    assert.equal(await settled(second), true)
+    assert.equal(await settled(first), false)
+    // Going back joins the work already begun.
+    const total = jobs.length
+    const back = renderer.prefetch(rock)
+    assert.equal(jobs.length, total)
+    for (const job of own.slice(1)) job.finish()
+    assert.equal(await settled(back), false)
+    own[0].finish()
+    assert.equal(await settled(back), true)
+    assert.equal(renderer.prefetch(rock), undefined)
+    rig.frame(rock)
+    renderer.render(output, rig, sim, rock, 0)
+    assert.deepEqual(drawn, [])
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('an effect that fails to compile ends the wait and is built as it is drawn', async () => {
+  const { rig, sim, renderer, device, maps, output } = setup(m.preset(0))
+  const { drawn, jobs } = gated(device)
+  const rock = m.preset(4)
+  try {
+    const effects = renderer.prefetch(rock)
+    jobs[0].fail()
+    for (const job of jobs.slice(1)) job.finish()
+    assert.equal(await settled(effects), true)
+    rig.frame(rock)
+    renderer.render(output, rig, sim, rock, 0)
+    assert.deepEqual(drawn, [jobs[0].name])
+    // After a device loss every compile fails.
+    const lost = renderer.prefetch(m.preset(2))
+    for (const job of jobs) job.fail()
+    assert.equal(await settled(lost), true)
+  } finally {
+    renderer.destroy()
+    output.destroy()
+    maps.destroy()
+  }
+})
+
+test('phones take turns, so a cut there waits for no effect', async () => {
+  const { device } = setup()
+  const maps = device.createTexture({ size: [1024, 1024], format: 'rgba8unorm' })
+  const renderer = (await m.Renderer.prepare(device, 'bgra8unorm', true))(maps, m.preset(0))
+  try {
+    assert.equal(renderer.prefetch(m.preset(4)), undefined)
+  } finally {
+    renderer.destroy()
+    maps.destroy()
+  }
+})

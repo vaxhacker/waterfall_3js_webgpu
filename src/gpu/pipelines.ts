@@ -324,7 +324,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       )
       compiling.set(key, pending)
     }
-    if (shaped !== undefined) variants.queue(pending.then((p) => { if (p) variants.warm(p, shaped) }))
+    variants.queue(shaped === undefined ? pending : pending.then((p) => p && variants.warm(p, shaped)))
   }
   let globeModule: ShaderSource | undefined
   function sphereDescriptor() {
@@ -355,7 +355,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     compute: { module: surface.module('prepareRays'), entryPoint: 'prepareRays' },
   }
   let rayGrid: GPUComputePipeline | undefined
-  let preparingRays = false
+  let preparingRays: Promise<void> | undefined
   const effects = {
     shadow: () => shadowDescriptor(false),
     scanShadow: () => shadowDescriptor(true),
@@ -432,6 +432,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
     warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
     settled: () => variants.settled(),
+    gather: (hints: () => void) => variants.gather(hints),
     inTurn: <T>(start: () => Promise<T>) => variants.inTurn(start),
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
@@ -446,12 +447,12 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return rayGrid
     },
     warmRayGrid() {
-      if (rayGrid || preparingRays || !device.createComputePipelineAsync) return
-      preparingRays = true
-      variants.queue(variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
+      if (rayGrid || !device.createComputePipelineAsync) return
+      preparingRays ??= variants.inTurn(() => device.createComputePipelineAsync(rayGridSpec)).then(
         (pipeline) => { rayGrid ??= pipeline },
-        () => { preparingRays = false },
-      ))
+        () => { preparingRays = undefined },
+      )
+      variants.queue(preparingRays)
     },
     get rayLight() {
       return effect('rayLight')
