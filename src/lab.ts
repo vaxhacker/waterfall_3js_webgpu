@@ -393,6 +393,10 @@ export class Lab {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareZones(this.budget.render(this.live), key)
   }
+  prepareRocks() {
+    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    this.renderer?.prepareRocks(this.budget.render(this.live))
+  }
   readonly readColorScope: ScopeReader = async (picture = false) => {
     if (this.disposed || this.photoOpen || this.capture || this.gradePreview || this.obscured()) return
     const renderer = this.renderer

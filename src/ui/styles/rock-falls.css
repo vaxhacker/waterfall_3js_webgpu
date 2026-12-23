@@ -1,0 +1,26 @@
+:host { display: block; position: relative; min-width: 0; overflow: hidden; background: #0a0d0e; }
+.view, canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+svg { touch-action: none; user-select: none; -webkit-user-select: none; }
+:host([still]) svg { pointer-events: none; }
+text { font: 700 var(--rock-tag, 15px)/1 var(--rock-font, system-ui, sans-serif); fill: #f4f3ea; dominant-baseline: central; }
+.rock { outline: none; cursor: grab; }
+/* The painted stones show through. The wide edge makes thin ones easy to hold. */
+.body { fill: #0000; stroke: #0000; stroke-width: 14; stroke-linejoin: round; pointer-events: all; }
+.rock[data-on] .body { stroke: #ffcc18; stroke-width: 3.5; filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 2px #000); }
+.rock:focus-visible .body { stroke: #fff; stroke-width: 5; }
+.rock:active { cursor: grabbing; }
+:host([plain]) .body { fill: var(--stone); }
+:host([plain]) { background: linear-gradient(90deg, #14181a 14%, #8fb6c2 20% 80%, #14181a 86%); }
+.badge { pointer-events: none; filter: drop-shadow(0 2px 3px #000c); }
+.badge circle { fill: #0b0d0eee; stroke: #e8eef0; stroke-width: 1.4; }
+.badge text { font-size: 13px; }
+[data-grip] { cursor: grab; filter: drop-shadow(0 3px 4px #000b); }
+[data-grip]:active { cursor: grabbing; }
+[data-grip="size"] { cursor: nwse-resize; }
+[data-grip="tilt"] { cursor: ew-resize; }
+.reach { fill: #0000; pointer-events: all; }
+.tag { fill: #0b0d0ee8; stroke: #ffd21c; stroke-width: 1.25; }
+.knob { fill: #ffd21c; stroke: #0c0c08; stroke-width: 2.5; }
+[data-grip] path { fill: none; stroke: #141308; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.turn { fill: none; stroke: #ffd21c; stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 0 1.5px #000); }
+.ghost { fill: #ffd21c59; stroke: #ffd21c; stroke-width: 3; stroke-dasharray: 8 6; pointer-events: none; }

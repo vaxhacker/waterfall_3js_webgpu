@@ -5,7 +5,7 @@ export { emit } from './events'
 import { isMacro, macroKeys } from '../sim/macro-dials'
 import { macroLabel, macros } from '../sim/macros'
 import { desktopFor } from '../sim/desktops'
-import { choices, isChoice, isSwitch, switches, sliderLabel } from './catalog'
+import { choices, isChoice, isSwitch, settingLabel, switches, sliderLabel } from './catalog'
 import './precise-value'
 import { ParameterRoutes } from './parameter-routes'
 export { lfoColors } from './parameter-routes'
@@ -19,12 +19,14 @@ import settingsStyles from './styles/settings.css'
 import { foundation } from './foundation'
 import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { advice } from './advice'
+import { displayValue } from './parameter-help'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
 
-export type SettingKey<T> = { [K in keyof Settings]: Settings[K] extends T ? K : never }[keyof Settings]
-export type Field = SettingKey<number | string | boolean>
+/** Settings a common control can edit. Placed rocks are one text that only Bouncer writes. */
+export type SettingKey<T> = { [K in Exclude<keyof Settings, 'rocks'>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, 'rocks'>]
+export type Field = SettingKey<number | string | boolean> | 'rocks'
 
 export class FlowSlider extends ParameterRoutes {
   static override properties = { rotary: {type:Boolean, reflect:true}, direct: {type:Boolean}, idleHint: {} }
@@ -249,6 +251,8 @@ export abstract class SettingsPanel extends LitElement {
   }
 
   protected control(key: Field) {
+    if (key === 'rocks') return html`<div class="line" data-setting="rocks"><span>${settingLabel(key)}</span>
+      <button class="link" @click=${() => emit(this, 'open-apps', 'bouncer')}>${displayValue(key, this.settings.rocks)} · Bouncer ↗</button></div>`
     if (isChoice(key)) return this.select(choices[key][0], key, choices[key][1])
     if (isSwitch(key)) return this.toggle(switches[key], key)
     return this.slider(key, isMacro(key) ? macroLabel(this.settings, key) : sliderLabel(key))

@@ -981,6 +981,7 @@ export class CascadeLab extends LitElement {
       read(this.lastMark)
     })
     this.addEventListener('prepare-zones', (e) => this.lab.prepareZones((e as CustomEvent<string>).detail))
+    this.addEventListener('prepare-rocks', () => this.lab.prepareRocks())
     this.pictures.start(this.lab.drawPicture, this.lab.canDrawPicture)
     this.canvas = this.renderRoot.querySelector('canvas')!
     let resumed = false

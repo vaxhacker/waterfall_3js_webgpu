@@ -78,8 +78,9 @@ import { hempUniforms } from './hemp'
 import type { LandscapeData } from './preparation'
 import type { Terrain } from '../sim/terrain'
 import { RockImpact } from '../sim/rock-impact'
-import { placedKey, rockPlaced } from '../sim/placed-rock'
-import { placeRock } from './placed-rock'
+import { rockBlocked, rockSets, rocksPlaced } from '../sim/placed-rocks'
+import { seatKey, seatRocks } from '../sim/rock-seat'
+import { PlacedStones, placeRocks } from './placed-rocks'
 import { noStrikes } from '../sim/rock-contact'
 import { canStrikeRock } from '../sim/rock-contact'
 import { RockSpray } from './rock-spray'
@@ -355,6 +356,7 @@ export class Renderer {
   terrain: Terrain
   private land: Terrain
   private rockKey: string | undefined
+  private stones: PlacedStones | undefined
   private bed: GPUBuffer
   private floor?: GPUBuffer
   private readonly shared: GPUBindingResource[]
@@ -503,6 +505,14 @@ export class Renderer {
     const layout = coverageForEdit(s, key)
     if (layout) this.hint(s, false, false, layout)
   }
+  /** Compile what a first placed rock needs while Bouncer opens, so adding
+   * it does not hold up a frame. */
+  prepareRocks(s: Settings) {
+    if (rockBlocked(s) || this.stones) return
+    const rocks = s.rocks || rockSets[1]!.text
+    // Live settings read through a prototype, which a spread would lose.
+    this.hint(Object.assign(Object.create(s) as Settings, { rocks, rockSpray: s.rockSpray || 1 }), false)
+  }
   // Spread a large vertex upload across the hold. A manual advance can still
   // flush the remaining bytes before drawing any triangles from this buffer.
   stageUpload(frames = 1) {
@@ -576,18 +586,20 @@ export class Renderer {
     if (moteBatches(s).length) p.warm('motes', shaped)
     if (s.lightning && s.boltType !== 'Sheet') p.warm('bolt', shaped)
     if ((s.weather !== 'Clear' && s.rain) || (s.foliage && s.leafFall)) p.warm('weather', shaped)
+    if (rocksPlaced(s)) p.warm('placedStone', shaped)
     const rocky = falling && !this.miniature && canStrikeRock(s)
     if (rocky) {
-      p.warm(rockPlaced(s) ? 'partedCurtain' : 'struckCurtain', shaped)
-      if (rockPlaced(s)) {
+      p.warm(rocksPlaced(s) ? 'partedCurtain' : 'struckCurtain', shaped)
+      if (rocksPlaced(s)) {
         p.warm('rockWater', shaped)
+        p.warm('rockSheet', shaped)
         if (s.spray) p.warm('rockSplash', shaped)
       }
-      if (s.spray) p.warm('struckSpray', shaped)
+      if (s.spray) p.warm(rocksPlaced(s) ? 'partedSpray' : 'struckSpray', shaped)
     }
     if (photographic(s)) {
       if (falling && shareOf(s, 'Water') > 0) p.warm('glisten', shaped)
-      if (rocky && shareOf(s, 'Water') > 0) p.warm(rockPlaced(s) ? 'partedGlisten' : 'struckGlisten', shaped)
+      if (rocky && shareOf(s, 'Water') > 0) p.warm(rocksPlaced(s) ? 'partedGlisten' : 'struckGlisten', shaped)
       if (!this.miniature && s.quality !== 'Low' && s.foliage && s.foliageFilter > 0)
         p.warm('leafEdges', shaped)
     }
@@ -841,6 +853,7 @@ export class Renderer {
     this.releaseFixedShadow()
     this.assets.release()
     this.field.destroy()
+    this.stones?.destroy()
     this.grid?.destroy()
     this.patterns?.destroy()
     this.darkroom?.grid.destroy()
@@ -997,20 +1010,21 @@ export class Renderer {
         this.clear()
       }
     }
-    this.placeRock(s)
+    this.placeRocks(s)
     sim.terrain = this.terrain
   }
 
   // A few milliseconds for each move, once a frame. The banks, their plants
   // and the waves already in the pool stay as they are.
-  private placeRock(s: Settings) {
-    const key = placedKey(s)
+  private placeRocks(s: Settings) {
+    const poses = seatRocks(s), key = seatKey(poses)
     if (key === this.rockKey) return
     this.rockKey = key
-    if (!key && !this.field.hasRock) return
-    const placed = key ? placeRock(s, this.land) : undefined
+    if (!key && !this.stones?.any) return
+    const placed = key ? placeRocks(poses, this.land) : undefined
     this.terrain = placed?.terrain ?? this.land
-    this.field.place(placed?.instance)
+    if (placed) this.stones ??= new PlacedStones(this.device)
+    this.stones?.place(placed?.shapes ?? [], placed?.instances ?? new Float32Array())
     this.device.queue.writeBuffer(this.bed, 0, this.terrain.heights)
     this.shadowKey = ''
     this.releaseFixedShadow()
@@ -1173,12 +1187,12 @@ export class Renderer {
     const discharge = riverFlow(s)
     const transit = sim.transit.uniforms(s, sim.time, discharge, fallTime(s), exposureStep)
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
-    if (!this.rockSpray && canStrikeRock(s) && this.terrain.face) {
+    if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)
       delete this.bindings
     }
     const struck = !!this.rockSpray?.update(s, this.terrain, sim.transit)
-    const parted = struck && this.field.hasRock
+    const parted = struck && !!this.stones?.any
     const strikes = struck ? this.rockSpray!.strikes : noStrikes
     grid.advance(cmd, sim, s, steps, this.impact.land, strikes)
     // All photo rays, including long exposures and Ultra overrides, read
@@ -1944,6 +1958,7 @@ export class Renderer {
             pass.draw(spans[i + 1]! - spans[i]!, 1, spans[i]!)
           pass.setBindGroup(0, bindings.scan!)
           this.field.draw(pass, p.scanShadow, false)
+          this.stones?.draw(pass, p.scanShadow)
           pass.end()
           this.fixedShadow = { texture, spans }
         }
@@ -1976,6 +1991,7 @@ export class Renderer {
       this.bankVertices(pass, count, density, start)
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
+      if (!fixed) this.stones?.draw(pass, p.scanShadow)
       pass.end()
       this.shadowKey = shadowKey
     }
@@ -2042,10 +2058,12 @@ export class Renderer {
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean) => {
       if (parted && sprayCount) {
         pass.setPipeline(variant(p.rockSplash))
-        pass.draw(6, [400, 1200, 2800][q]! * (mirror ? .4 : 1))
+        const rocks = this.stones!.any
+        // Several small bursts need fewer drops each than one big one.
+        pass.draw(6, rocks * Math.round([400, 1200, 2800][q]! * (mirror ? .4 : 1) / (.6 + .4 * rocks)))
       }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
-      pass.setPipeline(variant(struck ? p.struckSpray : p.spray))
+      pass.setPipeline(variant(parted ? p.partedSpray : struck ? p.struckSpray : p.spray))
       pass.setIndexBuffer(this.assets.sprite, 'uint16')
       // sprayVS reserves separate instance ranges for spray, bubbles
       // and four pairs of drops. Keep both views on the same IDs.
@@ -2112,6 +2130,7 @@ export class Renderer {
         const hidden = this.banks[slot].project(this.architecture.bounds, s, vp)
         this.drawBanks(pass, count, density, false, ordinary, hidden)
         this.field.draw(pass, p.scanned, s.foliage, this.field.project(s, vp, true, face), mirrorScans)
+        if (this.stones?.any) this.stones.draw(pass, p.placedStone)
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim)
@@ -2177,7 +2196,10 @@ export class Renderer {
       }
       const projected = this.field.project(s, vp, !!i)
       this.field.draw(pass, variant(p.scanned), s.foliage, projected, i ? mirrorScans : 'all')
-      if (parted) this.field.drawWater(pass, variant(p.rockWater))
+      if (this.stones?.any) {
+        this.stones.draw(pass, variant(p.placedStone))
+        if (parted) this.stones.draw(pass, variant(p.rockWater))
+      }
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
@@ -2229,6 +2251,10 @@ export class Renderer {
         if (layered) {
           pass.setPipeline(variant(parted ? p.partedGlisten : struck ? p.struckGlisten : p.glisten))
           pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
+        }
+        if (parted) {
+          pass.setPipeline(variant(p.rockSheet))
+          pass.draw(15 * 10 * 6, this.stones!.any)
         }
         if (s.freeze > 0) {
           pass.setPipeline(variant(p.ice))

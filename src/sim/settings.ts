@@ -48,7 +48,7 @@ import { dyeDefaults, dye, type dyeFeeds } from './dye'
 import { flightControls } from './decompression'
 import { nappe } from './nappe'
 import { rockSpray } from './rock-spray'
-import { placedDefaults, placedRock } from './placed-rock'
+import { placedDefaults } from './placed-rocks'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -634,7 +634,6 @@ export const controls = {
   ...whitewater.controls,
   ...nappe.controls,
   ...rockSpray.controls,
-  ...placedRock.controls,
   ...flightControls.controls,
   ...dye.controls,
   ...waterLight.controls,
@@ -1090,7 +1089,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     hardFloor: boolean
     floodEnabled: boolean
     worksEnabled: boolean
-    boulder: boolean
+    /** Placed rocks as one short text, see placed-rocks.ts. */
+    rocks: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean

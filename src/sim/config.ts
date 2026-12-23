@@ -31,6 +31,7 @@ import { waterfallShapes } from './designer'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './rock-spray'
+import { readRocks } from './placed-rocks'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -264,7 +265,10 @@ function validateFields(o: Record<string, unknown>, keys: string[]): Partial<Set
   const result: Record<string, unknown> = {}
   for (const key of keys) {
     const value = o[key]
-    if (key === 'effectChains') result[key] = readEffectChains(value)
+    if (key === 'rocks') {
+      readRocks(value)
+      result[key] = value
+    } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)
     else if (key === 'lfoClock') {

@@ -1,29 +1,19 @@
 import type { CascadeTransit } from './cascade'
 import { riverFlow } from './discharge'
-import { designSurface, smooth } from './designer-flow'
 import { shareOf } from './liquid-mix'
-import { placedRock, rockBlocked } from './placed-rock'
-import { contactLanes, outlet, RockContact, steady } from './rock-contact'
+import { fitRock, halfHeight, rockBlocked, type Rock } from './placed-rocks'
+import { openFalls } from './rock-seat'
+import { RockContact, rockStride } from './rock-contact'
 import type { Settings } from './settings'
-import { faceHeight, type Terrain } from './terrain'
+import type { Terrain } from './terrain'
 
-/** Meters across, up and toward the viewer. */
-export type Point3 = readonly [x: number, y: number, z: number]
-export interface Strand {
-  /** Lip to pool, over the rock and off it when the water breaks there. */
-  readonly path: readonly Point3[]
-  /** Index in the path where it meets stone. */
-  readonly hit?: number
-}
 export interface RockView {
-  readonly strands: readonly Strand[]
-  /** Share of the falls that meets the placed rock, 0 to 1. */
+  /** How much of its width the water covers, for each rock in turn. */
+  readonly wet: readonly number[]
+  /** Share of the falls that meets a placed rock, 0 to 1. */
   readonly taken: number
-  /** Rock spray is up, so the renderer breaks the water on stone. */
-  readonly active: boolean
 }
-
-const rows = 28
+const dry: RockView = { wet: [], taken: 0 }
 
 /** Why the falls can't break on a rock in this scene right now. */
 export function rockProblem(s: Settings) {
@@ -34,68 +24,57 @@ export function rockProblem(s: Settings) {
   return ''
 }
 
-/** What the renderer's own contact finder says, as lines to draw. It looks
- * even while Rock spray is at zero, to show what the water would meet. */
+/** What the renderer's own contact finder says. It looks even while Rock
+ * spray is at zero, to tell what the water would meet. */
 export class RockViewer {
   private readonly contact = new RockContact()
   private readonly probe = { settings: undefined as Settings | undefined, scene: undefined as Settings | undefined }
-  private last: { key: string; terrain: Terrain; view: RockView } | undefined
+  private last: { revision: number; view: RockView } | undefined
 
   read(s: Settings, terrain: Terrain, transit: CascadeTransit): RockView {
-    const { contact, probe } = this
+    const { contact, probe } = this, { rocks } = terrain
+    if (!rocks?.length || rockProblem(s) || riverFlow(s) <= 0) return dry
     if (probe.settings !== s) {
       probe.settings = s
       // Live settings read through a prototype, which a spread would lose.
       probe.scene = Object.assign(Object.create(s) as Settings, { rockSpray: 1 })
     }
-    const usable = !rockProblem(s) && riverFlow(s) > 0
-    if (usable) contact.update(probe.scene!, terrain, transit)
-    const amount = Math.min(1, s.rockSpray)
-    const key = `${usable}/${contact.revision}/${amount}`
-    if (this.last?.key === key && this.last.terrain === terrain) return this.last.view
-    const view = usable ? this.trace(s, transit, amount) : { strands: [], taken: 0, active: amount > 0 }
-    this.last = { key, terrain, view }
-    return view
-  }
-
-  private trace(s: Settings, transit: CascadeTransit, amount: number): RockView {
-    const { lanes, runs, lands, drape, strikes } = this.contact
-    const surface = designSurface(steady(s), 0, transit)
-    const stations = Array.from({ length: rows + 1 }, (_, i) => surface.station(i / rows))
-    const strands = Array.from({ length: contactLanes }, (_, lane): Strand => {
-      const filament = surface.filament(lane / (contactLanes - 1) - .5), k = 4 * lane
-      const point = (station: (typeof stations)[number]): Point3 => {
-        const p = filament(station)
-        return [outlet.x + p.x, outlet.brink * (1 - station.t * station.t), outlet.z + p.z + .09]
-      }
-      const hit = lanes[k]!
-      if (lanes[k + 1]! <= .05) return { path: stations.map(point) }
-      const before = stations.filter(({ t }) => t < hit).map(point)
-      const after = stations.filter(({ t }) => t > hit).map((station): Point3 => {
-        const [x0, y, z0] = point(station), past = (station.t - hit) / Math.max(.02, 1 - hit)
-        // Off a placed rock by its nearer side. Then as rockDrape in
-        // rock-spray.wgsl: outward, then up onto stone.
-        const x = x0 + (runs[k + 3]! ? lands[lane]! - x0 : 0) * amount * smooth(0, .55, past)
-        const z = z0 + runs[k]! * amount * past * past
-        const rise = Math.max(0, faceHeight(drape, x, z - y) - y) * amount * runs[k + 1]!
-        return [x, y + rise, z + rise]
-      })
-      return { path: [...before, point(surface.station(hit)), ...after], hit: before.length }
-    })
+    contact.update(probe.scene!, terrain, transit)
+    if (this.last?.revision === contact.revision) return this.last.view
+    const { placed, strikes } = contact
     let taken = 0
     for (let i = 2; i < strikes.length; i += 4) taken += strikes[i]! / (strikes.length / 4)
-    return { strands, taken, active: amount > 0 }
+    const view = { wet: rocks.map((_, i) => placed[i * rockStride + 12]!), taken }
+    this.last = { revision: contact.revision, view }
+    return view
   }
 }
 
-/** Where the middle of the falls comes down on a rock of this size. */
-export function underFalls(view: RockView | undefined, s: Settings) {
-  const strands = view?.strands ?? []
-  const at = strands[strands.length >> 1]?.path.find(([, y]) => y <= s.boulderY + .6)
-  if (!at) return {}
-  const [, xLow, xHigh] = placedRock.controls.boulderX, [, zLow, zHigh] = placedRock.controls.boulderZ
-  return {
-    boulderX: Number(Math.min(xHigh, Math.max(xLow, at[0])).toFixed(2)),
-    boulderZ: Number(Math.min(zHigh, Math.max(zLow, at[2] - .2)).toFixed(2)),
+/** Left and right edges of the falls at even heights from the pool up. */
+export function fallsEdges(s: Settings, count: number, top: number) {
+  const falls = openFalls(s)
+  return Array.from({ length: count }, (_, i) => {
+    const strands = falls(top * i / (count - 1)).map(({ x }) => x)
+    return [Math.min(...strands), Math.max(...strands)] as const
+  })
+}
+
+/** The middle of the widest stretch of falls that no rock stands in. */
+export function openSpot(s: Settings, rocks: readonly Rock[], rock: Rock) {
+  const falls = openFalls(s)
+  let best = rock, room = -Infinity
+  for (let y = .6; y <= 4.4; y += .2) {
+    const strands = falls(y).map(({ x }) => x), left = Math.min(...strands), right = Math.max(...strands)
+    for (let i = 1; i < 12; i++) {
+      const x = left + (right - left) * i / 12
+      let near = Math.min(x - left, right - x) + .15 * rock.size
+      for (const other of rocks) {
+        near = Math.min(near, Math.hypot(x - other.x, (y - other.y) * 1.2) - other.size * .8 - .2 * halfHeight(other))
+      }
+      // With nothing in the way, stand it where a hit shows best.
+      near -= .04 * Math.abs(y - 1.6)
+      if (near > room) [best, room] = [{ ...rock, x, y }, near]
+    }
   }
+  return fitRock(best)
 }

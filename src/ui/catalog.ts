@@ -144,7 +144,6 @@ export const switches = {
   aa: 'Anti-aliasing · FXAA',
   ao: 'Ambient occlusion',
   shadows: 'Sun shadows',
-  boulder: 'Placed rock',
   worksEnabled: 'HEADWORKS',
   worksDivider: 'Flow divider',
   floodEnabled: 'Flood memory',
@@ -204,12 +203,12 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 export const isField = (key: string): key is Field =>
-  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key)
+  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || key === 'rocks'
 
 export const settingLabel = (key: Field) =>
-  isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
+  key === 'rocks' ? 'Placed rocks' : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
 
-const fields = Object.keys({ ...controls, ...choices, ...switches }) as Field[]
+const fields = Object.keys({ ...controls, ...choices, ...switches, rocks: '' }) as Field[]
 function colorTerms(key: string) {
   if (isPrintKey(key)) return 'color tone curve print curve curves'
   if (key.startsWith('eq')) return 'color eq equalizer band'
@@ -223,6 +222,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(liquidKeys.map(key => [key, 'fluid liquid mixer'])),
   ...Object.fromEntries(filmKeys.map(key => [key, 'fluid liquid mixer oil rainbow film iridescence slick'])),
   ...Object.fromEntries(walkerKeys.map(key => [key, 'fluid honey maple molasses syrups'])),
+  rocks: 'bouncer boulder stone stones obstacle drop place under falls splash',
   altar: 'world altar and bats shrine temple alt4r stepped stone monument',
   altarForm: 'shrine altar silhouette pillars arch altar structure sculpture',
   altarStone: 'shrine altar material stone finish surface metal patina',

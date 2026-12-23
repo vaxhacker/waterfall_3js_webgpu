@@ -63,6 +63,7 @@ import scene from './scene.wgsl'
 import falls from './falls.wgsl'
 import rockSprayShader from './rock-spray.wgsl'
 import rockWaterShader from './rock-water.wgsl'
+import placedStoneShader from './placed-stone.wgsl'
 import duck from './duck.wgsl'
 import dropProfile from './drop-profile.wgsl'
 import firShader from './evergreen.wgsl'
@@ -182,6 +183,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   function partedDrops() {
     parted ??= shader('Falls on a placed rock', ...cascade, rockSprayShader, 'const ROCK_STANDS=true;\n')
     return parted
+  }
+  // The banks take their stone from the scene. A placed rock brings its own.
+  let placed: ShaderSource | undefined
+  function placedStones() {
+    placed ??= shader('Placed rocks', 'var<private> stoneBed:f32=0.;\n',
+      ...landscape.map((part) => part.replaceAll('g.scene.x', 'stoneBed').replaceAll('g.carpet.x', 'stoneMoss')
+        .replace('@fragment fn scanFS(', 'fn stoneLook(')
+        .replaceAll('var film=0.;', 'if(stoneDye.w>0.){albedo=stoneDye.rgb*(.7+.6*broad);rough=stoneDye.w;}var film=0.;')), placedStoneShader)
+    return placed
   }
   let wet: ShaderSource | undefined
   function wetRock() {
@@ -413,7 +423,10 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     partedGlisten: () =>
       descriptor(partedDrops(), 'fallsVS', 'fallsFS', { depth: 'read', transparent: true, extra: curtainInputs }),
     struckSpray: () => descriptor(struckDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
-    // Over the placed rock.
+    partedSpray: () => descriptor(partedDrops(), 'sprayVS', 'particleFS', { depth: 'read', transparent: true }),
+    // The placed rocks, the water over them and the water that leaves them.
+    placedStone: () => descriptor(placedStones(), 'scanVS', 'placedStoneFS', { scanned: true, depth: 'write' }),
+    rockSheet: () => descriptor(wetRock(), 'rockSheetVS', 'rockSheetFS', { depth: 'read', transparent: true }),
     rockWater: () =>
       descriptor(wetRock(), 'rockWaterVS', 'rockWaterFS', { scanned: true, transparent: true, depth: 'read' }),
     rockSplash: () => descriptor(wetRock(), 'rockSplashVS', 'rockSplashFS', { depth: 'read', transparent: true }),
@@ -554,6 +567,15 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     },
     get glisten() {
       return effect('glisten')
+    },
+    get placedStone() {
+      return effect('placedStone')
+    },
+    get partedSpray() {
+      return effect('partedSpray')
+    },
+    get rockSheet() {
+      return effect('rockSheet')
     },
     get rockSplash() {
       return effect('rockSplash')

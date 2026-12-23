@@ -1,5 +1,5 @@
 import { defineDials } from './dials'
-import { placedDefaults } from './placed-rock'
+import { placedDefaults } from './placed-rocks'
 
 export const rockSpray = defineDials({
   rockSpray: [0, 'Rock spray', 0, 2, .01, '×',

@@ -35,7 +35,7 @@ export class RockSpray {
       : this.strength !== s.rockSpray ? 1 : 0
     if (count) {
       this.device.queue.writeBuffer(this.buffer, 0, data, 0, count)
-      if (terrain.placed && count > 1 && count < data.length) {
+      if (terrain.rocks && count > 1 && count < data.length) {
         this.device.queue.writeBuffer(this.buffer, placed.byteOffset - data.byteOffset, placed)
       }
       this.uploadedFace = terrain.face

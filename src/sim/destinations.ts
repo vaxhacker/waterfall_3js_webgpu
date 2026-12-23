@@ -8,7 +8,6 @@ import { palaceTerrain } from './palace'
 import { terraceTerrain } from './terraces'
 import { relicTerrain } from './relics'
 import { waterfrontTerrain } from './waterfront'
-import { placedDials } from './placed-rock'
 import type { Parameter } from './settings'
 
 const terrain = new Set<Parameter>([
@@ -30,7 +29,6 @@ const terrain = new Set<Parameter>([
   'rockHeight',
   'rockWidth',
   'rockTilt',
-  ...placedDials,
   'monumentHeight',
   'monumentSpacing',
   'tiers',

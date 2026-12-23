@@ -202,19 +202,22 @@ small {
     left: 8px;
   }
 }
-/* The falls stay in view beside the drawings, or above them on a phone. */
+/* The falls stay in view beside the drawing, or above it on a phone. */
 :host(#bouncer) {
-  --window-width: min(44vw, 640px);
-  --bouncer-top: 72px;
+  --window-width: clamp(390px, 46vw, 640px);
+  --bouncer-top: clamp(8px, 100dvh - 812px, 72px);
   --window-height: calc(100dvh - var(--bouncer-top) - 10px);
   left: clamp(8px, 1vw, 18px);
   top: var(--bouncer-top);
 }
+:host(#bouncer) #content { padding: 0; }
+/* The face hides whatever is behind it, so there is nothing to blur. */
+:host(#bouncer) section.glass { backdrop-filter: none; }
 @media (width < 780px) and (orientation: portrait), (width < 568px) {
   :host(#bouncer) {
     --window-width: 100vw;
-    --bouncer-top: 42dvh;
-    left: 8px;
+    --bouncer-top: max(58px, 100dvh - 700px);
+    left: 0;
   }
 }
 /* Encascada has a page that scrolls inside a fixed frame. */

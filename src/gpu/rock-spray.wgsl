@@ -4,7 +4,7 @@
 
 // rock-contact.ts writes this over the hard floor's field, which such a
 // scene doesn't have: strength, contacts, runs, the smoothed rock, then the
-// placed rock.
+// placed rocks.
 const ROCK_LANES=33u;
 const ROCK_GRID=160u;
 // Flight fraction and share of the water at the contact, the way the rock
@@ -15,7 +15,8 @@ struct RockHit { t:f32, cover:f32, n:vec3f, run:f32, carry:f32, shelf:f32, own:f
 // True only in the pipelines built for a placed rock, so water that breaks on
 // the banks alone keeps exactly the code it had.
 const ROCK_STANDS=false;
-fn placedRock(i:u32)->vec4f {return floorField[1u+2u*ROCK_LANES+ROCK_GRID*ROCK_GRID/4u+i];}
+// One of the 44 vectors of a placed rock, laid out in rock-contact.ts.
+fn placedRock(rock:u32,i:u32)->vec4f {return floorField[1u+2u*ROCK_LANES+ROCK_GRID*ROCK_GRID/4u+44u*rock+i];}
 fn rockAmount()->f32 {return floorField[0].x;}
 
 // Neighboring lanes blend only when both hit the same surface. Otherwise the
@@ -161,7 +162,8 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radiusIn:f32,bud
     p=siteFlight(sculptFall(p,s,x,hit.t,span),x,hit.t,flow);
     alpha*=ribbonCoverage(x,hit.t,seed.xyz);
   }
-  p+=vec3f(0.,1.,1.)*(rockTop(p.x,p.z-p.y)-p.y);
+  // The lane already ends on the crown of a placed rock.
+  if(ROCK_STANDS&&hit.own>0.){}else{p+=vec3f(0.,1.,1.)*(rockTop(p.x,p.z-p.y)-p.y);}
   let strength=.57+.79*seed.x;
   if(haze){
     let rise=t*(2.-t);
@@ -191,7 +193,7 @@ fn rockBurst(n:u32,x:f32,r:vec4f,seed:vec4f,shift:f32,haze:bool,radiusIn:f32,bud
   let bead=flyBead(DetachedBead(p,launch),t*period*g.physics.z,vec3f(g.physics.y,0.,0.),
     select(beadDrag(radius),3.4,fine));
   p=bead.p;
-  p+=vec3f(0.,1.,1.)*max(0.,rockTop(p.x,p.z-p.y)+.01-p.y);
+  if(ROCK_STANDS&&hit.own>0.){}else{p+=vec3f(0.,1.,1.)*max(0.,rockTop(p.x,p.z-p.y)+.01-p.y);}
   alpha*=1.26*smoothstep(0.,.05,t)*(1.-smoothstep(.55,1.,t))*smoothstep(0.,.09,g.rebound.x)
     *smoothstep(0.,.06,p.y-poolStage());
   if(!fine){
