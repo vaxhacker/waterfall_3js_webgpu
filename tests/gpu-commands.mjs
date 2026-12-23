@@ -55,6 +55,8 @@ const { outputFiles } = await build({
       'gpu/landscape',
       'sim/terrain',
       'sim/tours',
+      'sim/next-tour',
+      'sim/flashes',
       'sim/macro-sessions',
       'sim/macro-dials',
       'sim/effect-chains',
