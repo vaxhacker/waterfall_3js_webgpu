@@ -42,11 +42,18 @@ export async function checkMacroLooks(page) {
   try {
     await everyLook(page, rack)
     await everyControl(page, rack)
+    // Buttons fade into another theme's colours, and are read at rest.
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await everyTheme(page, rack)
+    await page.emulateMedia({ reducedMotion: null })
     await bar(page, rack)
+    await touring(page, rack)
+    await recall(page, rack)
     await picker(page, rack)
     await narrow(page, rack)
+    await short(page, rack)
   } finally {
-    await page.emulateMedia({ forcedColors: null })
+    await page.emulateMedia({ forcedColors: null, reducedMotion: null })
     await page.locator('#looks').evaluate((el) => el.remove())
     await page.setViewportSize(previous)
   }
@@ -55,7 +62,7 @@ export async function checkMacroLooks(page) {
 
 async function everyLook(page, rack) {
   const { faults, painted } = await rack.evaluate(async (panel) => {
-    const out = [], painted = {}, popups = new Set(), { schemes, macros } = window.model
+    const out = [], painted = {}, { schemes, macros } = window.model
     const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
     const light = (css) => {
       paint.fillStyle = css
@@ -150,11 +157,10 @@ async function everyLook(page, rack) {
           if (Math.abs(edge.left - frame.left) > 1.5 || Math.abs(edge.width - body.clientWidth) > 3) out.push(`${name}: leaves a gap beside the panel at ${width}px`)
         }
       }
-      // What opens over a picture is the same on every one.
-      if (surface.shadowRoot.querySelector('canvas')) {
-        const { color, backgroundColor } = getComputedStyle(picker.shadowRoot.querySelector('#sheet'))
-        popups.add(`${color} on ${backgroundColor}`)
-      }
+      // The buttons of a macro are as large as in every other window.
+      const [map, edit] = [sliders[0].shadowRoot.querySelector('.map'), sliders[0].lastElementChild].map((node) => node.getBoundingClientRect())
+      if ([map.width, map.height, edit.width, edit.height].some((size) => size < 26)) out.push(`${name}: small buttons`)
+      if (control !== 'Slider' && getComputedStyle(sliders[0].shadowRoot.querySelector('input[type=range]')).cursor !== 'ns-resize') out.push(`${name}: another pointer than a dial's`)
       // With its sources always showing, a control and its number stay clear of them.
       win.style.setProperty('--window-width', '320px')
       panel.compactSliders = false
@@ -198,7 +204,6 @@ async function everyLook(page, rack) {
     panel.scene = scene
     await dress(undefined)
     delete picker.performUpdate
-    if (popups.size !== 1) out.push(`Popups differ: ${[...popups].join(', ')}`)
     return { faults: out, painted }
   })
   assert.deepEqual(faults, [])
@@ -288,6 +293,138 @@ async function everyControl(page, rack) {
   await page.emulateMedia({ forcedColors: null })
 }
 
+/** What opens from a panel is the app's own list, menu and window on every desktop
+ * theme, and what stands on the panel can be read on every one. */
+async function everyTheme(page, rack) {
+  const faults = await rack.evaluate(async (panel) => {
+    const out = [], { palette, updateWindowStyle, macros } = window.model, win = panel.closest('studio-window')
+    const paint = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const pixel = (css) => {
+      paint.clearRect(0, 0, 1, 1)
+      paint.fillStyle = css
+      paint.fillRect(0, 0, 1, 1)
+      return [...paint.getImageData(0, 0, 1, 1).data]
+    }
+    const light = (rgb) => {
+      const [r, g, b] = rgb.map((byte) => byte / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+    }
+    // The solid colours behind a node: a fill, the stops of a gradient or the
+    // pixels of a picture. Clear glass has none, and shows the scene.
+    const grounds = (node) => {
+      const box = node.getBoundingClientRect()
+      for (let at = node; at; at = at.assignedSlot ?? at.parentElement ?? at.getRootNode().host) {
+        const { backgroundImage, backgroundColor } = getComputedStyle(at)
+        const picture = at.localName === 'panel-surface' && at.shadowRoot.querySelector('canvas')
+        if (picture) {
+          const edge = at.getBoundingClientRect(), dense = picture.width / edge.width, shades = new Set()
+          const { data } = picture.getContext('2d').getImageData(Math.floor((box.left - edge.left) * dense), Math.floor((box.top - edge.top) * dense),
+            Math.ceil(box.width * dense), Math.ceil(box.height * dense))
+          for (let i = 0; i < data.length; i += 4) shades.add(data[i] << 16 | data[i + 1] << 8 | data[i + 2])
+          return [...shades].map((shade) => [shade >> 16, shade >> 8 & 255, shade & 255])
+        }
+        const solid = [...backgroundImage.match(/(?:rgba?|hsla?|color)\([^()]*\)/g) ?? [], backgroundColor].map(pixel).filter((colour) => colour[3] === 255)
+        if (solid.length) return solid.map((colour) => colour.slice(0, 3))
+      }
+      return []
+    }
+    const read = (name, node) => {
+      const ink = light(pixel(getComputedStyle(node).color).slice(0, 3))
+      const least = Math.min(22, ...grounds(node).map(light).map((ground) => Math.max(ink / ground, ground / ink)))
+      if (least < 4.5) out.push(`${name} is ${least.toFixed(1)}:1`)
+    }
+    const face = (node, pseudo) => {
+      const { color, backgroundColor, backgroundImage, border, borderRadius, boxShadow, fontFamily, fontSize, fontWeight } = getComputedStyle(node, pseudo)
+      return [color, backgroundColor, backgroundImage, border, borderRadius, boxShadow, fontFamily, fontSize, fontWeight].join(' | ')
+    }
+    const same = (name, one, other) => { if (one !== other) out.push(`${name}\n  ${one}\n  ${other}`) }
+    // An ordinary window with an ordinary list and menu in it, to compare with.
+    const ordinary = document.createElement('studio-window'), list = document.createElement('face-picker'), menu = document.createElement('action-menu')
+    ordinary.id = 'plain-looks'
+    ordinary.heading = 'Panel look'
+    ordinary.subtitle = 'Automatic'
+    ordinary.style.cssText = 'left:20px;top:10px'
+    list.label = menu.label = 'Ordinary'
+    list.options = [{ id: 'one', label: 'One' }, { id: 'two', label: 'Two' }]
+    list.value = 'one'
+    menu.actions = [{ id: 'one', label: 'One', detail: 'First' }]
+    ordinary.append(list, menu)
+    document.body.append(ordinary)
+    await Promise.all([ordinary.updateComplete, list.updateComplete, menu.updateComplete])
+    const parts = async (list, menu) => {
+      list.show()
+      await list.updateComplete
+      const option = (selected) => list.shadowRoot.querySelector(`[role=option][aria-selected=${selected}]`)
+      const { color, fontFamily, borderRadius } = getComputedStyle(option(false)), chosen = getComputedStyle(option(true))
+      const looks = { list: face(list.shadowRoot.querySelector('#picker')), options: [color, fontFamily, borderRadius, chosen.color, chosen.fontWeight].join(' | ') }
+      list.dismiss()
+      await menu.show()
+      looks.menu = face(menu.shadowRoot.querySelector('#menu'))
+      looks.row = face(menu.shadowRoot.querySelector('[role=menuitem]'))
+      menu.close()
+      return looks
+    }
+    const frame = (glass, theme) => {
+      const header = glass.querySelector('header'), close = header.querySelector('[aria-label^="Close "]'), title = header.querySelector('.handle')
+      // Clear glass has a backing in the picker, as in the Apps list. Paper has the
+      // same colour in both, though a window may let a trace of the scene through.
+      const { backgroundColor } = getComputedStyle(glass), paper = backgroundColor.match(/[\d.]+/g).slice(0, 3).join()
+      return { window: face(glass).replace(backgroundColor, ''), ...theme === 'Glass' ? {} : { paper }, 'title bar': face(header), title: face(title), 'title bar height': header.offsetHeight,
+        close: face(close), gadget: face(close, '::before'), 'close size': [close.offsetWidth, close.offsetHeight].join() }
+    }
+    const picker = panel.shadowRoot.querySelector('macro-look-picker')
+    const slots = macros(panel.base), empty = slots.length - 1
+    const macroMap = slots.map((slot, i) => i === empty ? { ...slot, targets: [] } : slot)
+    const walls = ['Graphite', 'Champagne', 'Crimson', 'Tropical', 'Space', 'Ice', 'Lava', 'Ruins', 'Neon', 'Plain']
+    for (const theme of ['Glass', 'Windows 95', 'Atari ST', 'Amiga Workbench', 'Mac OS X Aqua', 'DOS ASCII']) {
+      const worn = theme === 'Glass' ? {} : { ...palette(theme), theme }
+      for (const el of [win, ordinary]) updateWindowStyle(el.style, { ...panel.base, ...worn })
+      const reference = { ...await parts(list, menu), ...frame(ordinary.shadowRoot.querySelector('.glass'), theme) }
+      for (const wallpaper of walls) for (const control of ['Light ring', 'Slider']) {
+        const name = `${theme}, ${control} on ${wallpaper}`
+        await dress({ wallpaper, control, label: 'Print' }, { ...worn, macroMap })
+        // A picture is painted at the end of the frame that lays the panel out.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const root = panel.shadowRoot, bar = root.querySelector('macro-preset-picker').shadowRoot.querySelector('program-bar').shadowRoot
+        const own = await parts(bar.querySelector('face-picker'), bar.querySelector('action-menu'))
+        // Letters on the keys, the name in the display and an empty slot.
+        for (const key of [...bar.querySelectorAll('.key'), bar.querySelector('action-menu').shadowRoot.querySelector('.key'),
+          bar.querySelector('face-picker').shadowRoot.querySelector('button')]) read(`${name}: ${key.getAttribute('aria-label')}`, key)
+        read(`${name}: the empty slot`, root.querySelector('.assign strong'))
+        // A number that is being typed, before it is selected.
+        const value = root.querySelector('flow-slider').shadowRoot.querySelector('precise-value')
+        await value.edit()
+        read(`${name}: a typed number`, value.shadowRoot.querySelector('input'))
+        value.editing = false
+        // The editor with an open assignment.
+        root.querySelector('.pin').click()
+        await panel.updateComplete
+        const editor = root.querySelector('section'), assignment = editor.querySelector('macro-assignment')
+        await assignment.updateComplete
+        assignment.shadowRoot.querySelector('details').open = true
+        for (const node of [...editor.querySelectorAll('label, input, .done'), ...assignment.shadowRoot.querySelectorAll('output, small, input, select, footer button')])
+          read(`${name}: ${node.localName} “${node.textContent.trim().slice(0, 12)}” in the editor`, node)
+        root.querySelector('.pin').click()
+        await panel.updateComplete
+        if (control === 'Slider') {
+          picker.show(bar.querySelector('action-menu').key)
+          await picker.updateComplete
+          Object.assign(own, frame(picker.shadowRoot.querySelector('#sheet'), theme))
+          picker.shadowRoot.querySelector('#sheet').hidePopover()
+        }
+        for (const part of Object.keys(own)) same(`${name}: the ${part} is not the ordinary one`, own[part], reference[part])
+      }
+    }
+    ordinary.remove()
+    updateWindowStyle(win.style, window.model.preset(0))
+    win.removeAttribute('style')
+    win.style.cssText = 'left:20px;top:10px'
+    await dress(undefined)
+    return out
+  })
+  assert.deepEqual(faults, [])
+}
+
 /** One row holds the name, the keys that step it and a menu for the rest. */
 async function bar(page, rack) {
   await rack.evaluate(() => dress(undefined))
@@ -351,6 +488,113 @@ async function bar(page, rack) {
   const keys = () => rack.locator('macro-preset-picker').getByRole('button').evaluateAll((all) => all.map((key) => key.getAttribute('aria-label')))
   assert.deepEqual(await keys(), ['Previous macro preset', 'Next macro preset', 'Macro preset menu'])
   await play(undefined)
+}
+
+/** A tour shows its own name until a preset is chosen, and the keys go on from there. */
+async function touring(page, rack) {
+  await rack.evaluate(() => dress(undefined))
+  const presets = programBar(rack, 'Macro preset')
+  const play = (tour, tourName) => rack.evaluate((panel, state) => { Object.assign(panel, state); return panel.updateComplete }, { tour, tourName })
+  const key = (name) => rack.getByRole('button', { name: `${name} macro preset`, exact: true })
+  const shown = async () => (await presets.list.innerText()).split('\n')[0].trim()
+  await presets.list.click()
+  const names = await presets.rows.evaluateAll((rows) => rows.map((row) => row.getAttribute('aria-label')))
+  await presets.list.press('Escape')
+  await play('playing', 'My own tour')
+  assert.equal(await shown(), 'My own tour')
+  await presets.menu.click()
+  assert.match(await presets.row('Stop tour').innerText(), /My own tour/)
+  await presets.menu.press('Escape')
+  for (const name of names.slice(0, 3)) {
+    await key('Next').click()
+    assert.equal(await shown(), name)
+  }
+  await key('Previous').click()
+  assert.equal(await shown(), names[1])
+  await presets.load(names[4])
+  assert.equal(await shown(), names[4])
+  // The next tour starts with its name again, and the keys at either end.
+  await play('ready', undefined)
+  assert.equal(await shown(), names[4])
+  await play('playing', 'Another tour')
+  assert.equal(await shown(), 'Another tour')
+  await key('Previous').click()
+  assert.equal(await shown(), names.at(-1))
+  await play(undefined, undefined)
+}
+
+/** Automatic is a look like any other, and a stored setup brings it back. */
+async function recall(page, rack) {
+  const presets = programBar(rack, 'Macro preset')
+  const look = () => rack.evaluate((panel) => panel.base.macroLook?.wallpaper ?? 'Automatic')
+  const crimson = { wallpaper: 'Crimson', control: 'Gloss knob', label: 'Print' }
+  const wear = (macroLook) => rack.evaluate((panel, macroLook) => {
+    panel.dispatchEvent(new CustomEvent('tune', { detail: { macroLook: macroLook ?? undefined } }))
+    return panel.updateComplete
+  }, macroLook)
+  for (const [first, then, name] of [[null, crimson, 'Automatic'], [crimson, null, 'Crimson']]) {
+    await wear(first)
+    await presets.pick('Store setup')
+    await wear(then)
+    await presets.pick('Recall setup')
+    assert.equal(await look(), name)
+  }
+  await page.evaluate(() => {
+    localStorage.removeItem('cascade.macros.v1.Hidden Sanctuary')
+    window.dispatchEvent(new StorageEvent('storage'))
+  })
+}
+
+/** In a short window the editor comes into view, and the menu goes with its key. */
+async function short(page, rack) {
+  const presets = programBar(rack, 'Macro preset')
+  for (const height of [600, 480]) {
+    await page.setViewportSize({ width: 1200, height })
+    for (const wallpaper of ['Graphite', 'Plain']) {
+      await rack.evaluate((_, look) => dress(look), { wallpaper, control: wallpaper === 'Plain' ? 'Slider' : 'Light ring', label: 'Print' })
+      const last = rack.locator('button:is(.pin, .assign)').last()
+      await last.click()
+      const [seen, whole] = await rack.evaluate(async (panel) => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const editor = panel.shadowRoot.querySelector('section').getBoundingClientRect()
+        const view = panel.closest('studio-window').shadowRoot.querySelector('#content').getBoundingClientRect()
+        return [Math.min(editor.bottom, view.bottom) - Math.max(editor.top, view.top), Math.min(editor.height, view.height)]
+      })
+      assert.ok(seen > whole - 3, `${Math.round(seen)} of ${Math.round(whole)} px of the editor on ${wallpaper} show at a height of ${height}`)
+      await last.click()
+    }
+  }
+  const scroll = (top) => rack.evaluate(async (panel, top) => {
+    const content = panel.closest('studio-window').shadowRoot.querySelector('#content')
+    content.scrollTop = top
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    return content.scrollTop
+  }, top)
+  // This one is taller than the window. Plain is not, and would never scroll.
+  await rack.evaluate(() => dress({ wallpaper: 'Graphite', control: 'Light ring', label: 'Print' }))
+  await scroll(0)
+  await presets.menu.click()
+  await presets.row('Look…').waitFor()
+  await scroll(0)
+  assert.equal(await presets.menu.getAttribute('aria-expanded'), 'true')
+  const below = () => rack.evaluate(async (panel) => {
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+    const menu = panel.shadowRoot.querySelector('macro-preset-picker').shadowRoot.querySelector('program-bar').shadowRoot.querySelector('action-menu').shadowRoot
+    const key = menu.querySelector('.key').getBoundingClientRect(), box = menu.querySelector('#menu').getBoundingClientRect()
+    return Math.round(box.top - key.bottom) === 5 && box.left >= 0 && box.right <= innerWidth && box.height > 60
+  })
+  assert.equal(await scroll(8), 8)
+  assert.ok(await below(), 'The menu stays behind when the panel scrolls a little')
+  assert.ok(await scroll(60) > 50)
+  assert.equal(await presets.menu.getAttribute('aria-expanded'), 'false', 'The menu stays behind when the panel scrolls')
+  await scroll(0)
+  // A phone can report its new size after the menu has been opened.
+  await presets.menu.click()
+  await presets.row('Look…').waitFor()
+  await page.setViewportSize({ width: 390, height: 780 })
+  assert.ok(await below(), 'A new size of the screen shuts the menu or leaves it behind')
+  await presets.row('Look…').press('Escape')
+  assert.equal(await presets.menu.getAttribute('aria-expanded'), 'false')
 }
 
 /** The samples fill the sheet, however much room there is for it. */
@@ -453,8 +697,6 @@ async function picker(page, rack) {
   await page.keyboard.press('Escape')
   // On a phone it becomes a sheet at the foot of the screen.
   await page.setViewportSize({ width: 390, height: 780 })
-  // A menu closes when the window changes size, so let that arrive first.
-  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   await open()
   await page.waitForFunction(() => {
     const sheet = document.querySelector('#looks scene-macros').shadowRoot.querySelector('macro-look-picker').shadowRoot.querySelector('#sheet')
