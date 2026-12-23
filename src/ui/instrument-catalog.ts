@@ -6,6 +6,7 @@ import { designerKeys } from './designer-programs'
 import { calderaKeys, galliumKeys, materialInDose } from '../sim/material-studio'
 import { sphereKeys } from './spheres-layout'
 import { headworksKeys } from '../sim/headworks-design'
+import { riverKeys } from './river-settings'
 import { channels, lfoDials, type Parameter, type Settings } from '../sim/settings'
 import { sendFor, spatialActive } from '../sim/zone-effects'
 import { metalDials } from '../sim/metal-design'
@@ -79,6 +80,7 @@ export const instruments = {
   gallium: { title: 'Gallium', group: 'Water', keys: [...galliumKeys.filter(k => k.startsWith('metal')), 'metalTension'] },
   caldera: { title: 'Caldera', group: 'Water', keys: [...calderaKeys.filter(k => k !== 'viscosity' && k !== 'fluidity'), 'magmaViscosity'] },
   headworks: { title: 'HEADWORKS', group: 'Water', keys: headworksKeys },
+  river: { title: 'Upstream River', group: 'Water', keys: riverKeys },
   spheres: { title: 'Spheres', group: 'Water', keys: sphereKeys, opaque: true },
   sensor: { title: 'Sens0R', group: 'Modulation', keys: sensorKeys },
   lfo: {

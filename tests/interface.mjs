@@ -379,6 +379,7 @@ try {
   await (await import('./hall-device.mjs')).checkHall(page)
   await (await import('./resort-device.mjs')).checkResort(page)
   await (await import('./headworks-device.mjs')).checkHeadworks(page)
+  await (await import('./river-device.mjs')).checkRiver(page)
   await (await import('./spheres-device.mjs')).checkSpheres(page)
   await (await import('./gallium-device.mjs')).checkGallium(page)
   await (await import('./caldera-device.mjs')).checkCaldera(page)

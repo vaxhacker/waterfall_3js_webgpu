@@ -48,6 +48,7 @@ import './ui/objects'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
 import { bindWorks } from './sim/headworks'
+import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
 import { carryFeedback, modulate, retune, retuneEdit, editMapping, type MappingEdit } from './sim/modulation'
 import type { Reading } from './gpu/probe'
@@ -1562,7 +1563,7 @@ export class CascadeLab extends LitElement {
     this.requestUpdate()
   }
   private change = (e: CustomEvent<Partial<Settings>>) => {
-    const patch = e.detail
+    const patch = unlinkRiver(this.editable, e.detail, this.lab.sim.works)
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint(this.lab.hdrMessage)
@@ -2556,7 +2557,7 @@ export class CascadeLab extends LitElement {
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
                       .readSpheres=${id === 'spheres' ? this.readSpheres : undefined}
                       @loupe-change=${this.changeLoupe} @reset-orbit=${() => this.home()}
-                      @test-splash=${this.testSplash} @test-skip=${this.testSkip}
+                      @test-splash=${this.testSplash} @test-skip=${this.testSkip} @upstream=${this.goUpstream}
                       .dye=${id === 'chroma' ? sim.dye : undefined}
                       .traceRevision=${id !== 'chroma' ? undefined :
                         sim.paused || live.dyeHold || !live.dyeEnabled || !live.riverEnabled || live.freeze >= 100

@@ -59,16 +59,17 @@ input::-webkit-slider-thumb {
   border-radius: var(--desk-corner, 50%);
   background: var(--aqua);
   margin-top: calc(var(--desk-track, 4px) / 2 - 6px);
-  box-shadow:
+  box-shadow: var(--thumb-shadow,
     0 0 0 2px #142724,
-    0 0 10px color-mix(in srgb, var(--aqua) 44%, transparent);
+    0 0 10px color-mix(in srgb, var(--aqua) 44%, transparent));
 }
 input::-moz-range-thumb {
   width: var(--desk-thumb, 12px);
   height: 12px;
   border-radius: var(--desk-corner, 50%);
   background: var(--aqua);
-  border: 2px solid #142724;
+  border: var(--thumb-border, 2px solid #142724);
+  box-shadow: var(--thumb-shadow, none);
 }
 input:where(:hover)::-webkit-slider-thumb {
   background-color: white;

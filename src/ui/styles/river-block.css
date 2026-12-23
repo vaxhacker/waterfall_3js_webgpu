@@ -1,0 +1,62 @@
+:host {
+  display: block;
+  position: relative;
+  overflow: clip;
+  color: #163a59;
+}
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; transition: opacity .2s; }
+.call {
+  position: absolute;
+  z-index: 2;
+  min-height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+b { display: flex; align-items: center; font: bold 16px/20px Georgia, "Times New Roman", serif; }
+i {
+  width: 18px;
+  height: 18px;
+  margin-right: 5px;
+  border-radius: 50%;
+  text-align: center;
+  font: bold 13px/18px Georgia, "Times New Roman", serif;
+  color: #fff9e9;
+  background: #a23b27;
+}
+precise-value { margin: 3px 0 0 18px; }
+small { position: absolute; top: 100%; font: italic 12px/14px Georgia, serif; color: #8d301e; }
+[data-setting="riverLength"] { left: 3.4%; top: 6.6%; }
+[data-setting="meander"] { right: 3.7%; top: 10.2%; }
+[data-setting="riverWidth"] { left: 2.5%; top: 18.2%; }
+[data-setting="riverGrade"] { left: 4%; top: 79.8%; }
+[data-setting="riverDepth"] { left: 43.8%; top: 89%; }
+figure-grip::part(name), figure-grip::part(mark) { display: none; }
+figure-grip::part(handle) { border-radius: 2px; }
+figure-grip::part(handle)::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border: 1px solid #7b271b;
+  background: linear-gradient(140deg, #e16344, #ae321b 58%, #952915);
+  box-shadow: inset 1px 1px #ff9f77, inset -1px -1px #7b2416, 0 0 0 1.6px #fffcec, 0 1px 2.5px 1.6px #211a1788;
+}
+figure-grip:hover::part(handle)::after { background: #eb5331; }
+figure-grip::part(handle):focus-visible { outline: 2px solid #9e341d; outline-offset: -5px; }
+:host([dry]) canvas { opacity: .57; }
+@container (width < 530px) {
+  b { font-size: 14px; line-height: 18px; }
+  i { width: 16px; height: 16px; font-size: 12px; line-height: 16px; margin-right: 3px; }
+  precise-value { margin: 2px 0 0 9px; }
+  [data-setting="riverLength"] { top: 3.2%; left: 2.5%; }
+  [data-setting="meander"] { top: 5.8%; right: 2%; }
+  [data-setting="riverWidth"] { left: 1.8%; top: 16.6%; }
+  [data-setting="riverGrade"] { left: 2.2%; top: 81%; }
+  [data-setting="riverDepth"] { left: 40%; top: 88.1%; }
+}
+@media (forced-colors: active) {
+  figure-grip::part(handle)::after { background: CanvasText; border-color: Canvas; }
+}
