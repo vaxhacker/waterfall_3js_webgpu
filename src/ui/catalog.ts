@@ -206,7 +206,7 @@ export const isField = (key: string): key is Field =>
   Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || key === 'rocks'
 
 export const settingLabel = (key: Field) =>
-  key === 'rocks' ? 'Placed rocks' : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
+  key === 'rocks' ? 'Boulders' : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
 
 const fields = Object.keys({ ...controls, ...choices, ...switches, rocks: '' }) as Field[]
 function colorTerms(key: string) {

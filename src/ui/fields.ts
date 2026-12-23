@@ -28,7 +28,7 @@ import { controls, defaults, palette, themes, type Parameter, type Settings } fr
 import { assignable, channels } from '../sim/modulation'
 import { icon, type Icon } from './icons'
 
-/** Settings a common control can edit. Placed rocks are one text that only Boulder writes. */
+/** Settings a common control can edit. Boulders are one text that only Boulder writes. */
 export type SettingKey<T> = { [K in Exclude<keyof Settings, 'rocks'>]: Settings[K] extends T ? K : never }[Exclude<keyof Settings, 'rocks'>]
 export type Field = SettingKey<number | string | boolean> | 'rocks'
 
