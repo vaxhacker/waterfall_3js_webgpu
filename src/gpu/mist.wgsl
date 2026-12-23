@@ -535,9 +535,9 @@ fn mistBefore(uv:vec2f,w:f32,rect:vec4f,span:vec4f)->vec4f{
 }
 // Spray inside the plume is veiled only by the mist in front of it.
 @fragment fn mistSprayFS(v:SprayParticle)->ZonePixel{
-  return mistVeil(sprayPixel(v),v.pos,v.world.y);
+  return mistOver(sprayPixel(v),v.pos,v.world.y);
 }
-fn mistVeil(bare:ZonePixel,pos:vec4f,height:f32)->ZonePixel{
+fn mistOver(bare:ZonePixel,pos:vec4f,height:f32)->ZonePixel{
   var pixel=bare;
   let uv=windowUV(pos.xy);
   let q=(uv-mistSight.rect.xy)/mistSight.rect.zw;

@@ -275,7 +275,7 @@ struct Splash {
 }
 @fragment fn rockSplashFS(v:Splash)->ZonePixel {return splashPixel(v);}
 // The same with the mist that hangs in front of it, from mist.wgsl.
-@fragment fn mistRockSplashFS(v:Splash)->ZonePixel {return mistVeil(splashPixel(v),v.pos,v.world.y);}
+@fragment fn mistRockSplashFS(v:Splash)->ZonePixel {return mistOver(splashPixel(v),v.pos,v.world.y);}
 fn splashPixel(v:Splash)->ZonePixel {
   let d=dot(v.at,v.at);
   if(d>=1.){discard;}
