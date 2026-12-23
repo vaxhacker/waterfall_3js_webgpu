@@ -422,6 +422,26 @@ test('every setting changes the sound', () => {
   }
 })
 
+test('the ensemble is as smooth on a fast device as on a slow one', () => {
+  const sound = m.wfSounds[0], s = { ...base, audioWf2080Sound: 0 }
+  // The steepest slope, once the swell is over and while each head swings out.
+  const slope = fast => {
+    const kernel = m.wfKernel(fast, m.loopRate, m.wfFrame(sound, s), waves), l = new Float32Array(128), r = new Float32Array(128)
+    kernel.update(m.wfFrame(sound, s), m.wfSteps(sound, s, 0))
+    let last = 0, most = 0
+    for (let at = 0; at < 9 * fast; at += 128) {
+      kernel.process(l, r)
+      for (const v of l) {
+        if (at > 4 * fast) most = Math.max(most, Math.abs(v - last) * fast)
+        last = v
+      }
+    }
+    return most
+  }
+  const usual = slope(48000), fast = slope(192000)
+  assert.ok(fast < usual * 1.3, `${fast} against ${usual}`)
+})
+
 test('an unused WF-2080 leaves no trace in saved scenes', () => {
   const s = m.preset(3), used = { ...s, audioWf2080: 60, audioMixWf2080Dry: -4 }
   const file = settings => m.sceneJSON(settings, new m.CameraRig(settings), new m.Simulation(), 3)
