@@ -140,7 +140,8 @@ function install() {
   window.scenes = { quiet, preset }
 }
 
-/** The approved clips at unity gain, against the first preset in the engine. */
+/** The approved clips at unity gain, against the first preset in the engine
+ * at the default 96 BPM. */
 async function checkApproved(page) {
   for (const [name, seconds, lead] of [['low-d', 6, 2], ['eight-bars', 30, 0]]) {
     const wav = await readFile(join(approved, `${name}.wav`))
@@ -149,7 +150,7 @@ async function checkApproved(page) {
       setRate(44100)
       const bytes = Uint8Array.from(atob(wav), c => c.charCodeAt(0))
       const wanted = (await new OfflineAudioContext(1, 1, 44100).decodeAudioData(bytes.buffer)).getChannelData(0)
-      const start = preset('Slow ford', { audioTempo: 64, audioPanFord: 100, ...(name === 'low-d' ? { audioPanFordNotes: 0 } : {}) })
+      const start = preset('Slow ford', { audioPanFord: 100, ...(name === 'low-d' ? { audioPanFordNotes: 0 } : {}) })
       const { ears } = await play(seconds, start, name === 'low-d' ? [[lead, 'playVoice', 'PanFord', 0, 1]] : [])
       setRate(24000)
       const [left, right] = ears

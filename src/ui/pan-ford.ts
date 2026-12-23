@@ -342,7 +342,7 @@ function paintPreset(canvas: HTMLCanvasElement, patch: Partial<Settings>) {
   canvas.width = 320
   canvas.height = 84
   pen.scale(2, 2)
-  curve(pen, s, s.audioPanFordBars * 3.75, 160, 42)
+  curve(pen, s, s.audioPanFordBars * 2.5, 160, 42)
 }
 
 /** One scene ends and its tail runs on into the next. */

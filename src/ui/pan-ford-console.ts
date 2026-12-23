@@ -25,7 +25,7 @@ const decay = (s: Settings) => graph('audioPanFordTailDecay', 'Decay', fading(sh
 const damping = (s: Settings) => graph('audioPanFordDamp', 'Damping', fading(share => .6 + 4.5 * share, spring(s)), 'y')
 
 /** The quick keys for the phrase on the closed console. */
-export const phraseKeys = keys('audioPanFordBars', 'Phrase', ['8', '16', '24'], [8, 16, 24]) as KeysCell
+export const phraseKeys = keys('audioPanFordBars', 'Phrase', ['12', '24', '32'], [12, 24, 32]) as KeysCell
 
 export const groups = ['Generator', 'Synthesis', 'Movement', 'Tail'] as const
 export type Group = (typeof groups)[number]

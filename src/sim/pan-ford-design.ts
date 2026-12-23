@@ -5,8 +5,8 @@ import type { Stroke } from './pan-ford-takes'
 // phrase a note keeps to itself. A phrase with more notes than the figure
 // starts it again. A stopped note is a small one, cut short by the hand.
 export const figures = [
-  // In eight bars with an entry of 50% these weights count sixteenths: one
-  // note on the first beat of bar 5, answered on the offbeat of bar 6.
+  // In twelve bars with an entry of 50% the note falls on the first beat of
+  // bar 7 and its answer 27 sixteenths later: 15 and 19.2 seconds at 96 BPM.
   { name: 'Low answer', notes: [[0, 18], [0, 46, 'stopped']] },
   { name: 'One note', notes: [[0, 1]] },
   { name: 'Small note', notes: [[0, 1, 'stopped']] },
@@ -33,7 +33,7 @@ export const panFord = defineDials({
     'Choose which notes answer each other. Every repeat plays the same figure with other plucks of the string.',
   ],
   audioPanFordBars: [
-    8, 'PAN•FORD phrase length', 1, 32, 1, 'bars',
+    12, 'PAN•FORD phrase length', 1, 32, 1, 'bars',
     'Set how many bars pass before the phrase begins again at Audio tempo. Long phrases leave room between the notes.',
   ],
   audioPanFordNotes: [
@@ -42,7 +42,7 @@ export const panFord = defineDials({
   ],
   audioPanFordEntry: [
     50, 'PAN•FORD entry', 0, 95, 1, '%',
-    'Wait this far into the phrase before the first note. At half of eight bars it lands on bar 5.',
+    'Wait this far into the phrase before the first note. At half of twelve bars it lands on bar 7.',
   ],
   audioPanFordRest: [
     0, 'PAN•FORD silence', 0, 95, 1, '%',
@@ -128,19 +128,19 @@ function program(name: string, description: string, group: string, patch: Patch)
 }
 
 export const panFordPresets = [
-  program('Slow ford', 'Four bars of nothing, one deep note a little late, then a small stopped answer. A good place to start.', 'Motifs', {}),
-  program('Long wait', 'Twelve bars of silence, a low note and its answer, and much later the small note by itself.', 'Motifs', {
-    audioPanFordInterval: 3, audioPanFordBars: 24, audioPanFordNotes: 3,
+  program('Slow ford', 'Six bars of nothing, one deep note a little late, then a small stopped answer. A good place to start.', 'Motifs', {}),
+  program('Long wait', 'Sixteen bars of silence, a low note and its answer, and much later the small note by itself.', 'Motifs', {
+    audioPanFordInterval: 3, audioPanFordBars: 32, audioPanFordNotes: 3,
   }),
-  program('Step down', 'Two full notes in sixteen bars, the second three semitones lower. A stopped one closes the phrase.', 'Motifs', {
-    audioPanFordInterval: 4, audioPanFordBars: 16, audioPanFordNotes: 3, audioPanFordEntry: 25, audioPanFordRest: 33,
+  program('Step down', 'Two full notes in twenty-four bars, the second three semitones lower. A stopped one closes the phrase.', 'Motifs', {
+    audioPanFordInterval: 4, audioPanFordBars: 24, audioPanFordNotes: 3, audioPanFordEntry: 25, audioPanFordRest: 33,
   }),
-  program('Standing water', 'A restrained drone. One note leans against the hum in sixteen bars.', 'Drones', {
-    audioPanFordInterval: 1, audioPanFordBars: 16, audioPanFordNotes: 1, audioPanFordEntry: 50,
+  program('Standing water', 'A restrained drone. One note leans against the hum in twenty-four bars.', 'Drones', {
+    audioPanFordInterval: 1, audioPanFordBars: 24, audioPanFordNotes: 1, audioPanFordEntry: 50,
     audioPanFordHum: 45, audioPanFordPulse: 14, audioPanFordRate: 0.1, audioPanFordEcho: 0,
   }),
-  program('Far bank', 'One note in sixteen bars, always with a long dark hall behind it that carries into the next scene.', 'Tails', {
-    audioPanFordInterval: 1, audioPanFordBars: 16, audioPanFordNotes: 1, audioPanFordEntry: 25,
+  program('Far bank', 'One note in twenty-four bars, always with a long dark hall behind it that carries into the next scene.', 'Tails', {
+    audioPanFordInterval: 1, audioPanFordBars: 24, audioPanFordNotes: 1, audioPanFordEntry: 25,
     audioPanFordEcho: 100, audioPanFordSpace: 60, audioPanFordTail: 0, audioPanFordTailDecay: 16, audioPanFordDamp: 60,
   }),
 ]

@@ -6,11 +6,11 @@ With playback and audio running, open **PAN•FORD** in Apps and choose a preset
 
 | Preset | What it plays |
 | --- | --- |
-| Slow ford | Four bars of silence, one full note just behind the beat, a small stopped answer in bar 6, silence. A new scene starts here |
-| Long wait | Twelve bars of silence, a note and its answer, and much later the small note by itself. 24 bars |
-| Step down | Two full notes in sixteen bars, the second three semitones lower, and a stopped one |
-| Standing water | A quiet drone with one note against it in sixteen bars |
-| Far bank | One note in sixteen bars, always with a 16 second hall |
+| Slow ford | Six bars of silence, one full note just behind the beat, a small stopped answer in bar 8, silence. 12 bars, which is 30 seconds at the default 96 BPM. A new scene starts here |
+| Long wait | Sixteen bars of silence, a note and its answer, and much later the small note by itself. 32 bars |
+| Step down | Two full notes in 24 bars, the second three semitones lower, and a stopped one |
+| Standing water | A quiet drone with one note against it in 24 bars |
+| Far bank | One note in 24 bars, always with a 16 second hall |
 
 ## The recordings
 

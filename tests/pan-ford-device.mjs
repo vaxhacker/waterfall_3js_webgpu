@@ -123,8 +123,8 @@ export async function checkPanFord(page) {
     assert.deepEqual(await heard('instrument-note'), [{ note: 0, velocity: 1 }])
 
     // Live readings come from the voice.
-    assert.equal(await field('bar'), '03')
-    assert.equal(await field('bars'), '08')
+    assert.equal(await field('bar'), '04')
+    assert.equal(await field('bars'), '12')
     assert.match(await field('note'), /^D1 +36\.7 Hz$/)
     const moving = await picture()
     await page.waitForTimeout(250)
@@ -166,7 +166,7 @@ export async function checkPanFord(page) {
     assert.equal(await shown(), 'Home', 'the same heading goes back')
     await button('24').click()
     assert.deepEqual(await last(), { audioPanFordBars: 24 })
-    await button('8').click()
+    await button('12').click()
     assert.equal(await shown(), 'Home')
     await button('Tail').click()
     await button('Returns').click()

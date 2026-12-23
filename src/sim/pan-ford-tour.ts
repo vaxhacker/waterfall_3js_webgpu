@@ -89,6 +89,7 @@ export const scenes = [
       audioRoar: 9,
       audioSpray: 4,
       audioPanFord: 90,
+      audioPanFordBars: 8,
       audioPanFordEntry: 25,
       // The third note is the first to escape.
       audioPanFordEcho: 34,

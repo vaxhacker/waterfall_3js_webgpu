@@ -49,10 +49,10 @@ test('every preset recalls the whole instrument but not its level', () => {
   assert.equal(m.panFordPresets[0].name, 'Slow ford')
   for (const key of keys) assert.equal(m.panFordPresets[0].patch[key], base[key], `a new scene starts on the first preset: ${key}`)
   assert.equal(base.audioPanFordHum, 0, 'the default leaves its silences empty')
-  // At 64 BPM no preset plays more than three notes in half a minute.
+  // Nothing is busier than the first preset: two notes in 30 seconds at 96 BPM.
   for (const { name, patch } of m.panFordPresets) {
     const { steps, notes } = m.fordPhrase(patch)
-    assert.ok(notes.length <= 3 && notes.length / (steps * 15 / 64) <= 0.1, name)
+    assert.ok(notes.length * 30 <= 2 * steps * 15 / m.defaults.audioTempo, name)
   }
 })
 
@@ -78,12 +78,13 @@ test('a phrase repeats exactly, stays in order and keeps its silence', () => {
   assert.deepEqual(boom.notes.map(note => note.step), [113])
 })
 
-test('the first preset plays the approved eight bars on the first pass', () => {
+test('the first preset plays the approved 30 seconds at the default tempo', () => {
   const { steps, notes } = m.fordPhrase(base)
-  assert.equal(steps, 128)
+  assert.equal(m.defaults.audioTempo, 96)
+  assert.equal(steps * 15 / 96, 30)
   const played = notes.map((note, i) => {
     const { late, velocity, take, echo } = m.touchOf(base, notes, i, 0)
-    return { at: +(note.step * 15 / 64 + late).toFixed(6), string: m.lowString(110, base.audioPanFordRoot + note.semitone), stroke: note.stroke, velocity, take, echo }
+    return { at: +(note.step * 15 / 96 + late).toFixed(6), string: m.lowString(110, base.audioPanFordRoot + note.semitone), stroke: note.stroke, velocity, take, echo }
   })
   const low = { string: 3, velocity: 1, take: 0, echo: false }
   assert.deepEqual(played, [{ at: 15.016, stroke: 'full', ...low }, { at: 19.22475, stroke: 'stopped', ...low }])
