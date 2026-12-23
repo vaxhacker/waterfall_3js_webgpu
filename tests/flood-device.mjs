@@ -95,8 +95,15 @@ export async function checkFlood(page) {
     await patch({ worksEnabled: true })
     await view.getByText('HEADWORKS sets the water', { exact: true }).waitFor()
     assert.equal(await grip('floodBase').count(), 0)
-    await patch({ worksEnabled: false })
+    const power = role('button', 'Flood memory')
+    assert.ok(await power.isDisabled())
+    assert.equal(await power.getAttribute('aria-description'), await role('slider', 'Flood period').getAttribute('aria-description'))
+    await patch({ worksEnabled: false, hardFloor: true })
+    assert.ok(await power.isDisabled())
+    assert.equal(await power.getAttribute('aria-description'), await role('slider', 'Drying time').getAttribute('aria-description'))
+    await patch({ hardFloor: false })
     await grip('floodBase').waitFor()
+    assert.ok(await power.isEnabled())
 
     // On a phone nothing leaves the face.
     await page.setViewportSize({ width: 390, height: 844 })

@@ -83,15 +83,16 @@ export class FloodStudio extends SettingsPanel {
     const { settings: s, preview, chosen } = this, live = this.live ?? s, running = !!this.running && !preview
     const works = worksRunning(live), name = sliderLabel(chosen as Parameter)
     const idle = live.hardFloor ? 'Hard floor uses its own water volume.' : undefined
+    const held = idle ?? (works ? 'HEADWORKS sets the waterline.' : undefined), hint = held ?? advice.floodEnabled
     return html`<article aria-label="Flood Memory" ?inert=${preview} @focusin=${this.take} @pointerdown=${this.take} @choose-level=${(event: CustomEvent<FloodKey>) => { this.chosen = event.detail }} @tune=${this.engage}>
       <flood-picture .settings=${s} .live=${live} .running=${running} .rig=${this.rig} .terrain=${this.terrain} .readTime=${this.readTime}
         .watchVideo=${preview ? undefined : this.watchVideo}></flood-picture>
       <div class="panel">
         <flood-strip .settings=${live} .running=${running} .readTime=${this.readTime} .lit=${this.lit} ?data-off=${works || live.hardFloor || !live.floodEnabled}></flood-strip>
-        <div class="dials">${dials.map(key => this.face(key, idle ?? (works && waterline.includes(key) ? 'HEADWORKS sets the waterline.' : undefined)))}</div>
+        <div class="dials">${dials.map(key => this.face(key, waterline.includes(key) ? held : idle))}</div>
         <footer>
-          <button type="button" class="power" data-setting="floodEnabled" aria-label="Flood memory" aria-pressed=${s.floodEnabled}
-            aria-description=${advice.floodEnabled} data-tip=${advice.floodEnabled} @click=${() => this.tune({ floodEnabled: !s.floodEnabled })}><i></i>${s.floodEnabled ? 'On' : 'Off'}</button>
+          <button type="button" class="power" data-setting="floodEnabled" aria-label="Flood memory" aria-pressed=${s.floodEnabled} ?disabled=${!!held}
+            aria-description=${hint} data-tip=${hint} @click=${() => this.tune({ floodEnabled: !s.floodEnabled })}><i></i>${s.floodEnabled ? 'On' : 'Off'}</button>
           ${this.pin('floodEnabled', 'Flood memory')}
           <div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}>
             <p>Move <b>${spoken[chosen] ?? name.toLowerCase()}</b> with an LFO (A&nbsp;to&nbsp;D) or the sidechain (SC)</p>
