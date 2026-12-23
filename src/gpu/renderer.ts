@@ -370,7 +370,7 @@ export class Renderer {
   private readonly banks = [new BankView(false), new BankView(true)]
   private readonly windowBank = new BankView(false)
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'bind' | 'world'> | undefined
+  private latest: Pick<PoppyFrame, 's' | 'photo' | 'bind' | 'world' | 'print'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -679,6 +679,17 @@ export class Renderer {
       { binding: 1, resource: this.shared[0]! },
       { binding: 2, resource: this.shared[1]! },
     ]
+    const bindPost = (buffer: GPUBuffer) => this.device.createBindGroup({
+      layout: p.postFrame,
+      entries: [
+        { binding: 0, resource: { buffer } },
+        ...camera.slice(1),
+        { binding: 3, resource: this.shared[2]! },
+        { binding: 4, resource: this.shared[3]! },
+        { binding: 9, resource: this.view(rt.radiance) },
+        { binding: 10, resource: world ? this.view(world) : galaxy },
+      ],
+    })
     const skyKey: string = reuseSky ? this.bindings!.skyKey : ''
     const skyInputs: GPUBindGroup[] = reuseSky ? this.bindings!.skyInputs :
       levels.map((_, i) =>
@@ -710,16 +721,8 @@ export class Renderer {
       skyInputs,
       frozen: undefined as { batch: symbol; time: number; waves: GPUBuffer; mask: number } | undefined,
       // Neither pass needs the wave buffer. Reuse even when it flips.
-      post: this.device.createBindGroup({
-        layout: p.postFrame,
-        entries: [
-          ...camera,
-          { binding: 3, resource: this.shared[2]! },
-          { binding: 4, resource: this.shared[3]! },
-          { binding: 9, resource: this.view(rt.radiance) },
-          { binding: 10, resource: world ? this.view(world) : galaxy },
-        ],
-      }),
+      post: bindPost(this.uniforms[0]!),
+      bindPost,
       atlas,
       galaxy,
       destination,
@@ -824,7 +827,7 @@ export class Renderer {
   paintPoppies(screen: PoppyMonitor, force: boolean) {
     const { latest, terrain, poppies: bed, p } = this
     if (!latest || !this.images || this.bindings?.rt !== this.images) return
-    screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies }, force)
+    screen.paint(this.device, { ...latest, terrain, bed, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies, format: p.format }, force)
   }
   /** Mangroves and palm roots are still catching up with their settings. */
   get growing() {
@@ -2123,23 +2126,65 @@ export class Renderer {
         pass.draw(6, 8 * 32, 0, 384)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, bind: bindView, world: (pass, vp) => {
+    const drawFalls = (pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) => {
+      pass.setPipeline(variant(struck ? p.struckCurtain : p.curtain))
+      pass.setBindGroup(1, behind)
+      pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
+      // Write the river and the main jets to the depth buffer once.
+      // Fine translucent strands test this surface, but must never
+      // carve dark vertical slits through the foam or hide mist.
+      const countPerLayer = single ? 1 : 5
+      const layered = shareOf(s, 'Water') > 0 && photographic(s)
+      // Reuse the central ribbon of the second layer for the back of
+      // the water volume. Draw it with depth writes so either bank can
+      // see a continuous silhouette without another draw or grid.
+      const closed = layered && s.jetBulk > 0
+      // The shader clips the two foam skins of pure metal and syrup.
+      // Do not submit their indices, especially on macro-size meshes.
+      const layers = syrupShare(s) >= 1 || shareOf(s, 'Liquid metal') >= 1 ? 1 : 3
+      const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
+      pass.drawIndexed(m * m * 6, opaque)
+      if (layered) {
+        pass.setPipeline(variant(struck ? p.struckGlisten : p.glisten))
+        pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
+      }
+      if (s.freeze > 0) {
+        pass.setPipeline(variant(p.ice))
+        pass.draw(12 * 18 * 6, single ? 108 : 184)
+      }
+    }
+    this.latest = film || layer?.source || mix ? undefined : { s, photo: photoOffset, bind: bindView, world: (pass, vp) => {
       pass.setVertexBuffer(0, this.stone)
       this.drawBanks(pass, count, density, false, ordinary, this.windowBank.project(this.architecture.bounds, s, vp))
-      this.field.draw(pass, p.scanned, s.foliage, this.field.project(s, vp, false))
+      const projected = this.field.project(s, vp, false)
+      this.field.draw(pass, p.scanned, s.foliage, projected)
       treeRoots?.draw(pass, () => p.prop(treeRootProp))
       pass.setPipeline(p.sky)
       pass.draw(3)
-      if (flowing || s.riverEnabled) {
-        pass.setPipeline(struck ? p.struckCurtain : p.curtain)
-        pass.setBindGroup(1, bindings.curtain)
-        pass.setIndexBuffer(this.assets.grid(meshSize), gridFormat(meshSize))
-        pass.drawIndexed(meshSize * meshSize * 6, single ? 1 : 5)
-      }
+      if (flowing || s.freeze > 0 || s.riverEnabled) drawFalls(pass, ordinary, meshSize, bindings.curtain)
+      if (leafEdges) this.field.draw(pass, p.leafEdges, true, projected, 'leaves')
       pass.setPipeline(p.probePool)
       pass.setBindGroup(1, waterGroup)
       pass.setIndexBuffer(this.indices!, gridFormat(grid.n))
       pass.drawIndexed(grid.n * grid.n * 6)
+      drawSpray(pass, ordinary, false)
+    }, print: (cmd, uniform, { color: picture, depth, glow, print }) => {
+      const blank = bindings.galaxy
+      const draw = (target: GPUTexture, pipeline: GPURenderPipeline, inputs: GPUBindGroup) => {
+        const pass = cmd.beginRenderPass({ colorAttachments: [color(target)] })
+        pass.setPipeline(pipeline)
+        pass.setBindGroup(0, bindings.bindPost(uniform))
+        pass.setBindGroup(1, inputs)
+        pass.draw(3)
+        pass.end()
+      }
+      draw(glow, p.bloom, device.createBindGroup({ layout: p.bright, entries: [
+        { binding: 0, resource: this.view(picture) }, { binding: 1, resource: this.view(depth) },
+        ...[5, 6, 7].map((binding) => ({ binding, resource: blank })),
+      ] }))
+      const [light, far, halo] = [picture, depth, glow].map((image) => this.view(image)) as [GPUTextureView, GPUTextureView, GPUTextureView]
+      draw(print, drawingLooks.some((mode) => mode === s.look) ? p.drawingOutput(print.format) : p.output,
+        this.group(p.finish, [light, far, halo, blank, halo, blank, blank, blank]))
     } }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
@@ -2267,31 +2312,7 @@ export class Renderer {
           })
           pass.setBindGroup(0, globals[0]!)
         }
-        pass.setPipeline(variant(struck ? p.struckCurtain : p.curtain))
-        pass.setBindGroup(1, i ? bindings.curtain : curtain)
-        pass.setIndexBuffer(this.assets.grid(m), gridFormat(m))
-        // Write the river and the main jets to the depth buffer once.
-        // Fine translucent strands test this surface, but must never
-        // carve dark vertical slits through the foam or hide mist.
-        const countPerLayer = single ? 1 : 5
-        const layered = shareOf(s, 'Water') > 0 && photographic(s)
-        // Reuse the central ribbon of the second layer for the back of
-        // the water volume. Draw it with depth writes so either bank can
-        // see a continuous silhouette without another draw or grid.
-        const closed = layered && s.jetBulk > 0
-        // The shader clips the two foam skins of pure metal and syrup.
-        // Do not submit their indices, especially on macro-size meshes.
-        const layers = syrupShare(s) >= 1 || shareOf(s, 'Liquid metal') >= 1 ? 1 : 3
-        const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
-        pass.drawIndexed(m * m * 6, opaque)
-        if (layered) {
-          pass.setPipeline(variant(struck ? p.struckGlisten : p.glisten))
-          pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
-        }
-        if (s.freeze > 0) {
-          pass.setPipeline(variant(p.ice))
-          pass.draw(12 * 18 * 6, single ? 108 : 184)
-        }
+        drawFalls(pass, variant, m, i ? bindings.curtain : curtain)
         if (i) drawSpray(pass, variant, true)
       }
       // Composite fractional coverage over the actual cascade and sky.

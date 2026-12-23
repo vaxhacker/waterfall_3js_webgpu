@@ -15,8 +15,6 @@ import './poppy-glass'
 import './poppy-life'
 import styles from './styles/opium.css'
 
-/** Names that would not fit beside their value. */
-const short: Partial<Record<Parameter, string>> = { poppyGlow: 'Backlight', poppyShare: 'Second share' }
 const none = 'None'
 const second: readonly FaceChoice<PoppyKind | typeof none>[] = [{ id: none, label: none }, ...poppySamples.options]
 
@@ -34,7 +32,7 @@ export class OpiumStudio extends InstrumentPanel {
   }
 
   private level(key: Parameter) {
-    const [full, , , step] = controls[key], name = short[key] ?? full, idle = opiumIdle(key, this.settings)
+    const [name, , , step] = controls[key], idle = opiumIdle(key, this.settings)
     const value = this.live?.[key] ?? this.settings[key]
     const moving = !idle && value !== this.settings[key]
     const reading = displayValue(key, Number(value.toFixed(String(step).split('.')[1]?.length ?? 0)))
