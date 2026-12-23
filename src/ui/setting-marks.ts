@@ -45,9 +45,12 @@ export class SettingMarks extends LitElement {
     if (tag) focusWindow(tag)
   }
   private readonly reset = () => {
-    // The button goes away with the change. Keep the keyboard on this row.
-    if (this.shadowRoot?.activeElement?.classList.contains('reset'))
+    // The button goes away with the change. Keep the keyboard on this row,
+    // whose tag button is only there once the row is selected.
+    if (this.shadowRoot?.activeElement?.classList.contains('reset')) {
+      this.toggleAttribute('selected', true)
       this.focus()
+    }
     emit(this, 'reset-setting', this.field)
   }
   protected override render() {
