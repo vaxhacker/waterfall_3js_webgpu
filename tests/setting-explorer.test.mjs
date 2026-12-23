@@ -19,6 +19,7 @@ const { outputFiles } = await build({
       export { editRack } from './src/sim/rack-edit'
       export { resetScene, resetSetting, sceneChanges, structureChanges } from './src/sim/scene-changes'
       export { simulationPieces } from './src/ui/simulation-folders'
+      export { findMixControls } from './src/ui/mix-controls'
       export { mixerAddress } from './src/ui/mixer-address'
       export { settingLocations } from './src/ui/setting-locations'
       export { folderTrail, placeOf, SettingTree } from './src/ui/setting-tree'
@@ -223,6 +224,26 @@ test('a search leaves the folders that hold matches, with their numbers', () => 
   assert.deepEqual(found.map(({ label, count }) => [label, count]), [['Favorites', 1], ['Fluid', 2], ['Mixer', 1]])
   assert.equal(every(found).at(-1).label, 'Reverb insert', 'an insert that is not in use stands for its settings')
   assert.deepEqual(m.pruned(nodes, new Set(), defaults), [])
+})
+
+test('the A/B folder has the controls of the mix besides its settings', () => {
+  const folder = tree().nodes(defaults).find(({ id }) => id === 'A/B')
+  assert.deepEqual(folder.pieces, [{ place: 'Mix', folder: '' }])
+  assert.equal(folder.filled, true)
+  assert.equal(folder.count, 12, 'they are no scene settings, so no number includes them')
+  assert.equal(folder.children[0].fields.length, 12)
+  const [row] = new m.ExplorerTree().nodes(explore({ ...defaults }, { whole: true })).at(-1).children
+  assert.deepEqual([row.id, row.label], ['A/B#', 'Mix controls'])
+})
+
+test('a search knows the mix controls by name', () => {
+  assert.deepEqual(m.findMixControls('glide'), ['Fader glide'])
+  assert.deepEqual(m.findMixControls('Loop'), ['Loop pattern', 'Loop range', 'Loop delay'])
+  assert.deepEqual(m.findMixControls('crossfader'), ['Scene crossfader'])
+  assert.ok(m.findMixControls('A/B').length > 15)
+  for (const query of ['', 'a', 'flow', 'whirlpool', 'glide speed']) assert.deepEqual(m.findMixControls(query), [], query)
+  const nodes = new m.ExplorerTree().nodes(explore({ ...defaults }))
+  assert.deepEqual(m.pruned(nodes, new Set(), defaults, 'A/B').map(({ id, count }) => [id, count]), [['A/B', undefined]])
 })
 
 test('only open folders are given bodies', () => {

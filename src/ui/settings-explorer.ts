@@ -2,6 +2,7 @@ import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'l
 import { cache } from 'lit/directives/cache.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { repeat } from 'lit/directives/repeat.js'
+import type { Crossfader } from '../sim/crossfader'
 import { unassignedMacro } from '../sim/macros'
 import { resetScene, resetSetting, structureChanges } from '../sim/scene-changes'
 import type { Settings } from '../sim/settings'
@@ -10,13 +11,14 @@ import { ControlMarks } from './control-marks'
 import type { Crumb } from './crumb-trail'
 import { controlField } from './events'
 import { nodeIcon } from './explorer-icon'
-import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, type ExplorerNode, type TagBranch } from './explorer-nodes'
+import { branches, ExplorerTree, fieldsIn, foldersIn, isBranch, pruned, tagId, trailTo, wholeId, type ExplorerNode, type TagBranch } from './explorer-nodes'
 import { readPlace, writePlace } from './explorer-place'
 import { emit, SettingsPanel, type Field } from './fields'
 import type { FloodMonitor } from './flood'
 import { icon } from './icons'
 import { KeepFocus } from './keep-focus'
 import { KeepScroll } from './keep-scroll'
+import { findMixControls } from './mix-controls'
 import { pathFor } from './paths'
 import { PinController } from './pins'
 import { recipeKeys } from './recipe-keys'
@@ -51,6 +53,8 @@ import './tag-editor'
 import './tag-shelf'
 import styles from './styles/settings-explorer.css'
 
+/** The folder of the A/B mix. */
+const mixFolder = 'A/B'
 const noun = ['setting', 'settings'] as const
 const changeList = new Intl.ListFormat('en')
 const counted = (n: number) => `${n} ${noun[n === 1 ? 0 : 1]}`
@@ -95,6 +99,7 @@ export class SettingsExplorer extends SettingsPanel {
     origin: { attribute: false },
     scene: {},
     floodMonitor: { attribute: false },
+    mix: { attribute: false },
     paused: { type: Boolean },
     query: { state: true },
     current: { state: true },
@@ -115,6 +120,8 @@ export class SettingsExplorer extends SettingsPanel {
   declare origin: Settings
   declare scene?: string
   declare floodMonitor?: FloodMonitor
+  /** The open A/B mix. */
+  declare mix?: Crossfader | undefined
   declare paused: boolean
   declare private query: string
   /** The id of the chosen row. */
@@ -294,7 +301,7 @@ export class SettingsExplorer extends SettingsPanel {
     this.all = this.model.nodes({ base, ...this.held, restored: new Set(this.held.changed.filter((key) => !this.changes.has(key))),
       favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
-    this.nodes = matches ? pruned(this.all, new Set(matches), base) : this.all
+    this.nodes = matches ? pruned(this.all, new Set(matches), base, this.mixMatches.length ? mixFolder : undefined) : this.all
     const trail = trailTo(this.all, this.current)
     const chosen = trail.at(-1)
     if (!chosen) this.current = branches.scene
@@ -411,6 +418,10 @@ export class SettingsExplorer extends SettingsPanel {
     const found = findSettings(query, base, tags)
     const both = new Set(only)
     return searchRows(base, only ? found.filter((key) => both.has(key)) : found)
+  }
+  /** Controls of the A/B mix that the search names. They have no tags. */
+  private get mixMatches() {
+    return this.picked.size ? [] : findMixControls(this.query)
   }
   private fields(matches: readonly Field[] | undefined): readonly Field[] | undefined {
     const place = this.trail.at(-1)
@@ -587,13 +598,41 @@ export class SettingsExplorer extends SettingsPanel {
         if (!tags.all().length) this.focusTags()
       }}></tag-shelf>`
   }
+  /** Go to the folder of the A/B mix, with its controls on show. */
+  private async showMix() {
+    this.search('')
+    const id = this.shape === 'one' ? wholeId(mixFolder) : mixFolder
+    this.holdFocus()
+    this.go(id)
+    if (this.shape === 'one') this.open = new Set([...this.open, id])
+    this.remember()
+    await this.updateComplete
+    if (this.shape === 'one') {
+      // The controls make the room to scroll to their row.
+      await new Promise(requestAnimationFrame)
+      await this.tree?.focusNode(id, 'start')
+    } else {
+      this.toTop()
+      await this.tree?.showNode(id)
+    }
+  }
+  /** The mix controls that a search names. In their own folder they show. */
+  private foundMix() {
+    const names = this.mixMatches
+    const at = this.scoped ? this.trail.at(-1)?.id : undefined
+    if (!names.length || (at && at !== mixFolder)) return
+    if (at) return html`<simulation-folder place="Mix" .settings=${this.settings} .mix=${this.mix}></simulation-folder>`
+    return html`<button class="replay" aria-description="Go to the A/B folder." @click=${this.showMix}>${
+      names.length > 3 ? 'A/B mix controls' : `A/B mix · ${names.join(', ')}`}</button>`
+  }
   private heading(list: readonly Field[]) {
     const { scene } = this
     const say = (text: unknown) => html`<small role="status">${text}</small>`
+    const mix = this.foundMix()
     if (this.query.trim())
-      return html`${findsAudioInput(this.query) ? html`<simulation-folder place="Sound" folder="input"
+      return html`${mix ?? nothing}${findsAudioInput(this.query) ? html`<simulation-folder place="Sound" folder="input"
           .settings=${this.settings} .base=${this.base} .pins=${this.pins} .paused=${this.paused}></simulation-folder>` : nothing}
-        ${say(list.length ? counted(list.length) : 'No settings found. Try “flow” or “light”.')}`
+        ${say(list.length ? counted(list.length) : mix ? 'No scene settings found.' : 'No settings found. Try “flow” or “light”.')}`
     if (this.picked.size) return say(`${counted(list.length)} with the chosen tags`)
     const at = this.trail.at(-1)?.id
     if (at === branches.favorites) return say(list.length ? 'Pinned here or in Simulation' : 'Pin a setting anywhere to keep it here.')
@@ -622,14 +661,14 @@ export class SettingsExplorer extends SettingsPanel {
     const place = this.trail.at(-1)
     if (!place?.folder || place.id === branches.scene) return html`<scene-recipe .scene=${this.scene} .settings=${base} .pins=${pins}></scene-recipe>`
     return html`<settings-folders .folder=${place.folder} .settings=${this.settings} .base=${base} .pins=${pins} .tags=${this.tagged.tags.entries}
-      .changes=${this.changes} .floodMonitor=${this.floodMonitor} .paused=${this.paused}
+      .changes=${this.changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused}
       @choose-folder=${this.visit}></settings-folders>`
   }
   /** What the open row of a single column holds. */
   private body({ id, field, whole }: ExplorerNode) {
     const { settings, base, pins, changes } = this
     if (whole) return html`<div slot=${id}><setting-folder .folder=${whole} .settings=${settings} .base=${base} .pins=${pins}
-      .tags=${this.tagged.tags.entries} .changes=${changes} .floodMonitor=${this.floodMonitor} .paused=${this.paused}></setting-folder></div>`
+      .tags=${this.tagged.tags.entries} .changes=${changes} .floodMonitor=${this.floodMonitor} .mix=${this.mix} .paused=${this.paused}></setting-folder></div>`
     if (!field) return nothing
     const inactive = inactiveSetting(base, field)
     return html`<div slot=${id}>

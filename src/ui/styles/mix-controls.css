@@ -1,0 +1,14 @@
+p {
+  margin: 0 0 10px;
+}
+.start {
+  width: 100%;
+  min-height: 36px;
+  color: var(--aqua);
+  border: var(--ui-stroke);
+  margin-bottom: 10px;
+}
+div {
+  margin-top: 10px;
+  border-top: var(--ui-stroke);
+}
