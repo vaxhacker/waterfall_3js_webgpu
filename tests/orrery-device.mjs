@@ -600,7 +600,8 @@ async function checkObservatory(page) {
 async function checkClock(page) {
   const o = await mount(page, { scene: 'Lunar Falls', running: true, patch: { moon: 4 } })
   await o.view('clock')
-  // On Manual the clock stands still, and nothing on it turns the orbits on.
+  // On Manual the clock stands still and says why. Nothing on it turns the orbits on.
+  assert.match(await o.foot(), /^Sky paused\W+Set Motion to In orbit/)
   const face = o.dial.getByRole('slider', { name: 'Wind the celestial clock' }), middle = await center(face), reach = middle.width * .44
   await page.mouse.move(middle.x, middle.y - reach)
   await page.mouse.down()

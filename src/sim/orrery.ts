@@ -413,10 +413,8 @@ function companion(axis: Axis, light: Axis, radius: number, gain: number) {
   return { ...body, light, phase, bounce }
 }
 
-// Manual sky and orbital sky share azimuth (clockwise from -Z) and altitude.
-// Matching the shot has an analytic solution. Place the observer on the
-// equator at equinox, then project each disc onto the inverse observer basis.
-// A circular polar orbit can pass through any unit vector, including a pole.
+/** The direction of a place in the sky, as a unit vector. Manual sky and
+ * orbital sky share azimuth (clockwise from -Z) and altitude. */
 export function skyAxis(azimuth:number, elevation:number): Axis {
   const a = azimuth * rad, h = elevation * rad
   return [Math.sin(a)*Math.cos(h),Math.sin(h),-Math.cos(a)*Math.cos(h)]
