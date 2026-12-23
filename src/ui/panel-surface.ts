@@ -41,6 +41,8 @@ export class PanelSurface extends LitElement {
   }
   protected override updated() {
     this.style.setProperty('--panel-grain', texture(this.kind))
+    // The canvas can be a new, empty one.
+    this.painted = ''
     // What stands on the panel may still be on its way, so measuring now could
     // paint for a size that never shows. Observing again always reports the
     // size of the finished layout, even one that ends up as it was.
