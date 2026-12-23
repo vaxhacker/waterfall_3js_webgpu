@@ -277,7 +277,7 @@ studio-window#mixer:has(> sound-mixer[short]) {
     font-size: 10px;
   }
   .tool-pair {
-    width: max(31px, calc((100vw - 132px) / 6));
+    width: max(31px, calc((100vw - 144px) / 6));
   }
   .speed svg {
     display: none;

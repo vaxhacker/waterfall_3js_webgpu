@@ -7,6 +7,9 @@ ul {
   margin: 0;
   padding: 0;
   list-style: none;
+}
+/* The highlighted row shows where the keys are. */
+ul:focus-visible {
   outline: none;
 }
 li {
