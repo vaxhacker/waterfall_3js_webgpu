@@ -974,7 +974,7 @@ try {
             if (!entry.getRootNode().host.matches('drag-value')) continue
             entry.click()
             await device.updateComplete
-            const row = device.shadowRoot.querySelector('mapping-row')
+            const row = device.shadowRoot.querySelector('parameter-routes')
             await row?.updateComplete
             if (row?.shadowRoot.querySelectorAll('button[data-bit]').length === 5) mapped.add(row.param)
           }

@@ -30,7 +30,7 @@ async function mount(page, { scene = '', patch = {}, time = 41, running = false,
       el.settings = applyPatch(el.settings, detail)
       if (el.live) el.swing()
     })
-    for (const type of ['pin-setting', 'map-lfo', 'open-instrument', 'get-audio', 'toggle-audio'])
+    for (const type of ['pin-setting', 'map-lfo', 'route-amount', 'open-instrument', 'get-audio', 'toggle-audio'])
       el.addEventListener(type, ({ detail }) => el.signals.push([type, detail]))
     document.body.append(el)
   }, { scene, patch, time, running, width })
@@ -361,7 +361,7 @@ async function checkPages(page) {
   if (await at() === 'index') await o.host.locator('.index').getByRole('button', { name: 'Rings', exact: true }).click()
   assert.equal(await at(), 'light')
   await o.bank.locator('drag-value button').click()
-  assert.equal(await o.host.locator('mapping-row').count(), 1)
+  assert.equal(await o.host.locator('parameter-routes').count(), 1)
   await page.keyboard.press('Escape')
   for (const level of ['light', 'index', 'routes', 'home']) {
     await o.host.locator('.face').evaluate(el => el.getRootNode().host.updateComplete)
@@ -706,13 +706,13 @@ async function checkRouting(page) {
   const use = async key => {
     await o.host.evaluate((el, k) => el.reveal(k), key)
     await page.keyboard.press('Enter')
-    await o.host.locator('mapping-row').waitFor()
+    await o.host.locator('parameter-routes').waitFor()
   }
   await o.motion()
   await exact('orreryYear', 365.256363)
   await exact('orreryMoonMean', -17.25)
   await use('orreryMoonMean')
-  const row = o.host.locator('mapping-row')
+  const row = o.host.locator('parameter-routes')
   await row.getByRole('button', { name: /^Pin / }).click()
   await row.locator('button[data-bit="1"]').click()
   await row.locator('button[data-bit="16"]').click()
@@ -731,14 +731,13 @@ async function checkRouting(page) {
   await o.host.evaluate(el => el.reveal('orreryMoonMean'))
   assert.match(await o.bank.locator('output.live').textContent(), /^→ 109\.3/)
   assert.equal(await o.read('orreryMoonMean'), -17.25)
-  // The amount opens in the console, over nothing else that can be used.
+  // The ordinary popup sets the amount. Escape closes it and leaves the row.
   await use('orreryMoonMean')
-  await row.locator('.depth').click()
-  await row.locator('.amount').waitFor()
-  const box = await row.locator('.amount').boundingBox(), dial = await o.dial.boundingBox()
-  assert.ok(box.x >= dial.x + dial.width - 12, 'The amount stays off the falls')
-  await row.locator('.depth').click()
-  await row.locator('.amount').waitFor({ state: 'detached' })
+  await row.locator('button[data-bit="1"]').click({ button: 'right' })
+  await row.getByRole('slider', { name: /^LFO A amount/ }).fill('40')
+  assert.deepEqual(await o.signals(), [['route-amount', { key: 'orreryMoonMean', bit: 1, amount: .4 }]])
+  await page.keyboard.press('Escape')
+  assert.deepEqual([await row.count(), await row.locator('.amount').count()], [1, 0])
   await o.host.evaluate(el => { el.live = undefined })
   // Phases align in one step.
   await o.preset('Totality')
@@ -857,7 +856,7 @@ async function checkLayouts(page) {
     let anchor
     for (const view of ['orbit', 'observatory', 'clock']) {
       const home = async () => { if (await o.host.locator('.presets').count()) await page.keyboard.press('Escape'); await o.view(view) }
-      const steps = view === 'clock' ? ['', '.events button', '.fine button'] : ['', '.title button', '.fine button', '.light button', '.guide button', '.preset button']
+      const steps = view === 'clock' ? ['', '.events button', '.fine button', '.speed drag-value button'] : ['', '.title button', '.fine button', '.light button', '.guide button', '.preset button', '.azimuth drag-value button']
       for (const step of steps) {
         await home()
         if (step) await o.click(step)

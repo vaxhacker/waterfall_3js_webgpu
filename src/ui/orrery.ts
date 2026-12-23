@@ -21,7 +21,6 @@ import './fact-list'
 import type { Fact } from './fact-list'
 import { SettingsPanel, type Field } from './fields'
 import { overtaken } from './jump-line'
-import './mapping-row'
 import './moved-by'
 import { clockwork, findKey, light, mechanics, orreryPrograms, paces } from './orrery-banks'
 import type { DialView } from './orrery-bezel'
@@ -125,7 +124,7 @@ export class OrreryStudio extends SettingsPanel {
     ...super.properties, live: { attribute: false }, running: { type: Boolean }, readTime: { attribute: false },
     rig: { attribute: false }, watchVideo: { attribute: false }, compact: { type: Boolean, reflect: true },
     view: { state: true }, body: { state: true }, page: { state: true }, used: { state: true }, bank: { state: true }, chosen: { state: true },
-    strip: { state: true }, notice: { state: true }, amount: { state: true }, said: { state: true },
+    strip: { state: true }, notice: { state: true }, said: { state: true },
   }
   static override styles = [part, styles]
   /** Settings after mapping. */
@@ -146,7 +145,6 @@ export class OrreryStudio extends SettingsPanel {
   declare private bank: number
   declare private chosen: Field | undefined
   declare private notice: Notice | undefined
-  declare private amount: boolean
   /** The page of presets on show. */
   declare private strip: number
   declare private said: string
@@ -179,7 +177,7 @@ export class OrreryStudio extends SettingsPanel {
     this.body = 'sun'
     this.page = 'home'
     this.bank = this.strip = 0
-    this.compact = this.amount = false
+    this.compact = false
     this.said = ''
     new VisibleMeter(this, 100, () => !!this.rig || this.moving, () => {
       this.hold?.()
@@ -436,11 +434,6 @@ export class OrreryStudio extends SettingsPanel {
       return of === 'altitude' ? undefined : id === 'sun' ? 'orrerySeason' : id === 'moon' ? 'orreryMoonMean' : 'orreryPlanetMean'
     return of === 'azimuth' ? bearings[id] : heights[id]
   }
-  /** The amount on show has a range as well, which takes more room. */
-  private get ranged() {
-    const { used } = this, key = isReading(used) ? this.param(used) : used
-    return !!key && Object.hasOwn(this.settings.routeRanges, key)
-  }
   private event(s: Settings, kind: SkyEventKind, day: number) {
     const kept = this.found.get(kind)
     const inside = kept && (kept.previous?.day ?? -Infinity) < day && day < (kept.next?.day ?? Infinity)
@@ -620,10 +613,7 @@ export class OrreryStudio extends SettingsPanel {
       const heading = isReading(used) ? readings[used][0] : entry?.label ?? 'Clock rate'
       if (!key || !(key in controls)) return html`<div class="foot"><b>${heading}</b><p>${used === 'altitude' ? 'Typing a height tilts its orbit through that point.'
         : entry?.note}</p></div>`
-      const param = key as Parameter, s = this.settings
-      return html`<mapping-row class="map" .param=${param} .label=${heading} .heading=${`${heading} · LFO`} amountLabel="Amount" .wide=${this.compact} .sources=${s}
-        .mask=${s.routes[param] ?? 0} .amounts=${s.routeAmounts?.[param]} .ranges=${s.routeRanges?.[param]} .pinned=${this.pins?.includes(param)}
-        @amount-open=${(e: CustomEvent<boolean>) => { this.amount = e.detail }}>${this.marks?.draw(param, heading) ?? nothing}</mapping-row>`
+      return html`<div class="map"><b>${heading}</b>${this.routing(key as Parameter, heading)}</div>`
     }
     if (notice) return html`<div class="foot notice"><p>${notice.text}</p><button type="button" class="lit" @click=${() => {
       this.notice = undefined
@@ -698,7 +688,7 @@ export class OrreryStudio extends SettingsPanel {
   protected override render() {
     const { page, view, used } = this
     // On a phone a hint would cover the very controls it is about.
-    return html`<div class="face" ?data-no-tips=${this.compact} data-page=${page} data-view=${view} ?data-used=${!!used} data-amount=${this.amount && used ? this.ranged ? 'range' : 'share' : nothing}
+    return html`<div class="face" ?data-no-tips=${this.compact} data-page=${page} data-view=${view} ?data-used=${!!used}
       @click=${(e: MouseEvent) => { if ((e.target as Element).closest('.veil, .face') === e.target || (e.target as Element).localName === 'scene-glass') this.home() }}>
       <scene-glass .watchVideo=${this.watchVideo} .cut=${this.cut} rate="20"></scene-glass>${this.compact ? smallGlass : wideGlass}
       <orrery-dial .settings=${this.shown} .base=${this.settings} style=${`--azimuth-mover:${lamp(this.motion('azimuth'))};--altitude-mover:${lamp(this.motion('altitude'))}`} .selected=${this.body} .view=${view} .used=${isReading(used) ? used : undefined} .guides=${page === 'guides'} .compact=${this.compact}

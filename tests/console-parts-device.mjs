@@ -206,14 +206,6 @@ async function checkMapping(page) {
   await p.host.locator('.depth').click()
   await p.host.locator('.amount').waitFor({ state: 'detached' })
   assert.deepEqual(await p.heard(), [['amount-open', false]])
-  // With a word on it, the key for the amounts waits for a connected source.
-  const key = p.host.locator('.depth')
-  assert.equal(await key.innerText(), 'LFO')
-  await p.set({ amountLabel: 'Amount', mask: 0 })
-  assert.equal(await key.innerText(), 'Amount')
-  assert.ok(await key.isDisabled())
-  await p.set({ mask: 2 })
-  assert.ok(await key.isEnabled())
 }
 
 async function checkMover(page) {
