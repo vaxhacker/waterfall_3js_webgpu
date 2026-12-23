@@ -34,9 +34,9 @@ export async function checkExplorerWindow(page) {
   assert.equal(await launcher.getAttribute('aria-label'), 'Explorer')
   assert.equal(await w.getByRole('region', { name: 'Explorer', exact: true }).isVisible(), true)
   for (const key of ['ArrowRight', 'ArrowLeft']) {
-    await x.getByRole('button', { name: 'Tags', exact: true }).press(key)
-    assert.equal(await index(), start, 'Tags must not switch scenes')
-    assert.equal(await app.evaluate((el) => el.editable.flow), 9.5, 'the edit survives navigation in Tags')
+    await x.getByRole('button', { name: /^Expand all below / }).press(key)
+    assert.equal(await index(), start, 'a button must not switch scenes')
+    assert.equal(await app.evaluate((el) => el.editable.flow), 9.5, 'the edit survives arrow keys on a button')
   }
   await w.getByRole('button', { name: 'Close Explorer' }).press('ArrowRight')
   assert.equal(await index(), start, 'the title bar belongs to the window, too')
