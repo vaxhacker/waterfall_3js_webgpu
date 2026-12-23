@@ -180,6 +180,17 @@ export class EditHistory extends EventTarget {
     for (; step && !opens(step); step = this.steps.get(step.parent)) edits.push(step.after)
     return Object.assign(preset(index, display), loaded, ...edits.reverse())
   }
+  /** The volume after going from one step to another. The app holds scenes at
+   * the listener's own volume without a step, so only the steps on the way
+   * can change it. */
+  volume(from: number, to: number, now: number) {
+    const up = this.trail(from), down = this.trail(to)
+    const shared = new Set(up.filter((id) => down.includes(id)))
+    let level = now
+    for (const id of up) if (!shared.has(id)) level = this.steps.get(id)?.before.audioLevel ?? level
+    for (const id of down.reverse()) if (!shared.has(id)) level = this.steps.get(id)?.after.audioLevel ?? level
+    return level
+  }
   /** The scene as it was when it opened, to compare with. */
   loaded({ index, loaded }: Visit, display: Settings): Settings {
     return Object.assign(preset(index, display), loaded)

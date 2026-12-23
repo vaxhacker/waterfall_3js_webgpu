@@ -102,6 +102,19 @@ test('the display and the clock of the oscillators are not edits', () => {
   assert.equal(history.size, 0)
   assert.equal(history.state(0, { ...now, quality: 'Low' }).quality, 'Low', 'an old state keeps the display in use')
 })
+test('only a step that changed the volume can change it back', () => {
+  const { history, now } = start()
+  const { line } = history
+  history.edit(line, { ...now, flow: 3 })
+  // The app turns the scene down to the listener's own volume.
+  history.edit(line, { ...line.seen, audioLevel: 30 }, { skip: 'audioLevel' })
+  history.edit(line, { ...line.seen, audioLevel: 45 })
+  history.edit(line, { ...line.seen, flow: 4 })
+  assert.equal(history.volume(3, 2, 45), 45)
+  assert.equal(history.volume(3, 1, 45), 30)
+  assert.equal(history.volume(1, 0, 30), 30)
+  assert.equal(history.volume(0, 3, 30), 45)
+})
 test('a macro is one step with everything it moved, under its own name', () => {
   const { history, now } = start()
   const [key] = m.macroKeys

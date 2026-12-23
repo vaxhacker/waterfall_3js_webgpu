@@ -185,6 +185,29 @@ export async function checkHistory(page, picture = async () => {}) {
   while ((await now()).at) await page.keyboard.press('Control+z')
   assert.equal(await scene(), alone, 'undoing an applied mix brings back the scene before it')
 
+  // The app keeps every scene at the listener's own volume. That is no step,
+  // and undoing something else must not make a loud scene loud again.
+  const own = await app.evaluate(async (el) => {
+    const { audio } = el.lab, was = audio.ceiling
+    const saved = el.lab.settings.audioLevel, quiet = saved > 20 ? saved - 15 : saved + 15
+    audio.ceiling = quiet
+    el.edits.look()
+    const { size } = el.edits.history
+    el.lab.settings = { ...el.lab.settings, audioLevel: quiet }
+    el.edits.look()
+    const steps = el.edits.history.size - size
+    const tune = (detail) => { el.edits.gesture.serial++; el.change({ detail }); el.edits.look() }
+    const levels = [], note = () => levels.push(el.lab.settings.audioLevel - quiet)
+    tune({ flow: 6 }); el.edits.undo(); note()
+    tune({ audioLevel: quiet + 5 }); tune({ flow: 7 }); note()
+    el.edits.undo(); note()
+    el.edits.undo(); note()
+    el.edits.redo(); note()
+    audio.ceiling = was
+    return { steps, levels }
+  })
+  assert.deepEqual(own, { steps: 0, levels: [0, 5, 5, 0, 5] })
+
   // Leave the scene as it was found.
   await app.evaluate((el, id) => el.edits.go(id), start.at)
 }

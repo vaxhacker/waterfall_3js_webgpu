@@ -233,8 +233,10 @@ export class EditHistoryController implements ReactiveController {
     const { line } = place
     const from = line.visit
     const settings = history.state(id, shell.edited.settings)
+    const audioLevel = history.volume(line.at, id, shell.edited.settings.audioLevel)
     history.go(line, id, settings)
     const { visit } = line
+    if (visit === from) settings.audioLevel = audioLevel
     this.paused = true
     shell.arrive({ index: visit.index, settings, ...(visit === from ? {} : { loaded: history.loaded(visit, settings) }) })
     this.paused = false
