@@ -2162,7 +2162,7 @@ export class Renderer {
       }, mirrorScans === 'reflection')
     }
     const mistPlan = misty ? p.mist(struck) : undefined
-    // Straight before the reflection, this step slowed that pass by up to 3 ms.
+    // Runs after the reflection, so the time of that pass stays comparable with mist off.
     const stepMist = () => {
       this.mist ??= new MistVolume(device)
       this.mist.encode(cmd, mistPlan!, {
