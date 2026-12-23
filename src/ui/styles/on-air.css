@@ -48,6 +48,7 @@ dl div { display: flex; justify-content: space-between; gap: 8px; }
 dt { color: var(--ui-muted); }
 dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .status { min-height: 2.8em; }
+.status[data-failed] { padding: 8px 10px; border-left: 3px solid #ff5b45; background: #ff5b4522; }
 .go, .stop { min-height: 42px; font-weight: 700; font-size: 15px; }
 .go { background: var(--aqua); color: var(--ui-on-accent); }
 .go:enabled:hover { background: color-mix(in srgb, var(--aqua) 85%, white); color: var(--ui-on-accent); }

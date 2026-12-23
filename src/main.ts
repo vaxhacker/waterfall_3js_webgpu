@@ -1073,6 +1073,7 @@ export class CascadeLab extends LitElement {
     this.lab.onDrawn = this.broadcast.drawScene
     this.broadcast.refresh = () => this.lab.invalidate()
     this.broadcast.drawHidden = this.lab.drawHidden
+    this.broadcast.addEventListener('failed', (e) => this.hint('ON AIR · ' + (e as CustomEvent<string>).detail))
     // Viewers cannot see the library, so the falls keep running behind it.
     this.lab.obscured = () => this.replay.reviewing ||
       !this.broadcast.showingScene && (this.popup === 'presets' || this.popup === 'tours')

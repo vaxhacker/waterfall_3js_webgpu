@@ -12,7 +12,7 @@ The stream uses the title and category the channel already has. Twitch does not 
 
 **Scene only** sends the picture without menus or windows. **With the UI** sends the whole tab, including the pointer. The browser asks permission to share the tab each time, and only Chrome and Edge offer it. Both views share one 16:9 picture, so switching keeps the stream up.
 
-The sound is the simulator’s own stereo mix. No microphone and no other tab is included. The stream runs in the background. Close the ON AIR window, use another tab or minimize the browser, and it goes on. A light beside the Apps orb shows it: red and pulsing while data goes out, amber while there is no connection. Click it to open ON AIR and stop. With the controls hidden, a small sign with **Stop stream** takes its place. Reloading the page ends the stream and never starts one.
+The sound is the simulator’s own stereo mix. No microphone and no other tab is included. The stream runs in the background. Close the ON AIR window, use another tab or minimize the browser, and it goes on. A light beside the Apps orb shows it: red and pulsing while video goes out, amber while none is getting through, and a mark after a stream that failed. Click it to open ON AIR and stop. With the controls hidden, a small sign with **Stop stream** takes its place. Reloading the page ends the stream and never starts one.
 
 ## Send it to OBS
 
@@ -46,14 +46,14 @@ flowchart LR
 - [whip.ts](../src/ui/whip.ts) makes the call. Twitch’s WebRTC address takes the stream key as a bearer token and accepts pages from any site. Twitch does not advertise it, and could change it.
 - [stream-picture.ts](../src/ui/stream-picture.ts) holds the outgoing picture. A window close to 16:9 is trimmed at the edges. Others get bars. A paused scene repeats its last picture.
 - Browsers stop drawing hidden pages. While a stream runs, a [worker’s timer](../src/ui/broadcast.ts) moves the simulator on instead, and each picture goes to the call without waiting for the page to be painted.
-- [broadcast.ts](../src/ui/broadcast.ts) owns the stream, its sound and its reconnects. After a drop it calls again for about two minutes, then stops with a reason.
+- [broadcast.ts](../src/ui/broadcast.ts) owns the stream, its sound and its reconnects. After a drop it calls again for about two minutes, then stops with a reason. An open connection is not enough: when no video leaves for six seconds, or the other end stops reporting on it, it calls once more and then stops.
 - [on-air.ts](../src/ui/on-air.ts) is the window, [on-air-light.ts](../src/ui/on-air-light.ts) the light and [on-air-badge.ts](../src/ui/on-air-badge.ts) the sign.
 
 WebRTC sends in real time. It repeats lost packets and lowers the bitrate on a weak upload instead of queueing seconds of video. Viewers have Twitch’s own buffer of a few seconds.
 
 ## Test
 
-`node --test tests/on-air.test.mjs` checks the call and the picture. `npm run play -- --test --on-air` streams to a second peer in the same page and checks the decoded picture, stereo sound, pauses, a hidden tab, both views, reconnects and stopping.
+`node --test tests/on-air.test.mjs` checks the call and the picture. `npm run play -- --test --on-air` streams to a second peer in the same page and checks the decoded picture, stereo sound, pauses, a hidden tab, both views, reconnects, a connection without video and stopping.
 
 ## Limits
 

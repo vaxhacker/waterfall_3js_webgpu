@@ -17,10 +17,10 @@ export class OnAirBadge extends LitElement {
   protected override render() {
     const { broadcast } = this
     if (!broadcast?.active) return nothing
-    const live = broadcast.state === 'live'
+    const live = broadcast.onAir
     return html`<div class="glass" role="group" aria-label="Live stream">
       <on-air-lamp .state=${live ? 'on' : 'wait'}></on-air-lamp>
-      <span>${live ? clock(broadcast.since) : broadcast.state === 'retrying' ? 'Reconnecting…' : 'Connecting…'}</span>
+      <span>${live ? clock(broadcast.since) : broadcast.state === 'retrying' ? 'Reconnecting…' : broadcast.state === 'live' ? 'No video yet' : 'Connecting…'}</span>
       <button @click=${() => broadcast.stop()}>Stop stream</button>
     </div>`
   }

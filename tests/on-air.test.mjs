@@ -8,7 +8,7 @@ const { outputFiles } = await build({
       export { tuneAnswer } from './src/ui/whip'
       export { fitPicture } from './src/ui/stream-picture'
       export { clock } from './src/ui/on-air-clock'
-      export { streamAddress } from './src/ui/broadcast'
+      export { streamAddress, StreamHealth } from './src/ui/broadcast'
       export { findApps } from './src/ui/app-directory'
     `,
     resolveDir: process.cwd(),
@@ -51,6 +51,23 @@ test('a server is reached securely, or on this computer', () => {
   for (const host of ['localhost', '127.0.0.1', '[::1]']) assert.ok(m.streamAddress(`http://${host}:8889/live/whip`), host)
   for (const wrong of ['', 'live_key', 'http://example.com/whip', 'http://localhost.example.com/', 'rtmp://localhost/app', 'javascript:alert(1)'])
     assert.equal(m.streamAddress(wrong), undefined, wrong)
+})
+
+test('an open connection without video is found out, and a paused scene is not', () => {
+  const run = (seconds, sample) => {
+    const health = new m.StreamHealth()
+    for (let s = 0; s <= seconds; s++) health.look({ at: s * 1000, ...sample(s) })
+    return [health.flowing, health.stuck]
+  }
+  assert.deepEqual(run(20, s => ({ made: s * 30, sent: s * 29, heard: s })), [true, undefined])
+  assert.deepEqual(run(20, s => ({ made: s * 2, sent: s * 2, heard: s })), [true, undefined])
+  assert.deepEqual(run(20, s => ({ made: s * 30, sent: s * 30, heard: undefined })), [true, undefined])
+  assert.deepEqual(run(5, s => ({ made: s * 30, sent: 0, heard: s })), [false, undefined])
+  assert.deepEqual(run(7, s => ({ made: s * 30, sent: 0, heard: s })), [false, 'sending'])
+  assert.deepEqual(run(20, s => ({ made: s * 30, sent: Math.min(s, 10) * 30, heard: s })), [false, 'sending'])
+  assert.deepEqual(run(20, s => ({ made: s * 30, sent: s * 30, heard: Math.min(s, 5) })), [true, 'silence'])
+  // One slow second is not a failure.
+  assert.deepEqual(run(10, s => ({ made: s * 30, sent: (s < 10 ? s : 9) * 30, heard: s })), [true, undefined])
 })
 
 test('the clock reads minutes, then hours', () => {

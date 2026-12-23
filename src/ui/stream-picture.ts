@@ -28,6 +28,8 @@ export class StreamPicture {
   private last = -Infinity
   private output: WritableStreamDefaultWriter<VideoFrame> | undefined
   fps = 30
+  /** Pictures offered to the call so far, taken or not. */
+  made = 0
   /** Pictures keep flowing while the page is hidden. */
   readonly background = direct
 
@@ -54,6 +56,7 @@ export class StreamPicture {
     this.output = undefined
   }
   private send() {
+    this.made++
     // A slow encoder skips pictures instead of falling behind.
     if (!this.output || (this.output.desiredSize ?? 0) <= 0) return
     const frame = new VideoFrame(this.canvas, { timestamp: Math.round(performance.now() * 1000) })

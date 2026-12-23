@@ -230,7 +230,7 @@ export const appNotes = {
   saver: note(['video', 'screensaver', 'retro'],
     'Choose a screensaver, adjust its moving parts or switch the effect off.',
     'The toasters fly south over the spillway at the first frost.'),
-  onair: note(['video', 'twitch', 'streaming'],
+  onair: note(['system', 'twitch', 'streaming'],
     'Stream the falls to your Twitch channel straight from this browser.',
     'The red lamp came from the station that covered the 1962 flood.'),
   orbita: note(['audio', 'tempo', 'tuning'],

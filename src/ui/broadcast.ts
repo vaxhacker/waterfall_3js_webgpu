@@ -3,18 +3,51 @@ import type { FallsAudio } from '../sim/sound'
 import { StreamPicture } from './stream-picture'
 import { IngestRefusal, lost, publish, twitchIngest, type Uplink } from './whip'
 
-/** Rates follow Twitch's advice, which tops out near 6 Mb/s. */
+/** Close to Twitch's advice. It tops out at 6 Mb/s with the sound included. */
 export const streamSizes = {
   '720p30': { label: '720p · 30 fps', width: 1280, height: 720, fps: 30, bitrate: 4_000_000 },
-  '720p60': { label: '720p · 60 fps', width: 1280, height: 720, fps: 60, bitrate: 5_000_000 },
-  '1080p30': { label: '1080p · 30 fps', width: 1920, height: 1080, fps: 30, bitrate: 6_000_000 },
-  '1080p60': { label: '1080p · 60 fps', width: 1920, height: 1080, fps: 60, bitrate: 6_000_000 },
+  '720p60': { label: '720p · 60 fps', width: 1280, height: 720, fps: 60, bitrate: 4_500_000 },
+  '1080p30': { label: '1080p · 30 fps', width: 1920, height: 1080, fps: 30, bitrate: 4_500_000 },
+  '1080p60': { label: '1080p · 60 fps', width: 1920, height: 1080, fps: 60, bitrate: 5_600_000 },
 } as const
 export type StreamSize = keyof typeof streamSizes
 export type StreamView = 'scene' | 'window'
 export type StreamState = 'idle' | 'connecting' | 'live' | 'retrying'
 
 export interface StreamReading { kbps: number; fps: number; dropped: number }
+
+/** What one look at the call found. Counts run from the start of the call. */
+export interface StreamSample { at: number; made: number; sent: number; heard: number | undefined }
+
+/** An open connection does not mean that video arrives. This follows whether
+ * pictures leave and whether the other end still reports on them. */
+export class StreamHealth {
+  private last: StreamSample | undefined
+  private flowed = 0
+  private answered: number | undefined
+  /** Pictures are leaving. */
+  flowing = false
+  /** Why it is not working, after giving it time to recover. */
+  stuck: 'sending' | 'silence' | undefined
+
+  look(now: StreamSample) {
+    const { last } = this
+    this.last = now
+    if (!last) {
+      this.flowed = now.at
+      return
+    }
+    const made = now.made - last.made, sent = now.sent - last.sent
+    // A paused scene makes two pictures a second, so compare, never count.
+    const moved = sent > 0 && sent >= made * .25
+    if (moved) this.flowed = now.at
+    this.flowing = moved || this.flowing && now.at - this.flowed < 2500
+    if (now.heard !== last.heard) this.answered = now.at
+    this.stuck = now.at - this.flowed > 6000 ? 'sending'
+      // Not every service sends reports. Miss them only once there were some.
+      : this.answered !== undefined && now.at - this.answered > 10_000 ? 'silence' : undefined
+  }
+}
 
 // About two minutes. A router restart fits inside it.
 const waits = [1, 2, 4, 8, 15, 15, 30, 30]
@@ -57,6 +90,10 @@ export class Broadcast extends EventTarget {
   sound = true
   since = 0
   reading: StreamReading | undefined
+  /** The last stream was up and ended by itself. `message` says why. */
+  failed = false
+  private health = new StreamHealth()
+  private stall: (() => void) | undefined
   /** Where a WHIP server takes the stream. Empty means Twitch. */
   address: string | undefined
   /** Ask the simulator for a picture. A paused scene draws none by itself. */
@@ -94,6 +131,8 @@ export class Broadcast extends EventTarget {
     this.message = ''
     this.changed()
   }
+  /** Video is getting through, which is more than being connected. */
+  get onAir() { return this.state === 'live' && this.health.flowing && !this.health.stuck }
   get active() { return this.state !== 'idle' }
   /** Viewers are watching the scene itself, so menus should not freeze it. */
   get showingScene() { return this.active && this.view === 'scene' }
@@ -160,6 +199,7 @@ export class Broadcast extends EventTarget {
     }
     const run = new AbortController()
     this.run = run
+    this.failed = false
     this.state = 'connecting'
     this.message = ''
     this.changed()
@@ -182,13 +222,19 @@ export class Broadcast extends EventTarget {
     await this.keepUp(url, key, video, run)
   }
 
+  /** The failure has been seen, so its mark can go. */
+  dismiss() {
+    this.failed = false
+    this.changed()
+  }
+
   stop() {
     if (this.run) this.finish(this.run, '')
   }
 
   private async keepUp(url: string, key: string, video: MediaStreamTrack, run: AbortController) {
     const { signal } = run, { bitrate, fps } = streamSizes[this.size]
-    let misses = 0, reached = false
+    let misses = 0, stalls = 0, reached = false
     while (!signal.aborted) {
       let trouble = `The connection to ${this.address === undefined ? 'Twitch' : 'your server'} dropped.`, up = 0
       try {
@@ -203,13 +249,20 @@ export class Broadcast extends EventTarget {
         // The sound may have been switched while the call was being set up.
         void uplink.audio.replaceTrack(this.tap?.track ?? this.silence!).catch(() => {})
         this.counted = { bytes: 0, at: 0, keys: 0, keyAt: 0 }
+        this.health = new StreamHealth()
         if (!reached) this.since = Date.now()
         reached = true
         up = performance.now()
         this.state = 'live'
         this.message = ''
         this.changed()
-        await lost(uplink.peer, signal)
+        const stalled = new Promise<true>(resolve => { this.stall = () => resolve(true) })
+        if (await Promise.race([lost(uplink.peer, signal), stalled])) {
+          stalls = performance.now() - up > 60_000 ? 1 : stalls + 1
+          trouble = this.health.stuck === 'silence' ? `${this.service} stopped receiving the video.`
+            : `Connected to ${this.service}, but the video is not getting through.`
+        }
+        this.stall = undefined
         uplink.peer.close()
       } catch (error) {
         if (signal.aborted) return
@@ -223,6 +276,9 @@ export class Broadcast extends EventTarget {
       this.uplink = undefined
       this.reading = undefined
       if (up && performance.now() - up > 30_000) misses = 0
+      // The same trouble twice in a row will not mend itself.
+      if (stalls > 1) return this.finish(run, `${trouble} ${streamSizes[this.size].height > 720 || fps > 30
+        ? 'Try 720p at 30 fps.' : 'Your upload may be too slow, or this computer too busy.'}`)
       const wait = waits[misses++]
       if (wait === undefined) return this.finish(run, `${trouble} The stream has stopped.`)
       this.state = 'retrying'
@@ -254,9 +310,13 @@ export class Broadcast extends EventTarget {
     void this.context?.close().catch(() => {})
     this.context = undefined
     this.reading = undefined
+    this.stall = undefined
+    // Trouble before it was up shows in the window, which is still open.
+    this.failed = !!message && this.state !== 'connecting'
     this.state = 'idle'
     this.message = message
     this.changed()
+    if (this.failed) this.dispatchEvent(new CustomEvent('failed', { detail: message }))
   }
 
   /** The simulator's mix only. No microphone and no other tab. */
@@ -341,6 +401,14 @@ export class Broadcast extends EventTarget {
     }, () => {})
   }
 
+  /** One line on how it is going, for the window and the light. */
+  get status() {
+    if (this.message || !this.active) return this.message
+    if (this.state !== 'live') return 'Connecting…'
+    if (!this.onAir) return 'Connected. Waiting for the video to get through…'
+    return this.address === undefined ? 'Sending to Twitch. Viewers are a few seconds behind.' : 'Sending to your server.'
+  }
+
   private readonly tick = () => {
     this.picture.hold()
     this.syncSound()
@@ -351,13 +419,14 @@ export class Broadcast extends EventTarget {
     if (!uplink) return
     const report = await uplink.peer.getStats().catch(() => undefined)
     if (!report || uplink !== this.uplink) return
-    let sent: RTCOutboundRtpStreamStats | undefined, source: { frames?: number } | undefined
-    report.forEach((item: { type: string; kind?: string }) => {
+    let sent: Partial<RTCOutboundRtpStreamStats> = {}, source: { frames?: number } | undefined, heard: number | undefined
+    report.forEach((item: { type: string; kind?: string; timestamp: number }) => {
       if (item.kind !== 'video') return
       if (item.type === 'outbound-rtp') sent = item as RTCOutboundRtpStreamStats
+      if (item.type === 'remote-inbound-rtp') heard = item.timestamp
       if (item.type === 'media-source') source = item as { frames?: number }
     })
-    if (!sent) return
+    // A service can take the call and turn the video down. Then nothing is sent.
     const now = performance.now(), was = this.counted
     const keys = sent.keyFramesEncoded ?? 0
     const keyAt = keys !== was.keys || !was.keyAt ? now : was.keyAt
@@ -369,7 +438,9 @@ export class Broadcast extends EventTarget {
         dropped: Math.max(0, (source?.frames ?? 0) - (sent.framesEncoded ?? 0)),
       }
       this.counted = { bytes, at: now, keys, keyAt }
+      this.health.look({ at: now, made: this.picture.made, sent: sent.framesSent ?? 0, heard })
       this.changed()
+      if (this.health.stuck) return this.stall?.()
     } else this.counted = { ...was, keys, keyAt }
     // Viewers can join only at a key frame. Ask when the service has not.
     if (now - keyAt > 1900) {

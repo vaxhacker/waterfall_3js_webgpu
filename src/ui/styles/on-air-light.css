@@ -12,6 +12,16 @@ i[data-state='wait'] {
   background: radial-gradient(circle at 35% 30%, #fff0c4, #ffb020 42%, #a86400);
   box-shadow: 0 0 9px #ffb02099;
 }
+i[data-state='failed'] {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  background: #ffb020;
+  box-shadow: none;
+  color: #2a1500;
+  font: 800 12px/1 Arial, sans-serif;
+}
 /* Two names for one motion, so every second reading starts it again. */
 @keyframes sent-a { 25% { opacity: .55; } }
 @keyframes sent-b { 25% { opacity: .55; } }

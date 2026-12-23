@@ -78,7 +78,10 @@ const fixture = await build({
           peer.onicegatheringstatechange = check; check(); setTimeout(done, 1500)
         })
         fake.offer = init.body
-        return new Response(peer.localDescription.sdp.replace(';stereo=1', ''), { status: 201 })
+        let reply = peer.localDescription.sdp.replace(';stereo=1', '')
+        // Take the call and turn the video down, which still counts as connected.
+        if (fake.deaf) reply = reply.replace(/(m=video[^]*?)a=recvonly/, '$1a=inactive')
+        return new Response(reply, { status: 201 })
       }
       fake.pixel = () => {
         const probe = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')
@@ -109,8 +112,8 @@ const browser = await chromium.launch({
   args: ['--auto-accept-this-tab-capture', '--autoplay-policy=no-user-gesture-required'],
 })
 const errors = []
-try {
-  const origin = 'https://cascade.test/'
+const origin = 'https://cascade.test/'
+async function open() {
   const page = await browser.newPage({ viewport: { width: 1000, height: 700 } })
   page.setDefaultTimeout(20000)
   page.on('pageerror', error => errors.push(error.message))
@@ -119,6 +122,41 @@ try {
     body: '<!doctype html><body style="margin:0;background:#0000c0;--aqua:#62eed8;--tint:186 37%"><script>' + fixture.outputFiles[0].text.replaceAll('</script', '<\\/script') + '</script>',
   }))
   await page.goto(origin)
+  return page
+}
+
+// Connected is not the same as on the air. Without video the light never turns
+// red, and after a second try the stream ends with a reason that stays.
+async function withoutVideo() {
+  const page = await open()
+  const app = page.locator('on-air'), light = page.locator('on-air-light i')
+  await page.evaluate(() => {
+    fake.deaf = true
+    fake.lit = 0
+    fake.failures = []
+    fake.broadcast.setSize('1080p30')
+    fake.broadcast.addEventListener('change', () => { if (fake.broadcast.onAir) fake.lit++ })
+    fake.broadcast.addEventListener('failed', e => fake.failures.push(e.detail))
+  })
+  await app.locator('input[type=password]').fill('live_good')
+  await app.getByRole('button', { name: 'Stream', exact: true }).click()
+  await page.waitForFunction(() => fake.broadcast.state === 'live')
+  assert.match(await app.getByRole('status').textContent(), /Waiting for the video/)
+  assert.equal(await light.getAttribute('data-state'), 'wait')
+  await page.waitForFunction(() => fake.broadcast.state === 'idle', null, { timeout: 40000 })
+  assert.match(await app.getByRole('status').textContent(), /Connected to Twitch, but the video is not getting through\. Try 720p at 30 fps/)
+  assert.equal(await light.getAttribute('data-state'), 'failed')
+  assert.deepEqual(await page.evaluate(() => [fake.lit, fake.calls.length, fake.failures.length, fake.broadcast.remembers]), [0, 2, 1, true])
+  await page.screenshot({ path: '.cache/on-air-failed.png' })
+  await page.locator('on-air-light button').click()
+  assert.equal(await light.count(), 0)
+  console.log('ON AIR · connected without video is reported and stopped')
+}
+
+try {
+  const alone = withoutVideo()
+  alone.catch(() => {})
+  const page = await open()
   const app = page.locator('on-air'), badge = page.locator('on-air-badge')
   const stream = app.getByRole('button', { name: 'Stream', exact: true })
   const state = name => page.waitForFunction(name => fake.broadcast.state === name, name)
@@ -167,6 +205,7 @@ try {
   await stream.click()
   await state('live')
   assert.deepEqual(await page.evaluate(() => fake.calls), ['Bearer live_good'])
+  await page.waitForFunction(() => fake.broadcast.onAir)
   assert.equal(await page.locator('on-air-light i').getAttribute('data-state'), 'on')
   await color(green, 'the scene did not arrive')
   assert.deepEqual(await page.evaluate(() => [fake.video.videoWidth, fake.video.videoHeight]), [1280, 720])
@@ -250,8 +289,9 @@ try {
   await page.waitForTimeout(2500)
   assert.equal(await page.evaluate(() => fake.calls.length), 2)
   assert.equal(await badge.getByRole('button').count(), 0)
-  assert.deepEqual(errors, [])
   console.log('ON AIR · stop is final')
+  await alone
+  assert.deepEqual(errors, [])
 } finally {
   await browser.close()
 }

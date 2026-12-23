@@ -96,7 +96,7 @@ export class OnAir extends LitElement {
     const state = broadcast?.state ?? 'idle', busy = state !== 'idle', view = broadcast?.view ?? 'scene'
     return html`<form @submit=${this.submit}>
       <div class="monitor">
-        <on-air-lamp .state=${state === 'live' ? 'on' : busy ? 'wait' : 'off'}></on-air-lamp>
+        <on-air-lamp .state=${broadcast?.onAir ? 'on' : busy ? 'wait' : 'off'}></on-air-lamp>
         ${this.screen()}
       </div>
       <div class="desk">
@@ -122,9 +122,8 @@ export class OnAir extends LitElement {
             ${brand.name} sound${!broadcast?.sound || this.audible ? '' : ' (now off)'}</label>
         </div>
         ${state === 'live' ? this.readouts() : nothing}
-        <p class="status" role="status">${broadcast?.message || (state === 'connecting' ? 'Connecting…'
-          : state === 'live' ? `${broadcast?.address === undefined ? 'Sending to Twitch. Viewers are a few seconds behind.' : 'Sending to your server.'} ${broadcast?.picture.background
-            ? 'You can close this window or use another tab.' : 'Keep this tab visible.'}` : '')}</p>
+        <p class="status" role="status" ?data-failed=${!busy && !!broadcast?.message}>${broadcast?.status}${broadcast?.onAir
+          ? broadcast.picture.background ? ' You can close this window or use another tab.' : ' Keep this tab visible.' : ''}</p>
         ${busy ? html`<button type="button" class="stop" @click=${() => broadcast?.stop()}>Stop stream</button>`
           : html`<button class="go">Stream</button>`}
         <p class="private"><b>Nothing goes to The Waterfall Co.</b> There is no server of ours in between. Your browser sends the
