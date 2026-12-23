@@ -62,6 +62,10 @@ const entries = {
     'headworks dam gate sluice spillway reservoir head weir discharge flow hydrograph level basin pool water control drainage',
     'M2 4h20M4 4v11M20 4v11M12 2v6M7 8h10v5H7zM2 17q2-2 5 0t5 0t5 0t5 0M2 21q2-2 5 0t5 0t5 0t5 0',
   ],
+  river: [
+    'upstream river channel bend meander bank bed width depth slope rapids riffles silt sediment current discharge stream feed',
+    'M9 2c-6 5 9 7 3 12-3 3-6 4-6 8M15 2c-5 5 9 8 3 13-3 3-5 4-5 7M2 8h3M20 6h2M3 16h2M20 19h2',
+  ],
   icicle: [
     'icicle ice frozen waterfall freeze winter cold frost thaw melt glacier snow',
     'M2 4h20M4 4l2 9 2-9M9 4l3 17 3-17M16 4l2 7 2-7',
@@ -230,7 +234,7 @@ const entries = {
 
 const columns = [
   [
-    ['Water', ['designer', 'headworks', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
+    ['Water', ['designer', 'headworks', 'river', 'icicle', 'liquid', 'gallium', 'caldera', 'walker', 'droplets', 'chroma', 'resort']],
     ['Scene', ['growroom', 'campfire', 'dryft', 'altar', 'beamz', 'orrery', 'suno', 'moonbeamz', 'forecast', 'skybox', 'hall']],
   ],
   [

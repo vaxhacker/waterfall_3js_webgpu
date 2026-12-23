@@ -1,4 +1,5 @@
 import { mixerPath } from './mixer-address'
+import type { Settings } from '../sim/settings'
 import { instrumentFor, instruments } from './instrument-catalog'
 import { sendFor } from '../sim/zone-effects'
 import type { Field } from './fields'
@@ -16,8 +17,10 @@ const primary: Partial<Record<Field, string>> = {
   sugar: 'Fluid › Kool-Aid',
   warp: 'World › Vortex',
 }
-export function pathFor(key: Field) {
-  const app = instrumentFor(key)
+/** Simulation shows a control for it. An app can own it as well. */
+export const inSimulation = (key: Field) => /^(Fluid|World|Motion|Render)\b/.test(index.get(key) ?? '')
+export function pathFor(key: Field, scene?: Settings) {
+  const app = instrumentFor(key, scene)
   if (app) return `Apps › ${instruments[app].title}`
   const effect = sendFor(key)
   if (effect === 'reveal') return 'A/B › Second scene'
@@ -27,11 +30,20 @@ export function pathFor(key: Field) {
   return primary[key] ?? index.get(key)?.replace('Color › Zones', 'Color › Materials') ?? 'Simulation'
 }
 
+const windows = ['Input', 'Mixer', 'Color', 'Macros', 'Apps']
+/** The window a path leads to, as the end of its open event: open-mixer. */
+export function pathWindow(path: string) {
+  const [panel = ''] = path.split(' › ')
+  return windows.includes(panel) ? panel.toLowerCase() as 'input' | 'mixer' | 'color' | 'macros' | 'apps' : undefined
+}
+/** The app a setting belongs to, as its window names itself. */
+export const appPath = (path: string) => path.replace(/^Color\b/, 'Apps › K0LORS')
+
 // Linking the river swaps four upstream controls. A search must never
 // change the scene to make a control available.
 export function inspectorPath(key: Field, linked: boolean) {
   const home = pathFor(key)
-  if (home !== 'Fluid › Upstream river') return home
+  if (home !== 'Fluid › Upstream river' && home !== 'Apps › Upstream River') return home
   if (linked && ['riverVelocity', 'riverTurbulence', 'riverChop', 'riverFoam'].includes(key))
     return `${home} › Turn off Link to waterfall`
   if (!linked) {
@@ -41,11 +53,14 @@ export function inspectorPath(key: Field, linked: boolean) {
   return home
 }
 
+// A folder such as Spray & droplets may hold only settings that live elsewhere.
+const sections = new Set([...Object.keys(settingLocations), ...Object.values(otherLocations).flat()])
+
 // Only the four tabs with expandable groups use the second path segment
 // as a section button. A prerequisite such as “Fluid › Kool-Aid” is just a hint.
 export function inspectorGroup(path: string) {
   const [tab, group] = path.split(' › ')
-  if (!group || !Object.hasOwn(settingLocations, path)) return
+  if (!group || !sections.has(path)) return
   if (tab === 'Fluid' || tab === 'World' || tab === 'Motion' || tab === 'Render')
     return { tab, group } as const
 }
