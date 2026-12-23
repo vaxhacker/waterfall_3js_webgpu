@@ -1,6 +1,6 @@
-import type { Settings } from '../sim/settings'
+import { controls, type Settings } from '../sim/settings'
 import { type FoamClock, repeat } from './foam-clock'
-import { bubbleRadius, cellSize, clusterSpan, foamAppKeys, landSpan, raftHeight, raftLength, slice, stopped } from './foam-settings'
+import { bubbleRadius, cellSize, clusterSpan, foamAppKeys, hasBubbles, landSpan, raftHeight, raftLength, slice, stopped, watery } from './foam-settings'
 
 const vertex = `#version 300 es
 void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1), 0, 1); }`
@@ -9,7 +9,7 @@ void main() { gl_Position = vec4(vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 
 const common = `#version 300 es
 precision highp float;
 precision highp int;
-uniform float px, time, made, len, height, D, falls, across, up, lean, clusterWide, landWide;
+uniform float px, time, made, len, height, D, falls, across, up, lean, clusterWide, landWide, plain;
 uniform float beatPhase, clusterPhase, landPhase, seamPhase, strandPhase, poresPhase, skinPhase, airPhase;
 // The bubble at the anchor is number base, and phase says where in its cell.
 uniform vec2 origin, anchor, base, phase;
@@ -114,7 +114,7 @@ vec4 beads(vec2 p, float size, float chance, float moved) {
     vec2 d = q - id - .5 - .5 * (h.xy - .5); float r = .26 + .24 * fract(h.z * 9.7);
     float c = on((r - length(d)) * size);
     if (c > seen.x) luck = h.z;
-    if (c > seen.x) seen = vec4(c, 1. - on((r * .62 - length(d + vec2(-.06, .07))) * size), -d * size);
+    if (c > seen.x) seen = vec4(c, max(plain, 1. - on((r * .62 - length(d + vec2(-.06, .07))) * size)), -d * size);
   }
   return seen;
 }
@@ -133,7 +133,7 @@ void main() {
   vec4 b = beads(p + vec2(0., -time * 7.), 10., .42 * foamUnder * much, airPhase);
   b.x *= step(luck, .42 * foamUnder * much * under(p + b.zw));
   c = mix(c, mix(pale, cream, b.y), b.x * wet);
-  float supply = .42 * foamFeed * falls * amount;
+  float supply = .42 * foamFeed * falls * amount * (1. - plain);
   b = beads(p + vec2(-time * 5., -time * 24.), 15., supply);
   vec2 mid = p + b.zw; float side = (mid.x - 52. + mid.y * .3) / 34.;
   b.x *= step(luck, supply * exp(-side * side) * fade(-96., -20., mid.y));
@@ -150,7 +150,9 @@ void main() {
   float skin = foamImpact * 11. * (1. - fade(105., 185., mid.x));
   if (mid.y < edge.x + skin && mid.y > edge.x - 5.) c = mix(c, mix(pale, cream, max(b.y, .35)), b.x * much);
   float room = 2.6 * D + 6.;
-  if (p.x > 36. - room && p.x < 44. + len + room && p.y < height * 2. + 70. && p.y > -90. - room && made * foam > .5) {
+  edge = raft(p.x);
+  if (plain > 0.) c = mix(c, cream, on(min(edge.x - p.y, p.y - edge.y)) * (open(p, dry) ? 0. : much));
+  else if (p.x > 36. - room && p.x < 44. + len + room && p.y < height * 2. + 70. && p.y > -90. - room && made * foam > .5) {
     Cell k = cells(p);
     if (k.any) {
       vec2 way = k.out_ / max(.04, length(k.out_)); float light = dot(way, normalize(vec2(-.62, .78)));
@@ -257,9 +259,10 @@ class FoamPrint {
     const values: Record<string, number> = {
       ...phases, px: width / slice.width, falls: stopped(s) ? 0 : 1, across, up, lean,
       len: raftLength(s.foamLife), height: raftHeight(s.foam), D: 2 * bubbleRadius(s.foamCell),
-      clusterWide: clusterSpan(s), landWide: landSpan(s),
+      clusterWide: clusterSpan(s), landWide: landSpan(s), plain: hasBubbles(s) ? 0 : 1,
     }
-    for (const key of foamAppKeys) values[key] = s[key]
+    // A setting with nothing to shape in this liquid stays at its lowest.
+    for (const key of foamAppKeys) values[key] = values.plain && watery(key) ? controls[key][1] : s[key]
     // The corner of the picture, less the two cells each pixel looks around.
     const left = -anchor[0] - lean * (slice.water - anchor[1]), floor = slice.water - slice.height - anchor[1]
     const places = { anchor, base, phase, origin: [Math.floor(left / across + phase[0]) - 3, Math.floor(floor / up + phase[1]) - 3] as const }

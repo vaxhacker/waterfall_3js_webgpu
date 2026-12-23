@@ -125,6 +125,12 @@ export async function checkFoam(page) {
     })
     const late = await step()
     assert.ok(early > 0 && late < early * 1.4, `half a millimeter changes ${early.toFixed(2)}% of the picture at first, ${late.toFixed(2)}% after two minutes`)
+    // Liquid metal carries plain foam. Bubble settings leave the picture be.
+    await set({ liquid: 'Liquid metal' })
+    assert.equal(await raft.locator('drag-handle').count(), 3)
+    assert.equal(await raft.locator('.bubble').count(), 0)
+    assert.match(await raft.locator('p').textContent(), /Only water has bubbles/)
+    assert.equal(await step(), 0, 'the bubble size changes nothing in metal')
     await view.evaluate(el => el.remove())
 
     // Without WebGL2 there is a plain message, no loose grips, and sliders

@@ -40,6 +40,7 @@ test('the picture says why no foam forms', () => {
   assert.match(note({ flow: 0 }), /stopped/)
   assert.match(note({ freeze: 100 }), /frozen/)
   assert.match(note({ foamFilm: 0 }), /Surface foam/)
+  assert.match(note({ liquid: 'Liquid metal' }), /Only water/)
   assert.equal(m.foamIdle({ ...m.defaults, foam: 0 }, 'foam'), undefined)
 })
 
@@ -68,4 +69,11 @@ test('settings rest with the film off only when the pool ignores them', () => {
   const idle = (key) => !!m.foamIdle({ ...m.defaults, foam: 50, foamFilm: 0 }, key)
   for (const key of ['foamBreak', 'foamRenew', 'foamChop', 'foamScatter']) assert.ok(idle(key), key)
   for (const key of ['foamFilm', 'foamFeed', 'foamBurst', 'foamLife', 'foamDrift', 'shoreFoam']) assert.ok(!idle(key), key)
+})
+
+test('without water the bubble settings rest and the foam ones work', () => {
+  const idle = (key, patch) => m.foamIdle({ ...m.defaults, foam: 50, liquid: 'Liquid metal', liquidB: 'Water', ...patch }, key)
+  const works = ['foam', 'foamLife', 'foamDrift', 'foamCurl', 'foamVeins', 'foamFilm', 'foamFeed', 'foamBreak', 'foamBurst', 'shoreFoam']
+  for (const key of m.foamAppKeys) assert.equal(idle(key), works.includes(key) ? undefined : 'Only water has bubbles', key)
+  for (const key of m.foamAppKeys) assert.equal(idle(key, { liquidMix: 10 }), undefined, `${key} with a little water`)
 })

@@ -1,8 +1,8 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, svg } from 'lit'
 import { controls, type Settings } from '../sim/settings'
 import { advice } from './advice'
 import { emit } from './events'
-import { bubbleRadius, cellAt, driftReach, foamNote, lifeAt, raftHeight, raftLength, slice, stopped } from './foam-settings'
+import { bubbleRadius, cellAt, driftReach, foamNote, hasBubbles, lifeAt, raftHeight, raftLength, slice, stopped } from './foam-settings'
 import { FoamClock } from './foam-clock'
 import { foamPrint, watchFoamPrint } from './foam-slice'
 import { displayValue } from './parameter-help'
@@ -154,12 +154,12 @@ export class FoamRaft extends LitElement {
     this.drawable = !!foamPrint()
     if (!this.drawable) return html`<slot></slot>
       <p class="missing" role="status">This browser cannot draw the foam.${preview ? nothing : ' Every slider below still works.'}</p>`
-    const r = twice * bubbleRadius(s.foamCell), reach = driftReach(s.foamDrift), note = foamNote(this.live ?? s)
+    const r = twice * bubbleRadius(s.foamCell), reach = driftReach(s.foamDrift), note = foamNote(this.shown), bubbles = hasBubbles(this.shown)
     return html`<canvas role="img" aria-label=${`A slice through the foam. ${note || 'Fresh bubbles on the left drift right, drain and pop.'}`}></canvas>
       <svg viewBox=${`0 0 ${width} ${height}`} aria-hidden="true">
-        <g class="bubble"><circle cx=${bubble[0]} cy=${bubble[1]} r=${r}/><path d=${`M${bubble[0] - r * .55} ${bubble[1] - r * .1}q${r * .08}${-r * .42} ${r * .5}${-r * .46}`}/></g>
+        ${bubbles ? svg`<g class="bubble"><circle cx=${bubble[0]} cy=${bubble[1]} r=${r}/><path d=${`M${bubble[0] - r * .55} ${bubble[1] - r * .1}q${r * .08}${-r * .42} ${r * .5}${-r * .46}`}/></g>` : nothing}
         <path class="arrow" d=${`M110 303H${110 + reach}`}/></svg><slot></slot>
-      ${preview ? nothing : handles.map(key => this.grip(key))}
+      ${preview ? nothing : handles.map(key => key === 'foamCell' && !bubbles ? nothing : this.grip(key))}
       ${note ? html`<p role="status">${note}</p>` : nothing}`
   }
 }

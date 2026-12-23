@@ -1,3 +1,4 @@
+import { shareOf } from '../sim/liquid-mix'
 import { controls, type Parameter, type Settings } from '../sim/settings'
 import { foamKeys } from '../sim/whitewater'
 
@@ -22,16 +23,22 @@ const filmed: ReadonlySet<Parameter> = new Set<Parameter>([
   'foamCoast', 'foamLace', 'foamCluster', 'foamShear', 'foamRise', 'foamBreak', 'foamRenew', 'foamJets', 'foamImpact', 'foamChop', 'foamDrain', 'foamSort', 'foamPores',
   'foamThickness', 'foamSpread', 'foamGrowth', 'foamStretch', 'foamCell', 'foamScatter', 'foamGlint', 'foamWall', 'foamShade', 'foamUnder', 'foamCool',
 ])
+/** The pool draws bubbles and rafts in water alone. Breaking crests whiten
+ * any liquid. */
+export const watery = (key: Parameter) => key === 'foamRaft' || key !== 'foamBreak' && filmed.has(key)
+export const hasBubbles = (s: Settings) => shareOf(s, 'Water') > 0
 export const stopped = (s: Settings) => s.flow <= 0 || s.fallDirection <= 0 || s.freeze >= 100
 /** Why the pool shows no foam, or none of the bubbles. */
 export function foamNote(s: Settings) {
   if (s.foam <= 0) return 'Foam is at 0%. Raise it to see bubbles.'
   if (stopped(s)) return s.freeze >= 100 ? 'The falls are frozen, so no new foam forms.' : 'The falls are stopped, so no new foam forms.'
+  if (!hasBubbles(s)) return 'Only water has bubbles.'
   if (s.foamFilm <= 0) return 'Surface foam is at 0, so the bubbles merge into plain white.'
   return ''
 }
 export function foamIdle(s: Settings, key: Parameter) {
   if (s.foam <= 0 && key !== 'foam') return 'Foam is at 0%'
+  if (!hasBubbles(s) && watery(key)) return 'Only water has bubbles'
   if (s.foamFilm <= 0 && filmed.has(key)) return 'Surface foam is at 0'
   return undefined
 }
