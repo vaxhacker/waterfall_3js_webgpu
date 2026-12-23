@@ -77,7 +77,7 @@ export class FigureGrip extends LitElement {
     const now = this.live?.toFixed(digits)
     const moved = now !== undefined && now !== this.value.toFixed(digits)
     const help = `${this.hint} Arrow keys adjust it, Shift takes larger steps. Double-click to reset.`
-    return html`<div role="slider" tabindex="0" aria-label=${this.label} aria-description=${help} data-tip=${help}
+    return html`<div role="slider" tabindex="0" aria-label=${this.label} aria-description=${help}
       aria-orientation=${this.axis === 'x' ? 'horizontal' : 'vertical'}
       aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${this.value} aria-valuetext=${text}
       @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up}

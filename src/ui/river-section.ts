@@ -51,11 +51,11 @@ export class RiverSection extends RiverFigure {
           stroke-dasharray=${moving ? 'none' : '2 3'}/>` : ''}`,
     a.riverEnabled ? html`${this.note(moving ? `${Math.abs(speed).toFixed(2)} m/s${speed < 0 ? ' upstream' : ''}` : 'Still water', middle, base - 11)}
       ${this.grip('riverShear', 'Bank drag', 'Pull down to slow the water beside the banks.', 'y', middle - held.half,
-        base - tall * pace(a.riverShear, -.5), 1 / (.79 * tall), held.half > 60 ? 'above' : 'left')}
+        base - tall * pace(a.riverShear, -.5), 1 / (.79 * tall), 'left')}
       ${this.grip('riverWidth', 'Width', 'Pull the bank out to widen the river.', 'x', middle + held.half, top + 12,
-        a.riverWidth / held.half, held.half > 60 ? 'left' : 'right')}
+        a.riverWidth / held.half, held.half > 80 ? 'left' : 'right')}
       ${this.grip('riverDepth', 'Depth', 'Pull the bed down to deepen the river.', 'y', middle, held.deep,
-        a.riverDepth / Math.max(1, held.deep - top))}` : '')
+        a.riverDepth / Math.max(1, held.deep - top), 'left')}` : '')
   }
 }
 customElements.define('river-section', RiverSection)

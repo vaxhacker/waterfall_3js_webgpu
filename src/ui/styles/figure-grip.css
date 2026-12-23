@@ -34,6 +34,10 @@ span {
 :host([data-side="above"]) span { left: 50%; top: auto; bottom: 31px; translate: -50%; }
 b, i { font-variant-numeric: tabular-nums; }
 i { margin-left: 6px; color: #0b4fa8; }
+/* A small figure has room for the names. The value is on the slider below. */
+@container (width < 430px) {
+  div:not(:focus) > span > :is(b, i) { display: none; }
+}
 @media (pointer: coarse) {
   div { inset: -22px auto auto -22px; width: 44px; height: 44px; }
   span { left: 36px; top: 13px; }

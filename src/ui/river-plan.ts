@@ -88,7 +88,7 @@ export class RiverPlan extends RiverFigure {
       ${a.riverEnabled ? html`${this.note('A', cutX, near - 14)}${this.note('A′', cutX, far + 14)}
         ${this.grip('riverLength', 'Length', 'Pull the source away from the falls to lengthen the river.', 'x', endX, endY, -1 / scale)}
         ${this.grip('riverWidth', 'Width', 'Pull the bank out to widen the river.', 'y', cutX, near,
-          -a.riverWidth / Math.max(1, core - near))}
+          -a.riverWidth / Math.max(1, core - near), 'left')}
         ${this.grip('meander', 'Bend', 'Pull the bend toward either bank.', 'y', bendX, bendY,
           -1 / (scale * Math.min(1, a.riverLength / 12)), 'below')}` : ''}`)
   }

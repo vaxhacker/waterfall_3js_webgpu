@@ -75,7 +75,7 @@ export class UpstreamRiver extends SettingsPanel {
       </header>
       ${this.reading(s, on)}
       <figure><river-plan .settings=${authored} .live=${s}></river-plan>
-        <figcaption><b>1</b> From above. Longer arrows mark faster water.</figcaption></figure>
+        <figcaption><b>1</b> From above. Drag a red handle to reshape the river.</figcaption></figure>
       ${this.under('meander', 'riverWidth', 'riverLength')}
       ${on ? this.link(s) : nothing}
       <preset-picker subject="River" .recipes=${riverRecipes} .settings=${authored}></preset-picker>
