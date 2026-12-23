@@ -10,6 +10,7 @@ import { cruise, findEvent, moonWaxing, phaseName, searchDays, setClock, type Sk
 import { heights, type SkyEdit } from '../sim/sky-edit'
 import { skyAt, skyMoves, type Sky } from '../sim/sky-state'
 import { settingScale, valueScale } from '../sim/value-scale'
+import { settingLabel } from './catalog'
 import './choice-list'
 import type { Choice } from './choice-list'
 import { glyph } from './console-glyphs'
@@ -375,7 +376,11 @@ export class OrreryStudio extends SettingsPanel {
       if (!key) continue
       this.turnToKey(key)
       await this.updateComplete
-      if (await revealSetting(this, key)) return true
+      const found = await revealSetting(this, key)
+      if (!found) continue
+      if (key === field) return found
+      if (key === 'orreryEnabled') return `Switch ${this.orbit ? 'off' : 'on'} In orbit to set ${settingLabel(field)}.`
+      return `In orbit, ${settingLabel(key)} sets this.`
     }
     return false
   }
