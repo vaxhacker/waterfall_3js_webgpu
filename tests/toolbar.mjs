@@ -164,6 +164,7 @@ try {
     ? undefined
     : { samples: [[1280, 720, tools], [820, 560, tools]] })
   if (!toolsOnly) await (await import('./app-windows.mjs')).checkAppWindows(fixture,page)
+  if (!toolsOnly) await (await import('./apps-button.mjs')).checkAppsButton(fixture, page)
   await (await import('./tool-pullouts.mjs')).checkToolPullouts(fixture, page)
   if (!toolsOnly) await (await import('./app-windows.mjs')).checkCampfireWindow(fixture)
   console.log(JSON.stringify(failures))
