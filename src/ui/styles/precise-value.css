@@ -8,6 +8,8 @@ input {
   font: inherit;
   font-size: var(--value-size, 12px);
   font-weight: var(--value-weight, 550);
+  text-decoration: var(--value-rule, none);
+  text-underline-offset: 2px;
   font-variant-numeric: tabular-nums;
   background: transparent;
   border: 1px solid transparent;
