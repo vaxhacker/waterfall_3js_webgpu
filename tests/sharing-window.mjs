@@ -538,6 +538,8 @@ export async function checkSteps(browser, script, names, only = []) {
       await app.evaluate(async el => {
         const { audio } = el.lab
         await audio.resume()
+        // Nothing is drawn here. Tours still flow in, and wait for no landscape.
+        el.lab.ready = true
         window.peak = 0
         window.play = () => {
           if (!audio.enabled) return
@@ -547,6 +549,7 @@ export async function checkSteps(browser, script, names, only = []) {
         setInterval(window.play, 15)
         window.run = async seconds => {
           for (let i = 0; i < seconds * 20; i++) {
+            el.waitingForMorph = undefined
             el.advanceTour(0.05)
             window.play()
             if (i % 4 === 0) await new Promise(done => setTimeout(done, 15))
@@ -571,6 +574,8 @@ export async function checkSteps(browser, script, names, only = []) {
           el.resetTrack()
           el.change({ detail: { audioLevel: 10 } })
           el.setEdited({ ...base })
+          // No limit is set yet, as after a scene from the gallery.
+          el.lab.audio.ceiling = undefined
           history.replaceState(null, '', '/')
         }, base)
         await page.waitForTimeout(350)
@@ -615,7 +620,22 @@ export async function checkSteps(browser, script, names, only = []) {
       }, shared(7, loud, { crossfader: mix })))
       await listen('saved tour, Play', async () => {
         await app.evaluate((el, tour) => el.startFromLibrary({ detail: tour }), tour('Saved'))
-        await run(3)
+        await run(6)
+      })
+      for (const surprise of [false, true]) await listen(surprise ? 'a surprise' : 'a tour that waited', async () => {
+        await app.evaluate((el, [first, next, surprise]) => {
+          el.playTour(first)
+          el.playNext(next, surprise)
+        }, [tour('First'), tour('Next'), surprise])
+        await run(9.5)
+        assert.deepEqual(await app.evaluate(el => [el.tour.tour.name, el.tour.position]), ['Next', 1])
+      })
+      await listen('sound switched on while a tour flows in', async () => {
+        await mute()
+        await app.evaluate((el, tour) => el.playTour(tour), tour('Muted'))
+        await run(1)
+        await unmute()
+        await run(5)
       })
       await listen('Present', async () => {
         await paste(tour('Shown'))
@@ -623,7 +643,7 @@ export async function checkSteps(browser, script, names, only = []) {
           el.playTour(structuredClone(el.tour.tour), true)
           el.tour.toggleHold()
         })
-        await run(3)
+        await run(6)
       })
       await listen('loop', async () => {
         await paste(tour('Round', { mode: 'Soft morph', out: 0.5, in: 0.5 }))

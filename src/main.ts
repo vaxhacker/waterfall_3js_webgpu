@@ -528,6 +528,7 @@ export class CascadeLab extends LitElement {
     if (!player) return
     if (!lab.ready || lab.sim.paused) this.jumpToCue(0)
     else {
+      lab.guardVolume()
       const first = this.tourSound(player.current)
       player.enter(joinTours(lab.settings, first, this.calm.matches))
       this.waitingForMorph = landscapes.request(first)

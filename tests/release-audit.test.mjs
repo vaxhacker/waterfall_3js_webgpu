@@ -1000,6 +1000,40 @@ test('Back to your own scene ends a tour that another one flowed into', () => {
   assert.deepEqual([shell.tour, lab.index, lab.settings.flow, run(9)], [null, 20, 3.21, '20'])
 })
 
+test('no tour that flows in is louder than the listener’s own slider', async () => {
+  const loud = (name, from) => {
+    const tour = briefly(name, from, from + 2)
+    for (const { settings } of tour.cues) settings.audioLevel = 100
+    return tour
+  }
+  for (const surprise of [false, true]) {
+    for (const muted of [false, true]) {
+      const { shell, lab, run } = watching()
+      const { audio } = lab
+      audio.toggle = async () => { audio.enabled = !audio.enabled }
+      audio.enabled = !muted
+      lab.settings = { ...lab.settings, audioLevel: 10 }
+      const level = () => [audio.ceiling, lab.settings.audioLevel]
+      shell.playTour(loud('First', 0))
+      run(0.5)
+      assert.equal(audio.ceiling, 10, 'from the first moment')
+      if (muted) await shell.sound()
+      assert.deepEqual(level(), [10, 10], 'on the way in')
+      run(2)
+      if (muted) await shell.sound()
+      shell.playNext(loud('Next', 5), surprise)
+      while (shell.tour.tour.name === 'First') run(0.1)
+      for (let i = 0; i < 15; i++) {
+        run(0.1)
+        assert.equal(audio.ceiling, 10)
+        if (!muted) assert.equal(lab.settings.audioLevel, 10)
+      }
+      if (muted) await shell.sound()
+      assert.deepEqual([shell.tour.tour.name, shell.track.active, ...level()], ['Next', false, 10, 10])
+    }
+  }
+})
+
 test('Stop on the way in settles only the faders of a macro tour that is on screen', () => {
   const { shell, lab, run } = watching()
   lab.settings = { ...lab.settings, routes: { ...lab.settings.routes, macro1: 1 } }
