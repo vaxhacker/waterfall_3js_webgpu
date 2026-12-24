@@ -2137,4 +2137,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['coat', 'footlights', 'closeflow', 'channels', 'floorcloth', 'splinter', 'twist', 'glow'],
     'surge', { coat: 'hall', closeflow: 'surge', footlights: 'drone' },
   ),
+  'The Long Way Down': cast(
+    ['wave', 'gaps', 'falltime', 'twist', 'stars', 'dusk', 'horizon', 'glow'],
+    'breath', { wave: 'hall', gaps: 'surge', twist: 'bubbles' },
+  ),
 }

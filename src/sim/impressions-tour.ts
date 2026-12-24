@@ -148,6 +148,27 @@ export const scenes = [
     dissolve(13, 4),
     ['theater', 'curtain', 'red', 'footlights'],
   ),
+  act(
+    'The Long Way Down',
+    'Violet dusk · One bend each way',
+    'The fall is so thin that the evening air bends it into an S. It gets to the pool, but it takes the long way.',
+    'Ambient drift',
+    {
+      theme: 'Orchid',
+      audioField: 14,
+      audioRoar: 14,
+      audioSpray: 18,
+      audioDrops: 8,
+      audioBrin: 84,
+      audioBrinBows: 40,
+      audioBrinFelt: 94,
+      audioBrinFeltCycle: 26,
+      audioBrinGlass: 58,
+      audioBrinSeed: 208,
+    },
+    dissolve(14, 4, 12),
+    ['dusk', 'ribbon', 'violet', 'silhouette'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
