@@ -160,7 +160,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...palmDials.advice,
   palmKind: 'Choose the palm that grows here. Every other palm setting works on every kind.',
   palmOther: 'Choose the palm mixed in by Second kind. At 0% none of it grows.',
-  palmPlace: 'Choose where the palms stand: spread along both banks, in groves, leaning out over the water, or close on either side of the picture.',
+  palmPlace: 'Choose where the palms stand: along both banks, in groves, leaning out over the water, on either side of the picture, at the foot of the falls, or up on the cliff.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,

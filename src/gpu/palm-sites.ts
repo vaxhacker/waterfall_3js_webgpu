@@ -1,9 +1,10 @@
 import { CameraRig } from '../sim/camera'
-import type { PalmKind } from '../sim/palms'
+import { palmsUnmoved, type PalmKind } from '../sim/palms'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { palmForms } from './palm-kinds'
 import { plantSite } from './planting'
+import { poolSite } from './pool-site'
 import { hash } from './tree-roots'
 
 /** One palm where it stands. A clump is one palm with several trunks. */
@@ -20,8 +21,11 @@ export interface Palm {
 export interface Shrub { x: number; y: number; z: number; size: number; form: 0 | 1 | 2; turn: number; dice: number; leaves: number }
 
 type Spot = readonly [x: number, z: number]
+type Side = -1 | 1
 type Ground = { x: number; y: number; z: number }
 type Stand = Ground & { toward: Spot }
+/** Where a palm would like to stand, and between which heights. */
+type Wish = { x: number; z: number; toward: Spot; low?: number; high?: number }
 
 /** A chain of numbers that is the same every time, whatever the settings. */
 function dice(seed: number) {
@@ -32,8 +36,10 @@ function dice(seed: number) {
   }
 }
 const middle = -.5
+/** Half the width of the river above the falls, with room for a trunk. */
+const river = 4.1
 /** Where the bank leaves the water, looking out from the middle of the pool. */
-function shoreline(terrain: Terrain, side: number, z: number) {
+function shoreline(terrain: Terrain, side: Side, z: number) {
   for (let out = .4; out < 9; out += .05) if (terrain.at(middle + side * out, z) > .06) return middle + side * out
   return middle + 3 * side
 }
@@ -42,73 +48,126 @@ const unit = (x: number, z: number): Spot => {
   return [x / length, z / length]
 }
 
-/** Ground for a trunk near one spot, or the nearest place that will do. */
-function footing(s: Settings, terrain: Terrain, x: number, z: number, taken: Ground[], out: number) {
-  for (let i = 0; i < 9; i++) {
-    const site = plantSite(terrain, x + out * .22 * i, z + .17 * i * Math.sin(2.74 * i), 'palm', s, 17, taken)
-    if (site) {
+/** Only a grove that frames the picture follows the lens, and not one that breathes. */
+export const palmLens = (s: Settings) => s.palmPlace === 'Framing the falls' && !s.routes.fov ? s.fov : 50
+/** The picture a scene opens with, seen from above. */
+function openingView(s: Settings) {
+  const rig = new CameraRig()
+  rig.frame(s)
+  const { target, radius, yaw, pitch } = rig
+  const x = target.x + radius * Math.cos(pitch) * Math.sin(yaw), z = target.z + radius * Math.cos(pitch) * Math.cos(yaw)
+  const [ax, az] = unit(target.x - x, target.z - z), wide = Math.tan((palmLens(s) * Math.PI) / 360) * 16 / 9
+  return {
+    /** The place this far into the picture and this far to its right, where 1 is the edge. */
+    at: (depth: number, right: number): Spot => {
+      const across = right * depth * radius * wide
+      return [x + ax * depth * radius - az * across, z + az * depth * radius + ax * across]
+    },
+    right: [-az, ax] as Spot,
+    /** Whether a trunk here would stand right before the camera or hide the falls. */
+    blocked(px: number, pz: number) {
+      const dx = px - x, dz = pz - z, depth = dx * ax + dz * az
+      return Math.hypot(dx, dz) < 1.8 || (depth > 0 && depth < .6 * radius && Math.abs(dz * ax - dx * az) < .38 * wide * depth)
+    },
+  }
+}
+
+/** The falls and the river above them are no ground for a palm. */
+const inFalls = (x: number, z: number) => z < -1 && Math.abs(x - middle) < (z < -3 ? river : 2.7)
+
+/** The nearest free ground to where a palm would like to stand. */
+function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free: (x: number, z: number) => boolean) {
+  const { x, z, low = 0, high } = wish, bounds = poolSite(s), outward = Math.atan2(0, x - middle)
+  for (let ring = 0; ring < 28; ring++) {
+    const ways = ring ? Math.min(20, 6 + 2 * ring) : 1
+    for (let k = 0; k < ways; k++) {
+      const turn = outward + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 2 * Math.PI / ways
+      const site = plantSite(terrain, x + .4 * ring * Math.cos(turn), z + .4 * ring * Math.sin(turn), 'palm', s, 1, taken, bounds, high)
+      if (!site || site.y < low || !free(site.x, site.z)) continue
       taken.push(site)
-      return { x: site.x, y: site.y - .18, z: site.z }
+      return site
+    }
+  }
+  return undefined
+}
+
+/** Tight groups, tallest in the middle and leaning away from each other. */
+const groves = [[1, 1.6, .9], [-1, 2.4, .8], [1, 5.6, 1], [-1, -.9, .7]] as const
+const groveOf = [0, 0, 1, 0, 1, 2, 0, 1, 2, 0, 1, 3, 2, 0, 1, 3] as const
+
+/** Where each palm would like to stand. Another arrangement deals other numbers. */
+function wishes(s: Settings, terrain: Terrain, view: ReturnType<typeof openingView>, roots: Float32Array) {
+  const { palmSide, palmDistance, palmSpread, palmSeed } = s
+  /** Moving the side takes palms across one by one, until all stand on it. */
+  const sided = (i: number, side: Side) =>
+    palmSide && Math.sign(palmSide) !== side && hash(5.7 * i + 1.3) < Math.abs(palmSide) ? -side as Side : side
+  const away = (out: number) => palmDistance < 0 ? out + (.15 - out) * -palmDistance : out + 4 * palmDistance
+  /** A place on one bank, with the sliders applied around the middle of the group. */
+  const bank = (side: Side, along: number, out: number, center: number): Spot => {
+    const z = Math.max(-2.7, Math.min(10, center + (along - center) * palmSpread))
+    return [shoreline(terrain, side, z) + side * away(out * palmSpread), z]
+  }
+  return (i: number): Wish => {
+    const even = i % 2 ? 1 : -1, along = (.35 + .618034 * i + .2371 * palmSeed) % 1, own = hash(3.1 * i + 17.3 * palmSeed + .4)
+    const side = sided(i, palmSeed % 2 ? -even as Side : even)
+    switch (s.palmPlace) {
+      case 'Along the banks': {
+        const [x = 0, y = -99, z = 0, first = even] = roots.subarray(4 * i, 4 * i + 4)
+        const kept = !palmSeed && y > -50, from = first < 0 ? -1 : 1, to = kept ? sided(i, from) : side
+        const at = kept ? bank(to, z, from * (x - shoreline(terrain, from, z)), 3) : bank(to, -1.4 + 8.4 * along, .4 + 2.4 * own, 3)
+        return { x: at[0], z: at[1], toward: [-to, 0] }
+      }
+      case 'In groves': {
+        const grove = groves[groveOf[i % 16]!]!, to = sided(i, palmSeed % 2 ? -grove[0] as Side : grove[0])
+        const shift = palmSeed ? 2.4 * (hash(7.9 * grove[1] + palmSeed) - .5) : 0
+        const angle = 2.39996 * i + 1.7 * palmSeed, far = (.5 + .12 * i) * palmSpread
+        const z = grove[1] + shift, x = shoreline(terrain, to, z) + to * away(grove[2])
+        return { x: x + far * Math.cos(angle), z: z + far * Math.sin(angle), toward: [.75 * Math.cos(angle) - .6 * to, .75 * Math.sin(angle)] }
+      }
+      case 'Over the water': {
+        const [x, z] = bank(side, -.6 + 7.6 * along, .3, 3.2)
+        return { x, z, toward: [-1.15 * side, .4 * Math.sin(5 * i + palmSeed)] }
+      }
+      case 'Framing the falls': {
+        // Spread sets how far into the picture they reach, distance how far aside.
+        const row = i >> 1, depth = .4 + .05 * palmSpread * (row + (palmSeed ? own : 0))
+        const [x, z] = view.at(depth, side * (.82 + .13 * palmSpread * ((row + palmSeed) % 4)) * (1 + (palmDistance < 0 ? .25 : .6) * palmDistance))
+        return { x, z, toward: [-1.2 * side * view.right[0], -1.2 * side * view.right[1]] }
+      }
+      case 'Far shore': {
+        const [x, z] = bank(side, -2.4 + 2.5 * along, .3 + 2.2 * own, -1.2)
+        return { x, z, toward: [-.7 * side, .55], high: 3.4 }
+      }
+      case 'On the cliff': {
+        // The brink faces the pool, so farther back is away from it.
+        const back = Math.max(.1, .5 + 1.5 * own * palmSpread + (palmDistance < 0 ? .5 : 2.4) * palmDistance)
+        return { x: middle + side * (river + .2 + 3.6 * along * palmSpread), z: -3 - back, toward: [-.4 * side, .7], low: 3.2, high: 10 }
+      }
     }
   }
 }
 
-/** Tight groups, tallest in the middle and leaning away from each other. */
-function groves(s: Settings, terrain: Terrain, count: number): Stand[] {
-  const taken: Ground[] = [], centers = [[1, 1.6, .9], [-1, 2.4, .8], [1, 5.6, 1], [-1, -.9, .7]] as const
-  const homes = centers.map(([side, z, out]): Spot => [shoreline(terrain, side, z) + side * out, z])
-  return Array.from({ length: count }, (_, i) => {
-    const grove = [0, 0, 1, 0, 1, 2, 0, 1, 2, 0, 1, 3, 2, 0, 1, 3][i % 16]!
-    const home = homes[grove]!, side = centers[grove]![0], angle = 2.39996 * i, far = .5 + .12 * i
-    const site = footing(s, terrain, home[0] + far * Math.cos(angle), home[1] + far * Math.sin(angle), taken, side)
-    const [ax, az] = site ? unit(site.x - home[0], site.z - home[1]) : [0, 0]
-    return site && { ...site, toward: [.75 * ax - .6 * side, .75 * az] as const }
-  }).filter((stand) => stand !== undefined)
-}
-
-/** Along the waterline on both sides, leaning out. */
-function waterside(s: Settings, terrain: Terrain, count: number): Stand[] {
-  const taken: Ground[] = []
-  return Array.from({ length: count }, (_, i) => {
-    const side = i % 2 ? 1 : -1, z = -.6 + 7.6 * ((.35 + .618034 * i) % 1)
-    const site = footing(s, terrain, shoreline(terrain, side, z) + .3 * side, z, taken, side)
-    return site && { ...site, toward: [-1.15 * side, .4 * Math.sin(5 * i)] as const }
-  }).filter((stand) => stand !== undefined)
-}
-
-/** Close on both sides of the picture a scene opens with, leaning into it. */
-function framed(s: Settings, terrain: Terrain, count: number): Stand[] {
-  const rig = new CameraRig(), taken: Ground[] = []
-  rig.frame(s)
-  const { target, radius, yaw, pitch } = rig
-  const eye = [target.x + radius * Math.cos(pitch) * Math.sin(yaw), target.z + radius * Math.cos(pitch) * Math.cos(yaw)] as const
-  const [ax, az] = unit(target.x - eye[0], target.z - eye[1])
-  const wide = Math.tan((s.fov * Math.PI) / 360) * 16 / 9
-  return Array.from({ length: count }, (_, i) => {
-    const side = i % 2 ? 1 : -1
-    // Try nearer and farther ground until there is some to stand on.
-    for (let j = 0; j < 14; j++) {
-      const depth = radius * (.4 + .045 * ((i >> 1) + j)), off = side * depth * wide * (.8 + .15 * (i >> 1) + .05 * (j % 3))
-      const x = eye[0] + ax * depth - az * off, z = eye[1] + az * depth + ax * off
-      const site = plantSite(terrain, x, z, 'palm', s, 17, taken)
-      if (!site) continue
-      taken.push(site)
-      return { x: site.x, y: site.y - .18, z: site.z, toward: [az * side * 1.2, -ax * side * 1.2] as const }
-    }
-    return undefined
-  }).filter((stand) => stand !== undefined)
-}
-
 /** Where every palm stands. `roots` are the places palms always had on the banks. */
 export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): Palm[] {
-  const count = Math.min(16, Math.floor(s.palms))
-  const banks = () => Array.from({ length: count }, (_, i): Stand => {
+  const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = []
+  const place = (): (Stand | undefined)[] => {
+    const view = openingView(s), wish = wishes(s, terrain, view, roots)
+    const free = (x: number, z: number) => !inFalls(x, z) && !view.blocked(x, z)
+    return Array.from({ length: count }, (_, i) => {
+      const want = wish(i), { x, z, toward } = want
+      // Land without a cliff has the banks to offer.
+      const site = settle(s, terrain, want, taken, free) ?? (want.low ? settle(s, terrain, { x, z, toward }, taken, free) : undefined)
+      return site && { x: site.x, y: site.y - .18, z: site.z, toward }
+    })
+  }
+  const asBefore = () => Array.from({ length: count }, (_, i): Stand => {
     const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
     return { x, y, z, toward: [-side, 0] }
   }).filter(({ y }) => y > -50)
-  const stands = { Banks: banks, Groves: () => groves(s, terrain, count), 'Over the water': () => waterside(s, terrain, count),
-    Frame: () => framed(s, terrain, count) }[s.palmPlace]()
-  return stands.map(({ x, y, z, toward }, i) => {
+  const stands = palmsUnmoved(s) ? asBefore() : place()
+  return stands.flatMap((stand, i) => {
+    if (!stand) return []
+    const { x, y, z, toward } = stand
     const phase = 13.71 * i + .7
     // Spread the second kind evenly instead of leaving it to luck.
     const kind = 100 * ((.31 + .618034 * i) % 1) < s.palmShare ? s.palmOther : s.palmKind
@@ -117,7 +176,7 @@ export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): 
     // Straight kinds stand straight. A jungle palm reaches for the light.
     const bow = plain ? 1 : .45 + .8 * Math.abs(form.bend) * (.35 + own)
     const lean = s.palmLean * bow, stray = plain ? 0 : .3 * bow * s.palmLean * (2 * hash(phase * 2.9) - 1)
-    const pull = Math.hypot(...toward)
+    const pull = Math.hypot(...toward) || 1
     return {
       kind, x, y, z, height, phase,
       lean: [lean * toward[0] + stray * toward[1] / pull, lean * toward[1] - stray * toward[0] / pull],

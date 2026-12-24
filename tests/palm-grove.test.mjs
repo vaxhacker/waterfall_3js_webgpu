@@ -7,7 +7,7 @@ import { nativeGpu } from './native-gpu.mjs'
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove } from './src/sim/palms'
+      export { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain } from './src/sim/palms'
       export { hasTreeRoots } from './src/sim/tree-roots'
       export { buildPalms } from './src/gpu/palm-mesh'
       export { kindRows, kindTable, palmForms } from './src/gpu/palm-kinds'
@@ -26,14 +26,14 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, hasTreeRoots, buildPalms, kindRows, kindTable,
+const { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain, hasTreeRoots, buildPalms, kindRows, kindTable,
   palmForms, palmBreeze, standPalms, underPalms, rootedPatches, palmBank, searchSettings, settingLocations, lockGroups, shuffleDefaults,
   randomScene, assignable } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(palmDefaults)
 const scene = m.preset(m.presets.findIndex((p) => p.name === 'Palm Spring'))
 /** Each new setting, moved off its start on its own. */
-const moves = [{ palmKind: 'Royal' }, { palmPlace: 'Groves' }, { palmShare: 40 }, { palmUnder: 60 }, { palmSkirt: .5 }, { palmFruit: 6 },
-  { palmShade: 1 }, { palmSnow: .7 }, { palmWind: 30 }]
+const moves = [{ palmKind: 'Royal' }, { palmPlace: 'In groves' }, { palmShare: 40 }, { palmUnder: 60 }, { palmSkirt: .5 }, { palmFruit: 6 },
+  { palmShade: 1 }, { palmSnow: .7 }, { palmWind: 30 }, { palmSide: -.3 }, { palmDistance: .4 }, { palmSpread: 1.3 }, { palmSeed: 2 }]
 
 test('every scene keeps the palms it has', () => {
   assert.deepEqual(Object.keys(m.defaults).slice(-keys.length), keys, 'links count on the order, so new settings go last')
@@ -57,7 +57,7 @@ test('saved scenes keep their bytes, and older ones open with their palms', () =
   const text = save(scene)
   for (const key of keys) assert.ok(!text.includes(`"${key}"`), key)
   assert.deepEqual(m.validateSettings(JSON.parse(text).settings), scene)
-  const grown = { ...scene, palmKind: 'Jungle', palmPlace: 'Frame', palmSkirt: .5, palmWind: 30 }
+  const grown = { ...scene, palmKind: 'Jungle', palmPlace: 'Framing the falls', palmSide: -.5, palmSeed: 3, palmSkirt: .5, palmWind: 30 }
   assert.deepEqual(m.validateSettings(JSON.parse(save(grown)).settings), grown)
   assert.throws(() => m.validateSettings({ ...scene, palmKind: 'Plastic' }))
 })
@@ -72,13 +72,14 @@ test('the folder holds every palm setting once, and search finds them', () => {
   assert.ok(searchSettings('coconut').includes('palmFruit'))
 })
 
-test('Plants locks them, random scenes leave them out, and every dial can be automated', () => {
+test('Plants locks them, random scenes leave them out, and only their places cannot be automated', () => {
   assert.ok(keys.every((key) => lockGroups.Plants.includes(key)))
   for (const wild of [true, false]) {
     const { settings } = randomScene(m.preset(3), { ...shuffleDefaults, seed: 'waterfall', wild })
     for (const key of keys) assert.equal(settings[key], palmDefaults[key], key)
   }
-  assert.ok(Object.keys(palmDials.controls).every(assignable))
+  const fixed = Object.keys(palmDials.controls).filter((key) => !assignable(key))
+  assert.deepEqual(fixed, [...palmTerrain], 'automation never makes trees jump')
 })
 
 /** A live scene that keeps a list of the passes built inside its frames. */
@@ -135,21 +136,77 @@ test('a scene that opens with a grove draws it in its first frame', async () => 
   w.end()
 })
 
-test('palms stand on the ground in every place, and plants only join them', () => {
-  const { s, renderer } = setup({ ...scene, palms: 12 }), { terrain } = renderer, roots = new Float32Array(32 * 4)
+/** The ground of a scene, the places its palms always had, and where the camera opens. */
+function land(name, patch = {}) {
+  const { s, rig, renderer } = setup({ ...m.preset(m.presets.findIndex((p) => p.name === name)), palms: 12, palmLean: .3, ...patch })
+  const { terrain } = renderer, roots = new Float32Array(32 * 4)
   rootedPatches(s, terrain, roots)
-  for (const palmPlace of palmPlaces) {
-    const palms = standPalms({ ...s, palmPlace, palmLean: .3 }, terrain, roots)
-    assert.ok(palms.length >= 8, `${palmPlace}: ${palms.length} palms`)
-    for (const { x, y, z } of palms) assert.ok(Math.abs(terrain.at(x, z) - .18 - y) < .3, `${palmPlace} palm on the ground`)
-    assert.deepEqual(standPalms({ ...s, palmPlace, palmLean: .3, palmWind: 90, palmFruit: 9 }, terrain, roots), palms)
+  rig.frame(s)
+  const { target, radius, yaw, pitch } = rig, eye = [target.x + radius * Math.cos(pitch) * Math.sin(yaw), target.z + radius * Math.cos(pitch) * Math.cos(yaw)]
+  renderer.destroy()
+  return { s, terrain, roots, eye, stand: (next = {}) => standPalms({ ...s, ...next }, terrain, roots) }
+}
+const middle = -.5
+/** Formations that share little: a gorge, a wide horseshoe, a cave, spires, ruins and bent space. */
+const lands = ['Palm Spring', 'Iguazú Falls', 'Ember Grotto', 'Hailstone', 'Temple of Tides', 'Infinite Fold']
+const sliders = [{ palmSeed: 1 }, { palmSeed: 6, palmSide: 1 }, { palmSide: -1, palmDistance: -1 }, { palmDistance: 1, palmSpread: 2 }, { palmSpread: .4, palmSeed: 9 }]
+
+test('every palm finds dry, firm ground, clear of the falls and of the camera', () => {
+  for (const name of lands) {
+    const { terrain, eye, stand } = land(name)
+    for (const palmPlace of palmPlaces) for (const patch of sliders) {
+      const palms = stand({ palmPlace, ...patch }), told = `${name} · ${palmPlace} · ${JSON.stringify(patch)}`
+      assert.equal(palms.length, 12, told)
+      for (const [i, { x, y, z }] of palms.entries()) {
+        const ground = terrain.at(x, z)
+        assert.ok(ground > .05 && Math.abs(ground - .18 - y) < .01, `${told}: on the ground`)
+        assert.ok(z >= -1 || Math.abs(x - middle) >= 2.7, `${told}: beside the falls`)
+        assert.ok(z >= -3 || Math.abs(x - middle) >= 4.1, `${told}: beside the river above them`)
+        assert.ok(Math.hypot(x - eye[0], z - eye[1]) >= 1.8, `${told}: clear of the camera`)
+        for (const other of palms.slice(0, i)) assert.ok(Math.hypot(x - other.x, z - other.z) > .7, `${told}: apart`)
+      }
+    }
   }
-  const palms = standPalms({ ...s, palmShare: 50, palmKind: 'Royal' }, terrain, roots)
+})
+
+test('each slider of the grove does what it says', () => {
+  const { stand } = land('Palm Spring'), mean = (list, of) => list.reduce((sum, item) => sum + of(item), 0) / list.length
+  const left = (list) => list.filter(({ x }) => x < middle).length
+  for (const palmPlace of palmPlaces.filter((place) => place !== 'Framing the falls')) {
+    const across = [-1, -.5, 0, .5, 1].map((palmSide) => left(stand({ palmPlace, palmSide, palmSeed: 2 })))
+    assert.ok(across.every((count, i) => !i || count <= across[i - 1]), `${palmPlace}: ${across}`)
+    assert.ok(across[0] >= 11 && across[4] <= 1, `${palmPlace}: ${across}`)
+  }
+  const out = (palmDistance) => mean(stand({ palmDistance, palmSeed: 2 }), ({ x }) => Math.abs(x - middle))
+  assert.ok(out(-1) < out(0) && out(0) < out(1), [-1, 0, 1].map(out).join(' '))
+  const apart = (palmSpread) => { const list = stand({ palmSpread, palmSeed: 2 }), z = mean(list, (p) => p.z); return mean(list, (p) => Math.abs(p.z - z)) }
+  assert.ok(apart(.4) < apart(1) && apart(1) < apart(2), [.4, 1, 2].map(apart).join(' '))
+  const orders = Array.from({ length: 16 }, (_, palmSeed) => stand({ palmPlace: 'In groves', palmSeed }).map(({ x, z }) => [x, z].join()).join(' '))
+  assert.equal(new Set(orders).size, 16)
+  const heights = Object.fromEntries(palmPlaces.map((palmPlace) => [palmPlace, mean(stand({ palmPlace, palmSeed: 1 }), ({ y }) => y)]))
+  assert.ok(heights['On the cliff'] > 3 && Object.entries(heights).every(([place, y]) => place === 'On the cliff' || y < 3), JSON.stringify(heights))
+  assert.ok(mean(stand({ palmPlace: 'Far shore' }), ({ z }) => z) < 0)
+  // Nothing else moves a tree that stands, and raising Palms only adds to them.
+  for (const palmPlace of palmPlaces) {
+    const palms = stand({ palmPlace, palmSeed: 3 }), at = ({ x, y, z }) => [x, y, z].join()
+    assert.deepEqual(stand({ palmPlace, palmSeed: 3, palmWind: 90, palmFruit: 9, palmKind: 'Date', palmHeight: 1.2 }).map(at), palms.map(at))
+    assert.deepEqual(stand({ palmPlace, palmSeed: 3, palms: 5 }).map(at), palms.slice(0, 5).map(at))
+  }
+})
+
+test('a kind, wind or fruit leaves the palms of a scene where they stand', () => {
+  const { s, roots, stand } = land('Palm Spring'), before = []
+  for (let i = 0; i < 4 * s.palms; i += 4) if (roots[i + 1] > -50) before.push([roots[i], roots[i + 1], roots[i + 2]].join())
+  assert.ok(before.length > 8)
+  assert.deepEqual(stand({ palmKind: 'Jungle', palmWind: 40, palmFruit: 6 }).map(({ x, y, z }) => [x, y, z].join()), before)
+})
+
+test('two kinds share the grove, and plants only join it', () => {
+  const { s, terrain, stand } = land('Palm Spring'), palms = stand({ palmShare: 50, palmKind: 'Royal' })
   assert.ok(palms.some(({ kind }) => kind === 'Royal') && palms.some(({ kind }) => kind === 'Fan'))
   const some = underPalms({ ...s, palmUnder: 40 }, terrain, palms), all = underPalms({ ...s, palmUnder: 100 }, terrain, palms)
   assert.ok(some.length > 20 && all.length > some.length)
   assert.deepEqual(all.slice(0, some.length), some)
-  renderer.destroy()
 })
 
 test('the lists of faces fit their short numbers, and the kinds fit the shader', () => {

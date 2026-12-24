@@ -3,17 +3,17 @@ import type { Settings } from './settings'
 
 export const palmKinds = ['Coconut', 'Royal', 'Fan', 'Date', 'Clump', 'Jungle'] as const
 export type PalmKind = (typeof palmKinds)[number]
-export const palmPlaces = ['Banks', 'Groves', 'Over the water', 'Frame'] as const
+export const palmPlaces = ['Along the banks', 'In groves', 'Over the water', 'Framing the falls', 'Far shore', 'On the cliff'] as const
 export type PalmPlace = (typeof palmPlaces)[number]
 
 /** At a second share of zero only the first kind grows. */
 export const palmChoices = {
   palmKind: 'Coconut' as PalmKind,
   palmOther: 'Fan' as PalmKind,
-  palmPlace: 'Banks' as PalmPlace,
+  palmPlace: 'Along the banks' as PalmPlace,
 }
 
-/** Everything here starts at nothing, so a scene keeps the palms it has until one is raised. */
+/** Everything here starts neutral, so a scene keeps the palms it has until one is moved. */
 export const palmDials = defineDials({
   palmShare: [0, 'Second kind', 0, 100, 1, '%',
     'Set how many of the palms are the second kind.'],
@@ -29,15 +29,27 @@ export const palmDials = defineDials({
     'Settle snow on the fronds and let its weight pull them down.'],
   palmWind: [0, 'Palm wind', 0, 100, 1, '%',
     'Blow gusts through the grove. Zero keeps the light sway, 25 is a trade wind and 100 a storm.'],
+  palmSide: [0, 'Palm side', -1, 1, .05, '',
+    'Move the palms toward the left or the right bank. At zero they stand on both.'],
+  palmDistance: [0, 'Palm distance', -1, 1, .05, '',
+    'Move the palms down to the edge of the water or farther back. At zero they stand where their place puts them.'],
+  palmSpread: [1, 'Palm spread', .4, 2, .05, '×',
+    'Stand the palms close together or far apart.'],
+  palmSeed: [0, 'Palm arrangement', 0, 15, 1, '',
+    'Stand the same palms in another order.'],
 })
+/** Moving a palm is moving ground: automation would make the trees jump. */
+export const palmTerrain = ['palmSide', 'palmDistance', 'palmSpread', 'palmSeed'] as const
 export const palmDefaults = { ...palmDials.defaults, ...palmChoices }
 
 const newDials = Object.keys(palmDials.controls) as (keyof typeof palmDials.controls)[]
+/** Whether the palms still stand where they stood before they could be placed. */
+export const palmsUnmoved = (s: Settings) => s.palmPlace === palmChoices.palmPlace && palmTerrain.every((key) => s[key] === palmDials.defaults[key])
 /** The palms a scene had before these settings are drawn as they always were.
  * The first setting that is moved hands them over to the grove. One that is
  * automated counts as moved, or the palms would change whenever it passes 0. */
 export const palmGrove = (s: Settings) => s.palms >= 1 &&
-  (s.palmKind !== 'Coconut' || s.palmPlace !== 'Banks' || newDials.some((key) => s[key] > 0 || s.routes[key]))
+  (s.palmKind !== palmChoices.palmKind || !palmsUnmoved(s) || newDials.some((key) => s[key] !== palmDials.defaults[key] || s.routes[key]))
 
 /** Whether the shade of the crowns moves over the ground. */
 export const palmsMove = (s: Settings) => palmGrove(s) && s.palmShade > 0 && s.palmTempo > 0 && (s.palmWind > 0 || s.sway * s.palmSway > 0)

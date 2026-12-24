@@ -89,14 +89,17 @@ fn gvRing(up:f32,turn:f32,dice:f32,density:f32)->f32{
   let a=2.*PI*turn;
   return y+.24*sin(a+2.4*y+31.*dice)+.07*sin(3.*a+5.*y)+.36*sin(1.9*y+57.*dice)+.2*sin(4.7*y+13.*dice);
 }
-// Stumps of cut fronds sit where two spirals cross. Height, then a dice for each.
+// Bases of cut fronds, laid like shingles in two crossing spirals: wide and
+// flush below, narrow and proud above, where the cut is. Height, then a dice.
 fn gvStump(up:f32,turn:f32,rows:f32)->vec2f{
-  let y=up*rows;
-  let x=9.*turn+.5*floor(y);
-  let u=vec2f(fract(x)-.5,fract(y)-.5);
-  let edge=max(abs(u.x)+.55*abs(u.y),1.15*abs(u.y));
-  let own=hash(floor(x)%9.*7.1+floor(y)*3.7);
-  return vec2f((1.-smoothstep(.2,.52,edge))*(.65+.35*u.y+.3*own),own);
+  let y=up*rows+.16*sin(6.*PI*turn)+.1*sin(10.*PI*turn+2.*up);
+  let row=floor(y);
+  let x=9.*turn+.5*row+.3*(hash(row*3.1)-.5);
+  let across=abs(fract(x)-.5); let v=y-row;
+  let own=hash((floor(x)-9.*floor(floor(x)/9.))*7.1+row*3.7);
+  let wide=mix(.52,.27,v);
+  let edge=1.-smoothstep(wide-.12,wide,across);
+  return vec2f(edge*(.22+.78*v)*(1.-smoothstep(.8,.9,v+.12*own))*(.7+.3*own),own);
 }
 fn gvTrunk(id:u32,s:GroveStem,level:u32)->Grove{
   // Keep in step with trunkGrids in palm-mesh.ts.
@@ -153,7 +156,7 @@ fn gvFrond(s:GroveStem,index:f32,t:f32)->GvFrond{
     let low=(index-live+dice)/max(1.,64.*fract(s.form.w));
     foot=max(.2,1.-(.1+k1.w*low)/s.root.w);
     let long=reach*mix(.82,.62,low);
-    rise=(axis*mix(.7,.34,low)*(.6+.7*dice)-vec3f(0.,.45,0.))*long;
+    rise=(axis*mix(.7,.34,low)*(.6+.7*dice)*select(1.,.55,gvKind(s.form.x,2u).w>0.)-vec3f(0.,.45,0.))*long;
     fall=(side*.25*bent-axis*mix(.38,.22,low)-vec3f(0.,.45,0.))*long;
     age=1.;
   }else{
@@ -460,8 +463,8 @@ fn gvBark(v:Grove,round:vec3f,px:vec3f)->GvSkin{
     // Smooth as poured concrete, with faint wide rings.
     let ring=fract(gvRing(up,turn,v.id.w,k5.w));
     let clear=relief*(1.-smoothstep(.25,.8,k5.w*pitch));
-    paint*=1.-clear*.3*exp(-14.*ring);
-    n=normalize(n+up3*clear*.16*exp(-14.*ring)+side*relief*.12*(crack-.5));
+    paint=k5.rgb*(.86+.2*grain)*(1.-clear*.3*exp(-14.*ring))*(1.-.35*relief*smoothstep(.68,.8,noise(round.xz*34.+vec2f(7.,27.*up))));
+    n=normalize(n+up3*clear*.16*exp(-14.*ring));
   }else{
     // Stumps of old fronds, or fibre with a few stumps left at the top.
     let much=relief*select(smoothstep(.5,.75,t),1.,k4.z==2.);
@@ -471,11 +474,13 @@ fn gvBark(v:Grove,round:vec3f,px:vec3f)->GvSkin{
     let c=gvStump(up,turn,rows);
     let dx=gvStump(up,turn+d,rows).x-c.x; let dy=gvStump(up+d,turn,rows).x-c.x;
     n=normalize(n-clear*.02*(up3*dy/d+side*dx/d*.35)+side*relief*.6*(crack-.5)*(1.-c.x*clear));
-    paint=mix(paint*(1.-.4*relief*smoothstep(.55,.85,crack)),paint*mix(.4,1.35+.3*c.y,c.x),clear);
+    paint*=1.-.4*relief*smoothstep(.55,.85,crack);
+    paint=mix(paint,paint*mix(.5,1.15+.45*c.y,smoothstep(0.,.5,c.x)),clear);
+    paint=mix(paint,vec3f(.4,.31,.21)*(.7+.5*grain),.6*clear*smoothstep(.55,.8,c.x));
     open=mix(1.,.55+.45*c.x,clear);
   }
   // Pale lichen in patches, and moss low down on the side away from the sun.
-  paint=mix(paint,vec3f(.42,.43,.36)*(.75+.5*grain),.6*smoothstep(.53,.6,blot)*select(1.,.4,k4.z>=2.));
+  paint=mix(paint,vec3f(.42,.43,.36)*(.75+.5*grain),.6*smoothstep(.53,.6,blot)*select(1.,.4,k4.z>=1.));
   let damp=exp(-1.1*up)*smoothstep(.2,.65,blot+.35-.4*dot(round,g.sun.xyz));
   paint=mix(paint,vec3f(.07,.105,.03)*(.6+.8*grain),.6*damp*step(k4.z,.5));
   paint*=mix(.8,1.,smoothstep(0.,.35,up));
@@ -517,12 +522,12 @@ fn gvLeaf(v:Grove,view:vec3f,px:vec3f)->GvSkin{
   let dry=smoothstep(1.07-g.leafColor.y*.91,1.18-g.leafColor.y*.63,.75*place+.35*along+.12*(dice-.5)+.12*age*g.leafColor.y);
   let straw=vec3f(.38,.2,.05)*(.5+.6*dice);
   paint=mix(paint,straw,dry);
-  let husk=mix(vec3f(.4,.27,.14),vec3f(.29,.235,.175),fract(9.*dice))*(.5+.8*dice);
+  let husk=mix(vec3f(.46,.32,.17),vec3f(.35,.29,.22),fract(9.*dice))*(.65+.7*dice);
   paint=mix(paint,husk,dead);
   var through=mix(paint*vec3f(1.95,1.5,.5)+vec3f(.012,.022,0.),straw*.8,dry);
-  through=mix(through,husk*.35,dead);
+  through=mix(through,husk*.6,dead);
   // Little light reaches the heart of the crown.
-  let open=mix(.42,1.,smoothstep(0.,.45,place))*mix(1.,.72,age*(1.-place))*mix(1.,.6,dead);
+  let open=mix(.42,1.,max(.75*dead,smoothstep(0.,.45,place)))*mix(1.,.72,age*(1.-place));
   return GvSkin(paint,n,open,mix(.6,.36,select(0.,1.,above)*(1.-dry)*(1.-dead)),k7.y*select(.35,1.,above)*(1.-dead)*(.25+.75*clear),through);
 }
 
@@ -581,10 +586,10 @@ fn gvLit(v:Grove,view:vec3f,skin:GvSkin,sheet:bool,px:vec3f)->ZonePixel{
   if(gv.dress.x>0.){
     // Snow lies on whatever faces up, and sticks to one side of a trunk.
     let drift=noise(v.p.xz*5.+vec2f(3.*v.p.y,0.));
-    let lies=smoothstep(.1,.42,n.y+.55*(drift-.5)-.75*(1.-gv.dress.x));
+    let lies=smoothstep(.36,.66,n.y+.6*(drift-.5)-.75*(1.-gv.dress.x));
     let stuck=select(0.,smoothstep(.75,1.15,.5+.5*n.x+.7*(drift-.3))*gv.dress.x,trunk);
     let cover=max(lies*step(.001,gv.dress.x),stuck);
-    k.paint=mix(k.paint,vec3f(.76,.81,.88),cover);
+    k.paint=mix(k.paint,vec3f(.9,.9,.9),cover);
     k.through*=1.-.8*cover;
     k.rough=mix(k.rough,.75,cover);
   }

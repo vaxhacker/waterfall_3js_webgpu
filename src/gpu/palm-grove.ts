@@ -1,10 +1,11 @@
 import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from 'three'
-import { palmKinds } from '../sim/palms'
+import { framingKeys } from '../sim/framing'
+import { palmKinds, palmsUnmoved, palmTerrain } from '../sim/palms'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
 import { kindRows, kindTable, palmForms } from './palm-kinds'
 import { buildPalms, palmParts, type PalmPart, type Range } from './palm-mesh'
-import { standPalms, underPalms, type Palm, type Shrub } from './palm-sites'
+import { palmLens, standPalms, underPalms, type Palm, type Shrub } from './palm-sites'
 import { linearProjection, mirrorExtent } from './scan-visibility'
 
 /** Trunks of one palm, as the shader draws them. */
@@ -27,7 +28,7 @@ function trunks(s: Settings, palms: readonly Palm[]): Stem[] {
         girth: s.palmGirth * form.girth * (.9 + .1 * small), size: s.palmHeight * (.55 + .45 * small),
         fronds: Math.max(3, Math.round(Math.floor(s.palmFronds) * form.fronds)), skirt: Math.round(s.palmSkirt * form.skirt),
         pairs: Math.floor(Math.floor(s.palmRibs) * form.pairs),
-        nuts: nutty ? s.palmFruit : 0, bunches: nutty ? 0 : Math.ceil(s.palmFruit / (form.stems > 1 ? 6 : 2)),
+        nuts: nutty ? s.palmFruit : 0, bunches: nutty ? 0 : Math.ceil(s.palmFruit / (form.stems > 1 ? 12 : 2)),
       }
     })
   }).slice(0, stemLimit)
@@ -79,7 +80,7 @@ export class PalmGrove {
   /** Grow the grove of a scene. `area` names its ground, `roots` the places palms always had. */
   plant(s: Settings, terrain: Terrain, area: string, roots: Float32Array) {
     const key = [area, s.palms, s.palmKind, s.palmOther, s.palmShare, s.palmPlace, s.palmHeight, s.palmLean, s.palmCurve,
-      s.plantLayout, ...s.palmPlace === 'Frame' ? [s.frameX, s.frameY, s.frameZ, s.frameYaw, s.framePitch, s.frameRadius, s.fov] : []].join()
+      s.plantLayout, ...palmsUnmoved(s) ? [] : [palmLens(s), ...[...palmTerrain, ...framingKeys].map((name) => s[name])]].join()
     if (this.planted?.terrain !== terrain || this.planted.key !== key) {
       this.planted = { terrain, key }
       this.palms = standPalms(s, terrain, roots)
