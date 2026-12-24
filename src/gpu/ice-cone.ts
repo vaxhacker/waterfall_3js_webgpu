@@ -1,5 +1,5 @@
 import { hasIceCone, iceAge } from '../sim/ice-cone'
-import { columnIcicles, drips, frozenGround, seepIcicles, waterPath, type Icicle, type WaterPath } from '../sim/ice-shape'
+import { columnIcicles, drips, frozenGround, holeIcicles, seepIcicles, waterPath, type Icicle, type WaterPath } from '../sim/ice-shape'
 import { faceHeight, type Terrain } from '../sim/terrain'
 import { designerUniforms } from '../sim/designer'
 import { jetReach } from '../sim/nappe'
@@ -32,7 +32,7 @@ const floats = 16
 export function packIcicles(icicles: readonly Icicle[]) {
   const data = new Float32Array(icicles.length * floats)
   icicles.forEach((i, k) => data.set([
-    i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth, i.drop ?? 0,
+    i.x, i.y, i.z, i.length, i.drift[0], i.drift[1], i.bend, i.radius, i.flat, i.turn, i.seed, i.thin, i.growth, i.drop ?? 0, i.start ?? 0,
   ], k * floats))
   return data
 }
@@ -106,6 +106,7 @@ export class IceConeDraw {
     this.revision++
     const icicles = columnIcicles(s, path, age, size.detail)
     if (face) icicles.push(...seepIcicles(s, (x, d) => faceHeight(face, x, d), path, level, age, size.detail))
+    icicles.push(...holeIcicles(s, ground, age))
     if (s.iceDrip) icicles.push(...drips(icicles, level))
     this.count = icicles.length
     if (!this.count) return

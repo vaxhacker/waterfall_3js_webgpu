@@ -46,7 +46,7 @@ test('cold only adds ice', () => {
     for (const [k, was] of last) {
       const is = now.get(k)
       assert.ok(is, `an icicle went missing at ${age}`)
-      assert.ok(is.length * Math.sign(was.length) >= Math.abs(was.length) - 1e-9 && is.radius >= was.radius - 1e-9 && is.growth >= was.growth, `${k} shrank at ${age}`)
+      assert.ok(is.length >= was.length - 1e-9 && is.radius >= was.radius - 1e-9 && is.growth >= was.growth, `${k} shrank at ${age}`)
     }
     const next = m.frozenGround(cold, path, age)
     assert.ok(next.height >= ground.height && next.radius >= ground.radius && next.cover >= ground.cover)
@@ -88,12 +88,6 @@ test('low quality leaves small icicles out and moves none', () => {
   const place = (i) => [i.x, i.y, i.z, i.length, i.radius].join()
   const all = new Set(ice(.8, 1).map(place)), few = ice(.8, .45)
   assert.ok(few.length < .75 * all.size && few.every((i) => all.has(place(i))))
-})
-
-test('blunt mounds stand on the ground under thick rock icicles', () => {
-  const seeps = m.seepIcicles(cold, wall, path, 0, 1), mounds = seeps.filter((i) => i.length < 0)
-  assert.ok(mounds.length > 0)
-  for (const i of mounds) assert.ok(i.y > -.2 && i.y - i.length < 4, 'below the ledge it drips from')
 })
 
 test('drops fall from real tips and stay few', () => {

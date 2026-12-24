@@ -15,8 +15,7 @@ const smooth = (a: number, b: number, n: number) => {
 const mix = (a: number, b: number, f: number) => a + (b - a) * f
 
 /** One icicle. It hangs from its root, and its tip lies `drift` away from
- * straight below. A small bend follows the arc of the water. A negative length
- * stands up from the ground, where drops land and freeze. */
+ * straight below. A small bend follows the arc of the water. */
 export interface Icicle {
   x: number; y: number; z: number
   length: number; radius: number
@@ -32,6 +31,8 @@ export interface Icicle {
   growth: number
   /** 1 for a drop that swells on a tip and falls `length` metres. */
   drop?: number
+  /** 1 grows out of the ice behind it, 2 hangs from the frozen ground. */
+  start?: number
 }
 
 type Spot = { x: number; y: number; z: number }
@@ -80,9 +81,9 @@ const gap = { x: .13, wide: .2 } as const
 /** Icicles in the order they are drawn: the big ones that carry the column,
  * the sheets between them, then the small ones on top. */
 const kinds = [
-  { count: 26, radius: [.055, .14], thin: 0, late: 0, pad: -.03, loose: .16, flat: 1.2 },
+  { count: 46, radius: [.032, .07], thin: 0, late: 0, pad: -.03, loose: .16, flat: 1.35 },
   { count: 24, radius: [.045, .02], thin: 1, late: .1, pad: -.09, loose: .02, flat: 0 },
-  { count: 96, radius: [.026, .05], thin: .1, late: .04, pad: .04, loose: .14, flat: 1.1 },
+  { count: 150, radius: [.014, .034], thin: .1, late: .04, pad: .04, loose: .16, flat: 1.1 },
   { count: 150, radius: [.009, .02], thin: .25, late: .08, pad: .06, loose: .2, flat: 1 },
 ] as const
 
@@ -116,7 +117,7 @@ export function columnIcicles(s: Settings, path: WaterPath, age = iceAge(s), det
       // front the falls are three sheets deep.
       const stand = kind.pad + kind.loose * luck(9)
       const off = (h: number) => (.03 + .16 * smooth(0, .16, h) + stand * smooth(0, .1, h)) * (.6 + .4 * front)
-      const ahead = (h: number) => .3 * Math.max(0, front) * smooth(.01, .2, h)
+      const ahead = (h: number) => .5 * Math.max(0, front) * smooth(.01, .22, h)
       const nx = Math.cos(facing), nz = Math.sin(facing), a = off(starts), b = off(starts + reach)
       const size = (kind.radius[0] + kind.radius[1] * luck(6) ** 1.5) * (.35 + .65 * Math.sqrt(q)) * s.iceRidge
       icicles.push({
@@ -129,7 +130,7 @@ export function columnIcicles(s: Settings, path: WaterPath, age = iceAge(s), det
         bend: starts ? .8 : .42,
         flat: kind.flat || Math.max(1.5, .8 * wide / 10 / Math.max(.02, size)),
         turn: facing + Math.PI / 2,
-        seed: 1 + 97 * luck(8), thin: kind.thin, growth: q,
+        seed: 1 + 97 * luck(8), thin: kind.thin, growth: q, start: starts ? 1 : 0,
       })
     }
   })
@@ -171,31 +172,33 @@ export function seepIcicles(s: Settings, face: RockFace, path: WaterPath, level 
     if (!thick && luck(15) > detail) continue
     const length = Math.min(below, (thick ? .75 + .9 * wet : .2 + .8 * luck(4) * wet) * Math.min(1.9, best + .75)) * (.15 + .85 * q)
     icicles.push({
-      x: root.x + .04 * (luck(5) - .5), y: root.y - .03, z: root.z - .02 + .05 * luck(6), length,
-      radius: (thick ? .06 + .075 * luck(7) : .015 + .035 * luck(7)) * (.4 + .6 * Math.sqrt(q)) * s.iceRidge,
+      x: root.x + .04 * (luck(5) - .5), y: root.y + .02, z: root.z - .1 + .05 * luck(6), length,
+      radius: (thick ? .032 + .04 * luck(7) : .01 + .022 * luck(7)) * (.4 + .6 * Math.sqrt(q)) * s.iceRidge,
       drift: [.03 * (luck(8) - .5), -.02], bend: 1, flat: thick ? 1.35 : 1.05, turn: Math.PI, seed: 1 + 97 * luck(9),
       thin: thick ? 0 : .2, growth: q,
-    })
-    // What drips from a thick one builds a blunt mound where it lands.
-    const up = clamp((q - .3) / .7)
-    if (!thick || !(up > 0) || luck(10) > .7) continue
-    let foot = root.y - .25
-    while (foot > level && face(x, root.z - foot) < foot) foot -= step
-    const high = root.y - Math.max(foot, level)
-    if (high < .5) continue
-    icicles.push({
-      x: root.x + .05 * (luck(11) - .5), y: Math.max(foot, level) - .08, z: root.z + .02, length: -(.12 + (.25 + .45 * luck(12)) * high * up),
-      radius: (.09 + .1 * luck(13)) * (.4 + .6 * Math.sqrt(up)) * s.iceRidge, drift: [0, 0], bend: 1, flat: 1.25, turn: Math.PI,
-      seed: 101 + 97 * luck(14), thin: 0, growth: up,
     })
   }
   return icicles
 }
 
+/** The hole at the foot of the cone wears a fringe where the stream wets its edge. */
+export function holeIcicles(s: Settings, { hole, height }: FrozenGround, age = iceAge(s)): Icicle[] {
+  if (!hole.radius) return []
+  return Array.from({ length: 22 }, (_, i): Icicle => {
+    const luck = (salt: number) => chance(12000 + i, salt), a = Math.PI * (1.04 + .92 * (i + luck(1)) / 22)
+    const q = clamp((age - .35 - .2 * luck(2)) / .5), r = hole.radius * (.86 + .16 * luck(3))
+    return {
+      x: hole.x + r * Math.cos(a), y: -1, z: hole.z + r * Math.sin(a) / .85, length: (.1 + .4 * luck(4) * Math.min(1, height)) * q,
+      radius: (.008 + .02 * luck(5)) * s.iceRidge * Math.sqrt(q), drift: [0, .03], bend: 1, flat: 1.1, turn: Math.PI, seed: 201 + 97 * luck(6),
+      thin: .3, growth: q, start: 2,
+    }
+  }).filter((i) => i.growth > 0)
+}
+
 /** Water runs down the icicles and drips from the thin tips. The picture's own
  * clock moves the drops, so nothing here changes while they fall. */
 export function drips(icicles: readonly Icicle[], level = 0, most = 48): Icicle[] {
-  const thin = icicles.filter((i) => i.length > 0 && i.radius < .05 && i.y - i.length > level + .3), step = Math.max(1, thin.length / most)
+  const thin = icicles.filter((i) => i.radius < .05 && i.y - i.length > level + .3), step = Math.max(1, thin.length / most)
   return Array.from({ length: Math.min(most, thin.length) }, (_, k) => thin[Math.floor(k * step)]!).map((i): Icicle => ({
     x: i.x + i.drift[0], y: i.y - i.length, z: i.z + i.drift[1], length: i.y - i.length - level,
     radius: .007 + .005 * (i.seed % 1), drift: [0, 0], bend: 1, flat: 1, turn: 0, seed: i.seed, thin: 1, growth: i.growth, drop: 1,
@@ -230,12 +233,12 @@ export function frozenGround(s: Settings, path: WaterPath, age = iceAge(s)): Fro
   const radius = s.iceConeWidth * (.55 + .62 * height)
   const flow = Math.sqrt(Math.max(0, riverFlow(s)) / 10.5)
   const lead = .17 + .34 * flow
-  const x = mix(foot.x, middle.x, .7), z = mix(foot.z, middle.z, .7)
+  const x = mix(foot.x, middle.x, .7), z = mix(foot.z, middle.z, .7) + .3
   return {
     x, z, along: [dx / long, dz / long], half: .42 * long, height, radius,
     // Rock icicles alone leave the pool as it is.
     cover: s.iceGlaze * smooth(.12, .9, age) * clamp(4 * Math.max(s.iceColumn, s.iceCone)), lead,
-    hole: { x: x + .22 * radius, z: z + 1.05 * radius, radius: height > .3 ? .16 + .5 * lead : 0 },
+    hole: { x: x + .22 * radius, z: z + 1.05 * radius, radius: height > .3 ? .13 + .38 * lead : 0 },
     crater: 1 - .75 * smooth(.6, 1, age),
   }
 }

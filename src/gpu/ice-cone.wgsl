@@ -15,7 +15,7 @@ struct IcicleShape {
   @location(3) root:vec4f, // xyz, length
   @location(4) hang:vec4f, // drift xz, bend, radius
   @location(5) form:vec4f, // width over depth, turn, seed, thinness
-  @location(6) more:vec4f, // growth, 1 for a falling drop
+  @location(6) more:vec4f, // growth, 1 for a falling drop, start: 1 fades in, 2 hangs from the frozen ground
 }
 struct Icicle {
   @builtin(position) pos:vec4f,
@@ -27,23 +27,24 @@ struct Icicle {
 }
 
 fn icicleRadius(s:IcicleShape,u:f32,a:f32)->f32{
-  let y=u*abs(s.root.w);
+  let y=u*s.root.w;
   let seed=s.form.z;
   // Long parallel sides, then a tip. The root swells where it is frozen on.
-  // What grows up from the ground under a drip is blunt.
-  let up=s.root.w<0.;
-  let taper=pow(max(0.,1.-pow(u,select(1.7,3.2,up))),select(.62,.5,up));
-  let foot=1.+.7*exp(-y*7.);
+  let taper=pow(max(0.,1.-pow(u,1.7)),.62);
+  let foot=1.+.35*exp(-y*5.);
+  // It is round where it begins, so no root looks sawn off.
+  // One that starts halfway down swells out of the ice behind it.
+  let cap=select(sqrt(sat(.02+y/(1.3*s.hang.w))),smoothstep(-.02,.42,u),s.more.z==1.);
   // Water that ran down it froze in knots and shoulders.
-  let knots=.62*(noise(vec2f(seed*7.3,y*3.1))-.5)+.42*(noise(vec2f(seed*3.1+40.,y*9.7))-.5);
+  let knots=.36*(noise(vec2f(seed*7.3,y*2.3))-.5)+.24*(noise(vec2f(seed*3.1+40.,y*5.1))-.5);
   // Several strands grown together, never a turned rod.
-  let ribs=.15*sin(3.*a+seed+1.3*sin(y*1.9+seed))+.1*sin(5.*a-seed*2.+.8*y)+.07*sin(8.*a+seed*5.-1.7*y);
-  return s.hang.w*max(.12,taper)*foot*(1.+knots)*(1.+ribs*smoothstep(0.,.1,u));
+  let ribs=.17*sin(2.*a+seed*3.+.7*y)+.15*sin(3.*a+seed+1.3*sin(y*1.3+seed));
+  return s.hang.w*max(.12,taper)*foot*cap*(1.+knots)*(1.+ribs);
 }
 fn icicleAxis(s:IcicleShape,u:f32)->vec3f{
   let curve=pow(max(u,.0001),s.hang.z);
   let y=u*s.root.w;
-  let sway=.5*s.hang.w*vec2f(sin(y*4.1+s.form.z),cos(y*3.3+s.form.z*1.7))*u;
+  let sway=.35*s.hang.w*vec2f(sin(y*2.1+s.form.z),cos(y*1.7+s.form.z*1.7))*u;
   return s.root.xyz+vec3f(s.hang.x*curve+sway.x,-y,s.hang.y*curve+sway.y);
 }
 fn iciclePoint(s:IcicleShape,u:f32,a:f32)->vec3f{
@@ -51,7 +52,7 @@ fn iciclePoint(s:IcicleShape,u:f32,a:f32)->vec3f{
   let out=vec2f(along.y,-along.x);
   let r=icicleRadius(s,u,a);
   let q=along*cos(a)*r*s.form.x+out*sin(a)*r;
-  return icicleAxis(s,u)+vec3f(q.x,.35*r*sin(9.*u*s.root.w+3.*a+s.form.z)*u*(1.-u),q.y);
+  return icicleAxis(s,u)+vec3f(q.x,0.,q.y);
 }
 struct IciclePlace {p:vec3f,n:vec3f,u:f32,a:f32,r:f32}
 // A drop hangs on the tip until it is heavy enough, then it falls freely.
@@ -70,30 +71,32 @@ fn dropPlace(id:u32,s:IcicleShape)->IciclePlace{
   let y=-4.905*since*since;
   return IciclePlace(s.root.xyz+vec3f(0.,y,0.)+r*n*vec3f(1.,long,1.),n,u,a,r);
 }
-fn iciclePlace(id:u32,s:IcicleShape)->IciclePlace{
-  if(s.more.y>0.){return dropPlace(id,s);}
+fn iciclePlace(id:u32,at:IcicleShape)->IciclePlace{
+  if(at.more.y>0.){return dropPlace(id,at);}
+  var s=at;
+  if(s.more.z==2.){s.root.y=frozenGround(s.root.xz).y-.02;}
   let sides=u32(ice.mesh.x);
   let rings=u32(ice.mesh.y);
   if(id<2u){
     let u=f32(id);
-    let tip=icicleAxis(s,u)-vec3f(0.,select(-.3,1.,id==1u)*s.hang.w*.12*sign(s.root.w),0.);
-    return IciclePlace(tip,vec3f(0.,select(1.,-1.,id==1u)*sign(s.root.w),0.),u,0.,0.);
+    let tip=icicleAxis(s,u)-vec3f(0.,select(-.3,1.,id==1u)*s.hang.w*.12,0.);
+    return IciclePlace(tip,vec3f(0.,select(1.,-1.,id==1u),0.),u,0.,0.);
   }
   let ring=(id-2u)/sides;
   let u=(f32(ring)+.02)/(f32(rings)-.96);
   let a=2.*PI*f32((id-2u)%sides)/f32(sides);
   let p=iciclePoint(s,u,a);
-  let e=.012/max(.05,abs(s.root.w));
+  let e=.012/max(.05,s.root.w);
   let da=iciclePoint(s,u,a+.12)-p;
   let dy=iciclePoint(s,u+e,a)-p;
-  let n=normalize(cross(da,dy)+vec3f(1e-9))*sign(s.root.w);
+  let n=normalize(cross(da,dy)+vec3f(1e-9));
   return IciclePlace(p,n,u,a,icicleRadius(s,u,a));
 }
 @vertex fn icicleVS(@builtin(vertex_index) id:u32,s:IcicleShape)->Icicle{
   let v=iciclePlace(id,s);
   let along=vec2f(cos(s.form.y),sin(s.form.y));
   let p=warp(v.p);
-  return Icicle(clip(p),p,v.n,vec3f(v.a*s.hang.w*s.form.x,v.u*abs(s.root.w),v.r),
+  return Icicle(clip(p),p,v.n,vec3f(v.a*s.hang.w*s.form.x,v.u*s.root.w,v.r),
     vec4f(s.form.z,s.form.w,s.more.x,s.root.w),vec2f(along.y,-along.x));
 }
 @vertex fn icicleSun(@builtin(vertex_index) id:u32,s:IcicleShape)->@builtin(position) vec4f{
@@ -104,8 +107,8 @@ fn iciclePlace(id:u32,s:IcicleShape)->IciclePlace{
 // What a metre of ice takes out of the light: clear ice turns blue, and what
 // the stream carries turns it to straw and tea.
 fn iceTint(path:f32)->vec3f{
-  let clear=vec3f(.42,.095,.03)*g.crystal.z;
-  let brown=vec3f(.4,1.3,3.7)*ice.skin.y;
+  let clear=vec3f(.12,.03,.01)*g.crystal.z;
+  let brown=vec3f(.2,1.25,3.2)*ice.skin.y;
   return exp(-(clear+brown)*path);
 }
 // Light from the whole sky, brighter from above. On snow this is most of the
@@ -113,7 +116,10 @@ fn iceTint(path:f32)->vec3f{
 fn skyOn(n:vec3f)->vec3f{
   let up=.5+.5*n.y;
   let fill=sat(dot(n,normalize(vec3f(-.45,.75,.5))));
-  return g.ambient.x*skyTint()*(.1+.34*up*up)+lightColor()*.085*fill*fill+vec3f(.012,.024,.028);
+  // Snow lights snow, which evens the color of the sky out.
+  let sky=skyTint();
+  let even=mix(sky,vec3f(1.02,1.,.98)*dot(sky,vec3f(.3,.6,.1)),.62);
+  return g.ambient.x*even*(.1+.34*up*up)+lightColor()*.085*fill*fill+vec3f(.012,.024,.028);
 }
 // The water that still falls inside. It speeds up as it goes down, and it is
 // darker than the ice around it.
@@ -124,6 +130,14 @@ fn innerWater(x:f32,y:f32)->f32{
 }
 const BRINK_Y=6.48;
 
+// Height of the strands, 0 to 1. Each width fades out before it would shimmer.
+fn iceStrands(s:vec2f,pixel:f32)->f32{
+  let bend=.018*sin(s.y*2.7+s.x*5.);
+  let x=s.x+bend;
+  let fades=1.-smoothstep(vec3f(.02,.009,.0035),vec3f(.07,.03,.012),vec3f(pixel));
+  return .5+.5*(noise(vec2f(x*17.,s.y*.9))-.5)*fades.x+.32*(noise(vec2f(x*43.,s.y*1.9))-.5)*fades.y+
+    .18*(noise(vec2f(x*107.,s.y*4.3))-.5)*fades.z;
+}
 @fragment fn icicleFS(v:Icicle)->ZonePixel{
   let dx=dpdx(v.p);
   let dy=dpdy(v.p);
@@ -134,33 +148,34 @@ const BRINK_Y=6.48;
   let thin=v.look.y;
   let s=vec2f(v.uv.x+seed*3.7,v.uv.y+seed*1.3);
   let fine=1.-smoothstep(.006,.05,pixel);
-  // Strands run down the ice, bubbles hang in rows between them.
-  let streak=noise(vec2f(s.x*46.,s.y*2.1))*.6+noise(vec2f(s.x*113.,s.y*5.3))*.4;
-  let cloud=fbm(vec2f(s.x*13.,s.y*4.7)/max(.25,g.crystal.x));
+  // Strands of every width run down the ice, bubbles hang between them.
+  let e=.009;
+  let strand=iceStrands(s,pixel);
+  let across=(iceStrands(s+vec2f(e,0.),pixel)-iceStrands(s-vec2f(e,0.),pixel))/(2.*e);
+  let cloud=fbm(vec2f(s.x*9.,s.y*2.3)/max(.25,g.crystal.x));
   let bead=noise(vec2f(s.x*71.,s.y*64.));
   let side=normalize(vec3f(-v.n.z,0.,v.n.x)+vec3f(1e-6));
   var n=normalize(v.n);
-  if(dot(n,view)<0.&&dot(n,view)<-.3){n=-n;}
-  let rough1=(noise(vec2f(s.x*46.+.8,s.y*2.1))-noise(vec2f(s.x*46.-.8,s.y*2.1)));
-  let ring=noise(vec2f(s.x*9.,s.y*72.+.6))-noise(vec2f(s.x*9.,s.y*72.-.6));
-  n=normalize(n+fine*(side*rough1*.75-vec3f(0.,ring*.55,0.)));
+  if(dot(n,view)<-.3){n=-n;}
+  let ring=noise(vec2f(s.x*13.,s.y*41.+.6))-noise(vec2f(s.x*13.,s.y*41.-.6));
+  n=normalize(n+side*clamp(across*.055,-1.1,1.1)-vec3f(0.,fine*ring*.13,0.));
   let mu=sat(dot(n,view));
   let facing=dot(n.xz,v.out);
 
   // Clear at the core and at the thin places, white where air was caught.
   let depth=2.*max(.012,v.uv.z)*mix(.35,1.,mu);
-  let air=sat((.34+.75*(cloud-.42)*2.+.5*(streak-.5))*mix(1.25,.35,thin)*mix(.6,1.25,g.frost.y)+.25*(1.-thin));
+  let air=sat((.34+.75*(cloud-.42)*2.+.9*(strand-.5))*mix(1.35,.4,thin)*mix(.6,1.25,g.frost.y)+.25*(1.-thin));
   let l=shadow(v.p+n*.03);
   let sun=lightColor()*l;
   let ndl=dot(n,g.sun.xyz);
   // Old ice keeps bands of what the stream carried when it froze.
   let bands=smoothstep(.35,.75,noise(vec2f(v.p.x*3.1+v.p.z*2.3,v.p.y*.42+seed*.05)));
-  let tint=iceTint(.1+depth*mix(3.4,2.,air)+(.2+.9*bands)*(1.-.6*thin)*(.4+.6*v.look.z));
+  let tint=iceTint(.1+depth*2.2+(.08+1.05*bands)*(1.-.5*thin)*(.4+.6*v.look.z));
   let through=pow(sat(dot(-view,g.sun.xyz)*.5+.5),4.);
   // Between two icicles, and behind them, less of the sky gets in.
-  let shade=mix(.34,1.,smoothstep(-.75,.75,facing));
+  let shade=mix(.36,1.,smoothstep(-.8,.6,facing))*mix(.55,1.1,smoothstep(.3,.62,strand));
   let sky=skyOn(n)*shade;
-  let white=vec3f(.86,.9,.92);
+  let white=vec3f(.9,.91,.9);
   let scattered=white*tint*(sky+sun*(.30*sat(.35+.65*ndl)*mix(.75,1.,shade)+.17*through*(1.-.6*air)));
   // Through clear ice stands the dark behind it, with water running down.
   let water=innerWater(v.p.x+.4*v.p.z,v.p.y);
@@ -200,6 +215,7 @@ struct Frozen {
   pit:f32,   // inside the hole
   swell:f32, // how far the knobs stand out along the slope
   lean:vec2f,// downhill, as steep as the cone is
+  st:vec2f,  // metres along the surface, for its grain
 }
 // The way the stream takes from the hole towards the viewer.
 fn leadAt(z:f32)->f32{
@@ -232,8 +248,8 @@ fn frozenGround(p:vec2f)->Frozen{
   let bare=smoothstep(.17,.55,body+.35*(noise(down*1.1+3.)-.5));
   let on=smoothstep(.05,.3,body)*min(1.,height);
   let big=iceKnobs(down*1.7+bend*.8);
-  let small=iceKnobs(down*4.6+bend*1.9+9.);
-  let swell=on*mix(.3,1.,bare)*(.3*(big-.4)+.12*(small-.4));
+  let small=iceKnobs(down*3.6+bend*1.5+9.);
+  let swell=on*mix(.3,1.,bare)*(.3*(big-.4)+.08*(small-.4));
 
   // Snow on the frozen pool, thick and soft, cut by the stream.
   let shut=ice.pool.x;
@@ -249,7 +265,7 @@ fn frozenGround(p:vec2f)->Frozen{
   // Without a cone the falls keep their own landing clear.
   let landing=r-mix(1.1,-.5,smoothstep(.2,.9,height))*(1.+.4*(wander-1.));
   let toHole=length((p-ice.hole.xy)*vec2f(1.,.85))/max(.01,ice.hole.z)/(.72+.55*noise((p-ice.hole.xy)*2.7+1.));
-  let pit=select(0.,1.-smoothstep(.62,1.05,toHole),ice.hole.z>0.);
+  let pit=select(0.,1.-smoothstep(.86,1.,toHole),ice.hole.z>0.);
   var edge=stream;
   // Uphill of the hole the stream runs under the cone.
   if(height>.3){edge=max(edge,-below*2.-.2);}
@@ -264,11 +280,11 @@ fn frozenGround(p:vec2f)->Frozen{
   if(edge<=0.){y=level-.34;}
   // The rim over the water is bare, and so is the skin above the hole.
   let lip=(1.-smoothstep(0.,.13,edge))*.8;
-  let beside=(p.x-ice.hole.x+.3*(noise(p*1.9)-.5))/(.2+.4*ice.hole.z);
+  let beside=(p.x-ice.hole.x+.3*(noise(p*1.9)-.5)+.16*(noise(vec2f(p.x*9.,p.y*2.))-.5))/(.2+.4*ice.hole.z);
   let gully=exp(-beside*beside)*(1.-smoothstep(.2*ice.cone.w,1.3*ice.cone.w,-below))*
     (1.-smoothstep(-.05,.12,below))*step(.3,height);
   let icy=max(max(bare*on*mix(1.,.7,snow),lip),.75*gully);
-  return Frozen(y,icy,edge,pit,swell*rise*(1.-pit),dir*slope*rise);
+  return Frozen(y,icy,edge,pit,swell*rise*(1.-pit),dir*slope*rise,down);
 }
 // The knobs stand out from the slope, so they also bulge over it.
 fn groundPoint(at:vec2f,f:Frozen)->vec3f{
@@ -280,6 +296,7 @@ struct IceGround {
   @location(0) p:vec3f,
   @location(1) n:vec3f,
   @location(2) look:vec4f, // bare ice, metres to open water, knobs, pit
+  @location(3) st:vec2f,
 }
 fn groundAt(id:u32)->vec2f{
   let n=u32(ice.mesh.z);
@@ -303,7 +320,7 @@ fn groundAt(id:u32)->vec2f{
   let here=groundPoint(at,f);
   let n=normalize(cross(groundPoint(az,frozenGround(az))-here,groundPoint(ax,frozenGround(ax))-here)+vec3f(0.,1e-9,0.));
   let p=warp(here);
-  return IceGround(clip(p),p,n,vec4f(f.icy,f.edge,f.swell,f.pit));
+  return IceGround(clip(p),p,n,vec4f(f.icy,f.edge,f.swell,f.pit),f.st);
 }
 @vertex fn iceGroundSun(@builtin(vertex_index) id:u32)->@builtin(position) vec4f{
   let at=groundAt(id);
@@ -318,12 +335,17 @@ fn groundAt(id:u32)->vec2f{
   let p=v.p;
   let face=normalize(v.n);
   let fine=1.-smoothstep(.008,.06,pixel);
-  let q=vec2f(p.x+.6*p.y,p.z-.7*p.y);
+  let q=v.st;
   let g1=vec2f(noise(q*31.)-noise(q*31.+vec2f(1.1,0.)),noise(q*31.)-noise(q*31.+vec2f(0.,1.1)));
   let g2=vec2f(noise(q*7.3)-noise(q*7.3+vec2f(.7,0.)),noise(q*7.3)-noise(q*7.3+vec2f(0.,.7)));
   let cloud=fbm(q*2.6);
   let icy=sat(v.look.x*1.3+.6*(cloud-.5)-smoothstep(.45,.95,face.y)*ice.hole.w*.9);
-  let bump=(g1*.42*fine+g2*.3)*mix(.55,1.,icy);
+  // The finest knobs are too small for the mesh.
+  let e=.012;
+  let knob=iceKnobs(q*7.3);
+  let g3=vec2f(knob-iceKnobs((q+vec2f(e,0.))*7.3),knob-iceKnobs((q+vec2f(0.,e))*7.3))/e*.045*
+    smoothstep(.04,.5,v.look.x)*(1.-smoothstep(.02,.09,pixel));
+  let bump=(g1*.42*fine+g2*.3)*mix(.55,1.,icy)+g3;
   let n=normalize(face+vec3f(bump.x,0.,bump.y));
   let l=shadow(p+face*.03);
   let sun=lightColor()*l;
@@ -340,8 +362,13 @@ fn groundAt(id:u32)->vec2f{
   let bare=vec3f(.83,.87,.88)*tint*(sky+sun*(.28*sat(.3+.7*ndl)));
   let dark=vec3f(.02,.028,.03)*tint;
   // Clear places are gray, with the water close below.
-  let clearIce=smoothstep(.5,.72,noise(vec2f(q.x*5.3,p.y*1.7+q.y))*.6+cloud*.4);
+  let clearIce=smoothstep(.5,.72,noise(vec2f(p.x*7.3,p.y*1.3))*.6+cloud*.4);
   var color=mix(snow,mix(bare,dark+bare*.35,.6*clearIce*icy*g.ice.w),icy);
+  // Where the slope breaks off, ice hangs in strands with the dark behind it.
+  let strand=iceStrands(vec2f(p.x+.5*p.z,p.y),pixel);
+  let wall=(1.-smoothstep(.2,.5,face.y+.3*(cloud-.5)))*smoothstep(.25,.7,v.look.x+v.look.w)*
+    (1.-smoothstep(1.2,3.4,length(p.xz-ice.hole.xy)/max(.01,ice.hole.z)));
+  color=mix(color,mix(dark+bare*.12,bare,smoothstep(.36,.66,strand+.25*(cloud-.5))),wall);
   let wet=icy*mix(.4,1.,ice.skin.x);
   let rough=mix(.75,.24,wet);
   color+=environment(reflect(-view,n),rough)*schlick(.018,mu)*wet*hollow;
@@ -350,5 +377,5 @@ fn groundAt(id:u32)->vec2f{
   color*=mix(1.,.16,v.look.w);
   let base=mix(vec3f(.84,.89,.94),vec3f(.8,.85,.88)*tint,icy);
   color+=rig(p,n,view,base,rough)+strike(p,n,view,base)+fireLight(p,n,view,base,rough);
-  return gradeSample(vec4f(atmospheric(p,gradeTarget(color,g.stoneGrade)),1.),Z_STONE,p.y,0.,0.,v.pos.xy);
+  return gradeSample(vec4f(atmospheric(p,color),1.),Z_STONE,p.y,0.,0.,v.pos.xy);
 }
