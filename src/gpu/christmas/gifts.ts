@@ -147,7 +147,7 @@ export const gifts: XmasPart = {
   grows: ['xmasGifts', (s) => s.xmasTrain > 0],
   // Widths of a car in a second
   rate: (s) => s.xmasTrain && .7 + 5 * s.xmasTrain,
-  look: (s, _time, beat) => [...cloths[s.xmasTheme], ...themeColors[s.xmasTheme].flatMap((color) => [...color, 0]), beat % lap],
+  look: (s, _time, beat) => [...cloths[s.xmasTheme], ...themeColors[s.xmasTheme].flatMap((color) => [...color, 0]), beat % lap, +(s.xmasTrain > 0)],
   create() {
     const feet = new WeakMap<ChristmasTree, Foot>()
     let grown = new Map<ChristmasTree, { foot: Foot; track: Track | undefined; laid: readonly { gift: Gift; wrap: Wrap; bow: Ribbon[] }[]; cloth: number[][] }>()

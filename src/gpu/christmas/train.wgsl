@@ -105,7 +105,7 @@ fn xmasToyPoint(v:XmasToyIn)->array<vec3f,3>{
     m.metal=.9*rim*solid;
     m.open=mix(.3,1.,solid);
   }else if(stuff>9.5&&stuff<10.5){ // sleepers and trestles
-    m.paint=vec3f(.24,.135,.065)*(.55+.9*noise(vec2f(v.q.x+v.q.y,v.q.z*.12)*160.+v.local.xz*40.));
+    m.paint=vec3f(.17,.095,.047)*(.5+.9*noise(vec2f(v.q.x+v.q.y,v.q.z*.12)*160.+v.local.xz*40.));
     m.rough=.85;
     m.coat=.1;
   }else if(stuff>10.5&&stuff<11.5){m.glow=vec3f(1.,.5,.15)*.8;

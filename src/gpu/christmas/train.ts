@@ -27,7 +27,7 @@ export function layTrack(tree: ChristmasTree, floor: Field): Track {
   const best = 1.05 * tree.radius
   let track: Track | undefined, least = Infinity
   for (let share = .38; share < 1.25; share += .06) {
-    const radius = share * best, round = 2 * Math.PI * radius, full = round / (.45 * giftUnit(tree.height))
+    const radius = share * best, round = 2 * Math.PI * radius, full = round / (.52 * giftUnit(tree.height))
     const wide = round / lengths.reduce((a, b) => Math.abs(b - full) < Math.abs(a - full) ? b : a)
     const steep = .14 * 2 * Math.PI * radius / around, under = Array.from({ length: around }, (_, k) => underTrack(floor, { radius, wide }, 2 * Math.PI * k / around) + bed * wide)
     // A slope that an engine can climb, over everything in the way.
@@ -74,13 +74,14 @@ function engine(): Piece[] {
   add('post', 'brass', [-.12, 1.09, 0], [.03, .09, .03])
   add('box', 'cloth', [-.76, .74, 0], [.36, .4, .43])
   add('box', 'glass', [-.72, .94, 0], [.17, .13, .437])
-  add('box', 'trim', [-.78, 1.19, 0], [.46, .045, .52])
-  add('box', 'trim', [-.76, .4, 0], [.37, .03, .44])
+  add('box', 'iron', [-.78, 1.19, 0], [.46, .035, .52])
+  add('box', 'dark', [-.78, 1.245, 0], [.36, .035, .4])
+  add('box', 'brass', [-.76, .4, 0], [.37, .03, .44])
   // The lamp, and the plough before the wheels
   add('boiler', 'brass', [1.2, 1.08, 0], [.07, .1, .1])
   add('boiler', 'lamp', [1.28, 1.08, 0], [.012, .08, .08])
-  add('box', 'trim', [1.22, .27, 0], [.05, .08, .42])
-  add('box', 'cloth', [1.32, .14, 0], [.1, .06, .32])
+  add('box', 'cloth', [1.22, .27, 0], [.05, .08, .42])
+  add('box', 'iron', [1.32, .14, 0], [.1, .06, .32])
   for (const z of [-.37, .37]) {
     for (const x of [-.72, -.12, .48]) add('axle', 'wheel', [x, drive, z], [drive, drive, .045])
     add('axle', 'wheel', [.98, small, z], [small, small, .04])
@@ -96,7 +97,7 @@ function wagon(behind: number, long: number, body: Stuff, load: 'coal' | 'presen
   add('box', body, [0, .37, 0], [long, .035, .45])
   for (const side of [-1, 1]) {
     add('box', body, [0, .52, .43 * side], [long, .16, .025])
-    add('box', 'trim', [0, .69, .43 * side], [long + .01, .022, .036])
+    add('box', 'brass', [0, .69, .43 * side], [long + .01, .018, .034])
     add('box', body, [side * (long - .025), .52, 0], [.025, .16, .43])
     for (const x of [-.6 * long, .6 * long]) add('axle', 'wheel', [x, small, .36 * side], [small, small, .04])
   }
@@ -115,7 +116,7 @@ function wagon(behind: number, long: number, body: Stuff, load: 'coal' | 'presen
 /** Engine, tender and four cars, from the lamp backward. */
 const pieces: readonly Piece[] = [
   ...engine(), ...wagon(3.12, .52, 'cloth', 'coal', 0),
-  ...(['trim', 'light', 'cloth', 'trim'] as const).flatMap((body, i) => wagon(4.75 + 2.02 * i, .8, body, 'presents', i)),
+  ...(['dark', 'cloth', 'dark', 'cloth'] as const).flatMap((body, i) => wagon(4.75 + 2.02 * i, .8, body, 'presents', i)),
 ]
 /** What every row ends with: see XmasWay in train.wgsl. */
 const wayRow = ({ radius, bends }: Track) => [radius, ...bends]
@@ -139,13 +140,13 @@ export function bedRows(track: Track, floor: Field, id: number) {
     for (const side of [-1, 1]) {
       let deep = 0
       for (let t = 0; t < 3; t++) {
-        const out = radius - (.42 + .12 * deep) * side * wide
+        const out = radius - (.42 + .06 * deep) * side * wide
         deep = high - heightIn(floor, out * Math.cos(azimuth), out * Math.sin(azimuth)) / wide
       }
       low = Math.max(low, deep)
-      list.push({ pose: 'brace', stuff: 'wood', at: [0, -.2, .42 * side], half: [.07, Math.max(.1, deep), .12 * side], behind })
+      list.push({ pose: 'brace', stuff: 'wood', at: [0, -.2, .42 * side], half: [.09, Math.max(.1, deep), .06 * side], behind })
     }
-    for (let y = 1.1; y < low - .5; y += 1.7) list.push({ pose: 'level', stuff: 'wood', at: [0, -.2 - y, 0], half: [.045, .05, .52 + .12 * y], behind })
+    for (let y = 1.1; y < low - .5; y += 1.7) list.push({ pose: 'level', stuff: 'wood', at: [0, -.2 - y, 0], half: [.06, .07, .56 + .06 * y], behind })
   }
   return rowsOf(list, track, id)
 }

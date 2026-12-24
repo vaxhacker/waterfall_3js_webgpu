@@ -428,9 +428,10 @@ fn xmasSkirtPoint(v:XmasSkirtIn,t:vec2f)->vec4f{
   let patch0=mix(xmasGiftInk(sewn,px),.25*step(abs(at.y),.3*cell),xmasGiftFar(px,.2*cell));
   let seam=min(abs(long-.8*v.uv.z-.55*cell),abs(long-.8*v.uv.z+.55*cell));
   let stitch=xmasGiftInk(seam-.0022,px)*smoothstep(.2,.35,abs(fract(v.uv.x*many*6.)-.5))*min(1.,.0044/px);
-  let motif=max(patch0,stitch);
+  // The track covers the sewn row, so it stays plain between the sleepers.
+  let motif=max(patch0,stitch)*(1.-xmasOwn(XMAS_GIFTS,5u).y);
   paint=mix(paint,xmasGiftPaint(own.z),motif);
-  let raised=(1.-motif)*exp(-abs(sewn)/max(.004,px))*.3;
+  let raised=(1.-xmasOwn(XMAS_GIFTS,5u).y)*(1.-motif)*exp(-abs(sewn)/max(.004,px))*.3;
   // A plush edge
   let trim=smoothstep(-.6*px,.6*px,long-.925*v.uv.z);
   let tuft=.75+.5*noise(v.local.xz*70.);
