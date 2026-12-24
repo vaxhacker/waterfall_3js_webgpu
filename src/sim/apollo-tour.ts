@@ -551,7 +551,7 @@ const soup = flight(
     region: 'Redwall canyon',
     liquid: 'Elmer’s Glue',
     tintWaterHue: 13,
-    tintWaterSaturation: 92,
+    tintWaterSaturation: 84,
     tintWaterLightness: 46,
     tintWaterAmount: 95,
     zonePoolBrightness: 0,
@@ -660,7 +660,9 @@ const match = (hold: number, seconds: number, from: Spot, to: Spot): SlideOption
   matchBX: to[0], matchBY: to[1], matchBZ: to[2],
   matchX: 50, matchY: 34, matchZoom: 100, matchLimit: 60, matchPause: 40, matchBlend: 45,
 })
-const lens: Spot = [-0.72, 2.7, 19.9]
+/** Where the camera stands when home is left, and where the tour opens. */
+const leaving: Spot = [-0.72, 0.93, 19.5]
+const opening: Spot = [-0.72, 1.67, 13.65]
 
 export const cues: ReelCue[] = [
   // Each hold lasts as long as its exchange, and then the quiet after it.
@@ -684,7 +686,7 @@ export const cues: ReelCue[] = [
     frameRadius: 9.5, frameY: 4.6, framePitch: 13,
   }),
   // Another crew, the Christmas before. The last word goes to them.
-  shoots(home, match(5 * bar, bar, toward(17, lens), toward(13, lens)), move({ push: -10, tilt: -3 }), {
+  shoots(home, match(5 * bar, bar, toward(19, leaving), toward(19.4, opening)), move({ push: -10, tilt: -3 }), {
     audioApolloGenesis: 1, audioApolloCall: 5, audioApolloGap: 60, audioApolloNoise: 0, audioApolloFade: 0,
     audioApollo: 88, audioBirdsong: 14, audioField: 10, audioRoar: 12, audioSpray: 6,
   }),
