@@ -5,10 +5,11 @@ const SLIDE_LANES=49u;
 const SLIDE_ROWS=168u;
 const LAVA=5.;
 const SLIDE_FINE=3u; // columns drawn for each lane
-const SLIDE_COLUMNS=(SLIDE_LANES-1u)*SLIDE_FINE+1u;
+const SLIDE_MORE=13u; // and so many more in each of the two gaps
+const SLIDE_COLUMNS=(SLIDE_LANES-1u)*SLIDE_FINE+1u+2u*SLIDE_MORE;
 const SLIDE_LANDINGS=25u+2u*SLIDE_LANES*SLIDE_ROWS;
 fn rockPart(i:u32)->vec4f {return floorField[4u+i];}
-// A: x, height, distance off the stone, share of the time to the pool.
+// A: x, height, distance off the stone, share of the time from lip to pool.
 // B: speed, thickness, air in the water, 1 in flight. Below zero, a thickness
 // says that the water may part between this lane and the next.
 fn slideLane(row:u32,lane:u32,part:u32)->vec4f {return floorField[25u+2u*(row*SLIDE_LANES+lane)+part];}
@@ -32,16 +33,38 @@ fn slideFeed(t:f32,ago:f32)->f32 {
 }
 // Extra water of the surges sent by hand, 0 without one. Each has a steep
 // front and a long tail, see surgeSent in surge.wgsl.
-fn slideSent(u:f32,t:f32)->f32 {
+fn slideSent(u:f32,t:f32,ago:f32)->f32 {
   var more=0.;
   for(var i=0;i<8;i++){
     let sent=g.surgeSent[i];
     if(sent.z<=0.){break;}
     let side=(u/24.-1.-.87*sent.x)/(.62*sent.z);
-    let behind=sent.y-t-.02*noise(vec2f(u*.9,sent.w));
+    let behind=sent.y-ago/g.fallPace.z-t-.03*noise(vec2f(u*.9,sent.w));
     more+=1.7*sent.z*max(0.,1.-side*side)*smoothstep(0.,.012,behind)*exp(-6.*max(0.,behind));
   }
   return more;
+}
+
+// How far lanes stand from each other at one of them. A gap counts for nothing.
+fn slideApart(row:u32,lane:u32)->f32 {
+  let x=slideLane(row,lane,0u).x;
+  var sum=vec2f(0.);
+  if(lane>0u&&slideLane(row,lane-1u,1u).y>=0.){sum+=vec2f(x-slideLane(row,lane-1u,0u).x,1.);}
+  if(lane+1u<SLIDE_LANES&&slideLane(row,lane,1u).y>=0.){sum+=vec2f(slideLane(row,lane+1u,0u).x-x,1.);}
+  return sum.x/max(1.,sum.y);
+}
+
+// The lane at a column of the mesh. Without a gap the last ones lie on the edge.
+fn slideColumn(column:u32)->f32 {
+  let before=vec2u(floorField[2].zw);
+  var c=column;
+  for(var k=0u;k<2u;k++){
+    let from_=before[k]*SLIDE_FINE;
+    if(c<=from_){break;}
+    if(c<from_+SLIDE_FINE+SLIDE_MORE){return f32(before[k])+f32(c-from_)/f32(SLIDE_FINE+SLIDE_MORE);}
+    c-=SLIDE_MORE;
+  }
+  return min(f32(c)/f32(SLIDE_FINE),f32(SLIDE_LANES-1u));
 }
 
 struct SlideWater {
@@ -54,15 +77,19 @@ struct SlideWater {
 }
 @vertex fn slideVS(@builtin(vertex_index) id:u32)->SlideWater {
   let row=id/SLIDE_COLUMNS;
-  let u=f32(id%SLIDE_COLUMNS)/f32(SLIDE_FINE);
+  let u=slideColumn(id%SLIDE_COLUMNS);
   let s=slideSpot(row,u);
   let n=rockFacing(s.p.x,s.p.y,.03);
-  let p=s.p+n*(.012+.5*min(.06,s.b.y));
   let i=min(u32(u),SLIDE_LANES-2u);
+  let onLane=u==floor(u);
   // Octaves by which the lanes stand further apart here than at a plain lip.
-  let apart=clamp(log2(max(.01,slideLane(row,i+1u,0u).x-slideLane(row,i,0u).x)/.075),-3.,3.);
+  let inside=slideLane(row,i,1u).y<0.&&!onLane;
+  let spread=select(mix(slideApart(row,i),slideApart(row,i+1u),u-f32(i)),slideLane(row,i+1u,0u).x-slideLane(row,i,0u).x,inside);
+  let apart=clamp(log2(max(.01,spread)/.075),-3.,3.);
   var gap=slideGap(row,i);
-  if(id%SLIDE_COLUMNS%SLIDE_FINE==0u&&i>0u){gap=max(gap,slideGap(row,i-1u));}
+  if(onLane&&i>0u){gap=max(gap,slideGap(row,i-1u));}
+  // The stone that parts the water has steep sides, so the sheet keeps further off.
+  let p=s.p+n*(.012+.5*min(.06,s.b.y)+.022*gap);
   return SlideWater(clip(warp(p)),p,n,vec4f(u,s.t*g.fallPace.z,s.t,apart),s.b,1.-gap);
 }
 // Strands keep their width in metres: where the lanes part a strand splits,
@@ -89,7 +116,7 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let pixel=max(length(dpdx(p)),length(dpdy(p)))*g.sampling.x;
   let flight=v.state.w;
   let u=v.lane.x;
-  let surge=slideSent(u,v.lane.z);
+  let surge=slideSent(u,v.lane.z,0.);
   let much=slideFeed(v.lane.z,0.)*(1.+surge);
   if(much<.004){discard;}
   let a=u*.075; // metres across at the lip, so a strand keeps its name
@@ -115,11 +142,12 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let trip=noise(vec2f(p.x*2.7+9.,p.y*3.9-p.z*2.));
   let grain=noise(vec2f(p.x*13.,p.y*17.+p.z*9.-1.3*w));
   // Only trickles find their way into a gap.
-  let deep=mix(.11,v.state.y/.085,v.whole)*pow(much,.75);
+  // A surge brings its own water, also over stone that was bare.
+  let deep=mix(.055,v.state.y/.085,v.whole)*pow(much,.75)+.16*surge;
   let amount=deep*exp2(strands+fine*(.35+.65*flight));
   // Little water keeps to threads. Much covers the stone.
   let cover=smoothstep(.08,.42,amount);
-  let air=sat(v.state.z*(.35+1.2*trip)+.25*flight+.5*boil+.35*min(1.,surge));
+  let air=sat(v.state.z*(.35+1.2*trip)+.25*flight+.5*boil+.6*min(1.,surge));
   let white=.94*(1.-exp(-2.4*amount*air));
 
   let view=normalize(g.eye.xyz-p);
@@ -156,12 +184,15 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   }
   if(ice>0.){
     // A glaze that grows out from the strands and covers the wet stone.
-    let grown=smoothstep(0.,.25,amount-.30*(1.-ice))*smoothstep(.02,.55,ice);
-    let frost=sat(.35+.35*grain+.3*trip+.2*strands);
-    let glaze=skyTint()*mix(vec3f(.42,.62,.70),vec3f(.93,.98,1.),frost)*(.62+.3*sat(n.y))
-      +lightColor()*light*(.10+.12*sat(dot(n,g.sun.xyz)))+mirror*fresnel*1.5+glint;
-    body_=mix(body_,glaze*.94,grown);
-    alpha=mix(alpha,.94,grown);
+    // Thin ice is clear and dark, thick ropes of it are white.
+    let rope=deep*exp2(.42*strands+.25*fine);
+    let grown=smoothstep(.02,.34,rope-.30*(1.-ice))*smoothstep(.02,.55,ice);
+    let thick=sat(.30+.16*strands+.35*rope+.25*(grain-.5)+.2*(trip-.5));
+    let glaze=skyTint()*mix(vec3f(.16,.30,.36),vec3f(.80,.90,.95),thick*thick*(3.-2.*thick))*(.60-.34*round_*sign(g.sun.x)+.22*sat(n.y))
+      +lightColor()*light*thick*(.06+.16*sat(dot(n,g.sun.xyz)))+mirror*fresnel*1.5+glint;
+    let hides=.45+.50*thick;
+    body_=mix(body_,glaze*hides,grown);
+    alpha=mix(alpha,hides,grown);
   }
   if(alpha<.006){discard;}
   let color=body_/alpha;
@@ -190,7 +221,7 @@ fn slideStrands(a:f32,since:f32,w:f32,pixel:f32,apart:f32)->f32 {
   let u=clamp(select(hit.y,48.*r.w,foot)+r.x-.5,0.,47.99);
   let s=slideSpot(row,u);
   let into=select(hit.z,.8+.45*s.b.x,foot);
-  let much=slideFeed(s.t,t*period)*sat(s.b.x*s.b.y/.16);
+  let much=slideFeed(s.t,t*period)*sat(s.b.x*s.b.y/.16)+.6*slideSent(u,s.t,t*period);
   if(much<=.02||hash(k+round*1.7+29.)>sat(1.6*much)){return none;}
   let force=min(1.5,sqrt(into/3.))*(.75+.25*min(2.,sqrt(much)));
   let out=rockFacing(s.p.x,max(s.p.y,.05),.05);
