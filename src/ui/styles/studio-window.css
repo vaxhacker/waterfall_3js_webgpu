@@ -372,6 +372,26 @@ small {
     left: 8px;
   }
 }
+/* The trees stand left of the falls and the window right of them. Its picture
+   takes the height that the controls leave. */
+:host(#tinsel) {
+  --window-width: 760px;
+  --tinsel-top: clamp(8px, 100dvh - 868px, 76px);
+  --window-height: min(860px, 100dvh - var(--tinsel-top) - 8px);
+  left: max(8px, 100vw - var(--window-width) - 22px);
+  top: var(--tinsel-top);
+}
+@media (710px <= height < 944px) { :host(#tinsel) { --tinsel-top: 76px; } }
+:host(#tinsel) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#tinsel) #content:not([hidden]) { flex: 1; overflow-x: hidden; }
+:host(#tinsel) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#tinsel) {
+    --window-width: 100vw;
+    --tinsel-top: clamp(16dvh, 100dvh - 640px, 26dvh);
+    left: 8px;
+  }
+}
 /* Keep the falls in view beside the flood, or above it on a phone. */
 :host(#flood) {
   --window-width: min(50vw, 640px);

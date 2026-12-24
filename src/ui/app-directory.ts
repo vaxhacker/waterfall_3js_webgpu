@@ -179,6 +179,10 @@ const entries = {
     'deer buck stag hart doe hind fawn calf antlers velvet herd whitetail white-tailed red fallow roe animals wildlife watchfulness bank',
     'M9 12.5Q9 10 12 10t3 2.5l-1.3 7Q12 21 10.3 19.5ZM9 12.5 4.5 11Q5.5 14 9.2 14M15 12.5l4.5-1.5q-1 3-4.7 3M10.5 10Q6 8.5 6.5 3M8 7.3 9.5 4M13.5 10Q18 8.5 17.5 3M16 7.3 14.5 4',
   ],
+  tinsel: [
+    'christmas tree trees xmas noel tannenbaum weihnachten yule navidad holiday holidays fairy lights string lights baubles bauble ornaments ornament decorations garland beads ribbon star angel bow topper presents gifts toy train fir spruce snow santa advent december',
+    'M12 1.5V5M12 5 6.5 11H9L4.5 17H19.5L15 11H17.5ZM12 17v5M9 22h6',
+  ],
   forecast: [
     'weather storms rain hail snow blizzard drizzle crosswind gusts precipitation wetness mist lightning thunderstorm wind windy clouds winter',
     'M6 16a4 4 0 0 1 0-8 6 6 0 0 1 11.8 1A3.5 3.5 0 0 1 18 16H6ZM9 18l-1 3m5-3-1 3m5-3-1 3',
@@ -316,7 +320,7 @@ export const appFolders = [
     ['River & pool', ['river', 'headworks', 'flood', 'ripplez', 'foam', 'resort']],
     ['Other liquids', ['liquid', 'gallium', 'caldera', 'walker', 'chroma']]),
   folder('Throw & pour', 'splash', '#6fe3d4', ['', ['pour', 'splash', 'skip', 'drop']]),
-  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'pelt', 'hush', 'frondz', 'campfire', 'altar', 'wrlds', 'hall']]),
+  folder('Landscape', 'boulder', '#b5dd6a', ['', ['boulder', 'growroom', 'opium', 'pelt', 'hush', 'tinsel', 'frondz', 'campfire', 'altar', 'wrlds', 'hall']]),
   folder('Sky & light', 'suno', '#ffd479', ['', ['skybox', 'forecast', 'suno', 'moonbeamz', 'orrery', 'beamz', 'dryft']]),
   folder('Camera & tours', 'lens', '#ffb27a', ['', ['orbit', 'grip', 'lens', 'loupe', 'speed', 'timeline']]),
   folder('Filters & effects', 'color', '#ffb27a', ['', ['color', 'textures', 'darkroom', 'philter', 'bash', 'demo', 'julia', 'saver']]),
