@@ -66,8 +66,9 @@ export class StacksPicture extends LitElement {
   private readonly follow = () => {
     const camera = this.rig?.camera
     if (!camera || this.shut) return
-    this.renderRoot.querySelector<PushBoard>('push-board')?.follow()
     const glass = this.box('scene-glass'), free = this.box('.free'), { lip, waterfallShape, fallStrength } = this.settings
+    // After the sizes are read, so that they need no second layout.
+    this.renderRoot.querySelector<PushBoard>('push-board')?.follow()
     const view = [...camera.matrixWorld.elements, ...camera.projectionMatrix.elements, this.raised].map(n => n.toFixed(4)).concat(JSON.stringify([glass, free, lip, waterfallShape, fallStrength])).join()
     if (view === this.seen) return
     this.seen = view

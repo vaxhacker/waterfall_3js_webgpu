@@ -298,6 +298,32 @@ export async function checkStacks(page) {
     await again.click()
     assert.equal((await edits()).length, 1)
     assert.deepEqual((await pattern()).map(([across]) => Math.sign(across)), [-1, 1, -1, 1, -1, 1])
+    // With every picture the sizes are read first, then the pushes move. The
+    // other way round the browser lays out the window a second time.
+    for (let i = 0; i < 30; i++) await view.evaluate(el => el.draw())
+    const order = await view.locator('stacks-picture').evaluate(async picture => {
+      const root = picture.shadowRoot, seen = [], board = root.querySelector('push-board'), { follow } = board
+      const sizes = [root.querySelector('scene-glass'), root.querySelector('.free')], { get } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetWidth')
+      board.follow = function () { seen.push('move'); follow.call(this) }
+      for (const part of sizes) Object.defineProperty(part, 'offsetWidth', { configurable: true, get() { seen.push('read'); return get.call(this) } })
+      await document.querySelector('#stacks-test').draw()
+      delete board.follow
+      for (const part of sizes) delete part.offsetWidth
+      return seen
+    })
+    assert.ok(order.includes('read') && order.lastIndexOf('read') < order.indexOf('move'), order.join())
+    const drawn = await view.locator('surge-bar').evaluateAll(async bars => {
+      const bar = bars.find(({ param }) => param === 'realPace'), { render } = bar, app = document.querySelector('#stacks-test')
+      let count = 0
+      bar.render = function () { count++; return render.call(this) }
+      for (const surgeSway of [.2, 0]) {
+        app.set({ surgeSway })
+        await app.draw()
+      }
+      delete bar.render
+      return count
+    })
+    assert.equal(drawn, 0, 'Fall time rests while another setting moves')
     assert.equal(await again.getAttribute('aria-pressed'), 'true')
     for (let i = 0; i < 30; i++) { await view.evaluate(el => el.draw()); await page.waitForTimeout(40) }
     const roof = await box(strip)

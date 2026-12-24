@@ -19,6 +19,7 @@ import { leastFallTime, type SurgeKey, surgeKeys } from './surge-drawings'
 import { calmPatch, fallPatch, fullLip, type HeldPace, type HeldShape, kindPatch, likeWhich, namedFalls, roundPatch, shapePatch, surprisePatch } from './surge-patches'
 import { surgeStop } from './surge-start'
 import './surge-word'
+import type { TimeSpan } from './time-span'
 
 /** What a small window opens over the falls when asked. A wide one has room for all of it. */
 type Fold = 'shape' | 'falls'
@@ -133,6 +134,13 @@ export class StacksStudio extends SettingsPanel {
   /** The width of the falls without the thin ones among the real falls. A
    * window that was closed in between does not remember it. */
   private get lip() { return this.original.lip ?? fullLip(this.settings, this.asked()) }
+  /** The same list until the height changes, so that its bar can rest. */
+  private span(s: Settings): TimeSpan {
+    const next: TimeSpan = [airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 }), leastFallTime]
+    if (next.some((time, i) => time !== this.times?.[i])) this.times = next
+    return this.times ?? next
+  }
+  private times?: TimeSpan
   private get repeating() { return this.placing || !!this.settings.surgePattern }
   /** Off takes the pushes away, and on brings them back. It begins with a zigzag. */
   private readonly repeat = () => {
@@ -174,7 +182,7 @@ export class StacksStudio extends SettingsPanel {
       <div class="bars">
         ${surgeKeys.map(key => key === 'surgeRate' ? html`<surge-bar .param=${key} .value=${this.asked()} .most=${s.surgeRate}></surge-bar>`
           : html`<surge-bar .param=${key} .value=${s[key]}></surge-bar>`)}
-        <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${[airTime({ ...s, realPace: 0 }), airTime({ ...s, realPace: 1 }), leastFallTime]}></surge-bar>
+        <surge-bar .param=${'realPace'} .value=${s.realPace} .span=${this.span(s)}></surge-bar>
       </div>
       <div class="deeds">
         <ink-button label="Surprise me" hint="Another kind, with another height and shape. Undo brings the last one back." @click=${() => this.tune(surprisePatch(s, live, this.lip))}></ink-button>
