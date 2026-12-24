@@ -9,7 +9,7 @@ async function checkGlides(page) {
     let tour
     const values = []
     const glides = new window.model.SettingGlides({ addController() {} }, {
-      settings: () => settings, hold: () => {},
+      settings: () => settings, hold() {}, goOn() {}, held: () => false,
       // Like the app: a tour plays on when a setting changes.
       owners: () => tour ? [tour] : [scene],
       tune: (patch) => { settings = { ...settings, ...patch }; values.push(settings.flow) },

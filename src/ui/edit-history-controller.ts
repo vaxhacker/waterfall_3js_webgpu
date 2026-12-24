@@ -182,6 +182,26 @@ export class EditHistoryController implements ReactiveController {
       .catch(() => { this.whole = true; history.all() })
   }
 
+  /** The step a slow change is making, and whether it makes the next edit. */
+  private run: number | undefined
+  private running: ReadonlySet<string> | undefined
+  private runSerial = -1
+  /** The next edit is made by a slow change of these settings. All it does is
+   * one step, unless someone does something else on the way. */
+  goOn(first: boolean, keys: Iterable<string>) {
+    if (!this.gesture.held) this.look()
+    if (first) {
+      this.run = undefined
+      this.runSerial = this.gesture.serial
+    }
+    this.running = new Set(keys)
+  }
+  /** The next edit is a step of its own, however soon it comes. A drag goes on as one. */
+  apart() {
+    if (this.gesture.held) return
+    this.look()
+    this.last = { serial: -1, at: 0 }
+  }
   /** Record what changed since the last look. */
   look() {
     const scene = this.shell.edited
@@ -201,7 +221,7 @@ export class EditHistoryController implements ReactiveController {
       if (this.sides) this.mixApplied(history, scene.owner)
       if (this.place) this.compare(history, this.place, scene, scene.owner)
     }
-    this.expect = this.moved = this.toward = this.tourEdit = undefined
+    this.expect = this.moved = this.toward = this.tourEdit = this.running = undefined
     this.volume = scene.heldVolume
   }
 
@@ -212,7 +232,7 @@ export class EditHistoryController implements ReactiveController {
     const { history, place } = this
     if (!history || !place) return
     const { line } = place, { index, owner, heldVolume } = this.shell.edited
-    const drag = this.stays(place) && this.continues()
+    const drag = this.stays(place) && this.continues(line)
     if (drag && line.seen !== this.told) this.told = { ...line.seen }
     if (drag) line.seen = before
     else {
@@ -223,6 +243,7 @@ export class EditHistoryController implements ReactiveController {
     this.compare(history, place, { index, settings: after }, owner)
     if (drag && this.told) line.seen = Object.assign(this.told, difference(before, after).after)
     this.moved = 'tour'
+    this.running = undefined
     this.tourEdit = history.line.at
     this.volume = heldVolume
   }
@@ -231,10 +252,12 @@ export class EditHistoryController implements ReactiveController {
     const { edited } = this.shell
     return owner === edited.owner && line.visit.index === edited.index
   }
-  /** Whether this belongs to the last edit. */
-  private continues(at = Date.now()) {
-    const { gesture, last } = this
-    return gesture.serial === last.serial && (gesture.held || at - last.at < pause)
+  /** Whether the next edit belongs to the last step. A slow change goes on in
+   * its own step. During a drag it is a part of that. */
+  private continues(line: Line, at = Date.now()) {
+    const { gesture, last, running } = this
+    const byHand = gesture.serial === last.serial && (gesture.held || at - last.at < pause)
+    return running ? (line.at === this.run || (byHand && gesture.held)) && 'all' : byHand
   }
 
   private compare(history: EditHistory, place: Place, { index, settings }: SceneSlot, owner: SceneOwner) {
@@ -249,9 +272,21 @@ export class EditHistoryController implements ReactiveController {
     const skip = limit !== undefined && (held === undefined || held === this.volume) &&
       settings.audioLevel === (held ?? Math.min(line.seen.audioLevel, limit)) ? 'audioLevel' : undefined
     if (index === line.visit.index && !this.moved && (place.owner === owner || this.unchanged(line, settings))) {
-      const join = this.continues(at)
+      const { running } = this
+      if (running && gesture.serial !== this.runSerial) {
+        // A drag that ends here is a step of its own, before the slow change goes on.
+        this.runSerial = gesture.serial
+        const byHand = { ...settings }
+        for (const key of Object.keys(settings) as (keyof Settings)[]) if (running.has(key)) Object.assign(byHand, { [key]: line.seen[key] })
+        history.edit(line, audible(byHand, held), { origin: gesture.origin, at, skip })
+      }
+      const join = this.continues(line, at), own = running && (!join || line.at === this.run)
       line.seen = audible(line.seen, this.volume)
-      if (history.edit(line, audible(settings, held), { origin: gesture.origin, at, join, skip })) this.last = { serial: gesture.serial, at }
+      if (history.edit(line, audible(settings, held), { origin: gesture.origin, at, join, skip })) {
+        this.last = own ? { serial: -1, at: 0 } : { serial: gesture.serial, at }
+        // Back where it started, it has no step, and must not go on in the one before.
+        if (own) this.run = join && !history.step(this.run ?? 0) ? undefined : line.at
+      }
     } else if (index !== line.visit.index || !this.unchanged(line, settings))
       history.open(line, index, settings, this.expect ?? this.moved ?? 'open', gesture.origin, at, !!owner.shared)
     place.owner = owner
@@ -323,30 +358,35 @@ export class EditHistoryController implements ReactiveController {
     const ahead = history?.step(history.ahead() ?? -1)
     return { undo: back && stepWords(back).name, redo: ahead && stepWords(ahead).name }
   }
-  undo(held = false) {
+  /** Says what it did, and returns that. Nothing if it did nothing. */
+  private report(message: string) {
+    this.shell.say(message)
+    return message
+  }
+  undo(held = false): string | undefined {
     if (!this.settle(true) || !this.history) return
     const { history } = this
     // The morph had not arrived. Undo it alone.
     if (this.adrift) {
       if (!this.travel(history.line.at)) return
-      return this.shell.say(`Back to ${history.line.at ? this.words(history.line.at) : sceneName(history.root)}`)
+      return this.report(`Back to ${history.line.at ? this.words(history.line.at) : sceneName(history.root)}`)
     }
     const step = history.step(history.line.at)
     const back = history.back()
-    if (back === undefined || !step) return this.shell.say('Nothing to undo')
+    if (back === undefined || !step) return void this.shell.say('Nothing to undo')
     // A held key must not flash through whole scenes.
     if (held && opens(step)) return
     if (!this.travel(back)) return
-    this.shell.say(opens(step) ? `Back to ${sceneName(history.line.visit)}` : `Undid ${this.words(step.id, true)}`)
+    return this.report(opens(step) ? `Back to ${sceneName(history.line.visit)}` : `Undid ${this.words(step.id, true)}`)
   }
-  redo(held = false) {
+  redo(held = false): string | undefined {
     if (this.shell.edited.moving || !this.settle() || !this.history) return
     const id = this.history.ahead()
     const step = this.history.step(id ?? -1)
-    if (id === undefined || !step) return this.shell.say('Nothing to redo')
+    if (id === undefined || !step) return void this.shell.say('Nothing to redo')
     if (held && opens(step)) return
     if (!this.travel(id)) return
-    this.shell.say(opens(step) ? `Forward to ${sceneName(step.visit)}` : `Redid ${this.words(id)}`)
+    return this.report(opens(step) ? `Forward to ${sceneName(step.visit)}` : `Redid ${this.words(id)}`)
   }
   /** Go to any step, on any version. */
   go(id: number) {
