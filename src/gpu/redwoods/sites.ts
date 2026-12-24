@@ -112,15 +112,17 @@ export function redwoodSites(s: Settings, terrain: Terrain): Redwood[] {
   const wood: Redwood[] = []
   const stand = (spot: Spot, order: number, young: boolean): Redwood | undefined => {
     const random = dice(5381 + 6007 * order + 104729 * s.redwoodSeed)
-    // Step away from the falls until the foot is on dry land. The size used
-    // here is fixed, so girth and height leave every tree where it is.
-    const away = Math.hypot(spot.x + .7, spot.z + 2) || 1
-    let { x, z } = spot
-    for (let i = 0; i < 14 && land(x, z) < .05; i++) {
-      x += .45 * (spot.x + .7) / away
-      z += .45 * Math.max(-.4, (spot.z + 2) / away)
+    // Take the lowest dry ground near the spot, so that the foot is in sight
+    // and not on top of a cliff. The step is fixed, so girth and height leave
+    // every tree where it is.
+    const outward = Math.atan2(spot.z + 2, spot.x + .7)
+    let x = spot.x, z = spot.z, best = Infinity
+    for (let ring = 0; ring < 5; ring++) for (let k = 0; k < (ring ? 9 : 1); k++) {
+      const turn = outward + (k - 4) * .29, u = spot.x + .7 * ring * Math.cos(turn), v = spot.z + .7 * ring * Math.sin(turn)
+      const h = land(u, v), cost = (h < .08 ? 40 + 9 * (.08 - h) : .55 * h) + .5 * ring
+      if (cost < best) [best, x, z] = [cost, u, v]
     }
-    if (land(x, z) < -.3) return
+    if (best > 40) return
     const radius = Math.max(.14, .5 * s.redwoodGirth * spot.girth * (young ? .16 + .5 * random() ** 1.7 : 1))
     const height = s.redwoodHeight * spot.tall * (young ? .5 + .4 * random() : 1)
     const ring = compass.map(([cx, cz]) => land(x + cx * radius * 1.45, z + cz * radius * 1.45))
