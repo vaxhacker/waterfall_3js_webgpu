@@ -18,11 +18,11 @@
 - The rowboat, the jetty and their lamps are rebuilt.
 - A new power station in 20 scenes, and new bamboo with joints, branches and hanging leaves in 23.
 - Boulder shows every control without scrolling on a computer.
-- Twenty-three scenes look better, among them Cherry Rush, Boiling Mud Flats, Hemp Garden, River Glass, Fault Line, Paper Canyon, The Sunken Forum and The Singing Spine.
+- Twenty-nine scenes look better, among them Cherry Rush, Boiling Mud Flats, Hemp Garden, River Glass, Fault Line, The Sunken Forum, The Singing Spine, Weld Light, The Mercurial Well and Kiln Run.
 - Changing the liquid, or starting the falls from a flow of 0, no longer freezes the picture.
 - The Mixer no longer freezes when a scene with large stone loads on the other side.
 - Another kind of surge no longer stops the picture in a scene that moves by itself, and tall falls on a rock slope open again after saving.
-- Liquid metal flickers less, and palms leave the falls in view.
+- Liquid metal flickers less, so does strong white water in low or fast falls, and palms leave the falls in view.
 
 ## 1.6.1 · Palms, star ratings and a trip to the Moon
 
