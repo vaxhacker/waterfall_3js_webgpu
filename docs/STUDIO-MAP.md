@@ -1,12 +1,14 @@
 # WaterfallSim studio map
 
-**Select a channel name to open its rack.** Mixer opens on **Active**. Choose **All** to see all 26 sources plus the two returns and Master. A strip you edit stays visible until you close Mixer, even if you turn the sound off. Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
+**Select a channel name to open its rack.** Mixer opens on **Active**. Choose **All** to see every source plus the two returns and Master. A strip you edit stays visible until you close Mixer, even if you turn the sound off. Each device controls the same sound in Apps and Mixer. Open **Add effect** to preview an insert. Select its name to put it in the chain. Double-click a device header to fold it. A folded device still processes audio.
 
 Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on desktop or phone. Type part of a name to narrow the list. Press the arrow keys to move and Enter to launch. Escape closes the list. Choose **UI Settings → Window theme** to change the desktop. [Compare the six workstation themes](reviews/WORKSTATIONS-30.md).
 
 **Find an app** by typing its name, its function or a keyword such as **#audio**. Hover or use the arrow keys for a live preview. Click the star beside a name to save it. Filter with the star by the search box.
 
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
+
+**[Spheres](SPHERES.md)** shows the scene's hanging orbs as liquid on a printed record sleeve, with every one of their settings under a short index.
 
 **[DRYFT](DRYFT.md)** places fog and mist by handles in a glass chamber and mixes ash, embers, pollen, fireflies and glitter in eight glass tubes. Each tube shows what is set, what is in the air and why a layer is missing.
 
@@ -68,9 +70,10 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Simulation → World → [A Wizard’s Palace](reviews/FLOOD-22.md#a-wizards-palace) | Build a lit observatory, choose the roofs and float a hat on the pond. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try 14 regional snapshots without changing the camera or liquid. |
 | Apps → [HEADWORKS](reviews/PLAY-28.md#split-the-water) | Drag the orange gate. **Flow divider** sends a share to the falls and the rest down a bypass. **Sluice gate** holds water back for a surge. Close the spillway for a full cutoff and watch the last water reach the pool. |
+| Apps → RiPPLEZ | Tap the puddle to drop a ring in the waterfall’s pool, then turn the dials. **Rings** sets their height, spacing, speed, lifetime and shape. **Swell** and **Pool waves** set the waves underneath. The strip at the top of the panel maps and pins the dial you touched last. |
 | Apps → [Liquid Love](reviews/HEADWORKS-27.md#mix-four-liquids) | Mix a 100 mL base plus two doses, drag the beaker to change the blend and probe the falling sheet. |
 | Apps → [Gallium](reviews/MATERIAL-29.md#shape-the-metal) | Pull the silver bead apart or squeeze it together. Stretch it upward. Set the finish, strand count and how each strand spreads at the pool. |
-| Apps → [Caldera](reviews/MATERIAL-29.md#move-the-cooling-front) | Drag the cooling front. Adjust heat, plate size, fissures, pulses, viscosity, fluidity and crust. |
+| Apps → [Caldera](reviews/MATERIAL-29.md#move-the-cooling-front) | Drag the cooling front. Adjust heat, plate size, fissures, pulses, viscosity, fluidity and crust. Turn up Lava fire to burn gas along the hot seams, the landing and the falls. |
 | Apps → [Walker House](SYRUP.md) | Choose syrup, honey or molasses and adjust the thread and landing. |
 | Apps → [Chroma Flow](DYE.md) | Place a dose upstream, read the trace and hold a print. |
 | Apps → [GR1PH4ND](reviews/WATER-20.md#gr1ph4nd) | Drag the camera path, [dive through the surface](reviews/WATERLINE-23.md) or reset the framing without touching the lens. |
@@ -90,6 +93,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [APOLLO](audio/APOLLO.md) | Start from a reel or an exchange. Apollo 8 · Genesis has six cues. |
 | Apps → [SCRIPTURE](audio/SCRIPTURE.md) | Scatter readings in the stereo field and time separate echoes around the end of each phrase. |
 | Apps → [2815](audio/2815.md) | Move cars closer, push sirens into the distance or stretch chords across a wet street. Solo 2815 to hear just the street. |
+| Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
 | Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
 | Simulation → Render → Neon contours | Light the sky, palms, banks, pool and waterfall independently. Natural surfaces turns the lines off. |
 | Simulation → Motion → Heat shimmer | Change the strength, direction, scale and height of the moving air. |
@@ -119,6 +123,7 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | SCRIPTURE | Choose a reading and set its entry and echoes. |
 | Brïn Éo | Adjust the level and duration of the three phrases. |
 | 2815 | Mix wet traffic, sirens and slow chords. |
+| WF-2080 | Press one of three lit buttons: Drone, Strings or Both. |
 | ∞ | Drag the starting slice on the waveform. Soften rounds off sharp attacks. |
 | Birds | Apps → Birds · Aviary. Set birdsong, calls, reply and macaw flybys. |
 | Crickets | Apps → Crickets · Mushikago. Move the two cords for voices and pulses. Shape pitch, spacing and stereo width by ear. |
@@ -139,5 +144,6 @@ The Apps menu and mixer can display the same instrument. Both use the same setti
 | BAD MATH | Interacting clocks, transients and feedback |
 | Rainmaker | Tilt, bead flow, shell resonance and automatic motion |
 | Sankyoku | Balance the Japanese ensemble and change the interlocking rhythms. |
+| PAN•FORD | [Slow bass phrases](audio/PAN-FORD.md) and their long echo |
 
 The [strip catalog](../src/sim/strip-catalog.ts) owns generator levels. The [instrument registry](../src/ui/instrument-catalog.ts) connects Apps to the same controls. [Mixer addresses](../src/ui/mixer-address.ts) determine search paths and the ordered rack. See the [UX principles](UX-PRINCIPLES.md) and [release checklist](release/STUDIO-CHECKLIST.md) for scope and verification.

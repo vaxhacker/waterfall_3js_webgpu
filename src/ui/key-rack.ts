@@ -27,7 +27,8 @@ export interface RackKey {
 /** A row of keys that share one frame. One key can be chosen. Keys with a
  * range change their value when dragged, so a press and a drag are separate.
  *
- * Colors come from --rack-face, --rack-ink, --rack-lit and --rack-well.
+ * Colors come from --rack-face, --rack-ink, --rack-lit and --rack-well. A
+ * console of another material styles the parts `rack`, `key` and `lit`.
  * @fires pick with the id of a pressed key
  * @fires adjust with the id and new value of a dragged key */
 export class KeyRack extends LitElement {
@@ -73,9 +74,9 @@ export class KeyRack extends LitElement {
     this.set(key, key.range.value + (event.deltaY < 0 ? 1 : -1) * key.range.step * (event.shiftKey ? 10 : 1))
   }
   protected override render() {
-    return html`<div role="group" aria-label=${this.label}>${this.keys.map(key => {
+    return html`<div part="rack" role="group" aria-label=${this.label}>${this.keys.map(key => {
       const lit = key.id === this.chosen || !!key.on
-      return html`<button type="button" part="key" data-key=${key.id} data-setting=${key.setting ?? nothing} class=${key.range ? 'moves' : ''}
+      return html`<button type="button" part=${lit ? 'key lit' : 'key'} data-key=${key.id} data-setting=${key.setting ?? nothing} class=${key.range ? 'moves' : ''}
         aria-label=${(key.name ?? key.label) + (key.text ? ' · ' + key.text : '')} aria-pressed=${key.away ? nothing : lit} ?data-lit=${lit}
         aria-description=${key.hint ?? nothing} data-tip=${key.hint ?? nothing}
         @click=${(e: MouseEvent) => { if (!key.range || !e.detail) this.pick(key) }}

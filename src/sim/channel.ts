@@ -172,6 +172,9 @@ export function riverCut(s: Settings, d: number, across = 0) {
   return { surface: level(s, d, y, shoal), bed: y - bedDraft(s, d, shoal), shoal }
 }
 
+/** How far a riffle breaks the surface at one place, across as in riverPoint. */
+export const riverShoal = (s: Settings, d: number, across: number) => relief(s, d, 2 * across)
+
 function laneX(s: Settings, d: number, u: number) {
   const cross = section(s, d)
   return cross.x + 2 * cross.half * u + shift(s, d, u)

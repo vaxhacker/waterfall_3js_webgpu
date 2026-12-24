@@ -101,7 +101,6 @@ textarea {
   scrollbar-color:#9eabae #e2e5de;
   overscroll-behavior:contain;
 }
-textarea:focus-visible {outline:2px solid #087c96;outline-offset:-2px}
 textarea::selection {color:white;background:#092777}
 footer {gap:3px;margin-top:4px}
 footer span {

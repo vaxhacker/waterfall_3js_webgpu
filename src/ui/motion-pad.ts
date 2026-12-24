@@ -83,7 +83,7 @@ export abstract class MotionPad extends LitElement {
     return [(event.clientX - bounds.left) * this.canvas.clientWidth / bounds.width,
       (event.clientY - bounds.top) * this.canvas.clientHeight / bounds.height] as const
   }
-  private start(event: PointerEvent) {
+  protected start(event: PointerEvent) {
     if (event.button || !event.isPrimary || this.gesture) return
     event.preventDefault()
     this.canvas.focus({ preventScroll: true })
@@ -92,19 +92,19 @@ export abstract class MotionPad extends LitElement {
     this.gesture = { id: event.pointerId, move: this.drag(x, y, this.canvas.clientWidth, this.canvas.clientHeight) }
     this.move(event)
   }
-  private move(event: PointerEvent) {
+  protected move(event: PointerEvent) {
     const drag = this.gesture
     if (drag?.id !== event.pointerId) return
     const patch = drag.move(...this.pointer(event))
     if (patch) emit(this, 'tune', patch)
   }
-  private stop(event?: PointerEvent) {
+  protected stop(event?: PointerEvent) {
     const drag = this.gesture
     if (!drag || (event && event.pointerId !== drag.id)) return
     this.gesture = undefined
     if (this.canvas.hasPointerCapture(drag.id)) this.canvas.releasePointerCapture(drag.id)
   }
-  private key(event: KeyboardEvent) {
+  protected key(event: KeyboardEvent) {
     if (event.ctrlKey || event.metaKey || event.altKey) return
     const dx = Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')
     const dy = Number(event.key === 'ArrowUp') - Number(event.key === 'ArrowDown')

@@ -158,7 +158,6 @@ hall-screen { grid-area: room; }
   scrollbar-gutter: stable;
   scrollbar-color: #a1c1b47a #182425;
 }
-.scroll:focus-visible { outline-offset: -3px; }
 .group { min-width: 0; padding: 0 9px 4px 14px; }
 h3 {
   margin: 0;
@@ -172,7 +171,6 @@ h3 {
   text-transform: uppercase;
   letter-spacing: .11em;
 }
-h3:focus-visible { outline-offset: -2px; }
 h3 span {
   color: var(--yellow);
   font: 13px/1 ui-monospace, monospace;

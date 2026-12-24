@@ -70,7 +70,6 @@
   color:var(--scope);
   background:#47dbac18;
 }
-button:focus-visible { outline:2px solid #fff; outline-offset:-2px; }
 .scope { gap:8px; grid-template-rows:auto auto minmax(75px,1fr) auto; padding:11px 13px 9px; }
 header, .mode { display:flex; align-items:baseline; gap:8px; }
 header b { color:var(--scope); font-size:16px; }
@@ -163,8 +162,10 @@ output { pointer-events:none; position:absolute; right:0; transform:translateY(-
 }
 .trace input::-webkit-slider-thumb { appearance:none; background:transparent; height:10px; width:100%; }
 .trace input::-moz-range-thumb { background:transparent; border:0; }
-.trace:focus-within .grid { outline:2px solid #fff; }
-.trace:is(:focus-within,:hover) .limit { stroke:#ffe294; stroke-width:2; }
+@media (forced-colors: active) {
+  .trace:focus-within .grid { outline:2px solid #fff; }
+}
+.trace:hover .limit { stroke:#ffe294; stroke-width:2; }
 @container (width < 700px) {
   :host { gap:6px; }
   .matrix { gap:3px; padding:5px; }

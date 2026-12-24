@@ -33,7 +33,7 @@ export async function macroGuide(
       '| Scene | Macros 1 and 2 | Sound follows | First macro preset and scene note |',
       '| --- | --- | --- | --- |',
     )
-    for (const { index, name, lightning } of group) {
+    for (const { index, name, flashes } of group) {
       const settings = preset(index)
       const bank = macros(settings)
       const [pad] = macroPresets(settings)
@@ -54,7 +54,7 @@ export async function macroGuide(
           old?.sound.startsWith(`**${i + 1} ${label}**`) && targets.some((t) => t.key.startsWith('audio')),
       )
       const sound = use ? old.sound : `**${sa + 1} ${cell(dial.label)}** · ${voice}`
-      const label = `${number(index)} · [${cell(name)}](${presetURL(index)})${lightning ? ' ⚡' : ''}`
+      const label = `${number(index)} · [${cell(name)}](${presetURL(index)})${flashes ? ' ⚡' : ''}`
       const note = old?.note ?? cell(pad.description)
       lines.push(
         `| ${label} | ${cell(bank[0].label)} + ${cell(bank[1].label)} | ${sound} | **${cell(pad.name)}** · ${note} |`,

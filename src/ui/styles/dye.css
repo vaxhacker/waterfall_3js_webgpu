@@ -142,7 +142,9 @@ button:disabled { opacity: .62; cursor: default; }
   border-radius: 2px;
 }
 .well input { opacity: 0; cursor: pointer; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
-.well label:has(input:focus-visible) { outline: 2px solid #a22f25; outline-offset: 2px; }
+@media (forced-colors: active) {
+  .well label:has(input:focus-visible) { outline: 2px solid #a22f25; outline-offset: 2px; }
+}
 .well code { font: bold 12px/1 ui-monospace, monospace; }
 .well b { color: #142e3c; font-size: 14px; }
 .well .probe { width: 36px; min-height: 36px; }

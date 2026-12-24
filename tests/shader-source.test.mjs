@@ -57,6 +57,8 @@ function everyModule() {
   let pipelines = 0
   for (const key of Object.keys(library)) if (library[key]?.vertex || library[key]?.compute) pipelines++
   for (const prop of m.sceneProps) library.prop(prop)
+  for (const rock of ['clear', 'struck', 'parted'])
+    for (const step of ['bake', 'place', 'settle', 'fit', 'march']) library.mist(rock).step(step)
   library.drawingOutput('bgra8unorm')
   return { modules: [...modules.values()], pipelines }
 }

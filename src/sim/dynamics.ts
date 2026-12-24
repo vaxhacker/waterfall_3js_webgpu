@@ -381,7 +381,7 @@ export class Simulation {
     const out = new Simulation()
     if (this.terrain) out.terrain = this.terrain
     out.floor = this.floor?.fork()
-    out.budget = this.fractionalTime
+    out.budget = this.remainder
     out.seed = this.seed
     out.time = this.time
     out.roofAge = this.roofAge
@@ -557,6 +557,18 @@ export class Simulation {
 
   private hit(p: Vector3, strength: number, radius: number) {
     if (this.impacts.length < MAX_IMPACTS) this.impacts.push({ x: p.x, z: p.z, strength, radius, time: this.time })
+  }
+
+  /** Touch the pool. The same ring and pressure as a splash, without drops.
+   * Nothing happens on a bank or a hard floor. */
+  touchPool(x: number, z: number, s: Settings) {
+    const level = this.poolLevel(s, x, z)
+    if (s.hardFloor || (this.terrain?.at(x, z) ?? -s.depth) > level) return false
+    const p = new Vector3(x, level, z)
+    this.waterInput?.impact(s, 'senseSplash', 0.92, x, z)
+    this.ring(p, 1)
+    this.hit(p, 4, 0.35)
+    return true
   }
 
   splash(p: Vector3, s: Settings, scale = 1, direction = new Vector3(), target?: Vector3) {

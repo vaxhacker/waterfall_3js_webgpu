@@ -11,21 +11,13 @@ const corner: Point = [406, 320]
 const count = 96
 const axis = -.72
 
-/** Where an ordinary river lies on the plate, from the lip at 0 to the source at 1. */
-const route: readonly (readonly [station: number, x: number, y: number])[] = [
-  [0, 455, 285], [.07, 385, 272], [.14, 326, 257], [.22, 290, 237], [.314, 281, 210], [.45, 292, 172], [.55, 305, 151],
-  [.65, 315, 136], [.75, 325, 123], [.85, 332, 108], [.93, 320, 85], [1, 288, 64],
-]
-function along(station: number, column: 1 | 2) {
-  let i = 1
-  while (i < route.length - 1 && (route[i]?.[0] ?? 1) < station) i++
-  const p = (n: number) => route[clamp(n, 0, route.length - 1)] ?? [1, 288, 64]
-  const a = p(i - 2), b = p(i - 1), c = p(i), d = p(i + 1), span = c[0] - b[0], t = (station - b[0]) / span
-  const into = i === 1 ? (c[column] - b[column]) : (c[column] - a[column]) / (c[0] - a[0]) * span
-  const out = i === route.length - 1 ? (c[column] - b[column]) : (d[column] - b[column]) / (d[0] - b[0]) * span
-  const t2 = t * t, t3 = t2 * t
-  return b[column] * (2 * t3 - 3 * t2 + 1) + into * (t3 - 2 * t2 + t) + c[column] * (3 * t2 - 2 * t3) + out * (t3 - t2)
-}
+/** The far corner of the lip, and the point a straight river runs toward. */
+const beyond: Point = [573, 237]
+const horizon: Point = [196, 8]
+/** Metres upstream that stand halfway to the horizon. */
+const middle = 6.5
+/** The edge of the land behind the lip, as the x it reaches at each y. */
+const shoulder = (y: number) => y > 192 ? 554 + (y - 192) * .42 : y > 145 ? 507 + (y - 145) : y > 105 ? 484 + (y - 105) * .57 : 457 + (y - 87) * 1.5
 /** Reaches of the drawing, 0 at the source and 4 at the lip, as stations. */
 const reaches = [1, .85, .314, .14, 0] as const
 export const stationOf = (t: number) => {
@@ -33,10 +25,22 @@ export const stationOf = (t: number) => {
   return mix(reaches[i] ?? 0, reaches[i + 1] ?? 0, clamp(t, 0, 4) - i)
 }
 
+/** Where the cut lets go of the near bank. */
+const sliceOf = (length: number) => Math.min(.5, .155 * middle / .845 / length)
+const soundings = 24
+/** Water depth in drawing units at one of the soundings along the cut. */
+function sound(s: Settings, i: number) {
+  const cut = riverCut(s, i / (soundings - 1) * sliceOf(s.riverLength) * s.riverLength, -.5)
+  return 44 * Math.max(.02, cut.surface - cut.bed) ** .75
+}
+/** The bed under the cut. It answers to the falls as well as to the river. */
+export const soundBed = (s: Settings) => Array.from({ length: soundings }, (_, i) => sound(s, i))
+
 /**
- * The rendered channel laid out on the plate. Every station, width, bed height
- * and bend comes from channel.ts. The eye stands before the falls and looks
- * upstream. Bends are drawn wider than life and distance is foreshortened.
+ * The rendered channel laid out on the plate. Bends, widths, length and bed
+ * come from channel.ts in metres and go through one perspective, so a straight
+ * river is straight and a bend sits where it does in the scene. Only the near
+ * bank departs from it, beside the lip, where the block is cut away.
  */
 function layRiver(s: Settings, narrow: boolean) {
   const length = s.riverLength
@@ -47,41 +51,46 @@ function layRiver(s: Settings, narrow: boolean) {
   // Land behind the lip keeps its height. The rest rises with the slope.
   const rise = (x: number, y: number) => lift * (1 - ease((x - 380) / 150)) * mix(.25, 1, clamp((y - 60) / 130))
   const X = new Float64Array(count + 1), Y = new Float64Array(count + 1)
-  const U = new Float64Array(count + 1), V = new Float64Array(count + 1), wide = new Float64Array(count + 1)
+  const U = new Float64Array(count + 1), V = new Float64Array(count + 1)
+  const mouth = stationWidth(s, 0), ratio = s.riverWidth / mouth
+  // A river much wider than its lip keeps growing on the plate, more slowly.
+  const room = ratio > 1.6 ? s.riverWidth / (1.6 + .35 * Math.log(1 + (ratio - 1.6) / .35)) : mouth
   for (let i = 0; i <= count; i++) {
-    const station = i / count, d = station * length
-    const bend = riverPoint(s, d).x - axis
-    const y = along(station, 2) + (18 - length) * 5 * ease((station - .16) / .95)
-    const depth = clamp((y - 56) / 46)
-    const right = bend > 0, low = 1 - ease((station - .5) / .25)
-    const swing = mix(right ? 124 : 130, right ? 92 * ease(station / .42) : 150, low) * Math.tanh(bend / 1.2) * mix(.1, 1, depth)
-    wide[i] = 55 * stationWidth(s, d) ** .56 * (station < .314
-      ? mix(1.82, 1, ease(station / .314) * .35 + station / .314 * .65) : mix(.17, 1, clamp((y - 60) / 150) ** .72))
-    X[i] = along(station, 1) + swing + (narrow ? 12 * ease((station - .2) / .1) * (1 - ease((station - .6) / .2)) : 0)
-    Y[i] = y - rise(X[i] ?? 0, y) * Math.min(1, station / .1)
+    const d = i / count * length, far = d / (d + middle)
+    // The lip fills its edge of the block. Upstream, one scale serves every width.
+    const metre = (1 - far) / mix(mouth, room, ease(d / 4.5)), across = [beyond[0] - corner[0], beyond[1] - corner[1]] as const
+    const bend = (riverPoint(s, d).x - axis) * metre, half = stationWidth(s, d) / 2 * metre
+    const x = mix((corner[0] + beyond[0]) / 2, horizon[0], far), y = mix((corner[1] + beyond[1]) / 2, horizon[1], far)
+    const bank = (u: number): [number, number] => {
+      const a = x + u * across[0], b = y + u * across[1]
+      return [a, b - rise(a, b) * ease(far / .12)]
+    }
+    // A sharp bend stays on the land. Its stop still answers there.
+    const past = (u: number) => { const [a, b] = bank(u); return a + 24 > shoulder(b) }
+    let edge = bend + half
+    if (past(edge)) {
+      let low = Math.min(0, bend - half) - .5
+      for (let step = 0; step < 12; step++) {
+        const u = (low + edge) / 2
+        if (past(u)) edge = u
+        else low = u
+      }
+    }
+    const over = .85 * (bend + half - edge) * ease(far / .15)
+    const right = bank(bend + half - over), left = bank(bend - half - over)
+    // Slice the near bank away along the front of the block, then let it go.
+    const hold = 1 - ease((far - .155) / .22), front = corner[0] - 860 * far
+    if (hold) {
+      left[0] = mix(left[0], Math.min(front, left[0]), hold)
+      left[1] = mix(left[1], cutY(left[0]), hold)
+    }
+    left[1] = Math.min(left[1], cutY(left[0]) - 12 * (1 - hold))
+    X[i] = (right[0] + left[0]) / 2
+    Y[i] = (right[1] + left[1]) / 2
+    U[i] = (right[0] - left[0]) / 2
+    V[i] = (right[1] - left[1]) / 2
   }
-  for (let i = 0; i <= count; i++) {
-    const a = Math.max(0, i - 3), b = Math.min(count, i + 3)
-    const dx = (X[a] ?? 0) - (X[b] ?? 0), dy = (Y[a] ?? 0) - (Y[b] ?? 0)
-    // Turn a quarter on the ground, which is seen at a low angle.
-    const ground = Math.hypot(dx, dy / .36) || 1, size = (wide[i] ?? 0) / 2
-    const free = ease((i / count - .06) / .16)
-    U[i] = mix(98 / 215, dy / .36 / ground, free) * size
-    V[i] = mix(-69 / 215, -dx * .36 / ground, free) * size
-  }
-  // The near bank is sliced away along the front of the block.
-  const slice = .14
-  for (let i = 0; i <= count; i++) {
-    const station = i / count
-    if (station < .12) X[i] = mix(corner[0] + (U[i] ?? 0), X[i] ?? 0, ease(station / .12))
-    const hold = 1 - ease((station - slice) / .14)
-    if (hold) Y[i] = mix(Y[i] ?? 0, cutY((X[i] ?? 0) - (U[i] ?? 0)) + (V[i] ?? 0), hold)
-  }
-  // Leave the widest river a strip of land on its left.
-  for (let i = 0; i <= count; i++) {
-    const edge = (X[i] ?? 0) - (U[i] ?? 0), room = mix(84, 130, clamp((190 - (Y[i] ?? 0)) / 90))
-    if (edge < room + 12) X[i] = (X[i] ?? 0) + (room + 12 - edge) * .8
-  }
+  const slice = sliceOf(length)
 
   const read = (list: Float64Array, station: number) => {
     const n = clamp(station) * count, i = Math.min(count - 1, Math.floor(n))
@@ -105,21 +114,14 @@ function layRiver(s: Settings, narrow: boolean) {
     ? topY(144) - (144 - x) * .102 + wash(x / 14, 9) * 2.5
     : cutY(x) - 17 * ease((end - x) / 58) + (x < end - 6 ? wash(x / 12, 3) * 2 : 0)
   const depths: number[] = []
-  const deep = (i: number) => {
-    const known = depths[i]
-    if (known !== undefined) return known
-    const cut = riverCut(s, i / 23 * slice * length, -.5)
-    const depth = 44 * Math.max(.02, cut.surface - cut.bed) ** .75
-    depths[i] = depth
-    return depth
-  }
+  const deep = (i: number) => depths[i] ??= sound(s, i)
   const bedY = (x: number) => {
-    const n = clamp((corner[0] - x) / Math.max(1, corner[0] - end)) * 23, i = Math.min(22, Math.floor(n))
+    const n = clamp((corner[0] - x) / Math.max(1, corner[0] - end)) * (soundings - 1), i = Math.min(soundings - 2, Math.floor(n))
     return cutY(x) + mix(deep(i), deep(i + 1), n - i) * ease((x - end + 26) / 68) + wash(x / 12, 5) * 1.4
   }
   const back = point(0, 0), slopeX = mix(end, corner[0], .19), depthX = mix(end, corner[0], .62)
   const stops = {
-    riverLength: point(.995, .5), meander: point(.85, .5), riverWidth: point(.314, 1), far: point(.314, 0),
+    riverLength: point(.995, .5), meander: point(.33, .5), riverWidth: point(.62, 1), far: point(.62, 0),
     riverGrade: [slopeX, bedY(slopeX) + 3] as Point, riverDepth: [depthX, bedY(depthX)] as Point,
   }
   return { s, narrow, point, at, reach, cutY, topY, bedY, end, back, corner, stops, rise, slopeX }

@@ -1,0 +1,69 @@
+/* Red, sea green, navy and cream, as four inks on a box. The window theme
+   leaves them alone. */
+:host {
+  display: block;
+  height: 100%;
+  min-height: 0;
+  color: #12214f;
+  background: #fffbec;
+  --aqua: #c92a1a;
+  --ui-muted: #3b4a72;
+  --desk-font: Arial, Helvetica, sans-serif;
+  --desk-mid: #3b4a72;
+  --desk-field-bg: #fffdf6;
+  --desk-field-ink: #12214f;
+  --ui-stroke: 1.5px solid #12214f;
+  --thumb-shadow: 0 0 0 2px #12214f;
+  --thumb-border: 2px solid #12214f;
+  --desk-track: 5px;
+  font-family: var(--desk-font);
+}
+article { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+header { position: relative; flex: none; border-bottom: 4px solid #12214f; }
+foam-letters { position: absolute; left: 10.5%; top: 4%; width: 52%; pointer-events: none; }
+maker-mark {
+  position: absolute;
+  right: 12px;
+  bottom: 9px;
+  --maker-ink: #fffbec;
+  --maker-font: Arial, Helvetica, sans-serif;
+  --maker-weight: 800;
+  --maker-size: 13px;
+}
+.page {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 10px 16px 18px;
+  scrollbar-width: thin;
+  scrollbar-color: #12214f transparent;
+}
+h3 {
+  margin: 16px 0 8px;
+  padding-bottom: 3px;
+  border-bottom: 3px solid #12214f;
+  font: 800 16px/1.2 var(--desk-font);
+  color: #12214f;
+}
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 9px 24px; }
+.rail { position: relative; min-width: 0; }
+.rail[data-idle] { opacity: .62; }
+.rail output {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  margin-top: -5px;
+  font: 700 11px/12px var(--desk-font);
+  color: #076b7c;
+  pointer-events: none;
+}
+preset-picker::part(label) { color: #12214f; font: 700 13px var(--desk-font); }
+preset-picker::part(select) { border: 2px solid #12214f; border-radius: 3px; background: #fffdf6; }
+flow-slider { font-weight: 600; }
+flow-slider::part(track) { --track: linear-gradient(90deg, #c92a1a var(--fill), #12214f38 var(--fill)); }
+:host([preview]) { height: auto; }
+@container (width < 480px) {
+  maker-mark { --maker-size: 11px; right: 8px; bottom: 6px; }
+  .page { padding-inline: 12px; }
+}

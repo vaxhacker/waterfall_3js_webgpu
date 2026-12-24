@@ -110,7 +110,9 @@ input {
 }
 input::-webkit-slider-thumb { appearance: none; width: 0; }
 input::-moz-range-thumb { width: 0; }
-.ruler:has(+input:focus-visible) { outline: 2px solid #ad3500; outline-offset: -2px; }
+@media (forced-colors: active) {
+  .ruler:has(+input:focus-visible) { outline: 2px solid #ad3500; outline-offset: -2px; }
+}
 .ruler:has(+input:hover) { background: #fff1c7; }
 .track {
   position: relative;
@@ -277,7 +279,6 @@ scene-thumb {
 .exit::before { background: none; box-shadow: none; }
 .exit i { position: absolute; inset-block: 0; width: 1px; background: #22284095; pointer-events: none; }
 .join[aria-pressed=true],.join:hover { color: white; background: var(--selection); }
-.clip:focus-visible,.join:focus-visible { outline: 2px solid #ec4411; outline-offset: -4px; }
 .join[data-continuous] .exit { text-align: left; background: #182b44; }
 .join[data-continuous] .exit::before {
   inset: 0;

@@ -2,8 +2,6 @@ import { svg, html } from 'lit'
 
 /** Line glyphs for a dark console, drawn on a 28 unit square around zero. */
 const glyphs = {
-  eye: svg`<path d="M-11 0Q0-14 11 0 0 14-11 0Z"/><circle r="3.4"/>`,
-  hidden: svg`<path d="M-11-3Q0 9 11-3M-8 0-11 4M0 3V7M8 0 11 4"/>`,
   light: svg`<circle r="7"/><path d="M-2-11V11M3-9 5-11M7-6 10-8M9 0H12M7 6 10 8M3 9 5 11M-2-6Q-9 0-2 6Z"/>`,
   back: svg`<path d="M-3-7-10 0-3 7M-9 0H10"/>`,
   pin: svg`<path d="M-8 9-3 3M-6-1 2 7 3 3 8-2 9-3 4-8 3-7-2-2Z"/>`,

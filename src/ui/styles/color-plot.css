@@ -166,11 +166,6 @@ polyline {
   background: var(--hue);
   box-shadow: 0 1px 4px #0009;
 }
-.node:focus-visible,
-.edge:focus-visible {
-  outline-color: white;
-  outline-offset: 3px;
-}
 .minimum,
 .maximum,
 .sample {

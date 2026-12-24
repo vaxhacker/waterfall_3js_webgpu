@@ -33,7 +33,8 @@ import { waterfallShapes } from './designer'
 import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
-import { laterDefaults } from './rock-spray'
+import { laterDefaults } from './later-settings'
+import { readRocks } from './placed-rocks'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -268,7 +269,10 @@ function validateFields(o: Record<string, unknown>, keys: string[]): Partial<Set
   const result: Record<string, unknown> = {}
   for (const key of keys) {
     const value = o[key]
-    if (key === 'effectChains') result[key] = readEffectChains(value)
+    if (key === 'rocks') {
+      readRocks(value)
+      result[key] = value
+    } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)
     else if(key==='macroLibrary')result[key]=readLibrary(value)
     else if (key === 'macroLook') result[key] = readMacroLook(value)
@@ -355,12 +359,13 @@ export function differsFromPreset(index: number, settings: Settings) {
     Object.keys(laterDefaults).some((key) => isLater(key) && settings[key] !== original[key])
 }
 
-/** For JSON.stringify. Leaves out later settings that are off, so files made
- * before them keep their bytes. Routes and lanes use the same names for other
- * numbers, so look only at an object that holds settings. */
-export function skipUnused(this: object, key: string, value: unknown) {
-  return isLater(key) && value === laterDefaults[key] && 'routes' in this ? undefined : value
-}
+/** For JSON.stringify. Leaves later settings that are off out of a scene's
+ * settings, so files made before them keep their bytes. Routes and sidechain
+ * lanes are numbers under the same names, and always stay. */
+export const skipUnused = (key: string, value: unknown) =>
+  key === 'settings' && value
+    ? Object.fromEntries(Object.entries(record(value)).filter(([name, setting]) => !isLater(name) || setting !== laterDefaults[name]))
+    : value
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.

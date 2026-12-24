@@ -72,7 +72,6 @@ button[data-string][aria-current="true"] span {
   box-shadow: 0 0 0 2px var(--gold);
 }
 button[data-string]:is(:active,:focus-visible) { background: #fff4c038; }
-button[data-string]:focus-visible { outline: 2px solid #fffde7; }
 button[data-string]:is(:active,:focus-visible)::after { opacity: 1; }
 @media (hover: hover) {
   button[data-string]:hover { background: #ffedaf2b; }

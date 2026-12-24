@@ -18,6 +18,7 @@ import { LoupeMonitor } from './gpu/loupe'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
 import type { SkyFeed, SkyMonitor } from './gpu/sky-monitor'
+import type { PoolFeed, PoolMonitor } from './gpu/pool-monitor'
 import type { Reading } from './gpu/probe'
 import type { ProbeRequest } from './sim/eyedropper'
 import { riverFlow } from './sim/environment'
@@ -181,25 +182,34 @@ export class Lab {
       this.crossfader?.serialize(this.sim.signalTime),
     )
   }
-  private get ownLevel() {
+  /** The loudest that something made by someone else may play. */
+  get ownLevel() {
     return this.audio.ceiling ?? (this.crossfader?.active.settings ?? this.settings).audioLevel
   }
-  /** From here on nothing plays louder than the listener's own slider. */
-  guardVolume() {
-    this.audio.ceiling = this.ownLevel
-  }
-  /** With sound on, every slider shows the listener's own volume. */
+  /** With sound on, a shared scene's sliders show the listener's own volume. */
   holdVolume() {
-    const { audio: { ceiling, enabled }, crossfader } = this
-    if (!enabled || ceiling === undefined) return
-    const hold = (settings: Settings) =>
-      settings.audioLevel === ceiling ? settings : carryFeedback(settings, { ...settings, audioLevel: ceiling })
-    this.settings = hold(this.settings)
-    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = hold(slot.settings)
+    const { ceiling, enabled } = this.audio
+    if (enabled && ceiling !== undefined) this.setVolume(() => ceiling)
   }
-  /** Any text may come from someone else, so it opens under the listener's
-   * volume. Pass null only for their own scene, kept earlier in this page. */
-  applyScene(text: string, beforeReplace?: () => void, ceiling: number | null = this.ownLevel) {
+  /** Nothing shared is left. While muted its own volume was on the slider, and
+   * turning the sound on must not start from there. */
+  freeVolume() {
+    const { ceiling } = this.audio
+    if (ceiling === undefined) return
+    this.setVolume((level) => Math.min(level, ceiling))
+    this.audio.ceiling = undefined
+  }
+  private setVolume(change: (level: number) => number) {
+    const { crossfader } = this
+    const apply = (settings: Settings) => {
+      const audioLevel = change(settings.audioLevel)
+      return settings.audioLevel === audioLevel ? settings : carryFeedback(settings, { ...settings, audioLevel })
+    }
+    this.settings = apply(this.settings)
+    for (const slot of crossfader ? [crossfader.slot('A'), crossfader.slot('B')] : []) slot.settings = apply(slot.settings)
+  }
+  /** Pass a ceiling for a scene from someone else, usually ownLevel. */
+  applyScene(text: string, beforeReplace?: () => void, ceiling?: number) {
     const saved: unknown = JSON.parse(text)?.crossfader
     const mix = saved === undefined ? undefined : Crossfader.restore(saved)
     const { index, settings } = restoreScene(text, this.camera, this.sim)
@@ -210,8 +220,9 @@ export class Lab {
     this.crossfader = mix
     this.index = index
     this.settings = settings
-    this.audio.ceiling = ceiling ?? undefined
+    this.audio.ceiling = ceiling
     this.holdVolume()
+    this.audio.clearTail()
     this.prepareSwitch(this.settings)
     this.renderer?.clear()
     this.invalidate()
@@ -231,6 +242,8 @@ export class Lab {
   onCopyBlocked = (_file: File) => {}
   /** A pointer has splashed, poured, thrown or dropped something. */
   onPlay = (_play: Play, _live: Settings, _stone?: Body) => {}
+  /** A drag has left the pouring nozzle somewhere else. */
+  onNozzle = () => {}
   /** Someone saved or copied the frame, with the settings in it. */
   onPicture: (live: Settings) => void = () => {}
   private exporting = false
@@ -367,6 +380,7 @@ export class Lab {
     this.invalidate()
   }
   readonly readBeamClock = () => this.renderer?.beamClock
+  readonly readSails = () => this.renderer?.sailTurns
   readonly readInk = () => this.renderer?.inkTurns
   private glass?: GlassMonitor
   readonly watchGlass: GlassFeed = (glass) => {
@@ -419,6 +433,24 @@ export class Lab {
       if (this.skyMonitor === screen) delete this.skyMonitor
     }
   }
+  private poolMonitor?: PoolMonitor
+  readonly watchPool: PoolFeed = (screen) => {
+    const repaint = () => {
+      if (!this.disposed && !this.photoOpen) this.renderer?.paintPool(screen, true)
+    }
+    this.poolMonitor = screen
+    const { sim } = this
+    screen.scene = {
+      get time() { return sim.time },
+      get rings() { return sim.rings },
+      wet: (x, z) => (sim.terrain?.at(x, z) ?? -1) < 0,
+      repaint,
+    }
+    repaint()
+    return () => {
+      if (this.poolMonitor === screen) delete this.poolMonitor
+    }
+  }
   // A paused camera can settle between monitor samples. Only an attached
   // display that missed the final pose needs one last presentation texture.
   private get monitorBehind() {
@@ -427,9 +459,20 @@ export class Lab {
       if (!(monitor instanceof LoupeMonitor) && monitor.deferred) return true
     return false
   }
+  prepareFlood() {
+    if (this.ready && !this.disposed) void this.renderer?.prepareFlood(this.budget.render(this.live))
+  }
   prepareZones(key: string) {
     if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
     this.renderer?.prepareZones(this.budget.render(this.live), key)
+  }
+  prepareRocks() {
+    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    this.renderer?.prepareRocks(this.budget.render(this.live))
+  }
+  prepareFire() {
+    if (!this.ready || this.disposed || this.photoOpen || this.capture || this.recordSize) return
+    void this.renderer?.prepareFire(this.budget.render(this.live))
   }
   readonly readColorScope: ScopeReader = async (picture = false) => {
     if (this.disposed || this.photoOpen || this.capture || this.gradePreview || this.obscured()) return
@@ -831,7 +874,8 @@ export class Lab {
   /** The settings to draw now. The newest edit is built next, not every step. */
   private settingsToDraw() {
     const { settings, following } = this
-    if (following?.edited === settings) {
+    // A picture carries the newest settings, so it has to show them.
+    if (following?.edited === settings && !this.capture) {
       if (following.waiting?.()) return following.shown
       const { asked } = following
       this.dirty = true
@@ -846,6 +890,8 @@ export class Lab {
   }
   clear(framing = this.settings) {
     this.pendingSteps = 0
+    // The new scene may play in the same voices. No echo of the old one stays.
+    this.audio.clearTail()
     this.stage.cancel()
     this.sim.clear()
     this.prepareSwitch(this.settings)
@@ -1013,7 +1059,9 @@ export class Lab {
     this.reportWait(waiting, now)
     if (waiting) {
       this.fit?.suspend()
-      this.before = now
+      // Frames held back on purpose say nothing about the speed.
+      this.before = this.report = now
+      this.frames = 0
       return
     }
     this.waitingForScene = undefined
@@ -1171,6 +1219,7 @@ export class Lab {
           for (const monitor of this.videoMonitors) monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)
+        if (this.poolMonitor && !this.capture && !this.obscured()) renderer.paintPool(this.poolMonitor, refreshMonitors)
         if (logging) {
           sample = {
             atMs: performance.now(),
@@ -1214,6 +1263,7 @@ export class Lab {
         // The sky map survives presentation. Catch up without redrawing
         // the whole stage when only this screen missed the last pose.
         if (this.skyMonitor?.deferred) this.renderer?.paintSky(this.skyMonitor, this.camera, true)
+        if (this.poolMonitor?.deferred) this.renderer?.paintPool(this.poolMonitor, true)
         if (logging) this.stats.suspend()
       }
       if (this.audio.enabled)
@@ -1346,6 +1396,7 @@ export class Lab {
         pourZ: Math.max(-24, Math.min(15, z)),
       }
       this.editTool(patch)
+      this.onNozzle()
       this.invalidate()
       this.onStats()
     }
