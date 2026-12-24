@@ -378,8 +378,8 @@ struct RedSprayOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
 fn redDrawn()->bool{return g.style.x==8.||(g.style.x>=CARTOON&&g.style.x<=ANIME);}
 // Far boughs have no soft edges any more. They are read more blurred instead, so
 // that no hole of a single pixel is left to sparkle. `size` is a pixel in metres.
-fn redLeafBias(layer:f32,size:f32)->f32{
-  return select(select(0.,.45+1.25*smoothstep(.045,.070,size),layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);
+fn redLeafBias(layer:f32,size:f32,edge:f32)->f32{
+  return select(select(0.,.45+1.25*smoothstep(.045,.070,size)*(1.-edge),layer>2.&&layer<6.),2.8,redDrawn()&&layer<6.);
 }
 fn redLeafEdge(uv:vec2f,layer:f32,bias:f32)->f32{
   let size=vec2f(textureDimensions(redLeaves));
@@ -447,7 +447,7 @@ fn redLeafFace(v:RedSprayOut,n:vec3f)->vec3f{
   return normalize(mix(view,normalize(cross(view,vec3f(.31,.9,.27))),rib*close*some));
 }
 @fragment fn redSprayFS(v:RedSprayOut)->ZonePixel{
-  let bias=redLeafBias(v.look.x,redPixelSize(v.p,false));
+  let bias=redLeafBias(v.look.x,redPixelSize(v.p,false),v.look.w);
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   if(leaf.a<redLeafEdge(v.uv,v.look.x,bias)+.7*(1.-redSprayFacing(v))){discard;}
   let m=redLeafMatter(v,leaf);
@@ -456,7 +456,7 @@ fn redLeafFace(v:RedSprayOut,n:vec3f)->vec3f{
 // What the hard cut leaves out: pixels that a leaf covers in part. They blend
 // over the finished picture, so gaps finer than a pixel turn into soft shade.
 @fragment fn redSprayEdgeFS(v:RedSprayOut)->ZonePixel{
-  let bias=redLeafBias(v.look.x,redPixelSize(v.p,false));
+  let bias=redLeafBias(v.look.x,redPixelSize(v.p,false),v.look.w);
   let leaf=textureSampleBias(redLeaves,redSampler,v.uv,u32(v.look.x),bias);
   let cut=redLeafEdge(v.uv,v.look.x,bias);
   let facing=redSprayFacing(v);

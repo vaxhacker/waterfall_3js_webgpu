@@ -145,8 +145,9 @@ export const crown: RedwoodPart = {
           // Pixels that a metre of branch covers.
           const fine = sun ? 14 : pixels / far * [.45, .6, 1, 1.3][level]!
           // Soft edges close the pinholes of a crown against the sky. Dead and young
-          // wood has too few leaves to need them far away.
-          const edge = soft ? Math.min(1, (pixels / far - (kind === living ? 14 : 24)) / 6) : 0
+          // wood has too few leaves to need them far away. A small picture needs them
+          // as far out as a large one, for its pinholes are larger.
+          const edge = soft ? Math.min(1, (Math.max(pixels, 800) / far - (kind === living ? 14 : 24)) / 6) : 0
           const close = !sun && !around && level > 0, near = close && fine > 30, middle = close && fine > 13
           // Boughs turn into single sprays little by little, so that none of them pop up.
           const single = close ? Math.min(1, Math.max(0, (fine - 28) / 5)) : 0
