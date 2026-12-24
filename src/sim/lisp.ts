@@ -572,7 +572,8 @@ export class Lisp {
         return null
       }
       case 'setq': {
-        // (setq a 1 b 2) sets both, one after the other.
+        // (setq a 1 b 2) sets both, one after the other. (setq a) alone is nil.
+        if (rest.length > 1 && rest.length % 2) throw Error('(setq) looks like (setq n 5).')
         let value: Value = null
         for (let i = 0; i < (rest.length || 1); i += 2) {
           const name = rest[i]

@@ -59,7 +59,7 @@ test('mistakes end with an explanation', () => {
     ['(defun deep () (1+ (deep))) (deep)', /too many times/], ['(defun loop () (loop)) (loop)', /300,000 steps/], ['(dotimes (i 1000000) i)', /300,000 steps/], ['(defun if () 1)', /already means/],
     ['(defun f (a) a) (f)', /takes 1 value, not 0/], ['(car 3)', /needs a list/], ['(1 2)', /not a function/],
     ["(cadr '(1 . 2))", /needs a list/], ["(length '(1 . 2))", /needs a list/], ["'(1 . )", /dot goes before/], ["(funcall 'if 1)", /passed along/], ["(mapcar 'nope '(1))", /There is no nope/],
-    ['(floor 7 2)', /\(floor\) takes 1 value, not 2/], ['(mod 7 4 2)', /takes 2 values, not 3/], ["(cadr '(1 2) 3)", /takes 1 value/], ['(if t 1 2 3)', /looks like/], ['(setq a 1 2 3)', /looks like/],
+    ['(floor 7 2)', /\(floor\) takes 1 value, not 2/], ['(mod 7 4 2)', /takes 2 values, not 3/], ["(cadr '(1 2) 3)", /takes 1 value/], ['(if t 1 2 3)', /looks like/], ['(setq a 1 2 3)', /looks like/], ['(setq a 1 b)', /looks like/],
     ["(setq l '(1)) (dotimes (i 60) (setq l (append l l)))", /too long/], ["(setq l '(1)) (dotimes (i 60) (setq l (list l l))) l", /too long/], ['(dotimes (i 1000000))', /300,000 steps/], ['(lambda)', /looks like/],
   ]) assert.throws(() => value(text), message, text)
 })
