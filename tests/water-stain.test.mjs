@@ -33,7 +33,7 @@ test('water keeps its color in every scene', () => {
     const s = m.preset(i)
     for (const key of keys) assert.equal(s[key], waterStain.defaults[key], p.name + ' ' + key)
     assert.deepEqual(liquidTint(s, s.liquid), liquids[s.liquid].tint, p.name)
-    assert.deepEqual(stainUniforms(s).slice(0, 5), [0, 0, 0, 0, 0], p.name)
+    assert.deepEqual([0, 1, 2, 3, 4, 6].map((i) => stainUniforms(s)[i]), [0, 0, 0, 0, 0, 0], p.name)
   })
 })
 
@@ -70,6 +70,16 @@ test('tannin takes blue first and red last, and more of it takes more', () => {
     assert.equal(scatter, 0, 'tea is clear')
     assert.ok([red, green, blue].every((value, i) => value > last[i]))
     last = [red, green, blue]
+  }
+})
+
+test('the first touch of a stain changes little, so that scenes can fade into it', () => {
+  for (const key of ['stainTannin', 'stainSilt']) {
+    const clean = { ...m.preset(0), liquid: 'Water', liquidMix: 0 }, touched = { ...clean, [key]: .001 }
+    liquidTint(touched, 'Water').forEach((value, i) => { assert.ok(Math.abs(value - liquids.Water.tint[i]) < .01, key) })
+    const [red, green, blue, scatter, water, , share] = stainUniforms(touched)
+    assert.ok(water === 1 && share > 0 && share < .02 && Math.max(red, green, blue, scatter) < .001, key)
+    assert.equal(stainUniforms({ ...clean, [key]: .1 })[6], 1, key)
   }
 })
 

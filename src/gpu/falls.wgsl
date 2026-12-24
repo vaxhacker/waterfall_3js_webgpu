@@ -594,7 +594,7 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   var body=mix(sediment,gravel*gravel*.68,transmit)*(.68+.32*s);
   if(stained()){
     // The water runs thin and fast over the last two metres.
-    let path=depth*mix(.4,1.,smoothstep(0.,2.,d))*(1.+1./max(.34,abs(dot(n,v))));
+    let path=depth*mix(1.,mix(.4,1.,smoothstep(0.,2.,d)),g.stainForm.z)*(1.+1./max(.34,abs(dot(n,v))));
     let clean=stainWater(gravel*gravel*.68*transmit,sediment*(1.-transmit),path,s);
     body=clean.bed*(.68+.32*s)+clean.body;
   }
@@ -617,7 +617,7 @@ fn riverColor(r:Ribbon,s:f32)->vec3f {
   let foam=sat(g.upstream.z*current*(
     (shore*(.36+drag*.5)+turbulence*.36)*boil+rapid+crest*(.074+boil*.36+detail*.32)));
   var milk=skyTint()*(.62+.61*froth)+lightColor()*s*.071;
-  if(stained()){milk=mix(milk,paleLight(milk),.7)*stainFoam(1.6*froth-.2);}
+  if(stained()){milk=stainMilk(milk,1.6*froth-.2);}
   var liquid=mix(water,milk,sat(foam+disturbance.z*(.31+g.wakeFx.y)));
   let sand=phaseShare(12.,phases.weights);
   if(sand>0.){
@@ -701,8 +701,8 @@ fn turnLight(r:Ribbon,face:vec3f,footprint:f32,visibility:f32,base:vec3f)->vec3f
   let film=mix(streak,min(vec3f(2.1),skyLight),sat(g.brinkLight.w*fres*.78));
   var milk=skyTint()*(.49+.39*visibility+.47*frost)+.075*lightColor()*visibility;
   if(stained()){
-    milk=mix(milk,paleLight(milk),.7)*stainFoam(frost+.6);
-    white*=1.-.7*g.stainForm.y;
+    milk=stainMilk(milk,frost+.6);
+    white*=1.-.7*g.stainForm.y*g.stainForm.z;
   }
   return mix(base,mix(film+glint,milk,white),cover);
 }

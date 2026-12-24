@@ -98,7 +98,7 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
   if(stained()){
     // Light also crosses the water on its way down to the eye.
     trans*=stainClear(path);
-    scatter=.8*stainDeep()*stainClear(.5*max(0.,level-g.eye.y));
+    scatter=mix(scatter,.8*stainDeep()*stainClear(.5*max(0.,level-g.eye.y)),g.stainForm.z);
   }
   let light=(.54+.46*floor)*(.53+.64*sat(direction.y+.42))*(.38+g.droplet.w);
   var shafts=vec3f(0.);
@@ -118,7 +118,7 @@ fn divePath(c:vec3f,uv:vec2f,line:f32)->vec3f{
     }
     shafts=weight*(.002+.016*pow(head,10.))*g.river.y*sat(4.*g.sun.y)*
       lightColor()*vec3f(.19,.77,.99)*floor;
-    if(stained()){shafts*=stainDeep();}
+    if(stained()){shafts*=mix(vec3f(1.),stainDeep(),g.stainForm.z);}
   }
   let color=c*trans+(1.-trans)*(scatter*light+shafts);
   return mix(c,color,submerged)*(1.-.42*meniscus)+meniscus*vec3f(.027,.1,.105);

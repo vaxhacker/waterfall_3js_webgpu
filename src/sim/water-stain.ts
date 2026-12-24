@@ -41,7 +41,9 @@ export function stainOf(s: Settings) {
   const color = clay(s.stainClay)
   // Kubelka and Munk: a deep layer returns R when it takes out (1 − R)² / 2R of what it turns back.
   const absorb = map((i) => strongest * s.stainTannin ** 2 * water * tannin[i] + scatter * (1 - color[i]) ** 2 / (2 * color[i]))
-  return { water, absorb, scatter }
+  // The look of clean water gives way over the first tenth of either slider.
+  const share = Math.min(1, 10 * Math.max(s.stainTannin, s.stainSilt)) * water
+  return { water, absorb, scatter, share }
 }
 
 /** A liquid's pigment. That of stained water is the light left after a hand's
@@ -49,11 +51,11 @@ export function stainOf(s: Settings) {
 export function liquidTint(s: Settings, liquid: Liquid): Rgb {
   const clean = liquids[liquid].tint
   if (liquid !== 'Water') return clean
-  const { water, absorb } = stainOf(s)
-  return water ? map((i) => Math.exp(-.12 * absorb[i] / water)) : clean
+  const { water, absorb, share } = stainOf(s)
+  return water ? map((i) => clean[i] + share / water * (Math.exp(-.12 * absorb[i] / water) - clean[i])) : clean
 }
 
 export function stainUniforms(s: Settings) {
-  const { water, absorb, scatter } = stainOf(s)
-  return [...absorb, scatter, water, s.stainStreaks, 0, 0]
+  const { water, absorb, scatter, share } = stainOf(s)
+  return [...absorb, scatter, water, s.stainStreaks, share, 0]
 }

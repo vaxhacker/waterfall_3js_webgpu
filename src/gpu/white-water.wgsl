@@ -59,7 +59,7 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   let fine=log2(mix(exp2(strands),1.,mix(.02,.12,cliff)+mix(.15,.48,cliff)*even/(1.+even)));
   var tongue=0.;
   let roll=1.-smoothstep(.02,.3,t);
-  if(stained()){tongue=stainTongue(v.source.y,release,t,fine);}
+  if(stained()){tongue=g.stainForm.z*stainTongue(v.source.y,release,t,fine);}
   let depth=even*exp2(.6*fine)*select(1.,.5,veil)*(1.-mix(.45,.9,roll)*tongue);
   let share=depth/(2.+depth);       // comes back out of the front
   let straight=exp(-3.*depth);      // passes without being turned aside
@@ -84,13 +84,13 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   if(stained()){
     whiteFoam*=stainFoam(.8);
     let sheet=stainSheet(depth,water*exp2(.5*level),tongue,roll,FOAM*front,FOAM*rear);
-    if(veil){return WhiteBody(sheet.body/(1.-straight+.001),share);}
+    if(veil){return WhiteBody(sheet.body/max(.02,sheet.share),sheet.share);}
     let lit=sheet.body+straight*gloss;
     if(g.brinkLight.z<=0.||g.detail.z>0.){
       let cover=1.-dot(sheet.clear,vec3f(.3,.6,.1))*smoothstep(.05,.3,t);
       return WhiteBody((lit+behind*max(vec3f(0.),sheet.clear-1.+cover))/max(.05,cover),cover);
     }
-    return WhiteBody(lit+sheet.clear*behind,1.);
+    return WhiteBody(lit+sheet.clear*behind*(1.-.5*smoothstep(.08,.5,t)),1.);
   }
   // A veil lets the water behind it glow through. The main sheet carries
   // its own picture of the rock behind, or fades on screens without one.

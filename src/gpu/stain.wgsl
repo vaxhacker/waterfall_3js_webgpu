@@ -5,6 +5,8 @@
 // sim/water-stain.ts. Every use asks stained() first: without it nothing changes.
 
 fn stained()->bool{return g.stainForm.x>0.;}
+// What replaces a color of clean water comes in with the first tenth of a
+// slider, g.stainForm.z, so that a scene can fade from one to the other.
 // Light left of a view straight through this many metres of it. Clay blurs the
 // view long before it stops the light.
 fn stainClear(path:f32)->vec3f{return exp(-path*(g.stain.rgb+3.*g.stain.w));}
@@ -20,10 +22,10 @@ fn stainLayer(turned:f32,taken:vec3f)->StainLayer{
   return StainLayer(turned*slope*down,down/cosh(rate));
 }
 // White light that returns from water too deep to see the bottom. Even clear
-// tea holds a few specks.
+// tea holds a few specks, and even clean water takes out some red.
 fn stainDeep()->vec3f{
   let turned=g.stain.w+.05;
-  let k=g.stain.rgb;
+  let k=g.stain.rgb+vec3f(.2,.05,.03);
   return turned/(turned+k+sqrt(k*(k+2.*turned)));
 }
 // Color of deep foam whose bubbles turn light back this often per metre of the
@@ -38,7 +40,7 @@ fn stainFoam(close:f32)->vec3f{return stainFroth(18.*exp2(4.*sat(close)));}
 // The pigment that a drop shows. It is millimetres thick, far too thin to stain.
 fn beadTint(clean:vec3f)->vec3f{
   if(!stained()){return clean;}
-  return mix(clean,vec3f(.62,.64,.63),g.stainForm.x);
+  return mix(clean,vec3f(.62,.64,.63),g.stainForm.z);
 }
 // The shade of a hollow in white water, as bright as the blue-green one of
 // clean water but in the color that a few bubbles leave.
@@ -46,13 +48,15 @@ fn hollowTint(clean:vec3f)->vec3f{
   if(!stained()){return clean;}
   let hue=stainFroth(14.);
   const LUMA=vec3f(.21,.72,.07);
-  return mix(clean,min(vec3f(1.),hue*dot(clean,LUMA)/dot(hue,LUMA)),g.stainForm.x);
+  return mix(clean,min(vec3f(1.),hue*dot(clean,LUMA)/dot(hue,LUMA)),g.stainForm.z);
 }
 // Light that comes up from the pool to what hangs over it.
 fn poolTint(clean:vec3f)->vec3f{
   if(!stained()){return clean;}
-  return mix(clean,stainDeep(),g.stainForm.x);
+  return mix(clean,stainDeep(),g.stainForm.z);
 }
+// Foam on the river takes the pale light of the falls once it is stained.
+fn stainMilk(milk:vec3f,close:f32)->vec3f{return mix(milk,paleLight(milk),.7*g.stainForm.z)*stainFoam(close);}
 // Light on a level surface that scatters all of it, as white water sees it.
 fn stainLight(sun:f32)->vec3f{return .8*paleLight(skyTint())+.09*sun*paleLight(lightColor());}
 
@@ -61,7 +65,7 @@ fn stainLight(sun:f32)->vec3f{return .8*paleLight(skyTint())+.09*sun*paleLight(l
 struct StainWater {bed:vec3f,body:vec3f}
 fn stainWater(bed:vec3f,body:vec3f,path:f32,sun:f32)->StainWater{
   let keep=1./(1.+max(g.stain.r,g.stain.b));
-  return StainWater(bed*stainClear(path),body*keep+stainDeep()*stainLight(sun));
+  return StainWater(bed*stainClear(path),body*keep+g.stainForm.z*stainDeep()*stainLight(sun));
 }
 
 // Tongues of water that keep clear of air from the lip on. Each has its place
@@ -78,19 +82,21 @@ fn stainTongue(x:f32,release:f32,t:f32,fine:f32)->f32{
 // whiteWater. gas: its thickness of trapped air. water: metres of it here.
 // clear: from stainTongue. roll: 1 at the lip, where the water still lies on
 // the rock and holds few bubbles. front, rear: light on its faces. Return the
-// light it sends out and the share of the view behind that comes through.
-struct StainSheet {body:vec3f,clear:vec3f}
+// light it sends out, the share of the view behind that comes through and the
+// share of the light on the front that a clean sheet would return.
+struct StainSheet {body:vec3f,clear:vec3f,share:f32}
 fn stainSheet(gas:f32,water:f32,clear:f32,roll:f32,front:vec3f,rear:vec3f)->StainSheet{
   // Bubbles return light over a far shorter way than the softened thickness of
   // the white light says, so its color comes from more of them.
-  let loose=(mix(.8,.3,roll)+g.stain.w)*water;
+  let loose=(mix(.8,.3,roll)*g.stainForm.z+g.stain.w)*water;
   let body=.5*gas+loose;
   let fine=.5*gas*mix(8.,.8,clear)+loose;
   let taken=2.*water*g.stain.rgb;
   let layer=stainLayer(fine,taken);
   let straight=exp(-3.*gas-loose);
-  let back=body/(1.+body)*layer.back*(1.+fine)/fine;
+  let share=body/(1.+body);
+  let back=share*layer.back*(1.+fine)/max(.0001,fine);
   let leak=max(0.,1./(1.+body)-straight)*layer.through*(1.+fine);
   // Light reaches the rock under the lip through the same water.
-  return StainSheet(back*front+leak*rear,straight*exp(-water*(1.+roll)*g.stain.rgb));
+  return StainSheet(back*front+leak*rear,straight*exp(-water*(1.+roll)*g.stain.rgb),share);
 }
