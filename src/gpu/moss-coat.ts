@@ -27,8 +27,13 @@ const natural = { moss: 90, lichen: 39 }
 /** Steps down through the shoots, by quality. */
 const steps = [4, 8, 12] as const
 
+/** Who looks at a coat: the scene and its mirror, or a window with a stone of its own. */
+export type CoatView = 'camera' | 'mirror' | 'window'
+/** The way across that stone from its wet side to its dry one, over half its width. */
+export const dryward = [.55, -1.05] as const
+
 /** The settings that moss.wgsl reads, in the order of its MossLook. */
-export function mossUniforms(s: Settings, time: number, quality: number, mirror = false) {
+export function mossUniforms(s: Settings, time: number, quality: number, view: CoatView = 'camera') {
   const turn = (degrees: number) => (degrees * Math.PI) / 180
   const moss = mossGrows(s), lichen = lichenGrows(s)
   return [
@@ -37,7 +42,7 @@ export function mossUniforms(s: Settings, time: number, quality: number, mirror 
     turn(s.mossHue - natural.moss), s.mossBlush, s.mossGlow, s.mossDrops,
     moss ? s.mossCover : 0, s.mossScale, s.mossPile, s.mossStalks,
     lichen ? s.lichen : 0, s.lichenSize, turn(s.lichenHue - natural.lichen), s.lichenCurl,
-    mirror ? 2 : steps[quality]!, s.propGrowth, 0, 0,
+    view === 'mirror' ? 2 : steps[view === 'window' ? Math.max(1, quality) : quality]!, s.propGrowth, ...(view === 'window' ? dryward : [0, 0]),
   ]
 }
 
@@ -50,10 +55,14 @@ export class MossCoat {
   private readonly buffers: readonly GPUBuffer[]
   private readonly tiles: MossTiles
   private strands: MossStrands | undefined
+  private cameras: readonly GPUBuffer[] = []
   private scenes: readonly GPUBindGroup[] = []
-  constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout, readonly quality: number) {
-    this.tiles = new MossTiles(device, quality ? 1024 : 512)
-    this.buffers = ['camera', 'mirror'].map((view) => device.createBuffer({
+  private readonly views: readonly CoatView[]
+  /** A window gives the coat of the scene, and shares its sheet of close detail. */
+  constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout, readonly quality: number, private readonly scene?: MossCoat) {
+    this.tiles = scene?.tiles ?? new MossTiles(device, quality ? 1024 : 512)
+    this.views = scene ? ['window'] : ['camera', 'mirror']
+    this.buffers = this.views.map((view) => device.createBuffer({
       label: 'Moss in the ' + view, size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }))
     this.groups = this.buffers.map((buffer) => device.createBindGroup({ layout, entries: [
       { binding: 0, resource: { buffer } }, { binding: 1, resource: this.tiles.view },
@@ -63,7 +72,7 @@ export class MossCoat {
   update(cmd: GPUCommandEncoder, s: Settings, time: number, plants: readonly CoatPlant[], all: boolean) {
     this.plants = plants
     this.buffers.forEach((buffer, i) => {
-      this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, time, this.quality, i === 1)))
+      this.device.queue.writeBuffer(buffer, 0, new Float32Array(mossUniforms(s, time, this.quality, this.views[i])))
     })
     const layers = [...(mossGrows(s) ? [...mossLayers[s.mossKind], ...(s.mossHang > 0 ? mossLayers.Curtain : [])] : []), ...(lichenGrows(s) ? lichenLayers[s.lichenKind] : [])]
     this.tiles.encode(cmd, layers, all)
@@ -73,9 +82,10 @@ export class MossCoat {
   stand(cmd: GPUCommandEncoder, plan: StrandPlan, drawing: GPUBindGroupLayout, key: string, supports: () => readonly Support[],
     views: readonly GPUBuffer[], noise: GPUBindingResource, linear: GPUBindingResource) {
     this.strands ??= new MossStrands(this.device, plan, drawing, this.buffers, this.tiles.view)
-    if (this.scenes.length < views.length) this.scenes = views.map((buffer) => this.device.createBindGroup({ layout: plan.frame, entries: [
+    if (views.some((buffer, i) => buffer !== this.cameras[i])) this.scenes = views.map((buffer) => this.device.createBindGroup({ layout: plan.frame, entries: [
       { binding: 0, resource: { buffer } }, { binding: 1, resource: noise }, { binding: 2, resource: linear },
     ] }))
+    this.cameras = views
     this.strands.survey(cmd, key, supports, this.scenes[0]!)
     views.forEach((_, i) => this.strands!.pick(cmd, i, this.scenes[i]!))
   }
@@ -90,7 +100,7 @@ export class MossCoat {
   }
   destroy() {
     this.fell()
-    this.tiles.destroy()
+    if (!this.scene) this.tiles.destroy()
     for (const buffer of this.buffers) buffer.destroy()
   }
 }

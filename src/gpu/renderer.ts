@@ -14,7 +14,9 @@ import { staticSkyKey } from './static-sky'
 import type { SkyMonitor } from './sky-monitor'
 import type { PoolMonitor } from './pool-monitor'
 import { poolViewCode } from './pool-view'
-import type { PoppyFrame, PoppyMonitor } from './poppy-monitor'
+import type { MossFrame, MossMonitor } from './moss-monitor'
+import type { PoppyMonitor } from './poppy-monitor'
+import type { WindowFrame } from './window-stage'
 import { nightUniforms } from '../sim/night-effects'
 import { saverUniforms } from '../sim/saver'
 import { moteUniforms, moteBatches } from '../sim/motes'
@@ -394,7 +396,7 @@ export class Renderer {
   private architecture: LandscapeData['architecture']
   private readonly banks = [new BankView(false), new BankView(true)]
   /** What a window needs to look at this frame from another place. */
-  private latest: Pick<PoppyFrame, 's' | 'photo' | 'mist' | 'mesh' | 'bind'> | undefined
+  private latest: Omit<WindowFrame, 'globals'> | undefined
   private counts: number[]
   private hemp: LandscapeData['hemp']
   private readonly optics = new OpticalClock()
@@ -917,16 +919,54 @@ export class Renderer {
     this.capturedSky.heading = Math.round(Math.atan2(-world[8], world[10]) * 180 / Math.PI)
     screen.paint(this.device, this.images.radiance, this.capturedSky, force)
   }
-  /** The poppies once more, for a window, after the frame has been submitted. */
+  /** The frame that was just submitted, for a window with a camera of its own. */
+  private get windowFrame(): WindowFrame | undefined {
+    const { latest } = this
+    return latest && this.images && this.bindings?.rt === this.images ? { ...latest, globals: this.frameData } : undefined
+  }
+  /** A stone of its own with the moss and lichen of the scene, for a window. */
+  paintMoss(screen: MossMonitor, force: boolean) {
+    const { windowFrame: frame, p } = this
+    if (!frame) return
+    screen.deferred = !this.looks.shows('stone window', true, '', false, () => {
+      p.warm('placedStone')
+      return p.settled()
+    })
+    if (!screen.deferred) screen.paint(this.device, { ...frame, stone: p.placedStone, coat: this.windowCoat(frame.s) }, force)
+  }
+  /** What a window needs to grow moss and lichen on a stone of its own. Every
+   * pass gets ready at once, so that another kind never holds up a window. */
+  private windowCoat(s: Settings): MossFrame['coat'] {
+    const { device, p, moss: scene, shared } = this
+    if (!this.looks.shows('moss window', !!scene, '', false, () => {
+      p.warmMossWork(true)
+      for (const pass of ['mossScan', 'lichenScan', 'mossStrands'] as const) p.warm(pass)
+      return p.settled()
+    }) || !scene) return
+    const strands = strandsGrow(s)
+    return {
+      scene, make: () => new MossCoat(device, p.mossFrame, scene.quality, scene),
+      stand: (cmd, coat, camera, stones) => {
+        if (strands) coat.stand(cmd, p.strandSteps(), p.strandFrame, 'window', () => stones.supports, [camera], shared[0]!, shared[1]!)
+        else coat.fell()
+      },
+      draw: (pass, coat, stones) => {
+        pass.setBindGroup(1, coat.groups[0]!)
+        for (const plant of coat.plants) stones.draw(pass, p.coat(plant, 'Scan'))
+        coat.drawStrands(pass, () => p.mossStrands, 0)
+      },
+    }
+  }
+  /** The poppies once more, for a window. */
   paintPoppies(screen: PoppyMonitor, force: boolean) {
-    const { latest, p } = this
-    if (!latest || !this.images || this.bindings?.rt !== this.images) return
+    const { windowFrame: frame, p } = this
+    if (!frame) return
     screen.deferred = !this.looks.shows('poppy window', true, '', false, () => {
       p.warm('poppies')
       return p.settled()
     })
     if (screen.deferred) return
-    screen.paint(this.device, { ...latest, globals: this.frameData, layout: p.poppyFrame, pipeline: p.poppies }, force)
+    screen.paint(this.device, { ...frame, layout: p.poppyFrame, pipeline: p.poppies }, force)
   }
   /** Mangroves, palm roots or a look that is being compiled still have to catch up with the settings. */
   get growing() {
@@ -2361,7 +2401,7 @@ export class Renderer {
         pass.draw(12 * 18 * 6, single ? 108 : 184)
       }
     }
-    this.latest = film || layer?.source ? undefined : { s, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView }
+    this.latest = film || layer?.source ? undefined : { s, time: sim.time, photo: photoOffset, mist: mistOffset, mesh: meshSize, bind: bindView }
     const mirrorScans = !q && !film && !this.miniature ? 'reflection' : 'all'
     // Render the off-camera environment from the liquid group itself.
     // These faces never include the forms sampling them. The small pool

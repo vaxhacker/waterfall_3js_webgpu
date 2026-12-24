@@ -36,6 +36,7 @@ export const apps = {
   moonbeamz: 'moonbeamz-studio',
   growroom: 'growroom-studio',
   opium: 'opium-studio',
+  pelt: 'pelt-studio',
   forecast: 'local-forecast',
   skybox: 'skybox-studio',
   birds: 'aviary-studio',

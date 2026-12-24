@@ -7,7 +7,7 @@ struct MossLook {
   tone:vec4f,  // turn of the hue in radians, red tips, glow, drops
   grow:vec4f,  // cover, patch size, fuzz, stalks
   crust:vec4f, // cover of lichen, colony size, turn of its hue, relief
-  detail:vec4f, // steps through the shoots, share of masonry that is covered
+  detail:vec4f, // steps through the shoots, share of masonry that is covered, way to the dry side of the stone in a window
 }
 @group(1) @binding(0) var<uniform> moss:MossLook;
 @group(1) @binding(1) var mossTiles:texture_2d_array<f32>;
@@ -15,6 +15,11 @@ struct MossLook {
 
 // Two chances from 0 to 1: how well the spot suits moss, and lichen.
 fn mossGround(p:vec3f,n:vec3f)->vec2f{
+  let across=moss.detail.zw;
+  if(any(across!=vec2f(0.))){
+    let dry=smoothstep(-.8,.8,dot(p.xz,across)+.35*(faceNoise(p,n,2.7,29.)-.5)-.25*n.y);
+    return mix(vec2f(.62),mix(vec2f(.95,.1),vec2f(.12,.95),dry),moss.form.w);
+  }
   let high=p.y-poolStage();
   let shore=exp(-1.15*max(0.,high))*smoothstep(10.,6.,length(p.xz-vec2f(0.,1.)));
   let spray=exp(-.42*length((p-vec3f(-.7,1.,-3.))*vec3f(1.,.55,1.)));
@@ -31,6 +36,7 @@ fn mossGround(p:vec3f,n:vec3f)->vec2f{
 }
 // Water that runs over a spot scours it bare: the falls, the lip and the pool.
 fn mossScour(p:vec3f)->f32{
+  if(any(moss.detail.zw!=vec2f(0.))){return 1.;}
   let running=max(1.-clearOfFalls(p),sillFilm(p,.5,.5,.03).x);
   return sat(1.-1.6*running)*smoothstep(.015,.09,p.y-poolStage());
 }

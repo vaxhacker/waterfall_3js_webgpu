@@ -11,11 +11,25 @@ function transform({ x, y, z, size, yaw, form: [sx, sy, sz] }: RockPose) {
     .scale(new Vector3().setScalar(size)).setPosition(x, y, z)
 }
 
+/** Rocks as the card draws them, wherever they stand. */
+export function standRocks(poses: readonly RockPose[]): [shapes: number[], instances: Float32Array<ArrayBuffer>] {
+  const instances = new Float32Array(poses.length * 16)
+  poses.forEach((pose, i) => {
+    // Rows of the matrix, then the stone layer, material, shade and phase, as
+    // the field packs its own rocks.
+    const m = transform(pose).elements
+    instances.set([
+      m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], layer, rockBed(pose.material), shade, 1.7 + i,
+    ], i * 16)
+  })
+  return [poses.map(({ shape }) => rockShapes.indexOf(shape)), instances]
+}
+
 /** The same stones, in the same places, for the picture, their shadows and
  * everything that touches them. The land itself is shared and never written. */
 export function placeRocks(poses: readonly RockPose[], land: Terrain) {
-  const terrain = land.copy(), v = new Vector3(), instances = new Float32Array(poses.length * 16)
-  const rocks = poses.map((pose, i): PlacedRock => {
+  const terrain = land.copy(), v = new Vector3(), [shapes, instances] = standRocks(poses)
+  const rocks = poses.map((pose): PlacedRock => {
     const { vertices, indices } = rockMesh(pose.shape), matrix = transform(pose), count = vertices.length / 8
     const coords = new Float32Array(count * 3)
     for (let k = 0; k < count; k++) v.fromArray(vertices, k * 8).applyMatrix4(matrix).toArray(coords, k * 3)
@@ -23,17 +37,11 @@ export function placeRocks(poses: readonly RockPose[], land: Terrain) {
     // Only a rock that reaches the pool turns its waves. The map holds one
     // height a column, so a rock in the air would be a pillar in it.
     if (Math.min(...rock.under) < .05) terrain.addIndexed(coords, indices, 0, 0, indices.length)
-    // Rows of the matrix, then the stone layer, material, shade and phase, as
-    // the field packs its own rocks.
-    const m = matrix.elements
-    instances.set([
-      m[0], m[4], m[8], m[12], m[1], m[5], m[9], m[13], m[2], m[6], m[10], m[14], layer, rockBed(pose.material), shade, 1.7 + i,
-    ], i * 16)
     return rock
   })
   terrain.face = land.face
   terrain.rocks = rocks
-  return { terrain, instances, shapes: poses.map(({ shape }) => rockShapes.indexOf(shape)) }
+  return { terrain, instances, shapes }
 }
 
 /** The ten cuts in graphics memory, 0.8 MB, and up to eight placed rocks.
