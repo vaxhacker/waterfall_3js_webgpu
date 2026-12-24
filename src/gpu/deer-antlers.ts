@@ -193,15 +193,15 @@ export function antlers(animal: Animal, age: number, seed: number, level: number
         const U = plane.clone().addScaledVector(T, -plane.dot(T)).normalize(), V = T.clone().cross(U)
         // How fast it widens here, so that flares and tips are lit as they are shaped.
         const before = max(0, t - 0.1 / long), after = min(1, t + 0.1 / long), [w0, h0] = size(before), [w1, h1] = size(after)
-        const run = (after - before) * long, collar = beam ? 0.4 * exp(-(((cm - 0.55) / 0.36) ** 2)) : 0
+        const run = (after - before) * long, collar = beam ? 0.24 * exp(-(((cm - 0.6) / 0.45) ** 2)) : 0
         return Array.from({ length: sides + 1 }, (_, k) => {
           const a = 2 * PI * k / sides, c = cos(a), s = sin(a)
           // The burr is a collar of knobs around the foot of the beam.
-          const knob = collar * (0.75 + 0.5 * chance(seed, 3 * side, k % sides))
+          const knob = collar * (0.55 + 0.9 * chance(seed, 3 * side, k % sides))
           // Long, shallow furrows that fade towards the polished tips. The shader cuts finer ones into them.
           const furrow = stalk ? 0 : 0.05 * (1 - smooth(0.45, 0.85, t)) * (sin(5 * a + 2.4 * sin(0.23 * cm + 9 * seed)) + 0.5 * sin(3 * a - 1.7 * sin(0.31 * cm + 4 * seed)))
           const swell = 1 + knob + furrow * (w > 2 * h ? 0.3 : 1)
-          const widens = (c * c * (w1 - w0) + s * s * (h1 - h0)) / run - (2 * h * knob * (cm - 0.55)) / 0.36 ** 2
+          const widens = (c * c * (w1 - w0) + s * s * (h1 - h0)) / run - (2 * h * knob * (cm - 0.6)) / 0.45 ** 2
           return mesh.add({
             p: place(middle.clone().addScaledVector(U, w * swell * c).addScaledVector(V, h * swell * s)),
             n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize().addScaledVector(T, -max(-1.5, min(1.5, widens))).normalize()), lay: turn(T),
