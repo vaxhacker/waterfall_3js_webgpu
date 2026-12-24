@@ -137,7 +137,7 @@ export async function checkOrrery(page) {
   const size = page.viewportSize()
   await page.setViewportSize({ width: 1200, height: 800 })
   try {
-    for (const check of [checkMotion, checkMovers, checkHand, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkRouting, checkIdle, checkLayouts]) await check(page)
+    for (const check of [checkMotion, checkMovers, checkHand, checkPages, checkReveal, checkDial, checkTouch, checkObservatory, checkClock, checkYearEnd, checkRouting, checkIdle, checkLayouts]) await check(page)
   } finally {
     await page.evaluate(() => document.getElementById('orrery-test')?.remove())
     await page.setViewportSize(size)
@@ -730,6 +730,38 @@ async function checkClock(page) {
   assert.match(await fact('tide').innerText(), /[+−]\d+\.\d cm$/)
   await o.set({ hardFloor: true })
   assert.match(await fact('tide').innerText(), /Hard floor$/)
+}
+
+/** After 365 days the count begins again. The sky goes on under the hand. */
+async function checkYearEnd(page) {
+  const patch = { orreryEnabled: true, orreryDay: 364.9, orreryRate: 0, orreryMoonRadius: 5, orreryPlanetRadius: 4 }
+  const sky = async o => {
+    const all = []
+    await o.view('orbit')
+    for (const id of ['sun', 'moon', 'planet']) { await o.pick(id); all.push(...await o.place()) }
+    return all
+  }
+  // A clock that runs there by itself shows the same sky a quarter of a day later.
+  const wanted = await sky(await mount(page, { patch: { ...patch, orreryRate: .1 }, time: 2.5 }))
+  for (const what of ['hand', 'number']) {
+    const o = await mount(page, { patch, time: 0 })
+    await o.view('clock')
+    const before = await o.settings(), hub = await center(o.dial), r = hub.width * .42, number = await center(o.host.locator('.hour'))
+    const pull = async () => {
+      const [from, to] = what === 'hand' ? [[hub.x, hub.y - r], [hub.x + r, hub.y]] : [[number.x, number.y], [number.x + 80, number.y]]
+      await page.mouse.move(...from)
+      await page.mouse.down()
+      await page.mouse.move(...to, { steps: 16 })
+    }
+    await pull()
+    await page.keyboard.press('Escape')
+    await page.mouse.up()
+    assert.equal(await o.settings(), before, what + ' escape')
+    await pull()
+    await page.mouse.up()
+    assert.ok(Math.abs(await o.day()) < .2, `day ${await o.day()}`)
+    for (const [i, angle] of (await sky(o)).entries()) assert.ok(Math.abs(wrap(angle - wanted[i])) < 2, `${what}: ${angle} is not ${wanted[i]}`)
+  }
 }
 
 /** Exact entry, pins, oscillators and live values. */
