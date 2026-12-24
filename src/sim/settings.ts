@@ -2065,7 +2065,7 @@ const sources: Preset[] = [
   {
     name: 'Emerald Falls',
     description: 'Original ravine · Retro',
-    options: { look: 'Retro', shrubs: 0, grass: 0, hemp: 0, leafFall: 0, autumn: 0, aperture: 0, pulse: 0 },
+    options: { look: 'Retro', skyYaw: 16, shrubs: 0, grass: 0, hemp: 0, leafFall: 0, autumn: 0, aperture: 0, pulse: 0 },
   },
   {
     name: 'Last Light',
