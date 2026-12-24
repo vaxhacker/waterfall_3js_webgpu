@@ -625,7 +625,7 @@ export async function checkTouchLauncher(browser, script) {
     }))
     await page.goto(url)
     await page.addScriptTag({ content: script })
-    const { trigger, host, dialog, search } = launcher(page.locator('toolbar-fixture'))
+    const { trigger, host, dialog, search, show } = launcher(page.locator('toolbar-fixture'))
     const favorite = dialog.getByRole('button', { name: 'Favorite Campfire', exact: true })
     const landscape = dialog.locator('.folder[aria-label="Landscape"]')
     const pins = dialog.locator('[data-pin]')
@@ -676,7 +676,33 @@ export async function checkTouchLauncher(browser, script) {
     await search.waitFor()
     assert.ok(await search.evaluate(el => el.matches(':focus')))
     assert.equal(await host.locator('app-finder').evaluate(el => el.stars.size), 0)
-    console.log('Touch Apps · no forced keyboard, favorites, folders, both orientations, tap to search and keyboard launch passed')
+    // A finger on the name of a window moves it, up from the edge and down again.
+    await page.locator('toolbar-fixture').evaluate(async el => {
+      // All of the app, still without a scene.
+      el.full = true
+      el.shadowRoot.append(Object.assign(document.createElement('style'), { textContent: '.loading{display:none}' }))
+      el.requestUpdate()
+      await el.updateComplete
+    })
+    await trigger.tap()
+    await dialog.waitFor()
+    await (await show('campfire')).tap()
+    const sheet = page.locator('studio-window#campfire'), name = sheet.locator('.handle')
+    await name.waitFor()
+    const top = async () => (await sheet.boundingBox()).y, cdp = await page.context().newCDPSession(page)
+    const pull = async (by) => {
+      const { x, y, height } = await name.boundingBox(), touch = (type, to) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: to === undefined ? [] : [{ x: x + 60, y: y + height / 2 + to }] })
+      await touch('touchStart', 0)
+      for (let i = 1; i <= 10; i++) await touch('touchMove', by * i / 10)
+      await touch('touchEnd')
+      await page.waitForTimeout(300)
+    }
+    const docked = await top()
+    await pull(-70)
+    assert.ok(Math.abs(await top() - docked + 70) <= 2, `the window follows the finger: ${docked} to ${await top()}`)
+    await pull(40)
+    assert.ok(Math.abs(await top() - docked + 30) <= 2, `and comes down again: ${docked} to ${await top()}`)
+    console.log('Touch Apps · no forced keyboard, favorites, folders, both orientations, tap to search, keyboard launch and windows that follow a finger passed')
   } finally {
     await page.close()
   }

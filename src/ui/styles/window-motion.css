@@ -18,6 +18,9 @@
 .handle:active {
   cursor: grabbing;
 }
+/* A slot has no box of its own. Chrome forgets `touch-action` for a finger on
+   the text in one, and takes the drag away as soon as it begins. */
+.handle slot { pointer-events: none; }
 .grip {
   flex: none;
   height: 18px;
