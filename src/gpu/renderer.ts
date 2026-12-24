@@ -1733,6 +1733,7 @@ export class Renderer {
     if (pondActive(s)) {
       this.pond ??= new PondLayout()
       habitat = this.pond.uniforms(s, this.terrain, sim.time + exposureStep)
+      if (iceCone) habitat = iceCone.thin(habitat)
     }
     const planted = s.foliage && this.terrain.branches?.length
     if (planted) this.branches ??= new BranchDraw()
