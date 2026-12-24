@@ -8,6 +8,7 @@ import { once } from 'node:events'
 import { availableParallelism } from 'node:os'
 import { relative } from 'node:path'
 import { text } from 'node:stream/consumers'
+import { fileURLToPath } from 'node:url'
 import { testPlan } from './test-plan.mjs'
 
 const totals = { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
@@ -36,7 +37,7 @@ function report({ files, pattern }, output, code, signal) {
   }
   const problem =
     code !== 0 && failures() === before ? `stopped with ${signal ?? 'exit code ' + code}`
-    : /^TAP version/m.test(output) && !/^# duration_ms/m.test(output) ? 'stopped before its last test'
+    : !/^# duration_ms/m.test(output) ? 'stopped before its last test'
     : undefined
   if (!problem) return
   totals.tests++
@@ -81,14 +82,15 @@ async function runEntry(entry) {
   process.exitCode = failures() ? 1 : 0
 }
 
+const self = fileURLToPath(import.meta.url)
 const [, program, entry] = process.argv
 const { NODE_TEST_CONTEXT, CASCADE_DAWN, CASCADE_AUDIO_BROWSER } = process.env
 const inTurn = NODE_TEST_CONTEXT || CASCADE_DAWN || CASCADE_AUDIO_BROWSER || process.execArgv.some((flag) => flag.startsWith('--test'))
-if (program === import.meta.filename) {
+if (program === self) {
   if (entry) runEntry(entry)
 } else if (program && !inTurn) {
   // An await here would let the entry's other imports start. Block instead,
   // and leave before they run every test again.
-  const { status } = spawnSync(process.execPath, [...process.execArgv, import.meta.filename, relative('', program)], { stdio: 'inherit' })
+  const { status } = spawnSync(process.execPath, [...process.execArgv, self, relative('', program)], { stdio: 'inherit' })
   process.exit(status ?? 1)
 }
