@@ -373,6 +373,7 @@ try {
   await (await import('./maker-plate-device.mjs')).checkMakerPlate(await browser.newContext())
   await (await import('./moonbeamz-device.mjs')).checkMoonbeamz(page)
   await (await import('./ditto-device.mjs')).checkDitto(page)
+  await (await import('./lisp-device.mjs')).checkLisp(page)
   await (await import('./encascada-device.mjs')).checkEncascada(page)
   await (await import('./encascada-motion.mjs')).checkDiagramsInMotion(browser, outputFiles[0].text)
   await (await import('./designer-device.mjs')).checkDesigner(page)
