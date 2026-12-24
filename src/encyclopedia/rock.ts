@@ -421,6 +421,13 @@ const freezing: Entry = {
       ],
     },
     {
+      title: 'White, blue and gold',
+      text: [
+        'Water holds air, and ice has no room for it. As the water freezes the air comes out as bubbles and is locked in. Bubbles and cracks turn the light back before it has gone far, and the ice is [white, as foam is](white-water).',
+        'Where it is thick and clear the light goes a long way in. Ice swallows a little of the red and hardly any of the blue, and so what comes through is blue. Two people who crawled behind the frozen pillars of a waterfall near Hamilton, Ontario, found turquoise at one end and honey gold in the middle. The gold is not the color of ice. It may have been sunlight off the rocks, or ground rock in the ice.',
+      ],
+    },
+    {
       title: 'Ice as a tool',
       text: [
         'Water swells when it freezes. In the Columbia Gorge the splash of a fall soaks into cracks in the rock, freezes and prizes pieces loose. That is how falls such as [Multnomah](multnomah) come to stand at the back of a rounded hollow.',
@@ -450,6 +457,13 @@ const freezing: Entry = {
       ],
     },
     {
+      title: 'How thick is blue?',
+      text: [
+        'In pure ice the deepest red is down to 37 percent after about 2 m, and violet only after about 200. A curtain 20 cm thick lets e^(−0.2 / 2) = 90 percent of that red through and shows hardly any color. Three meters let through 22 percent.',
+        'Snow is ice too, and it is white. The grains are so small that light can go through a thousand of them and cross only 20 cm of ice before it comes out.',
+      ],
+    },
+    {
       title: 'What snaps a pillar',
       text: [
         'A cone of ice 15 m long that hangs from its broad end pulls on the ice there with about 45 kPa. Ice can take around 1,000. Weight is not what breaks it. If the ends are held, a chill of 10 °C could put it under some 5,000 kPa. That figure supposes the cold goes through it at once, which it never does. It is still clear which of the two does the breaking.',
@@ -461,6 +475,8 @@ const freezing: Entry = {
   sources: [
     { title: 'Ice cascade growth and decay: a thermodynamic approach (2013)', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://www.cambridge.org/core/product/271F447D2A799666FAE9A272ECC3D58F/core-reader' },
     { title: 'Waterfall ice: mechanical stability of vertical structures (2011)', publisher: 'Journal of Glaciology, Cambridge University Press', url: 'https://resolve.cambridge.org/core/product/BA97B8E2B265C97A5EE9531506CE4F58/core-reader' },
+    { title: 'S. G. Warren, Optical properties of ice and snow (2019)', publisher: 'Philosophical Transactions of the Royal Society A, copy at the University of Utah', url: 'https://www.math.utah.edu/~golden/resources/anthony_jajeh/Warren_Optical_Props_ice_and_snow_Phil_trans_2018.pdf' },
+    { title: 'Ice colours', publisher: 'Atmospheric Optics', url: 'https://www.atoptics.co.uk/fz478.htm' },
     { title: 'Throwback Thursday: the day Niagara Falls ran dry', publisher: 'Canadian Geographic', url: 'https://canadiangeographic.ca/article/throwback-thursday-day-niagara-falls-ran-dry' },
     { title: 'Impacts of hydro-climatically varying years on ice growth and decay in a subarctic river', publisher: 'Water', url: 'https://www.mdpi.com/2073-4441/11/10/2058' },
     { title: 'Specific heat and heat of fusion of ice', publisher: 'National Bureau of Standards', url: 'https://nvlpubs.nist.gov/nistpubs/bulletin/12/nbsbulletinv12n1p49_A2b.pdf' },
