@@ -56,11 +56,6 @@ button:hover {
 button:enabled:active {
   box-shadow: var(--pressed);
 }
-/* The dotted line of the keyboard, inside the key. */
-:is(button, select, .field):focus-visible {
-  outline: 1px dotted #000;
-  outline-offset: -5px;
-}
 select {
   height: 26px;
   max-width: 130px;
@@ -247,5 +242,14 @@ footer span {
   }
   row-table::part(cell) {
     padding-block: 7px;
+  }
+}
+/* The key or field that the keyboard is on turns a pale blue. */
+:is(button, select, .field):focus-visible {
+  background: #cfdcf5;
+}
+@media (forced-colors: active) {
+  :is(button, select, .field):focus-visible {
+    outline: 2px solid Highlight;
   }
 }

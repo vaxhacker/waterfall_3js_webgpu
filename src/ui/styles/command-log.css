@@ -20,6 +20,9 @@ b { color: var(--command-accent, currentcolor); }
 .line > span:first-child:not(:only-child) { min-width: min(24ch, 100%); }
 button.line { cursor: pointer; }
 button.line:hover { background: var(--command-hover, #0003); }
-button.line:focus-visible { outline: 2px solid var(--command-accent, currentcolor); outline-offset: 1px; }
+button.line:focus-visible { background: color-mix(in srgb, var(--command-accent, currentcolor) 26%, transparent); }
+@media (forced-colors: active) {
+  button.line:focus-visible { outline: 2px solid Highlight; }
+}
 .note { color: var(--command-soft, currentcolor); }
 .wrong { color: var(--command-wrong, currentcolor); }
