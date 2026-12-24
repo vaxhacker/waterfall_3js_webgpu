@@ -505,7 +505,7 @@ const rhine: Fall = {
   ],
   diagram: 'year',
   scenes: ['Rhine Falls'],
-  see: ['seasons', 'dettifoss', 'hydropower', 'discharge'],
+  see: ['seasons', 'dettifoss', 'hydropower', 'discharge', 'venta'],
   sources: [
     { title: 'Rheinfall', publisher: 'Historisches Lexikon der Schweiz', url: 'https://hls-dhs-dss.ch/de/articles/016145/' },
     { title: 'Rheinfall', publisher: 'Gemeinde Neuhausen am Rheinfall', url: 'https://neuhausen.ch/rheinfall' },
@@ -926,7 +926,7 @@ const marmore: Fall = {
       ],
     },
   ],
-  see: ['hydropower', 'travertine', 'paulo-afonso'],
+  see: ['hydropower', 'travertine', 'paulo-afonso', 'trollhattan'],
   sources: [
     { title: 'La Cascata delle Marmore (Parco Fluviale del Nera)', publisher: 'Parks.it / Parco Fluviale del Nera', url: 'https://www.parks.it/parco.fluviale.nera/page.php?id=76' },
     { title: 'MARMORE, Cascata delle - Enciclopedia Italiana (1934)', publisher: 'Treccani', url: 'https://www.treccani.it/enciclopedia/cascata-delle-marmore_(Enciclopedia-Italiana)/' },
@@ -991,7 +991,7 @@ const mardalsfossen: Fall = {
       ],
     },
   ],
-  see: ['hydropower', 'voringsfossen', 'gullfoss'],
+  see: ['hydropower', 'voringsfossen', 'gullfoss', 'trollhattan'],
   sources: [
     { title: 'Mardalsfossen', publisher: 'Store norske leksikon', url: 'https://snl.no/Mardalsfossen' },
     { title: 'The Mardalsfossen Waterfall (20.06-20.08)', publisher: 'Fjord Norway (regional tourist board)', url: 'https://www.fjordnorway.com/en/see-and-do/the-mardalsfossen-waterfall-2006-2008' },
@@ -1129,7 +1129,7 @@ const svartifoss: Fall = {
       ],
     },
   ],
-  see: ['basalt-columns', 'latourell', 'skogafoss', 'dettifoss'],
+  see: ['basalt-columns', 'latourell', 'skogafoss', 'dettifoss', 'morsarfoss'],
   sources: [
     { title: 'Svartifoss (Skaftafell)', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell/destination-svartifoss' },
     { title: 'Svartifoss - Sjónarsker - Sel (trail S2)', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell/svartifoss-sjonarsker-sel-s2' },
@@ -1211,6 +1211,186 @@ const rjukanfossen: Fall = {
   ],
 }
 
+const trollhattan: Fall = {
+  id: 'trollhattan',
+  title: 'Trollhättan Falls',
+  subject: 'falls',
+  summary: 'Sweden’s greatest falls, switched off in 1910 and switched on again for visitors.',
+  place: 'Trollhättan, Västra Götaland, Sweden',
+  region: 'europe',
+  at: [58.2817, 12.2783],
+  river: 'Göta',
+  height: 32,
+  notes: { height: 'What the power station uses. The falls were a row of steps over the same distance.' },
+  kind: 'Cascade, now behind gates',
+  text: [
+    {
+      title: 'A waterfall with opening hours',
+      text: [
+        'In July 2026 there was a waterfall in Trollhättan at noon, at two, four, six and eight, and at eleven at night, on three days. For the rest of the year there was a dry gorge. A loudspeaker announces it, the gates open, and 300 m³/s go down the bed. Thousands of people stand on the banks and on the Oscar Bridge and watch a river arrive.',
+        'If you miss it you have to hope for a wet year. The gates also open when the great lake upstream gets too full, and nobody can say when. [Mardalsfossen](mardalsfossen) in Norway gets a whole season, [Marmore](marmore) in Italy a timetable for most of the year.',
+      ],
+    },
+    {
+      title: 'What was here',
+      text: [
+        'The Göta drains Vänern, the largest lake in Sweden, and that lake collects the water of a tenth of the country. On average it carries 550 m³/s, more than any other Swedish river. At Trollhättan all of that went down a staircase of rock, and the biggest step was called Hell Fall. Ships had no way past. In 1064 the Norwegian king Harald Hardrada is said to have dragged sixty of them around on land. In the 1700s it took up to 900 horses to haul the goods past.',
+        'Christopher Polhem, the great engineer of the time, tried to build locks and had to give up. In 1800 they were ready at last, blasted out of the rock beside the falls. Hans Christian Andersen came through on a steamer and had three hours to look while it climbed. In his book of 1851 he tried the sea, he tried “effervescing champagne” and “boiling milk”, and then he gave up on words. The local boys who had offered themselves as guides, he noted with satisfaction, had also gone quiet.',
+      ],
+    },
+    {
+      title: 'The first state power station',
+      text: [
+        'In 1910 the Swedish state opened its first hydroelectric plant here, Olidan. The board set up to build it took the name of the thing it was using up. It is the energy company Vattenfall today, and that means waterfall. By 1921 Olidan had 13 turbines. By the end of the 1930s so much of the river ran through turbines that the bed got water only on some Sundays, when nobody needed the power.',
+        'In the spring of 1959 there was more water in the lake than the stations could use. The town’s tourist association had an idea. On 15 June the company let the falls run for three times two hours, and 40,000 people came in 10,000 cars, to a town of 30,000. They have been doing it every year since. A historian who has studied the day points out that dams were becoming unpopular just then, and that it did the company no harm to be the one who gives you back the waterfall.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'The price of a show',
+      formula: 'power',
+      text: [
+        'With a head of 32 m, 300 m³/s are worth 94 MW. The Olidan station takes 280 m³/s and makes 84 MW of it. So as long as the falls run, they cost about one Olidan. If a show lasts a quarter of an hour, that is around 21 MWh.',
+      ],
+    },
+  ],
+  see: ['mardalsfossen', 'marmore', 'hydropower', 'rjukanfossen', 'rhine', 'venta'],
+  sources: [
+    { title: 'The Day of the Waterfall: tourism, identity, and gender at the Trollhättan hydropower plant (Zimmer, 2021)', publisher: 'Environment & Society Portal, Rachel Carson Center', url: 'https://www.environmentandsociety.org/printpdf/9372' },
+    { title: 'Trollhättan waterfalls', publisher: 'West Sweden Tourist Board', url: 'https://www.vastsverige.com/en/trollhattan-vanersborg/produkter/trollhattan-waterfalls/' },
+    { title: 'Power plants: Olidan', publisher: 'Vattenfall', url: 'https://powerplants.vattenfall.com/olidan' },
+    { title: 'Slussarnas historia (history of the locks, in Swedish)', publisher: 'Swedish Transport Administration', url: 'https://bransch.trafikverket.se/contentassets/d67d6580c3484b2d894e506481c139dd/slussarnas-historia.pdf' },
+    { title: 'H. C. Andersen, Pictures of Sweden (1851)', publisher: 'Project Runeberg', url: 'https://runeberg.org/pictswed/02.html' },
+  ],
+}
+
+const venta: Fall = {
+  id: 'venta',
+  title: 'Venta Rapid (Ventas Rumba)',
+  subject: 'falls',
+  summary: 'Two meters high, 249 wide, and famous for fish caught in the air.',
+  place: 'Kuldīga, Latvia',
+  region: 'europe',
+  at: [56.9683, 21.9794],
+  river: 'Venta',
+  height: 2,
+  width: [240, 270],
+  notes: { height: '1.6 to 2 m, depending on the river. It goes down as the river goes up, and in a flood it can vanish.', width: 'Usually given as 249 m. In a flood 270. One tourist page says 100 to 110.' },
+  kind: 'Block, a low step or rapid',
+  rock: 'Dolomite',
+  text: [
+    {
+      title: 'The widest in Europe',
+      text: [
+        'The step is about as high as a door. What makes it worth a line in the record books is the other direction. It runs right across the Venta, 249 m in the middle of summer and some 270 when the river is up. The [Rhine Falls](rhine) have 150.',
+        'The lip is a layer of hard dolomite with softer dolomite below it. The river eats out the soft layer, the hard one hangs over for a while and breaks. It is what [Niagara](niagara) does, at a hundredth of the size. The current is strongest in the middle, so the middle has gone back farthest and the line across the river is bent.',
+      ],
+    },
+    {
+      title: 'Fish out of the air',
+      text: [
+        'In April the vimba come up from the Baltic to spawn. They are a kind of bream. If the river is high, they swim over the step. If not, they jump. Hundreds are in the air on a good day, and many of them fall back. In earlier times there were salmon too.',
+        'So why use a net? People here hung baskets along the lip and let the fish that jumped short fall in. The first papers about it are from the end of the 17th century, and German encyclopedias passed it on as a wonder: a town in Courland where fish are caught in the air. Tourist guides say that Duke Jacob invented the baskets. The historian Mārīte Jakovļeva of the national museum cites an ethnographer who thought the custom medieval at least.',
+      ],
+    },
+    {
+      title: 'Who got the catch',
+      text: [
+        'She has also found out how it was run. Around 1720 there were some 70 peasant farms on the duke’s estate, and each had to set up one basket. The fish of the first day went to the poor of the town, Latvian and German. The second day was the pastor’s, the third belonged to the duke’s officials. From the fourth day on everything went to the court.',
+        'Every trade had its oath, and the watchman at the falls had one as well. The one of 11 June 1761 is kept in the national archive, and it is in Latvian, where most are in German. He swore to look after the fish baskets so that there would be no thieving and no harm to his gracious lord.',
+        'Photographs from the 1920s and 30s show the falls still full of baskets, by then in private stretches. Today it is forbidden to catch the vimba that jump. Farther off you can fish for them, but at times not on Tuesdays. That is their day off, said the radio.',
+      ],
+    },
+    {
+      title: 'Boats',
+      text: [
+        'No boat got over the step. Goods had to be unloaded, carried through Kuldīga and loaded again, and the town lived well on that. A canal around the falls was begun in the 17th century and given up, since the dolomite was too hard, and blasting it broke the houses nearby. The ditch is still there. In 2023 the old town became a World Heritage site. In the same year reeds and weeds were cleared from three kilometers of river, several thousand cubic meters of them, so that the fish have clean gravel to spawn on.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How hard is the jump?',
+      formula: 'jet',
+      text: [
+        'To rise 2 m a body has to leave the water at 6.3 m/s, or 23 km/h, straight up. For 1 m it needs 4.4 m/s. That is the use of a little flood: when the pool below comes up faster than the lip above, half the height is gone and the fish needs 30 percent less speed. The fish that jumps at the right hour beats the fish that jumps harder.',
+      ],
+    },
+  ],
+  see: ['rhine', 'retreat', 'trollhattan', 'khone', 'celilo', 'niagara'],
+  sources: [
+    { title: 'Ventas rumbā sākusies vimbu lēkšana (the vimba start to jump, 24 April 2023)', publisher: 'Latvian Public Media (LSM)', url: 'https://www.lsm.lv/raksts/dzive--stils/vide-un-dzivnieki/24.04.2023-ventas-rumba-sakusies-vimbu-leksana.a506121/' },
+    { title: 'Kuldīgā atjauno Ventas straujteces (rapids restored, 5 October 2023)', publisher: 'Latvian Public Media (LSM)', url: 'https://www.lsm.lv/raksts/zinas/latvija/05.10.2023-kuldiga-ar-aizauguma-likvidesanu-atjauno-ventas-straujteces.a526640/' },
+    { title: 'Divas nelegāli noķertas vimbas (two illegal vimba)', publisher: 'Latvian Radio (LSM)', url: 'https://www.lsm.lv/raksts/dzive--stils/vide-un-dzivnieki/divas-nelegali-nokertas-vimbas-makskerniekam-izmaksajusas-290-eiro.a177666/' },
+    { title: 'Ventas Rumba (Venta Rapids)', publisher: 'Wondermondo', url: 'https://wondermondo.com/ventas-rumba-venta-rapids' },
+    { title: 'Kuldīga', publisher: 'Hanseatic League', url: 'https://www.hanse.org/en/hanse/kuldiga' },
+    { title: 'The Venta waterfall', publisher: 'Latvian Country Tourism Association', url: 'https://www.celotajs.lv/en/e/ventasrumba' },
+    { title: 'The Venta Waterfall', publisher: 'Latvia Travel', url: 'https://www.latvia.travel/en/sight/venta-waterfall' },
+  ],
+}
+
+const morsarfoss: Fall = {
+  id: 'morsarfoss',
+  title: 'Morsárfoss',
+  subject: 'falls',
+  summary: 'Iceland’s highest fall, which nobody had seen before 2007 because there was ice in front of it.',
+  place: 'Skaftafell, Vatnajökull National Park, Iceland',
+  region: 'europe',
+  at: [64.1124, -16.8848],
+  river: 'Meltwater of Vatnajökull',
+  height: [227, 240],
+  notes: { height: 'First put at 240 m or more, then measured at 228. The foot is ice, so the figure can change.' },
+  kind: 'Plunge onto a glacier',
+  rock: 'Lava and tuff, up to 5 million years old',
+  names: 'Fall of the Morsá, the river of the valley',
+  text: [
+    {
+      title: 'A new number one',
+      text: [
+        'For many years Glymur was the highest fall in Iceland, at 198 m. Then a rival came out from behind a glacier. Morsárjökull is one of the tongues of the great ice cap Vatnajökull. It used to come down over a cliff as one thick fall of ice. As the ice got thinner the cliff showed through it, and in 2007 there was a waterfall to be seen on it, longer than any on the maps.',
+        'The first estimate was no less than 240 m. Nobody was keen to stand below it with a tape, since the edge of the glacier drops blocks of ice down the same wall. Now 228 m is the figure most people use. Some still say 240.',
+      ],
+    },
+    {
+      title: 'Hard to look at',
+      text: [
+        'It is a thin thing, a strand of meltwater on a dark wall, with others beside it. There is ice above it and ice below. The nearest good view on foot is from the ridge of Kristínartindar, 6 km away, and you should bring binoculars. A trail of 19.5 km goes up the valley to the lake in front of the glacier. There you can hear ice falling in summer. Photographers go by helicopter. One collector of waterfalls looked at the pictures, saw “a rather tiny stream” and stayed home. A record alone does not make a [Skógafoss](skogafoss).',
+      ],
+    },
+    {
+      title: 'The glacier that comes apart',
+      text: [
+        'Morsárjökull is 3.5 km long and has two arms. The eastern one lost its link with the ice cap around 1940. Ice still falls down to it over the cliff. The western one hangs on, but only in part.',
+        'In the same year in which the fall was noticed, on 20 March 2007, a piece of the mountain came down as well. The scar is 330 m high. Rock spread over a fifth of the glacier, 720,000 m², and in April there was more. It has been riding down the valley on the ice ever since. Walls that ice has leaned on for a long time become loose when it goes. The geologists who mapped the slide were asked whether Iceland should expect more of them. Their slide says: “Yes”.',
+      ],
+    },
+    {
+      title: 'What comes next',
+      text: [
+        'If the ice at the foot sinks, the fall gets longer, a meter for every meter. It could beat its own record without doing a thing. But it lives on the melting of the ice above, and that is running out too. In the end there will be a bare cliff with a brook that depends on rain, like the falls that older glaciers left behind. [Hanging valley](hanging-valley) shows how that ends. [Svartifoss](svartifoss), in the same park, needs no ice.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How long is the drop?',
+      formula: 'free-fall',
+      text: [
+        'You can measure a cliff like this with a watch, at least roughly. A block of ice that breaks off at the top and falls free for 228 m is down after 6.8 s. From 240 m it takes 7.0 s. The two figures that people argue about are a fifth of a second apart. Seen from the ridge, the sound of the block arrives 18 s after you see it land.',
+      ],
+    },
+  ],
+  see: ['svartifoss', 'hanging-valley', 'blood-falls', 'measuring', 'sutherland', 'nansen'],
+  sources: [
+    { title: 'Morsárfoss travel guide', publisher: 'Guide to Iceland', url: 'https://guidetoiceland.is/travel-iceland/drive/morsarfoss' },
+    { title: 'The Morsárjökull rock avalanche in the southern part of the Vatnajökull glacier (Sæmundsson et al., 2008)', publisher: 'SEDIBUD workshop, University of Colorado', url: 'https://csdms.colorado.edu/w/images/ThorsteinnSaemundsson.pdf' },
+    { title: 'Morsárjökull (trail M2)', publisher: 'Vatnajökull National Park', url: 'https://www.vatnajokulsthjodgardur.is/en/areas/skaftafell/m2-morsarjokull' },
+    { title: 'Mass movements on outlet glaciers in Iceland (Sæmundsson and Margeirsson, 2016)', publisher: 'European Geosciences Union', url: 'https://meetingorganizer.copernicus.org/EGU2016/EGU2016-4704.pdf?pdf' },
+    { title: 'Morsárfoss', publisher: 'European Waterfalls', url: 'https://www.europeanwaterfalls.com/waterfalls/morsarfoss/' },
+    { title: 'Morsárfoss (18 March 2026)', publisher: 'Rajan Parrikar Photo Blog', url: 'https://blog.parrikar.com/2026/03/18/morsarfoss/' },
+  ],
+}
+
 export const europe: readonly Fall[] = [
-  skogafoss, dettifoss, seljalandsfoss, gullfoss, plitvice, rhine, gavarnie, krimml, highForce, staubbach, trummelbach, marmore, mardalsfossen, voringsfossen, svartifoss, rjukanfossen,
-]
+  skogafoss, dettifoss, seljalandsfoss, gullfoss, plitvice, rhine, gavarnie, krimml, highForce, staubbach, trummelbach, marmore, mardalsfossen, voringsfossen, svartifoss, rjukanfossen, trollhattan, venta, morsarfoss]

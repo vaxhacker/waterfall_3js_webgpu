@@ -565,7 +565,7 @@ const murchison: Fall = {
     },
   ],
   diagram: 'channel',
-  see: ['discharge', 'blue-nile', 'hukou'],
+  see: ['discharge', 'blue-nile', 'hukou', 'huka'],
   sources: [
     { title: 'Murchison Falls National Park', publisher: 'Uganda Wildlife Authority', url: 'https://ugandawildlife.org/national-parks/murchison-falls-national-park/' },
     { title: 'Murchison Falls NP Sensitivity Atlas', publisher: 'National Environment Management Authority (Uganda)', url: 'https://nema.go.ug/chein/?page_id=238' },
@@ -816,7 +816,7 @@ const lobe: Fall = {
       ],
     },
   ],
-  see: ['kinds', 'plunge-pool', 'nachi', 'kalambo', 'epupa'],
+  see: ['kinds', 'plunge-pool', 'nachi', 'kalambo', 'epupa', 'horizontal-falls'],
   sources: [
     { title: 'Le port de Kribi: force ou menace pour les chutes de la Lobé (S. P. Nnomo Ela, 2016), landscape and beliefs', publisher: 'Université Paris 1 Panthéon-Sorbonne, via Memoire Online', url: 'https://www.memoireonline.com/12/21/12599/m_Le-port-de-Kribi-Force-ou-menace-pour-la-proposition-dinscription-des-chutes-de-la-lobe-sur13.html' },
     { title: 'The same thesis, sites of belief', publisher: 'Université Paris 1 Panthéon-Sorbonne, via Memoire Online', url: 'https://www.memoireonline.com/12/21/12599/m_Le-port-de-Kribi-Force-ou-menace-pour-la-proposition-dinscription-des-chutes-de-la-lobe-sur15.html' },

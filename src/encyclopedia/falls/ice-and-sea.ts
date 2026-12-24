@@ -55,7 +55,7 @@ const bloodFalls: Fall = {
       ],
     },
   ],
-  see: ['freezing', 'denmark-strait', 'kinds', 'krimml'],
+  see: ['freezing', 'denmark-strait', 'kinds', 'krimml', 'nansen'],
   sources: [
     { title: 'Researchers solve the century-old mystery of Blood Falls', publisher: 'University of Alaska Fairbanks', url: 'https://www.uaf.edu/news/archives/news-archives-2010-2021/researchers-solve-the-100-year-old-mystery-of-blood-falls.php' },
     { title: 'Life at Blood Falls', publisher: 'NASA Astrobiology', url: 'https://astrobiology.nasa.gov/news/life-at-blood-falls/' },
@@ -119,7 +119,7 @@ const denmarkStrait: Fall = {
       ],
     },
   ],
-  see: ['discharge', 'falling', 'inga', 'blood-falls'],
+  see: ['discharge', 'falling', 'inga', 'blood-falls', 'horizontal-falls'],
   sources: [
     { title: 'Where is Earth\'s largest waterfall?', publisher: 'NOAA National Ocean Service', url: 'https://oceanservice.noaa.gov/facts/largest-waterfall.html' },
     { title: 'Interrogating the \'Great Ocean Conveyor\'', publisher: 'Woods Hole Oceanographic Institution (Oceanus)', url: 'https://www.whoi.edu/oceanus/feature/interrogating-the-great-ocean-conveyor/' },
@@ -133,4 +133,59 @@ const denmarkStrait: Fall = {
   ],
 }
 
-export const iceAndSea: readonly Fall[] = [bloodFalls, denmarkStrait]
+const nansen: Fall = {
+  id: 'nansen',
+  title: 'The fall on the Nansen Ice Shelf',
+  subject: 'falls',
+  summary: 'A river of meltwater, 130 m wide, that went over the edge of Antarctica.',
+  place: 'Terra Nova Bay, Victoria Land, Antarctica',
+  region: 'antarctica',
+  at: [-74.883, 163.167],
+  river: 'Nansen River, on the ice, in summer',
+  width: 130,
+  kind: 'Slot in ice, seasonal',
+  rock: 'None. Ice, 200 m thick, afloat.',
+  text: [
+    {
+      title: 'A river that lives a few weeks',
+      text: [
+        'The ground here is ice, and the ice is floating. The Nansen Ice Shelf is the seaward end of two glaciers, some 2,000 km² of it, 200 m thick at the front and moving out to sea by 150 m a year. In the few warm weeks of summer the surface melts. Water collects in the low places, finds others, and runs off as streams that join into a river 18 km long and 100 m wide. At the end it falls into a crack in the ice, and so into the sea.',
+        'In January 2014 Korean researchers flew over it in a helicopter and filmed the fall. It was 130 m wide. By the reckoning of a team led by Robin Bell of Columbia University it could carry off all the water that melts on the shelf in a year in seven days. Bell compared it with the Potomac on a weak day. Then the sun gets lower and the river freezes where it stands.',
+      ],
+    },
+    {
+      title: 'Seen before',
+      text: [
+        'It came as news in 2017, but not to everyone. Members of Shackleton’s expedition had met rivers on this shelf in 1909. Three years later six men of Scott’s last expedition, the Northern Party, were put ashore on this coast with sledges for a summer’s work. In his book Raymond Priestley describes a camp beside a stream a few feet wide and very swift that had cut itself a bed in the ice, and soon after it a gully a hundred feet deep that stopped them. Some 50 km farther north they saw a stream pouring out of a hole in the front of an ice cliff.',
+        'Then the ship could not get back to them. They lived on seal and penguin through the winter, seven months “in a hole in the snow”, as Priestley has it, and walked home in the spring. People remember that part. Bell’s team read the notebooks for the other part, the measurements, and could show that this ice has been draining itself for more than a century.',
+      ],
+    },
+    {
+      title: 'Drain or saw?',
+      text: [
+        'Meltwater can kill an ice shelf. It goes down into the cracks and wedges them open. In 2002 the Larsen B shelf, which had stood for more than 10,000 years, went to pieces in little more than a month, and by one theory it was a single draining lake that set off all the rest. A shelf with a river gets rid of its water before it can do that. So the river protects the ice, said Bell’s team in 2017.',
+        'A year later a team led by Christine Dow looked at the crack. It had been there since 1987 at the latest, 4 km long at first and 20 in the end, right above a channel that warm sea water had melted into the ice from below. The thin ice over the channel sags, the river runs in the dip, and the dip leads it straight to the weakest spot. In April 2016 the front of the shelf broke off along the crack that the waterfall had been falling into, and two icebergs went to sea, one of 153 km² and one of 61.',
+        'So the fall in the film is gone, together with the place where it was. There is already a new crack farther back. It opened over the same channel.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'How high is the edge?',
+      text: [
+        'None of the papers gives the height of the fall. You can work out what it can be at most. Ice weighs about 917 kg/m³ and sea water about 1,027, so a floating slab shows a little more than a tenth of its thickness. For 200 m that is 21 m. If the crack is open down to the sea, the river falls at most that far, and less if it has cut into the ice first.',
+      ],
+    },
+  ],
+  see: ['blood-falls', 'freezing', 'morsarfoss', 'denmark-strait', 'horizontal-falls', 'seasons'],
+  sources: [
+    { title: 'Antarctic ice shelf potentially stabilized by export of meltwater in surface river (Bell et al., 2017)', publisher: 'Nature', url: 'https://www.nature.com/articles/nature22048' },
+    { title: 'Basal channels drive active surface hydrology and transverse ice shelf fracture (Dow et al., 2018)', publisher: 'Science Advances', url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC6007161/' },
+    { title: 'Water is streaming across Antarctica (2017)', publisher: 'Columbia Climate School', url: 'https://news.climate.columbia.edu/2017/04/19/water-is-streaming-across-antarctica' },
+    { title: 'R. E. Priestley, Antarctic Adventure: Scott’s Northern Party (1915)', publisher: 'Internet Archive', url: 'https://archive.org/stream/antarcticadventu00prie/antarcticadventu00prie_djvu.txt' },
+    { title: 'Antarctica is covered with more meltwater than thought (2017)', publisher: 'National Geographic', url: 'https://www.nationalgeographic.com/science/article/antarctica-meltwater-lakes-streams-ice-shelf-environment' },
+    { title: 'Meltwater rivers could endanger Antarctic ice shelves (2022)', publisher: 'Discover Magazine', url: 'https://www.discovermagazine.com/meltwater-rivers-could-endanger-antarctic-ice-shelves-43582' },
+  ],
+}
+
+export const iceAndSea: readonly Fall[] = [bloodFalls, denmarkStrait, nansen]

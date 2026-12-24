@@ -138,7 +138,7 @@ const wallaman: Fall = {
       ],
     },
   ],
-  see: ['sutherland', 'hanging-valley', 'measuring', 'retreat', 'akaka'],
+  see: ['sutherland', 'hanging-valley', 'measuring', 'retreat', 'akaka', 'jim-jim'],
   sources: [
     { title: 'Significant Waterfalls (archived copy of 11 November 2020)', publisher: 'Geoscience Australia', url: 'https://web.archive.org/web/20201111000425/https://www.ga.gov.au/scientific-topics/national-location-information/landforms/significant-waterfalls' },
     { title: 'Wallaman Falls', publisher: 'Hinchinbrook Shire Council', url: 'https://www.hinchinbrook.qld.gov.au/The-Hinchinbrook-Way/Destinations/Wallaman-Falls' },
@@ -150,4 +150,197 @@ const wallaman: Fall = {
   ],
 }
 
-export const oceania: readonly Fall[] = [sutherland, wallaman]
+const horizontalFalls: Fall = {
+  id: 'horizontal-falls',
+  title: 'Horizontal Falls (Garaan-ngaddim)',
+  subject: 'falls',
+  summary: 'A waterfall made of tide, which lies on its side and turns around every six hours.',
+  place: 'Talbot Bay, Kimberley, Western Australia',
+  region: 'oceania',
+  at: [-16.38, 123.959],
+  river: 'The Indian Ocean',
+  height: 4,
+  width: [6, 24],
+  notes: { height: 'The most the sea stands higher on one side than on the other.', width: 'Two gaps. The state gives 24 and 6 m, the ship inspectors measured the narrow one at 7.5.' },
+  kind: 'Tidal channel, two gaps',
+  rock: 'Sandstone',
+  names: 'Garaan-ngaddim, in the language of the Dambeemangarddee',
+  text: [
+    {
+      title: 'A waterfall without a river',
+      text: [
+        'The tide on this coast goes up and down by as much as 11 m. Behind Talbot Bay lie two more bays, one behind the other, and the only way into each is a slot in a ridge of rock. The outer slot is some 24 m wide, the inner one six or seven. The sea outside rises faster than the water can get in through the slots. So it stands higher outside than inside, by up to 4 m, and pours through the gap like a river over a step. Six hours later the bays are full, the sea has dropped away, and it all comes out again the other way.',
+        'It runs both ways twice a day, and for a while around each high and low water it does not run at all. No other fall in this book keeps a timetable that you can look up a year ahead. The app [orrery](app:orrery) has the moon that sets it.',
+      ],
+    },
+    {
+      title: 'Rock on edge',
+      text: [
+        'The sandstone here was laid down flat some 1,800 million years ago. About 540 million years ago the land was squeezed into folds, and at the falls the layers were tipped by 85 degrees. They stand like books on a shelf. The hard books are ridges now. The soft ones between them, old lava and siltstone, have been worn out and are the bays.',
+        'It was a creek that cut the slots. It ran out to sea along cracks through the ridges, at a time when the shore was many tens of kilometers farther west. When the sea came up it drowned the creek and took over its gaps.',
+      ],
+    },
+    {
+      title: 'What the owners say',
+      text: [
+        'This is the country of the Dambeemangarddee. On the page of their corporation they tell visitors that Woongudd, the snake, shaped the place as it traveled through, and that you can see its scales in the rocks. “The Woongudd is the whirlpools at Garaan-ngaddim,” they write. “Woongudd is moving and creating when the salt waters are moving. When the tide slows, Woongudd is at rest.” Their old people went through the gaps only for a reason and at the right time, at neap tides, when the water is smooth. They ask you to be quiet there.',
+        'What the tours sold was a ride through the gaps in a speedboat, and the more tide the better. The state’s own advice to skippers says that anyone thrown out will probably be held under, and that a rescue is unlikely to work. On 27 May 2022 a boat with 27 people on board hit the rock in the narrow gap at high speed, and many were badly hurt. The skipper and the company were convicted and fined in January 2025. The elders asked for an end to it in 2023. Visitors are welcome, they said, if it is done the right way. In April 2026 the state let the licensed boats go on through the wide gap until the end of the 2028 season. By then there are to be tours led by Dambimangari guides.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Four meters of sea',
+      formula: 'drop-speed',
+      text: [
+        'A step of 4 m gives water a speed of 8.9 m/s, or 32 km/h, whether it falls straight down or slides through a gap. That is the reason why it looks like a waterfall.',
+        'How can the sea get 4 m ahead? A tide of 11 m that takes a little over six hours to rise goes up fastest halfway, by almost 2.8 m an hour. The bay behind only has to lag by an hour and a half.',
+      ],
+    },
+  ],
+  see: ['lobe', 'denmark-strait', 'white-water', 'falling', 'epupa', 'wallaman'],
+  sources: [
+    { title: 'Aardbulardoo ngayeye Garaan-ngaddim', publisher: 'Dambimangari Aboriginal Corporation', url: 'https://dambimangari.com.au/horizontal-falls/' },
+    { title: 'Lalang-gaddam Marine Park, visitor guide', publisher: 'Department of Biodiversity, Conservation and Attractions, Western Australia', url: 'https://exploreparks.dbca.wa.gov.au/media/6226/download' },
+    { title: 'Traditional Owner-led tourism championed at Garaan-ngaddim (14 April 2026)', publisher: 'Government of Western Australia', url: 'https://www.wa.gov.au/government/media-statements/Cook%20Labor%20Government/Traditional-Owner-led-tourism-championed-at-Garaan-ngaddim-20260414' },
+    { title: 'Fact sheet: Talbot Bay', publisher: 'Department of Primary Industries and Regional Development, Western Australia', url: 'https://marinewaters.fish.wa.gov.au/resource/fact-sheet-talbot-bay/' },
+    { title: 'Guilty pleas and convictions for master and company of Horizontal Falls boat crash (2025)', publisher: 'Australian Maritime Safety Authority', url: 'https://media.amsa.gov.au/media-release/guilty-pleas-and-convictions-master-and-company-horizontal-falls-boat-crash' },
+    { title: 'Move to ban boats passing through Aussie tourist attraction (30 October 2023)', publisher: 'Yahoo News Australia', url: 'https://au.news.yahoo.com/move-to-ban-boats-passing-through-aussie-tourist-attraction-054152727.html' },
+    { title: 'Boating guide: Horizontal Falls (2023)', publisher: 'Department of Transport, Western Australia', url: 'https://www.transport.wa.gov.au/mediaFiles/marine/MAC_G_Boating_Horizonal_Falls.pdf' },
+    { title: 'Brief geology of Talbot Bay and Horizontal Falls', publisher: 'Go Horizontal Falls Tours', url: 'https://gohorizontalfallstours.com.au/?p=16143' },
+  ],
+}
+
+const jimJim: Fall = {
+  id: 'jim-jim',
+  title: 'Jim Jim Falls',
+  subject: 'falls',
+  summary: 'Kakadu’s highest fall, which you can reach only when it has almost stopped.',
+  place: 'Kakadu National Park, Northern Territory, Australia',
+  region: 'oceania',
+  at: [-13.2725, 132.8397],
+  river: 'Jim Jim Creek',
+  height: 200,
+  kind: 'Plunge',
+  rock: 'Sandstone',
+  names: 'From andjimdjim, the water pandanus along the creek',
+  text: [
+    {
+      title: 'Half a year each',
+      text: [
+        'When the falls run, nobody can get there. When the road opens, they stop. That is the whole difficulty with Jim Jim. They begin with the rains of the tropical summer, when the plain below goes under water, and for months the only people who see them are those who pay for a flight. Around the middle of July the creek gives out. Then you can drive 50 km of track, climb over boulders through the forest and stand at a deep pool, with cliffs of 200 m all around and a trickle where the falls were.',
+        'Before anyone may swim, rangers check the pool for crocodiles, which can come up with the flood. That usually takes until June or July.',
+      ],
+    },
+    {
+      title: 'An old coast',
+      text: [
+        'The wall is the edge of the Arnhem Land plateau. Its rock is sand that a huge river left behind some 1,700 million years ago. 140 million years ago there was a shallow sea in front of it. Then the plain was sea floor and this was the cliff that the waves broke on. The sea left. The cliff is still there.',
+        'The trees in the gorge are anbinik, the giants of the stone country. The rainbow pitta lives in their shade and the white-lined honeyeater in their crowns. Water monitors chase fish in the creek and then lie on a boulder in the sun. Late in the year, when the chicks have flown, a pair of peregrine falcons has the gorge to itself.',
+      ],
+    },
+    {
+      title: 'Leichhardt at the edge',
+      text: [
+        'In November 1845 Ludwig Leichhardt came across the plateau from the other side, almost fourteen months after he had set out from the Darling Downs, with footsore horses and two bullocks left. On the 17th the party stopped “on the brink of a deep precipice”. Below lay a green valley with a river in it. For three days they looked for a way down. He wrote that the boldest chamois hunter would not have tried it.',
+        'On the 20th they made it, down a slope where the sandstone had granite under it. At the bottom he turned around. “The creek formed a fine waterfall of very great height,” he wrote, “like a silver belt between rich green vegetation.” There had been a heavy storm in the night. He reckoned his longitude at 132° 50′ east, and that is where Jim Jim Falls is. It may have been another creek all the same. In 2007 two walkers found the letters LL cut into a tree near the falls and thought they were his.',
+        'The day after, four men of the country came to the camp and gave him red ochre and a spear. He gave them nails and his geological hammer.',
+      ],
+    },
+    {
+      title: 'Closed',
+      text: [
+        'The falls have been shut to visitors all through 2026. Cyclones had wrecked the track. The traditional owners asked the park not to let anyone in until the road was safe, and the park agreed. It is to open again for the dry season of 2027.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Down the wall',
+      formula: 'free-fall',
+      text: [
+        'A stone from the lip would be down after 6.4 s, at 226 km/h. Water is slower. At the end of the season, when only a thin strand is left, most of it never arrives as a strand at all. See [Falling water](falling).',
+      ],
+    },
+  ],
+  see: ['seasons', 'wallaman', 'darbat', 'jog', 'kalambo', 'plunge-pool'],
+  sources: [
+    { title: 'Jim Jim Falls', publisher: 'Parks Australia', url: 'https://kakadu.gov.au/things-do/activities/waterfalls/jim-jim-falls/' },
+    { title: 'Jim Jim plunge pool walk', publisher: 'Parks Australia', url: 'https://kakadu.gov.au/things-do/activities/walks/jim-jim-plunge-pool-walk/' },
+    { title: 'Geology of Kakadu', publisher: 'Parks Australia', url: 'https://kakadu.gov.au/discover/nature/geology/' },
+    { title: 'Jim Jim and Twin Falls area to remain closed in 2026 (1 June 2026)', publisher: 'Parks Australia', url: 'https://kakadu.gov.au/news/jim-jim-and-twin-falls-area-remain-closed-2026/' },
+    { title: 'Ludwig Leichhardt, Journal of an Overland Expedition in Australia (1847)', publisher: 'Project Gutenberg', url: 'https://www.gutenberg.org/files/5005/5005.txt' },
+    { title: 'Darwin team on hunt for Leichhardt’s last camp (31 October 2008)', publisher: 'Charles Darwin University', url: 'https://ext.cdu.edu.au/newsroom/a/2008/Pages/081031leichhardt-last-camp.aspx.html' },
+    { title: 'Jim Jim Falls', publisher: 'Kakadu Tourism', url: 'https://kakadutourism.com/see-and-do/attractions/jim-jim-falls' },
+  ],
+}
+
+const huka: Fall = {
+  id: 'huka',
+  title: 'Huka Falls',
+  subject: 'falls',
+  summary: 'New Zealand’s longest river, squeezed through a slot of glued sand.',
+  place: 'Taupō, New Zealand',
+  region: 'oceania',
+  at: [-38.6509, 176.09],
+  river: 'Waikato',
+  height: 11,
+  width: 15,
+  flow: [160, 220],
+  notes: { flow: 'A geologist gives 160 as the average, most travel pages 220. Gates at the lake decide.' },
+  kind: 'Chute through a slot',
+  rock: 'Lake sediment hardened with silica',
+  names: 'From the Māori word for foam',
+  text: [
+    {
+      title: 'A river in a corridor',
+      text: [
+        'The Waikato leaves Lake Taupō 100 m wide and in no hurry. Eight kilometers on it comes to a bar of hard rock, and the only way through is a slot 15 m wide and 10 m deep. It takes the slot at a run, turns white and blue, and shoots out over the end. The drop is no more than 11 m. Nobody comes for the height. On an average day some 200 tons of water go through every second, in a bed that you could throw a stone across.',
+      ],
+    },
+    {
+      title: 'Glue',
+      text: [
+        'There was a larger lake here between 200,000 and 70,000 years ago. Its floor of sand and gravel would be no match for a river like this. But hot water came up through it, as it still does all around Taupō, and left silica in the pores. In places that set the sand like concrete. The river cuts down through the soft beds and gets stuck on the hard ribs. One rib makes the walls of the slot, and another the lip of the falls.',
+        'Then came the Oruanui eruption, 27,000 years ago, one of the most violent of the last 70,000 years. Geologists think that it blocked the outlet of the lake. When the plug gave way, 20,000 to 40,000 m³/s may have come down this valley, more than a hundred Waikatos at once.',
+      ],
+    },
+    {
+      title: 'The canoe',
+      text: [
+        'In 1873 a newspaper writer who signed himself Pakeha came here with some friends and an old Māori man who showed them the way. They went the last stretch by canoe. Then they lay in the grass below the falls, lit their pipes, and the old man told what had happened eight or more generations before.',
+        'A man from Taupō went down to Whanganui and met a chief there who was given to bragging. We have falls and rapids in my country too, said the chief, and I have eaten them all. I will come and show you how to eat the Huka. He came with seventy men. They took a big canoe, and the man from Taupō had to come along in the bow. People stood on both sides of the slot to watch. The first wave went well. The paddlers jumped up and shouted. But the Taupō man was afraid, and just before the white water he leaped onto a small ledge and held on to a tree there. The canoe went into the foam, struck the rock and broke, and all the others went down where the sticks go down that you throw in.',
+        'When the river is very low, said the old man, you can still see the bow of the canoe, stuck between the rocks. And there is its spirit, now, that color in the spray. The writer knew what a [rainbow](spray-bow) is and for once kept it to himself.',
+        'Four months later another paper had the story with seventeen men in place of seventy. It is not a story that Taupō tells against itself.',
+      ],
+    },
+    {
+      title: 'The tap',
+      text: [
+        'Since the 1940s there have been six gates across the river in the town of Taupō. The power company opens and closes them for the stations farther down, and the falls get what that leaves. Kayakers read the numbers. Between 50 and 150 m³/s some of them run the slot. Above 130, one of them writes, it gets “a bit gnarly”. There is always an audience on the footbridge.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'What 15 meters do',
+      formula: 'discharge',
+      text: [
+        'If the slot were full to its 10 m and the river ran at the same speed everywhere, 160 m³/s would need only 1.1 m/s, a stroll. It is far faster than that, so it cannot be full. The bed is steep and the water rushes down it as a thinner, quicker layer. At 10 m/s it would stand only about 1 m deep. The travel pages say that at 220 m³/s it would fill an Olympic pool in 11 seconds. It checks out: that is 2,420 m³, and a pool of 50 by 25 by 2 m holds 2,500.',
+        'At average flow the 11 m are worth 17 to 24 MW. In 1903 the finance minister told parliament that he had a first report on the power of the Huka Falls and other rivers. The power stations were built farther down.',
+      ],
+    },
+  ],
+  see: ['white-water', 'discharge', 'niagara', 'rhine', 'spray-bow', 'murchison'],
+  sources: [
+    { title: 'Class 5: geology for kayakers. Huka Falls (2016)', publisher: 'Geological Digressions', url: 'https://geological-digressions.com/?p=693' },
+    { title: 'Huka Falls Lookout Walk', publisher: 'Department of Conservation, New Zealand', url: 'https://doc.govt.nz/parks-and-recreation/places-to-go/central-north-island/places/taupo-area/things-to-do/huka-falls-lookout-walk' },
+    { title: 'The Taupō Control Gates', publisher: 'Mercury', url: 'https://www.mercury.co.nz/about-us/renewable-energy/hydro-generation/taupo-control-gates' },
+    { title: 'A visit to the Huka Falls (Colonist, 21 October 1873)', publisher: 'National Library of New Zealand, via DigitalNZ', url: 'https://digitalnz.org/records/5323533' },
+    { title: 'Taupo and the hot springs (Wanganui Herald, 23 February 1874)', publisher: 'National Library of New Zealand, via DigitalNZ', url: 'https://digitalnz.org/records/24956044' },
+    { title: 'Financial statement (Colonist, 12 August 1903)', publisher: 'National Library of New Zealand, via DigitalNZ', url: 'https://digitalnz.org/records/13438688' },
+    { title: 'Huka Falls', publisher: 'Destination Great Lake Taupō', url: 'https://lovetaupo.com/en/discover/highlights/huka-falls' },
+  ],
+}
+
+export const oceania: readonly Fall[] = [sutherland, wallaman, horizontalFalls, jimJim, huka]

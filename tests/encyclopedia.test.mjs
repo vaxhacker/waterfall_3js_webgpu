@@ -210,7 +210,7 @@ test('search finds falls by any name, place or word', () => {
   assert.ok(find(entries, 'canadian falls').some(({ id }) => id === 'shoshone'))
   assert.ok(find(entries, 'Iceland').filter(isFall).length >= 5)
   assert.ok(find(entries, 'basalt', { subject: 'falls' }).every(isFall))
-  assert.deepEqual(find(entries, '', { region: 'antarctica' }).map(({ id }) => id), ['blood-falls'])
+  assert.deepEqual(find(entries, '', { region: 'antarctica' }).map(({ id }) => id), ['blood-falls', 'nansen'])
   assert.ok(find(entries, '', { media: 'diagram' }).every(({ diagram }) => diagram))
   assert.ok(find(entries, '', { media: 'scene' }).every(({ scenes: list }) => list.length))
   assert.equal(find(entries, '').length, entries.length)
