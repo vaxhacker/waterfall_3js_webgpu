@@ -333,6 +333,7 @@ const prior: (Preset & Caption)[] = [
       frameY: 1.88,
       frameZ: 1.61,
       focus: 11.98,
+      backdrop: 'Open fields',
       horizonStyle: 'Desert mesas',
       rockHeight: 0.69,
       skyPower: 0.78,
