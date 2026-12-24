@@ -81,6 +81,8 @@ const gold = night(
     depth: 4,
     waterfallShape: 'Horsetail',
     flow: 10,
+    // Slow and heavy. Faster gold flickers on a phone.
+    timeScale: 0.5,
     ripple: 14,
     normal: 16,
     reflection: 140,
@@ -95,7 +97,7 @@ const gold = night(
     frameY: 6,
     frameZ: -3,
     framePitch: -9,
-    fov: 42,
+    fov: 36,
     sky: 'Sunlight',
     backdrop: 'Landscape',
     skyPower: 0.3,
@@ -117,8 +119,8 @@ const gold = night(
     orrerySpin: 0,
     orreryRate: 0,
     orreryTilt: 0,
-    orrerySun: 11,
-    orreryMoonRadius: 12,
+    orrerySun: 9,
+    orreryMoonRadius: 9.8,
     orreryMoonInclination: 0,
     orreryMoonNode: 0,
     orreryMoonPeri: 0,
@@ -169,7 +171,7 @@ const gold = night(
       audioChoir: { 1: { min: 14, max: 36, curve: 1, scale: 1 } },
     },
 
-    audioRoot: 73.4,
+    audioRoot: 73,
     audioDrift: 26,
     audioChoir: 26,
     audioVowel: 14,
@@ -201,7 +203,7 @@ const drain = night(
     bed: 'Obsidian',
     terrainSeed: 31,
     opening: 3,
-    basin: 70,
+    basin: 60,
     depth: 7,
     waterfallShape: 'Horsetail',
     flow: 6,
@@ -355,30 +357,33 @@ const ember = night(
     bokeh: 0.4,
     sky: 'Sunset',
     backdrop: 'Spruit sunrise',
-    skyPower: 0.15,
+    skyPower: 0.05,
     sun: 0,
     elevation: 12,
     sunlight: 0,
     ambient: 0.6,
     exposure: -0.4,
-    bloom: 50,
+    bloom: 80,
     orbCount: 1,
-    orbRadius: 1.7,
+    orbRadius: 1.9,
     orbX: -0.6,
     orbY: 3.4,
-    orbZ: -3.4,
+    orbZ: -4.2,
     orbOrbit: 0,
     orbDrift: 0,
     orbPulse: 0,
+    orbRipple: 0,
+    orbRefraction: 0.6,
+    orbElastic: 0,
     orbHue: 22,
     orbTint: 1,
     orbAbsorb: 0,
     orbGlow: 1,
     orbLight: 1,
-    keyPower: 30,
+    keyPower: 34,
     keyX: -0.6,
     keyY: 3.4,
-    keyZ: -3.4,
+    keyZ: -2.6,
     keyHue: 22,
     keyColor: 0.95,
     keyCone: 180,
@@ -484,7 +489,7 @@ const down = night(
       audioChoir: { 1: { min: 26, max: 48, curve: 1, scale: 1 } },
     },
 
-    audioRoot: 87.3,
+    audioRoot: 87,
     audioChoir: 38,
     audioVowel: 56,
     audioDrift: 30,
@@ -507,40 +512,50 @@ const down = night(
 
 const jellies = night(
   'The Sun, According to Jellyfish',
-  'Warm shallows · Low sun behind the falls',
-  'They have only ever seen it through the roof. They think it is one of them, a big one, who never comes down.',
+  'Tide pool · The sun afloat in it',
+  'They think it is one of them, a big one, who came in with the tide and never says a word.',
   'Ambient drift',
   {
     theme: 'Lagoon',
     region: 'Open highlands',
     terrainSeed: 436,
     opening: 3,
-    basin: 70,
-    depth: 7,
-    swell: 0.15,
-    normal: 20,
-    reflection: 70,
+    basin: 60,
+    bed: 'Obsidian',
+    // Deep water smears the animals seen through it.
+    depth: 1.6,
+    ripple: 4,
+    tintWaterHue: 250,
+    tintWaterSaturation: 80,
+    tintWaterLightness: 16,
+    tintWaterAmount: 45,
+    swell: 0,
+    normal: 8,
+    reflection: 150,
     clearWater: 4,
     absorption: 0.25,
     waterfallShape: 'Horsetail',
     flow: 9,
-    frameRadius: 11,
+    frameRadius: 8.5,
     frameX: -0.5,
-    frameY: 1.4,
-    frameZ: 1.5,
-    framePitch: 16,
-    fov: 62,
+    frameY: 0,
+    frameZ: 3.2,
+    framePitch: 62,
+    fov: 58,
     sky: 'Sunset',
+    backdrop: 'Violet dusk',
+    skyPower: 0.15,
+    sunlight: 0.6,
     sun: 0,
-    elevation: 16,
-    sunRadius: 4,
-    exposure: -0.6,
+    elevation: 64,
+    sunRadius: 5,
+    exposure: -1,
     contrast: 1.15,
-    jellies: 18,
-    animalSize: 1.6,
-    schoolSpread: 2.2,
+    jellies: 24,
+    animalSize: 1.4,
+    schoolSpread: 2,
     schoolZ: 4.8,
-    swimDepth: 0.6,
+    swimDepth: 0.3,
     swimSpeed: 0.6,
     seaHue: 330,
     seaGlow: 1.8,
@@ -699,14 +714,20 @@ const heart: Spot = [-0.6, 3.4, -3.4]
 // Nothing is left lit under the surface but the sun and the animals.
 const under = { diveEnabled: true, diveBubbles: 30, diveMuffle: 80, diveCutoff: 1400 } as const
 
+// The same pool with deep, clear water in it.
+const deep = {
+  bed: 'Mossy basalt', backdrop: 'Landscape', depth: 7, swell: 0.15, ripple: 82, normal: 20, jellies: 18,
+  reflection: 70, tintWaterAmount: 0, skyPower: 1, sunlight: 1, exposure: -0.6,
+} as const
+
 export const cues: ReelCue[] = [
   // Begin on the black sun alone. The lens sinks and finds where its light went.
   shoots(gold, cascade(6 * bar, bar, 18), move('View', { tilt: 17, start: 14, finish: 92 }), {
     framePitch: -26, audioBrinGlass: 0, audioBrinFelt: 20,
   }),
   // At the foot of the fall, with the gold coming down.
-  shoots(gold, circle(5 * bar, bar, toward(22, [-0.7, 0.6, 9]), eye), move('View', { push: 24 }), {
-    frameRadius: 14, frameY: 5.6, framePitch: -22, fov: 62, audioBells: 52,
+  shoots(gold, circle(5 * bar, bar, toward(22, [-0.7, 0.6, 9]), eye), move('View', { push: 10 }), {
+    timeScale: 0.35, frameRadius: 15, frameY: 5.6, framePitch: -22, fov: 62, audioBells: 52,
   }),
 
   // The black disc becomes the hole in the middle of the lake.
@@ -717,7 +738,7 @@ export const cues: ReelCue[] = [
 
   // Down the plug, and it comes up behind ice.
   shoots(ember, dissolve(4 * bar, bar), move('View', { push: 22, yaw: 12 }), { audioDrops: 0 }),
-  shoots(ember, circle(5 * bar, bar, heart, toward(20, [-0.72, 2.5, 17.7])), move('View', { push: 26, yaw: -14 }), {
+  shoots(ember, circle(5 * bar, bar, heart, toward(20, [-0.72, 2.5, 17.7])), move('View', { push: 10, yaw: -18 }), {
     frameRadius: 4.6, frameY: 3.4, framePitch: -16, frameYaw: 12, audioEuclid: 62,
   }),
 
@@ -728,13 +749,13 @@ export const cues: ReelCue[] = [
   shoots(down, { mode: 'Soft morph', hold: 7 * bar, in: bar, out: bar, ...morphRecipes['Tidal glass'] },
     move('View', { push: 34, yaw: 14, tilt: -4 })),
 
-  // In at the surface and all the way down, in one take, until the sun is a
-  // round hole in the roof.
-  shoots(jellies, dissolve(4 * bar, bar), move('View', { push: 16 })),
+  // The sun in the pool is only a reflection. Go down through it, in one take,
+  // until the real one is a round hole in the roof.
+  shoots(jellies, circle(4 * bar, bar, toward(-64, [-0.5, 7.5, 7.2]), toward(60, [-0.5, -1, 9])), move('View', { push: 16 })),
   shoots(jellies, circle(7 * bar, 2 * bar, toward(66, [-0.5, -5, 9]), toward(27, [0.9, 1.1, 9.2])),
     move('View', { yaw: 26 }), {
-      ...under, diveEase: 7, diveHeight: -5, frameRadius: 5, frameX: -0.5, frameY: 7, frameZ: 4, framePitch: 5,
-      fov: 76, elevation: 60, sunRadius: 5, swimDepth: 1.2, schoolSpread: 2.6, schoolZ: 4.5, animalSize: 1.3,
+      ...under, diveEase: 3, diveHeight: -5, frameRadius: 5, frameX: -0.5, frameY: 7, frameZ: 4, framePitch: 5,
+      fov: 76, elevation: 60, sunRadius: 5, swimDepth: 1.2, ...deep, schoolSpread: 2, schoolZ: 4.5, animalSize: 1.3,
     }),
 
   // It was behind something all along.
