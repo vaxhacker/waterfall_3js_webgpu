@@ -515,4 +515,78 @@ const painters: Entry = {
   ],
 }
 
-export const people: readonly Entry[] = [stunts, safety, names, mills, returns, painters]
+const hunt: Entry = {
+  id: 'hunting-for-falls',
+  title: 'Hunting for falls',
+  subject: 'people',
+  summary: 'A tailor’s 150 feet, a gap of five miles, and why nobody can say how many there are.',
+  text: [
+    {
+      title: 'The tailor and the river',
+      text: [
+        'The Tsangpo runs east across the high plateau of Tibet. The Brahmaputra comes out of the hills in Assam, thousands of meters lower. In the 1870s the British survey of India did not know whether they were one river. If they were, many people thought, there had to be a colossal waterfall in between.',
+        'In 1880 the survey sent Kinthup, a Lepcha tailor from Darjeeling who could not write, disguised as the servant of a lama. The lama sold him. Kinthup escaped from slavery, was caught, was bought by the abbot of a monastery, and in between went on following the river. It took him four years. When he came home he told his story from memory to an interpreter, and the report that came out in 1887 had a fall 150 feet high in it.',
+        'For a generation geographers dreamed of that fall.',
+      ],
+    },
+    {
+      title: 'Thirty feet',
+      text: [
+        'In 1913 two British officers, Frederick Bailey and Henry Morshead, walked in and went to the spot. The river tore through a gap of 50 yards and dropped about 30 feet. Bailey looked Kinthup up and asked him. He remembered 50. There was a high fall in the report, but on a small side stream at another village, and someone had mixed the two up. Bailey blamed the paperwork and praised the tailor’s pluck.',
+        'The frontier of the unknown shrank to a few miles of gorge. The botanist Frank Kingdon-Ward got close in 1924 and turned back at a cliff, sure that there was nothing big left to find.',
+        'On 8 November 1998 three explorers and their Tibetan hunters climbed down past his cliff. A quarter of a mile below the last fall that he had seen was another. They measured it with a laser: 100 to 115 feet, in the newspaper of the time. By the standards of the dream it was small. It was also really there. The hunters had led them to it along the tracks of animals.',
+      ],
+    },
+    {
+      title: 'Found, by whom?',
+      text: [
+        '“Discovered” mostly means that somebody came with a tape. The people of Cocachimba in Peru could see [Gocta](gocta) from their doors. When a German visitor measured it and told the press in 2006, it went round the world as a new waterfall. Within a few years the newspapers had it as the third, fifth or sixteenth highest on Earth, depending on the list.',
+        'Slate’s reporter asked in the village about yet another fall, 2,937 feet, that Peru’s geographic institute had just announced a few miles away. A man said yes, he had seen it. It was a trickle.',
+      ],
+    },
+    {
+      title: 'The trouble with first place',
+      text: [
+        'Records attract bad numbers. [Rjukanfossen](rjukanfossen) in Norway was the highest fall in the world for years because a professor’s figure was more than twice too big. [Angel Falls](angel) has led the table since 1949 on the strength of one survey. In 2016 a party from the Czech Republic measured [Tugela](tugela) 4 m higher than Angel. The keepers of the largest private list answered that both figures count slopes far below the real foot, that neither is quite right, and that Tugela may well be the winner.',
+        'So the title hangs on where you stop counting. How that is done, and what an error costs, is in [how falls are measured](measuring).',
+        'Enthusiasts have tried to settle the matter with formulas that weigh height against volume, or score a fall for what it does to the eye. They disagree with each other in new ways.',
+      ],
+    },
+    {
+      title: 'How many are there?',
+      text: [
+        'Nobody knows. Geographers in Montreal who merged the lists of many countries and checked each point on satellite pictures ended up with a little over 4,000 good ones. The free map OpenStreetMap has some 82,000, crowded in Europe, North America and Japan, because that is where the mappers walk.',
+        'In 2026 a computer was sent along every mapped stream on Earth to look for places where the ground drops steeply. It came back with 759,217 candidates. Then its author did the honest thing and tested it against falls that are known. It had found a fifth of them to within 500 m. Many of its candidates will be rapids, and many real falls are too narrow for a height model with a cell of 30 m.',
+        'So there are plenty left. Most have a name already. Ask somebody nearby.',
+      ],
+    },
+    {
+      title: 'On the set',
+      text: [
+        'All the real falls of the simulator are listed under [Falls](app:falls). For the feeling of finding one that is on no map, there is [Hidden Sanctuary](scene:Hidden Sanctuary). [The Lost Spillway](scene:Grand Canyon · The Lost Spillway) is lost because it was never there.',
+      ],
+    },
+  ],
+  technical: [
+    {
+      title: 'Why a height model misses falls',
+      text: [
+        'The usual free model of the Earth’s surface has one height for each square of about 30 m. A fall of 20 m that drops straight down shows as a slope of 20 in 30, or 34 degrees, the same as a steep hillside. A river 5 m wide in a gorge is not visible at all, because each cell averages river and walls.',
+        'The study of 2026 therefore looked for a mean slope of 50 m per kilometer or more over at most 200 m of stream. That is a hill of 5 percent, so it catches plenty of long rapids. What it misses, it mostly misses because the height model never saw the drop, or because the stream is on no map.',
+      ],
+    },
+  ],
+  scenes: ['Hidden Sanctuary', 'Grand Canyon · The Lost Spillway'],
+  see: ['measuring', 'angel', 'tugela', 'gocta', 'rjukanfossen', 'kinds'],
+  sources: [
+    { title: 'F. M. Bailey: Exploration on the Tsangpo or upper Brahmaputra (1914)', publisher: 'Scottish Geographical Magazine, Zenodo', url: 'https://zenodo.org/records/2450287/files/article.pdf' },
+    { title: 'The tailor who solved the riddle of the Tsangpo (2019)', publisher: 'Seminar', url: 'https://www.india-seminar.com/2019/723/723_parimal_bhattacharya.htm' },
+    { title: 'Discovery of hidden fall in Tibet is a watery jewel (1999)', publisher: 'The Christian Science Monitor', url: 'https://csmonitor.com/1999/0114/p14s1.html' },
+    { title: 'A Secret Waterfall (2011)', publisher: 'Slate', url: 'https://slate.com/life/2011/02/a-secret-waterfall.html' },
+    { title: 'Tugela Falls, South Africa', publisher: 'World Waterfall Database', url: 'https://www.worldwaterfalldatabase.com/waterfall/Tugela-Falls-2' },
+    { title: 'HydroFALLS', publisher: 'HydroSHEDS, McGill University', url: 'https://hydrosheds.org/products/hydrofalls' },
+    { title: 'Cascadology: a global inventory of 1.67 million candidate waterfalls (2026 preprint)', publisher: 'Research Square', url: 'https://www.researchsquare.com/article/rs-9842456/latest.pdf' },
+  ],
+}
+
+export const people: readonly Entry[] = [stunts, safety, names, mills, returns, painters, hunt]
