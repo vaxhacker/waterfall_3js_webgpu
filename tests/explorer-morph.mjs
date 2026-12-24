@@ -93,8 +93,35 @@ export async function checkExplorerMorph(page) {
   await land()
   assert.equal(await loads(), settled + 1, 'the scene that a morph leads to counts once')
 
+  // A tour that cuts to its next scene leaves a slider in the hand.
+  for (const width of ['narrow', 'wide']) {
+    if (width === 'wide') await x.getByRole('button', { name: 'Make Explorer wide' }).click()
+    await app.evaluate((el) => { el.lab.sim.paused = false; el.dispatchEvent(new CustomEvent('open-explorer', { detail: 'flow' })) })
+    const grip = x.getByRole('slider', { name: /^Flow rate/ }).first()
+    await grip.waitFor()
+    await app.evaluate((el) => {
+      const settings = structuredClone(el.editable), cut = { scene: 'Hidden Sanctuary', mode: 'Cut', out: 0, in: 0 }
+      el.openTour({ name: 'Cuts', loop: true, cues: [3, 30].map((flow, i) => ({ ...cut, hold: i ? 60 : 3, settings: { ...settings, routes: {}, flow } })) })
+    })
+    await grip.scrollIntoViewIfNeeded()
+    const box = await grip.boundingBox(), middle = box.y + box.height / 2
+    await page.mouse.move(box.x + box.width * 0.4, middle)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width * 0.5, middle, { steps: 3 })
+    const holds = () => app.evaluate((el) => [el.tour?.position, [...(el.drivers.above('tour')?.keys() ?? [])].join()])
+    assert.deepEqual(await holds(), [0, 'flow'], `${width}: the hand has the slider`)
+    const put = await value()
+    await page.waitForFunction(() => document.querySelector('cascade-lab').tour?.position === 1)
+    await loads()
+    assert.deepEqual([await holds(), await value()], [[1, 'flow'], put], `${width}: and still has it after a cut`)
+    await page.mouse.move(box.x + box.width * 0.6, middle, { steps: 3 })
+    assert.ok(await value() > put, `${width}: the same press moves it on`)
+    await page.mouse.up()
+    assert.deepEqual(await holds(), [1, ''], `${width}: until it is let go`)
+    await app.evaluate((el) => el.stopTour())
+  }
+
   // With the wide window open at the start, Escape closes that one.
-  await x.getByRole('button', { name: 'Make Explorer wide' }).click()
   const context = page.context()
   const fresh = await context.browser().newPage({ viewport: page.viewportSize(), storageState: await context.storageState() })
   await fresh.goto(page.url())
