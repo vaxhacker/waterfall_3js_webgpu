@@ -73,6 +73,8 @@ export interface Line {
   visit: Visit
   /** The settings last looked at. */
   seen: Settings
+  /** The step that was just made here. Only that one can still grow. */
+  made?: number | undefined
 }
 
 // The display keeps these when another scene opens, and the oscillators
@@ -212,7 +214,7 @@ export class EditHistory extends EventTarget {
   private push(line: Line, step: Omit<Step, 'id' | 'parent'>) {
     const full: Step = { id: ++this.count, parent: line.at, ...step }
     this.keep(full)
-    line.at = line.tip = full.id
+    line.at = line.tip = line.made = full.id
     line.visit = step.visit
     this.prune()
     this.changed()
@@ -249,7 +251,7 @@ export class EditHistory extends EventTarget {
     line.seen = now
     if (!change.size) return false
     const last = this.steps.get(line.at)
-    if (join && last?.kind === 'edit' && line.at === line.tip && this.joins(last, change.after, join === 'all')) {
+    if (join && last?.kind === 'edit' && last.id === line.made && line.at === line.tip && this.joins(last, change.after, join === 'all')) {
       const before = { ...change.before, ...last.before }
       const after = { ...last.after, ...change.after }
       const left = (Object.keys(after) as (keyof Settings)[]).filter((key) => !same(before[key], after[key]))
@@ -259,6 +261,7 @@ export class EditHistory extends EventTarget {
         // It is back where it started, so nothing happened.
         this.drop(last.id)
         line.at = line.tip = last.parent
+        line.made = undefined
       }
       this.changed()
       return true
@@ -323,6 +326,7 @@ export class EditHistory extends EventTarget {
   /** Stand on a step. Redo then follows the newest version it is part of. */
   go(line: Line, id: number, now: Settings) {
     line.at = id
+    line.made = undefined
     line.visit = this.steps.get(id)?.visit ?? this.root
     line.seen = now
     if (!this.trail(line.tip).includes(id)) line.tip = this.newest(id)
