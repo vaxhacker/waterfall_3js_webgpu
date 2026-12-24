@@ -2085,7 +2085,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.camera.arrival = this.editable.settle
     this.updateLayout()
   }
-  private startTour = (event: CustomEvent<Tour>) => this.playTour(withKeptFollow(event.detail))
+  // The windows of settings hold the tour as it was written, not as the list has it.
+  private startTour = ({ detail }: CustomEvent<Tour>) => this.playTour(withKeptFollow(tours.find(({ name }) => name === detail.name) ?? detail))
   private showInstrument = (event: CustomEvent<InstrumentId>) => this.openInstrument(event.detail)
   private testSplash = () => {
     this.lab.sim.splash(new Vector3(-0.5, 0, 3.35), this.lab.live)

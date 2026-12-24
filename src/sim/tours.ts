@@ -890,7 +890,7 @@ export function addTours(source: string | null, incoming: readonly Tour[]) {
   const contents = (tour: Tour) => {
     const { after, ...entry } = tourEntry(readTourEntry(tourEntry(tour)))
     // The tour it leads to can have another number here.
-    const text = JSON.stringify({ ...entry, name: '', after: after?.saved ? { ...after, tour: '' } : after })
+    const text = JSON.stringify({ ...entry, name: '', after: after?.saved ? { ...after, tour: base(after.tour!) } : after })
     const number = numbers.get(text) ?? numbers.size
     numbers.set(text, number)
     return number

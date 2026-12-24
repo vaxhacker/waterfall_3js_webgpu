@@ -1242,6 +1242,10 @@ test('a built-in tour started from another window keeps the follow action chosen
     assert.deepEqual([shell.tour.tour.name, m.followAction(shell.tour.tour)], [macros.name, 'Stop'])
     shell.stopTour()
   }
+  // The button in Explorer and Input holds the tour as written, not the one in the list.
+  shell.followTour({ ...library.find(({ name }) => name === m.musicTour.name), loop: false, after: {} })
+  shell.startTour({ detail: m.musicTour })
+  assert.deepEqual([shell.tour.tour.name, m.followAction(shell.tour.tour)], [m.musicTour.name, 'Random'])
 })
 
 test('a built-in tour saved under its own name keeps one follow action for both', (t) => {
@@ -1260,6 +1264,7 @@ test('shared tours that lead to each other still do when their names are taken',
   const once = m.addTours(mine, pair)
   assert.deepEqual(once.added.map(({ name, after }) => [name, after.tour]), [['Short', 'Long (2)'], ['Long (2)', 'Short']])
   assert.equal(m.addTours(once.text, pair).added.length, 0, 'nothing new the second time')
+  assert.deepEqual(m.addTours(once.text, [leading(short, 'Elsewhere')]).added.map(({ name }) => name), ['Short (2)'], 'another tour follows')
   const builtIn = { ...short, loop: false, after: { tour: 'Moonfall' } }
   assert.equal(m.addTours(m.saveTour(null, briefly('Moonfall', 8, 10)), [builtIn, briefly('Moonfall', 0, 2)]).added[0].after.tour, 'Moonfall', 'the built-in one')
 })
