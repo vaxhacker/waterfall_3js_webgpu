@@ -1,6 +1,6 @@
-import shader from './foot.wgsl'
 import type { Grove, Mesh, RedwoodPart } from './parts'
 import { dice, type Land, type Redwood } from './sites'
+import { drawings } from './passes'
 
 /** Points along the middle of one root. */
 const knots = 8
@@ -254,15 +254,7 @@ function caveOf(tree: Redwood, flare: number, land: Land): Cave {
 }
 
 export const foot: RedwoodPart = {
-  shader,
-  passes: {
-    cave: { vertex: 'redCaveVS', fragment: 'redCaveFS', rows: 2 },
-    sill: { vertex: 'redSillVS', fragment: 'redSillFS', rows: 6 },
-    root: { vertex: 'redRootVS', fragment: 'redRootFS', sun: 'redRootSun', rows: 10 },
-    bed: { vertex: 'redBedVS', fragment: 'redBedFS', rows: 10, cut: true },
-    shed: { vertex: 'redShedVS', fragment: 'redShedFS', rows: 3, cut: true },
-    shoot: { vertex: 'redShootVS', fragment: 'redShootFS', rows: 2, cut: true },
-  },
+  ...drawings.foot,
   create() {
     let feet: Foot[] = [], dig: (tree: Redwood) => Cave, settle: (tree: Redwood, index: number) => { ground: Ground; measured: number }, on: Land | undefined, ferns = 0
     /** The camera still has feet to settle, and they come first. */

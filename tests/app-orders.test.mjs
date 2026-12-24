@@ -1,0 +1,56 @@
+// The Apps menu can light one family of apps and list them in three orders.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: process.cwd(),
+    contents: `export * from './src/ui/app-directory'`,
+  },
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
+  target: 'es2022',
+  loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty', '.svg': 'empty' },
+})
+const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const all = m.findApps().ids
+const listed = ({ groups }) => groups.flat().flatMap(({ ids }) => ids)
+
+test('every order lists every app once, in at most four columns', () => {
+  for (const order of m.appOrders) {
+    const found = m.findApps('', undefined, order, new Set(['lens', 'agate']))
+    assert.deepEqual([...found.ids].sort(), [...all].sort(), order)
+    assert.deepEqual(listed(found), found.ids, order)
+    assert.ok(found.groups.length <= 4, order)
+  }
+})
+
+test('A–Z goes by the name on screen, and Орбита by its sound', () => {
+  const { ids } = m.findApps('', undefined, 'A–Z')
+  const at = (id) => ids.indexOf(id)
+  assert.ok(at('agate') < at('boulder') && at('boulder') < at('color') && at('color') < at('wrlds'))
+  assert.ok(at('opium') < at('orbita') && at('orbita') < at('panford'))
+})
+
+test('Recent first starts with the latest apps and goes on from A to Z', () => {
+  const sorted = m.findApps('', undefined, 'A–Z').ids
+  const { ids } = m.findApps('', undefined, 'Recent first', new Set(['lens', 'agate']))
+  assert.deepEqual(ids, ['lens', 'agate', ...sorted.filter((id) => id !== 'lens' && id !== 'agate')])
+})
+
+test('search and favorites narrow every order', () => {
+  for (const order of m.appOrders) {
+    assert.deepEqual(m.findApps('euclidean', undefined, order, new Set(['lens'])).ids, ['agate'], order)
+    assert.deepEqual([...m.findApps('', new Set(['skip', 'agate']), order).ids].sort(), ['agate', 'skip'], order)
+    assert.deepEqual(m.findApps('no app here', undefined, order), { groups: [], ids: [] }, order)
+  }
+})
+
+test('every family has apps, and a group is never split between two', () => {
+  assert.deepEqual([...new Set(all.map(m.familyOf))].sort(), Object.keys(m.families).sort())
+  for (const { label, ids } of m.findApps().groups.flat())
+    assert.equal(new Set(ids.map(m.familyOf)).size, 1, label)
+})

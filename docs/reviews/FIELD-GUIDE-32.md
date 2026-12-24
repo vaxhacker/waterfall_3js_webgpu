@@ -121,4 +121,4 @@ npm run play -- --test --background --two-cores --window-performance
 WATERFALL_APP_LAYOUTS=1 npm run play -- --test --background --two-cores --toolbar
 ```
 
-The tool sweep writes frame samples to `.cache/tool-windows.json`. The layout sweep writes `.cache/preview-report.json` plus screenshots. See [the earlier window study](WINDOWS-18.md) for the distinction between JavaScript work and display time.
+The tool sweep writes frame samples to `.cache/tool-windows.json`. The layout sweep writes `.cache/preview-report.json` plus screenshots.

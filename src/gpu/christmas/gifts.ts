@@ -6,8 +6,7 @@ import type { XmasPart } from './parts'
 import { dice, type ChristmasTree, type Point3 } from './shape'
 import { collarOf, crests, floorOf, groundOf, groundTiles, laySkirt, press, skirtTiles, tileCells, type Skirt } from './skirt'
 import { airRow, bedRows, cars, lap, railRows, tracksOf, trainRows, type Track } from './train'
-import giftShader from './gifts.wgsl'
-import trainShader from './train.wgsl'
+import { drawings } from './passes'
 
 /** Colors by number: four of the theme, then kraft paper and white. */
 type Paint = 0 | 1 | 2 | 3 | 4 | 5
@@ -157,22 +156,7 @@ function standRows(tree: ChristmasTree, { ground, skirt }: Foot, id: number) {
 const feet = new WeakMap<ChristmasTree, Foot>()
 
 export const gifts: XmasPart = {
-  shader: giftShader + trainShader,
-  passes: {
-    gift: { vertex: 'xmasGiftVS', fragment: 'xmasGiftFS', sun: 'xmasGiftSun', rows: 6 },
-    bow: { vertex: 'xmasBowVS', fragment: 'xmasBowFS', rows: 6 },
-    skirt: { vertex: 'xmasSkirtVS', fragment: 'xmasSkirtFS', rows: 10 },
-    stand: { vertex: 'xmasStandVS', fragment: 'xmasStandFS', rows: 2 },
-    cap: { vertex: 'xmasGiftCapVS', fragment: 'xmasGiftCapFS', rows: 6 },
-    bed: { vertex: 'xmasToyVS', fragment: 'xmasToyFS', sun: 'xmasToySun', rows: 6 },
-    toy: { vertex: 'xmasToyVS', fragment: 'xmasToyFS', rows: 6 },
-    rail: { vertex: 'xmasRailVS', fragment: 'xmasRailFS', rows: 5 },
-    ground: { vertex: 'xmasGroundVS', fragment: 'xmasGroundFS', rows: 10, blend: 'over' },
-    shade: { vertex: 'xmasShadeVS', fragment: 'xmasShadeFS', rows: 4, blend: 'over' },
-    under: { vertex: 'xmasUnderVS', fragment: 'xmasUnderFS', rows: 5, blend: 'over' },
-    beam: { vertex: 'xmasBeamVS', fragment: 'xmasBeamFS', rows: 5, blend: 'glow' },
-    steam: { vertex: 'xmasSteamVS', fragment: 'xmasSteamFS', rows: 5, blend: 'over' },
-  },
+  ...drawings.gifts,
   // Presents make room for the track. How fast the train runs changes none of them.
   grounded: true,
   grows: ['xmasGifts', (s) => s.xmasTrain > 0],
