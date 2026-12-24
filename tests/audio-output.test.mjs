@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
+
+// The real FallsAudio, watchPlayback and playbackContext on a model of Chrome's
+// output, whose device can be taken away. The mixer only keeps its context.
+const stubs = {
+  'sound-studio': 'export const createStudio = 0, grainPitch = 0, grainShape = 0, joinLoop = 0, soundLibrary = 0',
+  'sound-morph': `export class SoundMixer {
+    constructor(ctx) { this.ctx = ctx; this.output = { context: ctx } }
+    schedule() {} retire() {} silence() {} update() {} cancelTransition() {} close() {}
+  }`,
+}
+const { outputFiles } = await build({
+  entryPoints: ['src/sim/sound.ts'], bundle: true, write: false, format: 'iife', globalName: 'app', target: 'es2022',
+  plugins: [{ name: 'stub', setup(b) {
+    b.onLoad({ filter: /sim\/sound-(studio|morph)\.ts$/ }, ({ path }) => ({ contents: stubs[/sound-\w+/.exec(path)[0]] }))
+  } }],
+})
+const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(resolve => setImmediate(resolve)) }
+
+function world(rate = 48000) {
+  const device = { there: true }, timers = new Set(), made = []
+  const win = new EventTarget(), doc = new EventTarget()
+  doc.hidden = false
+  win.setInterval = callback => { timers.add(callback); return callback }
+  class AudioContext extends EventTarget {
+    state = 'suspended'
+    currentTime = 1
+    destination = {}
+    playing = false
+    waiting = []
+    counts = { resume: 0, suspend: 0 }
+    constructor({ sampleRate = rate, latencyHint } = {}) {
+      super()
+      this.sampleRate = sampleRate
+      this.hint = latencyHint
+      made.push(this)
+    }
+    set(state) {
+      if (this.state === state) return
+      this.state = state
+      this.dispatchEvent(new Event('statechange'))
+    }
+    // Chrome reports an error, and then suspends an output that was playing.
+    lose() {
+      device.there = this.playing = false
+      if (this.state !== 'running') return
+      this.dispatchEvent(new Event('error'))
+      this.set('suspended')
+    }
+    async suspend() {
+      this.counts.suspend++
+      this.playing = false
+      this.set('suspended')
+    }
+    // A start that failed still counts as playing, so a second one just waits.
+    resume() {
+      this.counts.resume++
+      if (this.state === 'running') return Promise.resolve()
+      const started = new Promise(resolve => this.waiting.push(resolve))
+      if (this.playing) return started
+      this.playing = true
+      setImmediate(() => {
+        if (!this.playing) return
+        if (!device.there) return this.dispatchEvent(new Event('error'))
+        this.set('running')
+        for (const resolve of this.waiting.splice(0)) resolve()
+      })
+      return started
+    }
+    async close() { this.set('closed') }
+    createConstantSource() { return { offset: {}, connect() {}, disconnect() {}, start() {}, stop() {} } }
+  }
+  const { FallsAudio } = runInNewContext(`${outputFiles[0].text}\napp`, {
+    window: win, document: doc, AbortController, AudioContext, EventTarget, Event,
+    navigator: { hardwareConcurrency: 8 }, clearInterval: id => timers.delete(id),
+  })
+  const audio = new FallsAudio(), frame = paused => audio.update(1, 1, !!paused)
+  const ctx = () => made.find(c => c.state !== 'closed')
+  return {
+    audio, made, device, frame, ctx, doc,
+    async on() {
+      await Promise.race([audio.toggle(), settle()])
+      frame()
+      await settle()
+    },
+    /** Let the two-second check run a number of times. */
+    async check(times = 1) {
+      for (let i = 0; i < times; i++) {
+        if (ctx().state === 'running') ctx().currentTime += 2
+        for (const callback of [...timers]) callback()
+        await settle()
+      }
+    },
+    async lose() {
+      ctx().lose()
+      await settle()
+    },
+  }
+}
+
+test('sound returns within two checks of each lost output, and a playing one is left alone', async () => {
+  const w = world()
+  await w.on()
+  for (let i = 0; i < 10; i++) {
+    await w.lose()
+    await w.check(i % 4)
+    assert.notEqual(w.ctx().state, 'running')
+    w.device.there = true
+    await w.check(2)
+    assert.equal(w.audio.state, 'running', `loss ${i + 1}`)
+  }
+  const before = { ...w.ctx().counts }
+  await w.check(500)
+  assert.deepEqual(w.ctx().counts, before)
+})
+
+test('an output that stays away is tried once a check, and a slow one gets ten seconds', async () => {
+  const w = world()
+  await w.on()
+  await w.lose()
+  await w.check(100)
+  const { counts } = w.ctx()
+  assert.ok(counts.resume >= 95 && counts.resume <= 102, `${counts.resume} tries`)
+  w.device.there = true
+  w.ctx().resume = () => new Promise(() => {})
+  const before = counts.suspend
+  await w.check(4)
+  assert.ok(counts.suspend - before <= 1)
+})
+
+test('a lost output waits for a muted or paused app, but not for a hidden one', async () => {
+  const w = world()
+  await w.on()
+  w.audio.mute()
+  await w.lose()
+  w.device.there = true
+  let tries = w.ctx().counts.resume
+  await w.check(20)
+  assert.equal(w.ctx().counts.resume, tries)
+  await w.on()
+  await w.check(2)
+  assert.equal(w.audio.state, 'running')
+  w.frame(true)
+  await w.lose()
+  w.device.there = true
+  tries = w.ctx().counts.resume
+  await w.check(10)
+  assert.equal(w.ctx().counts.resume, tries)
+  w.frame()
+  await w.check(2)
+  assert.equal(w.audio.state, 'running')
+  w.doc.hidden = true
+  w.doc.dispatchEvent(new Event('visibilitychange'))
+  await w.lose()
+  await w.check(3)
+  w.device.there = true
+  await w.check(2)
+  assert.equal(w.audio.state, 'running')
+})
+
+test('sound switched on without any output starts when one appears', async () => {
+  const w = world()
+  w.device.there = false
+  await w.on()
+  await w.check(3)
+  w.device.there = true
+  await w.check(2)
+  assert.equal(w.audio.state, 'running')
+})
+
+test('the engine runs at the rate of the device, but never above 48 kHz', async () => {
+  for (const [device, expected] of [[16000, 16000], [44100, 44100], [48000, 48000], [96000, 48000], [192000, 48000]]) {
+    const w = world(device)
+    await w.on()
+    assert.equal(w.ctx().sampleRate, expected)
+    assert.equal(w.made.filter(c => c.state !== 'closed').length, 1)
+    assert.equal(w.ctx().hint, 0.024)
+    assert.equal(w.audio.state, 'running')
+  }
+})

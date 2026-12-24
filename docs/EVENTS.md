@@ -19,7 +19,7 @@
 | Graphics | How long the first picture took, step by step, why the graphics stopped, and a sky view or Scene window that stopped |
 | Scene | Every scene that opens, and A/B mixes |
 | Tour | Tours that start and end |
-| Sound | Sound on, off, waiting or interrupted, a microphone, tab or file that did not connect, a tape effect that stopped, and sound lost because the computer was too busy |
+| Sound | Sound on, off, waiting or interrupted, a microphone, tab or file that did not connect, a tape effect that stopped, sound lost because the computer was too busy, and an output that was lost or came back |
 | Capture | Videos, animations, photos and replays that are ready, and why one failed |
 | Sharing | Something shared that could not be opened |
 | Performance | Auto fit changing the quality, landscapes built without the helper, and moments when the page stood still for a quarter of a second or more |

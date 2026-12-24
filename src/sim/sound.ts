@@ -5,6 +5,7 @@ import type {ChannelId, TrackId} from './insert-design'
 import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
+import { startOutput } from './audio-output'
 import { playbackContext, playbackStats, watchBlends } from './audio-playback'
 import { prepareRooms } from './reverb-tail'
 import { watchPlayback } from './audio-lifecycle'
@@ -139,7 +140,7 @@ export class FallsAudio {
     const studio = this.studio
     this.starting = true
     try {
-      await studio.ctx.resume()
+      await startOutput(studio.ctx)
       if (token === this.revision && studio === this.studio) this.enabled = true
     } finally {
       if (token === this.revision) this.starting = false

@@ -1,3 +1,4 @@
+import { noticeFailure } from './audio-output'
 import { logger } from './event-log'
 
 const log = logger('Sound')
@@ -14,12 +15,25 @@ export function playbackLatency(processors?: number, dropouts = false): number {
     : 0.024
 }
 
+/** Take the device's own rate up to 48 kHz. Above that, long rooms can't be
+ * played in time, and scenes sound brighter than they were made. The browser
+ * converts 48 kHz to the rate of the device. */
 export function playbackContext() {
+  const own = openContext()
+  if (own.sampleRate <= 48000) return noticeFailure(own)
+  void own.close()
+  return noticeFailure(openContext(48000))
+}
+
+function openContext(sampleRate?: number) {
+  const rate = sampleRate ? { sampleRate } : {}
   try {
-    return new AudioContext({ latencyHint: playbackLatency(globalThis.navigator?.hardwareConcurrency, hadDropouts()) })
+    return new AudioContext({
+      latencyHint: playbackLatency(globalThis.navigator?.hardwareConcurrency, hadDropouts()), ...rate,
+    })
   } catch (error) {
     if (!(error instanceof TypeError)) throw error
-    return new AudioContext()
+    return new AudioContext(rate)
   }
 }
 
