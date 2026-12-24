@@ -88,7 +88,7 @@ import { rockBlocked, rocksPlaced, writeRocks } from '../sim/placed-rocks'
 import { seatKey, seatRocks } from '../sim/rock-seat'
 import { PlacedStones, placeRocks } from './placed-rocks'
 import { RockSlide } from './rock-slide'
-import { slides, slideShape } from '../sim/rock-slide'
+import { slideDrops, slides, slideShape } from '../sim/rock-slide'
 import { slideBlow } from '../sim/slide-flow'
 import { noStrikes } from '../sim/rock-contact'
 import { Looks, type Look } from './looks'
@@ -695,9 +695,13 @@ export class Renderer {
     if (rocksPlaced(s)) p.warm(flooded ? 'floodPlacedStone' : 'placedStone', shaped)
     if (slides(s)) {
       p.warm(flooded ? 'floodSlideStone' : 'slideStone', shaped)
-      if (falling) p.warm('slideSheet', shaped)
-      if (falling && s.spray) p.warm('slideSpray', shaped)
-      if (falling && s.spray && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
+      if (falling) {
+        p.warm('slideSheet', shaped)
+        p.warm('slideOver', shaped)
+      }
+      const splashes = falling && slideDrops(s, 2) > 0
+      if (splashes) p.warm('slideSpray', shaped)
+      if (splashes && photographic(s) && mistActive(s) && !this.miniature) p.warm('mistSlideSpray', shaped)
     }
     const rock = !falling || this.miniature || !canStrikeRock(s) ? 'clear' : rocksPlaced(s) ? 'parted' : 'struck'
     const look = photographic(s) ? fallsLook(s) : ''
@@ -876,6 +880,7 @@ export class Renderer {
         ],
       }) : undefined,
       lens: this.group(p.lens, [opaque]),
+      poolCover: this.group(p.poolCover, [opaque, depth]),
       // A camera rendering the reflection must never read the target it fills.
       curtain: this.group(p.curtainInputs, [color, this.assets.fallbackCube]),
       reflections: new WeakMap<GPUTextureView, GPUBindGroup>(),
@@ -1303,7 +1308,7 @@ export class Renderer {
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
     const slide = shows('rock slide', !!this.slideKey, `${this.flooded}`) ? this.slide : undefined
-    slide?.update(riverFlow(s))
+    slide?.update(riverFlow(s), sim.time)
     const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (!slide) return
       pass.setBindGroup(1, this.assets.bankPasses[0]!)
@@ -2372,7 +2377,7 @@ export class Renderer {
     const air = s.diveEnabled && camera.dive.immersion > 0 && s.freeze < 100 && !s.hardFloor
       ? Math.round((q === 0 ? 1600 : q === 1 ? 4200 : 7500) * s.diveBubbles * .01 * shareOf(s, 'Water'))
       : 0
-    const slideSpray = !!slide && flowing && s.spray > 0 && s.freeze < 100
+    const slideSpray = slide && flowing ? slideDrops(s, q) : 0
     const drawSpray = (pass: GPURenderPassEncoder, variant: Variant, mirror: boolean, window = false) => {
       const veiled = !!mistPlan && !mirror && !window
       if (parted && sprayCount) {
@@ -2385,7 +2390,7 @@ export class Renderer {
       if (slideSpray) {
         if (veiled) this.mist!.veil(pass, mistPlan)
         pass.setPipeline(variant(veiled ? p.mistSlideSpray : p.slideSpray))
-        pass.draw(6, Math.round([900, 2800, 6500][q]! * (mirror ? .4 : 1)))
+        pass.draw(6, Math.round(slideSpray * (mirror ? .4 : 1)))
       }
       if (!sprayCount && !drips && !jets && (mirror || !air)) return
       if (veiled) this.mist!.veil(pass, mistPlan)
@@ -2701,12 +2706,27 @@ export class Renderer {
       beam.end()
     }
     if (!sameLight) bindings.frozen = frozen ? { batch: frozen, time: sim.time, waves: grid.current, mask } : undefined
-    const water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+    let water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
     water.setPipeline(primary(stain ? p.stainedPool : p.pool))
     water.setBindGroup(0, globals[0]!)
     water.setBindGroup(1, waterGroup)
     water.setIndexBuffer(this.indices!, gridFormat(grid.n))
     water.drawIndexed(grid.n * grid.n * 6)
+    if (slide?.levels.clear && (flowing || s.freeze > 0)) {
+      water.end()
+      cmd.copyTextureToTexture({ texture: rt.color }, { texture: rt.opaque }, [w, h])
+      const over = cmd.beginRenderPass({
+        label: 'Water in front of the pool',
+        colorAttachments: sceneColors(rt.color),
+        depthStencilAttachment: { view: this.view(rt.depth), depthReadOnly: true },
+      })
+      over.setBindGroup(0, globals[0]!)
+      over.setBindGroup(1, bindings.poolCover)
+      slide.drawWater(over, primary(p.slideOver(stain)))
+      over.end()
+      water = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
+      water.setBindGroup(0, globals[0]!)
+    }
     // Mist lies over the pool and reads the depth of everything behind it.
     const layMist = (pass: GPURenderPassEncoder) => {
       if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer), this.view(rt.depth))
