@@ -13,8 +13,11 @@ export interface Lambda {
   readonly scope: Scope | undefined
 }
 export type Value = number | string | true | null | Name | Pair | Lambda | readonly Value[]
+/** Counts work against the limit of a line. */
+export type Spend = (steps: number) => void
+type Work = (args: readonly Value[], spend: Spend) => Value
 /** Functions that come from outside. Undefined means there is no such name. */
-export type World = (name: string) => ((args: readonly Value[]) => Value) | undefined
+export type World = (name: string) => Work | undefined
 interface Scope {
   readonly values: Map<string, Value>
   readonly above: Scope | undefined
@@ -55,7 +58,7 @@ function written(value: Value, show: (value: Value) => string): string {
   return `(lambda (${value.params.join(' ')}) ${value.body.map(show).join(' ')})`
 }
 
-const token = /\s+|;[^\n]*|("(?:\\[\s\S]|[^"\\])*"?)|([()]|#?')|([^\s()'";]+)/g
+const token = /\s+|;[^\n]*|"((?:\\[\s\S]|[^"\\])*)"?|([()]|#?')|([^\s()'";]+)/g
 /** A list still being read, with the quote marks before it. */
 interface Open {
   readonly list: Value[]
@@ -85,7 +88,7 @@ export function read(text: string): Value[] {
     } else if (mark === ')') {
       if (!open.outer) throw Error('There is one ) too many.')
       close(open.outer)
-    } else if (string !== undefined) add(string.replace(/^"|(?<!\\)"$/g, '').replace(/\\([\s\S])/g, '$1'), marks)
+    } else if (string !== undefined) add(string.replace(/\\([\s\S])/g, '$1'), marks)
     else if (word !== undefined) add(atom(word), marks)
   }
   while (open.outer) close(open.outer)
@@ -138,9 +141,19 @@ const inOrder = (name: string, test: (a: number, b: number) => boolean) => (args
     const all = numbers(name, args, 2)
     return yes(all.slice(1).every((n, i) => test(all[i] ?? n, n)))
   }
-const same = (a: Value | undefined, b: Value | undefined) => show(a ?? null) === show(b ?? null)
+const isEmpty = (value: Value) => value === null || (isList(value) && !value.length)
+const rounded = (n: number) => Number(n.toPrecision(12))
+function same(a: Value, b: Value, spend: Spend): boolean {
+  spend(1)
+  if (a === b) return true
+  if (isEmpty(a) || isEmpty(b)) return isEmpty(a) && isEmpty(b)
+  if (typeof a === 'number' && typeof b === 'number') return rounded(a) === rounded(b)
+  if (isName(a) && isName(b)) return a.text === b.text
+  if (a instanceof Pair && b instanceof Pair) return same(a.car, b.car, spend) && same(a.cdr, b.cdr, spend)
+  return isList(a) && isList(b) && a.length === b.length && a.every((item, i) => same(item, b[i] ?? null, spend))
+}
 
-const builtins: Record<string, (args: readonly Value[]) => Value> = {
+const builtins: Record<string, Work> = {
   '+': (args) => args.length ? fold('+', (a, b) => a + b)(args) : 0,
   '*': (args) => args.length ? fold('*', (a, b) => a * b)(args) : 1,
   '-': (args) => args.length === 1 ? -number('-', args[0]) : fold('-', (a, b) => a - b)(args),
@@ -167,8 +180,8 @@ const builtins: Record<string, (args: readonly Value[]) => Value> = {
     if (!b) throw Error('That divides by zero.')
     return a - b * Math.floor(a / b)
   },
-  eq: ([a, b]) => yes(same(a, b)),
-  equal: ([a, b]) => yes(same(a, b)),
+  eq: ([a = null, b = null], spend) => yes(same(a, b, spend)),
+  equal: ([a = null, b = null], spend) => yes(same(a, b, spend)),
   not: ([value = null]) => yes(!truth(value)),
   null: ([value = null]) => yes(!truth(value)),
   atom: ([value = null]) => yes(!truth(value) || !(isList(value) || value instanceof Pair)),
@@ -193,12 +206,12 @@ const builtins: Record<string, (args: readonly Value[]) => Value> = {
   cons: ([first = null, rest = null]) => cons(first, rest),
   append: (args) => grown(args.flatMap((list) => listOf('append', list))),
   reverse: ([list]) => [...listOf('reverse', list)].reverse(),
-  member: ([item, list]) => {
+  member: ([item = null, list], spend) => {
     const all = listOf('member', list)
-    const at = all.findIndex((value) => same(value, item))
+    const at = all.findIndex((value) => same(value, item, spend))
     return at < 0 ? null : all.slice(at)
   },
-  assoc: ([key, list]) => listOf('assoc', list).find((entry) => truth(entry) && same(car('assoc', entry), key)) ?? null,
+  assoc: ([key = null, list], spend) => listOf('assoc', list).find((entry) => truth(entry) && same(car('assoc', entry), key, spend)) ?? null,
   nth: ([n, list]) => listOf('nth', list)[number('nth', n)] ?? null,
 }
 /** These run a function they are given, by name or as a (lambda). */
@@ -220,11 +233,36 @@ export class Lisp {
   private deep = 0
   constructor(private readonly world: World) {}
 
-  /** The value of the last form. */
-  run(program: readonly Value[]): Value {
+  /** The value of the last form. `after` hears about each one in turn. */
+  run(program: readonly Value[], after?: (form: Value, value: Value) => void): Value {
     this.left = steps
     this.deep = 0
-    return this.each(program, this.globals)
+    let last: Value = null
+    for (const form of program) {
+      last = this.value(form, this.globals)
+      after?.(form, last)
+    }
+    return last
+  }
+  /** What (setq) made at the prompt. */
+  get variables() {
+    return this.globals.values
+  }
+  /** Text that makes every function and variable again, by name. */
+  get sources(): ReadonlyMap<string, string> {
+    const all = new Map<string, string>()
+    for (const [name, { params, body }] of this.functions) all.set(`defun ${name}`, `(defun ${name} (${params.join(' ')}) ${body.map(show).join(' ')})`)
+    for (const [name, value] of this.variables) {
+      const made = value && typeof value === 'object' && 'params' in value
+      // A function that remembers a (let) can't be written down.
+      if (made && value.scope !== this.globals) continue
+      try { all.set(`setq ${name}`, `(setq ${name} ${made ? '' : "'"}${show(value)})`) } catch { /* Too long to keep. */ }
+    }
+    return all
+  }
+  private readonly spend: Spend = (count) => {
+    this.left -= count
+    if (this.left < 0) throw Error(tooLong)
   }
   has(name: string) {
     return this.functions.has(name) || words.includes(name) || !!this.world(name)
@@ -246,7 +284,7 @@ export class Lisp {
     return last
   }
   private lambda(params: Value | undefined, body: readonly Value[], scope: Scope | undefined): Lambda {
-    const names = listOf('defun', params ?? undefined)
+    const names = listOf('defun', params)
     if (!names.every(isName)) throw Error('The names it takes go in parentheses, such as (defun rush (n) (flow n)).')
     return { params: names.map((name) => name.text), body, scope }
   }
@@ -254,7 +292,7 @@ export class Lisp {
     for (let at = scope; at; at = at.above) if (at.values.has(name)) return at
   }
   private value(form: Value, scope: Scope): Value {
-    if (--this.left < 0) throw Error(tooLong)
+    this.spend(1)
     if (isName(form)) {
       if (form.text.startsWith(':')) return form
       const home = this.find(form.text, scope)
@@ -282,12 +320,17 @@ export class Lisp {
     if (made) return this.apply(made, args, `(${name})`)
     if (among(callers, name)) return this.pass(name, args)
     const work = Object.hasOwn(builtins, name) ? builtins[name] : this.world(name)
-    if (work) return work(args)
+    if (work) {
+      const value = work(args, this.spend)
+      // Copying a long list is work too.
+      if (isList(value)) this.spend(value.length >> 8)
+      return value
+    }
     throw among(forms, name) ? Error(`${name} can’t be passed along like a function.`) : new UnknownName(name)
   }
   private pass(name: Caller, [fn = null, ...rest]: readonly Value[]): Value {
     const run = (...args: readonly Value[]) => {
-      if (--this.left < 0) throw Error(tooLong)
+      this.spend(1)
       return this.apply(fn, args, 'It')
     }
     if (name === 'funcall') return run(...rest)
@@ -331,7 +374,9 @@ export class Lisp {
         }
         return null
       }
-      case 'lambda': return this.lambda(first, rest.slice(1), scope)
+      case 'lambda':
+        if (!rest.length) throw Error('(lambda) looks like (lambda (n) (* n 2)).')
+        return this.lambda(first, rest.slice(1), scope)
       case 'let': case 'let*': {
         // In let* each value can use the ones before it.
         const inner: Scope = { values: new Map(), above: scope }
@@ -348,7 +393,10 @@ export class Lisp {
       case 'dolist': {
         const [name, list = null] = listOf('dolist', first)
         if (!isName(name)) throw Error('(dolist) looks like (dolist (x (list 1 2 3)) …).')
-        for (const item of listOf('dolist', this.value(list, scope))) this.each(rest.slice(1), { values: new Map([[name.text, item]]), above: scope })
+        for (const item of listOf('dolist', this.value(list, scope))) {
+          this.spend(1)
+          this.each(rest.slice(1), { values: new Map([[name.text, item]]), above: scope })
+        }
         return null
       }
       case 'dotimes': {
@@ -356,7 +404,7 @@ export class Lisp {
         if (!isName(name)) throw Error('(dotimes) looks like (dotimes (i 5) …).')
         const times = number('dotimes', this.value(count, scope))
         for (let i = 0; i < times; i++) {
-          if (--this.left < 0) throw Error(tooLong)
+          this.spend(1)
           this.each(rest.slice(1), { values: new Map([[name.text, i]]), above: scope })
         }
         return null

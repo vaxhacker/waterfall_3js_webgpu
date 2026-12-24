@@ -115,7 +115,7 @@ const elements = {
 export class InstrumentView extends AudioPanel {
   static override properties: PropertyDeclarations = {
     loupe: { attribute: false },
-    owner: {attribute:false}, sceneName: {}, standalone: {type:Boolean}, app: {},
+    owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, standalone: {type:Boolean}, app: {},
     base: { attribute: false },
     audio: { attribute: false },
     doused: { type: Boolean },
@@ -144,6 +144,7 @@ export class InstrumentView extends AudioPanel {
   private readonly effects = new EffectRack(this)
   declare owner?: object
   declare sceneName?: string
+  declare noHdr?: string | undefined
   declare standalone?: boolean
   declare app: InstrumentId
   declare audio: FallsAudio
@@ -269,7 +270,7 @@ export class InstrumentView extends AudioPanel {
     }
     if (this.app === 'achievements') return html`<achievements-browser ?preview=${!this.standalone}></achievements-browser>`
     if (this.app === 'ditto') return html`<ditto-editor .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></ditto-editor>`
-    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .scene=${this.sceneName ?? ''} ?preview=${!this.standalone}></lisp-listener>`
+    if (this.app === 'lisp') return html`<lisp-listener .settings=${this.base ?? this.settings} .noHdr=${this.noHdr} ?preview=${!this.standalone}></lisp-listener>`
     if (this.app === 'onair') return html`<on-air .broadcast=${this.broadcast} .audible=${this.audible} ?preview=${!this.standalone}></on-air>`
     if (this.app === 'orbita') return html`<clock-studio .settings=${this.settings} .pins=${this.pins} .audio=${this.audio}
       .enabled=${this.audible} .paused=${!this.playing}></clock-studio>`

@@ -37,7 +37,7 @@ export class CommandLog extends LitElement {
   }
   protected override render() {
     return html`<div role="log" aria-label="Answers">${this.entries.map(({ input, lines }) => html`<div class="entry">
-      ${input ? html`<div><b>${this.prompt}</b> ${input}</div>` : nothing}${lines.map((line) => this.line(line))}</div>`)}</div>`
+      ${input ? html`<div class="input"><b>${this.prompt}</b> ${input}</div>` : nothing}${lines.map((line) => this.line(line))}</div>`)}</div>`
   }
 }
 customElements.define('command-log', CommandLog)

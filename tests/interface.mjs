@@ -85,7 +85,8 @@ const { outputFiles } = await build({
    import {DyeFlow} from './src/sim/dye-flow'
    import {CascadeTransit} from './src/sim/cascade'
    import {orreryPrograms} from './src/sim/orrery-programs'
-   Object.assign(window.model, {orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
+   import {SettingGlides} from './src/ui/setting-glides'
+   Object.assign(window.model, {SettingGlides,orreryPrograms,CameraRig,DyeFlow,CascadeTransit,diveAudio,blendDive})
    import {instrumentEntry} from './src/ui/instrument-catalog'
    import {oscillator,frequency,retune} from './src/sim/modulation'
    import './src/ui/drawer-button'

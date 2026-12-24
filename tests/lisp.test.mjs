@@ -11,6 +11,7 @@ const { outputFiles } = await build({
       export { SceneLisp, fieldNamed, lispName } from './src/ui/scene-lisp'
       export { known } from './src/ui/setting-finder'
       export { defaults, preset, presets } from './src/sim/settings'
+      export { applyPatch } from './src/sim/recipe'
       export { waterfall } from './src/ui/falls-text'
       export { inked } from './src/ui/ascii-picture'
     `,
@@ -53,11 +54,11 @@ test('mistakes end with an explanation', () => {
     ['(defun loop () (loop)) (loop)', /too many times/], ['(dotimes (i 1000000) i)', /100,000 steps/], ['(defun if () 1)', /already means/],
     ['(defun f (a) a) (f)', /takes 1 value, not 0/], ['(car 3)', /needs a list/], ['(1 2)', /not a function/],
     ["(cadr '(1 . 2))", /needs a list/], ["(length '(1 . 2))", /needs a list/], ["'(1 . )", /dot goes before/], ["(funcall 'if 1)", /passed along/], ["(mapcar 'nope '(1))", /There is no nope/],
-    ["(setq l '(1)) (dotimes (i 60) (setq l (append l l)))", /too long/], ["(setq l '(1)) (dotimes (i 60) (setq l (list l l))) l", /too long/], ['(dotimes (i 1000000))', /100,000 steps/],
+    ["(setq l '(1)) (dotimes (i 60) (setq l (append l l)))", /too long/], ["(setq l '(1)) (dotimes (i 60) (setq l (list l l))) l", /too long/], ['(dotimes (i 1000000))', /100,000 steps/], ['(lambda)', /looks like/],
   ]) assert.throws(() => value(text), message, text)
 })
 test('every setting has a name of its own', () => {
-  const keys = Object.keys(m.defaults).filter(m.known)
+  const keys = Object.keys(m.defaults).filter((key) => m.known(key) && key !== 'rocks')
   assert.equal(new Set(keys.map(m.lispName)).size, keys.length)
   for (const key of keys) {
     assert.equal(m.fieldNamed(m.lispName(key)), key)
@@ -80,6 +81,77 @@ test('a line changes settings, or nothing at all', () => {
   const { glides, patch } = lisp.run('(flow 18 :over 4)', at)
   assert.deepEqual([[...glides], patch], [[['flow', { to: 18, seconds: 4 }]], {}])
 })
+test('a change can bring others, in the order they were asked for', () => {
+  const lisp = new m.SceneLisp()
+  const at = { ...m.preset(0), liquid: 'Water', viscosity: 1 }
+  const honey = m.applyPatch(at, { liquid: 'Honey' }).viscosity
+  assert.ok(honey > 1000)
+  const after = (line) => m.applyPatch(at, lisp.run(line, at).patch)
+  assert.equal(after('(liquid "Honey") (viscosity (* 2 (viscosity)))').viscosity, honey * 2)
+  assert.equal(after('(viscosity 5) (liquid "Honey")').viscosity, honey)
+  assert.equal(after('(liquid "Honey") (viscosity 5)').viscosity, 5)
+  assert.equal(first(lisp.run('(liquid "Honey") (list (viscosity))', at)), `liquid Honey`)
+  // An ordinary line sends only what it names.
+  assert.deepEqual(lisp.run('(flow 3) (mist 4) (flow 5)', at).patch, { mist: 4, flow: 5 })
+  assert.deepEqual(lisp.run('(liquid "Honey")', at).patch, { liquid: 'Honey' })
+  // A later liquid replaces a move that has not started.
+  assert.equal(lisp.run('(viscosity 9 :over 2) (liquid "Honey")', at).glides.size, 0)
+  assert.equal(lisp.run('(liquid "Honey") (viscosity 9 :over 2)', at).glides.get('viscosity').to, 9)
+})
+test('an unclear scene stops the line', () => {
+  const answer = new m.SceneLisp().run('(scene "rain") (flow 2)', m.defaults)
+  assert.deepEqual([answer.patch, answer.visit], [{}, undefined])
+  assert.match(first(answer), /Which one/)
+})
+test('answers show the value of the whole line', () => {
+  const lisp = new m.SceneLisp()
+  const texts = (line) => lisp.run(line, m.defaults).lines.map(({ text }) => text)
+  const [count] = texts('(length (scenes "rain"))')
+  assert.ok(Number(count) > 3)
+  assert.equal(texts('(length (scenes "rain"))').length, 1)
+  assert.equal(texts('(car (scenes "rain"))').length, 1)
+  assert.deepEqual(texts('(flow 18) (+ 1 2)'), ['flow 18 m³/s', '3'])
+  assert.deepEqual(texts('(flow 18)'), ['flow 18 m³/s'])
+  assert.deepEqual(texts('; only a comment'), [])
+})
+test('what a setting refuses is said, and nothing changes', () => {
+  const lisp = new m.SceneLisp()
+  const sdr = lisp.run('(hdr t) (flow 18)', { ...m.defaults, hdr: false }, 'SDR output.')
+  assert.deepEqual([sdr.patch, first(sdr)], [{}, 'SDR output. Nothing changed.'])
+  assert.deepEqual(lisp.run('(hdr t)', { ...m.defaults, hdr: false }).patch, { hdr: true })
+  assert.match(first(lisp.run('(rocks t)', m.defaults)), /There is no rocks/)
+})
+test('a variable with a setting\u2019s name leaves the setting alone', () => {
+  const lisp = new m.SceneLisp()
+  lisp.run('(setq flow 3)', m.defaults)
+  assert.deepEqual(lisp.run('flow 18', m.defaults).patch, { flow: 18 })
+  assert.equal(first(lisp.run('flow', m.defaults)), '3')
+})
+test('saved functions and variables work after a reload', () => {
+  const lisp = new m.SceneLisp()
+  for (const line of ['(defun five () (funcall (lambda () 5)))', '(setq calm 4)', '(setq words (list "a" (quote b) nil 1.5))', '(setq twice (lambda (n) (* 2 n)))', '(setq kept (let ((n 1)) (lambda () n)))', '(defun easy () (flow calm))']) lisp.run(line, m.defaults)
+  const again = new m.SceneLisp()
+  again.restore(lisp.sources.values())
+  assert.equal(first(again.run('(five)', m.defaults)), '5')
+  assert.deepEqual(again.run('(easy)', m.defaults).patch, { flow: 4 })
+  assert.equal(first(again.run('words', m.defaults)), '("a" b nil 1.5)')
+  assert.equal(first(again.run('(twice 4)', m.defaults)), '8')
+  assert.ok(!lisp.sources.has('setq kept'))
+  again.run('(setq calm 9) (flow 99)', m.defaults)
+  assert.equal(first(again.run('calm', m.defaults)), '4')
+  again.run("(forget 'calm)", m.defaults)
+  assert.ok(!again.sources.has('setq calm'))
+})
+test('no short line holds the page for long', () => {
+  const lisp = new m.SceneLisp()
+  lisp.run('(setq l nil) (dotimes (i 1000) (setq l (cons i l)))', m.defaults)
+  lisp.run('(setq long l) (dotimes (i 3) (setq long (append long long)))', m.defaults)
+  for (const line of ['(dolist (a l) (dolist (b l) (dolist (c l))))', '(dotimes (i 300) (equal long (append long nil)))', '(dotimes (i 9999) (member -1 long))', '(dotimes (i 99999) (find "fog"))', '(dotimes (i 99999) (flow 3))', '(dotimes (i 99999) (reverse long))']) {
+    const start = performance.now()
+    assert.match(first(lisp.run(line, m.defaults)), /100,000 steps/, line)
+    assert.ok(performance.now() - start < 6000, `${line} took ${performance.now() - start} ms`)
+  }
+})
 test('a line that fails keeps functions as they were', () => {
   const lisp = new m.SceneLisp()
   lisp.run('(defun storm () (rain 90))', m.defaults)
@@ -98,7 +170,7 @@ test('lists hold settings and scenes too', () => {
   assert.notEqual(rain.visit, undefined)
   lisp.run("(defun both (f) (mapcar #'1+ (cons 1 '(2 . (3)))))", at)
   const again = new m.SceneLisp()
-  again.restore(lisp.sources)
+  again.restore(lisp.sources.values())
   assert.equal(first(again.run('(both 0)', at)), '(2 3 4)')
 })
 test('people can add functions, keep them and forget them', () => {
@@ -106,11 +178,11 @@ test('people can add functions, keep them and forget them', () => {
   assert.equal(first(lisp.run('(defun storm (n) (rain n) (sky "Sunset"))', m.defaults)), 'STORM')
   assert.match(first(lisp.run('(defun flow () 1)', m.defaults)), /already means something/)
   const again = new m.SceneLisp()
-  again.restore([...lisp.sources, '(defun flow () 1)', '(((('])
+  again.restore([...lisp.sources.values(), '(defun flow () 1)', '(((('])
   assert.deepEqual(again.sources, lisp.sources)
   assert.deepEqual(again.run('storm 90', m.defaults).patch, { rain: 90, sky: 'Sunset' })
   again.run("(forget 'storm)", m.defaults)
-  assert.deepEqual(again.sources, [])
+  assert.equal(again.sources.size, 0)
 })
 test('scenes are found and loaded by name', () => {
   const lisp = new m.SceneLisp()

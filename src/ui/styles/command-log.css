@@ -2,6 +2,7 @@
 :host { display: block; }
 b { color: var(--command-accent, currentcolor); }
 .entry { margin-top: 8px; }
+.input { white-space: pre-wrap; }
 .line {
   display: flex;
   flex-wrap: wrap;
