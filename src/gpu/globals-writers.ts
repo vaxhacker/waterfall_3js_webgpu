@@ -9,19 +9,29 @@
  * This runs for every frame. Make no lists here, and read the settings instead
  * of keeping anything.
  */
+import { fixtureData } from '../sim/ballast'
 import { lipDraft } from '../sim/channel'
+import { colorUniforms } from '../sim/color'
 import { fallTime } from '../sim/dynamics'
-import { focalLength, focusDistance, riverVelocity } from '../sim/environment'
+import { focalLength, focusDistance, riverSurface, riverVelocity } from '../sim/environment'
 import { backwater } from '../sim/headworks'
 import { PIT } from '../sim/hearth'
 import { lensExposure } from '../sim/lens'
+import { lifeUniforms } from '../sim/life'
+import { orbitalIrradiance } from '../sim/lighting'
+import { moteUniforms } from '../sim/motes'
 import { jetReach } from '../sim/nappe'
+import { nightUniforms } from '../sim/night-effects'
+import { oilUniforms } from '../sim/oil'
+import { rippleUniforms } from '../sim/ripples'
+import { saverUniforms } from '../sim/saver'
 import {
   beds,
   boltTypes,
   demos,
   distortions,
   filters,
+  horizons,
   liquids,
   models,
   planetTypes,
@@ -32,13 +42,25 @@ import {
   textureIds,
   weatherTypes,
 } from '../sim/settings'
+import { skyUniforms } from '../sim/sky'
+import type { SlideFrame } from '../sim/slides'
+import { textureUniforms } from '../sim/textures'
 import { filmCoefficients } from '../sim/thermal'
+import { transitionUniforms } from '../sim/transition'
 import { keysOf } from '../sim/typed'
 import { surfaceWater } from '../sim/weather-input'
 import type { Writers } from './globals-packing'
 
 const rad = Math.PI / 180
 const liquidNames = keysOf(liquids)
+
+/** What the shaders call each way of changing a scene in place. */
+const changes: Partial<Record<SlideFrame['mode'], number>> = {
+  Bitshift: 1,
+  'Ring mod': 2,
+  Cut: 3,
+  Fade: 4,
+}
 
 export const writers: Partial<Writers> = {
   view({ s, sim, camera, dt, light, sun }, to) {
@@ -200,4 +222,79 @@ export const writers: Partial<Writers> = {
     to.combustion.set(s.flameRadius, s.flameSpeed, s.fireCurl, s.fireDensity)
     to.plume.set(s.sparkSpeed, s.sparkDrag, s.smokeLift, s.coalGlow)
   },
+  backdrop({ s, sim }, to) {
+    const turn = rad * (s.skyYaw + s.skyDrift * sim.time)
+    to.horizon.set(horizons.indexOf(s.backdrop), turn, s.skyRise, s.skyPower)
+  },
+  churn({ s }, to) {
+    to.hydraulic.set(s.turbulence, s.plunge, s.chop, s.foamLife)
+    to.resin.set(s.filmNm, s.oilShine, s.necking, s.resinBubbles)
+    to.drops.set(s.dropMin * 0.001, s.dropMax * 0.001, s.dropBias, s.windows)
+  },
+  shade({ s, orbit, moonBounce, moonBeam }, to) {
+    const sunRadius = orbit ? (orbit.star.radius * rad) / 0.015 : s.sunRadius
+    const planetBounce =
+      orbit?.planet.bounce ??
+      orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight)
+    to.paint.set(s.ink, s.hatching, s.inkLevels, s.blockSize)
+    to.ambient.set(s.ambient, s.shadowFloor, sunRadius, s.starlight * s.stars)
+    to.bounce.set(moonBounce, planetBounce, moonBeam, 0)
+  },
+  lamps: ({ s, clock, camera }, to) => to.all.copy(fixtureData(s, clock, camera.reducedMotion)),
+  night({ s }, to) {
+    to.nocturne.set(s.batSpeed, s.batSize, s.sigil, +s.altar)
+  },
+  river({ s, sim, dt, roots }, to) {
+    const [turbulence, chop, foam] = riverSurface(s)
+    to.upstream.set(turbulence, chop, foam, sim.riverTravel + dt * riverVelocity(s))
+    to.roots.copy(roots)
+  },
+  finish({ s, mix, loadedMaps }, to) {
+    const { feather = 0, warp = 0, swirl = 0 } = mix?.shape ?? {}
+    to.materials.set(loadedMaps, feather / 100, warp / 100, swirl / 100)
+    to.finishDetail.set(s.relief, s.microDetail, s.penumbra, 0)
+    to.masonry.set(s.courseHeight, s.ruinWear, s.monumentGold, s.terracePaint)
+    to.skyGrade.set(s.skyContrast, s.skySaturation, s.skyBlur, 0)
+  },
+  julia({ s }, to) {
+    to.julia.set(s.juliaBypass ? 0 : s.julia, s.juliaX, s.juliaY, s.juliaZoom)
+  },
+  skipping({ s }, to) {
+    to.skipping.set(s.skipGlow, s.skipHue / 360, s.skipCycle, s.skipBands)
+  },
+  streamBed({ s }, to) {
+    to.streamBed.set(s.riverGrade, s.riverRiffles, s.riverShear, s.riverSilt)
+  },
+  palms({ s }, to) {
+    to.trunk.set(s.palmGirth, s.palmTaper, s.palmCurve, s.palmBark)
+    to.crown.set(s.palmFronds, s.palmReach, s.palmWidth, s.palmDroop)
+    to.frond.set(s.palmSplits, s.palmRibs, s.palmSway, s.palmTempo)
+    to.leafColor.set(s.palmTint * rad, s.palmDry, s.palmLight, s.palmTwist * rad)
+  },
+  transition({ mix, effect }, to) {
+    const kind = effect ? (changes[effect.mode] ?? 0) : 0
+    const progress = effect?.progress ?? (mix?.shape.prism ?? 0) / 100
+    const edge =
+      effect?.mode === 'Fade'
+        ? effect.shape.fadeBlur * (1 - effect.visibility)
+        : (mix?.shape.edgeLight ?? 0) / 100
+    to.transition.set(kind, effect?.visibility ?? 1, progress, edge)
+  },
+  designer: ({ shape }, to) => to.all.copy(shape),
+  drawnTextures: ({ s }, to) => to.all.copy(textureUniforms(s)),
+  timeLens: ({ optics }, to) => to.all.copy(optics),
+  tints: ({ s }, to) => to.all.copy(colorUniforms(s)),
+  life: ({ s }, to) => to.all.copy(lifeUniforms(s)),
+  wakes: ({ s }, to) => to.all.copy(rippleUniforms(s)),
+  quench: ({ s, sim }, to) => to.all.copy(sim.quench.uniforms(s)),
+  halos: ({ s }, to) => to.all.copy(skyUniforms(s)),
+  oil: ({ s }, to) => to.all.copy(oilUniforms(s)),
+  motes: ({ s, sim }, to) => to.all.copy(moteUniforms(s, sim)),
+  saver: ({ s }, to) => to.all.copy(saverUniforms(s)),
+  effects: ({ s }, to) => to.all.copy(nightUniforms(s)),
+  iceBody({ s }, to) {
+    to.crystal.set(s.iceGrain, s.iceFissure, s.iceScatter, s.iceGlaze)
+  },
+  passage: ({ mix, effect }, to) =>
+    to.all.copy(transitionUniforms(mix?.shape ?? effect?.shape, effect?.mode)),
 }

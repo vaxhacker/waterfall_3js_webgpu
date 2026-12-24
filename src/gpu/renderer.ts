@@ -6,7 +6,6 @@ import { macroAmount } from '../sim/close-focus'
 import { activeFilter, activeProfile, glassUniforms } from '../sim/lens'
 import { rootedPatches } from './planting'
 import { incomingDimensions } from '../sim/performance'
-import { transitionUniforms } from '../sim/transition'
 import type { DisplayPass } from './reconstruction'
 import { RenderTimer } from './timer'
 import { orreryAt, orreryUniforms, poolTide } from '../sim/orrery'
@@ -17,33 +16,25 @@ import { poolViewCode } from './pool-view'
 import type { PalmMonitor } from './palm-monitor'
 import type { PoppyMonitor } from './poppy-monitor'
 import type { WindowFrame } from './window-stage'
-import { nightUniforms } from '../sim/night-effects'
-import { saverUniforms } from '../sim/saver'
-import { moteUniforms, moteBatches } from '../sim/motes'
-import { oilUniforms } from '../sim/oil'
-import { skyUniforms } from '../sim/sky'
-import { lifeUniforms } from '../sim/life'
+import { moteBatches } from '../sim/motes'
 import { pondActive } from '../sim/pond'
 import { emptyPond, PondLayout } from './pond'
-import { rippleUniforms } from '../sim/ripples'
 import { drawSolids, packBodies } from './solid-instances'
 import { CoverageMaps, ordinary, type Variant } from './coverage'
 import { coverageForEdit, coverageUniforms, revealUniforms, type Reveal } from '../sim/zone-effects'
 import { inkUniforms } from '../sim/paint-cycle'
 import { printUniforms } from '../sim/print-curve'
 import { gradeUniforms, type GradePreview } from '../sim/zones'
-import { colorUniforms } from '../sim/color'
 import { filmGrain, OpticalClock } from '../sim/optics'
 import { ColorScope } from './color-scope'
 import { PixelProbe } from './probe'
 import type { ProbeRequest } from '../sim/eyedropper'
-import { textureUniforms } from '../sim/textures'
 import { designerUniforms, dividerUniforms } from '../sim/designer'
 import { reliefMask } from '../sim/reliefs'
 import { streamedMaps } from './materials'
 import { precipitationCount } from '../sim/weather-input'
-import { riverVelocity, riverSurface, riverFlow, weatherFrame } from '../sim/environment'
-import { fixtureData, galleryData } from '../sim/ballast'
+import { riverFlow, weatherFrame } from '../sim/environment'
+import { galleryData } from '../sim/ballast'
 import { orbitalIrradiance } from '../sim/lighting'
 import { clearFalls, pipelinePlan, startPlan } from './pipelines'
 import { at, globalsLength } from './globals'
@@ -56,7 +47,6 @@ import { bedKey, Field, fieldKey, uploadScans } from './field'
 import { boiling, vents, flash } from '../sim/thermal'
 import {
   plumageLevels,
-  horizons,
 } from '../sim/settings'
 import { Matrix4, OrthographicCamera, Vector3, WebGPUCoordinateSystem } from 'three'
 import type { CameraRig } from '../sim/camera'
@@ -1383,9 +1373,8 @@ export class Renderer {
       this.dyeAtlas.update(cmd, sim.dye, s)
       this.dyeAtlas.roll(cmd, sim.dye, s, sim.transit, sim.time)
     }
-    const rad = Math.PI / 180,
-      lightning = flash(s, sim.time),
-      heat = boiling(s)
+    const lightning = flash(s, sim.time)
+    const heat = boiling(s)
     if (heat.frequency) vents(sim.ventData, s, sim.time, this.terrain)
     const stream = streamedMaps(this.maps)
     stream?.request(s)
@@ -1590,115 +1579,6 @@ export class Renderer {
     {
       // What globals-writers.ts does not write yet.
       const values = [
-        horizons.indexOf(s.backdrop),
-        rad * (s.skyYaw + s.skyDrift * sim.time),
-        s.skyRise,
-        s.skyPower,
-        s.turbulence,
-        s.plunge,
-        s.chop,
-        s.foamLife,
-        s.filmNm,
-        s.oilShine,
-        s.necking,
-        s.resinBubbles,
-        s.dropMin * 0.001,
-        s.dropMax * 0.001,
-        s.dropBias,
-        s.windows,
-        s.ink,
-        s.hatching,
-        s.inkLevels,
-        s.blockSize,
-        s.ambient,
-        s.shadowFloor,
-        orbit ? orbit.star.radius * rad / 0.015 : s.sunRadius,
-        s.starlight * s.stars,
-        moonBounce,
-        orbit?.planet.bounce ?? orbitalIrradiance(s.planet, s.planetPhase, s.planetLight, s.worldSunHeight),
-        moonBeam,
-        0,
-        ...fixtureData(s,clock,camera.reducedMotion),
-        s.batSpeed,
-        s.batSize,
-        s.sigil,
-        +s.altar,
-        ...riverSurface(s),
-        sim.riverTravel + dt * riverVelocity(s),
-        ...this.roots,
-        stream?.mask ?? 0xffffff,
-        (mix?.shape.feather ?? 0) / 100,
-        (mix?.shape.warp ?? 0) / 100,
-        (mix?.shape.swirl ?? 0) / 100,
-        s.relief,
-        s.microDetail,
-        s.penumbra,
-        0,
-        s.courseHeight,
-        s.ruinWear,
-        s.monumentGold,
-        s.terracePaint,
-        s.skyContrast,
-        s.skySaturation,
-        s.skyBlur,
-        0,
-        s.juliaBypass ? 0 : s.julia,
-        s.juliaX,
-        s.juliaY,
-        s.juliaZoom,
-        s.skipGlow,
-        s.skipHue / 360,
-        s.skipCycle,
-        s.skipBands,
-        s.riverGrade,
-        s.riverRiffles,
-        s.riverShear,
-        s.riverSilt,
-        s.palmGirth,
-        s.palmTaper,
-        s.palmCurve,
-        s.palmBark,
-        s.palmFronds,
-        s.palmReach,
-        s.palmWidth,
-        s.palmDroop,
-        s.palmSplits,
-        s.palmRibs,
-        s.palmSway,
-        s.palmTempo,
-        s.palmTint * rad,
-        s.palmDry,
-        s.palmLight,
-        s.palmTwist * rad,
-        effect?.mode === 'Bitshift'
-          ? 1
-          : effect?.mode === 'Ring mod'
-            ? 2
-            : effect?.mode === 'Cut'
-              ? 3
-              : effect?.mode === 'Fade'
-                ? 4
-                : 0,
-        effect?.visibility ?? 1,
-        effect?.progress ?? (mix?.shape.prism ?? 0) / 100,
-        effect?.mode === 'Fade' ? effect.shape.fadeBlur * (1 - effect.visibility) : (mix?.shape.edgeLight ?? 0) / 100,
-        ...shape,
-        ...textureUniforms(s),
-        ...optics,
-        ...colorUniforms(s),
-        ...lifeUniforms(s),
-        ...rippleUniforms(s),
-        ...sim.quench.uniforms(s),
-        ...skyUniforms(s),
-        ...oilUniforms(s),
-        ...moteUniforms(s, sim),
-        ...saverUniforms(s),
-        ...nightUniforms(s),
-        s.iceGrain,
-        s.iceFissure,
-        s.iceScatter,
-        s.iceGlaze,
-        ...transitionUniforms(mix?.shape ?? effect?.shape, effect?.mode),
         ...sceneryUniforms(s, !!fans),
         ...sim.riverWakes.data,
         ...whirlUniforms(s),
@@ -1812,7 +1692,7 @@ export class Renderer {
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...sim.transit.paceUniforms(s, sim.time, fallTime(s), exposureStep))
       real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!))
-      u.set(values, at.horizon)
+      u.set(values, at.ranges)
       u.set(phases, at.ingredientC)
       u.set(real, at.realLand)
       device.queue.writeBuffer(this.uniforms[0]!, 0, u, 0, globalsLength)
