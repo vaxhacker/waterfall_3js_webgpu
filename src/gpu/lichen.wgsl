@@ -5,18 +5,24 @@ struct Crusted {
   @location(1) normal:vec3f,
   @location(2) ground:vec2f, // bare of water, share
 }
-fn crustRaise(p:vec3f,n:vec3f,share:f32)->Crusted{
+fn crustRaise(p:vec3f,n:vec3f,share:f32,bare:f32)->Crusted{
   // Just clear of the stone, a little more with distance so that they never flicker.
   let raised=p+n*(.0012+.00035*length(p-g.eye.xyz));
-  return Crusted(clip(raised),raised,n,vec2f(mossScour(p),share));
+  return Crusted(clip(raised),raised,n,vec2f(bare,share));
 }
 fn crustOf(v:Mossy,share:f32)->Crusted{
   if(v.ground.x<=0.){return Crusted(v.pos,v.p,v.normal,vec2f(0.));}
-  return crustRaise(v.p-v.normal*v.ground.x,v.normal,share);
+  let p=v.p-v.normal*v.ground.x;
+  return crustRaise(p,v.normal,share,mossScour(p));
 }
 @vertex fn lichenBankVS(v:Geometry)->Crusted{let m=mossBank(v,false);return crustOf(m,m.ground.w);}
 @vertex fn lichenScanVS(v:Geometry,i:Instance)->Crusted{return crustOf(mossScan(v,i),1.);}
 @vertex fn lichenRootVS(v:Geometry)->Crusted{return crustOf(mossRoot(v),1.);}
+// Lichen wants stone that dries, further from the water of a slide than moss.
+@vertex fn lichenSlideVS(v:Geometry)->Crusted{
+  let p=warp(v.p);
+  return crustRaise(p,v.n,1.,smoothstep(.2,.6,slideAway(p,v.n,v.kind.y))*mossShore(p));
+}
 
 // Which kind stands here in the wild mix.
 fn lichenKindAt(p:vec3f,n:vec3f,ground:f32)->u32{

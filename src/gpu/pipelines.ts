@@ -112,6 +112,7 @@ import illumination from './illumination.wgsl'
 import post from './post.wgsl'
 import videoFilters from './video-filters.wgsl'
 import type { FallsLook } from '../sim/real-falls'
+import type { CoatPlant, CoatSupport } from './moss-coat'
 
 const blend: GPUBlendState = {
   color: { operation: 'add', srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' },
@@ -324,7 +325,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   }
   let strands: StrandPlan | undefined
   const strandSteps = () => (strands ??= strandPlan(device, mossModule()))
-  function mossCoat(plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') {
+  function mossCoat(plant: CoatPlant, support: CoatSupport) {
     const scanned = support === 'Scan'
     return descriptor(mossModule(), `${plant}${support}VS`, `${plant}FS`, { geometry: !scanned, scanned, depth: 'write', transparent: true, extra: mossFrame })
   }
@@ -561,9 +562,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     mossBank: () => mossCoat('moss', 'Bank'),
     mossScan: () => mossCoat('moss', 'Scan'),
     mossRoot: () => mossCoat('moss', 'Root'),
+    mossSlide: () => mossCoat('moss', 'Slide'),
     lichenBank: () => mossCoat('lichen', 'Bank'),
     lichenScan: () => mossCoat('lichen', 'Scan'),
     lichenRoot: () => mossCoat('lichen', 'Root'),
+    lichenSlide: () => mossCoat('lichen', 'Slide'),
     mossStrands: () => descriptor(mossModule(), 'strandVS', 'strandFS', { depth: 'write', transparent: true, extra: strandFrame }),
     sphere: sphereDescriptor,
     probePool: () => descriptor(surface,'poolVS','probePoolFS',{depth:'write',extra:water}),
@@ -778,7 +781,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       return effect('mossStrands')
     },
     /** One plant over one kind of support. */
-    coat: (plant: 'moss' | 'lichen', support: 'Bank' | 'Scan' | 'Root') => effect(`${plant}${support}`),
+    coat: (plant: CoatPlant, support: CoatSupport) => effect(`${plant}${support}`),
     get scanShadow() {
       return effect('scanShadow')
     },

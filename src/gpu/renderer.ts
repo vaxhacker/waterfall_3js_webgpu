@@ -104,7 +104,7 @@ import { hasIceCone } from '../sim/ice-cone'
 import { PoppyBed } from './poppy-bed'
 import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
-import { MossCoat, coatPlants, strandsGrow } from './moss-coat'
+import { MossCoat, coatPlants, coatSupports, strandsGrow } from './moss-coat'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -709,8 +709,7 @@ export class Renderer {
     if (mossGrows(s) || lichenGrows(s)) {
       p.warmMossWork(strandsGrow(s))
       if (strandsGrow(s)) p.warm('mossStrands', shaped)
-      for (const plant of coatPlants(s)) for (const support of ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : [])] as const)
-        p.warm(`${plant}${support}`, shaped)
+      for (const plant of coatPlants(s)) for (const support of coatSupports(s)) p.warm(`${plant}${support}`, shaped)
     }
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
@@ -1396,7 +1395,7 @@ export class Renderer {
     this.flooded = shows('wet rock', floodActive(s), `${this.hasArchitecture} ${!!this.stones?.any}`, () => this.warmFlood(s, shaped))
     const scanned = this.flooded ? p.floodScanned : p.scanned
     const stone = () => this.flooded ? p.floodPlacedStone : p.placedStone
-    const slide = shows('rock slide', !!this.slideKey, `${this.flooded}`) ? this.slide : undefined
+    const slide = shows('rock slide', !!this.slideKey, `${this.flooded} ${coatPlants(s)}`) ? this.slide : undefined
     slide?.update(riverFlow(s), sim.time)
     const drawSlide = (pass: GPURenderPassEncoder, variant: Variant) => {
       if (!slide) return
@@ -1634,7 +1633,7 @@ export class Renderer {
     const plainPalms = grove && 'palms'
     // Each plant has passes of its own, so each waits for them alone.
     const coats = coatPlants(s)
-    const plants = (['lichen', 'moss'] as const).filter((plant) => shows(plant, coats.includes(plant), `${hasTreeRoots(s)}`))
+    const plants = (['lichen', 'moss'] as const).filter((plant) => shows(plant, coats.includes(plant), `${coatSupports(s)}`))
     const strands = shows('moss strands', strandsGrow(s)), waits = coatReturns(s)
     const another = !!this.moss && this.moss.quality !== q
     if (another || (!plants.length && !waits)) {
@@ -2659,8 +2658,9 @@ export class Renderer {
     const stands = strands && coated.length > 0 && !this.uploadQueue
     if (this.moss && stands) {
       const roots = treeRoots?.mesh
-      this.moss.stand(cmd, p.strandSteps(), p.strandFrame, `${this.area} ${treeRoots?.revision} ${this.stones?.revision}`, () => [
+      this.moss.stand(cmd, p.strandSteps(), p.strandFrame, `${this.area} ${treeRoots?.revision} ${this.stones?.revision} ${slide?.revision}`, () => [
         ...this.stones?.supports ?? [], ...this.field.supports,
+        ...(slide ? [slide.support] : []),
         ...(roots ? [{ vertices: roots.vertices, indices: { buffer: roots.indices, format: 'uint32' as const }, triangles: roots.count / 3, rooted: true }] : []),
         { vertices: this.stone, triangles: this.counts[0]! / 3 },
       ], this.uniforms.slice(0, mirrorPass && !formsOnly ? 2 : 1), this.shared[0]!, this.shared[1]!)
@@ -2738,6 +2738,7 @@ export class Renderer {
           this.field.draw(pass, scan, false, projected, i ? mirrorScans : 'all')
           this.stones?.draw(pass, scan)
           treeRoots?.draw(pass, () => variant(p.coat(plant, 'Root')))
+          slide?.drawStone(pass, variant(p.coat(plant, 'Slide')))
         }
         if (stands) this.moss.drawStrands(pass, () => variant(p.mossStrands), i)
       }

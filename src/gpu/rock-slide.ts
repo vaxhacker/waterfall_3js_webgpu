@@ -4,6 +4,7 @@ import { SlideLevels } from '../sim/slide-levels'
 import { slideFront } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
+import type { Support } from './moss-strands'
 
 /** Columns of the sheet, as in slide-water.wgsl: three a lane, and more in each
  * of the two gaps, where the sheet lies over the stone that parts it. */
@@ -59,6 +60,8 @@ export class RockSlide {
   readonly table: GPUBuffer
   readonly flow: SlideFlow
   readonly levels: SlideLevels
+  /** Counts the shapes that the rock has had. */
+  revision = 0
   private stone: GPUBuffer | undefined
   private faces: GPUBuffer | undefined
   private readonly sheet: GPUBuffer
@@ -88,9 +91,10 @@ export class RockSlide {
   private build() {
     this.stone?.destroy()
     this.faces?.destroy()
-    this.stone = this.upload('Rock under the falls', this.mesh.vertices, GPUBufferUsage.VERTEX)
-    this.faces = this.upload('Rock under the falls, faces', this.mesh.indices, GPUBufferUsage.INDEX)
+    this.stone = this.upload('Rock under the falls', this.mesh.vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE)
+    this.faces = this.upload('Rock under the falls, faces', this.mesh.indices, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE)
     this.soaked = -1
+    this.revision++
   }
   shape(s: Settings) {
     const p = slideFront(s)
@@ -115,6 +119,10 @@ export class RockSlide {
     this.soaked = levels.place
     levels.wet(vertices)
     this.device.queue.writeBuffer(this.stone!, 0, vertices)
+  }
+  /** The rock for moss to stand on. */
+  get support(): Support {
+    return { vertices: this.stone!, indices: { buffer: this.faces!, format: 'uint32' }, triangles: this.mesh.indices.length / 3, slide: true }
   }
   drawStone(pass: GPURenderPassEncoder, pipeline: GPURenderPipeline) {
     pass.setPipeline(pipeline)

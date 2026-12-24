@@ -40,7 +40,7 @@ export function strandPlan(device: GPUDevice, source: ShaderSource) {
     { binding: 2, visibility: C, buffer: {} }, read(3), read(4), write(5), write(6),
   ] })
   const pick = device.createBindGroupLayout({ label: 'Moss pick', entries: [
-    { binding: 0, visibility: C, buffer: {} }, ...[5, 6, 7, 8, 9, 10].map(write),
+    { binding: 0, visibility: C, buffer: {} }, ...[5, 6, 7, 8, 9, 10].map(write), read(11),
   ] })
   const spec = (entryPoint: Step): GPUComputePipelineDescriptor => ({
     label: entryPoint,
@@ -77,9 +77,11 @@ export interface Support {
   rooted?: boolean
   /** Three rows of four, for a rock that is moved, turned and scaled. */
   place?: ArrayLike<number>
+  /** The rock of a slide, whose vertices say how far its water is. */
+  slide?: boolean
 }
 const still = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0]
-interface View { items: GPUBuffer; order: GPUBuffer; pick: GPUBindGroup; draw: readonly GPUBindGroup[] }
+interface View { items: GPUBuffer; order: GPUBuffer; pick: (slide: GPUBuffer) => GPUBindGroup; draw: readonly GPUBindGroup[] }
 
 /** Hanging moss, stalks and cups of one scene. */
 export class MossStrands {
@@ -94,6 +96,9 @@ export class MossStrands {
   private readonly empty: GPUBuffer
   private counts: GPUBuffer[] = []
   private surveyed = ''
+  /** What picks for each view. It reads the rock of a slide, if there is one. */
+  private picks: readonly GPUBindGroup[] = []
+  private slide: GPUBuffer | undefined
   constructor(
     private readonly device: GPUDevice, private readonly plan: StrandPlan, drawing: GPUBindGroupLayout,
     looks: readonly GPUBuffer[], tiles: GPUTextureView,
@@ -114,8 +119,8 @@ export class MossStrands {
         { binding: 0, resource: { buffer: look } }, { binding: 1, resource: tiles },
         { binding: 2, resource: { buffer: lists, offset: strandStarts[i]! * itemBytes, size: room * itemBytes } },
       ] }))
-      return { items: lists, order, draw, pick: device.createBindGroup({ layout: plan.pick, entries:
-        [look, this.sites, this.tally, lists, order, this.marks, this.crowd].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
+      return { items: lists, order, draw, pick: (slide) => device.createBindGroup({ layout: plan.pick, entries:
+        [look, this.sites, this.tally, lists, order, this.marks, this.crowd, slide].map((buffer, i) => ({ binding: i && i + 4, resource: { buffer } })) }) }
     })
   }
   /** Search the stone again when it is no longer the one of `key`. */
@@ -126,10 +131,15 @@ export class MossStrands {
     cmd.clearBuffer(this.tally)
     const pass = cmd.beginComputePass({ label: 'Moss survey' })
     pass.setBindGroup(0, scene)
-    const stones = supports().map(({ vertices, indices, triangles, rooted, place }) => {
+    const all = supports(), slide = all.find((support) => support.slide)?.vertices ?? this.unused
+    if (slide !== this.slide) {
+      this.slide = slide
+      this.picks = this.views.map(({ pick }) => pick(slide))
+    }
+    const stones = all.map(({ vertices, indices, triangles, rooted, place, slide }) => {
       const count = this.device.createBuffer({ label: 'Moss survey', size: 80, usage: GPUBufferUsage.UNIFORM, mappedAtCreation: true })
       const memory = count.getMappedRange(), corners = indices ? indices.format === 'uint32' ? 1 : 2 : 0
-      new Uint32Array(memory, 0, 5).set([triangles, corners, rooted ? 1 : place ? 2 : 0, indices?.start ?? 0, indices?.base ?? 0])
+      new Uint32Array(memory, 0, 5).set([triangles, corners, rooted ? 1 : place ? 2 : slide ? 3 : 0, indices?.start ?? 0, indices?.base ?? 0])
       new Float32Array(memory, 32).set(place ?? still)
       count.unmap()
       this.counts.push(count)
@@ -148,12 +158,12 @@ export class MossStrands {
   }
   /** Choose what one view shows: 0 for the camera and 1 for the mirror. */
   pick(cmd: GPUCommandEncoder, view: number, scene: GPUBindGroup) {
-    const { order, pick } = this.views[view]!
+    const { order } = this.views[view]!
     cmd.copyBufferToBuffer(this.empty, 0, order, 0, orderBytes)
     cmd.clearBuffer(this.crowd, 0, stepBytes)
     const pass = cmd.beginComputePass({ label: 'Moss in view' })
     pass.setBindGroup(0, scene)
-    pass.setBindGroup(1, pick)
+    pass.setBindGroup(1, this.picks[view]!)
     for (const [step, groups] of picking) {
       pass.setPipeline(this.plan.step(step))
       pass.dispatchWorkgroups(groups)

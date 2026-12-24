@@ -1,5 +1,7 @@
 import { lichenGrows, lichenKinds, mossGrows, mossKinds, type LichenKind, type MossKind } from '../sim/moss'
+import { slides } from '../sim/rock-slide'
 import type { Settings } from '../sim/settings'
+import { hasTreeRoots } from '../sim/tree-roots'
 import { MossStrands, type StrandPlan, type Support } from './moss-strands'
 import { MossTiles } from './moss-tiles'
 
@@ -11,9 +13,15 @@ const lichenLayers: Record<LichenKind, readonly number[]> = {
   Stain: [], Map: [5], Rosettes: [6], Beards: [6, 8], 'Red cups': [6], Sunburst: [7], 'Wild mix': [5, 6, 7, 8],
 }
 export type CoatPlant = 'lichen' | 'moss'
+/** What a coat lies on: the banks, scanned stones, tree roots or the rock of a slide. */
+export type CoatSupport = 'Bank' | 'Scan' | 'Root' | 'Slide'
 /** The new kinds in a scene, in the order they are drawn: moss lies over lichen. */
 export function coatPlants(s: Settings): readonly CoatPlant[] {
   return [...(lichenGrows(s) ? ['lichen'] as const : []), ...(mossGrows(s) ? ['moss'] as const : [])]
+}
+/** What there is for them to lie on. Each has a pass of its own. */
+export function coatSupports(s: Settings): readonly CoatSupport[] {
+  return ['Bank', 'Scan', ...(hasTreeRoots(s) ? ['Root'] as const : []), ...(slides(s) ? ['Slide'] as const : [])]
 }
 /** The sheets of close detail that the kinds in a scene are made of. */
 function coatLayers(s: Settings): readonly number[] {

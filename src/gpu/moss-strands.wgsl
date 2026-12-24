@@ -15,7 +15,10 @@ const itemStart=array<u32,4>(0u,6144u,30720u,34816u);
 // Metres for one pixel where strands turn into the simpler kind.
 const farPixel=.0036;
 
-struct Site { at:vec3f, face:u32 } // place, and the packed normal of the stone
+struct Site { at:vec3f, face:u32 } // place, and the packed normal of the stone, or onSlide
+// The stone of a slide has a normal and a distance to the water that moves, so
+// its places name a corner of it.
+const onSlide=1u<<24u;
 struct Item {
   root:vec4f, // foot, length
   face:vec4f, // normal of the stone, seed
@@ -24,7 +27,7 @@ struct Item {
 struct Survey {
   triangles:u32,
   corners:u32, // 0 in order, 1 by whole words, 2 by half words
-  sort:u32,    // bank, tree roots, or a rock of its own
+  sort:u32,    // bank, tree roots, a rock of its own, or that of a slide
   start:u32,   // first of its corners in the list, and what they count from
   base:u32, spare1:u32, spare2:u32, spare3:u32,
   place:array<vec4f,3>, // rows of the matrix that stands a rock in the scene
@@ -38,6 +41,7 @@ struct Survey {
 @group(1) @binding(8) var<storage,read_write> order:array<u32,16>;
 @group(1) @binding(9) var<storage,read_write> marks:array<u32>;
 @group(1) @binding(10) var<storage,read_write> crowd:Crowd;
+@group(1) @binding(11) var<storage,read> slideStone:array<f32>;
 @group(1) @binding(2) var<storage,read> items:array<Item>;
 
 // Every place has a rank of its own. When more want to show than a list can
@@ -73,7 +77,7 @@ fn stonePoint(at:u32)->vec3f{
 
 fn placeSeed(p:vec3f)->f32{return hash(dot(p,vec3f(127.1,311.7,74.7)));}
 // A triangle of the stone and how many places of each sort it has.
-struct Piece { a:vec3f, b:vec3f, c:vec3f, n:vec3f, start:f32, count:vec3u }
+struct Piece { a:vec3f, b:vec3f, c:vec3f, n:vec3f, start:f32, count:vec3u, face:u32 }
 fn stonePiece(triangle:u32)->Piece{
   if(triangle>=survey.triangles){return Piece();}
   let first=stoneCorner(triangle,0u);
@@ -104,7 +108,8 @@ fn stonePiece(triangle:u32)->Piece{
   let wanted=area*vec3f(45.*under+8.*steep,260.*flat*near,100.*flat*near);
   let start=hash(f32(triangle)*.731+dot(a,vec3f(7.1,3.3,5.7)));
   let odd=vec3f(hash(start*97.),hash(start*97.+13.),hash(start*97.+26.));
-  return Piece(a,b,c,n,start,min(vec3u(8u),vec3u(wanted+odd)));
+  let face=select(pack4x8snorm(vec4f(n,0.)),onSlide|(first/8u),survey.sort==3u);
+  return Piece(a,b,c,n,start,min(vec3u(8u),vec3u(wanted+odd)),face);
 }
 fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
   let seed=hash(piece.start*531.+f32(what*16u+i)*7.13);
@@ -128,7 +133,7 @@ fn piecePoint(piece:Piece,what:u32,i:u32)->vec3f{
       let p=piecePoint(piece,what,i);
       if(p.y<.02||hash(placeSeed(p)*211.+3.)>share){continue;}
       let slot=atomicAdd(&tally[what],1u);
-      if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,pack4x8snorm(vec4f(piece.n,0.)));}
+      if(slot<siteRoom[what]){sites[siteStart(what)+slot]=Site(p,piece.face);}
     }
   }
 }
@@ -140,6 +145,16 @@ fn strandPixel(p:vec3f)->f32{
   if(q.w<.05||abs(q.x)>room||abs(q.y)>room){return 0.;}
   return mossPixel(q.w);
 }
+// The stone at a place: its normal, how clear of water it is, and how far
+// something can hang there before it reaches the water of a slide.
+struct Seat { n:vec3f, bare:f32, room:f32 }
+fn siteSeat(site:Site)->Seat{
+  if(site.face<onSlide){return Seat(normalize(unpack4x8snorm(site.face).xyz),mossScour(site.at),1e3);}
+  let at=(site.face-onSlide)*8u;
+  let n=vec3f(slideStone[at+3u],slideStone[at+4u],slideStone[at+5u]);
+  let away=slideAway(site.at,n,slideStone[at+7u]);
+  return Seat(n,smoothstep(.06,.4,away)*mossShore(site.at),max(0.,away-.06));
+}
 // One more than the list it belongs to, and 0 for nothing.
 struct Found { list:u32, item:Item }
 fn mossFind(at:u32)->Found{
@@ -148,15 +163,16 @@ fn mossFind(at:u32)->Found{
   if(at-siteStart(what)>=min(siteRoom[what],atomicLoad(&tally[what]))){return Found();}
   let site=sites[at];
   let p=site.at;
-  let n=normalize(unpack4x8snorm(site.face).xyz);
   let seed=placeSeed(p);
   let chance=hash(seed*71.+5.);
   // Low quality and the mirror show half of them.
   if(moss.detail.x<5.&&fract(seed*91.)>.5){return Found();}
   let pixel=strandPixel(p);
   if(pixel<=0.||p.y<poolStage()+.03){return Found();}
+  let seat=siteSeat(site);
+  let n=seat.n;
   let place=mossGround(p,n);
-  let bare=mossScour(p);
+  let bare=seat.bare;
   if(bare<.05){return Found();}
   let hold=mossHold(p,n,place.x*(1.-.5*moss.kind.w),.5,moss.grow.x*bare,3.)*bare;
   if(what==CUPS){
@@ -199,7 +215,8 @@ fn mossFind(at:u32)->Found{
   // It keeps clear of water at its full length, so that coming closer never
   // lets it reach the water and go.
   let full=min(moss.form.z*(.3+.7*fract(seed*17.))*free*grown*(1.-.6*moss.kind.w*f32(!beard)),p.y-poolStage()-.06);
-  let long=full*stays*smoothstep(.15,.45,mossScour(p-vec3f(0.,full,0.)+n*.05));
+  let clear=select(1.,smoothstep(.15,.45,mossScour(p-vec3f(0.,full,0.)+n*.05)),site.face<onSlide);
+  let long=min(full,seat.room)*stays*clear;
   if(long<.015){return Found();}
   return Found(select(NEAR,FAR,pixel>farPixel)+1u,Item(vec4f(p,long),vec4f(n,seed),vec4f(select(0.,1.,beard),f32(kind),pixel,1./sqrt(kept))));
 }
