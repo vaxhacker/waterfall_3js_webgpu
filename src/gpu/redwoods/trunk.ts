@@ -36,7 +36,7 @@ export const trunk: RedwoodPart = {
   shader,
   passes: {
     bark: { vertex: 'redTrunkVS', fragment: 'redTrunkFS', sun: 'redTrunkSun', rows: 2 },
-    loose: { vertex: 'redLooseVS', fragment: 'redLooseFS', rows: 2 },
+    loose: { vertex: 'redLooseVS', fragment: 'redLooseFS', rows: 2, cut: true },
   },
   create() {
     let wood: Grove['wood'] = []

@@ -183,9 +183,9 @@ export const foot: RedwoodPart = {
     cave: { vertex: 'redCaveVS', fragment: 'redCaveFS', rows: 1 },
     sill: { vertex: 'redSillVS', fragment: 'redSillFS', rows: 1 },
     root: { vertex: 'redRootVS', fragment: 'redRootFS', sun: 'redRootSun', rows: 10 },
-    bed: { vertex: 'redBedVS', fragment: 'redBedFS', rows: 10 },
-    shed: { vertex: 'redShedVS', fragment: 'redShedFS', rows: 3 },
-    shoot: { vertex: 'redShootVS', fragment: 'redShootFS', rows: 2 },
+    bed: { vertex: 'redBedVS', fragment: 'redBedFS', rows: 10, cut: true },
+    shed: { vertex: 'redShedVS', fragment: 'redShedFS', rows: 3, cut: true },
+    shoot: { vertex: 'redShootVS', fragment: 'redShootFS', rows: 2, cut: true },
   },
   create() {
     let feet: Foot[] = [], settle: (tree: Redwood) => { ground: Ground; measured: number }, first = true

@@ -115,6 +115,15 @@ test('the ground beyond the basin is the ground that is drawn there', () => {
   }
 })
 
+test('every pass that cuts holes says so, and is drawn after all that is solid', () => {
+  const text = [...redwoodShaders, '// The end.'].join('\n')
+  for (const [name, { fragment, cut }] of redwoodPasses) {
+    const from = text.indexOf(`fn ${fragment}(`), body = text.slice(from, from + text.slice(from).search(/\n(?=[^\s}])/))
+    assert.ok(from > 0 && body.length > 40, name)
+    assert.equal(!!cut, body.includes('discard'), name)
+  }
+})
+
 test('the surveyed ground is the ground, and no place is worked out twice', () => {
   const { s, renderer } = setup(), exact = hillHeights(s)
   let asked = 0
