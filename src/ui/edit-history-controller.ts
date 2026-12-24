@@ -202,7 +202,8 @@ export class EditHistoryController implements ReactiveController {
       this.run = undefined
       this.runSerial = this.gesture.serial
     }
-    this.running = new Set(keys)
+    const names = new Set(keys)
+    this.running = names.size ? names : undefined
   }
   /** The next edit is a step of its own, however soon it comes. A drag goes on as one. */
   apart() {
@@ -236,11 +237,12 @@ export class EditHistoryController implements ReactiveController {
   /** A setting was changed and the tour plays on. What the tour did until then
    * is a step before it. What it moves during one drag is no part of the edit,
    * and makes a step when the tour ends or something else is changed. */
-  duringTour(before: Settings, after: Settings) {
+  duringTour(from: Settings, to: Settings, rest: (settings: Settings, first: boolean) => Settings) {
     const { history, place } = this
     if (!history || !place) return
     const { line } = place, { index, owner, heldVolume } = this.shell.edited
     const drag = this.stays(place) && this.continues(line)
+    const before = drag ? from : rest(from, true), after = drag ? to : rest(to, false)
     if (drag && line.seen !== this.told) this.told = { ...line.seen }
     if (drag) line.seen = before
     else {

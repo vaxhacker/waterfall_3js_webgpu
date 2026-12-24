@@ -637,3 +637,59 @@ test('a camera move that is chosen in a paused tour plays, and one of the tour w
   watch(app, 10); app.shell.pause()
   assert.deepEqual([app.tour.position, moves(app)], [1, false], 'the next scene starts fresh')
 })
+
+// Probed: Undo went to 13.6, where the scene has it without the macro that swings it.
+test('undo after a drag in a macro tour goes back to where the setting stood at the press', () => {
+  const app = launch(m, { tour: m.macroTour })
+  app.run(4)
+  const macro = m.macroKeys.findIndex((key) => app.base.routes[key]), { key } = m.macros(app.base)[macro].targets[0]
+  const before = app.live[key], hand = app.grab(key), step = m.controls[key][3]
+  for (let i = 1; i <= 5; i++) { hand.move(Number((before + i * step).toFixed(4))); app.frame() }
+  hand.release()
+  app.frame()
+  app.undo()
+  app.update()
+  assert.ok(Math.abs(before - app.lab.settings[key]) < 1e-6, `${key} is ${app.base[key]}, and was ${before} at the press`)
+})
+
+// Probed: all of the macros were settled twice for every move of the hand.
+test('a drag in a macro tour settles the scene where it begins, and not at every move', () => {
+  const app = launch(m, { tour: m.macroTour })
+  app.run(1.2)
+  const hand = app.grab('flow'), { settled } = app.shell
+  let count = 0
+  app.shell.settled = (...of) => { count++; return settled.apply(app.shell, of) }
+  for (let i = 1; i <= 20; i++) { hand.move(5 + i / 4); app.frame() }
+  hand.release()
+  assert.equal(count, 2)
+})
+
+// Probed: there was one step, from 25 to 13.
+test('a hand that ends a slow change makes a step of its own', () => {
+  const app = launch(m)
+  app.run(0.3)
+  use(app, 'change_settings', { settings: { mist: 91 }, seconds: 10 })
+  app.run(4)
+  const reached = app.base.mist, hand = app.grab('mist')
+  app.run(0.3)
+  for (let i = 1; i < 9; i++) { hand.move(5 + i); app.frame() }
+  hand.release()
+  app.run(0.1)
+  assert.equal(app.base.mist, 13)
+  app.undo()
+  app.update()
+  near(app.base.mist, reached, 'the mist after Undo')
+})
+
+// Probed: the page built it at the swap.
+test('branches that are held over a fade or cut are built by the worker', () => {
+  const planted = m.presets.map((_, i) => i).filter((i) => m.preset(i).foliage && !m.preset(i).branchCover).slice(0, 3)
+  for (const mode of ['Fade', 'Iris', 'Cut']) {
+    const cut = mode === 'Cut' && { out: 0, back: 0 }
+    const app = launch(m, { worker: { seconds: 0.8 }, tour: trial(m, { mode, hold: 6, scenes: planted, ...cut }) })
+    app.run(4)
+    app.grab('branchCover').move(0.5)
+    app.run(8)
+    assert.deepEqual([app.tour.position > 0, app.base.branchCover, app.page.map(({ time }) => time)], [true, 0.5, []], mode)
+  }
+})
