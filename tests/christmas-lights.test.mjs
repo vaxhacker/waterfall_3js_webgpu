@@ -44,8 +44,8 @@ test('the string has every lamp, on the skin or inside it, and leaves no bare pl
     for (const { at: [x, y, z], along } of lamps) {
       assert.ok(Math.abs(Math.hypot(...along) - 1) < 1e-6)
       assert.ok(y > 0 && y < .99 * height, name)
-      const share = Math.hypot(x, z) / skinAt(tree, y, Math.atan2(z, x))
-      if (share > 1.12) outside++
+      // Needles reach 3 cm over the skin, and a lamp may lie on their tips.
+      if (Math.hypot(x, z) > 1.12 * skinAt(tree, y, Math.atan2(z, x)) + .02) outside++
     }
     assert.ok(outside <= .05 * xmasLights, `${name}: ${outside} lamps stand off the tree`)
     // Places all over the skin, and how far the nearest lamp is from each.
@@ -60,37 +60,42 @@ test('the string has every lamp, on the skin or inside it, and leaves no bare pl
   }
 })
 
-test('the shader knows where the lamps are', () => {
-  const s = { ...base, xmasLights: 380 }, tree = treeOf(s), lamps = lampsOf(tree, s), rows = lights.look(s, 0, 0), { stray } = shaderFunctions(rows)
-  const [, turns, belly] = rows.slice(28), low = tree.skirt / tree.height, power = 1 + belly, whole = (1 - low) ** power, span = whole - .045 ** power
-  let far = 0
-  for (const [order, { at: [x, y, z] }] of lamps.entries()) {
-    const [deep, off] = stray(order), h = 1 - (whole - span * (order + .5) / lamps.length) ** (1 / power)
-    const a = 2 * Math.PI * (turns * (h - low) + tree.seed), skin = .91 * tree.radius * (1 - h) ** belly * Math.min(1, .72 + 2.4 * h) * (1 - deep)
-    if (Math.hypot(x - skin * Math.cos(a), y - (h + off / turns) * tree.height, z - skin * Math.sin(a)) > .16) far++
+test('a needle beside a lamp is lit by that lamp', () => {
+  for (const xmasKind of xmasKinds) {
+    const s = { ...base, xmasKind, xmasLights: 380 }, tree = treeOf(s), lamps = lampsOf(tree, s), rows = lights.look(s, 0, 0), { stray } = shaderFunctions(rows)
+    const [, turns, belly] = rows.slice(28), low = tree.skirt / tree.height, power = 1 + belly, whole = (1 - low) ** power, span = whole - .045 ** power
+    const off = lamps.map(({ at: [x, y, z] }, order) => {
+      const [deep, up] = stray(order), h = 1 - (whole - span * (order + .5) / lamps.length) ** (1 / power), r = Math.hypot(x, z)
+      const a = 2 * Math.PI * (turns * (h - low) + tree.seed), mine = tree.radius * (1 - h) ** belly * Math.min(1, .72 + 2.4 * h) * (1 - deep)
+      const far = .8 * Math.min(1.25 * mine, Math.max(.65 * mine, r)) + .2 * .92 * mine
+      return Math.hypot(x - far * Math.cos(a), y - (h + up / turns) * tree.height, z - far * Math.sin(a))
+    }).sort((a, b) => a - b)
+    // The light of a lamp reaches about as far as the next one hangs, and has a
+    // soft middle of 7 cm.
+    const spacing = rows[31] * tree.height
+    assert.ok(off[190] < .07 && off[342] < .75 * spacing, `${xmasKind}: half within ${off[190].toFixed(3)} m, nine tenths within ${off[342].toFixed(3)} m of ${spacing.toFixed(3)}`)
   }
-  assert.ok(far < .05 * lamps.length, `${far} lamps are far from where their light is`)
 })
 
 test('no lamp and no tree changes fast, at any tempo', () => {
   for (const xmasLightShow of xmasLightShows) for (const xmasTempo of [0, .5, 1]) {
     const s = { ...base, xmasLightShow, xmasTempo, xmasLights: 380, xmasGlow: 1 }, rate = lights.rate(s), step = 1 / 60, seconds = 20
-    const levels = [], sums = new Array(seconds * 60).fill(0)
+    const levels = Array.from({ length: 76 }, () => []), sums = new Array(seconds * 60).fill(0)
     for (let k = 0; k < seconds * 60; k++) {
       const { show } = shaderFunctions(lights.look(s, 0, 300 + k * step * rate))
-      for (let order = 0; order < 380; order += 5) { const level = show(order); (levels[order / 5] ??= []).push(level); sums[k] += level / 76 }
+      for (let order = 0; order < 380; order += 5) { const level = show(order); levels[order / 5].push(level); sums[k] += level / 76 }
     }
     const name = `${xmasLightShow} at ${xmasTempo}`
     for (const level of levels) {
       let turns = 0
       for (let k = 1; k < level.length; k++) {
-        assert.ok(level[k] > .2 && level[k] <= 1.0001, name)
+        assert.ok(level[k] > .15 && level[k] <= 1.0001, name)
         assert.ok(Math.abs(level[k] - level[k - 1]) / step < 3, `${name}: a lamp jumps`)
         if (k > 1 && (level[k] - level[k - 1]) * (level[k - 1] - level[k - 2]) < 0) turns++
       }
       assert.ok(turns / 2 / seconds < 1.5, `${name}: ${(turns / 2 / seconds).toFixed(2)} changes a second`)
     }
-    assert.ok(Math.min(...sums) > .45, `${name}: the tree never goes dark`)
+    assert.ok(Math.min(...sums) > .42, `${name}: the tree never goes dark`)
     for (let k = 0; k < sums.length; k += 60) assert.ok(Math.abs(sums[k] - showLevel(xmasLightShow, 300 + k * step * rate)) < .13, `${name}: the ground follows the lamps`)
     if (xmasTempo === 0) for (const level of levels) assert.ok(Math.abs(level[60] - level[0]) < .2, `${name}: nearly still`)
   }

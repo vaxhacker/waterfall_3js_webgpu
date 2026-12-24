@@ -2,9 +2,9 @@
 fn xmasLampShow(order:f32)->f32{
   let own=xmasOwn(XMAS_LIGHTS,0u);
   let beat=own.w;
-  if(own.z==1.){return 1.-.7*pow(.5+.5*sin(beat*(.7+.9*hash(order+7.))+6.28*hash(order)),3.);}
+  if(own.z==1.){return 1.-.8*pow(.5+.5*sin(beat*(.7+.9*hash(order+7.))+6.28*hash(order)),3.);}
   if(own.z==2.){return .74+.26*sin(.6*beat-2.2*order/xmasOwn(XMAS_LIGHTS,1u).w);}
-  if(own.z==3.){return .3+.7*pow(.5+.5*sin(.42*order-1.3*beat),2.);}
+  if(own.z==3.){return .18+.82*pow(.5+.5*sin(.42*order-1.3*beat),2.);}
   return 1.;
 }
 fn xmasLampColor(order:f32)->vec3f{
@@ -48,14 +48,17 @@ fn xmasLampLight(m:XmasMatter,local:vec3f,id:u32,n:vec3f,view:vec3f)->vec3f{
     let thin=pow(max(.001,1.-at),way.z);
     let place=many*(whole-max(0.,1.-at)*thin)/span-.5;
     let climb=span/(many*power*thin);
-    let skin=.91*tree.form.x*thin*min(1.,.72+2.4*at);
+    let skin=tree.form.x*thin*min(1.,.72+2.4*at);
     for(var j=0.;j<2.;j+=1.){
       let order=floor(place)+j;
       if(order<0.||order>=many){continue;}
       let stray=xmasLampStray(order);
       let up=(order-place)*climb;
       let around=clamp(6.28318*way.y*up,-2.,2.);
-      let far=skin*(1.-stray.x);
+      // The foliage ends well inside or outside the outline. Beside a lamp this
+      // piece tells where, as the lamp lies on the same twigs.
+      let mine=skin*(1.-stray.x);
+      let far=mix(clamp(r,.65*mine,1.25*mine),.92*mine,.2);
       let d=out*(far*(1.-.5*around*around)-r)+side*far*around+vec3f(0.,(at+up+stray.y/way.y-h)*tall,0.);
       let d2=dot(d,d);
       let near=sat(1.-d2/(reach*reach));
@@ -66,7 +69,7 @@ fn xmasLampLight(m:XmasMatter,local:vec3f,id:u32,n:vec3f,view:vec3f)->vec3f{
       sum+=xmasLampColor(order)*near*near*(dull*face*.095/(d2+.005)+tint*shine*7.);
     }
   }
-  let skin=.91*tree.form.x*pow(sat(1.-h),way.z);
+  let skin=.92*tree.form.x*pow(sat(1.-h),way.z);
   let inside=1.-smoothstep(.45,1.05,r/max(.05,skin));
   // Below the boughs their light comes down on presents and snow.
   let under=smoothstep(low+.02,low-.03,h)*(.5+.5*n.y)*tree.form.x/(tree.form.x+3.*max(0.,r-.8*tree.form.x));
@@ -155,7 +158,7 @@ struct XmasBulbOut { @builtin(position) pos:vec4f, @location(0) p:vec3f, @locati
   m.coat=1.;
   let wire=exp(-pow((v.t-.4)/.24,2.))*pow(middle,22.);
   let clear=hue*(.35+1.5*middle*middle)*(1.-.45*v.t)+mix(hue,vec3f(1.,.9,.74),.55)*9.*wire;
-  let painted=hue*(.16+1.25*pow(middle,1.6)*(1.-.6*v.t*v.t))+mix(hue,vec3f(1.,.9,.74),.45)*2.6*exp(-pow((v.t-.34)/.24,2.))*pow(middle,6.);
+  let painted=hue*(.16+1.25*pow(middle,1.6)*(1.-.6*v.t*v.t))+mix(hue,vec3f(1.,.9,.74),.2)*1.7*exp(-pow((v.t-.34)/.2,2.))*pow(middle,9.);
   m.glow=power*mix(clear,painted,fat);
   return xmasPixel(m,v.p,v.local,v.id,41.,v.pos);
 }
@@ -167,6 +170,7 @@ struct XmasHaloOut { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @locat
   let id=u32(at.w);
   let c=array<vec2f,4>(vec2f(-1.,-1.),vec2f(1.,-1.),vec2f(1.,1.),vec2f(-1.,1.))[index%4u];
   let size=xmasLampSize();
+  let fat=xmasLampFat();
   let q=xmasPlace(at.xyz+what.xyz*size*3.8,id);
   let pixel=xmasPixelSize(q);
   let view=xmasView(q);
@@ -180,7 +184,7 @@ struct XmasHaloOut { @builtin(position) pos:vec4f, @location(0) uv:vec2f, @locat
   // What the haze leaves of it.
   let clear=max(vec3f(0.),atmospheric(q,vec3f(1.))-atmospheric(q,vec3f(0.)));
   let light=xmasLampColor(what.w)*clear*shown;
-  return XmasHaloOut(select(clip(p),vec4f(0.),xmasSunk(q)),c,light,vec3f(wide/heart,mix(.8,6.5,small),mix(.3,.17,xmasLampFat())));
+  return XmasHaloOut(select(clip(p),vec4f(0.),xmasSunk(q)),c,light,vec3f(wide/heart,mix(mix(.8,.12,fat),6.5,small),mix(.3,.17,fat)));
 }
 @fragment fn xmasHaloFS(v:XmasHaloOut)->ZonePixel{
   let r=length(v.uv);

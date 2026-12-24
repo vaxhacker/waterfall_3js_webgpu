@@ -56,12 +56,12 @@ test('every look stands in the opening picture, on a phone held upright and on a
   const wide = ['Ice Cathedral', 'First Snow', 'Hailstone', 'Milkweed at Noon']
   for (const at of ['Golden Hour', 'The Drowned Arcade', 'Silver Meadow', 'Caldera', 'Paper Canyon', 'Lunar Falls', 'Four Stacks', ...wide]) {
     const { s, terrain } = scene(at)
-    for (const [name, look] of Object.entries(h.tinselLooks)) {
-      const dressed = { ...s, ...look }, there = h.validateSettings({ ...dressed, xmasTrees: h.treesInView(dressed, terrain) }), { all } = new h.Planting(there, terrain)
+    for (const [name, look] of Object.entries(h.tinselLooks)) for (const upright of [true, false]) {
+      const dressed = { ...s, ...look }, there = h.validateSettings({ ...dressed, xmasTrees: h.treesInView(dressed, terrain, upright) }), { all } = new h.Planting(there, terrain)
       assert.equal(all.length, h.readTrees(look.xmasTrees).filter(Boolean).length, `${name}: a tree is missing in ${at}`)
       const [phone, desk] = h.openingShots(there, terrain).map((shot) => all.filter(({ x, y, z, height }) => h.inside(shot, [x, y + .1 * height, z]) && h.inside(shot, [x, y + height, z])).length)
-      assert.ok(desk, `${name}: no whole tree on a computer in ${at}`)
-      if (!wide.includes(at)) assert.ok(phone, `${name}: no whole tree on a phone in ${at}`)
+      if (!upright) assert.ok(desk, `${name}: no whole tree on a computer in ${at}`)
+      else if (!wide.includes(at)) assert.ok(phone, `${name}: no whole tree on a phone in ${at}`)
     }
   }
 })
