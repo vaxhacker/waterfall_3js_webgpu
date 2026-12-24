@@ -215,6 +215,20 @@ async function checkFinger(page) {
       await p.host.locator('input').press('ArrowRight')
       const [next] = (await p.heard()).filter(([name]) => name === 'tune' || name === 'adjust').map(([, to]) => to.flow ?? to)
       assert.ok(next > values.at(-1) && next < values.at(-1) + 1, `${tag}: ${next} after ${values.at(-1)}`)
+      if (tag !== 'setting-face') continue
+      // Two taps put the default back, like a double-click. One of them does not.
+      const tap = async () => {
+        await send('touchStart', { x, y })
+        await send('touchEnd')
+      }
+      const tuned = async () => (await p.heard()).filter(([name]) => name === 'tune').map(([, to]) => to.flow)
+      await tap()
+      await page.waitForTimeout(500)
+      assert.deepEqual(await tuned(), [])
+      await tap()
+      await tap()
+      await page.waitForTimeout(100)
+      assert.deepEqual(await tuned(), [await page.evaluate(() => window.model.defaults.flow)])
     }
   } finally {
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false })
