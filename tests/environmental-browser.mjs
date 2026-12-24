@@ -11,7 +11,7 @@ export async function checkEnvironment() {
   await checkTabInput()
   const { outputFiles } = await build({
     plugins: [litStyles],
-    loader: {'.webp':'dataurl'},
+    loader: {'.webp':'dataurl','.wgsl':'text'},
     stdin: {
       resolveDir: process.cwd(),
       contents: `
