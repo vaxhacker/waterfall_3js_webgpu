@@ -20,7 +20,7 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 | See the basics | `(help)` |
 | Close the window | `(bye)` |
 
-**Tab** finishes a name. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. **Ctrl+C** stops settings that are still moving. Click a line of an answer to put it at the prompt.
+**Tab** finishes a name. After a setting and a space, the prompt shows its value and what it takes. **↑** and **↓** bring back earlier lines. **Ctrl+C** stops settings that are still moving. **Shift+Enter** starts a new line, and pasted lines stay as they are. Click a line of an answer to put it at the prompt.
 
 ## Write your own
 
@@ -29,9 +29,11 @@ For a single command you can leave out the parentheses: `flow 18` does the same 
 (defun rush (n) (flow (min 24 (* n (flow)))))
 ```
 
-Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links. `(forget 'storm)` removes one.
+Then `(storm)` and `(rush 2)` work like the built-in ones. They stay in this browser, not in scenes or links, and so do variables you make with `setq`. `(forget 'storm)` removes one.
 
 A line happens all at once. If any part of it fails, no setting, scene or function changes.
+
+A setting that moves with `:over` keeps moving when you hide or close the window. It stops when you change it yourself, load a scene or start a tour.
 
 ## Lists
 

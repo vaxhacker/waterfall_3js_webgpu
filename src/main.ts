@@ -60,6 +60,7 @@ import { lift } from './ui/lift'
 import { revealSetting, type Landing } from './ui/reveal'
 import { appFor } from './ui/setting-place'
 import { heldInSimulation, simulationEntry, takenOver } from './ui/simulation-entry'
+import { SettingGlides, type Glides } from './ui/setting-glides'
 import { explain, ringJump, spotlight } from './ui/setting-spotlight'
 import './ui/studio-launch'
 import './ui/settings-explorer'
@@ -543,6 +544,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
     ? { ...defaultSlides, mode: 'Cut' }
     : defaultSlides
   private readonly track = new SlideTrack()
+  private readonly glides = new SettingGlides(this, {
+    settings: () => this.editable,
+    tune: (detail) => this.change(new CustomEvent('tune', { detail })),
+    owners: () => [this.sceneOwner, this.tour, this.track.active],
+  })
   private tour: TourPlayer | null = null
   private pendingMacroPlay = false
   private readonly shotPath = new ShotPath()
@@ -3104,6 +3110,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       .readSails=${id === 'wrlds' ? lab.readSails : undefined}
                       .renderer=${id === 'encascada' && lab.ready && !cover && !this.replay.reviewing ? lab.preview : undefined}
                       @visit-scene=${this.visitScene}
+                      .noHdr=${id === 'lisp' && !lab.hdrAvailable ? lab.hdrMessage : undefined}
+                      @glide-settings=${(e: CustomEvent<Glides>) => this.glides.start(e.detail)}
+                      @stop-glides=${(e: CustomEvent<string[] | undefined>) => this.glides.stop(e.detail ?? undefined)}
                       @open-instrument=${this.showInstrument}
                       .rig=${id === 'grip' || id === 'beamz' || id === 'orbit' || id === 'flood' || id === 'orrery' || id === 'dryft' || id === 'moonbeamz' || id === 'panford' || id === 'opium' ? lab.camera : undefined}
                       .terrain=${id === 'flood' ? sim.terrain : undefined}

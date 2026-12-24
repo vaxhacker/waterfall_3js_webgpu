@@ -1,55 +1,84 @@
-import type { LitElement, ReactiveController } from 'lit'
+import type { ReactiveController, ReactiveControllerHost } from 'lit'
 import { controls, type Parameter, type Settings } from '../sim/settings'
-import { emit } from './events'
 import { snap } from './press-drag'
 
 export interface Glide {
   readonly to: number
   readonly seconds: number
 }
+export type Glides = ReadonlyMap<Parameter, Glide>
 interface Move extends Glide {
   readonly from: number
   readonly start: number
+  /** What the setting read after the last step. */
+  left: number
+}
+/** Where the settings live. */
+interface Place {
+  settings(): Settings
+  tune(patch: Partial<Settings>): void
+  /** The scene, tour and so on that a move belongs to. Another one ends it. */
+  owners(): readonly unknown[]
 }
 
-/** Moves settings to new values over time. All of them change together, in one
- * `tune` from the host per picture, and stop when the host leaves the page. */
+/** Moves settings to new values over time, all together once per picture. A
+ * setting that anyone else changes meanwhile is theirs, and its move ends. */
 export class SettingGlides implements ReactiveController {
   private readonly moves = new Map<Parameter, Move>()
+  private owners: readonly unknown[] = []
   private frame: number | undefined
 
-  constructor(private readonly host: LitElement) {
+  constructor(host: ReactiveControllerHost, private readonly place: Place) {
     host.addController(this)
   }
   hostDisconnected() {
     this.stop()
   }
-  start(glides: ReadonlyMap<Parameter, Glide>, settings: Settings) {
+  start(glides: Glides) {
+    if (this.moved()) this.stop()
+    this.owners = this.place.owners()
+    const settings = this.place.settings()
     const start = performance.now()
-    for (const [key, glide] of glides) this.moves.set(key, { ...glide, from: settings[key], start })
+    for (const [key, glide] of glides) this.moves.set(key, { ...glide, from: settings[key], left: settings[key], start })
     if (this.moves.size) this.frame ??= requestAnimationFrame(this.step)
   }
-  /** Leave these where someone just put them. */
-  release(patch: Partial<Settings>) {
-    for (const key of this.moves.keys()) if (key in patch) this.moves.delete(key)
-  }
-  /** Whether anything was still moving. */
-  stop() {
-    if (this.frame !== undefined) cancelAnimationFrame(this.frame)
+  /** Leave these where they are now, or everything. */
+  stop(keys: Iterable<string> = [...this.moves.keys()]) {
+    const names = new Set(keys)
+    for (const key of this.moves.keys()) if (names.has(key)) this.moves.delete(key)
+    if (this.moves.size || this.frame === undefined) return
+    cancelAnimationFrame(this.frame)
     this.frame = undefined
-    const moving = this.moves.size > 0
-    this.moves.clear()
-    return moving
+  }
+  private moved() {
+    const now = this.place.owners()
+    return now.some((owner, i) => owner !== this.owners[i])
   }
   private readonly step = (now: number) => {
+    this.frame = undefined
+    if (this.moved()) return this.stop()
+    const before = this.place.settings()
     const patch: Partial<Record<Parameter, number>> = {}
-    for (const [key, { from, to, start, seconds }] of this.moves) {
+    const done: Parameter[] = []
+    for (const [key, { from, to, start, seconds, left }] of this.moves) {
+      if (before[key] !== left) {
+        this.moves.delete(key)
+        continue
+      }
       const t = Math.min(1, Math.max(0, (now - start) / (seconds * 1000)))
       const [, low, high, step] = controls[key]
-      patch[key] = t === 1 ? to : snap(from + (to - from) * t * t * (3 - 2 * t), low, high, step)
-      if (t === 1) this.moves.delete(key)
+      const value = t === 1 ? to : snap(from + (to - from) * t * t * (3 - 2 * t), low, high, step)
+      if (value !== left) patch[key] = value
+      if (t === 1) done.push(key)
     }
-    this.frame = this.moves.size ? requestAnimationFrame(this.step) : undefined
-    if (Object.keys(patch).length) emit(this.host, 'tune', patch)
+    if (Object.keys(patch).length) {
+      this.place.tune(patch)
+      // The edit itself can end a tour, which is no reason to stop.
+      this.owners = this.place.owners()
+      const after = this.place.settings()
+      for (const [key, move] of this.moves) move.left = after[key]
+    }
+    for (const key of done) this.moves.delete(key)
+    if (this.moves.size) this.frame = requestAnimationFrame(this.step)
   }
 }

@@ -1,9 +1,10 @@
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement } from 'lit'
 import { emit } from './events'
 import styles from './styles/command-prompt.css'
 
-/** One line to type a command on, for any language. The owner supplies what
- * completes the text and what was typed before.
+/** A place to type a command, for any language. It grows with the text, so
+ * several pasted lines stay several lines. Shift+Enter starts a new one. The
+ * owner supplies what completes the text and what was typed before.
  *
  * @fires prompt-change the text after each edit
  * @fires prompt-enter a line, when Enter sends it
@@ -37,7 +38,7 @@ export class CommandPrompt extends LitElement {
     this.readonly = false
   }
   private get input() {
-    return this.renderRoot.querySelector('input')
+    return this.renderRoot.querySelector('textarea')
   }
   override focus(options?: FocusOptions) {
     this.input?.focus(options)
@@ -70,10 +71,11 @@ export class CommandPrompt extends LitElement {
     // The arrows and letters belong to the prompt, not to whatever is behind it.
     if (event.key !== 'Escape') event.stopPropagation()
     if (event.isComposing || this.readonly) return
-    const { selectionStart, selectionEnd } = event.currentTarget as HTMLInputElement
-    if (event.key === 'Enter') this.enter()
-    else if (event.key === 'ArrowUp') this.recall(1)
-    else if (event.key === 'ArrowDown') this.recall(-1)
+    const { selectionStart, selectionEnd } = event.currentTarget as HTMLTextAreaElement
+    if (event.key === 'Enter' && !event.shiftKey) this.enter()
+    // Between lines the arrows move the caret.
+    else if (event.key === 'ArrowUp' && !this.value.slice(0, selectionStart).includes('\n')) this.recall(1)
+    else if (event.key === 'ArrowDown' && !this.value.slice(selectionEnd).includes('\n')) this.recall(-1)
     else if (event.key === 'Tab' && !event.shiftKey && this.rest) void this.put(`${this.value}${this.rest} `)
     else if (event.key === 'c' && event.ctrlKey && selectionStart === selectionEnd) {
       void this.put('')
@@ -84,10 +86,10 @@ export class CommandPrompt extends LitElement {
   protected override render() {
     const { rest, hint, value } = this
     return html`<label><b>${this.prompt}</b><span class="field">
-      <input aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
+      <textarea rows="1" aria-label=${this.label} .value=${value} ?readonly=${this.readonly}
         autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go"
-        @input=${(e: InputEvent) => this.change((e.currentTarget as HTMLInputElement).value)} @keydown=${this.key}>
-      ${rest || hint ? html`<span class="ghost" aria-hidden="true"><i>${value}</i>${rest || ` ${hint}`}</span>` : nothing}
+        @input=${(e: InputEvent) => this.change((e.currentTarget as HTMLTextAreaElement).value)} @keydown=${this.key}></textarea>
+      <span class="ghost" aria-hidden="true"><i>${value}</i>${rest || (hint ? ` ${hint}` : '\u200b')}</span>
     </span></label>`
   }
 }
