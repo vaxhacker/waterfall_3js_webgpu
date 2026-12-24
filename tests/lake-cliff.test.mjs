@@ -22,6 +22,7 @@ const { outputFiles } = await build({
       export { cliffForm, cliffVeer, lakeCliff, lakeCliffProfile, lakeCliffUniforms } from './src/sim/lake-cliff'
       export { rockOut } from './src/sim/rock-profile'
       export { slideFront } from './src/sim/rock-slide'
+      export { SlideDrag } from './src/sim/slide-drag'
       export { regions } from './src/sim/setting-options'
       export { lakeCliffBank } from './src/ui/lake-cliff'
       export { settingLocations } from './src/ui/setting-locations'
@@ -346,6 +347,18 @@ test('the rock of a slide stands in front of the cliff, and meets it on both sid
       for (let along = -1.95 * s.lip; along <= 1.95 * s.lip; along += 0.2) assert.ok(ahead(along, y) > 0.05, `${name}, ${slideRun} m: cliff in the water at ${along.toFixed(1)}, ${y.toFixed(1)}`)
       for (const side of [-1, 1]) assert.ok(ahead(side * (rock.half + rock.fade), y) < 0, `${name}, ${slideRun} m: a gap at ${side}, ${y.toFixed(1)}`)
     }
+  }
+})
+
+test('a drag beside a slide draws a land that was built, never a mix of two', () => {
+  for (const region of ['Lake cliff', m.regions[0]]) for (const change of [{ lip: 1.3 }, { slideRun: 3.6 }]) {
+    const s = { ...lake, region, slideRun: 3, slideSteps: 3 }, drag = new m.SlideDrag(), next = { ...s, ...change }
+    drag.edit(s)
+    assert.equal(drag.next(s, 1), s)
+    drag.edit(next)
+    const shown = drag.next(next, 1.1)
+    if (region === 'Lake cliff') assert.ok([s, next].some((own) => m.fieldKey(own) === m.fieldKey(shown)))
+    else assert.notEqual(shown, next, 'on the banks the rock follows a hand a few times a second')
   }
 })
 
