@@ -98,7 +98,8 @@ fn deerCoat(s:DeerSpot)->DeerPaint{
   let paint=deerPigment(s.id,s.rest,s.restNormal,s.skin.y,s.skin.z,s.skin.w,s.pixel)*ground*max(.25,1.+streak);
   let n=normalize(s.n+cross(s.n,normalize(s.lay.xyz))*dot(grain,vec3f(.45,.35+.15*wet,.18)));
   let open=deerOpen(s.skin.x,s.n)*(.82+.36*(grain.y+.5));
-  return DeerPaint(paint,n,mix(.72,.42,wet),open,.22,vec3f(0.),.17+.03*wet,.035*wet);
+  // Wet hair sticks together in points, which break up the band of light along dry hair.
+  return DeerPaint(paint,n,mix(.72,.42,wet),open,.22,vec3f(0.),.17-.12*wet,.035*wet);
 }
 /** One hair of the body, in the light of the skin it stands on. Only its tip
  * lets some of the sun through, which draws a bright edge against the light. */
