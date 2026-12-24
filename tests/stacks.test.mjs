@@ -187,7 +187,10 @@ test('a real fall is a whole mix, and its name shows while the scene is like it'
 
 test('a surprise is always another kind, and stays inside every range', () => {
   let seed = 1
-  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  const random = () => {
+    seed = seed * 16807 % 2147483647
+    return seed / 2147483647
+  }
   const seen = new Set()
   let s = plain
   for (let i = 0; i < 300; i++) {

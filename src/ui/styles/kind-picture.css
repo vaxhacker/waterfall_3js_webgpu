@@ -22,9 +22,8 @@ svg { display: block; width: 100%; height: 100%; filter: grayscale(1) brightness
 b { padding-left: 9px; font: inherit; line-height: var(--kind-name, 24px); }
 :host([chosen]) b { color: #fff; background: var(--stack-ink); }
 /* A notch points from the name into the picture. */
-:host([chosen]) b::before { content: ""; position: absolute; left: calc(50% - 8px); bottom: var(--kind-name, 24px); border: 8px solid transparent; border-top: 0; border-bottom-color: var(--stack-ink); }
+:host([chosen]) b::before { content: ""; position: absolute; left: calc(50% - 8px); bottom: var(--kind-name, 24px); width: 16px; height: 8px; background: inherit; clip-path: polygon(0 100%, 50% 0, 100% 100%); }
 button:is(:hover, :focus-visible) b { color: var(--stack-ink); background: #fff; }
-button:is(:hover, :focus-visible) b::before { border-bottom-color: #fff; }
 @media (forced-colors: active) {
   svg { forced-color-adjust: none; }
   :host([chosen]) b { color: HighlightText; background: Highlight; }
