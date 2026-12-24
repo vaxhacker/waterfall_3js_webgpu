@@ -73,7 +73,7 @@ Expensive looks compile when first needed. [`Looks`](../../src/gpu/looks.ts) kee
 
 ![A slider edit and a timed tour can each update Lab.settings. Scene saves use these base values. LFOs and the detector shape Lab.live for playback.](settings.svg)
 
-Move **Flow rate** in [Quick](../../src/ui/inspector.ts). [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
+Move **Flow rate** in any window. [`FlowSlider`](../../src/ui/fields.ts) emits a composed `tune` event. [`CascadeLab.change`](../../src/main.ts) applies [recipe and macro edits](../../src/sim/recipe.ts), then `retuneEdit` in [modulation.ts](../../src/sim/modulation.ts) preserves oscillator phase. In A/B mode the edit goes to the [active endpoint](../../src/sim/crossfader.ts).
 
 - **Playback** uses `liveSettings` to sample routes before applying [ice and liquid mixing](../../src/sim/environment.ts). Keep edits on the base settings so a moving slider retains its starting value.
 - **Tours** run through `advanceTour` before physics. [`TourPlayer`](../../src/sim/tours.ts) times the hold. [`SlideTrack`](../../src/sim/slides.ts) supplies the same transition frame to graphics and sound.
@@ -120,7 +120,7 @@ The [hold directive](../../src/ui/hold-action.ts) separates selecting a tool fro
 
 ![The stereo mix feeds speakers, optional recording and the Mix detector. External inputs feed analysis only. Water events reach the same follower directly. Its value drives modulation.](audio.svg)
 
-The [Mixer](../../src/ui/mixer.ts) and the inspector reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the master. The [strip catalog](../../src/sim/strip-catalog.ts) sets the order of the strips and the [mixer definitions](../../src/sim/mixer.ts) their routing and reset values.
+The [Mixer](../../src/ui/mixer.ts) and the sound apps reuse the same Lit strip and setting events. The [channel EQ](../../src/ui/channel-tone.ts) uses the same [interactive plot](../../src/ui/eq-plot.ts) as the master. The [strip catalog](../../src/sim/strip-catalog.ts) sets the order of the strips and the [mixer definitions](../../src/sim/mixer.ts) their routing and reset values.
 
 Enabling sound starts [`FallsAudio`](../../src/sim/sound.ts). [`SoundMixer`](../../src/sim/sound-morph.ts) can crossfade two [studios](../../src/sim/sound-studio.ts) while recording, instant replay and streaming stay connected to one stereo output. Two scenes with the same sound share one studio, so the music does not restart.
 

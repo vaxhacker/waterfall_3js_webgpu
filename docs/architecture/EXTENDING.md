@@ -51,6 +51,7 @@ Things to know:
 
 - **`settings` has two meanings.** Most scene apps get the scene's own values as `settings` and what they are right now as `live`. Sound apps get what they are right now as `settings` and the scene's own as `base`. Draw from the moving values. Start an edit from the scene's own. In a sound app, `editOwn` in [instrument-panel.ts](../../src/ui/instrument-panel.ts) does that and sends only what changed.
 - An element can be removed and put back. Whatever `disconnectedCallback` lets go, `connectedCallback` has to take again.
+- H and a presented tour hide a window without disconnecting it. Stop work and close readers when the window is out of sight, not only in `disconnectedCallback`.
 - Draw meters through [`VisibleMeter`](../../src/ui/visible-meter.ts). It stops while the window is folded, covered or hidden.
 - Import `emit` from [events.ts](../../src/ui/events.ts), not from `fields`, which brings the whole settings catalog.
 - The catalog must not import an element, or every app loads with the first screen.

@@ -63,7 +63,7 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 
 ### 5. Take main.ts apart
 
-171 commits changed it between 18 and 23 December, more than any other source file. Tours, the A/B mix, the probe and the windows can each become a controller, as [edit history](../../src/ui/edit-history-controller.ts) already is.
+194 commits changed it between 18 and 23 December, more than any other source file. Tours, the A/B mix, the probe and the windows can each become a controller, as [edit history](../../src/ui/edit-history-controller.ts) already is.
 
 ## Which parts could be libraries
 
