@@ -2,8 +2,12 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { litStyles } from '../build/styles.mjs'
 
 const { outputFiles } = await build({
+  plugins: [litStyles],
+  // The pictures on the scale page ask whether the reader wants motion.
+  banner: { js: 'const matchMedia = () => ({ matches: true, addEventListener() {} })' },
   stdin: {
     contents: `
       export * from './src/encyclopedia/entry'
@@ -19,6 +23,8 @@ const { outputFiles } = await build({
       export { Trail } from './src/ui/reference/trail'
       export { spread } from './src/ui/reference/time-lanes'
       export { project, mapWidth, mapHeight } from './src/ui/reference/robinson'
+      export { ScalePage } from './src/ui/encascada/scale-page'
+      export { TrackBar } from './src/ui/reference/track-bar'
     `,
     resolveDir: process.cwd(),
   },
@@ -32,7 +38,7 @@ const {
   entries, falls, entryOf, isFall, low, high, feet, sayLength, sayFlow, sayFigure,
   subjects, regions, diagrams, formulaNames,
   contents, topics, places, find, fold, letterOf, written, earth, coasts, workedFor, leapOf,
-  controls, presets, appDirectory, splitLinks, plainText, Trail, spread, project, mapWidth, mapHeight,
+  controls, presets, appDirectory, splitLinks, plainText, Trail, spread, project, mapWidth, mapHeight, ScalePage, TrackBar,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const sections = (entry) => [...entry.text, ...(entry.technical ?? [])]
@@ -276,6 +282,32 @@ test('sums are worked for falls that drop, and only for them', () => {
   }
 })
 
+test('the slider of the scale chart is marked with the values it sets', () => {
+  /** What a page hands to the one element of a kind in its template. */
+  const handed = (template, tag) => {
+    const { strings, values } = template
+    if (!strings) return Array.isArray(template) ? template.map((one) => handed(one, tag)).find(Boolean) : undefined
+    const from = strings.findIndex((text) => text.includes(`<${tag}`))
+    if (from < 0) return values.map((value) => value && typeof value === 'object' ? handed(value, tag) : undefined).find(Boolean)
+    const names = strings.slice(from).map((text) => text.match(/[.@]?(\w+)=$/)?.[1])
+    return Object.fromEntries(names.slice(0, names.indexOf('adjust') + 1).map((name, i) => [name, values[from + i]]))
+  }
+  const page = new ScalePage()
+  for (const measure of ['height', 'width', 'flow']) {
+    page.stop = { screen: 'scale', measure }
+    const { adjust, ...given } = handed(page.render(), 'track-bar')
+    const bar = Object.assign(new TrackBar(), given)
+    assert.ok(bar.marks.length >= 3 && bar.marks[0].at === bar.min && bar.marks.at(-1).at === bar.max, `${measure}: from one end to the other`)
+    for (const { at, label } of bar.marks) {
+      // Put the slider on the mark and read what the chart is set to.
+      page.dispatchEvent = ({ detail }) => { page.stop = { ...page.stop, ...detail } }
+      adjust({ detail: at })
+      const set = handed(page.render(), 'track-bar').text
+      const value = (text) => Number(text.replaceAll(',', '').match(/^\d+/)[0])
+      assert.ok(Math.abs(value(label) / value(set) - 1) < 0.08, `${measure}: the mark ${label} sets ${set}`)
+    }
+  }
+})
 test('the way back remembers each stop', () => {
   const trail = new Trail({ screen: 'home' }, 3)
   assert.equal(trail.behind, undefined)
