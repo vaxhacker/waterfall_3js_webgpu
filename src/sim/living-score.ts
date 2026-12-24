@@ -114,6 +114,7 @@ export const livingScore: ReelScene[] = [
       ...garden,
       ...branchRecipes.Maidenhair,
       ...frame(-0.5, 3.8, -2.3, 11, 4, 11.9),
+      realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.9,
       growSeconds: 15,
       growStart: 68,
       growCycle: 0.39,

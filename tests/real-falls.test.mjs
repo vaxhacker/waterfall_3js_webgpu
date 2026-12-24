@@ -42,13 +42,13 @@ const surging = [
   'Bamboo Downpour', 'Under the Overhang', 'Jade Monsoon', 'Jade Cathedral', 'The Emerald Window',
   'The Last Bend', 'The Sun at Your Back', 'Macaw Crossing', 'Through the Ferns',
   'Wind Through Reeds', 'At Grass Height', 'October Narrows', 'The Birds Answer First',
-  'The Downstream Side', 'Before the Plunge', 'Upland Switchback',
+  'The Downstream Side', 'Before the Plunge', 'Upland Switchback', 'Green Counterpoint',
   // Canyon and desert
   'Grand Canyon · The Lost Spillway', 'Weathering Yard', 'Off Air at Dawn', 'Rain at the Narrows',
   'Last Flight Out', 'The Glass Is Falling', 'Death Valley · Badwater Break',
   // Flood, storm and night
   'Hailstone', 'Flood Stage', 'Thunderhead', 'The Levee Burns', 'The Drowned Moor',
-  'Ultraviolet Orchard',
+  'Ultraviolet Orchard', 'Silver Nitrate',
   // Dams and gates
   'After Midnight', 'The Choir below the Dam', 'Four Stacks', 'Sodium Over the Cut',
   'Flood Control Room',
