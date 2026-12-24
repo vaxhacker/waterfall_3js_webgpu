@@ -110,7 +110,8 @@ function spots(s: Settings) {
   if (s.redwoodPlace === 'Framing the falls') list.push(...framing.map(jitter))
   if (s.redwoodPlace === 'Along the banks') for (let i = 0; i < 14; i++) {
     const side = i % 2 ? -1 : 1, row = Math.floor(i / 2)
-    list.push(jitter({ x: -.6 + side * (7.4 + 1.5 * ((row * .618) % 1)), z: [1.2, 7.4, -9.4, 13.2, -15.4, 19.4, -21][row]! + (side < 0 ? 1.7 : 0),
+    // The banks part toward the places that scenes look from.
+    list.push(jitter({ x: -.6 + side * (7.4 + 1.5 * ((row * .618) % 1) + (row === 5 ? 4 : 0)), z: [1.2, 7.4, -9.4, 13.2, -15.4, 19.4, -21][row]! + (side < 0 ? 1.7 : 0),
       girth: .8 + .28 * ((row * .754 + .2 * side + 1) % 1), tall: .9 + .15 * ((row * .43) % 1) }))
   }
   // The rest of the wood, wider apart the farther out it stands.
@@ -120,7 +121,7 @@ function spots(s: Settings) {
     const far = start + 1.05 * i ** .78 + 3 * random(), turn = golden * i + .5 * random()
     const spot = { x: -.7 + Math.sin(turn) * far, z: -Math.cos(turn) * far, girth: .62 + .42 * random(), tall: .82 + .24 * random() }
     // The open water in front of the falls and the way the light comes in.
-    if (spot.z > 4 && Math.abs(spot.x) < 6) continue
+    if (spot.z > 4 && Math.abs(spot.x) < (s.redwoodPlace === 'Far in the fog' ? 6 + .7 * Math.max(0, spot.z - 8) : 6)) continue
     const family = list.length >= most && random() < .1, room = family ? 2.2 : spot.girth
     if (list.some((one) => Math.hypot(one.x - spot.x, one.z - spot.z) < 3.4 * (one.girth + room))) continue
     if (family) list.push(...sprouts(spot, random))
