@@ -414,6 +414,8 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   gaps: [37, ['Close weave', 'shrink the waves and pack them together'], ['Open weave', 'let the waves grow until the gaps show']],
   falltime: [36, ['Short drop', 'bring the pool closer and let the waves come faster'], ['Long drop', 'raise the lip and leave the waves in the air']],
   handwriting: [37, ['Tight hand', 'pack the loops close together'], ['Loose hand', 'pull the line out into long waves']],
+  floorcloth: [35, ['Dull boards', 'let the floor go dark under the falls'], ['Polished boards', 'bring the floor up until it shines']],
+  footlights: [36, ['House dark', 'turn the lamps down and drop them to the floor'], ['Full house', 'turn the lamps up and aim them at the lip']],
   inkwell: [37, ['Black ink', 'keep the line as dark as it goes'], ['Blue ink', 'water the ink until its color shows']],
   skypaint: [36, ['Mustard sky', 'turn the sky past green to mustard'], ['Pink sky', 'turn the sky past violet to pink']],
 }

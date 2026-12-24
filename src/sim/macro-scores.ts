@@ -551,4 +551,5 @@ export const scores: Readonly<Record<string, Score>> = {
   'The River Practices Its Loops': ['A capital letter', 1, 2, -7, 4, 3, 5, -6, 8],
   'The Leopard Is Asleep': ['It turns over', 1, 2, -6, 3, 5, 4, -7, 8],
   'Zebra, Very Close': ['One stripe back', 1, 2, -5, 3, 4, 6, -7, 8],
+  'The House Lights Go Down': ['Second act', 1, 2, -6, 3, 5, 4, -7, 8],
 }

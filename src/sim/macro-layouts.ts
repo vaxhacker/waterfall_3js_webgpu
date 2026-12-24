@@ -2133,4 +2133,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['gaps', 'skypaint', 'closeflow', 'channels', 'whiteair', 'twist', 'falltime', 'contrast'],
     'syncopation', { gaps: 'accent', falltime: 'rings', closeflow: 'surge', whiteair: 'hall' },
   ),
+  'The House Lights Go Down': cast(
+    ['coat', 'footlights', 'closeflow', 'channels', 'floorcloth', 'splinter', 'twist', 'glow'],
+    'surge', { coat: 'hall', closeflow: 'surge', footlights: 'drone' },
+  ),
 }

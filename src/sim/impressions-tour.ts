@@ -124,6 +124,30 @@ export const scenes = [
     cascade(12, 3),
     ['noon', 'stripes', 'blue sky', 'surges'],
   ),
+  act(
+    'The House Lights Go Down',
+    'Red water · Gold floor',
+    'A red curtain comes down and keeps coming down. The play is behind it, and nobody has seen the end.',
+    'Drones',
+    {
+      theme: 'Volcanic glass',
+      audioField: 8,
+      audioRoar: 30,
+      audioSpray: 16,
+      audioDrops: 0,
+      audioWf2080: 32,
+      audioWf2080Sound: 1,
+      audioWf2080Bright: -14,
+      audioWf2080Attack: 2.2,
+      audioWf2080Hold: 2,
+      audioPanFord: 28,
+      audioPanFordInterval: 5,
+      audioPanFordBars: 4,
+      audioPanFordNotes: 2,
+    },
+    dissolve(13, 4),
+    ['theater', 'curtain', 'red', 'footlights'],
+  ),
 ]
 
 export const cues: ReelCue[] = scenes.map(({ name, exit }) => ({ scene: name, ...exit }))
