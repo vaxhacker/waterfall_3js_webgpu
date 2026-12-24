@@ -194,6 +194,8 @@ fn surgeOver(k:SurgeLook,under:Surge,p:SurgePoint,b:SurgeBody,size:f32)->Surge{
   let dark=1.-.6*b.strong*(1.-side*side)*(1.-inside)*exp(min(d,0.)/size/(.24*b.unit));
   let tail=1.-smoothstep(.1,k.tail.x-k.tail.y*side,up*(.4+1.2*p.streak.x)+1.1*(p.streak.y-.5)*sat(2.*up));
   var cover=b.strong*inside*tail*smoothstep(1.,.45,side);
+  // The long backs of billows end before the search for older ones does.
+  if(surgeKinds&&k.kind.x==BILLOWS){cover*=1.-smoothstep(.7,1.,up/(.5*k.need.z-.6));}
   if(surgeKinds){cover*=1.-p.dust;}
   // The knots stay near the front of a large surge too.
   let near=exp(-4.*up*max(1.,size));
@@ -232,6 +234,9 @@ fn surgeLayer(k:SurgeLook,under:Surge,p:SurgePoint,size:vec4f,beat:vec2f,seed:f3
     let rare=.85*fract(dot(own,vec4f(7.1,3.7,9.3,5.9)));
     var strong=smoothstep(least,least+.24,mass)*smoothstep(start,start+.3,p.age)*smoothstep(rare,rare+.15,share);
     if(surgeKinds){strong*=1.-smoothstep(k.life.y-.35,k.life.y,p.age);}
+    // Some hang over the side of their lane. A straight cut would show in the
+    // round ones.
+    if(surgeKinds&&k.kind.x>0.){let within=across+odd-lane; strong*=smoothstep(0.,.12,min(within,1.-within));}
     if(strong<=0.){continue;}
     // The tip hangs off centre, so one side is steeper than the other.
     let wide=.3+.2*own.x;
@@ -411,6 +416,8 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
     along+.03*wander.y+.004*barb.y+.005*(foam.z-.5),age,age+slide.x,soft,
     surgeHeavy(k.kind.x,track,along-g.cascadePhase.y),relief,knots,.0035*crumb.x+.0015*grit.x,streak.xyz,12.8*age/slide.y,dust);
   var s=Surge(0.,.6,1.,1.,vec2f(track,release*12.8*age));
+  // Between billows there is foam too, or an empty lane would show as a box.
+  if(surgeKinds&&k.kind.x==BILLOWS){s.cover=.65*k.kind.y; s.light=.5;}
   // The water that makes a surge. A higher slider needs less of it. Too many
   // small ones would look like scales.
   let least=mix(.66,.45,amount);
