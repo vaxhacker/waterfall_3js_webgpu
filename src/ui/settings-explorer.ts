@@ -558,7 +558,12 @@ export class SettingsExplorer extends SettingsPanel {
   /** Go to a setting in its folder and focus its control. */
   async reveal(field: Field) {
     this.search('')
-    if (!this.hasUpdated) await this.updateComplete
+    if (!this.width) {
+      // Its width picks the layout. A control found before that would go again.
+      await this.updateComplete
+      await new Promise(requestAnimationFrame)
+      await new Promise(requestAnimationFrame)
+    }
     const home = this.model.home(this.base, field)
     if (!home) return false
     const id = home.unused ? home.id : `${home.id}#${field}`

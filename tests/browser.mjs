@@ -84,6 +84,12 @@ export async function smokeTest(url) {
       })
       url = origin
     }
+    if (process.argv.includes('--history')) {
+      const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1280, height: 720 } })
+      await (await import('./history-window.mjs')).checkHistoryReload(context, url, { drawn: false })
+      console.log('History after a reload passed')
+      return
+    }
     await page.goto(url, { timeout: 10000 })
     const library = process.argv.includes('--library')
     const captureMode = process.argv.includes('--capture')

@@ -1,0 +1,78 @@
+import { opens, type Origin, type Step, type StepKind, type Visit } from '../sim/edit-history'
+import { isMacro } from '../sim/macro-dials'
+import { structureChanges } from '../sim/scene-changes'
+import { defaults, presets, type Settings } from '../sim/settings'
+import { settingLabel } from './catalog'
+import type { Field } from './fields'
+import { describeChanges } from './setting-changes'
+import type { SettingChange } from './setting-row'
+
+export interface StepWords {
+  readonly name: string
+  /** What it did, short enough for one line. */
+  readonly effect: string
+  readonly changes: ReadonlyMap<Field, SettingChange>
+  /** Changes that belong to no single setting. */
+  readonly structure: readonly string[]
+  /** The change that names the step, if one does. */
+  readonly lead?: SettingChange
+}
+
+const ways: Partial<Record<StepKind, string>> = {
+  open: 'Opened', browse: 'Browsed to', shuffle: 'Randomized', import: 'Opened from a file or JSON',
+  link: 'Opened from a share', morph: 'Morphed to', tour: 'Stopped a tour here',
+}
+export const sceneName = ({ index }: Visit) => presets[index]?.name ?? 'Scene'
+export const amount = (count: number, noun: string) => `${count.toLocaleString('en')} ${noun}${count === 1 ? '' : 's'}`
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+/** These move other settings along. Name the choice, not its followers. */
+const leading: readonly Field[] = ['theme', 'liquid', 'path', 'region', 'look']
+
+function edited(step: Step): StepWords {
+  // Only what a step changed is known. The rest is equal on both sides.
+  const from: Settings = Object.assign(Object.create(defaults), step.before)
+  const to: Settings = Object.assign(Object.create(defaults), step.after)
+  const changes = describeChanges(from, to, Object.keys(step.after))
+  const structure = structureChanges(from, to)
+  const count = changes.size + structure.length
+  const moved = ({ was, now }: SettingChange) => (was === now ? 'automation changed' : `${was} → ${now}`)
+  const about = (name: string, change: SettingChange): StepWords =>
+    ({ name, changes, structure, lead: change, effect: count > 1 ? `${moved(change)}, moves ${amount(count - 1, 'other')}` : moved(change) })
+
+  const [first] = changes
+  if (step.kind === 'mix') return { name: 'Applied the A/B mix', effect: amount(count, 'setting'), changes, structure }
+  if (first && count === 1) return about((isMacro(first[0]) && step.macro) || settingLabel(first[0]), first[1])
+  const lead = [...changes.keys()].find(isMacro) ?? leading.find((key) => changes.has(key))
+  const change = lead && changes.get(lead)
+  if (step.origin.control) return { name: step.origin.control, effect: amount(count, 'setting'), changes, structure }
+  if (lead && change) return about((isMacro(lead) && step.macro) || settingLabel(lead), change)
+  if (!first) return { name: capital(structure[0] ?? 'Scene data'), effect: 'changed', changes, structure }
+  return { name: settingLabel(first[0]), effect: `${moved(first[1])}, and ${amount(count - 1, 'other')}`, changes, structure, lead: first[1] }
+}
+
+// Steps are replaced, never altered, so their words can be kept.
+const kept = new WeakMap<Step, StepWords>()
+export function stepWords(step: Step): StepWords {
+  let words = kept.get(step)
+  if (!words) {
+    words = opens(step)
+      ? { name: sceneName(step.visit), effect: ways[step.kind] ?? 'Opened', changes: new Map(), structure: [] }
+      : edited(step)
+    kept.set(step, words)
+  }
+  return words
+}
+
+/** How long a drag took, for the details. */
+export function describeInput({ input, lasted }: Origin) {
+  if (!input) return ''
+  return input === 'Drag' && lasted ? `Drag, ${(lasted / 1000).toFixed(1)} s` : input
+}
+
+export const clockTime = (at: number) =>
+  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+/** The time, with the day if that was not today. */
+export const stepTime = (at: number) => {
+  const day = new Date(at)
+  return (day.toDateString() === new Date().toDateString() ? '' : day.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ') + clockTime(at)
+}

@@ -8,7 +8,7 @@ const smoke = [
   '--first-visit', '--tour', '--paste', '--controls', '--studio', '--library', '--capture',
   '--optics', '--benchmark', '--pictures', '--desktop', '--crossfader', '--skins', '--links',
   '--orrery', '--skybox', '--bash', '--textures',
-  '--phone', '--limits', '--windows', '--probe', '--photo', '--sessions', '--music-live', '--source-windows', '--actions', '--color',
+  '--phone', '--limits', '--windows', '--probe', '--photo', '--sessions', '--music-live', '--source-windows', '--actions', '--color', '--history',
 ]
 const balance = ['--inputs', '--studio-controls', '--sound-patches', '--sound-tours', '--library', '--compare-old', '--handoff']
 const ui = ['--write-paths', '--color-performance', '--ui-performance']

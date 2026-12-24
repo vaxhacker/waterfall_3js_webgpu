@@ -801,6 +801,7 @@ Press **?** for Help. The copy button next to the version puts the release numbe
 | WASD, Q / E, Shift | Fly, descend / ascend, boost |
 | I | Turn the view upside down |
 | X / J | Randomizer / scene JSON |
+| Ctrl/⌘ + Z / Ctrl/⌘ + Shift + Z | [Undo / redo](HISTORY.md) |
 | Space / period | Play or pause / one physics tick |
 | B / R | Freeze and orbit / recenter |
 | [ / ] | Previous / next preset |

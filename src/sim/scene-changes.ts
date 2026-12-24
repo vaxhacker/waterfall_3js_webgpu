@@ -21,8 +21,13 @@ export function rewired(from: Settings, to: Settings, key: string) {
 }
 
 /** Settings whose value or automation differs from the loaded scene. */
-export function sceneChanges(from: Settings, to: Settings): EditableKey[] {
-  return from === to ? [] : keys.filter((key) => from[key] !== to[key] || rewired(from, to, key))
+const known = new Set<string>(keys)
+/** Pass `touched` if nothing else can differ. It saves looking at every setting. */
+export function sceneChanges(from: Settings, to: Settings, touched?: readonly string[]): EditableKey[] {
+  // Automation can change for a setting whose value stays.
+  const among = touched && !wiring.some((part) => touched.includes(part))
+    ? touched.filter((key): key is EditableKey => known.has(key)) : keys
+  return from === to ? [] : among.filter((key) => from[key] !== to[key] || rewired(from, to, key))
 }
 
 // A slider move can recenter a target (home and at). Compare the actual

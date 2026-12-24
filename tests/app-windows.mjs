@@ -3,6 +3,7 @@ import { strict as assert } from 'node:assert'
 
 export const apps = {
   achievements: 'achievements-browser',
+  history: 'history-browser',
   ditto: 'ditto-editor',
   lisp: 'lisp-listener',
   onair: 'on-air',
