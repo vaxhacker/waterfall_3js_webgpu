@@ -73,7 +73,37 @@ const product = (text, from, to) => {
 /** The argument of each function of fall-clock.wgsl that is a pace. */
 const paces = { clockPaced: 1, clockCells: 1, clockAngle: 1, clockRounds: 1, clockWithin: 1, clockBetween: 2, fallScaled: 1, driftScaled: 1, drifting: 2 }
 
-export const settingsInClocks = (text) => text.split(/\n(?=(?:@\w+(?:\([^)]*\))?\s*)*fn )/).reduce(({ found, line }, code) => {
+const functions = (text) => text.split(/\n(?=(?:@\w+(?:\([^)]*\))?\s*)*fn )/)
+const asNamed = (code) => Array.from(code.matchAll(/(?:let|var) (\w+)(?::f32)?=g\.eye\.w;/g), ([, name]) => name)
+const parameters = (code) => /(?:^|\s)fn (\w+)\(([^)]*)\)/.exec(code.replace(/@\w+\([^)]*\)/g, ''))
+
+/** The parameters that some caller in these shaders gives the time of the scene, by function. */
+export const clocksHanded = (texts) => {
+  const codes = texts.flatMap(functions), handed = {}
+  const lists = new Map(codes.flatMap((code) => {
+    const [, name, list] = parameters(code) ?? []
+    return name ? [[name, list.split(',').map((each) => each.split(':')[0].trim())]] : []
+  }))
+  const calls = codes.flatMap((code) => {
+    const [, own] = parameters(code) ?? [], named = asNamed(code)
+    return Array.from(code.matchAll(/(?<![\w.]|fn )(\w+)\(/g)).filter(({ 1: name }) => lists.has(name)).map(({ 1: name, index }) => {
+      const open = index + name.length
+      return { own, named, name, parts: parted(code.slice(open + 1, closing(code, open) - 1)).map((part) => part.trim()) }
+    })
+  })
+  for (let more = true; more;) {
+    more = false
+    for (const { own, named, name, parts } of calls) parts.forEach((part, i) => {
+      const parameter = lists.get(name)[i]
+      if (!parameter || handed[name]?.has(parameter) || !(part === 'g.eye.w' || named.includes(part) || handed[own]?.has(part))) return
+      ;(handed[name] ??= new Set()).add(parameter)
+      more = true
+    })
+  }
+  return handed
+}
+
+export const settingsInClocks = (text, handed = clocksHanded([text])) => functions(text).reduce(({ found, line }, code) => {
   const report = (clock, at, factor) => {
     const before = code.slice(0, at)
     const grown = (part, deep = 0) => part.replace(/(?<![.\w])([a-zA-Z_]\w*)\b(?!\()/g, (name) => {
@@ -83,7 +113,7 @@ export const settingsInClocks = (text) => text.split(/\n(?=(?:@\w+(?:\([^)]*\))?
     for (const [, setting] of grown(factor).matchAll(/\bg\.(\w+(?:\.\w+)?)/g))
       if (setting !== 'eye.w') found.push({ line: line + before.split('\n').length, clock, setting })
   }
-  const names = Array.from(code.matchAll(/(?:let|var) (\w+)(?::f32)?=g\.eye\.w;/g), ([, name]) => `(?<![.\\w])${name}\\b`)
+  const names = [...asNamed(code), ...handed[parameters(code)?.[1]] ?? []].map((name) => `(?<![.\\w])${name}\\b(?!:)`)
   for (const { 0: read, index } of code.matchAll(new RegExp(['\\bg\\.eye\\.w\\b', ...names].join('|'), 'g')))
     for (const factor of product(code, index, index + read.length)) report('scene', index, factor)
   for (const [name, at] of Object.entries(paces)) for (const { index } of code.matchAll(new RegExp(`(?<!fn )\\b${name}\\(`, 'g'))) {

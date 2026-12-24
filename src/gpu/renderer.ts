@@ -1525,7 +1525,7 @@ export class Renderer {
     const { shifts, places, pool } = clock.followLayers(s, photographic(s), {
       flights: transit[1]!, seconds: fallPace[0]! - metal.late, beads: transit[1]! - metal.behind,
       splash: fallPace[1]!, lip: transit[0]!, scene: camera.pictureTime,
-    })
+    }, sim.transit.coilLead(s))
     this.impact.update(s, this.terrain, sim.transit, transit[0]!)
     if (!this.rockSpray && canStrikeRock(s) && (this.terrain.face || this.terrain.rocks)) {
       this.rockSpray = new RockSpray(device)

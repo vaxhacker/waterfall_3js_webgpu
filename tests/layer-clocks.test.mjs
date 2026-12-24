@@ -283,6 +283,88 @@ test('the patterns of the pool go as far as the shader draws them there', () => 
 /** The shortest way from one angle to the other. */
 const turned = (from, to) => (((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI
 
+test('the ring of waves around the foot goes on from where it is, whatever the age of the scene', () => {
+  const body = /fn plungeRing\(delta:vec2f,feed:f32\)->f32\{[^}]*return ([^;]*);/.exec(shaders['waterline.wgsl'])[1]
+  const phase = new Function('impact', 'g', `return ${/sin\((impact[^)]*)\)/.exec(body)[1]}`)
+  const at = (s, pool) => phase(1.3, { wakeSize: { w: s.rippleBands }, poolPlaces: { 3: { w: pool[15] } } })
+  const pace = (s) => 6.5 * s.travel * s.rippleRate / s.rippleBands
+  for (const [key, by] of Object.entries({ rippleRate: .7, travel: .6, rippleBands: .8 })) for (const age of [30, 300, 7 * day, -7 * day]) {
+    const sums = new LayerClocks()
+    let before
+    for (let k = 0; k <= 90; k++) {
+      const s = { ...plain, [key]: plain[key] + by * Math.min(1, Math.max(0, k - 20) / 40) }
+      const now = at(s, sums.follow(waterLayers(s, true), clocksAt(age + k / 60)).pool)
+      if (k <= 20) assert.ok(Math.abs(turned(now, 1.3 * 8 / s.rippleBands - (age + k / 60) * pace(s))) < 1e-5, 'nothing is added while no setting moves')
+      // Another spacing moves the crests that are there, but only by the distance itself.
+      if (before) {
+        const step = turned(before.now, now), wanted = 1.3 * 8 * (1 / s.rippleBands - 1 / before.s.rippleBands) - pace(s) / 60
+        assert.ok(Math.abs(step - wanted) < 1e-5, `${key} after ${age} s, picture ${k}: ${step}, not ${wanted}`)
+      }
+      before = { now, s }
+    }
+  }
+  const { renderer, device, output, maps, rig, sim, s } = setup({ quality: 'Low', rippleRate: 1.4, travel: 1.2 })
+  try {
+    sim.time = 7 * day
+    renderer.render(output, rig, sim, s, 0)
+    const drawn = readGlobal(device.log.uniforms.find((u) => u.length === globalsLength), 'poolPlaces')[15]
+    assert.ok(Math.abs(turned(drawn, 7 * day * pace(s))) < 1e-3, `${drawn}`)
+  } finally {
+    renderer.destroy(); maps.destroy(); output.destroy()
+  }
+})
+
+test('a syrup cord and the dye that comes down it coil together while Turns moves', () => {
+  assert.match(shaders['common.wgsl'], /let coil=clockAngle\(clockScaled\(fallFlight\(0\.\),g\.coiling\.y,COILS\),-2\.\*PI,seed\)\+31\.\*\(1\.-t\);/)
+  for (const age of [30, 7 * day]) {
+    const { renderer, device, output, maps, rig, sim, s } = setup({ ...scene('Ribbon Candy, Still Warm'), quality: 'Low' })
+    try {
+      const { coils: n } = constants('MESH', 'clockScaled')
+      // The same sum as in syrupBend(), at the foot.
+      const cord = (from, now) => {
+        renderer.render(output, rig, from, now, 0)
+        const data = device.log.uniforms.findLast((u) => u.length === globalsLength), one = (name, i) => readGlobal(data, name)[i]
+        return -2 * Math.PI * (-one('cascadePhase', 1) * one('coiling', 1) + one('layerShifts', 2 * n)) - .72
+      }
+      const dye = (from, now) => m.dyeCurrent(now, from.transit, from.time).landing()[7]
+      const together = (from, now, when) => {
+        const apart = turned(dye(from, now), cord(from, now))
+        assert.ok(Math.abs(apart) < 2e-3, `${apart} rad apart ${when}, after ${age} s`)
+      }
+      sim.time = age
+      const usual = s.syrupCoils
+      let before
+      for (let k = 0; k <= 80; k++) {
+        s.syrupCoils = usual + .5 * Math.min(1, Math.max(0, k - 10) / 60)
+        sim.tick(s)
+        together(sim, s, `in step ${k}`)
+        const now = dye(sim, s), step = 2 * Math.PI * s.syrupCoils * s.fallDirection * m.STEP / m.airTime(s)
+        if (before !== undefined) assert.ok(Math.abs(turned(before, now) - step) < 5e-3, `the coils go on by ${turned(before, now)} in step ${k}, not ${step}`)
+        before = now
+      }
+      // A slider that moves between two steps, as while the scene is paused.
+      const still = dye(sim, s), wide = { ...s, syrupCoils: s.syrupCoils + .3 }
+      together(sim, wide, 'with a new setting before the next step')
+      assert.ok(Math.abs(turned(still, dye(sim, wide))) < 1e-6)
+      const text = m.sceneJSON(s, rig, sim, 0), opened = new m.Simulation(), photo = sim.forkForPhoto()
+      const { settings } = m.restoreScene(text, new m.CameraRig(), opened)
+      for (const each of [opened, photo]) {
+        assert.ok(Math.abs(turned(dye(sim, s), dye(each, settings))) < 1e-6, 'a copy has the same coils')
+        together(each, settings, 'in a copy')
+        for (let k = 0; k < 5; k++) each.tick(settings)
+        together(each, settings, 'in a copy that went on')
+      }
+      for (const coils of [[1], 'long', [3, 1], [0, null]]) {
+        const data = JSON.parse(text)
+        data.physics.transit.coils = coils
+        assert.throws(() => m.restoreScene(JSON.stringify(data), new m.CameraRig(), new m.Simulation()))
+      }
+    } finally {
+      renderer.destroy(); maps.destroy(); output.destroy()
+    }
+  }
+})
+
 test('the long waves of the pool go on from where they are, whatever the age of the scene', () => {
   for (const [key, by] of Object.entries({ travel: .6, fluidity: .3, gravity: 4, waveK: 1.2, pi: .4 })) for (const age of [0, 30, 7 * day]) {
     const clock = new SwellClock(), dt = 1 / 120

@@ -21,7 +21,7 @@ fn floatingSurface(xz:vec2f)->vec3f{
   let t=g.eye.w;
   let feed=arrivalFlow(1.)*flowPulse(-g.fallPace.z);
   let delta=landing(xz,g.jetFlight.x,sqrt(feed/10.5),g.ice.x,g.impactSpan,g.impactAxis);
-  let ring=plungeRing(delta,feed,t);
+  let ring=plungeRing(delta,feed);
   let scale=g.waves.x*(1.-g.crystal.w*smoothstep(.35,.96,g.ice.x));
   let foam=max(0.,a.z+(b.z-a.z)*f.x+(c.z-a.z)*f.y);
   let lift=g.bubbleBody.z*g.bubbleSkin.x*openWater()*g.fx.y*foam*(.23+.77*foamLiquid(a.w));

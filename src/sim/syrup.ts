@@ -200,14 +200,15 @@ export function syrupDraw(s: Settings, reach: number, t = 1) {
   return weight ? 1 + weight * ((1 + ((2 * 6.48 * t) / reach) ** 2) ** -0.25 - 1) : 1
 }
 
-/** How the cords swing at the pool: syrupBend() at the foot, for one moment. */
-export function syrupSwing(s: Settings, cycles: number) {
+/** How the cords swing at the pool: syrupBend() at the foot, for one moment.
+ * The coils have a sum of their own, see CascadeTransit.coilLead. */
+export function syrupSwing(s: Settings, cycles: number, coilLead: number) {
   const share = syrupShare(s), turn = 2 * Math.PI
   return {
     pitch: 0.63 * s.syrupWidth,
     wave: ((1 - cycles) * 8.21 - 0.72) % turn,
     sway: share * s.syrupCreep,
-    coil: (turn * s.syrupCoils * cycles - 0.72) % turn,
+    coil: (turn * (s.syrupCoils * cycles + coilLead) - 0.72) % turn,
     radius: share * s.syrupFold * (0.064 + 0.19 * (1 - 1 / syrupDrag(s))),
   }
 }

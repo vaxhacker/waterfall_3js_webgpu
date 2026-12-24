@@ -177,7 +177,7 @@ fn waveVertex(id:u32)->Pool {
   let feed=arrivalFlow(1.)*flowPulse(-g.fallPace.z);
   let stream=sqrt(feed/10.5);
   let delta=landing(coord,g.jetFlight.x,stream,g.ice.x,g.impactSpan,g.impactAxis);
-  let ring=plungeRing(delta,feed,t);
+  let ring=plungeRing(delta,feed);
   let scale=g.waves.x*(1.-g.crystal.w*smoothstep(.35,.96,g.ice.x));
   var wake=impactWakes(coord,t);
   var foam=data.z;
