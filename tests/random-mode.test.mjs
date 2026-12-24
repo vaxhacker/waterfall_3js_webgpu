@@ -4,7 +4,10 @@ import { m } from './gpu-commands.mjs'
 
 const usual = { kind: 'Both', hold: 60 }
 /** The same numbers in every run. */
-const numbers = (seed = 99991) => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const numbers = (seed = 99991) => () => {
+  seed = (seed * 16807) % 2147483647
+  return seed / 2147483647
+}
 
 test('scenes and tours never repeat within the last twenty and never flash', () => {
   const picks = new m.RandomPicks(numbers())
