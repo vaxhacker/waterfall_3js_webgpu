@@ -93,6 +93,7 @@ import { RockSpray } from './rock-spray'
 import { TreeRootDraw, treeRootProp } from './tree-root-draw'
 import { hasTreeRoots } from '../sim/tree-roots'
 import { PoppyBed } from './poppy-bed'
+import { canopyUniforms, RedwoodAir } from './redwoods/air'
 import { RedwoodGrove } from './redwoods/grove'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
@@ -630,7 +631,7 @@ export class Renderer {
       if (s.poppies > 0) p.warm('poppyShadow')
     }
     if (s.poppies > 0) p.warm('poppies', shaped)
-    if (s.redwoods > 0) p.warmRedwoods(s.redwoodKind === 'Giant sequoia', !edit && s.shadows, shaped)
+    if (s.redwoods > 0) p.warmRedwoods(s.redwoodKind === 'Giant sequoia', !edit && s.shadows, photographic(s), shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1430,7 +1431,7 @@ export class Renderer {
       this.redwoods.destroy()
       delete this.redwoods
     }
-    if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodFrame, p.redwoodBark, fineBark, sequoia)
+    if (wooded) this.redwoods ??= new RedwoodGrove(device, p.redwoodLayouts, fineBark, sequoia)
     const redwoods = wooded ? this.redwoods : undefined
     redwoods?.plant(s, this.land, this.area)
     const grain = this.miniature ? 0 : q + 1
@@ -1997,7 +1998,7 @@ export class Renderer {
       // Without the new mist the earlier banks keep their full strength.
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
-      real.push(...sim.surges.uniforms(s, transit[1]!))
+      real.push(...sim.surges.uniforms(s, transit[1]!), ...redwoods ? canopyUniforms(s) : [0, 0, 0, 0])
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2026,7 +2027,7 @@ export class Renderer {
       view: this.view(image),
       depthClearValue: 1,
       depthLoadOp: 'clear',
-      depthStoreOp: image === rt.mirrorZ && !misty ? 'discard' : 'store',
+      depthStoreOp: image === rt.mirrorZ && !misty && !redwoods ? 'discard' : 'store',
     })
     const shadowKey =
       s.shadows &&
@@ -2195,6 +2196,10 @@ export class Renderer {
       if (!fixed) this.stones?.draw(pass, p.scanShadow)
       pass.end()
       this.shadowKey = shadowKey
+    }
+    if (redwoods && s.shadows) {
+      this.plainSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+      redwoods.castFar(cmd, this.plainSun, p.redwoodFar)
     }
     const color = (image: GPUTexture, loadOp: GPULoadOp = 'clear'): GPURenderPassColorAttachment => ({
       view: this.view(image),
@@ -2460,6 +2465,8 @@ export class Renderer {
         uniforms: this.uniforms, shared: this.shared, floor: this.floor ?? this.rockSpray?.buffer ?? this.bed,
       }, q, mirrorPass && !formsOnly)
     }
+    const forest = redwoods && photoreal && s.redwoodFog > 0 ? redwoods.air ??= new RedwoodAir(device, p.redwoodAir, redwoods.far) : undefined
+    forest?.encode(cmd, { uniforms: this.uniforms, shared: this.shared }, this.miniature ? 0 : q, mirrorPass && !formsOnly)
     for (let i = mirrorPass ? 1 : 0; i >= 0; i--) {
       if (!i && misty && (!mirrorPass || formsOnly)) stepMist()
       const variant = i ? ordinary : primary
@@ -2592,6 +2599,12 @@ export class Renderer {
         this.mist!.draw(layer, mistPlan, p.mistLayer, this.view(rt.mirrorZ), 1)
         layer.end()
       }
+      if (i && forest) {
+        const layer = cmd.beginRenderPass({ label: 'Forest fog reflection', colorAttachments: [color(rt.mirror, 'load')] })
+        layer.setBindGroup(0, globals[1]!)
+        forest.draw(layer, p.redwoodAirLayer, this.view(rt.mirrorZ), 1)
+        layer.end()
+      }
     }
     cmd.copyTextureToTexture({ texture: rt.opaque }, { texture: rt.color }, [w, h])
     if (this.sunMap && rayInput && !sameLight) {
@@ -2622,6 +2635,7 @@ export class Renderer {
     // Mist lies over the pool and reads the depth of everything behind it.
     const layMist = (pass: GPURenderPassEncoder) => {
       if (mistPlan) this.mist!.draw(pass, mistPlan, primary(p.mistLayer), this.view(rt.depth))
+      forest?.draw(pass, primary(p.redwoodAirLayer), this.view(rt.depth))
     }
     if (!leafEdges) layMist(water)
     water.end()
@@ -2634,7 +2648,7 @@ export class Renderer {
       this.field.draw(pass, primary(p.poolLeaves), true, seenLeaves, 'leaves')
       pass.end()
       // Mist can hang in front of the leaves, so it goes over their edges too.
-      if (mistPlan) {
+      if (mistPlan || forest) {
         const mist = cmd.beginRenderPass({ colorAttachments: sceneColors(rt.color) })
         mist.setBindGroup(0, globals[0]!)
         layMist(mist)

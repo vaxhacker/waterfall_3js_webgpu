@@ -8,12 +8,18 @@ struct RedMatter {
   sun:f32,      // sun that its own relief lets by, 0 to 1
   thin:f32,     // light that comes through from behind, 0 for wood
 }
-// Shade of the crowns overhead: 1 in a pool of sun.
-fn redCrownLight(p:vec3f)->f32{
-  if(red.form.w<=0.){return 1.;}
-  let q=p-g.sun.xyz*((p.y-34.)/max(.12,g.sun.y));
-  let gap=.62*noise(q.xz*.31)+.38*noise(q.xz*.83+7.);
-  return mix(1.,smoothstep(.40,.60,gap),min(1.,.92*red.form.w));
+// Sun that the other trunks let by, out to the last of them.
+fn redFarShade(p:vec3f)->f32{
+  if(g.detail.w==0.){return 1.;}
+  let q=sunPlane(p-RED_MIDDLE);
+  let uv=q.xy/RED_REACH*vec2f(.5,-.5)+.5;
+  let edge=min(uv,1.-uv);
+  if(min(edge.x,edge.y)<=0.){return 1.;}
+  let z=.5-.5*q.z/RED_DEEP-.0006;
+  let r=1.1/f32(textureDimensions(redFar).x);
+  let lit=.25*(textureSampleCompareLevel(redFar,shadowFilter,uv+vec2f(-r,-.4*r),z)+textureSampleCompareLevel(redFar,shadowFilter,uv+vec2f(.4*r,-r),z)
+    +textureSampleCompareLevel(redFar,shadowFilter,uv+vec2f(r,.4*r),z)+textureSampleCompareLevel(redFar,shadowFilter,uv+vec2f(-.4*r,r),z));
+  return mix(1.,lit,(1.-g.ambient.y)*smoothstep(0.,.05,min(edge.x,edge.y)));
 }
 // How wet a face stays, 0 to 1: toward the falls, on top, and near the ground.
 fn redDamp(p:vec3f,n:vec3f,up:f32,reach:f32)->f32{
@@ -31,10 +37,12 @@ fn redPixel(m:RedMatter,p:vec3f,face:vec3f,at:vec4f)->ZonePixel{
   let view=redView(p);
   // A ridge seen edge-on must not turn its face away from the eye.
   let n=normalize(m.n+view*max(0.,.04-dot(m.n,view)));
-  let day=lightColor()*shadow(p+face*.05)*redCrownLight(p)*m.sun;
-  let shade=1.-.38*min(1.,red.form.w);
+  let day=lightColor()*shadow(p+face*.05)*redFarShade(p+face*.4)*m.sun;
+  let shade=1.-.24*min(1.,red.form.w);
   let sky=.33+.67*g.ambient.x;
-  let hemi=skyTint()*(.26+.18*n.y)*sky+vec3f(.120,.105,.070)*(.55-.35*n.y)*sky;
+  // Lit fog and pale trunks all around send light into the shaded side, too.
+  let fog=min(1.,28.*g.redwoods.y);
+  let hemi=skyTint()*(.42+.20*n.y+.16*fog)*sky+vec3f(.150,.128,.085)*(.75-.35*n.y)*sky+lightColor()*.022*fog;
   let nl=dot(n,g.sun.xyz);
   var lit=m.paint*(hemi*m.open*shade+day*.34*saturate((nl+.10)/1.10));
   lit+=m.paint*m.thin*day*.42*saturate(-nl)*(.35+.65*pow(saturate(dot(-view,g.sun.xyz)),3.));

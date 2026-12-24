@@ -13,13 +13,15 @@ struct RedGrove {
   form:vec4f,   // Root flare, 1 for sequoias, Redwood sway, Crown density
   place:vec4f,  // foot of the falls in x and z, frost 0 to 1, Forest fog
   more:vec4f,   // First branches 0 to 1, Ferns and sorrel, 0, 0
-  trees:array<RedTree,96>,
+  trees:array<RedTree,160>,
 }
 @group(1) @binding(0) var<uniform> red:RedGrove;
 @group(1) @binding(1) var redSampler:sampler;
 @group(1) @binding(2) var redBark:texture_2d_array<f32>;
 @group(1) @binding(3) var redLeaves:texture_2d_array<f32>;
 @group(1) @binding(4) var redFloor:texture_2d_array<f32>;
+// The trunks as the sun sees them, far beyond the scene's own sun map.
+@group(1) @binding(5) var redFar:texture_depth_2d;
 
 struct RedShape {
   r:f32,     // distance from the axis to the wood, without the relief of the bark
@@ -80,4 +82,21 @@ fn redSurface(t:RedTree,a:f32,h:f32)->RedSurface{
   let n=normalize(out*shape.r-around*(ra-shape.r)/da-m[1]*shape.r*(rh-shape.r)/dh);
   let up=normalize(m[1]-n*dot(m[1],n));
   return RedSurface(redAxis(t,m,h)+out*max(.001,shape.r),n,up,cross(n,up),shape);
+}
+
+// The far map: half its width and half its depth in metres, and its middle.
+const RED_REACH=58.;
+const RED_DEEP=170.;
+const RED_MIDDLE=vec3f(-1.,16.,-14.);
+const RED_STRIP=20u;
+// One trunk is a flat strip through its axis that faces the sun.
+@vertex fn redFarSun(@builtin(vertex_index) i:u32,@builtin(instance_index) k:u32)->@builtin(position) vec4f{
+  let t=red.trees[k];
+  let j=array<u32,6>(0u,1u,2u,2u,1u,3u)[i%6u];
+  let m=redFrame(t);
+  let h=t.wood.w*f32(i/6u+(j>>1u))/f32(RED_STRIP);
+  let side=normalize(cross(m[1],g.sun.xyz)+m[0]*.0001)*(2.*f32(j&1u)-1.);
+  let r=redShape(t,atan2(dot(side,m[2]),dot(side,m[0])),max(0.,h)).r;
+  let q=sunPlane(redAxis(t,m,h)+side*r-RED_MIDDLE);
+  return vec4f(q.xy/RED_REACH,.5-.5*q.z/RED_DEEP,1.);
 }

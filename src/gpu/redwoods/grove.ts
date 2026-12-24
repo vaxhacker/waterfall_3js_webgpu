@@ -2,6 +2,8 @@ import { Frustum, Sphere, Vector3, WebGPUCoordinateSystem, type Matrix4 } from '
 import type { Settings } from '../../sim/settings'
 import type { Terrain } from '../../sim/terrain'
 import { linearProjection, mirrorExtent } from '../scan-visibility'
+import { DEPTH } from '../vertex-layouts'
+import type { RedwoodAir } from './air'
 import { crown } from './crown'
 import { floor } from './floor'
 import { foot } from './foot'
@@ -9,12 +11,14 @@ import { takeMaterials, type RedwoodBake } from './materials'
 import { redwoodViews, type GrownPart, type Mesh, type RedwoodPart, type RedwoodPass, type RedwoodView } from './parts'
 import { landHeight, redwoodSites, type Redwood, type Wood } from './sites'
 import { trunk } from './trunk'
+import shoreShader from '../shore.wgsl'
+import mossShader from '../moss-skin.wgsl'
 import shapeShader from './shape.wgsl'
 import lightShader from './light.wgsl'
 
 const parts: Readonly<Record<string, RedwoodPart>> = { trunk, foot, crown, floor }
 /** Every file that draws a redwood, for one family of shaders. */
-export const redwoodShaders = [shapeShader, lightShader, ...Object.values(parts).map((part) => part.shader)]
+export const redwoodShaders = [shoreShader, mossShader, shapeShader, lightShader, ...Object.values(parts).map((part) => part.shader)]
 /** Every pass, named "part pass". */
 export const redwoodPasses = new Map<string, RedwoodPass>(Object.entries(parts).flatMap(([name, part]) =>
   Object.entries(part.passes).map(([pass, spec]): [string, RedwoodPass] => [`${name} ${pass}`, spec])))
@@ -25,7 +29,7 @@ export const rowLayout = (rows: number): GPUVertexBufferLayout => ({
 })
 
 /** Trees in the uniform block, and floats of one, as RedTree in shape.wgsl. */
-const room = 96
+const room = 160
 const treeFloats = 24
 const headFloats = 16
 const kinds: readonly Wood[] = ['tree', 'stump', 'log', 'leader']
@@ -33,6 +37,9 @@ const kinds: readonly Wood[] = ['tree', 'stump', 'log', 'leader']
 const tile = 2.4
 /** Half the width of the sun's depth map in metres. */
 const lit = 15
+/** Texels across the far map of the trunks, and its strips as RED_STRIP. */
+const farSize = 1024
+const farStrips = 20
 
 function meshIndices(mesh: Mesh) {
   if ('quads' in mesh) return Uint16Array.from({ length: 6 * mesh.quads }, (_, i) => 4 * Math.floor(i / 6) + [0, 1, 2, 0, 2, 3][i % 6]!)
@@ -50,9 +57,21 @@ function meshIndices(mesh: Mesh) {
 interface Batch { pass: string; mesh: Mesh; rows: number; data: number[]; first: number }
 interface Drawn { buffer: GPUBuffer | undefined; batches: Batch[] }
 
+interface GroveLayouts {
+  /** Everything a pass of a redwood reads, and the trunks alone. */
+  frame: GPUBindGroupLayout; shapes: GPUBindGroupLayout
+  bake: RedwoodBake
+}
+
 /** The redwoods of one scene. */
 export class RedwoodGrove {
   readonly group: GPUBindGroup
+  /** The fog between the trunks. */
+  air?: RedwoodAir
+  /** Every trunk as the sun sees it, for shade and shafts beyond the scene's sun map. */
+  readonly far: GPUTextureView
+  private readonly farMap: GPUTexture
+  private readonly shapes: GPUBindGroup
   private readonly look: GPUBuffer
   private readonly materials: ReturnType<typeof takeMaterials>
   private readonly data = new Float32Array(headFloats + room * treeFloats)
@@ -68,16 +87,21 @@ export class RedwoodGrove {
   /** Changes whenever the shadow of a still grove would. */
   revision = 0
 
-  constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout, bake: RedwoodBake, readonly fine: boolean, readonly sequoia: boolean) {
+  constructor(private readonly device: GPUDevice, { frame, shapes, bake }: GroveLayouts, readonly fine: boolean, readonly sequoia: boolean) {
     this.materials = takeMaterials(device, bake, fine, sequoia)
+    this.farMap = device.createTexture({ label: 'Redwoods from the sun', size: [farSize, farSize], format: DEPTH,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING })
+    this.far = this.farMap.createView()
     this.look = device.createBuffer({ label: 'Redwood grove', size: this.data.byteLength, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST })
     const sampler = device.createSampler({ label: 'Redwood bark', addressModeU: 'repeat', addressModeV: 'repeat',
       magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear', maxAnisotropy: fine ? 8 : 4 })
-    this.group = device.createBindGroup({ label: 'Redwood grove', layout, entries: [
+    this.group = device.createBindGroup({ label: 'Redwood grove', layout: frame, entries: [
       { binding: 0, resource: { buffer: this.look } },
       { binding: 1, resource: sampler },
       ...this.materials.images.map((image, i) => ({ binding: 2 + i, resource: image.createView({ dimension: '2d-array' }) })),
+      { binding: 5, resource: this.far },
     ] })
+    this.shapes = device.createBindGroup({ label: 'Redwood trunks', layout: shapes, entries: [{ binding: 0, resource: { buffer: this.look } }] })
   }
 
   /** Grow the grove of a scene. `place` names its ground. */
@@ -125,6 +149,16 @@ export class RedwoodGrove {
       const { x: u, y: v } = this.sphere.center.set(x, y, z).applyMatrix4(light)
       return Math.max(Math.abs(u), Math.abs(v)) * lit < lit + radius
     })
+  }
+  /** Draw every trunk into the far map. */
+  castFar(cmd: GPUCommandEncoder, scene: GPUBindGroup, pipeline: GPURenderPipeline) {
+    const pass = cmd.beginRenderPass({ label: 'Redwoods from the sun', colorAttachments: [],
+      depthStencilAttachment: { view: this.far, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'store' } })
+    pass.setPipeline(pipeline)
+    pass.setBindGroup(0, scene)
+    pass.setBindGroup(1, this.shapes)
+    pass.draw(6 * farStrips, this.wood.length)
+    pass.end()
   }
   /** Everything within reach of a small picture that looks every way. */
   surround() {
@@ -183,6 +217,8 @@ export class RedwoodGrove {
   }
   destroy() {
     this.look.destroy()
+    this.farMap.destroy()
+    this.air?.destroy()
     for (const { buffer } of Object.values(this.drawn)) buffer?.destroy()
     for (const { buffer } of this.meshes.values()) buffer.destroy()
     this.materials.leave()

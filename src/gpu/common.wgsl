@@ -277,6 +277,7 @@ struct Globals {
   surgeForm:vec4f, // surge size, surge pace, the water's clock in flights modulo 512
   surgeBeat:vec4f, // the same clock in spacings of the small and the large surges, whole and rest
   surgeSent:array<vec4f,8>, // sent by hand: place on the lip, flights since, size (0 ends the list), seed
+  redwoods:vec4f, // redwoods overhead: shade, fog per metre, sway, which grove
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var grain: texture_2d<f32>;
@@ -866,8 +867,30 @@ fn environment(dir:vec3f,rough:f32)->vec3f{
  let limit=.5*exp2(ceil(level))/f32(textureDimensions(radianceMap).y);
  return textureSampleLevel(radianceMap,linear,vec2f(uv.x,clamp(uv.y,limit,1.-limit)),level).rgb;
 }
-fn shadow(p:vec3f) -> f32 {
-  if (g.detail.w==0.) {return 1.;}
+// A place as the sun sees it: across, up and toward the sun, in metres.
+fn sunPlane(p:vec3f)->vec3f{
+  let side=normalize(select(vec3f(g.sun.z,0.,-g.sun.x),vec3f(1.,0.,0.),abs(g.sun.y)>.999));
+  return vec3f(dot(p,side),dot(p,cross(g.sun.xyz,side)),dot(p,g.sun.xyz));
+}
+// Sun that comes through the crowns of the redwoods, 1 in a pool of light.
+// It is the same all along a ray, so a pool on the ground ends its shaft.
+fn canopyLight(p:vec3f)->f32{
+  if(g.redwoods.x<=0.){return 1.;}
+  let t=g.eye.w*g.breeze.x*g.cycle.x;
+  let still=sunPlane(p).xy;
+  let q=still+.30*g.redwoods.z*vec2f(sin(.61*t),sin(.47*t+1.3))+g.redwoods.w*vec2f(17.3,41.9);
+  // No tree stands over the water, so the falls keep an opening of their own.
+  let open=1.-smoothstep(1.5,7.5,length(still-sunPlane(vec3f(-.7,3.,-1.)).xy));
+  let gap=.55*noise(q*.27)+.30*noise(q*.71+7.)+.15*noise(q*1.9+31.)+.24*open;
+  let above=1.-smoothstep(24.,72.,p.y);
+  return 1.-g.redwoods.x*above*(1.-smoothstep(.50,.66,gap));
+}
+fn shadow(p:vec3f)->f32{
+  if(g.detail.w==0.){return 1.;}
+  if(g.redwoods.x<=0.){return castShadow(p);}
+  return castShadow(p)*mix(1.,canopyLight(p),1.-g.ambient.y);
+}
+fn castShadow(p:vec3f) -> f32 {
   let q=g.light*vec4f(p,1.);
   let uv=q.xy*vec2f(0.5,-0.5)+0.5;
   if(q.z<=0.||q.z>=1.||any(uv<vec2f(0.))||any(uv>vec2f(1.))){return 1.;}

@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { m, setup } from './gpu-commands.mjs'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { redwoods, redwoodChoices } from './src/sim/redwoods'
+      export { redwoodSites, landHeight, trunkAt } from './src/gpu/redwoods/sites'
+      export { redwoodPasses } from './src/gpu/redwoods/grove'
+      export { foothills, hillHeights } from './src/gpu/foothills'
+      export { assignable } from './src/sim/destinations'
+      export { lockGroups, shuffleDefaults } from './src/sim/random'
+      export { randomScene } from './src/sim/config'
+      export { redwoodBank } from './src/ui/redwoods'
+      export { searchSettings } from './src/ui/catalog'
+      export { settingLocations } from './src/ui/setting-locations'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const { redwoods, redwoodChoices, redwoodSites, landHeight, trunkAt, redwoodPasses, foothills, hillHeights,
+  assignable, lockGroups, shuffleDefaults, randomScene, redwoodBank, searchSettings, settingLocations } =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const off = { ...redwoods.defaults, ...redwoodChoices }
+const keys = Object.keys(off)
+
+test('every scene starts without redwoods, and saves without them', () => {
+  for (let i = 0; i < m.presets.length; i++) {
+    const s = m.preset(i)
+    for (const key of keys) assert.equal(s[key], off[key], m.presets[i].name + ' ' + key)
+  }
+  const s = m.preset(0), rig = new m.CameraRig()
+  rig.frame(s)
+  const save = (settings) => m.sceneJSON(settings, rig, new m.Simulation(), 0)
+  for (const key of keys) assert.ok(!save(s).includes(`"${key}"`), key)
+  assert.deepEqual(m.validateSettings(JSON.parse(save(s)).settings), s)
+  const grown = { ...s, redwoods: 12, redwoodKind: 'Giant sequoia', redwoodGirth: 7.5, redwoodLog: 'Bridge' }
+  assert.deepEqual(m.validateSettings(JSON.parse(save(grown)).settings), grown)
+  assert.throws(() => m.validateSettings({ ...s, redwoodKind: 'Oak' }))
+})
+
+test('the folder holds every redwood setting once, and search finds them', () => {
+  const shown = [...redwoodBank.fields, ...redwoodBank.groups.flatMap((group) => group.fields)]
+  assert.deepEqual([...shown].sort(), [...keys].sort())
+  const placed = Object.entries(settingLocations).filter(([path]) => path.startsWith('World › Redwoods')).flatMap(([, list]) => list.split(' '))
+  assert.deepEqual(placed.sort(), [...keys].sort())
+  assert.equal(searchSettings('redwood')[0], 'redwoods')
+  assert.ok(searchSettings('sequoia').includes('redwoodKind'))
+  assert.ok(Object.keys(redwoods.controls).every(assignable))
+})
+
+test('Plants locks them, and random scenes leave them out', () => {
+  assert.ok(keys.every((key) => lockGroups.Plants.includes(key)))
+  const { settings } = randomScene(m.preset(3), { ...shuffleDefaults, seed: 'waterfall', wild: true })
+  for (const key of keys) assert.equal(settings[key], off[key], key)
+})
+
+test('no slider moves a redwood, and more of them only add to those that stand', () => {
+  const { s, renderer } = setup(), { terrain } = renderer
+  const at = ({ x, z }) => [x, z].join()
+  for (const place of ['Framing the falls', 'Along the banks', 'Far in the fog']) {
+    const grown = (patch) => redwoodSites({ ...s, redwoodLog: 'None', redwoodPlace: place, redwoods: 12, ...patch }, terrain).filter(({ wood }) => wood === 'tree')
+    const some = grown({}).map(at), all = new Set(grown({ redwoods: 24 }).map(at))
+    assert.ok(some.length > 15 && some.length < all.size, place)
+    assert.ok(some.every((spot) => all.has(spot)), place)
+    for (const patch of [{ redwoodGirth: 8 }, { redwoodHeight: 40 }, { redwoodLean: 1 }, { redwoodKind: 'Giant sequoia' }, { redwoodFlare: 0 }, { redwoodHollow: 0 }])
+      assert.deepEqual(grown(patch).map(at), some, `${place} ${JSON.stringify(patch)}`)
+    assert.notDeepEqual(grown({ redwoodSeed: 1 }).map(at), some)
+  }
+  assert.deepEqual(redwoodSites(s, terrain), [])
+  renderer.destroy()
+})
+
+test('redwoods stand on dry ground, apart from each other, and leave the falls in sight', () => {
+  for (const [base, seed] of [[0, 0], [45, 1], [130, 7]]) {
+    const { s, renderer } = setup({ ...m.preset(base), redwoods: 24, redwoodSeed: seed }), { terrain } = renderer
+    const land = landHeight(s, terrain), giants = redwoodSites(s, terrain).filter(({ wood, radius }) => wood === 'tree' && radius > 1.5)
+    assert.ok(giants.length > 8)
+    for (const [i, { x, y, z, radius, length }] of giants.entries()) {
+      assert.ok(land(x, z) > 0 && Math.abs(land(x, z) - y) < 1.7, 'its foot is on the ground')
+      assert.ok(length > 40)
+      for (const other of giants.slice(0, i)) assert.ok(Math.hypot(x - other.x, z - other.z) > radius + other.radius, 'no trunk grows into another')
+      if (z > -2) assert.ok(Math.abs(x + .7) > 4.5 + radius * .5, `${x} ${z} hides the falls`)
+    }
+    renderer.destroy()
+  }
+})
+
+test('the middle of a trunk starts at its foot, rises without a jump and thins toward its top', () => {
+  const { s, renderer } = setup({ ...m.preset(0), redwoods: 6, redwoodLean: 1 })
+  for (const tree of redwoodSites(s, renderer.terrain)) {
+    const foot = trunkAt(tree, 0)
+    assert.ok(Math.hypot(foot.x - tree.x, foot.y - tree.y, foot.z - tree.z) < 1e-9)
+    let last = foot
+    for (let i = 1; i <= 40; i++) {
+      const next = trunkAt(tree, tree.length * i / 40), step = Math.hypot(next.x - last.x, next.y - last.y, next.z - last.z)
+      assert.ok(Math.abs(step - tree.length / 40) < .1 * tree.length / 40)
+      assert.ok(next.radius < last.radius)
+      last = next
+    }
+  }
+  renderer.destroy()
+})
+
+test('the ground beyond the basin is the ground that is drawn there', () => {
+  const s = m.preset(0), ridge = foothills(s), height = hillHeights(s)
+  for (const j of [10, 16, 25]) for (const turn of [.3, 2, 4.4]) {
+    const [x, y, z] = ridge(turn, j)
+    assert.ok(Math.abs(height(x, z) - y) < 1e-6, `${j} ${turn}`)
+  }
+})
+
+test('nothing is stored or drawn at zero, and lowering Redwoods frees it all', async () => {
+  const { s, device, output, rig, sim, renderer } = setup()
+  const names = new Set([...redwoodPasses.values()].flatMap(({ vertex, sun }) => [vertex, sun ?? vertex]))
+  const frame = (patch) => {
+    device.log.draws.length = device.log.dispatches.length = 0
+    renderer.render(output, rig, sim, { ...s, ...patch }, 0)
+    return new Set(device.log.draws.map(([vertex]) => vertex).filter((vertex) => names.has(vertex) || vertex?.startsWith('red')))
+  }
+  assert.equal(frame({}).size, 0)
+  assert.equal(renderer.redwoods, undefined)
+  const before = device.log.live
+  assert.equal(frame({ redwoods: 5 }).size, 0, 'nothing is drawn while its passes compile')
+  await renderer.looks.pending
+  const drawn = frame({ redwoods: 5 })
+  for (const name of ['redTrunkVS', 'redTrunkSun', 'redFarSun', 'redAirVS']) assert.ok(drawn.has(name), name)
+  assert.ok(device.log.live > before)
+  assert.ok(!frame({ redwoods: 5, redwoodFog: 0 }).has('redAirVS'), 'clear air costs nothing')
+  assert.equal(frame({}).size, 0)
+  assert.equal(renderer.redwoods, undefined)
+  assert.equal(device.log.live, before)
+  renderer.destroy()
+})

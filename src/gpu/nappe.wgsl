@@ -20,7 +20,7 @@ fn sprayLight(p:vec3f)->f32{
   let edge=min(uv,1.-uv);
   if(q.z<=0.||q.z>=1.||min(edge.x,edge.y)<=0.){return 1.;}
   let s=textureSampleCompareLevel(shadowDepth,shadowFilter,uv,q.z-.001);
-  return mix(1.,s,(1.-g.ambient.y)*smoothstep(.001,.054,min(edge.x,edge.y)));
+  return mix(1.,s,(1.-g.ambient.y)*smoothstep(.001,.054,min(edge.x,edge.y)))*mix(1.,canopyLight(p),1.-g.ambient.y);
 }
 
 // Direct glints still see the sharp shadow. Bubbles intercept light
