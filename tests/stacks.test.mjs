@@ -12,7 +12,7 @@ const { outputFiles } = await build({
       export { designSurface } from './src/sim/designer-flow'
       export { CameraRig } from './src/sim/camera'
       export { inPicture } from './src/sim/scene-crop'
-      export { lipLine, placeOnLip, pushWidth, surgeCrop } from './src/sim/surge-view'
+      export { lipLine, placeOnLip, pushWidth, surgeCrop, tapPush } from './src/sim/surge-view'
       export { fallsLook } from './src/sim/real-falls'
       export { realFallsBank } from './src/ui/real-falls'
       export { surgeStop } from './src/ui/surge-start'
@@ -115,6 +115,16 @@ test('a tap finds the place under it, and the marker is as wide as the push', ()
   assert.ok(wide(2) > 1.7 * wide(1), 'twice the size is about twice as wide')
   // The same push covers less of a wider lip.
   assert.ok(m.pushWidth({ ...tall, lip: 1.6 }, 1) < m.pushWidth({ ...tall, lip: .8 }, 1))
+})
+
+test('a tap sends a push of the size that the falls keep', () => {
+  const at = (surgeKind, realHeight, surgeSize, more) => ({ ...tall, surgeKind, realHeight, surgeSize, ...more })
+  for (const s of [at('Billows', 10, 2, { surgeEdge: 2, surgeWidth: 4 }), at('Billows', 20, 1.6), at('Billows', 200, .5), at('Tears', 10, 2), at('Rolls', 60, 1.4)]) {
+    const { size, width } = m.tapPush(s), shown = new m.Surges().uniforms(s, 0, 0)[0], text = `${s.surgeKind} of ${s.realHeight} m`
+    assert.equal(size, shown, `${text}: the surges have ${shown}`)
+    assert.equal(width, m.pushWidth(s, size), text)
+  }
+  assert.ok(m.tapPush(at('Billows', 10, 2, { surgeEdge: 2, surgeWidth: 4 })).size < 1.6, 'smaller than it was asked for')
 })
 
 test('the marker stays on a narrow lip and on a small face', () => {

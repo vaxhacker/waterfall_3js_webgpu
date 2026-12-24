@@ -2,6 +2,7 @@ import { designerUniforms } from './designer'
 import { brinkCurve } from './designer-flow'
 import { fallsCrop, fitCrop, inPicture, pictureAspect, type PictureCamera, type SceneCrop } from './scene-crop'
 import type { Settings } from './settings'
+import { calmSurges } from './surge-kinds'
 
 export interface Box { width: number, height: number }
 /** Where one place on the lip shows in a glass, in its pixels. Places go from
@@ -20,6 +21,12 @@ const pushed = .75 * 1.15
 
 /** Half the width of a push as a share of the way to the last one. */
 export const pushWidth = (s: Settings, size: number) => pushed * size / (reach * s.lip)
+/** The push that a tap sends, no bigger than the surges the falls show. Billows
+ * have a size at which even the shortest tail flickers. */
+export function tapPush(s: Settings) {
+  const { surgeSize: size } = calmSurges(s)
+  return { size, width: pushWidth(s, size) }
+}
 
 const within = (low: number, value: number, high: number) => Math.min(high, Math.max(low, value))
 /** How far under the top edge the lip stands. The marker needs the room, and
