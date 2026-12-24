@@ -166,7 +166,7 @@ export class MoonbeamzStudio extends LivePanel {
     return matchesRecipe(this.settings, plainMoonlight) ? 'Plain moonlight' : 'Custom'
   }
   private readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>) =>
-    this.renderRoot.querySelector<MoonGlass>('moon-glass')?.print(canvas, patch)
+    this.renderRoot.querySelector<MoonGlass>('moon-glass')?.print(canvas, patch, moonState({ ...this.shown, ...patch }, this.readTime?.() ?? 0))
 
   /** Why a light is missing from the scene, for the one in hand. */
   private notice() {

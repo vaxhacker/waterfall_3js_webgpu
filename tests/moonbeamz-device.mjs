@@ -319,6 +319,23 @@ export async function checkMoonbeamz(page) {
     await key('Moon from Orrery').click()
     assert.equal(await strip(), 'rest')
 
+    // A print shows the light its preset gives, whatever Moonlight is now.
+    const prints = async moonLight => {
+      await apply({ moonLight })
+      await app.locator('.presets').click()
+      const drawn = await app.locator('preset-strip').evaluate(async el => {
+        await el.updateComplete
+        return [...el.shadowRoot.querySelectorAll('canvas')].map(canvas => [...canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data])
+      })
+      await app.locator('.presets').click()
+      return drawn
+    }
+    const level = await read('moonLight'), usual = await prints(8)
+    for (const moonLight of [0, 1, 12]) for (const [i, drawn] of (await prints(moonLight)).entries())
+      assert.ok(differs(drawn, usual[i]) < drawn.length * .1, `print ${i + 1} at Moonlight ${moonLight}`)
+    await apply({ moonLight: level })
+    await drain()
+
     // Presets write this app's keys only.
     await app.locator('.presets').click()
     const before = JSON.parse(await view.evaluate(el => JSON.stringify(el.base)))

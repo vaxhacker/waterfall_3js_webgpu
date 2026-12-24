@@ -84,9 +84,9 @@ export class MoonGlass extends LitElement {
     this.resize.disconnect()
     super.disconnectedCallback()
   }
-  /** Draw this picture with other trims, for a preset. */
-  readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>) =>
-    this.renderRoot.querySelector<MoonProjection>('moon-projection')?.print(canvas, patch)
+  /** Draw this picture with other trims and the moon they give, for a preset. */
+  readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>, state: MoonState) =>
+    this.renderRoot.querySelector<MoonProjection>('moon-projection')?.print(canvas, patch, state)
 
   /** The setting that a grip shows and moves. */
   private sight(id: Optic) { return id === this.active && (this.open || this.pulled) ? this.param : opticKeys[id][0] }

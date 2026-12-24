@@ -51,15 +51,15 @@ export class MoonProjection extends LitElement {
     this.still ??= Object.assign(document.createElement('canvas'), { width: 320, height: 160 })
     this.still.getContext('2d')?.drawImage(live, 0, 0, 320, 160)
   }
-  /** Draw this picture with other trims, for a print. */
-  readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>) => {
-    const { plan, state } = this, c = canvas.getContext('2d')
+  /** Draw this picture with other trims and the moon they give, for a print. */
+  readonly print = (canvas: HTMLCanvasElement, patch: Partial<Settings>, state: MoonState) => {
+    const { plan } = this, c = canvas.getContext('2d')
     if (!c) return
     const s = { ...this.settings, ...patch }, view = Math.min(plan.width, plan.height * canvas.width / canvas.height)
     const w = Math.round(canvas.width * plan.width / view), h = Math.round(w * plan.height / plan.width), scale = w / plan.width
     const sheet = Object.assign(document.createElement('canvas'), { width: w, height: h })
     const optics = Object.assign(document.createElement('canvas'), { width: w, height: h })
-    const d = sheet.getContext('2d'), o = optics.getContext('2d'), look = lookFor(s, { ...state, gain: state.gain * s.moonLight / (this.settings.moonLight || 1) })
+    const d = sheet.getContext('2d'), o = optics.getContext('2d'), look = lookFor(s, state)
     if (!d || !o) return
     d.setTransform(scale, 0, 0, scale, 0, 0)
     paintSky(d, plan, look.light)
