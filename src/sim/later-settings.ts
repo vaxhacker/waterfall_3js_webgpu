@@ -3,6 +3,7 @@ import { deer, deerChoices } from './deer'
 import { insertDefaults } from './insert-design'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
@@ -31,6 +32,7 @@ export const laterDefaults = {
   ...placedDefaults,
   ...wf2080.defaults,
   ...strip('Wf2080'),
+  ...placedDeerDefaults,
   ...deer.defaults,
   ...deerChoices,
 }

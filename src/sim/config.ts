@@ -34,9 +34,10 @@ import { once } from './once'
 import { nozzles } from './pour'
 import { skipPatterns, readSkipSchedule } from './skipping'
 import { laterDefaults } from './later-settings'
+import { readDeer } from './placed-deer'
 import { readRocks } from './placed-rocks'
 import { poppyKinds } from './poppies'
-import { deerKinds, deerPlaces } from './deer'
+import { deerKinds } from './deer'
 import { stoneAtRelease, stoneColors, stoneDefaults, stoneShapes, type Stone } from './stone'
 import { readQuench } from './steam'
 import { assignable, snapshotLfo } from './modulation'
@@ -119,7 +120,6 @@ const choices = {
   poppyKind: poppyKinds,
   poppyOther: poppyKinds,
   deerKind: deerKinds,
-  deerPlace: deerPlaces,
   altarForm: altarForms,
   altarStone: altarStones,
   altarMark: altarMarks,
@@ -296,8 +296,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       continue
     }
     const value = o[key]
-    if (key === 'rocks') {
-      readRocks(value)
+    if (key === 'rocks' || key === 'deer') {
+      if (key === 'rocks') readRocks(value)
+      else readDeer(value)
       result[key] = value
     } else if (key === 'effectChains') result[key] = readEffectChains(value)
     else if (key === 'macroMap') result[key] = readMacros(value)

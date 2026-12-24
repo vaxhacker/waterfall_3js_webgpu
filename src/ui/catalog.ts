@@ -17,7 +17,7 @@ import { gradeKeys, gradeSwitches, paletteAxes } from '../sim/zones'
 import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
-import { deer, deerChoices, deerKinds, deerPlaces } from '../sim/deer'
+import { deer, deerChoices, deerKinds } from '../sim/deer'
 import {
   themes,
   planetTypes,
@@ -60,7 +60,7 @@ import { macroKeys } from '../sim/macro-dials'
 import { macros, unassignedMacro } from '../sim/macros'
 import { beamAliases } from './lighting'
 import { fixtures, lampParts } from '../sim/lighting'
-import type { Field, SettingKey } from './fields'
+import type { Field, PlacedField, SettingKey } from './fields'
 import { searchPaths } from './paths'
 import { stationControls, stationRoof } from '../sim/station'
 import { diveSwitches } from '../sim/dive-design'
@@ -95,7 +95,6 @@ export const choices = {
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
   deerKind: ['Kind of deer', deerKinds],
-  deerPlace: ['Where they stand', deerPlaces],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -213,13 +212,16 @@ const sourceNames = new Set([
 ])
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
+/** Things that stand where somebody put them. Each list is one short text. */
+const placedNames: Record<PlacedField, string> = { rocks: 'Boulders', deer: 'Deer' }
+export const isPlaced = (key: string): key is PlacedField => Object.hasOwn(placedNames, key)
 export const isField = (key: string): key is Field =>
-  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || key === 'rocks'
+  Object.hasOwn(controls, key) || Object.hasOwn(choices, key) || Object.hasOwn(switches, key) || Object.hasOwn(placedNames, key)
 
 export const settingLabel = (key: Field) =>
-  key === 'rocks' ? 'Boulders' : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
+  isPlaced(key) ? placedNames[key] : isChoice(key) ? choices[key][0] : isSwitch(key) ? switches[key] : sliderLabel(key)
 
-const fields = Object.keys({ ...controls, ...choices, ...switches, rocks: '' }) as Field[]
+const fields = Object.keys({ ...controls, ...choices, ...switches, ...placedNames }) as Field[]
 function colorTerms(key: string) {
   if (isPrintKey(key)) return 'color tone curve print curve curves'
   if (key.startsWith('eq')) return 'color eq equalizer band'
@@ -309,7 +311,7 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(['poppyKind', 'poppyOther', ...Object.keys(poppies.controls)].map(key => [
     key, 'opium poppy flower blossom papaver seed pod capsule meconopsis bank plants',
   ])),
-  ...Object.fromEntries([...Object.keys(deerChoices), ...Object.keys(deer.controls)].map(key => [
+  ...Object.fromEntries(['deer', ...Object.keys(deerChoices), ...Object.keys(deer.controls)].map(key => [
     key, 'deer animal wildlife white-tail whitetail red deer fallow stag buck doe hind fawn antlers',
   ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [

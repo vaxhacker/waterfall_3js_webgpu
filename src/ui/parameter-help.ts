@@ -1,3 +1,4 @@
+import { readDeer } from '../sim/placed-deer'
 import { readRocks } from '../sim/placed-rocks'
 import { brand } from '../brand'
 import { controls, defaults } from '../sim/settings'
@@ -129,9 +130,12 @@ function rockCount(text: unknown) {
   return n === 1 ? '1 boulder' : `${n || 'no'} boulders`
 }
 
+const deerCount = (text: unknown) => `${readDeer(text).filter(Boolean).length || 'no'} deer`
+
 export function displayValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'rocks') return rockCount(value)
+  if (key === 'deer') return deerCount(value)
   if (isChoice(key) || isSwitch(key)) return String(value)
   const unit = controls[key][4]
   return String(value) + (unit && !['%', '×', '°', ':1'].includes(unit) ? ' ' : '') + unit

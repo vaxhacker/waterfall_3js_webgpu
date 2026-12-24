@@ -33,6 +33,7 @@ import { evergreen } from '../sim/evergreen'
 import { treeRoots } from '../sim/tree-roots'
 import { poppies } from '../sim/poppies'
 import { deer } from '../sim/deer'
+import { placedDeerAdvice } from '../sim/placed-deer'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
 import { checker } from '../sim/checker'
@@ -158,8 +159,8 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   poppyKind: 'Choose the poppy that grows on the banks.',
   poppyOther: 'Choose the poppy mixed in by Second share. At 0% none of it grows.',
   ...deer.advice,
+  ...placedDeerAdvice,
   deerKind: 'Choose white-tailed deer, red deer with their heavy stags, or spotted fallow deer.',
-  deerPlace: 'Choose where the deer stand: with their feet in the shallows, on the banks, or far off in the mist.',
   ...airjet.advice,
   ...orbits.advice,
   ...checker.advice,
