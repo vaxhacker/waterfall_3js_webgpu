@@ -169,3 +169,29 @@ test('a rock rises under a hand at once, and the worker brings its land later', 
     w.end()
   }
 })
+
+test('the color controls of the zones reach the water of a slide and its spray', when, async () => {
+  // Real spray and no stain: only the zones change between the pictures.
+  const w = await studio('Through the Ferns', { ...steps, spray: 100, leafFall: 0 })
+  const mean = (picture, among) => [0, 1, 2].map((c) => among.reduce((sum, i) => sum + picture[4 * i + c], 0) / among.length)
+  const spread = (color) => Math.max(...color) - Math.min(...color)
+  try {
+    const plain = await w.draw(), dry = await w.draw({ flow: 0 }), noSpray = await w.draw({ spray: 0 })
+    const milk = differs(plain, dry, 60)
+    assert.ok(milk.length > 2000, `${milk.length} pixels of water`)
+    const blue = await w.draw({ zoneSheetCrayon: 100, zoneSheetCrayonHue: 240, zoneSheetCrayonSaturation: 90, zoneSheetCrayonLightness: 50 })
+    const [r, , b] = mean(blue, milk)
+    assert.ok(b > r + 40, `blue wax gives ${r.toFixed()} red and ${b.toFixed()} blue`)
+    const gray = await w.draw({ zoneSheetCrayon: 100, zoneSheetCrayonHue: 240, zoneSheetCrayonSaturation: 90, zoneSheetCrayonLightness: 50, zoneSheetSaturation: -100 })
+    assert.ok(spread(mean(gray, milk)) < .3 * spread(mean(blue, milk)), 'without saturation the wax is gray')
+    const dark = await w.draw({ zoneSheetBrightness: -2 })
+    assert.ok(mean(dark, milk)[1] < .75 * mean(plain, milk)[1], 'two stops darker')
+    // Its spray belongs to the zone of all spray, and the stone stays as it is.
+    const drops = differs(plain, noSpray, 30), green = await w.draw({ zoneSprayCrayon: 100, zoneSprayCrayonHue: 120, zoneSprayCrayonSaturation: 100, zoneSprayCrayonLightness: 40 })
+    assert.ok(drops.length > 60, `${drops.length} pixels of spray`)
+    assert.ok(mean(green, drops)[1] - mean(green, drops)[0] > mean(plain, drops)[1] - mean(plain, drops)[0] + 10, 'green spray')
+    const water = new Set(differs(plain, dry, 0))
+    // Here and there water has the very color of the stone below it.
+    assert.ok(differs(dark, plain, 1).filter((i) => !water.has(i)).length < 5, 'nothing but water darkens')
+  } finally { w.end() }
+})
