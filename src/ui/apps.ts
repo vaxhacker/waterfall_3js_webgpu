@@ -4,11 +4,14 @@
  */
 import { altarApp } from './altar-app'
 import type { AppDefinition } from './app-definition'
+import { bashApp } from './bash-app'
 import { beamzApp } from './beamz-app'
 import { boulderApp } from './boulder-app'
 import { calderaApp } from './caldera-app'
 import { campfireApp } from './campfire-app'
 import { chromaApp } from './chroma-app'
+import { darkroomApp } from './darkroom-app'
+import { demoApp } from './demo-app'
 import { designerApp } from './designer-app'
 import { dropletsApp } from './droplets-app'
 import { dryftApp } from './dryft-app'
@@ -17,22 +20,28 @@ import { foamApp } from './foam-app'
 import { forecastApp } from './forecast-app'
 import { frondzApp } from './frondz-app'
 import { galliumApp } from './gallium-app'
+import { gripApp } from './grip-app'
 import { growroomApp } from './growroom-app'
 import { hallApp } from './hall-app'
 import { headworksApp } from './headworks-app'
 import { icicleApp } from './icicle-app'
 import type { InstrumentSpec } from './instrument-catalog'
+import { juliaApp } from './julia-app'
+import { lensApp } from './lens-app'
 import { liquidApp } from './liquid-app'
 import { moonbeamzApp } from './moonbeamz-app'
 import { opiumApp } from './opium-app'
 import { orreryApp } from './orrery-app'
+import { philterApp } from './philter-app'
 import { resortApp } from './resort-app'
 import { ripplezApp } from './ripplez-app'
 import { riverApp } from './river-app'
+import { saverApp } from './saver-app'
 import { skyboxApp } from './skybox-app'
 import { spheresApp } from './spheres-app'
 import { stacksApp } from './stacks-app'
 import { sunoApp } from './suno-app'
+import { texturesApp } from './textures-app'
 import { walkerApp } from './walker-app'
 import { whitewaterApp } from './whitewater-app'
 import { wrldsApp } from './wrlds-app'
@@ -63,9 +72,18 @@ export const definedApps = [
   opiumApp,
   frondzApp,
   chromaApp,
+  gripApp,
   forecastApp,
   skyboxApp,
+  saverApp,
   hallApp,
+  lensApp,
+  darkroomApp,
+  texturesApp,
+  philterApp,
+  demoApp,
+  juliaApp,
+  bashApp,
   campfireApp,
   dryftApp,
   liquidApp,

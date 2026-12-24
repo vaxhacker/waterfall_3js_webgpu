@@ -1,14 +1,10 @@
 
 import { sceneMask } from '../sim/scene-signals'
-import { displayActive } from '../sim/philter'
 import { html, nothing } from 'lit'
-import { activeFilter, activeProfile } from '../sim/lens-profiles'
 import { colorTargets } from '../sim/color'
 import { anySolo, busAudible, mixerBuses, mixKey, type MeterId } from '../sim/mixer'
-import { hasSaver } from '../sim/saver-programs'
-import { textureIds, type Parameter, type Settings } from '../sim/settings'
+import { type Parameter, type Settings } from '../sim/settings'
 import { bandEnabled, bands, zones } from '../sim/zones'
-import { sendKey } from '../sim/zone-effects'
 import { appDirectory, appGlyph, type AppId } from './app-directory'
 import { definitionOf } from './apps'
 import type { Field } from './fields'
@@ -78,21 +74,6 @@ export function sceneActivity(id: AppId, s?: Settings) {
   const defined = definitionOf(id)
   if (defined) return defined.active?.(s) ?? ''
   switch (id) {
-    case 'saver': return !s.saverBypass && hasSaver(s) ? 'Screensaver layers' : ''
-    case 'grip': return s.diveEnabled ? 'Waterline' : s.path !== 'Manual' ? s.path : s.breath ? 'Sway' : ''
-    case 'lens': return activeProfile(s) !== 'Original' || activeFilter(s) !== 'None' || s.lensMm || s.followFocus || (s.aperture && textureIds.indexOf(s.look) >= 2) ? 'Lens' : ''
-    case 'textures': return s.look
-    case 'darkroom':
-      if (s.filmBypass || !s.filmWet) return ''
-      if (s.grain || s.contrast !== 1 || (s.stock !== 'Neutral' && s.filmMix)) return 'Film'
-      return s.halation && zones.some(z => s[sendKey('halation', z)]) ? 'Halation' : ''
-    case 'philter': return displayActive(s) ? s.filter : ''
-    case 'demo':
-      return !s.demoBypass && s.demo !== 'Off' && s.demoMix && zones.some(z => s[sendKey('demoMix', z)]) ? s.demo : ''
-    case 'julia':
-      return !s.juliaBypass && s.julia && zones.some(z => s[sendKey('julia', z)]) ? 'Fractal orbit' : ''
-    case 'bash':
-      return !s.bashBypass && s.glitch && zones.some(z => s[sendKey('glitch', z)]) ? 'Distortion' : ''
     case 'color': return grading(s)
     case 'sensor': return sceneMask(s) ? 'Scene routing' : ''
     case 'input': return (Object.keys(s.routes) as Parameter[]).some(key => ((s.routes[key] ?? 0) & 16) && !sensorRoute(s.chainLanes[key] ?? 0, false)) ? 'Sidechain routing' : ''

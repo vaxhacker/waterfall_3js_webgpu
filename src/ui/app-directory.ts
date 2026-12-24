@@ -64,40 +64,10 @@ const entries = {
     'M2 12v3M5 8v10M9 3v18M13 6v13M17 11v4M21 9v9',
   ],
   interface:['window theme glass appearance desktop display properties user interface opacity font lettering tooltips amiga atari st windows macintosh dark light mode skins preferences options look','M2 4h20v16H2zM2 9h20M5 6.5h1m2 0h1m-3 6h11m-11 4h11M9 11v3m4 1v3'],
-  grip: [
-    'grip hand griphand camera motion path travel framing entrance drift orbit crane dolly roll starting view waterline underwater dive bubbles wet lens drip muffle pan fly flyover animation',
-    'M2 6h13v9H2zM15 9l6-3v9l-6-3M8 15v3l-4 4m4-4 4 4M4 3h8M1 10h4',
-  ],
-  saver: ['screensaver flying toasters bubbles', 'M2 4h20v13H2zM8 21h8m-4-4v4M7 10l2-2 2 2-2 2zM14 13l3-4'],
   onair: [
     'on air utility twitch stream streaming live go live broadcast obs channel viewers',
     'M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0M7 6a8 8 0 0 0 0 12m10-12a8 8 0 0 1 0 12M4 3a13 13 0 0 0 0 18M20 3a13 13 0 0 1 0 18',
   ],
-  textures: [
-    'texture mode materials finish roughness relief comic ink anime cartoon oils sgi vrml cgi ega dos playstation ps1 n64 voxel medieval guild pulse elden ring retro film photorealistic art style painting drawing pixels',
-    'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5M7 5l10 5M7 10l10-5',
-  ],
-  lens: [
-    'camera lens bokeh iris aperture f stop autofocus auto focus follow waterfall pick macro prime optical blur zoom depth field exposure shutter',
-    'M2 6h20v14H2zM7 6l2-3h6l2 3M17 13a5 5 0 1 1-10 0 5 5 0 0 1 10 0M10 13a2 2 0 0 1 2-2M19 9h.5',
-  ],
-  darkroom: [
-    'camera film grain print photo vintage analog filters black white monochrome exposure contrast',
-    'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M8 4l5 8m6-6-6 10m7-1H9m6 5L9 10M4 17l6-10M4 9h10',
-  ],
-  philter: [
-    'filter filters video display format jpeg gif interlaced bbs ansi crt game boy vhs halftone dos vga pixels vintage old tv ascii 8 bit',
-    'M3 4h18v16H3zM6 7v5m4-5v5m4-5v5m4-5v5M6 16h4m4 0h4',
-  ],
-  demo: [
-    'demoscene demo effect tunnel kaleidoscope copper bars liquid glass radial folds phase speed display psychedelic trippy',
-    'M2 4h20v15H2zM5 8h4l4 4-4 4H5m9 0h5M5 2v2m14-2v2',
-  ],
-  julia: [
-    'julia fractal detail constant mandelbrot burning ship orbit trap cubic contour refraction complex plane ridges psychedelic trippy',
-    'M12 2c11 1 12 16 2 17-6 1-10-8-4-10 4-2 7 4 3 5M11 22C1 21-2 9 7 5m-1 7c1-7 11-8 13-2',
-  ],
-  bash: ['glitch video interference distortion corruption', 'M2 5h17v4h-7l-4 5h9v5H2zM20 11h2m-2 5h2M4 9h3'],
   steel: ['pans drum mallet caribbean tropical music', 'M3 7q9 6 18 0v6q-9 9-18 0zM2 2l6 5m14-5-6 5M8 18l-2 4m10-4 2 4'],
   didgeridoo: ['drone wind mouth tube australian music', 'M19 2 8 10l-6 2 6 9 4-7 10-9zM8 10l4 4m3-8 3 3'],
   carrier: ['carrier tone frequencies divine moment meditation hypnotic music', 'M2 13c5-21 4 21 10 0s6 21 10 0M3 6h3m12 12h3'],

@@ -1,6 +1,6 @@
 import { darkInscription } from '../sim/altar'
 import { fieldDials } from '../sim/field-design'
-import { textureEntry, textureKeys } from '../sim/texture-programs'
+import { textureEntry } from '../sim/texture-programs'
 import type { Field } from './fields'
 import { materialInDose } from '../sim/material-studio'
 import { settingLabel } from './catalog'
@@ -15,12 +15,8 @@ import { infinity } from '../sim/infinity-design'
 import { drumDials, drumKeys } from '../sim/break-score'
 import { skyboxEntry } from '../sim/skybox-programs'
 import { moonEntry } from '../sim/moonlight'
-import { saverKeys } from '../sim/saver-programs'
-import { activeProfile, lensKeys, zoomProfile } from '../sim/lens'
-import { darkroomKeys } from '../sim/darkroom-programs'
-import { philterKeys } from '../sim/philter'
-import { demoKeys, juliaKeys, radial } from '../sim/post-programs'
-import { bashKeys } from '../sim/bash-programs'
+import { activeProfile, zoomProfile } from '../sim/lens'
+import { radial } from '../sim/post-programs'
 import { mushikagoKeys } from '../sim/mushikago'
 import { grainKeys } from '../sim/grain-studies'
 import { chantControls } from '../sim/chant-score'
@@ -28,7 +24,6 @@ import { aviaryKeys } from '../sim/aviary'
 import { sensorKeys } from './sensor-layout'
 import { detailGate } from './growroom-settings'
 import { definedSpecs } from './apps'
-import { gripKeys } from './motion-layout'
 import { liquidGate } from './liquid-programs'
 import { carrierControls } from '../sim/carrier'
 import { steelPan } from '../sim/steel-pan-design'
@@ -105,19 +100,19 @@ export const instruments = {
   opium: definedSpecs.opium,
   frondz: definedSpecs.frondz,
   chroma: definedSpecs.chroma,
-  grip: { title: 'GR1PH4ND', group: 'Video', keys: gripKeys },
+  grip: definedSpecs.grip,
   forecast: definedSpecs.forecast,
   skybox: definedSpecs.skybox,
-  saver: { title: 'Screensavers', group: 'Video', keys: saverKeys },
+  saver: definedSpecs.saver,
   onair: { title: 'ON AIR', group: 'Interface', keys: [] },
   hall: definedSpecs.hall,
-  lens: { title: 'LENS', group: 'Video', keys: lensKeys },
-  darkroom: { title: 'Darkroom', group: 'Video', keys: darkroomKeys },
-  textures: { title: 'Textures', group: 'Video', keys: textureKeys },
-  philter: { title: 'PHiLTER', group: 'Video', keys: philterKeys },
-  demo: { title: 'SCENE.EXE', group: 'Video', keys: demoKeys },
-  julia: { title: 'JUL1A FRACTER', group: 'Video', keys: juliaKeys },
-  bash: { title: 'Glitch & Bash', group: 'Video', keys: bashKeys },
+  lens: definedSpecs.lens,
+  darkroom: definedSpecs.darkroom,
+  textures: definedSpecs.textures,
+  philter: definedSpecs.philter,
+  demo: definedSpecs.demo,
+  julia: definedSpecs.julia,
+  bash: definedSpecs.bash,
   campfire: definedSpecs.campfire,
   dryft: definedSpecs.dryft,
   fire: { title: 'FireSound', group: 'Sound', bus:'Fire', keys:Object.keys(fireSound.controls) },

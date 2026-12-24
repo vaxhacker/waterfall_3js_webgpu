@@ -40,14 +40,6 @@ const elements = {
   orbita: literal`clock-studio`,
   spectra: literal`spectra-scope`,
   interface: literal`interface-studio`,
-  saver: literal`saver-studio`,
-  lens: literal`lens-controls`,
-  darkroom: literal`darkroom-studio`,
-  textures: literal`texture-studio`,
-  philter: literal`philter-studio`,
-  demo: literal`scene-exe`,
-  julia: literal`julia-fracter`,
-  bash: literal`bash-studio`,
   fire: literal`fire-studio`,
   metal: literal`metal-studio`,
   drone: literal`drone-studio`,
@@ -66,7 +58,6 @@ const elements = {
   scripture: literal`scripture-studio`,
   crickets: literal`mushikago-studio`,
   sensor: literal`sensor-studio`,
-  grip: literal`grip-hand`,
   drums: literal`break-editor`,
   infinity: literal`infinity-looper`,
   agate: literal`rhythm-studio`,
@@ -287,8 +278,6 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     if (this.app === 'sensor') return html`<sensor-studio .owner=${this.owner} ?preview=${!this.standalone}
       .settings=${this.settings} .authored=${this.base ?? this.settings} .paused=${!this.playing}
       .playing=${this.audible} .pins=${this.pins}></sensor-studio>`
-    if (this.app === 'grip') return html`<grip-hand .settings=${this.base ?? this.settings}
-      .live=${this.standalone ? this.settings : undefined} .rig=${this.rig} .pins=${this.pins}></grip-hand>`
     if (this.app === 'encascada') {
       // The encyclopedia is the one large app that doesn't need to start
       // with the simulator. Share the same module between the tile and window.
@@ -318,11 +307,6 @@ export class InstrumentView extends AudioPanel implements Partial<ShellFeeds> {
     if (this.app === 'field') return html`<${tag} .settings=${this.settings} .pins=${this.pins}
       .running=${this.playing && this.audible} .readField=${this.audio?.readField}
       .meterLevels=${this.audio?.meterLevels}></${tag}>`
-    if (this.app === 'lens') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime}
-      .readTargetDistance=${this.readTargetDistance} .watchVideo=${this.watchVideo}></${tag}>`
-    if (this.app === 'textures' || this.app === 'saver' || this.app === 'darkroom' || this.app === 'philter' || this.app === 'demo' || this.app === 'julia' || this.app === 'bash') return html`<${tag} .settings=${this.base ?? this.settings}
-      .live=${this.settings} .pins=${this.pins} .running=${this.playing} .readTime=${this.readTime} .watchVideo=${this.watchVideo}></${tag}>`
     if (this.app === 'panford') return html`<pan-ford-studio .settings=${this.settings} .base=${this.base ?? this.settings}
       .pins=${this.pins} .running=${this.playing && this.audible}
       .watchVideo=${this.watchVideo} .camera=${this.rig?.camera} .meterLevels=${this.audio?.meterLevels}
