@@ -1730,7 +1730,69 @@ async function details(browser, code, errors) {
   await about.locator('.back').click()
   await page.waitForFunction(() => explorer().base.flow === explorer().origin.flow)
   assert.equal(await about.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
+  // A still box is on the setting the pane is about, and only there.
+  const framed = async (field) => {
+    await page.waitForFunction((field) => {
+      const root = explorer().shadowRoot, frame = root.querySelector('.settings setting-frame')
+      const control = frame?.control
+      if (!field) return frame && !frame.checkVisibility()
+      if (!control || !frame.checkVisibility()) return false
+      const [a, b] = [frame, control].map((el) => el.getBoundingClientRect())
+      return [control.param, control.field, control.dataset.setting].includes(field) && root.querySelector('aside setting-about')?.field === field
+        && ['left', 'top', 'right', 'bottom'].every((side) => Math.abs(a[side] - b[side]) < 1.5)
+    }, field)
+  }
+  await framed('flow')
   await shoot(page, 'wide')
+  await x.locator('.settings flow-slider').nth(2).locator('label').click()
+  const third = await x.locator('.settings flow-slider').nth(2).evaluate((el) => el.param)
+  await framed(third)
+  await page.waitForTimeout(5600)
+  await framed(third)
+  assert.equal(await page.locator('setting-spotlight').count(), 0, 'the ring of a jump stays out of Explorer')
+  assert.equal(await x.locator('.settings setting-frame').evaluate((el) => getComputedStyle(el).animationName), 'none')
+  // It moves with its control, and goes with it.
+  await x.locator('.settings').evaluate((el) => el.scrollBy(0, 40))
+  await framed(third)
+  await x.evaluate((el) => (el.style.width = '820px'))
+  await framed(third)
+  await x.evaluate((el) => (el.style.width = '900px'))
+  await page.evaluate(() => place(explorer(), 'World › Lightning', ['World']))
+  await framed(undefined)
+  // A fold takes the box along, also when it opens again.
+  await page.evaluate(() => place(explorer(), 'World › Power station', ['World']))
+  const fold = x.locator('.settings settings-details').filter({ has: page.locator('flow-slider') }).first()
+  const heading = fold.locator('summary')
+  if (!(await fold.evaluate((el) => el.shadowRoot.querySelector('details').open))) await heading.click()
+  const within = fold.locator('flow-slider').first()
+  await within.locator('label').click()
+  const folded = await within.evaluate((el) => el.param)
+  await framed(folded)
+  await heading.click()
+  await framed(undefined)
+  await heading.click()
+  await framed(folded)
+  // One setting can have two controls here. The box is on the one in use.
+  await page.evaluate(() => place(explorer(), 'Fluid', ['Fluid']))
+  await x.evaluate(async (el) => {
+    const area = el.shadowRoot.querySelector('.settings')
+    for (let i = 0; i < 40; i++) { area.scrollTo(0, area.scrollHeight); await new Promise(requestAnimationFrame); await settle(folders(el)) }
+  })
+  const copies = x.locator('.settings flow-slider').and(page.locator(':visible')).filter({ has: page.locator('label', { hasText: /^Splash droplet size$/ }) })
+  assert.equal(await copies.count(), 2)
+  for (const at of [1, 0, 1]) {
+    await copies.nth(at).locator('label').click()
+    await framed('splashSize')
+    await page.waitForFunction((at) => {
+      const all = []
+      const visit = (root) => { for (const el of root.querySelectorAll('*')) { if (el.param === 'splashSize' && el.localName === 'flow-slider') all.push(el); if (el.shadowRoot) visit(el.shadowRoot) } }
+      const settings = explorer().shadowRoot.querySelector('.settings')
+      visit(settings)
+      return settings.querySelector('setting-frame').control === all[at]
+    }, at)
+  }
+  await x.evaluate((el) => el.reveal('flow'))
+  await framed('flow')
   // A neighbor becomes the subject and gets the keyboard.
   const near = about.locator('.near').last().getByRole('button').first()
   const name = await near.getAttribute('aria-label')
@@ -1767,8 +1829,10 @@ async function details(browser, code, errors) {
   await page.mouse.move(1, 1)
   await slider.locator('input[type=range]').press('ArrowRight')
   assert.equal(await pane.count(), 0, 'moving a slider leaves the layout alone')
+  await framed(undefined)
   await slider.locator('label').click()
   await about.waitFor()
+  await framed(await slider.evaluate((el) => el.param))
   assert.equal(await pane.evaluate((el) => el.scrollWidth > el.clientWidth + 1), false)
   await shoot(page, 'narrow')
   // The details stay with their setting while another one is in use.
