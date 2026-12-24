@@ -1453,7 +1453,7 @@ const saintAnthony: Fall = {
   river: 'Mississippi River',
   height: [5, 15],
   flow: 248,
-  notes: { height: 'Before 1869. Zebulon Pike made the drop itself 16½ ft. The 50 ft often given probably counts the rapids too.', flow: 'The yearly mean of 93 years at the gauge near Anoka, upstream.' },
+  notes: { height: 'Before 1869. Zebulon Pike made the drop itself 16½ ft. The 50 ft often given probably counts the rapids too.', flow: 'The yearly mean of 93 years at the gauge of Brooklyn Park, just upstream.' },
   kind: 'Limestone ledge, now a chute of concrete',
   rock: 'Limestone on soft sandstone',
   names: 'Owámniyomni in Dakota',
@@ -1522,7 +1522,7 @@ const saintAnthony: Fall = {
     { title: 'Minneapolis is ruined! The tunnel disaster of 1869', publisher: 'Historyapolis Project', url: 'https://historyapolis.com/2016/02/22/minneapolis-is-ruined-the-tunnel-disaster-of-1869/index.html' },
     { title: 'The fragile geology of St. Anthony Falls', publisher: 'Minnesota Reformer, on Patch', url: 'https://patch.com/minnesota/minneapolis/fragile-geology-st-anthony-falls-imperiled' },
     { title: 'Federal land in Minneapolis expected to transfer to Dakota-led organization (2025)', publisher: 'MPR News', url: 'https://www.mprnews.org/story/2025/04/15/federal-land-in-minneapolis-expected-to-transfer-to-dakotaled-organization-next-year' },
-    { title: 'Annual mean flow, gauge 05288500, Mississippi River near Anoka', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=05288500&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
+    { title: 'Annual mean flow, gauge 05288500, Mississippi River at Brooklyn Park', publisher: 'United States Geological Survey', url: 'https://waterservices.usgs.gov/nwis/stat/?format=rdb&sites=05288500&statReportType=annual&statTypeCd=mean&parameterCd=00060' },
   ],
 }
 
