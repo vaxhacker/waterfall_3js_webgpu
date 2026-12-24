@@ -16,6 +16,8 @@ const metals: Readonly<Record<XmasTheme, Color>> = {
 export const topperSize = (height: number, scale: number) => .064 * height ** .88 * scale
 /** Heights of the angel and the spire, and the length of a loop of the bow, in sizes. */
 const tall = { Angel: 2.5, 'Glass spire': 3, Bow: 1.25 } as const
+/** No topper reaches higher above the tip than this. */
+export const topperReach = (height: number, scale: number) => tall['Glass spire'] * topperSize(height, scale)
 /** How far it is pushed down over the leader, in its own lengths. */
 const sunk: Partial<Record<Settings['xmasTopper'], number>> = { Angel: .15, 'Glass spire': .045 }
 

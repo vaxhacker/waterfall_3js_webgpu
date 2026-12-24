@@ -22,7 +22,8 @@ export class TreeGrip extends SceneGrip<ChristmasTree> {
   protected override more(tree: ChristmasTree) {
     const { drag } = this, { slot, x, y, z, height } = tree, foot = this.show(x, y, z), tip = this.show(x, y + height, z)
     if (!foot || !tip) return ''
-    const meter = Math.hypot(tip.x - foot.x, tip.y - foot.y) / height
+    // From straight above, the tip is over the foot.
+    const meter = Math.max(24, Math.hypot(tip.x - foot.x, tip.y - foot.y) / height)
     return html`<div class="grow" data-tip="Drag to make it taller or shorter." style=${`left:${tip.x.toFixed(1)}px;top:${tip.y.toFixed(1)}px`}
       @pointerdown=${(e: PointerEvent) => this.grow(e, slot, height, meter)} @pointermove=${drag.move} @pointerup=${drag.end} @pointercancel=${drag.cancel}>${growHandle}</div>`
   }

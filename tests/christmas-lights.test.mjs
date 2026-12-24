@@ -31,8 +31,8 @@ function shaderFunctions(rows) {
     const p = [.1031, .103, .0973].map((k) => fract(x * k)), d = p[0] * (p[1] + 33.33) + p[1] * (p[2] + 33.33) + p[2] * (p[0] + 33.33)
     return fract((p[0] + p[1] + 2 * d) * (p[2] + d))
   }
-  return Function('sin', 'pow', 'hash', 'vec2f', 'XMAS_LIGHTS', 'xmasOwn', `${code}; return { show: xmasLampShow, stray: xmasLampStray }`)(
-    Math.sin, Math.pow, hash, (...v) => v, 1, (_, row) => ({ x: rows[4 * row], y: rows[4 * row + 1], z: rows[4 * row + 2], w: rows[4 * row + 3] }))
+  return Function('sin', 'pow', 'round', 'hash', 'vec2f', 'XMAS_LIGHTS', 'xmasOwn', `${code}; return { show: xmasLampShow, stray: xmasLampStray }`)(
+    Math.sin, Math.pow, Math.round, hash, (...v) => v, 1, (_, row) => ({ x: rows[4 * row], y: rows[4 * row + 1], z: rows[4 * row + 2], w: rows[4 * row + 3] }))
 }
 
 test('the string has every lamp, on the skin or inside it, and leaves no bare place', () => {

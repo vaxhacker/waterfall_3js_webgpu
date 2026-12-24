@@ -29,7 +29,7 @@ export class Planting extends Placing<PlacedTree, ChristmasTree> {
   }
 }
 
-const groundKeys = [...shapeKeys, 'opening', 'freeze', 'lip', 'fire'] as const satisfies readonly (keyof Settings)[]
+const groundKeys = [...shapeKeys, 'opening', 'freeze', 'lip', 'fire', 'foliage', 'palms', 'pines', 'mangroves'] as const satisfies readonly (keyof Settings)[]
 let last: { key: string, terrain: Terrain, planting: Planting } | undefined
 /** The map, the window around it and the marks in the scene all ask for the same one. */
 export function plantingOf(s: Settings, terrain: Terrain) {

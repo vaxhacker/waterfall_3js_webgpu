@@ -348,7 +348,7 @@ fn xmasFigureSkin(kind:u32,c:f32,row:f32,seed:f32)->vec3f{
   }
   if(kind==XMAS_ICICLE){
     let t=row/22.;
-    return vec3f(sin(a),0.,cos(a))*.19*pow(1.-t,.8)*min(1.,.5+9.*t)*(1.+.2*cos(3.*a+15.*t))+vec3f(.05*sin(5.*t+6.*seed)*t,-2.4*t,0.);
+    return vec3f(sin(a),0.,cos(a))*.19*pow(max(0.,1.-t),.8)*min(1.,.5+9.*t)*(1.+.2*cos(3.*a+15.*t))+vec3f(.05*sin(5.*t+6.*seed)*t,-2.4*t,0.);
   }
   if(kind==XMAS_HEART||kind==XMAS_COOKIE){
     let s=array<f32,8>(0.,.55,.84,.96,1.,.96,.8,0.)[u32(clamp(row,0.,7.))];
