@@ -454,7 +454,7 @@ export class Lab {
         if (scene) scene.refresh = () => { this.dirty = true }
       } else {
         if (attached && !this.disposed && monitor instanceof LoupeMonitor) monitor.suspend()
-        else monitor.close()
+        else monitor.close(attached && !this.disposed)
         this.videoMonitors.delete(monitor)
         if (scene) delete scene.refresh
       }

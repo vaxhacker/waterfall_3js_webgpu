@@ -224,10 +224,11 @@ export class RedwoodMonitor {
     this.grove = this.fog = this.tree = undefined
     this.key = ''
   }
-  close() {
-    this.display.close()
+  close(keep = false) {
+    this.display.close(keep)
     this.release()
     this.last = -Infinity
+    this.waited = 3
     this.deferred = false
   }
 }
