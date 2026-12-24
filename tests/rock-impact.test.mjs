@@ -5,7 +5,7 @@ import { ledgeDistances } from './ledge-distances.mjs'
 import { globalsLength, globalSpan, m, readGlobal, setup } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
 
-const trickle = { flow: 1.4, reach: 1.1, pulse: 0, quality: 'Ultra', reflection: 100 }
+const trickle = { flow: 1.4, reach: 1.1, pulse: 0, quality: 'Ultra', reflection: 100, fallDirection: 1 }
 const draw = (ctx, settings, steps = 1) => {
   const { renderer, output, device, rig, sim } = ctx
   device.log.draws.length = device.log.uniforms.length = 0
