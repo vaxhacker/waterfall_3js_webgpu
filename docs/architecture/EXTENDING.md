@@ -110,7 +110,17 @@ If the number can move a shadow, change the sky or switch on a pipeline, it also
 
 ## Simulation state
 
-State outside the settings has to be in four places that nothing compares: `sceneJSON` and `restoreScene` in [config.ts](../../src/sim/config.ts), and `clear` and `forkForPhoto` in [dynamics.ts](../../src/sim/dynamics.ts). Links have a fifth, in [share.ts](../../src/sim/share.ts). A clock has to be capped or wrapped when it is saved, because scenes are left running for weeks.
+What changes while a scene runs, and is not a setting, belongs to `Simulation` in [dynamics.ts](../../src/sim/dynamics.ts). Give it a class with the methods of [`SavedPart`](../../src/sim/state-part.ts): `clear`, `copy`, `snapshot`, `read` and `restore`. [pool-wakes.ts](../../src/sim/pool-wakes.ts) is a short example. Then:
+
+1. Make a field of it in `Simulation`, and put that in `savedParts` under the name it gets in a file. New scenes, photos and files follow from the list. If it needs another part, pass that in and list it after that one.
+2. Add it to the end of the array for links in [share.ts](../../src/sim/share.ts). If it is too long for a link, name it in `onlyInFiles` in the test.
+3. Let something happen to it in `busy` in [simulation-state.test.mjs](../../tests/simulation-state.test.mjs). The test looks at the fields of a real simulation and fails for each one that is forgotten.
+
+- `read` checks and changes nothing, so a wrong file leaves the scene alone. An old file does not have the part, and then `restore` starts it anew.
+- Whatever the scene can reach has to pass `read` again. Scenes are left running for weeks, so save a clock `capped`, from [checks.ts](../../src/sim/checks.ts).
+- `inUse` is for a part that only some settings use. A file leaves it out otherwise.
+- What is over in a few seconds needs no file. `StatePart` has only `clear` and `copy`, and `parts` is the list for it.
+- A number that the physics step uses all the time can stay a field of `Simulation`. It then has to be in `clear`, `forkForPhoto`, `snapshot`, `read` and `restore` by hand, and the test says which one is missing.
 
 ## Before the pull request
 

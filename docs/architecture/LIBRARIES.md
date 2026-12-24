@@ -47,7 +47,7 @@ A list of named blocks in TypeScript, from which the `Globals` text, the positio
 - **Scene object:** extend `SceneProp` with shadow, key, create and destroy, so the renderer loops over a list. Move tree roots first, then poppies, then placed rocks.
 - **Instrument:** 14 shared files become about 6. 16 of the 28 strips are still wired by hand in [sound-studio.ts](../../src/sim/sound-studio.ts).
 - **Effect:** an unknown effect becomes a compile error, not a Converter.
-- **Simulation state:** give each part the same four methods, `clear`, `copy`, `snapshot` and `read`, and one list to loop over.
+- **Simulation state:** done. Every part has the methods of [`SavedPart`](../../src/sim/state-part.ts), and new scenes, photos and files loop over one list. Links are still an array by hand.
 
 ### 5. Take main.ts apart
 

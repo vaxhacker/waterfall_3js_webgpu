@@ -92,7 +92,7 @@ For incoming URLs, [`readLink`](../../src/main.ts) sends `#p=` and `#scene=` thr
 
 ## Saved work
 
-`restoreScene` in [config.ts](../../src/sim/config.ts) checks a whole file before it changes anything. One number out of range refuses the file, so whatever the simulation can reach has to fit the reader's limits.
+`restoreScene` in [config.ts](../../src/sim/config.ts) checks a whole file before it changes anything. One number out of range refuses the file, so whatever the simulation can reach has to fit the reader's limits. Each [part of the simulation](EXTENDING.md#simulation-state) checks its own entry.
 
 People have links, files and tours from every earlier version. They rely on this:
 

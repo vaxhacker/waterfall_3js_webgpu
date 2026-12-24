@@ -25,7 +25,7 @@ Use the pattern that is here before you invent one. A new one needs two real use
 | You want | Pattern | Example |
 | --- | --- | --- |
 | Something people can add more of | **A definition and a list.** One object describes it, one list holds all, and everything else is built from the list | [setting-group.ts](../../src/sim/setting-group.ts), [app-definition.ts](../../src/ui/app-definition.ts) |
-| Several things that are used the same way | **A small interface**, named after its role. Callers loop and never ask which one it is | `InstrumentVoice` in [voice.ts](../../src/sim/voice.ts) |
+| Several things that are used the same way | **A small interface**, named after its role. Callers loop and never ask which one it is | `InstrumentVoice` in [voice.ts](../../src/sim/voice.ts), `SavedPart` in [state-part.ts](../../src/sim/state-part.ts) |
 | State and behavior shared by elements | **A reactive controller**, not a base class | [visible-meter.ts](../../src/ui/visible-meter.ts) |
 | A choice between a few shapes of data | **A union with a `kind`**, and a `switch` that the compiler checks for gaps | |
 | A part that needs something from outside | **Pass it in.** No imports of the app, no globals | [reconstruction.ts](../../src/gpu/reconstruction.ts) |
@@ -85,7 +85,7 @@ private seed = initialDropSeed // so that a saved scene rains the same
 ## Names
 
 - A name says what a thing is for, in the words of the app: `poppies`, `lip`, `surge`. No `Manager`, `Helper`, `Util`, `Base` or `Impl`.
-- Same idea, same word. `destroy` frees, `clear` empties, `snapshot` and `restore` save and load, `update` moves one step on.
+- Same idea, same word. `destroy` frees, `clear` empties, `copy` goes on like another one, `snapshot` and `restore` save and load, `read` checks what was loaded and changes nothing, `update` moves one step on.
 - A yes or no reads like one: `active`, `hasRoots`, `isFrame`.
 
 ## Comments
