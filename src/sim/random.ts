@@ -69,6 +69,7 @@ import { neon } from './neon'
 import { whitewater } from './whitewater'
 import { fallsLook, realFalls } from './real-falls'
 import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
+import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
 import { placedDefaults } from './placed-rocks'
 import { veil } from './veil'
@@ -182,6 +183,7 @@ export const lockGroups = {
     ...keys(realFalls.defaults),
     ...keys(surgeChoices),
     ...keys(surgeShape.defaults),
+    ...keys(repeatDefaults),
     ...keys(placedDefaults),
     ...keys(flightControls.defaults),
     ...keys(dyeDefaults),
@@ -914,6 +916,7 @@ const fixed = new Set<keyof Settings>([
   ...keys(treeRoots.defaults),
   ...keys(poppies.defaults),
   ...keys(surgeShape.defaults),
+  ...keys(repeatDefaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,

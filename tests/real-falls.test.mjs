@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: `
       export { fallsLook, realFalls, realFallsUniforms } from './src/sim/real-falls'
       export { Surges } from './src/sim/surges'
+      export { readPattern, repeatDefaults, surgeRepeat, writePattern } from './src/sim/surge-pattern'
       export { calmPace, plainSurges, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeShape } from './src/sim/surge-kinds'
       export { airTime, fallTime, jetReach, jetSection, LIP } from './src/sim/nappe'
       export { realFallsBank, surgeMixes } from './src/ui/real-falls'
@@ -19,10 +20,10 @@ const { outputFiles } = await build({
   loader: { '.bin': 'binary', '.wgsl': 'text' },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
-const { calmPace, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeShape, Surges } = await import(
+const { calmPace, fallsLook, fallTime, airTime, jetReach, jetSection, LIP, plainSurges, realFalls, realFallsBank, realFallsUniforms, readPattern, repeatDefaults, settingLocations, surgeChoices, surgeKinds, surgeLook, surgeLooks, surgeMixes, surgeRepeat, surgeShape, Surges, writePattern } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults }
-const controls = { ...realFalls.controls, ...surgeShape.controls }
+const defaults = { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...repeatDefaults }
+const controls = { ...realFalls.controls, ...surgeShape.controls, ...surgeRepeat.controls }
 const keys = Object.keys(defaults)
 const amounts = ['realLight', 'realCoarsen', 'realGaps', 'realClumps', 'realSurges', 'realFootLine', 'realVeil', 'realPlume', 'realGlow']
 const saved = (settings, index) => {
@@ -60,6 +61,7 @@ test('a scene keeps the real falls it was saved with', async () => {
     ...m.preset(0), realHeight: 60, realLight: .9, realAir: 1.4, realShade: .7, realCoarsen: .3, realGaps: .45, realClumps: .6, realClumpSize: .8, realSurges: .5,
     surgeSize: 1.4, surgeRate: .6, realPace: .8,
     surgeKind: 'Rolls', surgeWidth: 1.7, surgeEdge: .4, surgeTail: 2.2, surgeBetween: .3, surgeBreak: .25, surgeSway: .8,
+    surgePattern: '-70:0 70:17', surgeRound: 4.5,
     realFootLine: .6, realPlume: 1.2, realVeil: .4, realGlow: .8,
   }
   const text = saved(changed, 0)
@@ -72,9 +74,11 @@ test('a scene keeps the real falls it was saved with', async () => {
 
 test('the panel, Explorer and presets cover the same settings', () => {
   const shown = [...realFallsBank.fields, ...realFallsBank.groups.flatMap((g) => g.fields)]
-  assert.deepEqual([...shown].sort(), [...keys].sort())
+  // The pattern is one text, which only Stacks writes.
+  assert.equal(settingLocations['Apps › Stacks'], 'surgePattern')
+  assert.deepEqual([...shown, 'surgePattern'].sort(), [...keys].sort())
   const located = Object.entries(settingLocations).filter(([at]) => at.startsWith('Fluid › Real falls')).flatMap(([, v]) => v.split(' '))
-  assert.deepEqual([...located].sort(), [...keys].sort())
+  assert.deepEqual([...located, 'surgePattern'].sort(), [...keys].sort())
   for (const [name, recipe] of Object.entries(realFallsBank.recipes)) for (const [key, value] of Object.entries(recipe)) {
     if (key === 'surgeKind') { assert.ok(surgeKinds.includes(value), name); continue }
     const [, min, max] = controls[key]
@@ -576,4 +580,47 @@ test('each ready-made fall has surges, and shows its kind whatever stood before'
     kinds.add(s.surgeKind)
   }
   assert.equal(kinds.size, 7)
+})
+
+test('a pattern is kept as one short text, and nothing else is taken for one', () => {
+  const text = '-70:0 70:17'
+  assert.deepEqual(readPattern(text), [{ across: -70, moment: 0 }, { across: 70, moment: 17 }])
+  assert.equal(writePattern(readPattern(text).reverse()), text, 'in the order they come')
+  assert.deepEqual(readPattern(''), [])
+  const full = Array.from({ length: 8 }, (_, i) => ({ across: i, moment: i }))
+  assert.equal(readPattern(writePattern(full)).length, 8)
+  assert.throws(() => writePattern([...full, { across: 50, moment: 50 }]))
+  for (const bad of ['70:17 -70:0', '101:0', '0:100', '0:-1', '0:0 0:0', '1.5:3', ' 0:0', '0', '0:0:0', 'x:1', '-0:5', 7, null])
+    assert.throws(() => readPattern(bad), undefined, String(bad))
+  assert.throws(() => m.validateSettings({ ...m.preset(0), surgePattern: '0:100' }))
+})
+
+test('repeating pushes come at their moment in every round, with reverse and a photo', () => {
+  const s = { ...water, surgeKind: 'Rolls', surgePattern: '-50:0 50:50', surgeRound: 6, surgeSize: 1.5 }
+  const sim = new m.Simulation(), own = surgeLooks.Rolls.seconds
+  const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, `${text}: ${a}, not ${b}`)
+  const flown = (across) => pushes(sim, s).filter((push) => push[0] === across).at(-1)[1] * own
+  run(sim, 60, s)
+  const at = sim.transit.seconds
+  assert.ok(at > 0 && at < 3)
+  near(flown(-.5), at, 'one left when the round began')
+  near(flown(.5), at + 3, 'the falls were running before the scene opened')
+  assert.ok(pushes(sim, s).every((push) => push[2] === 1.5))
+  while (sim.transit.seconds < 7) run(sim, 1, s)
+  near(flown(-.5), sim.transit.seconds - 6, 'and again a round later')
+  const photo = sim.forkForPhoto()
+  assert.deepEqual(pushes(photo, s), pushes(sim, s))
+  run(sim, 20, { ...s, fallDirection: -1 })
+  near(flown(-.5), sim.transit.seconds - 6, 'reverse lifts it back')
+  // Oldest first, and never more than eight.
+  const busy = { ...s, surgePattern: writePattern(Array.from({ length: 8 }, (_, i) => ({ across: i, moment: 12 * i }))), surgeRound: 3 }
+  const times = pushes(sim, busy).map((push) => push[1])
+  assert.equal(times.length, 8)
+  assert.deepEqual(times, [...times].sort((a, b) => b - a))
+  // Another length of round keeps the place in it.
+  const { turn } = sim.surges
+  sim.surges.advance({ ...s, surgeRound: 9 }, sim.transit.seconds)
+  assert.equal(sim.surges.turn, turn)
+  sim.clear()
+  assert.equal(sim.surges.turn, 0)
 })

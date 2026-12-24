@@ -49,6 +49,7 @@ import { flightControls } from '../sim/decompression'
 import { nappe } from '../sim/nappe'
 import { realFalls } from '../sim/real-falls'
 import { surgeAdvice } from '../sim/surge-kinds'
+import { repeatAdvice } from '../sim/surge-pattern'
 import { rockSpray } from '../sim/rock-spray'
 import { placedAdvice } from '../sim/placed-rocks'
 import { whitewater } from '../sim/whitewater'
@@ -174,6 +175,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...rockSpray.advice,
   ...realFalls.advice,
   ...surgeAdvice,
+  ...repeatAdvice,
   ...placedAdvice,
   ...flightControls.advice,
   ...dyeAdvice,

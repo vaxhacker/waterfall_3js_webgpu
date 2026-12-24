@@ -1,6 +1,7 @@
 import { realFalls } from '../sim/real-falls'
 import type { Settings } from '../sim/settings'
 import { surgeChoices, surgeShape } from '../sim/surge-kinds'
+import { surgeRepeat } from '../sim/surge-pattern'
 import type { ParameterBankSpec } from './parameter-bank'
 
 /** The look with surges, which Stacks turns on as well. */
@@ -38,11 +39,11 @@ export const realFallsBank: ParameterBankSpec = {
     'Long and thin': { realHeight: 436, realLight: 1, realAir: 1.5, realCoarsen: 1, realGaps: .3, realClumps: 1, realPlume: .8, realVeil: .7 },
     ...surgeMixes,
   },
-  base: { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults },
+  base: { ...realFalls.defaults, ...surgeChoices, ...surgeShape.defaults, ...surgeRepeat.defaults },
   fields: ['realHeight', 'realPace', 'realLight', 'realFootLine'],
   groups: [
     { title: 'Falling water', open: true, fields: ['realAir', 'realShade', 'realCoarsen', 'realGaps', 'realClumps', 'realClumpSize'] },
-    { title: 'Surges', open: true, fields: ['realSurges', 'surgeKind', 'surgeSize', 'surgeRate', 'surgeWidth', 'surgeEdge', 'surgeTail', 'surgeBetween', 'surgeBreak', 'surgeSway'] },
+    { title: 'Surges', open: true, fields: ['realSurges', 'surgeKind', 'surgeSize', 'surgeRate', 'surgeWidth', 'surgeEdge', 'surgeTail', 'surgeBetween', 'surgeBreak', 'surgeSway', 'surgeRound'] },
     { title: 'Mist', open: true, fields: ['realPlume', 'realVeil', 'realPuffs', 'realGlow'] },
   ],
 }

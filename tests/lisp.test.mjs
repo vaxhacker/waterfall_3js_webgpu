@@ -58,7 +58,7 @@ test('mistakes end with an explanation', () => {
   ]) assert.throws(() => value(text), message, text)
 })
 test('every setting has a name of its own', () => {
-  const keys = Object.keys(m.defaults).filter((key) => m.known(key) && key !== 'rocks')
+  const keys = Object.keys(m.defaults).filter((key) => m.known(key) && !['rocks', 'surgePattern'].includes(key))
   assert.equal(new Set(keys.map(m.lispName)).size, keys.length)
   for (const key of keys) {
     assert.equal(m.fieldNamed(m.lispName(key)), key)

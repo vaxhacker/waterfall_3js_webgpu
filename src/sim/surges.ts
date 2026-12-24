@@ -1,7 +1,10 @@
 import { airTime } from './nappe'
 import type { Settings } from './settings'
+import { patternPushes } from './surge-pattern'
 import { surgeLook, surgeLooks, surgeSeconds } from './surge-kinds'
 
+/** A push in the air: place on the lip, flights since it left, size and a seed. */
+type Flying = [across: number, flown: number, size: number, seed: number]
 type Push = { across: number; size: number; launch: number }
 
 /** Heavy pushes of water sent over the lip by hand. Each remembers when it
@@ -11,12 +14,24 @@ export class Surges {
   /** The ninth takes the place of the oldest. */
   static readonly most = 8
   private readonly sent: Push[] = []
+  /** Rounds of the repeating pattern since the scene began. The rest after the
+   * point is how far the present one has come. */
+  turn = 0
+  private seconds = 0
   private readonly data = Array<number>(8 + 4 * Surges.most).fill(0)
   clear() {
-    this.sent.length = 0
+    this.sent.length = this.turn = this.seconds = 0
+  }
+  /** Follows the clock of the falls, which stops with pause and runs back in
+   * reverse. Counting rounds keeps pushes in place while the round changes. */
+  advance(s: Settings, seconds: number) {
+    this.turn += (seconds - this.seconds) / s.surgeRound
+    this.seconds = seconds
   }
   copy(other: Surges) {
     this.sent.splice(0, Infinity, ...other.sent)
+    this.turn = other.turn
+    this.seconds = other.seconds
   }
   send(across: number, size: number, launch: number) {
     this.sent.push({ across: Math.max(-1, Math.min(1, across)), size: Math.max(.5, Math.min(2, size)), launch })
@@ -41,12 +56,27 @@ export class Surges {
     data.fill(0)
     head.forEach((value, i) => { data[i] = value })
     let end = head.length
-    for (const { across, size, launch } of this.sent) {
-      const flown = (cycles - launch) * pace
-      // The tail has left the falls after another flight and a half.
-      if (flown <= 0 || flown > 2.5) continue
-      for (const value of [across, flown, size, (Math.abs(launch) * 397 + across * 53 + 53) % 512]) data[end++] = value
-    }
+    for (const push of this.flying(s, cycles, pace, own)) for (const value of push) data[end++] = value
     return [...data, ...surgeLook(s)]
+  }
+  /** The pushes in the air, oldest first. */
+  private flying(s: Settings, cycles: number, pace: number, own: number) {
+    // The tail has left the falls after another flight and a half.
+    const last = 2.5
+    const list = this.sent.map(({ across, size, launch }): Flying =>
+      [across, (cycles - launch) * pace, size, (Math.abs(launch) * 397 + across * 53 + 53) % 512])
+      .filter(([, flown]) => flown > 0 && flown <= last)
+    if (!s.surgePattern) return list
+    // The same place and moment comes down in every round. What is in the air
+    // follows from the clock alone, so a photo and a saved scene show it too.
+    const size = Math.max(.5, Math.min(2, s.surgeSize))
+    patternPushes(s.surgePattern).forEach(({ across, moment }, i) => {
+      for (let round = Math.floor(this.turn - moment / 100); ; round--) {
+        const flown = (this.turn - moment / 100 - round) * s.surgeRound / own
+        if (flown > last) break
+        if (flown > 0) list.push([across / 100, flown, size, Math.abs(round * 31 + i * 97 + 53) % 512])
+      }
+    })
+    return list.sort((a, b) => b[1] - a[1]).slice(-Surges.most)
   }
 }
