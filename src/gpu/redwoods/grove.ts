@@ -36,7 +36,7 @@ export const rowLayout = (rows: number): GPUVertexBufferLayout => ({
 const room = 160
 const treeFloats = 24
 const headFloats = 16
-const kinds: readonly Wood[] = ['tree', 'stump', 'log', 'leader']
+const kinds: readonly Wood[] = ['tree', 'stump', 'leader']
 /** Metres of bark in one tile, as RED_TILE. */
 const tile = 2.4
 /** Half the width of the sun's depth map in metres. */

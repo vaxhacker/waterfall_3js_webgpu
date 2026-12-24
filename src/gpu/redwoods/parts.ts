@@ -48,7 +48,7 @@ export interface RedwoodImage {
 /** The wood of a scene, the same for every part. */
 export interface Grove {
   s: Settings
-  /** Standing trees, second tops, stumps and logs. A row names one by its place in this list. */
+  /** Standing trees, stumps and second tops. A row names one by its place in this list. */
   wood: readonly Redwood[]
   /** The old tree that lies on the floor. */
   giant: Giant | undefined

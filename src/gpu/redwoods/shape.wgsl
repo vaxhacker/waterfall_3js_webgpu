@@ -1,11 +1,11 @@
 // The one shape of a redwood trunk. Geometry, shading, roots, branches and
 // ferns all ask here where the wood is. Bearings a run from +x toward +z,
-// h is metres along the trunk from its foot. Stumps and logs are trunks too.
+// h is metres along the trunk from its foot. Stumps and second tops are trunks too.
 struct RedTree {
   foot:vec4f,   // where the axis leaves the ground, radius above the flare
   rise:vec4f,   // direction of the axis, height the taper is drawn for
   own:vec4f,    // seed, folds around the foot, bearing and size of the burnt hollow
-  wood:vec4f,   // 0 tree, 1 stump, 2 log, 3 second top; bark tiles around; bend; length
+  wood:vec4f,   // 0 tree, 1 stump, 2 second top; bark tiles around; bend; length
   ground:array<vec4f,2>, // ground around the foot, eight ways, measured from it
 }
 struct RedGrove {
@@ -31,7 +31,6 @@ struct RedShape {
 struct RedSurface { p:vec3f, n:vec3f, up:vec3f, around:vec3f, shape:RedShape }
 
 fn redSequoia()->f32{return red.form.y;}
-fn redLying(t:RedTree)->bool{return t.wood.x==2.;}
 // The shortest way round to a bearing, -pi to pi.
 fn redTurn(a:f32)->f32{return a-2.*PI*round(a/(2.*PI));}
 // The ground at the foot in one direction, measured from the foot.
@@ -42,8 +41,8 @@ fn redGround(t:RedTree,a:f32)->f32{
   let k=(i+1u)&7u;
   return mix(t.ground[(i&7u)/4u][i&3u],t.ground[k/4u][k&3u],f*f*(3.-2.*f));
 }
-// Metres above the ground in that direction. A log counts from its butt.
-fn redUp(t:RedTree,a:f32,h:f32)->f32{return select(h-redGround(t,a),h,redLying(t));}
+// Metres above the ground in that direction.
+fn redUp(t:RedTree,a:f32,h:f32)->f32{return h-redGround(t,a);}
 
 // Columns: bearing 0, along the trunk, bearing 90 degrees.
 fn redFrame(t:RedTree)->mat3x3f{
@@ -63,7 +62,7 @@ fn redWind(root:vec3f,seed:f32,soft:f32)->vec3f{
 fn redAxis(t:RedTree,m:mat3x3f,h:f32)->vec3f{
   let s=max(0.,h)/t.rise.w;
   let still=t.foot.xyz+m[1]*h+t.wood.z*(m[0]*(sin(2.4*s+t.own.x*5.)-sin(t.own.x*5.))+m[2]*(sin(1.7*s+t.own.x*11.)-sin(t.own.x*11.)));
-  if(t.wood.x==1.||t.wood.x==2.){return still;}
+  if(t.wood.x==1.){return still;}
   return still+redWind(t.foot.xyz,t.own.x,.055*t.rise.w*s*s);
 }
 fn redShape(t:RedTree,a:f32,h:f32)->RedShape{

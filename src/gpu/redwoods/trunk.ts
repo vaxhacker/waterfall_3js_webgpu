@@ -105,7 +105,7 @@ class Patches {
     data[at + HALF] = half
     // The skirt of a patch reaches up to a tenth of its size past its span.
     const [tall, wide] = this.mouth
-    const burnt = tree.hollow > 0 && tree.wood !== 'log' && tree.wood !== 'leader' && h0 - .1 * (h1 - h0) < tall &&
+    const burnt = tree.hollow > 0 && tree.wood !== 'leader' && h0 - .1 * (h1 - h0) < tall &&
       Math.cos(a - tree.scar) > Math.cos(Math.min(Math.PI, 1.2 * half + wide))
     data[at + MOUTH] = +burnt
     // The flare leans out further than the trunk above it.

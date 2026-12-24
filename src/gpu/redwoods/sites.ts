@@ -5,8 +5,8 @@ import type { Trunk } from '../../sim/trunks'
 import { hillHeights } from '../foothills'
 import { crownWood, redwoodTop } from './crown'
 
-export type Wood = 'tree' | 'stump' | 'log' | 'leader'
-/** One trunk, stump or log as it stands. */
+export type Wood = 'tree' | 'stump' | 'leader'
+/** One trunk or stump as it stands, or a second top. */
 export interface Redwood {
   wood: Wood
   /** Where the axis leaves the ground. */
@@ -33,8 +33,8 @@ export interface Redwood {
 }
 
 /** How far the wood goes on below its foot, in metres, so that no slope and no
- * branch shows its cut end. A log ends where it ends. */
-export const buried = ({ wood, radius }: Pick<Redwood, 'wood' | 'radius'>) => wood === 'log' ? 0 : wood === 'leader' ? Math.min(.6, radius) : 1.9
+ * branch shows its cut end. */
+export const buried = ({ wood, radius }: Pick<Redwood, 'wood' | 'radius'>) => wood === 'leader' ? Math.min(.6, radius) : 1.9
 
 interface Spot {
   x: number; z: number; girth: number; tall: number

@@ -272,7 +272,7 @@ export const foot: RedwoodPart = {
         }
         dig = (tree) => caveOf(tree, flare, land)
         feet = wood.flatMap((tree, index): Foot[] => {
-          if (tree.wood === 'log' || tree.wood === 'leader') return []
+          if (tree.wood === 'leader') return []
           const key = keyOf(tree), old = last.get(tree.seed), same = still && old?.key === key
           return [{ tree, index, key, settled: same && old.settled, far: 0, seen: false,
             ...old?.ground && { ground: renumbered(old.ground, index) }, ...same && old.cave && { cave: old.cave } }]

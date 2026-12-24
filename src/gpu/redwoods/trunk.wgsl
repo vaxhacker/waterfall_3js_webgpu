@@ -516,7 +516,7 @@ fn redBarkMatter(q:RedPoint,part:vec2f,plain:bool)->RedMatter{
 
   // Moss keeps to the side of the falls and climbs from the ground. Lichen has
   // the dry ridges.
-  let low=select(exp(-max(0.,q.above)/(1.5*t.foot.w)),.15+1.1*smoothstep(-.15,.75,q.n.y),redLying(t));
+  let low=exp(-max(0.,q.above)/(1.5*t.foot.w));
   let damp=redDamp(q.p,q.n,q.above,1.1*t.foot.w);
   let shaded=saturate(.55-.6*dot(q.n,g.sun.xyz));
   let amount=red.bark.z*mix(.12,.75,low)*mix(1.,.45,sequoia);

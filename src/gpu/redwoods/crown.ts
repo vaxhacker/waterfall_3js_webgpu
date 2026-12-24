@@ -95,7 +95,7 @@ export const crown: RedwoodPart = {
         arms = []
         const first = s.redwoodLimbs / 100
         all = wood.flatMap((tree, i) => {
-          if (tree.wood === 'stump' || tree.wood === 'log') return []
+          if (tree.wood === 'stump') return []
           const { height, length, radius } = tree, second = tree.wood === 'leader'
           const others = wood.map((one, n) => ({ one, n })).filter(({ one, n }) => n !== i && (one.wood === 'tree' || one.wood === 'leader'))
           for (const { h, turn, out, rise, curve, thick, radius: end, seed } of elders(tree, first)) {

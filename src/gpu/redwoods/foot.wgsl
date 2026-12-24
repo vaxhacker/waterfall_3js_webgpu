@@ -97,15 +97,14 @@ fn redSkirt(t:RedTree,a:f32,x:f32)->RedSkirt{
 
 // Add the foot to a trunk of radius trunk.r.
 fn redFootShape(t:RedTree,a:f32,h:f32,trunk:RedShape)->RedShape{
-  if(t.wood.x==3.){return trunk;}
+  if(t.wood.x==2.){return trunk;}
   let R=t.foot.w;
   let x=redUp(t,a,h)/R;
   if(x>13.){return trunk;}
   var s=trunk;
   let seed=t.own.x;
   let big=redSequoia();
-  let lying=redLying(t);
-  let flare=red.form.x*select(1.,.8,lying);
+  let flare=red.form.x;
   // The folds lean as they rise, each tree its own way.
   let c=sin(redFolds(t,a)+.55*sin(seed*47.)*x*exp(-.45*max(0.,x)));
   let strong=redStrong(t,a);
@@ -126,7 +125,6 @@ fn redFootShape(t:RedTree,a:f32,h:f32,trunk:RedShape)->RedShape{
   // The folds run on up the trunk as long shallow flutes.
   s.r+=trunk.r*mix(.085,.115,big)*(lobe-.62)*exp(-max(0.,x)/mix(4.2,7.,big))*min(1.4,.4+flare)*(1.-smoothstep(9.,13.,x));
   s.fold=smoothstep(.06,.62,abs(c));
-  if(lying){return s;}
   var mouth=9.;
   if(redBurnt(t)){mouth=redArch(t,a,x*R);}
   let skirt=redSkirt(t,a,x);
@@ -190,7 +188,7 @@ fn redFootMatter(q:RedPoint,bark:RedMatter,plain:bool)->RedMatter{
   // The litter lies the way the ground does, on whichever face.
   let dx=dpdx(q.p.xz+q.p.y*vec2f(.6,.4));
   let dy=dpdy(q.p.xz+q.p.y*vec2f(.6,.4));
-  if(redLying(t)||t.wood.x==3.){
+  if(t.wood.x==2.){
     m.open*=mix(.55,1.,smoothstep(-.15,.8,q.above));
     return m;
   }
