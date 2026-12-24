@@ -886,7 +886,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // On the way to the next stop, Previous returns to the one before it.
     const dest = position + this.ahead + (back || (direction === -1 && player.departing) ? 0 : direction)
     if (!player.follow || dest < (player.wrapping ? 2 * length : length))
-      return this.jumpToCue(tour.loop ? (dest + length) % length : dest)
+      return this.jumpToCue(tour.loop || player.wrapping ? (dest + length) % length : dest)
     player.seek(length - 1)
     player.depart()
     this.jumpToCue(0)

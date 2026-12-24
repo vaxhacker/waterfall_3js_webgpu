@@ -1161,6 +1161,21 @@ test('a tour chosen on the way back to the first scene waits for another round',
   assert.deepEqual(paused.now, ['Short', 0, 'Long'])
 })
 
+test('while paused on the way back to the first scene, Next cuts to it, whatever follows the tour by now', () => {
+  for (const follow of [{ loop: true }, { loop: false }, { loop: false, after: {} }]) {
+    const { shell, lab, run } = watching(short)
+    run(3.5)
+    assert.ok(shell.tour.wrapping)
+    shell.followTour({ ...shell.tour.tour, ...follow })
+    run(0.1)
+    lab.sim.paused = true
+    shell.stepCue(1)
+    assert.deepEqual([shell.tour.tour.name, shell.tour.position, lab.index, shell.tour.departing], ['Short', 0, 0, false], JSON.stringify(follow))
+    shell.stepCue(1)
+    assert.equal(lab.index, 1)
+  }
+})
+
 test('a tour comes in with a morph, whatever ends the one before it', () => {
   for (const mode of Object.keys(m.transitions)) {
     const last = { scene: m.presets[0].name, mode, hold: 1, out: 1, in: 1, punch: 8, flash: 1 }
