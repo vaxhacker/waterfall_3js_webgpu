@@ -408,4 +408,6 @@ export const phrases: Readonly<Record<GestureId, Phrase>> = {
   neonSunset: [37, ['Last light', 'let the pale disc slip behind the banks'], ['Wide sun', 'raise a broad striped sun above the ridge']],
   ghostline: [36, ['Rewind', 'bring the drifting color channels back together'], ['Tape echo', 'smear the edges into displaced lines of color']],
   coldmirror: [39, ['Milk glass', 'soften the reflected sky in the stream'], ['Clear silver', 'bring the banks into focus on the moving sheet']],
+
+  coin: [36, ['Copper coin', 'turn the moon and everything it spills to copper red'], ['Green coin', 'turn the moon and everything it spills to green']],
 }

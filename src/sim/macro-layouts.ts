@@ -2115,4 +2115,10 @@ export const layouts: Readonly<Record<string, Layout>> = {
     ['signal', 'spill', 'key', 'cityair', 'fog', 'splinter', 'skylinecity', 'night'],
     'breath', { signal: 'keys', spill: 'ebb', key: 'snare', fog: 'hall', skylinecity: 'tape' },
   ),
+
+  // The Water Does Impressions
+  'The Moon Has a Leak': cast(
+    ['coin', 'lunar', 'spillway', 'disc', 'wave', 'stars', 'film', 'glow'],
+    'breath', { coin: 'hall', lunar: 'crickets', spillway: 'surge', wave: 'bubbles' },
+  ),
 }

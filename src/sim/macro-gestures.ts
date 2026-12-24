@@ -428,6 +428,10 @@ export const gestures = {
   neonSunset: ['Solar dial', ['neonRadius', 7.2, 1.2], ['neonCuts', 6], ['neonSunHue', 32], ['elevation', 4.6, 0.91]],
   ghostline: ['Echo head', ['bashTrail', 0.4, 0.97], ['split', 14], ['bashJitter', 0.05, 1.21], ['glitch', 0.23]],
   coldmirror: ['Sky in water', ['sheetLocal', 0.32, 0.92], ['sheetBlur', -0.12], ['sheetLuster', 0.74], ['sheetRipple', 0.32, 1.16]],
+
+  // The Water Does Impressions. The dye turns the water without the rock,
+  // and the waves open or close the pattern they fall in.
+  coin: ['Change the coin', ['lunarHue', 74, 0.96], ['zoneSheetCrayonHue', 74, 0.96], ['zonePoolCrayonHue', 74, 0.96], ['zoneSprayCrayonHue', 74, 0.96]],
 } as const satisfies Record<string, Gesture>
 
 export type GestureId = keyof typeof gestures

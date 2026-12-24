@@ -1,5 +1,6 @@
 import { betweenTwoSeconds, heldWater } from './zero-tour'
 import { everythingUnder, underCues } from './abyss-tour'
+import { cues as impressionCues, scenes as impressionScenes } from './impressions-tour'
 import { cues as nightlineCues, scenes as nightlineScenes } from './nightline-tour'
 import { meridian } from './meridian'
 import { infinityTour } from './infinity-tour'
@@ -130,4 +131,5 @@ export const reels: Reel[] = [
   { name: 'The Water Clocks In', scenes: headraceScenes, cues: headraceCues },
   { name: 'Colourfast', scenes: dyeworksScenes, cues: dyeworksCues },
   { name: 'Last Call at the Pier', scenes: nightlineScenes, cues: nightlineCues },
+  { name: 'The Water Does Impressions', scenes: impressionScenes, cues: impressionCues },
 ]
