@@ -627,14 +627,14 @@ small {
 }
 
 /* Clear of the toolbar and the dock. The list scrolls inside, so the search
-   stays in reach. layout.css sets the height while something else needs room. */
+   and the views stay in reach. */
 :host(#explorer) {
   --window-width: 368px;
   top: 93px;
   left: var(--edge, 26px);
 }
 :host(#explorer) section:has(#content:not([hidden])) {
-  height: min(860px, var(--explorer-height, 100dvh - 182px));
+  height: min(860px, 100dvh - 182px);
 }
 :host(#explorer) #content:not([hidden]) {
   display: flex;
@@ -654,20 +654,9 @@ small {
 @media (width >= 1700px) {
   :host(#explorer) { --window-width: 940px; }
 }
-/* One column at the right, no taller than what is in it. The falls and the
-   windows that open at the left stay in sight. */
-@media (width > 810px) and (height > 550px) {
-  :host(#explorer[narrow]) { --window-width: 300px; }
-  :host(#explorer[narrow]:not([floating])) { left: auto; right: var(--edge, 26px); }
-  :host(#explorer[narrow]) section:has(#content:not([hidden])) {
-    height: auto;
-    max-height: var(--explorer-height, calc(100dvh - 182px));
-  }
-  :host(#explorer[narrow]) #content:not([hidden]) { padding: 8px 6px 6px 10px; }
-}
 @media (width <= 810px), (height <= 550px) {
   :host(#explorer) { top: 58px; left: 8px; }
-  :host(#explorer) section:has(#content:not([hidden])) { height: auto; max-height: var(--explorer-height, calc(100dvh - 66px)); }
+  :host(#explorer) section:has(#content:not([hidden])) { height: calc(100dvh - 66px); }
 }
 @media (height < 380px) {
   :host(#explorer) { top: 8px; }

@@ -5,26 +5,12 @@
   min-width: 0;
   min-height: 0;
 }
-.tools {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-}
 search-field {
-  flex: 1;
-  min-width: 0;
-}
-/* Only a window with the falls beside it can be narrow. */
-@media (width <= 810px), (height <= 550px) {
-  .tools button { display: none; }
-}
-/* Up to here the wide window has one column as well. */
-@media (width < 1024px) {
-  :host([narrow]) .tools button { display: none; }
+  flex: none;
 }
 .all,
-.spread button {
+.spread button,
+.more {
   flex: none;
   gap: 6px;
   padding-inline: 10px;
@@ -75,6 +61,10 @@ crumb-trail {
 .spread button:disabled {
   opacity: 0.5;
 }
+.note {
+  flex: none;
+  padding-inline: 2px;
+}
 .scroll,
 .settings,
 aside {
@@ -90,19 +80,6 @@ aside {
 }
 .scroll {
   padding-bottom: 8px;
-}
-/* One column. Rows stop at its edges, so it needs no inset of its own. */
-[data-shape='one'] {
-  --tall: 24px;
-}
-[data-shape='one'] .scroll {
-  padding-bottom: 0;
-  scroll-padding-block: calc(var(--above) * var(--tall)) calc(var(--below) * var(--tall));
-}
-[data-shape='one'] tree-view {
-  --kept: var(--tall);
-  --step: 8px;
-  --inset: 4px;
 }
 .settings {
   padding: 2px 8px 12px 4px;
@@ -136,11 +113,15 @@ aside {
 setting-list {
   gap: 16px;
 }
-/* The controls under a row, in a single column. */
+/* The control under its row, in a single column. */
 [slot] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  gap: 6px;
+}
+.more {
+  justify-self: start;
+  min-height: 26px;
 }
 .changed {
   display: flex;
@@ -161,6 +142,7 @@ tag-editor {
 }
 @media (pointer: coarse) {
   .all,
+  .more,
   .spread button {
     min-height: 44px;
   }
@@ -168,14 +150,6 @@ tag-editor {
     width: 44px;
     min-height: 44px;
   }
-}
-@media (pointer: coarse) {
-  [data-shape='one'] { --tall: 30px; }
-  /* Close enough together that a long folder takes few swipes. */
-  [data-shape='one'] tree-view { --row: 36px; }
-}
-@media (max-height: 700px) {
-  [data-shape='one'] .scroll { scroll-padding-block: var(--tall) 0; }
 }
 @media (max-height: 460px) {
   :host {

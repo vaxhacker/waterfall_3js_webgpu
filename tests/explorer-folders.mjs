@@ -1,6 +1,6 @@
 import { applyPatch } from '../src/sim/recipe'
 
-// Explorer in one column on a scene of its own, for a page without the app.
+// Explorer with a scene of its own, for a page without the app.
 
 /** Give it a scene, with no automation on top. */
 export const show = (explorer, settings) => Object.assign(explorer, { base: settings, settings })
@@ -18,7 +18,7 @@ export function follow(explorer, settings) {
 
 export function explore(settings) {
   const explorer = document.createElement('settings-explorer')
-  explorer.style.cssText = 'width:300px;height:640px'
+  explorer.style.cssText = 'width:560px;height:640px'
   return follow(explorer, settings)
 }
 
@@ -28,7 +28,7 @@ export async function readFolder(explorer, id) {
   await explorer.updateComplete
   explorer.go(id)
   await explorer.updateComplete
-  const body = explorer.shadowRoot.querySelector(`[slot="${CSS.escape(id)}"]`)
+  const body = explorer.shadowRoot.querySelector('.settings')
   const scene = body.querySelector('scene-recipe')
   let parts = [scene]
   if (!scene) {

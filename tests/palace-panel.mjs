@@ -8,7 +8,7 @@ export async function checkPalacePanel(page) {
     const { defaults, explore, palette, updateWindowStyle } = window.model
     const panel = explore({ ...defaults, flow: 8.1 })
     panel.id = 'palace-panel'
-    panel.style.cssText = 'position:fixed;top:0;left:0;width:338px;height:94dvh;z-index:500'
+    panel.style.cssText = 'position:fixed;top:0;left:0;width:560px;height:94dvh;z-index:500'
     updateWindowStyle(panel.style, { ...defaults, ...palette('Lagoon'), theme: 'Lagoon' })
     document.body.append(panel)
   })

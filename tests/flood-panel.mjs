@@ -8,7 +8,7 @@ export async function checkFloodPanel(page) {
     const { defaults, explore, palette, updateWindowStyle, Simulation } = window.model
     const el = explore({ ...defaults, flow: 7.1 })
     el.id = 'flood-panel'
-    el.style.cssText = 'position:fixed;top:0;left:0;width:340px;height:97dvh;z-index:500'
+    el.style.cssText = 'position:fixed;top:0;left:0;width:560px;height:97dvh;z-index:500'
     updateWindowStyle(el.style, { ...defaults, ...palette('Lagoon'), theme: 'Lagoon' })
     el.floodMonitor = new Simulation()
     document.body.append(el)

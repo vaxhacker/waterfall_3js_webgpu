@@ -12,7 +12,7 @@ export async function checkStudioDiscovery(page) {
     await find.fill(query)
     await panel.locator('control-path button.path').first().press('Enter')
     assert.equal(await find.inputValue(), '')
-    assert.equal(await row(place).getAttribute('aria-expanded'), 'true')
+    assert.equal(await row(place).getAttribute('aria-selected'), 'true')
     const target = panel.getByRole(role, { name, exact: true })
     await target.waitFor()
     assert.ok(await focused(target), query)

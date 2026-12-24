@@ -10,7 +10,7 @@ import type { SettingChange } from './setting-row'
 import './scene-folders'
 import controlStack from './styles/control-stack.css'
 
-/** The controls of one folder: the pieces that draw it,
+/** The controls of one folder: the pieces that belong to it,
  * a list of settings, or both. It ignores live values while out of view.
  *
  * @fires everything the controls inside do

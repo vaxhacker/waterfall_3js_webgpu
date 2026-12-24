@@ -143,7 +143,7 @@ const bench = (check, { bare = false } = {}) => async (browser) => {
   await page.route(origin, (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<settings-explorer style="width:300px;height:min(640px,100vh - 66px)"></settings-explorer><control-tip></control-tip>',
+      body: '<settings-explorer style="width:560px;height:min(640px,100vh - 66px)"></settings-explorer><control-tip></control-tip>',
     }),
   )
   await page.goto(origin)
@@ -208,7 +208,7 @@ const panel = bench(async (page, browser) => {
   await (await import('./tour-appearance.mjs')).checkTourAppearance(page)
   await (await import('./tour-timeline.mjs')).checkTimeline(page, browser, outputFiles[0].text)
   await (await import('./tour-editing.mjs')).checkTourEditing(page)
-  assert.equal(await row('~scene').getAttribute('aria-expanded'), 'true')
+  assert.equal(await row('~scene').getAttribute('aria-selected'), 'true')
   await explorer.getByText(/All settings are at their defaults/).waitFor()
   await show({ flow: 6.11, spray: 0.345 })
   const quickList = explorer.locator('scene-recipe')

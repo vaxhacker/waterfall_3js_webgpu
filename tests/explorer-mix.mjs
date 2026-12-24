@@ -284,7 +284,6 @@ export async function checkExplorerMix(page) {
   const opened = await app.evaluate(async (el) => {
     const was = el.explorerOpen
     if (!was) el.toggleExplorer()
-    el.resizeExplorer({ detail: false })
     await el.updateComplete
     return was
   })
@@ -422,12 +421,12 @@ export async function checkExplorerMix(page) {
   }
   await search.fill('')
 
-  // In one column the controls open under the row of the folder.
+  // In one column the controls open under a row of their own.
   await page.setViewportSize({ width: 390, height: 844 })
   await x.evaluate((el) => el.updateComplete)
   await search.fill('a/b')
   await found.click()
-  await x.locator('[role=treeitem][data-id="A/B"][aria-expanded=true]').waitFor()
+  await x.locator('[role=treeitem][data-id="A/B#"]').getByText('Mix controls').waitFor()
   await mine('Scene crossfader').press('Shift+ArrowLeft')
   assert.equal(await agree('Scene crossfader'), 11)
   const wide = await x.locator('mix-controls').evaluate((el) => {

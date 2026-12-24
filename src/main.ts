@@ -46,7 +46,6 @@ import './ui/color-console'
 import type { ColorConsole, ColorPick, ProbeTransfer } from './ui/color-console'
 import type { SoundMixer } from './ui/mixer'
 import type { SettingsExplorer } from './ui/settings-explorer'
-import { readPlace, writePlace } from './ui/explorer-place'
 import type { VolumePanel } from './ui/volume-panel'
 import type { Field } from './ui/fields'
 import { unassignedMacro } from './sim/macros'
@@ -454,10 +453,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private macrosOpen = false
   private mixerOpen = false
   private inputOpen = false
-  /** Only the column comes back by itself. The wide window would cover the falls. */
-  private explorerOpen = !small() && readPlace().column && !readPlace().closed
-  /** Explorer is one column at the right, not the wide window. */
-  private explorerNarrow = readPlace().column
+  private explorerOpen = false
   private inputScene: SceneOwner = {}
   /** What the open windows were given last, while they are out of sight. */
   private held: WindowView | undefined
@@ -489,7 +485,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private pickDestination = ''
   private lastRamp: readonly string[] | undefined
   private lastColor: string | undefined
-  private foreground: StudioId | InstrumentId = this.explorerOpen ? 'explorer' : 'macros'
+  private foreground: StudioId | InstrumentId = 'macros'
   private apps = new Set<InstrumentId>()
   private readonly readSignalTime = () => this.lab.sim.signalTime
   private readonly readSimTime = () => this.lab.sim.time
@@ -1958,7 +1954,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
    * gives this one back, that app is the way in. */
   private openExplorer(event: CustomEvent<Field>) {
     if (takenOver(event.detail, this.editable)) return this.instrumentFromSearch(event)
-    return this.jumpInto('explorer', event.detail, (panel, field) => panel?.querySelector<SettingsExplorer>('settings-explorer')?.reveal(field))
+    // Another choice can keep it idle. Go to that one, and say what to do.
+    const { focus, hint } = settingEntry(event.detail, this.editable)
+    return this.jumpInto('explorer', focus, async (panel, field) =>
+      await panel?.querySelector<SettingsExplorer>('settings-explorer')?.reveal(field) ? hint ?? true : false)
   }
   private instrumentFromSearch(event: CustomEvent<Field>) {
     const id = takenOver(event.detail, this.editable) ?? appFor(event.detail, this.editable)
@@ -1966,20 +1965,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
     else if (heldInExplorer(event.detail, this.editable)) void this.openExplorer(event)
   }
   private remainingWindow(): StudioId | InstrumentId {
-    return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.explorerOpen && !this.macrosOpen ? 'explorer' : 'macros')
-  }
-  /** One column beside the falls. It is part of the desk, so Escape leaves it
-   * open and it takes no focus from a window that closes. */
-  private get explorerDocked() {
-    return this.explorerOpen && this.explorerNarrow && !small()
+    return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.explorerOpen ? 'explorer' : 'macros')
   }
   /** The window that Escape closes. */
   private get closable() {
-    const docked = this.explorerDocked
-    if (!this.inputOpen && !this.macrosOpen && !this.mixerOpen && !this.colorOpen && !this.timelineOpen && !this.apps.size && (docked || !this.explorerOpen)) return undefined
+    if (!this.inputOpen && !this.macrosOpen && !this.mixerOpen && !this.colorOpen && !this.timelineOpen && !this.apps.size && !this.explorerOpen) return undefined
     const { foreground: front } = this
     const open = isInstrument(front) ? this.apps.has(front) : this[`${front}Open`]
-    return !open || (docked && front === 'explorer') ? this.remainingWindow() : front
+    return open ? front : this.remainingWindow()
   }
   /** On a small screen Explorer covers the falls. Step aside for what happens
    * there, without a note that someone closed it. */
@@ -1998,7 +1991,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
     } else {
       open = !this[`${id}Open`]
       this[`${id}Open`] = open
-      if (id === 'explorer') writePlace({ closed: !open })
     }
     if (open) {
       if (id === 'explorer' && small()) this.math = false
@@ -2019,7 +2011,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         return
       }
       const active = this.renderRoot.querySelector<StudioWindow>('#'+this.foreground)
-      if (active && (open || this.foreground !== 'explorer' || !this.explorerDocked)) return active.focusHandle()
+      if (active) return active.focusHandle()
       if (id !== 'macros' && id !== 'explorer')
         return this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus({ preventScroll: true })
       const panel = this.renderRoot.querySelector('studio-launch[kind='+id+']')
@@ -2030,11 +2022,6 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private toggleMacros = () => this.toggleStudio('macros')
   private toggleInput = () => this.toggleStudio('input')
   private toggleExplorer = () => this.toggleStudio('explorer')
-  private resizeExplorer = ({ detail: narrow }: CustomEvent<boolean>) => {
-    this.explorerNarrow = narrow
-    writePlace({ column: narrow })
-    this.requestUpdate()
-  }
   private async openInput(destination: InputDestination) {
     if (typeof destination === 'string' && instrumentFor(destination, this.editable) === 'sensor')
       return this.openInstrument('sensor', destination)
@@ -3140,11 +3127,11 @@ export class CascadeLab extends LitElement implements HistoryShell {
             @pick-next=${({ currentTarget }: Event) => { const editor = currentTarget as TourEditor; this.pickNext(editor.draft, editor) }}
             .playing=${!sim.paused && !cover && (!this.tour?.held || this.tour.departing)}></tour-editor>
         </studio-window>` : nothing)}
-      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="explorer" heading="Explorer" ?narrow=${this.explorerNarrow}
+      ${cache(this.explorerOpen && !this.hiddenUI && !this.presenting ? html`<studio-window id="explorer" heading="Explorer"
           @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === 'explorer'}
           .subtitle=${lab.crossfader ? `Editing ${lab.crossfader.side}` : presets[this.index]?.name}
           @dismiss=${this.toggleExplorer} ?hidden=${cover}>
-          <settings-explorer .narrow=${this.explorerNarrow} @resize-explorer=${this.resizeExplorer} .base=${this.editable} .origin=${loaded} .passing=${this.track.passing} .mix=${lab.crossfader} .ready=${lab.ready}
+          <settings-explorer .base=${this.editable} .origin=${loaded} .mix=${lab.crossfader} .ready=${lab.ready}
             @start-mix=${() => this.openMix()} @crossfade=${this.mixChanged} @choose-endpoint=${this.chooseEndpoint}
             .settings=${separate ? editFrame() : live} .scene=${presets[lab.crossfader?.active.index ?? this.index]?.name}
             .floodMonitor=${sim} .paused=${sim.paused}
