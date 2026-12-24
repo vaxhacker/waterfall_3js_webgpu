@@ -1212,7 +1212,7 @@ test('the Random button opens another scene each time, and Undo brings back the 
   const seen = [20]
   for (let i = 0; i < 25; i++) {
     shell.randomScene()
-    assert.notEqual(run(3.2), 'cut')
+    assert.notEqual(run(1.6), 'cut')
     shell.edits.look()
     assert.ok(!seen.slice(-m.memory).includes(lab.index))
     seen.push(lab.index)

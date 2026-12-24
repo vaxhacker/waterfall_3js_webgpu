@@ -204,6 +204,8 @@ const cameBack = () => performance.getEntriesByType('navigation').some((entry) =
 type Popup = 'tours' | 'presets' | 'help' | null
 /** Random mode starts to build the next scene this long before it comes on. */
 const readySeconds = 12
+/** Someone who presses the Random button is waiting. */
+const brisk = { out: 0.6, in: 0.9 }
 
 export class CascadeLab extends LitElement implements HistoryShell {
   static override styles = shellStyles
@@ -701,10 +703,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.settle(() => {
       if (!random) {
         this.resetTrack()
-        this.flowInto(picks.take(lab.index))
+        this.flowInto(picks.take(lab.index), brisk)
       } else if (this.random !== random) return
       else if (this.tour) this.leaveFor(this.tour.tour.cues.length)
-      else this.flowInto(random.advance())
+      else this.flowInto(random.advance(), brisk)
     })
   }
   private readonly startRandom = () => {
@@ -733,7 +735,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     lab.prepareScene(cueSettings(picks.ready.tour.cues[0]!, lab.settings))
   }
   /** Go from the scene on screen into what was picked at random. */
-  private flowInto({ tour, scene }: RandomStop, exit?: SlideOptions) {
+  private flowInto({ tour, scene }: RandomStop, change?: Partial<SlideOptions>) {
     const { lab, upcoming } = this
     const [cue] = tour.cues
     if (scene === undefined) {
@@ -744,7 +746,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     else {
       const settings = upcoming && upcoming.cue === cue ? upcoming.settings : this.tourSound(cue!)
       this.destination = scene
-      this.manualOptions = exit ?? joinTours(lab.settings, settings, this.calm.matches)
+      this.manualOptions = { ...joinTours(lab.settings, settings, this.calm.matches), ...change }
       this.arrival = { index: scene, settings, loaded: settings, shared: false, edited: false }
       this.waitingForMorph = landscapes.request(settings)
       lab.invalidate()

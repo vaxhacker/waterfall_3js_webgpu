@@ -1866,7 +1866,7 @@ const equations = bench(async (page) => {
   await chooser('Tour JSON').fill(JSON.stringify({ ...tour, loop: false, name: 'No loop' }))
   await slides.getByRole('button', { name: 'Import tour' }).click()
   assert.equal(await chooser('Tour name').inputValue(), 'No loop')
-  assert.equal(await loopButton.getAttribute('aria-pressed'), 'false')
+  assert.equal(await ending.inputValue(), 'Stop')
   await page.setViewportSize({ width: 320, height: 568 })
   const overflow = await slides.evaluate((el) =>
     [...el.shadowRoot.querySelectorAll('.cue,.row')]
