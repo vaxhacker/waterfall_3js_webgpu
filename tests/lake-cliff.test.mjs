@@ -227,7 +227,8 @@ test('nothing stands in front of a wall that recedes', () => {
 
 test('nobody looks through the meadow from above', () => {
   const bowls = [-100, 0, 100].map((cliffShore) => ({ cliffShore, terrainSeed: 3, cliffBelly: -100, cliffCaves: 100 }))
-  for (const shape of [...[-100, -62, -40, 0, 100].flatMap((cliffShore) => [0, 3].map((terrainSeed) => ({ cliffShore, terrainSeed }))), ...bowls]) {
+  const wide = [-100, 100].map((cliffShore) => ({ cliffShore, terrainSeed: 33, slideRun: 5, slideSteps: 7, slideGather: -1, lip: 1.7 }))
+  for (const shape of [...[-100, -62, -40, 0, 100].flatMap((cliffShore) => [0, 3].map((terrainSeed) => ({ cliffShore, terrainSeed }))), ...bowls, ...wide]) {
     const s = { ...lake, ...shape }, form = m.cliffForm(s), covered = new Set()
     m.lakeCliffMesh(s, (a, b, c, material) => {
       if (!m.overhangs([material].flat()[0]) || Math.min(a[1], b[1], c[1]) < 5.8) return
@@ -300,6 +301,21 @@ test('the rock of a slide stands in front of the cliff, and meets it on both sid
     for (let y = 0.1; y < 5.6; y += 0.3) {
       for (let along = -1.95 * s.lip; along <= 1.95 * s.lip; along += 0.2) assert.ok(ahead(along, y) > 0.05, `${name}, ${slideRun} m: cliff in the water at ${along.toFixed(1)}, ${y.toFixed(1)}`)
       for (const side of [-1, 1]) assert.ok(ahead(side * (rock.half + rock.fade), y) < 0, `${name}, ${slideRun} m: a gap at ${side}, ${y.toFixed(1)}`)
+    }
+  }
+})
+
+test('the shore turns only where the rock of a slide ends, however wide it is', () => {
+  // Stairs in thin beds, as at Mosquito Falls.
+  const stairs = { slideRun: 5, slideSteps: 7, slideLedge: 1, slideRound: .05, slideBeds: 1, lip: 1.7, terrainSeed: 33, cliffBelly: -10, cliffCap: 0 }
+  for (const cliffShore of [-100, -40, 0, 40, 85, 100]) for (const wide of [{ slideGather: -.35 }, { slideGather: -.6 }, { slideGather: -1 }, { slideGather: -1, slideSteps: 1 }]) {
+    const s = { ...lake, ...stairs, cliffShore, ...wide }, form = m.cliffForm(s), rock = m.slideFront(s)
+    for (let along = -16; along <= 16; along += 0.2) {
+      const spot = form.spot(along)
+      for (let y = 0.1; y < 5.6; y += 0.3) {
+        const d = form.out(along, y), x = spot.x + spot.nx * d, ahead = spot.z + spot.nz * d - m.rockOut(rock, x, y)
+        if (Math.abs(x - rock.x) < rock.half) assert.ok(ahead < 0.06, `shore ${cliffShore}, ${JSON.stringify(wide)}: ${ahead.toFixed(2)} m of cliff before the slide at ${(x - rock.x).toFixed(1)}, ${y.toFixed(1)}`)
+      }
     }
   }
 })
