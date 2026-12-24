@@ -722,6 +722,42 @@ test('reverse long after a change brings every push back', () => {
   }
 })
 
+test('pushes keep their way when Fall direction or the time swings through reverse', () => {
+  const { sin, cos, PI, abs } = Math, seconds = 60, heights = [.2, .4, .6, .8]
+  const eight = writePattern(Array.from({ length: 8 }, (_, i) => ({ across: 20 * i - 70, moment: 12 * i })))
+  const swings = {
+    'direction from 2 to -2 at .1 Hz': (t) => ({ fallDirection: 2 * cos(.2 * PI * t) }),
+    'direction from 2 to -2 at .5 Hz': (t) => ({ fallDirection: 2 * cos(PI * t) }),
+    'direction from -2 to -1 at .3 Hz': (t) => ({ fallDirection: -1.5 + .5 * sin(.6 * PI * t) }),
+    'reverse with the time from .05 to 2': (t) => ({ fallDirection: -1, timeScale: 1.02 + .97 * sin(.6 * PI * t) }),
+    'reverse for half a minute': (t) => ({ fallDirection: t < 5 || t > 35 ? 1 : -2 }),
+    'reverse soon after a longer round': (t) => ({ surgeRound: t < 6 ? 6 : 12, fallDirection: t < 8 || t > 50 ? 1 : -1 }),
+  }
+  for (const surgePattern of ['-50:0 0:30 50:50', eight]) for (const [name, at] of Object.entries(swings)) {
+    const surges = new Surges(), passes = heights.map(() => []), text = `${name}, ${surgePattern}`
+    let clock = 600, before
+    for (let i = 0; i <= 60 * seconds; i++) {
+      const t = i / 60, s = Object.assign(Object.create(water), { surgeKind: 'Rolls', realHeight: 60, surgePattern, surgeRound: 6, timeScale: 1, fallDirection: 1 }, at(t))
+      const passed = i ? s.fallDirection * s.timeScale / 60 : 0
+      clock += passed
+      surges.advance(s, clock)
+      const step = passed / surgeSeconds(s), now = new Map(pushesOf(surges.uniforms(s, 0, clock)).map((push) => [`${push[0]} ${push[3]}`, push]))
+      // They come and go at the lip or under the falls, or as faint as the ninth.
+      const mayGo = ([, flown, size]) => flown < abs(step) + 1e-6 || flown > 2.5 - abs(step) - 1e-6 || size < .1
+      for (const [key, push] of now) {
+        const was = before?.get(key)
+        if (was) {
+          assert.ok(abs(push[1] - was[1] - step) < 1e-6, `${text}: one jumps from ${was[1].toFixed(3)} to ${push[1].toFixed(3)} at ${t.toFixed(2)} s`)
+          heights.forEach((height, h) => { if (was[1] < height !== push[1] < height) passes[h].push(t) })
+        } else if (before) assert.ok(mayGo(push), `${text}: one comes from nowhere at ${t.toFixed(2)} s, ${push[1].toFixed(2)} flights below the lip`)
+      }
+      for (const [key, push] of before ?? []) assert.ok(now.has(key) || mayGo(push), `${text}: one is gone at ${t.toFixed(2)} s, ${push[1].toFixed(2)} flights below the lip`)
+      before = now
+    }
+    for (const times of passes) for (const [i, t] of times.entries()) assert.ok(!(times[i + 3] - t < 1), `${text}: four fronts at one height within a second, from ${t.toFixed(2)} s`)
+  }
+})
+
 test('no repeating push goes from one picture to the next while it is still in sight', () => {
   const surges = new Surges()
   const pattern = writePattern([-70, 70, -50, 50, -30, 30, -10, 10].map((across, i) => ({ across, moment: 12 * i })))
