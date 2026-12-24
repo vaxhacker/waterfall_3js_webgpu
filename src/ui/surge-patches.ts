@@ -5,7 +5,7 @@ import type { NamedFall } from './falls-names'
 import { respace } from './push-pattern'
 import { realFallsBank, surgeMixes, tallAndHeavy } from './real-falls'
 import { leastFallTime } from './surge-drawings'
-import { surgeStop } from './surge-start'
+import { smallest, surgeStop } from './surge-start'
 
 type Patch = Partial<Settings>
 /** Size, pace and the six that bend a kind, as each kind comes. */
@@ -44,13 +44,14 @@ const paced = ['surgeRate', 'surgeKind', 'realHeight', 'realPace', 'realSurges']
 /** A pace that was asked for, and the slower one that the falls keep. */
 export interface HeldPace { asked: number, kept: number }
 
-/** The same edit, with a pace that does not flicker. Asked is the pace pulled
+/** The same edit, with a height and a pace that do not flicker. Asked is the pace pulled
  * before. It comes back as soon as the water has time for it. */
 export function calmPatch(s: Settings, patch: Patch, asked = s.surgeRate): { patch: Patch, held?: HeldPace | undefined } {
   if (!paced.some(key => key in patch)) return { patch }
   // The first surges of a scene need the time of a real fall, as with "Start the surges".
   const first = s.realSurges <= 0 && patch.realSurges && (patch.realPace ?? s.realPace) < leastFallTime
-  const edit = first ? { ...patch, realPace: tallAndHeavy.realPace } : patch
+  const low = patch.realHeight !== undefined && patch.realHeight < smallest
+  const edit = first || low ? { ...patch, ...first && { realPace: tallAndHeavy.realPace }, ...low && { realHeight: smallest } } : patch
   const wish = edit.surgeRate ?? asked, after = { ...s, ...edit }
   const kept = Math.min(wish, Math.floor(100 * calmPace(after) + 1e-6) / 100)
   return { patch: kept === after.surgeRate ? edit : { ...edit, surgeRate: kept }, held: kept < wish ? { asked: wish, kept } : undefined }

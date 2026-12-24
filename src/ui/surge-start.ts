@@ -8,8 +8,9 @@ import { tallAndHeavy } from './real-falls'
 /** Why no surge comes down now, and the one step that changes it. */
 export interface SurgeStop { text: string, label: string, patch: Partial<Settings> }
 
-/** Falls lower than this take surges, but too faint to see. */
-const small = 9
+/** Lower falls take surges, but too faint to see. Their own water flickers too,
+ * with or without surges. */
+export const smallest = 10
 const photographic: readonly Settings['look'][] = ['Photorealistic', 'Ultra photorealistic']
 
 /** What the scene lacks of its own. The look of a real tall fall comes from
@@ -18,7 +19,7 @@ function missing(s: Settings): Partial<Settings> {
   if (!fallsLook(s)) return tallAndHeavy
   const { realHeight, realSurges, realPace } = tallAndHeavy
   // Surges need the time of a real fall. They flicker when they rush past.
-  return { ...s.realHeight < small && { realHeight }, ...s.realSurges <= 0 && { realSurges, realPace } }
+  return { ...s.realHeight < smallest && { realHeight }, ...s.realSurges <= 0 && { realSurges, realPace } }
 }
 
 /** Reads the authored settings, and the water as it runs right now. What an LFO
@@ -32,6 +33,6 @@ export function surgeStop(s: Settings, live = s): SurgeStop | undefined {
   if (shareOf(s, 'Water') < .3) return stop('Only water comes down in surges.', 'Use water', { liquid: 'Water', liquidB: 'Water', mixDoseC: 0, mixDoseD: 0 })
   if (!photographic.includes(s.look)) return stop('A drawn look can’t show surges.', 'Use a photographic look', { look: 'Ultra photorealistic' })
   if (s.realSurges <= 0 && !s.routes.realSurges) return stop('No surges in this scene.', 'Start the surges')
-  if (s.realHeight < small && !s.routes.realHeight) return stop('This fall is too small for surges.', 'Make it tall')
+  if (s.realHeight < smallest && !s.routes.realHeight) return stop('This fall is too small for surges.', 'Make it tall')
   return
 }
