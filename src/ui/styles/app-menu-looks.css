@@ -139,11 +139,15 @@
   .open:where(:enabled):hover { color: #000; background: var(--desk-paper); filter: none; }
   .open:active { box-shadow: var(--desk-field); }
 }
-@container style(--desk-name: Windows 98) { .side { --strip: linear-gradient(90deg, #1084d0, #000080); --strip-ink: #a6caf0; } }
-@container style(--desk-name: Windows NT 4.0) { .side { --strip: #000; --strip-ink: #808080; } }
-@container style(--desk-name: Windows 2000) or style(--desk-name: Windows Me) {
+@container style(--theme-name: windows-98) { .side { --strip: linear-gradient(90deg, #1084d0, #000080); --strip-ink: #a6caf0; } }
+@container style(--theme-name: windows-nt-4-0) { .side { --strip: #000; --strip-ink: #808080; } }
+@container style(--theme-name: windows-2000) or style(--theme-name: windows-me) {
   .side { --strip: linear-gradient(90deg, #a6caf0, #3a6ea5 30%, #0a246a); --strip-ink: #ffd75e; }
   .find { border-radius: 2px; }
+}
+@container style(--theme-name: windows-me) {
+  .side { width: 36px; font-size: 21px; --strip: linear-gradient(#1c4fb4, #3f7bd4 55%, #a9cbf5); --strip-ink: #cfe3fb; }
+  .pins { padding: 5px; background: #fff; box-shadow: var(--desk-field); }
 }
 
 /* ---- Windows 3.x: Program Manager with two group windows ---- */
@@ -185,6 +189,17 @@
   .frame app-preview { inset: 0 1px 1px; }
   .open { border-radius: 3px; color: #000; background: #c0c0c0; box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -2px -2px #808080; font-weight: 700; }
   .open:where(:enabled):hover { color: #000; background: #c0c0c0; filter: none; }
+}
+/* 3.0 keeps the group behind the active one in white, 3.11 has a bar of keys. */
+@container style(--theme-name: windows-3-0) {
+  .tree .bar { color: #000; background: #fff; border-block: 1px solid #000; }
+  .tree .bar:first-child { border-top: 0; }
+  .title { color: #000; background: #fff; }
+}
+@container style(--theme-name: windows-3-11) or style(--theme-name: windows-3-11-hot-dog) or
+           style(--theme-name: windows-3-11-rainy-day) or style(--theme-name: windows-3-11-ocean) {
+  .pins { background: var(--desk-paper); border-bottom: 1px solid #000; }
+  .pin, .pin:where(:enabled):hover { color: #000; background: var(--desk-paper); box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -1px -1px #0006; }
 }
 
 /* ---- Windows 1 and 2: flat tiles and plain rules ---- */
@@ -273,7 +288,7 @@
   .open { border-radius: 3px; color: #000; background: linear-gradient(#fff, #f4f3ee 80%, #d4d0c8); box-shadow: 0 0 0 1px #003c74, inset 0 -2px #f0b04c88; font-weight: 400; }
   .open:where(:enabled):hover { color: #000; background: linear-gradient(#fff, #fdf5e2 80%, #f7d998); filter: none; }
 }
-@container style(--desk-name: Windows XP Olive) {
+@container style(--theme-name: windows-xp-olive) {
   #launcher {
     --blue: linear-gradient(#8a9a54, #c0cb93 6%, #93a35f 14%, #7d8e4a 80%, #66753a);
     --half: #e9edd5;
@@ -321,7 +336,7 @@
   .open { border-radius: 3px; color: #fff; background: linear-gradient(#6f8ba6, #41607e 49%, #223f5c 51%, #3d6286); box-shadow: 0 0 0 1px #0b1723, inset 0 0 0 1px #ffffff73; font-weight: 400; }
   .open:where(:enabled):hover { color: #fff; background: linear-gradient(#8fb6d8, #4f87b7 49%, #1f5f97 51%, #55a4dd); }
 }
-@container style(--desk-name: Windows Vista) {
+@container style(--theme-name: windows-vista) {
   #launcher { background: linear-gradient(105deg, #fff4, transparent 22%, #ffffff24 22.2%, transparent 48%), linear-gradient(#39454bf5, #0b1012f8 38%, #06282cf7); }
   .open { background: linear-gradient(#5f6f74, #2f3f44 49%, #0d1a1d 51%, #1d5a60); }
 }
@@ -364,7 +379,7 @@
   .folder { font-weight: 400; }
   .title { font-size: 22px; font-weight: 600; }
 }
-@container style(--desk-name: Windows 10) {
+@container style(--theme-name: windows-10) {
   #launcher { border-radius: 0; box-shadow: 0 0 0 1px #0004, 0 8px 28px #0007; }
   :host(app-finder) { --row-on: #0078d7; --row-on-ink: #fff; }
   .find { border: 0; border-bottom: 2px solid #0078d7; border-radius: 0; background: #e9e9e9; }
@@ -384,7 +399,7 @@
   .pins { gap: 4px; }
   .frame, .open { border-radius: 0; }
 }
-@container style(--desk-name: Windows 11) {
+@container style(--theme-name: windows-11) {
   #launcher { border-radius: 10px; box-shadow: 0 0 0 1px #ffffff1f, 0 16px 48px #000a; }
   .find { height: 36px; border: 0; border-bottom: 2px solid #4cc2ff; border-radius: 18px; background: #ffffff14; }
   .bar { color: #fff; font-size: 14px; }
@@ -423,7 +438,15 @@
   .open { border-radius: 8px; color: #000; background: #fff; box-shadow: 0 0 0 1px #000, 0 0 0 2px #fff, 0 0 0 5px #000; margin: 6px; }
   .open:where(:enabled):hover { color: #fff; background: #000; filter: none; }
 }
-@container style(--desk-name: Mac System 7) {
+/* The first Finder: windows lie on the gray dots of the desk. */
+@container style(--theme-name: mac-system-1) {
+  #launcher { background: repeating-conic-gradient(#000 0 25%, #fff 0 50%) 0 0 / 2px 2px #888; }
+  .cap { margin-bottom: 2px; }
+  .find, .tree, .about { background: #fff; box-shadow: 0 0 0 1px #000, 2px 2px 0 1px #000; border: 0; }
+  .tree { padding: 6px; margin: 1px 3px 3px 1px; }
+  .about { margin: 9px 3px 3px 1px; padding: 8px; }
+}
+@container style(--theme-name: mac-system-7) {
   #launcher { background: #eee; box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -1px -1px #9999cc, 2px 2px 0 1px #000; }
   .cap, .title { background: repeating-linear-gradient(#eee 0 1px, #8888b8 1px 2px) center / 100% 12px no-repeat #eee; }
   .cap b, .title > span, .box { background: #eee; }
@@ -455,6 +478,15 @@
   .open { border-radius: 5px; color: #000; background: linear-gradient(#f4f4f4, #cfcfcf); box-shadow: 0 0 0 1px #000, inset 1px 1px #fff, inset -1px -1px #999, 0 0 0 3px #ccc, 0 0 0 4px #333; margin: 5px; font-weight: 400; }
 }
 
+/* 9 shows its favorites as buttons and marks a row in lavender. */
+@container style(--theme-name: mac-os-9-platinum) {
+  .pins { background: #ddd; }
+  .pin, .pin:where(:enabled):hover { background: linear-gradient(#f6f6f6, #d2d2d2); box-shadow: 0 0 0 1px #555, inset 1px 1px #fff, inset -1px -1px #aaa; }
+  .row { box-shadow: inset 0 -1px #e4e4ee; }
+  .row[aria-selected='true'], .row[aria-selected='true'] + .favorite { color: #000; }
+  .row[aria-selected='true'] { background: #c5c5ff; }
+}
+
 /* ---- Mac OS X: pinstripes and gel, or metal around a white list ---- */
 @container style(--desk-chrome: aqua) or style(--desk-chrome: brushed) {
   .cap {
@@ -483,7 +515,7 @@
   :host(app-finder) { --row: 24px; --folder-row: 25px; padding: 12px; }
   .row { --folder: var(--folder-blue); border-radius: 0; font-size: 13.5px; }
   .folder { font-weight: 400; }
-  .row[aria-selected='true'] { color: #fff; background: linear-gradient(#6fa8ee, #2f6fd3); }
+  .row[aria-selected='true'] { color: #fff; background: linear-gradient(#3a78d6, #1f57b8); }
   .pin { background: none; border-radius: 9px; }
   .title { font-size: 19px; }
   .frame { border-radius: 4px; box-shadow: 0 0 0 1px #7a7a7a, 0 3px 10px #0004; }
@@ -644,6 +676,8 @@
 /* ---- DOS: one character grid, tree lines and a key bar ---- */
 @container style(--desk-chrome: dos) {
   #launcher { padding: 6px; }
+  /* Wide letters take one more line. */
+  @media (min-height: 701px) { :host(app-showcase) { grid-template-rows: auto minmax(0, 1fr) 132px; } }
   .cap {
     color: #ffff55;
     background: linear-gradient(#aaa, #aaa) 0 45% / 100% 1px no-repeat, linear-gradient(#aaa, #aaa) 0 62% / 100% 1px no-repeat;
@@ -898,7 +932,7 @@
   background: var(--material, none);
 }
 /* Aero glass: polished plates with a bright upper half. */
-@container style(--glass-name: Aero glass) {
+@container style(--theme-name: aero-glass) {
   #launcher {
     --material: linear-gradient(112deg, transparent 12%, #ffffff17 12.2% 26%, transparent 26.2% 31%, #ffffff0f 31.2% 37%, transparent 37.2%), linear-gradient(#ffffff24, transparent 90px);
     box-shadow: 0 0 0 1px #04121b, inset 0 0 0 1px #ffffff66, inset 0 1px 0 1px #ffffff59, 0 18px 60px #010b10b3;
@@ -911,7 +945,7 @@
   .title { font-weight: 400; text-shadow: 0 1px 3px #000; }
 }
 /* Amber: warm resin with bubbles in it. Favorites are polished drops. */
-@container style(--glass-name: Amber) {
+@container style(--theme-name: amber) {
   #launcher {
     --material:
       radial-gradient(circle at 23% 92%, #ffd58a30 0 5px, transparent 6px),
@@ -932,7 +966,7 @@
   .frame { border-radius: 16px; }
 }
 /* Arcade phosphor: one color of light, scan lines and a key bar. */
-@container style(--glass-name: Arcade phosphor) {
+@container style(--theme-name: arcade-phosphor) {
   #launcher {
     --material: repeating-linear-gradient(transparent 0 2px, #0000004d 2px 3px), radial-gradient(90% 75% at 50% 45%, color-mix(in srgb, var(--aqua) 15%, transparent), transparent), linear-gradient(#000d, #000d);
     border-radius: 6px;
@@ -954,7 +988,7 @@
   .foot { display: flex; padding: 6px 14px; color: #001a05; background: var(--aqua); }
 }
 /* Canopy: light through leaves. The folders hang from a stem. */
-@container style(--glass-name: Canopy) {
+@container style(--theme-name: canopy) {
   #launcher {
     --material:
       radial-gradient(70px 38px at 12% 4%, #dcff8c2e, transparent), radial-gradient(110px 60px at 31% 11%, #dcff8c1f, transparent),
@@ -974,7 +1008,7 @@
   .frame { border-radius: 4px 26px; }
 }
 /* Graphite: a drafting sheet. Hairlines do the work of boxes. */
-@container style(--glass-name: Graphite) {
+@container style(--theme-name: graphite) {
   #launcher {
     --material: repeating-linear-gradient(#ffffff0d 0 1px, transparent 1px 80px), repeating-linear-gradient(90deg, #ffffff0d 0 1px, transparent 1px 80px), repeating-linear-gradient(#ffffff08 0 1px, transparent 1px 16px), repeating-linear-gradient(90deg, #ffffff08 0 1px, transparent 1px 16px);
     border-radius: 2px;
@@ -993,7 +1027,7 @@
   .open:where(:enabled):hover { color: #0a1214; background: var(--aqua); filter: none; }
 }
 /* Lagoon: ripples on shallow water, favorites in bubbles. */
-@container style(--glass-name: Lagoon) {
+@container style(--theme-name: lagoon) {
   #launcher {
     --material:
       repeating-radial-gradient(ellipse 210px 74px at 16% 101%, #9dfff024 0 2px, transparent 3px 26px),
@@ -1008,7 +1042,7 @@
   .frame { border-radius: 22px 22px 22px 6px; }
 }
 /* Liquid neon: tubes of light on a dark wall. */
-@container style(--glass-name: Liquid neon) {
+@container style(--theme-name: liquid-neon) {
   #launcher {
     --material: radial-gradient(60% 40% at 0 0, #ff2fa32e, transparent), radial-gradient(60% 50% at 100% 100%, #1ec8ff2e, transparent), linear-gradient(#05031199, #05031199);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--aqua) 85%, white), 0 0 26px var(--aqua), inset 0 0 22px color-mix(in srgb, var(--aqua) 32%, transparent);
@@ -1028,7 +1062,7 @@
   .open:where(:enabled):hover { color: #fff; background: #ff2fa370; }
 }
 /* Lunar dust: gray ground under stars. Favorites sit in craters. */
-@container style(--glass-name: Lunar dust) {
+@container style(--theme-name: lunar-dust) {
   #launcher {
     --material:
       radial-gradient(1.2px 1.2px at 37px 61px, #fff 99%, transparent), radial-gradient(1px 1px at 148px 23px, #fffa 99%, transparent), radial-gradient(1.5px 1.5px at 211px 129px, #fffc 99%, transparent), radial-gradient(1px 1px at 91px 172px, #fff9 99%, transparent), radial-gradient(1px 1px at 263px 211px, #fffb 99%, transparent), radial-gradient(1px 1px at 19px 239px, #fff8 99%, transparent),
@@ -1044,7 +1078,7 @@
   .bar { color: #cfd8e8; }
 }
 /* Orchid: petals, a script-like heading and a soft blush. */
-@container style(--glass-name: Orchid) {
+@container style(--theme-name: orchid) {
   #launcher {
     --material:
       radial-gradient(150px 250px at 1% 101%, #ff86d847, transparent 70%), radial-gradient(260px 130px at 9% 104%, #d06bff47, transparent 70%),
@@ -1064,7 +1098,7 @@
   .frame { border-radius: 26px 26px 26px 5px; }
 }
 /* Polar: cut ice under a northern light. */
-@container style(--glass-name: Polar) {
+@container style(--theme-name: polar) {
   #launcher {
     --material:
       linear-gradient(100deg, transparent 6%, #5dffb938 22%, #58d8ff2e 44%, #a77dff3d 68%, transparent 92%) top / 100% 150px no-repeat,
@@ -1081,7 +1115,7 @@
   .title { font-weight: 300; font-size: 24px; }
 }
 /* Volcanic glass: chipped obsidian with heat below. */
-@container style(--glass-name: Volcanic glass) {
+@container style(--theme-name: volcanic-glass) {
   #launcher {
     --material:
       radial-gradient(75% 24% at 28% 106%, #ff5a1494, transparent), radial-gradient(50% 18% at 82% 105%, #ff7a1f6b, transparent),

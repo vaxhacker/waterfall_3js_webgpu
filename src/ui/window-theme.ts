@@ -188,8 +188,8 @@ export function windowTokens(s: Settings) {
       : s.theme === 'Windows Me' || s.theme === 'Windows 2000' ? '0 1px 2px #0009'
       : desktop?.chrome === 'aero' ? '0 0 4px white,0 0 7px white' : 'none',
     'window-accent': accent,
-    // Style queries tell the glass themes apart by it, as they do the desktops by desk-name.
-    'glass-name': desktop ? 'none' : s.theme,
+    // One word for style queries. In a full name the build would shorten a number like 4.0.
+    'theme-name': s.theme.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
     aqua: accent,
     'accent-angle': s.accentHue,
     tint: `${s.glassTint} ${s.glassSaturation}%`,

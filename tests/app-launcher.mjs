@@ -279,9 +279,12 @@ async function checkLooks(root, page) {
   const row = dialog.locator('[data-app="agate"][aria-selected="true"]')
   await row.waitFor()
   await dialog.locator('app-preview rhythm-studio').waitFor()
-  const looks = new Set()
-  for (const theme of ['Lagoon', 'Aero glass', 'Amber', 'Orchid', 'Polar', 'Graphite', 'Canopy', 'Arcade phosphor', 'Liquid neon', 'Volcanic glass', 'Lunar dust', 'Windows 1.0', 'Windows 3.11', 'Windows 95', 'Windows 98', 'Windows XP', 'Windows 7', 'Windows 8',
-    'Windows 10', 'Windows 11', 'Mac System 6', 'Mac System 7', 'Mac OS 9 Platinum', 'Mac OS X Aqua', 'macOS Dark', 'Amiga Workbench',
+  // The headings and the favorites are part of a look, and a search hides them.
+  await search.fill('')
+  await dialog.locator('.pin').first().waitFor()
+  const looks = new Map()
+  for (const theme of ['Lagoon', 'Aero glass', 'Amber', 'Orchid', 'Polar', 'Graphite', 'Canopy', 'Arcade phosphor', 'Liquid neon', 'Volcanic glass', 'Lunar dust', 'Windows 1.0', 'Windows 3.0', 'Windows 3.1', 'Windows 3.11', 'Windows NT 4.0', 'Windows 2000', 'Windows Me', 'Windows 95', 'Windows 98', 'Windows XP', 'Windows 7', 'Windows 8',
+    'Windows 10', 'Windows 11', 'Mac System 1', 'Mac System 6', 'Mac System 7', 'Mac OS 8', 'Mac OS 9 Platinum', 'Mac OS X Aqua', 'macOS Dark', 'Amiga Workbench',
     'Atari ST', 'DOS ASCII', 'CDE', 'Solaris OpenWindows', 'NeXTSTEP', 'SGI IRIX', 'OS/2 Warp'])
     await inTheme(root, theme, async () => {
       await frames(page)
@@ -302,6 +305,10 @@ async function checkLooks(root, page) {
         for (const fade of row.getAnimations()) fade.finish()
         const { color, backgroundColor, backgroundImage, borderRadius } = getComputedStyle(row)
         const papers = backgroundImage === 'none' ? [backgroundColor] : backgroundImage.match(/rgba?\([^)]*\)/g) ?? [backgroundColor]
+        const drawn = ['.find', '.tree', '.bar', '.pin'].flatMap((name) => {
+          const { background, boxShadow } = getComputedStyle(finder.querySelector(name))
+          return [background, boxShadow]
+        })
         const shown = (name) => getComputedStyle(el.querySelector(name)).display !== 'none'
         const { boxShadow, backgroundColor: paper } = getComputedStyle(el)
         return {
@@ -310,16 +317,16 @@ async function checkLooks(root, page) {
             return (a + .05) / (b + .05)
           })),
           look: JSON.stringify([color, papers, borderRadius, shown('.cap'), shown('.side'), shown('.foot'), boxShadow, paper,
-            getComputedStyle(el.querySelector('.side')).backgroundImage]),
+            getComputedStyle(el).backgroundImage, getComputedStyle(el.querySelector('.side')).background, ...drawn]),
         }
       })
       // A selection you can see through is measured by eye. All others by number.
       if (!['Windows 11', 'Graphite', 'Liquid neon'].includes(theme)) assert.ok(contrast >= 4, `${theme}: selected row ${contrast.toFixed(1)}`)
-      looks.add(look)
+      assert.equal(looks.get(look), undefined, `${theme} looks like ${looks.get(look)}`)
+      looks.set(look, theme)
     })
-  assert.equal(looks.size, 33, 'Each desktop has a look of its own')
   await search.fill('')
-  console.log('Apps looks on 33 desktops: distinct, with a readable selection passed')
+  console.log(`Apps looks on ${looks.size} desktops: distinct, with a readable selection passed`)
 }
 
 /** The preview keeps its place and size, fills its frame and belongs to the marked row. */
