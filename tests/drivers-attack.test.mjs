@@ -369,3 +369,31 @@ test('a shared tour cannot get louder than the listener, whatever was set while 
     }
   }
 })
+
+// Probed: nothing moved until Play. The paused scene of 1.6.0 moves, because the edit ended the tour.
+test('a camera move that is chosen in a paused tour plays, and one of the tour waits', () => {
+  const pose = (app) => {
+    const { camera, sim } = app.lab
+    camera.update(16 / 9, app.live.fov, 0, app.live, sim.terrain, sim)
+    return camera.camera.position.toArray().map((x) => x.toFixed(4)).join()
+  }
+  // What the lab does with the camera in each picture.
+  const watch = (app, seconds) => { for (let i = 0; i < seconds * 20; i++) { app.frame(); app.lab.camera.advance(0.05, app.live, app.lab.keys, app.lab.sim.paused && app.lab.holdsCamera()) } }
+  const moves = (app) => { watch(app, 0.05); const before = pose(app); watch(app, 2); return pose(app) !== before }
+  for (const own of [{}, { path: ['Orbit'], drift: [0.3] }]) {
+    const paused = (patch) => {
+      const app = launch(m, { tour: trial(m, { hold: 5, own }) })
+      watch(app, 1); app.shell.pause()
+      if (patch) app.tune(patch)
+      return app
+    }
+    assert.equal(moves(paused()), false, 'nothing was chosen')
+    assert.equal(moves(paused({ mist: 7 })), false, 'nor has mist to do with it')
+    for (const patch of [{ diveEnabled: true, diveHeight: -1.5 }, { path: 'Orbit', drift: 0.5 }, { intro: 6 }, { breath: 2 }])
+      assert.equal(moves(paused(patch)), true, JSON.stringify(patch))
+  }
+  const app = launch(m, { tour: trial(m, { hold: 5, own: { path: ['Orbit'], drift: [0.3] } }) })
+  watch(app, 1); app.tune({ drift: 0.9 })
+  watch(app, 10); app.shell.pause()
+  assert.deepEqual([app.tour.position, moves(app)], [1, false], 'the next scene starts fresh')
+})

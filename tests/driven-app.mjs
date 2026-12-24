@@ -155,6 +155,7 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
   shell.edits.look()
   // What the page asks for in firstUpdated.
   lab.beforeRender = shell.advanceTour
+  lab.holdsCamera = shell.holdsCamera
   const sliders = []
   const app = {
     m, shell, lab, sliders, page,

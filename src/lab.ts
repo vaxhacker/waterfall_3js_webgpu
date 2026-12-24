@@ -241,7 +241,8 @@ export class Lab {
    * look like a missed click. Called again when it ends. */
   onWait = (_waiting: boolean) => {}
   beforeRender = (_elapsed: number) => {}
-  isTour = () => false
+  /** A paused tour keeps the camera where it is as well. */
+  holdsCamera = () => false
   needsLiveReadout = () => false
   /** A line over the picture. With a problem it is about something that failed. */
   onNotice = (_message: string, _problem?: unknown) => {}
@@ -1244,7 +1245,7 @@ export class Lab {
       const hdr = requested.hdr && !this.capture && !this.recordSize
       if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
       this.renderer!.syncTerrain(settings, this.sim)
-      const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.isTour())
+      const moving = this.camera.advance(dt, settings, this.keys, this.sim.paused && this.holdsCamera())
       this.chain.observeArea(settings, this.sim, this.camera.camera)
       // Coalesce movement while a map is pending, including on a paused
       // shot. A release takes priority over the next scheduled hover.

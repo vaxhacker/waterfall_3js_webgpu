@@ -116,6 +116,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
+import { cameraMoves } from './sim/camera'
 import { controls, copySettings, defaults, keepBlend, type Parameter, preset, presets, settingNames, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
@@ -1637,7 +1638,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       return cue && cueSettings(cue, this.lab.settings)
     }
     this.lab.beforeRender = this.advanceTour
-    this.lab.isTour = () => !!this.tour
+    this.lab.holdsCamera = this.holdsCamera
     this.lab.onProbeReset = (reason) => {
       if (!this.probing) return
       const point = this.probe?.reset()
@@ -2315,6 +2316,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
     // The step this makes keeps the blend, with what is shared in it.
     if (track.active && this.fromOthers) this.sceneOwner.shared = true
     this.edits.duringTour(this.settled(before), this.settled(settings))
+    if (cameraMoves.some((key) => settings[key] !== before[key])) this.inputScene.steered = true
     this.newRock ||= lab.stage.renderer?.matches(settings) === false
     lab.settings = settings
     if (track.active) {
@@ -2326,6 +2328,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   /** Rock was changed that a blend may still have to wait for. */
   private newRock = false
+  /** A camera that someone set in motion goes on, as in any paused scene. */
+  private readonly holdsCamera = () => !!this.tour && !this.inputScene.steered
   private change = (e: CustomEvent<Partial<Settings>>) => {
     const patch = unlinkRiver(this.editable, finitePatch(e.detail), this.lab.sim.works)
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
