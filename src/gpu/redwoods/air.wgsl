@@ -24,17 +24,20 @@ fn redOpening(metres:f32)->f32{return mix(.22,1.,smoothstep(3.,30.,metres));}
 // Sun and sky that fog at a place sends toward the eye. u is the cosine
 // between the line of sight and the sun.
 fn redGlow(p:vec3f,u:f32,sun:f32)->vec3f{
-  let q=1.36-1.2*u;
-  let onward=.64/(q*sqrt(q));
-  let beam=lightColor()*(.040+.046*onward)*sun;
-  // Under the crowns the sky is mostly wood. It opens on the way up.
-  let up=smoothstep(-4.,58.,p.y-poolStage());
-  let sky=skyTint()*(.14+.32*up)*(.33+.67*g.ambient.x)*(1.-.45*g.redwoods.x*(1.-up));
-  return sky+vec3f(.018,.022,.012)*(1.-up)+lightColor()*.012*(1.+.8*up)+beam;
+  let q=1.25-u;
+  let beam=lightColor()*(.034+.026/(q*sqrt(q)))*sun;
+  // Under the crowns the sky is mostly wood. It opens on the way up, so the
+  // fog is dark at the feet of the trees and pale between their tops.
+  let up=smoothstep(2.,64.,p.y-poolStage());
+  let shut=g.redwoods.x*(1.-up);
+  let sky=skyTint()*mix(.30,.085,shut)*(.33+.67*g.ambient.x);
+  return sky+vec3f(.010,.014,.007)*shut+lightColor()*.007*(1.+.8*up)+beam;
 }
-fn redAirSun(p:vec3f)->f32{
+fn redAirSun(p:vec3f,pace:f32)->f32{
   if(g.detail.w==0.){return 1.;}
-  return castShadow(p)*redFarShade(p)*canopyLight(p);
+  let gaps=canopyGaps(p,pace);
+  if(gaps<.02){return 0.;}
+  return gaps*castShadow(p)*redFarShade(p);
 }
 @compute @workgroup_size(8,8,1)
 fn redAirMarch(@builtin(global_invocation_id) id:vec3u){
@@ -45,6 +48,8 @@ fn redAirMarch(@builtin(global_invocation_id) id:vec3u){
   let u=dot(line,g.sun.xyz);
   let count=f32(dims.z);
   let looks=select(1,2,dims.z>40u);
+  // Metres that one look moves across the sun's rays.
+  let across=length(cross(line,g.sun.xyz))*seen/f32(looks);
   var light=vec3f(0.);
   var clear=1.;
   var a=0.;
@@ -55,7 +60,7 @@ fn redAirMarch(@builtin(global_invocation_id) id:vec3u){
       var sun=0.;
       for(var i=0;i<looks;i++){
         let s=(f32(i)+.5)/f32(looks);
-        sun+=redAirSun(scenePoint(g.eye.xyz+dir*mix(a,b,s)));
+        sun+=redAirSun(scenePoint(g.eye.xyz+dir*mix(a,b,s)),across*(b-a));
       }
       let through=exp(-redFog(p)*redOpening(.5*seen*(a+b))*seen*(b-a));
       light+=clear*(1.-through)*redGlow(p,u,sun/f32(looks));
