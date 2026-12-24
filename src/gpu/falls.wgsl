@@ -1871,7 +1871,7 @@ fn sprayPixel(v:SprayParticle)->ZonePixel {
     let rim=.63+.55*r2+.52*fleck;
     let scatter=sprayGlow(dot(-view,g.sun.xyz));
     var color=sky+beam*scatter*rim+spraySpectrum(normalize(scenePoint(g.eye.xyz)-p),visibility);
-    if(stained()){color=stainPale(color);}
+    if(stained()){color=stainSpray(color,p.y-poolStage());}
     let cover=smoothstep(-.03,.16,p.y-poolStage())*density;
     return gradeSample(vec4f(color,sat(cover*v.attrs.y)),
       Z_SPRAY,p.y,1.,v.speed,v.pos.xy);

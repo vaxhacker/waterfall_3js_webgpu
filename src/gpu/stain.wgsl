@@ -57,7 +57,10 @@ fn poolTint(clean:vec3f)->vec3f{
 }
 // Foam takes the pale light of the falls once the water is stained. The blue
 // of the sky would hide its cream.
-fn stainPale(c:vec3f)->vec3f{return mix(c,paleLight(c),.7*g.stainForm.z);}
+fn stainPale(c:vec3f)->vec3f{return mix(c,paleLight(c),.9*g.stainForm.z);}
+// Spray torn from the foot is foam and coarse drops, so it is as cream as what
+// it comes from. Only the fine mist that rises from it is white.
+fn stainSpray(c:vec3f,height:f32)->vec3f{return stainPale(c)*mix(vec3f(1.),stainFoam(1.),exp(-.7*max(0.,height)));}
 fn stainMilk(milk:vec3f,close:f32)->vec3f{return stainPale(milk)*stainFoam(close);}
 // Light on a level surface that scatters all of it, as white water sees it.
 fn stainLight(sun:f32)->vec3f{return .8*paleLight(skyTint())+.09*sun*paleLight(lightColor());}
@@ -84,7 +87,8 @@ fn stainTongue(x:f32,release:f32,t:f32,fine:f32)->f32{
   let torn=smoothstep(.06,.45,t);
   let lane=.5*a.x+.5*b.x+(.15+.5*torn)*c-.16*clamp(fine,-1.5,1.5)*torn;
   let worn=mix(-.55,.62-.45*g.stainForm.y,smoothstep(0.,.7,pow(t,.65)));
-  return smoothstep(-.16,.24,lane-worn);
+  // At the foot all of it breaks up.
+  return smoothstep(-.16,.24,lane-worn-1.2*smoothstep(.7,.95,t));
 }
 // Color shows where a sheet stops, so let it thin to nothing at its sides and
 // end in threads. Return the share of its water that is left, and its cover.
@@ -114,16 +118,20 @@ fn stainSheet(gas:f32,strands:f32,thick:f32,clear:f32,roll:f32,t:f32,front:vec3f
   let fine=.5*gas*mix(mix(7.,20.,t),.8,clear)+loose;
   let layer=stainLayer(fine,2.*water*g.stain.rgb);
   let airy=.5*strands+loose;
+  let fold=clamp(strands/max(.001,gas),.4,2.5); // a thick fold is darker, a thin one lighter
   let share=airy/(1.+airy);
   let straight=exp(-3.*mix(gas,strands,mix(1.,.4,g.stainForm.z))-loose);
   let back=share*layer.back*(1.+fine)/max(.0001,fine);
-  let leak=max(0.,1./(1.+airy)-straight)*layer.through*(1.+fine);
+  // What leaks through from behind slips between the threads on a short way. In
+  // an even mix it would be red wherever a little air meets much water.
+  let slip=.6*exp(-(.5+.8*airy)*water*g.stain.rgb);
+  let leak=max(0.,1./(1.+airy)-straight)*mix(layer.through*(1.+fine),slip,g.stainForm.z);
   // Below the lip the surface is too rough to look through. It scrambles what
   // lies behind and shines with the light that went into the water, as the
   // bend does with the light that enters it from above. Under the lip light
   // reaches the rock through the same water.
   let rough=.8*smoothstep(.02,.2,t)*g.stainForm.z*(1.-exp(-8.*water));
-  let glow=max(.36*turn,.4*rough*(1.-share)*(1.-share)*gas/max(.001,strands))*exp(-(1.5+3.*rough)*water*g.stain.rgb)*open;
+  let glow=max(.36*turn,.4*rough*(1.-share)*(1.-share)/fold)*exp(-(1.5+3.*rough)*water*mix(1.,fold,.8*rough)*g.stain.rgb)*open;
   return StainSheet(back*front+leak*rear+glow,(1.-rough)*straight*exp(-water*(1.+roll)*g.stain.rgb));
 }
 

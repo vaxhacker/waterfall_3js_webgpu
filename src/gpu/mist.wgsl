@@ -254,7 +254,7 @@ fn mistRadiance(p:vec3f,sun:f32,above:f32,visible:f32,thick:f32,scatter:vec2f)->
   // Mist gathers light from the whole scene, so it is paler than the sky.
   let sky=skyTint();
   var pale=mix(sky,vec3f(dot(sky,vec3f(.3,.6,.1))),.35);
-  if(stained()){pale=stainPale(pale);}
+  if(stained()){pale=stainSpray(pale,p.y-poolStage());}
   return pale*(.34+.3*open+.46*body)+pool+beam*mix(single,many,thick);
 }
 

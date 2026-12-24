@@ -704,7 +704,11 @@ fn poolAnalyzer(view:vec3f,n:vec3f,mu:f32,water:f32,footprint:f32)->f32{
   let rough=sqrt(.015876+.029*contact+.045*footprint);
   let spec=ggx(n,view,rough,f0)*l;
   let analyzer=poolAnalyzer(view,n,mu,water,footprint);
-  color=mix(color,reflected*analyzer,sat((fresnel+0.075)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
+  // The pool reflects a little more sky than water does. Over dark water that
+  // would lie as flat gray patches.
+  var lift=.075;
+  if(stained()){lift*=1.-g.stainForm.z;}
+  color=mix(color,reflected*analyzer,sat((fresnel+lift)*g.waves.w*g.surface.w))+lightColor()*spec*g.surface.w*analyzer;
   // Clean water hides that this light is far brighter than the sky in a real
   // pool. On dark water it would lie as gray sheets.
   var skyShare=1.;

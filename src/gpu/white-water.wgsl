@@ -64,8 +64,11 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
   if(stained()){
     // Stained water is one clear body with threads on it, smooth at the lip.
     side=stainSide(v.coords.x,t,fine);
+    let folds=fine;
     fine*=mix(1.,mix(.55,.12,roll),g.stainForm.z);
     tongue=g.stainForm.z*stainTongue(v.source.y,release,t,fine);
+    // A clear lane has only its folds to show how thick it is and how it moves.
+    fine=mix(fine,folds*mix(.95,.2,roll),tongue);
     body*=(1.-mix(.45,.9,roll)*tongue)*side.x;
   }
   let depth=body*exp2(.6*fine)*select(1.,.5,veil);
@@ -98,7 +101,7 @@ fn whiteWater(v:Ribbon,behind:vec3f,gloss:vec3f,phase:f32,bulge:f32,strands:f32,
     // The small streams beside the main one lie on it, and lines would show where
     // they cut through it. Only their torn skins stay.
     if(v.source.x>.5){side.y*=1.-g.stainForm.z;}
-    let lit=sheet.body+mix(straight,1.,.8*g.stainForm.z*max(roll,.4*tongue))*side.x*gloss;
+    let lit=sheet.body+mix(straight,1.,.8*g.stainForm.z*max(roll,.7*tongue))*side.x*gloss;
     if(g.brinkLight.z<=0.||g.detail.z>0.){
       let cover=1.-dot(sheet.clear,vec3f(.3,.6,.1))*smoothstep(.05,.3,t);
       return WhiteBody((lit+behind*max(vec3f(0.),sheet.clear-1.+cover))/max(.05,cover),cover*side.y);
