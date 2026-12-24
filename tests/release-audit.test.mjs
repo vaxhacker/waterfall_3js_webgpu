@@ -2343,3 +2343,23 @@ test('A slow map cannot commit an earlier hover, trigger redraws while pending o
   await Promise.resolve()
   assert.deepEqual(readings, [ramp])
 })
+
+test('Live math drags the side of an A/B mix that takes the edit', () => {
+  const { shell, lab } = controller()
+  shell.math = true
+  lab.crossfader = new m.Crossfader({ index: 0, settings: { ...m.preset(0), warmth: 1200 } })
+  lab.crossfader.choose('B', 2)
+  const far = lab.crossfader.slot('B')
+  far.settings = { ...far.settings, warmth: 3000 }
+  lab.crossfader.seek(0.3)
+  lab.settings = lab.crossfader.frame().settings
+  const find = (part) => {
+    if (Array.isArray(part)) return part.map(find).find(Boolean)
+    if (!part?.strings) return
+    const at = part.strings.findIndex((text) => text.endsWith('.base='))
+    return part.strings[0].includes('<live-math') ? part.values[at] : find(part.values)
+  }
+  const base = find(shell.render())
+  assert.equal(base, lab.crossfader.active.settings)
+  assert.notEqual(base.warmth, lab.settings.warmth)
+})
