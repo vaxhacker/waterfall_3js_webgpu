@@ -16,9 +16,9 @@ const personal = new Set(['audioLevel', 'quality', 'hdr', 'size'])
 const numbers = Object.keys(controls)
 const every = Object.keys(m.preset(0))
 /** What goes along into the next scene of a blend. */
-const lasts = (key) => windows.has(key) || (key in controls && assignable(key))
+const { goesAlong: lasts } = m.slides
 /** What the scene is built from. In a blend it stays where it is. */
-const rock = (key) => !lasts(key) && !m.framingKeys.includes(key)
+const rock = (key) => !assignable(key) && !m.framingKeys.includes(key)
 const internal = (key) => key === 'tempo' || /^(rate|depth|phase|sync|division|shape|envelope|loop|attack|decay|sustain|hold|release|swing|skew|steps|smooth|pulse|random|jitter)[A-D]$/.test(key)
 // The clock of the oscillators starts again with every edit.
 const aside = new Set(['lfoClock', ...personal])
@@ -262,9 +262,9 @@ function play(steps) {
       if (blend) for (const key of gliding.keys()) if (rock(key)) gliding.delete(key)
       rebuilt = false
     }
-    if (blend && !was) for (const [key, it] of taken) if (lasts(key) && key !== 'patternSeed') it.until = 'back'
+    if (blend && !was) for (const [key, it] of taken) if (lasts(key)) it.until = 'back'
     // What is held goes along with a blend, and over a cut.
-    for (const key of held) if (assignable(key) && !still && (blend || swapped)) taken.set(key, { value: before[key], until: 'after' })
+    for (const key of held) if (lasts(key) && !still && (blend || swapped)) taken.set(key, { value: before[key], until: 'after' })
     if (swapped) {
       for (const [key, it] of taken) if (it.until !== 'after') taken.delete(key); else it.until = 'next'
     }
@@ -435,7 +435,7 @@ function play(steps) {
     // A cut to a stop starts fresh, apart from what is held.
     if (a.shell.inputScene === scene) return
     taken.clear(); rebuilt = false
-    for (const key of held) if (assignable(key)) taken.set(key, { value: before[key], until: 'next' })
+    for (const key of held) if (lasts(key)) taken.set(key, { value: before[key], until: 'next' })
   }
   function letGo(f) {
     const { param } = slider, before = a.base[param], live = modulated(a)[param], routed = !!a.base.routes[param] || Object.keys(a.base.routes).some(isMacro)

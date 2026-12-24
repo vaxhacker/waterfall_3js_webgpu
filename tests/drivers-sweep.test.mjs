@@ -7,10 +7,7 @@ import { launch, load, trial } from './driven-app.mjs'
 
 const { ROUNDS = '1', FROM = '0' } = process.env
 const m = await load()
-const { controls, choices, switches, defaults } = m
-const windows = new Set(m.appearanceKeys)
-/** What goes along into the next scene of a blend. */
-const lasts = (key) => windows.has(key) || (key in controls && m.assignable(key))
+const { controls, choices, switches, defaults, slides: { goesAlong: lasts } } = m
 // These bring others along, or belong to the person and not to the tour.
 const apart = new Set(['theme', 'liquid', 'path', 'riverLinked', 'worksEnabled', 'fire', 'audioLevel', 'quality', 'hdr', 'size', ...m.macroKeys])
 const keys = [...Object.keys(controls), ...Object.keys(choices), ...Object.keys(switches)].filter((key) => !apart.has(key) && key in defaults)

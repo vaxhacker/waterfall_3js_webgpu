@@ -207,7 +207,7 @@ test('a glide goes on after Stop where the macros of the tour moved its setting'
 // These three came out at 30, where the slider was one picture before it was let go.
 test('the next scene of a blend has the value that a slider was let go at', () => {
   for (const key of ['accentHue', 'patternSeed', 'macro2']) {
-    const app = launch(m, { tour: trial(m) })
+    const app = launch(m, { tour: trial(m, { own: { patternSeed: [1, 7, 3] } }) })
     app.run(5)
     assert.ok(app.track.active)
     const hand = app.grab(key).move(30)
@@ -215,7 +215,8 @@ test('the next scene of a blend has the value that a slider was let go at', () =
     hand.move(90).release()
     app.run(4)
     assert.deepEqual([app.tour.position, app.track.active], [1, false])
-    assert.equal(app.base[key], 90, key)
+    // A seed belongs to its scene.
+    assert.equal(app.base[key], key === 'patternSeed' ? 7 : 90, key)
   }
 })
 
@@ -236,8 +237,9 @@ test('the last step is the scene on screen after a drag, a pause and Stop in a b
 })
 
 // Rock is built once for a whole scene, and the camera frames it, so neither goes along into the next one.
-test('a slider for rock or framing lets go when the next scene has its own value', () => {
-  for (const [key, value] of [['rockHeight', 1.5], ['frameYaw', 70]]) for (const mode of ['Soft morph', 'Fade', 'Cut']) {
+// Nor does what picks a pattern, and there one step is already another pattern.
+test('a slider for rock, framing, a seed or a count lets go when the next scene has its own value', () => {
+  for (const [key, value] of [['rockHeight', 1.5], ['frameYaw', 70], ['patternSeed', 656], ['folds', 2], ['blades', 4]]) for (const mode of ['Soft morph', 'Fade', 'Cut']) {
     const cut = mode === 'Cut' && { out: 0, back: 0 }, app = launch(m, { tour: trial(m, { mode, hold: 2, ...cut, own: { [key]: [1] } }) })
     app.run(0.5)
     const hand = app.grab(key).move(value)

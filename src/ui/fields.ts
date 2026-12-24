@@ -29,6 +29,7 @@ import { advice } from './advice'
 import { displayValue } from './parameter-help'
 import { controls, defaults, palette, themes, type Parameter, type Settings } from '../sim/settings'
 import { assignable, channels } from '../sim/modulation'
+import { goesAlong } from '../sim/slides'
 import { icon, type Icon } from './icons'
 import { updateWindowStyle } from './window-theme'
 
@@ -103,10 +104,11 @@ export class FlowSlider extends ParameterRoutes {
     super.willUpdate(changed)
     // A hold belongs to one setting of one scene. Each scene has its own routes.
     // A tour that moves on leaves a held setting where it is, so the hold goes on.
-    // Rock and framing cannot go along. They let go and show the next scene's own.
-    const away = changed.has('value') && Math.abs(this.value - (this.hand.value ?? this.value)) > controls[this.param][3]
+    // Rock, framing, seeds and counts cannot go along. They let go and show the
+    // next scene's own, also when it is only one step away.
+    const away = changed.has('value') && Math.abs(this.value - (this.hand.value ?? this.value)) > controls[this.param][3] / 2
     const other = changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes
-    if (changed.has('param') || (away && (other || !assignable(this.param)))) this.hand.end()
+    if (changed.has('param') || (away && (other || !goesAlong(this.param)))) this.hand.end()
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)

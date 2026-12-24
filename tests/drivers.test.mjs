@@ -271,25 +271,25 @@ test('what the hand holds goes along when Next, Previous or End cuts to a scene'
   assert.deepEqual([app.base.mist, app.shell.sceneOwner.edited], [80, undefined])
 })
 
-test('every slider that is changed in a blend lasts through the next scene, but rock, framing and choices do not', () => {
+test('every slider that is changed in a blend lasts through the next scene, but rock, framing, patterns and choices do not', () => {
   const app = start(stops('Soft morph'))
   app.run(5)
   app.tune({ mist: 5, patternSeed: 656, macro1: 90, look: 'Film', frameRadius: 20 })
-  assert.deepEqual([app.base.look, app.base.frameRadius], ['Film', 20])
+  assert.deepEqual([app.base.look, app.base.frameRadius, app.base.patternSeed], ['Film', 20, 656])
   app.run(4)
-  const { look, frameRadius } = m.preset(1)
+  const { look, frameRadius, patternSeed } = m.preset(1)
   const now = () => [app.base.mist, app.base.patternSeed, app.base.macro1, app.base.look, app.base.frameRadius]
   assert.equal(app.shell.tour.position, 1)
-  assert.deepEqual(now(), [5, 656, 90, look, frameRadius])
+  assert.deepEqual(now(), [5, patternSeed, 90, look, frameRadius])
   app.run(8)
   const third = m.preset(2)
   assert.equal(app.shell.tour.position, 2)
   assert.deepEqual(now(), [40, third.patternSeed, third.macro1, third.look, third.frameRadius], 'the scene after that has its own again')
 })
 
-test('a click, a drag and a glide in a blend all last through the next scene', () => {
-  const [low, high] = [3, 9]
-  for (const key of ['mist', 'patternSeed', 'macro2', 'roundness', 'accentHue']) for (const way of ['click', 'drag', 'release', 'glide']) {
+test('a click, a drag and a glide in a blend all last through the next scene, but not for a seed or a count', () => {
+  const [low, high] = [3, 9], picks = ['patternSeed', 'fallBands']
+  for (const key of ['mist', 'macro2', 'roundness', 'accentHue', ...picks]) for (const way of ['click', 'drag', 'release', 'glide']) {
     const app = start(stops('Soft morph', { roundness: 11 })), { glides } = app.shell
     app.run(5)
     if (way === 'click') app.tune({ [key]: high })
@@ -304,8 +304,10 @@ test('a click, a drag and a glide in a blend all last through the next scene', (
       hand.move(high)
       if (way === 'release') hand.release()
     }
+    assert.equal(app.base[key], high, `${key} right after a ${way}`)
     app.run(4)
-    assert.deepEqual([app.shell.tour.position, app.shell.track.active, app.base[key]], [1, false, high], `${key} after a ${way}`)
+    const arrived = picks.includes(key) ? m.preset(1)[key] : high
+    assert.deepEqual([app.shell.tour.position, app.shell.track.active, app.base[key]], [1, false, arrived], `${key} after a ${way}`)
   }
 })
 

@@ -56,8 +56,9 @@ const keys = (Object.keys(controls) as Parameter[]).filter(key => !kept(key))
 const windows = new Set<string>(appearanceKeys)
 const pictureKeys = keys.filter(key => !windows.has(key))
 /** What goes along into the next scene of a blend once someone moved it: every
- * slider, and the look of the windows. Rock and framing belong to their scene. */
-const lasting = new Set<string>([...(Object.keys(controls) as Parameter[]).filter(assignable), ...appearanceKeys])
+ * slider, and the look of the windows. Rock, framing and patterns belong to
+ * their scene. */
+const lasting = new Set<string>([...keys.filter(assignable), ...appearanceKeys])
 /** Whether a setting that someone moved goes along into the next scene. */
 export const goesAlong = (key: string) => lasting.has(key)
 /** These belong to the person watching, whatever scene comes. */
