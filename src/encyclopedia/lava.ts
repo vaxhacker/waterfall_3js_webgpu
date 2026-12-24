@@ -989,7 +989,7 @@ const under: Entry = {
       title: 'Hitting it by accident',
       text: [
         'In June 2009 a crew was drilling for hot water at Krafla in Iceland. At 2,100 m the bit went into melted rock at 900 to 1,000 °C, and nobody had expected any there. Even the experts cannot agree how rare that is. Wilfred Elders, who worked on the well, called it the second time ever, after one in Hawaiʻi in 2007. Peter Schiffman, who worked on it too, counted three, with Hawaiʻi in 2005 and an Icelandic well that had thrown magma out of the top in 1977.',
-        'They made the best of it. For two years the well gave steam, at times at more than 450 °C, and it was the hottest in the world. Then some of the equipment at the top had to be replaced and it was shut.',
+        'They made the best of it. For two years the well gave steam, at times at more than 450 °C, and Elders called it the hottest in the world. Then some of the equipment at the top had to be replaced and it was shut.',
       ],
     },
     {
@@ -1029,7 +1029,7 @@ const under: Entry = {
     {
       title: 'Two books that do not balance',
       text: [
-        'The hole at the summit of Kīlauea measured about 0.8 km³. A paper of 2019 in Science gives the same volume for the lava on the flank. The observatory’s later account has 1.5 km³ of lava, nearly twice as much. Some of the lava had been sitting in the flank for decades before it came out, which would make up a little of the difference. Nobody has balanced the books yet.',
+        'The hole at the summit of Kīlauea measured about 0.8 km³. A paper of 2019 in Science gives the same volume for the lava on the flank. The observatory’s later account has 1.5 km³ of lava, nearly twice as much. The first lava to come out had been sitting in the flank for decades, which would make up a little of the difference.',
       ],
     },
   ],
@@ -1046,6 +1046,7 @@ const under: Entry = {
     { title: 'Upper Teesdale', publisher: 'Geological Society of London', url: 'https://www.geolsoc.org.uk/science-and-policy/100-great-geosites/landscape/upper-teesdale/' },
     { title: 'Hadrian’s Wall and the Great Whin Sill', publisher: 'Geological Society of London', url: 'https://www.geolsoc.org.uk/GeositesHadrian' },
     { title: 'The 2018 rift eruption and summit collapse of Kīlauea Volcano', publisher: 'Science', url: 'https://pubs.usgs.gov/publication/70203484' },
+    { title: 'Hawaiian oral tradition describes formation of Kīlauea’s caldera', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/observatories/hvo/news/volcano-watch-hawaiian-oral-tradition-describes-formation-kilaueas-caldera' },
     { title: '2018 lower East Rift Zone eruption and summit collapse', publisher: 'Hawaiian Volcano Observatory', url: 'https://www.usgs.gov/volcanoes/kilauea/science/2018-lower-east-rift-zone-eruption-and-summit-collapse' },
   ],
 }
