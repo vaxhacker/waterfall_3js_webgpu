@@ -60,7 +60,8 @@ export class DeerMap extends LitElement {
   private passOn = false
   private readonly resize = new ResizeObserver(([entry]) => {
     const { width: w, height: h } = entry!.contentRect
-    if (w === this.size.w && h === this.size.h) return
+    // A closed window has no size. The map keeps the last one.
+    if (w < 1 || h < 1 || w === this.size.w && h === this.size.h) return
     this.size = { w, h }
     this.requestUpdate()
   })
