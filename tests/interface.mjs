@@ -292,6 +292,7 @@ const panel = bench(async (page, browser) => {
   const mapRange = explorer.locator('route-range')
   await mapRange.getByRole('checkbox').check()
   assert.equal(await mapRange.getByLabel('Max', { exact: true }).inputValue(), '24')
+  assert.equal(await explorer.locator('setting-about').count(), 0, 'only the name of a setting opens its details')
   await mapRange.getByLabel('Min', { exact: true }).fill('3.125')
   await mapRange.getByLabel('Min', { exact: true }).press('Enter')
   assert.equal(await explorer.evaluate((panel) => panel.settings.routeRanges.flow[1].min), 3.125)
