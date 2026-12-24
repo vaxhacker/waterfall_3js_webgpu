@@ -125,7 +125,7 @@ export async function checkStacks(page) {
     assert.equal(await role('slider', 'Height').getAttribute('aria-valuetext'), `${await base('realHeight')} m`)
 
     // Under 9 m a line of words takes room from the scale. The hand never slips.
-    await patch({ realHeight: 30 })
+    await patch({ realHeight: 16 })
     const { x, y } = await box(height), seen = []
     await page.mouse.move(x + 30, y + 16)
     await page.mouse.down()
@@ -135,8 +135,8 @@ export async function checkStacks(page) {
     }
     await page.mouse.up()
     assert.ok(Math.min(...seen) < 9, `down to ${Math.min(...seen)} m`)
-    assert.ok(seen.every((m, i) => !i || Math.abs(Math.log2(m / seen[i - 1])) < .25), seen.join(' '))
-    assert.ok(Math.abs(seen.at(-1) - 30) <= 1, `back at ${seen.at(-1)} m`)
+    assert.ok(seen.every((m, i) => !i || Math.abs(m - seen[i - 1]) <= 1), seen.join(' '))
+    assert.ok(Math.abs(seen.at(-1) - 16) <= 1, `back at ${seen.at(-1)} m`)
     await patch({ realHeight: 60 })
 
     // Chrome moves a native range on touchstart as well. The marker stays under the finger.
