@@ -1,0 +1,57 @@
+import type { Settings } from '../../sim/settings'
+import type { ChristmasTree } from './shape'
+
+/** The camera, the pool's mirror, the sun's depth map, and the small pictures
+ * all around that glass and local reflections read. */
+export const xmasViews = ['camera', 'mirror', 'sun', 'around'] as const
+export type XmasView = (typeof xmasViews)[number]
+
+/** What one instance is drawn with. A grid has (columns + 1) × (rows + 1)
+ * vertices, row after row. Quads have four each: vertex_index / 4 is the quad
+ * and vertex_index % 4 its corner, going around. */
+export type Mesh = { grid: readonly [columns: number, rows: number] } | { quads: number }
+
+/** One render pass of a part. The names are entry points in its shader. */
+export interface XmasPass {
+  vertex: string
+  fragment: string
+  /** Vertex stage for the sun's depth map. Without it the pass casts no shadow. */
+  sun?: string
+  /** Fragment stage of that, to discard gaps. */
+  sunCut?: string
+  /** Its fragment stage discards, so it is drawn after all that is solid. */
+  cut?: boolean
+  /** Rows of four numbers in one instance, at @location(0) and on. */
+  rows: number
+  /** Drawn after everything solid and the sky, testing depth without writing it.
+   * 'over' blends by alpha, 'glow' adds light. */
+  blend?: 'over' | 'glow'
+}
+/** One look at one tree. */
+export interface Sight {
+  view: XmasView
+  /** Pixels that a meter covers at the nearest side of this tree, in steps of a
+   * fifth, so that it changes seldom. */
+  pixels: number
+  /** 0 for small previews, 1 for Low, 2 for High, 3 for Ultra. */
+  level: number
+}
+/** Draw one instance. */
+export type Draw = (pass: string, mesh: Mesh, row: readonly number[]) => void
+export interface GrownPart {
+  /** The trees, or a setting named in `grows`, changed. */
+  grow(trees: readonly ChristmasTree[], s: Settings): void
+  /** Name all that this look needs of one tree. `at` is its place in the list, for the shader. */
+  aim(tree: ChristmasTree, at: number, sight: Sight, draw: Draw): void
+}
+/** Every part has this many rows of four numbers of its own in the uniform block. */
+export const ownRows = 8
+export interface XmasPart {
+  shader: string
+  passes: Readonly<Record<string, XmasPass>>
+  /** The settings that grow() reads. The shader gets everything that can move without growing from `look`. */
+  grows: readonly (keyof Settings)[]
+  /** Up to 32 numbers for xmasOwn(part, row) in the shader, for every frame. */
+  look?(s: Settings, time: number): readonly number[]
+  create(): GrownPart
+}

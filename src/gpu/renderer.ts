@@ -107,6 +107,7 @@ import { palmGrove, palmsMove } from '../sim/palms'
 import { PalmGrove } from './palm-grove'
 import { MossCoat, coatPlants, coatSupports, strandsGrow } from './moss-coat'
 import { DeerHerd } from './deer-herd'
+import { ChristmasTrees } from './christmas/trees'
 import { WaveGrid } from './solver'
 import { DyeAtlas, dyeUniforms } from './dye-atlas'
 import { neonUniforms } from '../sim/neon'
@@ -205,6 +206,7 @@ function photographic(s: Settings) {
 /** The stone is drawn, and searched for places where moss hangs. */
 const stoneUsage = () => GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST | GPUBufferUsage.STORAGE
 const noSphereCasts = new Float32Array(20)
+const noTreeLamps: readonly number[] = Array<number>(56).fill(0)
 
 const plantShadowRate = (s: Settings, miniature: boolean) => miniature ? 2 : s.quality === 'Low' ? 8 : 20
 
@@ -397,6 +399,8 @@ export class Renderer {
   private moss?: MossCoat
   /** The deer, while a scene has any. */
   deer?: DeerHerd
+  /** The Christmas trees, while a scene has any. */
+  christmas?: ChristmasTrees
   private branches?: BranchDraw
   private pond?: PondLayout
   private readonly views = new WeakMap<GPUTexture, GPUTextureView>()
@@ -719,6 +723,7 @@ export class Renderer {
       for (const plant of coatPlants(s)) for (const support of coatSupports(s)) p.warm(`${plant}${support}`, shaped)
     }
     if (s.deer) for (const key of ['deer', 'deerHead', 'deerHair', 'deerFur', 'deerGround'] as const) p.warm(key, shaped)
+    if (s.xmasTrees) p.warmXmas(!edit && s.shadows, shaped)
     if (s.orbCount >= 0.5) p.warm('sphere', shaped)
     if ((!this.miniature && s.orbCount >= 0.5 && s.orbLocal > 0) || localSheet(s, this.miniature, falling)) {
       p.warm('probePool')
@@ -1134,6 +1139,7 @@ export class Renderer {
     this.grove?.destroy()
     this.moss?.destroy()
     this.deer?.destroy()
+    this.christmas?.destroy()
     this.sunMap?.destroy()
     this.rayField?.destroy()
     this.releaseFixedShadow()
@@ -1672,6 +1678,14 @@ export class Renderer {
     this.deer?.gather(s, this.land, this.area, wait)
     const deer = shows('deer', !!this.deer?.any, `${s.shadows}`) ? this.deer : undefined
     deer?.move(s, sim.time)
+    if (s.xmasTrees) this.christmas ??= new ChristmasTrees(device, p.xmasFrame)
+    else if (this.christmas) {
+      this.christmas.destroy()
+      delete this.christmas
+    }
+    this.christmas?.plant(s, this.land, this.area)
+    const christmas = shows('christmas trees', !!this.christmas?.trees.length, `${s.shadows}`) ? this.christmas : undefined
+    christmas?.update(s, sim.time)
     const shape = designerUniforms(s)
     const single = primaryOnly(s, shape)
     const leafEdges = shows('leaf edges', !this.miniature && q > 0 && s.foliage && s.foliageFilter > 0 && photoreal)
@@ -2242,7 +2256,7 @@ export class Renderer {
       if (misty) real.splice(6, 2, ...sim.transit.mistUniforms())
       else real.fill(0, 2, 4)
       real.splice(8, 0, ...fallPace)
-      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(inked))
+      real.push(...sim.surges.uniforms(look === 'Surge' ? plainSurges(s) : s, transit[1]!, transit[0]!), ...lakeCliffUniforms(s), ...stainUniforms(inked), ...christmas?.lamps(s) ?? noTreeLamps)
       uniformLength = values.length + phases.length + real.length
       u.set(values)
       u.set(phases, values.length)
@@ -2307,6 +2321,7 @@ export class Renderer {
         s.palmShade > 0 ? grove?.revision : undefined,
         iceCone?.revision,
         deer?.revision,
+        christmas?.revision,
         branches && s.gravity,
         s.ruinWear,
         s.riverGrade,
@@ -2450,6 +2465,12 @@ export class Renderer {
         this.deerSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
         pass.setBindGroup(0, this.deerSun)
         deer.draw(pass, { body: p.deerShadow, head: p.deerHeadShadow }, wait, () => 2)
+      }
+      if (christmas) {
+        this.deerSun ??= this.group(p.sunFrame, [{ buffer: this.uniforms[0]! }, this.shared[0]!, this.shared[1]!])
+        pass.setBindGroup(0, this.deerSun)
+        christmas.all('sun', this.miniature ? 0 : q + 1)
+        christmas.draw(pass, 'sun', (key, { sun }) => sun ? p.xmasSun(key) : undefined)
       }
       pass.setBindGroup(0, bindings.scan!)
       this.field.draw(pass, p.scanShadow, s.foliage, undefined, fixed ? 'leaves' : 'all')
@@ -2654,6 +2675,8 @@ export class Renderer {
         if (deer) {
           deer.draw(pass, { body: p.deer, head: p.deerHead }, wait, () => 3)
         }
+        christmas?.all('around', 0)
+        christmas?.draw(pass, 'around', (key) => p.xmas(key))
         pass.setPipeline(p.sky)
         pass.draw(3)
         this.assets.props.draw(pass,s,birdLevel,true,ordinary,sim,plainPalms)
@@ -2767,10 +2790,14 @@ export class Renderer {
           return Math.max(coarsest, i, tall > 850 ? 0 : tall > 280 ? 1 : tall > 90 ? 2 : 3)
         })
       }
+      const trimmed = i ? 'mirror' : 'camera'
+      christmas?.aim(trimmed, s, vp, camera.camera.position, perMeter * [.6, 1, 1.3][q]!, this.miniature ? 0 : q + 1)
+      christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)))
       // Opaque depth rejects hidden sky fragments before atmospheric shading.
       // Transparent props still need the sky in their background.
       pass.setPipeline(variant(p.sky))
       pass.draw(3)
+      christmas?.draw(pass, trimmed, (key) => variant(p.xmas(key)), true)
       // Soft edges of moss blend over the stone and the sky behind it.
       if (this.moss) {
         pass.setBindGroup(1, this.moss.groups[i]!)

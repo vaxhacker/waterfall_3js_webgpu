@@ -37,6 +37,8 @@ import { poppies } from '../sim/poppies'
 import { palmDials } from '../sim/palms'
 import { mossDials } from '../sim/moss'
 import { deer } from '../sim/deer'
+import { xmas } from '../sim/christmas'
+import { placedTreesAdvice } from '../sim/placed-trees'
 import { placedDeerAdvice } from '../sim/placed-deer'
 import { airjet } from '../sim/airjet'
 import { orbits } from '../sim/orbits'
@@ -178,6 +180,14 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   lichenKind: 'Choose the lichen that grows here. Raise Lichen cover to see it.',
   ...deer.advice,
   ...placedDeerAdvice,
+  ...xmas.advice,
+  ...placedTreesAdvice,
+  xmasKind: 'Choose the tree: a full Nordmann fir, a drooping Norway spruce, a silvery blue spruce or a slender fir.',
+  xmasLightColor: 'Choose the color of the tree lights.',
+  xmasLightShow: 'Keep the tree lights steady, or let them twinkle, breathe or run along the string.',
+  xmasTheme: 'Choose the colors of the baubles, the garland and the presents together.',
+  xmasTopper: 'Choose what sits at the top of the tree.',
+  xmasGarland: 'Choose what is led around the tree: tinsel, beads or a ribbon.',
   deerKind: 'Choose white-tailed deer, red deer with their heavy stags, or spotted fallow deer.',
   ...airjet.advice,
   ...orbits.advice,

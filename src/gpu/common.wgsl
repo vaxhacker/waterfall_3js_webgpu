@@ -291,6 +291,7 @@ struct Globals {
   lakeCliff:vec4f, // stripes, width of the shallow shelf, seed of the beds, height of one
   stain:vec4f, // light the water takes out per metre, RGB, and light its clay turns back
   stainForm:vec4f, // share of stained water (0 for none), clear streaks, how far it has replaced the look of clean water, how much of it the pool keeps
+  treeLamps:array<vec4f,14>, // light of each Christmas tree: foot of the glow and its height, then color and how wide it is
 }
 @group(0) @binding(0) var<uniform> g: Globals;
 // The Lake cliff formation stands in open water, src/sim/lake-cliff.ts.
@@ -645,7 +646,29 @@ fn gradeTarget(c:vec3f,grade:vec4f)->vec3f{
  let painted=grade.rgb*(.018+light*2.4)+c*.07;
  return mix(c,painted,grade.w);
 }
+// Christmas trees glow over their whole height. The nearest part of the glow
+// lights the ground, and its reflection the water.
+fn treeLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
+  var sum=vec3f(0.);
+  for(var i=0u;i<7u;i++){
+    let foot=g.treeLamps[2u*i];
+    if(foot.w<=0.){continue;}
+    let lamp=g.treeLamps[2u*i+1u];
+    let at=vec3f(foot.x,clamp(p.y+.5*lamp.w,foot.y,foot.y+foot.w),foot.z);
+    let d=warp(at)-p;
+    let distance2=dot(d,d)+lamp.w*lamp.w;
+    let dir=normalize(d+vec3f(0.,.0001,0.));
+    let halfDir=normalize(dir+view+vec3f(0.,.00001,0.));
+    let spec=pow(sat(dot(n,halfDir)),mix(90.,4.,sat(rough+.3)))*(1.-rough)*.3;
+    sum+=lamp.rgb/distance2*(albedo*(.06+sat(dot(n,dir)))+spec);
+  }
+  return sum;
+}
 fn fireLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
+  if(g.treeLamps[0].w+g.treeLamps[2].w+g.treeLamps[4].w+g.treeLamps[6].w+g.treeLamps[8].w+g.treeLamps[10].w+g.treeLamps[12].w<=0.){return hearthLight(p,n,view,albedo,rough);}
+  return hearthLight(p,n,view,albedo,rough)+treeLight(p,n,view,albedo,rough);
+}
+fn hearthLight(p:vec3f,n:vec3f,view:vec3f,albedo:vec3f,rough:f32)->vec3f {
   if(g.fire.x==0. && g.stick.w<.01){return vec3f(0.);}
   let h=g.fire.y*max(.03,g.smoke.w);
   let speed=g.combustion.y*sqrt(g.physics.x*h);

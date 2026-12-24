@@ -26,6 +26,7 @@ import deerCoatShader from './deer-coat.wgsl'
 import deerHeadShader from './deer-head.wgsl'
 import deerAntlerShader from './deer-antlers.wgsl'
 import { deerLayout } from './deer-form'
+import { xmasLayout, xmasPasses, xmasShaders } from './christmas/trees'
 import { furLayout } from './deer-fur'
 import { hairLayout, skinLayout } from './deer-head'
 import frogShader from './frog.wgsl'
@@ -238,6 +239,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
   const strandFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }, { ...atlas, binding: 1 }, storage(2)])
   // A herd of deer: the joints and the look of each animal.
   const deerFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
+  // The Christmas trees and everything on them.
+  const xmasFrame = layoutFor(device, [{ binding: 0, visibility: F | V, buffer: {} }])
   const sunFrame = layoutFor(device, view)
   const shader = (label: string, ...files: string[]) =>
     new ShaderSource(device, label, common, stainShader, neonShader, hue, zonesShader, digital, veilShader,
@@ -344,6 +347,11 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     deer ??= shader('Deer', airjetShader, scene, deerHeadShader, deerShader, deerCoatShader, deerAntlerShader)
     return deer
   }
+  let christmas: ShaderSource | undefined
+  function xmasModule() {
+    christmas ??= shader('Christmas trees', airjetShader, scene, ...xmasShaders)
+    return christmas
+  }
   const surface = shader('Refraction', landingShader, foamState, foamDetail, plungeShader, realFoot, webLight, silverShader, waterLightShader, dyeShader, waterline, pondFilm, diveSurface, lakeCliffShader, lakeWaterShader, pool),
     grade = shader('Optics', rainbowShader, illumination, idleShader, printShader, drawingShader, videoFilters, diveOptics, post)
   // The base frame and the optional second group completely describe
@@ -379,6 +387,8 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
       strip?: boolean
       depth?: 'write' | 'read'
       transparent?: boolean
+      /** Add its light instead of covering what is behind. */
+      glow?: boolean
       extra?: GPUBindGroupLayout
       output?: GPUTextureFormat
     } = {},
@@ -407,7 +417,7 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
             ...(opts.transparent
               ? {
                   blend:
-                    fs === 'forgeSparkFS' || fs === 'boltFS' || fs === 'rayFS' || fs === 'shardGlowFS'
+                    opts.glow || fs === 'forgeSparkFS' || fs === 'boltFS' || fs === 'rayFS' || fs === 'shardGlowFS'
                       ? { ...blend, color: { operation: 'add', srcFactor: 'one', dstFactor: 'one' } }
                       : fs === 'fallsFS' && opts.depth === 'write'
                         ? { ...blend, alpha: { operation: 'add', srcFactor: 'one', dstFactor: 'zero' } }
@@ -720,6 +730,20 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     if (pass === 'stainedPool') return twin(stainedSpec('pool')(), 'lake', 'at a lake')
     return twin(pass === 'pool' || pass === 'rocks' ? core[pass] : effects[pass](), 'lake', 'at a lake')
   }
+  const xmas = (key: string) => () => {
+    const { vertex, fragment, rows, blend } = xmasPasses.get(key)!
+    return descriptor(xmasModule(), vertex, fragment, { vertices: xmasLayout(rows), depth: blend ? 'read' : 'write', transparent: !!blend, glow: blend === 'glow', extra: xmasFrame })
+  }
+  const xmasSun = (key: string) => (): GPURenderPipelineDescriptor => {
+    const { sun = '', sunCut, rows } = xmasPasses.get(key)!, module = xmasModule().module(...sunCut ? [sun, sunCut] : [sun])
+    return {
+      ...shadowDescriptor(false),
+      label: `Christmas shadow, ${key}`,
+      layout: layout(sunFrame, xmasFrame),
+      vertex: { module, entryPoint: sun, buffers: [xmasLayout(rows)] },
+      ...(sunCut ? { fragment: { module, entryPoint: sunCut, targets: [] } } : {}),
+    }
+  }
   const lands = new Map<string, Promise<void> | undefined>()
   const library = {
     format,
@@ -814,6 +838,16 @@ export function pipelinePlan(device: GPUDevice, format: GPUTextureFormat) {
     /** One plant over one kind of support. */
     coat: (plant: CoatPlant, support: CoatSupport) => effect(`${plant}${support}`),
     deerFrame,
+    xmasFrame,
+    xmas: (key: string) => optional(`christmas ${key}`, xmas(key)),
+    xmasSun: (key: string) => optional(`christmas sun ${key}`, xmasSun(key)),
+    /** Every pass of a Christmas tree. */
+    warmXmas(shadows: boolean, shaped?: boolean) {
+      for (const [key, { sun }] of xmasPasses) {
+        warm(`christmas ${key}`, xmas(key), shaped)
+        if (shadows && sun) warm(`christmas sun ${key}`, xmasSun(key))
+      }
+    },
     get deer() {
       return effect('deer')
     },
