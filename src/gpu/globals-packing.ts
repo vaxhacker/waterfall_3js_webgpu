@@ -44,6 +44,8 @@ export type Writers = {
   readonly [Block in BlockName]: (frame: GlobalsFrame, to: Slots<Block>) => void
 }
 
+/** The numbers of one renderer. It keeps the array and the slots, and fills all
+ * of them again for each frame. */
 export class PackedGlobals {
   readonly numbers = new Float32Array(globalsRoom)
   private readonly steps: readonly ((frame: GlobalsFrame) => void)[]

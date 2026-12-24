@@ -72,6 +72,8 @@ const { outputFiles } = await build({
       'gpu/renderer',
       'gpu/pipelines',
       'gpu/globals',
+      'gpu/globals-packing',
+      'gpu/globals-writers',
       'gpu/shader-source',
       'gpu/probe',
       'sim/settings',
@@ -180,6 +182,13 @@ for (const name of ['GPUBufferUsage', 'GPUTextureUsage', 'GPUShaderStage', 'GPUM
   globalThis[name] = new Proxy(items, { get: (target, k) => (target[k] ??= 1 << Object.keys(target).length) })
 }
 export const { globalsLength } = m
+// A list of the wrong length would shift or blank the numbers behind it.
+const { copy } = m.Slot.prototype
+m.Slot.prototype.copy = function (values) {
+  const { name, size } = this
+  if (values.length !== size) assert.fail(`${name} gets ${values.length} numbers for ${size} places`)
+  copy.call(this, values)
+}
 export function readGlobal(data, field) {
   return Array.from(globalSpan(data, field))
 }
@@ -307,7 +316,7 @@ export function deviceForAudit() {
             true,
             'invalid #' + u.findIndex((x) => !Number.isFinite(x)) + '/' + count,
           )
-          if (buf.size === 16384) assert.equal(count, globalsLength)
+          if (buf.size === 4 * m.globalsRoom) assert.equal(count, globalsLength)
           log.uniforms.push(u)
         }
         if (buf.size === 20) log.samples.push(Array.from(data))
