@@ -1,8 +1,10 @@
 import { analog } from './analog-design'
 import { dyeEddyDefaults } from './dye'
+import { deer, deerChoices } from './deer'
 import { insertDefaults } from './insert-design'
 import { lavaFire } from './lava'
 import { mixerDefaults } from './mixer'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { poppies, poppyChoices } from './poppies'
 import { realFalls } from './real-falls'
@@ -41,4 +43,7 @@ export const laterDefaults = {
   ...repeatDefaults,
   ...scriptureRhythm.defaults,
   ...scriptureWordsDefaults,
+  ...placedDeerDefaults,
+  ...deer.defaults,
+  ...deerChoices,
 }

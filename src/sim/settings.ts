@@ -34,6 +34,7 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices, type PoppyKind } from './poppies'
+import { deer, deerChoices, type DeerKind } from './deer'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -55,6 +56,7 @@ import { realFalls } from './real-falls'
 import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
 import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { whitewater } from './whitewater'
@@ -1054,6 +1056,7 @@ export const controls = {
   discharge: ['Pour rate', 0.1, 3, 0.1, '×'],
   ...surgeShape.controls,
   ...surgeRepeat.controls,
+  ...deer.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1111,6 +1114,7 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     poppyKind: PoppyKind
     poppyOther: PoppyKind
     surgeKind: SurgeKind
+    deerKind: DeerKind
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1122,6 +1126,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     surgePattern: string
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
+    /** Placed deer as one short text, see placed-deer.ts. */
+    deer: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1273,6 +1279,10 @@ export const defaults: Settings = {
   ...surgeChoices,
   ...surgeShape.defaults,
   ...repeatDefaults,
+  // Links and saved work go by position, so newer settings follow the others.
+  ...placedDeerDefaults,
+  ...deer.defaults,
+  ...deerChoices,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about

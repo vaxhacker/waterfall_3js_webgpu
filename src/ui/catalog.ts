@@ -18,6 +18,7 @@ import { growroomKeys } from './growroom-settings'
 import { hempForms, horizonStyles, plantLayouts } from '../sim/scenery'
 import { poppies, poppyKinds } from '../sim/poppies'
 import { surgeKinds, surgeShape } from '../sim/surge-kinds'
+import { deer, deerChoices, deerKinds } from '../sim/deer'
 import {
   themes,
   planetTypes,
@@ -60,7 +61,7 @@ import { macroKeys } from '../sim/macro-dials'
 import { macros, unassignedMacro } from '../sim/macros'
 import { beamAliases } from './lighting'
 import { fixtures, lampParts } from '../sim/lighting'
-import type { Field, SettingKey } from './fields'
+import type { Field, PlacedField, SettingKey } from './fields'
 import { searchPaths } from './paths'
 import { stationControls, stationRoof } from '../sim/station'
 import { diveSwitches } from '../sim/dive-design'
@@ -95,6 +96,7 @@ export const choices = {
   poppyKind: ['Kind of poppy', poppyKinds],
   poppyOther: ['Second poppy', poppyKinds],
   surgeKind: ['Kind of surge', surgeKinds],
+  deerKind: ['Kind of deer', deerKinds],
   bed: ['Surface', beds],
   space: ['Space', spaces],
   birdDetail: ['Macaw detail', plumageLevels],
@@ -213,7 +215,7 @@ const sourceNames = new Set([
 export const findsAudioInput = (query: string) => sourceNames.has(normalize(query))
 
 /** Settings kept as one short text, and the window that writes each of them. */
-export const textSettings = { rocks: ['Boulders', 'Boulder'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
+export const textSettings = { rocks: ['Boulders', 'Boulder'], deer: ['Deer', 'HUSH'], scriptureWords: ['SCRIPTURE words', 'SCRIPTURE'], surgePattern: ['Repeating pushes', 'Stacks'] } as const
 export type TextSetting = keyof typeof textSettings
 export const isText = (key: string): key is TextSetting => Object.hasOwn(textSettings, key)
 
@@ -316,6 +318,9 @@ const synonyms: Partial<Record<Field, string>> = {
   ])),
   ...Object.fromEntries(['surgeKind', 'surgePattern', 'surgeRound', ...Object.keys(surgeShape.controls)].map(key => [
     key, 'stacked surges pushes waterfall falls curtain comet cauliflower weir nappe roll waves glass sheet mist dust',
+  ])),
+  ...Object.fromEntries(['deer', ...Object.keys(deerChoices), ...Object.keys(deer.controls)].map(key => [
+    key, 'deer animal wildlife white-tail whitetail red deer fallow stag buck doe hind fawn antlers',
   ])),
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
@@ -450,6 +455,7 @@ const startingControls: Partial<Record<Field, string[]>> = {
   foliage: ['growroom', 'grow room', 'vegetation and hemp', 'vegetation hemp', 'greenhouse', 'plants'],
   hemp: ['hemp', 'cannabis'],
   poppies: ['poppy', 'opium', 'opium poppy'],
+  deer: ['stag', 'buck', 'doe', 'fawn', 'antlers', 'wildlife'],
   branchCover: ['branches', 'branch score', 'branch music', 'growth accents'],
   patternMix: ['wet patterns', 'pattern music', 'reaction diffusion'],
   weatherCycle: ['forecast', 'schedule', 'pattern', 'weather clock', 'weather cycle', 'rain cycle', 'storm front'],

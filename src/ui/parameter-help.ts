@@ -1,3 +1,4 @@
+import { readDeer } from '../sim/placed-deer'
 import { readRocks } from '../sim/placed-rocks'
 import { readPattern } from '../sim/surge-pattern'
 import { readWords } from '../sim/scripture-words'
@@ -140,12 +141,14 @@ function wordCount(text: unknown) {
   const n = readWords(text).size
   return n ? `${n} ${n === 1 ? 'reading' : 'readings'} changed` : 'as written'
 }
+const deerCount = (text: unknown) => `${readDeer(text).filter(Boolean).length || 'no'} deer`
 
 export function displayValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'rocks') return rockCount(value)
   if (key === 'surgePattern') return pushCount(value)
   if (key === 'scriptureWords') return wordCount(value)
+  if (key === 'deer') return deerCount(value)
   if (isChoice(key) || isSwitch(key)) return String(value)
   const unit = controls[key][4]
   return String(value) + (unit && !['%', '×', '°', ':1'].includes(unit) ? ' ' : '') + unit

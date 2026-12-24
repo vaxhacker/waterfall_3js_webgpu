@@ -1,0 +1,211 @@
+import { CatmullRomCurve3, Vector3 } from 'three'
+import type { DeerKind } from '../sim/deer'
+import { skins, type DeerMesh } from './deer-form'
+import { jointIndex, rigOf, type Animal, type Point3 } from './deer-rig'
+
+type Profile = readonly (readonly [at: number, size: number])[]
+/** A point that grows out of a beam. Centimetres, as the animal carries its head. */
+interface Tine {
+  /** Where on the beam, from 0 at the burr to 1 at its tip. */
+  at: number
+  /** From the beam to the tip, and how far the middle bows out of that line. */
+  to: Point3
+  bow: Point3
+  /** Antler age at which it first shows. */
+  from: number
+  /** Its thickness beside the beam's. */
+  thick: number
+  /** Half width in centimetres where it leaves a palm, which it is flat with. */
+  flat?: number
+}
+interface Antler {
+  /** The left beam. Centimetres from the burr. */
+  beam: readonly Point3[]
+  /** Half thickness of a full beam along its length. */
+  radius: Profile
+  /** What a palm adds to the half width, in the direction of `plane`. */
+  palm?: Profile
+  plane: Point3
+  tines: readonly Tine[]
+  /** Radians that the head hangs below level while the antlers stand as drawn. */
+  pitch: number
+  /** Where the bone stalk leaves a level skull .3 m long, in metres from the atlas. */
+  foot: Point3
+}
+
+const antlersOf: Record<DeerKind, Antler> = {
+  // One beam that sweeps out and forward, with every point standing up from it.
+  'White-tailed deer': {
+    beam: [[0, 0, 0], [1.6, 4, -2.6], [6, 8.6, -6], [12.5, 12.6, -7], [18.3, 16, -3], [21.4, 18.6, 4], [20.8, 20.6, 11.5], [17, 22, 18], [12, 23.2, 22.5]],
+    radius: [[0, 1.95], [0.06, 1.75], [0.3, 1.6], [0.6, 1.3], [0.85, 0.85], [1, 0.16]],
+    plane: [0, 1, 0.2],
+    tines: [
+      { at: 0.38, to: [-1.5, 21, -1.5], bow: [0.8, 0, -1.6], from: 0.18, thick: 0.62 },
+      { at: 0.075, to: [-0.6, 10, 2.6], bow: [0.5, 0, 0.9], from: 0.3, thick: 0.5 },
+      { at: 0.58, to: [-2.6, 18, 0.5], bow: [1, 0, -1.3], from: 0.42, thick: 0.62 },
+      { at: 0.77, to: [-3, 10.5, 1.5], bow: [0.8, 0, -0.6], from: 0.68, thick: 0.62 },
+    ],
+    pitch: 0.6, foot: [0.026, 0.056, 0.03],
+  },
+  // Brow, bay and tray point forward, the crown is a cup of points at the top.
+  'Red deer': {
+    beam: [[0, 0, 0], [3, 6.5, -5], [9, 17, -13], [17, 30, -19], [25, 44, -21], [31, 58, -18.5], [34, 70, -14], [34.5, 81, -10]],
+    radius: [[0, 3.3], [0.05, 2.8], [0.35, 2.25], [0.7, 1.95], [0.84, 2.1], [0.93, 1.2], [1, 0.2]],
+    plane: [0, 0, 1],
+    tines: [
+      { at: 0.03, to: [5, 9, 29], bow: [2.5, -5.5, 0], from: 0.18, thick: 0.56 },
+      { at: 0.46, to: [6, 9, 24], bow: [2, -4, 0], from: 0.3, thick: 0.5 },
+      { at: 0.83, to: [-9, 17, -7], bow: [1, 0, -3], from: 0.42, thick: 0.62 },
+      { at: 0.13, to: [6.5, 9.5, 23], bow: [2.5, -4.5, 0], from: 0.55, thick: 0.46 },
+      { at: 0.85, to: [6, 15, 10], bow: [2, -1.5, 1], from: 0.66, thick: 0.6 },
+      { at: 0.88, to: [8, 13, -8], bow: [2, -2, -1], from: 0.78, thick: 0.56 },
+      { at: 0.9, to: [-8, 13, 6], bow: [-1, -1.5, 1], from: 0.9, thick: 0.52 },
+    ],
+    pitch: 0.5, foot: [0.027, 0.052, 0.028],
+  },
+  // Above two forward points the beam opens into a palm with a row of short points behind.
+  'Fallow deer': {
+    beam: [[0, 0, 0], [2.2, 4.5, -4.6], [6.8, 11.5, -10.8], [12.6, 20, -15.2], [17.6, 28.5, -16.4], [20.8, 37, -14.6], [22.4, 45, -10.8], [22.6, 52, -6]],
+    radius: [[0, 2.1], [0.06, 1.75], [0.35, 1.45], [0.55, 1.05], [0.9, 0.7], [1, 0.3]],
+    palm: [[0, 0], [0.42, 0], [0.58, 2.8], [0.75, 5], [0.9, 5.2], [1, 2.4]],
+    plane: [0.25, 0, 1],
+    tines: [
+      { at: 0.035, to: [2, 6, 15], bow: [1, -3, 0], from: 0.18, thick: 0.55 },
+      { at: 0.4, to: [3, 6.5, 12.5], bow: [1, -2.5, 0], from: 0.32, thick: 0.52 },
+      { at: 0.55, to: [0.4, -3.2, -8], bow: [0, 1.2, 0], from: 0.5, thick: 0.62, flat: 1.7 },
+      { at: 0.66, to: [0.5, -0.4, -7.5], bow: [0, -0.7, 0], from: 0.58, thick: 0.66, flat: 2.1 },
+      { at: 0.75, to: [0.3, 1.8, -7.4], bow: [0, -0.8, 0], from: 0.66, thick: 0.7, flat: 2.2 },
+      { at: 0.83, to: [0.2, 3.8, -7], bow: [0, -0.7, 0], from: 0.74, thick: 0.74, flat: 2.2 },
+      { at: 0.9, to: [0, 5.8, -5.5], bow: [0, -0.5, -0.3], from: 0.8, thick: 0.9, flat: 2.1 },
+      { at: 0.95, to: [-0.2, 7, -1.5], bow: [0, 0, 0.4], from: 0.86, thick: 0.9, flat: 2 },
+      { at: 0.93, to: [-0.4, 5.5, 4.2], bow: [0, 0, 0.5], from: 0.92, thick: 0.9, flat: 1.9 },
+    ],
+    pitch: 0.52, foot: [0.025, 0.055, 0.03],
+  },
+}
+
+const { PI, abs, cos, exp, max, min, sin } = Math
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
+const smooth = (lo: number, hi: number, x: number) => {
+  const t = min(1, max(0, (x - lo) / (hi - lo)))
+  return t * t * (3 - 2 * t)
+}
+const vec = ([x, y, z]: Point3) => new Vector3(x, y, z)
+const curveOf = (points: Vector3[]) => new CatmullRomCurve3(points, false, 'centripetal')
+/** Straight lines between the pairs of a profile. */
+function read(profile: Profile, x: number) {
+  const i = max(1, profile.findIndex(([at]) => at >= x)), [x0, y0] = profile[i - 1]!, [x1, y1] = profile[i]!
+  return mix(y0, y1, min(1, max(0, (x - x0) / (x1 - x0))))
+}
+/** A number from 0 to 1 that belongs to a deer, a side and a place. */
+function chance(seed: number, side: number, place: number) {
+  const x = sin(seed * 127.1 + side * 311.7 + place * 74.7) * 43758.5453
+  return x - Math.floor(x)
+}
+
+/** A bent, tapering piece: the stalk, the beam or one point. */
+interface Limb {
+  part: 'stalk' | 'beam' | 'tine'
+  curve: CatmullRomCurve3
+  /** Half width and half thickness in centimetres, a part of the way along. */
+  size: (t: number) => readonly [wide: number, thick: number]
+  /** Which way it is wide. */
+  plane: Vector3
+  /** Centimetres from the burr where it begins. */
+  start: number
+}
+
+/** The pieces of one antler, in centimetres from the burr, on the left side. */
+function limbsOf({ beam, radius, palm, plane, tines }: Antler, age: number, seed: number, side: number): Limb[] {
+  const vary = (place: number, spread: number) => 1 + spread * (2 * chance(seed, side, place) - 1)
+  // A first pair is short spikes. Later ones keep the line of the beam and grow longer and thicker.
+  const grown = mix(0.2, 1, smooth(0.02, 0.95, age)), stout = mix(0.42, 1, smooth(0, 1, age))
+  const broad = smooth(0.42, 0.95, age), lean = 1.5 * grown * (chance(seed, side, 20) - 0.5)
+  const curve = curveOf(beam.map((p, i) => {
+    const bend = lean * (i / (beam.length - 1)) ** 2
+    return vec(p).multiplyScalar(grown * vary(0, 0.05)).add(new Vector3(bend, 0, -bend))
+  }))
+  const length = curve.getLength(), thick = (t: number) => stout * read(radius, t)
+  const width = (t: number) => (palm ? broad * read(palm, t) : 0)
+  const foot = thick(0.06)
+  const limbs: Limb[] = [
+    { part: 'stalk', start: -4, plane: new Vector3(0, 0, 1), curve: curveOf([new Vector3(-0.6, -3.4, 1.4), new Vector3(-0.3, -1.6, 0.6), new Vector3(0, 0.15, 0)]),
+      size: (t) => [mix(1.5, 0.95, t) * foot, mix(1.5, 0.95, t) * foot] },
+    { part: 'beam', start: 0, plane: vec(plane), curve, size: (t) => [thick(t) + width(t), thick(t)] },
+  ]
+  tines.forEach(({ at, to, bow, from, thick: part, flat = 0 }, i) => {
+    const size = smooth(from - 0.04, from + 0.3, age) * vary(i + 1, 0.16)
+    // Now and then an animal lacks one of the late points on one side.
+    if (size < 0.06 || (i > 2 && chance(seed, side, i + 40) < 0.12)) return
+    const tip = vec(to).multiplyScalar(size), out = vec(bow).multiplyScalar(size), base = thick(at)
+    // On a palm a point starts near the edge, not in the middle.
+    const root = curve.getPointAt(at).addScaledVector(tip.clone().normalize(), (flat ? 0.55 : 0.72) * width(at))
+    const on = (t: number, bent: number) => root.clone().addScaledVector(tip, t).addScaledVector(out, bent)
+    const stem = max(0.35, part * base * (0.6 + 0.4 * size)), long = tip.length()
+    limbs.push({
+      part: 'tine', start: at * length, curve: curveOf([root, on(0.36, 1), on(0.72, 0.75), on(1, 0)]),
+      // One that is flat with a palm is wide along the beam, not across it.
+      plane: flat ? curve.getTangentAt(at) : abs(to[2]) > to[1] ? new Vector3(1, 0, 0) : new Vector3(0, 0, 1),
+      size: (t) => {
+        // Thick where it leaves the beam, then an even taper to a rounded point.
+        const flare = 1 + 0.75 * exp(-max(0, t * long - 0.6 * base) / (0.55 * base))
+        const r = stem * flare * (0.08 + 0.92 * (1 - t) ** 0.62)
+        return [r + broad * flat * size * (1 - smooth(0, 0.85, t)), r]
+      },
+    })
+  })
+  return limbs
+}
+
+/** Antlers of an animal at an age from 0 (shed) to 1 (full head), in the
+ * places of the rig, on joint `head`. `seed` makes them its own. */
+export function antlers(animal: Animal, age: number, seed: number, level: number, mesh: DeerMesh) {
+  if (age <= 0) return
+  const shape = antlersOf[animal.kind], { pitch, foot } = shape
+  const { at: { head: atlas }, skull } = rigOf(animal), scale = skull / 0.3
+  const sides = [18, 12, 7, 5][level]!, step = [0.55, 1.1, 2.4, 5][level]!
+  const low = cos(pitch), over = sin(pitch)
+
+  for (const side of [1, -1]) {
+    // From an antler's own centimetres to metres on the animal with a level head.
+    const turn = ({ x, y, z }: Vector3): Point3 => [side * x, y * low + z * over, z * low - y * over]
+    const place = (p: Vector3) => {
+      const [x, y, z] = turn(p)
+      return [side * foot[0] * scale + x / 100, atlas[1] + foot[1] * scale + y / 100, atlas[2] + foot[2] * scale + z / 100] as const
+    }
+    for (const { part, curve, size, plane, start } of limbsOf(shape, age, seed, side)) {
+      const long = curve.getLength(), rows = max(3, Math.round(long / step)), stalk = part === 'stalk', beam = part === 'beam'
+      const stations = Array.from({ length: rows + 1 }, (_, i) => i / rows)
+      // More rows around the burr, which is less than a centimetre high.
+      if (beam && level < 2) stations.splice(1, 1, ...[0.15, 0.35, 0.6, 0.85, 1.15].map((cm) => cm / long))
+      const rings = stations.map((t) => {
+        const middle = curve.getPointAt(t), T = curve.getTangentAt(t), cm = t * long, [w, h] = size(t)
+        const U = plane.clone().addScaledVector(T, -plane.dot(T)).normalize(), V = T.clone().cross(U)
+        return Array.from({ length: sides + 1 }, (_, k) => {
+          const a = 2 * PI * k / sides, c = cos(a), s = sin(a)
+          // The burr is a collar of knobs around the foot of the beam.
+          const knob = beam ? 0.34 * exp(-(((cm - 0.45) / 0.42) ** 2)) * (0.72 + 0.56 * chance(seed, 3 * side, k % sides)) : 0
+          // Long, shallow furrows that fade towards the polished tips.
+          const furrow = stalk ? 0 : 0.045 * (1 - smooth(0.45, 0.85, t)) * sin(5 * a + 2.4 * sin(0.23 * cm + 9 * seed))
+          const swell = 1 + knob + furrow * (w > 2 * h ? 0.3 : 1)
+          return mesh.add({
+            p: place(middle.clone().addScaledVector(U, w * swell * c).addScaledVector(V, h * swell * s)),
+            n: turn(U.clone().multiplyScalar(c / w).addScaledVector(V, s / h).normalize()), lay: turn(T),
+            joints: [jointIndex.head], weights: [1], fur: stalk ? 0.006 : 0, skin: stalk ? skins.fur : skins.antler,
+            shade: 1 - (beam ? 0.4 * exp(-2 * cm) : stalk ? 0 : 0.45 * exp(-cm / 1.6)),
+            // For the shader: halfway around, how much of a tip it is, and metres from the burr.
+            thin: abs(1 - 2 * k / sides), spare: smooth(beam ? 0.6 : 0.35, 1, t), own: (start + cm) / 100,
+          })
+        })
+      })
+      const face = (a: number, b: number, c: number) => mesh.face(...(side > 0 ? [a, b, c] : [a, c, b]))
+      for (let i = 0; i + 1 < rings.length; i++) for (let k = 0; k < sides; k++) {
+        const [a, b, c, d] = [rings[i]![k]!, rings[i]![k + 1]!, rings[i + 1]![k]!, rings[i + 1]![k + 1]!]
+        face(a, b, c)
+        face(b, d, c)
+      }
+      const [first, ...cap] = rings.at(-1)!
+      for (let k = 0; k + 2 < sides; k++) face(first!, cap[k]!, cap[k + 1]!)
+    }
+  }
+}

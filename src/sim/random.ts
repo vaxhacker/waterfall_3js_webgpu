@@ -54,6 +54,7 @@ import { syrup } from './syrup'
 import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices } from './poppies'
+import { deer, deerChoices } from './deer'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -71,6 +72,7 @@ import { fallsLook, realFalls } from './real-falls'
 import { surgeChoices, surgeKinds, surgeShape } from './surge-kinds'
 import { repeatDefaults } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
 import { veil } from './veil'
@@ -399,6 +401,9 @@ export const lockGroups = {
   Wildlife: [
     ...keys(lifeDefaults),
     ...keys(pond.defaults),
+    ...keys(placedDeerDefaults),
+    ...keys(deer.defaults),
+    ...keys(deerChoices),
     'bats',
     'batSpeed',
     'batSize',
@@ -918,6 +923,8 @@ const fixed = new Set<keyof Settings>([
   ...keys(poppies.defaults),
   ...keys(surgeShape.defaults),
   ...keys(repeatDefaults),
+  ...keys(placedDeerDefaults),
+  ...keys(deer.defaults),
   ...framingKeys,
   ...diveKeys,
   ...gradeKeys,
@@ -1112,7 +1119,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
-        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key))
+        !Object.hasOwn(poppyChoices, key) && !Object.hasOwn(surgeChoices, key) && !Object.hasOwn(deerChoices, key))
         Object.assign(s, { [key]: pick(choices[key]!) })
     for (const key of settings)
       if (

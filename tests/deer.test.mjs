@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { m } from './gpu-commands.mjs'
+
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export * from './src/sim/deer'
+      export * from './src/sim/placed-deer'
+      export { presetPatch, restorePatch, validateSettings } from './src/sim/config'
+      export { preset, presets } from './src/sim/settings'
+      export { deerMotion } from './src/gpu/deer-motion'
+      export { walk } from './src/gpu/deer-gait'
+      export { feetOf, poseFloats, solvePose } from './src/gpu/deer-pose'
+      export { jointIndex, rigOf } from './src/gpu/deer-rig'
+      export { groundUnder, herdOf } from './src/gpu/deer-sites'
+      export { deerBank } from './src/ui/deer'
+      export { settingLocations } from './src/ui/setting-locations'
+      export { displayValue } from './src/ui/parameter-help'
+    `,
+    resolveDir: process.cwd(),
+  },
+  loader: { '.bin': 'binary', '.wgsl': 'text' },
+  bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
+})
+const r = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const at = r.presets.findIndex(({ name }) => name === 'Hidden Sanctuary')
+const doe = { role: 'female', stance: 'Standing', x: 3.1, z: 2.6, heading: 90 }
+const flat = (stance = 'Standing', route = []) => ({ animal: { kind: 'White-tailed deer', role: 'female' }, stance, seed: .5, size: 1, x: 0, y: 0, z: 0, heading: 0, ground: () => 0, route })
+
+test('scenes start without deer, and links carry them only when they are there', () => {
+  assert.ok(r.presets.every((_, i) => r.preset(i).deer === ''))
+  assert.ok(!Object.keys(r.presetPatch(at, r.preset(at))).some((key) => key.startsWith('deer')))
+  const settings = { ...r.preset(at), deer: r.writeDeer([doe, null, { ...doe, stance: 'Walking' }]) }
+  const patch = JSON.parse(JSON.stringify(r.presetPatch(at, settings)))
+  assert.equal(patch.deer, settings.deer)
+  assert.equal(r.restorePatch(at, patch, () => Error('invalid')).deer, settings.deer)
+  for (const deer of ['rubbish', settings.deer + 'A', 3, null]) assert.throws(() => r.validateSettings({ ...settings, deer }))
+})
+
+test('nine deer come back from their text as they were put, and a gap stays a gap', () => {
+  const herd = r.deerRoles.flatMap((role, i) => r.deerStances.slice(0, 3).map((stance, j) => ({ role, stance, x: 4 * i - 7.25, z: j - 3.5, heading: 45 * j })))
+  assert.equal(herd.length, r.deerLimit)
+  assert.deepEqual(r.readDeer(r.writeDeer(herd)), herd)
+  assert.deepEqual(r.readDeer(r.writeDeer([null, doe])).slice(0, 3), [null, doe, null])
+  assert.throws(() => r.writeDeer([...herd, doe]), /Too many deer/)
+  assert.equal(r.displayValue('deer', r.writeDeer([doe, null, doe])), '2 deer')
+})
+
+test('every deer setting has its place and its help', () => {
+  const placed = Object.entries(r.settingLocations).filter(([path]) => path.startsWith('World › Deer')).flatMap(([, keys]) => keys.split(' ')).sort()
+  const banked = [...r.deerBank.fields, ...r.deerBank.groups.flatMap(({ fields }) => fields)].sort()
+  assert.deepEqual(banked, ['deer', ...Object.keys(r.deer.defaults), ...Object.keys(r.deerChoices)].sort())
+  assert.deepEqual(placed, banked)
+})
+
+test('ready arrangements find ground that carries them in very different scenes', () => {
+  for (const name of ['Hidden Sanctuary', 'Milkweed at Noon']) for (const [group, herd] of Object.entries(r.deerGroups)) {
+    const s = { ...m.preset(m.presets.findIndex((p) => p.name === name)), deer: r.writeDeer(herd) }, { terrain } = m.landscapes.read(s)
+    const found = r.herdOf(s, terrain), ground = r.groundUnder(terrain)
+    assert.equal(found.length, herd.length, `${group} in ${name}`)
+    for (const { x, z, size } of found) assert.ok(ground(x, z) > -.3 * size, `${group} in ${name} stands in deep water`)
+    found.forEach((a, i) => found.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > .5, 'two deer share a place')))
+    assert.deepEqual(r.herdOf(s, terrain).map(({ x, z }) => [x, z]), found.map(({ x, z }) => [x, z]))
+  }
+})
+
+test('a walking hoof on the ground stays where it is, and the deer ends square', () => {
+  const deer = flat('Walking'), path = { length: 4, at: (gone) => ({ x: 0, z: gone, heading: 0 }) }
+  const steps = Array.from({ length: 401 }, (_, i) => r.walk(deer, path, i / 100).feet)
+  for (let i = 1; i < steps.length; i++) steps[i].forEach((foot, k) => {
+    const before = steps[i - 1][k], moved = Math.hypot(foot.x - before.x, foot.z - before.z)
+    if (foot.y === 0 && before.y === 0) assert.ok(moved < 1e-9, `hoof ${k} slides ${moved} m at step ${i}`)
+    assert.ok(moved < .06, `hoof ${k} jumps ${moved} m at step ${i}`)
+  })
+  assert.ok(steps.every((feet) => feet.filter(({ y }) => y === 0).length >= 2), 'too few hooves on the ground')
+  steps[0].forEach((foot, k) => assert.ok(Math.abs(steps[400][k].z - foot.z - 4) < 1e-9))
+})
+
+test('hooves reach the place the pose gives them', () => {
+  const deer = flat(), rig = r.rigOf(deer.animal), pose = r.walk(deer, { length: 0, at: () => ({ x: 0, z: 0, heading: 0 }) }, 0), out = new Float32Array(r.poseFloats)
+  const { spot } = r.solvePose(rig, { ...r.deerMotion(deer, { deerMovement: 0, deerAlert: 0 }, 0), ...pose }, out)
+  assert.ok(out.every(Number.isFinite))
+  for (const [i, name] of ['hoofL', 'hoofR', 'clawL', 'clawR'].entries()) {
+    const sole = rig.at[name][1], rest = r.feetOf(rig)[i]
+    assert.ok(Math.abs(spot[name].y - sole) < 1e-6, `${name} stands ${spot[name].y - sole} m off the ground`)
+    assert.ok(Math.abs(pose.feet[i].z - rest[2]) < .05)
+  }
+})
+
+test('at Movement 0 a deer holds still, and Watchfulness lifts its head only above it', () => {
+  const at = (deerMovement, deerAlert) => Array.from({ length: 240 }, (_, i) => r.deerMotion(flat('Grazing'), { deerMovement, deerAlert }, i / 4))
+  const still = at(0, 1)
+  for (const pose of still) assert.deepEqual(pose, still[0])
+  const highest = (poses) => Math.max(...poses.map(({ neck }) => neck[0]))
+  assert.ok(highest(at(.6, 1)) > -.2, 'a watchful deer never looks up')
+  assert.ok(highest(at(.6, 0)) < -1.3, 'an easy one stops grazing')
+  const one = r.deerMotion(flat('Grazing'), { deerMovement: .6, deerAlert: 1 }, 12)
+  assert.deepEqual(r.deerMotion(flat('Grazing'), { deerMovement: .6, deerAlert: 1 }, 12), one)
+})

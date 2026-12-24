@@ -24,6 +24,7 @@ import type { Crossfader } from '../sim/crossfader'
 import type { ParameterBankSpec } from './parameter-bank'
 import { pondControls } from './pond'
 import { poppyBank } from './poppies'
+import { deerBank } from './deer'
 import { printBank } from './printmaking'
 import { relicBank } from './relics'
 import { stabilityBank } from './stability'
@@ -178,6 +179,7 @@ export abstract class SimulationPanel extends SettingsPanel {
       { title: 'Sea life', body: (p) => html`
         <small>Raise the water clarity for a better view below the surface.</small>
         ${p.sliders('fish', 'rays', 'jellies', 'swimSpeed', 'animalSize', 'schoolSpread', 'swimDepth', 'schoolZ', 'seaHue', 'seaGlow', 'finBeat', 'shoalTurn', 'clearWater')}` },
+      { title: 'Deer', body: (p) => p.bank(deerBank) },
       { title: 'Bats', body: (p) => p.sliders('bats', 'batSize', 'batSpeed') },
       { title: 'Macaw flock', body: (p) => html`${p.control('birdDetail')}${p.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}` },
       { title: 'Lightning', body: (p) => html`<small>Bright flashes. Local Forecast sets the intensity.</small>${p.control('boltType')}${p.sliders('boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}` },
