@@ -543,7 +543,7 @@ const lakes: Entry = {
     {
       title: 'On the set',
       text: [
-        'The simulator has no lava lake. The pool below the fall is the nearest thing to one, and its [crust](control:crust) drifts away from the point where the fall comes in, as it would from a rising current. [Furnace of Stars](scene:Furnace of Stars) shows it well.',
+        'There is no lava lake in the simulator. The pool below the fall is the nearest thing to one, and its [crust](control:crust) drifts away from the point where the fall comes in, as it would from a rising current. [Furnace of Stars](scene:Furnace of Stars) shows it well.',
       ],
     },
   ],
@@ -623,7 +623,7 @@ const fountains: Entry = {
     {
       title: 'On the set',
       text: [
-        'The simulator’s lava comes over a lip and falls. It does not fountain. The nearest thing to it is [Lava fire](control:magmaFire), which puts flames along the fall. [Flame height](control:magmaFlame) goes up to 2.5 m, and the [sparks](control:magmaSparks) go with the wind. All the lava scenes come with the fire turned off. Real basalt hardly burns, and the glow is only heat, so call it a stage effect.',
+        'On the set lava comes over a lip and falls. It does not fountain. The nearest thing to it is [Lava fire](control:magmaFire), which puts flames along the fall. [Flame height](control:magmaFlame) goes up to 2.5 m, and the [sparks](control:magmaSparks) go with the wind. All the lava scenes come with the fire turned off. Real basalt hardly burns, and the glow is only heat, so call it a stage effect.',
       ],
     },
   ],
@@ -782,7 +782,7 @@ const underIce: Entry = {
     {
       title: 'On the set',
       text: [
-        'The simulator has [ice](freezing) and it has lava, and never both in one scene. [Under the Ice Shelf](scene:Under the Ice Shelf) shows what a river looks like that has been let out from below a glacier. At its height the flood of 1996 was some two thousand times what the [flow control](control:flow) offers.',
+        'You can have [ice](freezing) in the simulator and you can have lava, but no scene has both. [Under the Ice Shelf](scene:Under the Ice Shelf) shows what a river looks like that has been let out from below a glacier. At its height the flood of 1996 was some two thousand times what the [flow control](control:flow) offers.',
       ],
     },
   ],
@@ -1229,7 +1229,7 @@ const worlds: Entry = {
     {
       title: 'The Moon',
       text: [
-        'The dark patches that make the face in the Moon are lava. It flooded the great impact basins between 4.2 and 1.2 billion years ago. In 1971 the crew of Apollo 15 landed beside Hadley Rille, a winding valley more than 120 km long and 300 to 400 m deep. It is thought to be a lava channel, though the details are still argued over.',
+        'The dark patches that make the face in the Moon are lava, which filled the holes left by great impacts. The oldest of it has lain there for 4.2 billion years and the youngest for 1.2 billion. In 1971 the crew of Apollo 15 landed beside Hadley Rille, a winding valley more than 120 km long and 300 to 400 m deep. It is thought to be a lava channel, though the details are still argued over.',
         'In 1972 Harrison Schmitt of Apollo 17 noticed a patch of orange ground near the landing site. It was glass, in beads less than a tenth of a millimeter across, the spray of a [fire fountain](fire-fountains) 3.64 billion years old.',
         'The orbiter that maps the Moon has found more than 200 pits. About 16 are probably holes in the roofs of [lava tubes](lava-rivers). In the shade of such pits it is always about 17 °C, so people have begun to think of moving in.',
       ],
@@ -1344,7 +1344,7 @@ const pele: Entry = {
       title: 'Words that traveled',
       text: [
         'Geologists all over the world write [pāhoehoe and ʻaʻā](pahoehoe-and-aa), and speak of [Pele’s hair and Pele’s tears](fire-fountains). The haze of an eruption is uahi a Pele, the smoke of Pele. The vent of 2018 that was fissure 8 on the scientists’ list now has a Hawaiian name, Ahuʻailāʻau.',
-        'Asked whether people in former times had tried to turn the lava away from their villages, Kanahele said no. Pele could go wherever Pele wanted to go. But there are stories of homes that the lava went around, because someone there had shared breadfruit with an old woman nobody knew. [Others have tried walls](turning-lava).',
+        'Asked whether people in former times had tried to turn the lava away from their villages, Kanahele said no. “Pele could go wherever Pele wanted to go.” But there are stories of homes that the lava went around, because someone there had shared breadfruit with an old woman nobody knew. [Others have tried walls](turning-lava).',
       ],
     },
     {
