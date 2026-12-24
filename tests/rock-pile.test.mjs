@@ -189,6 +189,25 @@ test('the pile moves with the falls and never jumps', () => {
   assert.ok(scenes.length > 4)
 })
 
+test('the tall one shows its top in front of the water', () => {
+  // The falls come out as they come down, so a pile that stands well at the pool can still hide its highest top.
+  const scenes = r.presets.flatMap((_, i) => i % 4 || r.rockProblem(r.preset(i)) ? [] : [r.openFalls(r.preset(i))]), tall = 6
+  let hidden = 0, count = 0
+  for (const water of scenes) for (const set of [all, all, [0, 1, 4, 5, tall]]) {
+    const { middle: x } = r.footing(water), z = water(1.2).map((p) => p.z).sort((a, b) => a - b)[8], pose = r.layPile(water, pile(set))[tall]
+    const { plan, left, right } = drawn(pose, { x, z }), high = .75 * Math.max(...plan), middle = (left + right) / 2, over = []
+    for (const strand of water(high)) if (Math.abs(strand.x - x - middle) < .3 * (right - left)) {
+      const i = Math.floor((strand.x - x) / cell + cells / 2), near = Array.from({ length: cells }, (_, j) => j).findLast((j) => plan[j * cells + i] > high)
+      if (near !== undefined) over.push(strand.z - z - (near + .5 - cells / 2) * cell)
+    }
+    if (!over.length) continue
+    count++
+    if (over.filter((d) => d > 0).length > over.length / 2 && Math.max(...over) > .35) hidden++
+  }
+  assert.ok(count > 200, `${count} piles`)
+  assert.ok(hidden < .035 * count, `${hidden} of ${count} stand behind the falls`)
+})
+
 test('water reaches every boulder of a pile', () => {
   let count = 0
   for (const name of ['Milkweed at Noon', 'The Gilded Shoal', 'Hot Springs', 'Storm at the Abbey', 'Firefly Garden']) {

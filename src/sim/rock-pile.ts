@@ -72,6 +72,9 @@ function part(a: Stone, b: Stone, x: number, z: number) {
   b.x += x * (1 - f)
   b.z += z * (1 - f)
 }
+/** How far back it may go, in shares of its depth. The falls lean out as they
+ * come down, so one that stands high would have its top behind the water. */
+const backward = ({ top }: Stone) => .8 - .25 * Math.min(1, Math.max(0, (top - 2) / .5))
 const weigh = (stones: readonly Stone[]) => stones.reduce((sum, s) => sum + s.weight, 0)
 
 /** Closes the ranks: whichever boulders there are lean on each other, as a
@@ -109,7 +112,7 @@ export function wedge(stones: readonly Stone[]) {
     }
     for (let k = 0; k < 2; k++) {
       // The water still comes down on every one.
-      for (const s of stones) s.z = Math.min(1.25 * s.deep, Math.max(s.z, -.8 * s.deep))
+      for (const s of stones) s.z = Math.min(1.25 * s.deep, Math.max(s.z, -backward(s) * s.deep))
       for (const { left, right, back, front, wide, most, ahead } of pairs) {
         if (right.x - left.x > wide) continue
         if (Math.abs(front.z - back.z) < front.deep + back.deep) {
