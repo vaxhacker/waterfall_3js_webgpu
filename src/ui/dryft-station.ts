@@ -119,7 +119,7 @@ export class DryftStation extends SettingsPanel {
 
   private sources() {
     const { live, sources: { falls, fire } } = this.air
-    const water = falls ? ['Flowing'] : live.freeze >= 100 ? ['Frozen', 'Frozen fraction is in World → Ice waterfall', 'freeze']
+    const water = falls ? ['Flowing'] : live.freeze >= 100 ? ['Frozen', 'Frozen fraction is in Apps → Icicle', 'freeze']
       : worksRunning(live) ? ['Gate shut', 'The gate is in Apps → HEADWORKS', 'worksGate'] : ['Stopped', 'Flow rate is in Apps → Waterfall Designer', 'flow']
     const hearth = fire ? ['Burning'] : live.fire ? ['Doused', 'Relight is in Apps → Campfire', 'fire'] : ['Fire out', 'Its switch is in Apps → Campfire', 'fire']
     return html`<div class="states">${[['Waterfall', '#9cdaff', ...water], ['Campfire', '#ffac71', ...hearth]].map(([name, hue, state, where, field]) =>
