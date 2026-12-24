@@ -17,6 +17,7 @@ import type { GradePreview } from './sim/zones'
 import type { ScopeReader } from './gpu/color-scope'
 import { LoupeMonitor } from './gpu/loupe'
 import { PalmMonitor } from './gpu/palm-monitor'
+import { MossMonitor } from './gpu/moss-monitor'
 import { PoppyMonitor } from './gpu/poppy-monitor'
 import { SceneMonitor } from './gpu/scene-monitor'
 import { type VideoFeed, VideoMonitor } from './gpu/video-monitor'
@@ -413,13 +414,13 @@ export class Lab {
       if (this.glass === glass) delete this.glass
     }
   }
-  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor>()
+  private readonly videoMonitors = new Set<VideoMonitor | LoupeMonitor | SceneMonitor | PoppyMonitor | PalmMonitor | MossMonitor>()
   readonly watchVideo: VideoFeed = (canvas, view) => {
     // A folded studio window keeps its controls connected. Only borrow
     // a presentation texture while its monitor is actually on screen.
-    const scene = view && ('cut' in view || 'poppies' in view || 'palms' in view) ? view : undefined
+    const scene = view && ('cut' in view || 'poppies' in view || 'palms' in view || 'moss' in view) ? view : undefined
     const monitor = scene ? 'cut' in scene ? new SceneMonitor(canvas, scene) : 'palms' in scene ? new PalmMonitor(canvas, scene)
-      : new PoppyMonitor(canvas, scene)
+      : 'moss' in scene ? new MossMonitor(canvas, scene) : new PoppyMonitor(canvas, scene)
       : view && 'view' in view ? new LoupeMonitor(canvas, view) : new VideoMonitor(canvas)
     let visible = false
     let attached = true
@@ -677,6 +678,10 @@ export class Lab {
     const renderer = await create(maps, this.budget.render(this.settings))
     if (this.disposed || this.failed) return renderer.destroy()
     this.stage.attach(renderer)
+    landscapes.shaders = (s) => this.renderer?.prepareLand(this.budget.render(s))
+    // The plain passes are there. A land with its own would compile them in its first frame.
+    await landscapes.shaders(this.settings)
+    if (this.disposed || this.failed) return
     this.onLoading(6, 'Rendering the first frame')
     this.before = this.report = performance.now()
     this.frame = requestAnimationFrame(this.animate)
@@ -801,6 +806,7 @@ export class Lab {
       if (this.disposed || signal.aborted) return
       if (!stage.renderer) stage.attach(this.renderer!.preview(this.format, settings, prepared))
       else stage.renderer.syncTerrain(settings, stage.sim, prepared)
+      await landscapes.shaders(settings)
       await stage.renderer?.compileScene(settings)
       if (this.disposed || signal.aborted) return
       before = performance.now()
@@ -814,6 +820,7 @@ export class Lab {
         if (prepared) shots.set(fieldKey(settings), prepared)
         const other = preset(targetIndex ?? (index + 1) % presets.length, base)
         const partner = await this.miniatures.build(other, signal)
+        await landscapes.shaders(other)
         if (this.disposed || signal.aborted) return
         if (partner) shots.set(fieldKey(other), partner)
         partnerReady = true
@@ -1350,6 +1357,7 @@ export class Lab {
         if (this.videoMonitors.size && !this.obscured()) {
           for (const monitor of this.videoMonitors) if (monitor instanceof PoppyMonitor) renderer.paintPoppies(monitor, refreshMonitors)
           else if (monitor instanceof PalmMonitor) renderer.paintPalms(monitor, refreshMonitors)
+          else if (monitor instanceof MossMonitor) renderer.paintMoss(monitor, refreshMonitors)
           else monitor.paint(device, output, refreshMonitors, this.sim.paused && !this.camera.auto)
         }
         if (this.skyMonitor && !this.capture && !this.obscured()) renderer.paintSky(this.skyMonitor, this.camera, refreshMonitors)

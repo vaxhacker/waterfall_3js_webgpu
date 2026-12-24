@@ -190,9 +190,45 @@ test('a river has ground on both sides, wherever it winds', () => {
   }
 })
 
+test('nothing stands in front of a wall that recedes', () => {
+  for (const shape of [{ cliffBelly: -90, cliffShore: 62 }, { cliffBelly: -100, cliffCaves: 100 }, { cliffBelly: 0, cliffCaves: 100 }]) {
+    const s = { ...lake, ...shape, terrainSeed: 836, cliffLedges: 70 }, form = m.cliffForm(s), walls = []
+    m.lakeCliffMesh(s, (a, b, c, material) => {
+      if (m.overhangs([material].flat()[0]) && Math.min(a[1], b[1], c[1]) < 5.4) walls.push([a, b, c])
+    })
+    const found = []
+    for (let along = -34; along <= 34; along += 1.3) {
+      const { x, z, nx, nz } = form.spot(along), near = walls.filter((t) => {
+        const side = t.map((p) => (p[0] - x) * nz - (p[2] - z) * nx)
+        return Math.min(...side) <= 0 && Math.max(...side) >= 0 && Math.hypot(t[0][0] - x, t[0][2] - z) < 12
+      })
+      for (let y = 1.6; y < 5.3; y += 0.37) {
+        // How far in front of the shoreline a look from the lake is stopped.
+        const eye = 3.5
+        let hit = -Infinity
+        for (const [a, b, c] of near) {
+          if (Math.min(a[1], b[1], c[1]) > y || Math.max(a[1], b[1], c[1]) < y) continue
+          const from = [x + eye * nx, y, z + eye * nz], u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]), to = from.map((w, i) => w - a[i])
+          const p = [nz * v[1], nx * v[2] - nz * v[0], -nx * v[1]], det = u[0] * p[0] + u[1] * p[1] + u[2] * p[2]
+          if (Math.abs(det) < 1e-9) continue
+          const f = (to[0] * p[0] + to[1] * p[1] + to[2] * p[2]) / det
+          const q = [to[1] * u[2] - to[2] * u[1], to[2] * u[0] - to[0] * u[2], to[0] * u[1] - to[1] * u[0]]
+          const g = -(nx * q[0] + nz * q[2]) / det, far = (v[0] * q[0] + v[1] * q[1] + v[2] * q[2]) / det
+          if (f >= 0 && g >= 0 && f + g <= 1 && far > 0) hit = Math.max(hit, eye - far)
+        }
+        let wall = -Infinity
+        for (let da = -0.5; da <= 0.5; da += 0.125) for (let dy = -0.2; dy <= 0.2; dy += 0.05) wall = Math.max(wall, form.out(along + da, y + dy))
+        if (hit > wall + 0.12) found.push(`${along.toFixed(1)}, ${y.toFixed(1)}: ${(hit - wall).toFixed(2)} m`)
+      }
+    }
+    assert.deepEqual(found.slice(0, 6), [], `${JSON.stringify(shape)}: ${found.length} places`)
+  }
+})
+
 test('nobody looks through the meadow from above', () => {
-  for (const cliffShore of [-100, -62, -40, 0, 100]) for (const terrainSeed of [0, 3]) {
-    const s = { ...lake, cliffShore, terrainSeed }, form = m.cliffForm(s), covered = new Set()
+  const bowls = [-100, 0, 100].map((cliffShore) => ({ cliffShore, terrainSeed: 3, cliffBelly: -100, cliffCaves: 100 }))
+  for (const shape of [...[-100, -62, -40, 0, 100].flatMap((cliffShore) => [0, 3].map((terrainSeed) => ({ cliffShore, terrainSeed }))), ...bowls]) {
+    const s = { ...lake, ...shape }, form = m.cliffForm(s), covered = new Set()
     m.lakeCliffMesh(s, (a, b, c, material) => {
       if (!m.overhangs([material].flat()[0]) || Math.min(a[1], b[1], c[1]) < 5.8) return
       const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])
@@ -218,7 +254,7 @@ test('nobody looks through the meadow from above', () => {
       const sideways = Math.min(x - land[0].x, land.at(-3).x - x)
       if (inside && !near && sideways > 6 && !covered.has(x + '/' + z)) holes.push(`${x}, ${z}`)
     }
-    assert.deepEqual(holes.slice(0, 5), [], `shoreline ${cliffShore}, seed ${terrainSeed}: ${holes.length} holes`)
+    assert.deepEqual(holes.slice(0, 5), [], `${JSON.stringify(shape)}: ${holes.length} holes`)
   }
 })
 

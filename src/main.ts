@@ -74,6 +74,7 @@ import './ui/objects'
 import { holdAction } from './ui/hold-action'
 import { isToolApp, toolForApp, toolIds, type ToolApp } from './ui/tool-catalog'
 import { bindWorks } from './sim/headworks'
+import { keepGrown } from './sim/moss-growth'
 import { unlinkRiver } from './sim/river-link'
 import { hasMixture } from './sim/liquid-mix'
 import { airState } from './sim/environment'
@@ -1331,17 +1332,23 @@ export class CascadeLab extends LitElement implements HistoryShell {
       const after = this.tour.later(2)
       if (after) landscapes.prefetch(this.tourSound(after))
     }
+    const target = next && !this.track.active
+      ? this.upcoming?.cue === next
+        ? this.upcoming.settings
+        : this.tourSound(next)
+      : this.arrival?.settings
+    // A short stop can end before the next one has the shaders of its land.
+    if (next && target && !this.track.active && landscapes.shaders(target)) {
+      this.waitingForMorph = () => !!landscapes.shaders(target)
+      return
+    }
     const frame = this.track.advance(
       transitionTime,
       this.index,
       this.lab.settings,
       options,
       this.destination ?? (next ? sceneIndex(next.scene) : undefined),
-      next && !this.track.active
-        ? this.upcoming?.cue === next
-          ? this.upcoming.settings
-          : this.tourSound(next)
-        : this.arrival?.settings,
+      target,
     )
     if (!frame) return
     this.lab.index = frame.index
@@ -2240,7 +2247,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.requestUpdate()
   }
   private change = (e: CustomEvent<Partial<Settings>>) => {
-    const patch = unlinkRiver(this.editable, finitePatch(e.detail), this.lab.sim.works)
+    const { mossGrowth, time, works } = this.lab.sim
+    const patch = keepGrown(this.editable, unlinkRiver(this.editable, finitePatch(e.detail), works), mossGrowth.cover(this.editable, time))
     if (patch.fire !== undefined) this.lab.sim.quench.relight()
     if (patch.hdr && !this.lab.hdrAvailable) {
       this.hint(this.lab.hdrMessage)
