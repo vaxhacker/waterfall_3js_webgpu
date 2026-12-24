@@ -11,7 +11,8 @@ import { build } from 'esbuild'
 const entry = `
   export { CascadeLab } from './src/main'
   export { landscapes } from './src/gpu/cache'
-  export { fieldKey } from './src/gpu/field'
+  export { fieldKey, plainKey } from './src/gpu/field'
+  export { hasLakeCliff } from './src/sim/lake-cliff'
   export { FlowSlider } from './src/ui/fields'
   export { macros } from './src/sim/macros'
   export { macroKeys, isMacro } from './src/sim/macro-dials'
@@ -111,7 +112,7 @@ function queue(m, page, { seconds = 0.4, compact = false, limit = 160e6, mesh = 
     },
     read,
     draw(settings, renderer) {
-      if (renderer.matches(settings)) return
+      if (renderer.matches(settings) || (renderer.keepsLand && renderer.carries(settings))) return
       read(settings)
       renderer.show(settings)
     },
@@ -134,14 +135,18 @@ export function launch(m, { tour, slow = 0, worker, mouse = true, chance = 1 } =
   const page = [], real = worker && queue(m, page, worker)
   if (!worker) delete landscapes.worker.build
   const card = (settings, terrain) => {
-    let key = settings && fieldKey(settings)
+    let key, plain
+    const stand = (s) => { key = fieldKey(s); plain = m.plainKey(s) }
+    if (settings) stand(settings)
     return {
       terrain, growing: false, budget: undefined,
       matches: (s) => fieldKey(s) === key,
-      sync(s) { if (has(s) || landscapes.has(s)) key = fieldKey(s) },
-      show(s) { key = fieldKey(s) },
+      // A slide can come and go on the land that stands.
+      carries: (s) => !m.hasLakeCliff(s) && m.plainKey(s) === plain,
+      sync(s) { if (has(s) || landscapes.has(s)) stand(s) },
+      show: stand,
       partner(s) { real?.read(s); return card(s, terrain) },
-      clear() {}, prefetch() {}, warm() {}, stageUpload() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
+      clear() {}, prefetch() {}, compileScene() {}, warm() {}, stageUpload() {}, prepareWaterReveal() {}, takeTargets() {}, destroy() {}, releaseTargets() {},
     }
   }
   const shell = new m.CascadeLab()
