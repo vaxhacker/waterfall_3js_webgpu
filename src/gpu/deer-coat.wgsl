@@ -42,6 +42,11 @@ fn deerPigment(id:u32,p:vec3f,n:vec3f,dark:f32,white:f32,down:f32,pixel:f32)->ve
   let buff=mix(vec3f(.190,.122,.080),vec3f(.165,.118,.080),look.coat.x);
   back=mix(back,buff,.55*smoothstep(.62,.30,p.y/tall)+.3*smoothstep(1.,1.22,p.y/tall));
   back*=.9+.2*fract(look.who.z*7.31);
+  // Down the flank the hairs lose their dark tips, and patches as wide as a hand differ a little.
+  let low=smoothstep(.10,.42,down/tall)*step(0.,down)*smoothstep(.48,.60,p.y/tall);
+  back=mix(back,back*vec3f(1.28,1.30,1.32),.75*low);
+  let patches=noise(vec2f(p.z,p.y+.7*abs(p.x))*vec2f(9.,13.)/tall+31.*look.who.z)-.5;
+  back*=1.+.24*patches;
   // The white throat patch runs a little way down from the jaw.
   let q=(p-look.atlas.xyz-vec3f(0.,-.30,.17)*skull)/(vec3f(.30,.17,.24)*skull);
   let throat=(1.-smoothstep(.55,1.15,length(q)))*select(.85,.25,kind==1u);
@@ -49,7 +54,7 @@ fn deerPigment(id:u32,p:vec3f,n:vec3f,dark:f32,white:f32,down:f32,pixel:f32)->ve
 }
 /** Color and length of the fur where the head's own skin begins. */
 fn deerFur(id:u32,p:vec3f,n:vec3f,long:f32)->vec4f{
-  return vec4f(deerPigment(id,p,n,0.,0.,9.,0.),long*herd.looks[id].coat.w);
+  return vec4f(deerPigment(id,p,n,0.,0.,-1.,0.),long*herd.looks[id].coat.w);
 }
 /** Strands drawn out along the lie of the hair, from -.5 to .5. `size` is their
  * length and width in metres. The noise lies still on the standing animal: it
@@ -79,13 +84,13 @@ fn deerCoat(s:DeerSpot)->DeerPaint{
   // Hairs, tufts and the cloudy patches of a coat, each only while the picture can hold it.
   let mm=1000.*s.pixel;
   let hair=1.-smoothstep(.35,1.1,mm);
-  let tuft=1.-smoothstep(2.,6.,mm);
+  let tuft=1.-smoothstep(3.,9.,mm);
   let cloud=1.-smoothstep(9.,30.,mm);
   var grain=vec3f(0.);
   if(hair>0.){grain.x=hair*deerGrain(s.rest,s.restNormal,s.restLay,vec2f(.008*long,.0009));}
   if(tuft>0.){grain.y=tuft*deerGrain(s.rest,s.restNormal,s.restLay,vec2f(.016*long,.0042));}
   if(cloud>0.){grain.z=cloud*deerGrain(s.rest,s.restNormal,s.restLay,vec2f(.075,.040));}
-  let streak=dot(grain,vec3f(.95,.45+.9*wet,.42));
+  let streak=dot(grain,vec3f(.95,.55+.9*wet,.62));
   // From below the light comes off the ground, not from the sky.
   let ground=mix(vec3f(1.),vec3f(1.14,1.,.80),smoothstep(.1,-.8,s.n.y));
   let paint=deerPigment(s.id,s.rest,s.restNormal,s.skin.y,s.skin.z,s.skin.w,s.pixel)*ground*max(.25,1.+streak);

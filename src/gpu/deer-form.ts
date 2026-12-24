@@ -260,7 +260,7 @@ export interface Zone {
 
 /** Draws one skin over a form, the left half and its mirror image. `mark`
  * says what its coat shows there, by the lie of the land around a point. */
-export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Point3, n: Point3) => Pick<Vertex, 'thin' | 'spare' | 'own'>) {
+export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Point3, n: Point3, fur: number) => Pick<Vertex, 'thin' | 'spare' | 'own' | 'fur'>) {
   const [hx, hy, hz] = zone.cell, middle = zone.min[0] <= 0
   // The first column straddles the middle, so both halves share its points.
   const x0 = middle ? -.5 * hx : zone.min[0], [, y0, z0] = zone.min
@@ -327,7 +327,7 @@ export function drawSkin(form: Form, zone: Zone, mesh: DeerMesh, mark?: (p: Poin
     const flat = own.lay.map((v, a) => v - along * g[a]!), l = Math.hypot(...flat) || 1
     const lay = flat.map((v) => v / l) as unknown as Point3
     const p: Point3 = [x, y, z]
-    const { skin, fur, breath } = own, vertex = { shade, skin, fur, breath, ...mark?.(p, broad(x, y, z, list, g)) }
+    const { skin, fur, breath } = own, vertex = { shade, skin, fur, breath, ...mark?.(p, broad(x, y, z, list, g), fur) }
     const left = mesh.add({ ...vertex, p, n: g, lay, joints: own.joints, weights: own.weights })
     const right = central ? left : mesh.add({ ...vertex, p: [-x, y, z], n: [-g[0], g[1], g[2]], lay: [-lay[0], lay[1], lay[2]],
       joints: own.joints.map((j) => mirrorJoint[j]!), weights: own.weights })
