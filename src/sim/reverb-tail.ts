@@ -6,6 +6,12 @@ const install = audioModule(roomSource)
 const shortest = 28 * roomSlice
 let transform: ReturnType<typeof fourier> | undefined
 
+/** Load the module before the first sound. A browser starts its sound thread
+ * again for the first module, which cut a hole of up to 0.19 s in the music. */
+export function prepareRooms(ctx: BaseAudioContext) {
+  if (ctx.audioWorklet) install(ctx).catch(() => {}) // Rooms do without it.
+}
+
 /** The gain a ConvolverNode gives a room when it normalizes one: -58 dB over
  * its loudness, as Chrome has it. The two parts need the gain of the whole. */
 export function roomGain(room: AudioBuffer) {

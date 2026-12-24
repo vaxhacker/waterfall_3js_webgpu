@@ -6,6 +6,7 @@ import type { TapeId } from './tape-design'
 import type { HammerBlow } from './forge-bell'
 import { audioDefaults } from './audio-design'
 import { playbackContext, playbackStats, watchBlends } from './audio-playback'
+import { prepareRooms } from './reverb-tail'
 import { watchPlayback } from './audio-lifecycle'
 import { atAudioTime } from './audio-timing'
 import type { KeyReader } from './bus-glue'
@@ -127,6 +128,7 @@ export class FallsAudio {
     }
     if (!this.studio) {
       const ctx = playbackContext()
+      prepareRooms(ctx)
       try {
         this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx))
       } catch (error) {
