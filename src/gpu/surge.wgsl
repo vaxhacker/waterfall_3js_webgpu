@@ -154,7 +154,7 @@ fn surgeBow(deep:f32,round:f32,side:f32)->f32{
 }
 // Light on the kinds other than Tongues. Up is in spacings from the front.
 fn surgeLight(kind:f32,p:SurgePoint,up:f32,near:f32)->f32{
-  if(kind==BILLOWS){return .72+.22*smoothstep(0.,.5,up);}
+  if(kind==BILLOWS){return .74+.2*smoothstep(0.,.5,up);}
   // A white roller leads a thin, combed back.
   if(kind==ROLLS){return .5+.5*exp(-5.*up)+.55*near*p.knots+.3*(p.streak.x-.5);}
   if(kind==SMOKE){return .8+.15*exp(-3.*up)+.1*(p.streak.z-.5);}
@@ -283,27 +283,33 @@ fn surgeStripes(k:SurgeLook,track:f32,along:f32,release:f32,push:f32)->vec2f{
   let below=fract(at);
   return vec2f(max(white,.8*push),.85-.45*exp(-3.*below));
 }
-// A clear sheet that tears. Slits open in it, grow and join until only rags
-// and strings hang on, drawn out lengthwise by the fall. It lets go in pushes,
-// so whole water and torn water lie in turns. Returns how much water is left
-// here and how close the edge of a slit is, both 0 to 1.
-fn surgeRags(k:SurgeLook,track:f32,release:f32,age:f32,pixel:f32)->vec2f{
+// Small, hard glints on clear water, taller than wide, 0 to 1.
+fn surgeGlints(x:f32,release:f32,lanes:f32,rows:f32)->f32{
+  let spark=surgeTear(vec2f(x*lanes+7.,release*rows+2.));
+  let cut=surgeTear(vec2f(1.7*x*lanes+.4*release*rows,.6*release*rows+5.)).z;
+  return spark.y*smoothstep(.6,.78,.6*spark.x+.4*cut);
+}
+// A clear sheet that opens into a net: tall holes side by side, small below the
+// lip and wider further down, with strings between them. It opens in pushes, so
+// whole water and torn water lie in turns. Returns how much water is left here,
+// how close the edge of a hole is and how much it glints, all 0 to 1.
+fn surgeNet(k:SurgeLook,track:f32,release:f32,age:f32,pixel:f32)->vec3f{
   let lanes=k.small.y/g.surgeForm.x;
   let bend=realGrain(vec2f(1.9*track+2.,4.*release+6.)).xy-.5;
-  let x=track+.22*bend.x*age;
-  let long=1./(k.small.x*k.tail.x);
-  let slit=realGrain(vec2f(x*lanes+5.,long*release+3.)).x;
-  let split=realGrain(vec2f(2.3*x*lanes+9.,2.1*long*release+7.)).y;
-  let wear=surgeTear(vec2f(6.1*x*lanes+2.,7.*long*release+1.)).x;
+  let x=track+.14*bend.x*age;
+  let rows=1./(k.small.x*k.tail.x);
+  let hole=realGrain(vec2f(x*lanes+5.,rows*release+3.)).x;
+  let split=realGrain(vec2f(2.3*x*lanes+9.,2.*rows*release+7.)).y;
+  let wear=surgeTear(vec2f(6.1*x*lanes+2.,7.*rows*release+1.)).x;
   // Some strings never let go. They join what hangs to the foot.
-  let string=realGrain(vec2f(2.9*x*lanes+4.,.22*long*release+11.)).z;
-  let water=max(.56*slit+.3*split+k.need.w*.14*wear+.07*(1.-k.need.w),.72*smoothstep(.6,.74,string));
-  // Each push holds together longer than the water round it.
+  let string=realGrain(vec2f(1.7*x*lanes+4.,.125*rows*release+11.)).z;
+  let water=max(.7*hole+.2*split+.1*mix(.5,wear,k.need.w),.75*smoothstep(.66,.76,string));
   let push=realGrain(vec2f(k.large.y/g.surgeForm.x*track+31.,release/k.large.x+17.)).z;
-  let open=.04+.53*smoothstep(k.life.x,.8,age+.8*(.5-push)*smoothstep(.05,.3,age));
-  let soft=.012+.5*pixel*lanes;
+  let open=.1+.42*smoothstep(k.life.x,.75,age+.55*(push-.5)*smoothstep(.05,.3,age));
+  let soft=.02+.5*pixel*lanes;
   let left=smoothstep(open-soft,open+soft,water);
-  return vec2f(left,left*exp(-max(0.,water-open)/.05)*smoothstep(k.life.x,k.life.x+.2,age));
+  let rim=left*exp(-max(0.,water-open)/.06)*smoothstep(k.life.x,k.life.x+.2,age);
+  return vec3f(left,rim,left*surgeGlints(x,release,6.*lanes,5.*rows));
 }
 // Many thin strings, each broken into knots of its own. Returns how much
 // water there is and how bright it is.
@@ -313,7 +319,7 @@ fn surgeStrings(k:SurgeLook,track:f32,along:f32,release:f32,age:f32,pixel:f32,pu
   let x=track*lanes+.9*sway*age;
   let shake=surgeTear(vec2f(9.*track,70.*release)).x-.5;
   // Strings hang in bundles with bare rock between them.
-  let bundle=realGrain(vec2f(k.large.y*track+13.,.7*release+2.)).x;
+  let bundle=realGrain(vec2f(k.large.y*track+13.,release+2.)).x;
   let few=.62-.35*g.surgeForm.y-.75*(bundle-.5);
   var most=vec2f(0.,.5);
   for(var n=0;n<3;n++){
@@ -351,19 +357,21 @@ fn surgeSheet(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->Su
   var s=Surge(0.,.7,1.,body,vec2f(0.));
   if(k.kind.x==BEATS){
     let stripe=surgeStripes(k,track,along,release,push);
-    // An even film between the stripes, brighter where it runs thick.
-    let film=.3*smoothstep(.2,.8,streak.x);
-    s.cover=max(film,stripe.x*(.85+.5*(streak.x-.5)));
-    s.light=.42+.55*stripe.x+.25*(streak.y-.5);
+    // Each stripe is a row of small glints on a thin, dark film.
+    let film=.22*smoothstep(.2,.8,streak.x);
+    let glints=min(1.,1.6*surgeGlints(track,release,38.,110.));
+    s.cover=max(film,stripe.x*(.42+.58*glints));
+    s.light=.42+stripe.x*(.28+.5*glints)+.2*(streak.y-.5);
     s.shade=stripe.y;
   }else if(k.kind.x==TEARS){
-    let rag=surgeRags(k,track,release,age,pixel);
+    let net=surgeNet(k,track,release,age,pixel);
     // Glass above, white strings below.
-    let white=smoothstep(.2,.7,age+.5*(streak.x-.5));
-    s.cover=max(rag.x*max(.75*rag.y,.85*white),push);
-    s.light=.62+.35*rag.y+.45*(streak.y-.5);
+    let white=smoothstep(.35,1.05,age+.5*(streak.x-.5));
+    let film=.22+.3*streak.z+.36*white;
+    s.cover=max(net.x*max(max(film,.72*net.y),net.z),push);
+    s.light=.52+.16*white+.26*net.y+.5*net.z+.35*(streak.y-.5);
     s.shade=.6;
-    s.body*=mix(.03,1.,rag.x);
+    s.body*=mix(.03,1.,net.x);
   }else{
     let string=surgeStrings(k,track,along,release,age,pixel,push);
     s.cover=string.x;
@@ -433,7 +441,12 @@ fn surgePushes(k:SurgeLook,track:f32,flight:f32,age:f32,pixel:f32,amount:f32)->S
   // Between surges the falls run thinner than before.
   s=surgeSent(k,Surge(share*s.cover,s.light,mix(1.,.85*s.shade,share),surgeBetween(k,amount,age)*(1.-.9*dust),s.at),p);
   if(!surgeKinds){return s;}
-  if(k.kind.x==BILLOWS){s.light=s.light*(1.02+.8*surgeHeaps(s.at))+.1*p.knots;}
+  if(k.kind.x==BILLOWS){
+    // Between the white heaps the water stands back in broad, dark hollows.
+    let hollow=realGrain(vec2f(2.1*x+19.,8.*release+23.));
+    let deep=smoothstep(.5,.74,.65*hollow.x+.35*hollow.y)*smoothstep(.05,.25,age);
+    s.light=s.light*(1.04+.8*surgeHeaps(s.at))*(1.-.42*deep)+(.1+.14*deep)*p.knots;
+  }
   return surgeDrift(s,x,release,share*dust);
 }
 // Metres along the lip, release phase but for the clock, age in flights, pixel

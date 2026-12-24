@@ -63,21 +63,21 @@ const tongues: Look = {
 export const surgeLooks: Record<SurgeKind, Look> = {
   Tongues: tongues,
   Rockets: {
-    small: [.125, 3.6, 34, .9], large: [.25, 1.9, 26, 1], least: [-.2, -.26], front: [0, .22, .16], tail: [2.4, 2.1],
-    life: [.12, 1, .1, .35], between: .25, seconds: 3.6,
+    small: [.13, 5.2, 34, .8], large: [.27, 2.7, 26, .8], least: [-.12, -.22], front: [0, .16, .12], tail: [2.6, 2.4],
+    life: [.06, 1, .08, .3], between: .25, slide: .85, seconds: 4.2,
   },
   Billows: {
-    small: [.08, 1.9, 6, .5], large: [.16, .95, 4, .55], least: [-.45, -.5], front: [1, .4, .12], tail: [3, .2],
-    life: [-.2, 9, .04, .22], between: 1, seconds: 3.6,
+    small: [.12, 1.7, 6, .42], large: [.25, .85, 4, .46], least: [-.45, -.5], front: [1, .4, .12], tail: [3, .2],
+    life: [-.2, 9, .04, .22], between: 1, soft: .006, seconds: 3.6,
   },
   Beats: {
-    ...tongues, small: [.08, .4, 3, .2], tail: [.5, 0], life: [.12, 9, .08, .3], between: .2, slide: .6, seconds: 4.4,
+    ...tongues, small: [.045, .4, 3, .2], tail: [.55, 0], life: [.12, 9, .15, .45], between: .1, slide: .4, seconds: 6,
   },
   Rolls: {
     small: [.08, 2.2, 7, .45], large: [.17, 1.1, 6, .45], least: [-.35, -.35], front: [1, .2, .08], tail: [1.5, .2],
     life: [.02, 9, .04, .2], between: .4, slide: 1, seconds: 4.6,
   },
-  Tears: { ...tongues, small: [.125, 5.5, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .6, seconds: 3.6 },
+  Tears: { ...tongues, small: [.0625, 6, 3, 1], large: [.25, .9, 3, 1], tail: [1, 0], life: [.04, 9, .02, .12], between: .55, seconds: 3.6 },
   Smoke: {
     soft: .035, small: [.12, 2.2, 7, .9], large: [.24, 1.1, 5, 1], least: [-.05, -.15], front: [.3, .4, .15], tail: [2.6, 1.6],
     life: [.1, 1.05, .08, .35], between: .3, slide: .35, dust: .62, seconds: 4.6,
