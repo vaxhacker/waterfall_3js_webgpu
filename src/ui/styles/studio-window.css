@@ -252,8 +252,9 @@ small {
 }
 @media (width < 780px) and (orientation: portrait) {
   :host(#lisp) {
-    --window-height: min(480px, 56dvh);
-    top: calc(100dvh - var(--window-height) - 90px);
+    --usual-height: min(480px, 56dvh);
+    --window-height: var(--usual-height);
+    top: calc(100dvh - var(--usual-height) - 90px);
   }
 }
 /* A box front over its settings, which scroll inside. The falls stay in

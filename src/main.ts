@@ -1702,16 +1702,29 @@ export class CascadeLab extends LitElement implements HistoryShell {
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}
       .scope=${this.lab.ready ? this.lab.readColorScope : undefined} .preview=${this.previewInstrument}
-      @open-instrument=${(e: CustomEvent<AppId>) => {
-        if(e.detail === 'widget'){
-          this.menu(null)
-          this.hiddenUI=false
-          this.score.showWidget()
-        } else if (e.detail === 'timeline') void this.editTour()
-        else if (e.detail === 'color' || e.detail === 'mixer' || e.detail === 'input') void this.openStudio(e.detail)
-        else if (isToolApp(e.detail)) this.editTool(e.detail)
-        else void this.openInstrument(e.detail)
-      }}></instrument-menu>`
+      @open-instrument=${this.openApp}></instrument-menu>`
+  }
+  private readonly openApp = ({ detail: id }: CustomEvent<AppId>) => {
+    if (id === 'widget') {
+      this.menu(null)
+      this.hiddenUI = false
+      this.score.showWidget()
+    } else if (id === 'timeline') void this.editTour()
+    else if (id === 'color' || id === 'mixer' || id === 'input') void this.openStudio(id)
+    else if (isToolApp(id)) this.editTool(id)
+    else void this.openInstrument(id)
+  }
+  private readonly readOpenApps = (): ReadonlySet<AppId> => {
+    const open = new Set<AppId>(this.apps)
+    for (const id of ['timeline', 'color', 'mixer', 'input'] as const) if (this[`${id}Open`]) open.add(id)
+    if (this.score.monitor) open.add('widget')
+    return open
+  }
+  /** Close an app from another one, which keeps the keyboard. */
+  private readonly closeApp = ({ detail: id }: CustomEvent<AppId>) => {
+    if (!this.readOpenApps().has(id)) return
+    if (id === 'widget') this.score.hideWidget()
+    else this.toggleStudio(id, false)
   }
   /** Jumps in the order they were asked for. */
   private readonly jumps = new JumpLine()
@@ -1862,7 +1875,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private remainingWindow(): StudioId | InstrumentId {
     return [...this.apps].at(-1) ?? (this.timelineOpen ? 'timeline' : this.inputOpen ? 'input' : this.colorOpen ? 'color' : this.mixerOpen ? 'mixer' : this.explorerOpen ? 'explorer' : 'macros')
   }
-  private toggleStudio(id: StudioId | InstrumentId) {
+  private toggleStudio(id: StudioId | InstrumentId, focus = true) {
     if (this.colorPicking || (this.probing && small())) this.toggleProbe()
     let open = false
     if (isInstrument(id)) {
@@ -1883,7 +1896,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.menu(null)
     }
     this.requestUpdate()
-    void this.updateComplete.then(() => {
+    if (focus) void this.updateComplete.then(() => {
       if (!open && isToolApp(id)) {
         if (id === 'loupe' && this.magnifying) return this.focusLoupe()
         this.renderRoot.querySelector<HTMLButtonElement>(id === 'speed' ? '.speed button' : `[data-editor="${id}"]`)
@@ -3149,7 +3162,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     @pointerdown=${this.raiseStudio} @focusin=${this.raiseStudio} ?front=${this.foreground === id}
                     @dismiss=${() => this.toggleStudio(id)} ?hidden=${cover}>
                     <instrument-view standalone .app=${id}
-                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' ? this.sceneOwner : undefined}
+                      .doused=${id === 'campfire' && sim.quench.out} @hearth-action=${this.hearthAction} .owner=${id === 'sensor' || id === 'lisp' ? this.sceneOwner : undefined}
                       @open-mixer=${this.openMixer} @open-color=${this.openColor}
                       @open-macros=${this.openMacros} @open-apps=${this.instrumentFromSearch} .sceneName=${presets[lab.crossfader?.active.index ?? this.index]?.name} .audio=${lab.audio} .playing=${!sim.paused}
                       .watchVideo=${this.error ? undefined : lab.watchVideo}
@@ -3170,7 +3183,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
                       @wake-voice=${this.wakeVoice}
                       .broadcast=${id === 'onair' ? this.broadcast : undefined}
                       .loupe=${id === 'loupe' ? this.loupeSettings : undefined}
-                      .history=${id === 'history' ? this.edits.history : undefined}
+                      .history=${id === 'history' || id === 'lisp' ? this.edits.history : undefined}
+                      .readOpenApps=${this.readOpenApps} @open-app=${this.openApp} @close-app=${this.closeApp}
                       @history-go=${(e: CustomEvent<number>) => this.edits.go(e.detail)}
                       @history-morph=${(e: CustomEvent<number>) => this.edits.morph(e.detail)}
                       @history-clear=${() => this.edits.clear()}
