@@ -14,6 +14,7 @@ const { outputFiles } = await build({
       export { palmBreeze } from './src/gpu/palm-grove'
       export { standPalms, underPalms } from './src/gpu/palm-sites'
       export { rootedPatches } from './src/gpu/planting'
+      export { waterMark } from './src/sim/shot'
       export { palmBank } from './src/ui/palms'
       export { searchSettings } from './src/ui/catalog'
       export { settingLocations } from './src/ui/setting-locations'
@@ -27,7 +28,7 @@ const { outputFiles } = await build({
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm',
 })
 const { palmChoices, palmDefaults, palmDials, palmGrove, palmKinds, palmPlaces, palmsMove, palmTerrain, hasTreeRoots, buildPalms, kindRows, kindTable,
-  palmForms, palmBreeze, standPalms, underPalms, rootedPatches, palmBank, searchSettings, settingLocations, lockGroups, shuffleDefaults,
+  palmForms, palmBreeze, standPalms, underPalms, rootedPatches, waterMark, palmBank, searchSettings, settingLocations, lockGroups, shuffleDefaults,
   randomScene, assignable } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const keys = Object.keys(palmDefaults)
 const scene = m.preset(m.presets.findIndex((p) => p.name === 'Palm Spring'))
@@ -151,14 +152,23 @@ const middle = -.5
 const lands = ['Palm Spring', 'Iguazú Falls', 'Ember Grotto', 'Hailstone', 'Temple of Tides', 'Infinite Fold']
 const sliders = [{ palmSeed: 1 }, { palmSeed: 6, palmSide: 1 }, { palmSide: -1, palmDistance: -1 }, { palmDistance: 1, palmSpread: 2 }, { palmSpread: .4, palmSeed: 9 }]
 
+/** Whether a place lies behind the front of the falling water, as the scene has it. */
+function inWater(s) {
+  const marks = Array.from({ length: 41 }, (_, i) => i / 20 - 1).flatMap((across) => [waterMark(s, 'Lip', across), waterMark(s, 'Impact', across)])
+  const left = Math.min(...marks.map(({ x }) => x)), right = Math.max(...marks.map(({ x }) => x))
+  return (x, z) => x > left && x < right && marks.some((mark) => Math.abs(mark.x - x) < .3 && z < mark.z)
+}
+
 test('every palm finds dry, firm ground, clear of the falls and of the camera', () => {
   for (const name of lands) {
-    const { terrain, eye, stand } = land(name)
+    const { s, terrain, eye, stand } = land(name), wet = inWater(s)
     for (const palmPlace of palmPlaces) for (const patch of sliders) {
       const palms = stand({ palmPlace, ...patch }), told = `${name} · ${palmPlace} · ${JSON.stringify(patch)}`
       assert.equal(palms.length, 12, told)
-      for (const [i, { x, y, z }] of palms.entries()) {
+      for (const [i, { x, y, z, lean, height }] of palms.entries()) {
         const ground = terrain.at(x, z)
+        assert.ok(!wet(x, z), `${told}: not under the falling water`)
+        assert.ok(y > 3 || !wet(x + lean[0] * height, z + lean[1] * height), `${told}: with its crown beside it`)
         assert.ok(ground > .05 && Math.abs(ground - .18 - y) < .01, `${told}: on the ground`)
         assert.ok(z >= -1 || Math.abs(x - middle) >= 2.7, `${told}: beside the falls`)
         assert.ok(z >= -3 || Math.abs(x - middle) >= 4.1, `${told}: beside the river above them`)
@@ -192,6 +202,17 @@ test('each slider of the grove does what it says', () => {
     assert.deepEqual(stand({ palmPlace, palmSeed: 3, palmWind: 90, palmFruit: 9, palmKind: 'Date', palmHeight: 1.2 }).map(at), palms.map(at))
     assert.deepEqual(stand({ palmPlace, palmSeed: 3, palms: 5 }).map(at), palms.slice(0, 5).map(at))
   }
+})
+
+test('the falls push a palm aside only where they are, and never with their flow', () => {
+  const { s, roots, stand } = land('Iguazú Falls'), wet = inWater(s), kind = { palmKind: 'Jungle' }, palms = stand(kind)
+  const old = palms.map((_, i) => roots.subarray(4 * i, 4 * i + 3)), at = ({ x, z }) => [x, z]
+  assert.ok(old.filter(([x, , z]) => wet(x, z)).length > 2, 'some of the places it had lie in the falls')
+  assert.ok(palms.every(({ x, z }) => !wet(x, z)))
+  const kept = palms.filter(({ x, z }) => old.some((spot) => spot[0] === x && spot[2] === z))
+  assert.ok(kept.length >= 6, `${kept.length} palms stay`)
+  assert.deepEqual(stand({ ...kind, flow: 4, wind: 1 }).map(at), palms.map(at))
+  assert.deepEqual(stand({ ...kind, palms: 4 }).map(at), palms.slice(0, 4).map(at))
 })
 
 test('a kind, wind or fruit leaves the palms of a scene where they stand', () => {

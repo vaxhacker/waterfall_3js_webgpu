@@ -1,6 +1,7 @@
 import { CameraRig } from '../sim/camera'
 import { palmsUnmoved, type PalmKind } from '../sim/palms'
-import type { Settings } from '../sim/settings'
+import { defaults, type Settings } from '../sim/settings'
+import { waterMark } from '../sim/shot'
 import type { Terrain } from '../sim/terrain'
 import { palmForms } from './palm-kinds'
 import { plantSite } from './planting'
@@ -73,20 +74,41 @@ function openingView(s: Settings) {
   }
 }
 
-/** The falls and the river above them are no ground for a palm. */
-const inFalls = (x: number, z: number) => z < -1 && Math.abs(x - middle) < (z < -3 ? river : 2.7)
+const wideKeys = ['waterfallShape', 'fallStrength', 'fallFlare', 'fallTwist', 'fallSpread', 'lip', 'reach', 'riverEnabled', 'riverWidth'] as const
+/** What makes the falls wide. Trees would jump with anything automated, and
+ * with the flow, so the water always counts as high. */
+export function fallsWidth(s: Settings) {
+  const automated: Partial<Record<string, number>> = s.routes
+  return Object.fromEntries(wideKeys.map((key) => [key, (automated[key] ? defaults : s)[key]]))
+}
+/** The falls seen from above, and the river that feeds them. */
+function fallsPlan(s: Settings) {
+  const high: Settings = { ...defaults, ...fallsWidth(s), flow: 24, wind: 0 }
+  const marks = Array.from({ length: 21 }, (_, i) => i / 10 - 1).flatMap((across) => [waterMark(high, 'Lip', across), waterMark(high, 'Impact', across)])
+  const left = Math.min(...marks.map(({ x }) => x)), right = Math.max(...marks.map(({ x }) => x))
+  const banks = Math.max(river, high.riverEnabled ? high.riverWidth / 2 + .4 : 0)
+  return {
+    /** Whether a place lies under the falling water or closer to it than `room`. */
+    under: (x: number, z: number, room: number) => x > left - room && x < right + room &&
+      marks.some((mark) => Math.abs(mark.x - x) < Math.max(.6, 2 * room) && z < mark.z + room),
+    /** The falls and the river above them are no ground for a palm. */
+    near(x: number, z: number) {
+      return z < -1 && Math.abs(x - middle) < (z < -3 ? banks : 2.7) || this.under(x, z, .45)
+    },
+  }
+}
 
 /** The land ends a little farther out. */
 const onLand = (at: number) => Math.max(-10.5, Math.min(10.5, at))
 /** The nearest free ground to where a palm would like to stand. */
-function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free: (x: number, z: number) => boolean) {
+function settle(s: Settings, terrain: Terrain, wish: Wish, taken: Ground[], free: (x: number, z: number, wish: Wish) => boolean) {
   const { low = 0, high } = wish, x = onLand(wish.x), z = onLand(wish.z), bounds = poolSite(s), outward = Math.atan2(0, x - middle)
   for (let ring = 0; ring < 28; ring++) {
     const ways = ring ? Math.min(20, 6 + 2 * ring) : 1
     for (let k = 0; k < ways; k++) {
       const turn = outward + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 2 * Math.PI / ways
       const site = plantSite(terrain, x + .4 * ring * Math.cos(turn), z + .4 * ring * Math.sin(turn), 'palm', s, 1, taken, bounds, high)
-      if (!site || site.y < low || !free(site.x, site.z)) continue
+      if (!site || site.y < low || !free(site.x, site.z, wish)) continue
       taken.push(site)
       return site
     }
@@ -150,23 +172,35 @@ function wishes(s: Settings, terrain: Terrain, view: ReturnType<typeof openingVi
   }
 }
 
+/** How far a crown usually hangs over from its foot, in metres. */
+const over = 1.1
 /** Where every palm stands. `roots` are the places palms always had on the banks. */
 export function standPalms(s: Settings, terrain: Terrain, roots: Float32Array): Palm[] {
   const count = Math.min(16, Math.floor(s.palms)), taken: Ground[] = []
-  const place = (): (Stand | undefined)[] => {
-    const view = openingView(s), wish = wishes(s, terrain, view, roots)
-    const free = (x: number, z: number) => !inFalls(x, z) && !view.blocked(x, z)
-    return Array.from({ length: count }, (_, i) => {
-      const want = wish(i), { x, z, toward } = want
-      // Land without a cliff has the banks to offer.
-      const site = settle(s, terrain, want, taken, free) ?? (want.low ? settle(s, terrain, { x, z, toward }, taken, free) : undefined)
-      return site && { x: site.x, y: site.y - .18, z: site.z, toward }
-    })
+  const falls = fallsPlan(s), view = openingView(s)
+  // Up on the cliff a crown is above the water.
+  const free = (x: number, z: number, { toward, low }: Wish) =>
+    !falls.near(x, z) && !view.blocked(x, z) && (!!low || !falls.under(x + over * toward[0], z + over * toward[1], .2))
+  const stand = (want: Wish): Stand | undefined => {
+    const { x, z, toward } = want
+    // Land without a cliff has the banks to offer.
+    const site = settle(s, terrain, want, taken, free) ?? (want.low ? settle(s, terrain, { x, z, toward }, taken, free) : undefined)
+    return site && { x: site.x, y: site.y - .18, z: site.z, toward }
   }
-  const asBefore = () => Array.from({ length: count }, (_, i): Stand => {
-    const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
-    return { x, y, z, toward: [-side, 0] }
-  }).filter(({ y }) => y > -50)
+  const place = () => {
+    const wish = wishes(s, terrain, view, roots)
+    return Array.from({ length: count }, (_, i) => stand(wish(i)))
+  }
+  /** Only a palm that would stand in the falls gives up the place it had. */
+  const asBefore = () => {
+    const places = Array.from({ length: 16 }, (_, i): Stand => {
+      const [x = 0, y = 0, z = 0, side = 1] = roots.subarray(4 * i, 4 * i + 4)
+      return { x, y, z, toward: [-side, 0] }
+    })
+    const wet = ({ x, z }: Stand) => falls.under(x, z, 0)
+    taken.push(...places.filter((at) => at.y > -50 && !wet(at)))
+    return places.slice(0, count).map((at) => at.y < -50 ? undefined : wet(at) ? stand(at) : at)
+  }
   const stands = palmsUnmoved(s) ? asBefore() : place()
   return stands.flatMap((stand, i) => stand ? growPalm(s, i, stand) : [])
 }
