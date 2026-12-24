@@ -65,7 +65,7 @@ export function waterPath(s: Settings, level = 0, freeze = 0): WaterPath {
 }
 
 /** Nothing is random here: the same scene grows the same ice every time. */
-const chance = (i: number, salt: number) => {
+export const chance = (i: number, salt: number) => {
   let h = Math.imul(i + 1, 374761393) ^ Math.imul(salt + 1, 668265263)
   h = Math.imul(h ^ h >>> 13, 1274126177)
   return ((h ^ h >>> 16) >>> 0) / 4294967296
@@ -163,18 +163,42 @@ export type RockFace = (x: number, d: number) => number
 
 /** Rows of thick icicles beside the falls, where a ledge stands out and water
  * seeps from under it. Only the stone decides where, so no setting moves one. */
-export function seepIcicles(s: Settings, face: RockFace, path: WaterPath, level = 0, age = iceAge(s), detail = 1): Icicle[] {
+export function seepIcicles(s: Settings, wall: RockFace | readonly RockEdge[], path: WaterPath, level = 0, age = iceAge(s), detail = 1): Icicle[] {
   if (!(s.iceSeeps > 0) || !(age > 0)) return []
-  const icicles: Icicle[] = [], step = .05
+  const icicles: Icicle[] = []
   const middle = path(0, .5).x, clear = Math.abs(path(.5, .7).x - path(-.5, .7).x) * .5 + .55
-  for (let i = 0, x = -4.8; x < 2.8; i++, x += .085) {
+  for (const { i, x, y, z, free, wet } of typeof wall === 'function' ? rockEdges(wall, level) : wall) {
     const luck = (salt: number) => chance(9000 + i, salt)
     if (Math.abs(x - middle) < clear) continue
-    // The wettest beds: long stretches with a few dry ones between.
-    const wet = rockNoise(.95 * x, 3.5, 71)
     // Where a bed only just became wet, its icicles are still short.
-    const seeping = begin((wet - .62 + .34 * s.iceSeeps) * 1.5)
+    // The first half of the control lets every icicle grow, so none is there at once.
+    const seeping = begin((wet - .62 + .34 * s.iceSeeps) * 1.5) * smooth(0, .5, s.iceSeeps)
     if (!(seeping > 0) || luck(1) > .82) continue
+    const birth = .1 + .35 * luck(2) + .25 * (1 - wet), q = clamp((age - birth) / (.98 - birth))
+    if (!(q > 0)) continue
+    const thick = luck(3) < .28, below = y - level
+    if (!thick && luck(15) > detail) continue
+    const length = Math.min(below, (thick ? .75 + .9 * wet : .2 + .8 * luck(4) * wet) * Math.min(1.9, free + .75)) * (.15 + .85 * q) * begin(q) * seeping
+    icicles.push({
+      x: x + .04 * (luck(5) - .5), y: y + .02, z: z - .1 + .05 * luck(6), length,
+      radius: (thick ? .032 + .04 * luck(7) : .01 + .022 * luck(7)) * (.4 + .6 * Math.sqrt(q)) * Math.sqrt(begin(q) * seeping) * s.iceRidge,
+      drift: [.03 * (luck(8) - .5), -.02], bend: 1, flat: thick ? 1.35 : 1.05, turn: Math.PI, seed: 1 + 97 * luck(9),
+      thin: thick ? 0 : .2, growth: q,
+    })
+  }
+  return icicles
+}
+
+/** An edge of the rock that water drips from. `free` is the air below it in
+ * metres, and `wet` how much water seeps out there, 0 to 1. */
+export type RockEdge = { i: number, x: number, y: number, z: number, free: number, wet: number }
+
+/** The wettest beds: long stretches with a few dry ones between. */
+export const seepage = (x: number, bed = 71) => rockNoise(.95 * x, 3.5, bed)
+
+function rockEdges(face: RockFace, level: number) {
+  const edges: RockEdge[] = [], step = .05
+  for (let i = 0, x = -4.8; x < 2.8; i++, x += .085) {
     let best = 0, root: Spot | undefined
     for (let d = -6.6; d < -.6; d += step) {
       const y = face(x, d), under = face(x, d + 2 * step)
@@ -187,20 +211,9 @@ export function seepIcicles(s: Settings, face: RockFace, path: WaterPath, level 
         root = { x, y, z: d + y }
       }
     }
-    if (!root) continue
-    const birth = .1 + .35 * luck(2) + .25 * (1 - wet), q = clamp((age - birth) / (.98 - birth))
-    if (!(q > 0)) continue
-    const thick = luck(3) < .28, below = root.y - level
-    if (!thick && luck(15) > detail) continue
-    const length = Math.min(below, (thick ? .75 + .9 * wet : .2 + .8 * luck(4) * wet) * Math.min(1.9, best + .75)) * (.15 + .85 * q) * begin(q) * seeping
-    icicles.push({
-      x: root.x + .04 * (luck(5) - .5), y: root.y + .02, z: root.z - .1 + .05 * luck(6), length,
-      radius: (thick ? .032 + .04 * luck(7) : .01 + .022 * luck(7)) * (.4 + .6 * Math.sqrt(q)) * Math.sqrt(begin(q) * seeping) * s.iceRidge,
-      drift: [.03 * (luck(8) - .5), -.02], bend: 1, flat: thick ? 1.35 : 1.05, turn: Math.PI, seed: 1 + 97 * luck(9),
-      thin: thick ? 0 : .2, growth: q,
-    })
+    if (root) edges.push({ i, ...root, free: best, wet: seepage(x) })
   }
-  return icicles
+  return edges
 }
 
 /** The hole at the foot of the cone wears a fringe where the stream wets its edge. */

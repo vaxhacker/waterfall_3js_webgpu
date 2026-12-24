@@ -10,7 +10,9 @@ const { outputFiles } = await build({
       export { morph, pairedMorph } from './src/sim/slides'
       export { applyAir, iceThickness } from './src/sim/environment'
       export { controls, defaults, draftFrame, copySettings, keepBlend } from './src/sim/settings'
-      export { liveSettings } from './src/sim/modulation'`,
+      export { liveSettings } from './src/sim/modulation'
+      export { cliffEdges } from './src/sim/ice-ledges'
+      export { cliffForm } from './src/sim/lake-cliff'`,
     resolveDir: process.cwd(),
   },
   bundle: true, target: 'es2022', write: false, platform: 'node', format: 'esm', loader: { '.wgsl': 'text' },
@@ -43,9 +45,9 @@ function drawn() {
   now.left = () => now.frame[28]
   return now
 }
-// A wall with two ledges, as Terrain keeps it: the highest stone at a depth of z - y.
+// A wall whose upper beds hang over, as Terrain keeps it: the highest stone at a depth of z - y.
 const wall = (x, d) => {
-  for (let y = 6; y > -2; y -= .02) if (d + y < (y > 3 ? -3.3 : y > 1.6 ? -2.9 : -2.3) + .05 * Math.sin(3 * x)) return y
+  for (let y = 6; y > -2; y -= .02) if (d + y < (y > 3 ? -2.3 : y > 1.6 ? -2.9 : -3.3) + .05 * Math.sin(3 * x)) return y
   return -2
 }
 const ice = (age, detail) => [...m.columnIcicles(cold, path, age, detail), ...m.seepIcicles(cold, wall, path, 0, age, detail)]
@@ -182,7 +184,13 @@ test('nothing pops in: every piece of ice begins as nothing', () => {
     }
   }
   compare(400, (age) => bulk(ice(age)), 'age')
-  compare(200, (iceSeeps) => bulk(m.seepIcicles({ ...cold, iceSeeps }, wall, path, 0, .9)), 'rock icicles')
+  const shore = { ...cold, region: 'Lake cliff', cliffBelly: -100 }, edges = m.cliffEdges(shore)
+  for (const [name, rock] of [['rock icicles', wall], ['icicles of a lake cliff', edges]]) {
+    const slim = { ...cold, lip: .3 }, beside = m.waterPath(slim, 0)
+    assert.ok(m.seepIcicles(slim, rock, beside, 0, .9).length > 20, `${name}: there are none`)
+    compare(200, (iceSeeps) => bulk(m.seepIcicles({ ...slim, iceSeeps }, rock, beside, 0, .9)), name, .008)
+    compare(400, (age) => bulk(m.seepIcicles(slim, rock, beside, 0, age)), name)
+  }
   const pillars = (age) => new Map(m.columnShell(cold, path, age).pillars.map((p) => [p.at, p.reach * p.out]))
   compare(400, pillars, 'pillars', .02)
   let brow = 0
@@ -273,4 +281,24 @@ test('it starts off, and scenes that have ice today keep it', () => {
   const ground = m.frozenGround(today, path, 1)
   assert.ok(!ground.height && !ground.cover)
   assert.ok(!m.frozenGround({ ...today, iceSeeps: 1 }, path, 1).cover, 'rock icicles leave the pool alone')
+})
+
+test('icicles of a lake cliff hang from its edges, clear of the falls', () => {
+  const shore = { ...cold, region: 'Lake cliff', cliffBelly: -100 }, form = m.cliffForm(shore)
+  const list = m.seepIcicles(shore, m.cliffEdges(shore), m.waterPath(shore, 0), 0, 1)
+  assert.ok(list.length > 60)
+  const along = Array.from({ length: 1300 }, (_, i) => (i - 650) * .02)
+  for (const { x, y, z, length } of list) {
+    assert.ok(y - length > 0 && y > 2.3 && y < 5.9)
+    // Its root lies in the rock that reaches over it, and it hangs in the open.
+    const from = (h, at) => {
+      const p = form.spot(at), out = form.out(at, h)
+      return Math.hypot(x - p.x - p.nx * out, z - p.z - p.nz * out)
+    }
+    const near = along.reduce((a, b) => (from(y + .03, b) < from(y + .03, a) ? b : a)), p = form.spot(near)
+    const out = (x - p.x) * p.nx + (z - p.z) * p.nz
+    assert.ok(from(y + .03, near) < .3, `nothing holds the icicle at ${x} ${y}`)
+    for (const d of [.2, .4]) assert.ok(form.out(near, y - d) < out + .1, `the icicle at ${x} ${y} is inside the rock`)
+  }
+  assert.deepEqual(m.cliffEdges({ ...shore, cliffBelly: 100, cliffCap: 0, cliffLedges: 0 }).filter((e) => e.free < .5), [])
 })

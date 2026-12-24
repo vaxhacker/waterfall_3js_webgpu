@@ -1,10 +1,12 @@
 import { hasIceCone, iceNow } from '../sim/ice-cone'
-import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type Icicle, type WaterPath } from '../sim/ice-shape'
+import { columnIcicles, columnShell, drips, frozenGround, holeIcicles, pathRows, pathTable, pillarCount, seepIcicles, waterPath, type Icicle, type RockEdge, type WaterPath } from '../sim/ice-shape'
+import { cliffEdges } from '../sim/ice-ledges'
 import { faceHeight, type Terrain } from '../sim/terrain'
 import { designerUniforms } from '../sim/designer'
 import { jetReach } from '../sim/nappe'
 import { riverFlow } from '../sim/discharge'
 import { authoredSettings, type Settings } from '../sim/settings'
+import { lakeLand, landSettings } from './lake-cliff'
 
 /** One closed icicle for every size: a point at either end and rings between.
  * The shader gives each point its place, so growing never touches the mesh. */
@@ -75,6 +77,7 @@ export class IceConeDraw {
   private table: number[] = []
   private grown = ''
   private face: Float32Array | undefined
+  private edges: RockEdge[] | undefined
   /** Changes with the ice, so the sun redraws its shadow. */
   revision = 0
   constructor(private readonly device: GPUDevice, layout: GPUBindGroupLayout) {
@@ -124,6 +127,7 @@ export class IceConeDraw {
     const face = terrain.face
     if (face !== this.face) {
       this.face = face
+      this.edges = undefined
       this.grown = ''
     }
     // Melting ice only shrinks in the shader, and its shadow follows in steps.
@@ -136,7 +140,8 @@ export class IceConeDraw {
     this.grown = grown
     this.revision++
     const icicles = columnIcicles(ice, path, full, size.detail)
-    if (face) icicles.push(...seepIcicles(ice, (x, d) => faceHeight(face, x, d), path, level, full, size.detail))
+    if (ice.iceSeeps > 0 && lakeLand(ice)) this.edges ??= cliffEdges(landSettings(ice))
+    if (face) icicles.push(...seepIcicles(ice, this.edges ?? ((x, d) => faceHeight(face, x, d)), path, level, full, size.detail))
     icicles.push(...holeIcicles(ice, frozenGround(ice, path, full), full))
     if (s.iceDrip) icicles.push(...drips(icicles, level))
     this.count = icicles.length
