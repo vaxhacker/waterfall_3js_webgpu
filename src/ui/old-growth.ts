@@ -1,6 +1,6 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import type { CameraRig } from '../sim/camera'
-import type { TrunkFeed } from '../gpu/redwoods/sites'
+import type { Redwood } from '../gpu/redwoods/sites'
 import type { VideoFeed } from '../gpu/video-monitor'
 import { fitCrop, heightInPicture, inPicture, pictureAspect, wholeScene } from '../sim/scene-crop'
 import type { Parameter, Settings } from '../sim/settings'
@@ -37,7 +37,7 @@ export class OldGrowthStudio extends InstrumentPanel {
   declare live?: Settings
   declare watchVideo?: VideoFeed | undefined
   declare rig?: CameraRig | undefined
-  declare readTrunks?: TrunkFeed | undefined
+  declare readTrunks?: (() => readonly Redwood[] | undefined) | undefined
   /** Metres of the trunk in the picture. */
   declare private visible: number | undefined
   /** The look applied last. */

@@ -16,7 +16,7 @@ import { PinController } from './pins'
 import { instruments, type InstrumentId, type InstrumentSpec } from './instrument-catalog'
 import type { CameraRig } from '../sim/camera'
 import type { Terrain } from '../sim/terrain'
-import type { TrunkFeed } from '../gpu/redwoods/sites'
+import type { Redwood } from '../gpu/redwoods/sites'
 import type { DyeFlow } from '../sim/dye-flow'
 import type { BeamClock } from './beam-stage'
 import type { Quench } from '../sim/steam'
@@ -172,7 +172,7 @@ export class InstrumentView extends AudioPanel {
   declare readSpheres?: SphereFeed
   declare readBeamClock?: BeamClock
   declare readSails?: () => number | undefined
-  declare readTrunks?: TrunkFeed
+  declare readTrunks?: (() => readonly Redwood[] | undefined) | undefined
   declare readQuench?: () => Quench
   declare watchSky?: SkyFeed
   declare watchPool?: PoolFeed

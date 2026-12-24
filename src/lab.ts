@@ -40,7 +40,6 @@ import { Vector3 } from 'three'
 import { materialSide } from './sim/texture-budget'
 import { loadRock, streamedMaps } from './gpu/materials'
 import { SpatialDisplay } from './gpu/reconstruction'
-import type { TrunkFeed } from './gpu/redwoods/sites'
 import { Renderer } from './gpu/renderer'
 import { ResolutionGovernor } from './sim/performance'
 import { Stage } from './gpu/stage'
@@ -388,7 +387,7 @@ export class Lab {
   }
   readonly readBeamClock = () => this.renderer?.beamClock
   readonly readSails = () => this.renderer?.sailTurns
-  readonly readTrunks: TrunkFeed = () => this.renderer?.trunks
+  readonly readTrunks = () => this.renderer?.trunks
   readonly readInk = () => this.renderer?.inkTurns
   private glass?: GlassMonitor
   readonly watchGlass: GlassFeed = (glass) => {

@@ -29,9 +29,6 @@ export interface Redwood {
   ground: readonly number[]
 }
 
-/** The wood of the scene on screen, the most important tree first. */
-export type TrunkFeed = () => readonly Redwood[] | undefined
-
 interface Spot { x: number; z: number; girth: number; tall: number }
 /** Giants around the falls, the most important first. Between them stays open:
  * the falls, the pool and every place the scenes look from. */
