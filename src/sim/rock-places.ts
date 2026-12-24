@@ -108,8 +108,3 @@ export function layPile(falls: Falls, pile: Boulders): (RockPose | null)[] {
     x: round(middle + s.x + k * s.cut.x), y: round(k * s.cut.y), z: round(s.z + k * s.cut.z),
   })
 }
-
-/** Where a boulder stands when it is the only one. */
-export function stand(falls: Falls, index: number, rock: Boulder): RockPose {
-  return layPile(falls, places.map((_, i) => i === index ? rock : null))[index]!
-}
