@@ -91,9 +91,9 @@ export class FlowSlider extends ParameterRoutes {
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     // A hold belongs to one setting of one scene. Each scene has its own routes.
-    // A tour that moves on leaves the value under the hand, so there it goes on.
-    if (changed.has('param') || (changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes &&
-      this.value !== this.hand.value)) this.hand.end()
+    // A tour that moves on leaves a held setting where it is, so the hold goes on.
+    const jump = Math.abs((changed.get('value') ?? this.value) - this.value) > controls[this.param][3]
+    if (changed.has('param') || (jump && changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes)) this.hand.end()
   }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)

@@ -349,11 +349,11 @@ export class SlideTrack {
     const pass = this.passage
     const time = this.elapsed - options.hold
     const { complete, incoming, phase, progress: t } = transitionClock(options, time)
-    const blending = pass.blend
+    const blending = isBlend(mode)
     const swap = (blending ? complete : incoming) && !pass.swapped
     if (held && !pass.swapped && (blending || swap)) {
       const keep: Partial<Settings> = {}
-      for (const key of held) if (pass.from[key] !== settings[key] || pass.to[key] !== settings[key]) keep[key] = settings[key]
+      for (const key of held) if (assignable(key) && (pass.from[key] !== settings[key] || pass.to[key] !== settings[key])) keep[key] = settings[key]
       if (Object.keys(keep).length) this.put(pass, keep, keep)
     }
     if (swap) pass.swapped = true

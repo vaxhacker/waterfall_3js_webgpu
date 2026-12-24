@@ -78,7 +78,7 @@ export class Stage {
     }
     if (!this.incoming) {
       // An edit of the rock on screen can have taken its place in the queue.
-      if (!landscapes.has(target)) return landscapes.prefetch(target, true)
+      if (!landscapes.has(target)) return landscapes.prefetch(target)
       // A cut or fade swaps the world in place. On a phone, hold a second
       // one only for a morph, which draws both.
       if (landscapes.compact && !blending) return

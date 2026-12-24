@@ -1388,8 +1388,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.onNozzle = () => { this.sceneOwner.edited = true }
     this.lab.chain.held = () => this.inHand
     this.addEventListener('hold-setting', (e) => {
-      this.drivers.take('hand', (e as CustomEvent<SettingHold>).detail)
-      this.lab.invalidate()
+      const { lab, editable } = this, { detail } = e as CustomEvent<SettingHold>
+      this.drivers.take('hand', detail, modulate(editable, lab.sim.signalTime, lab.chain)[detail.key])
+      lab.invalidate()
     })
     // A route editor in any window should name the connected input's lanes.
     this.addEventListener('open-simulation', e => void this.sectionFromInstrument(e as CustomEvent<Field>))

@@ -75,6 +75,8 @@ export class EditHistoryController implements ReactiveController {
   /** Where the scene was before the mix, for Cancel. */
   private before: Place | undefined
   private moved: 'morph' | 'tour' | undefined
+  /** The last edit made in the tour that plays. */
+  private tourEdit: number | undefined
   /** The step a morph is on its way to, with its settings. */
   private toward: { id: number; settings: Settings } | undefined
   /** Such a morph was stopped, so the screen shows no step at all. */
@@ -197,7 +199,7 @@ export class EditHistoryController implements ReactiveController {
       if (this.sides) this.mixApplied(history, scene.owner)
       if (this.place) this.compare(history, this.place, scene, scene.owner)
     }
-    this.expect = this.moved = this.toward = undefined
+    this.expect = this.moved = this.toward = this.tourEdit = undefined
     this.volume = scene.heldVolume
   }
 
@@ -207,7 +209,7 @@ export class EditHistoryController implements ReactiveController {
     const { history, place } = this
     if (!history || !place) return
     const { index, owner, heldVolume } = this.shell.edited
-    if (place.owner === owner && place.line.visit.index === index && this.continues()) place.line.seen = before
+    if (this.stays(place) && this.continues()) place.line.seen = before
     else {
       this.moved = 'tour'
       this.compare(history, place, { index, settings: before }, owner)
@@ -215,7 +217,13 @@ export class EditHistoryController implements ReactiveController {
     this.moved = undefined
     this.compare(history, place, { index, settings: after }, owner)
     this.moved = 'tour'
+    this.tourEdit = history.line.at
     this.volume = heldVolume
+  }
+  /** Whether the scene of the last step is still on screen. */
+  private stays({ owner, line }: Place) {
+    const { edited } = this.shell
+    return owner === edited.owner && line.visit.index === edited.index
   }
   /** Whether this belongs to the last edit. */
   private continues(at = Date.now()) {
@@ -384,8 +392,13 @@ export class EditHistoryController implements ReactiveController {
       this.paused = false
       this.toward = this.moved = undefined
       this.adrift = true
-    } else if (heading === undefined) shell.halt()
-    else {
+    } else if (heading === undefined) {
+      // What the tour moved since an edit of this scene goes back with it.
+      this.paused = this.stays(this.place) && this.tourEdit === history.line.at
+      shell.halt()
+      this.paused = false
+      this.moved = this.tourEdit = undefined
+    } else {
       // Redo opens the scene a morph was going to, not the blend it had reached.
       this.paused = true
       shell.halt()
