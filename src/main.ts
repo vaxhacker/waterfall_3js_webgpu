@@ -1,5 +1,6 @@
 import './ui/event-capture'
 import { toolPointer } from './ui/tool-pointer'
+import { waitPointer } from './ui/wait-pointer'
 import { focusWindow } from './ui/events'
 import { studiosReady } from './ui/studio-loader'
 import { appearanceOnly, updateWindowStyle } from './ui/window-theme'
@@ -76,7 +77,7 @@ import { landscapes } from './gpu/cache'
 import { readShare, readTour } from './sim/share'
 import { readCredit } from './sim/shared-document'
 import './ui/link-button'
-import { resumeAfterReload, version, versionLabel } from './ui/release'
+import { reloadAfterFailure, resumeAfterReload, retried, version, versionLabel } from './ui/release'
 import { joinTours, surpriseTour } from './sim/next-tour'
 import {
   readTourEntry,
@@ -101,7 +102,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { Lab } from './lab'
 import { shotSettings } from './ui/motion-layout'
 import { resetCameraSettings } from './sim/lens'
-import { defaults, draftFrame, keepBlend, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
+import { copySettings, defaults, keepBlend, type Parameter, preset, presets, tools, type Settings, type Tool } from './sim/settings'
 import { brand } from './brand'
 import './ui/identity'
 import './ui/release-notes'
@@ -209,6 +210,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
       live: { time: lab.sim.time, input: !!lab.chain.mode, sound: lab.audio.state === 'running', works: lab.sim.works },
     }
   })
+  /** The last picture is standing still until the next scene is ready. */
+  private waiting = false
   private get index() {
     return this.lab.index
   }
@@ -338,6 +341,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
   }
   private release = (event: KeyboardEvent) => this.lab.keys.delete(event.key.toLowerCase())
   private clearKeys = () => this.lab.keys.clear()
+  /** The text field last typed in, and when. */
+  private typing: { field: Element; at: number } | undefined
   private popup: Popup = null
   private magnifying = false
   private loupeSettings = { ...loupeDefaults }
@@ -523,6 +528,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
     this.lab.probe = e.detail ?? undefined
     this.pinning = !!e.detail?.commit
   }
+  /** The button last pressed with a pointer. Any key turns :focus-visible on
+   * in Chrome, so that cannot tell a clicked button from one reached by Tab. */
+  private clicked: EventTarget | undefined
   private hiddenUI = false
   private error = ''
   private message = ''
@@ -731,7 +739,8 @@ export class CascadeLab extends LitElement implements HistoryShell {
     }
     // While paused, a press cuts. Count the presses that were still waiting.
     const { length } = tour.cues
-    const dest = position + this.ahead + (back ? 0 : direction)
+    // On the way to the next stop, Previous returns to the one before it.
+    const dest = position + this.ahead + (back || (direction === -1 && player.departing) ? 0 : direction)
     if (!player.follow || dest < (player.wrapping ? 2 * length : length))
       return this.jumpToCue(tour.loop ? (dest + length) % length : dest)
     player.seek(length - 1)
@@ -1321,12 +1330,15 @@ export class CascadeLab extends LitElement implements HistoryShell {
       } catch (error) {
         // An unavailable cue must not discard the restored scene in favour
         // of a stale URL.
-        this.hint('Updated · Scene restored. The previous tour is unavailable.', 'Warning', error)
+        this.resumeHint('Scene restored. The previous tour is unavailable.', 'Warning', error)
         return
       }
     }
     this.macrosOpen = state.macrosOpen ?? (!!this.tour?.tour.openMacros && !this.presenting)
-    this.hint('Updated · Scene restored')
+    this.resumeHint('Scene restored')
+  }
+  private resumeHint(message: string, level?: Level, cause?: unknown) {
+    this.hint(retried ? message : `Updated · ${message}`, level, cause)
   }
   constructor() {
     super()
@@ -1337,6 +1349,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
       (panel, field) => panel?.querySelector<SettingsExplorer>('settings-explorer')?.reveal(field)))
     this.addEventListener('open-mix', e => void this.openSecondScene((e as CustomEvent<Field>).detail))
     this.addEventListener('open-input', e => void this.openInput((e as CustomEvent<InputDestination>).detail))
+    this.addEventListener('pointerdown', (e) => {
+      this.clicked = e.composedPath().find(node => node instanceof HTMLButtonElement)
+    }, { capture: true })
     this.addEventListener('tour-saved', (e) => this.achievements.toured((e as CustomEvent<Tour>).detail))
     this.addEventListener('get-chain', (e) => {
       const receive = (e as CustomEvent<(chain: Lab['chain']) => void>).detail
@@ -1362,7 +1377,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         resumed = true
       }
     } catch (error) {
-      this.hint('Updated · Unable to restore the previous scene', 'Warning', error)
+      this.resumeHint('Unable to restore the previous scene', 'Warning', error)
     }
     this.lab.onDrawn = this.broadcast.drawScene
     this.broadcast.refresh = () => this.lab.invalidate()
@@ -1429,10 +1444,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.lab.invalidate()
     })
     const launch = this.querySelector<LaunchStatus>('launch-status')
-    let revealed = false
+    let revealed = 0
     this.lab.onStats = () => {
       if (!revealed && this.lab.ready) {
-        revealed = true
+        revealed = performance.now()
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
         void launch?.reveal(!this.lab.pacer.software)
@@ -1441,6 +1456,10 @@ export class CascadeLab extends LitElement implements HistoryShell {
       if (this.pinned && this.pinnedScene !== this.lab.index) this.unpin()
       this.achievements.follow(this.lab.live)
       this.achievements.warm(this.lab.sim.hearth)
+      this.requestUpdate()
+    }
+    this.lab.onWait = (waiting) => {
+      this.waiting = waiting
       this.requestUpdate()
     }
     this.lab.onLoading = (step, label) => {
@@ -1461,7 +1480,14 @@ export class CascadeLab extends LitElement implements HistoryShell {
       this.broadcast.sceneLost()
       this.error = message
       this.stopLoupe()
-      if (launch) launch.failure = message
+      if (launch) {
+        launch.failure = message
+        // A page that never drew has nothing to keep but the scene it was given.
+        if (revealed || resumed) {
+          const steady = revealed > 0 && performance.now() - revealed > 30000
+          launch.retry = () => reloadAfterFailure(this.session, steady)
+        }
+      }
       this.requestUpdate()
     }
     this.updateLayout()
@@ -2047,8 +2073,12 @@ export class CascadeLab extends LitElement implements HistoryShell {
     if (next.intro !== base.intro || next.settle !== base.settle || patch.intro !== undefined || patch.settle !== undefined)
       this.lab.camera.arrival = 0
     this.setEdited(retuneEdit(base, next, this.lab.sim.signalTime, this.lab.chain))
-    // The worker plants the new bank. The page stays awake and the picture holds until it is ready.
-    if (replants(patch) && !this.lab.crossfader) this.lab.prepareSwitch(this.editable)
+    // The worker builds the new landscape and the page stays awake. The picture
+    // holds for a new bank or place, and otherwise follows the hand.
+    if (!this.lab.crossfader) {
+      if (replants(patch) || patch.region || patch.riverEnabled !== undefined) this.lab.prepareSwitch(this.editable)
+      else this.lab.follow(base)
+    }
     if (patch.path) {
       this.lab.camera.auto = false
       this.lab.camera.clock = 0
@@ -2206,6 +2236,16 @@ export class CascadeLab extends LitElement implements HistoryShell {
   private key = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.altKey || e.isComposing || this.imagePreview.opened || this.photo.busy || this.score.busy) return
     const path = e.composedPath()
+    const [field] = path
+    if (field instanceof HTMLTextAreaElement || (field instanceof HTMLInputElement && field.type === 'text')) {
+      // Enter finishes a name, and its field may then close.
+      this.typing = e.key === 'Enter' ? undefined : { field, at: e.timeStamp }
+    } else if (this.typing && !this.typing.field.isConnected && e.timeStamp - this.typing.at < 1000 && e.key.length === 1) {
+      // A tour that moved on took the field away in the middle of a word.
+      // The rest of the word is not a row of shortcuts.
+      this.typing.at = e.timeStamp
+      return
+    }
     const target = path.find(node => node instanceof HTMLSelectElement) ?? path[0]
     const command = e.ctrlKey || e.metaKey
     const copy = e.key.toLowerCase() === 'c' && (command ? !e.shiftKey : e.shiftKey)
@@ -2356,7 +2396,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         if (!e.repeat) this.open('json')
         break
       case ' ':
-        if (target instanceof HTMLButtonElement && target.matches(':focus-visible')) return
+        if (target instanceof HTMLButtonElement && target !== this.clicked) return
         if (!e.repeat) this.pause()
         break
       case 'b':
@@ -2403,7 +2443,9 @@ export class CascadeLab extends LitElement implements HistoryShell {
         if (!e.repeat) this.stepScene(1)
         break
       case '?':
-        if (!e.repeat) this.menu('help')
+        if (e.repeat) break
+        this.hiddenUI = false
+        this.menu('help')
         break
       default:
         return
@@ -2455,7 +2497,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
                     class="square"
                     aria-label="Previous cue"
                     title="Previous cue (←)"
-                    ?disabled=${!tour.position && !tour.tour.loop}
+                    ?disabled=${!tour.position && !tour.tour.loop && !tour.departing}
                     @click=${() => this.stepCue(-1)}
                   >
                     ${icon('left', 17)}
@@ -2743,11 +2785,13 @@ export class CascadeLab extends LitElement implements HistoryShell {
     const editFrame = () => {
       if (sampled) return sampled
       const state = modulate(this.editable, sim.signalTime, lab.chain)
-      sampled = state.worksEnabled ? bindWorks(draftFrame(state), sim.works) : state
+      // Windows spread these settings, so hand them every key.
+      sampled = state.worksEnabled ? bindWorks(state === this.editable ? copySettings(state) : state, sim.works) : state
       return sampled
     }
     const separate = lab.crossfader || hasMixture(lab.settings) || hasMixture(live)
     updateWindowStyle(this.style, live, this.renderRoot)
+    this.style.setProperty('--busy', this.waiting ? waitPointer(live) : '')
     return html`
       <control-tip .settings=${live}></control-tip>
       <score-panel
@@ -2860,7 +2904,7 @@ export class CascadeLab extends LitElement implements HistoryShell {
         .busy=${() =>
           !lab.ready || this.track.active || this.destination !== null || !!this.tour?.departing ||
           !!lab.chain.mode || !!this.popup || this.score.busy || this.photo.busy ||
-          this.recorder.busy || this.replay.busy || this.broadcast.active || this.dialogOpen}
+          this.recorder.busy || this.replay.busy || this.sharing.holding || this.broadcast.active || this.dialogOpen}
       ></release-notice>
       ${cache(this.timelineOpen && !this.hiddenUI && !this.presenting ? html`
         <studio-window id="timeline" .heading=${appDirectory.timeline.title}

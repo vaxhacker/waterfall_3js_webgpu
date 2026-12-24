@@ -1269,6 +1269,7 @@ export const settingNames: readonly (keyof Settings)[] = Object.keys(defaults) a
 // settings. On the hot path, store only the changes to an immutable scene.
 // A frame stays internal. Flatten it before spreading or sending to a worker.
 const frames = new WeakSet<Settings>()
+export const isFrame = (s: Settings) => frames.has(s)
 export function draftFrame(source: Settings): Settings {
   if (Object.isFrozen(source)) return copySettings(source)
   const frame = Object.create(source) as Settings

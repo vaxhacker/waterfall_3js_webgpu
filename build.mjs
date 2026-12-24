@@ -163,7 +163,7 @@ if (balanceTest) {
     'dist/index.html',
     siteHTML.replace(
       marker,
-      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="image" href="${starter}">${preloads}<script type="module" async fetchpriority="high" src="${pipelines}"></script><script type="module" src="${script}"></script><script>${opening}</script>`,
+      `<script>if(location.protocol==='file:')location.replace('offline.html')</script><link rel="preload" as="fetch" crossorigin href="${geometry}"><link rel="preload" as="fetch" crossorigin fetchpriority="low" href="${starter}">${preloads}<script type="module" async fetchpriority="high" src="${pipelines}"></script><script type="module" src="${script}"></script><script>${opening}</script>`,
     ),
   )
   await writeFile(

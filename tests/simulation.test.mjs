@@ -203,6 +203,8 @@ const {
   solverSteps,
   waveSpeed,
   wrapKlein,
+  poolDisplacement,
+  poolSurface,
   defaults,
   preset,
   presets,
@@ -570,6 +572,37 @@ test('inverted rolled camera still picks its target and motion eases to rest', (
   assert.equal(camera.advance(0.01, profile, keys), false)
 })
 
+test('a touch while a scene opens never makes the picture jump', () => {
+  const keys = new Set()
+  let glides = 0
+  for (const [i, { name }] of presets.entries()) {
+    const scene = preset(i)
+    if (!scene.intro) continue
+    glides++
+    for (const seconds of [0.5, 1, 2]) {
+      const camera = new CameraRig()
+      camera.frame(scene)
+      const step = () => {
+        camera.advance(1 / 60, scene, keys)
+        camera.update(16 / 9, scene.fov, 0, scene)
+      }
+      for (let t = 0; t < 60 * seconds; t++) step()
+      camera.orbitBy(1, 0)
+      let worst = 0
+      for (let t = 0; t < 60; t++) {
+        // Follow what is 120 m away in the middle of a 1280 x 720 picture.
+        const eye = camera.camera.position
+        const far = new Vector3(0, 0, 0.5).applyMatrix4(camera.inverse).sub(eye).setLength(120).add(eye)
+        step()
+        far.applyMatrix4(camera.vp)
+        worst = Math.max(worst, Math.hypot(far.x * 640, far.y * 360))
+      }
+      assert.ok(worst < 6, `${name}: ${worst.toFixed(1)} px in one frame, ${seconds} s after opening`)
+    }
+  }
+  assert.ok(glides > 100)
+})
+
 test('the stick only targets a lit campfire and never switches it on', () => {
   const sim = new Simulation()
   const { hearth } = sim
@@ -811,6 +844,31 @@ test('every macaw level is a clean indexed mesh with two wings, and a coarse bir
   for (const size of sizes) assert.ok(Math.abs(size - sizes[2]) < 0.01)
   const counts = meshes.map(({ indices }) => indices.length / 3)
   assert.ok(counts[0] < counts[1] && counts[1] < counts[2], counts.join())
+})
+test('a step reads the settings once however many drops fly, and a ring added during it reaches the next drop', () => {
+  const reads = (drops) => {
+    const sim = new Simulation()
+    sim.rings.set([0, 3, 0, 1])
+    for (let i = 0; i < drops; i++)
+      sim.bodies.push({
+        kind: 'drop', p: new Vector3((i % 9) / 3 - 1, 0.04, 3), v: new Vector3(0, 1, 0),
+        radius: 0.01, angle: 0, age: 0, skips: 0,
+      })
+    let count = 0
+    sim.tick(new Proxy(s, { get(target, key) {
+      count++
+      return target[key]
+    } }))
+    assert.equal(sim.bodies.length, drops)
+    return count
+  }
+  assert.equal(reads(1000), reads(10))
+  const rings = new Float32Array(32)
+  const height = poolSurface(s, 2, rings, 0.1)
+  const calm = height(0.3, 3)
+  rings.set([0, 3, 1.9, 1.2])
+  assert.notEqual(height(0.3, 3), calm)
+  assert.equal(height(0.3, 3), poolDisplacement(s, 2, 0.3, 3, rings, 0.1))
 })
 test('skip produces a narrow wake and fine spray, with serializable sub-millimetre drops', () => {
   const sim = new Simulation(),
@@ -1656,6 +1714,15 @@ test('all scene recipes reproduce every preset and tour stop using only availabl
     assert.deepEqual(differs, [], name + ' • ' + differs.slice(0, 10).join(', '))
     assert.equal(Object.keys(target).length, Object.keys(defaults).length, name)
   }
+})
+
+test('typed values take a decimal comma but not a thousands separator', () => {
+  for (const [key, input, value] of [
+    ['flow', '1.5', 1.5], ['flow', '1,5', 1.5], ['flow', ' 0,125 ', 0.125], ['flow', ',5', 0.5], ['wind', '-1,5', -1.5],
+  ]) assert.equal(exactValue(key, input), value, input)
+  const wide = Object.keys(controls).find((key) => controls[key][1] <= 1 && controls[key][2] >= 1500 && controls[key][3] !== 1)
+  assert.equal(exactValue(wide, '1500'), 1500)
+  for (const input of ['1,500', '1,2,3', '1.2,3', ',', 'abc', ' ']) assert.equal(exactValue(wide, input), undefined, input)
 })
 
 test('mapping ranges scale, shape, reverse and mix with legacy relative LFO and sidechain connections', () => {

@@ -68,6 +68,7 @@ export class Lab {
   liteStart = false
   fit: AutoFit | undefined
   private measuredScene = -1
+  private gpuIdle = false
   private stopLiteStart() {
     if (!this.liteStart) return
     this.liteStart = false
@@ -114,6 +115,7 @@ export class Lab {
       !this.sim.paused && !this.previewStage && !this.stage.blending
   }
   private checkPerformance(now:number,eligible:boolean) {
+    this.governor.enter(this.index)
     const fit = this.fit
     if(!fit) return
     if (this.measuredScene!==this.index || !eligible) {
@@ -121,7 +123,7 @@ export class Lab {
       fit.suspend()
       return
     }
-    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale)
+    const update=fit.sample(now,this.pacer.gpuMs,this.governor.scale,this.gpuIdle)
     if(update==='resize') this.budgetFor(fit.limits)
     if(update==='remember') {
       this.limitsSaved=saveFitHint(fit.level) && this.limitsSaved
@@ -231,6 +233,9 @@ export class Lab {
   ready = false
   onStats = () => {}
   onLoading = (_step: number, _label: string) => {}
+  /** The last picture stays while the next scene gets ready, long enough to
+   * look like a missed click. Called again when it ends. */
+  onWait = (_waiting: boolean) => {}
   beforeRender = (_elapsed: number) => {}
   isTour = () => false
   needsLiveReadout = () => false
@@ -709,9 +714,10 @@ export class Lab {
     const draw = (now: number) => {
       if (this.disposed || signal.aborted) return
       const elapsed = (now - before) / 1000
+      // A refresh can come slightly early. Allow what DeviceBudget allows.
       if (
         !pace.allow(now) ||
-        (!warmup && elapsed < 1 / Math.min(thumbnail ? 20 : 65, this.budget.limits.fps || Infinity))
+        (!warmup && elapsed + 0.00035 < 1 / Math.min(thumbnail ? 20 : 65, this.budget.limits.fps || Infinity))
       ) {
         frame = requestAnimationFrame(draw)
         return
@@ -773,6 +779,8 @@ export class Lab {
       if (this.disposed || signal.aborted) return
       if (!stage.renderer) stage.attach(this.renderer!.preview(this.format, settings, prepared))
       else stage.renderer.syncTerrain(settings, stage.sim, prepared)
+      await stage.renderer?.compileScene(settings)
+      if (this.disposed || signal.aborted) return
       before = performance.now()
       // A returning scene can already be resident. Submit its opening as
       // soon as the worker or cache is ready, then follow the display clock.
@@ -811,6 +819,7 @@ export class Lab {
     // Keep the first useful error and prevent a late ready event hiding it.
     if (this.failed || this.disposed) return
     this.failed = true
+    this.reportWait(false)
     this.opening?.mark()
     this.exposure?.abort(new Error(reason))
     this.capture?.cancel(reason)
@@ -852,10 +861,40 @@ export class Lab {
     const renderer = this.renderer
     this.waitingForScene = undefined
     if (!this.ready || !renderer) return
-    if (!renderer.matches(settings)) this.waitingForScene = landscapes.request(settings)
-    // Immediate cuts have no compilation window. Let the first draw
-    // create each effect once, and still request the new material maps.
-    renderer.prefetch(this.budget.render(settings), !!this.waitingForScene)
+    const landscape = renderer.matches(settings) ? undefined : landscapes.request(settings)
+    // Drawing a new effect compiles it on the thread that presents the page,
+    // and everything stops. Compile it in the background and keep the last
+    // picture until then. A phone's immediate cut still compiles as it draws.
+    const effects = renderer.prefetch(this.budget.render(settings), !!landscape || !landscapes.compact)
+    let compiling = !!effects
+    const compiled = () => { compiling = false }
+    void effects?.then(compiled, compiled)
+    if (landscape || effects) this.waitingForScene = () => !!landscape?.() || compiling
+  }
+  /** After an edit, show each new landscape as soon as the worker has built
+   * it. Until then the frame keeps the last settings that have one, so the
+   * water always runs over its own rock. */
+  follow(before: Settings) {
+    if (!this.ready || !this.renderer || this.waitingForScene) return
+    if (this.following) this.following.edited = this.settings
+    else if (!this.renderer.matches(this.settings)) this.following = { edited: this.settings, shown: before }
+  }
+  private following: { edited: Settings; shown: Settings; asked?: Settings; waiting?: (() => boolean) | undefined } | undefined
+  /** The settings to draw now. The newest edit is built next, not every step. */
+  private settingsToDraw() {
+    const { settings, following } = this
+    if (following?.edited === settings) {
+      if (following.waiting?.()) return following.shown
+      const { asked } = following
+      this.dirty = true
+      if (asked && landscapes.has(asked)) following.shown = asked
+      following.asked = settings
+      following.waiting = asked === settings ? undefined : landscapes.request(settings)
+      if (following.waiting) return following.shown
+    }
+    // Its landscape is ready, or without a worker the page has to build it.
+    this.following = undefined
+    return settings
   }
   clear(framing = this.settings) {
     this.pendingSteps = 0
@@ -975,6 +1014,15 @@ export class Lab {
   suggestedScene: () => Settings | undefined = () => preset((this.index + 1) % presets.length)
   private waitingForScene: (() => boolean) | undefined
   private lastPrefetch = -1
+  private waitedFrom = 0
+  private waitShown = false
+  private reportWait(waiting: boolean, now = 0) {
+    this.waitedFrom = waiting ? this.waitedFrom || now : 0
+    const shown = waiting && now - this.waitedFrom > 150
+    if (shown === this.waitShown) return
+    this.waitShown = shown
+    this.onWait(shown)
+  }
   private submitted(device: GPUDevice, now: number, sample?: FrameSample) {
     const submitted = this.pacer.submit(now)
     void device.queue.onSubmittedWorkDone().then(() => {
@@ -1010,12 +1058,15 @@ export class Lab {
       // Leave the last canvas frame in the compositor behind the menu.
       this.before = this.report = now
       this.frames = 0
+      this.reportWait(false)
       if (this.stats.enabled) this.stats.suspend()
       return
     }
     // Preserve the outgoing frame and defer both physics and the cue clock.
     // The next submission still reports the full switch gap in the trace.
-    if (this.waitingForScene?.()) {
+    const waiting = !!this.waitingForScene?.()
+    this.reportWait(waiting, now)
+    if (waiting) {
       this.fit?.suspend()
       this.before = now
       return
@@ -1064,7 +1115,8 @@ export class Lab {
       if (this.sim !== previous) delete previous.waterInput
       const canvas = this.canvas!,
         device = this.device!,
-        settings = renderSettings(this.settings, this.sim, this.chain)
+        scene = this.settingsToDraw(),
+        settings = renderSettings(scene, this.sim, this.chain)
       let audible = settings
       this.chain.syncWater(this.sim, settings)
       const dt = Math.min(0.1, Math.max(0, (now - this.before) / 1000))
@@ -1110,11 +1162,11 @@ export class Lab {
         // the same 24-step budget used by real-time playback at 2× speed.
         const steps = this.pendingSteps
           ? Math.min(24, this.pendingSteps)
-          : advanceLive(this.sim, dt, this.settings, settings, this.chain)
+          : advanceLive(this.sim, dt, scene, settings, this.chain)
         if (this.pendingSteps) {
           this.pendingSteps -= steps
           for (let i = 0; i < steps; i++) {
-            this.sim.tick(i === 0 ? settings : renderSettings(this.settings, this.sim, this.chain))
+            this.sim.tick(i === 0 ? settings : renderSettings(scene, this.sim, this.chain))
             this.sim.signalTime += STEP
           }
           this.onStats()
@@ -1124,7 +1176,7 @@ export class Lab {
         const refreshMonitors = resized || (this.sim.paused && (this.dirty || steps > 0 || !moving))
         this.dirty = false
         // Windows float over a fixed composition. Picking, display and capture share the same optical axis.
-        const live = renderSettings(this.settings, this.sim, this.chain)
+        const live = renderSettings(scene, this.sim, this.chain)
         this.camera.update(width / height, live.fov, 0, live, this.sim.terrain, this.sim)
         // Sensor levels and triggers now include every completed weather
         // step. Deliver the same routed sample that this frame displays.
@@ -1202,6 +1254,7 @@ export class Lab {
           }
         }
         this.frames++
+        this.gpuIdle = this.pacer.idle(this.governor.target)
         this.checkPerformance(now, measuring && !resized && this.measuringFrame && this.sim === previous)
         if ((Object.keys(settings.routes).length || this.needsLiveReadout()) && now - this.lastMotion > 33) {
           this.lastMotion = now
@@ -1240,12 +1293,15 @@ export class Lab {
         if (this.ready && !this.stage.preparing && this.lastPrefetch !== this.index) {
           this.lastPrefetch = this.index
           const next = this.suggestedScene()
-          if (next) landscapes.prefetch(next)
+          if (next) {
+            landscapes.prefetch(next)
+            if (!landscapes.compact) this.renderer?.compileScene(this.budget.render(next))
+          }
         }
         this.fps = Math.round((1000 * this.frames) / (now - this.report))
         if (!this.sim.paused && this.ready && !this.recordSize && !document.hidden && !this.rest.resting &&
             (!this.fit || this.stage.blending || (measuring && this.fit.useGovernor)))
-          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto')
+          this.governor.sample(this.fps, this.stage.blending, settings.size === 'Auto', this.gpuIdle)
         this.frames = 0
         this.report = now
 
@@ -1356,7 +1412,14 @@ export class Lab {
       this.onStats()
     }
     this.sim.pourAt = null
-    if (!this.drag) return
+    if (!this.drag) {
+      // After a pinch, two fingers still zoom and the last one turns the view.
+      this.pinch = this.distance()
+      const [left] = this.pointers.values()
+      if (left && this.pointers.size === 1)
+        this.drag = { x: left.x, y: left.y, action: 'Orbit', point: this.camera.target, lens: false }
+      return
+    }
     const { action, point, x, y, lens } = this.drag
     delete this.drag
     if (e.type === 'pointercancel') return
@@ -1400,7 +1463,10 @@ export class Lab {
   }
   wheel = (e: WheelEvent) => {
     e.preventDefault()
-    this.camera.zoomBy(e.deltaY)
+    // A trackpad pinch arrives as Ctrl and small wheel steps. Follow the
+    // fingers, but never by more than one notch of a wheel at a time.
+    const pinch = e.ctrlKey && Math.abs(e.deltaY) < 100
+    this.camera.zoomBy(pinch ? Math.max(-100, Math.min(100, e.deltaY * 7.7)) : e.deltaY)
     this.invalidate()
   }
 }

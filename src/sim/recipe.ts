@@ -48,20 +48,32 @@ const editable = (Object.keys(defaults) as (keyof Settings)[]).filter(
   (key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !selectors.some((id) => id === key),
 )
 
-// Recipe order matters. Choosing a material, theme or camera path can set
-// other controls, so compute the rest against those newly selected values.
-export function sceneRecipe(s: Settings): EditableKey[] {
-  const fields: EditableKey[] = []
+let last: { at: string; chosen: readonly EditableKey[]; baseline: Settings } | undefined
+/** The defaults under a scene's theme, material and camera path. Each choice
+ * copies every setting. A slider drag keeps all three, so keep the last. */
+function startingPoint(s: Settings) {
+  const at = selectors.map((key) => s[key]).join('|')
+  if (last?.at === at) return last
+  const chosen: EditableKey[] = []
   let baseline = defaults
   for (const key of selectors) {
     if (s[key] === baseline[key]) continue
-    fields.push(key)
+    chosen.push(key)
     baseline = applyPatch(baseline, { [key]: s[key] })
   }
+  last = { at, chosen, baseline }
+  return last
+}
+
+// Recipe order matters. Choosing a material, theme or camera path can set
+// other controls, so compute the rest against those newly selected values.
+export function sceneRecipe(s: Settings): EditableKey[] {
+  const { chosen, baseline } = startingPoint(s)
+  const fields = [...chosen]
   for (const key of editable) {
     // A route can move an untouched macro. Writing its factory center
     // manually would bake a bank before the other dials are in place.
-    if (s[key] !== baseline[key] || (!isMacro(key) && Object.hasOwn(controls, key) && s.routes[key as Parameter]))
+    if (s[key] !== baseline[key] || (s.routes[key as Parameter] && !isMacro(key) && Object.hasOwn(controls, key)))
       fields.push(key)
   }
   return fields
@@ -71,7 +83,8 @@ export function sceneRecipe(s: Settings): EditableKey[] {
  * between drag positions, including the logarithmic viscosity steps. */
 export function exactValue(key: Parameter, input: string) {
   const [, min, max, step] = controls[key]
-  const value = Number(input)
+  // Much of the world types a decimal comma. Refuse 1,500, which could mean either.
+  const value = Number(input.trim().replace(/^(-?0?),|^(-?\d+),(?!\d{3}$)/, '$1$2.'))
   if (!input.trim() || !Number.isFinite(value) || value < min || value > max) return
   if (step === 1 && !Number.isInteger(value)) return
   return value

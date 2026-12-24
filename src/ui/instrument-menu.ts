@@ -213,7 +213,7 @@ export class InstrumentMenu extends LitElement {
     this.focusSearch(event)
   }
   private favorite(id: AppId, event?: MouseEvent) {
-    this.stars = toggleStar(storageKey, this.stars, id)
+    this.stars = toggleStar(storageKey, this.stars, id, savedApps)
     if (this.starred) {
       const position = this.results.ids.indexOf(id)
       this.results = findApps(this.query, this.stars)

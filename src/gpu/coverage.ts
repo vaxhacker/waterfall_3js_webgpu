@@ -39,8 +39,9 @@ export class CoveragePipelines {
   private readonly descriptors = new WeakMap<GPURenderPipeline, GPURenderPipelineDescriptor>()
   private readonly variants = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
   private readonly mattes = new WeakMap<GPURenderPipeline, GPURenderPipeline>()
-  private readonly pending = [new WeakSet<GPURenderPipeline>(), new WeakSet<GPURenderPipeline>()]
+  private readonly pending = [new WeakMap<GPURenderPipeline, Promise<void>>(), new WeakMap<GPURenderPipeline, Promise<void>>()]
   private readonly queued = new Set<Promise<unknown>>()
+  private needed: Set<Promise<unknown>> | undefined
   private turn: Promise<unknown> | undefined
   constructor(private readonly device: GPUDevice) {}
   /** From here on, compile one pipeline after another, for a phone's memory. */
@@ -62,6 +63,22 @@ export class CoveragePipelines {
   queue(job: Promise<unknown>) {
     const done = job.catch(() => {}).finally(() => this.queued.delete(done))
     this.queued.add(done)
+    this.needed?.add(done)
+  }
+  /** Give the hints of one scene. Resolves when all it needs has compiled,
+   * including what another scene's hints began. A pipeline that failed is
+   * built when it is drawn. Phones compile one at a time and would first
+   * finish every scene passed by, so nothing waits for them. */
+  gather(hints: () => void) {
+    if (this.turn) return void hints()
+    const needed = new Set<Promise<unknown>>()
+    this.needed = needed
+    try {
+      hints()
+    } finally {
+      this.needed = undefined
+    }
+    return needed.size ? Promise.allSettled(needed) : undefined
   }
   /** Wait for every hint, and for those queued meanwhile. A pipeline that
    * failed is built when it is drawn. */
@@ -80,15 +97,20 @@ export class CoveragePipelines {
   warm(original: GPURenderPipeline, shaped: boolean) {
     const cache = shaped ? this.mattes : this.variants
     const pending = this.pending[+shaped]!
-    if (cache.has(original) || pending.has(original)) return
-    pending.add(original)
-    void this.compile(this.descriptor(original, shaped)).then(
-      (pipeline) => {
-        pending.delete(original)
-        if (!cache.has(original)) cache.set(original, pipeline)
-      },
-      () => pending.delete(original),
-    )
+    if (cache.has(original)) return
+    let job = pending.get(original)
+    if (!job) {
+      job = this.compile(this.descriptor(original, shaped)).then(
+        (pipeline) => {
+          pending.delete(original)
+          if (!cache.has(original)) cache.set(original, pipeline)
+        },
+        () => { pending.delete(original) },
+      )
+      pending.set(original, job)
+    }
+    this.needed?.add(job)
+    return job
   }
   private target(original: GPURenderPipeline, shaped: boolean) {
     const cache = shaped ? this.mattes : this.variants

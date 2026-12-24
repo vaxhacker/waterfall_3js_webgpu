@@ -13,6 +13,7 @@ export { lfoColors } from './parameter-routes'
 import focusStyles from './styles/focus.css'
 import rotaryStyles from './styles/rotary.css'
 import { RotaryDrag } from './rotary'
+import { HeldValue } from './held-value'
 import dressedStyles from './styles/dressed-slider.css'
 import type { ControlStyle, LabelStyle, Wallpaper } from '../sim/macro-look'
 import { isKnob } from './control-face'
@@ -67,6 +68,7 @@ export class FlowSlider extends ParameterRoutes {
    * keep creation of new routes in the full parameter editor. */
   declare direct?: boolean
   private drag?: RotaryDrag
+  private readonly hand = new HeldValue(this)
   /** The way an arrow key that is down moves the value. */
   private arrow = 0
 
@@ -84,6 +86,11 @@ export class FlowSlider extends ParameterRoutes {
   protected override shouldUpdate(changed: PropertyValues<this>) {
     return super.shouldUpdate(changed) || (isMacro(this.param) && this.sliderHint() !== this.told)
   }
+  protected override willUpdate(changed: PropertyValues<this>) {
+    super.willUpdate(changed)
+    // A hold belongs to one setting of one scene. Each scene has its own routes.
+    if (changed.has('param') || (changed.has('sources') && changed.get('sources')?.routes !== this.sources?.routes)) this.hand.end()
+  }
   protected override updated(changed: PropertyValues<this>) {
     super.updated(changed)
     // A wallpaper colours the panel. The popup keeps the window theme.
@@ -99,7 +106,7 @@ export class FlowSlider extends ParameterRoutes {
     const [name, low, max, fine, unit] = controls[this.param], { count } = this
     const step = count ? 1 / count : fine, min = count ? Math.ceil(low * count) / count : low
     const label = this.label ?? name
-    const value = this.value
+    const value = this.hand.value ?? this.value
     const log = logarithmicDial(this.param)
     const pct = log ? Math.log(value / min) / Math.log(max / min) : (value - min) / (max - min)
     const digits = String(fine).split('.')[1]?.length ?? 0
@@ -110,7 +117,9 @@ export class FlowSlider extends ParameterRoutes {
       // One notch of a logarithmic slider can be finer than its step. An
       // arrow key must still move it.
       const way = log && next === value ? this.arrow : 0
-      emit(this, 'tune', { [this.param]: Number(Math.max(min, Math.min(max, next + way * step)).toFixed(digits)) })
+      const tuned = Number(Math.max(min, Math.min(max, next + way * step)).toFixed(digits))
+      this.hand.move(tuned)
+      emit(this, 'tune', { [this.param]: tuned })
     }
     const mappable = assignable(this.param) && (!this.direct || !!this.mask)
     const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
@@ -127,6 +136,8 @@ export class FlowSlider extends ParameterRoutes {
       ? `${description} Drag up or right. Hold Shift for fine changes. Double-click to ${isMacro(this.param) ? 'center' : 'reset'}.`
       : resets ? `${description} Double-click to center.` : description
     const start = (e: PointerEvent) => {
+      this.hand.press(e, value)
+      if (!turning) return
       this.drag ??= new RotaryDrag()
       this.drag.start(e, (e.currentTarget as HTMLInputElement).valueAsNumber)
     }
@@ -149,9 +160,13 @@ export class FlowSlider extends ParameterRoutes {
         aria-description=${this.idleHint ?? hint}
         style="--fill:${pct * 100}%"
         @input=${set}
-        @keydown=${log ? (e: KeyboardEvent) => { this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0 } : nothing}
+        @pointerdown=${start}
+        @keydown=${(e: KeyboardEvent) => {
+          this.hand.key(e, value)
+          if (log) this.arrow = /^Arrow(Righ|U)/.test(e.key) ? 1 : e.key.startsWith('Arrow') ? -1 : 0
+        }}
         @keyup=${log ? () => { this.arrow = 0 } : nothing}
-        @pointerdown=${turning ? start : nothing}
+        @blur=${this.hand.end}
         @pointermove=${turning ? (e: PointerEvent) => this.drag?.move(e) : nothing}
         @lostpointercapture=${turning ? () => this.drag?.end() : nothing}
         @wheel=${drawn ? wheel : nothing}

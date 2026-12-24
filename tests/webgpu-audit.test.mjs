@@ -124,7 +124,7 @@ test('offscreen scans leave the full light pass and the visible leaf edge list i
   }
 })
 
-test('each depth fill keeps the solid ranges and pipelines, with one draw in previews, tiny Low targets and Low reflections', () => {
+test('each depth fill keeps the solid ranges and pipelines, with one draw in previews and tiny Low targets', () => {
   const state = setup({ ...m.preset(m.sceneIndex('Reservoir of Air')), model: 'Physical', reflection: 100 })
   const { renderer, s, output, rig, sim, device } = state
   const phases = []
@@ -168,8 +168,7 @@ test('each depth fill keeps the solid ranges and pipelines, with one draw in pre
     assert.deepEqual(render(preview, 'High'), [0, 0])
     assert.deepEqual(render(renderer, 'Low', tiny), [0, 0])
     for (const quality of ['Low', 'High', 'Ultra']) {
-      const reflection = quality === 'Low' ? [0] : [1, 0]
-      assert.deepEqual(render(renderer, quality), [...reflection, 1, 0])
+      assert.deepEqual(render(renderer, quality), [1, 0, 1, 0])
       for (let i = phases.length - 2; i >= 0; i -= 2) {
         const depth = phases[i], shaded = phases[i + 1]
         assert.ok(depth.calls.some(([p]) => p.fragment.entryPoint === 'builtFS'))

@@ -433,9 +433,9 @@ function keepFlood(settings: Settings, sim: Simulation) {
 // not be opened again. Save it at the limit.
 const capped = (time: number) => Math.min(time, 1e6)
 const clocks = new Set(['signalTime', 'clock', 'arrival', 'age', 'steamAge'])
-function saveValue(key: string, value: unknown) {
+function saveValue(this: object, key: string, value: unknown) {
   if (clocks.has(key) && typeof value === 'number') return capped(value)
-  if (key !== 'lfoClock' || !value) return skipUnused(key, value)
+  if (key !== 'lfoClock' || !value) return skipUnused.call(this, key, value)
   const clock = value as Settings['lfoClock']
   return { ...clock, time: capped(clock.time), triggers: clock.triggers.map(capped) }
 }

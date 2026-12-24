@@ -101,6 +101,95 @@ export async function checkLaunch(browser) {
     await page.close()
   }
   await checkPhoneFailure(browser, origin)
+  await checkRetry(browser, origin)
+}
+
+// Try again brings an edited scene back. A scene that stops again right away
+// gives way to the default one, so nobody is held in a loop.
+async function checkRetry(browser, origin) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' })
+  page.setDefaultTimeout(15000)
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.route(`${origin}**`, route => {
+    const file = new URL(route.request().url()).pathname.slice(1)
+    return route.fulfill({ path: `dist/${file || 'index.html'}` })
+  })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: () => new Promise(() => {}) } })
+    const now = performance.now.bind(performance)
+    window.later = 0
+    performance.now = () => now() + window.later
+  })
+  const app = page.locator('cascade-lab')
+  const opened = async () => {
+    await page.waitForFunction(() => document.querySelector('cascade-lab')?.hasUpdated)
+    return app.evaluate(({ lab, macrosOpen, message }) => ({
+      index: lab.index, flow: lab.settings.flow, macros: macrosOpen, message, address: location.href,
+    }))
+  }
+  // Draw the first frame, and keep the picture going for a number of seconds.
+  const run = seconds => app.evaluate(({ lab }, seconds) => {
+    lab.ready = true
+    lab.onStats()
+    window.later = seconds * 1000
+  }, seconds)
+  const edit = () => app.evaluate(el => {
+    el.lab.settings = { ...el.lab.settings, flow: 6.3 }
+    el.macrosOpen = true
+    el.requestUpdate()
+  })
+  const tryAgain = async () => {
+    await app.evaluate(({ lab }) => lab.onError('Graphics device lost.'))
+    const retry = app.getByRole('button', { name: 'Try again' })
+    // No window may take the click.
+    await retry.click({ trial: true })
+    await Promise.all([page.waitForEvent('domcontentloaded'), retry.click()])
+    return opened()
+  }
+  try {
+    await page.goto(origin)
+    const start = await opened()
+    // A link to another scene stays in the address while its scene is edited.
+    const address = `${origin}#p=1aqcxaa`
+    await page.goto('about:blank')
+    await page.goto(address)
+    await page.waitForFunction(index => document.querySelector('cascade-lab')?.lab.index !== index, start.index)
+    const { index } = await opened()
+    const kept = { index, flow: 6.3, macros: true, message: 'Scene restored', address }
+    await run(5)
+    await edit()
+    await app.locator('#macros').waitFor()
+    assert.deepEqual(await tryAgain(), kept)
+    await run(60)
+    assert.deepEqual(await tryAgain(), kept, 'A scene that ran for a minute comes back again')
+    await run(5)
+    assert.deepEqual(await tryAgain(), start, 'A second failure right away opens the default scene')
+
+    // An update brings the scene back its own way. Its first failure is not a second one.
+    await run(5)
+    await edit()
+    await Promise.all([page.waitForEvent('domcontentloaded'), app.evaluate(el => {
+      const notice = el.shadowRoot.querySelector('release-notice')
+      notice.next = '1234567890abcdef'
+      notice.seconds = 1
+      notice.tick()
+    })])
+    const updated = { ...start, flow: 6.3, macros: true, message: 'Updated · Scene restored', address: `${origin}index.html` }
+    assert.deepEqual(await opened(), updated)
+    assert.deepEqual(await tryAgain(), { ...updated, message: 'Scene restored' })
+    assert.deepEqual(await tryAgain(), { ...start, address: `${origin}index.html` })
+
+    // Without storage, the page reloads as it is.
+    await run(60)
+    await edit()
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') } })
+    assert.deepEqual(await tryAgain(), { ...start, address: `${origin}index.html` })
+    assert.deepEqual(errors, [])
+    console.log('Try again kept the scene, gave way after a second failure and survived full storage')
+  } finally {
+    await page.close()
+  }
 }
 
 // Distinguish an interrupted GPU launch from an application reload loop.

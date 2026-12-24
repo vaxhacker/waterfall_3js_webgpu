@@ -3,14 +3,42 @@ import { foundation } from './foundation'
 import { LitElement, css, html, nothing } from 'lit'
 
 const storageKey = 'cascade:resume'
+const retryKey = 'cascade:retry'
 const build = document.querySelector<HTMLMetaElement>('meta[name="cascade-version"]')?.content
 
 export const version = document.querySelector<HTMLMetaElement>('meta[name="app-version"]')?.content
 export const versionLabel = version ? 'v' + version + (build ? ' · ' + build.slice(0, 8) : '') : 'Local build'
 
+/** True when Try again brought this page its scene. */
+export let retried = false
+
+/** Try again: bring the scene back, unless it already came back and stopped before it was `steady`. */
+export function reloadAfterFailure(snapshot: () => string, steady: boolean) {
+  try {
+    if (steady || !retried) sessionStorage.setItem(retryKey, snapshot())
+    // A link in the address could open the same scene again.
+    else history.replaceState(history.state, '', location.pathname + location.search)
+  } catch {
+    /* Without storage, the page opens as it would on any reload. */
+  }
+  location.reload()
+}
+function sceneFromFailure() {
+  try {
+    const text = sessionStorage.getItem(retryKey)
+    sessionStorage.removeItem(retryKey)
+    retried = !!text
+    return text
+  } catch {
+    /* Storage can be off. */
+  }
+}
+
 // Only a published build has the release marker. An offline document and
 // a development server never poll the network.
 export function resumeAfterReload() {
+  const failed = sceneFromFailure()
+  if (failed) return failed
   if (!build) return
   const url = new URL(location.href)
   if (!url.searchParams.has('cascade-update')) return
@@ -22,11 +50,19 @@ export function resumeAfterReload() {
   return text
 }
 
+// The second is for the browser's own full screen, which has no element.
+const fullScreen = () => !!document.fullscreenElement || matchMedia('(display-mode: fullscreen)').matches
+
 export class ReleaseNotice extends LitElement {
-  static override properties = { next: { state: true }, seconds: { state: true }, blocked: { state: true } }
+  static override properties = {
+    next: { state: true }, seconds: { state: true }, blocked: { state: true }, resting: { state: true },
+  }
   declare next: string
   declare seconds: number
   declare blocked: boolean
+  /** A waterfall in full screen is left alone. A reload would end full screen
+   * and sound, and only a click brings them back. */
+  declare resting: boolean
   private timer = 0
   private checking = false
   private postponed = 0
@@ -78,13 +114,20 @@ export class ReleaseNotice extends LitElement {
     if (!build || !/^https?:$/.test(location.protocol)) return
     this.timer = window.setInterval(this.tick, 1000)
     document.addEventListener('visibilitychange', this.tick)
+    document.addEventListener('fullscreenchange', this.tick)
   }
   override disconnectedCallback() {
     super.disconnectedCallback()
     clearInterval(this.timer)
     document.removeEventListener('visibilitychange', this.tick)
+    document.removeEventListener('fullscreenchange', this.tick)
   }
   private tick = () => {
+    this.resting = fullScreen()
+    if (this.resting) {
+      this.seconds = 15
+      return
+    }
     if (document.hidden || Date.now() < this.postponed) return
     if (!this.next) {
       if (Date.now() - this.lastCheck > 60000) void this.check()
@@ -143,7 +186,7 @@ export class ReleaseNotice extends LitElement {
     location.replace(url.href)
   }
   protected override render() {
-    if (!this.next) return nothing
+    if (!this.next || this.resting) return nothing
     return html`<section>
       <p role="status">
         ${this.blocked ? 'Update ready. Save your scene before reloading.' : this.busy?.() ? 'Update ready. Finish editing to resume the countdown.' : 'New version ready. Restoring your scene after reload in ' + this.seconds + ' s.'}

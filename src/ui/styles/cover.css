@@ -208,6 +208,8 @@
 /* Failure needs room for a recovery action and the browser's own
    diagnostic text. Only unusually long diagnostics scroll. */
 .boot[failure] .imprint p { display: none; }
+/* Above the windows, so none of them takes the click on Try again. */
+.boot[failure] { z-index: 9; }
 .boot[failure] .falls * { animation: none; }
 @media (max-height: 715px) {
   .boot[failure] {

@@ -445,6 +445,52 @@ test('opening uses worker data immediately, a different key or a failed worker t
   }
 })
 
+test('a landscape job that never answers ends one worker and the next job reaches another', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const s = m.preset(0)
+  const { vertices, architecture, solidCount, withoutHemp, hemp, field, terrain } = m.landscapes.read(s)
+  const { heights, face, branches } = terrain
+  const workers = []
+  let answers = false
+  class Worker {
+    constructor() { workers.push(this) }
+    postMessage({ id }) {
+      if (id === undefined || !answers) return
+      queueMicrotask(() => this.onmessage({
+        data: { id, vertices, architecture, solidCount, withoutHemp, hemp, field, heights, face, branches },
+      }))
+    }
+    terminate() { this.ended = true }
+  }
+  const document = {
+    getElementById: () => null,
+    querySelector: (name) => name.includes('terrain-worker') ? { content: 'terrain.js' } : null,
+  }
+  for (const [name, value] of Object.entries({ Worker, document }))
+    Object.defineProperty(globalThis, name, { value, configurable: true })
+  const cache = new m.LandscapeCache()
+  try {
+    const lost = cache.opening(s)
+    // A slow computer may need more than three seconds.
+    t.mock.timers.tick(9_999)
+    assert.equal(workers[0].ended, undefined)
+    t.mock.timers.tick(1)
+    await lost
+    assert.ok(workers[0].ended)
+    assert.equal(cache.has(s), false)
+    answers = true
+    await cache.opening(s)
+    assert.equal(workers.length, 2)
+    assert.ok(cache.has(s))
+  } finally {
+    cache.dispose()
+    for (const name of ['Worker', 'document'])
+      if (previous[name]) Object.defineProperty(globalThis, name, previous[name])
+      else delete globalThis[name]
+  }
+})
+
 test('starting shader creation ahead of terrain holds no textures or meshes and compiles the shared set once', () => {
   const device = deviceForAudit()
   const create = device.createRenderPipeline
