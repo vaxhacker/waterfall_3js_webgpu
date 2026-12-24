@@ -1002,14 +1002,17 @@ fn canopyLight(p:vec3f)->f32{
 // many metres melt into their average, or they would come and go.
 fn canopyGaps(p:vec3f,pace:f32)->f32{
   if(g.redwoods.x<=0.){return 1.;}
-  let t=g.eye.w*g.breeze.x*g.cycle.x;
+  // The wind sets how far the crowns sway, not their pace. Times the age of the
+  // scene a pace would throw every pool of light about when the wind changes.
+  let t=.76*g.eye.w;
+  let sway=g.redwoods.z*min(1.,2.5*g.breeze.x*g.cycle.x);
   let still=sunPlane(p).xy;
-  let q=still+.30*g.redwoods.z*vec2f(sin(.61*t),sin(.47*t+1.3))+g.redwoods.w*vec2f(17.3,41.9);
+  let q=still+.30*sway*vec2f(sin(.61*t),sin(.47*t+1.3))+g.redwoods.w*vec2f(17.3,41.9);
   // No tree stands over the water, so the falls keep an opening of their own.
   let open=1.-smoothstep(1.5,7.5,length(still-sunPlane(vec3f(-.7,3.,-1.)).xy));
   let apart=smoothstep(.50,.68,.64*noise(q*.27)+.36*noise(q*.71+7.)+.15*open);
   // Between the sprays of a crown. The limbs that hold them sway a little apart.
-  let r=mat2x2f(.8,.6,-.6,.8)*q+.14*g.redwoods.z*vec2f(sin(.53*t+2.),sin(.39*t));
+  let r=mat2x2f(.8,.6,-.6,.8)*q+.14*sway*vec2f(sin(.53*t+2.),sin(.39*t));
   let holes=smoothstep(.43,.63,.62*noise(r*1.05+31.)+.38*noise(r*2.4+11.));
   let through=mix(mix(holes,.42,smoothstep(.5,2.2,pace)),1.,.22*open);
   // The crowns close from about 30 metres up and end at about 90.

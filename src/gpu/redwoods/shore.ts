@@ -13,7 +13,7 @@ export function farLand(s: Settings) {
   const crossing: (readonly [Place, Place])[][] = []
   for (const [i, to] of outline.entries()) {
     const from = outline.at(i - 1)!, high = Math.max(from.z, to.z)
-    for (let row = Math.floor(Math.min(from.z, to.z) - back); row <= high - back; row++) (crossing[row] ??= []).push([from, to])
+    for (let row = Math.floor(Math.min(from.z, to.z) - back); row <= high - back; row++) crossing[row] = [...crossing[row] ?? [], [from, to]]
   }
   return (x: number, z: number) => {
     let inland = false
