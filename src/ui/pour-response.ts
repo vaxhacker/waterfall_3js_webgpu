@@ -2,6 +2,7 @@ import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { live } from 'lit/directives/live.js'
 import { iceThickness } from '../sim/environment'
+import { iceAge } from '../sim/ice-cone'
 import { LIP } from '../sim/nappe'
 import type { Settings } from '../sim/settings'
 import { emit } from './events'
@@ -107,7 +108,7 @@ export class PourResponse extends LitElement {
   private move() {
     const time = this.readTime?.() ?? 0
     const resample = releaseChanged(this.sample) ||
-      (this.source.iceGrowth && this.sample.s.freeze !== 500 * iceThickness(this.source, time))
+      (this.source.iceGrowth && Math.abs(iceAge(this.sample.s) - 5 * iceThickness(this.source, time)) > 1e-9)
     if (resample) this.requestUpdate()
     if (this.reduced.matches || this.last === time) return
     if (this.last !== undefined && this.flowing) {

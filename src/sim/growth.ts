@@ -1,4 +1,6 @@
+import { lichenGrows, mossGrows } from './moss'
 import { defineDials } from './dials'
+import { machinePresent } from './machines'
 import type { Settings } from './settings'
 
 export const growth = defineDials({
@@ -58,7 +60,7 @@ export const growth = defineDials({
   ],
   mossCover: [
     1,
-    'Moss carpet',
+    'Moss cover',
     0,
     2,
     0.01,
@@ -77,7 +79,7 @@ export const growth = defineDials({
   mossHue: [90, 'Moss hue', 0, 360, 1, '°', 'Change the moss from deep olive to a more exotic color.'],
   mossPile: [
     0.65,
-    'Moss pile',
+    'Moss fuzz',
     0,
     2,
     0.01,
@@ -86,7 +88,7 @@ export const growth = defineDials({
   ],
   lichen: [
     0,
-    'Lichen colonies',
+    'Lichen cover',
     0,
     1,
     0.01,
@@ -108,7 +110,7 @@ export const growth = defineDials({
   moldFuzz: [0.54, 'Mold fuzz', 0, 2, 0.01, '×', 'Raise the soft veil around damp clusters.'],
   growthWet: [
     0.52,
-    'Dampness bias',
+    'Prefer damp spots',
     0,
     1,
     0.01,
@@ -129,7 +131,7 @@ export const growth = defineDials({
   fungusHue: [158, 'Foxfire hue', 0, 360, 1, '°', 'Set the hue of luminous fungal filaments.'],
   propGrowth: [
     0,
-    'Overgrown structures',
+    'Growth on buildings',
     0,
     1,
     0.01,
@@ -302,24 +304,40 @@ export const growthRecipes = {
   'Bare stone': { mossCover: 0 },
 } satisfies Record<string, Partial<Settings>>
 
+const masonryRegions: readonly Settings['region'][] = ['Cavern', 'Sea arch', 'Ancient ruins', 'Pyramids', 'Power station']
+const masonryParts = [
+  'altar', 'barrelCount', 'causeway', 'chacMool', 'cityBasin', 'citySluice', 'cityWorks', 'courtWalls', 'jetty', 'maskScale', 'oreForge', 'outfallCount',
+  'palaceHeight', 'rainTemple', 'relicBays', 'relicDial', 'relicGate', 'relicGauge', 'relicIbis', 'relicSteps', 'resortEnabled', 'roundLookout',
+  'signalTower', 'skiff', 'stoneGateway', 'tideWheel', 'twinShrines',
+] as const satisfies readonly (keyof Settings)[]
+/** Whether the scene has anything that Growth on buildings can cover. The
+ * shader counts the rock of caves and arches as well, and Multnomah has a bridge. */
+export const hasMasonry = (s: Settings) => masonryRegions.includes(s.region) || s.waterfallShape === 'Multnomah' ||
+  s.shelter === 'Rock shelter' || s.shelter === 'Deep cave' ||
+  masonryParts.some(part => Number(s[part]) > 0) || (!s.hallBypass && s.hallBays > 0) || machinePresent(s)
+
 export function growthAt(s: Settings, time: number) {
   if (!s.growSeconds) return s.plantAge / 100
   const u = Math.max(0,time / s.growSeconds + s.growStart / 100)
   const cycle = 0.5 - 0.5 * Math.cos(u * Math.PI)
   return ((Math.min(1, u) * (1 - s.growCycle) + cycle * s.growCycle) * s.plantAge) / 100
 }
-export function growthUniforms(s: Settings, time: number) {
+/** `coats` tells which of the new kinds are drawn. Until then the flat growth stays.
+ * `cover` is how far these have come, from 0 to 1. */
+export function growthUniforms(s: Settings, time: number, coats = { moss: mossGrows(s), lichen: lichenGrows(s) }, cover = s.mossSpread / 100) {
   const rad = Math.PI / 180
+  // Under cushions and fronds the flat carpet is only a film, as far as they have spread.
+  const film = coats.moss ? 0.6 * cover * (1 - s.mossDry) : 1
   return [
     growthAt(s, time),
     s.growWave,
     s.growFront,
     s.growthWet,
-    s.mossCover,
+    s.mossCover * film,
     s.mossScale,
     s.mossHue * rad,
     s.mossPile,
-    s.lichen,
+    coats.lichen ? 0 : s.lichen,
     s.lichenSize,
     s.lichenHue * rad,
     s.propGrowth,

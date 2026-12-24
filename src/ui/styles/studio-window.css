@@ -241,6 +241,24 @@ small {
   /* The shared placement keeps an 8 pixel gap, which would push a full screen off its end. */
   :host(#panford) { left: 0 !important; top: 0 !important; width: 100vw; --window-height: 100dvh; --radius: 0px; }
 }
+:host(#pelt) {
+  --window-width: 1016px;
+  --window-height: min(964px, 100dvh - 16px);
+  top: 8px;
+  left: max(8px, 100vw - var(--desk-reserve, 0px) - 1224px);
+}
+/* A low screen gives PELT its whole height and keeps the Apps button free
+   beside it. With more room, or less width, the whole bar stays in view. */
+@media (width > 810px) and (height >= 860px), (810px < width < 1232px) and (height >= 710px) {
+  :host(#pelt) {
+    --window-height: min(964px, 100dvh - 84px);
+    top: 76px;
+    left: max(8px, 100vw - var(--desk-reserve, 0px) - 1036px);
+  }
+}
+:host(#pelt) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#pelt) #content:not([hidden]) { flex: 1; padding: 0; overflow-x: hidden; }
+:host(#pelt) ::slotted(instrument-view) { display: grid; min-height: 100%; }
 :host(#dryft) {
   --window-width: 1102px;
 }
@@ -310,16 +328,17 @@ small {
     left: 8px;
   }
 }
-/* The falls stay in view beside the drawing, or above it on a phone. The
-   sliders under the boulders scroll. */
+/* The falls stay in view beside the drawing, or above it on a phone. Only
+   there do the sliders under the boulders scroll. */
 :host(#boulder) {
-  --window-width: 640px;
+  --window-width: clamp(640px, 40vw, 760px);
   --boulder-top: clamp(6px, 100dvh - 818px, 72px);
   --window-height: calc(100dvh - var(--boulder-top) - 6px);
   left: clamp(8px, 1vw, 14px);
   top: var(--boulder-top);
 }
 :host(#boulder) #content { padding: 0; }
+@media (width >= 720px) and (height >= 1184px) { :host(#boulder) { --window-width: 640px; } }
 @media (width < 720px) {
   :host(#boulder) {
     --window-width: min(100vw - 12px, 440px);
@@ -328,9 +347,30 @@ small {
   }
   :host(#boulder:not([floating])) { top: auto; bottom: 8px; height: fit-content; }
 }
-@media (width >= 560px) and (height < 676px) and (orientation: landscape) {
+@media (560px <= width < 980px) and (height < 676px) and (orientation: landscape), (width >= 980px) and (height < 620px) {
   :host(#boulder) { --window-width: min(100vw - 12px, 668px); --window-height: calc(100dvh - 12px); left: 6px; top: 6px; }
   :host(#boulder:not([floating])) { top: 6px; bottom: auto; }
+}
+/* The deer in the scene stay in view on the left. On a phone the window
+   leaves the top bar and the falls above it. */
+:host(#hush) {
+  --window-width: 940px;
+  --hush-top: clamp(8px, 100dvh - 980px, 20px);
+  --window-height: min(973px, 100dvh - var(--hush-top) - 8px);
+  left: max(8px, 100vw - var(--window-width) - 22px);
+  top: var(--hush-top);
+}
+@media (width < 1580px) and (height >= 710px), (710px <= height < 926px) { :host(#hush) { --hush-top: 76px; } }
+/* The map takes the height that the controls leave. */
+:host(#hush) section:has(#content:not([hidden])) { height: var(--window-height); }
+:host(#hush) #content:not([hidden]) { flex: 1; overflow-x: hidden; }
+:host(#hush) ::slotted(instrument-view) { display: grid; min-height: 100%; }
+@media (width < 780px) and (orientation: portrait), (width < 568px) {
+  :host(#hush) {
+    --window-width: 100vw;
+    --hush-top: clamp(16dvh, 100dvh - 640px, 26dvh);
+    left: 8px;
+  }
 }
 /* Keep the falls in view beside the flood, or above it on a phone. */
 :host(#flood) {
@@ -593,9 +633,9 @@ small {
   /* PAN•FORD is nearly as wide as the screen, so it opens below the bar too. */
   :host(#panford) { --window-height: calc(100dvh - 84px); top: 76px; }
 }
-/* On a phone the same three leave the top bar in view. */
+/* On a phone the same three leave the top bar in view, and so does PELT. */
 @media (width <= 810px) and (height > 550px) {
-  :host(#moonbeamz), :host(#orrery), :host(#dryft) {
+  :host(#moonbeamz), :host(#orrery), :host(#dryft), :host(#pelt) {
     --face-top: 66px;
     --window-height: calc(100dvh - var(--face-top) - 8px);
     top: var(--face-top);

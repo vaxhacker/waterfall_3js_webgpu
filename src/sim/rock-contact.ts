@@ -5,6 +5,7 @@ import { designSurface, smooth } from './designer-flow'
 import { riverFlow } from './discharge'
 import { shareOf } from './liquid-mix'
 import { jetReach } from './nappe'
+import { slides } from './rock-slide'
 import type { Settings } from './settings'
 import { edgeAt, rockLimit, type PlacedRock } from './placed-rocks'
 import { FACE, faceHeight, pitch, type Terrain } from './terrain'
@@ -33,7 +34,7 @@ export const noStrikes = new Float32Array(strikeCount * 4)
 /** The part that needs no terrain. Hard floors keep their own field where the
  * contact would go, and the famous falls have paths of their own. */
 export function canStrikeRock(s: Settings) {
-  return s.rockSpray > 0 && !s.hardFloor && s.space === 'Gorge' && s.pattern === 'None' &&
+  return s.rockSpray > 0 && !slides(s) && !s.hardFloor && s.space === 'Gorge' && s.pattern === 'None' &&
     !s.riverEnabled && s.region !== 'Power station' && s.fallDirection > 0 &&
     !['Horseshoe', 'Victoria', 'Multnomah', 'Latourell'].includes(s.waterfallShape)
 }

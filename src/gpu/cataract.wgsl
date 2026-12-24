@@ -219,7 +219,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
  let relief=.98*ridge.x+.31*ridge.z+.32*(filament-.5)+.26*(clump-.5);
  let recess=g.breakupFlow.y*(1.-smoothstep(-.44,.04,relief));
  let edgeLight=smoothstep(.04,.42,relief)*(.79+.38*scattered+.47*g.sun.x*ridge.y);
- let veilShade=mix(vec3f(1.),vec3f(.25,.46,.52),sat(.78*recess));
+ let veilShade=mix(vec3f(1.),hollowTint(vec3f(.25,.46,.52)),sat(.78*recess));
  color*=mix(vec3f(1.),veilShade*(.93+.47*edgeLight+.36*ridge.z),weight);
  color+=weight*edgeLight*g.jetAir.y*(.22+.76*silver)*(.27*skyTint()+scattered*.04*lightColor());
  // On the near side of a roll, fine entrained air rides just under
@@ -244,7 +244,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
    let behind=transmittedSheet(v.world,view,n,d,base,pigment)*(1.-fres);
    let far=1.-mip;
    let fine=dot(vec3f(pocket,clump,eddy)-.5,vec3f(.9,1.3,1.5))+far*dot(vec3f(filament,cells,granules)-.5,vec3f(3.7,3.8,2.4))+4.*detail*(beads.x+beads.y-1.);
-   let body=whiteWater(v,behind,fres*reflected+min(glint,vec3f(2.)),phase,ridge.x,fine,log2(max(.01,realNow.z)),1.-.94*clearJetAt(down),smoothstep(.25,.85,scattered));
+   let body=whiteWater(v,behind,fres*reflected+min(glint,vec3f(2.)),phase,ridge.x,fine,log2(max(.01,realNow.z)),1.-.94*clearJetAt(down),smoothstep(.25,.85,scattered),d);
    color=mix(color,body.color,airy);
    white=body.cover;
  }
@@ -262,7 +262,7 @@ fn cataract(v:Ribbon,view:vec3f,old:vec3f,uv:vec2f,footprint:f32,visibility:f32,
 // perturbation modulates both the projected radius and the surface slope.
 // Filter the silhouette where less than a strand fits inside each pixel.
 fn silverSection(across:f32,t:f32,phase:f32)->vec4f{
- let at=mix(phase,1.18*(min(1.,t)-g.cascadePhase.y),smoothstep(.82,1.,t));
+ let at=mix(phase,1.18*(min(1.,t)-g.metalClock.x),smoothstep(.82,1.,t));
  return silverAt(across,t,at);
 }
 fn silverAt(across:f32,t:f32,at:f32)->vec4f{

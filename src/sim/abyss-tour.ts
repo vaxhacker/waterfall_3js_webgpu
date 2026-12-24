@@ -218,7 +218,7 @@ export const everythingUnder = [
       flow: 8,
       mist: 15,
       skiff: 0.9,
-      skiffLamp: 1.2,
+      skiffLamp: 1,
       signalHue: 35,
       signalPower: 2.5,
       jettyX: -0.4,

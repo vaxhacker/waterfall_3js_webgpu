@@ -182,6 +182,7 @@ export const bank05 = {
 
   // Motion
   'Through the Ferns': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.9, surgeBetween: 0.6,
     frameZ: -0.75,
     framePitch: 8.7,
     frameRadius: 12.4,
@@ -237,6 +238,8 @@ export const bank05 = {
     audioMixFieldPan: 8,
   },
   'Quiet Current': {
+    elevation: 35,
+    galaxyGain: 0.4,
     frameY: 2.16,
     frameZ: -0.97,
     framePitch: 3.7,
@@ -289,10 +292,15 @@ export const bank05 = {
     audioMixCricketsPan: 10,
   },
   'Hemp Garden': {
-    frameY: 2.2,
-    frameX: -4.05,
-    aperture: 20,
-    focus: 5.6,
+    ao: false,
+    hempForm: 'Regular hemp',
+    hempFlower: 0,
+    framePitch: 22,
+    frameYaw: 16,
+    frameY: 2.5,
+    frameX: -4.15,
+    aperture: 5,
+    focus: 1.3,
     leafTransmission: 1.32,
     wind: 0.4,
     pollen: 80,
@@ -311,7 +319,7 @@ export const bank05 = {
     audioMixFieldPan: -18,
     audioMixFieldAir: -2.4,
     audioMixFieldAirHz: 4370,
-    frameRadius: 6.1,
+    frameRadius: 1.6,
   },
   'Rain in Stillness': {
     skyPower: 0.16,
@@ -782,6 +790,7 @@ export const bank05 = {
     audioMixFireBassHz: 169,
   },
   'Ultraviolet Orchard': {
+    realHeight: 45, realPace: 1, realSurges: 1, surgeRate: 0.8,
     lampFlare: 0.41,
     lampMist: 0.69,
     vineGlow: 2.26,

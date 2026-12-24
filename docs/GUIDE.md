@@ -103,6 +103,8 @@ What if the Colorado River spilled over a canyon rim? What would rain carve into
 
 Left to right, the rows show Natural, Veil, Horsetail, Split fan, Curtain, Corkscrew, Hourglass, Serpentine and Bell.
 
+Open **Rock** and raise **Slope** to let the water run down rock. **Steps** breaks the rock into ledges, and **Gather** draws the water into a chute or spreads it into a fan. The presets Sable steps, Bridalveil fan, Chapel slide and Mosquito steps start from four falls on the south shore of Lake Superior.
+
 Try **Ribbons → Worn lip**, then sweep **Notch pattern**. Small streams appear between the main ones as you raise **Thread flow**. The troughs in the impact foam follow the new gaps. [Compare the four ribbon settings](RIBBONS.md).
 
 ## Play on a phone or tablet
@@ -138,7 +140,6 @@ Open **Tours**. Search by name, scene or tag. Hover or focus an item to see the 
 
 - **Stop** rests on the last shot.
 - **Loop** starts the tour again. Built-in tours begin with this one.
-- **Another tour** asks which one and starts it. After that, the follow action of that tour counts, so two tours can lead to each other all night. If the tour you picked is gone, this one rests on its last shot and says so.
 - **Random** starts a random tour, then another, until you stop or choose something else. None comes back within the last twenty, and tours marked **Flashes** are left out.
 
 The next tour comes in with a morph. Open **Morph settings** to choose another transition, its length and its shape. A plain fade takes its place with reduced motion and where the morph would flash. The toolbar has the follow action too while a tour plays, and so does the Tour Editor. Your choice stays with the tour, also when you save or share it. Turning Loop off during a return transition lets that transition finish.
@@ -770,6 +771,8 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
+| Apps → PELT | Press a picture to choose a moss and a lichen, then drag the point in the diamond for how much of each grows. The ring sets how far they have spread. The round picture shows a stone of its own with your moss and lichen. Drag it to turn it. |
+| Apps → HUSH | Press **Add a deer** or tap a free spot on the map. Drag a deer to move it, pull the print before its nose to turn it, and press × to take it away. The same ring works in the scene. **This deer** sets one deer and **All deer** sets the kind and coat of all. Pull the prints on the antlers for **Antler age**. **Watchfulness** is how often they lift their heads and look around. |
 | Apps → [Riveria](reviews/RIVERIA-18.md) | Try **Thermal spring** or **Iron sluice**. Adjust **Floor rise** and watch the depth profile. Use **Pool** to switch back to natural banks. |
 | Apps → [Local Forecast](REGIONAL-WEATHER.md) | Try **Miamist · Cloudburst** and switch **Weather** to hail or snow. Use **World → Ice waterfall** to freeze the curtain. Regional weather starts with lightning off. |
 | World → Space | Try **Infinite Fold**, **Saddle of Stars** and **Mercury Loop**. Change curvature and use Live math to tune the spatial modulation. |

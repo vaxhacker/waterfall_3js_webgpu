@@ -18,6 +18,7 @@ const long = {
     'every scene keeps hand-edited pivots through storage and A/B performance',
     'all active masters accept bipolar LFO motion and a detector on every preset',
   ],
+  'palm-view.test.mjs': [1, 2, 3, 4].map((part) => `no look hides the falls of a scene that opens, part ${part} of 4`),
   'multiband.test.mjs': [],
   'sidechain.test.mjs': [],
   'crossfader.test.mjs': [],

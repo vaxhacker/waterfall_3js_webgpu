@@ -2,6 +2,7 @@ import { Frustum, Sphere, Vector3, Vector4, WebGPUCoordinateSystem, type Matrix4
 import { poppyKinds, poppyLife, stemStage, type PoppyKind } from '../sim/poppies'
 import type { Settings } from '../sim/settings'
 import type { Terrain } from '../sim/terrain'
+import { cliffSites, lakeLand } from './lake-cliff'
 import { plantSite } from './planting'
 import { buildPoppies, type Shape } from './poppy-mesh'
 import { linearProjection, mirrorExtent } from './scan-visibility'
@@ -61,6 +62,7 @@ function shoreline(terrain: Terrain, side: number, z: number) {
 /** Every place a poppy can stand, for each bank, in the order they come up.
  * Only the ground decides them, so no poppy setting ever moves a stem. */
 export function poppyRoots(s: Settings, terrain: Terrain) {
+  const top = lakeLand(s) ? cliffSites(s) : undefined
   let state = 11846
   const random = () => {
     state = (Math.imul(1664525, state) + 1013904223) >>> 0
@@ -74,7 +76,9 @@ export function poppyRoots(s: Settings, terrain: Terrain) {
       // look across. A new one opens every few stems, the rest fill those standing.
       if (i % drift === 0) {
         const z = -.9 + 8.6 * ((.41 + .618034 * drifts.length) % 1) + .4 * (random() - .5)
-        drifts.push({ x: shoreline(terrain, side, z) + side * (.15 + .95 * random() ** 1.6), z, tone: random() })
+        // On a lake cliff x runs along its edge instead, and z counts back from it.
+        if (top) drifts.push({ x: side * (3.4 + .95 * z), z: .2 + 1.3 * random() ** 1.6, tone: random() })
+        else drifts.push({ x: shoreline(terrain, side, z) + side * (.15 + .95 * random() ** 1.6), z, tone: random() })
       }
       const home = drifts[i % drift < 7 ? drifts.length - 1 : Math.floor(random() * drifts.length)]!
       const angle = 2 * Math.PI * random(), far = .62 * Math.sqrt(random()) * (.4 + 1.2 * random())
@@ -84,11 +88,11 @@ export function poppyRoots(s: Settings, terrain: Terrain) {
         size: random(), kind: random(), height: random(), cut: random(), wax: random(),
       }
       const row = -.9 + .24 * Math.floor(i / 6)
-      const x = rows ? shoreline(terrain, side, row) + side * (.3 + .32 * (i % 6)) + .3 * lean[0] : home.x + Math.cos(angle) * far
-      const z = rows ? row + .3 * lean[1] : home.z + Math.sin(angle) * far
-      const site = plantSite(terrain, x, z, 'poppy', s, 6, roots)
+      const x = !rows ? home.x + Math.cos(angle) * far : top ? side * (3.4 + row) : shoreline(terrain, side, row) + side * (.3 + .32 * (i % 6)) + .3 * lean[0]
+      const z = !rows ? home.z + Math.sin(angle) * far : top ? .2 + .32 * (i % 6) : row + .3 * lean[1]
+      const site = top ? top(x, Math.max(.08, z)) : plantSite(terrain, x, z, 'poppy', s, 6, roots)
       // Not on the wall beside the falls.
-      if (!site || (site.z < .4 && site.y > .9)) continue
+      if (!site || (!top && site.z < .4 && site.y > .9)) continue
       // Open flowers turn to the water, where the light and the scenes' cameras are.
       const yaw = Math.atan2(10 - site.z, -1.5 - site.x) + 1.5 * (random() - .5)
       roots.push({ ...own, yaw, x: site.x, y: site.y - .02, z: site.z, lean: [lean[0] - .12 * site.dx, lean[1] - .12 * site.dz] })

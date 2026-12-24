@@ -253,7 +253,7 @@ function colonize(wall: Wall, start: Contact, root: boolean, preview: boolean, r
 
 // Match the finishes in builtFS. Fixed stone and timber, foundry concrete,
 // tiles and concrete in the halls, machine plinths and the exposed carving.
-const masonry = [10, 14, 32, 100, 101, 155, 220]
+const masonry = [10, 14, 17, 21, 32, 100, 101, 155, 220]
 
 /** A support can host growth. A mask protects the wall behind it. Ignore
  * pieces authored in a moving coordinate system, including the river bank. */

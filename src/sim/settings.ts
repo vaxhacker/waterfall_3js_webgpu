@@ -35,6 +35,8 @@ import { evergreen } from './evergreen'
 import { treeRoots } from './tree-roots'
 import { poppies, poppyChoices, type PoppyKind } from './poppies'
 import { palmDefaults, palmDials, type PalmKind, type PalmPlace } from './palms'
+import { mossDefaults, mossDials, type LichenKind, type MossKind } from './moss'
+import { deer, deerChoices, type DeerKind } from './deer'
 import { airjet } from './airjet'
 import { orbits } from './orbits'
 import { checker } from './checker'
@@ -56,8 +58,11 @@ import { realFalls } from './real-falls'
 import { surgeChoices, surgeShape, type SurgeKind } from './surge-kinds'
 import { repeatDefaults, surgeRepeat } from './surge-pattern'
 import { rockSpray } from './rock-spray'
+import { waterStain } from './water-stain'
+import { placedDeerDefaults } from './placed-deer'
 import { placedDefaults } from './placed-rocks'
 import { scriptureWordsDefaults } from './scripture-words'
+import { rockSlide } from './rock-slide'
 import { whitewater } from './whitewater'
 import { veil } from './veil'
 import { sandControls, sandDefaults } from './sand'
@@ -66,6 +71,7 @@ import { sceneryControls, sceneryDefaults, type hempForms, type horizonStyles, t
 import { worldCircuit, impossiblePlaces } from './places'
 import { reels } from './reels'
 import { night, terminal } from './night-effects'
+import { lakeCliff } from './lake-cliff'
 import { ingredientDials, lava, lavaFire } from './lava'
 import { beadShape } from './drop-profile'
 import { saverDefaults, saverControls, saverScenes } from './saver'
@@ -81,6 +87,7 @@ import { audioPresets } from './audio-design'
 import { lifeDefaults, lifeControls, type mushrooms, habitats } from './life'
 import { pond } from './pond'
 import { carryWorks } from './headworks'
+import { carryIce, iceCone, settleIce } from './ice-cone'
 import { headworksDefaults, works } from './headworks-design'
 import { flood, floodDefaults } from './flood-memory'
 import { rippleDefaults, rippleControls } from './ripples'
@@ -1056,6 +1063,12 @@ export const controls = {
   ...surgeShape.controls,
   ...surgeRepeat.controls,
   ...palmDials.controls,
+  ...mossDials.controls,
+  ...deer.controls,
+  ...rockSlide.controls,
+  ...lakeCliff.controls,
+  ...waterStain.controls,
+  ...iceCone.controls,
 } as const
 export type Parameter = keyof typeof controls
 export type RouteRange = { min: number; max: number; scale: number; curve: number }
@@ -1116,6 +1129,9 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     palmKind: PalmKind
     palmOther: PalmKind
     palmPlace: PalmPlace
+    mossKind: MossKind
+    lichenKind: LichenKind
+    deerKind: DeerKind
     waterfallShape: (typeof waterfallShapes)[number]
     nozzle: (typeof nozzles)[number]
     hardFloor: boolean
@@ -1127,6 +1143,8 @@ export type Settings = Record<Parameter, number> & GradeSettings &
     surgePattern: string
     /** Words of the readings set to repeat or rest, see scripture-words.ts. */
     scriptureWords: string
+    /** Placed deer as one short text, see placed-deer.ts. */
+    deer: string
     worksDivider: boolean
     pourLocked: boolean
     autoSkip: boolean
@@ -1280,6 +1298,14 @@ export const defaults: Settings = {
   ...repeatDefaults,
   // Links and saved work count on the order of settings. New ones go last.
   ...palmDefaults,
+  ...mossDefaults,
+  ...placedDeerDefaults,
+  ...deer.defaults,
+  ...deerChoices,
+  ...rockSlide.defaults,
+  ...lakeCliff.defaults,
+  ...waterStain.defaults,
+  ...iceCone.defaults,
 }
 
 /** Every setting, in order. Listing the thousands of names again takes about
@@ -1297,6 +1323,7 @@ export function draftFrame(source: Settings): Settings {
   frames.add(frame)
   carryForecast(source, frame)
   carryWorks(source, frame)
+  carryIce(source, frame)
   return frame
 }
 
@@ -1315,6 +1342,7 @@ export function authoredSettings(s: Settings): Settings {
 /** A blend that is kept is a scene of its own from now on. */
 export function keepBlend(s: Settings) {
   authored.delete(s)
+  settleIce(s)
   return s
 }
 
@@ -1325,6 +1353,7 @@ export function copySettings(source: Settings) {
   for (const key of base === defaults ? settingNames : Object.keys(base) as (keyof Settings)[]) result[key] = source[key]
   carryForecast(source, result as Settings)
   carryWorks(source, result as Settings)
+  carryIce(source, result as Settings)
   authored.set(result as Settings, authoredSettings(source))
   return result as Settings
 }
@@ -3087,12 +3116,13 @@ const sources: Preset[] = [
       fallFlare: 1.24,
       sky: 'Sunset',
       backdrop: 'Sunset clouds',
+      elevation: 35,
       exposure: -0.4,
       vibrance: 91,
       theme: 'Amber',
       foliage: false,
       opening: 2.5,
-      fallTwist: -44,
+      fallTwist: 200,
       pattern: 'Helix',
       folds: 2,
       amplitude: 0.97,
@@ -3219,6 +3249,8 @@ const sources: Preset[] = [
       foliage: false,
       rockHeight: 0.63,
       theme: 'Orchid',
+      // At full speed the beads flickered on wide pictures too.
+      fallDirection: 0.8,
       fillPower: 12,
       fillHue: 23,
       fillColor: 0.97,
@@ -3940,6 +3972,10 @@ const sources: Preset[] = [
       boltRate: 3.1,
       lightning: 77,
       chainLinks: 6,
+      // Centre the chain on the columns, so it leaps from one side to the other.
+      boltX: -0.3,
+      boltSpread: 0.6,
+      branches: 2,
       sky: 'Moonlight',
       weather: 'Rain',
       rain: 36,

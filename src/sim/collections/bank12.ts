@@ -467,6 +467,7 @@ export const bank12 = {
     fallGap: -9,
   },
   'Off Air at Dawn': {
+    realHeight: 40, realPace: 1, realSurges: 0.8, surgeSize: 1.1, surgeRate: 0.7,
     audioMixSynthPan: -4,
     audioSynth: 63,
     audioCycle: 8.6,

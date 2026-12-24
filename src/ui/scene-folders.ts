@@ -1,4 +1,5 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
+import { iceBlocked } from '../sim/ice-cone'
 import { lensRecipes } from '../sim/illumination'
 import { reliefCredit } from '../sim/reliefs'
 import { withLiquid, type Settings } from '../sim/settings'
@@ -25,6 +26,7 @@ import type { ParameterBankSpec } from './parameter-bank'
 import { pondControls } from './pond'
 import { poppyBank } from './poppies'
 import { palmBank } from './palms'
+import { deerBank } from './deer'
 import { printBank } from './printmaking'
 import { relicBank } from './relics'
 import { stabilityBank } from './stability'
@@ -45,6 +47,7 @@ import './parameter-bank'
 import './pour'
 import './preset-picker'
 import './rock-formation-controls'
+import { lakeCliffBank } from './lake-cliff'
 import './pressure'
 import './river'
 import './skipping'
@@ -178,6 +181,7 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Growth & vines', body: (p) => p.bank(growthBank, html`<branch-score slot="branch-score" .settings=${p.base ?? p.settings}></branch-score>`) },
       { title: 'Power station', body: (p) => p.bank(stationControlsFor(p.settings)) },
       { title: 'Rock formations', body: (p) => html`<rock-formation-controls .settings=${p.settings} .pins=${p.pins}></rock-formation-controls>` },
+      { title: 'Lake cliff', body: (p) => p.bank(lakeCliffBank) },
       { title: 'Evergreen trees', body: (p) => p.bank(pineBank) },
       { title: 'Palm trees', body: (p) => p.bank(palmBank) },
       { title: 'Mangroves & roots', body: (p) => p.sliders('mangroves', 'rootHeight', 'rootSpread', 'rootDensity', 'rootReach') },
@@ -189,10 +193,12 @@ export class SceneFolder extends SettingsPanel {
       { title: 'Sea life', body: (p) => html`
         <small>Raise the water clarity for a better view below the surface.</small>
         ${p.sliders('fish', 'rays', 'jellies', 'swimSpeed', 'animalSize', 'schoolSpread', 'swimDepth', 'schoolZ', 'seaHue', 'seaGlow', 'finBeat', 'shoalTurn', 'clearWater')}` },
+      { title: 'Deer', body: (p) => p.bank(deerBank) },
       { title: 'Bats', body: (p) => p.sliders('bats', 'batSize', 'batSpeed') },
       { title: 'Macaw flock', body: (p) => html`${p.control('birdDetail')}${p.sliders('birds', 'macawSize', 'spacing', 'flockWidth', 'altitude', 'flight', 'wingbeat', 'plumage', 'birdGlow')}` },
       { title: 'Lightning', body: (p) => html`<small>Bright flashes. Local Forecast sets the intensity.</small>${p.control('boltType')}${p.sliders('boltRate', 'flashDuration', 'branches', 'chainLinks', 'boltWidth', 'boltReach', 'boltX', 'boltSpread', 'boltColor', 'sheetGlow')}` },
-      { title: 'Ice waterfall', body: (p) => p.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency') },
+      { title: 'Ice waterfall', body: (p) => p.sliders('freeze', 'airTemp', 'iceHours', 'iceGrowth', 'icicles', 'iceRidge', 'iceVeins', 'iceDrip', 'iceGrain', 'iceFissure', 'iceScatter', 'iceGlaze', 'frost', 'translucency')
+        .concat((['iceColumn', 'iceCone', 'iceConeWidth', 'iceSeeps'] as const).map((key) => p.slider(key, undefined, undefined, false, iceBlocked(p.settings)))) },
       { title: 'Steam & cooling', body: (p) => p.sliders('steam', ...steamKeys) },
       { title: 'Campfire & steam', body: (p) => html`<fire-controls .settings=${p.settings} .pins=${p.pins}></fire-controls>` },
     ],
