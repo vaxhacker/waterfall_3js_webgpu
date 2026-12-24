@@ -295,7 +295,7 @@ export const bank05 = {
     hempForm: 'Regular hemp',
     hempFlower: 0,
     framePitch: 22,
-    frameYaw: 14,
+    frameYaw: 16,
     frameY: 2.5,
     frameX: -4.15,
     aperture: 5,
