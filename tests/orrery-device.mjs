@@ -602,6 +602,17 @@ async function checkObservatory(page) {
   await page.mouse.click(hub.x - 60, hub.y - 120)
   const put = await center(o.body('moon'))
   assert.ok(Math.hypot(put.x - hub.x + 60, put.y - hub.y + 120) < 2)
+  // The metal rim around the sky is no place for a body.
+  await o.writes()
+  const unit = hub.width / 720
+  for (const [x, y] of [[0, -300], [210, -210], [-250, 180]]) {
+    await page.mouse.click(hub.x + x * unit, hub.y + y * unit)
+    await page.mouse.move(hub.x + x * unit, hub.y + y * unit)
+    await page.mouse.down()
+    await page.mouse.move(hub.x + x * unit / 2, hub.y + y * unit / 2, { steps: 4 })
+    await page.mouse.up()
+    assert.deepEqual(await o.writes(), [], `the rim at ${x}, ${y}`)
+  }
   await o.motion()
   await o.writes()
   const p = await center(o.body('moon'))
