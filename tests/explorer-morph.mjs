@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 
 const pinned = ['flow', 'foam', 'ripple']
 
-/** Explorer while one scene turns into another. */
+/** Explorer while one scene turns into another, and Escape after a reload. */
 export async function checkExplorerMorph(page) {
   const app = page.locator('cascade-lab')
   const w = page.locator('studio-window#explorer')
@@ -93,7 +93,18 @@ export async function checkExplorerMorph(page) {
   await land()
   assert.equal(await loads(), settled + 1, 'the scene that a morph leads to counts once')
 
+  // With the wide window open at the start, Escape closes that one.
   await x.getByRole('button', { name: 'Make Explorer wide' }).click()
+  const context = page.context()
+  const fresh = await context.browser().newPage({ viewport: page.viewportSize(), storageState: await context.storageState() })
+  await fresh.goto(page.url())
+  await fresh.waitForFunction(() => document.querySelector('cascade-lab')?.lab?.ready, null, { timeout: 180_000 })
+  await fresh.locator('studio-window#explorer:not([narrow])').waitFor()
+  await fresh.keyboard.press('Escape')
+  await fresh.locator('studio-window#explorer').waitFor({ state: 'detached' })
+  assert.equal(await fresh.locator('studio-window#macros').count(), 0, 'Escape opens nothing')
+  await fresh.close()
+
   await launcher.click()
   await w.waitFor({ state: 'detached' })
   await app.evaluate((el, [index, paused, pins]) => {
