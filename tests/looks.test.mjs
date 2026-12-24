@@ -5,7 +5,7 @@ import { setup } from './gpu-commands.mjs'
 /** A running scene that keeps a list of the passes built inside its frames. */
 async function running(base) {
   const scene = setup(base), { device, output, rig, sim, renderer } = scene
-  const late = []
+  const late = [], built = []
   let inside = false
   for (const kind of ['Render', 'Compute']) {
     const make = device[`create${kind}Pipeline`]
@@ -13,7 +13,10 @@ async function running(base) {
       if (inside) late.push(spec.fragment?.entryPoint ?? spec.compute?.entryPoint ?? spec.vertex.entryPoint)
       return make(spec)
     }
-    device[`create${kind}PipelineAsync`] = async (spec) => make(spec)
+    device[`create${kind}PipelineAsync`] = async (spec) => {
+      built.push(spec)
+      return make(spec)
+    }
   }
   let sheets = [], s = scene.s, shadows = 0
   const { falls } = renderer.p
@@ -40,7 +43,7 @@ async function running(base) {
   // As the stage does before a scene is shown.
   renderer.warm(s, false)
   await renderer.p.settled()
-  return { ...scene, late, frame, during, shadows: () => shadows, async ready() {
+  return { ...scene, late, built, frame, during, shadows: () => shadows, async ready() {
     assert.equal(renderer.growing, true, 'a paused scene draws again once its passes are there')
     while (renderer.growing) {
       await renderer.looks.pending
@@ -116,6 +119,23 @@ test('a slider that goes back to 0 before its passes are compiled holds up no fr
   assert.equal((await scene.ready()).water, 'plain clear')
   assert.deepEqual(scene.late, [])
   scene.end()
+})
+
+test('water without surges carries nothing of them, and Tongues nothing of the other kinds', async () => {
+  // Left on, a part would show in scenes that never asked for it.
+  for (const [patch, left] of [
+    [{}, { realFalls: 0, surgeKinds: 0 }],
+    [{ realLight: 1, realHeight: 60 }, { surges: 0, surgeKinds: 0 }],
+    [{ realHeight: 60, realSurges: 1 }, { surgeKinds: 0 }],
+    [{ realHeight: 60, realSurges: 1, surgeKind: 'Rolls' }, {}],
+  ]) {
+    const scene = await running(patch)
+    const sheets = scene.built.filter((spec) => spec.vertex?.entryPoint === 'fallsVS' && spec.fragment?.constants)
+    assert.ok(sheets.length > 0)
+    for (const { fragment: { constants } } of sheets) for (const name of ['realFalls', 'surges', 'surgeKinds'])
+      assert.equal(constants[name], left[name], `${JSON.stringify(patch)} ${name}`)
+    scene.end()
+  }
 })
 
 test('another kind of surge waits for its passes once, and then every kind is there', async () => {

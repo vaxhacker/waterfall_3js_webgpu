@@ -120,7 +120,7 @@ export function startPlan(device: GPUDevice, format: GPUTextureFormat, effects =
 export const clearFalls = { Real: 'real', Surge: 'surge', Kinds: 'kinds' } as const
 /** What the shader of each look of the falls leaves out. */
 const fallsWithout: Record<FallsLook, Record<string, number>> = {
-  '': { realFalls: 0 }, Real: { surges: 0 }, Surge: { surgeKinds: 0 }, Kinds: {},
+  '': { realFalls: 0, surgeKinds: 0 }, Real: { surges: 0, surgeKinds: 0 }, Surge: { surgeKinds: 0 }, Kinds: {},
 }
 /** What stands in the main falls: nothing, rock of the scene, or rocks someone placed. */
 export type Rock = 'clear' | 'struck' | 'parted'
