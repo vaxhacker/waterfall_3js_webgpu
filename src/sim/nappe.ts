@@ -23,7 +23,7 @@ export const askedTime = (s: Settings) => fallTime(s) * askedSlow(s)
 export function calmTime(s: Settings) {
   const tall = s.realHeight / 10, tongues = s.surgeKind === 'Tongues' ? Math.min(1, 2 * s.realSurges) : 0
   const heavy = Math.min(1, Math.max(2 * s.realLight - .5, 2.5 * s.realClumps))
-  const wide = Math.min(1, Math.max(0, (s.lip - .2) / .25))
+  const wide = Math.min(1, Math.max(0, (s.lip - .1) / .25))
   return 1.47 * wide * Math.max(heavy * tall ** (tall < 1 ? -.25 : .07), tongues * Math.max(tall, 1 / tall) ** .25)
 }
 /** The sheet keeps its curve, so only the clock of the falling water runs

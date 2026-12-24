@@ -254,6 +254,7 @@ test('heavy white water never falls so fast that it flickers', () => {
   assert.ok(airTime({ ...bare, gravity: 25, realPace: 0 }) > 1.6, 'heavy gravity makes it no faster')
   const thread = { ...bare, realHeight: 6.5, lip: .2 }
   assert.equal(airTime(thread), askedTime(thread), 'a thread keeps its time')
+  near(airTime({ ...tongues, realPace: 0, lip: .35 }), airTime({ ...tongues, realPace: 0 }), 1e-9)
   // No slider makes it jump.
   for (const [key, from, to] of [['realHeight', 6.4, 80], ['realPace', 0, 1], ['realLight', 0, 1], ['realClumps', 0, 1], ['realSurges', 0, 1], ['lip', .2, 1.7]])
     for (const s of [bare, tongues, { ...bare, realClumps: 0, realHeight: 7 }]) {
