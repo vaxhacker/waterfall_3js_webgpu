@@ -87,13 +87,13 @@ Tour lengths cover one pass. A tour can customize lighting, timing, sound and co
 | [The Night the Sun Went Missing](https://thewaterfall.co/#t=puh7jv) | 3 min 25 s | 12 | All the Gold Ran Out | Flowers for the Blue One |
 | [Twelve Reels Home](https://thewaterfall.co/#t=10hlenw) | 5 min 44 s | 13 | Everyone You Know, in Frame | Blue Sky, Moon Still Up |
 | [The Water Does Impressions](https://thewaterfall.co/#t=mep7f6) | 3 min 26 s | 12 | The Moon Has a Leak | Cream, No Sugar |
-| [Grand Marais · The Cliff](https://thewaterfall.co/#t=jfpwm8) | 1 min 28 s | 5 | Spray Falls | Bridalveil Falls |
+| [The Long Way to Grand Marais](https://thewaterfall.co/#t=hdhzaj) | 2 min 30 s | 9 | Munising Falls · Winter | Sable Falls |
 | [Environments](https://thewaterfall.co/#t=avv74b) | 6 min | 8 | Rainforest A.M. | Hidden Sanctuary |
 | [Dub at Low Water](https://thewaterfall.co/#t=1vpbx2w) | 2 min 58 s | 5 | Parallax at Dam Seven | Blue Hour at the Spill |
 
 ## Scenes
 
-Use Find in your browser to search 548 scenes across 82 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
+Use Find in your browser to search 552 scenes across 82 collections. Numbers match the in-app library. A lightning marker means the preset enables lightning. Other flashes are possible in heavily stylized shots.
 
 ### Natural wonders
 
@@ -1043,7 +1043,7 @@ Use Find in your browser to search 548 scenes across 82 collections. Numbers mat
 | 542 | [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) | Water | Ultra photorealistic | The whole cliff is knitted in stripes, and one white thread hangs out over the lake. It comes from somewhere important. |
 | 543 | [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) | Water | Ultra photorealistic | The river came out of the cedars as dark as coffee. Somebody put in the cream and went to look for a spoon. |
 
-### Grand Marais · The Cliff
+### The Long Way to Grand Marais
 
 | No. | Open scene | Liquid | Look | What to watch |
 | ---: | --- | --- | --- | --- |
@@ -1052,3 +1052,7 @@ Use Find in your browser to search 548 scenes across 82 collections. Numbers mat
 | 546 | [Munising Falls](https://thewaterfall.co/#p=nlhpj7) | Water | Ultra photorealistic | The brook jumps clear of the rock. Behind it, the sun has found the back wall. |
 | 547 | [Miners Falls](https://thewaterfall.co/#p=1xctl7j) | Water | Ultra photorealistic | It rained all night, and the river has turned the color of the road. |
 | 548 | [Bridalveil Falls](https://thewaterfall.co/#p=96i83) | Water | Ultra photorealistic | In May it is a fan of white water. By August it is only a stain on the stone. |
+| 549 | [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) | Water | Ultra photorealistic | Root beer where it goes over the lip, cream where it lands. October holds on along the rim. |
+| 550 | [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) | Water | Ultra photorealistic | The river takes the stairs. In August the sun finds the gap in the trees and follows it down to the brown pool. |
+| 551 | [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) | Water | Ultra photorealistic | The spruces close in and the gorge goes dark early. What is left of the light stands at the top, and the creek carries it down. |
+| 552 | [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) | Water | Ultra photorealistic | The sun has reached the stone, not the pool. The river slides from one into the other. |

@@ -23,7 +23,7 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 
 ## Review queue
 
-**0 of 548** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
+**0 of 552** scenes signed off in this pass. Every link loads the named scene. A lightning bolt indicates lightning. Other scenes can contain flashes or rapid movement.
 
 ### Natural wonders
 
@@ -811,10 +811,14 @@ One checkbox covers the whole review above. Replace “Pending” with a linked 
 - [ ] 542 · [Please Do Not Pull the Thread](https://thewaterfall.co/#p=2efwgp) · 1 tour — Pending
 - [ ] 543 · [Cream, No Sugar](https://thewaterfall.co/#p=1lv78ew) · 1 tour — Pending
 
-### Grand Marais · The Cliff
+### The Long Way to Grand Marais
 
 - [ ] 544 · [Spray Falls](https://thewaterfall.co/#p=103yvbc) · 1 tour — Pending
 - [ ] 545 · [Munising Falls · Winter](https://thewaterfall.co/#p=k6p777) · 1 tour — Pending
 - [ ] 546 · [Munising Falls](https://thewaterfall.co/#p=nlhpj7) · 1 tour — Pending
 - [ ] 547 · [Miners Falls](https://thewaterfall.co/#p=1xctl7j) · 1 tour — Pending
 - [ ] 548 · [Bridalveil Falls](https://thewaterfall.co/#p=96i83) · 1 tour — Pending
+- [ ] 549 · [Tahquamenon Falls](https://thewaterfall.co/#p=1k992ie) · 1 tour — Pending
+- [ ] 550 · [Mosquito Falls](https://thewaterfall.co/#p=1hjev4) · 1 tour — Pending
+- [ ] 551 · [Sable Falls](https://thewaterfall.co/#p=1n8hqr0) · 1 tour — Pending
+- [ ] 552 · [Chapel Falls](https://thewaterfall.co/#p=1v9y8x0) · 1 tour — Pending
